@@ -154,6 +154,22 @@ test("a refused bootstrap names the grammar part it departed from, never the pag
     [html(script.replace('"dp-sfn"', '"dp-synthetic-secret"')), { rule: "storage" }],
     [html(script.replace("autoRedirect();\n}", "synthetic();\n}")), { rule: "redirect-call" }],
     [html(script.replace('"/dp_apl/usr/"', '"/synthetic-secret/"')), { rule: "redirect-path" }],
+    [html(script.replace('"/dp_apl/usr/"', '"/dp_apl/usr"')), { rule: "redirect-path" }],
+    [html(script.replace('"/dp_apl/usr/"', '"/dp_apl/usr/index.html"')), { rule: "redirect-path" }],
+    [html(script.replace('"/dp_apl/usr/"', '"/dp_apl/usr/?secret=1"')), { rule: "redirect-query" }],
+    [
+      html(script.replace('"/dp_apl/usr/"', '"/dp_apl/usr/?secret=1#/user-delivery"')),
+      { rule: "redirect-query" },
+    ],
+    [html(script.replace('"/dp_apl/usr/"', '"/dp_apl/usr/#"')), { rule: "redirect-fragment" }],
+    [
+      html(script.replace('"/dp_apl/usr/"', '"/dp_apl/usr/#/route?secret=1"')),
+      { rule: "redirect-fragment" },
+    ],
+    [
+      html(script.replace('"/dp_apl/usr/"', '"/dp_apl/usr/#javascript:secret"')),
+      { rule: "redirect-fragment" },
+    ],
     [
       html(
         script.replace('"https://plus.e-shishobako.ne.jp"', '"https://synthetic-secret.invalid"'),
@@ -197,6 +213,9 @@ test("any spelling of the redirect is accepted only when it names the applicatio
     'window.location = "https://plus.e-shishobako.ne.jp" + "/dp_apl/" + "usr/";',
     'location.replace("https://plus.e-shishobako.ne.jp" + "/dp_apl/usr/");',
     "window.location.assign(`https://plus.e-shishobako.ne.jp/dp_apl/usr/`);",
+    // A client-side route inside the application (never sent to the server).
+    'window.location.href = "https://plus.e-shishobako.ne.jp" + "/dp_apl/usr/#/user-delivery";',
+    'location.href = "https://plus.e-shishobako.ne.jp/dp_apl/usr/#/user_delivery/list-1";',
   ])
     expect(mailboxBootstrap(html(script.replace(navigation, spelling)))).toEqual(witnessed);
   for (const spelling of [
