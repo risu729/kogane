@@ -531,7 +531,7 @@ refusal line now also carries `bootstrapRule`, the part of that grammar the page
 departed from (`html`, `elements`, `script-element`, `script-parse`,
 `statements`, `onload`, `storage`, `redirect-call`, `redirect-function`, and
 since 2026-11-27 `redirect-navigation`, `redirect-dynamic`, `redirect-origin`,
-`redirect-path`), and for a count rule `bootstrapCount`, how many scripts,
+`redirect-path`, and since 2026-11-28 `redirect-query`, `redirect-fragment`), and for a count rule `bootstrapCount`, how many scripts,
 statements, handler actions or redirect-body statements the page had (at most
 99). Never the page text, a script, a key or a
 value.
@@ -549,6 +549,20 @@ refusal there names `redirect-function` (declaration shape, or the number of
 statements in its body as `bootstrapCount`), `redirect-navigation` (another
 statement), `redirect-dynamic` (a destination that is not a constant),
 `redirect-origin` or `redirect-path`.
+
+The 2026-11-28 21:00 UTC run, the first with that rule, passed every part up
+to the destination and refused at `redirect-path`: the constant now names the
+application origin but not exactly `/dp_apl/usr/`. A read-only check in the
+owner's signed-in Chrome the same morning (the domestic `報告書閲覧` button;
+tab URLs only) went through `/dp-uw/v1/DPAW010501000` and settled on
+`/dp_apl/usr/#/user-delivery`. Whether the page itself names that fragment or
+the application routes to it after loading was not visible. A fragment never
+reaches the server, so the destination may now carry one plain route
+(`#/segment[/segment…]`, word characters and `-`) after the exact application
+URL; the client still opens the application URL itself. A query after the
+application URL is refused as `redirect-query`, any other fragment as
+`redirect-fragment`, and any other path stays `redirect-path`, so the next
+refusal tells the cases apart.
 
 ## Assessment scale
 

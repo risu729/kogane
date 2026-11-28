@@ -52,7 +52,9 @@ export type BootstrapRule =
   | "redirect-navigation"
   | "redirect-dynamic"
   | "redirect-origin"
-  | "redirect-path";
+  | "redirect-path"
+  | "redirect-query"
+  | "redirect-fragment";
 
 /** A refused bootstrap page, with the rule and, for a count rule, the count. */
 export class BootstrapRefusal extends MailboxError {
@@ -204,10 +206,22 @@ function extractBootstrap(html: string): BootstrapMaterial {
   // `window.location.href = origin + path` form no longer matched).
   stage = "redirect-dynamic";
   const href = constantString(destination, 0);
-  if (href !== MAILBOX_APPLICATION) {
-    stage = href.startsWith(`${MAILBOX_ORIGIN}/`) ? "redirect-path" : "redirect-origin";
+  // A fragment is a client-side route inside the application and never
+  // reaches its server (2026-11-28: the owner's browser settled on
+  // `/dp_apl/usr/#/user-delivery`), so only a plain route path is accepted
+  // after the exact application URL. A query would reach the server.
+  const hash = href.indexOf("#");
+  const base = hash === -1 ? href : href.slice(0, hash);
+  if (base !== MAILBOX_APPLICATION) {
+    stage = !base.startsWith(`${MAILBOX_ORIGIN}/`)
+      ? "redirect-origin"
+      : base.startsWith(`${MAILBOX_APPLICATION}?`)
+        ? "redirect-query"
+        : "redirect-path";
     refuse();
   }
+  stage = "redirect-fragment";
+  if (hash !== -1 && !/^#\/[\w-]+(?:\/[\w-]+)*$/u.test(href.slice(hash))) refuse();
   return { csrf: values.get("dp-csrf")!, riyoCd: values.get("dp-riyoCd")! };
 }
 
