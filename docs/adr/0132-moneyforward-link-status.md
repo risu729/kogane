@@ -87,10 +87,10 @@ Choose option 3.
   outside the `Observation` union, as `scheduled_payment` is (ADR 0005
   amendment e), so no deployed parser's digest changes. Migration 0113 adds
   the append-only `aggregator_link_status_observations` (no update, delete or
-  replacing insert; CHECKs on every code, the instants' stored form and the
-  error/reason/failure-time pairing). The processor writes it in the same
-  pending parse run and refuses the kind from any other parser or with any
-  other shape (`linkStatusRows`, `parse_contract_invalid`).
+  replacing insert; CHECK constraints on every code, the instants' stored
+  form and the error/reason/failure-time pairing). The processor writes it in
+  the same pending parse run and refuses the kind from any other parser or
+  with any other shape (`linkStatusRows`, `parse_contract_invalid`).
 - No request is added: MoneyForward's 更新 buttons are never used, and fixing
   a link stays the owner's action in MoneyForward.
 

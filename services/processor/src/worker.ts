@@ -523,8 +523,8 @@ const UTC_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u;
  * `aggregator_link_status` reaches the processor through a cast, like
  * `scheduled_payment`: a row of that kind from any other parser, or with any
  * key, type or value outside the declared closed shape, fails the parse with
- * `parse_contract_invalid` before anything is written. The table's CHECKs
- * (migration 0113) stay the last line.
+ * `parse_contract_invalid` before anything is written. The table's CHECK
+ * constraints (migration 0113) stay the last line.
  */
 export function linkStatusRows(parserName: string, observations: readonly unknown[]): void {
   const keys = ["kind", ...fields.aggregator_link_status].sort().join(",");
