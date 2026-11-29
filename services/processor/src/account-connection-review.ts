@@ -23,9 +23,26 @@
 //    gets the next revision in `account_connection_reviews_v2`. Evidence that
 //    cannot be read or has an unknown shape never turns a confirmed review
 //    unresolved; only a number that differs does.
+// 4. Rule `account-connection-auto-v1` (ADR 0133 amendment) then reads, by
+//    key, the current reviews of the connections the run listed and the
+//    `connection_contains` rows on their direct accounts, and writes one
+//    guarded batch per decision: it accepts a pinned account nobody decided
+//    about and withdraws its own acceptance the reviews no longer pin.
 //
 // Original identifiers stay in this invocation's memory: the review rows
 // carry the label, closed reason codes, artifact ids and source account ids.
+import {
+  ACCOUNT_CONNECTION_AUTO_ACTOR,
+  ACCOUNT_CONNECTION_AUTO_POLICY,
+  planConnectionDecisions,
+  type ConnectionDecision,
+  type ContainmentRow,
+} from "../../../packages/domain/src/account-connection-auto.ts";
+import {
+  connectionRef,
+  type ConnectionReviewFact,
+} from "../../../packages/domain/src/account-candidates.ts";
+import { canonicalDigest } from "../../../packages/domain/src/context.ts";
 import { parsePrestiaBankBalancePage } from "../../../packages/parsers/src/parsers/prestia-bank-html.ts";
 import {
   readConnectionDetail,
@@ -41,8 +58,16 @@ export const ACCOUNT_CONNECTION_REVIEW_LANE = "account_connection_review";
 /** The verifier every v2 review records (CORE 0114's CHECK). */
 const CONNECTION_REVIEW_VERIFIER = "mf-connection-proof-v2";
 
-/** Part of the gate's key: a new verifier release evaluates again. */
-const POLICY = `${CONNECTION_REVIEW_VERIFIER}.1`;
+/**
+ * Part of the gate's key: a new verifier or acceptance release evaluates
+ * again (`.2`: rule `account-connection-auto-v1`, so its first deploy decides
+ * the reviews already stored).
+ */
+const POLICY = `${CONNECTION_REVIEW_VERIFIER}.2+${ACCOUNT_CONNECTION_AUTO_POLICY}`;
+/** Rule decisions one evaluation writes; more wait for the next MoneyForward run. */
+const DECISIONS_PER_EVALUATION = 100;
+/** Stored `connection_contains` rows one probe (one reference) reads; more are refused. */
+const CONTAINMENT_BOUND = 100;
 
 /** Detail pages one evaluation reads; more are refused, never cut (0023's bound). */
 const DETAIL_BOUND = 64;
@@ -107,11 +132,52 @@ WHERE a.fetch_run_id=?1 AND a.source_id=?2 AND a.dataset=?3 ORDER BY a.id LIMIT 
   /** ?1 connection key: the current review of each chain of that key. */
   reviews: `SELECT producer_id AS producerId,revision,label,status,related_source_id AS relatedSourceId,
  direct_producer_id AS directProducerId,reason,direct_reference_ids_json AS referencesJson,
- evidence_eligible AS evidenceEligible
+ evidence_eligible AS evidenceEligible,detail_artifact_id AS detailArtifactId,
+ direct_artifact_id AS directArtifactId,branch_artifact_id AS branchArtifactId
 FROM current_account_connection_reviews WHERE connection_key=?1 ORDER BY producer_id LIMIT ${String(CHAIN_BOUND + 1)}`,
   /** ?1 source, ?2 producer, ?3 JSON array of references: their source account ids. */
   sourceAccounts: `SELECT id FROM source_accounts WHERE source_id=?1 AND producer_id=?2
  AND json_extract(reference_json,'$[0]') IN (SELECT value FROM json_each(?3)) ORDER BY id LIMIT 101`,
+  /**
+   * ?1 connection reference: the direct references stored `connection_contains`
+   * rows under it name (`entity_relations_from`), so an acceptance of an
+   * account the review no longer pins is still read.
+   */
+  containedBy: `SELECT to_ref AS toRef FROM entity_relations
+WHERE kind='connection_contains' AND from_ref=?1 LIMIT ${String(CONTAINMENT_BOUND + 1)}`,
+  /**
+   * ?1 direct reference: every stored `connection_contains` row on it, under
+   * any connection, with its decision's actor (`entity_relations_to`, each
+   * decision by primary key).
+   */
+  containing: `SELECT r.id,r.from_ref AS fromRef,r.to_ref AS toRef,r.status,r.created_at AS createdAt,
+ d.actor_id AS actorId
+FROM entity_relations r JOIN decision_revisions d ON d.id=r.decision_revision_id
+WHERE r.kind='connection_contains' AND r.to_ref=?1 LIMIT ${String(CONTAINMENT_BOUND + 1)}`,
+  /**
+   * The rule's acceptance, re-checked in its batch, bound in order: the
+   * direct reference (`source_account:<id>`), connection key, producer, the
+   * direct source account id. No decision names the direct account under
+   * any connection, and the connection's current review is confirmed with
+   * eligible evidence and pins it. Both by key: `entity_relations_to` and
+   * the review chain of (key, producer).
+   */
+  acceptGuard: `NOT EXISTS(SELECT 1 FROM entity_relations r WHERE r.kind='connection_contains' AND r.to_ref=? AND r.status<>'proposed')
+ AND EXISTS(SELECT 1 FROM current_account_connection_reviews c CROSS JOIN json_each(c.direct_reference_ids_json) j
+  WHERE c.connection_key=? AND c.producer_id=? AND c.status='confirmed' AND c.evidence_eligible=1 AND j.value=?)`,
+  /**
+   * The rule's withdrawal, re-checked in its batch, bound in order: from, to,
+   * the triple's rows when read, to, the newest decision's time on the
+   * direct account, key, producer, key, direct id. No row was
+   * added to the triple and no decision about the direct account since; the
+   * connection's current review has eligible evidence, and no current
+   * confirmed review of the identity value pins the account.
+   */
+  withdrawGuard: `(SELECT count(*) FROM entity_relations r WHERE r.kind='connection_contains' AND r.from_ref=? AND r.to_ref=?)=?
+ AND NOT EXISTS(SELECT 1 FROM entity_relations r WHERE r.kind='connection_contains' AND r.to_ref=? AND r.created_at>? AND r.status<>'proposed')
+ AND EXISTS(SELECT 1 FROM current_account_connection_reviews c WHERE c.connection_key=? AND c.producer_id=? AND c.evidence_eligible=1)
+ AND NOT EXISTS(SELECT 1 FROM current_account_connection_reviews c CROSS JOIN json_each(c.direct_reference_ids_json) j
+  WHERE c.connection_key=? AND c.status='confirmed' AND j.value=?)`,
   insert: `INSERT INTO account_connection_reviews_v2(producer_id,connection_key,revision,label,status,
  related_source_id,direct_producer_id,reason,reason_code,verifier_version,detail_artifact_id,
  direct_artifact_id,branch_artifact_id,direct_reference_ids_json,created_at)
@@ -130,6 +196,12 @@ export interface AccountConnectionReviewResult {
   written: number;
   /** Confirmed reviews kept because the new evidence could not be read. */
   kept: number;
+  /** Candidates accepted by rule `account-connection-auto-v1`. */
+  accepted: number;
+  /** The rule's own acceptances withdrawn because the review no longer pins them. */
+  withdrawn: number;
+  /** Rule decisions the batch's guard refused (a decision or review since the read). */
+  refused: number;
 }
 
 interface ArtifactRow {
@@ -152,6 +224,9 @@ interface ReviewRow {
   reason: string;
   referencesJson: string;
   evidenceEligible: number;
+  detailArtifactId: number;
+  directArtifactId: number | null;
+  branchArtifactId: number | null;
 }
 
 interface Claim {
@@ -423,6 +498,9 @@ export async function accountConnectionReviewLane(
     unrecognized: 0,
     written: 0,
     kept: 0,
+    accepted: 0,
+    withdrawn: 0,
+    refused: 0,
   };
   const evidence = new ConnectionEvidence(db, evidenceBucket);
   const index = await evidence.latest("moneyforward-me", "accounts-index");
@@ -437,6 +515,7 @@ export async function accountConnectionReviewLane(
   await db.prepare(ACCOUNT_CONNECTION_REVIEW_SQL.saveState).bind(inputKey, now.toISOString()).run();
   result.evaluated = true;
   let chainCount: number | null = null;
+  const listed = new Set<string>();
   const details = await evidence.ofRun(index.runId, "moneyforward-me", "account-detail");
   for (const artifact of details) {
     const key = artifact.unitKey;
@@ -455,6 +534,7 @@ export async function accountConnectionReviewLane(
       continue;
     }
     result.connections += 1;
+    listed.add(key);
     const claim = await verify(evidence, detail);
     if (claim.status === "confirmed") result.confirmed += 1;
     else result.unresolved += 1;
@@ -500,5 +580,157 @@ export async function accountConnectionReviewLane(
       result.written += 1;
     }
   }
+  await decideCandidates(db, now, [...listed].sort(), result);
   return result;
+}
+
+/**
+ * Rule `account-connection-auto-v1` on the reviews as they now stand, read
+ * by key: the current review of each chain of each connection the run
+ * listed, the direct references stored under each review's reference, and
+ * every stored row on each direct reference. Rows read follow the run's
+ * connections and the decisions about their accounts, never the relation
+ * history. Then one guarded batch per decision.
+ */
+async function decideCandidates(
+  db: D1Database,
+  now: Date,
+  keys: readonly string[],
+  result: AccountConnectionReviewResult,
+): Promise<void> {
+  const reviews: ConnectionReviewFact[] = [];
+  for (const key of keys) {
+    const chains = (
+      await db.prepare(ACCOUNT_CONNECTION_REVIEW_SQL.reviews).bind(key).all<ReviewRow>()
+    ).results;
+    if (chains.length > CHAIN_BOUND) throw new ConnectionReviewBoundExceeded();
+    for (const chain of chains)
+      reviews.push({
+        producerId: chain.producerId,
+        connectionKey: key,
+        revision: chain.revision,
+        status: chain.status,
+        evidenceEligible: chain.evidenceEligible === 1,
+        label: chain.label,
+        relatedSourceId: chain.relatedSourceId,
+        directProducerId: chain.directProducerId,
+        directSourceAccountIds: JSON.parse(chain.referencesJson) as string[],
+        artifactIds: [
+          chain.detailArtifactId,
+          chain.directArtifactId,
+          chain.branchArtifactId,
+        ].filter((id): id is number => id !== null),
+      });
+  }
+  const directs = new Set<string>();
+  for (const review of reviews) {
+    for (const id of review.directSourceAccountIds) directs.add(`source_account:${id}`);
+    const stored = (
+      await db
+        .prepare(ACCOUNT_CONNECTION_REVIEW_SQL.containedBy)
+        .bind(connectionRef(review.producerId, review.connectionKey))
+        .all<{ toRef: string }>()
+    ).results;
+    if (stored.length > CONTAINMENT_BOUND) throw new ConnectionReviewBoundExceeded();
+    for (const { toRef } of stored) directs.add(toRef);
+  }
+  const rows: ContainmentRow[] = [];
+  for (const toRef of [...directs].sort()) {
+    const stored = (
+      await db.prepare(ACCOUNT_CONNECTION_REVIEW_SQL.containing).bind(toRef).all<ContainmentRow>()
+    ).results;
+    if (stored.length > CONTAINMENT_BOUND) throw new ConnectionReviewBoundExceeded();
+    rows.push(...stored);
+  }
+  const plan = planConnectionDecisions(reviews, rows);
+  const decisions = [
+    ...plan.accept.map((decision) => ({ decision, accept: true })),
+    ...plan.withdraw.map((decision) => ({ decision, accept: false })),
+  ].slice(0, DECISIONS_PER_EVALUATION);
+  for (const { decision, accept } of decisions) {
+    const written = await writeDecision(db, decision, accept, now.toISOString());
+    if (!written) result.refused += 1;
+    else if (accept) result.accepted += 1;
+    else result.withdrawn += 1;
+  }
+}
+
+async function writeDecision(
+  db: D1Database,
+  decision: ConnectionDecision,
+  accept: boolean,
+  now: string,
+): Promise<boolean> {
+  const { producerId: producer, connectionKey: key, directSourceAccountId: direct } = decision;
+  const digest = await canonicalDigest({
+    policy: ACCOUNT_CONNECTION_AUTO_POLICY,
+    accept,
+    fromRef: decision.fromRef,
+    toRef: decision.toRef,
+    rows: decision.rows,
+  });
+  const decisionId = `dr_connection_auto_${digest}`;
+  const relationId = `rel_connection_auto_${digest}`;
+  const revision = decision.rows + 1;
+  const reason = accept
+    ? `${ACCOUNT_CONNECTION_AUTO_POLICY}: the current confirmed review (revision ${String(decision.reviewRevision)}) of ${decision.fromRef} pins ${decision.toRef} by account number, and nobody has decided about that account`
+    : `${ACCOUNT_CONNECTION_AUTO_POLICY}: the current review (revision ${String(decision.reviewRevision)}) of ${decision.fromRef} no longer pins ${decision.toRef}; this rule's acceptance is withdrawn`;
+  const guard = accept
+    ? {
+        sql: ACCOUNT_CONNECTION_REVIEW_SQL.acceptGuard,
+        binds: [decision.toRef, key, producer, direct],
+      }
+    : {
+        sql: ACCOUNT_CONNECTION_REVIEW_SQL.withdrawGuard,
+        binds: [
+          decision.fromRef,
+          decision.toRef,
+          decision.rows,
+          decision.toRef,
+          decision.newestOnDirect,
+          key,
+          producer,
+          key,
+          direct,
+        ],
+      };
+  const evidence = JSON.stringify(decision.evidenceRefs);
+  const [first] = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO decision_revisions(id,subject_kind,subject_ref,revision,decision_kind,method,actor_id,operation_id,reason,evidence_refs_json,previous_revision,superseded_by,created_at)
+ SELECT ?,'relation',?,?,?,'rule',?,NULL,?,json(?),?,NULL,? WHERE NOT EXISTS(SELECT 1 FROM decision_revisions WHERE id=?) AND ${guard.sql}`,
+      )
+      .bind(
+        decisionId,
+        relationId,
+        revision,
+        accept ? "accept" : "reject",
+        ACCOUNT_CONNECTION_AUTO_ACTOR,
+        reason,
+        evidence,
+        revision > 1 ? revision - 1 : null,
+        now,
+        decisionId,
+        ...guard.binds,
+      ),
+    db
+      .prepare(
+        `INSERT INTO entity_relations(id,kind,from_ref,to_ref,valid_from,valid_to,status,decision_revision_id,evidence_refs_json,created_at)
+ SELECT ?,'connection_contains',?,?,NULL,NULL,?,?,json(?),? WHERE EXISTS(SELECT 1 FROM decision_revisions WHERE id=?)
+ AND NOT EXISTS(SELECT 1 FROM entity_relations WHERE id=?)`,
+      )
+      .bind(
+        relationId,
+        decision.fromRef,
+        decision.toRef,
+        accept ? "accepted" : "rejected",
+        decisionId,
+        evidence,
+        now,
+        decisionId,
+        relationId,
+      ),
+  ]);
+  return (first?.meta.changes ?? 0) > 0;
 }

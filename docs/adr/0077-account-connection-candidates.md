@@ -220,7 +220,10 @@ change lifecycle unchanged.
   Shinsei pairs can be proposed. SMBC, Vpass and PRESTIA connections stay
   `unresolved` until a verifier records a witness for them. (Since
   [ADR 0133](0133-processor-account-connection-reviews.md), the Processor
-  confirms SMBC and PRESTIA by account number too; Vpass stays unresolved.)
+  confirms SMBC and PRESTIA by account number too; Vpass stays unresolved.
+  Its [amendment of 2026-11-29](0133-processor-account-connection-reviews.md#amendment-2026-11-29-rule-account-connection-auto-v1-accepts-the-pinned-accounts)
+  accepts a candidate by rule when nobody has decided about its direct
+  account.)
 - No server-side candidate provenance is checked: a `relation.accept` of
   `connection_contains` was plannable before this read and still is. The
   plan pinned only the revision of the candidate's own reference, so a

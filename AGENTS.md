@@ -198,7 +198,9 @@ UTC.
   limits tools in the MCP client. A rule, heuristic or the HTTP agent route
   only reads and proposes, except the recorded rule decisions an ADR names
   (provider-linked reconciliation, purchase recognition, `instrument-auto-v1`
-  in [ADR 0055](docs/adr/0055-instrument-candidates.md#amendment-2026-11-08-adopt-sbis-bare-domestic-code-onto-its-listing-by-rule))
+  in [ADR 0055](docs/adr/0055-instrument-candidates.md#amendment-2026-11-08-adopt-sbis-bare-domestic-code-onto-its-listing-by-rule),
+  `account-connection-auto-v1` in
+  [ADR 0133](docs/adr/0133-processor-account-connection-reviews.md#amendment-2026-11-29-rule-account-connection-auto-v1-accepts-the-pinned-accounts))
   ([change lifecycle](docs/change-lifecycle.md#grants),
   [agent API](docs/agent-api.md#card-purchase-explanation)). Grants, Access,
   the operator list, secrets and deployment (R4) are never operations

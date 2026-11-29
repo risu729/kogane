@@ -660,7 +660,12 @@ one-row `account_connection_review_state`; an unchanged key ends the tick, so
 the evaluation runs once per complete MoneyForward run. An evaluation reads at
 most 64 detail pages and 32 MiB of raw objects; past that it fails as
 `ConnectionReviewBoundExceeded`, and a D1 or R2 failure fails it with its
-class; either is retried at the next MoneyForward run.
+class; either is retried at the next MoneyForward run. After the reviews, the
+same evaluation applies rule `account-connection-auto-v1`: it accepts the
+`connection_contains` candidates whose direct account nobody has decided
+about and withdraws its own acceptances the reviews no longer pin, at most
+100 guarded decisions an evaluation
+([ADR 0133 amendment](adr/0133-processor-account-connection-reviews.md#amendment-2026-11-29-rule-account-connection-auto-v1-accepts-the-pinned-accounts)).
 
 `audit_overflow` has no flag. It turns each `audit_overflow_counters` row of a
 UTC day that has ended into one `overflow` audit record and deletes the row in
@@ -843,7 +848,7 @@ each such lane to `processor_lane_ticks` (`src/lane-ticks.ts`,
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `identity_sweep`            | `processedRuns`, `identifiedRuns`, `identifiedObservations`                                                                                                                                                                         |
 | `instrument_auto_adoption`  | `pairs`, `evaluated`, `eligible`, `adopted`, `conflicts`, `refused`                                                                                                                                                                 |
-| `account_connection_review` | `evaluated`, `connections`, `confirmed`, `unresolved`, `unrecognized`, `written`, `kept`                                                                                                                                            |
+| `account_connection_review` | `evaluated`, `connections`, `confirmed`, `unresolved`, `unrecognized`, `written`, `kept`, `accepted`, `withdrawn`, `refused`                                                                                                        |
 | `reconciliation_sweep`      | `slices`, `scanned`, `groups`, `groupsSkipped`, `groupsDeferred`, `proposed`, `known`, `written`, `failed`, `autoAccepted`                                                                                                          |
 | `card_debit_account_sweep`  | `scanned`, `read`, `refused`, `written`                                                                                                                                                                                             |
 | `card_settlement_sweep`     | `scanned`, `proposed`, `written`, `debitAccountEvidence`, `unmatched` (statements with no candidate, per closed code; [card-settlements.md](card-settlements.md#unmatched-statements))                                              |
@@ -902,9 +907,10 @@ nothing the lane did. `GET /status` (`mise run //services/processor:ops status`)
 
 ### 6.2 Lane audit records
 
-Five lanes write rule decisions, economic commits or proposals:
-`instrument_auto_adoption`, `reconciliation_sweep`, `card_settlement_sweep`,
-`purchase_recognition` and `maintenance_survey`. Each tick of one of them that wrote any also appends one
+Six lanes write rule decisions, economic commits or proposals:
+`instrument_auto_adoption`, `account_connection_review`,
+`reconciliation_sweep`, `card_settlement_sweep`, `purchase_recognition` and
+`maintenance_survey`. Each tick of one of them that wrote any also appends one
 `lane` record to the common audit log (`src/lane-audit.ts`,
 [audit log](audit-log.md#the-processors-own-records-alarm-and-lane),
 [ADR 0064](adr/0064-common-audit-log.md#amendment-the-alarm-and-lane-writers-slice-s7-2026-11-06)):

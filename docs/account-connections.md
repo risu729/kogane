@@ -83,7 +83,11 @@ Reviews appended after migration 0029 write no relation. The account
 candidate read ([identity](identity.md#aggregator-to-direct-account-candidates),
 ADR 0077) proposes one `connection_contains` relation per current confirmed
 review and pinned direct reference, for a person to accept or reject through
-the change lifecycle; it never proposes leaf-account equivalence.
+the change lifecycle; it never proposes leaf-account equivalence. Rule
+`account-connection-auto-v1` accepts those candidates whose direct account
+nobody has decided about, and withdraws its own acceptance when the review
+stops pinning the account (ADR 0133 amendment); a person's decision is never
+overridden.
 
 ## Double-counting audit, 2026-11-08
 

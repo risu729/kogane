@@ -404,6 +404,14 @@ the account on exactly one side. Reopening reads it again; if that read
 fails, the earlier entries stay only under the shared
 `前回読み込んだ取得元の口座の訂正履歴` warning.
 
+Rule `account-connection-auto-v1` (the `account_connection_review` lane,
+[ADR 0133's amendment](adr/0133-processor-account-connection-reviews.md#amendment-2026-11-29-rule-account-connection-auto-v1-accepts-the-pinned-accounts))
+accepts a candidate once per MoneyForward run when nobody has decided about
+its direct source account under any connection and no hold applies, and
+withdraws its own acceptance when the connection's current review stops
+pinning that account. Anything a person (or anyone) recorded is left to them:
+the rule never accepts that account again.
+
 Limits today: only SBI Shinsei, SMBC and PRESTIA pairs exist; candidates are listed per
 producer's review (two producers' reviews of one identity value are two
 candidates sharing one status); the history is per source account, not per

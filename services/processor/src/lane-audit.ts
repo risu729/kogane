@@ -23,6 +23,7 @@
 // Recording never changes what the lane did: a mark or a record that cannot
 // be read or written is logged as `lane_audit_record_failed` with a safe code,
 // and the tick goes on.
+import { ACCOUNT_CONNECTION_AUTO_ACTOR } from "../../../packages/domain/src/account-connection-auto.ts";
 import { CARD_PURCHASE_ACTOR } from "../../../packages/domain/src/card-purchase.ts";
 import { INSTRUMENT_AUTO_ADOPTION_ACTOR } from "../../../packages/domain/src/instrument-auto-adoption.ts";
 import {
@@ -121,6 +122,9 @@ export const LANE_AUDIT: Readonly<Record<string, LaneAuditSpec>> = {
   // Rule `instrument-auto-v1`'s adoptions, each an identity command with a
   // `rule` assign decision (ADR 0055 amendment 2026-11-08); no proposals.
   instrument_auto_adoption: { decisionActor: INSTRUMENT_AUTO_ADOPTION_ACTOR, proposals: [] },
+  // Rule `account-connection-auto-v1`'s acceptances and withdrawals of
+  // `connection_contains` pairs (ADR 0133 amendment 2026-11-29); no proposals.
+  account_connection_review: { decisionActor: ACCOUNT_CONNECTION_AUTO_ACTOR, proposals: [] },
   // Settlement candidates; acceptance is the operator's command.
   card_settlement_sweep: { proposals: ["card-settlement"] },
   // Rule decisions, each with its commit row (ADR 0054), and the

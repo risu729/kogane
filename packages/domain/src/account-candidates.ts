@@ -12,8 +12,9 @@
 // (docs/account-connections.md). This module reads those rows and *proposes*
 // one `connection_contains` relation per (connection, direct source account)
 // pair. Nothing here writes: accepting or rejecting a pair is a person's
-// `relation.accept` / `relation.reject` through the change lifecycle (INV07),
-// and the status read here comes from the relations stored by those commands.
+// `relation.accept` / `relation.reject` through the change lifecycle (INV07)
+// or rule `account-connection-auto-v1` (account-connection-auto.ts, ADR 0133),
+// and the status read here comes from the relations those decisions stored.
 //
 // It never proposes `same_account`. No recorded MoneyForward field names a
 // leaf account: the aggregator's observations are connection-scoped. So each
@@ -283,7 +284,8 @@ export function connectionRef(producerId: string, connectionKey: string): string
   return `connection:${producerId}/${connectionKey}`;
 }
 
-function evidenceRefsOf(review: ConnectionReviewFact): string[] {
+/** The review and the artifacts it pinned: what a decision on its pairs cites. */
+export function evidenceRefsOf(review: ConnectionReviewFact): string[] {
   return [
     `account-connection-review:${review.producerId}/${review.connectionKey}@${String(review.revision)}`,
     ...review.artifactIds.map((id) => `fetch_artifact:${String(id)}`),

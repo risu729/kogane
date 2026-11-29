@@ -187,6 +187,17 @@ interface V2Row {
   reason_code: string;
   direct_reference_ids_json: string;
 }
+/** The `connection_contains` decisions recorded about one direct account, oldest first. */
+const containment = async (toRef: string) =>
+  (
+    await env.DB.prepare(
+      `SELECT r.status,d.method,d.actor_id AS actor,d.revision FROM entity_relations r
+ JOIN decision_revisions d ON d.id=r.decision_revision_id
+ WHERE r.kind='connection_contains' AND r.to_ref=? ORDER BY r.created_at,d.revision`,
+    )
+      .bind(toRef)
+      .all()
+  ).results;
 const v2Rows = async () =>
   (
     await env.DB.prepare(
@@ -257,6 +268,17 @@ describe("account connection review lane", () => {
         },
       ],
     });
+    // An agent's proposal on one PRESTIA account is not a decision.
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO decision_revisions(id,subject_kind,subject_ref,revision,decision_kind,method,actor_id,reason,evidence_refs_json,created_at)
+ VALUES('dr-proposal','relation','rel-proposal',1,'propose','ai','agent:test','proposed','[]','2000-01-01T00:00:00.000Z')`,
+      ),
+      env.DB.prepare(
+        `INSERT INTO entity_relations(id,kind,from_ref,to_ref,status,decision_revision_id,evidence_refs_json,created_at)
+ VALUES('rel-proposal','connection_contains','connection:agent/x','source_account:sa-prestia-term','proposed','dr-proposal','[]','2000-01-01T00:00:00.000Z')`,
+      ),
+    ]);
     await moneyForwardRun();
     const result = await accountConnectionReviewLane(env.DB, env.EVIDENCE);
     expect(result).toEqual({
@@ -267,7 +289,15 @@ describe("account connection review lane", () => {
       unrecognized: 0,
       written: 3,
       kept: 0,
+      // SMBC's yen account and PRESTIA's four rows, by rule.
+      accepted: 5,
+      withdrawn: 0,
+      refused: 0,
     });
+    expect(await containment("source_account:sa-prestia-term")).toEqual([
+      { status: "proposed", method: "ai", actor: "agent:test", revision: 1 },
+      { status: "accepted", method: "rule", actor: "rule:account-connection-auto-v1", revision: 1 },
+    ]);
     const rows = await v2Rows();
     expect(rows.map((row) => [row.connection_key, row.status, row.reason_code])).toEqual([
       [SMBC_KEY, "confirmed", "number-match"],
@@ -306,9 +336,16 @@ describe("account connection review lane", () => {
 
   test("a number that differs unconfirms; unreadable evidence never does", async () => {
     await moneyForwardRun("999999");
+    // The rule withdraws its own acceptance of the account no longer pinned.
     expect(await accountConnectionReviewLane(env.DB, env.EVIDENCE)).toMatchObject({
       written: 1,
+      accepted: 0,
+      withdrawn: 1,
     });
+    expect(await containment("source_account:sa-smbc-yen")).toEqual([
+      { status: "accepted", method: "rule", actor: "rule:account-connection-auto-v1", revision: 1 },
+      { status: "rejected", method: "rule", actor: "rule:account-connection-auto-v1", revision: 2 },
+    ]);
     const smbc = (await v2Rows()).filter((row) => row.connection_key === SMBC_KEY);
     expect(smbc.map((row) => [row.revision, row.status, row.reason_code])).toEqual([
       [1, "confirmed", "number-match"],
@@ -432,7 +469,8 @@ describe("account connection review lane", () => {
     });
     await terminalReport(runId).run();
     const result = await accountConnectionReviewLane(env.DB, env.EVIDENCE);
-    expect(result).toMatchObject({ evaluated: true, written: 1 });
+    // Confirmed again, but a pair the rule withdrew waits for a person.
+    expect(result).toMatchObject({ evaluated: true, written: 1, accepted: 0, withdrawn: 0 });
     const smbc = await env.DB.prepare(
       "SELECT status FROM current_account_connection_reviews WHERE connection_key=?",
     )
@@ -508,6 +546,42 @@ describe("the lane's reads on the whole CORE schema without statistics", () => {
       expect(text).not.toMatch(
         /SCAN (fetch_artifacts|fetch_runs|a|r|account_connection_reviews_v2)\b/u,
       );
+    // The rule's reads and guards: relations by kind and reference, each
+    // decision by key, the v2 reviews by key; never a range of the relation
+    // history. The 0023 table, which no writer appends to any more, is the
+    // only one a key-only probe scans (as the lane's own review read does).
+    const containedBy = plan(ACCOUNT_CONNECTION_REVIEW_SQL.containedBy, ["connection:p/k"]);
+    expect(containedBy).toContain("entity_relations_from (kind=? AND from_ref=?)");
+    const containing = plan(ACCOUNT_CONNECTION_REVIEW_SQL.containing, ["source_account:x"]);
+    expect(containing).toContain("entity_relations_to (kind=? AND to_ref=?)");
+    expect(containing).toContain(
+      "SEARCH d USING INDEX sqlite_autoindex_decision_revisions_1 (id=?)",
+    );
+    const accept = plan(`SELECT 1 WHERE ${ACCOUNT_CONNECTION_REVIEW_SQL.acceptGuard}`, [
+      "source_account:x",
+      "k",
+      "p",
+      "x",
+    ]);
+    const withdraw = plan(`SELECT 1 WHERE ${ACCOUNT_CONNECTION_REVIEW_SQL.withdrawGuard}`, [
+      "connection:p/k",
+      "source_account:x",
+      "1",
+      "source_account:x",
+      "t",
+      "k",
+      "p",
+      "k",
+      "x",
+    ]);
+    for (const text of [containedBy, containing, accept, withdraw]) {
+      expect(text).not.toMatch(
+        /SCAN (r|d|entity_relations|decision_revisions|account_connection_reviews_v2)\b/u,
+      );
+      expect(text).not.toMatch(/\(kind=\?\)/u);
+      expect(text).not.toMatch(/observations/u);
+    }
+    expect(accept).toContain("SEARCH r USING INDEX entity_relations_to (kind=? AND to_ref=?)");
     db.close();
   });
 });

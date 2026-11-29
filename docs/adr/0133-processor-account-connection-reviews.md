@@ -1,7 +1,10 @@
 # ADR 0133: The Processor reviews every MoneyForward connection against the direct captures by account number
 
-- Status: proposed (part of #545; the owner chose this proposal with rule
-  acceptance on 2026-11-29)
+- Status: accepted (merged 2026-11-29 in
+  [#1736](https://github.com/risu729/kogane/pull/1736); part of #545, the
+  owner chose this proposal with rule acceptance on 2026-11-29); the
+  [amendment of 2026-11-29](#amendment-2026-11-29-rule-account-connection-auto-v1-accepts-the-pinned-accounts)
+  is proposed
 - Date: 2026-11-29
 - Issue: part of #545
 - Carried by: `packages/storage-d1/migrations/core/0114_account_connection_reviews_v2.sql`,
@@ -125,10 +128,9 @@ ids that the 0029 backfilled relations name
    「<label>（直接取得と同じ接続先・個別口座未確定）」; an unresolved one keeps
    「<label>（個別口座未確定）」. A confirmed review still proves the provider
    connection, never which leaf account an MF row belongs to.
-7. **Rule acceptance follows.** The owner also chose that `connection_contains`
-   candidates of confirmed reviews be accepted by rule; that is a second slice,
-   recorded as an amendment here when it lands. Until then candidates wait for
-   a person, as in ADR 0077.
+7. **Rule acceptance.** The owner also chose that `connection_contains`
+   candidates of confirmed reviews be accepted by rule: the
+   [amendment of 2026-11-29](#amendment-2026-11-29-rule-account-connection-auto-v1-accepts-the-pinned-accounts).
 
 ## Consequences
 
@@ -168,3 +170,119 @@ ids that the 0029 backfilled relations name
   store refusing a bad confirmation, update and delete.
 - In production after the deploy: `kogane.identity.read` (`connections`) and
   `kogane.accounts.candidates` show the new reviews and pairs.
+
+## Amendment 2026-11-29: rule `account-connection-auto-v1` accepts the pinned accounts
+
+- Status: proposed
+- Date: 2026-11-29
+- Carried by: `packages/domain/src/account-connection-auto.ts`
+  (`planConnectionDecisions`), `decideCandidates` in
+  `services/processor/src/account-connection-review.ts`, the
+  `account_connection_review` entry of `services/processor/src/lane-audit.ts`
+- Related: [ADR 0077](0077-account-connection-candidates.md) (the candidates),
+  [ADR 0055's amendment of 2026-11-08](0055-instrument-candidates.md#amendment-2026-11-08-adopt-sbis-bare-domestic-code-onto-its-listing-by-rule)
+  (the instrument analogue), [ADR 0064](0064-common-audit-log.md) (lane
+  records), AGENTS.md (INV07's list of recorded rule decisions)
+
+### Context
+
+ADR 0077 offers one `connection_contains` candidate per direct source account
+a current confirmed review pins, for a person to accept. The owner chose
+(2026-11-29 16:29 UTC) that the Processor accept the pairs the account-number
+verifiers confirm, as `instrument-auto-v1` adopts SBI listings. A relation of
+this kind is inert in the balance projection (ADR 0077), so an acceptance
+changes what the account reads show as a connection's members, not a total.
+
+### Options considered
+
+1. **Keep every candidate for a person.** Rejected by the owner's choice.
+2. **Accept by rule and never withdraw.** Rejected: a later review that finds
+   a different number would leave a stale accepted pair that nothing reads
+   again.
+3. **Accept only accounts nobody decided about, and withdraw only the rule's
+   own acceptance when its review stops pinning the account.** Chosen.
+
+### Decision
+
+1. **What it reads.** After each evaluation, by key only: the current
+   review of each chain of each connection the MoneyForward run listed (at
+   most 64 keys of 8 chains), the direct references stored
+   `connection_contains` rows name under each review's reference
+   (`entity_relations_from`), and every `connection_contains` row on each of
+   those and of the pinned direct references, with its decision's actor
+   (`entity_relations_to`, at most 100 a reference). Rows read follow the
+   run's connections and the decisions about their accounts, never the
+   relation history (AGENTS.md); a bound past its limit fails the lane with
+   `ConnectionReviewBoundExceeded`. A connection the run did not list is not
+   read.
+2. **What is accepted.** A pair (connection, direct source account) whose
+   current review is confirmed with eligible evidence and pins the account,
+   when no other identity value's eligible confirmed review of the run pins
+   it (ADR 0077's `direct-account-in-several-connections` hold) and no
+   `connection_contains` decision under any connection names the account. A
+   proposal is not a decision and neither blocks nor counts as one. Of two
+   producers' reviews of one identity value, the first reference (sorted) is
+   accepted, and the other then reads it as recorded.
+3. **What is withdrawn.** When the newest `connection_contains` decision on a
+   direct account is the rule's own acceptance, the current review of that
+   connection has eligible evidence, and no current confirmed review of the
+   identity value (any producer's) pins the account any more, the rule
+   records a `reject` of the same triple. A review whose evidence left the
+   views, or a connection the run did not list, keeps the acceptance. A
+   decision by anyone after the rule's ends the rule's part: a withdrawn or
+   person-decided account is never accepted by rule again, and a person
+   decides it from the candidates page.
+4. **How it is written.** Each decision is one batch: a `decision_revisions`
+   row (`subject_kind` `relation`, method `rule`, actor
+   `rule:account-connection-auto-v1`, no operation, the review and its
+   artifacts as evidence, revision the triple's row count plus one) and the
+   `entity_relations` row it names, with deterministic ids from the policy,
+   the triple and its row count. The batch's guard re-checks, against the
+   store at write time and by key: for an acceptance, that no decision names
+   the direct account and that the connection's current review is still
+   confirmed, eligible and pins it; for a withdrawal, that the triple has the
+   rows the read saw, no decision about the account came since, the review's
+   evidence is eligible and no confirmed review of the identity value pins
+   it. The review's revision is not re-checked: a newer revision that says
+   the same passes, and the decision cites the revision the read saw.
+   Otherwise nothing is written and it is counted `refused`.
+   At most 100 decisions an evaluation; more wait for the next MoneyForward
+   run.
+5. **When.** Only on a tick that evaluated (once per complete MoneyForward
+   run). The gate's policy key becomes
+   `mf-connection-proof-v2.2+account-connection-auto-v1`, so the first tick
+   after the deploy evaluates once and decides the reviews already stored.
+6. **Records.** The lane joins the audited lanes: a tick that wrote decisions
+   appends one `lane` audit record naming them by range. Its tick counts gain
+   `accepted`, `withdrawn` and `refused`.
+
+### Consequences
+
+- SMBC's and PRESTIA's pinned accounts become accepted members of their
+  MoneyForward connections without a person, and the candidates page shows
+  them `accepted`; a person can still withdraw one with `relation.reject`.
+- A connection whose number later differs loses the rule's acceptance at the
+  next MoneyForward run.
+- The rule's reads run once per MoneyForward run and are keyed: per listed
+  connection its review chains and the references stored under it, per
+  direct account its rows, and per decision one guard of keyed probes.
+- A withdrawal is permanent for the rule: when one capture drops a direct
+  account from a confirmed review's pinned set, the rule withdraws its
+  acceptance and a person has to accept the account again.
+- A confirmed review of a connection MoneyForward no longer lists is not read,
+  so it neither holds nor withdraws anything; the candidates page still shows
+  its hold.
+
+### Verification
+
+- `packages/domain/test/account-connection-auto.test.ts`: accepted once per
+  identity value; never after anyone's decision about the account, while a
+  proposal is ignored; held pairs skipped; only the rule's own acceptance
+  withdrawn, and not when the evidence left the views, the run did not list
+  the connection, another producer's review of the value still pins it, or
+  someone decided later.
+- `services/processor/test/account-connection-review.test.ts`: SMBC's and
+  PRESTIA's accounts accepted on the first evaluation, one beside an agent's
+  proposal; SMBC's withdrawn when
+  its number differs and not accepted again when it matches later; the
+  rule's reads and guards on the full CORE schema reach relations by key.
