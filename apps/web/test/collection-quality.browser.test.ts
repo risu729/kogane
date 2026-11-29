@@ -86,6 +86,22 @@ describe.if(runnable)("collection quality browser", () => {
       "INSERT INTO identity_observations VALUES('synthetic-identity-1','synthetic-identity','transaction',990001,'synthetic-ref','synthetic-map','[]')",
     );
     store.db.run("INSERT INTO identity_run_seals VALUES('synthetic-identity',1,'2099-01-01')");
+    // One MoneyForward link the aggregator shows in a setting error (ADR 0132).
+    const index = store.run({
+      source: "moneyforward-me",
+      at: "2099-01-02T00:00:00Z",
+      artifacts: [{ key: "accounts.html", dataset: "accounts-index" }],
+    });
+    const linkParse = store.parse(index.artifacts[0]!, "moneyforward-link-status", {
+      kind: "published",
+    })!;
+    store.db.run(
+      `INSERT INTO aggregator_link_status_observations(parse_run_id,ordinal,link_state,reason,
+         provider_last_fetched_at,provider_failed_at,observed_at,raw_locator)
+       VALUES(?,1,'error','setting_error_access_expired','2098-12-01T00:00:00.000Z',
+         '2098-12-20T00:00:00.000Z','2099-01-02T00:00:00.000Z','html:accounts-index:row-1')`,
+      [linkParse],
+    );
     const executor: Parameters<typeof queryCollectionQualityCells>[0] = {
       all: async <T>(sql: string, args: readonly unknown[]) =>
         store.db.query(sql).all(...(args as SQLQueryBindings[])) as T[],
@@ -306,6 +322,17 @@ describe.if(runnable)("collection quality browser", () => {
       expect(await globalPass.getAttribute("data-state")).toBe("ok");
       expect(await globalPass.getByText("globalpass-activity", { exact: true }).count()).toBe(1);
       expect(await globalPass.getByText("解析待ち・解析中です", { exact: false }).count()).toBe(1);
+      // The aggregator's own link error is listed beside the job's state.
+      const links = region.getByRole("list", { name: "取得元側の連携エラー" });
+      expect(await links.getByText("setting_error_access_expired", { exact: true }).count()).toBe(
+        1,
+      );
+      expect(
+        await links.getByText("最終取得 2098-12-01T00:00:00.000Z", { exact: false }).count(),
+      ).toBe(1);
+      expect(
+        await links.getByText("2099-01-02T00:00:00.000Z 取得の一覧より", { exact: true }).count(),
+      ).toBe(1);
       // A disabled job says its datasets were not read, never that none is stuck.
       const disabled = region.locator('tr[data-state="disabled"]').filter({
         has: page.getByRole("rowheader", { name: "prestia-bank", exact: true }),

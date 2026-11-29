@@ -512,6 +512,133 @@ describe("datasets that do not publish", () => {
   });
 });
 
+describe("the aggregator's own link states (ADR 0132)", () => {
+  const V2 = (n: number) => `moneyforward-account-v2-${String(n).repeat(64)}`;
+  /** One MoneyForward run: its index read with `links` (ordinal → row), and detail pages for `details`. */
+  function mfRun(
+    store: QualityStore,
+    day: number,
+    links: [number, string, string | null, string | null, string | null][],
+    details: Record<number, string> = {},
+  ) {
+    const run = store.run({
+      source: "moneyforward-me",
+      at: at(day),
+      units: Object.fromEntries(
+        Object.values(details).map((key) => [key, { outcome: "success" as const }]),
+      ),
+      artifacts: [
+        { key: "accounts.html", dataset: "accounts-index" },
+        ...Object.entries(details).map(([ordinal, key]) => ({
+          key: `account-detail-${ordinal.padStart(2, "0")}.html`,
+          dataset: "account-detail",
+          unit: key,
+        })),
+      ],
+    });
+    const parse = store.parse(run.artifacts[0]!, "moneyforward-link-status", {
+      kind: "published",
+    })!;
+    for (const [ordinal, state, reason, lastFetched, failed] of links)
+      store.db.run(
+        `INSERT INTO aggregator_link_status_observations(parse_run_id,ordinal,link_state,reason,
+           provider_last_fetched_at,provider_failed_at,observed_at,raw_locator) VALUES(?,?,?,?,?,?,?,?)`,
+        [
+          parse,
+          ordinal,
+          state,
+          reason,
+          lastFetched,
+          failed,
+          at(day),
+          `html:accounts-index:row-${ordinal}`,
+        ],
+      );
+    return run;
+  }
+
+  test("lists the links that are not ok on the MoneyForward line, by the same run's units, without changing its state", async () => {
+    const store = new QualityStore();
+    mfRun(
+      store,
+      19,
+      [
+        [1, "ok", null, at(19, "06:00:00.000"), null],
+        [2, "error", "setting_error_access_expired", at(2, "17:45:00.000"), at(10, "17:31:00.000")],
+        [3, "unrecognized", null, null, null],
+      ],
+      { 1: V2(1), 2: V2(2) },
+    );
+    store.occurrence("moneyforward-me", { nominalAt: at(19), status: "completed" });
+    const answer = await status(store);
+    const line = answer.sources.find((entry) => entry.job === "moneyforward-me")!;
+    expect(line.state).toBe("ok");
+    expect(line.providerLinksCapturedAt).toBe(at(19));
+    expect(line.providerLinkErrors).toEqual([
+      {
+        unit: V2(2),
+        state: "error",
+        reason: "setting_error_access_expired",
+        failedAt: at(10, "17:31:00.000"),
+        lastFetchedAt: at(2, "17:45:00.000"),
+        lastFetchedAgeDays: 17,
+      },
+      // No detail page names ordinal 3 in that run: unattributed.
+      {
+        unit: null,
+        state: "unrecognized",
+        reason: null,
+        failedAt: null,
+        lastFetchedAt: null,
+        lastFetchedAgeDays: null,
+      },
+    ]);
+    // Only the aggregator's line carries the list.
+    expect(
+      answer.sources.filter((entry) => entry.providerLinkErrors !== undefined).map((e) => e.job),
+    ).toEqual(["moneyforward-me"]);
+  });
+
+  test("only the newest read index counts, and a unit is never taken from another run", async () => {
+    const store = new QualityStore();
+    mfRun(store, 17, [[1, "error", "setting_error_other", at(16), null]], { 1: V2(1) });
+    // The newer run kept positional units: its error is unattributed.
+    mfRun(store, 18, [[1, "error", "error_other", at(17), at(18, "01:00:00.000")]], {
+      1: "account-01",
+    });
+    const line = await row(store, "moneyforward-me");
+    expect(line.providerLinkErrors).toMatchObject([{ unit: null, reason: "error_other" }]);
+    // Once every link is ok again, the list is empty and says which capture.
+    mfRun(store, 19, [[1, "ok", null, at(19, "06:00:00.000"), null]], { 1: V2(1) });
+    expect(await row(store, "moneyforward-me")).toMatchObject({
+      providerLinksCapturedAt: at(19),
+      providerLinkErrors: [],
+    });
+  });
+
+  test("an index with no published read lists nothing", async () => {
+    const store = new QualityStore();
+    const run = store.run({
+      source: "moneyforward-me",
+      at: at(19),
+      artifacts: [{ key: "accounts.html", dataset: "accounts-index" }],
+    });
+    store.parse(run.artifacts[0]!, "moneyforward-link-status", { kind: "pending" });
+    expect(await row(store, "moneyforward-me")).toMatchObject({
+      providerLinksCapturedAt: null,
+      providerLinkErrors: [],
+    });
+  });
+
+  test("a published read of the index is not listed as a dataset that does not publish", async () => {
+    const store = new QualityStore();
+    mfRun(store, 19, [[1, "error", "error_other", at(18), null]]);
+    const line = await row(store, "moneyforward-me");
+    expect(line.notPublishing.map((entry) => entry.dataset)).not.toContain("accounts-index");
+    expect(line.providerLinkErrors).toHaveLength(1);
+  });
+});
+
 describe("the answer stays small", () => {
   test("every configured job with history and not-publishing datasets stays under 8 KB, envelope included", async () => {
     const store = new QualityStore();
@@ -566,7 +693,42 @@ describe("the answer stays small", () => {
         dataset: "globalpass-activity",
       })),
     });
+    // Four MoneyForward links in error, each named by a v2 unit (ADR 0132).
+    const units = [1, 2, 3, 4].map((n) => `moneyforward-account-v2-${String(n).repeat(64)}`);
+    const index = store.run({
+      source: "moneyforward-me",
+      at: at(19),
+      units: Object.fromEntries(units.map((key) => [key, { outcome: "success" as const }])),
+      artifacts: [
+        { key: "accounts.html", dataset: "accounts-index" },
+        ...units.map((unit, i) => ({
+          key: `account-detail-0${i + 1}.html`,
+          dataset: "account-detail",
+          unit,
+        })),
+      ],
+    });
+    const linkParse = store.parse(index.artifacts[0]!, "moneyforward-link-status", {
+      kind: "published",
+    })!;
+    for (const ordinal of [1, 2, 3, 4])
+      store.db.run(
+        `INSERT INTO aggregator_link_status_observations(parse_run_id,ordinal,link_state,reason,
+           provider_last_fetched_at,provider_failed_at,observed_at,raw_locator)
+         VALUES(?,?,'error','setting_error_access_expired',?,?,?,?)`,
+        [
+          linkParse,
+          ordinal,
+          at(2, "17:45:00.000"),
+          at(10, "17:31:00.000"),
+          at(19),
+          `row-${ordinal}`,
+        ],
+      );
     const answer = await status(store);
+    expect(
+      answer.sources.find((entry) => entry.job === "moneyforward-me")!.providerLinkErrors,
+    ).toHaveLength(4);
     expect(answer.sources.length).toBeGreaterThanOrEqual(17);
     expect(answer.sources.some((entry) => entry.notPublishing.length > 0)).toBe(true);
     const bytes = new TextEncoder().encode(

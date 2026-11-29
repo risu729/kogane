@@ -28,6 +28,7 @@ import {
   tokyoDate,
 } from "../../domain/src/collection-freshness.ts";
 import { READ_DETAILS } from "../../domain/src/read-detail.ts";
+import { AGGREGATOR_LINK_REASONS } from "../../parsers/src/aggregator-link-status.ts";
 import { validInstantText } from "../../domain/src/time.ts";
 
 export const COLLECTION_QUALITY_PATH = "/api/collection-quality";
@@ -474,6 +475,36 @@ const notPublishing = z.strictObject({
   ),
 });
 
+/** At most this many links of one aggregator are listed (the parser's row bound). */
+export const PROVIDER_LINK_BOUND = 64;
+
+/**
+ * One link the aggregator itself shows as not updating (ADR 0132), from the
+ * newest published read of its accounts index (`providerLinksCapturedAt`):
+ * `error` with its closed reason and failure time, or `unrecognized` (a state
+ * no capture has shown). `unit` is the fetch unit the same run's detail page
+ * names, null when the run gives no v2 identity for it. `lastFetchedAt` is
+ * when the aggregator last fetched from the institution; its age is in
+ * Asia/Tokyo days to `asOf`. Listing a link never changes the job's `state`.
+ */
+const providerLinkError = z
+  .strictObject({
+    unit: z.nullable(text),
+    state: z.enum(["error", "unrecognized"]),
+    reason: z.nullable(z.enum(AGGREGATOR_LINK_REASONS)),
+    failedAt: z.nullable(instant),
+    lastFetchedAt: z.nullable(instant),
+    lastFetchedAgeDays: z.nullable(count),
+  })
+  .check(
+    z.refine(
+      (value) =>
+        (value.state === "error") === (value.reason !== null) &&
+        (value.state === "error" || value.failedAt === null) &&
+        (value.lastFetchedAt === null) === (value.lastFetchedAgeDays === null),
+    ),
+  );
+
 const statusRow = z
   .strictObject({
     job: sourceId,
@@ -491,11 +522,30 @@ const statusRow = z
         values.every((value, index) => index === 0 || values[index - 1]!.dataset < value.dataset),
       ),
     ),
+    /**
+     * Both only on an enabled job that collects an aggregator whose accounts
+     * index is read (`moneyforward-me`): the capture of the newest index with
+     * a published read (null when none has one), and its links that are not
+     * `ok`, by the collector's account ordinal. The list is empty when every
+     * link is `ok` or no index has been read.
+     */
+    providerLinksCapturedAt: z.optional(z.nullable(instant)),
+    providerLinkErrors: z.optional(
+      z.array(providerLinkError).check(z.maxLength(PROVIDER_LINK_BOUND)),
+    ),
   })
   .check(
     z.refine((value) => {
       const failing = value.failuresSinceSuccess !== 0;
       if (failing !== (value.failureCode !== null)) return false;
+      if (
+        (value.providerLinksCapturedAt === undefined) !==
+        (value.providerLinkErrors === undefined)
+      )
+        return false;
+      if (value.providerLinksCapturedAt === null && value.providerLinkErrors!.length > 0)
+        return false;
+      if (value.providerLinkErrors !== undefined && value.state === "disabled") return false;
       if ((value.state === "disabled") === value.enabled) return false;
       if (value.state === "failing" && !failing) return false;
       if ((value.state === "ok" || value.state === "degraded") && failing) return false;
@@ -526,12 +576,16 @@ const collectionStatus = z
       const date = tokyoDate(value.asOf);
       return (
         date !== null &&
-        value.sources.every((row) =>
-          row.notPublishing.every(
-            (entry) =>
-              entry.newestParsedCapture === null ||
-              ageOf(entry.newestParsedCapture, date, entry.ageDays),
-          ),
+        value.sources.every(
+          (row) =>
+            row.notPublishing.every(
+              (entry) =>
+                entry.newestParsedCapture === null ||
+                ageOf(entry.newestParsedCapture, date, entry.ageDays),
+            ) &&
+            (row.providerLinkErrors ?? []).every((entry) =>
+              ageOf(entry.lastFetchedAt, date, entry.lastFetchedAgeDays),
+            ),
         )
       );
     }),
@@ -540,6 +594,7 @@ const collectionStatus = z
 export type CollectionStatusRun = z.output<typeof jobRun>;
 export type CollectionStatusNotPublishing = z.output<typeof notPublishing>;
 export type CollectionStatusRow = z.output<typeof statusRow>;
+export type CollectionStatusProviderLinkError = z.output<typeof providerLinkError>;
 export type CollectionStatus = z.output<typeof collectionStatus>;
 
 /** `GET /api/collection-quality?view=status`. */

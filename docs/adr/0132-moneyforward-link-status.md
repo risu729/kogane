@@ -100,7 +100,19 @@ the job's state. The job keeps `ok` or `failing` from its own runs, so a
 collector failure is never hidden behind a link error, and a link the owner
 does not re-link (one also collected directly) does not stay on the owner's
 list. `collection-freshness-v1` keeps counting from capture time; the
-provider's age is a separate field. The read surface is a follow-up change.
+provider's age is a separate field.
+
+Read surface (follow-up change): the status view's `providerLinkErrors`
+lists the links that are not `ok` in the newest accounts index with a
+published parse (`PROVIDER_LINK_ERRORS_SQL`), with that index's capture as
+`providerLinksCapturedAt`; each is named by the same run's
+`account-detail-NN.html` unit when that is a v2 identity, else unattributed.
+The collection quality page shows them beside the job's state. The job's
+`state` rules are unchanged. The cell page SQL, frozen at its pre-ADR 0088
+text, still counts only the four economic observation tables, so a published
+read's cell in `view: cells` carries `published_without_observations`; the
+status view omits that reason. Counting the table there changes that frozen
+text, so it is left to its own change.
 
 ## Consequences
 
@@ -108,8 +120,6 @@ provider's age is a separate field. The read surface is a follow-up change.
   under the new parser as the processor's sweep reaches it.
 - No balance, purchase, settlement, identity, release-comparison or freshness
   path reads the table in this change; nothing adopted or counted changes.
-  Release adoption's observation-row comparison does not list the table, and
-  collection quality does not yet count its rows as a parse's output; the
-  read-surface change adds the latter.
+  Release adoption's observation-row comparison does not list the table.
 - MoneyForward balances keep `observedAt` as capture time (ADR 0103); a reader
   that needs the provider's freshness reads this table beside them.

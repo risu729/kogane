@@ -7,7 +7,9 @@
 //   jobs          SCHEDULE_QUALITY_SQL (every configured job);
 //   receipts      the newest STATUS_OCCURRENCE_WINDOW + 1 receipts per job;
 //   recoveries    the newest STATUS_RUN_WINDOW visible fetch runs per source;
-//   publication   the source's cells (CELL_QUALITY_SQL, paged, mapped by `cell`).
+//   publication   the source's cells (CELL_QUALITY_SQL, paged, mapped by `cell`);
+//   links         an aggregator's own link states, from its newest read
+//                 accounts index (PROVIDER_LINK_ERRORS_SQL, ADR 0132).
 //
 // Read-only; nothing is written, no amount or label is read, and a value the
 // read cannot know is null or `"100+"`, never a zero (INV05).
@@ -16,11 +18,13 @@ import {
   ACCOUNT_COVERAGE_CELL_BOUND,
   CELL_QUALITY_SQL,
   COLLECTION_QUALITY_ROW_BOUND,
+  PROVIDER_LINK_ERRORS_SQL,
   SCHEDULE_QUALITY_SQL,
   STATUS_OCCURRENCE_WINDOW,
   STATUS_OCCURRENCES_SQL,
   STATUS_RUNS_SQL,
   type CellQualityRow,
+  type ProviderLinkErrorRow,
   type ScheduleQualityRow,
   type StatusOccurrenceRow,
   type StatusRunRow,
@@ -34,10 +38,12 @@ import {
   COLLECTION_STATUS_VIEW,
   FAILURES_BEYOND_WINDOW,
   NOT_PUBLISHING_OMITTED_REASONS,
+  PROVIDER_LINK_BOUND,
   STATUS_DEGRADED_AFTER_DAYS,
   type CellReason,
   type CollectionStatus,
   type CollectionStatusNotPublishing,
+  type CollectionStatusProviderLinkError,
   type CollectionStatusRow,
   type CollectionStatusRun,
   type CollectionStatusState,
@@ -176,6 +182,44 @@ function notPublishing(
     });
 }
 
+/** An aggregator's newest read accounts index: when it was captured, and its links that are not `ok`. */
+interface ProviderLinks {
+  capturedAt: string | null;
+  errors: CollectionStatusProviderLinkError[];
+}
+
+/** CORE sources whose accounts index says which of their links update (ADR 0132). */
+const LINK_STATUS_SOURCES: readonly string[] = ["moneyforward-me"];
+
+/**
+ * The links one aggregator shows as not updating, from its newest read
+ * accounts index. Closed codes and instants only; a value outside them is a
+ * contract failure, never a guess.
+ */
+async function providerLinks(
+  executor: SqlExecutor,
+  sourceId: string,
+  asOfDate: string,
+): Promise<ProviderLinks> {
+  const rows = await executor.all<ProviderLinkErrorRow>(PROVIDER_LINK_ERRORS_SQL, [sourceId]);
+  if (rows.length > PROVIDER_LINK_BOUND) throw new CollectionQualityLimitError();
+  const errors = rows.filter((row) => row.ordinal !== null);
+  return {
+    capturedAt: rows[0]?.captured_at ?? null,
+    errors: errors.map((row) => ({
+      unit: row.unit_key,
+      state: row.link_state as CollectionStatusProviderLinkError["state"],
+      reason: row.reason as CollectionStatusProviderLinkError["reason"],
+      failedAt: row.provider_failed_at,
+      lastFetchedAt: row.provider_last_fetched_at,
+      lastFetchedAgeDays:
+        row.provider_last_fetched_at === null
+          ? null
+          : collectionFreshness(row.provider_last_fetched_at, asOfDate, null).ageDays,
+    })),
+  };
+}
+
 /** Every cell of one CORE source, page by page; more than the account view's bound is refused. */
 async function sourceCells(
   executor: SqlExecutor,
@@ -197,6 +241,7 @@ function statusRow(
   successes: readonly Success[],
   cells: readonly CollectionQualityCellStates[] | null,
   asOfDate: string,
+  links: ProviderLinks | null = null,
 ): CollectionStatusRow {
   const sources = jobCoreSources(job);
   // Every receipt read, the edge one included: a success there still makes
@@ -276,6 +321,11 @@ function statusRow(
     failureCode,
     state,
     notPublishing: datasets,
+    // Listed beside the state, never folded into it (owner decision
+    // 2026-11-29, ADR 0132): the job keeps `ok` or `failing` from its own runs.
+    ...(links === null
+      ? {}
+      : { providerLinksCapturedAt: links.capturedAt, providerLinkErrors: links.errors }),
   };
 }
 
@@ -305,6 +355,9 @@ export async function queryCollectionQualityStatus(
   ].sort();
   const cells = new Map<string, CollectionQualityCellStates[]>();
   for (const source of cellSources) cells.set(source, await sourceCells(executor, source));
+  const links = new Map<string, ProviderLinks>();
+  for (const source of cellSources.filter((source) => LINK_STATUS_SOURCES.includes(source)))
+    links.set(source, await providerLinks(executor, source, asOfDate));
   return {
     apiVersion: COLLECTION_STATUS_API_VERSION,
     view: COLLECTION_STATUS_VIEW,
@@ -323,6 +376,7 @@ export async function queryCollectionQualityStatus(
         successes,
         own.length === 0 ? null : own.flatMap((source) => cells.get(source) ?? []),
         asOfDate,
+        job.enabled === 1 ? (own.map((source) => links.get(source)).find(Boolean) ?? null) : null,
       );
     }),
   };
