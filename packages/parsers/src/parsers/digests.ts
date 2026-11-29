@@ -36,6 +36,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "975495c7701f055d355bfa0ea2d625149d9ff328174296d71c76541cb6210024",
     "packages/domain/src/smbc-account-context.ts":
       "01c28f112fe3a0f9f3668deb114047b0cc9d17fdbb891dae6c106877aaa7450f",
+    "packages/domain/src/smbc-foreign-account-context.ts":
+      "8d019a732f665d770c376118e5c4a429e976f5a144bb475d3e8a7d6c0c429364",
     "packages/domain/src/time.ts":
       "1bde32f526bd4bf2e4036cdcee83ce87b64cffb79aa4cd343f965817e91d2795",
     "packages/domain/src/values.ts":
@@ -149,7 +151,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/smbc-direct.ts":
       "93a3e72b94400fe1e2fd2afb56b42a9f88bcc1c449b0ab47197377962bb7b511",
     "poc/observation-pipeline/src/parsers/smbc-foreign-ordinary.ts":
-      "f27648c71d5b6b70045f5742c87c3778af6d5079ec3a515f644e980850a3892f",
+      "1d40097c914a72d010de215303c2021a4a19fe1ec54ccfbe9546637c15297b04",
     "poc/observation-pipeline/src/parsers/sony-bank.ts":
       "7033d60ab44010dc7918504a8d5831a28a68247f4cc2ae620e0fd1534dcd6a8f",
     "poc/observation-pipeline/src/parsers/sony-csv.ts":
@@ -873,11 +875,12 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "smbc-foreign-ordinary-balance": {
-      version: "0.1.2",
-      codeDigest: "e6633043b3bef1ee13c6bef907791b03cee66a0a9b6305e1ad29d4e023eb5fdb",
+      version: "0.2.0",
+      codeDigest: "f246f7a422a983f3c9449af06b30e3ca216cbeda1c64211f964085385cd10cb3",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
+        "packages/domain/src/smbc-foreign-account-context.ts",
         "poc/observation-pipeline/src/money.ts",
         "poc/observation-pipeline/src/parsers/coverage.ts",
         "poc/observation-pipeline/src/parsers/sbi-strict.ts",
@@ -887,11 +890,12 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "smbc-foreign-ordinary-history": {
-      version: "0.1.2",
-      codeDigest: "e6633043b3bef1ee13c6bef907791b03cee66a0a9b6305e1ad29d4e023eb5fdb",
+      version: "0.1.3",
+      codeDigest: "f246f7a422a983f3c9449af06b30e3ca216cbeda1c64211f964085385cd10cb3",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
+        "packages/domain/src/smbc-foreign-account-context.ts",
         "poc/observation-pipeline/src/money.ts",
         "poc/observation-pipeline/src/parsers/coverage.ts",
         "poc/observation-pipeline/src/parsers/sbi-strict.ts",

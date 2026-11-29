@@ -1,5 +1,6 @@
 import { parse, type DefaultTreeAdapterMap } from "parse5";
 import { parse as parseJavaScript } from "acorn";
+import type { SmbcForeignAccountContext } from "../../../packages/domain/src/smbc-foreign-account-context.ts";
 import type { DateRange, ForeignOrdinaryProgress } from "./types";
 
 const FOREIGN_EMPTY_CODE = "PC-AIFDDT1-00134-E";
@@ -25,6 +26,11 @@ export interface ForeignOrdinaryBalance {
   amount: string;
   yenEquivalent: string;
   referenceRate: string;
+}
+/** The stored balance: the page's reviewed fields and the foreign account the
+ * detail request selected (the top-page link's branch and account selectors). */
+export interface SelectedForeignOrdinaryBalance extends ForeignOrdinaryBalance {
+  account: SmbcForeignAccountContext;
 }
 export interface ForeignOrdinaryHistory {
   currency: "AUD";

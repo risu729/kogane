@@ -1442,6 +1442,12 @@
       "statementCount": 1,
       "insertStatements": [],
       "sha256": "a66b6b0236940d0b91676871a138417334f17396bc80ef70bd5677748aac7bcc"
+    },
+    {
+      "file": "0112_smbc_foreign_ordinary_account_context.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "5bef1ff79a289351951e423c9ac6aca87a14c26ec3235156d786df2afba005c5"
     }
   ],
   "tables": [

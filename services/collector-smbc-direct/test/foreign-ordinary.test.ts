@@ -150,7 +150,20 @@ function profile(wrongAccount = false, hiddenLookalike = false) {
 
 test("foreign reads preserve observed form blanks and bind the server-selected AUD account", async () => {
   const { selected, requests } = profile();
-  expect(await selected.getForeignBalance()).toMatchObject({ currency: "AUD", amount: "1234.56" });
+  expect(await selected.getForeignBalance()).toEqual({
+    currency: "AUD",
+    amount: "1234.56",
+    yenEquivalent: "120000",
+    referenceRate: "97.205",
+    // The selectors the detail POST sent, kept unpadded; never the login's
+    // yen branch and account (`moudaiBrNo` / `moudaiAcNo`).
+    account: {
+      basis: "authenticated-request-v1",
+      accountType: "foreign-ordinary",
+      branchCode: "0123",
+      accountNumber: "001234",
+    },
+  });
   expect(await selected.getForeignHistory(range)).toMatchObject({
     currency: "AUD",
     range,

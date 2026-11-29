@@ -166,6 +166,15 @@ function role(artifact: StoredArtifact): string {
   return artifact.dataset.endsWith("-normalized") ? COLLECTOR_DERIVED_ROLE : PROVIDER_RESPONSE_ROLE;
 }
 
+function selectedForeignAccount(bytes: Uint8Array): boolean {
+  try {
+    const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    return value !== null && typeof value === "object" && Object.hasOwn(value, "account");
+  } catch {
+    return false;
+  }
+}
+
 function foreignArtifact(artifact: StoredArtifact): boolean {
   return (
     artifact.dataset === "foreign-ordinary-aud-balance" ||
@@ -368,15 +377,20 @@ export async function buildSharedRunPlan(input: SharedRunInput): Promise<Persist
         unitKey: artifactUnit(entry),
       }),
     );
-    if (foreignArtifact(entry))
+    if (foreignArtifact(entry)) {
+      // 0.2.0 also keeps the account the detail request selected (ADR 0034
+      // amendment 2026-11-29): request context, not page text, so the step is
+      // generated. A capture stored before it keeps its 0.1.0 description.
+      const selected = selectedForeignAccount(bytes);
       transformations.push({
         transformationId: `sanitized-foreign-${String(index).padStart(4, "0")}`,
-        stepKind: "redacted",
+        stepKind: selected ? "generated" : "redacted",
         transformerId: "smbc-foreign-ordinary-sanitizer",
-        transformerVersion: "0.1.0",
+        transformerVersion: selected ? "0.2.0" : "0.1.0",
         inputArtifactKeys: [],
         outputArtifactKey: artifactKey,
       });
+    }
     if (entry.dataset.endsWith("-normalized")) {
       const parent = artifactKey
         .replace(".normalized.json", ".raw.json.sjis")
