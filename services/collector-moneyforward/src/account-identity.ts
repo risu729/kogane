@@ -23,7 +23,9 @@
 // the account's ordinal comes from its `account-detail-NN.html` filename
 // (1-64); no two details may share an ordinal or an identity; and, when the
 // run holds the accounts index, the `NN`th of its sorted distinct
-// `/accounts/show/<id>` links must be the detail's `account[id_hash]`.
+// `/accounts/show/<id>` links must be the detail's `account[id_hash]`
+// (`packages/domain/src/moneyforward-account-index.ts`, which the
+// `moneyforward-link-status` parser shares, ADR 0132).
 //
 // The identifiers never leave this module: the only output is the identity of
 // each ordinal, or one closed code saying why there is none. It fails closed,
@@ -33,13 +35,13 @@
 // identifiers that central storage may hold, so the digest only fixes the
 // identity's shape and separates it from every other derivation.
 import { parse, type DefaultTreeAdapterMap } from "parse5";
+import { moneyForwardIndexAccountIds } from "../../../packages/domain/src/moneyforward-account-index";
 import type { RawArtifact } from "./types";
 
 /** The domain string hashed with the tuple, and the identity's prefix (ADR 0029). */
 const MONEYFORWARD_IDENTITY_CONTRACT = "moneyforward-account-v2";
 const OPAQUE = /^[A-Za-z0-9_-]{1,4096}$/u;
 const DETAIL = /^account-detail-(\d{2})\.html$/u;
-const SHOW_PATH = /^\/accounts\/show\/([A-Za-z0-9_-]+)(?:[?#].*)?$/u;
 const INPUTS = ["account[id_hash]", "service[id]"] as const;
 
 /** Why a run carries no account identity. Closed codes; safe to log. */
@@ -81,16 +83,7 @@ function attribute(node: Node, name: string): string | undefined {
 
 /** The sorted distinct account ids the index links to, as the importer read them. */
 function indexPaths(body: string): string[] {
-  const paths = new Set<string>();
-  const visit = (node: Node): void => {
-    if ("tagName" in node && node.tagName === "a") {
-      const match = SHOW_PATH.exec(attribute(node, "href") ?? "");
-      if (match) paths.add(match[1]!);
-    }
-    if ("childNodes" in node) for (const child of node.childNodes) visit(child);
-  };
-  visit(document(body));
-  return [...paths].sort();
+  return moneyForwardIndexAccountIds(document(body));
 }
 
 /** `[account[id_hash], service[id]]` of one account-detail page. */

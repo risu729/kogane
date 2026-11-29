@@ -40,6 +40,8 @@ import { myJcbJPointBalance } from "../src/parsers/myjcb-jpoint.ts";
 import { myJcbDebitLedger, myJcbDebitOtherStatement } from "../src/parsers/myjcb-debit.ts";
 import { myJcbSkipPaymentSchedule } from "../src/parsers/myjcb-skip-payment-schedule.ts";
 import { paypayCsv } from "../src/parsers/paypay-csv.ts";
+import { moneyForwardLinkStatus } from "../src/parsers/moneyforward-link-status.ts";
+import { linkStatusMeta, standard as linkStatusPage } from "./moneyforward-link-status-fixture.ts";
 import { PARSERS } from "../src/parsers/registry.ts";
 import { sbiDomesticTradeRecords } from "../src/parsers/sbi-domestic-trade-records.ts";
 import { sbiAccountAssetsHistory } from "../src/parsers/sbi-account-assets-history.ts";
@@ -87,6 +89,7 @@ const NOT_IN_REGISTRY = [
   "mizuho-account-list",
   "moneyforward-canonical-evidence-boundary",
   "moneyforward-detail-balances",
+  "moneyforward-link-status",
   "myjcb-canonical-evidence-boundary",
   "myjcb-credit-past-month-balances",
   "myjcb-credit-statement-total",
@@ -551,6 +554,7 @@ const OUTSIDE_CASES: Case[] = [
     }),
     encode(mizuhoAccountHtml()),
   ),
+  one(moneyForwardLinkStatus, "accounts-index-link-status", linkStatusMeta, encode(linkStatusPage)),
   one(
     moneyForwardEvidenceOnly,
     "accounts-index",

@@ -1,0 +1,115 @@
+# ADR 0132: Read MoneyForward's per-link update state and last fetch from the stored accounts index
+
+- Status: accepted (design approved by the owner 2026-11-29 17:22 UTC)
+- Date: 2026-11-29
+
+## Context
+
+The owner asked to see MoneyForward ME's own update errors and when
+MoneyForward last updated each linked institution (2026-11-29 16:04 UTC;
+issue #452 "show MF-side data freshness"). The collector already stores the
+accounts index `GET /accounts` every run as `accounts.html` (dataset
+`accounts-index`), and until now only the frozen evidence boundary read it,
+as a surface-marker check with no output.
+
+Its `table#account-table` has one `<tr id="{account[id_hash]}">` per linked
+institution. The `登録日（最終取得日）` cell holds the registration date
+`YYYY/MM/DD` and MoneyForward's last successful fetch `(MM/DD HH:MM)`, in
+Asia/Tokyo and without a year. The `更新状態` cell is either
+`td.normal.account-status` with a visible `正常` sentence (and a hidden
+`更新中` span MoneyForward's script swaps in), or a plain cell with
+`div[data-popover-title][data-popover-content]` whose title is the visible
+text, such as `設定エラー` with the sentence
+`アクセス許可が失効したため連携を再設定していただく必要があります。 失敗日時：MM/DD HH:MM`.
+Account-detail pages carry neither a status nor a last-fetch time.
+
+The captures of 2026-11-20 and 2026-11-28 show one link in `設定エラー` since
+11-01 02:31 JST, last fetched 09-22 02:45 JST: every MoneyForward figure for
+it since then is September data labelled with each capture's time.
+
+A row's id is `account[id_hash]`, but the account unit key is
+`moneyforward-account-v2-SHA-256(["moneyforward-account-v2", account[id_hash], service[id]])`
+(ADR 0027, ADR 0029), and `service[id]` is only on the detail page. A parser
+reads one artifact, so it cannot name the unit itself.
+
+## Options considered
+
+1. Collector-side: the collector writes per-unit status metadata into its
+   terminal. It changes the collector contract, cannot cover stored history,
+   and derives data outside a parser.
+2. A metadata projection (migration 0027) that copies the index row onto each
+   detail and monthly artifact. It changes the metadata extractor release and
+   every MoneyForward parser's input for the same result.
+3. A parser on the stored index, a new observation kind and table, and a join
+   to the account within the same fetch run at read time.
+
+## Decision
+
+Choose option 3.
+
+- `moneyforward-link-status@1.0.0` reads `accounts-index` after the frozen
+  boundary's run, metadata and document checks. It emits one
+  `aggregator_link_status` row per table row: `ordinal`, `linkState`
+  (`ok`, `error`, `unrecognized`), `reason` (only for `error`:
+  `setting_error_access_expired`, `setting_error_other`, `error_other`),
+  `providerLastFetchedAt`, `providerFailedAt` (the error's 失敗日時),
+  `observedAt` (the capture) and `rawLocator`. Closed codes and instants
+  only: names, numbers, amounts and the provider's sentence stay in R2.
+- Page structure is fail-closed (closed parser errors): the table, its seven
+  headers, one detail link per row equal to the row id, no detail link outside
+  the table, the two-line date cell and its registration date, explicit end
+  tags inside the table. A status cell of an unobserved shape does not refuse
+  the page: its row is `unrecognized` with a `row_unreadable` issue, so a new
+  state shows as "not OK" without hiding the other rows. A last-fetch line
+  that does not read as a minute is the same: the row keeps its status, its
+  `providerLastFetchedAt` is null, and it carries the issue.
+- Year: a printed minute takes the latest year whose instant is not after its
+  bound and whose date is not before the registration date; a date that does
+  not exist in a year (02/29) skips that year, never rolls over. The failure
+  time's bound is the capture plus 10 minutes. The last fetch's bound is the
+  failure time when the row has one, since a link fetches before it fails,
+  else the capture plus 10 minutes; no fitting year leaves it null. Limit: a
+  minute more than a year before its bound reads one year late, as the page
+  prints nothing that tells them apart.
+- `ordinal` is the collector's: the 1-based position of the row's id among the
+  page's sorted distinct `/accounts/show/` ids. One function,
+  `packages/domain/src/moneyforward-account-index.ts`, serves both. The
+  collector already requires the `NN`th id to be `account-detail-NN.html`'s
+  `account[id_hash]` on the same stored bytes, or the run keeps positional
+  units (`identity_index_mismatch`). So a reader names a row's account only
+  through its own fetch run: row `ordinal` → that run's
+  `account-detail-NN.html` → its unit key. Never across runs, so adding or
+  removing a link cannot move a status onto another account, and at read time,
+  because stored unit keys can be rewritten (0063). A run without v2 units, or
+  a row whose detail page is missing, is unattributed and never falls back to
+  an older run's status.
+- The kind is declared in `packages/parsers/src/aggregator-link-status.ts`,
+  outside the `Observation` union, as `scheduled_payment` is (ADR 0005
+  amendment e), so no deployed parser's digest changes. Migration 0113 adds
+  the append-only `aggregator_link_status_observations` (no update, delete or
+  replacing insert; CHECKs on every code, the instants' stored form and the
+  error/reason/failure-time pairing). The processor writes it in the same
+  pending parse run and refuses the kind from any other parser or with any
+  other shape (`linkStatusRows`, `parse_contract_invalid`).
+- No request is added: MoneyForward's 更新 buttons are never used, and fixing
+  a link stays the owner's action in MoneyForward.
+
+Owner decision (2026-11-29 16:20 UTC): a MoneyForward link error is listed on
+the `moneyforward-me` line of the collection status view, without changing
+the job's state. The job keeps `ok` or `failing` from its own runs, so a
+collector failure is never hidden behind a link error, and a link the owner
+does not re-link (one also collected directly) does not stay on the owner's
+list. `collection-freshness-v1` keeps counting from capture time; the
+provider's age is a separate field. The read surface is a follow-up change.
+
+## Consequences
+
+- Stored history is replayable: every successful run's `accounts.html` parses
+  under the new parser as the processor's sweep reaches it.
+- No balance, purchase, settlement, identity, release-comparison or freshness
+  path reads the table in this change; nothing adopted or counted changes.
+  Release adoption's observation-row comparison does not list the table, and
+  collection quality does not yet count its rows as a parse's output; the
+  read-surface change adds the latter.
+- MoneyForward balances keep `observedAt` as capture time (ADR 0103); a reader
+  that needs the provider's freshness reads this table beside them.
