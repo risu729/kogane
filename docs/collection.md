@@ -370,18 +370,22 @@ the code applies them:
   capture has no published parse, with their stored reasons (`unit_failed`,
   `run_not_successful`, `not_parse_eligible`, `parse_pending`, ...). A
   published parse with no observation (#450) is published and not listed.
-- `providerLinkErrors`, only on an enabled job that collects
-  `moneyforward-me`, lists the links MoneyForward itself shows as not
-  updating in the newest accounts index with a published
-  `moneyforward-link-status` parse
-  ([ADR 0132](adr/0132-moneyforward-link-status.md)): `state` (`error` or
-  `unrecognized`), the closed `reason`, `failedAt`, `lastFetchedAt` (when
-  MoneyForward last fetched from the institution) with its Asia/Tokyo-day age,
-  and `capturedAt`. `unit` is the fetch unit the same run's
+- `providerLinksCapturedAt` and `providerLinkErrors`, only on an enabled job
+  that collects `moneyforward-me`, read the newest accounts index with a
+  published `moneyforward-link-status` parse
+  ([ADR 0132](adr/0132-moneyforward-link-status.md)): its capture time (null
+  when no index has a published read), and the links MoneyForward itself
+  shows as not updating there, by the collector's account ordinal: `state`
+  (`error` or `unrecognized`), the closed `reason`, `failedAt`, and
+  `lastFetchedAt` (when MoneyForward last fetched from the institution) with
+  its Asia/Tokyo-day age. `unit` is the fetch unit the same run's
   `account-detail-NN.html` names, when it is a v2 identity, else null; no
   other run is consulted. An empty list means every link reads `ok`, or no
   index has been read. The list never changes `state` (owner decision
-  2026-11-29): the job keeps `ok` or `failing` from its own runs.
+  2026-11-29): the job keeps `ok` or `failing` from its own runs. While the
+  newest index's parse is pending, the previous read index is shown, with its
+  own capture time. Each listed link adds about 270 bytes, so many failing
+  links can take the answer past the 8 KB a line set usually stays within.
 
 Limits: a recovery is seen only within the source's newest 100 runs; a
 keepalive is reported on its own line; a disabled job's datasets are not read.

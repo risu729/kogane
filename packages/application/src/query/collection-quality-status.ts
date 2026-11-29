@@ -182,6 +182,12 @@ function notPublishing(
     });
 }
 
+/** An aggregator's newest read accounts index: when it was captured, and its links that are not `ok`. */
+interface ProviderLinks {
+  capturedAt: string | null;
+  errors: CollectionStatusProviderLinkError[];
+}
+
 /** CORE sources whose accounts index says which of their links update (ADR 0132). */
 const LINK_STATUS_SOURCES: readonly string[] = ["moneyforward-me"];
 
@@ -190,25 +196,28 @@ const LINK_STATUS_SOURCES: readonly string[] = ["moneyforward-me"];
  * accounts index. Closed codes and instants only; a value outside them is a
  * contract failure, never a guess.
  */
-async function providerLinkErrors(
+async function providerLinks(
   executor: SqlExecutor,
   sourceId: string,
   asOfDate: string,
-): Promise<CollectionStatusProviderLinkError[]> {
+): Promise<ProviderLinks> {
   const rows = await executor.all<ProviderLinkErrorRow>(PROVIDER_LINK_ERRORS_SQL, [sourceId]);
   if (rows.length > PROVIDER_LINK_BOUND) throw new CollectionQualityLimitError();
-  return rows.map((row) => ({
-    unit: row.unit_key,
-    state: row.link_state as CollectionStatusProviderLinkError["state"],
-    reason: row.reason as CollectionStatusProviderLinkError["reason"],
-    failedAt: row.provider_failed_at,
-    lastFetchedAt: row.provider_last_fetched_at,
-    lastFetchedAgeDays:
-      row.provider_last_fetched_at === null
-        ? null
-        : collectionFreshness(row.provider_last_fetched_at, asOfDate, null).ageDays,
-    capturedAt: row.captured_at,
-  }));
+  const errors = rows.filter((row) => row.ordinal !== null);
+  return {
+    capturedAt: rows[0]?.captured_at ?? null,
+    errors: errors.map((row) => ({
+      unit: row.unit_key,
+      state: row.link_state as CollectionStatusProviderLinkError["state"],
+      reason: row.reason as CollectionStatusProviderLinkError["reason"],
+      failedAt: row.provider_failed_at,
+      lastFetchedAt: row.provider_last_fetched_at,
+      lastFetchedAgeDays:
+        row.provider_last_fetched_at === null
+          ? null
+          : collectionFreshness(row.provider_last_fetched_at, asOfDate, null).ageDays,
+    })),
+  };
 }
 
 /** Every cell of one CORE source, page by page; more than the account view's bound is refused. */
@@ -232,7 +241,7 @@ function statusRow(
   successes: readonly Success[],
   cells: readonly CollectionQualityCellStates[] | null,
   asOfDate: string,
-  links: readonly CollectionStatusProviderLinkError[] | null = null,
+  links: ProviderLinks | null = null,
 ): CollectionStatusRow {
   const sources = jobCoreSources(job);
   // Every receipt read, the edge one included: a success there still makes
@@ -314,7 +323,9 @@ function statusRow(
     notPublishing: datasets,
     // Listed beside the state, never folded into it (owner decision
     // 2026-11-29, ADR 0132): the job keeps `ok` or `failing` from its own runs.
-    ...(links === null ? {} : { providerLinkErrors: [...links] }),
+    ...(links === null
+      ? {}
+      : { providerLinksCapturedAt: links.capturedAt, providerLinkErrors: links.errors }),
   };
 }
 
@@ -344,9 +355,9 @@ export async function queryCollectionQualityStatus(
   ].sort();
   const cells = new Map<string, CollectionQualityCellStates[]>();
   for (const source of cellSources) cells.set(source, await sourceCells(executor, source));
-  const links = new Map<string, CollectionStatusProviderLinkError[]>();
+  const links = new Map<string, ProviderLinks>();
   for (const source of cellSources.filter((source) => LINK_STATUS_SOURCES.includes(source)))
-    links.set(source, await providerLinkErrors(executor, source, asOfDate));
+    links.set(source, await providerLinks(executor, source, asOfDate));
   return {
     apiVersion: COLLECTION_STATUS_API_VERSION,
     view: COLLECTION_STATUS_VIEW,
@@ -365,9 +376,7 @@ export async function queryCollectionQualityStatus(
         successes,
         own.length === 0 ? null : own.flatMap((source) => cells.get(source) ?? []),
         asOfDate,
-        job.enabled === 1 && own.some((source) => links.has(source))
-          ? own.flatMap((source) => links.get(source) ?? [])
-          : null,
+        job.enabled === 1 ? (own.map((source) => links.get(source)).find(Boolean) ?? null) : null,
       );
     }),
   };

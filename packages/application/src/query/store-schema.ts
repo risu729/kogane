@@ -21,7 +21,10 @@ export const STORE_FEATURES = {
   economicEvents: { tables: ["economic_event_revisions"], views: [] },
   /** The report artifact catalogue (CORE 0034). */
   reportArtifacts: { tables: ["report_artifacts"], views: [] },
-  /** `/api/collection-quality`: the scheduling and collection run tables (CORE 0065). */
+  /**
+   * `/api/collection-quality`: the scheduling and collection run tables (CORE
+   * 0065) and an aggregator's link states (CORE 0113, ADR 0132).
+   */
   collectionQuality: {
     tables: [
       "collection_schedules",
@@ -29,6 +32,7 @@ export const STORE_FEATURES = {
       "collection_execution_leases",
       "collection_runs",
       "collection_run_stages",
+      "aggregator_link_status_observations",
     ],
     views: [],
   },

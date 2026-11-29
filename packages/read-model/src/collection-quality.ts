@@ -773,9 +773,10 @@ export const STATUS_RUNS_SQL = `SELECT f.source_id, f.id,
 /** The parser whose rows are an aggregator's own view of its links (ADR 0132). */
 export const LINK_STATUS_PARSER = "moneyforward-link-status";
 
+/** One link that is not `ok`; a read index whose links are all `ok` is one row of nulls but `captured_at`. */
 export interface ProviderLinkErrorRow {
-  ordinal: number;
-  link_state: string;
+  ordinal: number | null;
+  link_state: string | null;
   reason: string | null;
   provider_last_fetched_at: string | null;
   provider_failed_at: string | null;
@@ -792,15 +793,24 @@ export interface ProviderLinkErrorRow {
  * `account-detail-NN.html`, NN its ordinal, and only when that unit is a
  * `moneyforward-account-v2-` identity: a run that kept positional units, a
  * missing detail page or two candidates leave it null, and no older run's
- * page is ever used. A source with no such parse has no rows.
+ * page is ever used. A source with no such parse has no rows; one whose
+ * newest read index has every link `ok` has one row with only `captured_at`.
  */
 export const PROVIDER_LINK_ERRORS_SQL = `WITH newest AS (
-  SELECT a.fetch_run_id, a.fetched_at, pub.parse_run_id
-    FROM ${visibleEvidence.fetchArtifacts} a
+  -- The source's accounts indexes only, through
+  -- idx_fetch_artifacts_source_dataset_time (the index is a provider
+  -- response, ARTIFACT_DATASETS), of visible runs, as the
+  -- observation_fetch_artifacts view admits them.
+  SELECT a.fetch_run_id, pub.parse_run_id,
+         strftime('%Y-%m-%dT%H:%M:%fZ', coalesce(a.fetched_at_ms, a.recorded_at_ms) / 1000.0,
+                  'unixepoch') AS fetched_at
+    FROM fetch_artifacts a
+    JOIN ${visibleEvidence.fetchRuns} r ON r.id = a.fetch_run_id
     JOIN published_parse_runs pub
       ON pub.fetch_artifact_id = a.id AND pub.parser_name = '${LINK_STATUS_PARSER}'
-   WHERE a.source_id = ?1 AND a.dataset = 'accounts-index'
-   ORDER BY a.fetched_at DESC, a.id DESC
+   WHERE a.source_id = ?1 AND a.artifact_role = 'provider_response'
+     AND a.dataset = 'accounts-index'
+   ORDER BY coalesce(a.fetched_at_ms, a.recorded_at_ms) DESC, a.id DESC
    LIMIT 1
 )
 SELECT l.ordinal, l.link_state, l.reason, l.provider_last_fetched_at, l.provider_failed_at,
@@ -811,6 +821,6 @@ SELECT l.ordinal, l.link_state, l.reason, l.provider_last_fetched_at, l.provider
            AND d.artifact_key = printf('account-detail-%02d.html', l.ordinal)
            AND d.fetch_unit_key LIKE 'moneyforward-account-v2-%') AS unit_key
   FROM newest
-  JOIN aggregator_link_status_observations l ON l.parse_run_id = newest.parse_run_id
- WHERE l.link_state <> 'ok'
+  LEFT JOIN aggregator_link_status_observations l
+    ON l.parse_run_id = newest.parse_run_id AND l.link_state <> 'ok'
  ORDER BY l.ordinal`;

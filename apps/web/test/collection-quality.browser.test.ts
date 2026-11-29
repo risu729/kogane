@@ -330,6 +330,9 @@ describe.if(runnable)("collection quality browser", () => {
       expect(
         await links.getByText("最終取得 2098-12-01T00:00:00.000Z", { exact: false }).count(),
       ).toBe(1);
+      expect(
+        await links.getByText("2099-01-02T00:00:00.000Z 取得の一覧より", { exact: true }).count(),
+      ).toBe(1);
       // A disabled job says its datasets were not read, never that none is stuck.
       const disabled = region.locator('tr[data-state="disabled"]').filter({
         has: page.getByRole("rowheader", { name: "prestia-bank", exact: true }),

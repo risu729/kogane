@@ -480,12 +480,12 @@ export const PROVIDER_LINK_BOUND = 64;
 
 /**
  * One link the aggregator itself shows as not updating (ADR 0132), from the
- * newest published read of its accounts index: `error` with its closed
- * reason and failure time, or `unrecognized` (a state no capture has shown).
- * `unit` is the fetch unit the same run's detail page names, null when the
- * run gives no v2 identity for it. `lastFetchedAt` is when the aggregator last
- * fetched from the institution; its age is in Asia/Tokyo days to `asOf`.
- * Listing a link never changes the job's `state`.
+ * newest published read of its accounts index (`providerLinksCapturedAt`):
+ * `error` with its closed reason and failure time, or `unrecognized` (a state
+ * no capture has shown). `unit` is the fetch unit the same run's detail page
+ * names, null when the run gives no v2 identity for it. `lastFetchedAt` is
+ * when the aggregator last fetched from the institution; its age is in
+ * Asia/Tokyo days to `asOf`. Listing a link never changes the job's `state`.
  */
 const providerLinkError = z
   .strictObject({
@@ -495,7 +495,6 @@ const providerLinkError = z
     failedAt: z.nullable(instant),
     lastFetchedAt: z.nullable(instant),
     lastFetchedAgeDays: z.nullable(count),
-    capturedAt: instant,
   })
   .check(
     z.refine(
@@ -524,10 +523,13 @@ const statusRow = z
       ),
     ),
     /**
-     * Only on an enabled job that collects an aggregator whose accounts index
-     * is read (`moneyforward-me`): its links that are not `ok`, in the page's
-     * order. Empty when every link is `ok` or no index has been read.
+     * Both only on an enabled job that collects an aggregator whose accounts
+     * index is read (`moneyforward-me`): the capture of the newest index with
+     * a published read (null when none has one), and its links that are not
+     * `ok`, by the collector's account ordinal. The list is empty when every
+     * link is `ok` or no index has been read.
      */
+    providerLinksCapturedAt: z.optional(z.nullable(instant)),
     providerLinkErrors: z.optional(
       z.array(providerLinkError).check(z.maxLength(PROVIDER_LINK_BOUND)),
     ),
@@ -536,6 +538,14 @@ const statusRow = z
     z.refine((value) => {
       const failing = value.failuresSinceSuccess !== 0;
       if (failing !== (value.failureCode !== null)) return false;
+      if (
+        (value.providerLinksCapturedAt === undefined) !==
+        (value.providerLinkErrors === undefined)
+      )
+        return false;
+      if (value.providerLinksCapturedAt === null && value.providerLinkErrors!.length > 0)
+        return false;
+      if (value.providerLinkErrors !== undefined && value.state === "disabled") return false;
       if ((value.state === "disabled") === value.enabled) return false;
       if (value.state === "failing" && !failing) return false;
       if ((value.state === "ok" || value.state === "degraded") && failing) return false;

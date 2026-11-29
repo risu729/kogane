@@ -556,19 +556,17 @@ function StatusRun({ value }: { value: CollectionStatusRun | null }): ReactNode 
     </>
   );
 }
-/** The status view (ADR 0045, amendment 2026-11-19): one line per configured job. */
 /**
  * The aggregator's own links that are not updating (ADR 0132), beside the
- * job's state: they never change it.
+ * job's state: they never change it. The capture they were read from is
+ * shown, so an older index read while a newer one waits is not taken as now.
  */
-function ProviderLinkErrors({
-  values,
-}: {
-  values: CollectionStatus["sources"][number]["providerLinkErrors"];
-}): ReactNode {
+function ProviderLinkErrors({ line }: { line: CollectionStatus["sources"][number] }): ReactNode {
+  const values = line.providerLinkErrors;
   if (values === undefined || values.length === 0) return null;
   return (
     <ul aria-label="取得元側の連携エラー">
+      <li>{line.providerLinksCapturedAt} 取得の一覧より</li>
       {values.map((entry, index) => (
         <li key={`${entry.unit ?? "unattributed"}-${index}`}>
           取得元側の連携 <code>{entry.reason ?? entry.state}</code>
@@ -583,6 +581,7 @@ function ProviderLinkErrors({
   );
 }
 
+/** The status view (ADR 0045, amendment 2026-11-19): one line per configured job. */
 function StatusTable(): ReactNode {
   const query = useQuery({
     queryKey: ["collection-quality", "status"],
@@ -622,7 +621,7 @@ function StatusTable(): ReactNode {
                     </th>
                     <td>
                       {STATUS_STATE_LABELS[line.state]} <code>{line.state}</code>
-                      <ProviderLinkErrors values={line.providerLinkErrors} />
+                      <ProviderLinkErrors line={line} />
                     </td>
                     <td>
                       <StatusRun value={line.lastRun} />
