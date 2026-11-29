@@ -483,8 +483,8 @@ const CANONICAL_INTEGER = /^(?:0|-?[1-9]\d{0,17})$/u;
  * does not check what reaches `fields.scheduled_payment`. This is the
  * boundary instead: a row of that kind from any other parser, or with any
  * key, type or shape other than the declared one, fails the parse with
- * `parse_contract_invalid` before anything is written. The table's CHECKKs
- * (migration 0061) stay the last line.
+ * `parse_contract_invalid` before anything is written. The table's CHECK
+ * constraints (migration 0061) stay the last line.
  */
 export function scheduledPaymentRows(parserName: string, observations: readonly unknown[]): void {
   const keys = ["kind", ...fields.scheduled_payment].sort().join(",");
