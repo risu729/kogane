@@ -144,25 +144,34 @@ FROM current_account_connection_reviews WHERE connection_key=?1 ORDER BY produce
    * account the review no longer pins is still read.
    */
   containedBy: `SELECT to_ref AS toRef FROM entity_relations
-WHERE kind='connection_contains' AND from_ref=?1 LIMIT ${String(CONTAINMENT_BOUND + 1)}`,
+WHERE kind='connection_contains' AND from_ref=?1 AND status<>'proposed' LIMIT ${String(CONTAINMENT_BOUND + 1)}`,
   /**
-   * ?1 direct reference: every stored `connection_contains` row on it, under
-   * any connection, with its decision's actor (`entity_relations_to`, each
-   * decision by primary key).
+   * ?1 direct reference: every stored `connection_contains` decision on it
+   * (proposals left out, so no number of them reaches the bound), under any
+   * connection, with its actor (`entity_relations_to`, each decision by
+   * primary key).
    */
   containing: `SELECT r.id,r.from_ref AS fromRef,r.to_ref AS toRef,r.status,r.created_at AS createdAt,
  d.actor_id AS actorId
 FROM entity_relations r JOIN decision_revisions d ON d.id=r.decision_revision_id
-WHERE r.kind='connection_contains' AND r.to_ref=?1 LIMIT ${String(CONTAINMENT_BOUND + 1)}`,
+WHERE r.kind='connection_contains' AND r.to_ref=?1 AND r.status<>'proposed' LIMIT ${String(CONTAINMENT_BOUND + 1)}`,
   /**
-   * The rule's acceptance, re-checked in its batch, bound in order: the
-   * direct reference (`source_account:<id>`), connection key, producer, the
-   * direct source account id. No decision names the direct account under
-   * any connection, and the connection's current review is confirmed with
-   * eligible evidence and pins it. Both by key: `entity_relations_to` and
-   * the review chain of (key, producer).
+   * ?1 connection reference, ?2 direct reference: the triple's stored rows,
+   * proposals included (the relation's revision, `CURRENT_REVISIONS_SQL`).
    */
-  acceptGuard: `NOT EXISTS(SELECT 1 FROM entity_relations r WHERE r.kind='connection_contains' AND r.to_ref=? AND r.status<>'proposed')
+  tripleRows: `SELECT count(*) AS n FROM entity_relations
+WHERE kind='connection_contains' AND from_ref=?1 AND to_ref=?2`,
+  /**
+   * The rule's acceptance, re-checked in its batch, bound in order: from,
+   * to, the triple's rows when read, to, connection key, producer, the
+   * direct source account id. No row was added to the triple and no
+   * decision names the direct account under any connection, and the
+   * connection's current review is confirmed with eligible evidence and
+   * pins it. All by key: `entity_relations_to` and the review chain of
+   * (key, producer).
+   */
+  acceptGuard: `(SELECT count(*) FROM entity_relations r WHERE r.kind='connection_contains' AND r.from_ref=? AND r.to_ref=?)=?
+ AND NOT EXISTS(SELECT 1 FROM entity_relations r WHERE r.kind='connection_contains' AND r.to_ref=? AND r.status<>'proposed')
  AND EXISTS(SELECT 1 FROM current_account_connection_reviews c CROSS JOIN json_each(c.direct_reference_ids_json) j
   WHERE c.connection_key=? AND c.producer_id=? AND c.status='confirmed' AND c.evidence_eligible=1 AND j.value=?)`,
   /**
@@ -588,7 +597,7 @@ export async function accountConnectionReviewLane(
  * Rule `account-connection-auto-v1` on the reviews as they now stand, read
  * by key: the current review of each chain of each connection the run
  * listed, the direct references stored under each review's reference, and
- * every stored row on each direct reference. Rows read follow the run's
+ * every stored decision on each direct reference. Rows read follow the run's
  * connections and the decisions about their accounts, never the relation
  * history. Then one guarded batch per decision.
  */
@@ -648,7 +657,14 @@ async function decideCandidates(
     ...plan.withdraw.map((decision) => ({ decision, accept: false })),
   ].slice(0, DECISIONS_PER_EVALUATION);
   for (const { decision, accept } of decisions) {
-    const written = await writeDecision(db, decision, accept, now.toISOString());
+    const rows =
+      (
+        await db
+          .prepare(ACCOUNT_CONNECTION_REVIEW_SQL.tripleRows)
+          .bind(decision.fromRef, decision.toRef)
+          .first<{ n: number }>()
+      )?.n ?? 0;
+    const written = await writeDecision(db, decision, rows, accept, now.toISOString());
     if (!written) result.refused += 1;
     else if (accept) result.accepted += 1;
     else result.withdrawn += 1;
@@ -658,6 +674,7 @@ async function decideCandidates(
 async function writeDecision(
   db: D1Database,
   decision: ConnectionDecision,
+  rows: number,
   accept: boolean,
   now: string,
 ): Promise<boolean> {
@@ -667,25 +684,25 @@ async function writeDecision(
     accept,
     fromRef: decision.fromRef,
     toRef: decision.toRef,
-    rows: decision.rows,
+    rows,
   });
   const decisionId = `dr_connection_auto_${digest}`;
   const relationId = `rel_connection_auto_${digest}`;
-  const revision = decision.rows + 1;
+  const revision = rows + 1;
   const reason = accept
     ? `${ACCOUNT_CONNECTION_AUTO_POLICY}: the current confirmed review (revision ${String(decision.reviewRevision)}) of ${decision.fromRef} pins ${decision.toRef} by account number, and nobody has decided about that account`
     : `${ACCOUNT_CONNECTION_AUTO_POLICY}: the current review (revision ${String(decision.reviewRevision)}) of ${decision.fromRef} no longer pins ${decision.toRef}; this rule's acceptance is withdrawn`;
   const guard = accept
     ? {
         sql: ACCOUNT_CONNECTION_REVIEW_SQL.acceptGuard,
-        binds: [decision.toRef, key, producer, direct],
+        binds: [decision.fromRef, decision.toRef, rows, decision.toRef, key, producer, direct],
       }
     : {
         sql: ACCOUNT_CONNECTION_REVIEW_SQL.withdrawGuard,
         binds: [
           decision.fromRef,
           decision.toRef,
-          decision.rows,
+          rows,
           decision.toRef,
           decision.newestOnDirect,
           key,

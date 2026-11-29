@@ -276,7 +276,7 @@ describe("account connection review lane", () => {
       ),
       env.DB.prepare(
         `INSERT INTO entity_relations(id,kind,from_ref,to_ref,status,decision_revision_id,evidence_refs_json,created_at)
- VALUES('rel-proposal','connection_contains','connection:agent/x','source_account:sa-prestia-term','proposed','dr-proposal','[]','2000-01-01T00:00:00.000Z')`,
+ VALUES('rel-proposal','connection_contains','source_account:sa-agent-side','source_account:sa-prestia-term','proposed','dr-proposal','[]','2000-01-01T00:00:00.000Z')`,
       ),
     ]);
     await moneyForwardRun();
@@ -557,7 +557,15 @@ describe("the lane's reads on the whole CORE schema without statistics", () => {
     expect(containing).toContain(
       "SEARCH d USING INDEX sqlite_autoindex_decision_revisions_1 (id=?)",
     );
+    const tripleRows = plan(ACCOUNT_CONNECTION_REVIEW_SQL.tripleRows, [
+      "connection:p/k",
+      "source_account:x",
+    ]);
+    expect(tripleRows).toMatch(/entity_relations_(from|to) \(kind=\? AND (from|to)_ref=\?\)/u);
     const accept = plan(`SELECT 1 WHERE ${ACCOUNT_CONNECTION_REVIEW_SQL.acceptGuard}`, [
+      "connection:p/k",
+      "source_account:x",
+      "0",
       "source_account:x",
       "k",
       "p",
@@ -574,7 +582,7 @@ describe("the lane's reads on the whole CORE schema without statistics", () => {
       "k",
       "x",
     ]);
-    for (const text of [containedBy, containing, accept, withdraw]) {
+    for (const text of [containedBy, containing, tripleRows, accept, withdraw]) {
       expect(text).not.toMatch(
         /SCAN (r|d|entity_relations|decision_revisions|account_connection_reviews_v2)\b/u,
       );

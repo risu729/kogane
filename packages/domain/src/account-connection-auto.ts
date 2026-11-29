@@ -7,8 +7,9 @@
 // has decided anything about that direct source account: no
 // `connection_contains` decision, under any connection reference, names it.
 // A proposal is not a decision and is ignored. A direct account that the
-// eligible confirmed reviews of two identity values pin is held, as in the
-// candidate read (ADR 0077).
+// eligible confirmed reviews of two identity values of the run pin is held
+// (ADR 0077's hold, but only among the connections the run listed: a review
+// of a connection MoneyForward no longer lists is not read).
 //
 // The rule's own acceptance is withdrawn (a `reject` by the same rule) when no
 // current review of that identity value pins the account by number any more:
@@ -44,8 +45,6 @@ export interface ConnectionDecision {
   /** `source_account:<id>`. */
   toRef: string;
   directSourceAccountId: string;
-  /** The triple's stored rows when planned; the decision is the next one. */
-  rows: number;
   /** The newest decision's creation time on the direct account (any connection), or null. */
   newestOnDirect: string | null;
   evidenceRefs: string[];
@@ -64,8 +63,9 @@ const SOURCE_ACCOUNT = "source_account:";
 
 /**
  * The rule's decisions on the current reviews of the connections one run
- * listed, and every stored `connection_contains` row on each direct source
- * account those reviews pin or the rule accepted under them. Of two
+ * listed, and the stored `connection_contains` decisions on each direct
+ * source account those reviews pin or the rule accepted under them
+ * (proposals, if passed, are ignored). Of two
  * producers' reviews of one identity value, the first reference (sorted)
  * is accepted; the other then reads it as recorded.
  */
@@ -112,7 +112,6 @@ export function planConnectionDecisions(
       connectionKey: review.connectionKey,
       toRef,
       directSourceAccountId: direct,
-      rows: rows.filter((row) => row.fromRef === fromRef && row.toRef === toRef).length,
       newestOnDirect: newest?.createdAt ?? null,
       evidenceRefs: evidenceRefsOf(review),
       reviewRevision: review.revision,

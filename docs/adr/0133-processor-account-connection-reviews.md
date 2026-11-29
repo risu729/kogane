@@ -208,9 +208,11 @@ changes what the account reads show as a connection's members, not a total.
    review of each chain of each connection the MoneyForward run listed (at
    most 64 keys of 8 chains), the direct references stored
    `connection_contains` rows name under each review's reference
-   (`entity_relations_from`), and every `connection_contains` row on each of
-   those and of the pinned direct references, with its decision's actor
-   (`entity_relations_to`, at most 100 a reference). Rows read follow the
+   (`entity_relations_from`), and every `connection_contains` decision
+   (proposals left out) on each of those and of the pinned direct
+   references, with its actor (`entity_relations_to`, at most 100 a
+   reference); before each write, the triple's row count, proposals
+   included, which is the relation's revision. Rows read follow the
    run's connections and the decisions about their accounts, never the
    relation history (AGENTS.md); a bound past its limit fails the lane with
    `ConnectionReviewBoundExceeded`. A connection the run did not list is not
@@ -238,8 +240,8 @@ changes what the account reads show as a connection's members, not a total.
    artifacts as evidence, revision the triple's row count plus one) and the
    `entity_relations` row it names, with deterministic ids from the policy,
    the triple and its row count. The batch's guard re-checks, against the
-   store at write time and by key: for an acceptance, that no decision names
-   the direct account and that the connection's current review is still
+   store at write time and by key: for an acceptance, that the triple has
+   the rows the read saw, no decision names the direct account and that the connection's current review is still
    confirmed, eligible and pins it; for a withdrawal, that the triple has the
    rows the read saw, no decision about the account came since, the review's
    evidence is eligible and no confirmed review of the identity value pins

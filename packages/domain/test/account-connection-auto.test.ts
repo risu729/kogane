@@ -45,7 +45,6 @@ describe("account-connection-auto-v1", () => {
         connectionKey: "key-1",
         toRef: "source_account:sa-x",
         directSourceAccountId: "sa-x",
-        rows: 0,
         newestOnDirect: null,
         evidenceRefs: [
           "account-connection-review:collector-a/key-1@1",
@@ -70,16 +69,16 @@ describe("account-connection-auto-v1", () => {
 
   test("a proposal is not a decision", () => {
     const proposal = row({ status: "proposed", actorId: "agent:x" });
-    expect(
-      planConnectionDecisions([review()], [proposal]).accept.map((d) => [d.toRef, d.rows]),
-    ).toEqual([["source_account:sa-x", 1]]);
+    expect(planConnectionDecisions([review()], [proposal]).accept.map((d) => d.toRef)).toEqual([
+      "source_account:sa-x",
+    ]);
     // A proposal after the rule's acceptance does not keep a stale acceptance.
     expect(
       planConnectionDecisions(
         [review({ status: "unresolved", directSourceAccountIds: [] })],
         [row({}), later({ status: "proposed", actorId: "agent:x" })],
-      ).withdraw.map((d) => [d.toRef, d.rows, d.newestOnDirect]),
-    ).toEqual([["source_account:sa-x", 2, "2099-01-01T00:00:00.000Z"]]);
+      ).withdraw.map((d) => [d.toRef, d.newestOnDirect]),
+    ).toEqual([["source_account:sa-x", "2099-01-01T00:00:00.000Z"]]);
   });
 
   test("holds: ineligible evidence, unresolved, and an account two identity values pin", () => {
@@ -94,7 +93,7 @@ describe("account-connection-auto-v1", () => {
     const own = row({});
     const gone = review({ status: "unresolved", directSourceAccountIds: [] });
     expect(planConnectionDecisions([gone], [own]).withdraw).toMatchObject([
-      { fromRef: own.fromRef, toRef: own.toRef, rows: 1, newestOnDirect: own.createdAt },
+      { fromRef: own.fromRef, toRef: own.toRef, newestOnDirect: own.createdAt },
     ]);
     expect(
       planConnectionDecisions([review({ directSourceAccountIds: ["sa-y"] })], [own]).withdraw,

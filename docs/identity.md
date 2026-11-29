@@ -407,10 +407,14 @@ fails, the earlier entries stay only under the shared
 Rule `account-connection-auto-v1` (the `account_connection_review` lane,
 [ADR 0133's amendment](adr/0133-processor-account-connection-reviews.md#amendment-2026-11-29-rule-account-connection-auto-v1-accepts-the-pinned-accounts))
 accepts a candidate once per MoneyForward run when nobody has decided about
-its direct source account under any connection and no hold applies, and
-withdraws its own acceptance when the connection's current review stops
-pinning that account. Anything a person (or anyone) recorded is left to them:
-the rule never accepts that account again.
+its direct source account under any connection (a proposal is not a
+decision) and no other connection of that run pins the account, and
+withdraws its own acceptance when no current confirmed review of the
+connection's identity value pins the account any more. It reads only the
+connections the run listed, so a review of a connection MoneyForward no
+longer lists neither holds nor withdraws an acceptance, though this page
+still shows its hold. Anything a person (or anyone) recorded is left to
+them: the rule never accepts that account again.
 
 Limits today: only SBI Shinsei, SMBC and PRESTIA pairs exist; candidates are listed per
 producer's review (two producers' reviews of one identity value are two
