@@ -44,7 +44,7 @@ export default defineConfig({
         "b03b28c7c41d79c4730e18ccbad8dc57f69bb6742a1e27af3bde3fae366b6921",
       ),
       COMMANDS_ENABLED: bindings.text("true"),
-      OPERATOR_SUBJECTS: bindings.text('["2c440753-9011-502c-a22d-bb013593c11a"]'),
+      OPERATOR_SUBJECTS: bindings.text('["169b1b83-4b7c-593b-85ee-3abbbb4a486d"]'),
       AGENT_GRANTS: bindings.text(""),
       OPS_API_ENABLED: bindings.text("true"),
       SESSION_REFRESH_POLICY: bindings.text('{"sbi-vc-trade":"unattended"}'),
