@@ -71,7 +71,8 @@ export const sonyBankGrossBalance: Parser = {
   name: "sony-bank-gross-balance",
   // Patch release: shared Sony module keeps exact decimals for non-table currencies (issue 1231).
   // 1.0.7: patch release for the shared module's WALLET change; output unchanged.
-  version: "1.0.7",
+  // 1.0.8: patch release for the shared module's history-JSON account entry; output unchanged.
+  version: "1.0.8",
   accepts: (artifact) => artifact.sourceId === "sony-bank" && artifact.dataset === "gross-balance",
   parse(bytes, artifact) {
     requireSuccessfulRun(artifact);
@@ -200,7 +201,9 @@ export const sonyBankHistoryJson: Parser = {
   name: "sony-bank-history-json",
   // Exact decimals for CAD/CHF/EUR/GBP/HKD/NZD/SEK/ZAR history, no invented minor units (issue 1231).
   // 1.0.6: patch release for the shared module's WALLET change; output unchanged.
-  version: "1.0.6",
+  // 1.1.0: a first page's rows record the page currency's `ordinaryDepAcInfo`
+  // entry as `_kogane.bankAccount`; a currency listed twice is refused.
+  version: "1.1.0",
   accepts: (artifact) =>
     artifact.sourceId === "sony-bank" &&
     /^(yen-history|foreign-history-[a-z]{3})-page-\d{4}$/u.test(artifact.dataset ?? ""),
@@ -218,7 +221,7 @@ export const sonyBankHistoryJson: Parser = {
     const body = strictObject(JSON.parse(decodeUtf8(bytes)), "Sony history page");
     exactKeys(body, page === 1 ? FIRST_PAGE_ENVELOPE : HISTORY_ENVELOPE, "Sony history page");
     commonSuccess(body);
-    if (page === 1) validateMasterData(body);
+    const bankAccount = page === 1 ? validateMasterData(body, expectedCurrency) : null;
     const total = strictSafeInteger(body.countCnt, "countCnt", { minimum: 0, maximum: 3000 });
     const returned = strictSafeInteger(body.returnCnt, "returnCnt", {
       minimum: 0,
@@ -276,6 +279,7 @@ export const sonyBankHistoryJson: Parser = {
             direction: direction === "1" ? "credit" : "debit",
             identityOrigin: "date+signed-amount+after-balance+currency+occurrence",
             window,
+            ...(bankAccount === null ? {} : { bankAccount }),
           },
         },
       });
@@ -286,7 +290,12 @@ export const sonyBankHistoryJson: Parser = {
           after,
           currency,
           `${locator}.transactionAftBal`,
-          { transaction: row, page, totalCount: total },
+          {
+            transaction: row,
+            page,
+            totalCount: total,
+            ...(bankAccount === null ? {} : { _kogane: { bankAccount } }),
+          },
           asOf,
         ),
       );
@@ -299,7 +308,8 @@ export const sonyBankHistoryCsv: Parser = {
   name: "sony-bank-history-csv",
   // Exact decimals for CAD/CHF/EUR/GBP/HKD/NZD/SEK/ZAR history, no invented minor units (issue 1231).
   // 1.0.7: patch release for the shared module's WALLET change; output unchanged.
-  version: "1.0.7",
+  // 1.0.8: patch release for the shared module's history-JSON account entry; output unchanged.
+  version: "1.0.8",
   accepts: (artifact) =>
     artifact.sourceId === "sony-bank" &&
     /^(yen-history|foreign-history-[a-z]{3})-csv$/u.test(artifact.dataset ?? ""),
@@ -430,7 +440,8 @@ export const sonyBankWalletHistory: Parser = {
   // 1.0.8: a transaction amount or fee in a currency outside the minor-unit
   // table (EUR, GBP, ...) keeps its exact decimal and no amountMinor, as
   // history does since 1.0.5/1.0.6 (issue 1231); 1.0.7 refused the month.
-  version: "1.0.8",
+  // 1.0.9: patch release for the shared module's history-JSON account entry; output unchanged.
+  version: "1.0.9",
   accepts: (artifact) =>
     artifact.sourceId === "sony-bank" && /^wallet-history-\d{6}$/u.test(artifact.dataset ?? ""),
   parse(bytes, artifact) {
@@ -616,7 +627,25 @@ function commonSuccess(body: Record<string, unknown>): void {
   exactArray(common.exceptionRsn, 0, "exceptionRsn");
 }
 
-function validateMasterData(body: Record<string, unknown>): void {
+/**
+ * The provider's own account entry for one currency, as the first history
+ * page lists it in `ordinaryDepAcInfo`. Values are copied as observed (the
+ * patterns below), never padded or trimmed.
+ */
+interface SonyBankAccountEntry {
+  basis: "provider-account-list-v1";
+  branchCode: string;
+  accountNumber: string;
+  /** Provider `accountTyp` as observed (`01` on JPY, `02` on foreign currencies). */
+  providerAccountType: string;
+  currency: string;
+  locator: string;
+}
+
+function validateMasterData(
+  body: Record<string, unknown>,
+  pageCurrency: string,
+): SonyBankAccountEntry | null {
   const currencies = exactArray(body.currencyMst, 13, "currencyMst");
   const seen = new Set<string>();
   for (const [index, value] of currencies.entries()) {
@@ -628,6 +657,8 @@ function validateMasterData(body: Record<string, unknown>): void {
     if (order.scale !== 0) throw new Error(`${CUSTOMER_DISPLAY_ORDER} is not an integer`);
   }
   const accounts = exactArray(body.ordinaryDepAcInfo, 11, "ordinaryDepAcInfo");
+  const accountCurrencies = new Set<string>();
+  let pageAccount: SonyBankAccountEntry | null = null;
   for (const [index, value] of accounts.entries()) {
     const row = strictObject(value, `ordinaryDepAcInfo[${index}]`);
     exactKeys(
@@ -636,11 +667,27 @@ function validateMasterData(body: Record<string, unknown>): void {
       `ordinaryDepAcInfo[${index}]`,
     );
     enumText(row.accountStat, ["1"], "accountStat");
-    enumText(row.accountTyp, ["01", "02"], "accountTyp");
-    enumText(row.currencyCd, CURRENCIES, "currencyCd");
-    strictString(row.accountNum, "accountNum", { pattern: /^\d+$/u, max: 16 });
-    strictString(row.branchNum, "branchNum", { pattern: /^\d+$/u, max: 8 });
+    const accountType = enumText(row.accountTyp, ["01", "02"], "accountTyp");
+    const currency = enumText(row.currencyCd, CURRENCIES, "currencyCd");
+    // Any repeated currency is list drift, refused even when the page's own
+    // currency is listed once: the list is the provider's whole account set.
+    unique(accountCurrencies, currency, "ordinaryDepAcInfo currencyCd");
+    const accountNumber = strictString(row.accountNum, "accountNum", {
+      pattern: /^\d+$/u,
+      max: 16,
+    });
+    const branchCode = strictString(row.branchNum, "branchNum", { pattern: /^\d+$/u, max: 8 });
+    if (currency === pageCurrency)
+      pageAccount = {
+        basis: "provider-account-list-v1",
+        branchCode,
+        accountNumber,
+        providerAccountType: accountType,
+        currency,
+        locator: `json:$.ordinaryDepAcInfo[${index}]`,
+      };
   }
+  return pageAccount;
 }
 
 function balance(

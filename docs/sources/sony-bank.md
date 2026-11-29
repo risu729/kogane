@@ -814,3 +814,15 @@ a transaction amount or fee in a currency the table does not name keeps its
 exact decimal, and a signed amount is published without `amountMinor`. 1.0.7
 refused the whole month for such a row. See
 [observations](../observations.md#sony-bank-wallet-a-currency-outside-the-minor-unit-table-keeps-its-exact-decimal-wallet-108).
+
+## 2026-11-29: first-page account entry recorded
+
+History JSON 1.1.0 records the page currency's `ordinaryDepAcInfo` entry
+(branch, account number, `accountTyp`, currency) on the first page's rows as
+`extra._kogane.bankAccount`. The production first page of fetch run 2189
+(2026-11-28 21:00 UTC, read for this change; codes and counts only) lists 11
+entries, one per currency: JPY with `accountTyp` `01`, and AUD, CAD, CHF, EUR,
+GBP, HKD, NZD, SEK, USD and ZAR with `02`, all `accountStat` `1`. BRL and CNH,
+which `currencyMst` names, have no entry. See
+[observations](../observations.md#sony-bank-a-first-history-page-records-its-currencys-account-entry-history-json-110).
+No provider was contacted for this change.
