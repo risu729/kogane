@@ -122,7 +122,7 @@ test("the migration chain names every explicit policy and preserves other run-sc
   ).toEqual([
     {
       policy_id: "coverage-v1",
-      required_parser_version: "1.0.1",
+      required_parser_version: "1.0.2",
       replaces_previous_on_complete_empty: 0,
     },
   ]);
