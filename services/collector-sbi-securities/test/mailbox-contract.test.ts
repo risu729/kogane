@@ -186,13 +186,27 @@ test("a refused inventory names the contract part it departed from, never a key 
     [
       { ...mailboxList(), syntheticSecret: "x" },
       mailboxSummary(),
-      { code: unobserved, rule: "envelope-keys", count: 6 },
+      { code: unobserved, rule: "list-envelope-keys", count: 6 },
     ],
-    [listWithoutTotal, mailboxSummary(), { code: unobserved, rule: "envelope-keys", count: 4 }],
+    [
+      listWithoutTotal,
+      mailboxSummary(),
+      { code: unobserved, rule: "list-envelope-keys", count: 4 },
+    ],
     [
       { ...mailboxList(), code: "synthetic-secret" },
       mailboxSummary(),
-      { code: unobserved, rule: "envelope-status" },
+      { code: unobserved, rule: "list-envelope-status" },
+    ],
+    [
+      mailboxList(),
+      { ...mailboxSummary(), code: "synthetic-secret" },
+      { code: unobserved, rule: "summary-envelope-status" },
+    ],
+    [
+      mailboxList(),
+      mailboxEnvelope({}),
+      { code: unobserved, rule: "summary-envelope-keys", count: 3 },
     ],
     [{ ...mailboxList(), outlist: {} }, mailboxSummary(), { code: unobserved, rule: "list-rows" }],
     [
@@ -237,7 +251,7 @@ test("a refused inventory names the contract part it departed from, never a key 
   expect(() => mailboxDetail({})).toThrow(unobserved);
   expect(rule({ ...mailboxList(), code: "synthetic-secret" }, mailboxSummary())).toEqual({
     code: unobserved,
-    rule: "envelope-status",
+    rule: "list-envelope-status",
   });
   expect(() => mailboxJson(new TextEncoder().encode("<html>"))).toThrow(unobserved);
   try {

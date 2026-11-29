@@ -260,7 +260,7 @@ test("a refused index response is logged with its step and contract rule only", 
         event: "sbi-mailbox-refused",
         code: "sbi_mailbox_response_unobserved",
         step: "inventory",
-        contractRule: "envelope-keys",
+        contractRule: "list-envelope-keys",
         contractCount: 6,
       },
     ]);

@@ -64,8 +64,10 @@ type JsonObject = Record<string, unknown>;
  */
 export type ContractRule =
   | "json"
-  | "envelope-keys"
-  | "envelope-status"
+  | "list-envelope-keys"
+  | "list-envelope-status"
+  | "summary-envelope-keys"
+  | "summary-envelope-status"
   | "list-rows"
   | "list-total"
   | "summary-groups"
@@ -117,8 +119,8 @@ export function mailboxJson(bytes: Uint8Array): unknown {
 
 /** The current unpaged list needs corroboration from the independently issued summary. */
 export function mailboxInventory(listValue: unknown, summaryValue: unknown): MailboxInventory {
-  const list = envelope(listValue, ["outlist", "allCountKen"]);
-  const summary = envelope(summaryValue, ["summaryList"]);
+  const list = envelope(listValue, ["outlist", "allCountKen"], "list");
+  const summary = envelope(summaryValue, ["summaryList"], "summary");
   rule = "list-rows";
   if (!Array.isArray(list.outlist)) refuse();
   if (list.outlist.length > MAX_MAILBOX_ROWS) overBound();
@@ -172,11 +174,12 @@ export function mailboxInventory(listValue: unknown, summaryValue: unknown): Mai
 /** Only the actually witnessed single-PDF detail shape is supported. */
 export function mailboxDetail(value: unknown): MailboxDetail {
   rule = "detail";
-  const detail = envelope(
-    value,
-    [...DETAIL_STRINGS, ...DETAIL_NULLS, ...DETAIL_NULLABLE, "kofuDetailList"],
-    false,
-  );
+  const detail = envelope(value, [
+    ...DETAIL_STRINGS,
+    ...DETAIL_NULLS,
+    ...DETAIL_NULLABLE,
+    "kofuDetailList",
+  ]);
   for (const key of DETAIL_STRINGS) string(detail[key]);
   for (const key of DETAIL_NULLABLE) if (detail[key] !== null) string(detail[key]);
   for (const key of DETAIL_NULLS) if (detail[key] !== null) refuse();
@@ -243,11 +246,11 @@ function validDocumentDate(value: string): boolean {
   );
 }
 
-/** `named` false keeps the caller's rule name (the detail response has one). */
-function envelope(value: unknown, keys: readonly string[], named = true): JsonObject {
-  if (named) rule = "envelope-keys";
+/** Without `api` the caller's rule name is kept (the detail response has one). */
+function envelope(value: unknown, keys: readonly string[], api?: "list" | "summary"): JsonObject {
+  if (api) rule = `${api}-envelope-keys`;
   const result = object(value, [...COMMON, ...keys]);
-  if (named) rule = "envelope-status";
+  if (api) rule = `${api}-envelope-status`;
   if (result.ctt !== null || result.code !== "200000") refuse();
   string(result.message);
   return result;

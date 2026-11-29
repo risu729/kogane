@@ -569,9 +569,10 @@ logged no transport or bootstrap refusal: every hop, the SSO bootstrap, the
 application and both index API requests passed, and the mailbox still ended
 with one failure and no artifacts. That leaves the inventory contract (the
 summary and list responses), whose refusals were not logged. They now are:
-`sbi-mailbox-refused` with `step` (`summary` or `list` for a body that is not
+`sbi-mailbox-refused` with the closed `code`, `step` (`summary` or `list` for a body that is not
 the audited JSON, `inventory` for the cross-checked contract), `contractRule`
-(`json`, `envelope-keys`, `envelope-status`, `list-rows`, `list-total`,
+(`json`, `list-envelope-keys`, `list-envelope-status`, `summary-envelope-keys`,
+`summary-envelope-status`, `list-rows`, `list-total`,
 `summary-groups`, `summary-group`, `summary-total`, `row-keys`, `row-value`,
 `row-identity`, `row-group`, `group-listed`) and, for a key-set rule,
 `contractCount`, how many keys the object had (at most 99). Never a key, a
