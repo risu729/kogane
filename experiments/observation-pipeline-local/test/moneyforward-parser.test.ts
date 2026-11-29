@@ -7,6 +7,7 @@ import {
 } from "../../../packages/parsers/src/parsers/moneyforward-parser.ts";
 import { PARSERS } from "../../../packages/parsers/src/parsers/registry.ts";
 import { moneyForwardDetailBalances } from "../../../packages/parsers/src/parsers/moneyforward-detail-balances.ts";
+import { moneyForwardLinkStatus } from "../../../packages/parsers/src/parsers/moneyforward-link-status.ts";
 import { currentTransactions, observationDetail } from "../src/queries.ts";
 import {
   insertFetchArtifact,
@@ -134,6 +135,7 @@ describe("moneyforward Layer B parsers", () => {
     ]);
     expect(PARSERS.filter((parser) => parser.accepts(accounts))).toEqual([
       moneyForwardEvidenceOnly,
+      moneyForwardLinkStatus,
     ]);
     expect(PARSERS.filter((parser) => parser.accepts(detail))).toEqual([
       moneyForwardEvidenceOnly,

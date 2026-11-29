@@ -19,6 +19,8 @@ import {
  */
 const NOT_A_DATA_TYPE: Readonly<Record<string, string>> = {
   "moneyforward-canonical-evidence-boundary": "keeps the account pages as evidence, no observation",
+  "moneyforward-link-status":
+    "the aggregator's per-link update state and last fetch, not a provider data type (ADR 0132)",
   "myjcb-canonical-evidence-boundary":
     "keeps the menu and discovery pages as evidence, no observation",
   "paypay-csv": "a manual CSV import; PayPay has no collector (#455)",

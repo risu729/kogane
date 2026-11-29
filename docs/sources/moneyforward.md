@@ -214,7 +214,10 @@ payment or premium action was used.
   and integer plus `円`. Exact quantity times rate matched the reported
   JPY value; the parser requires that equality. Header and column shape
   distinguish it from debt.
-- No independent provider balance/reward as-of was observed.
+- No independent provider balance/reward as-of was observed on the detail
+  pages. The accounts index does show MoneyForward's last fetch per linked
+  institution ([below](#link-status-observed-on-2026-11-28)); it is not a
+  balance's `asOf`.
   `input#updated-at[name="user_asset_act[updated_at]"]` belongs to manual
   transaction entry. Debt acquisition dates also do not timestamp balances.
 
@@ -242,6 +245,35 @@ truncated capture cannot replace complete membership through DOM repair.
 Securities positions remain unimplemented because no securities schema was observed.
 The catalogue is partial; production replay/publication and live-reader
 validation remain outstanding.
+
+## Link status observed on 2026-11-28
+
+The stored accounts index (`accounts.html`, `table#account-table`) has a
+header row of seven `th` cells (`金融機関`, `資産`, `登録日（最終取得日）`,
+`更新状態`, `更新`, `編集`, `削除`) written straight into the table, and one
+`<tr id="{account[id_hash]}">` per linked institution. Every
+`/accounts/show/` link of the page is in the table, one per row, equal to the
+row id.
+
+- `td.created` holds `<p>YYYY/MM/DD</p><p>(MM/DD HH:MM)</p>`: the registration
+  date and MoneyForward's last successful fetch, Asia/Tokyo, without a year.
+- `更新状態` OK: `td.normal.account-status` whose visible
+  `span#js-status-sentence-span-…` (wrapping a second span with the same id)
+  reads `正常`; a hidden `更新中` span and loading image are for
+  MoneyForward's script.
+- `更新状態` error: a plain `td` holding one
+  `div[data-popover-title][data-popover-content]` whose visible text is the
+  title. Observed: title `設定エラー`, content
+  `アクセス許可が失効したため連携を再設定していただく必要があります。 失敗日時：MM/DD HH:MM`.
+- The `更新` button posts `/faggregation_queue2/{id}` (a refresh request);
+  it stays out of scope, as does `金融機関からのデータ一括更新`.
+
+The 2026-11-20 and 2026-11-28 captures show one link in `設定エラー` since
+11-01 02:31 JST with its last fetch on 09-22 02:45 JST, and three `正常`.
+`moneyforward-link-status@1.0.0` reads this into closed codes and instants
+([ADR 0132](../adr/0132-moneyforward-link-status.md)); other titles and
+sentences are classified without being copied, and an unobserved status cell
+is `unrecognized`.
 
 ## Runtime feasibility and recommendation
 

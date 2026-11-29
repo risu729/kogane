@@ -157,6 +157,10 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
     classification: "core-keep",
     planRow: "parse runs and observations",
   },
+  aggregator_link_status_observations: {
+    classification: "core-keep",
+    planRow: "parse runs and observations",
+  },
   // metadata_projections/inputs, parse_input_references → CORE
   metadata_projection_inputs: { classification: "core-keep", planRow: "metadata projections" },
   metadata_projections: { classification: "core-keep", planRow: "metadata projections" },
