@@ -17,10 +17,12 @@
     "ACCESS_MCP_AUDIENCE": "b03b28c7c41d79c4730e18ccbad8dc57f69bb6742a1e27af3bde3fae366b6921",
     "COMMANDS_ENABLED": "true",
     // The command/operations allow-lists (docs/change-lifecycle.md §Grants).
-    // JSON arrays of verified Access subjects. The sole operator is risu,
-    // verified in the account Access user directory on 2026-09-12. Agents
-    // remain ungranted until individually named; unknown subjects are refused.
-    "OPERATOR_SUBJECTS": "[\"2c440753-9011-502c-a22d-bb013593c11a\"]",
+    // JSON arrays of verified Access subjects. The sole operator is risu: the
+    // Access user risu signs in as through the "Owner" group (one-time PIN)
+    // since the Access policies moved to that group on 2026-11-07, verified in
+    // the account Access user directory on 2026-11-29. Agents remain ungranted
+    // until individually named; unknown subjects are refused.
+    "OPERATOR_SUBJECTS": "[\"169b1b83-4b7c-593b-85ee-3abbbb4a486d\"]",
     "AGENT_GRANTS": "",
     "OPS_API_ENABLED": "true",
     "SESSION_REFRESH_POLICY": "{\"sbi-vc-trade\":\"unattended\"}",
