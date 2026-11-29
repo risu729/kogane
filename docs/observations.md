@@ -17,6 +17,42 @@ minimal, or where its behaviour diverges from what the schema comments
 claim, this document says so rather than describing an intention as a
 fact.
 
+## Sony Bank: a first history page records its currency's account entry (history JSON 1.1.0)
+
+2026-11-29. Owner request (2026-11-29 16:07 UTC): record the login-derived
+account number for every collector, not only SMBC Direct. The first JSON
+history page (`yen-history-page-0001`, `foreign-history-<ccy>-page-0001`) lists
+the customer's ordinary accounts in `ordinaryDepAcInfo`, which parser 1.0.6
+validated and discarded. 1.1.0 copies the entry whose `currencyCd` is the
+page's currency onto every transaction and `available_after_transaction`
+balance of that page, as `extra._kogane.bankAccount` (synthetic values):
+
+```json
+{
+  "branchCode": "001",
+  "accountNumber": "0000001",
+  "accountType": "01",
+  "currency": "JPY",
+  "locator": "json:$.ordinaryDepAcInfo[0]"
+}
+```
+
+Values are the provider strings as validated (digits only, at most 8 and 16
+characters, never padded); `accountType` is the provider `accountTyp` (`01`
+yen ordinary, `02` foreign ordinary). Later pages carry no account list, so
+their rows record none, and a currency with no entry (BRL and CNH in the
+observed list) records none. A list that names one currency twice is refused
+(`ordinaryDepAcInfo currencyCd duplicated`) rather than picking one. The
+source account (`sony-bank:deposit:<ccy>`), row identities, amounts and every
+other field are unchanged, so the re-parse of retained history changes only
+this field. Gross balance 1.0.8, history CSV 1.0.8 and WALLET 1.0.9 are patch
+releases for the shared module; their output is unchanged.
+
+The numbers stay where ADR 0029 class (c) puts provider account context, in the
+observation's `extra` beside SMBC Direct's `bankAccount` (ADR 0034). Nothing
+reads the Sony entry yet; it is the recorded witness for a later
+MoneyForward-connection review.
+
 ## Sony Bank WALLET: a currency outside the minor-unit table keeps its exact decimal (WALLET 1.0.8)
 
 2026-11-22. `sony-bank-wallet-history` 1.0.7 read the transaction amount

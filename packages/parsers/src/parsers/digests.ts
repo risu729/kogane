@@ -151,7 +151,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/smbc-foreign-ordinary.ts":
       "f27648c71d5b6b70045f5742c87c3778af6d5079ec3a515f644e980850a3892f",
     "poc/observation-pipeline/src/parsers/sony-bank.ts":
-      "97e663aeb07d8fb12056824f3c51b1111121d7a8de1fc19ffa27e6de693d4c74",
+      "d62bf53ad3143d07d20bf731bd7de6a9764167f8f46890b8695f2361b8c78cf6",
     "poc/observation-pipeline/src/parsers/sony-csv.ts":
       "0ba763384e89a0dbc0fbf5d436e70bf0173ca26e658b77c8ca985efa6c135141",
     "poc/observation-pipeline/src/parsers/sony-document-metadata.ts":
@@ -914,8 +914,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sony-bank-gross-balance": {
-      version: "1.0.7",
-      codeDigest: "5b97e24904529fcdfe0c74fabcd76df29c1169ade35b850a6725ded77cb79e1e",
+      version: "1.0.8",
+      codeDigest: "7842766bc6e49d391a8fb7788c427d4ff6c62fee827e6533bc8e55bdf8a15cee",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -929,8 +929,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sony-bank-history-csv": {
-      version: "1.0.7",
-      codeDigest: "5b97e24904529fcdfe0c74fabcd76df29c1169ade35b850a6725ded77cb79e1e",
+      version: "1.0.8",
+      codeDigest: "7842766bc6e49d391a8fb7788c427d4ff6c62fee827e6533bc8e55bdf8a15cee",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -944,8 +944,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sony-bank-history-json": {
-      version: "1.0.6",
-      codeDigest: "5b97e24904529fcdfe0c74fabcd76df29c1169ade35b850a6725ded77cb79e1e",
+      version: "1.1.0",
+      codeDigest: "7842766bc6e49d391a8fb7788c427d4ff6c62fee827e6533bc8e55bdf8a15cee",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -973,8 +973,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sony-bank-wallet-history": {
-      version: "1.0.8",
-      codeDigest: "5b97e24904529fcdfe0c74fabcd76df29c1169ade35b850a6725ded77cb79e1e",
+      version: "1.0.9",
+      codeDigest: "7842766bc6e49d391a8fb7788c427d4ff6c62fee827e6533bc8e55bdf8a15cee",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

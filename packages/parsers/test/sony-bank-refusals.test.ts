@@ -121,6 +121,57 @@ describe("sony-bank history JSON pages", () => {
     expect(() => parse(accounts)).toThrow("accountStat enum drift");
   });
 
+  test("a first page records its currency's ordinaryDepAcInfo entry on every row", () => {
+    const yen = parse(page()).observations;
+    expect(yen).toHaveLength(4);
+    const yenAccount = {
+      branchCode: "001",
+      accountNumber: "0000001",
+      accountType: "01",
+      currency: "JPY",
+      locator: "json:$.ordinaryDepAcInfo[0]",
+    };
+    for (const observation of yen) {
+      const extra = observation.extra as { _kogane?: { bankAccount?: unknown } };
+      expect(extra._kogane?.bankAccount, observation.kind).toEqual(yenAccount);
+    }
+
+    const usdPage = page();
+    for (const row of usdPage.transactionHistInfo) row["currencyCd"] = "USD";
+    const usd = parse(usdPage, "foreign-history-usd-page-0001").observations;
+    expect((usd[0]!.extra as { _kogane: { bankAccount: unknown } })._kogane.bankAccount).toEqual({
+      branchCode: "001",
+      accountNumber: "0000002",
+      accountType: "02",
+      currency: "USD",
+      locator: "json:$.ordinaryDepAcInfo[1]",
+    });
+
+    // BRL is in currencyMst but has no ordinaryDepAcInfo entry: nothing is recorded.
+    const brlPage = page();
+    for (const row of brlPage.transactionHistInfo) row["currencyCd"] = "BRL";
+    for (const observation of parse(brlPage, "foreign-history-brl-page-0001").observations) {
+      const extra = observation.extra as { _kogane?: Record<string, unknown> };
+      expect(extra._kogane === undefined || !("bankAccount" in extra._kogane)).toBeTrue();
+    }
+
+    // Later pages carry no account list, so their rows record no account.
+    const second: Record<string, unknown> = { ...page(), countCnt: 5 };
+    delete second["currencyMst"];
+    delete second["ordinaryDepAcInfo"];
+    for (const observation of parse(second, "yen-history-page-0002").observations) {
+      const extra = observation.extra as { _kogane?: Record<string, unknown> };
+      expect(extra._kogane === undefined || !("bankAccount" in extra._kogane)).toBeTrue();
+    }
+  });
+
+  test("an account list naming one currency twice is refused", () => {
+    const value = page();
+    const accounts = value["ordinaryDepAcInfo"] as Record<string, unknown>[];
+    accounts[1] = { ...accounts[1]!, currencyCd: "JPY" };
+    expect(() => parse(value)).toThrow("ordinaryDepAcInfo currencyCd duplicated");
+  });
+
   test("row-count drift and truncated pages are refused", () => {
     expect(() => parse({ ...page(), returnCnt: 1 })).toThrow(
       "transactionHistInfo cardinality drift",

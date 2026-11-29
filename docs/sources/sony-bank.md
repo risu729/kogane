@@ -814,3 +814,11 @@ a transaction amount or fee in a currency the table does not name keeps its
 exact decimal, and a signed amount is published without `amountMinor`. 1.0.7
 refused the whole month for such a row. See
 [observations](../observations.md#sony-bank-wallet-a-currency-outside-the-minor-unit-table-keeps-its-exact-decimal-wallet-108).
+
+## 2026-11-29: first-page account entry recorded
+
+History JSON 1.1.0 records the page currency's `ordinaryDepAcInfo` entry
+(branch, account number, `accountTyp`, currency) on the first page's rows as
+`extra._kogane.bankAccount`; see
+[observations](../observations.md#sony-bank-a-first-history-page-records-its-currencys-account-entry-history-json-110).
+No provider was contacted for this change.
