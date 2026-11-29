@@ -628,7 +628,7 @@ contract in `packages/collection/src/stages.ts`, before this table is reached.
 
 ```text
 observation_sweep → collection_scan → identity_sweep → instrument_auto_adoption
-  → balance_projection → reconciliation_sweep → card_debit_account_sweep → card_settlement_sweep
+  → account_connection_review → balance_projection → reconciliation_sweep → card_debit_account_sweep → card_settlement_sweep
   → purchase_recognition
   → reward_claims_sweep → reward_read_projection → price_promotion
   → report_job → maintenance_survey → operation_dispatch → decision_outbox
@@ -647,6 +647,20 @@ adoptions are written a tick. Each write re-checks, in its own batch, that the
 anchor's mapping is still the one read and that no `listed_as` relation about
 either identifier or either instrument was recorded since; otherwise it is
 counted `refused` and writes nothing.
+
+`account_connection_review` has no flag. It reviews each MoneyForward
+connection against the newest direct capture of its provider by account
+number (SBI Shinsei, SMBC, PRESTIA) and appends a revision to
+`account_connection_reviews_v2` when the claim changes
+([account connections](account-connections.md#processor-reviews-adr-0133),
+[ADR 0133](adr/0133-processor-account-connection-reviews.md)). Its gate reads
+the `accounts-index` artifact of the newest successful, sealed MoneyForward
+run among the source's twenty newest runs (by `idx_fetch_runs_source`) and the
+one-row `account_connection_review_state`; an unchanged key ends the tick, so
+the evaluation runs once per complete MoneyForward run. An evaluation reads at
+most 64 detail pages and 32 MiB of raw objects; past that it fails as
+`ConnectionReviewBoundExceeded`, and a D1 or R2 failure fails it with its
+class; either is retried at the next MoneyForward run.
 
 `audit_overflow` has no flag. It turns each `audit_overflow_counters` row of a
 UTC day that has ended into one `overflow` audit record and deletes the row in
@@ -764,7 +778,7 @@ the plan includes per month):
   `{"event":"d1_read_budget_exceeded","rowsRead24h":…,"budget":…}` line at error
   level, which Workers Issues reports;
 - the later ticks of that hour skip the lanes that recompute from stored state
-  (`identity_sweep`, `instrument_auto_adoption`, `balance_projection`,
+  (`identity_sweep`, `instrument_auto_adoption`, `account_connection_review`, `balance_projection`,
   `reconciliation_sweep`, `card_debit_account_sweep`, `card_settlement_sweep`,
   `purchase_recognition`, `reward_claims_sweep`, `reward_read_projection`,
   `price_promotion`, `report_job`, `decision_outbox`), each with a
@@ -825,20 +839,21 @@ answered from Workers Logs. `runScheduled` now also writes one row per tick of
 each such lane to `processor_lane_ticks` (`src/lane-ticks.ts`,
 `packages/storage-d1/src/core/lane-ticks.ts`):
 
-| Lane                       | Counts recorded                                                                                                                                                                                                                     |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `identity_sweep`           | `processedRuns`, `identifiedRuns`, `identifiedObservations`                                                                                                                                                                         |
-| `instrument_auto_adoption` | `pairs`, `evaluated`, `eligible`, `adopted`, `conflicts`, `refused`                                                                                                                                                                 |
-| `reconciliation_sweep`     | `slices`, `scanned`, `groups`, `groupsSkipped`, `groupsDeferred`, `proposed`, `known`, `written`, `failed`, `autoAccepted`                                                                                                          |
-| `card_debit_account_sweep` | `scanned`, `read`, `refused`, `written`                                                                                                                                                                                             |
-| `card_settlement_sweep`    | `scanned`, `proposed`, `written`, `debitAccountEvidence`, `unmatched` (statements with no candidate, per closed code; [card-settlements.md](card-settlements.md#unmatched-statements))                                              |
-| `purchase_recognition`     | the whole log line: `scanned`, `recognized`, `revised`, `reanchored`, `retired`, `skipped` (per closed exclusion code), `conflicts`, `failed`, `deferred`, `proposed`, `merged`, `groupsSkipped`                                    |
-| `reward_claims_sweep`      | `scanned`, `promoted` (claims written), `known`, `skipped`, `quantity_incomplete` ([rewards.md](rewards.md#7-promotion-job); not the cursor or the release name)                                                                    |
-| `price_promotion`          | `scanned`, `promoted`, `basis_unverified`, `unsupported_currency`, `tier_unmatched`, `stage_unstated`, `stage_pending`, `written` (ADR 0020, ADR 0031); its scan position is `price_promotion_cursor`, which the tick does not copy |
-| `maintenance_survey`       | `targets`, `due`, `extracted`, `failed`, `windows`, `unchanged`, `proposed`, `reviewPending`, `known`, `failures` (closed failure codes, ADR 0050)                                                                                  |
-| `operation_dispatch`       | `claimed`, `dispatched`, `retried`, `failed` (including imports whose registration threw, §7), `awaiting`, `started`, `declined`, `tracked`, `published`, `unpublished`, `abandoned`                                                |
-| `decision_outbox`          | `claimed`, `processed`, `failed`, `waiting`, `blocked`, `published` (not the open-ended `outcomes` map)                                                                                                                             |
-| `audit_overflow`           | `counters`, `written`                                                                                                                                                                                                               |
+| Lane                        | Counts recorded                                                                                                                                                                                                                     |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `identity_sweep`            | `processedRuns`, `identifiedRuns`, `identifiedObservations`                                                                                                                                                                         |
+| `instrument_auto_adoption`  | `pairs`, `evaluated`, `eligible`, `adopted`, `conflicts`, `refused`                                                                                                                                                                 |
+| `account_connection_review` | `evaluated`, `connections`, `confirmed`, `unresolved`, `unrecognized`, `written`, `kept`                                                                                                                                            |
+| `reconciliation_sweep`      | `slices`, `scanned`, `groups`, `groupsSkipped`, `groupsDeferred`, `proposed`, `known`, `written`, `failed`, `autoAccepted`                                                                                                          |
+| `card_debit_account_sweep`  | `scanned`, `read`, `refused`, `written`                                                                                                                                                                                             |
+| `card_settlement_sweep`     | `scanned`, `proposed`, `written`, `debitAccountEvidence`, `unmatched` (statements with no candidate, per closed code; [card-settlements.md](card-settlements.md#unmatched-statements))                                              |
+| `purchase_recognition`      | the whole log line: `scanned`, `recognized`, `revised`, `reanchored`, `retired`, `skipped` (per closed exclusion code), `conflicts`, `failed`, `deferred`, `proposed`, `merged`, `groupsSkipped`                                    |
+| `reward_claims_sweep`       | `scanned`, `promoted` (claims written), `known`, `skipped`, `quantity_incomplete` ([rewards.md](rewards.md#7-promotion-job); not the cursor or the release name)                                                                    |
+| `price_promotion`           | `scanned`, `promoted`, `basis_unverified`, `unsupported_currency`, `tier_unmatched`, `stage_unstated`, `stage_pending`, `written` (ADR 0020, ADR 0031); its scan position is `price_promotion_cursor`, which the tick does not copy |
+| `maintenance_survey`        | `targets`, `due`, `extracted`, `failed`, `windows`, `unchanged`, `proposed`, `reviewPending`, `known`, `failures` (closed failure codes, ADR 0050)                                                                                  |
+| `operation_dispatch`        | `claimed`, `dispatched`, `retried`, `failed` (including imports whose registration threw, §7), `awaiting`, `started`, `declined`, `tracked`, `published`, `unpublished`, `abandoned`                                                |
+| `decision_outbox`           | `claimed`, `processed`, `failed`, `waiting`, `blocked`, `published` (not the open-ended `outcomes` map)                                                                                                                             |
+| `audit_overflow`            | `counters`, `written`                                                                                                                                                                                                               |
 
 Not recorded, because they already keep their own record: `observation_sweep`
 (`observation_lane_state`), `collection_scan` (`collection_scan_state`),

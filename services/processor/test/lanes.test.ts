@@ -46,10 +46,10 @@ const job = (id: number) =>
     .bind(id)
     .first<{ lane: string; status: string; replay_plan_id: number | null }>();
 
-test("harness applies every Layer B migration in order through 0113", () => {
+test("harness applies every Layer B migration in order through 0114", () => {
   const names = layerBMigrations();
   expect(names[0]).toBe("0017_observation_pipeline.sql");
-  expect(names.at(-1)).toBe("0113_aggregator_link_status_observations.sql");
+  expect(names.at(-1)).toBe("0114_account_connection_reviews_v2.sql");
   expect(names).toEqual([
     "0017_observation_pipeline.sql",
     "0018_identity.sql",
@@ -140,6 +140,7 @@ test("harness applies every Layer B migration in order through 0113", () => {
     "0111_moneyforward_detail_balances_policy_1_0_2.sql",
     "0112_smbc_foreign_ordinary_account_context.sql",
     "0113_aggregator_link_status_observations.sql",
+    "0114_account_connection_reviews_v2.sql",
   ]);
   expect([...names].sort()).toEqual(names);
 });
@@ -507,6 +508,8 @@ test("identity sweep still runs and is logged separately when the parse sweep fa
     // Unflagged (ADR 0055 amendment 2026-11-08): a gate ends the tick when
     // no pair of the rule's shape waits.
     "instrument_auto_adoption",
+    // Unflagged (ADR 0133): a gate ends the tick until a MoneyForward run.
+    "account_connection_review",
     "balance_projection",
     // Unflagged: it writes append-only prices only (ADR 0020).
     "price_promotion",
@@ -524,7 +527,17 @@ test("identity sweep still runs and is logged separately when the parse sweep fa
     conflicts: 0,
     refused: 0,
   });
-  expect(lines[5]).toEqual({
+  expect(lines[4]).toEqual({
+    event: "account_connection_review",
+    evaluated: false,
+    connections: 0,
+    confirmed: 0,
+    unresolved: 0,
+    unrecognized: 0,
+    written: 0,
+    kept: 0,
+  });
+  expect(lines[6]).toEqual({
     event: "price_promotion",
     scanned: expect.any(Number),
     promoted: expect.any(Number),
@@ -540,7 +553,7 @@ test("identity sweep still runs and is logged separately when the parse sweep fa
   // and do nothing: no R2 list, no CORE write, no cursor movement
   // (docs/processor.md §6).
   expect(lines[1]).toMatchObject({ event: "collection_scan", enabled: false, status: "skipped" });
-  expect(lines[6]).toMatchObject({
+  expect(lines[7]).toMatchObject({
     event: "operation_dispatch",
     enabled: false,
     status: "skipped",

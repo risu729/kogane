@@ -69,7 +69,10 @@ import {
  * review names the `from_ref` and no 0029 backfill maps it. The 0029 mapping
  * is `LEGACY_CONNECTION_RELATIONS_SQL`'s (packages/read-model), narrowed to
  * the one direct account: one pass over the small review table, each
- * backfilled relation by primary key. Plain `?` placeholders, so the text can
+ * backfilled relation by primary key. The pair's references come from every
+ * review chain in either review table (`account_connection_review_rows`,
+ * CORE 0114), so a chain the Processor's review lane started is a reference
+ * of the pair too. Plain `?` placeholders, so the text can
  * be spliced into the commit's reservation statement after its numbered ones.
  */
 export const CONNECTION_PAIR_REFS_SQL = `WITH q(from_ref,to_ref) AS (SELECT ?,?),
@@ -84,12 +87,12 @@ legacy(from_ref,connection_key) AS (
   AND substr(r.from_ref,1,length(c.producer_id)+12)='connection:'||c.producer_id||'/'
   AND r.from_ref<>'connection:'||c.producer_id||'/'||c.connection_key),
 pair_keys(connection_key) AS (
- SELECT c.connection_key FROM q CROSS JOIN account_connection_reviews c
+ SELECT c.connection_key FROM q CROSS JOIN account_connection_review_rows c
  WHERE q.from_ref='connection:'||c.producer_id||'/'||c.connection_key
  UNION SELECT l.connection_key FROM q CROSS JOIN legacy l WHERE l.from_ref=q.from_ref)
 SELECT DISTINCT 'relation:connection_contains|'||p.ref||'|'||q.to_ref AS subject_ref
 FROM q CROSS JOIN (
- SELECT 'connection:'||c.producer_id||'/'||c.connection_key AS ref FROM account_connection_reviews c
+ SELECT 'connection:'||c.producer_id||'/'||c.connection_key AS ref FROM account_connection_review_rows c
  WHERE c.connection_key IN (SELECT connection_key FROM pair_keys)
  UNION SELECT l.from_ref FROM legacy l WHERE l.connection_key IN (SELECT connection_key FROM pair_keys)
 ) p

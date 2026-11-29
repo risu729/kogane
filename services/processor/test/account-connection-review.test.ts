@@ -1,0 +1,513 @@
+// The `account_connection_review` lane (src/account-connection-review.ts, ADR
+// 0133) over every CORE migration on the minimal Layer A stub. MoneyForward
+// detail pages, SMBC normalized balances and PRESTIA pages are seeded as raw
+// objects of sealed runs; every name and number is invented.
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import type { Miniflare } from "miniflare";
+import { sanitizePrestiaBankPage } from "../../../packages/parsers/src/parsers/prestia-bank-html.ts";
+import { prestiaBankHtml } from "../../../packages/parsers/test/prestia-bank-fixture.ts";
+import { listAccountConnections } from "../../../packages/application/src/query/account-connections.ts";
+import { d1Executor } from "../../../packages/read-model/src/d1.ts";
+import {
+  ACCOUNT_CONNECTION_REVIEW_SQL,
+  accountConnectionReviewLane,
+} from "../src/account-connection-review.ts";
+import { migratedDatabase } from "../../../packages/application/test/sqlite-store.ts";
+import { startPipeline } from "./harness.ts";
+
+const MF = "collector-moneyforward-me";
+const IMPORTER = "collector-r2-importer";
+const SMBC_KEY = `moneyforward-account-v2-${"a".repeat(64)}`;
+const PRESTIA_KEY = `moneyforward-account-v2-${"b".repeat(64)}`;
+const CARD_KEY = `moneyforward-account-v2-${"c".repeat(64)}`;
+
+let mf: Miniflare;
+let env: Env;
+let nextId = 100;
+
+beforeAll(async () => {
+  ({ mf, env } = await startPipeline());
+  // The card connection's related source, as in production's sources table.
+  await env.DB.prepare("INSERT INTO sources VALUES('vpass','vpass')").run();
+}, 120_000);
+afterAll(async () => {
+  await mf.dispose();
+});
+
+async function digest(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+/** One sealed run of `source` whose units each hold artifacts of raw text. */
+const terminalReport = (runId: number, outcome: "success" | "partial" = "success") =>
+  env.DB.prepare("INSERT INTO fetch_run_reports VALUES(?,'terminal',?,?,?)").bind(
+    runId,
+    outcome,
+    Date.now(),
+    Date.now(),
+  );
+
+async function seedRun(run: {
+  source: string;
+  producer: string;
+  outcome?: "success" | "partial";
+  /** False leaves the run without its terminal report, as while it is registered. */
+  terminal?: boolean;
+  units: { key: string; artifacts: { dataset: string; text: string }[] }[];
+}): Promise<{ runId: number; artifactIds: number[] }> {
+  const runId = nextId++;
+  const now = Date.now();
+  const statements: D1PreparedStatement[] = [
+    env.DB.prepare("INSERT OR IGNORE INTO sources VALUES(?,?)").bind(run.source, run.source),
+    env.DB.prepare("INSERT OR IGNORE INTO producers VALUES(?)").bind(run.producer),
+    env.DB.prepare("INSERT INTO acquisition_sessions(id,external_session_id) VALUES(?,?)").bind(
+      runId,
+      `run-${String(runId)}`,
+    ),
+    env.DB.prepare(
+      "INSERT INTO fetch_runs(id,source_id,acquisition_session_id,producer_id,first_recorded_at_ms) VALUES(?,?,?,?,?)",
+    ).bind(runId, run.source, runId, run.producer, now),
+  ];
+  if (run.terminal !== false) statements.push(terminalReport(runId, run.outcome ?? "success"));
+  const artifactIds: number[] = [];
+  for (const unit of run.units) {
+    const unitId = nextId++;
+    statements.push(
+      env.DB.prepare(
+        "INSERT INTO fetch_units(id,fetch_run_id,unit_key,unit_kind) VALUES(?,?,?,'connection')",
+      ).bind(unitId, runId, unit.key),
+      env.DB.prepare(
+        "INSERT INTO fetch_unit_reports(fetch_unit_id,report_kind,normalized_outcome,safe_failure_code) VALUES(?,'terminal','success',NULL)",
+      ).bind(unitId),
+    );
+    for (const artifact of unit.artifacts) {
+      const id = nextId++;
+      const bytes = new TextEncoder().encode(artifact.text);
+      const sha = await digest(bytes);
+      await env.EVIDENCE.put(sha, bytes);
+      artifactIds.push(id);
+      statements.push(
+        env.DB.prepare("INSERT OR IGNORE INTO raw_objects VALUES(?,?,?)").bind(
+          sha,
+          bytes.length,
+          sha,
+        ),
+        env.DB.prepare(
+          "INSERT INTO fetch_artifacts(id,fetch_run_id,source_id,dataset,artifact_key,fetch_unit_id,declared_media_type,fetched_at_ms,recorded_at_ms,sha256,artifact_role) VALUES(?,?,?,?,?,?,'text/html',?,?,?,'provider_response')",
+        ).bind(
+          id,
+          runId,
+          run.source,
+          artifact.dataset,
+          `${artifact.dataset}-${String(id)}`,
+          unitId,
+          now,
+          now,
+          sha,
+        ),
+      );
+    }
+  }
+  await env.DB.batch(statements);
+  await env.DB.prepare("INSERT INTO fetch_run_seals(fetch_run_id,sealed_at_ms) VALUES(?,?)")
+    .bind(runId, now)
+    .run();
+  return { runId, artifactIds };
+}
+
+const detailPage = (heading: string, rows: [string, string, string][]) =>
+  `<html><body><h1>${heading}</h1><table class="table table-bordered"><tr><th>名称</th><th>種類</th><th>番号</th><th>残高</th></tr>${rows
+    .map(
+      ([name, product, number]) =>
+        `<tr><td>${name}</td><td>${product}</td><td>${number}</td><td>0</td></tr>`,
+    )
+    .join("")}</table></body></html>`;
+
+/** A MoneyForward run: its accounts index and one detail page per connection. */
+function moneyForwardRun(smbcYen = "123456", terminal = true) {
+  return seedRun({
+    source: "moneyforward-me",
+    producer: MF,
+    terminal,
+    units: [
+      { key: "accounts-index", artifacts: [{ dataset: "accounts-index", text: "<html></html>" }] },
+      {
+        key: SMBC_KEY,
+        artifacts: [
+          {
+            dataset: "account-detail",
+            text: detailPage("三井住友銀行", [
+              ["架空 支店", "残高別普通", smbcYen],
+              ["架空 支店", "外貨", "765432"],
+            ]),
+          },
+        ],
+      },
+      {
+        key: PRESTIA_KEY,
+        artifacts: [
+          {
+            dataset: "account-detail",
+            text: detailPage("SMBC信託銀行プレスティア(旧シティバンク)", [
+              ["架空", "円普通預金", "03141592"],
+              ["架空", "プレスティア マルチマネー口座外貨普通預金", "24682468"],
+            ]),
+          },
+        ],
+      },
+      {
+        key: CARD_KEY,
+        artifacts: [
+          {
+            dataset: "account-detail",
+            text: detailPage("三井住友カード (VpassID)", [["", "架空カード", ""]]),
+          },
+        ],
+      },
+    ],
+  });
+}
+
+async function sourceAccount(id: string, source: string, producer: string, reference: string) {
+  await env.DB.prepare("INSERT OR IGNORE INTO producers VALUES(?)").bind(producer).run();
+  await env.DB.prepare("INSERT OR IGNORE INTO sources VALUES(?,?)").bind(source, source).run();
+  await env.DB.prepare("INSERT INTO source_accounts VALUES(?,?,?,?)")
+    .bind(id, source, producer, JSON.stringify([reference]))
+    .run();
+}
+
+interface V2Row {
+  producer_id: string;
+  connection_key: string;
+  revision: number;
+  status: string;
+  related_source_id: string | null;
+  reason_code: string;
+  direct_reference_ids_json: string;
+}
+const v2Rows = async () =>
+  (
+    await env.DB.prepare(
+      "SELECT producer_id,connection_key,revision,status,related_source_id,reason_code,direct_reference_ids_json FROM account_connection_reviews_v2 ORDER BY id",
+    ).all<V2Row>()
+  ).results;
+
+describe("account connection review lane", () => {
+  test("does nothing before any MoneyForward run", async () => {
+    expect(await accountConnectionReviewLane(env.DB, env.EVIDENCE)).toMatchObject({
+      evaluated: false,
+      written: 0,
+    });
+  });
+
+  test("confirms SMBC and PRESTIA by number and keeps the card unresolved", async () => {
+    await sourceAccount(
+      "sa-smbc-yen",
+      "smbc-bank",
+      "collector-smbc-direct",
+      "smbc-bank:ordinary-yen",
+    );
+    for (const [id, reference] of [
+      ["sa-prestia-yen", "prestia-bank:account:3141592:JPY"],
+      ["sa-prestia-mm-jpy", "prestia-bank:account:24682468:JPY"],
+      ["sa-prestia-mm-eur", "prestia-bank:account:24682468:EUR"],
+      ["sa-prestia-term", "prestia-bank:account:24682468:EUR:deposit:54321"],
+      ["sa-prestia-chf", "prestia-bank:account:13571357:CHF"],
+    ] as const)
+      await sourceAccount(id, "prestia", "collector-prestia-bank", reference);
+    await seedRun({
+      source: "smbc-bank",
+      producer: "collector-smbc-direct",
+      units: [
+        {
+          key: "account",
+          artifacts: [
+            {
+              dataset: "balance-normalized",
+              text: JSON.stringify({
+                observedAt: "2099-01-01T00:00:00.000Z",
+                account: {
+                  basis: "authenticated-request-v1",
+                  accountType: "ordinary",
+                  branchCode: "123",
+                  accountNumber: "0123456",
+                },
+                currency: "JPY",
+                amount: 1,
+              }),
+            },
+          ],
+        },
+      ],
+    });
+    await seedRun({
+      source: "prestia",
+      producer: "collector-prestia-bank",
+      units: [
+        {
+          key: "balance-summary",
+          artifacts: [
+            {
+              dataset: "prestia-bank-balance-html",
+              text: sanitizePrestiaBankPage(prestiaBankHtml()),
+            },
+          ],
+        },
+      ],
+    });
+    await moneyForwardRun();
+    const result = await accountConnectionReviewLane(env.DB, env.EVIDENCE);
+    expect(result).toEqual({
+      evaluated: true,
+      connections: 3,
+      confirmed: 2,
+      unresolved: 1,
+      unrecognized: 0,
+      written: 3,
+      kept: 0,
+    });
+    const rows = await v2Rows();
+    expect(rows.map((row) => [row.connection_key, row.status, row.reason_code])).toEqual([
+      [SMBC_KEY, "confirmed", "number-match"],
+      [PRESTIA_KEY, "confirmed", "number-match"],
+      [CARD_KEY, "unresolved", "no-direct-number"],
+    ]);
+    expect(rows.every((row) => row.producer_id === MF && row.revision === 1)).toBe(true);
+    expect(JSON.parse(rows[0]!.direct_reference_ids_json)).toEqual(["sa-smbc-yen"]);
+    // Every row of a matched number, never the unmatched CHF account.
+    expect(JSON.parse(rows[1]!.direct_reference_ids_json)).toEqual([
+      "sa-prestia-mm-eur",
+      "sa-prestia-mm-jpy",
+      "sa-prestia-term",
+      "sa-prestia-yen",
+    ]);
+    const connections = await listAccountConnections(d1Executor(env.DB));
+    expect(connections.map((c) => [c.label, c.status])).toEqual([
+      ["三井住友銀行（MoneyForward連携）", "confirmed"],
+      ["SMBC信託銀行 PRESTIA（MoneyForward連携）", "confirmed"],
+      ["三井住友カード（MoneyForward連携）", "unresolved"],
+    ]);
+  });
+
+  test("evaluates once per MoneyForward run", async () => {
+    expect(await accountConnectionReviewLane(env.DB, env.EVIDENCE)).toMatchObject({
+      evaluated: false,
+    });
+    // The same claims from a newer run append nothing.
+    await moneyForwardRun();
+    expect(await accountConnectionReviewLane(env.DB, env.EVIDENCE)).toMatchObject({
+      evaluated: true,
+      written: 0,
+    });
+    expect((await v2Rows()).length).toBe(3);
+  });
+
+  test("a number that differs unconfirms; unreadable evidence never does", async () => {
+    await moneyForwardRun("999999");
+    expect(await accountConnectionReviewLane(env.DB, env.EVIDENCE)).toMatchObject({
+      written: 1,
+    });
+    const smbc = (await v2Rows()).filter((row) => row.connection_key === SMBC_KEY);
+    expect(smbc.map((row) => [row.revision, row.status, row.reason_code])).toEqual([
+      [1, "confirmed", "number-match"],
+      [2, "unresolved", "numbers-differ"],
+    ]);
+    // A PRESTIA page the parser refuses keeps PRESTIA's confirmed review.
+    await seedRun({
+      source: "prestia",
+      producer: "collector-prestia-bank",
+      units: [
+        {
+          key: "balance-summary",
+          artifacts: [{ dataset: "prestia-bank-balance-html", text: "<html>unknown</html>" }],
+        },
+      ],
+    });
+    await moneyForwardRun("999999");
+    expect(await accountConnectionReviewLane(env.DB, env.EVIDENCE)).toMatchObject({
+      written: 0,
+      kept: 1,
+    });
+  });
+
+  test("an importer-era chain is continued, not duplicated", async () => {
+    const key = `moneyforward-account-v2-${"d".repeat(64)}`;
+    const { artifactIds } = await seedRun({
+      source: "moneyforward-me",
+      producer: IMPORTER,
+      units: [
+        {
+          key,
+          artifacts: [
+            {
+              dataset: "account-detail",
+              text: detailPage("三井住友銀行", [["架空 支店", "残高別普通", "123456"]]),
+            },
+          ],
+        },
+      ],
+    });
+    await env.DB.prepare(
+      `INSERT INTO account_connection_reviews(producer_id,connection_key,revision,label,status,related_source_id,direct_producer_id,reason,verifier_version,detail_artifact_id,direct_artifact_id,branch_artifact_id,direct_reference_ids_json,created_at) VALUES(?,?,1,'三井住友銀行（MoneyForward連携）','unresolved','smbc-bank',NULL,'old reason','mf-connection-proof-v1',?,NULL,NULL,'[]','2099')`,
+    )
+      .bind(IMPORTER, key, artifactIds[0])
+      .run();
+    await seedRun({
+      source: "moneyforward-me",
+      producer: MF,
+      units: [
+        {
+          key: "accounts-index",
+          artifacts: [{ dataset: "accounts-index", text: "<html></html>" }],
+        },
+        {
+          key,
+          artifacts: [
+            {
+              dataset: "account-detail",
+              text: detailPage("三井住友銀行", [["架空 支店", "残高別普通", "123456"]]),
+            },
+          ],
+        },
+      ],
+    });
+    await accountConnectionReviewLane(env.DB, env.EVIDENCE);
+    const rows = (await v2Rows()).filter((row) => row.connection_key === key);
+    expect(rows.map((row) => [row.producer_id, row.revision, row.status])).toEqual([
+      [IMPORTER, 2, "confirmed"],
+    ]);
+    const current = await env.DB.prepare(
+      "SELECT revision,status FROM current_account_connection_reviews WHERE connection_key=?",
+    )
+      .bind(key)
+      .all();
+    expect(current.results).toEqual([{ revision: 2, status: "confirmed" }]);
+  });
+
+  test("a review whose pinned run is excluded is restated on newer evidence", async () => {
+    const pinned = await env.DB.prepare(
+      `SELECT a.fetch_run_id AS runId FROM current_account_connection_reviews c
+ JOIN fetch_artifacts a ON a.id=c.direct_artifact_id WHERE c.connection_key=?`,
+    )
+      .bind(PRESTIA_KEY)
+      .first<{ runId: number }>();
+    await env.DB.prepare(
+      "INSERT INTO fetch_run_annotations VALUES(?,'exclude_from_financial_views')",
+    )
+      .bind(pinned!.runId)
+      .run();
+    await seedRun({
+      source: "prestia",
+      producer: "collector-prestia-bank",
+      units: [
+        {
+          key: "balance-summary",
+          artifacts: [
+            {
+              dataset: "prestia-bank-balance-html",
+              text: sanitizePrestiaBankPage(prestiaBankHtml()),
+            },
+          ],
+        },
+      ],
+    });
+    await moneyForwardRun("999999");
+    expect(await accountConnectionReviewLane(env.DB, env.EVIDENCE)).toMatchObject({
+      written: 1,
+    });
+    const current = await env.DB.prepare(
+      "SELECT revision,status,evidence_eligible AS eligible FROM current_account_connection_reviews WHERE connection_key=?",
+    )
+      .bind(PRESTIA_KEY)
+      .all();
+    expect(current.results).toEqual([{ revision: 2, status: "confirmed", eligible: 1 }]);
+  });
+
+  test("a MoneyForward run is evaluated once it is complete, not while it is registered", async () => {
+    const { runId } = await moneyForwardRun("123456", false);
+    expect(await accountConnectionReviewLane(env.DB, env.EVIDENCE)).toMatchObject({
+      evaluated: false,
+    });
+    await terminalReport(runId).run();
+    const result = await accountConnectionReviewLane(env.DB, env.EVIDENCE);
+    expect(result).toMatchObject({ evaluated: true, written: 1 });
+    const smbc = await env.DB.prepare(
+      "SELECT status FROM current_account_connection_reviews WHERE connection_key=?",
+    )
+      .bind(SMBC_KEY)
+      .first<{ status: string }>();
+    expect(smbc?.status).toBe("confirmed");
+  });
+
+  test("a storage failure fails the lane and writes no review", async () => {
+    await moneyForwardRun("999999");
+    const failing = {
+      get: () => Promise.reject(new Error("synthetic R2 outage")),
+    } as unknown as R2Bucket;
+    await expect(accountConnectionReviewLane(env.DB, failing)).rejects.toThrow("synthetic");
+    expect((await v2Rows()).filter((row) => row.connection_key === SMBC_KEY).at(-1)?.status).toBe(
+      "confirmed",
+    );
+  });
+
+  test("the store refuses a v2 confirmation without direct evidence of its source", async () => {
+    const detail = await env.DB.prepare(
+      "SELECT detail_artifact_id AS id FROM account_connection_reviews_v2 WHERE connection_key=? ORDER BY id DESC LIMIT 1",
+    )
+      .bind(CARD_KEY)
+      .first<{ id: number }>();
+    const insert = (direct: number | null) =>
+      env.DB.prepare(ACCOUNT_CONNECTION_REVIEW_SQL.insert)
+        .bind(
+          MF,
+          CARD_KEY,
+          2,
+          "三井住友カード（MoneyForward連携）",
+          "confirmed",
+          "smbc-bank",
+          "collector-smbc-direct",
+          "x",
+          "number-match",
+          detail!.id,
+          direct,
+          null,
+          '["sa-smbc-yen"]',
+          "2099",
+        )
+        .run();
+    // A MoneyForward detail is not an SMBC balance.
+    await expect(insert(detail!.id)).rejects.toThrow("connection_evidence_invalid");
+    await expect(insert(null)).rejects.toThrow();
+    await expect(
+      env.DB.prepare("UPDATE account_connection_reviews_v2 SET reason='x'").run(),
+    ).rejects.toThrow("append-only");
+  });
+});
+
+describe("the lane's reads on the whole CORE schema without statistics", () => {
+  test("the gate and the evidence reads follow the newest runs and keys, never history", () => {
+    const db = migratedDatabase();
+    const plan = (sql: string, args: unknown[]) =>
+      (db.query(`EXPLAIN QUERY PLAN ${sql}`).all(...(args as string[])) as { detail: string }[])
+        .map((step) => step.detail)
+        .join("\n");
+    const latest = plan(ACCOUNT_CONNECTION_REVIEW_SQL.latest, [
+      "moneyforward-me",
+      "accounts-index",
+    ]);
+    expect(latest).toContain(
+      "SEARCH fetch_runs USING COVERING INDEX idx_fetch_runs_source (source_id=?)",
+    );
+    const reviews = plan(ACCOUNT_CONNECTION_REVIEW_SQL.reviews, ["k"]);
+    expect(reviews).toContain(
+      "SEARCH account_connection_reviews_v2 USING INDEX idx_account_connection_reviews_v2_key (connection_key=?)",
+    );
+    for (const text of [latest, reviews, plan(ACCOUNT_CONNECTION_REVIEW_SQL.ofRun, [1, "s", "d"])])
+      expect(text).not.toMatch(
+        /SCAN (fetch_artifacts|fetch_runs|a|r|account_connection_reviews_v2)\b/u,
+      );
+    db.close();
+  });
+});

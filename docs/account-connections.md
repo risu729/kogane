@@ -17,9 +17,9 @@ identifiers, amounts and bodies were not copied into this report or review rows.
 | Connection  | Evidence and result                                                                                                                                                                                                                                                                                                                 | Remaining boundary                                                                                                                                                                              |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | SBI Shinsei | MF detail artifact 6071 supplies a three-digit branch and seven-digit displayed account number. Their exact concatenation equals the direct `nationalid` in all five checked request sections of artifacts 6259 and 6262. Branch code and branch name also agree. The direct overview supplies 16 distinct leaf account references. | Confirmed **same provider connection**, not 16 leaf-account equivalences. MF ordinary and hyper-deposit rows use the same displayed number; direct internal leaf IDs use a different namespace. |
-| SMBC        | MF detail 6058 lists ordinary and foreign-currency items. Audited direct balance/transaction JSON contains no branch/account number witness.                                                                                                                                                                                        | Unresolved. Institution or branch names alone cannot establish correspondence.                                                                                                                  |
+| SMBC        | MF detail 6058 lists ordinary and foreign-currency items. Audited direct balance/transaction JSON contains no branch/account number witness.                                                                                                                                                                                        | Unresolved then. Since 2026-10 the direct normalized capture carries the login-selected account (ADR 0034), which the Processor compares (ADR 0133).                                            |
 | Vpass       | MF detail 6084 contains points, card totals and member subrows; number cells are empty. Direct card identities come from independently verified provider descriptors.                                                                                                                                                               | Unresolved. Card product names do not bind the MF connection or rows to individual direct cards.                                                                                                |
-| PRESTIA     | MF detail 6097 lists four deposit/product scopes. No PRESTIA deposit collector exists in the audited scope.                                                                                                                                                                                                                         | MF only. GLOBAL PASS debit activity is a different product/measurement scope.                                                                                                                   |
+| PRESTIA     | MF detail 6097 lists four deposit/product scopes. No PRESTIA deposit collector exists in the audited scope.                                                                                                                                                                                                                         | MF only then. A PRESTIA deposit collector exists since 2026-11; the Processor compares its account numbers (ADR 0133). GLOBAL PASS debit activity stays a different scope.                      |
 
 The original MF summary rows contain classes but no opaque leaf-reference
 attributes. Saved detail-transaction forms have empty `sub_account_id_hash`
@@ -50,20 +50,34 @@ proof remains visible as historical `evidence-ineligible` with its original
 artifact links, and is not presented as currently confirmed. Multiple connection
 claims on one direct reference are explicitly unresolved.
 
-Run the private operator script with Node and an existing private configuration
-that binds `DB` and `EVIDENCE` to the authorized database and bucket:
+## Processor reviews (ADR 0133)
 
-```sh
-node services/processor/scripts/review-account-connections.ts --config /absolute/path/to/wrangler.diagnostic.jsonc
-```
+Since migration 0114 the reviews are written by the Processor's
+`account_connection_review` lane
+([ADR 0133](adr/0133-processor-account-connection-reviews.md)), not by a device
+script. Once per complete MoneyForward run (the gate is the `accounts-index`
+artifact of the newest successful, sealed run and the verifier policy, kept in
+`account_connection_review_state`)
+it reads that run's `account-detail` pages and the newest successful direct
+capture of each related provider, checks each object's SHA-256 and size, and
+compares account numbers in memory:
 
-The default is read-only and works before migration 0023 is applied. After the
-migration and review, append `--apply` to persist verified decisions. The script
-only appends changed semantic claims and checks the expected next revision. It
-does not contact financial institutions or deploy a Worker. The read helpers
-must only run after the browser's existing Access gate. `listAccountConnections`
-also includes connections with no parsed observations, such as the audited
-Shinsei MF calendar, so absence of transactions does not hide its evidence.
+| Connection  | Direct evidence                                                   | Rule                                                                                                  |
+| ----------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| SBI Shinsei | `top-accounts-balance-and-activity` + `balance-summary-and-stage` | Branch and number equal the direct `nationalid`; branch summary agrees (the 2026-09-08 verifier).     |
+| SMBC        | `balance-normalized`, the login-selected `account` (ADR 0034)     | MF number padded to 7 digits equals `accountNumber`; MF shows only a branch name, so no branch check. |
+| PRESTIA     | `prestia-bank-balance-html`                                       | Both numbers padded to 8 digits; every direct row of that number is pinned.                           |
+| Vpass       | None with a number                                                | Unresolved (`no-direct-number`).                                                                      |
+
+New revisions go into `account_connection_reviews_v2`, continuing each
+`(producer, connection key)` chain of the 0023 table; the current view reads
+the newest revision across both. A revision is appended only when the claim
+(label, status, related source, direct producer, reason, pinned references)
+changes, or when the current review's evidence is no longer eligible. A number
+that differs unconfirms a review; evidence that is missing or of an unknown
+shape keeps it. The read helpers must only run after the browser's existing
+Access gate. `listAccountConnections` also includes connections with no parsed
+observations, so absence of transactions does not hide their evidence.
 
 Reviews appended after migration 0029 write no relation. The account
 candidate read ([identity](identity.md#aggregator-to-direct-account-candidates),

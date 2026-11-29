@@ -40,6 +40,7 @@ const OBSERVED_LANES = [
   "collection_scan",
   "identity_sweep",
   "instrument_auto_adoption",
+  "account_connection_review",
   "balance_projection",
   "reconciliation_sweep",
   "card_debit_account_sweep",

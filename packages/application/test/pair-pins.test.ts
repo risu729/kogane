@@ -577,11 +577,23 @@ test("the account pair's references are read by key on the whole CORE schema wit
     const reached = new Set(
       (text.match(/^(?:SCAN|SEARCH) \w+/gmu) ?? []).map((step) => step.split(" ")[1] ?? step),
     );
-    // Only the bound row, the review table, its pinned references, the
-    // relations by key and the statement's own derived sets (and, in the
-    // batch, the pinned JSON).
+    // Only the bound row, the review tables (CORE 0023 and 0111), its pinned
+    // references, the relations by key and the statement's own derived sets
+    // (and, in the batch, the pinned JSON).
     for (const table of reached)
-      expect(["CONSTANT", "c", "j", "p", "pair", "pair_keys", "pinned", "q", "r"]).toContain(table);
+      expect([
+        "CONSTANT",
+        "account_connection_reviews",
+        "account_connection_reviews_v2",
+        "c",
+        "j",
+        "p",
+        "pair",
+        "pair_keys",
+        "pinned",
+        "q",
+        "r",
+      ]).toContain(table);
   }
   db.close();
 });

@@ -1,4 +1,6 @@
 import { parse, type DefaultTreeAdapterMap } from "parse5";
+import { validSmbcAccountContext } from "../../../packages/domain/src/smbc-account-context.ts";
+import type { PrestiaBankBalancePage } from "../../../packages/parsers/src/parsers/prestia-bank-html.ts";
 type Node = DefaultTreeAdapterMap["node"];
 const nodes = (node: Node): Node[] => [
   node,
@@ -20,7 +22,7 @@ const providers = [
     label: "三井住友銀行（MoneyForward連携）",
     source: "smbc-bank",
     reason:
-      "直接取得の保存原本に支店・口座番号がなく、口座の対応は未確認です。連携には円預金と外貨の複数項目が含まれます。",
+      "照合できる直接取得の口座番号がありません。連携には円預金と外貨の複数項目が含まれます。",
   },
   {
     heading: "SBI新生銀行",
@@ -31,9 +33,9 @@ const providers = [
   {
     heading: "SMBC信託銀行プレスティア(旧シティバンク)",
     label: "SMBC信託銀行 PRESTIA（MoneyForward連携）",
-    source: null,
+    source: "prestia",
     reason:
-      "PRESTIA預金の直接取得はありません。GLOBAL PASSのデビット利用は預金口座とは別の対象です。",
+      "照合できるPRESTIA預金の直接取得の口座番号がありません。GLOBAL PASSのデビット利用は預金口座とは別の対象です。",
   },
   {
     heading: "三井住友カード (VpassID)",
@@ -142,11 +144,11 @@ export function verifyShinseiConnection(
     throw new Error("connection_product_scope_changed");
   for (const row of detail.rows) {
     const match = /^(.*?)\((\d{3})\)$/u.exec(row.name);
+    // A name or number of an unknown shape is not compared.
+    if (!match || !/^\d{7}$/u.test(row.number)) throw new Error("connection_number_format");
     if (
-      !match ||
       normalize(match[1]!) !== normalize(branch.response.branchName) ||
       Number(match[2]) !== Number(branch.response.branchCode) ||
-      !/^\d{7}$/u.test(row.number) ||
       match[2]! + row.number !== principal
     )
       throw new Error("connection_number_mismatch");
@@ -162,4 +164,89 @@ export function verifyShinseiConnection(
   )
     throw new Error("connection_leaf_inventory_invalid");
   return { directSourceAccounts: (accounts as string[]).map((a) => `sbi-shinsei:${a}`) };
+}
+
+/**
+ * What a number verifier found: the direct source account references (the
+ * first element of `source_accounts.reference_json`) whose number one or more
+ * MoneyForward rows show, and how many MoneyForward rows showed no number the
+ * direct capture has (a product the direct collector does not read, such as
+ * SMBC's foreign ordinary deposit before its number is recorded).
+ */
+export interface NumberMatch {
+  directSourceAccounts: string[];
+  unmatchedRows: number;
+}
+
+/** The yen ordinary deposit the SMBC normalizers name (`smbc-direct.ts`). */
+export const SMBC_ORDINARY_YEN_REFERENCE = "smbc-bank:ordinary-yen";
+
+/**
+ * SMBC (ADR 0133). MoneyForward shows the branch by name (`<name> 支店`) and
+ * the account number without its leading zeros; the direct normalized balance
+ * carries the branch code and the seven-digit account number the login
+ * selected (ADR 0034). The branch cannot be compared, so the evidence is the
+ * account number alone: a row matches when its digits, padded to seven, equal
+ * the selected number. Throws `connection_direct_witness_missing` when the
+ * capture has no selection (captures before ADR 0034),
+ * `connection_number_format` on a number of another shape, and
+ * `connection_number_mismatch` when no row matches.
+ */
+export function verifySmbcConnection(detail: ConnectionDetail, normalized: unknown): NumberMatch {
+  if (detail.relatedSource !== "smbc-bank") throw new Error("connection_wrong_provider");
+  const account = object(normalized).account;
+  if (!validSmbcAccountContext(account)) throw new Error("connection_direct_witness_missing");
+  if (detail.rows.some((row) => !/^\d{1,7}$/u.test(row.number)))
+    throw new Error("connection_number_format");
+  const matched = detail.rows.filter(
+    (row) => row.number.padStart(7, "0") === account.accountNumber,
+  ).length;
+  if (matched === 0) throw new Error("connection_number_mismatch");
+  return {
+    directSourceAccounts: [SMBC_ORDINARY_YEN_REFERENCE],
+    unmatchedRows: detail.rows.length - matched,
+  };
+}
+
+/** The source account the PRESTIA balance parser names for one account row (`prestia-bank-html.ts`). */
+export function prestiaSourceAccount(account: {
+  accountNumber: string;
+  currency: string;
+  depositNumber?: string;
+}): string {
+  return `prestia-bank:account:${account.accountNumber}:${account.currency}${account.depositNumber ? `:deposit:${account.depositNumber}` : ""}`;
+}
+
+/**
+ * PRESTIA (ADR 0133). Both sides show account numbers of seven or eight
+ * digits; MoneyForward pads the seven-digit yen account to eight, so both are
+ * compared padded to eight. Every direct row of a matched number is pinned:
+ * a MultiMoney number is shared by its currencies and its term deposits, and
+ * MoneyForward tells them apart only by product name. Throws
+ * `connection_number_format` on a number of another shape and
+ * `connection_number_mismatch` when no row matches.
+ */
+export function verifyPrestiaConnection(
+  detail: ConnectionDetail,
+  page: PrestiaBankBalancePage,
+): NumberMatch {
+  if (detail.relatedSource !== "prestia") throw new Error("connection_wrong_provider");
+  if (detail.rows.some((row) => !/^\d{7,8}$/u.test(row.number)))
+    throw new Error("connection_number_format");
+  const canonical = (number: string) => number.padStart(8, "0");
+  const direct = new Set(page.accounts.map((account) => canonical(account.accountNumber)));
+  const matched = new Set(
+    detail.rows.map((row) => canonical(row.number)).filter((number) => direct.has(number)),
+  );
+  if (matched.size === 0) throw new Error("connection_number_mismatch");
+  return {
+    directSourceAccounts: [
+      ...new Set(
+        page.accounts
+          .filter((account) => matched.has(canonical(account.accountNumber)))
+          .map(prestiaSourceAccount),
+      ),
+    ].sort(),
+    unmatchedRows: detail.rows.filter((row) => !direct.has(canonical(row.number))).length,
+  };
 }

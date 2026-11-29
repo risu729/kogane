@@ -84,6 +84,15 @@ const RESULTS = {
     conflicts: 1,
     refused: 0,
   },
+  accountConnectionReview: {
+    evaluated: true,
+    connections: 4,
+    confirmed: 2,
+    unresolved: 2,
+    unrecognized: 0,
+    written: 1,
+    kept: 1,
+  },
   balanceProjection: { enabled: true, status: "unchanged", snapshotId: "a".repeat(64) },
   reconcile: {
     slices: 2,
@@ -204,6 +213,7 @@ function stagesFor(
 const RECORDED = [
   "identity_sweep",
   "instrument_auto_adoption",
+  "account_connection_review",
   "reconciliation_sweep",
   "card_debit_account_sweep",
   "card_settlement_sweep",
@@ -243,6 +253,7 @@ test("a tick records one row per recorded lane with exactly the counts its log l
     "collection_scan",
     "identity_sweep",
     "instrument_auto_adoption",
+    "account_connection_review",
     "balance_projection",
     "reconciliation_sweep",
     "card_debit_account_sweep",
@@ -277,6 +288,7 @@ test("a tick records one row per recorded lane with exactly the counts its log l
   expect(counts["card_debit_account_sweep"]).toEqual(RESULTS.debitAccounts);
   expect(counts["identity_sweep"]).toEqual(RESULTS.identity);
   expect(counts["instrument_auto_adoption"]).toEqual(RESULTS.instrumentAutoAdoption);
+  expect(counts["account_connection_review"]).toEqual(RESULTS.accountConnectionReview);
   // Identifiers, cursors, release names and open-ended outcome keys stay in
   // the log line only.
   expect(counts["reward_claims_sweep"]).toEqual({
@@ -451,6 +463,7 @@ test("a lane whose flag is off records `skipped-by-flag`, is not run and still l
     "identity_sweep",
     // No flag: the rule's gate decides whether anything is read.
     "instrument_auto_adoption",
+    "account_connection_review",
     "balance_projection",
     // No flag: price promotion runs whatever the other flags say.
     "price_promotion",
@@ -471,6 +484,7 @@ test("a lane whose flag is off records `skipped-by-flag`, is not run and still l
   expect(rows.map((row) => [row.lane, row.outcome])).toEqual([
     ["identity_sweep", "ran"],
     ["instrument_auto_adoption", "ran"],
+    ["account_connection_review", "ran"],
     ["reconciliation_sweep", "skipped-by-flag"],
     ["card_debit_account_sweep", "skipped-by-flag"],
     ["card_settlement_sweep", "skipped-by-flag"],
