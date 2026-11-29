@@ -2,6 +2,7 @@ import {
   smbcAccountContext,
   type SmbcAccountContext,
 } from "../../../packages/domain/src/smbc-account-context.ts";
+import { smbcForeignAccountContext } from "../../../packages/domain/src/smbc-foreign-account-context.ts";
 import iconv from "iconv-lite";
 import { renderSVG } from "uqr";
 import { compactDate } from "./dates";
@@ -10,7 +11,7 @@ import {
   foreignHistoryIndex,
   sanitizeForeignBalance,
   sanitizeForeignHistory,
-  type ForeignOrdinaryBalance,
+  type SelectedForeignOrdinaryBalance,
   type ForeignOrdinaryHistory,
 } from "./foreign-ordinary";
 import type {
@@ -770,8 +771,12 @@ export class DirectProfile {
     };
   }
 
-  async getForeignBalance(): Promise<ForeignOrdinaryBalance> {
-    return sanitizeForeignBalance((await this.#foreignDetail()).html);
+  async getForeignBalance(): Promise<SelectedForeignOrdinaryBalance> {
+    const { html, selection } = await this.#foreignDetail();
+    const balance = sanitizeForeignBalance(html);
+    const account = smbcForeignAccountContext(selection.accountBranchCode, selection.accountNo);
+    if (account === null) throw new Error("foreign_account_selection_unreviewed");
+    return { ...balance, account };
   }
 
   async getForeignHistory(range: DateRange): Promise<ForeignOrdinaryHistory> {

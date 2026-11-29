@@ -243,8 +243,16 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
     replaces_previous_on_complete_empty,unit_scope,snapshot_selection,updated_at_ms
   ) VALUES (
     'smbc-bank','foreign-ordinary-aud-balance','smbc-foreign-ordinary-balance',
-    'coverage-v1','0.1.2',0,'run',1,1794268800000
+    'coverage-v1','0.2.0',0,'run',1,1795996800000
   )`);
+  // CORE 0111: a store opened before it advances the shipped default only.
+  db.exec(`UPDATE dataset_snapshot_policies
+    SET required_parser_version='0.2.0', updated_at_ms=1795996800000
+    WHERE source_id='smbc-bank' AND dataset='foreign-ordinary-aud-balance'
+      AND parser_name='smbc-foreign-ordinary-balance' AND policy_id='coverage-v1'
+      AND policy_version=1 AND required_parser_version='0.1.2'
+      AND replaces_previous_on_complete_empty=0 AND unit_scope='run'
+      AND snapshot_selection=1 AND updated_at_ms=1794268800000`);
   // Mirror the MoneyForward detail policy once; preserve operator choices.
   if (
     !db

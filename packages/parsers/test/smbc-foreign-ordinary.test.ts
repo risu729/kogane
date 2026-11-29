@@ -100,3 +100,35 @@ test("unsupported currencies, drift, inexact cents and incomplete runs never pub
     }).observations,
   ).toHaveLength(1);
 });
+
+const ACCOUNT = {
+  basis: "authenticated-request-v1",
+  accountType: "foreign-ordinary",
+  branchCode: "0123",
+  accountNumber: "001234",
+};
+
+test("the selected foreign account is kept as recorded, and legacy captures stay without one", () => {
+  const [observation] = smbcForeignOrdinaryBalance.parse(
+    bytes({ ...BALANCE, account: ACCOUNT }),
+    artifact(),
+  ).observations;
+  expect(observation).toMatchObject({
+    sourceAccount: "smbc-bank:ordinary-foreign-aud",
+    extra: { _kogane: { bankAccount: ACCOUNT } },
+  });
+  const [legacy] = smbcForeignOrdinaryBalance.parse(bytes(BALANCE), artifact()).observations;
+  expect(legacy!.extra).not.toHaveProperty("_kogane.bankAccount");
+  for (const account of [
+    null,
+    { ...ACCOUNT, accountType: "ordinary" },
+    { ...ACCOUNT, accountNumber: "" },
+    { ...ACCOUNT, branchCode: "123456789" },
+    { ...ACCOUNT, password: "synthetic" },
+    // The yen context's shape is a different account and never accepted here.
+    { ...ACCOUNT, accountType: "ordinary", branchCode: "123", accountNumber: "0012345" },
+  ])
+    expect(() =>
+      smbcForeignOrdinaryBalance.parse(bytes({ ...BALANCE, account }), artifact()),
+    ).toThrow("smbc_foreign_account_context_invalid");
+});

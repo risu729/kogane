@@ -89,6 +89,12 @@ async function harness(
       amount: "123.45",
       yenEquivalent: "12000",
       referenceRate: "97.205",
+      account: {
+        basis: "authenticated-request-v1",
+        accountType: "foreign-ordinary",
+        branchCode: "0123",
+        accountNumber: "001234",
+      },
     }),
     getForeignHistory: async (range: DateRange) => {
       foreignRequested.push(range);
@@ -216,6 +222,13 @@ test("a yen balance failure preserves independently complete AUD balance and his
     expect(terminal.manifest.units).toContainEqual(
       expect.objectContaining({ unitKey, coverageStatus: "complete" }),
     );
+  const stored = await h.bucket.get(
+    `${runPrefix(progress.startedAt!, progress.runId!)}/foreign-ordinary-aud/balance.json`,
+  );
+  expect(JSON.parse(new TextDecoder().decode(await stored!.arrayBuffer()))).toMatchObject({
+    currency: "AUD",
+    account: { accountType: "foreign-ordinary", branchCode: "0123", accountNumber: "001234" },
+  });
 });
 
 for (const [name, end, total] of [

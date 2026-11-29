@@ -1813,7 +1813,11 @@ or unreviewed nonempty AUD history. AUD is captured first, before the yen
 balance request. Its balance and history units report their own outcomes:
 neither an incomplete history nor a failed balance can declare itself complete.
 Existing operator policy overrides are preserved. The AUD balance parser
-requires its named dataset, coverage-v1 claim and exact 0.1.2 release.
+requires its named dataset, coverage-v1 claim and exact 0.2.0 release
+(migration 0111). The AUD balance capture also keeps the foreign account its
+detail request selected, as `account` (`accountType=foreign-ordinary`, branch
+and account selectors as sent); the parser keeps it as
+`extra._kogane.bankAccount`.
 
 The only human-triggered source: a person signs in behind Cloudflare Access,
 approves a QR challenge, and the backfill then runs across many Durable Object
