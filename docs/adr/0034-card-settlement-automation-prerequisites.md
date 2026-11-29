@@ -6,7 +6,7 @@
   [self-declared ownership amendment](#self-declared-ownership-amendment-2026-10-10)
   is accepted (merged 2026-10-10 in #677); the
   [foreign ordinary amendment](#amendment-2026-11-29-the-aud-capture-keeps-its-selected-account)
-  is proposed
+  is accepted (merged 2026-11-29 in [#1734](https://github.com/risu729/kogane/pull/1734))
 - Date: 2026-10-04
 - Related: ADR 0032, ADR 0001 INV07, card-settlements.md
 
@@ -194,7 +194,7 @@ local/synthetic checks, not evidence of production adoption or provider KYC.
 
 ## Amendment 2026-11-29: the AUD capture keeps its selected account
 
-- Status: proposed
+- Status: accepted (merged 2026-11-29 in [#1734](https://github.com/risu729/kogane/pull/1734))
 - Date: 2026-11-29
 - Carried by: `packages/domain/src/smbc-foreign-account-context.ts`,
   `DirectProfile.getForeignBalance` in
