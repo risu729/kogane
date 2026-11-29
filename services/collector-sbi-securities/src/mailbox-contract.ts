@@ -1,6 +1,6 @@
 import { parseAssetHistoryJson } from "../../../packages/parsers/src/parsers/sbi-asset-history-json";
 import { sha256Hex } from "../../../packages/collection/src/digest";
-import { MailboxError } from "./mailbox-bootstrap";
+import { MailboxError, type MailboxFailureCode } from "./mailbox-bootstrap";
 
 const ROW_STRINGS = [
   "readSts",
@@ -55,6 +55,40 @@ const COMMON = ["ctt", "code", "message"];
  */
 export const MAX_MAILBOX_ROWS = 999;
 type JsonObject = Record<string, unknown>;
+
+/**
+ * The part of the inventory contract a response departed from, for the
+ * refusal log line: closed names and counts only, never a key, value or
+ * message (2026-11-29: the first run to reach the API refused here without a
+ * named cause).
+ */
+export type ContractRule =
+  | "json"
+  | "envelope-keys"
+  | "envelope-status"
+  | "list-rows"
+  | "list-total"
+  | "summary-groups"
+  | "summary-group"
+  | "summary-total"
+  | "row-keys"
+  | "row-value"
+  | "row-identity"
+  | "row-group"
+  | "group-listed"
+  | "detail";
+
+/** A refused response, with the contract part and, for a shape rule, a count. */
+export class ContractRefusal extends MailboxError {
+  constructor(
+    code: MailboxFailureCode,
+    readonly rule: ContractRule,
+    readonly count?: number,
+  ) {
+    super(code);
+  }
+}
+let rule: ContractRule = "json";
 export type MailboxRow = Record<(typeof ROW_STRINGS)[number], string> &
   Record<(typeof ROW_NULLS)[number], null>;
 interface MailboxFile {
@@ -72,6 +106,7 @@ export interface MailboxInventory {
 
 /** Audit original syntax, duplicate decoded keys and exact integer counts first. */
 export function mailboxJson(bytes: Uint8Array): unknown {
+  rule = "json";
   try {
     if (bytes.byteLength > 2 * 1024 * 1024) refuse();
     return parseAssetHistoryJson(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
@@ -84,14 +119,18 @@ export function mailboxJson(bytes: Uint8Array): unknown {
 export function mailboxInventory(listValue: unknown, summaryValue: unknown): MailboxInventory {
   const list = envelope(listValue, ["outlist", "allCountKen"]);
   const summary = envelope(summaryValue, ["summaryList"]);
+  rule = "list-rows";
   if (!Array.isArray(list.outlist)) refuse();
   if (list.outlist.length > MAX_MAILBOX_ROWS) overBound();
+  rule = "list-total";
   const total = bounded(count(list.allCountKen));
   if (total !== list.outlist.length) incomplete();
+  rule = "summary-groups";
   if (!Array.isArray(summary.summaryList) || summary.summaryList.length > MAX_MAILBOX_ROWS)
     refuse();
   const groups = new Map<string, { issued: number; listed: number }>();
   let issuedTotal = 0;
+  rule = "summary-group";
   for (const value of summary.summaryList) {
     const group = object(value, ["busiSys", "userTokuteiId", "kofuKensu", "mikaifuKensu"]);
     const key = groupIdentity(string(group.busiSys), string(group.userTokuteiId));
@@ -103,35 +142,41 @@ export function mailboxInventory(listValue: unknown, summaryValue: unknown): Mai
     if (count(group.mikaifuKensu) > issued || groups.has(key)) refuse();
     groups.set(key, { issued, listed: 0 });
   }
+  rule = "summary-total";
   if (issuedTotal !== total) incomplete();
   const identities = new Set<string>();
   const rows = list.outlist.map((value) => {
+    rule = "row-keys";
     const row = object(value, [...ROW_STRINGS, ...ROW_NULLS]);
+    rule = "row-value";
     for (const key of ROW_STRINGS) string(row[key]);
     for (const key of ROW_NULLS) if (row[key] !== null) refuse();
     const checked = row as MailboxRow;
     if (!validDocumentDate(checked.sBaseDate) || !checked.sCd) refuse();
     if (!checked.userTokuteiId || !checked.sCdSeq || !checked.busiSys) refuse();
+    rule = "row-identity";
     const identity = rowIdentity(checked);
     if (identities.has(identity)) incomplete();
     identities.add(identity);
+    rule = "row-group";
     const group = groups.get(groupIdentity(checked.busiSys, checked.userTokuteiId));
     if (!group) incomplete();
     group.listed++;
     return checked;
   });
+  rule = "group-listed";
   for (const group of groups.values()) if (group.issued !== group.listed) incomplete();
   return { rows, total };
 }
 
 /** Only the actually witnessed single-PDF detail shape is supported. */
 export function mailboxDetail(value: unknown): MailboxDetail {
-  const detail = envelope(value, [
-    ...DETAIL_STRINGS,
-    ...DETAIL_NULLS,
-    ...DETAIL_NULLABLE,
-    "kofuDetailList",
-  ]);
+  rule = "detail";
+  const detail = envelope(
+    value,
+    [...DETAIL_STRINGS, ...DETAIL_NULLS, ...DETAIL_NULLABLE, "kofuDetailList"],
+    false,
+  );
   for (const key of DETAIL_STRINGS) string(detail[key]);
   for (const key of DETAIL_NULLABLE) if (detail[key] !== null) string(detail[key]);
   for (const key of DETAIL_NULLS) if (detail[key] !== null) refuse();
@@ -198,18 +243,21 @@ function validDocumentDate(value: string): boolean {
   );
 }
 
-function envelope(value: unknown, keys: readonly string[]): JsonObject {
+/** `named` false keeps the caller's rule name (the detail response has one). */
+function envelope(value: unknown, keys: readonly string[], named = true): JsonObject {
+  if (named) rule = "envelope-keys";
   const result = object(value, [...COMMON, ...keys]);
+  if (named) rule = "envelope-status";
   if (result.ctt !== null || result.code !== "200000") refuse();
   string(result.message);
   return result;
 }
 
 function object(value: unknown, keys: readonly string[]): JsonObject {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) refuse();
+  if (typeof value !== "object" || value === null || Array.isArray(value)) refuse(0);
   const object = value as JsonObject;
-  if (Object.keys(object).length !== keys.length || keys.some((key) => !Object.hasOwn(object, key)))
-    refuse();
+  const size = Object.keys(object).length;
+  if (size !== keys.length || keys.some((key) => !Object.hasOwn(object, key))) refuse(size);
   return object;
 }
 
@@ -233,14 +281,19 @@ function groupIdentity(business: string, user: string): string {
   return JSON.stringify([business, user]);
 }
 
-function refuse(): never {
-  throw new MailboxError("sbi_mailbox_response_unobserved");
+/** For a shape rule, `count` is how many keys the object had (at most 99). */
+function refuse(count?: number): never {
+  throw new ContractRefusal(
+    "sbi_mailbox_response_unobserved",
+    rule,
+    count === undefined ? undefined : Math.min(count, 99),
+  );
 }
 
 function overBound(): never {
-  throw new MailboxError("sbi_mailbox_rows_over_bound");
+  throw new ContractRefusal("sbi_mailbox_rows_over_bound", rule);
 }
 
 function incomplete(): never {
-  throw new MailboxError("sbi_mailbox_inventory_incomplete");
+  throw new ContractRefusal("sbi_mailbox_inventory_incomplete", rule);
 }
