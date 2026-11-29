@@ -229,6 +229,20 @@ test("a yen balance failure preserves independently complete AUD balance and his
     currency: "AUD",
     account: { accountType: "foreign-ordinary", branchCode: "0123", accountNumber: "001234" },
   });
+  const steps = terminal.manifest.transformations.filter(
+    (step) => step.transformerId === "smbc-foreign-ordinary-sanitizer",
+  );
+  // The balance keeps request context; the history stays a redacted page.
+  expect(
+    steps.find((step) => step.outputArtifactKey === "foreign-ordinary-aud/balance.json"),
+  ).toMatchObject({ stepKind: "generated", transformerVersion: "0.2.0" });
+  expect(
+    steps.filter((step) => step.outputArtifactKey.startsWith("foreign-ordinary-aud/history/")),
+  ).not.toHaveLength(0);
+  for (const step of steps.filter((step) =>
+    step.outputArtifactKey.startsWith("foreign-ordinary-aud/history/"),
+  ))
+    expect(step).toMatchObject({ stepKind: "redacted", transformerVersion: "0.1.0" });
 });
 
 for (const [name, end, total] of [

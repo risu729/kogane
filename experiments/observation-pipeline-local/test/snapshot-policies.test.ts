@@ -86,7 +86,7 @@ test("the local AUD snapshot subset is exact and reopening preserves every opera
     replaces_previous_on_complete_empty: 0,
     unit_scope: "run",
     snapshot_selection: 1,
-    updated_at_ms: 1795996800000,
+    updated_at_ms: 1795910400000,
   };
   // A store opened before CORE 0112 holds 0096's default; reopening advances it.
   const legacy = database();
@@ -95,6 +95,7 @@ test("the local AUD snapshot subset is exact and reopening preserves every opera
       "UPDATE dataset_snapshot_policies SET required_parser_version='0.1.2', updated_at_ms=1794268800000 WHERE parser_name='smbc-foreign-ordinary-balance'",
     )
     .run();
+  legacy.db.close();
   const advanced = openTestStore(join(legacy.blobDir, ".."));
   try {
     expect(

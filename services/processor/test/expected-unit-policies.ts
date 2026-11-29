@@ -153,7 +153,7 @@ export const EXPECTED_UNIT_POLICIES: readonly Policy[] = [
     policy_id: "coverage-v1",
     required_parser_version: "0.2.0",
     replaces_previous_on_complete_empty: 0,
-    updated_at_ms: 1795996800000,
+    updated_at_ms: 1795910400000,
   }),
   policy("smbc-bank", "foreign-ordinary-aud-history", "smbc-foreign-ordinary-history", {
     policy_id: "coverage-v1",

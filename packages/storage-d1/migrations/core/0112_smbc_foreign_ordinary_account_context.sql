@@ -3,7 +3,7 @@
 -- otherwise unchanged. Advance only the shipped 0096 default; retain every
 -- operator choice. No evidence is edited.
 UPDATE dataset_snapshot_policies
-SET required_parser_version = '0.2.0', updated_at_ms = 1795996800000
+SET required_parser_version = '0.2.0', updated_at_ms = 1795910400000
 WHERE source_id = 'smbc-bank' AND dataset = 'foreign-ordinary-aud-balance'
   AND parser_name = 'smbc-foreign-ordinary-balance' AND policy_id = 'coverage-v1'
   AND policy_version = 1 AND required_parser_version = '0.1.2'

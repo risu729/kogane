@@ -233,3 +233,18 @@ fields.
 - Like the yen context it is request provenance, not an ownership claim, and
   no identity mapping, relation or source-account name changes. It lands on
   the next SMBC Direct run, which only the owner starts.
+- The run manifest describes a balance capture that carries it as
+  `smbc-foreign-ordinary-sanitizer` 0.2.0, step `generated` (request context,
+  as for the yen normalizer); a capture without it stays 0.1.0 `redacted`.
+
+Options considered: reusing the yen context shape (rejected: it would recut
+unobserved selector digits to three and seven, or drop them), and a separate
+table or digest (rejected: ADR 0029 class (c) already keeps raw numbers in
+the sanitized capture).
+
+Verification: synthetic tests of the validator
+(`packages/domain/test/smbc-foreign-account-context.test.ts`), the collector's
+selected account and stored capture (`foreign-ordinary.test.ts`,
+`window.test.ts`), the parser's kept, legacy and malformed contexts
+(`packages/parsers/test/smbc-foreign-ordinary.test.ts`) and 0112's default-only
+advancement (`packages/storage-d1/test/smbc-foreign-ordinary-account-policy.test.ts`).
