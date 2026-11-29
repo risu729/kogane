@@ -82,12 +82,32 @@ test("the local AUD snapshot subset is exact and reopening preserves every opera
     parser_name: "smbc-foreign-ordinary-balance",
     policy_id: "coverage-v1",
     policy_version: 1,
-    required_parser_version: "0.1.2",
+    required_parser_version: "0.2.0",
     replaces_previous_on_complete_empty: 0,
     unit_scope: "run",
     snapshot_selection: 1,
-    updated_at_ms: 1794268800000,
+    updated_at_ms: 1795910400000,
   };
+  // A store opened before CORE 0112 holds 0096's default; reopening advances it.
+  const legacy = database();
+  legacy.db
+    .query(
+      "UPDATE dataset_snapshot_policies SET required_parser_version='0.1.2', updated_at_ms=1794268800000 WHERE parser_name='smbc-foreign-ordinary-balance'",
+    )
+    .run();
+  legacy.db.close();
+  const advanced = openTestStore(join(legacy.blobDir, ".."));
+  try {
+    expect(
+      advanced.db
+        .query(
+          "SELECT * FROM dataset_snapshot_policies WHERE parser_name='smbc-foreign-ordinary-balance'",
+        )
+        .get(),
+    ).toEqual(expected);
+  } finally {
+    advanced.db.close();
+  }
   const overrides = {
     policy_id: "legacy-warning-compat-v1",
     policy_version: 9,

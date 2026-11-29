@@ -39,6 +39,10 @@ the top-page selectors or treated as proof of account identity.
 The detail POST's `moudaiAcNo` differs from the clicked foreign `accountNo`;
 both `moudai` fields remain the existing top form's nonempty values. They are
 not replaced with the foreign selectors. No identifier value was recorded.
+The sanitized AUD balance keeps the link's `accountBranchCode` and `accountNo`
+as sent, as an `account` object with `accountType=foreign-ordinary`
+([ADR 0034 amendment](../adr/0034-card-settlement-automation-prerequisites.md#amendment-2026-11-29-the-aud-capture-keeps-its-selected-account));
+`accountItemCode`, `moudaiBrNo` and `moudaiAcNo` are never stored.
 
 The site states retention from the first day three months before the current
 month, a maximum four-month query and a 300-row limit. An explicit query over

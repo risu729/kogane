@@ -1438,7 +1438,19 @@
       "sha256": "2bf1a3cb568d4ad608ec24675aae436cd04625862a7b216f51dcda616126136a"
     },
     {
-      "file": "0111_account_connection_reviews_v2.sql",
+      "file": "0111_moneyforward_detail_balances_policy_1_0_2.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "a66b6b0236940d0b91676871a138417334f17396bc80ef70bd5677748aac7bcc"
+    },
+    {
+      "file": "0112_smbc_foreign_ordinary_account_context.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "5bef1ff79a289351951e423c9ac6aca87a14c26ec3235156d786df2afba005c5"
+    },
+    {
+      "file": "0113_account_connection_reviews_v2.sql",
       "statementCount": 11,
       "insertStatements": [],
       "sha256": "85eb014019535781bc8d0b92ca96c6d942c891e25f0380e043241a5dbb9c8d61"

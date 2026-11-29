@@ -62,7 +62,7 @@ const header = (table: Node): string =>
 
 export const moneyForwardDetailBalances: Parser = {
   name: "moneyforward-detail-balances",
-  version: "1.0.1",
+  version: "1.0.2",
   accepts: (a: ArtifactMeta) =>
     a.sourceId === "moneyforward-me" &&
     a.dataset === "account-detail" &&
@@ -91,7 +91,7 @@ export const moneyForwardDetailBalances: Parser = {
     const headings = children(section).filter(
       (n) => n.tagName === "h1" && hasClass(n, "heading-small"),
     );
-    if (main.length !== 1 || headings.length !== 1) fail("account_surface_unsupported");
+    if (main.length !== 1 || headings.length < 1) fail("account_surface_unsupported");
     const observations: BalanceObservation[] = [];
     const unavailable: string[] = [];
     const emit = (
@@ -121,7 +121,11 @@ export const moneyForwardDetailBalances: Parser = {
       });
     };
     const mainHeader = header(main[0]!);
+    // A card's provider asset total, checked against the point values below.
+    let cardAssetTotal: string | null = null;
+    let pointTotal = 0n;
     if (mainHeader === JSON.stringify(BANK)) {
+      if (headings.length !== 1) fail("account_surface_unsupported");
       const bankRows = rows(main[0]!, BANK);
       if (bankRows.some((cells) => cells.some((cell) => children(cell).length !== 0)))
         fail("bank_cell_shape_unobserved");
@@ -149,8 +153,28 @@ export const moneyForwardDetailBalances: Parser = {
       if (amounts.includes(null)) unavailable.push("product_balance_missing");
     } else if (mainHeader === JSON.stringify(CARD)) {
       const cardRows = rows(main[0]!, CARD, 5);
+      if (headings.length === 3) {
+        // Observed 2026-11-28: the summary also states the asset total (the
+        // point value) and a premium-gated debt total before the payment.
+        const [asset, debt] = [headings[0]!, headings[1]!];
+        const assetText = text(asset);
+        if (!assetText.startsWith("資産総額：") || children(asset).length !== 0)
+          fail("card_summary_unobserved");
+        cardAssetTotal = integer(assetText.slice("資産総額：".length), "円");
+        const gate = children(debt);
+        if (
+          text(debt) !== "負債総額：プレミアム限定" ||
+          gate.length !== 1 ||
+          gate[0]!.tagName !== "a" ||
+          !hasClass(gate[0]!, "restrict-premium-text") ||
+          text(gate[0]!) !== "プレミアム限定"
+        )
+          fail("card_summary_unobserved");
+      } else if (headings.length !== 1) fail("card_summary_unobserved");
+      const payment = headings.at(-1)!;
       if (
-        text(headings[0]!) !== "引き落とし予定額：未定" ||
+        text(payment) !== "引き落とし予定額：未定" ||
+        children(payment).length !== 0 ||
         cardRows.some((cells) => text(cells[3]!) !== "-" || text(cells[4]!) !== "-")
       )
         fail("card_payment_shape_unobserved");
@@ -192,6 +216,7 @@ export const moneyForwardDetailBalances: Parser = {
           values,
         );
         emit("reported_point_value_jpy", value, "JPY", "html:portfolio:points:row=0:value", values);
+        pointTotal += BigInt(value);
       } else if (shape === JSON.stringify(DEBT)) {
         const debtRows = rows(table, DEBT);
         if (
@@ -207,6 +232,8 @@ export const moneyForwardDetailBalances: Parser = {
         unavailable.push("card_debt_premium_gated");
       } else fail("portfolio_kind_unobserved");
     }
+    if (cardAssetTotal !== null && pointTotal !== BigInt(cardAssetTotal))
+      fail("card_asset_total_mismatch");
     unavailable.push("securities_holdings_unobserved");
     return {
       observations,

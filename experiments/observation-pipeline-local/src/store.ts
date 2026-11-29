@@ -243,8 +243,16 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
     replaces_previous_on_complete_empty,unit_scope,snapshot_selection,updated_at_ms
   ) VALUES (
     'smbc-bank','foreign-ordinary-aud-balance','smbc-foreign-ordinary-balance',
-    'coverage-v1','0.1.2',0,'run',1,1794268800000
+    'coverage-v1','0.2.0',0,'run',1,1795910400000
   )`);
+  // CORE 0112: a store opened before it advances the shipped default only.
+  db.exec(`UPDATE dataset_snapshot_policies
+    SET required_parser_version='0.2.0', updated_at_ms=1795910400000
+    WHERE source_id='smbc-bank' AND dataset='foreign-ordinary-aud-balance'
+      AND parser_name='smbc-foreign-ordinary-balance' AND policy_id='coverage-v1'
+      AND policy_version=1 AND required_parser_version='0.1.2'
+      AND replaces_previous_on_complete_empty=0 AND unit_scope='run'
+      AND snapshot_selection=1 AND updated_at_ms=1794268800000`);
   // Mirror the MoneyForward detail policy once; preserve operator choices.
   if (
     !db
@@ -358,7 +366,8 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
   // 0056/0059 advance the board reader (ADR 0028 and its amendment). 0084
   // follows the shared CSV release for all four exact-version policies. 0102
   // advances only the complete shipped Vpass default to its compatible reader,
-  // and 0104 to the reader that keeps the card name (ADR 0120).
+  // and 0104 to the reader that keeps the card name (ADR 0120). 0111 advances
+  // the MoneyForward detail reader to the card summary shape (ADR 0103).
   // Each UPDATE names its previous value, so reopening preserves later pins
   // and operator-selected alternatives.
   for (const migration of [
@@ -367,6 +376,7 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
     "0084_csv_reader_release_snapshot_policies.sql",
     "0102_vpass_authori_transition_policy.sql",
     "0104_vpass_credit_card_name_policy.sql",
+    "0111_moneyforward_detail_balances_policy_1_0_2.sql",
   ])
     db.exec(
       readFileSync(

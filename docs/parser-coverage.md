@@ -326,7 +326,7 @@ One definition, `unitScopedEligibilitySql` in
 
 The local experiment mirrors snapshot membership policies, not all production
 eligibility defaults (scope decision recorded 2026-11-10, 16:53 UTC). Its AUD
-balance subset of CORE 0096 uses `coverage-v1`, exact version `0.1.2`,
+balance subset of CORE 0096 uses `coverage-v1`, exact version `0.2.0` (CORE 0112),
 `snapshot_selection=1` and no empty replacement, while retaining `unit_scope=run`.
 Reopening uses `INSERT OR IGNORE` and preserves every existing operator field.
 It does not import 0096's transaction/history eligibility rows or the production

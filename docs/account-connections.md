@@ -52,7 +52,7 @@ claims on one direct reference are explicitly unresolved.
 
 ## Processor reviews (ADR 0132)
 
-Since migration 0111 the reviews are written by the Processor's
+Since migration 0113 the reviews are written by the Processor's
 `account_connection_review` lane
 ([ADR 0132](adr/0132-processor-account-connection-reviews.md)), not by a device
 script. Once per complete MoneyForward run (the gate is the `accounts-index`

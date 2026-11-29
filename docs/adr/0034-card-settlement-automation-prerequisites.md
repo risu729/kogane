@@ -4,7 +4,9 @@
   [read-cost amendment](#read-cost-amendment-repeated-due-dates) is accepted
   (merged 2026-10-04 in #416); the
   [self-declared ownership amendment](#self-declared-ownership-amendment-2026-10-10)
-  is accepted (merged 2026-10-10 in #677)
+  is accepted (merged 2026-10-10 in #677); the
+  [foreign ordinary amendment](#amendment-2026-11-29-the-aud-capture-keeps-its-selected-account)
+  is proposed
 - Date: 2026-10-04
 - Related: ADR 0032, ADR 0001 INV07, card-settlements.md
 
@@ -189,3 +191,60 @@ approval, agent refusal, immutable readback, replay, append-only correction and
 an opposite-role judgement arriving at batch time. Browser tests cover the
 role-specific assertion, provenance warning and blocked fallback. These are
 local/synthetic checks, not evidence of production adoption or provider KYC.
+
+## Amendment 2026-11-29: the AUD capture keeps its selected account
+
+- Status: proposed
+- Date: 2026-11-29
+- Carried by: `packages/domain/src/smbc-foreign-account-context.ts`,
+  `DirectProfile.getForeignBalance` in
+  `services/collector-smbc-direct/src/smbc.ts`,
+  `smbc-foreign-ordinary-balance` 0.2.0 in
+  `packages/parsers/src/parsers/smbc-foreign-ordinary.ts`, CORE migration 0112
+- Related: [ADR 0118](0118-smbc-aud-deposit-identity.md) (the AUD reference),
+  [issue 545](https://github.com/risu729/kogane/issues/545) (cross-source
+  account identity)
+
+The owner asked for the account numbers a login reveals to be recorded for
+every collector (2026-11-29 16:07 UTC). The AUD foreign ordinary capture
+dropped them: the detail POST sends the top-page link's `accountBranchCode`
+and `accountNo`, but `foreign-ordinary-aud/balance.json` kept only the money
+fields.
+
+- New AUD balance captures carry an `account` object with the same keys and
+  basis as the yen context: `basis=authenticated-request-v1`,
+  `accountType=foreign-ordinary`, `branchCode`, `accountNumber`. The values
+  are the selectors that request sent, exactly as the link supplied them: the
+  digit runs its pattern admits (1–8 and 1–16 digits), never padded, trimmed
+  or recut. No real selector value has been recorded, so the yen rule (three
+  and seven digits, a four-digit branch is a padded three-digit code) is not
+  assumed for it. A comparison with another source normalizes on its own
+  side, under a rule written against a real capture.
+- `accountType=foreign-ordinary` keeps it from ever validating as the yen
+  context, so the debit-account policy above, which reads only
+  `smbc-direct-transactions`, cannot take it as a yen debit account.
+- `smbc-foreign-ordinary-balance` 0.2.0 keeps it as
+  `extra._kogane.bankAccount` on the unchanged `smbc-bank:ordinary-foreign-aud`
+  observation. Captures without it parse as before; a supplied malformed one
+  fails closed (`smbc_foreign_account_context_invalid`). Migration 0112 moves
+  the AUD snapshot policy's exact `required_parser_version` from 0.1.2 to
+  0.2.0, only on the shipped default row. The history parser, which shares the
+  module, advances to 0.1.3 with no change to its output.
+- Like the yen context it is request provenance, not an ownership claim, and
+  no identity mapping, relation or source-account name changes. It lands on
+  the next SMBC Direct run, which only the owner starts.
+- The run manifest describes a balance capture that carries it as
+  `smbc-foreign-ordinary-sanitizer` 0.2.0, step `generated` (request context,
+  as for the yen normalizer); a capture without it stays 0.1.0 `redacted`.
+
+Options considered: reusing the yen context shape (rejected: it would recut
+unobserved selector digits to three and seven, or drop them), and a separate
+table or digest (rejected: ADR 0029 class (c) already keeps raw numbers in
+the sanitized capture).
+
+Verification: synthetic tests of the validator
+(`packages/domain/test/smbc-foreign-account-context.test.ts`), the collector's
+selected account and stored capture (`foreign-ordinary.test.ts`,
+`window.test.ts`), the parser's kept, legacy and malformed contexts
+(`packages/parsers/test/smbc-foreign-ordinary.test.ts`) and 0112's default-only
+advancement (`packages/storage-d1/test/smbc-foreign-ordinary-account-policy.test.ts`).

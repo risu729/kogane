@@ -1,3 +1,4 @@
+import { validSmbcForeignAccountContext } from "../../../domain/src/smbc-foreign-account-context.ts";
 import type { ArtifactMeta, Parser } from "../types.ts";
 import { containerClaim } from "./coverage.ts";
 import { exactDecimal, exactKeys, exactMoney, normalizedDate, strictObject } from "./sbi-strict.ts";
@@ -9,14 +10,22 @@ const EMPTY_CODE = "PC-AIFDDT1-00134-E";
 
 export const smbcForeignOrdinaryBalance: Parser = {
   name: "smbc-foreign-ordinary-balance",
-  version: "0.1.2",
+  version: "0.2.0",
   accepts: (artifact) =>
     accepts(artifact, "foreign-ordinary-aud-balance", "foreign-ordinary-aud/balance.json"),
   parse(bytes, artifact) {
     const input = read(bytes, artifact);
+    const bankAccount = readAccount(input);
     exactKeys(
       input,
-      ["currency", "amount", "yenEquivalent", "referenceRate", "observedAt"],
+      [
+        "currency",
+        "amount",
+        "yenEquivalent",
+        "referenceRate",
+        "observedAt",
+        ...(bankAccount === null ? [] : ["account"]),
+      ],
       "foreign balance",
     );
     currency(input);
@@ -46,6 +55,7 @@ export const smbcForeignOrdinaryBalance: Parser = {
               balanceScope: "ordinary_foreign_aud_account",
               rateMeaning: "current_reference_foreign_to_yen",
               canonicalDataset: "foreign-ordinary-aud-balance",
+              ...(bankAccount === null ? {} : { bankAccount }),
             },
           },
         },
@@ -69,7 +79,7 @@ export const smbcForeignOrdinaryBalance: Parser = {
  * transaction shape has not been observed and cannot publish guessed rows. */
 export const smbcForeignOrdinaryHistory: Parser = {
   name: "smbc-foreign-ordinary-history",
-  version: "0.1.2",
+  version: "0.1.3",
   accepts: (artifact) =>
     artifact.sourceId === SOURCE &&
     artifact.dataset === "foreign-ordinary-aud-history" &&
@@ -130,6 +140,15 @@ function read(bytes: Uint8Array, artifact: ArtifactMeta): Record<string, unknown
   )
     throw new Error("smbc_foreign_run_incomplete");
   return strictObject(JSON.parse(decodeUtf8(bytes)), "foreign ordinary capture");
+}
+
+/** Captures before the selection was retained carry none. A supplied
+ * malformed selection is refused, never dropped. */
+function readAccount(input: Record<string, unknown>) {
+  if (!Object.hasOwn(input, "account")) return null;
+  if (!validSmbcForeignAccountContext(input.account))
+    throw new Error("smbc_foreign_account_context_invalid");
+  return input.account;
 }
 
 function currency(input: Record<string, unknown>): void {

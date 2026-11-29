@@ -36,6 +36,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "975495c7701f055d355bfa0ea2d625149d9ff328174296d71c76541cb6210024",
     "packages/domain/src/smbc-account-context.ts":
       "01c28f112fe3a0f9f3668deb114047b0cc9d17fdbb891dae6c106877aaa7450f",
+    "packages/domain/src/smbc-foreign-account-context.ts":
+      "8d019a732f665d770c376118e5c4a429e976f5a144bb475d3e8a7d6c0c429364",
     "packages/domain/src/time.ts":
       "1bde32f526bd4bf2e4036cdcee83ce87b64cffb79aa4cd343f965817e91d2795",
     "packages/domain/src/values.ts":
@@ -59,7 +61,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/mobile-suica-walk.ts":
       "5974f45fa83510c2f3906e91a31e6cc7d6ca0cfc7c2891b7b8c766050f32ea0b",
     "poc/observation-pipeline/src/parsers/moneyforward-detail-balances.ts":
-      "fae42407867416bb82c8f3f608ceabe9ab5cec30f6b9651733c16da897ba8c3f",
+      "c1d4efa9d35274096a8681f4e48c9cebd8c1ab676dad9c26a6a12de1937a186d",
     "poc/observation-pipeline/src/parsers/moneyforward-parser.ts":
       "9ff15fc630314c798312a9d39872bbeb88872a03e83a464abf53446eff373108",
     "poc/observation-pipeline/src/parsers/moneyforward.ts":
@@ -149,9 +151,9 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/smbc-direct.ts":
       "93a3e72b94400fe1e2fd2afb56b42a9f88bcc1c449b0ab47197377962bb7b511",
     "poc/observation-pipeline/src/parsers/smbc-foreign-ordinary.ts":
-      "f27648c71d5b6b70045f5742c87c3778af6d5079ec3a515f644e980850a3892f",
+      "1d40097c914a72d010de215303c2021a4a19fe1ec54ccfbe9546637c15297b04",
     "poc/observation-pipeline/src/parsers/sony-bank.ts":
-      "97e663aeb07d8fb12056824f3c51b1111121d7a8de1fc19ffa27e6de693d4c74",
+      "7033d60ab44010dc7918504a8d5831a28a68247f4cc2ae620e0fd1534dcd6a8f",
     "poc/observation-pipeline/src/parsers/sony-csv.ts":
       "0ba763384e89a0dbc0fbf5d436e70bf0173ca26e658b77c8ca985efa6c135141",
     "poc/observation-pipeline/src/parsers/sony-document-metadata.ts":
@@ -253,8 +255,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "moneyforward-detail-balances": {
-      version: "1.0.1",
-      codeDigest: "0f8d2f4a4dc82e1c2d326146668cfb9a2824ed7ab005f2c9f01f8c3a9e5ab2b1",
+      version: "1.0.2",
+      codeDigest: "d3b128e496dc800b1f009c0ba70e19cb2df1f0aae91b5702cc22ad7c825c0669",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -873,11 +875,12 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "smbc-foreign-ordinary-balance": {
-      version: "0.1.2",
-      codeDigest: "e6633043b3bef1ee13c6bef907791b03cee66a0a9b6305e1ad29d4e023eb5fdb",
+      version: "0.2.0",
+      codeDigest: "f246f7a422a983f3c9449af06b30e3ca216cbeda1c64211f964085385cd10cb3",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
+        "packages/domain/src/smbc-foreign-account-context.ts",
         "poc/observation-pipeline/src/money.ts",
         "poc/observation-pipeline/src/parsers/coverage.ts",
         "poc/observation-pipeline/src/parsers/sbi-strict.ts",
@@ -887,11 +890,12 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "smbc-foreign-ordinary-history": {
-      version: "0.1.2",
-      codeDigest: "e6633043b3bef1ee13c6bef907791b03cee66a0a9b6305e1ad29d4e023eb5fdb",
+      version: "0.1.3",
+      codeDigest: "f246f7a422a983f3c9449af06b30e3ca216cbeda1c64211f964085385cd10cb3",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
+        "packages/domain/src/smbc-foreign-account-context.ts",
         "poc/observation-pipeline/src/money.ts",
         "poc/observation-pipeline/src/parsers/coverage.ts",
         "poc/observation-pipeline/src/parsers/sbi-strict.ts",
@@ -914,8 +918,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sony-bank-gross-balance": {
-      version: "1.0.7",
-      codeDigest: "5b97e24904529fcdfe0c74fabcd76df29c1169ade35b850a6725ded77cb79e1e",
+      version: "1.0.8",
+      codeDigest: "bb2836f3f8329084ddaf470368fae5c44d32de0bf00e14d5d878ac2bf455eb51",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -929,8 +933,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sony-bank-history-csv": {
-      version: "1.0.7",
-      codeDigest: "5b97e24904529fcdfe0c74fabcd76df29c1169ade35b850a6725ded77cb79e1e",
+      version: "1.0.8",
+      codeDigest: "bb2836f3f8329084ddaf470368fae5c44d32de0bf00e14d5d878ac2bf455eb51",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -944,8 +948,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sony-bank-history-json": {
-      version: "1.0.6",
-      codeDigest: "5b97e24904529fcdfe0c74fabcd76df29c1169ade35b850a6725ded77cb79e1e",
+      version: "1.1.0",
+      codeDigest: "bb2836f3f8329084ddaf470368fae5c44d32de0bf00e14d5d878ac2bf455eb51",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -973,8 +977,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sony-bank-wallet-history": {
-      version: "1.0.8",
-      codeDigest: "5b97e24904529fcdfe0c74fabcd76df29c1169ade35b850a6725ded77cb79e1e",
+      version: "1.0.9",
+      codeDigest: "bb2836f3f8329084ddaf470368fae5c44d32de0bf00e14d5d878ac2bf455eb51",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

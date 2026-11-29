@@ -125,12 +125,16 @@ marks the human operator, who may approve and commit, and `AGENT_GRANTS`
 marks subjects that may plan and simulate but never approve or commit. The
 committed configuration names one operator and leaves `AGENT_GRANTS` empty.
 A subject in neither list is refused with `403 subject_not_granted`; naming
-the operator was a deliberate deployment step ([rollout.md](rollout.md)). An
-MCP client does not use these routes: since
+the operator was a deliberate deployment step ([rollout.md](rollout.md)).
+The subject is the Access user id, so it changes whenever the operator signs
+in as a different Access user: when the Access policies moved to the "Owner"
+group on 2026-11-07, the operator's sessions became a new user and every
+operator-only page answered `403 subject_not_granted` until the list named
+that user (2026-11-29). Change the list together with any Access policy or
+identity-provider change. An MCP client does not use these routes: since
 [ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md) it applies
 operations on `/mcp` as itself, and no table grants or narrows it. A list
-that is present but
-unreadable, or the same subject in both, refuses everyone with
+that is present but unreadable, or the same subject in both, refuses everyone with
 `503 grants_misconfigured`; no configuration mistake widens anybody's
 capabilities.
 

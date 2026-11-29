@@ -171,7 +171,8 @@ Migration 0096 names all four SMBC datasets under `unit-independent-v1`,
 preserving operator overrides. Only the two balance datasets form snapshots;
 transaction/history windows carry eligibility policies without snapshot
 selection. AUD uses the standard `dataset_snapshot_policies` and
-`SNAPSHOT_DATASETS` membership, with coverage-v1 and parser 0.1.2. Its parser
+`SNAPSHOT_DATASETS` membership, with coverage-v1 and parser 0.1.2 (0.2.0 since
+migration 0112, [ADR 0034 amendment](0034-card-settlement-automation-prerequisites.md#amendment-2026-11-29-the-aud-capture-keeps-its-selected-account)). Its parser
 requires the named dataset; the legacy NULL-dataset boundary is unchanged.
 
 The collector uses structural parse5 nodes for HTML extraction, with one-pass

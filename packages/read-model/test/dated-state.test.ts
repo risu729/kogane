@@ -219,7 +219,7 @@ describe("the snapshot a cutoff chooses", () => {
       source: "moneyforward-me",
       dataset: "account-detail",
       parser: "moneyforward-detail-balances",
-      version: "1.0.1",
+      version: "1.0.2",
       unitKey: "synthetic-connection",
       claim: "complete",
       fetchedAt: "2026-09-08T01:00:00Z",

@@ -121,6 +121,72 @@ describe("sony-bank history JSON pages", () => {
     expect(() => parse(accounts)).toThrow("accountStat enum drift");
   });
 
+  test("a first page records its currency's ordinaryDepAcInfo entry on every row", () => {
+    const yen = parse(page()).observations;
+    expect(yen).toHaveLength(4);
+    const yenAccount = {
+      basis: "provider-account-list-v1",
+      branchCode: "001",
+      accountNumber: "0000001",
+      providerAccountType: "01",
+      currency: "JPY",
+      locator: "json:$.ordinaryDepAcInfo[0]",
+    };
+    for (const observation of yen) {
+      const extra = observation.extra as { _kogane?: { bankAccount?: unknown } };
+      expect(extra._kogane?.bankAccount, observation.kind).toEqual(yenAccount);
+    }
+
+    const usdPage = page();
+    for (const row of usdPage.transactionHistInfo) row["currencyCd"] = "USD";
+    const usd = parse(usdPage, "foreign-history-usd-page-0001").observations;
+    expect(usd).toHaveLength(4);
+    for (const observation of usd)
+      expect(
+        (observation.extra as { _kogane: { bankAccount: unknown } })._kogane.bankAccount,
+        observation.kind,
+      ).toEqual({
+        basis: "provider-account-list-v1",
+        branchCode: "001",
+        accountNumber: "0000002",
+        providerAccountType: "02",
+        currency: "USD",
+        locator: "json:$.ordinaryDepAcInfo[1]",
+      });
+
+    // BRL is in currencyMst but has no ordinaryDepAcInfo entry: nothing is recorded.
+    const brlPage = page();
+    for (const row of brlPage.transactionHistInfo) row["currencyCd"] = "BRL";
+    const withoutAccount = (observations: ReturnType<typeof parse>["observations"]) => {
+      expect(observations.length).toBeGreaterThan(0);
+      for (const observation of observations) {
+        const extra = observation.extra as { _kogane?: Record<string, unknown> };
+        // A balance keeps the 1.0.6 extra (no `_kogane`); a transaction keeps its other fields.
+        if (observation.kind === "balance") expect(extra._kogane).toBeUndefined();
+        else expect(extra._kogane).not.toHaveProperty("bankAccount");
+      }
+    };
+    withoutAccount(parse(brlPage, "foreign-history-brl-page-0001").observations);
+
+    // Later pages carry no account list, so their rows record no account.
+    const second: Record<string, unknown> = { ...page(), countCnt: 5 };
+    delete second["currencyMst"];
+    delete second["ordinaryDepAcInfo"];
+    withoutAccount(parse(second, "yen-history-page-0002").observations);
+  });
+
+  test("an account list naming one currency twice is refused", () => {
+    const value = page();
+    const accounts = value["ordinaryDepAcInfo"] as Record<string, unknown>[];
+    accounts[1] = { ...accounts[1]!, currencyCd: "JPY" };
+    expect(() => parse(value)).toThrow("ordinaryDepAcInfo currencyCd duplicated");
+    // A repeat of another currency is refused on the JPY page too.
+    const other = page();
+    const otherAccounts = other["ordinaryDepAcInfo"] as Record<string, unknown>[];
+    otherAccounts[3] = { ...otherAccounts[3]!, currencyCd: "EUR" };
+    expect(() => parse(other)).toThrow("ordinaryDepAcInfo currencyCd duplicated");
+  });
+
   test("row-count drift and truncated pages are refused", () => {
     expect(() => parse({ ...page(), returnCnt: 1 })).toThrow(
       "transactionHistInfo cardinality drift",

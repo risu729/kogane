@@ -38,7 +38,7 @@ import {
 
 export const ACCOUNT_CONNECTION_REVIEW_LANE = "account_connection_review";
 
-/** The verifier every v2 review records (CORE 0111's CHECK). */
+/** The verifier every v2 review records (CORE 0113's CHECK). */
 const CONNECTION_REVIEW_VERIFIER = "mf-connection-proof-v2";
 
 /** Part of the gate's key: a new verifier release evaluates again. */
