@@ -92,6 +92,9 @@ const RESULTS = {
     unrecognized: 0,
     written: 1,
     kept: 1,
+    accepted: 1,
+    withdrawn: 0,
+    refused: 0,
   },
   balanceProjection: { enabled: true, status: "unchanged", snapshotId: "a".repeat(64) },
   reconcile: {

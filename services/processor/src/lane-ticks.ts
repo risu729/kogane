@@ -105,6 +105,9 @@ export const LANE_TICK_COUNTS = {
     "unrecognized",
     "written",
     "kept",
+    "accepted",
+    "withdrawn",
+    "refused",
   ]),
   reconciliation_sweep: countsOf<ReconciliationSweepResult>([
     "slices",

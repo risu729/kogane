@@ -536,6 +536,9 @@ test("identity sweep still runs and is logged separately when the parse sweep fa
     unrecognized: 0,
     written: 0,
     kept: 0,
+    accepted: 0,
+    withdrawn: 0,
+    refused: 0,
   });
   expect(lines[6]).toEqual({
     event: "price_promotion",
