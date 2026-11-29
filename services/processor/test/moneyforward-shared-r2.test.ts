@@ -224,7 +224,7 @@ test("with no secret the run's pages parse with no error under the v2 account id
     },
     {
       parser_name: "moneyforward-detail-balances",
-      parser_version: "1.0.1",
+      parser_version: "1.0.2",
       status: "done",
       last_error_code: null,
       n: 1,
@@ -373,7 +373,7 @@ test("without a tuple the units stay positional and every parse is parser_reject
     },
     {
       parser_name: "moneyforward-detail-balances",
-      parser_version: "1.0.1",
+      parser_version: "1.0.2",
       status: "failed",
       last_error_code: "parser_rejected",
       n: 1,

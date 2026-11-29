@@ -1436,6 +1436,12 @@
         }
       ],
       "sha256": "2bf1a3cb568d4ad608ec24675aae436cd04625862a7b216f51dcda616126136a"
+    },
+    {
+      "file": "0111_moneyforward_detail_balances_policy_1_0_2.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "a66b6b0236940d0b91676871a138417334f17396bc80ef70bd5677748aac7bcc"
     }
   ],
   "tables": [

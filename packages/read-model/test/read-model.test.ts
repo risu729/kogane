@@ -570,7 +570,7 @@ describe("named concepts in the final SQL", () => {
         .get(),
     ).toEqual({
       policy_id: "coverage-v1",
-      required_parser_version: "1.0.1",
+      required_parser_version: "1.0.2",
       replaces_previous_on_complete_empty: 0,
       unit_scope: "run",
     });
