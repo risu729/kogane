@@ -769,3 +769,48 @@ export const STATUS_RUNS_SQL = `SELECT f.source_id, f.id,
                           ORDER BY edge.id DESC
                           LIMIT 1 OFFSET ${STATUS_RUN_WINDOW - 1}), 0)
  ORDER BY f.source_id, f.id DESC`;
+
+/** The parser whose rows are an aggregator's own view of its links (ADR 0132). */
+export const LINK_STATUS_PARSER = "moneyforward-link-status";
+
+export interface ProviderLinkErrorRow {
+  ordinal: number;
+  link_state: string;
+  reason: string | null;
+  provider_last_fetched_at: string | null;
+  provider_failed_at: string | null;
+  /** When the accounts index the row was read from was captured. */
+  captured_at: string;
+  /** The same run's `account-detail-NN.html` v2 unit key, or null (unattributed). */
+  unit_key: string | null;
+}
+
+/**
+ * The links that are not `ok` in the newest accounts index of CORE source
+ * `?1` with a published `moneyforward-link-status` parse (ADR 0132). A row
+ * names its fetch unit only through the same fetch run's
+ * `account-detail-NN.html`, NN its ordinal, and only when that unit is a
+ * `moneyforward-account-v2-` identity: a run that kept positional units, a
+ * missing detail page or two candidates leave it null, and no older run's
+ * page is ever used. A source with no such parse has no rows.
+ */
+export const PROVIDER_LINK_ERRORS_SQL = `WITH newest AS (
+  SELECT a.fetch_run_id, a.fetched_at, pub.parse_run_id
+    FROM ${visibleEvidence.fetchArtifacts} a
+    JOIN published_parse_runs pub
+      ON pub.fetch_artifact_id = a.id AND pub.parser_name = '${LINK_STATUS_PARSER}'
+   WHERE a.source_id = ?1 AND a.dataset = 'accounts-index'
+   ORDER BY a.fetched_at DESC, a.id DESC
+   LIMIT 1
+)
+SELECT l.ordinal, l.link_state, l.reason, l.provider_last_fetched_at, l.provider_failed_at,
+       newest.fetched_at AS captured_at,
+       (SELECT CASE WHEN COUNT(DISTINCT d.fetch_unit_key) = 1 THEN MAX(d.fetch_unit_key) END
+          FROM ${visibleEvidence.fetchArtifacts} d
+         WHERE d.fetch_run_id = newest.fetch_run_id
+           AND d.artifact_key = printf('account-detail-%02d.html', l.ordinal)
+           AND d.fetch_unit_key LIKE 'moneyforward-account-v2-%') AS unit_key
+  FROM newest
+  JOIN aggregator_link_status_observations l ON l.parse_run_id = newest.parse_run_id
+ WHERE l.link_state <> 'ok'
+ ORDER BY l.ordinal`;

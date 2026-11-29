@@ -100,7 +100,14 @@ the job's state. The job keeps `ok` or `failing` from its own runs, so a
 collector failure is never hidden behind a link error, and a link the owner
 does not re-link (one also collected directly) does not stay on the owner's
 list. `collection-freshness-v1` keeps counting from capture time; the
-provider's age is a separate field. The read surface is a follow-up change.
+provider's age is a separate field.
+
+Read surface (follow-up change): the status view's `providerLinkErrors`
+lists the links that are not `ok` in the newest accounts index with a
+published parse (`PROVIDER_LINK_ERRORS_SQL`), each named by the same run's
+`account-detail-NN.html` unit when that is a v2 identity, else unattributed;
+the collection quality page shows them beside the job's state. The job's
+`state` rules are unchanged.
 
 ## Consequences
 

@@ -28,6 +28,7 @@ import {
   tokyoDate,
 } from "../../domain/src/collection-freshness.ts";
 import { READ_DETAILS } from "../../domain/src/read-detail.ts";
+import { AGGREGATOR_LINK_REASONS } from "../../parsers/src/aggregator-link-status.ts";
 import { validInstantText } from "../../domain/src/time.ts";
 
 export const COLLECTION_QUALITY_PATH = "/api/collection-quality";
@@ -474,6 +475,37 @@ const notPublishing = z.strictObject({
   ),
 });
 
+/** At most this many links of one aggregator are listed (the parser's row bound). */
+export const PROVIDER_LINK_BOUND = 64;
+
+/**
+ * One link the aggregator itself shows as not updating (ADR 0132), from the
+ * newest published read of its accounts index: `error` with its closed
+ * reason and failure time, or `unrecognized` (a state no capture has shown).
+ * `unit` is the fetch unit the same run's detail page names, null when the
+ * run gives no v2 identity for it. `lastFetchedAt` is when the aggregator last
+ * fetched from the institution; its age is in Asia/Tokyo days to `asOf`.
+ * Listing a link never changes the job's `state`.
+ */
+const providerLinkError = z
+  .strictObject({
+    unit: z.nullable(text),
+    state: z.enum(["error", "unrecognized"]),
+    reason: z.nullable(z.enum(AGGREGATOR_LINK_REASONS)),
+    failedAt: z.nullable(instant),
+    lastFetchedAt: z.nullable(instant),
+    lastFetchedAgeDays: z.nullable(count),
+    capturedAt: instant,
+  })
+  .check(
+    z.refine(
+      (value) =>
+        (value.state === "error") === (value.reason !== null) &&
+        (value.state === "error" || value.failedAt === null) &&
+        (value.lastFetchedAt === null) === (value.lastFetchedAgeDays === null),
+    ),
+  );
+
 const statusRow = z
   .strictObject({
     job: sourceId,
@@ -490,6 +522,14 @@ const statusRow = z
       z.refine((values) =>
         values.every((value, index) => index === 0 || values[index - 1]!.dataset < value.dataset),
       ),
+    ),
+    /**
+     * Only on an enabled job that collects an aggregator whose accounts index
+     * is read (`moneyforward-me`): its links that are not `ok`, in the page's
+     * order. Empty when every link is `ok` or no index has been read.
+     */
+    providerLinkErrors: z.optional(
+      z.array(providerLinkError).check(z.maxLength(PROVIDER_LINK_BOUND)),
     ),
   })
   .check(
@@ -526,12 +566,16 @@ const collectionStatus = z
       const date = tokyoDate(value.asOf);
       return (
         date !== null &&
-        value.sources.every((row) =>
-          row.notPublishing.every(
-            (entry) =>
-              entry.newestParsedCapture === null ||
-              ageOf(entry.newestParsedCapture, date, entry.ageDays),
-          ),
+        value.sources.every(
+          (row) =>
+            row.notPublishing.every(
+              (entry) =>
+                entry.newestParsedCapture === null ||
+                ageOf(entry.newestParsedCapture, date, entry.ageDays),
+            ) &&
+            (row.providerLinkErrors ?? []).every((entry) =>
+              ageOf(entry.lastFetchedAt, date, entry.lastFetchedAgeDays),
+            ),
         )
       );
     }),
@@ -540,6 +584,7 @@ const collectionStatus = z
 export type CollectionStatusRun = z.output<typeof jobRun>;
 export type CollectionStatusNotPublishing = z.output<typeof notPublishing>;
 export type CollectionStatusRow = z.output<typeof statusRow>;
+export type CollectionStatusProviderLinkError = z.output<typeof providerLinkError>;
 export type CollectionStatus = z.output<typeof collectionStatus>;
 
 /** `GET /api/collection-quality?view=status`. */
