@@ -200,7 +200,7 @@ local/synthetic checks, not evidence of production adoption or provider KYC.
   `DirectProfile.getForeignBalance` in
   `services/collector-smbc-direct/src/smbc.ts`,
   `smbc-foreign-ordinary-balance` 0.2.0 in
-  `packages/parsers/src/parsers/smbc-foreign-ordinary.ts`, CORE migration 0111
+  `packages/parsers/src/parsers/smbc-foreign-ordinary.ts`, CORE migration 0112
 - Related: [ADR 0118](0118-smbc-aud-deposit-identity.md) (the AUD reference),
   [issue 545](https://github.com/risu729/kogane/issues/545) (cross-source
   account identity)
@@ -226,7 +226,7 @@ fields.
 - `smbc-foreign-ordinary-balance` 0.2.0 keeps it as
   `extra._kogane.bankAccount` on the unchanged `smbc-bank:ordinary-foreign-aud`
   observation. Captures without it parse as before; a supplied malformed one
-  fails closed (`smbc_foreign_account_context_invalid`). Migration 0111 moves
+  fails closed (`smbc_foreign_account_context_invalid`). Migration 0112 moves
   the AUD snapshot policy's exact `required_parser_version` from 0.1.2 to
   0.2.0, only on the shipped default row. The history parser, which shares the
   module, advances to 0.1.3 with no change to its output.

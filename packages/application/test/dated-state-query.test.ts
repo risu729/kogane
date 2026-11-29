@@ -14,13 +14,17 @@ import {
   snapshotFreshness,
 } from "../../domain/src/reported-state.ts";
 import { validReportedState } from "../../observation-shared/src/reported-state-contract.ts";
-import { FOREIGN_POSITION_SNAPSHOT_VERSION } from "../../parsers/src/snapshot-query.ts";
+import {
+  FOREIGN_POSITION_SNAPSHOT_VERSION,
+  snapshotCtes,
+} from "../../parsers/src/snapshot-query.ts";
 import {
   DATED_SCHEDULED_PAYMENTS_SQL,
   DATED_STATE_EXCLUDED_SOURCES,
   DATED_STATEMENTS_BEFORE_WINDOW_SQL,
   DATED_STATEMENTS_SQL,
 } from "../../read-model/src/dated-state.ts";
+import { SNAPSHOT_RELATIONS } from "../../read-model/src/concepts.ts";
 import type { SqlExecutor } from "../../read-model/src/reader.ts";
 import { DatedStore } from "../../read-model/test/dated-state-fixture.ts";
 import { DatedStateLimitError, queryDatedState } from "../src/query/dated-state.ts";
@@ -222,7 +226,7 @@ describe("coverage", () => {
       source: "moneyforward-me",
       dataset: "account-detail",
       parser: "moneyforward-detail-balances",
-      version: "1.0.1",
+      version: "1.0.2",
       unitKey: "synthetic-connection",
       claim: "complete",
       fetchedAt: "2026-09-10T01:00:00Z",
@@ -235,6 +239,14 @@ describe("coverage", () => {
         },
       ],
     });
+    // The capture is a current snapshot, so the exclusion below is exercised.
+    expect(
+      store.db
+        .query(
+          `WITH ${snapshotCtes(SNAPSHOT_RELATIONS)} SELECT count(*) AS n FROM current_snapshots WHERE source_id='moneyforward-me'`,
+        )
+        .all(),
+    ).toEqual([{ n: 1 }]);
     const after = await queryDatedState(executor(store), { date: "2026-09-10" });
     for (const state of [before, after]) {
       expect(state.coverage.excluded.map((e) => e.scope)).toContain("source:moneyforward-me");

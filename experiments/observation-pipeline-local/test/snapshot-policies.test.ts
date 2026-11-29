@@ -88,7 +88,7 @@ test("the local AUD snapshot subset is exact and reopening preserves every opera
     snapshot_selection: 1,
     updated_at_ms: 1795996800000,
   };
-  // A store opened before CORE 0111 holds 0096's default; reopening advances it.
+  // A store opened before CORE 0112 holds 0096's default; reopening advances it.
   const legacy = database();
   legacy.db
     .query(

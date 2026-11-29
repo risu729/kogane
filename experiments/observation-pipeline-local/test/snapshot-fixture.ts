@@ -36,14 +36,14 @@ import { openTestStore } from "./test-store.ts";
 
 /**
  * Datasets seeded on `coverage-v1` with `replaces_previous_on_complete_empty = 0`
- * (including 0092 Vpass credit snapshots and 0096/0111 SMBC AUD snapshot membership),
+ * (including 0092 Vpass credit snapshots and 0096/0112 SMBC AUD snapshot membership),
  * and the parser version their policy requires. They need a claim, and an empty
  * claimed snapshot never replaces the previous one.
  */
 export const EXPLICIT_COVERAGE: ReadonlyMap<string, string> = new Map([
   ["myjcb-jpoint-history", "1.0.1"],
   ["vpass-credit-snapshot", "1.1.0"],
-  ["moneyforward-detail-balances", "1.0.1"],
+  ["moneyforward-detail-balances", "1.0.2"],
   ["st-george-balances", "1.0.1"],
   ["prestia-bank-balances", "1.0.1"],
   ["sbi-shinsei-exchange-rate", "1.0.3"],

@@ -41,6 +41,19 @@ const card = bank
   .replace(/<section class="accounts-form">[\s\S]*?<\/section>/u, cardMain)
   .replace("</body>", `${debt}${points}</body>`);
 
+// The summary observed on 2026-11-28: asset total (the point value), a
+// premium-gated debt total, then the undetermined payment, with whitespace.
+const cardSummary = `<h1 class="heading-small">資産総額：1,200円</h1>
+<h1 class="heading-small">負債総額：
+<a class="restrict-premium-text" href="/premium">プレミアム限定</a></h1>
+<h1 class="heading-small">
+引き落とし予定額：未定
+</h1>`;
+const summaryCard = card.replace(
+  '<h1 class="heading-small">引き落とし予定額：未定</h1>',
+  cardSummary,
+);
+
 describe("MoneyForward observed detail measures", () => {
   test("publishes one exact provider JPY aggregate, no native AUD or duplicate product balances", () => {
     const result = parse();
@@ -82,6 +95,59 @@ describe("MoneyForward observed detail measures", () => {
     ]);
     expect(result.observations.every((o) => o.asOf === undefined)).toBe(true);
     expect(coverageClaimViolations(result.coverage![0]!)).toEqual([]);
+  });
+  test("a card summary with asset and gated debt totals checks the asset total against points", () => {
+    const result = parse(summaryCard);
+    expect(
+      result.observations.map((o) =>
+        o.kind === "balance" ? [o.metric, o.amountText, o.instrument] : [],
+      ),
+    ).toEqual([
+      ["reported_point_quantity", "2400", "POINT"],
+      ["reported_point_value_jpy", "1200", "JPY"],
+    ]);
+    expect(result.issues?.map((i) => i.message)).toEqual([
+      "moneyforward_detail_card_payment_undetermined",
+      "moneyforward_detail_card_debt_premium_gated",
+      "moneyforward_detail_securities_holdings_unobserved",
+    ]);
+    expect(coverageClaimViolations(result.coverage![0]!)).toEqual([]);
+    expect(() => parse(summaryCard.replace("資産総額：1,200円", "資産総額：1,201円"))).toThrow(
+      "moneyforward_detail_card_asset_total_mismatch",
+    );
+    expect(() => parse(summaryCard.replace(points, ""))).toThrow(
+      "moneyforward_detail_card_asset_total_mismatch",
+    );
+    for (const html of [
+      summaryCard.replace("負債総額：", "負債合計："),
+      summaryCard.replace(
+        '<a class="restrict-premium-text" href="/premium">プレミアム限定</a></h1>',
+        "1,000円</h1>",
+      ),
+      summaryCard.replace('<h1 class="heading-small">資産総額：1,200円</h1>', ""),
+      summaryCard.replace("資産総額：1,200円", "資産総額：<span>1,200円</span>"),
+      summaryCard.replace(
+        '<a class="restrict-premium-text" href="/premium">プレミアム限定</a>',
+        '<a class="restrict-premium-text" href="/premium">プレ</a>ミアム限定',
+      ),
+      summaryCard.replace(
+        cardSummary,
+        cardSummary.split("\n").slice(3).join("\n") +
+          cardSummary.split("\n").slice(0, 3).join("\n"),
+      ),
+    ])
+      expect(() => parse(html)).toThrow("moneyforward_detail_card_summary_unobserved");
+    expect(() =>
+      parse(summaryCard.replace("引き落とし予定額：未定", "引き落とし予定額：1,000円")),
+    ).toThrow("moneyforward_detail_card_payment_shape_unobserved");
+    expect(() =>
+      parse(
+        bank.replace(
+          "資産総額：1,300円</h1>",
+          '資産総額：1,300円</h1><h1 class="heading-small">負債総額：0円</h1>',
+        ),
+      ),
+    ).toThrow("moneyforward_detail_account_surface_unsupported");
   });
   test("a gated card without points is partial, never a complete empty or zero balance", () => {
     const result = parse(card.replace(points, ""));
