@@ -632,11 +632,12 @@ function commonSuccess(body: Record<string, unknown>): void {
  * page lists it in `ordinaryDepAcInfo`. Values are copied as observed (the
  * patterns below), never padded or trimmed.
  */
-export interface SonyBankAccountEntry {
+interface SonyBankAccountEntry {
+  basis: "provider-account-list-v1";
   branchCode: string;
   accountNumber: string;
-  /** Provider `accountTyp`: `01` yen ordinary, `02` foreign ordinary. */
-  accountType: string;
+  /** Provider `accountTyp` as observed (`01` on JPY, `02` on foreign currencies). */
+  providerAccountType: string;
   currency: string;
   locator: string;
 }
@@ -668,6 +669,8 @@ function validateMasterData(
     enumText(row.accountStat, ["1"], "accountStat");
     const accountType = enumText(row.accountTyp, ["01", "02"], "accountTyp");
     const currency = enumText(row.currencyCd, CURRENCIES, "currencyCd");
+    // Any repeated currency is list drift, refused even when the page's own
+    // currency is listed once: the list is the provider's whole account set.
     unique(accountCurrencies, currency, "ordinaryDepAcInfo currencyCd");
     const accountNumber = strictString(row.accountNum, "accountNum", {
       pattern: /^\d+$/u,
@@ -676,9 +679,10 @@ function validateMasterData(
     const branchCode = strictString(row.branchNum, "branchNum", { pattern: /^\d+$/u, max: 8 });
     if (currency === pageCurrency)
       pageAccount = {
+        basis: "provider-account-list-v1",
         branchCode,
         accountNumber,
-        accountType,
+        providerAccountType: accountType,
         currency,
         locator: `json:$.ordinaryDepAcInfo[${index}]`,
       };

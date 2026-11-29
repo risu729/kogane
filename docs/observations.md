@@ -29,29 +29,33 @@ balance of that page, as `extra._kogane.bankAccount` (synthetic values):
 
 ```json
 {
+  "basis": "provider-account-list-v1",
   "branchCode": "001",
   "accountNumber": "0000001",
-  "accountType": "01",
+  "providerAccountType": "01",
   "currency": "JPY",
   "locator": "json:$.ordinaryDepAcInfo[0]"
 }
 ```
 
-Values are the provider strings as validated (digits only, at most 8 and 16
-characters, never padded); `accountType` is the provider `accountTyp` (`01`
-yen ordinary, `02` foreign ordinary). Later pages carry no account list, so
-their rows record none, and a currency with no entry (BRL and CNH in the
-observed list) records none. A list that names one currency twice is refused
+Values are the provider strings as validated (digits only; branch at most 8
+digits, account number at most 16), never padded. `providerAccountType` is the
+provider `accountTyp` code copied as is, not a normalized word like SMBC's
+`accountType: "ordinary"`; `basis` names where the entry came from. Later pages
+carry no account list, so their rows record none, and a currency with no entry
+records none (see
+[the observed list](sources/sony-bank.md#2026-11-29-first-page-account-entry-recorded)).
+A list that names any currency twice is refused
 (`ordinaryDepAcInfo currencyCd duplicated`) rather than picking one. The
 source account (`sony-bank:deposit:<ccy>`), row identities, amounts and every
 other field are unchanged, so the re-parse of retained history changes only
 this field. Gross balance 1.0.8, history CSV 1.0.8 and WALLET 1.0.9 are patch
 releases for the shared module; their output is unchanged.
 
-The numbers stay where ADR 0029 class (c) puts provider account context, in the
-observation's `extra` beside SMBC Direct's `bankAccount` (ADR 0034). Nothing
-reads the Sony entry yet; it is the recorded witness for a later
-MoneyForward-connection review.
+ADR 0029 class (c) permits keeping provider account numbers in CORE; the
+precedent for this place, the observation's `extra._kogane.bankAccount`, is
+SMBC Direct's (ADR 0034). Nothing reads the Sony entry yet; it is the recorded
+witness for a later MoneyForward-connection review.
 
 ## Sony Bank WALLET: a currency outside the minor-unit table keeps its exact decimal (WALLET 1.0.8)
 
