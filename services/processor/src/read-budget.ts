@@ -34,6 +34,7 @@ const RETENTION_HOURS = 48;
 export const READ_BUDGET_THROTTLED_LANES: ReadonlySet<string> = new Set([
   "identity_sweep",
   "instrument_auto_adoption",
+  "account_connection_review",
   "balance_projection",
   "reconciliation_sweep",
   "card_debit_account_sweep",

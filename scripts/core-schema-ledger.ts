@@ -200,6 +200,16 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
   source_external_ids: { classification: "core-keep", planRow: "identity and mappings" },
   // decision_operations/revisions, entity_relations, connection reviews → CORE
   account_connection_reviews: { classification: "core-keep", planRow: "decisions and relations" },
+  // ADR 0132: the Processor's connection reviews (0111), append-only like 0023's.
+  account_connection_reviews_v2: {
+    classification: "core-keep",
+    planRow: "decisions and relations",
+  },
+  // ADR 0132: the review lane's gate, the input it last evaluated; one row.
+  account_connection_review_state: {
+    classification: "operational-mutable",
+    planRow: "cursor sweep pass gates",
+  },
   decision_operations: { classification: "core-keep", planRow: "decisions and relations" },
   decision_revisions: { classification: "core-keep", planRow: "decisions and relations" },
   entity_relations: { classification: "core-keep", planRow: "decisions and relations" },

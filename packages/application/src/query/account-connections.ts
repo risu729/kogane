@@ -113,17 +113,25 @@ export async function readAccountConnections(
   return result;
 }
 
-/** A reviewed provider name describes an MF connection, never a leaf account. */
+/**
+ * A reviewed provider name describes an MF connection, never a leaf account.
+ * A connection confirmed against the direct captures (ADR 0132) says so; the
+ * leaf account stays unknown either way.
+ */
 export function connectionAccountLabel(
   currentLabel: string,
   method: "rule" | "manual",
   source: string,
   connection: AccountConnection | undefined,
 ): string {
-  return source === "moneyforward-me" &&
-    method !== "manual" &&
-    connection &&
-    connection.status !== "evidence-ineligible"
-    ? `${connection.label}（個別口座未確定）`
-    : currentLabel;
+  if (
+    source !== "moneyforward-me" ||
+    method === "manual" ||
+    !connection ||
+    connection.status === "evidence-ineligible"
+  )
+    return currentLabel;
+  return connection.status === "confirmed"
+    ? `${connection.label}（直接取得と同じ接続先・個別口座未確定）`
+    : `${connection.label}（個別口座未確定）`;
 }

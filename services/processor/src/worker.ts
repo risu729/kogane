@@ -35,6 +35,11 @@ import {
   INSTRUMENT_AUTO_ADOPTION_LANE,
   instrumentAutoAdoptionLane,
 } from "./instrument-auto-adoption.ts";
+import {
+  ACCOUNT_CONNECTION_REVIEW_LANE,
+  accountConnectionReviewLane,
+  ConnectionReviewBoundExceeded,
+} from "./account-connection-review.ts";
 import { scheduleRoute } from "./schedule-store";
 import { collectionQualityAlarmRoute } from "./collection-quality-alarms";
 import { maintenanceSurveyLane } from "./maintenance-survey/lane.ts";
@@ -184,6 +189,7 @@ class PipelineError extends Error {
 const LANE_ERROR_CLASSES = [
   [RewardClaimWriteRefused, "RewardClaimWriteRefused"],
   [IdentityObservationBoundExceeded, "IdentityObservationBoundExceeded"],
+  [ConnectionReviewBoundExceeded, "ConnectionReviewBoundExceeded"],
 ] as const;
 /**
  * The code a failed lane or queue message is logged with, and a failed lane
@@ -1863,6 +1869,12 @@ export interface ScheduledStages {
    * full candidate read runs at most hourly. Absent stage means it never runs.
    */
   instrumentAutoAdoption?: (env: Env) => Promise<object>;
+  /**
+   * ADR 0132: each MoneyForward connection reviewed against its provider's
+   * direct captures by account number. No flag; a one-row gate ends the tick
+   * until a new MoneyForward run arrives. Absent stage means it never runs.
+   */
+  accountConnectionReview?: (env: Env) => Promise<object>;
   /** A10 reconciliation. Absent stage, or the flag off, means the lane never runs. */
   reconcile?: (env: Env) => Promise<object>;
   /**
@@ -1935,6 +1947,7 @@ const defaultStages: ScheduledStages = {
   // found no candidate (src/identity-sweep-lane.ts, migration 0110).
   identity: (env) => identitySweepLane(env.DB, resolveIdentity, IDENTITY_RUNS_PER_TICK),
   instrumentAutoAdoption: (env) => instrumentAutoAdoptionLane(env.DB),
+  accountConnectionReview: (env) => accountConnectionReviewLane(env.DB, env.EVIDENCE),
   // Lists and registers nothing unless SHARED_R2_INGEST_ENABLED is set; the
   // scan returns `skipped` without touching R2 or CORE (docs/processor.md).
   collection: (env, context) => collectionScanStage(env, context),
@@ -2084,6 +2097,9 @@ export async function runScheduled(
     // Right after identity, so a pair a tick's identity run created is
     // looked at on the same tick (ADR 0055 amendment 2026-11-08).
     [INSTRUMENT_AUTO_ADOPTION_LANE, stages.instrumentAutoAdoption, true],
+    // After identity, so a connection's direct references a tick identified
+    // can be pinned on the same tick (ADR 0132).
+    [ACCOUNT_CONNECTION_REVIEW_LANE, stages.accountConnectionReview, true],
     // The projection lane always runs and reports itself skipped while its
     // own flag is off (docs/balance-read-model.md).
     ["balance_projection", stages.balanceProjection, true],

@@ -186,6 +186,11 @@ const MESSAGE_READS: Readonly<Record<string, { count: number; reason: string }>>
       "tested against runtime phrases (connection lost, object reset, timeout, limit) by " +
       "alarmErrorKind; only the closed kind is kept",
   },
+  "services/processor/src/account-connection-review.ts": {
+    count: 1,
+    reason:
+      "a verifier's thrown message is matched as a closed code and mapped to a reason code; never logged",
+  },
   "services/processor/src/metadata-extractors/index.ts": {
     count: 1,
     reason: "a MetadataError's message is its closed code",

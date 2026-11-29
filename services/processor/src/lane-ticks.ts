@@ -34,6 +34,7 @@ import {
 } from "./card-settlement-job.ts";
 import type { DispatchSummary } from "./operations/dispatch.ts";
 import type { InstrumentAutoAdoptionResult } from "./instrument-auto-adoption.ts";
+import type { AccountConnectionReviewResult } from "./account-connection-review.ts";
 import type { MaintenanceSurveyResult } from "./maintenance-survey/lane.ts";
 import type { AuditOverflowResult } from "./audit-overflow.ts";
 import type { PricePromotionResult } from "./price-promotion-job.ts";
@@ -95,6 +96,15 @@ export const LANE_TICK_COUNTS = {
     "adopted",
     "conflicts",
     "refused",
+  ]),
+  account_connection_review: countsOf<AccountConnectionReviewResult>([
+    "evaluated",
+    "connections",
+    "confirmed",
+    "unresolved",
+    "unrecognized",
+    "written",
+    "kept",
   ]),
   reconciliation_sweep: countsOf<ReconciliationSweepResult>([
     "slices",

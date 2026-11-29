@@ -535,10 +535,12 @@ describe("query plans without table statistics", () => {
     ])
       expect([reviews, aggregators, relations, facts, legacy].join("\n")).not.toContain(table);
     // The review view is the browser connection reader's own: one pass over
-    // the small append-only review table, every newer-revision and evidence
-    // check keyed.
+    // each small append-only review table (CORE 0023 and 0111) and their
+    // union, every newer-revision and evidence check keyed.
     expect(reviews.match(/^SCAN .*/gmu)).toEqual([
-      "SCAN c USING INDEX sqlite_autoindex_account_connection_reviews_1",
+      "SCAN account_connection_reviews",
+      "SCAN account_connection_reviews_v2",
+      "SCAN c",
     ]);
     expect(aggregators).toContain(
       "SEARCH source_accounts USING INDEX sqlite_autoindex_source_accounts_2 (source_id=?)",

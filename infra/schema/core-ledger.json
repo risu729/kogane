@@ -1436,9 +1436,55 @@
         }
       ],
       "sha256": "2bf1a3cb568d4ad608ec24675aae436cd04625862a7b216f51dcda616126136a"
+    },
+    {
+      "file": "0111_account_connection_reviews_v2.sql",
+      "statementCount": 11,
+      "insertStatements": [],
+      "sha256": "85eb014019535781bc8d0b92ca96c6d942c891e25f0380e043241a5dbb9c8d61"
     }
   ],
   "tables": [
+    {
+      "name": "account_connection_review_state",
+      "classification": "operational-mutable",
+      "planRow": "cursor sweep pass gates",
+      "strict": true,
+      "withoutRowid": false,
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "notNull": false,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "input_key",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "evaluated_at",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "foreignKeys": [],
+      "indexes": [],
+      "triggers": [],
+      "noUpdateTriggers": [],
+      "noDeleteTriggers": [],
+      "appendOnly": false,
+      "sqlSha256": "6a1d6e8ae86f5554"
+    },
     {
       "name": "account_connection_reviews",
       "classification": "core-keep",
@@ -1609,6 +1655,195 @@
       ],
       "appendOnly": true,
       "sqlSha256": "e423fd2791084cc9"
+    },
+    {
+      "name": "account_connection_reviews_v2",
+      "classification": "core-keep",
+      "planRow": "decisions and relations",
+      "strict": true,
+      "withoutRowid": false,
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "notNull": false,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "producer_id",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "connection_key",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "revision",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "label",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "status",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "related_source_id",
+          "type": "TEXT",
+          "notNull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "direct_producer_id",
+          "type": "TEXT",
+          "notNull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "reason",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "reason_code",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "verifier_version",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "detail_artifact_id",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "direct_artifact_id",
+          "type": "INTEGER",
+          "notNull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "branch_artifact_id",
+          "type": "INTEGER",
+          "notNull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "direct_reference_ids_json",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "foreignKeys": [
+        {
+          "column": "branch_artifact_id",
+          "references": "fetch_artifacts(id)",
+          "onDelete": "NO ACTION",
+          "onUpdate": "NO ACTION"
+        },
+        {
+          "column": "detail_artifact_id",
+          "references": "fetch_artifacts(id)",
+          "onDelete": "NO ACTION",
+          "onUpdate": "NO ACTION"
+        },
+        {
+          "column": "direct_artifact_id",
+          "references": "fetch_artifacts(id)",
+          "onDelete": "NO ACTION",
+          "onUpdate": "NO ACTION"
+        },
+        {
+          "column": "direct_producer_id",
+          "references": "producers(id)",
+          "onDelete": "NO ACTION",
+          "onUpdate": "NO ACTION"
+        },
+        {
+          "column": "producer_id",
+          "references": "producers(id)",
+          "onDelete": "NO ACTION",
+          "onUpdate": "NO ACTION"
+        },
+        {
+          "column": "related_source_id",
+          "references": "sources(id)",
+          "onDelete": "NO ACTION",
+          "onUpdate": "NO ACTION"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_account_connection_reviews_v2_key",
+          "unique": false,
+          "partial": false,
+          "columns": [
+            "connection_key",
+            "producer_id",
+            "revision"
+          ]
+        }
+      ],
+      "triggers": [
+        "account_connection_v2_evidence",
+        "account_connection_v2_no_delete",
+        "account_connection_v2_no_replace",
+        "account_connection_v2_no_update",
+        "account_connection_v2_revision"
+      ],
+      "noUpdateTriggers": [
+        "account_connection_v2_no_update"
+      ],
+      "noDeleteTriggers": [
+        "account_connection_v2_no_delete"
+      ],
+      "appendOnly": true,
+      "sqlSha256": "0de1b45f7c0d42a4"
     },
     {
       "name": "account_mappings",
@@ -17630,6 +17865,27 @@
   ],
   "views": [
     {
+      "name": "account_connection_review_rows",
+      "columns": [
+        "id",
+        "producer_id",
+        "connection_key",
+        "revision",
+        "label",
+        "status",
+        "related_source_id",
+        "direct_producer_id",
+        "reason",
+        "verifier_version",
+        "detail_artifact_id",
+        "direct_artifact_id",
+        "branch_artifact_id",
+        "direct_reference_ids_json",
+        "created_at"
+      ],
+      "sqlSha256": "d40f35a99c858592"
+    },
+    {
       "name": "active_ingest_client_producers",
       "columns": [
         "ingest_client_id",
@@ -17781,7 +18037,7 @@
         "created_at",
         "evidence_eligible"
       ],
-      "sqlSha256": "44e680cb037a37c4"
+      "sqlSha256": "6132b5fbd4c081ea"
     },
     {
       "name": "current_account_mappings",
@@ -18290,6 +18546,41 @@
       "timing": "BEFORE",
       "event": "INSERT",
       "sqlSha256": "bab0607b3a2e4a2f"
+    },
+    {
+      "name": "account_connection_v2_evidence",
+      "table": "account_connection_reviews_v2",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "sqlSha256": "bc6ed283ec59f7dd"
+    },
+    {
+      "name": "account_connection_v2_no_delete",
+      "table": "account_connection_reviews_v2",
+      "timing": "BEFORE",
+      "event": "DELETE",
+      "sqlSha256": "f8a8127831b70eba"
+    },
+    {
+      "name": "account_connection_v2_no_replace",
+      "table": "account_connection_reviews_v2",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "sqlSha256": "fb62fbfb72aee37a"
+    },
+    {
+      "name": "account_connection_v2_no_update",
+      "table": "account_connection_reviews_v2",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "sqlSha256": "36f9da1bc1859e78"
+    },
+    {
+      "name": "account_connection_v2_revision",
+      "table": "account_connection_reviews_v2",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "sqlSha256": "409a7cb97c97a99b"
     },
     {
       "name": "account_mapping_revision",
@@ -22770,6 +23061,11 @@
       "sqlSha256": "ba64c0ef930b21f0"
     },
     {
+      "name": "idx_account_connection_reviews_v2_key",
+      "table": "account_connection_reviews_v2",
+      "sqlSha256": "65246b225770656f"
+    },
+    {
       "name": "idx_acquisition_sessions_producer_time",
       "table": "acquisition_sessions",
       "sqlSha256": "80742b2ea97c0bec"
@@ -23271,13 +23567,14 @@
     }
   ],
   "summary": {
-    "tableCount": 149,
-    "viewCount": 44,
-    "triggerCount": 608,
-    "explicitIndexCount": 151,
+    "tableCount": 151,
+    "viewCount": 45,
+    "triggerCount": 613,
+    "explicitIndexCount": 152,
     "byClassification": {
       "core-keep": [
         "account_connection_reviews",
+        "account_connection_reviews_v2",
         "account_mappings",
         "accounts",
         "acquisition_sessions",
@@ -23398,6 +23695,7 @@
       ],
       "read-candidate": [],
       "operational-mutable": [
+        "account_connection_review_state",
         "audit_overflow_counters",
         "card_purchase_retirement_check",
         "card_purchase_scan_cursor",
@@ -23434,6 +23732,7 @@
       ]
     },
     "tablesWithoutAppendOnlyGuards": [
+      "account_connection_review_state",
       "active_releases",
       "allocations",
       "approvals",
@@ -23568,6 +23867,6 @@
       "0109_processor_sweep_passes.sql",
       "0110_processor_sweep_passes_one_page.sql"
     ],
-    "schemaSha256": "0726bd7480c08a0ebe805c68bcd7354d9c4f21cc95d217d1ebcd29b42a49a071"
+    "schemaSha256": "db59c2cd1cd02cbcfd225623445670aea7c90ea4c3e413ba97fcf0b0e3b269ca"
   }
 }

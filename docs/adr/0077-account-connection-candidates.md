@@ -218,7 +218,9 @@ change lifecycle unchanged.
   review's key; a value no review names is `unreviewed`.
 - Only SBI Shinsei can have confirmed reviews (CORE 0023 CHECK), so only
   Shinsei pairs can be proposed. SMBC, Vpass and PRESTIA connections stay
-  `unresolved` until a verifier records a witness for them.
+  `unresolved` until a verifier records a witness for them. (Since
+  [ADR 0132](0132-processor-account-connection-reviews.md), the Processor
+  confirms SMBC and PRESTIA by account number too; Vpass stays unresolved.)
 - No server-side candidate provenance is checked: a `relation.accept` of
   `connection_contains` was plannable before this read and still is. The
   plan pinned only the revision of the candidate's own reference, so a
@@ -235,7 +237,8 @@ change lifecycle unchanged.
 - Which presentation wins, or how an aggregator transaction is deduplicated
   against a direct one; validity periods of a containment (moved, migrated or
   closed accounts); a history view of a pair's relation revisions.
-- Verifiers for connections other than SBI Shinsei.
+- Verifiers for connections other than SBI Shinsei (decided for SMBC and
+  PRESTIA by [ADR 0132](0132-processor-account-connection-reviews.md)).
 
 ## Verification
 

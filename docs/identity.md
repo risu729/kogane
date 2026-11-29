@@ -305,8 +305,9 @@ MoneyForward, which can list several products; its observations are
 connection-scoped and no parser records a branch, an account number or a leaf
 reference for them. The only stored evidence tying such a connection to a
 direct collector's accounts is a current confirmed connection review
-([account connections](account-connections.md)), possible today for SBI
-Shinsei only. `reviewAccountCandidates`
+([account connections](account-connections.md)), which the Processor writes
+for SBI Shinsei, SMBC and PRESTIA by account number
+([ADR 0132](adr/0132-processor-account-connection-reviews.md)). `reviewAccountCandidates`
 (`packages/application/src/query/account-candidates.ts`,
 [ADR 0077](adr/0077-account-connection-candidates.md), policy
 `account-candidates-v1`) reads those reviews and answers:
@@ -403,7 +404,7 @@ the account on exactly one side. Reopening reads it again; if that read
 fails, the earlier entries stay only under the shared
 `前回読み込んだ取得元の口座の訂正履歴` warning.
 
-Limits today: only SBI Shinsei pairs exist; candidates are listed per
+Limits today: only SBI Shinsei, SMBC and PRESTIA pairs exist; candidates are listed per
 producer's review (two producers' reviews of one identity value are two
 candidates sharing one status); the history is per source account, not per
 pair, and records knowledge order, not effective dates; no validity period; no

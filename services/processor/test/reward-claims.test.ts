@@ -362,6 +362,7 @@ test("the scheduled lane never runs while the flag is off", async () => {
     "collection_scan",
     "identity_sweep",
     "instrument_auto_adoption",
+    "account_connection_review",
     "balance_projection",
     // Unflagged (ADR 0020).
     "price_promotion",
@@ -382,6 +383,7 @@ test("the scheduled lane never runs while the flag is off", async () => {
     "collection_scan",
     "identity_sweep",
     "instrument_auto_adoption",
+    "account_connection_review",
     "balance_projection",
     "reward_claims_sweep",
     "price_promotion",
@@ -390,7 +392,7 @@ test("the scheduled lane never runs while the flag is off", async () => {
     "audit_overflow",
   ]);
   // Counts and identifiers only: no amount, account label or provider text.
-  expect(Object.keys(lines[5]!).sort()).toEqual([
+  expect(Object.keys(lines[6]!).sort()).toEqual([
     "cursor",
     "enabled",
     "event",
