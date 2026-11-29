@@ -157,6 +157,10 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
     classification: "core-keep",
     planRow: "parse runs and observations",
   },
+  aggregator_link_status_observations: {
+    classification: "core-keep",
+    planRow: "parse runs and observations",
+  },
   // metadata_projections/inputs, parse_input_references → CORE
   metadata_projection_inputs: { classification: "core-keep", planRow: "metadata projections" },
   metadata_projections: { classification: "core-keep", planRow: "metadata projections" },
@@ -200,12 +204,12 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
   source_external_ids: { classification: "core-keep", planRow: "identity and mappings" },
   // decision_operations/revisions, entity_relations, connection reviews → CORE
   account_connection_reviews: { classification: "core-keep", planRow: "decisions and relations" },
-  // ADR 0132: the Processor's connection reviews (0113), append-only like 0023's.
+  // ADR 0133: the Processor's connection reviews (0114), append-only like 0023's.
   account_connection_reviews_v2: {
     classification: "core-keep",
     planRow: "decisions and relations",
   },
-  // ADR 0132: the review lane's gate, the input it last evaluated; one row.
+  // ADR 0133: the review lane's gate, the input it last evaluated; one row.
   account_connection_review_state: {
     classification: "operational-mutable",
     planRow: "cursor sweep pass gates",

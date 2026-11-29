@@ -1450,10 +1450,16 @@
       "sha256": "5bef1ff79a289351951e423c9ac6aca87a14c26ec3235156d786df2afba005c5"
     },
     {
-      "file": "0113_account_connection_reviews_v2.sql",
+      "file": "0113_aggregator_link_status_observations.sql",
+      "statementCount": 4,
+      "insertStatements": [],
+      "sha256": "bcae64f341b56e31b2896820ee4f250aecc95f50c23b8e110df8484d96ca022d"
+    },
+    {
+      "file": "0114_account_connection_reviews_v2.sql",
       "statementCount": 11,
       "insertStatements": [],
-      "sha256": "85eb014019535781bc8d0b92ca96c6d942c891e25f0380e043241a5dbb9c8d61"
+      "sha256": "4872e03b52c38357c17a25a722a4980159efcca1e6d7fc32d309105ae3e830cd"
     }
   ],
   "tables": [
@@ -2207,6 +2213,103 @@
       ],
       "appendOnly": false,
       "sqlSha256": "54d7e6b3ce58ce00"
+    },
+    {
+      "name": "aggregator_link_status_observations",
+      "classification": "core-keep",
+      "planRow": "parse runs and observations",
+      "strict": true,
+      "withoutRowid": false,
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "notNull": false,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "parse_run_id",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "ordinal",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "link_state",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "reason",
+          "type": "TEXT",
+          "notNull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "provider_last_fetched_at",
+          "type": "TEXT",
+          "notNull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "provider_failed_at",
+          "type": "TEXT",
+          "notNull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "observed_at",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "raw_locator",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "foreignKeys": [
+        {
+          "column": "parse_run_id",
+          "references": "parse_runs(id)",
+          "onDelete": "NO ACTION",
+          "onUpdate": "NO ACTION"
+        }
+      ],
+      "indexes": [],
+      "triggers": [
+        "aggregator_link_status_observations_no_delete",
+        "aggregator_link_status_observations_no_replace",
+        "aggregator_link_status_observations_no_update"
+      ],
+      "noUpdateTriggers": [
+        "aggregator_link_status_observations_no_update"
+      ],
+      "noDeleteTriggers": [
+        "aggregator_link_status_observations_no_delete"
+      ],
+      "appendOnly": true,
+      "sqlSha256": "9a851675de1b3255"
     },
     {
       "name": "allocations",
@@ -18735,6 +18838,27 @@
       "sqlSha256": "60c1dc7d5217cba9"
     },
     {
+      "name": "aggregator_link_status_observations_no_delete",
+      "table": "aggregator_link_status_observations",
+      "timing": "BEFORE",
+      "event": "DELETE",
+      "sqlSha256": "40474e16d43c5e19"
+    },
+    {
+      "name": "aggregator_link_status_observations_no_replace",
+      "table": "aggregator_link_status_observations",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "sqlSha256": "ed84fa3b36ebb6fd"
+    },
+    {
+      "name": "aggregator_link_status_observations_no_update",
+      "table": "aggregator_link_status_observations",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "sqlSha256": "f666936263cfaf93"
+    },
+    {
       "name": "allocations_no_delete",
       "table": "allocations",
       "timing": "BEFORE",
@@ -23579,9 +23703,9 @@
     }
   ],
   "summary": {
-    "tableCount": 151,
+    "tableCount": 152,
     "viewCount": 45,
-    "triggerCount": 613,
+    "triggerCount": 616,
     "explicitIndexCount": 152,
     "byClassification": {
       "core-keep": [
@@ -23591,6 +23715,7 @@
         "accounts",
         "acquisition_sessions",
         "active_releases",
+        "aggregator_link_status_observations",
         "allocations",
         "approvals",
         "artifact_email_metadata",
@@ -23879,6 +24004,6 @@
       "0109_processor_sweep_passes.sql",
       "0110_processor_sweep_passes_one_page.sql"
     ],
-    "schemaSha256": "db59c2cd1cd02cbcfd225623445670aea7c90ea4c3e413ba97fcf0b0e3b269ca"
+    "schemaSha256": "65e672705b061b100b87ece11fb92f53bb2b5a812079f8865ebf5dd81bb29079"
   }
 }

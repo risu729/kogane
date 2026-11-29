@@ -1,6 +1,48 @@
 <!doctype html>
 <html><head><title>Anonymous accounts</title></head><body>
-<table id="account-table" class="table table-striped"><thead><tr><th>金融機関</th><th>資産</th><th>登録日 （最終取得日）</th><th>更新状態</th><th>更新</th><th>編集</th><th>削除</th></tr></thead><tbody>
-<tr><td><a href="/accounts/show/anonymous-account">Anonymous institution</a></td><td>1円</td><td>2099/02/01</td><td>正常</td><td></td><td></td><td></td></tr>
-</tbody></table>
+<section class="common-account-table-container">
+<table class="table table-striped" id="account-table">
+<tr>
+<th class="service">金融機関</th>
+<th class="asset" style="text-align: center;">資産</th>
+<th class="created">
+登録日
+<br>
+（最終取得日）
+</th>
+<th class="status">更新状態</th>
+<th class="recorrect" style="width: 60px;">
+更新
+</th>
+<th class="edit">編集</th>
+<th class="delete">削除</th>
+</tr>
+<tr id="anonymous-account">
+<td class="service">
+<a href="/accounts/show/anonymous-account">Anonymous institution</a>
+<br>
+</td>
+<td class="number">
+1円
+</td>
+<td class="created">
+<p>
+2025/01/01
+</p>
+<p>
+(01/02 09:00)
+</p>
+</td>
+<td class="normal account-status" style="text-align: center;">
+<span id="js-hidden-status-sentence-span-anonymous-account" style="display: none">更新中</span>
+<span id="js-status-sentence-span-anonymous-account">
+<span id="js-status-sentence-span-anonymous-account">正常</span>
+</span>
+</td>
+<td style="text-align: center;"><input class="btn" type="submit" value="更新"></td>
+<td style="text-align: center;"><input class="btn" type="submit" value="編集"></td>
+<td style="text-align: center;"><input class="btn" type="submit" value="削除"></td>
+</tr>
+</table>
+</section>
 </body></html>

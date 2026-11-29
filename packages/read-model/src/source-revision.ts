@@ -152,7 +152,7 @@ export const REVISION_EXCLUDED_TABLES = [
   // ADR 0129's sweep gates (migration 0109): where a cursor sweep's last
   // complete pass started. Keyed on this very revision, like the report gate.
   "processor_sweep_passes",
-  // ADR 0132's review lane gate (migration 0113): the MoneyForward run it last
+  // ADR 0133's review lane gate (migration 0114): the MoneyForward run it last
   // evaluated. The reviews it writes are not on the ledger either.
   "account_connection_review_state",
 ] as const;

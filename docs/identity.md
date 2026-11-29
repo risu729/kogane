@@ -307,7 +307,7 @@ reference for them. The only stored evidence tying such a connection to a
 direct collector's accounts is a current confirmed connection review
 ([account connections](account-connections.md)), which the Processor writes
 for SBI Shinsei, SMBC and PRESTIA by account number
-([ADR 0132](adr/0132-processor-account-connection-reviews.md)). `reviewAccountCandidates`
+([ADR 0133](adr/0133-processor-account-connection-reviews.md)). `reviewAccountCandidates`
 (`packages/application/src/query/account-candidates.ts`,
 [ADR 0077](adr/0077-account-connection-candidates.md), policy
 `account-candidates-v1`) reads those reviews and answers:

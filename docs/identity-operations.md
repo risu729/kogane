@@ -145,7 +145,7 @@ plan stale. A held candidate (evidence no longer eligible, or the direct
 account pinned by two connections) offers keeping apart only. Nothing is
 proposed as the same account. New confirmed reviews come from
 the Processor's `account_connection_review` lane
-([account connections](account-connections.md), ADR 0132);
+([account connections](account-connections.md), ADR 0133);
 an agent reads the same list through `kogane.accounts.candidates`. Each
 candidate's `取得元の口座の訂正履歴を見る` button lists, oldest first, every
 mapping revision, mapping decision and relation row of its direct source

@@ -213,7 +213,7 @@ async function registerRun(runId: string, tuple: boolean, detailHtml?: string, d
 test("with no secret the run's pages parse with no error under the v2 account identity", async () => {
   const runId = "00000000-0000-4000-8000-00000000a027";
   const fetchRunId = await registerRun(runId, true);
-  expect(await sweep(env)).toMatchObject({ parsed: 5, error: 0 });
+  expect(await sweep(env)).toMatchObject({ parsed: 6, error: 0 });
   expect(await jobs(runId)).toEqual([
     {
       parser_name: "moneyforward-canonical-evidence-boundary",
@@ -225,6 +225,13 @@ test("with no secret the run's pages parse with no error under the v2 account id
     {
       parser_name: "moneyforward-detail-balances",
       parser_version: "1.0.2",
+      status: "done",
+      last_error_code: null,
+      n: 1,
+    },
+    {
+      parser_name: "moneyforward-link-status",
+      parser_version: "1.0.0",
       status: "done",
       last_error_code: null,
       n: 1,
@@ -250,6 +257,34 @@ test("with no secret the run's pages parse with no error under the v2 account id
   expect(rows).toEqual([
     { source_account: `moneyforward-me:${TOKEN}`, amount_minor: -1234 },
     { source_account: `moneyforward-me:${TOKEN}`, amount_minor: 500 },
+  ]);
+  // ADR 0132: the index's link status, as closed codes and instants, names
+  // its account through the same run's account-detail-NN page only.
+  expect(
+    (
+      await env.DB.prepare(
+        `SELECT l.ordinal,l.link_state,l.reason,l.provider_last_fetched_at,l.provider_failed_at,
+                u.unit_key
+           FROM aggregator_link_status_observations l
+           JOIN parse_runs p ON p.id=l.parse_run_id AND p.status='ok'
+           JOIN fetch_artifacts i ON i.id=p.fetch_artifact_id
+           JOIN fetch_artifacts d ON d.fetch_run_id=i.fetch_run_id
+            AND d.artifact_key=printf('account-detail-%02d.html', l.ordinal)
+           JOIN fetch_units u ON u.id=d.fetch_unit_id
+          WHERE i.fetch_run_id=?`,
+      )
+        .bind(fetchRunId)
+        .all()
+    ).results,
+  ).toEqual([
+    {
+      ordinal: 1,
+      link_state: "ok",
+      reason: null,
+      provider_last_fetched_at: "2026-01-02T00:00:00.000Z",
+      provider_failed_at: null,
+      unit_key: TOKEN,
+    },
   ]);
   await identitySweep(env.DB, resolveIdentity, 40);
   // It resolves as a v1 identity did: one provider-local
@@ -330,7 +365,7 @@ test("a newer detail snapshot replaces measures once; a truncated capture retain
   const original = fixture("bank-detail-balances.html").replace("</body>", `${points}</body>`);
   const updated = original.replaceAll("1,300円", "2,300円").replaceAll("1,100円", "2,100円");
   await registerRun("00000000-0000-4000-8000-00000000c027", true, updated, "21");
-  expect(await sweep(env)).toMatchObject({ parsed: 5, error: 0 });
+  expect(await sweep(env)).toMatchObject({ parsed: 6, error: 0 });
   const rows = await latest();
   expect(rows).toHaveLength(3);
   expect(rows.find((row) => row.metric === "reported_account_value_jpy")).toMatchObject({
@@ -343,7 +378,7 @@ test("a newer detail snapshot replaces measures once; a truncated capture retain
     updated.slice(0, updated.indexOf(recentTableStart) + recentTableStart.length),
     "22",
   );
-  expect(await sweep(env)).toMatchObject({ parsed: 4, error: 1 });
+  expect(await sweep(env)).toMatchObject({ parsed: 5, error: 1 });
   expect(await latest()).toEqual(rows);
   expect(
     await env.DB.prepare("SELECT COUNT(*) AS n FROM balance_observations").first<number>("n"),
@@ -353,9 +388,10 @@ test("a newer detail snapshot replaces measures once; a truncated capture retain
 test("without a tuple the units stay positional and every parse is parser_rejected", async () => {
   const runId = "00000000-0000-4000-8000-00000000b027";
   const fetchRunId = await registerRun(runId, false);
-  expect(await sweep(env)).toMatchObject({ parsed: 1, error: 4 });
-  // The index carries no account, so it parses; every page that names an
-  // account is rejected, as in production.
+  expect(await sweep(env)).toMatchObject({ parsed: 2, error: 4 });
+  // The index carries no account, so it parses (and its link status with
+  // it, naming no account: no detail page of the run holds a v2 unit); every
+  // page that names an account is rejected, as in production.
   expect(await jobs(runId)).toEqual([
     {
       parser_name: "moneyforward-canonical-evidence-boundary",
@@ -376,6 +412,13 @@ test("without a tuple the units stay positional and every parse is parser_reject
       parser_version: "1.0.2",
       status: "failed",
       last_error_code: "parser_rejected",
+      n: 1,
+    },
+    {
+      parser_name: "moneyforward-link-status",
+      parser_version: "1.0.0",
+      status: "done",
+      last_error_code: null,
       n: 1,
     },
     {

@@ -1,10 +1,10 @@
-# ADR 0132: The Processor reviews every MoneyForward connection against the direct captures by account number
+# ADR 0133: The Processor reviews every MoneyForward connection against the direct captures by account number
 
 - Status: proposed (part of #545; the owner chose this proposal with rule
   acceptance on 2026-11-29)
 - Date: 2026-11-29
 - Issue: part of #545
-- Carried by: `packages/storage-d1/migrations/core/0113_account_connection_reviews_v2.sql`,
+- Carried by: `packages/storage-d1/migrations/core/0114_account_connection_reviews_v2.sql`,
   `services/processor/src/account-connection-review.ts` (the
   `account_connection_review` lane), `services/processor/src/account-connection-proof.ts`
   (`verifySmbcConnection`, `verifyPrestiaConnection`, `prestiaSourceAccount`),
@@ -60,7 +60,7 @@ ids that the 0029 backfilled relations name
 ## Decision
 
 1. **A side table continues the chains.** `account_connection_reviews_v2`
-   (CORE 0113) holds new review revisions. A v2 row continues the chain of its
+   (CORE 0114) holds new review revisions. A v2 row continues the chain of its
    `(producer_id, connection_key)`: its revision is the chain's highest in
    either table plus one (trigger). It carries a closed `reason_code`
    (`branch-and-number-match`, `number-match`, `numbers-differ`,

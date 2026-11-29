@@ -71,7 +71,7 @@ import {
  * the one direct account: one pass over the small review table, each
  * backfilled relation by primary key. The pair's references come from every
  * review chain in either review table (`account_connection_review_rows`,
- * CORE 0113), so a chain the Processor's review lane started is a reference
+ * CORE 0114), so a chain the Processor's review lane started is a reference
  * of the pair too. Plain `?` placeholders, so the text can
  * be spliced into the commit's reservation statement after its numbered ones.
  */

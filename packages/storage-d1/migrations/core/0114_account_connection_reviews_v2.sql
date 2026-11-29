@@ -1,4 +1,4 @@
--- ADR 0132: MoneyForward connection reviews written by the Processor, for
+-- ADR 0133: MoneyForward connection reviews written by the Processor, for
 -- every direct source a verifier can compare by account number.
 --
 -- CORE 0023's table only lets SBI Shinsei be `confirmed` (its CHECK and its
@@ -94,7 +94,7 @@ CREATE VIEW current_account_connection_reviews AS SELECT c.*,
  -- union would scan both tables per row.
  WHERE NOT EXISTS(SELECT 1 FROM account_connection_reviews n WHERE n.producer_id=c.producer_id AND n.connection_key=c.connection_key AND n.revision>c.revision)
  AND NOT EXISTS(SELECT 1 FROM account_connection_reviews_v2 n WHERE n.producer_id=c.producer_id AND n.connection_key=c.connection_key AND n.revision>c.revision);
--- The review lane's gate (ADR 0132): the input it last evaluated. One row,
+-- The review lane's gate (ADR 0133): the input it last evaluated. One row,
 -- rewritten in place; operational state outside the source-revision ledger.
 CREATE TABLE account_connection_review_state (
  id INTEGER PRIMARY KEY CHECK(id=1),

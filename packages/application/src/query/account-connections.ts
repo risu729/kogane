@@ -115,7 +115,7 @@ export async function readAccountConnections(
 
 /**
  * A reviewed provider name describes an MF connection, never a leaf account.
- * A connection confirmed against the direct captures (ADR 0132) says so; the
+ * A connection confirmed against the direct captures (ADR 0133) says so; the
  * leaf account stays unknown either way.
  */
 export function connectionAccountLabel(

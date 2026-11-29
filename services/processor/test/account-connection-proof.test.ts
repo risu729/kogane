@@ -108,7 +108,7 @@ test("a balance summary stored while #333's redaction was deployed still proves 
   });
 });
 
-// ADR 0132: SMBC and PRESTIA by account number. Every number is invented.
+// ADR 0133: SMBC and PRESTIA by account number. Every number is invented.
 const detailPage = (heading: string, rows: [string, string, string][]) =>
   `<html><body><h1>${heading}</h1><table class="table table-bordered"><tr><th>名称</th><th>種類</th><th>番号</th><th>残高</th></tr>${rows
     .map(

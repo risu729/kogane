@@ -182,7 +182,7 @@ export interface NumberMatch {
 export const SMBC_ORDINARY_YEN_REFERENCE = "smbc-bank:ordinary-yen";
 
 /**
- * SMBC (ADR 0132). MoneyForward shows the branch by name (`<name> 支店`) and
+ * SMBC (ADR 0133). MoneyForward shows the branch by name (`<name> 支店`) and
  * the account number without its leading zeros; the direct normalized balance
  * carries the branch code and the seven-digit account number the login
  * selected (ADR 0034). The branch cannot be compared, so the evidence is the
@@ -218,7 +218,7 @@ export function prestiaSourceAccount(account: {
 }
 
 /**
- * PRESTIA (ADR 0132). Both sides show account numbers of seven or eight
+ * PRESTIA (ADR 0133). Both sides show account numbers of seven or eight
  * digits; MoneyForward pads the seven-digit yen account to eight, so both are
  * compared padded to eight. Every direct row of a matched number is pinned:
  * a MultiMoney number is shared by its currencies and its term deposits, and

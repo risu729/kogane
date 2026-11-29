@@ -1,5 +1,5 @@
 // The `account_connection_review` lane (src/account-connection-review.ts, ADR
-// 0132) over every CORE migration on the minimal Layer A stub. MoneyForward
+// 0133) over every CORE migration on the minimal Layer A stub. MoneyForward
 // detail pages, SMBC normalized balances and PRESTIA pages are seeded as raw
 // objects of sealed runs; every name and number is invented.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

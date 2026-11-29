@@ -14,6 +14,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "d3444ac617de5c63c31f6ee2fd9e8eda19daa3a7a28880566c2d97ed34bf8c57",
     "packages/domain/src/guards.ts":
       "5b40a5fb92a270668fbc3e9053e84af0d990c16d5873934e125b1e9822aa4fc9",
+    "packages/domain/src/moneyforward-account-index.ts":
+      "6cbf9d0c14598c455a98a4a9bb94e681f547a26a3dc0817c684b9024a1f8fdbd",
     "packages/domain/src/myjcb-amounts.ts":
       "072dc5fc2570fc8257343d85d53e93cf9fa9036f61a1648390a8d8845303ea3e",
     "packages/domain/src/myjcb-debit-page.ts":
@@ -44,6 +46,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "8dbd56b587a436b5c6809b399e6b444e08835f89d176f3bcd0a03a170068c987",
     "packages/observation-shared/src/normalized-decimal.ts":
       "2c2ffee7636e5c0be5957db53c57c439e6b125fa5428cc29c9d1814cc284cbcd",
+    "poc/observation-pipeline/src/aggregator-link-status.ts":
+      "12e3d48acf85b6dc34a830e6ca529dc0816aeb50ea1105530a1358ca6ce5bbbf",
     "poc/observation-pipeline/src/money.ts":
       "abdc4ec01a822393810025e3fd2476e47d469f9ad3add42829237b2fecc1ef84",
     "poc/observation-pipeline/src/parsers/coverage.ts":
@@ -62,6 +66,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "5974f45fa83510c2f3906e91a31e6cc7d6ca0cfc7c2891b7b8c766050f32ea0b",
     "poc/observation-pipeline/src/parsers/moneyforward-detail-balances.ts":
       "c1d4efa9d35274096a8681f4e48c9cebd8c1ab676dad9c26a6a12de1937a186d",
+    "poc/observation-pipeline/src/parsers/moneyforward-link-status.ts":
+      "72b62a41f8e85c417fef179c35e2350788a2cb2f1d9e2b7a38afdfbdd7234a75",
     "poc/observation-pipeline/src/parsers/moneyforward-parser.ts":
       "9ff15fc630314c798312a9d39872bbeb88872a03e83a464abf53446eff373108",
     "poc/observation-pipeline/src/parsers/moneyforward.ts":
@@ -263,6 +269,23 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/money.ts",
         "poc/observation-pipeline/src/parsers/coverage.ts",
         "poc/observation-pipeline/src/parsers/moneyforward-detail-balances.ts",
+        "poc/observation-pipeline/src/parsers/moneyforward-parser.ts",
+        "poc/observation-pipeline/src/parsers/moneyforward.ts",
+        "poc/observation-pipeline/src/parsers/sbi-strict.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "moneyforward-link-status": {
+      version: "1.0.0",
+      codeDigest: "ffd4737f09c5ae3a7851de98270491a4fcd1276860c8bcf75f7a288551a36bed",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/moneyforward-account-index.ts",
+        "poc/observation-pipeline/src/aggregator-link-status.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/moneyforward-link-status.ts",
         "poc/observation-pipeline/src/parsers/moneyforward-parser.ts",
         "poc/observation-pipeline/src/parsers/moneyforward.ts",
         "poc/observation-pipeline/src/parsers/sbi-strict.ts",

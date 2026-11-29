@@ -46,10 +46,10 @@ const job = (id: number) =>
     .bind(id)
     .first<{ lane: string; status: string; replay_plan_id: number | null }>();
 
-test("harness applies every Layer B migration in order through 0113", () => {
+test("harness applies every Layer B migration in order through 0114", () => {
   const names = layerBMigrations();
   expect(names[0]).toBe("0017_observation_pipeline.sql");
-  expect(names.at(-1)).toBe("0113_account_connection_reviews_v2.sql");
+  expect(names.at(-1)).toBe("0114_account_connection_reviews_v2.sql");
   expect(names).toEqual([
     "0017_observation_pipeline.sql",
     "0018_identity.sql",
@@ -139,7 +139,8 @@ test("harness applies every Layer B migration in order through 0113", () => {
     "0110_processor_sweep_passes_one_page.sql",
     "0111_moneyforward_detail_balances_policy_1_0_2.sql",
     "0112_smbc_foreign_ordinary_account_context.sql",
-    "0113_account_connection_reviews_v2.sql",
+    "0113_aggregator_link_status_observations.sql",
+    "0114_account_connection_reviews_v2.sql",
   ]);
   expect([...names].sort()).toEqual(names);
 });
@@ -507,7 +508,7 @@ test("identity sweep still runs and is logged separately when the parse sweep fa
     // Unflagged (ADR 0055 amendment 2026-11-08): a gate ends the tick when
     // no pair of the rule's shape waits.
     "instrument_auto_adoption",
-    // Unflagged (ADR 0132): a gate ends the tick until a MoneyForward run.
+    // Unflagged (ADR 0133): a gate ends the tick until a MoneyForward run.
     "account_connection_review",
     "balance_projection",
     // Unflagged: it writes append-only prices only (ADR 0020).

@@ -4,7 +4,15 @@ import { delegatedSurveyRoute } from "./delegated-survey";
 import { retireReplacedJobsSql } from "./job-retirement-sql.ts";
 import { REPLAY_STEP_PROGRESS_SQL, WORK_ITEM_PROGRESS_SQL } from "./lane-progress-sql.ts";
 import { PARSERS } from "../../../packages/parsers/src/parsers/registry.ts";
-import type { PersistedObservation } from "../../../packages/parsers/src/scheduled-payment.ts";
+import type { PersistedObservation as ScheduledOrContract } from "../../../packages/parsers/src/scheduled-payment.ts";
+import {
+  AGGREGATOR_LINK_REASONS,
+  AGGREGATOR_LINK_STATES,
+  type AggregatorLinkStatusObservation,
+} from "../../../packages/parsers/src/aggregator-link-status.ts";
+
+/** Every kind the processor persists: the contract's four, scheduled payments, link statuses. */
+type PersistedObservation = ScheduledOrContract | AggregatorLinkStatusObservation;
 import { resolveIdentity } from "../../../packages/identity/src/index.ts";
 import {
   snapshotPolicyComparisonSql,
@@ -416,6 +424,18 @@ const fields = {
     "rawLocator",
     "extra",
   ],
+  // What an aggregator says about one of its links (ADR 0132, migration
+  // 0113). Declared outside the `Observation` union for the same reason
+  // (`packages/parsers/src/aggregator-link-status.ts`).
+  aggregator_link_status: [
+    "ordinal",
+    "linkState",
+    "reason",
+    "providerLastFetchedAt",
+    "providerFailedAt",
+    "observedAt",
+    "rawLocator",
+  ],
 } as const;
 const snake = (field: string) =>
   field === "extra" ? "extra_json" : field.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
@@ -469,8 +489,8 @@ const CANONICAL_INTEGER = /^(?:0|-?[1-9]\d{0,17})$/u;
  * does not check what reaches `fields.scheduled_payment`. This is the
  * boundary instead: a row of that kind from any other parser, or with any
  * key, type or shape other than the declared one, fails the parse with
- * `parse_contract_invalid` before anything is written. The table's CHECKKs
- * (migration 0061) stay the last line.
+ * `parse_contract_invalid` before anything is written. The table's CHECK
+ * constraints (migration 0061) stay the last line.
  */
 export function scheduledPaymentRows(parserName: string, observations: readonly unknown[]): void {
   const keys = ["kind", ...fields.scheduled_payment].sort().join(",");
@@ -496,6 +516,53 @@ export function scheduledPaymentRows(parserName: string, observations: readonly 
       typeof extra !== "object" ||
       extra === null ||
       Array.isArray(extra)
+    )
+      throw new PipelineError("parse_contract_invalid");
+  }
+}
+
+/** The parsers that may emit `aggregator_link_status` rows (ADR 0132). */
+const LINK_STATUS_PARSERS: readonly string[] = ["moneyforward-link-status"];
+const UTC_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u;
+
+/**
+ * `aggregator_link_status` reaches the processor through a cast, like
+ * `scheduled_payment`: a row of that kind from any other parser, or with any
+ * key, type or value outside the declared closed shape, fails the parse with
+ * `parse_contract_invalid` before anything is written. The table's CHECK
+ * constraints (migration 0113) stay the last line.
+ */
+export function linkStatusRows(parserName: string, observations: readonly unknown[]): void {
+  const keys = ["kind", ...fields.aggregator_link_status].sort().join(",");
+  for (const observation of observations) {
+    const row = observation as Record<string, unknown> | null;
+    if (row?.["kind"] !== "aggregator_link_status") continue;
+    const instant = (value: unknown) =>
+      typeof value === "string" &&
+      UTC_INSTANT.test(value) &&
+      new Date(value).toISOString() === value;
+    const state = row["linkState"];
+    const reason = row["reason"];
+    const failedAt = row["providerFailedAt"];
+    const lastFetchedAt = row["providerLastFetchedAt"];
+    if (
+      !LINK_STATUS_PARSERS.includes(parserName) ||
+      Object.keys(row).sort().join(",") !== keys ||
+      !Number.isInteger(row["ordinal"]) ||
+      (row["ordinal"] as number) < 1 ||
+      (row["ordinal"] as number) > 64 ||
+      !(AGGREGATOR_LINK_STATES as readonly unknown[]).includes(state) ||
+      (state === "error"
+        ? !(AGGREGATOR_LINK_REASONS as readonly unknown[]).includes(reason)
+        : reason !== null) ||
+      (lastFetchedAt !== null && !instant(lastFetchedAt)) ||
+      (failedAt !== null &&
+        (state !== "error" ||
+          !instant(failedAt) ||
+          (lastFetchedAt !== null && (failedAt as string) < (lastFetchedAt as string)))) ||
+      !["observedAt", "rawLocator"].every(
+        (name) => typeof row[name] === "string" && row[name] !== "",
+      )
     )
       throw new PipelineError("parse_contract_invalid");
   }
@@ -685,6 +752,7 @@ async function executeParseJob(
       throw new PipelineError("observation_payload_too_large");
     const contract = contractRows(result);
     scheduledPaymentRows(parser.name, result.observations);
+    linkStatusRows(parser.name, result.observations);
     failureStage = "persistence_failed";
     const inserted = await env.DB.prepare(
       `INSERT INTO parse_runs(fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json) VALUES(?,?,?,?,'pending',?) RETURNING id`,
@@ -1870,7 +1938,7 @@ export interface ScheduledStages {
    */
   instrumentAutoAdoption?: (env: Env) => Promise<object>;
   /**
-   * ADR 0132: each MoneyForward connection reviewed against its provider's
+   * ADR 0133: each MoneyForward connection reviewed against its provider's
    * direct captures by account number. No flag; a one-row gate ends the tick
    * until a new MoneyForward run arrives. Absent stage means it never runs.
    */
@@ -2098,7 +2166,7 @@ export async function runScheduled(
     // looked at on the same tick (ADR 0055 amendment 2026-11-08).
     [INSTRUMENT_AUTO_ADOPTION_LANE, stages.instrumentAutoAdoption, true],
     // After identity, so a connection's direct references a tick identified
-    // can be pinned on the same tick (ADR 0132).
+    // can be pinned on the same tick (ADR 0133).
     [ACCOUNT_CONNECTION_REVIEW_LANE, stages.accountConnectionReview, true],
     // The projection lane always runs and reports itself skipped while its
     // own flag is off (docs/balance-read-model.md).

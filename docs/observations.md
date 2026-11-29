@@ -17,6 +17,36 @@ minimal, or where its behaviour diverges from what the schema comments
 claim, this document says so rather than describing an intention as a
 fact.
 
+## MoneyForward: the accounts index's link status is read (link-status parser 1.0.0)
+
+2026-11-29. The owner asked to see MoneyForward's own update errors and when
+it last updated each linked institution ([ADR 0132](adr/0132-moneyforward-link-status.md)).
+The stored `accounts.html` already shows both; only the frozen boundary read
+it, with no output. `moneyforward-link-status@1.0.0` reads `accounts-index`
+after that boundary's checks and emits one `aggregator_link_status` row per
+linked institution into `aggregator_link_status_observations` (migration
+0113): `ordinal`, `link_state` (`ok`, `error`, `unrecognized`), `reason`
+(`setting_error_access_expired`, `setting_error_other`, `error_other`, only for
+`error`), `provider_failed_at` (the error's 失敗日時, its year inferred from
+the capture and the registration date) and `provider_last_fetched_at` (the
+`(MM/DD HH:MM)` JST minute, its year bounded by the failure time when there is
+one, else by the capture). No provider text, name, number or amount is copied.
+
+The page's structure is fail-closed with `moneyforward_link_status_*` codes;
+a status cell of an unobserved shape is one `unrecognized` row with a
+`row_unreadable` issue, and a last-fetch line that does not read leaves that
+row's status, a NULL `provider_last_fetched_at` and the same issue. `ordinal` is the collector's numbering of
+`account-detail-NN.html` (`packages/domain/src/moneyforward-account-index.ts`,
+shared with the collector), so a row names its account only through the same
+fetch run's detail artifact. Like `scheduled_payment`, the kind is declared
+outside `types.ts`, and no other read uses the table yet. The shared fixture
+`tests/fixtures/observation-pipeline/moneyforward/accounts.html` now has the
+observed structure (headers without `thead`, the two-line date cell and the
+status cell). Tests: `packages/parsers/test/moneyforward-link-status.test.ts`,
+`packages/storage-d1/test/aggregator-link-status-migration.test.ts`,
+`services/processor/test/link-status-rows.test.ts`,
+`services/processor/test/moneyforward-shared-r2.test.ts`.
+
 ## Sony Bank: a first history page records its currency's account entry (history JSON 1.1.0)
 
 2026-11-29. Owner request (2026-11-29 16:07 UTC): record the login-derived

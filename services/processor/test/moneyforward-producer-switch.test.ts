@@ -100,9 +100,14 @@ afterEach(async () => {
  * Later migrations whose columns today's registration writes, applied ahead
  * of their turn on a store stopped before the rewrite: 0086 adds
  * `collection_runs.provider_failure_code`. It touches only `collection_runs`,
- * which neither 0063 nor any migration between them rebuilds.
+ * which neither 0063 nor any migration between them rebuilds. 0113 creates
+ * `aggregator_link_status_observations`, which today's processor writes the
+ * index's link statuses into (ADR 0132); it only adds that table.
  */
-const WRITER_COLUMNS = ["0086_collection_provider_failure_code.sql"];
+const WRITER_COLUMNS = [
+  "0086_collection_provider_failure_code.sql",
+  "0113_aggregator_link_status_observations.sql",
+];
 
 /** A store with every CORE migration before `before` applied (all by default). */
 async function store(before = "9999"): Promise<Env> {
@@ -302,7 +307,8 @@ const MAPPINGS = `SELECT s.producer_id,s.reference_json,m.account_id,m.status
 
 /** Historical evidence-only details intentionally lack the observed balance
  * surface. The additive reader rejects that page with a closed code while
- * the original index/detail boundary and transaction reads remain unchanged. */
+ * the original index/detail boundary and transaction reads remain unchanged.
+ * `parsed` counts the index's link-status parse too (ADR 0132). */
 async function sweepHistorical(env: Env, parsed: number): Promise<void> {
   expect(await sweep(env)).toMatchObject({ parsed, error: 1 });
   const failures = await all<{ parser_name: string; last_error_code: string }>(
@@ -328,7 +334,7 @@ test.each([
     const env = await store();
     const account = `moneyforward-me:${identity}`;
     const importerFetchRun = await importerRun(env, identity);
-    await sweepHistorical(env, 4);
+    await sweepHistorical(env, 5);
     await identitySweep(env.DB, resolveIdentity, 40);
     const importerEra = [
       { producer: IMPORTER, source_account: account, as_of: "2099-01-03", amount_minor: "-1234" },
@@ -340,7 +346,7 @@ test.each([
     const [importerMapping] = await all<{ account_id: string }>(env, MAPPINGS);
 
     await collectorRun(env, identity);
-    await sweepHistorical(env, 3);
+    await sweepHistorical(env, 4);
     await identitySweep(env.DB, resolveIdentity, 40);
 
     // February, captured by both, is read once, from the collector's newer
@@ -389,9 +395,9 @@ test("the importer's v1 and the collector's v2 identity of one account differ un
   const importer = `moneyforward-me:${V1}`;
   const collector = `moneyforward-me:${V2}`;
   await importerRun(env, V1);
-  await sweepHistorical(env, 4);
+  await sweepHistorical(env, 5);
   await collectorRun(env, V2);
-  await sweepHistorical(env, 3);
+  await sweepHistorical(env, 4);
   await identitySweep(env.DB, resolveIdentity, 40);
 
   // Nothing merges a different identity: February shows once per identity.
@@ -436,9 +442,9 @@ test("the importer's v1 and the collector's v2 identity of one account differ un
 async function rewritten() {
   const env = await store(REWRITE);
   await importerRun(env, V1);
-  await sweepHistorical(env, 4);
+  await sweepHistorical(env, 5);
   await collectorRun(env, V2);
-  await sweepHistorical(env, 3);
+  await sweepHistorical(env, 4);
   await identitySweep(env.DB, resolveIdentity, 40);
   const staging = splitSqlStatements(
     migrationSql(CORE_MIGRATIONS_URL, "0062_identity_value_rewrite_staging.sql"),
@@ -518,7 +524,7 @@ test("after the rewrite a new collector capture maps to the importer-era entity 
     all(env, "SELECT id,revision,account_id FROM account_mappings ORDER BY id");
   const mappings = await revisions();
   await collectorRun(env, V2, "00000000-0000-4000-8000-00000000c028", "2026-09-27T00:00:00.000Z");
-  await sweepHistorical(env, 3);
+  await sweepHistorical(env, 4);
   await identitySweep(env.DB, resolveIdentity, 40);
   expect(await revisions()).toEqual(mappings);
   expect(
@@ -611,7 +617,7 @@ test("after the rewrite a v2 value that was not staged keeps its own entity", as
     "00000000-0000-4000-8000-00000000c029",
     "2026-09-28T00:00:00.000Z",
   );
-  await sweepHistorical(env, 3);
+  await sweepHistorical(env, 4);
   await identitySweep(env.DB, resolveIdentity, 40);
   const [unpaired] = await all<{ account_id: string }>(
     env,

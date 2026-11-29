@@ -17,9 +17,9 @@ identifiers, amounts and bodies were not copied into this report or review rows.
 | Connection  | Evidence and result                                                                                                                                                                                                                                                                                                                 | Remaining boundary                                                                                                                                                                              |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | SBI Shinsei | MF detail artifact 6071 supplies a three-digit branch and seven-digit displayed account number. Their exact concatenation equals the direct `nationalid` in all five checked request sections of artifacts 6259 and 6262. Branch code and branch name also agree. The direct overview supplies 16 distinct leaf account references. | Confirmed **same provider connection**, not 16 leaf-account equivalences. MF ordinary and hyper-deposit rows use the same displayed number; direct internal leaf IDs use a different namespace. |
-| SMBC        | MF detail 6058 lists ordinary and foreign-currency items. Audited direct balance/transaction JSON contains no branch/account number witness.                                                                                                                                                                                        | Unresolved then. Since 2026-10 the direct normalized capture carries the login-selected account (ADR 0034), which the Processor compares (ADR 0132).                                            |
+| SMBC        | MF detail 6058 lists ordinary and foreign-currency items. Audited direct balance/transaction JSON contains no branch/account number witness.                                                                                                                                                                                        | Unresolved then. Since 2026-10 the direct normalized capture carries the login-selected account (ADR 0034), which the Processor compares (ADR 0133).                                            |
 | Vpass       | MF detail 6084 contains points, card totals and member subrows; number cells are empty. Direct card identities come from independently verified provider descriptors.                                                                                                                                                               | Unresolved. Card product names do not bind the MF connection or rows to individual direct cards.                                                                                                |
-| PRESTIA     | MF detail 6097 lists four deposit/product scopes. No PRESTIA deposit collector exists in the audited scope.                                                                                                                                                                                                                         | MF only then. A PRESTIA deposit collector exists since 2026-11; the Processor compares its account numbers (ADR 0132). GLOBAL PASS debit activity stays a different scope.                      |
+| PRESTIA     | MF detail 6097 lists four deposit/product scopes. No PRESTIA deposit collector exists in the audited scope.                                                                                                                                                                                                                         | MF only then. A PRESTIA deposit collector exists since 2026-11; the Processor compares its account numbers (ADR 0133). GLOBAL PASS debit activity stays a different scope.                      |
 
 The original MF summary rows contain classes but no opaque leaf-reference
 attributes. Saved detail-transaction forms have empty `sub_account_id_hash`
@@ -50,11 +50,11 @@ proof remains visible as historical `evidence-ineligible` with its original
 artifact links, and is not presented as currently confirmed. Multiple connection
 claims on one direct reference are explicitly unresolved.
 
-## Processor reviews (ADR 0132)
+## Processor reviews (ADR 0133)
 
-Since migration 0113 the reviews are written by the Processor's
+Since migration 0114 the reviews are written by the Processor's
 `account_connection_review` lane
-([ADR 0132](adr/0132-processor-account-connection-reviews.md)), not by a device
+([ADR 0133](adr/0133-processor-account-connection-reviews.md)), not by a device
 script. Once per complete MoneyForward run (the gate is the `accounts-index`
 artifact of the newest successful, sealed run and the verifier policy, kept in
 `account_connection_review_state`)

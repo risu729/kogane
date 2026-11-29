@@ -269,7 +269,7 @@ describe("moneyforward evidence-only documents refuse drift", () => {
     );
     const link = '<tr><td><a href="/accounts/show/anonymous-account">x</a></td></tr>';
     expect(() =>
-      evidence(replaced(ACCOUNTS, "</tbody>", `${link.repeat(64)}</tbody>`), index),
+      evidence(replaced(ACCOUNTS, "</table>", `${link.repeat(64)}</table>`), index),
     ).toThrow(/accounts-index surface marker/u);
   });
 

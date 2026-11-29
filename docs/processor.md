@@ -652,8 +652,8 @@ counted `refused` and writes nothing.
 connection against the newest direct capture of its provider by account
 number (SBI Shinsei, SMBC, PRESTIA) and appends a revision to
 `account_connection_reviews_v2` when the claim changes
-([account connections](account-connections.md#processor-reviews-adr-0132),
-[ADR 0132](adr/0132-processor-account-connection-reviews.md)). Its gate reads
+([account connections](account-connections.md#processor-reviews-adr-0133),
+[ADR 0133](adr/0133-processor-account-connection-reviews.md)). Its gate reads
 the `accounts-index` artifact of the newest successful, sealed MoneyForward
 run among the source's twenty newest runs (by `idx_fetch_runs_source`) and the
 one-row `account_connection_review_state`; an unchanged key ends the tick, so

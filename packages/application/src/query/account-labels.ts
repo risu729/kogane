@@ -109,7 +109,7 @@ function single(labels: Set<string>): string | null {
  * The entity label of each of these accounts, where one exists:
  *
  * 1. An aggregator connection label (`<institution>（MoneyForward連携）（個別口座未確定）`,
- *    `（直接取得と同じ接続先・個別口座未確定）` once confirmed, ADR 0132)
+ *    `（直接取得と同じ接続先・個別口座未確定）` once confirmed, ADR 0133)
  *    when any current reference of the entity has one through
  *    `connectionAccountLabel`, and all that do agree. A connection is never a
  *    leaf account, so the suffix stays; an entity that also holds a reference
