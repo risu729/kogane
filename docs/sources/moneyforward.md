@@ -221,7 +221,8 @@ payment or premium action was used.
 `moneyforward-detail-balances@1.0.2` parses stored matching pages under
 [ADR 0103](../adr/0103-moneyforward-detail-measures.md). A card page may carry
 either the single payment heading or the three-line summary; the asset total
-is checked against the published point values and is not a measure of its own. It publishes the bank's
+is checked against the published point values and is not a measure of its
+own. It publishes the bank's
 reported JPY aggregate and the observed single point quantity/current JPY value,
 with capture time as `observedAt` and no invented `asOf`.
 All are non-additive MoneyForward measures, outside the direct-deposit allow list.
@@ -230,10 +231,12 @@ registration-contract version is needed.
 
 Closed diagnostics name `product_balance_missing`, `card_payment_undetermined`,
 `card_debt_premium_gated` and `securities_holdings_unobserved`, prefixed
-`moneyforward_detail_`. Card summaries in another order or wording fail as
-`card_summary_unobserved`; an asset total that differs from the point values
-fails as `card_asset_total_mismatch`. Unknown page kinds/headers, malformed units/amounts and
-disagreeing bank totals are rejected with closed parser errors.
+`moneyforward_detail_`. Card summaries with another heading count, order or
+wording fail as `card_summary_unobserved` (an asset amount that is not an
+integer yen value as `quantity_unparsed`); an asset total that differs from
+the point values fails as `card_asset_total_mismatch`. Unknown page
+kinds/headers, malformed units/amounts and disagreeing bank totals are
+rejected with closed parser errors.
 Document HTML/body and selected section closing tags must be present, so a
 truncated capture cannot replace complete membership through DOM repair.
 Securities positions remain unimplemented because no securities schema was observed.

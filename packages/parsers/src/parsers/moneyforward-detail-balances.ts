@@ -153,13 +153,6 @@ export const moneyForwardDetailBalances: Parser = {
       if (amounts.includes(null)) unavailable.push("product_balance_missing");
     } else if (mainHeader === JSON.stringify(CARD)) {
       const cardRows = rows(main[0]!, CARD, 5);
-      const payment = headings.at(-1)!;
-      if (
-        text(payment) !== "引き落とし予定額：未定" ||
-        children(payment).length !== 0 ||
-        cardRows.some((cells) => text(cells[3]!) !== "-" || text(cells[4]!) !== "-")
-      )
-        fail("card_payment_shape_unobserved");
       if (headings.length === 3) {
         // Observed 2026-11-28: the summary also states the asset total (the
         // point value) and a premium-gated debt total before the payment.
@@ -173,10 +166,18 @@ export const moneyForwardDetailBalances: Parser = {
           text(debt) !== "負債総額：プレミアム限定" ||
           gate.length !== 1 ||
           gate[0]!.tagName !== "a" ||
-          !hasClass(gate[0]!, "restrict-premium-text")
+          !hasClass(gate[0]!, "restrict-premium-text") ||
+          text(gate[0]!) !== "プレミアム限定"
         )
           fail("card_summary_unobserved");
       } else if (headings.length !== 1) fail("card_summary_unobserved");
+      const payment = headings.at(-1)!;
+      if (
+        text(payment) !== "引き落とし予定額：未定" ||
+        children(payment).length !== 0 ||
+        cardRows.some((cells) => text(cells[3]!) !== "-" || text(cells[4]!) !== "-")
+      )
+        fail("card_payment_shape_unobserved");
       unavailable.push("card_payment_undetermined");
     } else fail("account_kind_unobserved");
     const portfolios = elements.filter(

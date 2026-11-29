@@ -126,6 +126,15 @@ describe("MoneyForward observed detail measures", () => {
       ),
       summaryCard.replace('<h1 class="heading-small">資産総額：1,200円</h1>', ""),
       summaryCard.replace("資産総額：1,200円", "資産総額：<span>1,200円</span>"),
+      summaryCard.replace(
+        '<a class="restrict-premium-text" href="/premium">プレミアム限定</a>',
+        '<a class="restrict-premium-text" href="/premium">プレ</a>ミアム限定',
+      ),
+      summaryCard.replace(
+        cardSummary,
+        cardSummary.split("\n").slice(3).join("\n") +
+          cardSummary.split("\n").slice(0, 3).join("\n"),
+      ),
     ])
       expect(() => parse(html)).toThrow("moneyforward_detail_card_summary_unobserved");
     expect(() =>
