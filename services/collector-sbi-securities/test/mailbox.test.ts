@@ -234,3 +234,50 @@ test("provider envelope messages never enter retained artifacts or operational r
       ).toHaveLength(1);
   }
 });
+
+test("a refused index response is logged with its step and contract rule only", async () => {
+  const lines: string[] = [];
+  const original = console.log;
+  console.log = (line: unknown) => lines.push(String(line));
+  try {
+    const input = capture();
+    const api = input.client.api;
+    input.client.api = async (kind, fields) =>
+      kind === "list"
+        ? encode({ ...mailboxList(), syntheticSecret: "SYNTHETIC_SENTINEL" })
+        : api(kind, fields);
+    const { units, artifacts } = await run(input);
+    expect(artifacts).toHaveLength(0);
+    expect(units).toEqual([
+      {
+        unitKey: "mailbox-index",
+        coverageStatus: "partial",
+        safeErrorCode: "sbi_mailbox_response_unobserved",
+      },
+    ]);
+    expect(lines.map((line) => JSON.parse(line))).toEqual([
+      {
+        event: "sbi-mailbox-refused",
+        code: "sbi_mailbox_response_unobserved",
+        step: "inventory",
+        contractRule: "list-envelope-keys",
+        contractCount: 6,
+      },
+    ]);
+    expect(lines.join("")).not.toContain("SYNTHETIC");
+    lines.length = 0;
+    input.client.api = async (kind, fields) =>
+      kind === "summary" ? new TextEncoder().encode("<html>") : api(kind, fields);
+    await run(input);
+    expect(lines.map((line) => JSON.parse(line))).toEqual([
+      {
+        event: "sbi-mailbox-refused",
+        code: "sbi_mailbox_response_unobserved",
+        step: "summary",
+        contractRule: "json",
+      },
+    ]);
+  } finally {
+    console.log = original;
+  }
+});

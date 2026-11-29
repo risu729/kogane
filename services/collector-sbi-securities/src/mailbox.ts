@@ -1,6 +1,7 @@
 import { sha256Hex, type CoverageStatus } from "../../../packages/collection/src/index";
 import { MailboxError, type MailboxFailureCode } from "./mailbox-bootstrap";
 import {
+  ContractRefusal,
   mailboxJson,
   mailboxInventory,
   mailboxDetail,
@@ -49,13 +50,42 @@ export async function collectMailbox(options: {
     options.onUnit({ unitKey, coverageStatus: "partial", safeErrorCode: safe.code });
     options.onError(safe);
   };
+  // Transport refusals are logged by the client; a response the index
+  // contract refuses is logged here, with closed names and counts only.
+  const indexStep = async <T>(
+    step: "summary" | "list" | "inventory",
+    read: () => Promise<T>,
+  ): Promise<T> => {
+    try {
+      return await read();
+    } catch (error) {
+      if (error instanceof ContractRefusal) {
+        try {
+          console.log(
+            JSON.stringify({
+              event: "sbi-mailbox-refused",
+              code: error.code,
+              step,
+              contractRule: error.rule,
+              ...(error.count === undefined ? {} : { contractCount: error.count }),
+            }),
+          );
+        } catch {
+          /* Logging is best effort. */
+        }
+      }
+      throw error;
+    }
+  };
   try {
     if (options.signal.aborted) throw new MailboxError("sbi_mailbox_lease_lost");
     if (Date.now() >= deadline) throw new MailboxError("sbi_mailbox_response_bound");
     await options.client.open();
-    const summary = mailboxJson(await options.client.api("summary"));
-    const list = mailboxJson(await options.client.api("list"));
-    const inventory = mailboxInventory(list, summary);
+    const summary = await indexStep("summary", async () =>
+      mailboxJson(await options.client.api("summary")),
+    );
+    const list = await indexStep("list", async () => mailboxJson(await options.client.api("list")));
+    const inventory = await indexStep("inventory", async () => mailboxInventory(list, summary));
     // Keep private provider metadata, never the envelopes' free-text messages or session fields.
     options.retain({
       dataset: "mailbox-inventory",

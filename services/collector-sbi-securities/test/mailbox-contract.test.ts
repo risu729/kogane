@@ -7,6 +7,7 @@ import {
   mailboxDocumentIdentity,
   assertSupportedMailboxRow,
   MAX_MAILBOX_ROWS,
+  ContractRefusal,
   type MailboxRow,
 } from "../src/mailbox-contract";
 import {
@@ -164,4 +165,98 @@ test("same kind and date keep distinct stable document identities across mutable
   ).toEqual(identity);
   expect(JSON.stringify(identity)).not.toContain("synthetic");
   expect(JSON.stringify(identity)).not.toContain(first.sCd);
+});
+
+test("a refused inventory names the contract part it departed from, never a key or value", () => {
+  const rule = (list: unknown, summary: unknown) => {
+    try {
+      mailboxInventory(list, summary);
+    } catch (error) {
+      expect(error).toBeInstanceOf(ContractRefusal);
+      const { code, rule, count } = error as ContractRefusal;
+      expect((error as Error).message).toBe(code);
+      return count === undefined ? { code, rule } : { code, rule, count };
+    }
+    throw new Error("accepted");
+  };
+  const unobserved = "sbi_mailbox_response_unobserved";
+  const incomplete = "sbi_mailbox_inventory_incomplete";
+  const { allCountKen: _, ...listWithoutTotal } = mailboxList() as Record<string, unknown>;
+  for (const [list, summary, expected] of [
+    [
+      { ...mailboxList(), syntheticSecret: "x" },
+      mailboxSummary(),
+      { code: unobserved, rule: "list-envelope-keys", count: 6 },
+    ],
+    [
+      listWithoutTotal,
+      mailboxSummary(),
+      { code: unobserved, rule: "list-envelope-keys", count: 4 },
+    ],
+    [
+      { ...mailboxList(), code: "synthetic-secret" },
+      mailboxSummary(),
+      { code: unobserved, rule: "list-envelope-status" },
+    ],
+    [
+      mailboxList(),
+      { ...mailboxSummary(), code: "synthetic-secret" },
+      { code: unobserved, rule: "summary-envelope-status" },
+    ],
+    [
+      mailboxList(),
+      mailboxEnvelope({}),
+      { code: unobserved, rule: "summary-envelope-keys", count: 3 },
+    ],
+    [{ ...mailboxList(), outlist: {} }, mailboxSummary(), { code: unobserved, rule: "list-rows" }],
+    [
+      { ...mailboxList(), allCountKen: 2 },
+      mailboxSummary(),
+      { code: incomplete, rule: "list-total" },
+    ],
+    [
+      mailboxList(),
+      mailboxEnvelope({ summaryList: {} }),
+      { code: unobserved, rule: "summary-groups" },
+    ],
+    [
+      mailboxList(),
+      mailboxEnvelope({ summaryList: [{ busiSys: "synthetic" }] }),
+      { code: unobserved, rule: "summary-group", count: 1 },
+    ],
+    [mailboxList(), mailboxSummary(2), { code: incomplete, rule: "summary-total" }],
+    [
+      mailboxList([{ ...mailboxRow(), syntheticSecret: "x" }]),
+      mailboxSummary(),
+      { code: unobserved, rule: "row-keys", count: 22 },
+    ],
+    [
+      mailboxList([{ ...mailboxRow(), sName: null }]),
+      mailboxSummary(),
+      { code: unobserved, rule: "row-value" },
+    ],
+    [
+      mailboxList([mailboxRow(), mailboxRow()]),
+      mailboxSummary(2),
+      { code: incomplete, rule: "row-identity" },
+    ],
+    [
+      mailboxList([{ ...mailboxRow(), busiSys: "synthetic-other" }]),
+      mailboxSummary(),
+      { code: incomplete, rule: "row-group" },
+    ],
+  ] as const)
+    expect(rule(list, summary)).toEqual(expected);
+  // A detail refusal before an inventory does not leave its name behind.
+  expect(() => mailboxDetail({})).toThrow(unobserved);
+  expect(rule({ ...mailboxList(), code: "synthetic-secret" }, mailboxSummary())).toEqual({
+    code: unobserved,
+    rule: "list-envelope-status",
+  });
+  expect(() => mailboxJson(new TextEncoder().encode("<html>"))).toThrow(unobserved);
+  try {
+    mailboxJson(new TextEncoder().encode("<html>"));
+  } catch (error) {
+    expect((error as ContractRefusal).rule).toBe("json");
+  }
 });

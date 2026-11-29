@@ -564,6 +564,20 @@ application URL is refused as `redirect-query`, any other fragment as
 `redirect-fragment`, and any other path stays `redirect-path`, so the next
 refusal tells the cases apart.
 
+The 2026-11-29 21:00 UTC run, the first with the route fragment accepted,
+logged no transport or bootstrap refusal: every hop, the SSO bootstrap, the
+application and both index API requests passed, and the mailbox still ended
+with one failure and no artifacts. That leaves the inventory contract (the
+summary and list responses), whose refusals were not logged. They now are:
+`sbi-mailbox-refused` with the closed `code`, `step` (`summary` or `list` for a body that is not
+the audited JSON, `inventory` for the cross-checked contract), `contractRule`
+(`json`, `list-envelope-keys`, `list-envelope-status`, `summary-envelope-keys`,
+`summary-envelope-status`, `list-rows`, `list-total`,
+`summary-groups`, `summary-group`, `summary-total`, `row-keys`, `row-value`,
+`row-identity`, `row-group`, `group-listed`) and, for a key-set rule,
+`contractCount`, how many keys the object had (at most 99). Never a key, a
+value or the envelope message.
+
 ## Assessment scale
 
 Automation levels are defined as follows.
