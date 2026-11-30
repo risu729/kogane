@@ -827,9 +827,10 @@ dataset). The code comment already said so, but no ADR recorded it.
   can confirm the switch with an aggregate read of the READ database: the
   active snapshot's `input_manifest_json` names `balance-projection-v2`.
 - The summaries view from the projection holds every month of the current
-  capture, as the request-time list does. Every month is `adopted` unless
-  its own evidence says otherwise, and none is a `conflict` because another
-  month exists.
+  capture, as the request-time list does. No month is a `conflict` because
+  another month of its card exists; a month is `adopted` unless its own
+  evidence or another connection's total for the same month (next bullets)
+  keeps it out.
 - The projection reads that take each group's ranked latest (the
   unfiltered list, and through it the cash read's left-out rows and the
   `holdings` coverage) now hold each card's newest month, which v1 dropped,
@@ -863,16 +864,21 @@ third without an absolute month. It then reads it as the readers do. The
 latest page and the v1 window answer the same rows as the request-time
 list, in the summaries view (every item of the current captures and none of
 the older one) and unfiltered (each card's ranked latest). The first card's
-three months and the second card's month are `adopted`, the third card's
-two items of one month are a `conflict` with each other and its unplaced
-item is `adopted`, and an SMBC row in the same build keeps its key. On the
+three months and the second card's month are `adopted` (the test runs no
+identity, so each root is an `unresolved` subject the within-source policy
+declares disjoint), the third card's two items of one month are a
+`conflict` with each other and its unplaced item is `adopted`, and an SMBC
+row in the same build keeps its key. On the
 previous code the projection had one month of each card and no unfiltered
 row for the first.
 `packages/read-model/test/balance-projection.test.ts` ("each MyJCB statement
 month is its own measurement") adopts three months of one subject, adopts a
 fourth month with no absolute month, and keeps two disagreeing witnesses of
 one month a `conflict`. It fails on the v1 target, which made the three
-months a `conflict`. "only the statement-month total family is keyed by its
+months a `conflict`. "two MyJCB connection roots reporting one month stay
+an unknown overlap" pins the aggregate consequence above: with both roots
+`aggregate`, the month they share is `unresolved`/`overlap_unknown` on both
+sides and a month only one reports is `adopted`. "only the statement-month total family is keyed by its
 month" pins `statementMonthKey`. The existing projection tests pass without
 fixture edits. The per-fetch-unit freshness rule is pinned by the case
 [#1575](https://github.com/risu729/kogane/pull/1575) added to

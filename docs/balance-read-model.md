@@ -62,11 +62,13 @@ writer fencing and captured CORE references; the contract is in
    the row's `as_of`, the absolute `YYYY-MM` the provider's label gives; a
    row whose label names no absolute month (the relative `detailMonth-N`
    fallback, which leaves `as_of` empty) is keyed by its own observation id.
-   Every such key also ends with the observation id, so two items of one capture that
-   name the same month stay two rows. Every other key is unchanged. Without the month, every month of a card
-   had one key and the build kept the oldest, so the summaries view served
-   from the projection showed one month where the request-time list showed
-   all, and the unfiltered list showed none ([ADR 0001's amendment of 2026-12-01](adr/0001-domain-axes.md#amendment-2026-12-01-each-statement-month-is-its-own-measurement)).
+   Every such key also ends with the observation id, so two items of one
+   capture that name the same month stay two rows. Every other key is
+   unchanged. Without the month, every month of a card had one key and the
+   build kept the oldest, so the summaries view served from the projection
+   showed one month where the request-time list showed all, and the
+   unfiltered list showed none
+   ([ADR 0001's amendment of 2026-12-01](adr/0001-domain-axes.md#amendment-2026-12-01-each-statement-month-is-its-own-measurement)).
 2. **Witness bundling.** `projectBalanceRows` from
    `packages/observation-shared/src/balance-semantics.ts`, unchanged. The
    strict rule (identical provider minor units _and_ identical raw text, one

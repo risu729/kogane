@@ -1004,6 +1004,45 @@ describe("balance projection builder", () => {
     ]);
   });
 
+  test("two MyJCB connection roots reporting one month stay an unknown overlap", () => {
+    // Identity marks a connection root `aggregate`, and the disjointness
+    // policy declares no aggregate disjoint: two connections' totals for one
+    // month share its target and neither is adopted, while a month only one
+    // connection reports is.
+    const root = (id: number, connection: string, asOf: string, amount: string) =>
+      deposit(
+        `bal:myjcb:${connection}:${String(id)}`,
+        `source_account:myjcb:${connection}`,
+        amount,
+        {
+          observationId: id,
+          sourceId: "myjcb",
+          sourceAccount: `myjcb:${connection}:root`,
+          parser: "myjcb-credit-past-month-balances@1.0.0",
+          parserName: "myjcb-credit-past-month-balances",
+          metric: "credit_statement_payment_amount",
+          subjectStatus: "aggregate",
+          asOf,
+          measureView: "summaries",
+        },
+      );
+    const build = buildBalanceProjection(
+      [
+        root(1, "c1", "2026-10", "63000"),
+        root(2, "c2", "2026-10", "70000"),
+        root(3, "c2", "2026-09", "52000"),
+      ],
+      [],
+    );
+    expect(
+      build.rows.map((row) => [row.sourceAccount, row.asOf, row.state, row.reasonCode]),
+    ).toEqual([
+      ["myjcb:c1:root", "2026-10", "unresolved", "overlap_unknown"],
+      ["myjcb:c2:root", "2026-10", "unresolved", "overlap_unknown"],
+      ["myjcb:c2:root", "2026-09", "adopted", null],
+    ]);
+  });
+
   test("only the statement-month total family is keyed by its month", () => {
     const coordinates = {
       sourceId: "myjcb",
