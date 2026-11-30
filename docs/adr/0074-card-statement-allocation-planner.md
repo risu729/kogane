@@ -538,8 +538,9 @@ holding a character below the newline
   one candidate shares a debit with another statement's sum that a dateless
   or duplicate debit completes reads `needs_review` where it read
   `proposed`, or, where it already read `needs_review`, also names
-  `debit_in_other_statement_allocation`. Nothing accepts a multi-debit allocation, and every listed
-  allocation is `acceptable: false`, so no decision changes.
+  `debit_in_other_statement_allocation`. Nothing accepts a multi-debit
+  allocation, and every listed allocation is `acceptable: false`, so no
+  decision changes.
 - The wire schema, the codes and the fields are unchanged;
   `manifest.planner.release` reads `card-statement-allocation-v3`.
 - Contests are still judged within one run only.

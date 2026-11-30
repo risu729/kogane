@@ -1149,6 +1149,7 @@ describe("property: the planner agrees with a brute-force oracle", () => {
 
   test("seeded runs with many refused debits: a dateless or duplicate debit contests across statements as the oracle says", () => {
     let across = 0;
+    let byDuplicate = 0;
     for (let seed = 1; seed <= 300; seed++) {
       const random = mulberry32(seed + 20_000);
       const pick = <T>(items: readonly T[]) => items[Math.floor(random() * items.length)]!;
@@ -1192,6 +1193,14 @@ describe("property: the planner agrees with a brute-force oracle", () => {
         }),
       );
       const expected = oracle(totals, specs, size, window);
+      // The same run with the duplicates left out of every sum, to count the
+      // contests only a duplicate rival makes.
+      const withoutDuplicates = oracle(
+        totals,
+        specs.map((spec) => ({ ...spec, duplicate: false })),
+        size,
+        window,
+      );
       const using = (id: string, withContested: boolean) =>
         expected.filter(
           (other) =>
@@ -1202,6 +1211,18 @@ describe("property: the planner agrees with a brute-force oracle", () => {
         const { candidates, competes } = expected[index]!;
         const shared = candidates.flat().some((id) => using(id, true) > 1);
         if (shared && !candidates.flat().some((id) => using(id, false) > 1)) across++;
+        if (
+          shared &&
+          !candidates
+            .flat()
+            .some(
+              (id) =>
+                withoutDuplicates.filter(
+                  (other) => other.candidates.flat().includes(id) || other.contested.includes(id),
+                ).length > 1,
+            )
+        )
+          byDuplicate++;
         expect([item.outcome.status, codesOf(item)]).toEqual(
           candidates.length === 0
             ? ["unsupported", codesOf(item)]
@@ -1219,6 +1240,8 @@ describe("property: the planner agrees with a brute-force oracle", () => {
       }
     }
     expect(across).toBeGreaterThan(10);
+    // Duplicate rivals, not only dateless ones, drive some of them.
+    expect(byDuplicate).toBeGreaterThan(0);
   });
 });
 
