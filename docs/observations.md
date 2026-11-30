@@ -17,6 +17,78 @@ minimal, or where its behaviour diverges from what the schema comments
 claim, this document says so rather than describing an intention as a
 fact.
 
+## Unobserved provider shapes no longer publish as facts (Sony gross balance 1.1.0, SBI VC position summary 0.3.0, cashflows 0.2.3, executions 0.2.3)
+
+2026-12-01. Owner decisions of 2026-11-22 in
+[issue 1601](https://github.com/risu729/kogane/issues/1601): each parser below
+published a value whose meaning nobody had observed, and INV05 says an unknown
+is a reason, not a zero ([ADR 0004](adr/0004-payment-type-shapes-from-evidence.md)).
+
+- **Sony Bank gross balance 1.1.0.** An asset row whose `assetAcqRsltFlg` is
+  `"0"` was published with its `assetBalance` (`"0"` in the observed shape) as
+  a real zero `gross_asset_balance`. Whether the flag means "not held" or
+  "acquisition failed" was never observed. 1.1.0 publishes such a row with no
+  `amountMinor`, `amountText` or `amountScale`, whatever its balance, and adds
+  the closed reason `sony_gross_asset_acquisition_flag_unconfirmed` as
+  `extra._kogane.amountUnknownReason`; the provider fields stay in `extra`
+  unchanged. A row with flag `"1"`, the four loan rows and both totals
+  (`assetTtl`, `loanTtl`) read as before, and the container is still the
+  complete 17-row claim, because the row is present and only its amount is
+  unknown. `sony-bank-history-json` 1.1.1, `sony-bank-history-csv` 1.0.9 and
+  `sony-bank-wallet-history` 1.0.10 are patch releases for the shared module
+  (`sony-bank.ts`); their output is unchanged.
+- **SBI VC position summary 0.3.0.** 0.2.x read every group as a positive
+  `totalAmount` position, so a leveraged short would have read as a holding,
+  and a long and a short in one `productId` refused the artifact as a
+  duplicate. The repository records only empty summaries
+  ([sources](sources/sbi-vc-trade.md#2026-12-01-unobserved-shapes-are-refused-or-kept-out)),
+  so 0.3.0 refuses any body with a group (`a non-empty position summary is
+  unobserved`). The observed empty body is still the complete-empty book that
+  replaces the previous positions.
+- **SBI VC cashflows 0.2.3.** Only `PROCESSED` was observed for
+  `processStatusType`. A row with any other status publishes neither its
+  transaction nor its `cash_balance_after_cashflow` balance; it is warned
+  (`processStatusType: not the observed PROCESSED status; row not published`,
+  without the status text) and still counts for the page's identity check.
+  Its amounts are not read, so a row that is not yet settled cannot refuse
+  the page.
+- **SBI VC executions 0.2.3.** Direction came from `buySellType.value` alone
+  (`"3"` buy, `"1"` sell). A row whose `attribute` label is the other
+  direction's label (`売` with `"3"`, `買` with `"1"`) is now refused
+  (`attribute label disagrees with the value code`). The repository's
+  production evidence records `isExOrder` and `isCloseOrder` attributes as
+  codes (`EX`, `new`), not as the Japanese labels the synthetic fixtures
+  carry, and records no `buySellType` attribute at all; so an attribute
+  outside `買`/`売` is not taken as a disagreement: it is warned
+  (`label not recognized; direction read from value`) and the code decides,
+  as in 0.2.2.
+
+The synthetic SBI VC run fixture now carries the observed shapes: an empty
+position summary and `PROCESSED` cash flows (it had a synthetic position and
+`COMPLETED`). The coverage-contract cases frozen with a position are kept and
+must now throw (`RELEASE_REFUSALS` in
+`packages/parsers/test/coverage-contract.test.ts`); the Sony case keeps its
+frozen bytes with a declared release delta. In the transaction-family registry
+check, `sbi-vc-position-summary` is a rowless entry: no fixture can produce a
+row, so the test requires its row-bearing case to be refused instead.
+
+**Deploying rewrites nothing**: stored runs and rows stay (evidence is
+append-only), the processor registers the seven releases and the repair lane
+re-parses stored captures under them. A Sony gross capture's 1.1.0 run
+supersedes its 1.0.8 run, so current reads show the flag-`"0"` rows with no
+amount. A stored capture that the new release refuses (a non-empty position
+summary, an execution page with a contradicting label) becomes an `error` run
+while its 0.2.2 run stays published. No migration and no operator step: no
+snapshot policy row or reader pins these parsers by version. Limits:
+production was not read for this release, so whether a stored capture has a
+non-empty position summary, a status other than `PROCESSED` or a
+`buySellType` attribute other than `買`/`売` is not established. Tests:
+`packages/parsers/test/sony-bank-refusals.test.ts`,
+`packages/parsers/test/sbi-vc-refusals.test.ts`,
+`packages/parsers/test/sbi-vc-parsers.test.ts`,
+`packages/parsers/test/coverage-contract.test.ts`,
+`packages/parsers/test/event-families.test.ts`.
+
 ## MoneyForward: the accounts index's link status is read (link-status parser 1.0.0)
 
 2026-11-29. The owner asked to see MoneyForward's own update errors and when
