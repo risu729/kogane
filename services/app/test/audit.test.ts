@@ -1171,26 +1171,38 @@ describe("the operator's read and the never-recorded list", () => {
     }
   });
 
-  it("refuses a `__proto__` filter on the route, the agent route and MCP alike", async () => {
+  // The filters are top-level arguments (ADR 0128, amendment of 2026-11-22):
+  // the old nested `filters` is refused by name, whatever it holds.
+  it("refuses a `__proto__` filter on the route, and the old nested `filters` on the agent route and MCP alike", async () => {
     const route = await call("/api/v2/audit?__proto__=x");
     expect(route.response.status).toBe(400);
-    const expected = (await route.response.json()) as Record<string, unknown>;
-    expect(expected).toMatchObject({ error: "invalid_query" });
+    expect(await route.response.json()).toMatchObject({ error: "invalid_query" });
     // JSON.parse keeps `__proto__` as an own key, as a client's body does.
-    const sent = '{"filters":{"__proto__":"x"}}';
-    const agent = await call("/api/agent/v1/audit.search", { rawBody: sent });
-    expect(agent.response.status).toBe(400);
-    expect(await agent.response.json()).toMatchObject({ error: "invalid_query" });
-    const tool = await call("/mcp", {
-      via: "mcp",
-      headers: MCP_HEADERS,
-      rawBody: `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"kogane.audit.search","arguments":${sent}}}`,
-    });
-    const message = (await tool.response.json()) as {
-      result: { isError?: boolean; structuredContent: unknown };
-    };
-    expect(message.result.isError).toBe(true);
-    expect(message.result.structuredContent).toMatchObject({ error: "invalid_query" });
+    for (const sent of [
+      '{"filters":{"__proto__":"x"}}',
+      '{"filters":{"operation":"capabilities"}}',
+      '{"filters":{},"operation":"capabilities"}',
+    ]) {
+      const agent = await call("/api/agent/v1/audit.search", { rawBody: sent });
+      expect({ sent, status: agent.response.status }).toEqual({ sent, status: 400 });
+      expect(await agent.response.json()).toMatchObject({
+        error: "invalid_request",
+        refs: ["filters"],
+      });
+      const tool = await call("/mcp", {
+        via: "mcp",
+        headers: MCP_HEADERS,
+        rawBody: `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"kogane.audit.search","arguments":${sent}}}`,
+      });
+      const message = (await tool.response.json()) as {
+        result: { isError?: boolean; structuredContent: unknown };
+      };
+      expect(message.result.isError).toBe(true);
+      expect(message.result.structuredContent).toMatchObject({
+        error: "invalid_request",
+        refs: ["filters"],
+      });
+    }
   });
 
   it("refuses a filter key named after an Object.prototype member, never resolving it", async () => {
@@ -1198,10 +1210,11 @@ describe("the operator's read and the never-recorded list", () => {
       const route = await call(`/api/v2/audit?${key}=x`);
       expect({ key, status: route.response.status }).toEqual({ key, status: 400 });
       expect(await route.response.json()).toMatchObject({ error: "invalid_query" });
-      const sent = `{"filters":{"${key}":"x"}}`;
+      const sent = `{"${key}":"x"}`;
       const agent = await call("/api/agent/v1/audit.search", { rawBody: sent });
       expect({ key, status: agent.response.status }).toEqual({ key, status: 400 });
-      expect(await agent.response.json()).toMatchObject({ error: "invalid_query" });
+      const refused = await agent.response.json();
+      expect(refused).toMatchObject({ error: "invalid_request" });
       const tool = await call("/mcp", {
         via: "mcp",
         headers: MCP_HEADERS,
@@ -1211,8 +1224,82 @@ describe("the operator's read and the never-recorded list", () => {
         result: { isError?: boolean; structuredContent: unknown };
       };
       expect({ key, isError: message.result.isError }).toEqual({ key, isError: true });
-      expect(message.result.structuredContent).toMatchObject({ error: "invalid_query" });
+      expect(message.result.structuredContent).toEqual(refused);
     }
+  });
+
+  it("judges the top-level filters as the route judges its query string", async () => {
+    // A value outside the closed vocabulary is the schema's, naming the argument.
+    const outside = await call("/api/agent/v1/audit.search", { body: { path: "nope" } });
+    expect(outside.response.status).toBe(400);
+    expect(await outside.response.json()).toMatchObject({
+      error: "invalid_request",
+      refs: ["path"],
+    });
+    // A day outside the calendar, or a range that ends before it starts, is
+    // the route's `invalid_query` on both.
+    for (const [query, body] of [
+      ["from=2026-02-30", { from: "2026-02-30" }],
+      ["from=2026-11-23&to=2026-11-22", { from: "2026-11-23", to: "2026-11-22" }],
+    ] as const) {
+      const route = await call(`/api/v2/audit?${query}`);
+      expect({ query, status: route.response.status }).toEqual({ query, status: 400 });
+      expect(await route.response.json()).toMatchObject({ error: "invalid_query" });
+      const agent = await call("/api/agent/v1/audit.search", { body });
+      expect({ query, status: agent.response.status }).toEqual({ query, status: 400 });
+      expect(await agent.response.json()).toMatchObject({ error: "invalid_query" });
+    }
+  });
+
+  // The day filter reads Asia/Tokyo calendar days over the stored UTC
+  // instants (ADR 0128, amendment of 2026-11-22).
+  it("reads a day filter of 2026-11-22 as 2026-11-21T15:00Z up to 2026-11-22T15:00Z on the route, the agent route and MCP", async () => {
+    const operation = "tokyo-day.probe";
+    const instants = [
+      "2026-11-21T14:59:59.999Z",
+      "2026-11-21T15:00:00.000Z",
+      "2026-11-22T14:59:59.999Z",
+      "2026-11-22T15:00:00.000Z",
+    ];
+    for (const [index, at] of instants.entries())
+      await env.DB.prepare(
+        `INSERT INTO audit_records(audit_id,recorded_at,path,subject,principal,principal_kind,operation,risk_class,step,result,correlation_id,refs_json,diff_json)
+         VALUES (?1,?2,'ui',?3,?3,'human',?4,'R0','call','read','00000000-0000-4000-8000-000000000000','[]','{"kind":"none"}')`,
+      )
+        .bind(`aud_0000000${index}-0000-4000-8000-0000000000aa`, at, OPERATOR, operation)
+        .run();
+    const inside = ["2026-11-22T14:59:59.999Z", "2026-11-21T15:00:00.000Z"];
+    const recorded = (body: unknown) =>
+      (body as { records: { recordedAt: string }[] }).records.map((record) => record.recordedAt);
+    const route = await call(`/api/v2/audit?operation=${operation}&from=2026-11-22&to=2026-11-22`);
+    expect(route.response.status).toBe(200);
+    expect(recorded(await route.response.json())).toEqual(inside);
+    const filters = { operation, from: "2026-11-22", to: "2026-11-22" };
+    const agent = await call("/api/agent/v1/audit.search", { body: filters });
+    expect(agent.response.status).toBe(200);
+    const answer = await agent.response.json();
+    expect(recorded(answer)).toEqual(inside);
+    const tool = await call("/mcp", {
+      via: "mcp",
+      headers: MCP_HEADERS,
+      rawBody: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "kogane.audit.search", arguments: filters },
+      }),
+    });
+    const message = (await tool.response.json()) as {
+      result: { isError?: boolean; structuredContent: unknown };
+    };
+    expect(message.result.isError).not.toBe(true);
+    expect(recorded(message.result.structuredContent)).toEqual(inside);
+    // One bound alone: `from` starts at 15:00Z of the day before, `to` ends
+    // at 15:00Z of its own day.
+    const from = await call(`/api/v2/audit?operation=${operation}&from=2026-11-22`);
+    expect(recorded(await from.response.json())).toEqual(["2026-11-22T15:00:00.000Z", ...inside]);
+    const to = await call(`/api/v2/audit?operation=${operation}&to=2026-11-21`);
+    expect(recorded(await to.response.json())).toEqual(["2026-11-21T14:59:59.999Z"]);
   });
 
   // The SDK reads `params.arguments` as a record, which drops a top-level
@@ -1305,8 +1392,8 @@ describe("the operator's read and the never-recorded list", () => {
       }).toEqual({ key, result: refused });
     // The guard compares each call's arguments as JSON text, so a shape that
     // parses or prints unusually still answers as on the agent route, never
-    // `internal_error`: a nested `__proto__` (the tool judges `filters` as
-    // sent), an escaped top-level one, duplicate keys (the last wins in both
+    // `internal_error`: a nested `__proto__` (the old `filters`, refused by
+    // name), an escaped top-level one, duplicate keys (the last wins in both
     // parses), escapes and a lone surrogate, numbers that print otherwise
     // than sent, an integer-like key (ordered first in both objects), and
     // nesting as deep as the body bound allows.

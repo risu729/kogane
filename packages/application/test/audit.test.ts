@@ -14,6 +14,7 @@ import {
   AUDIT_PAGE_SQL,
   type AuditActor,
   type AuditRow,
+  auditDayBounds,
   auditPageFilters,
   buildAuditRecord,
   executeOperation,
@@ -1037,7 +1038,8 @@ describe("the operator's page", () => {
       ok: false,
       code: "invalid_cursor",
     });
-    // A day range is inclusive of both days.
+    // A day range is inclusive of both days, which are Asia/Tokyo days: the
+    // seed's 00:00Z instants are 09:00 on 2026-10-09 in Tokyo.
     const day = await readAuditPage(
       store,
       { from: "2026-10-09", to: "2026-10-09", result: "replayed" },
@@ -1046,6 +1048,45 @@ describe("the operator's page", () => {
     expect(day.ok && day.records.length).toBe(50);
     const other = await readAuditPage(store, { from: "2026-10-10" }, null);
     expect(other.ok && other.records.length).toBe(0);
+  });
+
+  // ADR 0128, amendment of 2026-11-22: the records stay UTC instants; only
+  // the filter's day bounds are Asia/Tokyo calendar days.
+  test("a day filter is an Asia/Tokyo calendar day over the stored UTC instants", async () => {
+    expect(auditDayBounds({ from: "2026-11-22", to: "2026-11-22" })).toEqual({
+      from: "2026-11-21T15:00:00.000Z",
+      to: "2026-11-22T15:00:00.000Z",
+    });
+    expect(auditDayBounds({})).toEqual({ from: null, to: null });
+    // Across a month and a year boundary, and a leap day.
+    expect(auditDayBounds({ from: "2027-01-01", to: "2024-02-29" })).toEqual({
+      from: "2026-12-31T15:00:00.000Z",
+      to: "2024-02-29T15:00:00.000Z",
+    });
+    const db = migratedDatabase();
+    const store = sqliteCommandStore(db);
+    const instants = [
+      "2026-11-21T14:59:59.999Z",
+      "2026-11-21T15:00:00.000Z",
+      "2026-11-22T14:59:59.999Z",
+      "2026-11-22T15:00:00.000Z",
+    ];
+    await store.batch(instants.map((at) => auditInsertWrite(buildAuditRecord(ACTOR, read(0), at))));
+    const recorded = async (filters: { from?: string; to?: string }) => {
+      const page = await readAuditPage(store, filters, null);
+      if (!page.ok) throw new Error("unreachable");
+      return page.records.map((record) => record.recordedAt);
+    };
+    expect(await recorded({ from: "2026-11-22", to: "2026-11-22" })).toEqual([
+      "2026-11-22T14:59:59.999Z",
+      "2026-11-21T15:00:00.000Z",
+    ]);
+    expect(await recorded({ from: "2026-11-22" })).toEqual([
+      "2026-11-22T15:00:00.000Z",
+      "2026-11-22T14:59:59.999Z",
+      "2026-11-21T15:00:00.000Z",
+    ]);
+    expect(await recorded({ to: "2026-11-21" })).toEqual(["2026-11-21T14:59:59.999Z"]);
   });
 
   test("query plans read through the audit indexes, without table statistics", () => {
@@ -1230,8 +1271,8 @@ describe("the operator's page seeks the time index", () => {
             null,
             null,
             filters.result ?? null,
-            "from" in filters ? `${filters.from}T00:00:00.000Z` : null,
-            "to" in filters ? "2026-10-10T00:00:00.000Z" : null,
+            "from" in filters ? "2026-10-07T15:00:00.000Z" : null,
+            "to" in filters ? "2026-10-09T15:00:00.000Z" : null,
             null,
             null,
             10_000,

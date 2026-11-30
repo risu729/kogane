@@ -193,10 +193,37 @@ export interface AuditPageFilters {
   path?: AuditPath;
   principalKind?: AuditPrincipalKind;
   result?: AuditResult;
-  /** First UTC day included, `YYYY-MM-DD`. */
+  /** First Asia/Tokyo calendar day included, `YYYY-MM-DD`. */
   from?: string;
-  /** Last UTC day included, `YYYY-MM-DD`. */
+  /** Last Asia/Tokyo calendar day included, `YYYY-MM-DD`. */
   to?: string;
+}
+
+/**
+ * The offset of the day filter's zone, Asia/Tokyo: the owner reads every date
+ * in Japan's calendar, which has kept +09:00, without DST, since 1951.
+ */
+const AUDIT_DAY_OFFSET_MS = 9 * 3_600_000;
+
+/**
+ * The half-open range of stored UTC instants an Asia/Tokyo day range covers
+ * (ADR 0128, amendment of 2026-11-22): `from` starts at 00:00 +09:00 of its
+ * day, which is 15:00 UTC the day before, and `to` ends at 00:00 +09:00 of
+ * the day after it. The records stay UTC instants; only the bounds move.
+ */
+export function auditDayBounds(filters: Pick<AuditPageFilters, "from" | "to">): {
+  from: string | null;
+  to: string | null;
+} {
+  const start = (day: string) =>
+    new Date(Date.parse(`${day}T00:00:00.000Z`) - AUDIT_DAY_OFFSET_MS).toISOString();
+  return {
+    from: filters.from === undefined ? null : start(filters.from),
+    to:
+      filters.to === undefined
+        ? null
+        : new Date(Date.parse(start(filters.to)) + 86_400_000).toISOString(),
+  };
 }
 
 /** One record as the reader returns it. Every value is the stored closed value. */
@@ -296,7 +323,9 @@ async function filtersDigest(
   filters: AuditPageFilters,
   perimeter: AuditReadPerimeter | "*" = "*",
 ): Promise<string> {
-  return (await canonicalDigest({ v: "kogane-audit-cursor-v1", perimeter, filters })).slice(0, 32);
+  // v2: the day filter reads Asia/Tokyo days, so a cursor issued under the
+  // UTC days of v1 is another query's and answers `cursor_mismatch`.
+  return (await canonicalDigest({ v: "kogane-audit-cursor-v2", perimeter, filters })).slice(0, 32);
 }
 
 function encodeCursor(value: { at: string; id: string; f: string }): string {
@@ -377,13 +406,14 @@ export async function readAuditPage(
   const { sql, scopeBinds } = perimeter
     ? scopedAuditPageSql(perimeter)
     : { sql: AUDIT_PAGE_SQL, scopeBinds: [] };
+  const days = auditDayBounds(filters);
   const rows = await store.all<AuditRow>(sql, [
     filters.operation ?? null,
     filters.path ?? null,
     filters.principalKind ?? null,
     filters.result ?? null,
-    filters.from === undefined ? null : `${filters.from}T00:00:00.000Z`,
-    filters.to === undefined ? null : utcDay(`${filters.to}T00:00:00.000Z`).to,
+    days.from,
+    days.to,
     after?.at ?? null,
     after?.id ?? null,
     pageSize + 1,
