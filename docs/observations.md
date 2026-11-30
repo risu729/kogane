@@ -39,7 +39,10 @@ the settled amount and its settlement currency (exact decimals with grouping
 removed), the account (`specificAccountCode`), and the security's
 `securitiesCode` and `countryCode`. The name, short name, RIC, listing status,
 `orderPriceKindCode` and `marginCloseLimitType` stay in `extra` and no longer
-move the id; the description is still the name. The id is
+move the id; the description is still the name. Limit: the id still moves
+when `securitiesCode` itself changes, for example if SBI re-codes a security
+after a ticker change; whether SBI does that to past rows has not been
+observed. The id is
 `sbi-foreign-trade:v2:<fingerprint>:<occurrence>`, the occurrence counting
 equal trade keys across every page of the capture as before, and
 `_kogane.identityOrigin` reads `trade-fields+occurrence` instead of
@@ -63,8 +66,10 @@ table was retired with it. The 1.0.2 observations stay readable as superseded
 history. The mapping between the two forms is reproducible from the evidence
 alone: both versions read the same stored raw object, and the same row's
 1.0.2 and 1.1.0 observations share the artifact and the raw locator
-(`json:$.pages[P].listTradeRecords.tradeRecords[R]`), which is exactly what
-the release comparison pairs. Nothing else keys on these ids:
+(`json:$.pages[P].listTradeRecords.tradeRecords[R]`). The release comparison
+keys on these plus the external id, so it reports such a pair as one
+`baseOnly` and one `candidateOnly` key at the same locator. Nothing else keys
+on these ids:
 
 | Consumer                                       | Keys on                                               | Effect of 1.1.0                                                                                                                                                                               |
 | ---------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -107,8 +112,9 @@ its artifact keeps publishing 1.0.2 ids, and its trades stay listed twice
 until it is fixed, so every `failed` count needs a look. Tests:
 `packages/parsers/test/sbi-additional-parsers.test.ts` (the frozen `v2` id;
 the same trade with another name, short name, RIC, listing status, order kind
-or margin code keeps its id; a different date, side, quantity, price, amount,
-account, security code or settlement currency gives another id).
+or margin code keeps its id; a different date, side, quantity, price, trade
+currency, amount, settlement currency, account or security code gives another
+id).
 
 ## MoneyForward: the accounts index's link status is read (link-status parser 1.0.0)
 

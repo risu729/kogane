@@ -92,7 +92,7 @@ every other observation field are unchanged; the descriptive fields stay in
 
 Existing ids are not mapped by a crosswalk or rewritten: observations are
 append-only, and [ADR 0030](0030-identity-crosswalk.md) allows no further
-rewrite of evidence. Each stored trade's id changes once, when its capture's
+rewrite of evidence without a new ADR; none is needed here. Each stored trade's id changes once, when its capture's
 1.1.0 re-parse supersedes the 1.0.x run; the `v2` segment keeps the two forms
 disjoint, and the same raw locator in the same artifact pairs the old and new
 observation of one row.
@@ -104,6 +104,9 @@ observation of one row.
 - Until every artifact holding a trade publishes 1.1.0, the Transactions read
   can list that trade once per id form; nothing sums these rows. The bounded
   replay in the release note shortens that window.
+- The id still moves when `securitiesCode` itself changes (a re-coded
+  security, for example after a ticker change). Whether SBI re-codes past rows
+  has not been observed; this stays an open limit.
 - Two trades equal in every identifying field but different in a descriptive
   one (name, RIC, listing status, order kind, margin code) in one capture are
   told apart by the occurrence only.
@@ -113,5 +116,5 @@ observation of one row.
 `packages/parsers/test/sbi-additional-parsers.test.ts` freezes the `v2` id of
 the fixture trade, keeps it when the name, short name, RIC, listing status,
 order kind or margin code changes, and gives a different id for a different
-trade or settlement date, side, quantity, price, amount, account, security
-code or settlement currency.
+trade or settlement date, side, quantity, price, trade currency, amount,
+settlement currency, account or security code.

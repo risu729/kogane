@@ -195,6 +195,8 @@ export const sbiForeignTradeRecords: Parser = {
               valueDate,
               quantityText: quantity.text,
               quantityScale: quantity.scale,
+              // Keep "occurrence" in the origin: reconciliation stage A reads
+              // an origin naming it as a collector fingerprint, not a provider id.
               identityOrigin: "trade-fields+occurrence",
             },
           },

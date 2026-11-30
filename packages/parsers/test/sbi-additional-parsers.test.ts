@@ -523,10 +523,7 @@ describe("sbi-foreign-trade-records", () => {
       amount: (record) => (record.amount = "120.60"),
       account: (record) => (record.specificAccountCode = "GENERAL"),
       securitiesCode: (record) => (record.securities.securitiesCode = "SYNB"),
-      settlementCurrency: (record) => {
-        record.settlementCurrencyCode = "JPY";
-        record.amount = "18000";
-      },
+      tradeCurrency: (record) => (record.tradeCurrencyCode = "JPY"),
     };
     const ids = new Set([base]);
     for (const [field, edit] of Object.entries(identifying)) {
@@ -534,6 +531,14 @@ describe("sbi-foreign-trade-records", () => {
       expect([field, ids.has(id)]).toEqual([field, false]);
       ids.add(id);
     }
+
+    // The settlement currency alone tells two amounts apart.
+    const [usd] = tradeIds((record) => (record.amount = "121"));
+    const [jpy] = tradeIds((record) => {
+      record.amount = "121";
+      record.settlementCurrencyCode = "JPY";
+    });
+    expect(usd).not.toBe(jpy);
 
     // Two different trades in one capture are two ids, each at occurrence 0.
     const body = parsedFixture(meta.dataset!) as Record<string, any>;
