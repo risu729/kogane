@@ -25,7 +25,7 @@ Each of them rests on something the provider stated, not on closeness:
 - an identifier that names one thing by definition (a Japanese securities code
   inside one broker);
 - an account number the provider displays on both sides, with uniqueness
-  checked against every account Kogane knows.
+  checked among the connections one MoneyForward run lists.
 
 A new rule has to meet the same bar: the match rests on such evidence, every
 other case is a closed refusal, the decision row is `method = 'rule'` under a
@@ -42,6 +42,13 @@ open proposal a person or an agent decides today, and names the ones nobody
 can decide yet (`PENDING_DECISIONS_NOT_COVERED`). Every lane below is one of
 those, except the provider-stated debit account, which is evidence beside the
 settlement candidates rather than a kind of its own.
+
+The other kinds are not match lanes and are left out:
+`maintenance-survey.proposal` (schedule notices read from official pages) and
+`change-plan.open` (plans awaiting approval) match nothing;
+`card-purchase.review` (exclude, refund, installment) has no planner and no
+provider link between a refund and its purchase; `relation.agent-proposal` has
+no list; `identity.unresolved-mapping` has nothing that proposes a mapping.
 
 | Lane (summary kind)                                         | Who decides today                                                     | Recorded size                                                                                                                                                  | Automatable by a rule today |
 | ----------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
@@ -62,8 +69,9 @@ A pair whose rows carry the same `_kogane.providerLinkId` is already merged by
 the lane under `rule:card-purchase-recognition-v1`.
 
 **Why no rule can take more.** No deployed parser emits `providerLinkId`
-(only `services/processor/src/card-purchase-job.ts` reads it; nothing under
-`packages/parsers/src` writes it), so every candidate is a heuristic pair:
+(only Processor lanes read it, `card-purchase-job.ts` and
+`reconciliation-job.ts`; nothing under `packages/parsers/src` or the
+collectors writes it), so every candidate is a heuristic pair:
 same card, a day window and, as a rationale only, an equal amount
 ([which sources supply a provider link id](../economic-events.md#which-sources-supply-a-provider-link-id)).
 Vpass and MyJCB external ids are row fingerprints. A posted amount can
@@ -91,29 +99,37 @@ and the split restores it only after someone notices.
 
 ### 2.2 Account connection candidates
 
-**Today.** `account-connection-auto-v1` accepts every `connection_contains`
+**Today.** `account-connection-auto-v1` accepts a `connection_contains`
 pair whose current confirmed review pins the direct account by its displayed
-number, and withdraws its own acceptance when the pin disappears. What stays
-manual:
+number, when no hold applies and nobody has decided about the account, and
+withdraws its own acceptance when the pin disappears. What stays manual:
 
-- a direct account pinned by more than one connection
-  (`direct-account-in-several-connections` hold): two providers' statements
-  disagree on which connection holds it, and choosing one would be a guess;
+- an account anyone has a `connection_contains` decision on, or one the rule
+  withdrew: the rule never decides it again, so a person does;
+- a direct account pinned by the eligible confirmed reviews of more than one
+  MoneyForward connection (`direct-account-in-several-connections` hold):
+  choosing one connection would be a guess;
 - a review whose evidence left the views (`evidence-ineligible`): the rule
   must not cite evidence a reader no longer shows;
 - the Vpass card connection, `unresolved`: Vpass shows no account number
   that a MoneyForward connection can be compared with
   ([ADR 0032 amendment](../adr/0032-provider-stated-debit-accounts.md#amendment-2026-09-27-the-observed-shapes):
   `accountNo` is fully masked);
-- SMBC's foreign-currency account, until an SMBC Direct run stores a capture
-  that records which account it selected
-  ([#1734](https://github.com/risu729/kogane/pull/1734));
+- SMBC's foreign-currency account: `verifySmbcConnection`
+  (`services/processor/src/account-connection-proof.ts`) reads only the yen
+  account context and pins only `smbc-bank:ordinary-yen`;
+  [#1734](https://github.com/risu729/kogane/pull/1734) records which account
+  the foreign-currency capture selected, but no SMBC Direct run has stored
+  such a capture yet;
 - leaf-level `same_account`, never proposed: MoneyForward's observations are
   connection-scoped, so nothing names one leaf account on both sides.
 
-**What evidence would allow more.** An SMBC foreign-currency capture with its
-selected account recorded lets the existing verifier pin it, and the existing
-rule then accepts it with no amendment. A leaf `same_account` needs a
+**What evidence would allow more.** One stored SMBC foreign-currency capture
+with its selected account recorded, then a foreign-currency verifier written
+against that real capture (ADR 0034's 2026-11-29 amendment asks for a rule
+written against a real capture). This is the one concrete follow-up in this
+survey: once the verifier pins the account, `account-connection-auto-v1`
+accepts it with no rule amendment. A leaf `same_account` needs a
 MoneyForward observation scoped to one account with its number shown. The
 held cases are ambiguity by construction and stay with a person.
 
@@ -161,24 +177,29 @@ ambiguity. That needs an observation of a bank's transfer detail first
 
 ### 2.5 Provider-stated debit account (ADR 0032)
 
-**Why not.** The MyJCB 「カード情報」 table shows the bank name, branch name,
-account type and the **first four** digits with the rest masked; Vpass shows
-no debit account. The bank references Kogane holds for the debit adapters carry
-no comparable number (SMBC's names the ordinary-yen scope, SBI Shinsei's
-`accountNo` layout is unverified), so the rule
-`card-debit-account-statement-v2` can at most say `no_comparable_bank_account`
-or `names_other_account`
+**What it can say.** The MyJCB 「カード情報」 table shows the bank name, branch
+name, account type and the **first four** digits with the rest masked; Vpass
+shows no debit account
 ([ADR 0032 amendment](../adr/0032-provider-stated-debit-accounts.md#amendment-2026-09-27-the-observed-shapes)).
-Even a unique prefix match is unique only among the accounts Kogane collects:
-an account at the same bank that Kogane does not collect can share the four
-digits, which is why ADR 0032 keeps acceptance with a person. It is also
-evidence for the settlement lane, which is out of scope here.
+Under policy `card-debit-account-statement-v3` an SMBC debit parsed by a
+release that keeps the request's account context
+(`SMBC_DEBIT_CONTEXT_PARSER_VERSIONS` in
+`services/processor/src/card-debit-account-job.ts`) is comparable, so the
+evidence can `support` a MyJCB candidate
+([card settlements](../card-settlements.md#provider-stated-debit-accounts)).
+Historical SMBC debits stay uncomparable, and SBI Shinsei's `accountNo` layout
+is unverified.
 
-**What evidence would allow it.** A bank reference that carries the displayed
-account number (an SMBC reference change permitted by ADR 0029 class c, or an
-observed SBI Shinsei layout), plus an owner statement that the collected
-accounts at that bank are all the accounts there, so uniqueness among known
-accounts is uniqueness.
+**Why not.** Even a unique prefix match is unique only among the accounts
+Kogane collects: an account at the same bank that Kogane does not collect can
+share the four leading digits, which is why ADR 0032 keeps acceptance with a
+person. It is also evidence for the settlement lane, which is out of scope
+here; that work should know `supports` is reachable for SMBC.
+
+**What evidence would allow it.** An owner statement that the collected
+accounts at the stated bank are all the owner's accounts there, so uniqueness
+among known accounts is uniqueness; for SBI Shinsei, also an observed
+`accountNo` layout.
 
 ### 2.6 Card and debit account ownership (ADR 0082)
 
@@ -206,11 +227,12 @@ evidence and is not already automated:
 
 - the two identifier lanes (accounts, instruments) are already automated for
   the shapes the evidence supports, and nothing waits on them in the recorded
-  baselines;
+  baselines; SMBC's foreign-currency account needs a verifier after one real
+  capture, not a new rule;
 - pending-to-posted links and own transfers would need amount and date
   closeness, which INV07 forbids adopting;
-- the debit-account statement cannot be compared with any adapter bank's
-  reference;
+- the debit-account statement is unique only among collected accounts, and
+  it is settlement evidence;
 - ownership is a policy, not a match, and belongs to the settlement work.
 
 ## 4. Owner decisions requested
