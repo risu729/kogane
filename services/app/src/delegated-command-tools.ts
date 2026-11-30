@@ -41,7 +41,7 @@ export type DelegatedCommandTool = keyof typeof schemas;
  * writes no mapping, so neither its plan nor a published receipt means the
  * rule was applied.
  */
-export const RELEASE_OVERRIDE_NOTE = `An identity.release-override only removes the manual decision: it writes no mapping, its plan lists ${RELEASE_RULE_PENDING_INVALIDATION}, and the released mapping stays current until a later identity run that plans the reference (a new capture or a reparse) appends the rule's revision. A published receipt does not mean the rule was applied.`;
+export const RELEASE_OVERRIDE_NOTE = `An identity.release-override only removes the manual decision: it writes no mapping, its plan lists ${RELEASE_RULE_PENDING_INVALIDATION}, and the released mapping stays current until a later identity run that plans the reference (a new capture, a reparse, or a raised policy version) appends the rule's revision. A published receipt does not mean the rule was applied.`;
 export const EXECUTABLE_COMMAND_CAPABILITIES = [
   "commands.plan",
 ] as const satisfies readonly DelegationCapability[];

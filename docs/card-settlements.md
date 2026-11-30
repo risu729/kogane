@@ -870,9 +870,12 @@ scoped (`identified` or `provider-local`) with the role `card-statement` or
 `deposit`. Both are read from the source account's current mapping revision,
 not from the account entity, which keeps the role and status of the first
 identity run that wrote it: the role is the one the revision's rule plan
-recorded (`account_mapping_roles`, migration 0115), or for a manual revision,
-or a rule revision written before that table and not yet seen by a run of its
-version, the role of the entity it maps onto
+recorded (`account_mapping_roles`, migration 0115); for a manual revision it
+is the newest role recorded for a rule revision of the same reference onto
+the same entity; otherwise (a rule revision written before that table and
+not yet seen by a run of its version, or a manual revision onto an entity no
+rule revision of the reference reached) it is the role of the entity it maps
+onto
 ([ADR 0012 amendment 2026-12-01](adr/0012-mizuho-identity-policy-v2.md#amendment-2026-12-01-a-rule-revision-records-its-role-and-the-ownership-declaration-reads-the-current-mapping)).
 So an account a later policy reclassified, such as the SMBC AUD deposit
 ([ADR 0118](adr/0118-smbc-aud-deposit-identity.md)), is admitted once its

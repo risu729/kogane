@@ -121,10 +121,16 @@ but no mapping revision stores a role: the rule's plan computes one
   role the next time a run of its version plans the reference. A manual
   revision, another version's revision or one onto another entity gets none.
 - The ownership-declaration check reads the current mapping's status only,
-  and its role as the recorded role of the current revision, or, when there
-  is none (a manual revision, or a rule revision not yet seen by a run of its
-  version), the role of the entity the revision maps onto. A manual revision
-  maps onto an entity the operator chose, so that entity's role is its role.
+  and its role as follows:
+  - a rule revision: its recorded role;
+  - a manual revision: the newest role recorded for a rule revision of the
+    same source account onto the same entity. A manual assign takes its
+    label and status from that reference's current claims
+    (`targetMetadata`), so confirming a reclassified account by hand keeps
+    its classification;
+  - otherwise (a rule revision not yet seen by a run of its version, or a
+    manual revision onto an entity no rule revision of the reference
+    reached): the role of the entity the revision maps onto.
 - Entities stay as written; reads other than the ownership check (the
   identity read's role, 区分 on the 識別 page, and collection quality's
   per-account label) keep reading the entity. Moving them is not part of
@@ -139,8 +145,14 @@ but no mapping revision stores a role: the rule's plan computes one
   policy 1 are admitted only after a run at their current revision's policy
   version plans the reference again (the next capture of it), because their
   revisions were written before the table. Until then they are refused as
-  before. No backfill is written: a role is a rule's output, and replaying
-  the rule outside an identity run would be a second writer of identity.
+  before. The migration writes no role of its own: a role is a rule's
+  output, and replaying the rule outside an identity run would be a second
+  writer of identity.
+- Open limit: a manual revision onto an entity that no rule revision of its
+  own reference reached takes its status from that entity's current claims
+  but its role from the entity row, which may still hold a first run's
+  placeholder role; a declaration on it stays refused, as before this
+  amendment.
 - A rule revision written while an entity's status was individual and the
   revision's is not is now refused on the revision's status alone, as
   before; the entity's status no longer adds a refusal of its own. The SBI
@@ -162,11 +174,16 @@ Synthetic data only:
   its version that plans exactly it, not from an older version's run, and a
   revision with another reason gains none; the table refuses an update and a
   row for a revision that is not a rule revision.
+- `packages/storage-d1/test/no-replace-rowid-migration.test.ts`: the table
+  has the rowid replacement guard of migration 0106.
 - `services/processor/test/ownership-review.test.ts`: a beneficial-owner
   self-declaration on an account first written as `source-account` /
-  `unresolved` and reclassified by a rule revision is planned and committed;
-  it fails on the former check.
+  `unresolved` and reclassified by a rule revision, then confirmed by a
+  manual assign onto the same entity, is planned and committed; it fails on
+  the former check, and without the manual revision's fallback.
 - `packages/read-model/test/ownership-declaration.test.ts` and
   `packages/application/test/card-ownership-query.test.ts`: the recorded role
-  decides over the entity's, the mapping's status decides alone, and a role
-  recorded on another revision does not apply.
+  decides over the entity's, the mapping's status decides alone, a later rule
+  revision without a role does not take an earlier one's, a manual revision
+  onto the same entity keeps the reference's newest recorded role, and one
+  onto another entity takes that entity's role.

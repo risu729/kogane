@@ -1463,9 +1463,9 @@
     },
     {
       "file": "0115_account_mapping_roles.sql",
-      "statementCount": 5,
+      "statementCount": 6,
       "insertStatements": [],
-      "sha256": "4b7ddad875baf6d8f2966c07a5bf16f3d860624586bfec97470bcd0f4a59c339"
+      "sha256": "d449b7a474b8c63dab40c9cbb3f56ec3704162037f706adaabca7ea8fc381c89"
     }
   ],
   "tables": [
@@ -1906,6 +1906,7 @@
       "triggers": [
         "account_mapping_roles_no_delete",
         "account_mapping_roles_no_replace",
+        "account_mapping_roles_no_replace_rowid",
         "account_mapping_roles_no_update",
         "account_mapping_roles_rule_only"
       ],
@@ -18774,6 +18775,13 @@
       "sqlSha256": "6ec5f64c6d77b6c7"
     },
     {
+      "name": "account_mapping_roles_no_replace_rowid",
+      "table": "account_mapping_roles",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "sqlSha256": "c3184f40fabbda7f"
+    },
+    {
       "name": "account_mapping_roles_no_update",
       "table": "account_mapping_roles",
       "timing": "BEFORE",
@@ -23788,7 +23796,7 @@
   "summary": {
     "tableCount": 153,
     "viewCount": 45,
-    "triggerCount": 620,
+    "triggerCount": 621,
     "explicitIndexCount": 152,
     "byClassification": {
       "core-keep": [
@@ -24088,6 +24096,6 @@
       "0109_processor_sweep_passes.sql",
       "0110_processor_sweep_passes_one_page.sql"
     ],
-    "schemaSha256": "39ce93f43a84ff0f6c5285a73166efa898063e7749ba6465e8da6bbc075ab16e"
+    "schemaSha256": "4bd0b78377d3aff8126cbc1acc7ac60d22f93c2ed14d15e08c30cd0fd242640e"
   }
 }

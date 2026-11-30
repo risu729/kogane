@@ -18,3 +18,8 @@ BEGIN SELECT RAISE(ABORT,'account_mapping_role_invalid'); END;
 CREATE TRIGGER account_mapping_roles_no_update BEFORE UPDATE ON account_mapping_roles BEGIN SELECT RAISE(ABORT,'identity is append-only'); END;
 CREATE TRIGGER account_mapping_roles_no_delete BEFORE DELETE ON account_mapping_roles BEGIN SELECT RAISE(ABORT,'identity is append-only'); END;
 CREATE TRIGGER account_mapping_roles_no_replace BEFORE INSERT ON account_mapping_roles WHEN EXISTS(SELECT 1 FROM account_mapping_roles WHERE account_mapping_id=NEW.account_mapping_id) BEGIN SELECT RAISE(ABORT,'identity replacement is forbidden'); END;
+-- The rowid guard of migration 0106: an `INSERT OR REPLACE` naming a stored
+-- rowid would otherwise delete the row past the guard above.
+CREATE TRIGGER account_mapping_roles_no_replace_rowid BEFORE INSERT ON account_mapping_roles
+WHEN EXISTS(SELECT 1 FROM account_mapping_roles WHERE rowid=NEW.rowid)
+BEGIN SELECT RAISE(ABORT,'account_mapping_roles replacement is forbidden'); END;

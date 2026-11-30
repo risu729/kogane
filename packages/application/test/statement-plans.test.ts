@@ -95,12 +95,14 @@ function ownershipStore(): Database {
  CREATE TABLE current_account_mappings(id TEXT,source_account_id TEXT,account_id TEXT,revision INTEGER,status TEXT);
  CREATE TABLE accounts(id TEXT,role TEXT,status TEXT);
  CREATE TABLE account_mapping_roles(account_mapping_id TEXT PRIMARY KEY,role TEXT);
+ CREATE VIEW account_mappings AS SELECT id,source_account_id,account_id,revision,method FROM current_account_mappings;
  CREATE TABLE entity_relations(id TEXT,kind TEXT,from_ref TEXT,to_ref TEXT,status TEXT,valid_from TEXT,valid_to TEXT,evidence_refs_json TEXT,decision_revision_id TEXT);
  CREATE TABLE decision_revisions(id TEXT,superseded_by TEXT);
  INSERT INTO card_settlement_readiness VALUES('one',1,1);
  INSERT INTO current_identity_observations VALUES('balance',11,1,'sa-card'),('transaction',12,2,'sa-bank');
  INSERT INTO current_account_mappings VALUES('mapping-card','sa-card','acct-card',1,'provider-local'),('mapping-bank','sa-bank','acct-bank',2,'provider-local');
- INSERT INTO accounts VALUES('acct-card','card-statement','provider-local'),('acct-bank','deposit','provider-local');`);
+ INSERT INTO accounts VALUES('acct-card','card-statement','provider-local'),('acct-bank','deposit','provider-local');
+ ALTER TABLE current_account_mappings ADD COLUMN method TEXT NOT NULL DEFAULT 'rule';`);
   db.prepare("INSERT INTO card_settlement_reviews VALUES('one',?,0,'proposed')").run(
     JSON.stringify(settlementFacts(true)),
   );

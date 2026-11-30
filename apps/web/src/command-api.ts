@@ -54,7 +54,7 @@ export const INVALIDATION_LABELS: Readonly<Record<string, string>> = {
 
 /** What a release plan's diff panel says about when the rule applies. */
 export const RELEASE_PLAN_NOTE =
-  "この解除は手動の判断を外すだけで、対応付けは変更しません。解除した対応付けは、この参照を含む取得が次に識別されるまで（新しい取得か再解析）そのまま使われ、その識別で自動方針の対応付けが追加されます。";
+  "この解除は手動の判断を外すだけで、対応付けは変更しません。解除した対応付けは、この参照を含む取得が次に識別されるまで（新しい取得、再解析、または識別方針の版の更新）そのまま使われ、その識別で自動方針の対応付けが追加されます。";
 
 /** A release's receipt note once published: what was published, and what was not. */
 export const RELEASE_PUBLISHED_NOTE =

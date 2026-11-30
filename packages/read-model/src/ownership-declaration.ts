@@ -19,11 +19,15 @@ import type { OwnershipDeclarationScope } from "../../domain/src/ownership-decla
  * The role and status are the current mapping's, not the values of the first
  * identity run that the `accounts` row keeps (ADR 0012 amendment 2026-12-01,
  * #1599): a rule revision's role is the one its plan recorded
- * (`account_mapping_roles`, migration 0115); a manual revision, or a rule
- * revision with no recorded role, takes the role of the entity it maps onto.
- * So an account a later policy reclassified as an individually scoped deposit
- * (the SMBC AUD deposit, ADR 0118) is admitted once its current revision says
- * so, whatever the first run called it.
+ * (`account_mapping_roles`, migration 0115). A manual revision records none;
+ * it takes the newest role recorded for a rule revision of the same source
+ * account onto the same entity (as its label and status come from that
+ * reference's current claims, `targetMetadata`), so confirming a reclassified
+ * account by hand keeps its classification. Otherwise, and for a rule
+ * revision with no recorded role, the role is the entity's. So an account a
+ * later policy reclassified as an individually scoped deposit (the SMBC AUD
+ * deposit, ADR 0118) is admitted once its current revision says so, whatever
+ * the first run called it.
  */
 export const OWNERSHIP_DECLARATION_CONTEXT_SQL = `SELECT
  (SELECT count(*) FROM entity_relations r
@@ -32,9 +36,12 @@ export const OWNERSHIP_DECLARATION_CONTEXT_SQL = `SELECT
   AND (r.from_ref IN (SELECT value FROM json_each(?))
    OR r.to_ref IN (SELECT value FROM json_each(?)))) AS contrary_claims,
  (SELECT count(*) FROM accounts a JOIN current_account_mappings m ON m.account_id=a.id
-  LEFT JOIN account_mapping_roles mr ON mr.account_mapping_id=m.id
   WHERE a.id=? AND m.source_account_id=?
-   AND coalesce(mr.role,a.role) IN (SELECT value FROM json_each(?))
+   AND coalesce((SELECT r.role FROM account_mappings p
+     JOIN account_mapping_roles r ON r.account_mapping_id=p.id
+     WHERE p.source_account_id=m.source_account_id AND p.account_id=m.account_id
+      AND (p.id=m.id OR m.method='manual')
+     ORDER BY p.revision DESC LIMIT 1),a.role) IN (SELECT value FROM json_each(?))
    AND m.status IN (SELECT value FROM json_each(?))) AS single_account_scope`;
 
 export interface OwnershipDeclarationContext {

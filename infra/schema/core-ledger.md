@@ -10,14 +10,14 @@ confirmed, not the whole schema, and sets the rule this ledger exists to keep: *
 classified is kept** (`unclassified-keep`) and is out of scope for any cleanup — acceptance
 test G0-01.
 
-Schema digest: `39ce93f43a84ff0f6c5285a73166efa898063e7749ba6465e8da6bbc075ab16e`
+Schema digest: `4bd0b78377d3aff8126cbc1acc7ac60d22f93c2ed14d15e08c30cd0fd242640e`
 
 ## Summary
 
 - Migrations applied: 108
 - Tables: 153 (all `STRICT`: yes)
 - Views: 45
-- Triggers: 620
+- Triggers: 621
 - Explicit indexes: 152
 - `WITHOUT ROWID` tables: artifact_relations, artifact_transform_steps, fetch_run_annotations, ingest_client_producers, ingest_client_routes, origin_template_policies, producer_sources, run_inventory_items, snapshot_selection_containers, snapshot_selection_members, source_external_ids
 
@@ -40,7 +40,7 @@ account_connection_review_state, active_releases, allocations, approvals, audit_
 | `account_connection_review_state` | operational-mutable | cursor sweep pass gates | yes | no | no | — | — | 3 | 0 | 0 | 0 |
 | `account_connection_reviews` | core-keep | decisions and relations | yes | no | yes | account_connection_no_update | account_connection_no_delete | 15 | 6 | 0 | 5 |
 | `account_connection_reviews_v2` | core-keep | decisions and relations | yes | no | yes | account_connection_v2_no_update | account_connection_v2_no_delete | 16 | 6 | 1 | 5 |
-| `account_mapping_roles` | core-keep | identity and mappings | yes | no | yes | account_mapping_roles_no_update | account_mapping_roles_no_delete | 2 | 1 | 0 | 4 |
+| `account_mapping_roles` | core-keep | identity and mappings | yes | no | yes | account_mapping_roles_no_update | account_mapping_roles_no_delete | 2 | 1 | 0 | 5 |
 | `account_mappings` | core-keep | identity and mappings | yes | no | yes | account_mappings_no_update | account_mappings_no_delete | 10 | 2 | 0 | 8 |
 | `accounts` | core-keep | identity and mappings | yes | no | yes | accounts_no_update | accounts_no_delete | 4 | 0 | 0 | 7 |
 | `acquisition_sessions` | core-keep | acquisition and fetch history | yes | no | yes | acquisition_sessions_no_update | acquisition_sessions_no_delete | 6 | 3 | 1 | 7 |

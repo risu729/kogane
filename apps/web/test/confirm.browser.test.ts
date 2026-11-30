@@ -392,6 +392,20 @@ describe.if(runnable)("change confirmation screen", () => {
     expect(diff).toContain("自動方針はこの確定では適用されず、次の識別で適用");
     expect(diff).toContain("read-model:identity-catalogue");
     expect(diff).toContain("この解除は手動の判断を外すだけで、対応付けは変更しません。");
+    // The counts name what the released mapping covers, never a change or a
+    // reprocessing this commit makes.
+    expect(diff).toMatch(/解除する対応付けの明細\s+12 件（この確定では対応付けは変わりません）/u);
+    expect(diff).toMatch(/対象の参照を含む解析実行\s+3 件（この確定では再処理しません）/u);
+    expect(diff).not.toContain("対応付けが変わる明細");
+    expect(diff).not.toContain("再処理対象の解析実行");
+    const proposed = await page
+      .getByRole("region", { name: "変更の対象", exact: true })
+      .locator("tbody tr")
+      .first()
+      .locator("td")
+      .nth(3)
+      .innerText();
+    expect(proposed).toBe("未定（次の識別で自動方針が決定）");
     await page.getByRole("button", { name: "承認する" }).click();
     await page.getByRole("button", { name: "承認済み" }).waitFor();
     await page.getByRole("button", { name: "確定する" }).click();

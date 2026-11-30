@@ -1,7 +1,12 @@
 import { afterAll, expect } from "bun:test";
 import type { Miniflare } from "miniflare";
 import { startPipeline, seedArtifact, publishParse } from "./harness.ts";
-import { identifyParse, type IdentityResolver } from "../src/identity-store.ts";
+import {
+  IDENTITY_POLICY_VERSION,
+  identifyParse,
+  type IdentityResolver,
+} from "../src/identity-store.ts";
+import { executeIdentityCommand } from "../src/identity-commands.ts";
 import { cardSettlementSweep } from "../src/card-settlement-job.ts";
 import { changeMutationPlanners } from "../src/change-commands.ts";
 import {
@@ -450,8 +455,31 @@ test("a declaration on an account its current mapping reclassified is accepted, 
       .bind(current.account_id)
       .first(),
   ).toEqual({ role: "source-account", status: "unresolved" });
+  expect((await bankSide()).selfDeclarationBlockers).toEqual([]);
+  // The operator confirms the reclassified mapping by hand: the manual
+  // revision records no role of its own and keeps the one the reference's
+  // rule revision recorded, as it keeps that revision's label and status.
+  expect(
+    (
+      await executeIdentityCommand(
+        db,
+        {
+          operationId: "op-ownership-reclassified-confirm",
+          actorId: "synthetic-human",
+          actorVerification: "server",
+          action: "assign",
+          kind: "account",
+          referenceId: current.source_account_id,
+          expectedRevision: current.revision + 1,
+          targetId: current.account_id,
+          reason: "Synthetic manual confirmation of the reclassified deposit",
+        },
+        IDENTITY_POLICY_VERSION,
+      )
+    ).ok,
+  ).toBe(true);
   const side = await bankSide();
-  expect(side.mappingRevision).toBe(current.revision + 1);
+  expect(side.mappingRevision).toBe(current.revision + 2);
   expect(side.blockers).toEqual([]);
   expect(side.selfDeclarationBlockers).toEqual([]);
   const marker = ownershipDeclarationRef("beneficial_owner", "2026-10-10")!;

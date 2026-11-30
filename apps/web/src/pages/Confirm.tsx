@@ -118,9 +118,12 @@ function commitRefused(error: unknown): boolean {
   );
 }
 
-function targetLabel(value: string | null): ReactNode {
+function targetLabel(value: string | null, release = false): ReactNode {
   return value === null ? (
-    <Nullable value={null} placeholder="未定（方針が決定）" />
+    <Nullable
+      value={null}
+      placeholder={release ? "未定（次の識別で自動方針が決定）" : "未定（方針が決定）"}
+    />
   ) : (
     <code>{value}</code>
   );
@@ -653,7 +656,12 @@ export function ConfirmPage({ planId }: { planId: string }): ReactNode {
                             />
                           </td>
                           <td>{targetLabel(row.currentTargetRef)}</td>
-                          <td>{targetLabel(row.proposedTargetRef)}</td>
+                          <td>
+                            {targetLabel(
+                              row.proposedTargetRef,
+                              data.simulation.kind === IDENTITY_RELEASE_KIND,
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -675,14 +683,35 @@ export function ConfirmPage({ planId }: { planId: string }): ReactNode {
             >
               <div className="panel-body">
                 <Kv>
-                  <KvRow label="対応付けが変わる明細">
-                    {data.simulation.before.attributedObservations} 件 →{" "}
-                    {data.simulation.after.attributedObservations} 件
-                  </KvRow>
-                  <KvRow label="関係の件数">
-                    {data.simulation.before.relations} 件 → {data.simulation.after.relations} 件
-                  </KvRow>
-                  <KvRow label="再処理対象の解析実行">{data.simulation.affectedParseRuns} 件</KvRow>
+                  {/* A release changes no mapping and reprocesses nothing: the
+                      counts say which records the released mapping covers. */}
+                  {data.simulation.kind === IDENTITY_RELEASE_KIND ? (
+                    <>
+                      <KvRow label="解除する対応付けの明細">
+                        {data.simulation.before.attributedObservations}{" "}
+                        件（この確定では対応付けは変わりません）
+                      </KvRow>
+                      <KvRow label="関係の件数">
+                        {data.simulation.before.relations} 件 → {data.simulation.after.relations} 件
+                      </KvRow>
+                      <KvRow label="対象の参照を含む解析実行">
+                        {data.simulation.affectedParseRuns} 件（この確定では再処理しません）
+                      </KvRow>
+                    </>
+                  ) : (
+                    <>
+                      <KvRow label="対応付けが変わる明細">
+                        {data.simulation.before.attributedObservations} 件 →{" "}
+                        {data.simulation.after.attributedObservations} 件
+                      </KvRow>
+                      <KvRow label="関係の件数">
+                        {data.simulation.before.relations} 件 → {data.simulation.after.relations} 件
+                      </KvRow>
+                      <KvRow label="再処理対象の解析実行">
+                        {data.simulation.affectedParseRuns} 件
+                      </KvRow>
+                    </>
+                  )}
                   <KvRow label="影響する取得元">
                     {data.simulation.affectedScopes.length === 0 ? (
                       <Nullable value={null} placeholder="なし" />

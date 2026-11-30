@@ -3,8 +3,10 @@
 // idempotent resend, a server-verified actor, and the revision it expects.
 // `assign` appends a manual mapping revision and its decision (or, for the
 // automatic instrument adoption rule only, a `rule` revision and decision); `release-override`
-// appends a decision that lets automatic policy apply again from the current
-// revision on. Neither deletes or updates a mapping row. All writes of one
+// appends a decision that removes the manual decision's protection from the
+// current revision on; it writes no mapping, and the rule's revision comes
+// when a later identity run plans the reference (ADR 0001 amendment
+// 2026-12-01). Neither deletes or updates a mapping row. All writes of one
 // command form one D1 batch (one transaction) whose statements are guarded on
 // the ledger row, so a failed guard writes nothing and a trigger failure
 // aborts everything.
