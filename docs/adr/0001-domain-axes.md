@@ -6,8 +6,10 @@
   [2026-11-18 amendment](#amendment-2026-11-18-same-is-an-equivalence-in-adoption)
   is proposed; the
   [2026-11-20 amendment](#amendment-2026-11-20-two-references-of-one-account-entity-are-not-disjoint)
-  is proposed and needs the owner's approval
-- Date: 2026-09-09; amended 2026-11-06, 2026-11-18 and 2026-11-20
+  is proposed and needs the owner's approval; the
+  [2026-12-01 amendment](#amendment-2026-12-01-each-statement-month-is-its-own-measurement)
+  is proposed
+- Date: 2026-09-09; amended 2026-11-06, 2026-11-18, 2026-11-20 and 2026-12-01
 - Review basis: whole-architecture addendum 00, 04 (AR01–AR18), 05, 06, 13 §1–§3
   of the design review of commit `130912af`
 
@@ -726,3 +728,124 @@ its subtotal over the route and `kogane.balances.read`, and `holdings` over
 `adoptedCount` 7 (9 on v2) with both references `account_entity_shared`, a
 `partial` coverage and the reason in the `holdings` gaps; an identified SBI
 Shinsei and Mizuho pair sharing an entity counts neither (2 on v2).
+
+## Amendment 2026-12-01: each statement month is its own measurement
+
+- Status: proposed (accepted when its PR merges). The owner chose option 3
+  below on 2026-11-22 in
+  [#1598](https://github.com/risu729/kogane/issues/1598).
+- Date: 2026-12-01
+- Carried by: `STATEMENT_MONTH_TOTAL` and `statementMonthTotalSql` in
+  `packages/read-model/src/scope.ts` (also read by `latestBalancesInner` in
+  `packages/read-model/src/sql.ts`), `statementMonthKey` and
+  `adoptionTargetKey` in `packages/read-model/src/balance-projection.ts`,
+  `BALANCE_PROJECTION_RELEASE` (`balance-projection-v2`) in the same file,
+  `scopeKeyFor` and the per-unit coverage lookup in
+  `services/processor/src/balance-projection-job.ts`,
+  [balance read model](../balance-read-model.md#how-a-row-gets-its-state)
+
+### Context
+
+A capture of MyJCB's past-month payment amounts reports several statement
+months of one card side by side (`credit_statement_payment_amount` of
+`myjcb-credit-past-month-balances`, registry metric
+`card.statement-payment-amount`, time basis `statement-month`). Each
+month's total is its own fact. The request-time summaries view keeps every
+month of the current capture, not only its group's ranked latest.
+
+The balance projection keyed a candidate by source, dataset, parser family,
+provider account, provider metric and unit. Every month of a card had the
+same key, and the job kept the first candidate of a key and dropped the rest
+as repeats. The summaries view served from the projection (the v2 latest
+page, and the v1 `/api/balances` window the compatibility adapter serves
+from it) showed one month where the request-time list showed all of them.
+Adding the month to the key alone would not have been enough: the months
+would then share one adoption target (`card.statement-payment-amount`, JPY)
+and one subject, and `selectAdoptedSet` would read their different values as
+one measurement that disagrees (`conflicting_evidence`, state `conflict`).
+This was found while fixing [#1575](https://github.com/risu729/kogane/pull/1575).
+
+[#1575](https://github.com/risu729/kogane/pull/1575) also changed the
+freshness rule: a candidate is now compared with the newest published
+attempt of its own (source, dataset, fetch unit), not of its (source,
+dataset). The code comment already said so, but no ADR recorded it.
+
+### Options considered
+
+1. **Keep earlier months as rows with a new closed reason that keeps them
+   out of adoption.** Rejected: the reason would only hide a modelling gap.
+   Each month is a fact and has nothing to be kept out of.
+2. **Refuse the build when two candidates share a scope key.** Rejected: one
+   collision would stop the projection for every source.
+3. **Put the statement month in both the scope key and the adoption target
+   of a statement-month total.** Chosen.
+
+### Decision
+
+- A statement-month total is a candidate of the family the request-time
+  summaries view keeps every row of (`STATEMENT_MONTH_TOTAL`: source
+  `myjcb`, parser `myjcb-credit-past-month-balances`, metric
+  `credit_statement_payment_amount`). Both paths read the family from that
+  one definition.
+- Its statement month (`statementMonthKey`) is its `as_of`, the absolute
+  `YYYY-MM` the provider's label gives. A row whose label names no absolute
+  month (the parser's relative `detailMonth-N` fallback, which leaves
+  `as_of` empty) is keyed by its own observation id. Its month is not known,
+  so it is neither folded into nor contended with any other month.
+- The month is appended to the candidate's scope key and to its adoption
+  target. Each month of a card is then its own row and its own measurement.
+  Two witnesses of one month still share a target and contend, and so do
+  two cards' totals for the same month, under the same policy as two cards'
+  totals before. Every other candidate keeps its key and its target.
+- Freshness is compared per fetch unit: a candidate is `stale` only when the
+  newest published attempt of its own (source, dataset, fetch unit) did not
+  re-observe it. An artifact with no unit is its own group. This records the
+  rule [#1575](https://github.com/risu729/kogane/pull/1575) implemented.
+- The adoption rule changes what the projection makes of an input, so the
+  projection release moves to `balance-projection-v2`. It is part of the
+  build digest and the stored input manifest.
+
+### Consequences
+
+- No migration and no operator step. A rebuild is triggered by the deploy
+  itself: the build digest and the input manifest name
+  `balance-projection-v2`, and the captured candidates now carry the
+  months, so the first projection tick after the Processor deploy captures
+  a new input and builds and publishes a new snapshot, as for the
+  2026-11-18 amendment. Until it is sealed (one tick per 1,000 rows), the
+  previous snapshot stays published with one month per card. An operator
+  can confirm the switch with an aggregate read of the READ database: the
+  active snapshot's `input_manifest_json` names `balance-projection-v2`.
+- The summaries view from the projection holds every month of the current
+  capture, as the request-time list does. The unfiltered list and the
+  balances view are unchanged: they keep each group's ranked latest. Every
+  month is `adopted` unless its own evidence says otherwise, and none is a
+  `conflict` because another month exists. The family is `non-additive`,
+  so no subtotal and no `holdings` figure changes.
+- Other sources' rows, keys and states are unchanged. Only their snapshot
+  id changes, with the release.
+- The history API reports the snapshot's projection release as each row's
+  `definitionRelease`, so that value reads `balance-projection-v2` after
+  the rebuild.
+
+### Verification
+
+Synthetic data only.
+`services/processor/test/balance-projection-statement-months.test.ts`
+builds the snapshot through the Processor's own job from an older and a
+current capture of one card (three months) and a second card's capture. It
+then reads it as the readers do. The latest page and the v1 window answer
+the same rows as the request-time list, in the summaries view (every month
+of the current captures and none of the older one) and unfiltered (each
+card's ranked latest). The three months are `adopted`, no row is a
+`conflict`, and an SMBC row in the same build keeps its key. On the
+previous code the projection had one month of the first card.
+`packages/read-model/test/balance-projection.test.ts` ("each MyJCB statement
+month is its own measurement") adopts three months of one subject, adopts a
+fourth month with no absolute month, and keeps two disagreeing witnesses of
+one month a `conflict`. It fails on the v1 target, which made the three
+months a `conflict`. "only the statement-month total family is keyed by its
+month" pins `statementMonthKey`. The existing projection tests pass without
+fixture edits. The per-fetch-unit freshness rule is pinned by the case
+[#1575](https://github.com/risu729/kogane/pull/1575) added to
+`services/processor/test/balance-projection.test.ts`.

@@ -13,6 +13,7 @@ import {
   buildBalanceProjection,
   knownAssetMetricIds,
   scopeRelationsFromEntityRelations,
+  statementMonthKey,
   temporalReferenceFor,
   type DerivedScopeRelation,
   type ProjectionCandidate,
@@ -950,6 +951,78 @@ describe("balance projection builder", () => {
       state: "conflict",
       reasonCode: "witness_value_conflict",
     });
+  });
+
+  test("each MyJCB statement month is its own measurement and never contends with another month", () => {
+    // Three statement-month payment totals of one card, as the past-months
+    // capture reports them side by side. On balance-projection-v1 the three
+    // shared one adoption target and one subject, so their different values
+    // read as one measurement that disagrees (`conflicting_evidence`).
+    const month = (id: number, asOf: string | null, amount: string) =>
+      deposit(`bal:myjcb:c1:${String(id)}`, "source-local:myjcb:myjcb:c1:root", amount, {
+        observationId: id,
+        sourceId: "myjcb",
+        sourceAccount: "myjcb:c1:root",
+        parser: "myjcb-credit-past-month-balances@1.0.0",
+        parserName: "myjcb-credit-past-month-balances",
+        metric: "credit_statement_payment_amount",
+        subjectStatus: "unresolved",
+        asOf,
+        measureView: "summaries",
+        latestInGroup: id === 3,
+      });
+    const months = [
+      month(1, "2026-08", "41000"),
+      month(2, "2026-09", "52000"),
+      month(3, "2026-10", "63000"),
+    ];
+    const build = buildBalanceProjection(months, []);
+    expect(build.rows.map((row) => [row.asOf, row.state, row.reasonCode])).toEqual([
+      ["2026-10", "adopted", null],
+      ["2026-09", "adopted", null],
+      ["2026-08", "adopted", null],
+    ]);
+    expect(build.rows.every((row) => row.metricId === "card.statement-payment-amount")).toBe(true);
+    // A month the label does not place is keyed by its own row: it is
+    // neither folded into nor contended with any placed month.
+    const unplaced = buildBalanceProjection([...months, month(4, null, "74000")], []);
+    expect(unplaced.rows.map((row) => row.state)).toEqual([
+      "adopted",
+      "adopted",
+      "adopted",
+      "adopted",
+    ]);
+    // Two witnesses of one month still share its target and still disagree.
+    const twice = buildBalanceProjection([...months, month(5, "2026-09", "52001")], []);
+    expect(twice.rows.filter((row) => row.asOf === "2026-09").map((row) => row.state)).toEqual([
+      "conflict",
+      "conflict",
+    ]);
+    expect(twice.rows.filter((row) => row.asOf !== "2026-09").map((row) => row.state)).toEqual([
+      "adopted",
+      "adopted",
+    ]);
+  });
+
+  test("only the statement-month total family is keyed by its month", () => {
+    const coordinates = {
+      sourceId: "myjcb",
+      parserName: "myjcb-credit-past-month-balances",
+      metric: "credit_statement_payment_amount",
+      asOf: "2026-10",
+      observationId: 7,
+    };
+    expect(statementMonthKey(coordinates)).toBe("month:2026-10");
+    expect(statementMonthKey({ ...coordinates, asOf: null })).toBe("observation:7");
+    expect(statementMonthKey({ ...coordinates, asOf: "2026-10-27" })).toBe("observation:7");
+    expect(statementMonthKey({ ...coordinates, asOf: "2026-13" })).toBe("observation:7");
+    // The same metric from another parser or source, and another metric of
+    // the family's parser, keep the key they had.
+    expect(statementMonthKey({ ...coordinates, sourceId: "vpass" })).toBeNull();
+    expect(
+      statementMonthKey({ ...coordinates, parserName: "myjcb-credit-statement-total" }),
+    ).toBeNull();
+    expect(statementMonthKey({ ...coordinates, metric: "credit_usage_amount" })).toBeNull();
   });
 
   test("a value that is not exact is never adopted and never becomes zero", () => {

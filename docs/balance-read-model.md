@@ -51,7 +51,21 @@ writer fencing and captured CORE references; the contract is in
    unfiltered and once per measure view, so the projection holds their union
    and each view selects exactly the rows it selects today. More than 5,000
    candidates is refused: the job seals nothing and `/api/balances` keeps
-   answering 413.
+   answering 413. Each candidate has a scope key, unique within a snapshot
+   (`scopeKeyFor` in `services/processor/src/balance-projection-job.ts`):
+   source, dataset, parser family, provider account, provider metric and
+   unit. A statement-month total adds its statement month
+   (`statementMonthKey` in `packages/read-model/src/balance-projection.ts`).
+   The only such family is MyJCB's past-month payment amounts
+   (`STATEMENT_MONTH_TOTAL` in `packages/read-model/src/scope.ts`, the
+   family the request-time summaries view keeps every row of). Its month is
+   the row's `as_of`, the absolute `YYYY-MM` the provider's label gives; a
+   row whose label names no absolute month (the relative `detailMonth-N`
+   fallback, which leaves `as_of` empty) is keyed by its own observation id.
+   Every other key is unchanged. Without the month, every month of a card
+   had one key and the build kept one of them, so the summaries view served
+   from the projection showed one month where the request-time list showed
+   all ([ADR 0001's amendment of 2026-12-01](adr/0001-domain-axes.md#amendment-2026-12-01-each-statement-month-is-its-own-measurement)).
 2. **Witness bundling.** `projectBalanceRows` from
    `packages/observation-shared/src/balance-semantics.ts`, unchanged. The
    strict rule (identical provider minor units _and_ identical raw text, one
@@ -59,7 +73,15 @@ writer fencing and captured CORE references; the contract is in
    Disagreeing evidence stays a conflict and is never collapsed.
 3. **Targets.** `(metricId, unit)` from the versioned metric registry. A
    metric the registry does not know is targeted per provider metric: unknown
-   meanings are stored and displayed but never pooled with each other.
+   meanings are stored and displayed but never pooled with each other. A
+   statement-month total's target also holds its statement month (the same
+   `statementMonthKey` as its scope key), so each month's total is its own
+   fact: the months of one card never contend, and none reads as `conflict`
+   because another month exists. Two witnesses of one month share a target
+   and contend as before, and so do two cards' totals for the same month.
+   The rule is projection release `balance-projection-v2`, part of the
+   build digest and the input manifest, so the first Processor tick after a
+   deploy builds and publishes a new snapshot without an operator step.
 4. **Relations.** Adopted `entity_relations` become scope relations:
    `same_account` → `same`, `connection_contains` / `account_has_pocket` /
    `statement_covers` → `subset`. A _proposed_ relation contributes nothing,
@@ -170,7 +192,8 @@ the newest published coverage claim of the candidate's own fetch unit (an
 artifact with no unit is its own group), as the latest-balance query keys a
 measurement by its unit: another card or connection of the same dataset can
 neither re-observe the scope nor fail to, so its newer attempt neither marks
-the row stale nor hides the failure of the row's own unit.
+the row stale nor hides the failure of the row's own unit
+([ADR 0001's amendment of 2026-12-01](adr/0001-domain-axes.md#amendment-2026-12-01-each-statement-month-is-its-own-measurement)).
 
 ### Build budgets
 
@@ -526,6 +549,7 @@ row depends on the projection tables.
 | The dependency ledger, the trigger set and the 100 → 150 counter-example (G2-01, G2-03, G2-04)                                                                                                                    | `packages/read-model/test/source-revision.test.ts`                          |
 | 1,003-row keyset paging on a fixed snapshot while new evidence lands; 5,002-row history paging; cursor mismatch; 410; v1 parity; no `netWorth`; query plan; the stored `quantity.normalized.basis` on both routes | `services/app/test/balances-v2.test.ts`                                     |
 | Capability schema pinned on both sides                                                                                                                                                                            | `apps/web/test/api-schema.test.ts`, `services/app/test/conformance.test.ts` |
+| Three MyJCB statement months answer three months from the projection (latest page and v1 window) and from the request-time list, in the summaries view and unfiltered; no month is a conflict                     | `services/processor/test/balance-projection-statement-months.test.ts`       |
 
 Not verified: behaviour on production data volumes, real query-plan timings,
 and incremental per-scope rebuild (not implemented).

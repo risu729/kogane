@@ -46,6 +46,7 @@ import {
   projectionRelationsSql,
   readLatestBalanceCandidates,
   ResultLimitExceededError,
+  statementMonthKey,
   type CoreRevisionRow,
   type EntityRelationRow,
   type ProjectionCandidate,
@@ -389,9 +390,20 @@ async function readRelationRows(db: D1Like): Promise<EntityRelationRow[]> {
 
 /**
  * Scope key of one candidate row: the provider coordinates that make it a
- * distinct measurement. It is a projection key, never a cursor value.
+ * distinct measurement. It is a projection key, never a cursor value. A
+ * statement-month total adds its statement month (`statementMonthKey`), so
+ * each month of a card is its own row as the request-time summaries view
+ * shows it, rather than one month kept and the rest dropped as repeats
+ * (ADR 0001's amendment of 2026-12-01); every other key is unchanged.
  */
 function scopeKeyFor(row: CandidateRow, dataset: string | null): string {
+  const month = statementMonthKey({
+    sourceId: row.source_id,
+    parserName: row.parser.split("@")[0] ?? "",
+    metric: row.metric,
+    asOf: row.as_of,
+    observationId: row.id,
+  });
   return [
     "bal",
     row.source_id,
@@ -400,6 +412,7 @@ function scopeKeyFor(row: CandidateRow, dataset: string | null): string {
     row.source_account,
     row.metric,
     row.instrument,
+    ...(month === null ? [] : [month]),
   ].join("");
 }
 

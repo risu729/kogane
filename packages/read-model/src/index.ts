@@ -141,6 +141,7 @@ export {
   projectionBuildDigest,
   projectionInputManifest,
   SCOPE_RELATION_RELEASE,
+  statementMonthKey,
   SUBJECT_STATUSES,
   type SubjectStatus,
   scopeRelationsFromEntityRelations,

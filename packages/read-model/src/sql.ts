@@ -37,6 +37,7 @@ import {
   periodMeasureSql,
   RESULT_BOUND,
   scopePredicates,
+  statementMonthTotalSql,
 } from "./scope";
 import {
   ELIGIBLE_VPOINT_RUNS,
@@ -687,10 +688,11 @@ function latestBalancesInner(
   const selection = SNAPSHOT_SELECTION_TEXT[source];
   const chain = selection.chain("balance_observations", "b", BALANCE_MEMBER_PARSERS);
   // Period totals are one witness per statement month, so in the summaries
-  // view every MyJCB payment amount is kept, not only the ranked latest.
+  // view every statement-month total (MyJCB's payment amounts) is kept, not
+  // only the ranked latest.
   const keepPeriodTotals =
     measureView === "summaries"
-      ? " OR (source_id = 'myjcb' AND parser LIKE 'myjcb-credit-past-month-balances@%' AND metric = 'credit_statement_payment_amount')"
+      ? ` OR ${statementMonthTotalSql("source_id", "parser", "metric")}`
       : "";
   const flagColumns =
     flags === "with flags"
