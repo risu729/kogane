@@ -247,8 +247,11 @@ export type DeadlineBasis = (typeof DEADLINE_BASES)[number];
 /**
  * Release of the expiry derivation: stamped on every computed expiry and
  * bumped whenever the same inputs could produce a different date or reason.
+ * v4: the READ projection evaluates on each rule's calendar day of the
+ * evaluation instant instead of its UTC date (ADR 0049, amendment of
+ * 2026-12-01).
  */
-export const EXPIRY_DERIVATION_RELEASE = "reward-expiry-v3";
+export const EXPIRY_DERIVATION_RELEASE = "reward-expiry-v4";
 
 /**
  * The deadline the provider displayed for one bucket. An observation, never a

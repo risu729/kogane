@@ -78,6 +78,7 @@ import {
   REWARD_PROJECTION_CONTRACT_VERSION,
   REWARD_PROJECTION_PROMOTION_RELEASE,
   REWARD_PROJECTION_RELEASE,
+  rewardEvaluationInstant,
   rewardProjectionBuildDigest,
   ruleSetDigest,
   type ConversionOfferSqlRow,
@@ -118,20 +119,11 @@ const CAPTURE_ATTEMPTS = 3;
  */
 const RULE_BOUND = 200;
 const OFFER_BOUND = 200;
+const MEMBERSHIP_BOUND = 200;
 
-/**
- * The instant one capture evaluates against: the start of the captured day in
- * the evaluation calendar (`REWARD_EVALUATION_CALENDAR`, UTC).
- *
- * The rules consume a calendar day, not a time of day, so this is exactly what
- * the deadlines are computed against — and pinning it to the day is what keeps
- * two ticks of the same day one input. Were the raw instant used, every cron
- * tick would digest to new content and rebuild rows identical to the published
- * ones, five minutes apart, for ever.
- */
-function evaluationInstant(now: string): string {
-  return `${now.slice(0, 10)}T00:00:00.000Z`;
-}
+/** The membership read of a capture: one row past the bound reports a larger set. */
+const MEMBERSHIP_CAPTURE_SQL = `${MEMBERSHIP_SQL}
+LIMIT ${MEMBERSHIP_BOUND + 1}`;
 
 /** The reward claim window a capture reads; the reader's release. */
 const PROMOTION_RELEASE = REWARD_PROJECTION_PROMOTION_RELEASE;
@@ -238,7 +230,7 @@ export async function captureRewardInput(
     const before = await currentCoreRevision(db);
     if (await rewardPromotionPending(db))
       return { ok: false, status: "pending", code: "reward_promotion_incomplete" };
-    const evaluatedAt = evaluationInstant(clock());
+    const evaluatedAt = rewardEvaluationInstant(clock());
     const rules = await sql.all<ExpiryRuleSqlRow>(EXPIRY_RULES_SQL, [null]);
     if (rules.length > RULE_BOUND)
       return { ok: false, status: "refused", code: "rule_set_too_large" };
@@ -251,7 +243,9 @@ export async function captureRewardInput(
     if (buckets.length > REWARD_PAGE_LIMIT)
       return { ok: false, status: "refused", code: "claim_set_too_large" };
     const providerSections = await captureProviderExpirySections(sql, buckets);
-    const membership = await sql.all<MembershipSqlRow>(MEMBERSHIP_SQL, [null]);
+    const membership = await sql.all<MembershipSqlRow>(MEMBERSHIP_CAPTURE_SQL, [null]);
+    if (membership.length > MEMBERSHIP_BOUND)
+      return { ok: false, status: "refused", code: "membership_set_too_large" };
     const offers = await sql.all<ConversionOfferSqlRow>(CONVERSION_OFFERS_SQL, [null, 0]);
     if (offers.length > OFFER_BOUND)
       return { ok: false, status: "refused", code: "offer_set_too_large" };
@@ -421,7 +415,7 @@ export async function runRewardReadProjection(
   if (resumed !== null) build = resumed;
   else {
     const buildDigest = await rewardProjectionBuildDigest();
-    // Continue unfinished builds first. A quiet context on the same UTC day
+    // Continue unfinished builds first. A quiet context on the same Tokyo day
     // needs no claim/rule reads. The capture test hook explicitly requests
     // capture, so it continues to exercise the optimistic retry protocol.
     if (!options.duringCapture) {
@@ -433,7 +427,7 @@ export async function runRewardReadProjection(
         readInstanceId: instance.read_instance_id,
         buildDigest,
         contractVersion: REWARD_PROJECTION_CONTRACT_VERSION,
-        evaluatedAt: evaluationInstant(now),
+        evaluatedAt: rewardEvaluationInstant(now),
         calendarRuleId: REWARD_EVALUATION_CALENDAR,
         claimsRelease: PROMOTION_RELEASE,
         policyRelease: REWARD_PROJECTION_RELEASE,
@@ -444,7 +438,7 @@ export async function runRewardReadProjection(
           after.source_revision === before.source_revision &&
           after.visibility_revision === before.visibility_revision &&
           after.core_epoch === before.core_epoch &&
-          evaluationInstant(clock()) === current.evaluated_at
+          rewardEvaluationInstant(clock()) === current.evaluated_at
         )
           return {
             enabled: true,

@@ -122,9 +122,11 @@ rules, the current claims, the provider-stated expiry sections, the
 membership and the offers _and_ fixes the instant the deadlines are computed against, all inside the
 content that is hashed. Consequences:
 
-- the instant is the start of the captured UTC day (`YYYY-MM-DDT00:00:00.000Z`,
-  calendar `UTC:start-of-day:assumed`), because the rules consume a calendar
-  day and nothing reads a time of day. Two ticks of one day are therefore one
+- the instant is the start of the captured Asia/Tokyo day
+  (`YYYY-MM-DDT15:00:00.000Z` of the previous UTC date, calendar
+  `Asia/Tokyo:start-of-day:assumed`), because the rules consume a calendar
+  day and nothing reads a time of day; each rule reads it on its own deadline
+  calendar (ADR 0049, amendment of 2026-12-01). Two ticks of one day are therefore one
   input, and re-evaluating the same claims on a later day is a different input
   digest, a different content key and a new snapshot. The trigger refuses to
   change the published one, so "what did this say yesterday?" stays answerable
@@ -141,7 +143,8 @@ captures an empty set. An archived input that does carry one replays it only
 when the stored row retained its request;
 a row that kept nothing but a digest is written as `not_reproducible` with
 `simulation_input_not_retained`, and one naming an offer version the input does
-not carry as `offer_not_in_fixed_input`. Nothing recomputes a digest-only
+not carry as `offer_not_in_fixed_input` (as `offer_terms_unreadable` when the
+input carries that version with terms that cannot be read). Nothing recomputes a digest-only
 simulation against today's offers (G2-20).
 
 The CORE reference tables introduced in migration 0033 and the corrected
