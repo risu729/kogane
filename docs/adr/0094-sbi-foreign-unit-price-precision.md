@@ -3,6 +3,7 @@
 - Status: accepted (merged 2026-11-09 in [#1259](https://github.com/risu729/kogane/pull/1259))
 - Date: 2026-11-10
 - Issue: [#1220](https://github.com/risu729/kogane/issues/1220)
+- Amended: 2026-12-01, [the external id is built from the trade's own fields](#amendment-2026-12-01-the-external-id-is-built-from-the-trades-own-fields)
 
 ## Context
 
@@ -48,3 +49,69 @@ malformed price refusal and the frozen external identity of a trade accepted
 by `1.0.1`. Processor tests cover closed labels and value exclusion, plus the
 cash selection against the migrated CORE schema. Production diagnosis returns
 only closed categories, schema keys and counts.
+
+## Amendment 2026-12-01: the external id is built from the trade's own fields
+
+- Status: proposed
+- Date: 2026-12-01
+- Issue: [#1603](https://github.com/risu729/kogane/issues/1603) (owner
+  decision of 2026-11-22 on the issue)
+- Carried by: `packages/parsers/src/parsers/sbi-foreign-trade-records.ts`,
+  [observations](../observations.md#sbi-securities-a-foreign-trade-keeps-its-external-id-when-its-security-is-renamed-or-delisted-trade-records-110)
+
+### Context
+
+The decision above kept the occurrence-based `externalId` over the whole
+provider row, so the security's name, short name, RIC and listing status were
+inputs of every trade's id. A rename, a RIC change or a delisting would give
+every past trade in that security a new id, and the Transactions read, which
+keeps one row per external id across overlapping captures, would list the same
+trade twice (INV06).
+
+### Options considered
+
+1. **Keep the whole-row fingerprint.** Rejected: an id that moves with a
+   description is not an identity.
+2. **Fingerprint the row without the descriptive fields.** Rejected: any field
+   SBI adds later would join the id by default, and the order and margin codes
+   would stay in it.
+3. **Fingerprint only the fields that identify the trade.** Chosen.
+
+### Decision
+
+Parser `sbi-foreign-trade-records` `1.1.0` builds the id as
+`sbi-foreign-trade:v2:<fingerprint>:<occurrence>` from the trade and
+settlement dates, `tradeRecordTypeCode`, the quantity, the exact unit price
+and its trade currency, the settled amount and its settlement currency,
+`specificAccountCode`, `securitiesCode` and `countryCode`; decimals are
+compared after grouping is removed. The occurrence still counts equal keys
+across the capture, so two identical trades stay two ids.
+`_kogane.identityOrigin` is `trade-fields+occurrence`. Admission checks and
+every other observation field are unchanged; the descriptive fields stay in
+`extra`.
+
+Existing ids are not mapped by a crosswalk or rewritten: observations are
+append-only, and [ADR 0030](0030-identity-crosswalk.md) allows no further
+rewrite of evidence. Each stored trade's id changes once, when its capture's
+1.1.0 re-parse supersedes the 1.0.x run; the `v2` segment keeps the two forms
+disjoint, and the same raw locator in the same artifact pairs the old and new
+observation of one row.
+
+### Consequences
+
+- Stored evidence is unchanged. The 1.0.x observations stay as superseded
+  history.
+- Until every artifact holding a trade publishes 1.1.0, the Transactions read
+  can list that trade once per id form; nothing sums these rows. The bounded
+  replay in the release note shortens that window.
+- Two trades equal in every identifying field but different in a descriptive
+  one (name, RIC, listing status, order kind, margin code) in one capture are
+  told apart by the occurrence only.
+
+### Verification
+
+`packages/parsers/test/sbi-additional-parsers.test.ts` freezes the `v2` id of
+the fixture trade, keeps it when the name, short name, RIC, listing status,
+order kind or margin code changes, and gives a different id for a different
+trade or settlement date, side, quantity, price, amount, account, security
+code or settlement currency.

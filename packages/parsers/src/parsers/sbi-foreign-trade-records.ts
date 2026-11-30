@@ -38,10 +38,15 @@ const SECURITY_KEYS = [
   "securitiesShortName",
 ] as const;
 const CONTROL_CODE = /^[A-Z0-9_-]*$/u;
+/**
+ * Prefix of the 1.1.0 external id. The `v2` segment keeps every id built from
+ * the trade fields apart from the 1.0.x ids, which fingerprinted the whole row.
+ */
+const EXTERNAL_ID_PREFIX = "sbi-foreign-trade:v2";
 
 export const sbiForeignTradeRecords: Parser = {
   name: "sbi-foreign-trade-records",
-  version: "1.0.2",
+  version: "1.1.0",
 
   accepts(artifact: ArtifactMeta): boolean {
     return artifact.sourceId === "sbi-securities" && artifact.dataset === "foreign-trade-records";
@@ -145,18 +150,34 @@ export const sbiForeignTradeRecords: Parser = {
         const amount = exactMoney(record["amount"], settlementCurrency, `${label}.amount`);
         const quantity = exactDecimal(record["quantity"], `${label}.quantity`);
         // A unit price can carry sub-minor-unit precision. Only the settled
-        // amount is converted to currency minor units; the exact price stays
-        // in the provider row used for the transaction's stable identity.
-        exactDecimal(record["price"], `${label}.price`);
+        // amount is converted to currency minor units; the exact price is
+        // kept as a decimal and is part of the trade's identity.
+        const price = exactDecimal(record["price"], `${label}.price`);
         const tradeDate = normalizedDate(record["tradeDate"], `${label}.tradeDate`);
         const valueDate = normalizedDate(record["valueDate"], `${label}.valueDate`);
-        const fingerprint = stableFingerprint(record);
+        // The id is built only from what identifies the trade itself. The
+        // security's name, short name, RIC and listing status, and the order
+        // and margin codes, describe it and can change after the trade (a
+        // rename, a RIC change, a delisting); they stay in `extra`.
+        const fingerprint = stableFingerprint({
+          account: record["specificAccountCode"],
+          amount: amount.text,
+          country,
+          price: price.text,
+          quantity: quantity.text,
+          securitiesCode: code,
+          settlementCurrency,
+          side: record["tradeRecordTypeCode"],
+          tradeCurrency,
+          tradeDate,
+          valueDate,
+        });
         const occurrence = occurrences.get(fingerprint) ?? 0;
         occurrences.set(fingerprint, occurrence + 1);
         observations.push({
           kind: "transaction",
           sourceAccount: SOURCE_ACCOUNT,
-          externalId: `sbi-foreign-trade:${fingerprint}:${occurrence}`,
+          externalId: `${EXTERNAL_ID_PREFIX}:${fingerprint}:${occurrence}`,
           status: "posted",
           amountMinor: amount.minor,
           amountText: amount.text,
@@ -174,7 +195,7 @@ export const sbiForeignTradeRecords: Parser = {
               valueDate,
               quantityText: quantity.text,
               quantityScale: quantity.scale,
-              identityOrigin: "canonical-provider-row+occurrence",
+              identityOrigin: "trade-fields+occurrence",
             },
           },
         });
