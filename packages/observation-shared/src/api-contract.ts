@@ -424,10 +424,121 @@ export interface SnapshotPageInfo {
   paginationVersion: "keyset-v2";
 }
 
+// ── closed reason codes of the v2 balance read (ADR 0123, amendment 2026-12-01) ──
+//
+// Every code the projection (packages/read-model/src/balance-projection.ts)
+// stores on a row and every code the reads build from it is a member of one
+// of these lists; the validator refuses any other. A test pins them to the
+// producers' own lists, so a new code fails until it is added here, to the
+// ADR and to the docs.
+
+/**
+ * Why the newest attempt over a stale row's fetch unit did not re-observe it:
+ * the reasons `snapshotEligibility` (packages/domain/src/coverage.ts) gives a
+ * claim that does not replace the previous holdings (SC15).
+ */
+export const BALANCE_FRESHNESS_REASONS = [
+  "no_new_observation",
+  "partial_membership",
+  "coverage_unknown",
+  "window_absence_only",
+  "event_feed_not_snapshot",
+  "evidence_only",
+] as const;
+export type BalanceFreshnessReason = (typeof BALANCE_FRESHNESS_REASONS)[number];
+
+/**
+ * The reason codes a row of each adoption state carries; an adopted row has
+ * none. `excluded` and `unresolved` are `selectAdoptedSet`'s
+ * (packages/domain/src/scope.ts; its `conflicting_evidence` makes the row
+ * `conflict`), with the projection's own `account_entity_shared`,
+ * `adoption_target_oversized` and `not_evaluated`; `conflict` adds the
+ * witness disagreement; a `stale` row carries its freshness reason.
+ */
+export const BALANCE_ADOPTION_REASONS = {
+  excluded: [
+    "metric_mismatch",
+    "unit_mismatch",
+    "duplicate_evidence",
+    "conflict_resolved_by_rank",
+    "covered_by_breakdown",
+    "covered_by_total",
+  ],
+  unresolved: [
+    "value_not_exact",
+    "coverage_partial",
+    "coverage_unknown",
+    "total_breakdown_mismatch",
+    "ownership_unknown",
+    "ownership_share_inexact",
+    "overlap_declared",
+    "overlap_unknown",
+    "account_entity_shared",
+    "adoption_target_oversized",
+    "not_evaluated",
+  ],
+  conflict: ["conflicting_evidence", "witness_value_conflict"],
+  stale: BALANCE_FRESHNESS_REASONS,
+} as const;
+type ReasonedAdoptionState = keyof typeof BALANCE_ADOPTION_REASONS;
+export type BalanceAdoptionReason =
+  (typeof BALANCE_ADOPTION_REASONS)[ReasonedAdoptionState][number];
+
+/** Each distinct adoption reason code once, in the order the states list them. */
+const ADOPTION_CODES: readonly BalanceAdoptionReason[] = [
+  ...new Set(Object.values(BALANCE_ADOPTION_REASONS).flat()),
+];
+
+/**
+ * The closed reasons of a latest summary line: its row's adoption reason as
+ * `adoption:<code>` and its freshness reason as `freshness:<code>`.
+ */
+export const LATEST_BALANCE_SUMMARY_REASONS = [
+  ...ADOPTION_CODES.map((code) => `adoption:${code}` as const),
+  ...BALANCE_FRESHNESS_REASONS.map((code) => `freshness:${code}` as const),
+];
+export type LatestBalanceSummaryReason =
+  | `adoption:${BalanceAdoptionReason}`
+  | `freshness:${BalanceFreshnessReason}`;
+
+/** The reason a page of a snapshot the store has moved past carries. */
+export const SNAPSHOT_BEHIND_REASON = "snapshot:behind_published_evidence";
+
+/**
+ * The closed `dataCoverage` reasons of a latest page (and of the cash page,
+ * with `cash:account_reported_twice`): the snapshot is behind, each
+ * `<state>:<code>` of a row that is not adopted, and `freshness:<state>` of a
+ * row that is not current.
+ */
+export const LATEST_BALANCE_COVERAGE_REASONS = [
+  SNAPSHOT_BEHIND_REASON,
+  ...Object.entries(BALANCE_ADOPTION_REASONS).flatMap(([state, codes]) =>
+    codes.map((code) => `${state as ReasonedAdoptionState}:${code}` as const),
+  ),
+  "freshness:stale",
+  "freshness:unknown",
+] as const;
+
+/** The one `dataCoverage` reason of a history page: history never claims a portfolio is complete. */
+export const BALANCE_HISTORY_COVERAGE_REASONS = ["history:not_a_membership_claim"] as const;
+
+export type SnapshotCoverageReason =
+  | typeof SNAPSHOT_BEHIND_REASON
+  | {
+      [
+        State in ReasonedAdoptionState
+      ]: `${State}:${(typeof BALANCE_ADOPTION_REASONS)[State][number]}`;
+    }[ReasonedAdoptionState]
+  | "freshness:stale"
+  | "freshness:unknown"
+  | (typeof BALANCE_HISTORY_COVERAGE_REASONS)[number]
+  | typeof CASH_REPORTED_TWICE;
+
 export interface SnapshotDataCoverage {
   completeness: "complete" | "partial" | "unknown";
   stale: boolean;
-  reasons: string[];
+  /** Distinct codes, sorted: the page's closed list (ADR 0123, amendment 2026-12-01). */
+  reasons: SnapshotCoverageReason[];
 }
 
 /**
@@ -543,12 +654,13 @@ export type BalanceHistoryReason = (typeof BALANCE_HISTORY_REASONS)[number];
 
 /**
  * One summary line of a latest balance: the adoption and freshness states,
- * and their reason codes as `adoption:<code>` and `freshness:<code>`.
+ * and their reason codes as `adoption:<code>` and `freshness:<code>`, from
+ * the closed `LATEST_BALANCE_SUMMARY_REASONS`.
  */
 export interface LatestBalanceSummaryItem extends BalanceSummaryLine {
   freshness: LatestBalanceItem["freshness"]["state"];
   adoption: BalanceAdoptionState;
-  reasons: string[];
+  reasons: LatestBalanceSummaryReason[];
 }
 
 export interface LatestBalanceSummaryPage extends Omit<

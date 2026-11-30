@@ -1702,3 +1702,82 @@ Measured as the bytes of the tool's answer (`pageReadAnswerBytes`;
 - `services/app/test/mcp-answer-size.test.ts` (unchanged): the summary on
   the route equals `collectionQualitySummaryLines` of the route's full
   answer, and it is under 8 KB.
+
+## Amendment: the latest balance reasons and `dataCoverage` reasons are closed lists (2026-12-01)
+
+- Status: proposed
+- Date: 2026-12-01
+- Tracking: [issue 1630](https://github.com/risu729/kogane/issues/1630),
+  decision 2 (a finding of bug hunt #33 in
+  [#1624](https://github.com/risu729/kogane/pull/1624))
+- Carried by: `packages/observation-shared/src/api-contract.ts`,
+  `packages/observation-shared/src/api-validation.ts`
+
+### Context
+
+A history summary line's reasons were already a closed list
+(`BALANCE_HISTORY_REASONS`), but a latest summary line's `reasons`
+(`adoption:<code>`, `freshness:<code>`), the full latest row's
+`adoption.reasonCode` and `freshness.reasonCode`, and the `dataCoverage`
+reasons of the latest, history and cash pages were any text. The validator
+admitted a code no producer writes, and the web would show it as if it were
+one. The owner decided on issue 1630 to close them: each reason emitted
+today becomes a member, and the validator refuses anything else.
+
+### Options considered
+
+1. **A closed list per field, pinned to the producers (chosen).**
+2. Leave them as text: a misspelt or invented code reaches the client as a
+   reason (INV05 is about saying why, and an unknown code does not).
+
+### Decision
+
+`api-contract.ts` names the lists:
+
+- `BALANCE_ADOPTION_REASONS`, per adoption state: `excluded` and
+  `unresolved` are `selectAdoptedSet`'s `EXCLUSION_REASONS` and
+  `UNRESOLVED_REASONS` (`conflicting_evidence` makes the row `conflict`),
+  with the projection's own `account_entity_shared`,
+  `adoption_target_oversized` and `not_evaluated`; `conflict` is
+  `conflicting_evidence` and `witness_value_conflict`; `stale` is the
+  freshness list. An adopted row has no reason.
+- `BALANCE_FRESHNESS_REASONS`: the reasons `snapshotEligibility` gives a
+  coverage claim that does not replace the previous holdings
+  (`no_new_observation`, `partial_membership`, `coverage_unknown`,
+  `window_absence_only`, `event_feed_not_snapshot`, `evidence_only`).
+- `LATEST_BALANCE_SUMMARY_REASONS`: `adoption:<code>` for every adoption
+  code and `freshness:<code>` for every freshness code.
+- `LATEST_BALANCE_COVERAGE_REASONS`: `snapshot:behind_published_evidence`,
+  `<state>:<code>` for each state and its codes, `freshness:stale` and
+  `freshness:unknown`. The cash page adds `cash:account_reported_twice`; a
+  history page's only reason is `history:not_a_membership_claim`.
+
+The validator refuses any other code, and a code listed twice. A latest
+summary line carries at most one adoption reason, which fits its adoption
+state (none when `adopted`), and at most one freshness reason, only when it
+is `stale`; a full latest row's `adoption.reasonCode` fits its state the
+same way and its `freshness.reasonCode` is null unless it is `stale`. Each
+page's coverage admits only its own list. The cash amounts' and subtotals'
+`reasons` are not changed by this amendment.
+
+### Consequences
+
+- A projection code added without its list member makes the read refused by
+  the web, so the pin test fails first: a new code is added here, in the
+  lists and in the docs together.
+- The producers type their codes with these lists; no answer changes.
+
+### Verification
+
+`packages/observation-shared/test/balance-read-reasons.test.ts` pins the
+excluded, unresolved and conflict lists to `EXCLUSION_REASONS` and
+`UNRESOLVED_REASONS`, and the freshness list to every reason
+`snapshotEligibility` gives a claim that does not replace the previous
+holdings; `latestBalanceSummary` emits every summary member from rows of
+every state and code, and the summary and full pages are admitted;
+`cashPerAccount` emits every coverage member of the latest and cash lists,
+and each page admits its own list. It refuses a code no producer writes, a
+code twice, two adoption reasons, a reason of another state, a reason on an
+adopted line, a freshness reason on a line that is not stale, and another
+page's coverage reason. The test fixtures that used invented codes
+(`unknown_overlap`, `older_than_policy`) now use the projection's.

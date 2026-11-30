@@ -40,6 +40,7 @@ import type {
   LatestBalanceSummaryPage,
   MeasureDescriptor,
   ObservedQuantityWire,
+  SnapshotCoverageReason,
   SnapshotDataCoverage,
 } from "../../../packages/observation-shared/src/api-contract.ts";
 import type { NormalizedDecimal } from "../../../packages/observation-shared/src/normalized-decimal.ts";
@@ -476,7 +477,9 @@ async function dataCoverage(
   behind: boolean,
 ): Promise<SnapshotDataCoverage> {
   const rows = await reader.coverage(snapshotId, scope);
-  const reasons = new Set<string>();
+  // The rows' stored states and codes, from the projection's closed lists;
+  // the contract refuses a code outside `LATEST_BALANCE_COVERAGE_REASONS`.
+  const reasons = new Set<SnapshotCoverageReason>();
   let stale = behind;
   let unresolved = false;
   if (behind) reasons.add("snapshot:behind_published_evidence");
@@ -484,8 +487,9 @@ async function dataCoverage(
     if (row.state === "adopted" && row.freshness === "current") continue;
     if (row.state === "stale" || row.freshness === "stale") stale = true;
     if (row.state === "unresolved" || row.state === "conflict") unresolved = true;
-    if (row.reason_code) reasons.add(`${row.state}:${row.reason_code}`);
-    if (row.freshness !== "current") reasons.add(`freshness:${row.freshness}`);
+    if (row.reason_code) reasons.add(`${row.state}:${row.reason_code}` as SnapshotCoverageReason);
+    if (row.freshness !== "current")
+      reasons.add(`freshness:${row.freshness}` as SnapshotCoverageReason);
   }
   return {
     completeness: unresolved || stale ? "partial" : "complete",

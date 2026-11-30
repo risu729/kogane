@@ -1273,7 +1273,9 @@ every value that is not exact as its status (`missing`, `unparsed`,
 dataCoverage, subtotals }`: each item is `{ observationId, account, metric,
 amount: { value, unit, status, scale }, asOf, reasons }`, with `freshness`
 and `adoption` on `latest` and its reasons `adoption:<code>` and
-`freshness:<code>`; a `history` line's reasons say when its row is not a
+`freshness:<code>`, from the closed `LATEST_BALANCE_SUMMARY_REASONS`
+([ADR 0123's amendment of 2026-12-01](adr/0123-summary-detail-for-large-reads.md#amendment-the-latest-balance-reasons-and-datacoverage-reasons-are-closed-lists-2026-12-01));
+a `history` line's reasons say when its row is not a
 current successful parse's (`parse:superseded`, `parse:pending`,
 `parse:error`, closed codes), since history carries superseded and failed
 parses' rows beside current ones. `account`

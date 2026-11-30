@@ -314,7 +314,7 @@ describe("lines and subtotals", () => {
       state: "unresolved",
       reason_code: "value_not_exact",
     });
-    const overlap = row({ state: "unresolved", reason_code: "unknown_overlap" });
+    const overlap = row({ state: "unresolved", reason_code: "overlap_unknown" });
     const stale = row({
       state: "stale",
       reason_code: "no_new_observation",
@@ -352,7 +352,7 @@ describe("lines and subtotals", () => {
         status: "partial",
         reasons: [
           "adoption:no_new_observation",
-          "adoption:unknown_overlap",
+          "adoption:overlap_unknown",
           "freshness:no_new_observation",
         ],
       },
@@ -363,7 +363,7 @@ describe("lines and subtotals", () => {
       reasons: [
         "freshness:stale",
         "stale:no_new_observation",
-        "unresolved:unknown_overlap",
+        "unresolved:overlap_unknown",
         "unresolved:value_not_exact",
       ],
     });
@@ -390,7 +390,7 @@ describe("lines and subtotals", () => {
 });
 
 describe("the validator", () => {
-  const valid = () => page([row({}), row({ state: "unresolved", reason_code: "unknown_overlap" })]);
+  const valid = () => page([row({}), row({ state: "unresolved", reason_code: "overlap_unknown" })]);
 
   test("refuses a counted amount that is not adopted, a zero subtotal and a reasonless partial", () => {
     expect(validApiResponse("/api/v2/balances/cash", valid())).toBe(true);

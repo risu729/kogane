@@ -47,6 +47,7 @@ import {
   CASH_REPORTED_TWICE,
   cashAnswerBytes,
   type CashPerAccountPage,
+  type SnapshotCoverageReason,
   type SnapshotDataCoverage,
 } from "../../../observation-shared/src/api-contract.ts";
 import { type ProjectionMeasureRow, subtotalCountKey } from "../../../read-model/src/index";
@@ -257,7 +258,8 @@ export function cashPerAccount(
   }
 
   // The coverage of the cash rows, read as the v2 latest page reads its own.
-  const reasons = new Set<string>();
+  // From the projection's closed lists; the contract refuses any other code.
+  const reasons = new Set<SnapshotCoverageReason>();
   let stale = behind;
   let unresolved = false;
   if (behind) reasons.add("snapshot:behind_published_evidence");
@@ -265,8 +267,10 @@ export function cashPerAccount(
     if (row.state === "stale" || row.freshness === "stale") stale = true;
     if (row.state === "unresolved" || row.state === "conflict" || twice.has(row)) unresolved = true;
     if (!(row.state === "adopted" && row.freshness === "current")) {
-      if (row.reason_code !== null) reasons.add(`${row.state}:${row.reason_code}`);
-      if (row.freshness !== "current") reasons.add(`freshness:${row.freshness}`);
+      if (row.reason_code !== null)
+        reasons.add(`${row.state}:${row.reason_code}` as SnapshotCoverageReason);
+      if (row.freshness !== "current")
+        reasons.add(`freshness:${row.freshness}` as SnapshotCoverageReason);
     }
     if (twice.has(row)) reasons.add(CASH_REPORTED_TWICE);
   }

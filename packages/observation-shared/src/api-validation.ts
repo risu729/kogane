@@ -101,6 +101,9 @@ import type {
   OrganizedInstrument,
 } from "./organization-contract.ts";
 import {
+  BALANCE_ADOPTION_REASONS,
+  BALANCE_FRESHNESS_REASONS,
+  BALANCE_HISTORY_COVERAGE_REASONS,
   BALANCE_HISTORY_REASONS,
   BALANCE_LIST_LATEST_REASONS,
   BALANCE_LIST_SUMMARY_LINES,
@@ -108,7 +111,10 @@ import {
   CASH_LEFT_OUT_REASONS,
   CASH_METRIC_IDS,
   CASH_PAGE_BYTES,
+  CASH_REPORTED_TWICE,
   cashAnswerBytes,
+  LATEST_BALANCE_COVERAGE_REASONS,
+  LATEST_BALANCE_SUMMARY_REASONS,
   OVERVIEW_FETCH_RUN_STATUSES,
   OVERVIEW_LINE_FAILURE_CODES,
   OVERVIEW_PARSE_RUN_STATUSES,
@@ -122,6 +128,7 @@ import type {
   GlobalPassEmptyMonth,
   GlobalPassEmptyMonths,
   BalanceAdoption,
+  BalanceAdoptionState,
   BalanceEvidenceMember,
   BalanceHistoryItem,
   BalanceHistoryPage,
@@ -853,13 +860,32 @@ const evidenceMember = object<BalanceEvidenceMember>({
   metric: text,
 });
 const temporalReference = object<TemporalReferenceWire>({ role: text, time: record });
+/**
+ * An adoption reason fits its state: an adopted row has none, any other state
+ * only a code of its own closed list (ADR 0123, amendment 2026-12-01).
+ */
+function adoptionReasonFits(state: BalanceAdoptionState, code: string | null): boolean {
+  if (code === null) return true;
+  return (
+    state !== "adopted" && (BALANCE_ADOPTION_REASONS[state] as readonly string[]).includes(code)
+  );
+}
+/** A freshness reason only on a stale row, and only from its closed list. */
+function freshnessReasonFits(state: string, code: string | null): boolean {
+  return (
+    code === null ||
+    (state === "stale" && (BALANCE_FRESHNESS_REASONS as readonly string[]).includes(code))
+  );
+}
 const adoption: Check<BalanceAdoption> = (value): value is BalanceAdoption =>
   object<BalanceAdoption>({
     state: literal("adopted", "excluded", "unresolved", "conflict", "stale"),
     reasonCode: nullableText,
     memberEvidence: array(evidenceMember),
     evidenceCount: identifier,
-  })(value) && value.evidenceCount === value.memberEvidence.length;
+  })(value) &&
+  value.evidenceCount === value.memberEvidence.length &&
+  adoptionReasonFits(value.state, value.reasonCode);
 const pageInfo = object<SnapshotPageInfo>({
   limit: identifier,
   hasMore: boolean,
@@ -867,11 +893,16 @@ const pageInfo = object<SnapshotPageInfo>({
   snapshotId: text,
   paginationVersion: literal("keyset-v2"),
 });
-const snapshotCoverage = object<SnapshotDataCoverage>({
-  completeness: literal("complete", "partial", "unknown"),
-  stale: boolean,
-  reasons: array(text),
-});
+/** A page's coverage, its reasons each once and from the page's closed list. */
+const coverageOf = (reasons: readonly string[]): Check<SnapshotDataCoverage> =>
+  object<SnapshotDataCoverage>({
+    completeness: literal("complete", "partial", "unknown"),
+    stale: boolean,
+    reasons: (value): value is SnapshotDataCoverage["reasons"] => subset(reasons)(value),
+  });
+const snapshotCoverage = coverageOf(LATEST_BALANCE_COVERAGE_REASONS);
+const historyCoverage = coverageOf(BALANCE_HISTORY_COVERAGE_REASONS);
+const cashCoverage = coverageOf([...LATEST_BALANCE_COVERAGE_REASONS, CASH_REPORTED_TWICE]);
 const subtotalsShape = object<KnownAssetsSubtotals>({
   policyRelease: text,
   knownAssetsSubtotal: nullable(
@@ -909,7 +940,9 @@ const latestItem: Check<LatestBalanceItem> = (value): value is LatestBalanceItem
       state: literal("current", "stale", "unknown"),
       reasonCode: nullableText,
     }),
-  })(value) && value.row.id === value.observationId;
+  })(value) &&
+  value.row.id === value.observationId &&
+  freshnessReasonFits(value.freshness.state, value.freshness.reasonCode);
 const historyItem: Check<BalanceHistoryItem> = (value): value is BalanceHistoryItem =>
   object<BalanceHistoryItem>({
     observationId: identifier,
@@ -939,7 +972,7 @@ const balanceHistoryPage: Check<BalanceHistoryPage> = (value): value is BalanceH
     schemaVersion: literal("snapshot-page-v1"),
     items: array(historyItem),
     page: pageInfo,
-    dataCoverage: snapshotCoverage,
+    dataCoverage: historyCoverage,
     interpretationContext: validInterpretationContext,
   })(value) &&
   withoutNetWorth(value) &&
@@ -993,12 +1026,37 @@ const historySummaryItem = object<BalanceHistorySummaryItem>({
   reasons: (value): value is BalanceHistorySummaryItem["reasons"] =>
     subset(BALANCE_HISTORY_REASONS)(value),
 });
-const latestSummaryItem = object<LatestBalanceSummaryItem>({
-  ...historySummaryFields,
-  freshness: literal("current", "stale", "unknown"),
-  adoption: literal("adopted", "excluded", "unresolved", "conflict", "stale"),
-  reasons: array(text),
-});
+/**
+ * Closed codes, each at most once: at most one adoption reason, which fits
+ * the line's adoption state, and at most one freshness reason, only on a
+ * stale line (ADR 0123, amendment 2026-12-01).
+ */
+const latestSummaryItem: Check<LatestBalanceSummaryItem> = (
+  value,
+): value is LatestBalanceSummaryItem => {
+  if (
+    !object<LatestBalanceSummaryItem>({
+      ...historySummaryFields,
+      freshness: literal("current", "stale", "unknown"),
+      adoption: literal("adopted", "excluded", "unresolved", "conflict", "stale"),
+      reasons: (reasons): reasons is LatestBalanceSummaryItem["reasons"] =>
+        subset(LATEST_BALANCE_SUMMARY_REASONS)(reasons),
+    })(value)
+  )
+    return false;
+  const codes = (prefix: string) =>
+    value.reasons.flatMap((reason) =>
+      reason.startsWith(prefix) ? [reason.slice(prefix.length)] : [],
+    );
+  const adoptionCodes = codes("adoption:");
+  const freshnessCodes = codes("freshness:");
+  return (
+    adoptionCodes.length <= 1 &&
+    adoptionReasonFits(value.adoption, adoptionCodes[0] ?? null) &&
+    freshnessCodes.length <= 1 &&
+    freshnessReasonFits(value.freshness, freshnessCodes[0] ?? null)
+  );
+};
 /**
  * Every line names an account and a metric of its page, every one is named,
  * and each entry is listed once: no two refs name the same entry.
@@ -1056,7 +1114,7 @@ const balanceHistorySummaryPage: Check<BalanceHistorySummaryPage> = (
     metrics: array(summaryMetric),
     items: array(historySummaryItem),
     page: pageInfo,
-    dataCoverage: snapshotCoverage,
+    dataCoverage: historyCoverage,
   })(value) &&
   withoutNetWorth(value) &&
   accountsNamed(value) &&
@@ -1156,7 +1214,7 @@ const cashPerAccountPage: Check<CashPerAccountPage> = (value): value is CashPerA
     }),
     leftOut: array(cashLeftOut),
     liabilitiesCoverage: literal("unknown"),
-    dataCoverage: snapshotCoverage,
+    dataCoverage: cashCoverage,
     page: cashPageInfo,
   })(value) &&
   withoutNetWorth(value) &&
@@ -1277,15 +1335,17 @@ const rewardBucket = object<RewardBucketRow>({
   observedAt: validTemporalValue,
   sourceFactRefs: array(text),
 });
+type PointHistoryCoverage = NonNullable<RewardHoldingRow["pointHistoryCoverage"]>;
+/** The breakdown is `current` exactly when it names no reason (INV05). */
+const pointHistoryCoverage: Check<PointHistoryCoverage> = (value): value is PointHistoryCoverage =>
+  object<PointHistoryCoverage>({
+    state: literal("current", "stale", "unavailable"),
+    reasonCode: nullable(literal("history_not_current")),
+    observedAt: nullable(text),
+    sourceFactRefs: array(text),
+  })(value) && (value.state === "current") === (value.reasonCode === null);
 const rewardHolding = object<RewardHoldingRow>({
-  pointHistoryCoverage: optional(
-    object<NonNullable<RewardHoldingRow["pointHistoryCoverage"]>>({
-      state: literal("current", "stale", "unavailable"),
-      reasonCode: nullable(literal("history_not_current")),
-      observedAt: nullable(text),
-      sourceFactRefs: array(text),
-    }),
-  ),
+  pointHistoryCoverage: optional(pointHistoryCoverage),
   programId: text,
   programRef: text,
   institutionRef: text,

@@ -134,7 +134,6 @@ const EVENT_LABELS: Record<(typeof ECONOMIC_EVENT_KINDS)[number], string> = {
   unknown: "種類不明",
 };
 const UNAVAILABLE_LABELS: Record<(typeof CHANGES_SINCE_UNAVAILABLE)[number], string> = {
-  unauthorized: "この権限では数えられません",
   not_served: "この環境では提供されていません",
 };
 type NotCovered = (typeof CHANGES_SINCE_NOT_COVERED)[number];
