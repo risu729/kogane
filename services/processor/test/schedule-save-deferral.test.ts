@@ -81,9 +81,11 @@ test("saving the same pattern at 07:30 on Monday inside a 00:00–08:00 window k
   const sqlite = deferred();
   try {
     setSystemTime(new Date(SAVED_AT));
-    expect(
-      await save(sqlite, { enabled: true, timezone: "Asia/Tokyo", pattern: MONDAY }),
-    ).toEqual({ enabled: 1, next_nominal_at: NOMINAL, next_run_at: WINDOW_END });
+    expect(await save(sqlite, { enabled: true, timezone: "Asia/Tokyo", pattern: MONDAY })).toEqual({
+      enabled: 1,
+      next_nominal_at: NOMINAL,
+      next_run_at: WINDOW_END,
+    });
     // The same pattern in another key order is the same pattern.
     expect(
       await save(sqlite, {
@@ -94,9 +96,7 @@ test("saving the same pattern at 07:30 on Monday inside a 00:00–08:00 window k
     ).toEqual({ enabled: 1, next_nominal_at: NOMINAL, next_run_at: WINDOW_END });
     // Once the window has ended, the kept occurrence is due now.
     setSystemTime(new Date("2026-12-06T23:10:00.000Z"));
-    expect(
-      await save(sqlite, { enabled: true, timezone: "Asia/Tokyo", pattern: MONDAY }),
-    ).toEqual({
+    expect(await save(sqlite, { enabled: true, timezone: "Asia/Tokyo", pattern: MONDAY })).toEqual({
       enabled: 1,
       next_nominal_at: NOMINAL,
       next_run_at: "2026-12-06T23:10:00.000Z",
@@ -161,9 +161,11 @@ test("a save before the occurrence is due computes it from the pattern, as befor
   try {
     // 06:00 Japan time Monday, inside the window but before 07:00.
     setSystemTime(new Date("2026-12-06T21:00:00.000Z"));
-    expect(
-      await save(sqlite, { enabled: true, timezone: "Asia/Tokyo", pattern: MONDAY }),
-    ).toEqual({ enabled: 1, next_nominal_at: NOMINAL, next_run_at: WINDOW_END });
+    expect(await save(sqlite, { enabled: true, timezone: "Asia/Tokyo", pattern: MONDAY })).toEqual({
+      enabled: 1,
+      next_nominal_at: NOMINAL,
+      next_run_at: WINDOW_END,
+    });
   } finally {
     sqlite.close();
   }
