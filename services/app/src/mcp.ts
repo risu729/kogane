@@ -413,8 +413,9 @@ type RequestHandler = (request: JSONRPCRequest, ctx: ServerContext) => Promise<R
  * issue list; it answers that `-32603` with the list as the message. Neither
  * handler these methods run throws a plain `Error`: `tools/list` here clones a
  * fixed list or asks a function whose failure is a `ProtocolError`
- * (`contained`), and the SDK's `initialize` reads the checked params. An invalid-params `ProtocolError` is taken as such a check
- * too, should a later SDK throw that instead.
+ * (`contained`), and the SDK's `initialize` reads the checked params. An
+ * invalid-params `ProtocolError` is taken as such a check too, should a later
+ * SDK throw that instead.
  */
 function isParamsCheck(error: unknown): boolean {
   if (error instanceof ProtocolError) return error.code === ProtocolErrorCode.InvalidParams;

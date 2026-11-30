@@ -2495,8 +2495,8 @@ are unchanged.
 - Params of `initialize` or `tools/list` that the method's schema refuses (an
   `initialize` without `clientInfo`, a `cursor` that is not a string) are
   JSON-RPC `-32602` with the closed message `invalid_params` inside an HTTP
-  200, never the validator's text: the server wraps the SDK's handlers for those two methods
-  through the SDK's `_wrapHandler` hook (`KoganeServer` in
+  200, never the validator's text: the server wraps the SDK's handlers for
+  those two methods through the SDK's `_wrapHandler` hook (`KoganeServer` in
   `services/app/src/mcp.ts`), because the SDK answers its own params check
   `-32603` with the validator's issue list
   ([#1628](https://github.com/risu729/kogane/issues/1628)). Malformed
