@@ -114,7 +114,7 @@ export const MCP_TOOLS = [
     name: "kogane.financial.query",
     title: "Run one typed question inside the granted scope",
     description:
-      "Server-side aggregation and paging. Returns a financial-result-v1 object: data, coverage inside the granted scope, five quality dimensions, warnings and a cursor bound to this context. Paging (ADR 0128): an activity or reported-state answer carries `next` and `paging` beside `result`; merge `next.arguments` into the same call until `next` is null; `result.nextCursor` names the same cursor.",
+      "Server-side aggregation and paging. Returns a financial-result-v1 object: data, coverage inside the granted scope, five quality dimensions, warnings and a cursor bound to this context. Paging (ADR 0128): an activity or reported-state answer carries `next` and `paging` beside `result`; merge `next.arguments` into the same call until `next` is null; `result.nextCursor` names the same cursor. A page whose next page the grant's maxRows refuses offers none (`stoppedBy: \"budget\"`). A refused cursor is 400 invalid_cursor, 400 cursor_mismatch (refs name the arguments to repeat) or 410 context_expired (read again without it).",
     inputSchema: querySpecSchema(),
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },

@@ -10,7 +10,9 @@
 // tells the caller that a hidden account exists (SC18). And a result is never
 // silently cut: a page that would exceed the grant's budget is refused with
 // `budget_exceeded`, and a page that has more rows behind it carries a
-// cursor bound to this context and this query.
+// cursor bound to this context and this query, unless the next page at the
+// same `limit` would pass the budget: then the cursor is withheld and the
+// page says rows follow (ADR 0128, amendment of 2026-11-22).
 import type {
   CompletenessState,
   DataCoverage,
@@ -42,7 +44,7 @@ import {
   grantedSources,
 } from "../grants.ts";
 import type { OpenedContext } from "../context/open.ts";
-import { encodeCursor, resumeOffset } from "./cursor.ts";
+import { encodeCursor, QUERY_CURSOR_ARGUMENTS, resumeOffset } from "./cursor.ts";
 import { INTENT_CAPABILITY, type QueryRequest, querySpecDigest, requestedLimit } from "./spec.ts";
 
 /** The reader methods a query may use. Listing them keeps the surface auditable. */
@@ -340,7 +342,13 @@ export async function executeQuery(input: QueryExecution): Promise<QueryOutcome>
   const limit = requestedLimit(request);
   const digest = await querySpecDigest(opened.resolvedQuery);
   const resume = resumeOffset(request.cursor, opened.pagingBasisRef, digest);
-  if (!resume.ok) return fail("stale_context", [opened.context.contextId]);
+  if (!resume.ok)
+    return resume.reason === "cursor_mismatch"
+      ? fail(
+          "cursor_mismatch",
+          QUERY_CURSOR_ARGUMENTS.map((name) => `argument:${name}`),
+        )
+      : fail(resume.reason, resume.reason === "context_expired" ? [opened.context.contextId] : []);
   const offset = resume.offset;
   const need = offset + limit + 1;
   if (need > grant.budget.maxRows)
@@ -649,6 +657,7 @@ export async function executeQuery(input: QueryExecution): Promise<QueryOutcome>
       digest,
       offset,
       limit,
+      maxRows: grant.budget.maxRows,
       refs: rows.map((row) => row.observationRef),
     });
   }
@@ -722,6 +731,7 @@ export async function executeQuery(input: QueryExecution): Promise<QueryOutcome>
     digest,
     offset,
     limit,
+    maxRows: grant.budget.maxRows,
     refs: rows.map((row) => row.observationRef),
   });
 }
@@ -745,6 +755,8 @@ function rowResult(input: {
   digest: string;
   offset: number;
   limit: number;
+  /** The grant's row budget, which a continued call at the same `limit` must stay within. */
+  maxRows: number;
   refs: string[];
 }): QueryOutcome {
   // A source is named as having no rows only when the read reached the end of
@@ -766,15 +778,23 @@ function rowResult(input: {
     ...(input.dated ? [] : ["as_of_missing"]),
     ...(input.undated.size === 0 ? [] : ["undated_rows_excluded"]),
   ];
-  const nextCursor = input.more
-    ? encodeCursor({
-        basisRef: input.opened.pagingBasisRef,
-        queryDigest: input.digest,
-        offset: input.offset + input.limit,
-      })
-    : null;
+  // The continued call merges only the cursor, so it reads `limit` rows from
+  // the next offset and is checked as this call was (`offset + limit + 1`).
+  // When that would pass `maxRows`, the cursor is withheld: offering it would
+  // only earn `budget_exceeded`. Rows still follow, so the page stays
+  // `partial` and keeps `more_rows_available`; `paging` says `budget`.
+  const following = input.offset + input.limit;
+  const withheld = input.more && following + input.limit + 1 > input.maxRows;
+  const nextCursor =
+    input.more && !withheld
+      ? encodeCursor({
+          basisRef: input.opened.pagingBasisRef,
+          queryDigest: input.digest,
+          offset: following,
+        })
+      : null;
   const completeness: CompletenessState =
-    gaps.length === 0 && nextCursor === null ? "complete" : "partial";
+    gaps.length === 0 && !input.more ? "complete" : "partial";
   return {
     ok: true,
     result: {
@@ -801,7 +821,7 @@ function rowResult(input: {
       },
       nextCursor,
       explanationRefs: input.refs,
-      warnings: nextCursor === null ? [] : [{ code: "more_rows_available", severity: "info" }],
+      warnings: input.more ? [{ code: "more_rows_available", severity: "info" }] : [],
     },
   };
 }

@@ -1577,15 +1577,18 @@ function validSharedQueryResponse(value: unknown): boolean {
 /**
  * `next` and `paging` (ADR 0128) of a query answer: only a row intent's
  * answer carries them, beside `result`, and they say what `result.nextCursor`
- * says: the same cursor, the resolved `limit`, and the rows listed. An answer
- * without them passes until slice S9; one of an intent that answers whole
- * must not carry them.
+ * says: the same cursor, the resolved `limit`, and the rows listed. A page
+ * that offers no cursor while `more_rows_available` says rows follow is one
+ * the grant's budget withheld (`stoppedBy: "budget"`). An answer without them
+ * passes until slice S9; one of an intent that answers whole must not carry
+ * them.
  */
 function queryPagedFieldsAgree(value: Record<string, unknown>): boolean {
   const result = value["result"] as {
     resolvedQuery: { intent: string; limit: number | null };
     data: unknown;
     nextCursor: string | null;
+    warnings: { code: string }[];
   };
   if (!(PAGED_QUERY_INTENTS as readonly string[]).includes(result.resolvedQuery.intent))
     return !Object.hasOwn(value, "next") && !Object.hasOwn(value, "paging");
@@ -1596,6 +1599,9 @@ function queryPagedFieldsAgree(value: Record<string, unknown>): boolean {
       next: result.nextCursor === null ? null : { cursor: result.nextCursor },
       limit: result.resolvedQuery.limit,
       returned: rows.length,
+      withheld:
+        result.nextCursor === null &&
+        result.warnings.some((warning) => warning.code === "more_rows_available"),
     })
   );
 }

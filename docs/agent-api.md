@@ -2071,9 +2071,16 @@ pinned input holds, although each request's `contextId` includes its own
 clock ([ADR 0091](adr/0091-query-cursor-paging-basis.md)). The digest covers
 the intent, perimeter, bases and filters but not the page size or the
 effective time, so a client cannot change the answer by resizing a page. A
-cursor from a context with other pinned inputs (a later publication, another
-perimeter) or another query is `stale_context`; it is never quietly restarted
-from the newest rows. The publication marker (`publicationRef`,
+cursor is never quietly restarted from the newest rows
+([ADR 0128, amendment of 2026-11-22](adr/0128-one-paging-contract.md#amendment-owner-decisions-2026-11-22);
+`packages/application/src/query/cursor.ts`): one that does not decode as a
+cursor this service issued is `400 invalid_cursor`; one from a context with
+other pinned inputs (a later publication, another perimeter) is
+`410 context_expired`, with this request's `contextId` as its ref; and one
+issued on the same pinned inputs for another query is `400 cursor_mismatch`,
+whose refs name the arguments to repeat beside it, `argument:intent` and
+`argument:filters`. The basis is checked before the query digest, so a cursor
+whose basis and query both differ is `context_expired`. The publication marker (`publicationRef`,
 `financial-context-v2`) is
 `published-parse-runs@<id>+publication-events@<id>+exclusions@<n>+snapshot-policies@<digest>`
 over the grant's sources: the highest visible parse run, the newest
@@ -2082,7 +2089,7 @@ a digest of the `dataset_snapshot_policies` columns the lists read. A release
 activation onto older candidate runs, a rollback, an exclusion and an
 operator's policy update (a dataset named for the `unit` eligibility scope)
 change the rows a page reads without a newer parse run, and each moves the
-marker, so a cursor across one is `stale_context` and, at one clock, the
+marker, so a cursor across one is `context_expired` and, at one clock, the
 `contextId` differs
 ([ADR 0091 amendment](adr/0091-query-cursor-paging-basis.md#amendment-2026-11-21-a-publication-marker-that-moves-with-every-publication-change);
 `services/app/test/query-paging-basis.test.ts`). Limits: the marker is read
@@ -2154,13 +2161,21 @@ Converted in slice S7, the part that waits for no decision:
 `result` ([result contract](#result-contract)); `next.arguments` is
 `{cursor}`, the same token as `result.nextCursor`, and `paging.limit` is the
 resolved page size. `coverage` and `holdings` answer whole and carry neither.
-Two limits stay until the owner decides
-([ADR 0128, S7: open decision](adr/0128-one-paging-contract.md#s7-open-decision)):
-a refused cursor is still `financial-error-v1` (`409 stale_context` for a
-cursor this context or query did not issue, never `invalid_cursor` or
-`cursor_mismatch`), and the query does not withhold by budget, so a page can
-offer a cursor whose continued call, at the same `limit`, is
-`413 budget_exceeded` (when `offset + 2 × limit + 1` passes `maxRows`).
+The owner's decision of 2026-11-22
+([ADR 0128 amendment](adr/0128-one-paging-contract.md#amendment-owner-decisions-2026-11-22))
+keeps the refusals in `financial-error-v1`, grown in place: a refused cursor
+is `400 invalid_cursor`, `400 cursor_mismatch` (refs `argument:intent` and
+`argument:filters`, the arguments to repeat; `financial-error-v1` has no
+`mustMatch` field) or `410 context_expired`
+([contexts and cursors](#contexts-cursors-and-hand-off)), and
+`kogane.capabilities` publishes each code's remedy. The query withholds a page
+the grant's `maxRows` would refuse, as the other reads do: when the continued
+call at the same `limit` would pass it (`offset + 2 × limit + 1 > maxRows`),
+the page offers no cursor (`result.nextCursor` and `next` are null) and says
+`paging.stoppedBy: "budget"` with `hasMore: true`, while `result` stays
+`partial` with its `more_rows_available` warning. A call whose own
+`offset + limit + 1` passes `maxRows` (a larger `limit` than the page that
+offered the cursor) is still `413 budget_exceeded`.
 
 The other paged reads (`observations.list`, `balances.read`, `rewards.read`,
 `collection-quality.read`, `changes.since`) still page as their sections say,
@@ -2232,18 +2247,22 @@ Every successful query returns
 ```
 
 `next` and `paging` sit beside `result`, not inside it: `financial-result-v1`
-is a versioned shape with exact keys, and whether it changes in place is part
-of the owner's open S7 decision. They say exactly what `result.nextCursor`
-says (`packages/application/src/query/query-paging.ts`), and the browser's
-validator refuses an answer whose two fields disagree with it.
+is a versioned shape with exact keys, which the owner kept in place
+([ADR 0128 amendment](adr/0128-one-paging-contract.md#amendment-owner-decisions-2026-11-22)).
+They say what `result` says (`packages/application/src/query/query-paging.ts`):
+`next` is `result.nextCursor`, and a page without one whose
+`more_rows_available` warning says rows follow is one the budget withheld
+(`stoppedBy: "budget"`). The browser's validator refuses an answer whose two
+fields disagree with it.
 
 `result` is the `FinancialResult<T>` of addendum 10 §4: `completeness`
 (`complete` / `partial` / `unavailable`), `data`, `coverage` (scope, covered
 scope, gaps, truncated), five `QualityDimension`s, `nextCursor`,
-`explanationRefs` and typed `warnings`. A business state — an unknown account,
-a missing price, an uncollected source — is `partial` with a reason, never an
-empty array with HTTP 200; a transport, authorization or budget failure is a
-typed error.
+`explanationRefs` and typed `warnings` (`more_rows_available` exactly when
+rows follow the page, whether or not it offers a cursor). A business state —
+an unknown account, a missing price, an uncollected source — is `partial` with
+a reason, never an empty array with HTTP 200; a transport, authorization or
+budget failure is a typed error.
 
 How the quality dimensions are filled today, from what the shared read model
 actually knows:
@@ -2355,20 +2374,22 @@ Converting them to JSON does not make them instructions.
 
 ## Errors
 
-| Code                      | HTTP | What the caller may do                                            |
-| ------------------------- | ---- | ----------------------------------------------------------------- |
-| `unsupported_semantics`   | 400  | Return to the provider record; do not invent a computed answer    |
-| `invalid_query`           | 400  | Correct the request against the published schema                  |
-| `unauthorized`            | 403  | Stop; the principal has no grant for this capability              |
-| `evidence_restricted`     | 403  | Stay inside the current grant; do not look for another route      |
-| `approval_required`       | 403  | Hand the plan to an authenticated human approval path             |
-| `stale_context`           | 409  | Open a new context and re-run; do not reuse the old approval      |
-| `context_expired`         | 409  | Open a new context and read from the beginning                    |
-| `idempotency_conflict`    | 409  | Do not resend a different payload under the same key              |
-| `budget_exceeded`         | 413  | Narrow the scope or the page, or switch to a bounded job          |
-| `needs_scope_resolution`  | 422  | Choose a target from the granted candidates                       |
-| `incomplete_evidence`     | 422  | Explain the gap; request the missing scope under a separate grant |
-| `needs_rule_verification` | 422  | Ask for the rule to be verified; an estimate is not a fact        |
+| Code                      | HTTP | What the caller may do                                                       |
+| ------------------------- | ---- | ---------------------------------------------------------------------------- |
+| `unsupported_semantics`   | 400  | Return to the provider record; do not invent a computed answer               |
+| `invalid_query`           | 400  | Correct the request against the published schema                             |
+| `invalid_cursor`          | 400  | Read again without a cursor; send only a cursor this read issued             |
+| `cursor_mismatch`         | 400  | Repeat the arguments the refs name with the cursor, or read again without it |
+| `unauthorized`            | 403  | Stop; the principal has no grant for this capability                         |
+| `evidence_restricted`     | 403  | Stay inside the current grant; do not look for another route                 |
+| `approval_required`       | 403  | Hand the plan to an authenticated human approval path                        |
+| `stale_context`           | 409  | Open a new context and re-run; do not reuse the old approval                 |
+| `idempotency_conflict`    | 409  | Do not resend a different payload under the same key                         |
+| `context_expired`         | 410  | Open a new context and read from the beginning                               |
+| `budget_exceeded`         | 413  | Narrow the scope or the page, or switch to a bounded job                     |
+| `needs_scope_resolution`  | 422  | Choose a target from the granted candidates                                  |
+| `incomplete_evidence`     | 422  | Explain the gap; request the missing scope under a separate grant            |
+| `needs_rule_verification` | 422  | Ask for the rule to be verified; an estimate is not a fact                   |
 
 `kogane.reconstructed-state.read` keeps its route's status (`unknown_account`
 is 404); the category is advisory. `kogane.reported-state.read` answers its

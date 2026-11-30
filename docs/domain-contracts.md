@@ -452,8 +452,9 @@ admitted by CORE 0071, refused by the change lifecycle until a planner exists
   reconciliation, valuation), cursor, explanation references and typed
   warnings; `Page<T>` with `dataCoverage`.
 - `FinancialErrorCode`: the codes of addendum 10 §9 plus `context_expired`,
-  `unauthorized` and `invalid_query`. Messages carry no provider content,
-  tokens or raw exceptions.
+  `unauthorized`, `invalid_query` and the paging refusals `invalid_cursor` and
+  `cursor_mismatch` ([ADR 0128 amendment](adr/0128-one-paging-contract.md#amendment-owner-decisions-2026-11-22)).
+  Messages carry no provider content, tokens or raw exceptions.
 
 ## `reconstruction.ts` — reconstructed state from adopted events
 
