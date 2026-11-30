@@ -1039,7 +1039,7 @@ fail on the slicing reader.
 
 ## Amendment: the READ projection evaluates on the rule's calendar day
 
-- Status: proposed
+- Status: proposed (in [#1763](https://github.com/risu729/kogane/pull/1763))
 - Date: 2026-12-01
 - Issue: [#1676](https://github.com/risu729/kogane/issues/1676) (owner decision of 2026-11-24 on [#1649](https://github.com/risu729/kogane/pull/1649), item 1)
 
