@@ -126,11 +126,20 @@ const RELEASE_DELTAS: Record<string, (frozen: Observation[]) => Observation[]> =
  * - `sbi-vc-position-summary` 0.3.0 (issue 1601, 2026-12-01): a non-empty
  *   summary is unobserved, so every case with a position is refused.
  */
-const RELEASE_REFUSALS: Record<string, readonly string[]> = {
-  "sbi-vc-position-summary@0.3.0": ["complete-rows", "unknown-fields", "non-string-field"],
+const RELEASE_REFUSALS: Record<string, { cases: readonly string[]; error: string }> = {
+  "sbi-vc-position-summary@0.3.0": {
+    cases: ["complete-rows", "unknown-fields", "non-string-field"],
+    error: "a non-empty position summary is unobserved",
+  },
 };
-const refusedByRelease = (parser: { name: string; version: string }, name: string): boolean =>
-  RELEASE_REFUSALS[`${parser.name}@${parser.version}`]?.includes(name) ?? false;
+/** The refusal a release declares for this case, if it declares one. */
+const releaseRefusal = (
+  parser: { name: string; version: string },
+  name: string,
+): string | undefined => {
+  const refusal = RELEASE_REFUSALS[`${parser.name}@${parser.version}`];
+  return refusal?.cases.includes(name) ? refusal.error : undefined;
+};
 
 interface Expectation {
   completeness: Completeness;
@@ -270,7 +279,7 @@ describe("coverage contract registry", () => {
 
   test("every release refusal names a case frozen as a successful parse", () => {
     for (const { parser, cases } of CONTRACT_PARSERS) {
-      const refused = RELEASE_REFUSALS[`${parser.name}@${parser.version}`] ?? [];
+      const refused = RELEASE_REFUSALS[`${parser.name}@${parser.version}`]?.cases ?? [];
       for (const name of refused) {
         expect(
           cases.some((entry) => entry.name === name),
@@ -287,7 +296,7 @@ describe("coverage contract registry", () => {
       for (const entry of cases) {
         const frozen = FROZEN[parser.name]?.[entry.name];
         expect(frozen, `${parser.name}/${entry.name}`).toBeDefined();
-        const throws = "error" in frozen! || refusedByRelease(parser, entry.name);
+        const throws = "error" in frozen! || releaseRefusal(parser, entry.name) !== undefined;
         expect(throws ? "throws" : "claims", `${parser.name}/${entry.name}`).toBe(
           CLAIMS[parser.name]?.[entry.name] ? "claims" : "throws",
         );
@@ -301,7 +310,13 @@ for (const { parser, cases } of CONTRACT_PARSERS) {
       const frozen = FROZEN[parser.name]![entry.name]!;
       const claim = CLAIMS[parser.name]?.[entry.name];
       test(entry.name, () => {
-        if ("error" in frozen || refusedByRelease(parser, entry.name)) {
+        const refusal = releaseRefusal(parser, entry.name);
+        if (refusal !== undefined) {
+          // The release's own refusal, not some other failure of the case.
+          expect(() => parser.parse(entry.bytes, entry.artifact)).toThrow(refusal);
+          return;
+        }
+        if ("error" in frozen) {
           expect(() => parser.parse(entry.bytes, entry.artifact)).toThrow();
           return;
         }

@@ -21,8 +21,10 @@ fact.
 
 2026-12-01. Owner decisions of 2026-11-22 in
 [issue 1601](https://github.com/risu729/kogane/issues/1601): each parser below
-published a value whose meaning nobody had observed, and INV05 says an unknown
-is a reason, not a zero ([ADR 0004](adr/0004-payment-type-shapes-from-evidence.md)).
+published a value whose meaning nobody had observed. INV05 says an unknown is
+a reason, not a zero ([ADR 0001](adr/0001-domain-axes.md)), and unobserved
+provider semantics stay unsupported
+([ADR 0004](adr/0004-payment-type-shapes-from-evidence.md)).
 
 - **Sony Bank gross balance 1.1.0.** An asset row whose `assetAcqRsltFlg` is
   `"0"` was published with its `assetBalance` (`"0"` in the observed shape) as
@@ -50,8 +52,9 @@ is a reason, not a zero ([ADR 0004](adr/0004-payment-type-shapes-from-evidence.m
   transaction nor its `cash_balance_after_cashflow` balance; it is warned
   (`processStatusType: not the observed PROCESSED status; row not published`,
   without the status text) and still counts for the page's identity check.
-  Its amounts are not read, so a row that is not yet settled cannot refuse
-  the page.
+  Its amounts and `eventDatetime` are not read, so they cannot refuse the
+  page; its identity, currency, type and a non-empty status are still
+  checked as before.
 - **SBI VC executions 0.2.3.** Direction came from `buySellType.value` alone
   (`"3"` buy, `"1"` sell). A row whose `attribute` label is the other
   direction's label (`売` with `"3"`, `買` with `"1"`) is now refused
@@ -87,7 +90,9 @@ non-empty position summary, a status other than `PROCESSED` or a
 `packages/parsers/test/sbi-vc-refusals.test.ts`,
 `packages/parsers/test/sbi-vc-parsers.test.ts`,
 `packages/parsers/test/coverage-contract.test.ts`,
-`packages/parsers/test/event-families.test.ts`.
+`packages/parsers/test/event-families.test.ts`,
+`packages/read-model/test/dated-state.test.ts` (the position summary stays a
+position container: a refused capture is holdings a date cannot include).
 
 ## MoneyForward: the accounts index's link status is read (link-status parser 1.0.0)
 
