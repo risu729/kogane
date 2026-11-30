@@ -92,10 +92,10 @@ every other observation field are unchanged; the descriptive fields stay in
 
 Existing ids are not mapped by a crosswalk or rewritten: observations are
 append-only, and [ADR 0030](0030-identity-crosswalk.md) allows no further
-rewrite of evidence without a new ADR; none is needed here. Each stored trade's id changes once, when its capture's
-1.1.0 re-parse supersedes the 1.0.x run; the `v2` segment keeps the two forms
-disjoint, and the same raw locator in the same artifact pairs the old and new
-observation of one row.
+rewrite of evidence without a new ADR; none is needed here. Each stored
+trade's id changes once, when its capture's 1.1.0 re-parse supersedes the
+1.0.x run; the `v2` segment keeps the two forms disjoint, and the same raw
+locator in the same artifact pairs the old and new observation of one row.
 
 ### Consequences
 
