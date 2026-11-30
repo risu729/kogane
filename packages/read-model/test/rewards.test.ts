@@ -436,6 +436,12 @@ describe("reward mappers", () => {
       { maximum_per_request_coefficient: "abc", maximum_per_request_scale: 0 },
       { maximum_per_request_coefficient: "5000", maximum_per_request_scale: null },
       { maximum_per_request_coefficient: null, maximum_per_request_scale: 0 },
+      // A rounding scale whose power of ten BigInt cannot hold, an unknown
+      // rounding mode, and a processing delay past the domain's bound.
+      { rounding_scale: 2_000_000_000 },
+      { rounding_scale: 4097 },
+      { rounding_mode: "nearest" },
+      { processing_days: 3651 },
     ] satisfies Partial<ConversionOfferSqlRow>[])
       expect(conversionOffer({ ...offerRow, ...damaged })).toEqual(withheld);
     // A fee list that is not JSON, not a list, or holds anything but quantities.
@@ -450,7 +456,8 @@ describe("reward mappers", () => {
       null as never,
     ])
       expect(conversionOffer({ ...offerRow, fixed_fees_json })).toEqual(withheld);
-    // Readable values still read: a maximum, a fee list and a decimal step.
+    // Readable values still read: a maximum, a fee list, a decimal step and the
+    // domain's largest rounding scale and processing delay.
     const offer = readable({
       ...offerRow,
       increment_coefficient: "5",
@@ -458,10 +465,14 @@ describe("reward mappers", () => {
       maximum_per_request_coefficient: "5000",
       maximum_per_request_scale: 0,
       fixed_fees_json: JSON.stringify([FEE]),
+      rounding_scale: 4096,
+      processing_days: 3650,
     });
     expect(offer.increment).toEqual({ coefficient: "5", scale: 1 });
     expect(offer.maximumPerRequest).toEqual({ coefficient: "5000", scale: 0 });
     expect(offer.fixedFees).toEqual([FEE]);
+    expect(offer.rounding).toEqual({ scale: 4096, mode: "down" });
+    expect(offer.processingDays).toBe(3650);
   });
 });
 

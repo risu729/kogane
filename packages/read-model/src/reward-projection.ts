@@ -68,6 +68,8 @@ export const REWARD_PROJECTION_RELEASE = "reward-projection-v4";
 
 /** The zone whose day one capture is pinned to; see `REWARD_EVALUATION_CALENDAR`. */
 const EVALUATION_ZONE = "Asia/Tokyo";
+/** `EVALUATION_ZONE`'s only offset: Asia/Tokyo has no daylight saving time. */
+const EVALUATION_ZONE_OFFSET = "+09:00";
 
 /**
  * How a capture pins its evaluation instant: the start of the Asia/Tokyo day
@@ -96,7 +98,7 @@ export const REWARD_EVALUATION_CALENDAR = `${EVALUATION_ZONE}:start-of-day:assum
 export function rewardEvaluationInstant(now: string): string {
   const day = civilDateOfInstant(now, EVALUATION_ZONE);
   if (day === null) throw new RangeError("reward evaluation clock is not an instant");
-  return new Date(Date.parse(`${day}T00:00:00.000+09:00`)).toISOString();
+  return new Date(Date.parse(`${day}T00:00:00.000${EVALUATION_ZONE_OFFSET}`)).toISOString();
 }
 
 /**

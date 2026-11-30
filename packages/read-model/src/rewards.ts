@@ -34,9 +34,9 @@ import { validTemporalValue, type TemporalValue } from "../../domain/src/time";
 import {
   type ExactDecimal,
   type Quantity,
-  type RoundingMode,
   validExactDecimal,
   validQuantity,
+  validRounding,
   type ValueStatus,
 } from "../../domain/src/values";
 import type { SqlExecutor } from "./reader";
@@ -465,12 +465,14 @@ export function membershipState(row: MembershipSqlRow): MembershipState {
 
 /**
  * The closed reason a stored offer is withheld with: a minimum, increment or
- * maximum that is not an exact decimal (`validExactDecimal`), or a
+ * maximum that is not an exact decimal (`validExactDecimal`), a
  * `fixed_fees_json` that is not a JSON array of at most 20 quantities
- * (`validQuantity`). CORE has no CHECK on these columns, and the domain's
- * arithmetic turns such a value into a `BigInt` error, so the offer is not
+ * (`validQuantity`), a rounding scale above 4096 (`validRounding`), or
+ * processing days above 3650. CORE has no CHECK or no upper bound on these
+ * columns, and the domain's arithmetic turns such a value into a `BigInt`
+ * error (or a power of ten no Worker can compute), so the offer is not
  * answered at all rather than answered with terms nobody stated (ADR 0049,
- * amendment of 2026-12-01).
+ * amendment of 2026-12-01). The bounds are `validConversionOffer`'s.
  */
 export const OFFER_TERMS_UNREADABLE = "offer_terms_unreadable";
 
@@ -509,8 +511,9 @@ function fees(json: unknown): Quantity[] | null {
 
 /**
  * Read one stored offer. Its quantities are checked here, not by CORE: an
- * unreadable minimum, increment, maximum or fee list withholds this offer with
- * `offer_terms_unreadable`, and every other offer is still read.
+ * unreadable minimum, increment, maximum, fee list, rounding scale or
+ * processing delay withholds this offer with `offer_terms_unreadable`, and
+ * every other offer is still read.
  */
 export function conversionOffer(row: ConversionOfferSqlRow): StoredConversionOffer {
   const minimum = exactDecimal(row.minimum_coefficient, row.minimum_scale);
@@ -522,11 +525,16 @@ export function conversionOffer(row: ConversionOfferSqlRow): StoredConversionOff
     ? exactDecimal(row.maximum_per_request_coefficient, row.maximum_per_request_scale)
     : null;
   const fixedFees = fees(row.fixed_fees_json);
+  const rounding = { scale: row.rounding_scale, mode: row.rounding_mode };
   if (
     minimum === null ||
     increment === null ||
     (maximumStored && maximumPerRequest === null) ||
-    fixedFees === null
+    fixedFees === null ||
+    !validRounding(rounding) ||
+    !Number.isSafeInteger(row.processing_days) ||
+    row.processing_days < 0 ||
+    row.processing_days > 3650
   )
     return {
       readable: false,
@@ -565,7 +573,7 @@ export function conversionOffer(row: ConversionOfferSqlRow): StoredConversionOff
       processingPolicyRef: row.processing_policy_ref,
       processingDays: row.processing_days,
       roundingPolicyRef: row.rounding_policy_ref,
-      rounding: { scale: row.rounding_scale, mode: row.rounding_mode as RoundingMode },
+      rounding,
       cancellationPolicyRef: row.cancellation_policy_ref,
       evidenceRefs: refs(row.evidence_refs_json),
       verification: (RULE_VERIFICATIONS as readonly string[]).includes(row.verification)

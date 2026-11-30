@@ -1097,13 +1097,19 @@ Option 3.
   a deadline on a Tokyo date is `deadline_passed` from 00:00 JST the next day.
 - A new snapshot is built per Tokyo day instead of per UTC day.
 - A rule in another zone is evaluated on that zone's date at the start of the
-  Tokyo day, which west of Tokyo is the previous date until that zone's
-  midnight passes the Tokyo one (a limit; every stored rule is `Asia/Tokyo`).
+  Tokyo day for the whole Tokyo day: a `UTC` rule's evaluation day moves at
+  00:00 JST, up to 15 hours after UTC midnight, and a zone east of Tokyo
+  (`Pacific/Auckland`) moves a few hours late as well (a limit; every stored
+  rule is `Asia/Tokyo`).
 - Deployment: the first new capture is pinned to the start of the Tokyo day,
   which before 15:00 UTC is earlier than the published pointer's UTC-day
   instant. The pointer is forward-only per source revision, so on a quiet
   CORE it keeps serving the old snapshot until the source revision moves or
-  the next Tokyo day starts (at most 15 hours); no row is lost.
+  the next Tokyo day starts (at most 15 hours); no row is lost. In that
+  window the new snapshot is sealed but not published, so the quiet-day
+  shortcut does not match and every tick captures CORE again and answers
+  `unchanged` with `active: false`. Rolling back between 15:00 and 24:00 UTC
+  stalls the same way, for up to 9 hours.
 - Snapshots built before this amendment keep their `UTC:start-of-day:assumed`
   calendar and `reward-expiry-v3` rows.
 
@@ -1135,9 +1141,11 @@ A fee list that did not parse was read as no fees. No offer is stored today.
 The mapper now validates them, in code and without a CORE CHECK migration (the
 owner's choice): a minimum, increment or maximum that is not an exact decimal
 (`validExactDecimal`, so also a non-canonical one such as `10` at scale 1), a
-maximum with one of its two columns null, or a `fixed_fees_json` that is not a
-JSON list of at most 20 quantities (`validQuantity`) withholds the offer with
-the new closed reason `offer_terms_unreadable`. `conversionOffer` returns
+maximum with one of its two columns null, a `fixed_fees_json` that is not a
+JSON list of at most 20 quantities (`validQuantity`), a rounding outside
+`validRounding` (a scale above 4096 makes `10n ** scale` throw or run away),
+or processing days above 3650 (`validConversionOffer`'s bounds) withholds the
+offer with the new closed reason `offer_terms_unreadable`. `conversionOffer` returns
 `{readable: true, offer}` or `{readable: false, withheld}`, and the reader's
 offer page carries the withheld offers apart from `rows`, with `coverage`
 still counting them. A withheld offer is never computed from, and every other
@@ -1152,7 +1160,8 @@ offer is answered:
   `not_reproducible` with `offer_terms_unreadable`, and builds the rest.
 
 Verified by `packages/read-model/test/rewards.test.ts` (each malformed
-coefficient, scale, maximum pair and fee list is withheld; the reader page
+coefficient, scale, maximum pair, fee list, rounding and processing delay is
+withheld; the reader page
 keeps the readable offers around two withheld ones),
 `packages/read-model/test/reward-projection.test.ts` (a replay of each
 withheld offer beside a reproduced one) and
