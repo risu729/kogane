@@ -213,7 +213,7 @@ Each `outlist` row has these observed fields and types:
   etsuranKigen,sIntFileId,sOriFileId,sCount,sCd,sCdSeq,userTokuteiId,sTypeCd,
   starSts,sDoiyoKbn,rDoiyoKbn`. `sBaseDate` has the `YYYYMMDD` shape.
 - Nulls: `kofuInfoKinfo,kofuDetailList,kakuninFlg`.
-- Since 2026-11-30 every row also carries the string `saveYmd` (see below).
+- By 2026-11-30 every row also carried the string `saveYmd` (see below).
 - `sType` included the literal string `"NULL"`; that is not JSON null.
 
 Expanding one visible `投資信託取引報告書（特定投信等）` item sent
@@ -581,11 +581,12 @@ value or the envelope message.
 
 The 2026-11-30 21:00 UTC run logged `step=inventory`, `contractRule=row-keys`,
 `contractCount=22`: the list rows had one key more than the 21 observed on
-2026-11-19. Reloading the application in the owner's browser on 2026-12-01 JST
-and recording only key names and JSON types showed all 74 list rows with the
+2026-11-09 and 2026-11-10 (above). Reloading the application in the owner's
+browser later on 2026-11-30 UTC and recording only key names and JSON types showed all 74 list rows with the
 same 22-key shape: the 21 keys above plus `saveYmd:string`. The contract now
 requires `saveYmd` as a string, like the other list strings; it is not used
-for identity, detail or PDF requests. No value was copied.
+for identity, detail or PDF requests and is kept in the private inventory
+like the other list strings. No value was copied.
 
 ## Assessment scale
 

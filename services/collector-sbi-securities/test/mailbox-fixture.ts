@@ -20,7 +20,7 @@ export function mailboxRow(sequence = "synthetic-sequence-1"): MailboxRow {
     starSts: "synthetic-star",
     sDoiyoKbn: "synthetic-state",
     rDoiyoKbn: "synthetic-state",
-    saveYmd: "20990101",
+    saveYmd: "synthetic-save",
     kofuInfoKinfo: null,
     kofuDetailList: null,
     kakuninFlg: null,
