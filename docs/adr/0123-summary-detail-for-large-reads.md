@@ -1762,16 +1762,22 @@ page's coverage admits only its own list. The cash amounts' and subtotals'
 
 ### Consequences
 
-- A projection code added without its list member makes the read refused by
-  the web, so the pin test fails first: a new code is added here, in the
-  lists and in the docs together.
-- The producers type their codes with these lists; no answer changes.
+- The projection's adoption outcome (`Outcome` in `balance-projection.ts`)
+  is typed with `BalanceAdoptionReason`, so a new adoption code written
+  there or in `selectAdoptedSet` does not compile until it is listed; a new
+  `snapshotEligibility` reason fails the pin test. Either way the code is
+  added to the lists, this ADR and the docs together, before the web would
+  refuse a read that carries it.
+- The reads build the wire codes from the stored text and cast them to the
+  lists' types; the validator is what refuses a code outside them. No
+  answer changes.
 
 ### Verification
 
 `packages/observation-shared/test/balance-read-reasons.test.ts` pins the
 excluded, unresolved and conflict lists to `EXCLUSION_REASONS` and
-`UNRESOLVED_REASONS`, and the freshness list to every reason
+`UNRESOLVED_REASONS` (the projection's own codes are held by its `Outcome`
+type), and the freshness list to every reason
 `snapshotEligibility` gives a claim that does not replace the previous
 holdings; `latestBalanceSummary` emits every summary member from rows of
 every state and code, and the summary and full pages are admitted;

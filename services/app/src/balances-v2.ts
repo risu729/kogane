@@ -94,7 +94,10 @@ import {
   cashPerAccount,
   type KeyedCashLine,
 } from "../../../packages/application/src/query/cash-per-account.ts";
-import { CASH_METRIC_IDS } from "../../../packages/observation-shared/src/api-contract.ts";
+import {
+  CASH_METRIC_IDS,
+  SNAPSHOT_BEHIND_REASON,
+} from "../../../packages/observation-shared/src/api-contract.ts";
 
 export const V2_LATEST_PATH = "/api/v2/balances/latest";
 export const V2_HISTORY_PATH = "/api/v2/balances/history";
@@ -482,7 +485,7 @@ async function dataCoverage(
   const reasons = new Set<SnapshotCoverageReason>();
   let stale = behind;
   let unresolved = false;
-  if (behind) reasons.add("snapshot:behind_published_evidence");
+  if (behind) reasons.add(SNAPSHOT_BEHIND_REASON);
   for (const row of rows) {
     if (row.state === "adopted" && row.freshness === "current") continue;
     if (row.state === "stale" || row.freshness === "stale") stale = true;

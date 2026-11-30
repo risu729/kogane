@@ -49,6 +49,7 @@ import {
   type CashPerAccountPage,
   type SnapshotCoverageReason,
   type SnapshotDataCoverage,
+  SNAPSHOT_BEHIND_REASON,
 } from "../../../observation-shared/src/api-contract.ts";
 import { type ProjectionMeasureRow, subtotalCountKey } from "../../../read-model/src/index";
 
@@ -262,7 +263,7 @@ export function cashPerAccount(
   const reasons = new Set<SnapshotCoverageReason>();
   let stale = behind;
   let unresolved = false;
-  if (behind) reasons.add("snapshot:behind_published_evidence");
+  if (behind) reasons.add(SNAPSHOT_BEHIND_REASON);
   for (const row of cash) {
     if (row.state === "stale" || row.freshness === "stale") stale = true;
     if (row.state === "unresolved" || row.state === "conflict" || twice.has(row)) unresolved = true;

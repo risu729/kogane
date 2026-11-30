@@ -428,9 +428,11 @@ export interface SnapshotPageInfo {
 //
 // Every code the projection (packages/read-model/src/balance-projection.ts)
 // stores on a row and every code the reads build from it is a member of one
-// of these lists; the validator refuses any other. A test pins them to the
-// producers' own lists, so a new code fails until it is added here, to the
-// ADR and to the docs.
+// of these lists; the validator refuses any other. The projection's outcome
+// is typed with `BalanceAdoptionReason`, so a new adoption code it or
+// `selectAdoptedSet` writes does not compile until it is listed here, and a
+// test pins the freshness list to `snapshotEligibility`; such a code is
+// added here, to the ADR and to the docs together.
 
 /**
  * Why the newest attempt over a stale row's fetch unit did not re-observe it:
