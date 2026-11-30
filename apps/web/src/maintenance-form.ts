@@ -43,8 +43,13 @@ type MaintenanceProblems = Partial<Record<MaintenanceField, string>>;
 interface MaintenanceContext {
   /** The source's registered reference URL from the snapshot, `""` when it has none. */
   reference: string;
-  /** Every stored rule's id: a create under one of them is refused as `revision_conflict`. */
-  ruleIds: readonly string[];
+  /**
+   * The ids of stored rules that hold another change: a create under one of
+   * them is refused as `revision_conflict`. A rule holding exactly the draft's
+   * change is left out: it is this create, stored by an attempt whose answer
+   * was lost, and the page sends it to read the `409` back as saved.
+   */
+  taken: readonly string[];
   /** Now, in epoch milliseconds: a verification instant after it is refused. */
   now: number;
 }
@@ -55,6 +60,11 @@ const LOCAL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/u;
 const JST_MS = 9 * 3_600_000;
 /** The Processor's bound on a reference URL's length. */
 const MAX_URL = 1500;
+/**
+ * How far past the browser's now a verification time may be: the Processor
+ * refuses one after its own clock, which the browser's may trail.
+ */
+const CLOCK_ALLOWANCE_MS = 5 * 60_000;
 
 /**
  * A `datetime-local` value in Japan time as the instant the Processor stores
@@ -110,7 +120,7 @@ export function maintenanceProblems(
   const problems: MaintenanceProblems = {};
   if (!RULE_ID.test(draft.id))
     problems.id = "設定名は半角の英小文字・数字・ハイフンで、100文字以内で入力してください。";
-  else if (draft.creating && context.ruleIds.includes(draft.id))
+  else if (draft.creating && context.taken.includes(draft.id))
     problems.id =
       "この設定名はすでに使われています。別の名前にするか、一覧の「変更」から編集してください。";
   if (draft.source === "") problems.source = "取得元を選んでください。";
@@ -138,7 +148,7 @@ export function maintenanceProblems(
   if (url !== null) problems.url = url;
   const verified = japanInstant(draft.verified);
   if (verified === null) problems.verified = "公式案内を確認した日時を入力してください。";
-  else if (Date.parse(verified) > context.now)
+  else if (Date.parse(verified) > context.now + CLOCK_ALLOWANCE_MS)
     problems.verified = "公式案内を確認した日時に、これから先の日時は指定できません。";
   return problems;
 }

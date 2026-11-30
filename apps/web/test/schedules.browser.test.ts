@@ -2108,14 +2108,42 @@ describe.if(runnable)("operator schedule administration", () => {
       await page.close();
     }
   }, 30000);
+  test("a create whose id a stored rule holds with exactly this change is sent and reads back as saved", async () => {
+    // An earlier attempt of this very create was stored and its answer lost;
+    // the page has read the rule since, so the editor's id check sees it.
+    snapshot.maintenance = [
+      {
+        id: "synthetic-outage",
+        source: "sony-bank",
+        timezone: "Asia/Tokyo",
+        pattern: { kind: "once", from: "2026-10-05T16:00:00.000Z", to: "2026-10-05T20:00:00.000Z" },
+        enabled: true,
+        referenceUrl: "https://example.test/maintenance",
+        verifiedAt: "2026-10-04T14:00:00.000Z",
+        scope: "collection",
+        revision: 1,
+      },
+    ];
+    const page = await browser.newPage();
+    try {
+      await addOutage(page);
+      expect(await focusedStatus(page).then((text) => text.jsonValue())).toBe(
+        "この変更はすでに保存されています。読み直した設定はこの変更と同じです。",
+      );
+      expect(writes.map((w) => w.body["revision"])).toEqual([0]);
+    } finally {
+      await page.close();
+    }
+  }, 30000);
   test("a job save the Processor would refuse says why beside the field and stays unavailable", async () => {
     const page = await browser.newPage();
     try {
       await page.goto(`${origin}/schedules`);
       const card = sonyCard(page);
       const days = card.getByRole("group", { name: "実行する曜日" });
-      for (const day of await days.getByRole("checkbox", { checked: true }).all())
-        await day.uncheck();
+      // The filter shrinks with each uncheck, so it is read again each time.
+      const checked = days.getByRole("checkbox", { checked: true });
+      while ((await checked.count()) > 0) await checked.first().uncheck();
       const save = card.getByRole("button", { name: "設定を保存", exact: true });
       expect(await save.isDisabled()).toBe(true);
       expect(await problemOf(days)).toBe("実行する曜日を1つ以上選んでください。");

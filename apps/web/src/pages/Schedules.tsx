@@ -928,7 +928,7 @@ function MaintenanceEditor({
   rule,
   sources,
   references,
-  ruleIds,
+  rules,
   refresh,
   close,
 }: {
@@ -936,8 +936,8 @@ function MaintenanceEditor({
   sources: string[];
   /** Each source's registered reference URL from the snapshot (`""` when it has none). */
   references: Readonly<Record<string, string>>;
-  /** Every stored rule's id: a new rule cannot take one. */
-  ruleIds: readonly string[];
+  /** The stored rules: a new rule cannot take one's id for another change. */
+  rules: readonly MaintenanceRule[];
   refresh: () => Promise<unknown>;
   close: () => void;
 }): ReactNode {
@@ -1004,8 +1004,37 @@ function MaintenanceEditor({
     url,
     verified,
   };
-  const check = () =>
-    maintenanceProblems(draft, { reference: references[source] ?? "", ruleIds, now: Date.now() });
+  /** What a save sends; the checks find each instant valid before it is sent. */
+  const bodyOf = () => {
+    const instant = (local: string) => japanInstant(local) ?? "";
+    const pattern =
+      kind === "once"
+        ? { kind, from: instant(from), to: instant(to) }
+        : kind === "weekly"
+          ? { kind, weekdays, start, end }
+          : { kind, weekday, nth, offsetDays, start, end };
+    return {
+      id,
+      revision: rule?.revision ?? 0,
+      source,
+      enabled,
+      scope,
+      timezone,
+      pattern,
+      referenceUrl: url,
+      verifiedAt: instant(verified),
+    };
+  };
+  const check = () => {
+    // A stored rule that holds exactly this change is this very create, stored
+    // by an attempt whose answer was lost: it is sent, and the 409 reads back as saved.
+    const change = ruleChange(bodyOf());
+    return maintenanceProblems(draft, {
+      reference: references[source] ?? "",
+      taken: rules.filter((r) => ruleChange(r) !== change).map((r) => r.id),
+      now: Date.now(),
+    });
+  };
   const problems = checked ? check() : {};
   if (
     problems.url === undefined &&
@@ -1047,25 +1076,7 @@ function MaintenanceEditor({
     // Set once the request is about to be sent: a failure before it stored nothing.
     let intended: string | null = null;
     try {
-      // The checks above found each instant valid.
-      const instant = (local: string) => japanInstant(local) ?? "";
-      const pattern =
-        kind === "once"
-          ? { kind, from: instant(from), to: instant(to) }
-          : kind === "weekly"
-            ? { kind, weekdays, start, end }
-            : { kind, weekday, nth, offsetDays, start, end };
-      const body = {
-        id,
-        revision: rule?.revision ?? 0,
-        source,
-        enabled,
-        scope,
-        timezone,
-        pattern,
-        referenceUrl: url,
-        verifiedAt: instant(verified),
-      };
+      const body = bodyOf();
       intended = ruleChange(body);
       const answer = await request<{ reservation?: string }>("/maintenance", body);
       setSaved(
@@ -1334,7 +1345,10 @@ function MaintenanceEditor({
           閉じる
         </button>
       </div>
-      <p role="alert">{message}</p>
+      {/* The check summary goes once every field is fixed. */}
+      <p role="alert">
+        {message === CHECK_FIELDS && firstProblem(problems) === null ? "" : message}
+      </p>
     </form>
   );
 }
@@ -1473,7 +1487,7 @@ export function SchedulesPage(): ReactNode {
                       s.source ? [[s.source, s.maintenance.referenceUrl]] : [],
                     ),
                   )}
-                  ruleIds={data.maintenance.map((r) => r.id)}
+                  rules={data.maintenance}
                   refresh={refresh}
                   close={() => setEditor(undefined)}
                 />

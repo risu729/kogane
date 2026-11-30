@@ -35,14 +35,18 @@ field validation refuses (`validMaintenanceInput` and `validMaintenance`;
 `apps/web/src/maintenance-form.ts` restates them) and says each problem beside
 its field, focusing the first, instead of sending the form for one generic
 `400`: a rule name outside `[a-z0-9-]{1,100}` or, for a new rule, one a stored
-rule already has (the Processor answers that `409 revision_conflict`); a dated
-window whose end is not after its start; a weekly window with no weekday; a
-recurring window whose end time equals its start time; a week number outside
-1–5 or a day offset outside 0–6; a reference URL that is not `https`, carries a
-user name or password, is longer than 1500 characters, or is not on the host
-of the source's registered reference (the `referenceUrl` the snapshot shows
-for the source's job); and a verification time that is missing or later than
-now. The Processor checks all of it again. An `invalid_reference` it answers
+rule already has with another change (the Processor answers that
+`409 revision_conflict`; a stored rule holding exactly this change is this
+create, stored by an attempt whose answer was lost, so it is sent and the
+`409` reads back as saved); a missing start or end, or a dated window whose
+end is not after its start; a weekly window with no weekday; a recurring
+window whose end time equals its start time; a week number outside 1–5 or a
+day offset outside 0–6; a reference URL that is missing, is not `https`,
+carries a user name or password, is longer than 1500 characters, or is not on
+the host of the source's registered reference (the `referenceUrl` the
+snapshot shows for the source's job); and a verification time that is missing
+or more than five minutes after the browser's now (the browser's clock may
+trail the Processor's). The Processor checks all of it again. An `invalid_reference` it answers
 anyway (the registered reference changed after the page read it) is said on
 the URL field. A job edit likewise says beside the field that a daily job
 needs a time and at least one weekday, and an interval job a whole number of

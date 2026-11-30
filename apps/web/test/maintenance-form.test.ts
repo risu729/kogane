@@ -10,7 +10,7 @@ import { validInstant, validMaintenance } from "../../../packages/collection/src
 const NOW = Date.parse("2026-10-05T00:00:00.000Z");
 const CONTEXT = {
   reference: "https://example.test/maintenance",
-  ruleIds: ["sony-weekly"],
+  taken: ["sony-weekly"],
   now: NOW,
 };
 const ONCE: MaintenanceDraft = {
@@ -103,10 +103,11 @@ describe("maintenanceProblems", () => {
     expect(problems({ verified: "" })).toEqual({
       verified: "公式案内を確認した日時を入力してください。",
     });
-    expect(problems({ verified: "2026-10-05T09:01" })).toEqual({
+    // Five minutes past the browser's now are allowed for its clock trailing the server's.
+    expect(problems({ verified: "2026-10-05T09:06" })).toEqual({
       verified: "公式案内を確認した日時に、これから先の日時は指定できません。",
     });
-    expect(problems({ verified: "2026-10-05T09:00" })).toEqual({});
+    expect(problems({ verified: "2026-10-05T09:05" })).toEqual({});
   });
   test("the first problem follows the form's order", () => {
     expect(firstProblem(problems({ verified: "", id: "", to: "" }))).toBe("id");
