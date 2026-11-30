@@ -486,12 +486,15 @@ describe("a refused debit that could pay still competes (as in ADR 0057)", () =>
     ]);
     expect(codesOf(only(result))).toEqual(["candidate_not_unique", "excluded_debit_competes"]);
   });
-  test("a stated limit: a refused debit does not compete across statements", () => {
+  test("a refused debit competes across statements: the payer is refused, never picked", () => {
     // Statement 1 (3,000) has the one candidate {debit 1}. Statement 2 (4,000)
     // could be paid by debit 1 and a 1,000 debit. Admitted, that debit puts
-    // debit 1 in both statements' candidates and makes both needs_review;
-    // refused (dateless, or an unresolved duplicate pair), it completes no sum
-    // of statement 1, which stays proposed (docs/card-settlements.md).
+    // debit 1 in both statements' candidates and makes both needs_review.
+    // Refused (dateless, or an unresolved duplicate pair), it still claims
+    // debit 1 for statement 2, so statement 1 is needs_review with the same
+    // code and is not proposed; statement 2, with no candidate of its own,
+    // stays unsupported (ADR 0074, amendment 2026-12-01). Before the
+    // amendment statement 1 was proposed: the refusal picked its payer.
     const statements = [statement(1, 3000), statement(2, 4000)];
     const status = (debits: AllocationDebitInput[]) =>
       run(statements, debits).statements.map((item) => [item.outcome.status, codesOf(item)]);
@@ -503,11 +506,44 @@ describe("a refused debit that could pay still competes (as in ADR 0057)", () =>
     for (const refused of [
       [debit(2, 1000, dateless)],
       [debit(2, 1000, { alias: "shared-alias" }), debit(3, 1000, { alias: "shared-alias" })],
-    ])
-      expect(status([debit(1, 3000), ...refused])).toEqual([
-        ["proposed", []],
+    ]) {
+      const result = run(statements, [debit(1, 3000), ...refused]);
+      expect(result.statements.map((item) => [item.outcome.status, codesOf(item)])).toEqual([
+        ["needs_review", shared],
         ["unsupported", ["no_exact_allocation", "in_window_debits_below_total"]],
       ]);
+      // The candidate is still listed and counted; the refused debit never is.
+      expect(memberIds(result.statements[0]!)).toEqual([["transaction:1"]]);
+      expect(result.statements[0]!.outcome).toMatchObject({ allocationCount: 1 });
+    }
+  });
+  test("across statements, only a sum the refused debit completes contests", () => {
+    const statements = [statement(1, 3000), statement(2, 4000)];
+    for (const rival of [
+      // Completes statement 2 alone: debit 1 is not in that sum.
+      debit(2, 4000, dateless),
+      // Completes no sum of statement 2 with debit 1.
+      debit(2, 1500, dateless),
+      // Another unit.
+      debit(2, exactQuantity("USD", integerDecimal(1000)), dateless),
+    ])
+      expect(run(statements, [debit(1, 3000), rival]).statements[0]!.outcome.status).toBe(
+        "proposed",
+      );
+    // A duplicate group outside statement 2's window does not compete for it.
+    const outside = [
+      debit(2, 1000, { alias: "shared-alias", occurred: day("2026-09-20") }),
+      debit(3, 1000, { alias: "shared-alias", occurred: day("2026-09-20") }),
+    ];
+    expect(
+      run(statements, [debit(1, 3000), ...outside]).statements.map((item) => item.outcome.status),
+    ).toEqual(["proposed", "unsupported"]);
+    // A held debit does not contest across statements either.
+    expect(
+      run(statements, [debit(1, 3000), debit(2, 1000, { key: "held-key" })], {
+        held: { bankKeys: ["held-key"], aliasClasses: [], statementKeys: [] },
+      }).statements[0]!.outcome.status,
+    ).toBe("proposed");
   });
   test("a statement without a candidate stays unsupported", () => {
     expect(only(run([statement(1, 3000)], [debit(1, 3000, dateless)])).outcome).toEqual({
@@ -715,9 +751,37 @@ describe("a bounded list of allocations", () => {
     expect(memberIds(over).at(-1)).toEqual(["transaction:7", "transaction:9"]);
   });
 
+  test("allocations of one size are ordered by their members' ref ids one by one", () => {
+    // `transaction:1` sorts before `transaction:1\t2` (a prefix), but joined
+    // with a newline, "transaction:1\n…" sorts after "transaction:1\t2\n…"
+    // because a tab is below a newline. The order compares id by id.
+    const withId = (n: number, id: string, amount: number) =>
+      debit(n, amount, {
+        ref: { kind: "transaction", id, revision: `parse_run:${100 + n}` },
+      });
+    const result = only(
+      run(
+        [statement(1, 3000)],
+        [
+          withId(1, "transaction:1", 1000),
+          withId(2, "transaction:1\t2", 1000),
+          withId(3, "transaction:3", 2000),
+          withId(4, "transaction:4", 2000),
+        ],
+      ),
+    );
+    expect(memberIds(result)).toEqual([
+      ["transaction:1", "transaction:3"],
+      ["transaction:1", "transaction:4"],
+      ["transaction:1\t2", "transaction:3"],
+      ["transaction:1\t2", "transaction:4"],
+    ]);
+  });
+
   test("differential: the shipped planner below the bound, its first allocations above it", () => {
     let truncated = 0;
     let whole = 0;
+    let contestedAcross = 0;
     for (let seed = 1; seed <= 200; seed++) {
       const random = mulberry32(seed + 10_000);
       const pick = <T>(items: readonly T[]) => items[Math.floor(random() * items.length)]!;
@@ -744,6 +808,14 @@ describe("a bounded list of allocations", () => {
       };
       const result = run(statements, debits, { policy, held });
       const shipped = legacyRun(statements, debits, policy, held);
+      // The shipped planner let a refused debit compete only within a
+      // statement; since ADR 0074's 2026-12-01 amendment it also contests a
+      // debit another statement's sum would use. Only a run with such a
+      // debit (dateless, or sharing an alias class) may differ, and only by
+      // that code (the oracle property test pins exactly when).
+      const refusedRival = shipped.debitExclusions.some(
+        (item) => item.code === "debit_date_missing" || item.code === "duplicate_unresolved",
+      );
       expect(result.manifest).toEqual({
         ...shipped.manifest,
         release: CARD_STATEMENT_ALLOCATION_RELEASE,
@@ -759,10 +831,28 @@ describe("a bounded list of allocations", () => {
         const all = before.outcome.allocations;
         if (all.length > CARD_STATEMENT_ALLOCATION_LISTED_MAX) truncated++;
         else whole++;
+        const beforeCodes: readonly string[] = before.outcome.codes;
+        const contested =
+          refusedRival &&
+          before.outcome.status !== "unsupported" &&
+          item.outcome.status === "needs_review" &&
+          !beforeCodes.includes("debit_in_other_statement_allocation") &&
+          item.outcome.codes.includes("debit_in_other_statement_allocation");
+        if (contested) contestedAcross++;
         expect(item as unknown).toEqual({
           ...before,
           outcome: {
             ...before.outcome,
+            ...(contested
+              ? {
+                  status: "needs_review",
+                  codes: [
+                    "candidate_not_unique",
+                    "debit_in_other_statement_allocation",
+                    ...beforeCodes.filter((code) => code === "excluded_debit_competes"),
+                  ],
+                }
+              : {}),
             allocations: all.slice(0, CARD_STATEMENT_ALLOCATION_LISTED_MAX),
             allocationCount: all.length,
             allocationsTruncated: all.length > CARD_STATEMENT_ALLOCATION_LISTED_MAX,
@@ -770,9 +860,11 @@ describe("a bounded list of allocations", () => {
         });
       }
     }
-    // Both sides of the bound were compared, not only the easy one.
+    // Both sides of the bound were compared, not only the easy one, and the
+    // cross-statement contest was drawn.
     expect(truncated).toBeGreaterThan(10);
     expect(whole).toBeGreaterThan(100);
+    expect(contestedAcross).toBeGreaterThan(0);
   });
 });
 
@@ -868,13 +960,18 @@ function subsets(pool: readonly OracleDebit[], total: bigint, size: number): Ora
   return found;
 }
 
-/** Brute force: each statement's candidates, and whether a dateless debit competes. */
+/**
+ * Brute force: each statement's candidates, whether a dateless debit
+ * competes, and the usable debits a dateless one completes an exact sum with
+ * (they contest other statements as candidates do, ADR 0074 amendment
+ * 2026-12-01).
+ */
 function oracle(
   totals: readonly bigint[],
   debits: readonly OracleDebit[],
   size: number,
   window: { min: number; max: number },
-): { candidates: string[][]; competes: boolean }[] {
+): { candidates: string[][]; competes: boolean; contested: string[] }[] {
   return totals.map((total) => {
     const pool = debits.filter(
       (d) => d.usable && d.unit === "JPY" && d.offset >= window.min && d.offset <= window.max,
@@ -883,10 +980,14 @@ function oracle(
     const candidates = subsets(pool, total, size)
       .map((chosen) => chosen.map((d) => `transaction:${d.id}`).sort())
       .sort((a, b) => a.length - b.length || (a.join("\n") < b.join("\n") ? -1 : 1));
-    const competes =
-      candidates.length > 0 &&
-      subsets([...pool, ...rivals], total, size).some((chosen) => chosen.some((d) => d.dateless));
-    return { candidates, competes };
+    const rivalSums = subsets([...pool, ...rivals], total, size).filter((chosen) =>
+      chosen.some((d) => d.dateless),
+    );
+    const competes = candidates.length > 0 && rivalSums.length > 0;
+    const contested = rivalSums.flatMap((chosen) =>
+      chosen.filter((d) => !d.dateless).map((d) => `transaction:${d.id}`),
+    );
+    return { candidates, competes, contested };
   });
 }
 
@@ -940,10 +1041,11 @@ describe("property: the planner agrees with a brute-force oracle", () => {
       );
 
       const expected = oracle(totals, specs, size, window);
-      // A debit in the candidates of two statements contests both.
+      // A debit in the candidates of two statements contests both; so does
+      // one a dateless debit completes another statement's sum with.
       const statementsUsing = new Map<string, number>();
-      for (const { candidates } of expected)
-        for (const id of new Set(candidates.flat()))
+      for (const { candidates, contested } of expected)
+        for (const id of new Set([...candidates.flat(), ...contested]))
           statementsUsing.set(id, (statementsUsing.get(id) ?? 0) + 1);
       const usage = new Map<string, number>();
       for (const [index, item] of result.statements.entries()) {
@@ -957,6 +1059,15 @@ describe("property: the planner agrees with a brute-force oracle", () => {
           candidates.length > CARD_STATEMENT_ALLOCATION_LISTED_MAX,
         );
         const shared = candidates.flat().some((id) => (statementsUsing.get(id) ?? 0) > 1);
+        // Shared only through another statement's contested debits: the
+        // cross-statement contest of the 2026-12-01 amendment.
+        if (
+          shared &&
+          !candidates
+            .flat()
+            .some((id) => expected.filter((other) => other.candidates.flat().includes(id)).length > 1)
+        )
+          seen.set("contested_across", (seen.get("contested_across") ?? 0) + 1);
         expect(outcome.status).toBe(
           candidates.length === 0
             ? "unsupported"
@@ -1024,6 +1135,76 @@ describe("property: the planner agrees with a brute-force oracle", () => {
       "debit_above_total",
     ].filter((label) => (seen.get(label) ?? 0) < 5);
     expect(rare).toEqual([]);
+    // Rarer: a candidate shared only through a dateless debit's sum of
+    // another statement (the next test draws it often).
+    expect(seen.get("contested_across") ?? 0).toBeGreaterThan(0);
+  });
+
+  test("seeded runs with many dateless debits: a refused debit contests across statements as the oracle says", () => {
+    let across = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      const random = mulberry32(seed + 20_000);
+      const pick = <T>(items: readonly T[]) => items[Math.floor(random() * items.length)]!;
+      const size = 1 + Math.floor(random() * 3);
+      const window = { min: -2, max: 2 };
+      const policy = {
+        ...POLICY,
+        window: { minDaysFromDue: window.min, maxDaysFromDue: window.max },
+        maxDebitsPerAllocation: size,
+      };
+      const specs: OracleDebit[] = Array.from({ length: 2 + Math.floor(random() * 8) }, (_, i) => {
+        const dateless = random() < 0.35;
+        return {
+          id: i + 1,
+          cents: BigInt(pick([1000, 2000, 3000])) * 100n,
+          unit: "JPY",
+          offset: Math.floor(random() * 7) - 3,
+          usable: !dateless,
+          dateless,
+        };
+      });
+      const totals = Array.from(
+        { length: 2 + Math.floor(random() * 2) },
+        () => BigInt(pick([3000, 4000, 5000])) * 100n,
+      );
+      const statements = totals.map((cents, i) =>
+        statement(i + 1, exactQuantity("JPY", normalizeDecimal(cents, 2))),
+      );
+      const debits = specs.map((spec) =>
+        debit(spec.id, exactQuantity("JPY", normalizeDecimal(spec.cents, 2)), {
+          occurred: spec.dateless
+            ? { kind: "unknown", reasonCode: "not_reported" }
+            : day(`2026-09-${String(10 + spec.offset).padStart(2, "0")}`),
+        }),
+      );
+      const expected = oracle(totals, specs, size, window);
+      const using = (id: string, withContested: boolean) =>
+        expected.filter(
+          (other) =>
+            other.candidates.flat().includes(id) || (withContested && other.contested.includes(id)),
+        ).length;
+      const result = run(statements, debits, { policy });
+      for (const [index, item] of result.statements.entries()) {
+        const { candidates, competes } = expected[index]!;
+        const shared = candidates.flat().some((id) => using(id, true) > 1);
+        if (shared && !candidates.flat().some((id) => using(id, false) > 1)) across++;
+        expect([item.outcome.status, codesOf(item)]).toEqual(
+          candidates.length === 0
+            ? ["unsupported", codesOf(item)]
+            : candidates.length === 1 && !shared && !competes
+              ? ["proposed", []]
+              : [
+                  "needs_review",
+                  [
+                    "candidate_not_unique",
+                    ...(shared ? ["debit_in_other_statement_allocation"] : []),
+                    ...(competes ? ["excluded_debit_competes"] : []),
+                  ],
+                ],
+        );
+      }
+    }
+    expect(across).toBeGreaterThan(10);
   });
 });
 

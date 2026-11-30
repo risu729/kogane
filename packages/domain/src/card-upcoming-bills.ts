@@ -66,7 +66,9 @@ export type NotListedReason = (typeof NOT_LISTED_REASONS)[number];
  *   unit, so they are not added (INV03; the code `sumQuantities` refuses
  *   them with);
  * - `bill_not_exact`: a bill counted on the line is not exact;
- * - `balance_not_exact`: the balance is not exact, or none was reported;
+ * - `balance_not_exact`: the balance is not exact, none was reported, or its
+ *   capture time is absent or has no capture date, so it cannot be placed
+ *   against the previous debit or a bill's due date;
  * - `balance_before_previous_debit`: the balance was captured on or before
  *   the date of a card debit already due from the account, so it may not show
  *   that debit, or on the due date of a bill the line counts, so it may
@@ -141,11 +143,21 @@ export interface UpcomingCardInput {
   debitAccount: UpcomingDebitAccount;
 }
 
-export interface UpcomingAccountInput {
-  /** The account's provider-reported balance in the bills' unit, or the reason there is none. */
+/** An account's provider-reported balance in one unit, or the reason there is none. */
+export interface UpcomingAccountBalance {
   balance: Quantity;
   /** When the reported balance was captured; null when there is none. */
   capturedAt: string | null;
+}
+
+export interface UpcomingAccountInput {
+  /**
+   * The account's reported balance in each unit a statement of a card
+   * debited from it is in, by unit: a line compares the balance in its own
+   * unit (its first bill's), so a card in another unit never makes it
+   * `balance_not_exact`.
+   */
+  balances: ReadonlyMap<string, UpcomingAccountBalance>;
   /**
    * The latest card debit from the account due on or before the date, or
    * null. The service takes it from each card's newest accepted settlement
@@ -313,16 +325,20 @@ export function upcomingCardBills(input: {
       if (key === null) reasons.add("debit_account_unknown");
       else {
         const account = input.accounts.get(key);
-        if (account === undefined) throw new Error("upcoming_bill_account_missing");
-        balance = { ...compactQuantity(account.balance), capturedAt: account.capturedAt };
-        if (account.balance.value.status !== "exact" || account.balance.unitRef !== unit)
+        const reported = account?.balances.get(unit);
+        if (account === undefined || reported === undefined)
+          throw new Error("upcoming_bill_account_missing");
+        balance = { ...compactQuantity(reported.balance), capturedAt: reported.capturedAt };
+        const captured = reported.capturedAt === null ? null : captureDate(reported.capturedAt);
+        // A balance with no capture time, or one with no capture date, cannot
+        // be placed against the previous debit or a bill's due date: it is not
+        // exact, never compared as if it came after them (INV05).
+        if (
+          reported.balance.value.status !== "exact" ||
+          reported.balance.unitRef !== unit ||
+          captured === null
+        )
           reasons.add("balance_not_exact");
-        const captured = account.capturedAt === null ? null : captureDate(account.capturedAt);
-        // A capture time with no capture date cannot be placed against the
-        // previous debit or a bill's due date, so it is refused rather than
-        // compared as if it came after them.
-        if (account.capturedAt !== null && captured === null)
-          throw new Error("invalid_capture_time");
         // A balance captured on a counted bill's own due date (only the date
         // itself: no capture is later) may come before or after the bank
         // takes it; compared with that bill, a capture after it would count
@@ -338,7 +354,7 @@ export function upcomingCardBills(input: {
         if (undated.some((other) => other === null || other === key))
           reasons.add("cards_with_unknown_due_date");
         if (sum.ok && reasons.size === 0) {
-          const compared = compareQuantities(account.balance, sum.quantity);
+          const compared = compareQuantities(reported.balance, sum.quantity);
           if (compared.ok) order = compared.order;
           else reasons.add("balance_not_exact");
         }

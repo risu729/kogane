@@ -77,7 +77,14 @@ function executor(store: DatedStore, seen?: string[]): SqlExecutor {
  */
 function statement(
   store: DatedStore,
-  input: { card: string; period: string; paymentDate: string | null; minor: number | null },
+  input: {
+    card: string;
+    period: string;
+    paymentDate: string | null;
+    minor: number | null;
+    /** The statement's unit; yen unless given. Minor units: yen have none, the others two. */
+    instrument?: string;
+  },
 ): Capture {
   const month = input.period.replace("-", "");
   const captured = store.capture({
@@ -90,12 +97,17 @@ function statement(
   const id = Number(
     store.db.run(
       `INSERT INTO balance_observations(parse_run_id,source_account,metric,amount_minor,amount_text,amount_scale,instrument,as_of,observed_at,raw_locator,extra_json)
-       VALUES(?,?,'credit_statement_payment_amount',?,?,0,'JPY',NULL,NULL,'$.total',?)`,
+       VALUES(?,?,'credit_statement_payment_amount',?,?,0,?,NULL,NULL,'$.total',?)`,
       [
         captured.parse,
         input.card,
         input.minor,
-        input.minor === null ? "unreadable" : String(input.minor),
+        input.minor === null
+          ? "unreadable"
+          : (input.instrument ?? "JPY") === "JPY"
+            ? String(input.minor)
+            : (input.minor / 100).toFixed(2),
+        input.instrument ?? "JPY",
         JSON.stringify({
           _kogane: {
             statementMonth: month,
@@ -609,6 +621,70 @@ describe("covers", () => {
       covers: "unknown",
       reasons: ["balance_not_exact"],
     });
+  });
+
+  test("each line compares the account's balance in its own bills' unit", async () => {
+    // card-a: a 100.00 USD bill due 09-27; card-b: a 30,000 JPY bill due 09-26;
+    // both debited from bank B (accepted in August). Bank B reports 50,000
+    // JPY and 500.00 USD, captured 09-19. The read used to take the
+    // account's balance in the unit of the first card with a statement
+    // (card-a's dollars), so card-b's yen line read `balance_not_exact`.
+    const store = new DatedStore();
+    const card = (name: string, instrument: string, minor: number, paymentDate: string) => {
+      const sourceAccount = `vpass:${name}`;
+      const august = statement(store, {
+        card: sourceAccount,
+        period: "2026-08",
+        paymentDate: "2026-08-26",
+        minor: 100_000,
+        instrument,
+      });
+      store.identify(august, "vpass", `acct-${name}`, "provider-local");
+      accept(store, august, {
+        card: sourceAccount,
+        period: "2026-08",
+        bank: BANK_B,
+        debitDate: "2026-08-26",
+      });
+      const september = statement(store, {
+        card: sourceAccount,
+        period: "2026-09",
+        paymentDate,
+        minor,
+        instrument,
+      });
+      store.identify(september, "vpass", `acct-${name}`, "provider-local");
+    };
+    card("card-a", "USD", 10_000, "2026-09-27");
+    card("card-b", "JPY", 30_000, "2026-09-26");
+    entity(store, "acct-bank-b", "Synthetic bank B", "identified");
+    const capture = store.capture({
+      ...SMBC,
+      fetchedAt: "2026-09-19T01:00:00Z",
+      unitKey: BANK_B,
+      balances: [
+        { account: BANK_B, metric: "account_balance", instrument: "JPY", minor: 50_000 },
+        { account: BANK_B, metric: "account_balance", instrument: "USD", minor: 50_000 },
+      ],
+    });
+    store.identify(capture, "smbc-bank", "acct-bank-b", "identified");
+    const lines = (await review(store)).byDebitAccount;
+    expect(
+      lines.map((line) => [line.debitDate, line.balance, line.covers, line.reasons]),
+    ).toEqual([
+      [
+        "2026-09-26",
+        { value: "50000", unit: "JPY", status: "exact", capturedAt: "2026-09-19T01:00:00.000Z" },
+        "yes",
+        [],
+      ],
+      [
+        "2026-09-27",
+        { value: "50000", unit: "JPY", status: "exact", capturedAt: "2026-09-19T01:00:00.000Z" },
+        "unknown",
+        ["unit_mismatch"],
+      ],
+    ]);
   });
 
   test("a card's older statement no settlement pays is a previous debit", async () => {
