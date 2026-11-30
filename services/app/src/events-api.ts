@@ -67,11 +67,7 @@ export const EVENTS_MAX_OFFSET = 1_000_000;
 function offsetOf(url: Pick<URL, "searchParams">): number {
   const text = url.searchParams.get("offset") ?? "0";
   const offset = Number(text);
-  if (
-    !/^(0|[1-9]\d*)$/u.test(text) ||
-    !Number.isSafeInteger(offset) ||
-    offset > EVENTS_MAX_OFFSET
-  )
+  if (!/^(0|[1-9]\d*)$/u.test(text) || !Number.isSafeInteger(offset) || offset > EVENTS_MAX_OFFSET)
     throw new HttpError(400, "invalid_offset");
   return offset;
 }

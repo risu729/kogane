@@ -1487,7 +1487,8 @@ Each page read publishes the largest `offset` its route takes as the
 `kogane.observations.list`, `kogane.rewards.read`, `kogane.events.read` and
 `kogane.reports.read`, 9,999,999 for `kogane.collection-quality.read`, and
 2^53−1 for `kogane.identity.read`, whose route takes any safe integer. A
-larger value is the schema's `400 invalid_request` (`refs: ["offset"]`), where
+larger value is the schema's `400 invalid_request` (`refs: ["offset"]` or
+`["latestOffset"]`), where
 the route answers `400 invalid_offset` (issue
 [#1628](https://github.com/risu729/kogane/issues/1628), 2026-12-01 UTC;
 `services/app/test/page-read-offset-bounds.test.ts` reads each published
@@ -2491,16 +2492,18 @@ are unchanged.
 - `tools/list` answers the whole tool list as one page, with no `nextCursor`.
   A `cursor` it is sent is ignored and the same whole list is answered
   ([#1628](https://github.com/risu729/kogane/issues/1628)).
-- Malformed params of `initialize` or `tools/list` (an `initialize` without
-  `clientInfo`, a `cursor` that is not a string) are JSON-RPC `-32602` with
-  the closed message `invalid_params` inside an HTTP 200, never the
-  validator's text: the server wraps the SDK's handlers for those two methods
+- Params of `initialize` or `tools/list` that the method's schema refuses (an
+  `initialize` without `clientInfo`, a `cursor` that is not a string) are
+  JSON-RPC `-32602` with the closed message `invalid_params` inside an HTTP
+  200, never the validator's text: the server wraps the SDK's handlers for those two methods
   through the SDK's `_wrapHandler` hook (`KoganeServer` in
   `services/app/src/mcp.ts`), because the SDK answers its own params check
   `-32603` with the validator's issue list
   ([#1628](https://github.com/risu729/kogane/issues/1628)). Malformed
   `tools/call` params (a `name` that is not a string) are still the SDK's
-  `-32602` with its validator's text.
+  `-32602` with its validator's text. Params that are not an object, or a
+  `_meta` that is not one, are the transport's `400` (`-32600`), and a
+  2026-07-28 request without its `_meta` envelope the SDK's own `400`.
 
 ### Refusals a client sees
 
@@ -2516,7 +2519,7 @@ are unchanged.
 | `GET` / `HEAD` / `DELETE`; a query string                                                                                                                         | Worker                                      | `405 method_not_allowed` with `Allow: POST` / `400 invalid_query`                                                                                 |
 | media type, `Accept`, protocol version header, malformed JSON, body bound                                                                                         | SDK                                         | `415` / `406` / `400` / `400` / `413`                                                                                                             |
 | unknown method; unknown or unpublished tool                                                                                                                       | SDK / dispatcher                            | JSON-RPC `-32601` (under HTTP `404` in the 2026-07-28 revision, whose methods do not include `ping`); `-32602 unknown_tool`                       |
-| malformed `initialize` or `tools/list` params                                                                                                                     | SDK, wrapped by `KoganeServer`              | JSON-RPC `-32602 invalid_params` under HTTP 200, without the validator's text                                                                     |
+| `initialize` or `tools/list` params their schema refuses                                                                                                          | SDK, wrapped by `KoganeServer`              | JSON-RPC `-32602 invalid_params` under HTTP 200, without the validator's text                                                                     |
 | an operations tool whose principal does not resolve (a malformed subject, a bad clock)                                                                            | `callDelegatedOpsTool`, from the resolution | `isError: true`, `{"error":"delegation_not_mcp_client"}` (or the resolution's other closed code); only the refusal record                         |
 | a delegated command or schedule write that is not published but still dispatched ([which, and when](#contract-for-tools-on-mcp))                                  | tool                                        | `isError: true`, `{"error":"commands_disabled"}`, `schedules_disabled` or `command_executor_unavailable`; one audit record                        |
 | capability not granted                                                                                                                                            | tool                                        | `isError: true`, `code: unauthorized`, `refs: ["capability:<name>"]`                                                                              |

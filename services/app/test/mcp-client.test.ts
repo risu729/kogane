@@ -525,11 +525,11 @@ describe("a client connects through the MCP application, in either protocol era"
     ])
       expect(await errorOf(await initialize(params)), JSON.stringify(params)).toEqual(INVALID);
     expect(await errorOf(await rpc("tools/list", { cursor: 5 }, { environment }))).toEqual(INVALID);
-    expect(
-      await errorOf(await modern("tools/list", { cursor: 5 }, { environment })),
-    ).toEqual(INVALID);
+    expect(await errorOf(await modern("tools/list", { cursor: 5 }, { environment }))).toEqual(
+      INVALID,
+    );
     // Well-formed params still answer, and a cursor is ignored: the list is one page.
-    expect(await errorOf(await initialize(valid))).toBeUndefined();
+    expect(await result(await initialize(valid))).toMatchObject({ protocolVersion: "2025-11-25" });
     const whole = await result(await rpc("tools/list", {}, { environment }));
     const withCursor = await result(await rpc("tools/list", { cursor: "page-2" }, { environment }));
     expect(withCursor).toEqual(whole);

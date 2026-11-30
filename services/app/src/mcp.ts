@@ -411,9 +411,9 @@ type RequestHandler = (request: JSONRPCRequest, ctx: ServerContext) => Promise<R
  * The SDK checks a spec method's params with its wire schema before the
  * handler runs, and throws a plain `Error` whose message is the validator's
  * issue list; it answers that `-32603` with the list as the message. Neither
- * handler these methods run throws a plain `Error`: `tools/list` here throws
- * only `ProtocolError`s (`contained`), and the SDK's `initialize` reads the
- * checked params. An invalid-params `ProtocolError` is taken as such a check
+ * handler these methods run throws a plain `Error`: `tools/list` here clones a
+ * fixed list or asks a function whose failure is a `ProtocolError`
+ * (`contained`), and the SDK's `initialize` reads the checked params. An invalid-params `ProtocolError` is taken as such a check
  * too, should a later SDK throw that instead.
  */
 function isParamsCheck(error: unknown): boolean {
