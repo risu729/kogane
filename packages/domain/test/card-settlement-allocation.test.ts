@@ -812,7 +812,8 @@ describe("a bounded list of allocations", () => {
       // statement; since ADR 0074's 2026-12-01 amendment it also contests a
       // debit another statement's sum would use. Only a run with such a
       // debit (dateless, or sharing an alias class) may differ, and only by
-      // that code (the oracle property test pins exactly when).
+      // that code; the oracle tests below pin exactly when, for dateless and
+      // duplicate rivals.
       const refusedRival = shipped.debitExclusions.some(
         (item) => item.code === "debit_date_missing" || item.code === "duplicate_unresolved",
       );
@@ -947,6 +948,8 @@ interface OracleDebit {
   usable: boolean;
   /** Refused for a missing date: it competes whatever the window. */
   dateless: boolean;
+  /** Refused as an unresolved duplicate (an alias class shared with another): it competes inside the window. */
+  duplicate?: boolean;
 }
 
 /** Every subset of `pool` of at most `size` members summing to `total`, in integer yen-hundredths. */
@@ -976,16 +979,20 @@ function oracle(
     const pool = debits.filter(
       (d) => d.usable && d.unit === "JPY" && d.offset >= window.min && d.offset <= window.max,
     );
-    const rivals = debits.filter((d) => d.dateless && d.unit === "JPY");
+    const inWindow = (d: OracleDebit) => d.offset >= window.min && d.offset <= window.max;
+    const rival = (d: OracleDebit) => d.dateless || d.duplicate === true;
+    const rivals = debits.filter(
+      (d) => d.unit === "JPY" && (d.dateless || (d.duplicate === true && inWindow(d))),
+    );
     const candidates = subsets(pool, total, size)
       .map((chosen) => chosen.map((d) => `transaction:${d.id}`).sort())
       .sort((a, b) => a.length - b.length || (a.join("\n") < b.join("\n") ? -1 : 1));
     const rivalSums = subsets([...pool, ...rivals], total, size).filter((chosen) =>
-      chosen.some((d) => d.dateless),
+      chosen.some(rival),
     );
     const competes = candidates.length > 0 && rivalSums.length > 0;
     const contested = rivalSums.flatMap((chosen) =>
-      chosen.filter((d) => !d.dateless).map((d) => `transaction:${d.id}`),
+      chosen.filter((d) => !rival(d)).map((d) => `transaction:${d.id}`),
     );
     return { candidates, competes, contested };
   });
@@ -1140,7 +1147,7 @@ describe("property: the planner agrees with a brute-force oracle", () => {
     expect(seen.get("contested_across") ?? 0).toBeGreaterThan(0);
   });
 
-  test("seeded runs with many dateless debits: a refused debit contests across statements as the oracle says", () => {
+  test("seeded runs with many refused debits: a dateless or duplicate debit contests across statements as the oracle says", () => {
     let across = 0;
     for (let seed = 1; seed <= 300; seed++) {
       const random = mulberry32(seed + 20_000);
@@ -1153,16 +1160,22 @@ describe("property: the planner agrees with a brute-force oracle", () => {
         maxDebitsPerAllocation: size,
       };
       const specs: OracleDebit[] = Array.from({ length: 2 + Math.floor(random() * 8) }, (_, i) => {
-        const dateless = random() < 0.35;
+        const draw = random();
+        const dateless = draw < 0.3;
+        const duplicate = draw >= 0.3 && draw < 0.5;
         return {
           id: i + 1,
           cents: BigInt(pick([1000, 2000, 3000])) * 100n,
           unit: "JPY",
           offset: Math.floor(random() * 7) - 3,
-          usable: !dateless,
+          usable: !dateless && !duplicate,
           dateless,
+          duplicate,
         };
       });
+      // A lone debit of the shared alias class is no duplicate: it is admitted.
+      const sharing = specs.filter((spec) => spec.duplicate);
+      if (sharing.length === 1) Object.assign(sharing[0]!, { duplicate: false, usable: true });
       const totals = Array.from(
         { length: 2 + Math.floor(random() * 2) },
         () => BigInt(pick([3000, 4000, 5000])) * 100n,
@@ -1175,6 +1188,7 @@ describe("property: the planner agrees with a brute-force oracle", () => {
           occurred: spec.dateless
             ? { kind: "unknown", reasonCode: "not_reported" }
             : day(`2026-09-${String(10 + spec.offset).padStart(2, "0")}`),
+          ...(spec.duplicate ? { alias: "shared-alias" } : {}),
         }),
       );
       const expected = oracle(totals, specs, size, window);

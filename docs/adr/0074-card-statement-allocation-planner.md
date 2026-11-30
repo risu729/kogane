@@ -537,7 +537,8 @@ holding a character below the newline
 - In the review read of statements without a candidate, a statement whose
   one candidate shares a debit with another statement's sum that a dateless
   or duplicate debit completes reads `needs_review` where it read
-  `proposed`. Nothing accepts a multi-debit allocation, and every listed
+  `proposed`, or, where it already read `needs_review`, also names
+  `debit_in_other_statement_allocation`. Nothing accepts a multi-debit allocation, and every listed
   allocation is `acceptable: false`, so no decision changes.
 - The wire schema, the codes and the fields are unchanged;
   `manifest.planner.release` reads `card-statement-allocation-v3`.
@@ -557,9 +558,10 @@ holding a character below the newline
   the refused debit completes contests" keeps S1 `proposed` for a rival that
   pays S2 alone, completes no sum with d1, is in another unit, is outside
   S2's window, or is held.
-- The brute-force oracle now contests the debits a dateless debit completes
-  another statement's sum with, and a second seeded run with many dateless
-  debits checks every statement's status and codes against it, drawing the
+- The brute-force oracle now contests the debits a dateless debit, or an
+  unresolved duplicate inside the window, completes another statement's sum
+  with, and a second seeded run with many dateless and duplicate debits
+  checks every statement's status and codes against it, drawing the
   cross-statement case more than ten times (fails before the change).
 - The differential test against the frozen planner allows exactly one
   difference, and only in a run with a dateless or duplicate debit: a

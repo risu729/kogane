@@ -140,7 +140,8 @@ combine, 1 to 3; no defaults), it answers per statement:
 
 - `proposed`: exactly one set of whole debits whose exact sum is the total
   (`single-debit` or `multiple-debits`), none of them in another statement's
-  candidate, and no refused debit competing;
+  candidate or in another statement's sum a refused debit completes, and no
+  refused debit competing;
 - `needs_review` (`candidate_not_unique`, with
   `debit_in_other_statement_allocation` when a debit could pay two
   statements, and `excluded_debit_competes` when a debit refused as an
