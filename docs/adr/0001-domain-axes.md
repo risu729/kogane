@@ -726,3 +726,92 @@ its subtotal over the route and `kogane.balances.read`, and `holdings` over
 `adoptedCount` 7 (9 on v2) with both references `account_entity_shared`, a
 `partial` coverage and the reason in the `holdings` gaps; an identified SBI
 Shinsei and Mizuho pair sharing an entity counts neither (2 on v2).
+
+## Amendment 2026-12-01: a release removes the manual decision; the next identity run applies the rule
+
+- Status: proposed
+- Date: 2026-12-01
+- Decided by: the owner, 2026-11-22 (#1599, option a of #1572)
+- Carried by: `identityPlan` in `packages/application/src/operations/targets.ts`
+  (`RELEASE_RULE_PENDING_INVALIDATION`), `COMMAND_KIND_LABELS`,
+  `INVALIDATION_LABELS`, `RELEASE_PLAN_NOTE` and `RELEASE_PUBLISHED_NOTE` in
+  `apps/web/src/command-api.ts`, `RELEASE_OVERRIDE_NOTE` in
+  `services/app/src/delegated-command-tools.ts`,
+  [decision log](../decision-log.md#automatic-protection),
+  [identity operations](../identity-operations.md)
+
+### Context
+
+INV08 keeps a release-override as a decision that references the revision it
+overrides. What a release does to the mapping was not stated here, and the
+words around it said more than the code does. A release appends a
+`release-override` decision and supersedes the overrides it cites; it writes
+no mapping row. The identity sweep identifies only parses with no sealed run
+at their required policy, and the `identity-projection` outbox processor is a
+bounded sweep that completes with `identity_swept`, so nothing re-identifies
+the released subject. The released manual mapping stays current until a parse
+whose plan names the reference is identified: a later capture, a reparse of
+an artifact that carries it, or a re-identification at a raised policy
+version. A run-scoped key (one that carries `fetch-run`) is planned again only
+by a reparse or re-identification of its own fetch run's artifact (#1572).
+
+Three texts read as if the commit applied the rule: the plan label
+手動確定の解除（自動方針に戻す） ("release the manual confirmation, back to the
+automatic policy"), the `policy:reapplied` invalidation the confirmation page
+lists under 無効化される読み取りモデル, and a published receipt, whose
+`identity_swept` outcome is often `identity-runs:0` after a release.
+
+### Options considered
+
+1. **(a) Keep the behaviour and say what it is.** Chosen by the owner.
+2. **(b) Re-apply the rule from the sweep or the outbox.** Rejected by the
+   owner: the rule's key can differ from the subject's own key (a trusted
+   Vpass token, a run-scoped key), so "the rule's mapping of this subject" is
+   not defined without a parse that plans it.
+3. **(c) Refuse a release of a run-scoped subject.** Rejected by the owner: it
+   removes an operation that works, only because the rule comes late.
+
+### Decision
+
+- A release removes the manual decision only. It writes no mapping; the next
+  identity run that covers the subject applies the rule, as the rule applies
+  to any subject nothing protects.
+- No UI or MCP text says or implies that a release re-applies the rule:
+  - the plan label is 手動確定の解除（自動方針は次の識別で適用） ("release the
+    manual confirmation; the automatic policy applies at the next
+    identification");
+  - the planner lists `policy:rule-at-next-identity-run` in place of
+    `policy:reapplied`, and the confirmation page names either code in words
+    (自動方針はこの確定では適用されず、次の識別で適用, "the automatic policy is
+    not applied by this commit; it applies at the next identification") and
+    adds a note to a release plan's diff that the commit changes no mapping;
+  - a release's published receipt says that the decision was saved and
+    published and that the rule is not applied yet;
+  - the MCP descriptions of `kogane.command.plan`, `.simulate`,
+    `.operation.get`, `.approve` and `.commit` say the same.
+
+### Consequences
+
+- Plans stored before this change keep `policy:reapplied` in their
+  simulation; the confirmation page names it with the same words as its
+  successor, and the code itself is not shown. A plan's eligibility is
+  re-checked by its planner at approval and commit, and the invalidation list
+  is not compared, so such a plan still approves and commits.
+- After a release the 識別 page and the identity read keep showing the
+  released mapping, with method `manual`, until the rule's revision arrives;
+  the account history shows the release decision.
+
+### Verification
+
+- `packages/application/test/identity-release-target.test.ts`: a release
+  plan lists `policy:rule-at-next-identity-run`, never `policy:reapplied`,
+  and proposes no target.
+- `apps/web/test/confirm.browser.test.ts`: a release plan shows the label,
+  the invalidation in words and the note, and its published receipt says the
+  rule is not applied yet; the page contains neither 自動方針に戻す nor
+  `policy:reapplied`, also for a plan stored with `policy:reapplied`.
+- `services/app/test/ui-mcp-parity.test.ts`: the five command and decision
+  tools carry the note within the 2,048-character limit and none says the
+  rule is re-applied.
+- `services/processor/test/identity-decisions.test.ts` (#1572) already pins
+  that a sweep alone appends nothing after a release.

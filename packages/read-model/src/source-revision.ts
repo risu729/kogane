@@ -87,7 +87,10 @@ export const VISIBILITY_REVISION_LEDGER = [
 // when an adoption became known, not what was adopted, and moves nothing a
 // projection reads. They are not operational state either, so they do not
 // belong in the exclusion list below, whose entries are checkpoint, job and
-// projection-output tables.
+// projection-output tables. The same holds for `account_mapping_roles`
+// (migration 0115): no projection reads it; the ownership-declaration check
+// reads it per request, so a role recorded later than its revision changes
+// nothing a projection computed.
 
 /**
  * Deliberately outside the ledger (05 §2). Bumping the revision when the

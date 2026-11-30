@@ -19,7 +19,7 @@ export const COMMAND_PREFIX = "/api/command/v1";
  */
 export const COMMAND_KIND_LABELS: Readonly<Record<string, string>> = {
   "identity.assign": "対応付けの手動確定",
-  "identity.release-override": "手動確定の解除（自動方針に戻す）",
+  "identity.release-override": "手動確定の解除（自動方針は次の識別で適用）",
   "relation.accept": "関係の採用",
   "relation.reject": "関係の却下",
   "card-settlement.accept": "カード請求と銀行引落の対応付けを採用",
@@ -32,6 +32,33 @@ export const COMMAND_KIND_LABELS: Readonly<Record<string, string>> = {
   "card-installment.link": "分割払いの後続回を支払計画に紐付け",
   "card-installment.unlink": "分割払いの後続回の紐付けを解除",
 };
+
+/**
+ * The plan kind that releases a manual identity decision. A release writes no
+ * mapping: the released one stays current until a later identity run that
+ * plans the reference (a new capture or a reparse) appends the rule's
+ * revision (docs/decision-log.md#automatic-protection, #1599). Nothing the
+ * screen shows for it may say the commit re-applies the rule.
+ */
+export const IDENTITY_RELEASE_KIND = "identity.release-override";
+
+/**
+ * Invalidation codes the screen names in words; any other code is shown as
+ * sent. `policy:reapplied` is what a release plan stored before #1599 lists:
+ * it never meant the commit applied the rule, so it reads as its successor.
+ */
+export const INVALIDATION_LABELS: Readonly<Record<string, string>> = {
+  "policy:rule-at-next-identity-run": "自動方針はこの確定では適用されず、次の識別で適用",
+  "policy:reapplied": "自動方針はこの確定では適用されず、次の識別で適用",
+};
+
+/** What a release plan's diff panel says about when the rule applies. */
+export const RELEASE_PLAN_NOTE =
+  "この解除は手動の判断を外すだけで、対応付けは変更しません。解除した対応付けは、この参照を含む取得が次に識別されるまで（新しい取得か再解析）そのまま使われ、その識別で自動方針の対応付けが追加されます。";
+
+/** A release's receipt note once published: what was published, and what was not. */
+export const RELEASE_PUBLISHED_NOTE =
+  "解除が保存され、反映も完了しました。自動方針はまだ適用されていません。この参照を含む取得が次に識別されたときに適用されます。";
 
 export interface PlanTargetView {
   subjectRef: string;

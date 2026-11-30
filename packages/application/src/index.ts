@@ -139,6 +139,7 @@ export {
 export {
   ECONOMIC_EVENT_PLANNERS,
   type EconomicEventPlanner,
+  RELEASE_RULE_PENDING_INVALIDATION,
   resolveAndSimulate,
   REVIEW_PLANNERS,
   type ResolvedPlan,

@@ -9,6 +9,10 @@
   (`AvailableIdentityEvidence.smbcForeignOrdinaryAudBalanceArtifact`),
   [identity sources](../identity-sources.md),
   [identity operations](../identity-operations.md#policy-2-smbc-aud-foreign-ordinary-deposit)
+- Amended by: [ADR 0012 amendment 2026-12-01](0012-mizuho-identity-policy-v2.md#amendment-2026-12-01-a-rule-revision-records-its-role-and-the-ownership-declaration-reads-the-current-mapping)
+  (the ownership declaration's single-account check reads the current
+  mapping's role and status, so it admits the AUD account once its policy-2
+  revision has its role)
 - Follows: [ADR 0089](0089-myjcb-jpoint-identity.md) (one dataset of a source
   re-identified at policy 2),
   [ADR 0076](0076-sbi-shinsei-non-account-identity.md) and

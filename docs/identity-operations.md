@@ -64,9 +64,10 @@ durable decision log ([decision-log.md](decision-log.md)). The JSON file may
 carry `"operationId"` (an idempotency key: resending the same file returns the
 stored receipt without a second revision, and reusing the key with a changed
 body is refused) and `"action": "release-override"` with `"targetId": null`,
-which appends a decision that lets automatic policy apply to the reference
-again from its current revision on. A release does not delete the manual
-mapping, and it re-identifies nothing: the sweep only identifies parses that
+which appends a decision that removes the manual decision's protection from
+the reference's current revision on. It does not apply the rule: a release
+writes no mapping, does not delete the manual mapping, and re-identifies
+nothing ([ADR 0001 amendment 2026-12-01](adr/0001-domain-axes.md#amendment-2026-12-01-a-release-removes-the-manual-decision-the-next-identity-run-applies-the-rule)): the sweep only identifies parses that
 have no sealed run at their required policy, so the manual mapping stays
 current until a parse whose plan names the same reference is next identified,
 which appends the rule's revision. Such a parse is a later capture of the
@@ -821,10 +822,14 @@ mapping revision. Reads of the current mapping show the new label and
 account history, account candidates, dated state and holdings change, the
 audit's `account_status` and collection quality's `unresolved_identities`.
 Reads of the entity do not: the identity read's role (区分) stays
-`source-account`, collection quality's per-account coverage still labels the
-account with the yen fallback label, and the ownership declaration's
-single-account check, which also reads the entity's role and status, still
-refuses the account ([ADR 0118](adr/0118-smbc-aud-deposit-identity.md)).
+`source-account`, and collection quality's per-account coverage still labels
+the account with the yen fallback label ([ADR 0118](adr/0118-smbc-aud-deposit-identity.md)).
+The ownership declaration's single-account check reads the current mapping's
+role and status since the [ADR 0012 amendment of 2026-12-01](adr/0012-mizuho-identity-policy-v2.md#amendment-2026-12-01-a-rule-revision-records-its-role-and-the-ownership-declaration-reads-the-current-mapping):
+the policy-2 revision's `deposit` role is recorded in `account_mapping_roles`
+by the first identity run at policy 2 that plans the reference after
+migration 0115 (a later AUD balance capture), and from then on a
+beneficial-owner declaration on the account is admitted.
 Policy-1 runs, their rows and revisions and Layer A/B stay as recorded, and a
 manual decision on the reference is not replaced. SBI Securities income and
 realised-gains references are not changed: their `accountType` names no

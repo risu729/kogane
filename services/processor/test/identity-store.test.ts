@@ -125,6 +125,7 @@ ALTER TABLE fetch_artifacts ADD COLUMN format_version TEXT;`);
     "0025_parse_coverage.sql",
     "0026_publication_gate.sql",
     "0029_decision_log.sql",
+    "0115_account_mapping_roles.sql",
   ]) {
     for (const sql of splitSql(readFileSync(new URL(name, migrationDir), "utf8")))
       await db.prepare(sql).run();
@@ -1054,6 +1055,28 @@ test("SMBC AUD balance parses are re-identified at policy 2; yen and AUD history
       policy_version: 2,
     },
   ]);
+  // The entity keeps the first run's placeholder role and status (the ADR 0012
+  // limit), and each rule revision records its own plan's role (migration
+  // 0115), so the current mapping says `deposit` (#1599).
+  const audAccount = audRecorded[0]!.account_id as string;
+  expect(
+    await db.prepare("SELECT role,status FROM accounts WHERE id=?").bind(audAccount).first(),
+  ).toEqual({ role: "source-account", status: "unresolved" });
+  expect(
+    (
+      await db
+        .prepare(
+          `SELECT m.revision,r.role FROM account_mappings m
+           LEFT JOIN account_mapping_roles r ON r.account_mapping_id=m.id
+           WHERE m.account_id=? ORDER BY m.revision`,
+        )
+        .bind(audAccount)
+        .all()
+    ).results,
+  ).toEqual([
+    { revision: 1, role: "source-account" },
+    { revision: 2, role: "deposit" },
+  ]);
   // No second subject: the AUD reference is still one source account.
   expect(
     await count(
@@ -1084,6 +1107,94 @@ test("SMBC AUD balance parses are re-identified at policy 2; yen and AUD history
     { parse_run_id: 170, v: 2 },
     { parse_run_id: 171, v: 1 },
   ]);
+});
+
+test("a rule revision written before migration 0115 gains its role only when a run at its version plans exactly it", async () => {
+  // Two references whose current rule revision (version 7) predates the role
+  // table: one equal to what the synthetic policy plans, one with another
+  // reason. Rows as a pre-0115 build wrote them, with no role row.
+  const references = ["smbc-bank:synthetic-role-same", "smbc-bank:synthetic-role-other"];
+  const written: string[] = [];
+  for (const [index, reference] of references.entries()) {
+    const ref = await identityKey("sa", ["smbc-bank", "synthetic-producer", [reference]]);
+    const entity = await identityKey("account", [ref]);
+    const mapping = `am-synthetic-role-${String(index)}`;
+    written.push(mapping);
+    await db.batch([
+      db
+        .prepare("INSERT INTO source_accounts VALUES(?,'smbc-bank','synthetic-producer',?)")
+        .bind(ref, JSON.stringify([reference])),
+      db
+        .prepare("INSERT INTO accounts VALUES(?,'Synthetic account','source-account','unresolved')")
+        .bind(entity),
+      db
+        .prepare(
+          "INSERT INTO account_mappings VALUES(?,?,1,?,'rule',?,7,'2026-01-01T00:00:00.000Z','Synthetic account','provider-local')",
+        )
+        .bind(
+          mapping,
+          ref,
+          entity,
+          index === 0 ? "synthetic-test-policy" : "synthetic-other-reason",
+        ),
+    ]);
+  }
+  const balances = (id: number) =>
+    references.map((reference) =>
+      db
+        .prepare(
+          "INSERT INTO balance_observations(parse_run_id,source_account,metric,instrument,raw_locator,extra_json) VALUES(?,?,'synthetic_balance','JPY','synthetic:role','{}')",
+        )
+        .bind(id, reference),
+    );
+  await seed(7180, 0, "smbc-bank", true, balances);
+  // An older version's run records nothing on a newer revision.
+  expect(await identifyParse(db, parse(7180), otherIdentity, 6)).toBe(2);
+  const roles = async () =>
+    (
+      await db
+        .prepare(
+          `SELECT m.id,m.revision,r.role FROM account_mappings m
+           LEFT JOIN account_mapping_roles r ON r.account_mapping_id=m.id
+           WHERE m.id IN (?,?) ORDER BY m.id`,
+        )
+        .bind(...written)
+        .all()
+    ).results;
+  expect(await roles()).toEqual([
+    { id: written[0], revision: 1, role: null },
+    { id: written[1], revision: 1, role: null },
+  ]);
+  // A run at version 7 appends no revision (a current rule revision at 7
+  // exists) and records the role on the one revision it plans exactly.
+  expect(await identifyParse(db, parse(7180), otherIdentity, 7)).toBe(2);
+  expect(await roles()).toEqual([
+    { id: written[0], revision: 1, role: "deposit" },
+    { id: written[1], revision: 1, role: null },
+  ]);
+  expect(
+    await count(
+      "account_mappings",
+      `source_account_id IN (SELECT source_account_id FROM account_mappings WHERE id IN ('${written.join("','")}'))`,
+    ),
+  ).toBe(2);
+  // Recorded once: the role table is append-only and a run again adds nothing.
+  await seed(7181, 0, "smbc-bank", true, balances);
+  expect(await identifyParse(db, parse(7181), otherIdentity, 7)).toBe(2);
+  expect(await roles()).toEqual([
+    { id: written[0], revision: 1, role: "deposit" },
+    { id: written[1], revision: 1, role: null },
+  ]);
+  await expect(
+    db
+      .prepare("UPDATE account_mapping_roles SET role='other' WHERE account_mapping_id=?")
+      .bind(written[0])
+      .run(),
+  ).rejects.toThrow("identity is append-only");
+  // Only an existing rule revision takes a recorded role.
+  await expect(
+    db.prepare("INSERT INTO account_mapping_roles VALUES('am-missing','deposit')").run(),
+  ).rejects.toThrow("account_mapping_role_invalid");
 });
 
 test("SBI foreign positions parses are re-identified at the newest policy; a scopeless code no longer merges", async () => {

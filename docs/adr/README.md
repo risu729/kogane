@@ -11,7 +11,7 @@ Use [current status](../current-status.md), [design](../design.md),
 [rollout controls](../rollout.md) and the [documentation index](../README.md)
 for current behavior.
 
-- [ADR 0001: Keep A/B/C/D as provenance, add independent domain axes](0001-domain-axes.md)
+- [ADR 0001: Keep A/B/C/D as provenance, add independent domain axes](0001-domain-axes.md) — amendment 2026-12-01 (proposed, #1599): a release-override removes the manual decision and writes no mapping; the next identity run that plans the subject applies the rule, and no UI or MCP text says the release re-applies it
 - [ADR 0002: Recognise card purchases per provider row, one live holder per key](0002-card-purchase-recognition.md) — accepted; amendment 2026-11-21 (accepted, #1559): a merged event is retired by its posted row
 - [ADR 0003: Relative period labels are evidence; the month is derived afterwards](0003-relative-period-labels.md)
 - [ADR 0004: Accept only the payment-type shapes production evidence shows](0004-payment-type-shapes-from-evidence.md) — accepted; amendment 2026-11-07 (accepted): closed reasons for unrecognised rows and `refundsAllocated: false` on the purchases read and `kogane.purchases.explain`
@@ -22,7 +22,7 @@ for current behavior.
 - [ADR 0009: Lane tick records are bounded operational state](0009-lane-tick-records.md) — accepted; amended 2026-11-06 (#947): the settlement sweep counts its unmatched statements; amended 2026-11-07 (accepted, #1029): refund and zero totals get their own code
 - [ADR 0010: Bound terminal registration by a per-invocation operation budget](0010-terminal-registration-budget.md)
 - [ADR 0011: Resolve settlement ownership through keyed CTEs, keep the 0044 views as the contract](0011-keyed-ownership-ctes.md)
-- [ADR 0012: Map Mizuho ordinary deposits under identity policy version 2](0012-mizuho-identity-policy-v2.md)
+- [ADR 0012: Map Mizuho ordinary deposits under identity policy version 2](0012-mizuho-identity-policy-v2.md) — amendment 2026-12-01 (proposed, #1599): each rule mapping revision records its plan's role (`account_mapping_roles`, migration 0115), and the ownership-declaration check reads the current mapping's role and status instead of the entity's
 - [ADR 0013: Give agents card purchases through a separate read-only tool](0013-agent-card-purchase-read.md) — accepted; amended by ADR 0063; next-page amendment 2026-11-08 accepted (#1173)
 - [ADR 0014: A shared-R2 collector's producer is `collector-<collector id>`](0014-collector-producer-ids.md)
 - [ADR 0015: Source authority v2 names CORE source ids](0015-source-authority-v2.md)

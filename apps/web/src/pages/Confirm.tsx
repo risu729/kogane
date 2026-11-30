@@ -38,7 +38,11 @@ import { Badge, EmptyState, Kv, KvRow, Notice, Nullable, Panel, QueryBoundary } 
 import {
   COMMAND_KIND_LABELS,
   CommandError,
+  IDENTITY_RELEASE_KIND,
+  INVALIDATION_LABELS,
   postCommand,
+  RELEASE_PLAN_NOTE,
+  RELEASE_PUBLISHED_NOTE,
   type ApprovalView,
   type ReceiptView,
   type SimulationReportView,
@@ -687,10 +691,21 @@ export function ConfirmPage({ planId }: { planId: string }): ReactNode {
                     )}
                   </KvRow>
                   <KvRow label="無効化される読み取りモデル">
-                    {data.simulation.invalidations.join("、")}
+                    {[
+                      ...new Set(
+                        data.simulation.invalidations.map((code) =>
+                          displayLabel(INVALIDATION_LABELS, code),
+                        ),
+                      ),
+                    ].join("、")}
                   </KvRow>
                   <KvRow label="反映先">{data.simulation.outboxTargets.join("、")}</KvRow>
                 </Kv>
+                {data.simulation.kind === IDENTITY_RELEASE_KIND ? (
+                  <Notice inline role="note">
+                    {RELEASE_PLAN_NOTE}
+                  </Notice>
+                ) : null}
               </div>
             </Panel>
 
@@ -772,7 +787,9 @@ export function ConfirmPage({ planId }: { planId: string }): ReactNode {
                   }
                   role="status"
                 >
-                  {ownEntry(RECEIPT_STATE, receipt.status)?.note ?? ""}
+                  {receipt.status === "published" && data.simulation.kind === IDENTITY_RELEASE_KIND
+                    ? RELEASE_PUBLISHED_NOTE
+                    : (ownEntry(RECEIPT_STATE, receipt.status)?.note ?? "")}
                 </Notice>
                 <div className="panel-body">
                   <Kv>

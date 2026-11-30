@@ -13,6 +13,7 @@ function fixture() {
  CREATE TABLE current_identity_observations(kind TEXT,observation_id INTEGER,parse_run_id INTEGER,source_account_id TEXT);
  CREATE TABLE current_account_mappings(id TEXT,source_account_id TEXT,account_id TEXT,revision INTEGER,status TEXT);
  CREATE TABLE accounts(id TEXT,role TEXT,status TEXT);
+ CREATE TABLE account_mapping_roles(account_mapping_id TEXT PRIMARY KEY,role TEXT);
  CREATE TABLE entity_relations(id TEXT,kind TEXT,from_ref TEXT,to_ref TEXT,status TEXT,valid_from TEXT,valid_to TEXT,evidence_refs_json TEXT,decision_revision_id TEXT);
  CREATE TABLE decision_revisions(id TEXT,superseded_by TEXT);
  INSERT INTO card_settlement_readiness VALUES('one',1,1);
@@ -135,10 +136,12 @@ test("duplicate current identity rows do not become a falsely unique mapping", a
 
 test("aggregate, unresolved and wrong-role accounts cannot use self-declaration", async () => {
   for (const change of [
-    "UPDATE accounts SET role='card-statement-aggregate',status='aggregate' WHERE id='acct-card'",
-    "UPDATE accounts SET status='unresolved' WHERE id='acct-card'",
+    "UPDATE accounts SET role='card-statement-aggregate' WHERE id='acct-card'",
+    "UPDATE current_account_mappings SET status='aggregate' WHERE account_id='acct-card'",
     "UPDATE accounts SET role='deposit' WHERE id='acct-card'",
     "UPDATE current_account_mappings SET status='unresolved' WHERE account_id='acct-card'",
+    // The current revision's recorded role decides over the entity's.
+    "INSERT INTO account_mapping_roles VALUES('mapping-card','deposit')",
   ]) {
     const { db, sql } = fixture();
     db.exec(change);
@@ -147,4 +150,18 @@ test("aggregate, unresolved and wrong-role accounts cannot use self-declaration"
     expect(result!.sides[0]!.selfDeclarationBlockers).toEqual(["single_account_scope_unconfirmed"]);
     expect(result!.sides[1]!.selfDeclarationBlockers).toEqual([]);
   }
+});
+
+test("a reclassified account is admitted by its current mapping, whatever the first run wrote on the entity (#1599)", async () => {
+  const { db, sql } = fixture();
+  // The entity keeps the first run's placeholder; the current rule revision
+  // says provider-local and recorded its plan's role.
+  db.exec("UPDATE accounts SET role='source-account',status='unresolved' WHERE id='acct-card'");
+  expect((await queryCardOwnership(sql, "one"))!.sides[0]!.selfDeclarationBlockers).toEqual([
+    "single_account_scope_unconfirmed",
+  ]);
+  db.exec("INSERT INTO account_mapping_roles VALUES('mapping-card','card-statement')");
+  const side = (await queryCardOwnership(sql, "one"))!.sides[0]!;
+  expect(side.blockers).toEqual([]);
+  expect(side.selfDeclarationBlockers).toEqual([]);
 });

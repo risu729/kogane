@@ -403,6 +403,73 @@ test("an aggregate or unresolved connection root requires explicit scope review,
   }
 });
 
+test("a declaration on an account its current mapping reclassified is accepted, whatever the first run wrote (#1599)", async () => {
+  // The first identity run wrote the bank account's entity as an unresolved
+  // placeholder (`accounts` keeps that, the ADR 0012 limit).
+  const c = await candidate((input) => ({
+    account: {
+      key: [input.sourceAccount],
+      label: "synthetic",
+      reason: "synthetic-first-run",
+      role: input.sourceId === "myjcb" ? "card-statement" : "source-account",
+      status: input.sourceId === "myjcb" ? "provider-local" : "unresolved",
+    },
+    instruments: [],
+    issues: [],
+  }));
+  const store = d1CommandStore(db);
+  const bankSide = async () =>
+    (await queryCardOwnership(store, c.proposalId))!.sides.find(
+      (side) => side.role === "beneficial_owner",
+    )!;
+  const first = await bankSide();
+  expect(first.selfDeclarationBlockers).toContain("single_account_scope_unconfirmed");
+  // A later policy reclassifies it: a rule revision of the same source account
+  // onto the same entity, its status on the revision and its plan's role in
+  // `account_mapping_roles`, as the identity store writes them
+  // (identity-store.test.ts, the SMBC AUD case of ADR 0118).
+  const current = (await db
+    .prepare(
+      "SELECT id,source_account_id,account_id,revision FROM current_account_mappings WHERE source_account_id=?",
+    )
+    .bind(first.sourceAccountId)
+    .first<{ id: string; source_account_id: string; account_id: string; revision: number }>())!;
+  const reclassified = current.id + "-r" + String(current.revision + 1);
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO account_mappings(id,source_account_id,revision,account_id,method,reason,policy_version,created_at,label,status)
+         VALUES(?,?,?,?,'rule','synthetic-reclassified',2,?,'synthetic deposit','provider-local')`,
+      )
+      .bind(reclassified, current.source_account_id, current.revision + 1, current.account_id, now),
+    db.prepare("INSERT INTO account_mapping_roles VALUES(?,'deposit')").bind(reclassified),
+  ]);
+  expect(
+    await db
+      .prepare("SELECT role,status FROM accounts WHERE id=?")
+      .bind(current.account_id)
+      .first(),
+  ).toEqual({ role: "source-account", status: "unresolved" });
+  const side = await bankSide();
+  expect(side.mappingRevision).toBe(current.revision + 1);
+  expect(side.blockers).toEqual([]);
+  expect(side.selfDeclarationBlockers).toEqual([]);
+  const marker = ownershipDeclarationRef("beneficial_owner", "2026-10-10")!;
+  const p = await prepared({
+    ...c.payload,
+    relationKind: "beneficial_owner",
+    fromRef: "account:" + side.accountId,
+    evidenceRefs: [...side.evidenceRefs, marker],
+    reason: "Synthetic sole-personal declaration on a reclassified deposit",
+  });
+  expect(p.plan.simulation.ownershipDeclaration).toMatchObject({
+    kind: "self-declared",
+    scope: "sole-personal",
+    role: "beneficial_owner",
+  });
+  expect((await p.run()).ok).toBe(true);
+});
+
 test("the owner default (ADR 0082) names the owner on both sides, admits a card root and never an unresolved one", async () => {
   for (const status of ["aggregate", "unresolved"] as const) {
     const c = await candidate((input) => ({

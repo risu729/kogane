@@ -94,6 +94,7 @@ function ownershipStore(): Database {
  CREATE TABLE current_identity_observations(kind TEXT,observation_id INTEGER,parse_run_id INTEGER,source_account_id TEXT);
  CREATE TABLE current_account_mappings(id TEXT,source_account_id TEXT,account_id TEXT,revision INTEGER,status TEXT);
  CREATE TABLE accounts(id TEXT,role TEXT,status TEXT);
+ CREATE TABLE account_mapping_roles(account_mapping_id TEXT PRIMARY KEY,role TEXT);
  CREATE TABLE entity_relations(id TEXT,kind TEXT,from_ref TEXT,to_ref TEXT,status TEXT,valid_from TEXT,valid_to TEXT,evidence_refs_json TEXT,decision_revision_id TEXT);
  CREATE TABLE decision_revisions(id TEXT,superseded_by TEXT);
  INSERT INTO card_settlement_readiness VALUES('one',1,1);

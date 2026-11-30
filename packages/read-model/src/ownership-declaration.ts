@@ -8,12 +8,22 @@ import type { OwnershipDeclarationScope } from "../../domain/src/ownership-decla
  * review, not another self-declaration. No inference crosses same_account or
  * parent/child links. The same predicate runs inside the commit's receipt guard.
  *
- * `single_account_scope` checks the account's role and both statuses against
- * the scope's closed lists (`declarationAccountScope`): a sole-personal
- * declaration needs one individually scoped account; the owner default
- * (ADR 0082) also admits a card connection root (`card-statement-aggregate`),
- * because the owner decided that every unrecorded account is theirs. An
- * unresolved placeholder is never admitted by either.
+ * `single_account_scope` checks the role and status of the source account's
+ * current mapping against the scope's closed lists (`declarationAccountScope`):
+ * a sole-personal declaration needs one individually scoped account; the owner
+ * default (ADR 0082) also admits a card connection root
+ * (`card-statement-aggregate`), because the owner decided that every
+ * unrecorded account is theirs. An unresolved placeholder is never admitted by
+ * either.
+ *
+ * The role and status are the current mapping's, not the values of the first
+ * identity run that the `accounts` row keeps (ADR 0012 amendment 2026-12-01,
+ * #1599): a rule revision's role is the one its plan recorded
+ * (`account_mapping_roles`, migration 0115); a manual revision, or a rule
+ * revision with no recorded role, takes the role of the entity it maps onto.
+ * So an account a later policy reclassified as an individually scoped deposit
+ * (the SMBC AUD deposit, ADR 0118) is admitted once its current revision says
+ * so, whatever the first run called it.
  */
 export const OWNERSHIP_DECLARATION_CONTEXT_SQL = `SELECT
  (SELECT count(*) FROM entity_relations r
@@ -22,9 +32,9 @@ export const OWNERSHIP_DECLARATION_CONTEXT_SQL = `SELECT
   AND (r.from_ref IN (SELECT value FROM json_each(?))
    OR r.to_ref IN (SELECT value FROM json_each(?)))) AS contrary_claims,
  (SELECT count(*) FROM accounts a JOIN current_account_mappings m ON m.account_id=a.id
+  LEFT JOIN account_mapping_roles mr ON mr.account_mapping_id=m.id
   WHERE a.id=? AND m.source_account_id=?
-   AND a.role IN (SELECT value FROM json_each(?))
-   AND a.status IN (SELECT value FROM json_each(?))
+   AND coalesce(mr.role,a.role) IN (SELECT value FROM json_each(?))
    AND m.status IN (SELECT value FROM json_each(?))) AS single_account_scope`;
 
 export interface OwnershipDeclarationContext {
@@ -33,7 +43,7 @@ export interface OwnershipDeclarationContext {
   single_account_scope: number;
 }
 
-/** The account roles and statuses a declaration of this scope and role may name. */
+/** The mapping roles and statuses a declaration of this scope and role may name. */
 export function declarationAccountScope(
   role: CardOwnershipRole,
   scope: OwnershipDeclarationScope,
@@ -70,7 +80,6 @@ export function ownershipDeclarationContextBinds(
     accountId,
     sourceAccountId,
     JSON.stringify(admitted.roles),
-    JSON.stringify(admitted.statuses),
     JSON.stringify(admitted.statuses),
   ];
 }

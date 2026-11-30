@@ -865,8 +865,18 @@ evidence reference; simulation and immutable claim history retain and display
 that provenance. Ordinary reviewed-evidence decisions remain available and
 are not automatically labelled provider-verified.
 
-The self-declared fallback requires an individually scoped `card-statement` or
-`deposit` account and a non-aggregate, non-unresolved current mapping. A MyJCB
+The self-declared fallback requires a current mapping that is individually
+scoped (`identified` or `provider-local`) with the role `card-statement` or
+`deposit`. Both are read from the source account's current mapping revision,
+not from the account entity, which keeps the role and status of the first
+identity run that wrote it: the role is the one the revision's rule plan
+recorded (`account_mapping_roles`, migration 0115), or for a manual revision,
+or a rule revision written before that table and not yet seen by a run of its
+version, the role of the entity it maps onto
+([ADR 0012 amendment 2026-12-01](adr/0012-mizuho-identity-policy-v2.md#amendment-2026-12-01-a-rule-revision-records-its-role-and-the-ownership-declaration-reads-the-current-mapping)).
+So an account a later policy reclassified, such as the SMBC AUD deposit
+([ADR 0118](adr/0118-smbc-aud-deposit-identity.md)), is admitted once its
+current revision has its role. A MyJCB
 connection root is a `card-statement-aggregate`, not an individual card. The
 same root can have separate identities under legacy and current producers;
 those counts are not physical card counts. Self-declaration cannot resolve or
