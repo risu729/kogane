@@ -62,10 +62,11 @@ writer fencing and captured CORE references; the contract is in
    the row's `as_of`, the absolute `YYYY-MM` the provider's label gives; a
    row whose label names no absolute month (the relative `detailMonth-N`
    fallback, which leaves `as_of` empty) is keyed by its own observation id.
-   Every other key is unchanged. Without the month, every month of a card
-   had one key and the build kept one of them, so the summaries view served
+   Every such key also ends with the observation id, so two items of one capture that
+   name the same month stay two rows. Every other key is unchanged. Without the month, every month of a card
+   had one key and the build kept the oldest, so the summaries view served
    from the projection showed one month where the request-time list showed
-   all ([ADR 0001's amendment of 2026-12-01](adr/0001-domain-axes.md#amendment-2026-12-01-each-statement-month-is-its-own-measurement)).
+   all, and the unfiltered list showed none ([ADR 0001's amendment of 2026-12-01](adr/0001-domain-axes.md#amendment-2026-12-01-each-statement-month-is-its-own-measurement)).
 2. **Witness bundling.** `projectBalanceRows` from
    `packages/observation-shared/src/balance-semantics.ts`, unchanged. The
    strict rule (identical provider minor units _and_ identical raw text, one
@@ -78,7 +79,9 @@ writer fencing and captured CORE references; the contract is in
    `statementMonthKey` as its scope key), so each month's total is its own
    fact: the months of one card never contend, and none reads as `conflict`
    because another month exists. Two witnesses of one month share a target
-   and contend as before, and so do two cards' totals for the same month.
+   and contend as before, and so do two cards' totals for the same month
+   (identity marks each MyJCB connection root `aggregate`, so under the
+   disjointness policy below both stay `unresolved`/`overlap_unknown`).
    The rule is projection release `balance-projection-v2`, part of the
    build digest and the input manifest, so the first Processor tick after a
    deploy builds and publishes a new snapshot without an operator step.
@@ -188,8 +191,8 @@ writer fencing and captured CORE references; the contract is in
 Freshness is recorded separately (`current` / `stale` / `unknown`) with the
 `snapshotEligibility` reason code of the failing claim, so "we could not
 observe" is never rendered as "the balance is gone". The attempt compared is
-the newest published coverage claim of the candidate's own fetch unit (an
-artifact with no unit is its own group), as the latest-balance query keys a
+the newest published coverage claim of the candidate's own fetch unit (the
+artifacts with no unit share one group per source and dataset), as the latest-balance query keys a
 measurement by its unit: another card or connection of the same dataset can
 neither re-observe the scope nor fail to, so its newer attempt neither marks
 the row stale nor hides the failure of the row's own unit
@@ -540,16 +543,16 @@ row depends on the projection tables.
 
 ## Verified locally
 
-| Check                                                                                                                                                                                                             | Where                                                                       |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| SC01 adopted set, SC06 unknown overlap, SC15 four empty meanings, oversized target bound                                                                                                                          | `packages/read-model/test/balance-projection.test.ts`                       |
-| Page envelope, cursor round-trip, mismatch and expiry, `ObservedQuantity`                                                                                                                                         | `packages/domain/test/paging.test.ts`                                       |
-| Seal, resume, immutability, retirement, deterministic snapshot id                                                                                                                                                 | `services/processor/test/balance-projection.test.ts`                        |
-| Fixed input capture and resume, budgets, chunk re-send, the writer fence, the active pointer and the four outcomes (G2-02, G2-05 … G2-14)                                                                         | `services/processor/test/projection-input.test.ts`                          |
-| The dependency ledger, the trigger set and the 100 → 150 counter-example (G2-01, G2-03, G2-04)                                                                                                                    | `packages/read-model/test/source-revision.test.ts`                          |
-| 1,003-row keyset paging on a fixed snapshot while new evidence lands; 5,002-row history paging; cursor mismatch; 410; v1 parity; no `netWorth`; query plan; the stored `quantity.normalized.basis` on both routes | `services/app/test/balances-v2.test.ts`                                     |
-| Capability schema pinned on both sides                                                                                                                                                                            | `apps/web/test/api-schema.test.ts`, `services/app/test/conformance.test.ts` |
-| Three MyJCB statement months answer three months from the projection (latest page and v1 window) and from the request-time list, in the summaries view and unfiltered; no month is a conflict                     | `services/processor/test/balance-projection-statement-months.test.ts`       |
+| Check                                                                                                                                                                                                                                                              | Where                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| SC01 adopted set, SC06 unknown overlap, SC15 four empty meanings, oversized target bound                                                                                                                                                                           | `packages/read-model/test/balance-projection.test.ts`                       |
+| Page envelope, cursor round-trip, mismatch and expiry, `ObservedQuantity`                                                                                                                                                                                          | `packages/domain/test/paging.test.ts`                                       |
+| Seal, resume, immutability, retirement, deterministic snapshot id                                                                                                                                                                                                  | `services/processor/test/balance-projection.test.ts`                        |
+| Fixed input capture and resume, budgets, chunk re-send, the writer fence, the active pointer and the four outcomes (G2-02, G2-05 … G2-14)                                                                                                                          | `services/processor/test/projection-input.test.ts`                          |
+| The dependency ledger, the trigger set and the 100 → 150 counter-example (G2-01, G2-03, G2-04)                                                                                                                                                                     | `packages/read-model/test/source-revision.test.ts`                          |
+| 1,003-row keyset paging on a fixed snapshot while new evidence lands; 5,002-row history paging; cursor mismatch; 410; v1 parity; no `netWorth`; query plan; the stored `quantity.normalized.basis` on both routes                                                  | `services/app/test/balances-v2.test.ts`                                     |
+| Capability schema pinned on both sides                                                                                                                                                                                                                             | `apps/web/test/api-schema.test.ts`, `services/app/test/conformance.test.ts` |
+| Three MyJCB statement months answer three months from the projection (latest page and v1 window) and from the request-time list, in the summaries view and unfiltered; no month is a conflict because another month exists; one month at two positions is two rows | `services/processor/test/balance-projection-statement-months.test.ts`       |
 
 Not verified: behaviour on production data volumes, real query-plan timings,
 and incremental per-scope rebuild (not implemented).

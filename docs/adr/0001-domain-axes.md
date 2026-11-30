@@ -731,9 +731,9 @@ Shinsei and Mizuho pair sharing an entity counts neither (2 on v2).
 
 ## Amendment 2026-12-01: each statement month is its own measurement
 
-- Status: proposed (accepted when its PR merges). The owner chose option 3
-  below on 2026-11-22 in
-  [#1598](https://github.com/risu729/kogane/issues/1598).
+- Status: proposed (accepted when its PR merges). The owner chose option
+  (a) of [#1598](https://github.com/risu729/kogane/issues/1598) on
+  2026-11-22, option 3 below.
 - Date: 2026-12-01
 - Carried by: `STATEMENT_MONTH_TOTAL` and `statementMonthTotalSql` in
   `packages/read-model/src/scope.ts` (also read by `latestBalancesInner` in
@@ -755,10 +755,15 @@ month of the current capture, not only its group's ranked latest.
 
 The balance projection keyed a candidate by source, dataset, parser family,
 provider account, provider metric and unit. Every month of a card had the
-same key, and the job kept the first candidate of a key and dropped the rest
-as repeats. The summaries view served from the projection (the v2 latest
-page, and the v1 `/api/balances` window the compatibility adapter serves
-from it) showed one month where the request-time list showed all of them.
+same key, and the job kept the first candidate of a key (the lowest
+observation id) and dropped the rest as repeats. The summaries view served
+from the projection (the v2 latest page, and the v1 `/api/balances` window
+the compatibility adapter serves from it) showed one month where the
+request-time list showed all of them. The parser stores a capture's months
+oldest first, so the month kept was the oldest, not the group's ranked
+latest, and the projection's unfiltered list (each group's ranked latest)
+had no row for such a card, where the request-time list had its newest
+month.
 Adding the month to the key alone would not have been enough: the months
 would then share one adoption target (`card.statement-payment-amount`, JPY)
 and one subject, and `selectAdoptedSet` would read their different values as
@@ -793,13 +798,18 @@ dataset). The code comment already said so, but no ADR recorded it.
   `as_of` empty) is keyed by its own observation id. Its month is not known,
   so it is neither folded into nor contended with any other month.
 - The month is appended to the candidate's scope key and to its adoption
-  target. Each month of a card is then its own row and its own measurement.
+  target. The scope key also takes the observation id, so two items of one
+  capture that name the same month are two rows, as the request-time list
+  shows them, and contend in the month's target instead of one being
+  dropped as a repeat. Each month of a card is then its own row and its own
+  measurement.
   Two witnesses of one month still share a target and contend, and so do
   two cards' totals for the same month, under the same policy as two cards'
   totals before. Every other candidate keeps its key and its target.
 - Freshness is compared per fetch unit: a candidate is `stale` only when the
   newest published attempt of its own (source, dataset, fetch unit) did not
-  re-observe it. An artifact with no unit is its own group. This records the
+  re-observe it. The artifacts with no unit share one group per (source,
+  dataset). This records the
   rule [#1575](https://github.com/risu729/kogane/pull/1575) implemented.
 - The adoption rule changes what the projection makes of an input, so the
   projection release moves to `balance-projection-v2`. It is part of the
@@ -817,11 +827,25 @@ dataset). The code comment already said so, but no ADR recorded it.
   can confirm the switch with an aggregate read of the READ database: the
   active snapshot's `input_manifest_json` names `balance-projection-v2`.
 - The summaries view from the projection holds every month of the current
-  capture, as the request-time list does. The unfiltered list and the
-  balances view are unchanged: they keep each group's ranked latest. Every
-  month is `adopted` unless its own evidence says otherwise, and none is a
-  `conflict` because another month exists. The family is `non-additive`,
-  so no subtotal and no `holdings` figure changes.
+  capture, as the request-time list does. Every month is `adopted` unless
+  its own evidence says otherwise, and none is a `conflict` because another
+  month exists.
+- The projection reads that take each group's ranked latest (the
+  unfiltered list, and through it the cash read's left-out rows and the
+  `holdings` coverage) now hold each card's newest month, which v1 dropped,
+  as the request-time unfiltered list always did. The family is
+  `non-additive`, so no subtotal and no `holdings` figure changes; the cash
+  read counts the row as left out (`not_a_stock`), and a scope whose only
+  measure is this family is no longer reported as having none.
+- Two cards' totals for one month share that month's target. Identity
+  marks a MyJCB connection root (`myjcb:<connection>:root`) `aggregate`,
+  and the disjointness policy declares no aggregate disjoint, so with two
+  or more connections both totals of a month the connections share are
+  `unresolved`/`overlap_unknown`, as the one month v1 kept of each
+  connection was. Each connection's newest month now reaches the ranked
+  latest reads, so `holdings` then reports that gap and `partial`
+  coverage. Whether two connection roots of one source may be declared
+  disjoint is a policy question this amendment leaves open.
 - Other sources' rows, keys and states are unchanged. Only their snapshot
   id changes, with the release.
 - The history API reports the snapshot's projection release as each row's
@@ -833,13 +857,17 @@ dataset). The code comment already said so, but no ADR recorded it.
 Synthetic data only.
 `services/processor/test/balance-projection-statement-months.test.ts`
 builds the snapshot through the Processor's own job from an older and a
-current capture of one card (three months) and a second card's capture. It
-then reads it as the readers do. The latest page and the v1 window answer
-the same rows as the request-time list, in the summaries view (every month
-of the current captures and none of the older one) and unfiltered (each
-card's ranked latest). The three months are `adopted`, no row is a
-`conflict`, and an SMBC row in the same build keeps its key. On the
-previous code the projection had one month of the first card.
+current capture of one card (three months), a second card's capture, and a
+third card's capture that names one month at two positions and leaves a
+third without an absolute month. It then reads it as the readers do. The
+latest page and the v1 window answer the same rows as the request-time
+list, in the summaries view (every item of the current captures and none of
+the older one) and unfiltered (each card's ranked latest). The first card's
+three months and the second card's month are `adopted`, the third card's
+two items of one month are a `conflict` with each other and its unplaced
+item is `adopted`, and an SMBC row in the same build keeps its key. On the
+previous code the projection had one month of each card and no unfiltered
+row for the first.
 `packages/read-model/test/balance-projection.test.ts` ("each MyJCB statement
 month is its own measurement") adopts three months of one subject, adopts a
 fourth month with no absolute month, and keeps two disagreeing witnesses of

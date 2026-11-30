@@ -128,6 +128,14 @@ test("three MyJCB statement months answer three months from the projection and t
   // statement, which is not a witness of the first card's month.
   const other = await capture(903, "c2", now);
   const otherIds = [await month(other, "c2", 70000, "2026-10", 9)];
+  // A third card whose capture names one month at two positions and leaves
+  // a third position without an absolute month.
+  const third = await capture(905, "c3", now);
+  const repeated = [
+    await month(third, "c3", 80000, "2026-10", 9),
+    await month(third, "c3", 81000, "2026-10", 10),
+  ];
+  const unplaced = await month(third, "c3", 82000, null, 11);
   // Another source in the same build keeps its own key and state.
   await seedArtifact(env, 904, "smbc-bank", "balance-normalized", "balances.json", {
     synthetic: true,
@@ -152,9 +160,11 @@ test("three MyJCB statement months answer three months from the projection and t
     expect(projected.map((row) => row.observation_id).sort((a, b) => a - b)).toEqual(requestIds);
     if (measureView === "summaries")
       // Every month of the current captures, and none of the older one.
-      expect(requestIds).toEqual([...ids, ...otherIds].sort((a, b) => a - b));
+      expect(requestIds).toEqual(
+        [...ids, ...otherIds, ...repeated, unplaced].sort((a, b) => a - b),
+      );
     // Unfiltered, each card's group keeps its ranked latest (the lowest position).
-    else expect(requestIds).toEqual([ids[2]!, otherIds[0]!].sort((a, b) => a - b));
+    else expect(requestIds).toEqual([ids[2]!, otherIds[0]!, repeated[0]!].sort((a, b) => a - b));
   }
 
   const { projected } = await bothPaths("summaries");
@@ -165,8 +175,15 @@ test("three MyJCB statement months answer three months from the projection and t
     ["2026-08", "41000"],
   ]);
   // No month is a conflict because another month of its card exists.
-  expect(projected.every((row) => row.state !== "conflict")).toBe(true);
   expect(c1.every((row) => row.state === "adopted")).toBe(true);
+  const c2 = projected.filter((row) => row.source_account === "myjcb:c2:root");
+  expect(c2.map((row) => row.state)).toEqual(["adopted"]);
+  // Two items of one capture naming one month are two witnesses of that
+  // month: both are kept, and their disagreement is a conflict. The item
+  // with no absolute month contends with neither.
+  const stateOf = (id: number) => projected.find((row) => row.observation_id === id)?.state;
+  expect(repeated.map(stateOf)).toEqual(["conflict", "conflict"]);
+  expect(stateOf(unplaced)).toBe("adopted");
   expect(new Set(projected.map((row) => row.metric_id))).toEqual(
     new Set(["card.statement-payment-amount"]),
   );
@@ -177,12 +194,26 @@ test("three MyJCB statement months answer three months from the projection and t
   )
     .bind(result.snapshotId)
     .all<{ source_id: string; scope_key: string; state: string }>();
-  // The month is part of each MyJCB key and of no other source's key.
+  // The month (and the observation) is part of each MyJCB key and of no
+  // other source's key.
   expect(
     keys.results
       .filter((row) => row.source_id === "myjcb")
-      .map((row) => row.scope_key.split("\u0001").at(-1)),
-  ).toEqual(["month:2026-08", "month:2026-09", "month:2026-10", "month:2026-10"]);
+      .map((row) => row.scope_key.split("\u0001").slice(7).join(" "))
+      .sort(),
+  ).toEqual(
+    [
+      ["month:2026-08", `observation:${String(ids[0])}`],
+      ["month:2026-09", `observation:${String(ids[1])}`],
+      ["month:2026-10", `observation:${String(ids[2])}`],
+      ["month:2026-10", `observation:${String(otherIds[0])}`],
+      ["month:2026-10", `observation:${String(repeated[0])}`],
+      ["month:2026-10", `observation:${String(repeated[1])}`],
+      [`observation:${String(unplaced)}`],
+    ]
+      .map((parts) => parts.join(" "))
+      .sort(),
+  );
   expect(keys.results.filter((row) => row.source_id === "smbc-bank")).toEqual([
     {
       source_id: "smbc-bank",

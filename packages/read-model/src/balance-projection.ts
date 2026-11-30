@@ -313,7 +313,8 @@ const YEAR_MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/u;
  * known, so it is neither folded into nor contended with any other month.
  *
  * Each statement month's total is its own fact, so the month is part of the
- * candidate's scope key (`scopeKeyFor` in the Processor's job) and of its
+ * candidate's scope key (`scopeKeyFor` in the Processor's job, which also
+ * adds the observation so no row is dropped as a repeat) and of its
  * adoption target (`adoptionTargetKey`): the months of one card are all
  * kept, as the request-time summaries view keeps them, and none reads as
  * `conflict` because another month exists (ADR 0001's amendment of
