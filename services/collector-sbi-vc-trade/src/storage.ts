@@ -1,4 +1,5 @@
 import type { CollectorArtifact, StoredArtifact } from "./types";
+import { sha256Hex } from "../../../packages/collection/src/digest";
 
 export function runPrefix(startedAt: string, runId: string): string {
   const date = startedAt.slice(0, 10).replaceAll("-", "/");
@@ -78,11 +79,4 @@ export async function storeArtifact(options: {
   });
   if (!stored) throw new Error("artifact_key_already_exists");
   return record;
-}
-
-async function sha256Hex(value: Uint8Array): Promise<string> {
-  const copy = new Uint8Array(value.byteLength);
-  copy.set(value);
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", copy.buffer));
-  return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }

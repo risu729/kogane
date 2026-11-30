@@ -8,6 +8,7 @@ import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
 import {
   parseTerminalKey,
   readTerminal,
+  sha256Hex,
   terminalKey,
 } from "../../../packages/collection/src/index";
 import {
@@ -22,7 +23,7 @@ import {
   sharedOutcome,
   waitingForHuman,
 } from "../src/shared-collection";
-import { runPrefix, sha256Hex, storeManifest } from "../src/storage";
+import { runPrefix, storeManifest } from "../src/storage";
 import type { BackfillManifest, BackfillProgress, StoredArtifact } from "../src/types";
 
 const RUN_ID = "00000000-0000-4000-8000-000000000000";

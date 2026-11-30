@@ -29,6 +29,7 @@ import {
   type TerminalTransformation,
   type TerminalUnit,
   type TerminalRange,
+  sha256Hex,
 } from "../../../packages/collection/src/index";
 import type { CollectionFailure, CollectionManifest, RawArtifact, StoredArtifact } from "./types";
 
@@ -183,13 +184,6 @@ export function sharedOutcome(manifest: CollectionManifest): {
     coverageStatus: manifest.status === "partial" ? "partial" : "unknown",
     safeErrorCode,
   };
-}
-
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const digest = await crypto.subtle.digest("SHA-256", copy.buffer);
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 async function artifactOf(options: {
