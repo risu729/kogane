@@ -55,7 +55,8 @@ end is skipped too (`02:15`–`02:45` defers 03:00–03:45; `02:30`–`03:00` is
 empty). On the day clocks move back, a window's repeated start is read at
 its first occurrence and a repeated end at its second, so a window ending in
 the repeated hour covers both passes of it (`01:00`–`02:30` in Sydney ends at
-02:30 standard time). Before 2026-12-01 such an end was read at its first
+02:30 standard time, and `01:00`–`02:00` at 02:00 standard time, since 02:00
+is shown twice). Before 2026-12-01 such an end was read at its first
 pass, and collection could run in the second
 ([ADR 0039 amendment](adr/0039-alarm-schedule-management.md#amendment-a-save-keeps-a-deferred-run-the-fall-back-hour-and-the-retry-period-2026-12-01)).
 A daily job time in the repeated hour still runs once, at its first pass.
@@ -102,8 +103,8 @@ New-protocol alarms durably write `dispatched_at` before collector RPC
 After one hour, a stopped claim with no marker becomes `not_dispatched`, shown
 as a stop before calling the collector. The next tick's reservation repair or
 job alarm may retry that occurrence once through the normal collection lease,
-while enabled and outside maintenance, and only until the pattern's next
-occurrence after its claim: from then that occurrence takes its place, so a
+while enabled and outside maintenance, and only until the next
+occurrence of the job's current pattern after its claim: from then that occurrence takes its place, so a
 job enabled again after a long disable replays no old stop. While a retry wakeup is earlier than the
 normal next-run reservation, the actual alarm shows that earlier time and the
 normal reservation can briefly read pending. The retry handler reserves the

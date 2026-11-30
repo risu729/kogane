@@ -150,12 +150,13 @@ export async function markAbandonedOccurrences(db: D1Database, before: string): 
 }
 /**
  * Only a collection occurrence's first proven pre-RPC stop is eligible, and
- * only for one period of the job's pattern: until the pattern's next
- * occurrence after its claim, the one that claim reserved. A run deferred by
- * maintenance is claimed late and keeps its period from that claim; a stop
- * claimed before a long disable is past it when the job is enabled again, so
- * no old nominal is replayed (ADR 0039 amendment of 2026-12-01). Only the
- * newest stop is considered: a newer occurrence supersedes an older one.
+ * only for one period of the job's current pattern: until its next occurrence
+ * after the claim, the one that claim reserved when the settings are
+ * unchanged. A run deferred by maintenance is claimed late and keeps its
+ * period from that claim; a stop claimed before a long disable is past it
+ * when the job is enabled again, so no old nominal is replayed (ADR 0039
+ * amendment of 2026-12-01). Only the newest stop not yet retried is
+ * considered: a newer occurrence supersedes an older one.
  */
 export async function retryableOccurrence(
   db: D1Database,

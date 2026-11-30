@@ -347,22 +347,28 @@ the issue's optional item, measured from the claim for the reason above.
    claimed, and recomputes its maintenance-adjusted due time from the later of
    that occurrence and the save. Any other save (a changed pattern or zone, a
    disable, an enable) computes the next occurrence from the save's time as
-   before. Patterns are compared as the audit diff compares them, ignoring key
-   order. Should the alarm claim the occurrence while the save is in flight,
+   before. Patterns are compared as the audit diff compares them: key order
+   is ignored, weekday order is not. Should the alarm claim the occurrence while the save is in flight,
    the save writes back a nominal already claimed, and the alarm's next claim
    of it is a `claim_conflict` on the occurrence key: no second run.
-2. A maintenance window's end that the zone shows twice is placed at its
-   second (later) instant; its start keeps the first. The window then covers
-   both passes of the repeated wall time and the time between them
-   (`01:00`–`02:30` in Sydney on 2026-04-05 runs from 01:00 summer time to
-   02:30 standard time, two and a half hours). A window that lies entirely
+2. A weekly or monthly maintenance window's end that the zone shows twice is
+   placed at its second (later) instant; its start keeps the first. The
+   window then covers both passes of the repeated wall time and the time
+   between them (`01:00`–`02:30` in Sydney on 2026-04-05 runs from 01:00
+   summer time to 02:30 standard time, two and a half hours). An end at the
+   change itself is shown twice too (02:00 is both the change and the start
+   of the repeated hour), so `01:00`–`02:00` ends at 02:00 standard time. A
+   dated window is unchanged: the re-survey places its times with
+   `wallTimeInstant`, which keeps the first pass. A window that lies entirely
    inside the skipped hour on the day clocks move forward still defers only
    when its end is skipped too, as the 2026-11-22 amendment decided. A daily
    run's nominal time keeps the first pass of a repeated wall time.
-3. A `not_dispatched` occurrence is retryable only until the pattern's next
-   occurrence after its claim (`started_at`), the occurrence that claim
+3. A `not_dispatched` occurrence is retryable only until the next occurrence
+   of the job's current pattern and zone after its claim (`started_at`); with
+   the settings unchanged since the claim, that is the occurrence the claim
    reserved as the next one. From then that occurrence takes its place and
-   the stop is never retried. Only the newest stop of a job is considered.
+   the stop is never retried. A settings change after the claim moves the
+   limit with it. Only the newest stop not yet retried is considered.
 
 ### Consequences and verification
 
