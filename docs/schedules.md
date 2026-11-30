@@ -17,6 +17,12 @@ successful collection (fetch run) of the same source followed before the next
 receipt as recovered ([collection](collection.md#is-anything-stuck-the-collection-status-view)).
 
 Save a daily time/weekdays or an interval and enable/disable the job. A save
+that keeps the job enabled with the same pattern and zone keeps an occurrence
+that is due but not yet claimed, such as a run deferred by maintenance, so it
+still runs once after the window; any other save computes the next occurrence
+from the save's time
+([ADR 0039 amendment](adr/0039-alarm-schedule-management.md#amendment-a-save-keeps-a-deferred-run-the-fall-back-hour-and-the-retry-period-2026-12-01)).
+A save
 whose answer does not say what is stored, or a version conflict, reads the job
 back and says how the stored settings compare with the change
 ([below](#after-an-answer-that-does-not-say-what-is-stored)). A successful database save with
@@ -46,9 +52,13 @@ was dropped for that day, and collection could run inside it
 ([ADR 0039 amendment](adr/0039-alarm-schedule-management.md#amendment-a-maintenance-window-is-never-dropped-at-a-clock-change-2026-11-22)).
 A window wholly inside the skipped hour defers from the change only if its
 end is skipped too (`02:15`–`02:45` defers 03:00–03:45; `02:30`–`03:00` is
-empty). On the day clocks move back, a repeated wall time is read at its first
-occurrence, so a window ending in the repeated hour ends at its first pass and
-collection may run in the second.
+empty). On the day clocks move back, a window's repeated start is read at
+its first occurrence and a repeated end at its second, so a window ending in
+the repeated hour covers both passes of it (`01:00`–`02:30` in Sydney ends at
+02:30 standard time). Before 2026-12-01 such an end was read at its first
+pass, and collection could run in the second
+([ADR 0039 amendment](adr/0039-alarm-schedule-management.md#amendment-a-save-keeps-a-deferred-run-the-fall-back-hour-and-the-retry-period-2026-12-01)).
+A daily job time in the repeated hour still runs once, at its first pass.
 
 **When a refresh fails.** The page reads its snapshot through the shared
 `QueryBoundary` ([frontend](frontend.md#shared-primitives)). The first read
@@ -92,7 +102,9 @@ New-protocol alarms durably write `dispatched_at` before collector RPC
 After one hour, a stopped claim with no marker becomes `not_dispatched`, shown
 as a stop before calling the collector. The next tick's reservation repair or
 job alarm may retry that occurrence once through the normal collection lease,
-while enabled and outside maintenance. While a retry wakeup is earlier than the
+while enabled and outside maintenance, and only until the pattern's next
+occurrence after its claim: from then that occurrence takes its place, so a
+job enabled again after a long disable replays no old stop. While a retry wakeup is earlier than the
 normal next-run reservation, the actual alarm shows that earlier time and the
 normal reservation can briefly read pending. The retry handler reserves the
 normal next run before claiming the retry. The retry keeps the original nominal

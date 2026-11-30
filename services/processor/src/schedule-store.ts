@@ -148,15 +148,38 @@ export async function markAbandonedOccurrences(db: D1Database, before: string): 
     .bind(before)
     .run();
 }
-/** Only a collection occurrence's first proven pre-RPC stop is eligible. */
-export async function retryableOccurrence(db: D1Database, scheduleId: string) {
-  return db
-    .prepare(`SELECT id,nominal_at FROM collection_schedule_occurrences
-    WHERE schedule_id=? AND status='not_dispatched' AND retry_claimed_at IS NULL
-      AND dispatch_protocol=1 AND dispatched_at IS NULL
-    ORDER BY nominal_at LIMIT 1`)
+/**
+ * Only a collection occurrence's first proven pre-RPC stop is eligible, and
+ * only for one period of the job's pattern: until the pattern's next
+ * occurrence after its claim, the one that claim reserved. A run deferred by
+ * maintenance is claimed late and keeps its period from that claim; a stop
+ * claimed before a long disable is past it when the job is enabled again, so
+ * no old nominal is replayed (ADR 0039 amendment of 2026-12-01). Only the
+ * newest stop is considered: a newer occurrence supersedes an older one.
+ */
+export async function retryableOccurrence(
+  db: D1Database,
+  scheduleId: string,
+  now = Date.now(),
+): Promise<{ id: string; nominal_at: string } | null> {
+  const row = await db
+    .prepare(`SELECT o.id,o.nominal_at,o.started_at,s.pattern_json,s.timezone
+    FROM collection_schedule_occurrences o JOIN collection_schedules s ON s.id=o.schedule_id
+    WHERE o.schedule_id=? AND o.status='not_dispatched' AND o.retry_claimed_at IS NULL
+      AND o.dispatch_protocol=1 AND o.dispatched_at IS NULL
+    ORDER BY o.nominal_at DESC LIMIT 1`)
     .bind(scheduleId)
-    .first<{ id: string; nominal_at: string }>();
+    .first<{
+      id: string;
+      nominal_at: string;
+      started_at: string;
+      pattern_json: string;
+      timezone: string;
+    }>();
+  if (!row) return null;
+  const pattern = JSON.parse(row.pattern_json) as SchedulePattern;
+  if (nextNominal(pattern, row.timezone, Date.parse(row.started_at)) <= now) return null;
+  return { id: row.id, nominal_at: row.nominal_at };
 }
 /**
  * How long a held lease may go without a heartbeat before its execution is
@@ -291,9 +314,36 @@ export async function updateSchedule(
     (row.kind !== "collection" && v.pattern.kind !== "interval")
   )
     throw new ScheduleError("invalid_request");
-  const nominal = v.enabled ? nextNominal(v.pattern, v.timezone, Date.now()) : null;
+  const fields = changedFields(
+    {
+      enabled: row.enabled === 1,
+      timezone: row.timezone,
+      pattern: JSON.parse(row.pattern_json) as unknown,
+    },
+    { enabled: v.enabled, timezone: v.timezone, pattern: v.pattern },
+  );
+  const clock = Date.now();
+  // An occurrence that is due but not yet claimed (deferred by maintenance,
+  // or its alarm not yet run) is kept when the save leaves the job enabled
+  // with the same pattern and zone, so it still runs once after the window
+  // (ADR 0039 amendment of 2026-12-01). Any other save starts from now. Should
+  // the alarm claim it while this save is in flight, the save writes back a
+  // nominal already claimed, and the alarm's claim of it is a `claim_conflict`
+  // on the occurrence key: no second run.
+  const pending =
+    v.enabled &&
+    row.enabled === 1 &&
+    row.next_nominal_at !== null &&
+    Date.parse(row.next_nominal_at) <= clock &&
+    !fields.includes("pattern") &&
+    !fields.includes("timezone")
+      ? Date.parse(row.next_nominal_at)
+      : null;
+  const nominal = v.enabled ? (pending ?? nextNominal(v.pattern, v.timezone, clock)) : null;
   const due =
-    nominal === null ? null : afterMaintenance(nominal, await maintenanceForSchedule(env.DB, row));
+    nominal === null
+      ? null
+      : afterMaintenance(Math.max(nominal, clock), await maintenanceForSchedule(env.DB, row));
   const now = new Date().toISOString(),
     pattern = JSON.stringify(v.pattern),
     next = row.revision + 1;
@@ -312,14 +362,7 @@ export async function updateSchedule(
         kind: "revision",
         from: row.revision,
         to: next,
-        fields: changedFields(
-          {
-            enabled: row.enabled === 1,
-            timezone: row.timezone,
-            pattern: JSON.parse(row.pattern_json) as unknown,
-          },
-          { enabled: v.enabled, timezone: v.timezone, pattern: v.pattern },
-        ),
+        fields,
       },
     },
     {
