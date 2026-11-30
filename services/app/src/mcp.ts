@@ -19,14 +19,18 @@
 import {
   createMcpHandler,
   isLegacyRequest,
+  type JSONRPCRequest,
   ProtocolError,
   ProtocolErrorCode,
   readRequestBody,
   type RequestId,
+  type Result,
   Server,
+  type ServerContext,
   WebStandardStreamableHTTPServerTransport,
 } from "@modelcontextprotocol/server";
 import {
+  MAX_QUERY_LIMIT,
   PURCHASES_EXPLAIN_MAX_OFFSET,
   PURCHASES_EXPLAIN_VIEWS,
   RECONSTRUCTION_ACCOUNTS_MAX,
@@ -309,7 +313,8 @@ function querySpecSchema(): Record<string, unknown> {
         },
       },
       cursor: { type: ["string", "null"], maxLength: 2048 },
-      limit: { type: ["integer", "null"], minimum: 1, maximum: 1000 },
+      // One row under the read cap: the row that finds a next page is read too.
+      limit: { type: ["integer", "null"], minimum: 1, maximum: MAX_QUERY_LIMIT },
     },
   };
 }
@@ -396,14 +401,60 @@ function sentArgumentsOf(copy: Request): { sent: SentArguments; release: () => v
   };
 }
 
+/** The methods whose malformed params are answered `-32602 invalid_params` (issue #1628). */
+const CLOSED_PARAMS_METHODS: ReadonlySet<string> = new Set(["initialize", "tools/list"]);
+
+type RequestHandler = (request: JSONRPCRequest, ctx: ServerContext) => Promise<Result>;
+
+/**
+ * Whether a handler's failure is the SDK's own check of the request's params.
+ * The SDK checks a spec method's params with its wire schema before the
+ * handler runs, and throws a plain `Error` whose message is the validator's
+ * issue list; it answers that `-32603` with the list as the message. Neither
+ * handler these methods run throws a plain `Error`: `tools/list` here throws
+ * only `ProtocolError`s (`contained`), and the SDK's `initialize` reads the
+ * checked params. An invalid-params `ProtocolError` is taken as such a check
+ * too, should a later SDK throw that instead.
+ */
+function isParamsCheck(error: unknown): boolean {
+  if (error instanceof ProtocolError) return error.code === ProtocolErrorCode.InvalidParams;
+  return error instanceof Error && Object.getPrototypeOf(error) === Error.prototype;
+}
+
+/**
+ * The SDK server with one change: malformed params of `initialize` and
+ * `tools/list` are JSON-RPC `-32602` with the closed message `invalid_params`,
+ * not `-32603` with the validator's text. `_wrapHandler` is the SDK's hook for
+ * a subclass to wrap every registered handler, `initialize`'s included, which
+ * the SDK registers itself, so the 3-argument `setRequestHandler` form (which
+ * would answer `-32602` with the validator's text in its message) is not
+ * needed.
+ */
+class KoganeServer extends Server {
+  protected override _wrapHandler(method: string, handler: RequestHandler): RequestHandler {
+    const wrapped = super._wrapHandler(method, handler);
+    if (!CLOSED_PARAMS_METHODS.has(method)) return wrapped;
+    return async (request, ctx) => {
+      try {
+        return await wrapped(request, ctx);
+      } catch (error) {
+        if (isParamsCheck(error))
+          throw new ProtocolError(ProtocolErrorCode.InvalidParams, "invalid_params");
+        throw error;
+      }
+    };
+  }
+}
+
 /**
  * One SDK server for one request. It declares the tools capability and
  * answers exactly `tools/list` and `tools/call`; every other method is the
  * SDK's (`initialize`, `ping`, `server/discover`, notifications) or its
- * `-32601`.
+ * `-32601`. `tools/list` answers the whole list as one page: a `cursor` it is
+ * sent is ignored.
  */
 function serverFor(run: Dispatch, tools: PublishedTools, sent: SentArguments): Server {
-  const server = new Server(MCP_SERVER_INFO, {
+  const server = new KoganeServer(MCP_SERVER_INFO, {
     capabilities: { tools: { listChanged: false } },
     instructions: MCP_INSTRUCTIONS,
   });

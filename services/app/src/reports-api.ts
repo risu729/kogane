@@ -65,6 +65,9 @@ export async function reportArtifactsAvailable(env: Env): Promise<boolean> {
   return storeHasFeature(d1Executor(env.DB), "reportArtifacts");
 }
 
+/** The largest `offset` the report list takes; above it is `invalid_offset`. */
+export const REPORTS_MAX_OFFSET = 1_000_000;
+
 function listOffset(url: Pick<URL, "searchParams">): number {
   for (const key of url.searchParams.keys()) {
     const value = url.searchParams.get(key)!;
@@ -73,7 +76,11 @@ function listOffset(url: Pick<URL, "searchParams">): number {
   }
   const text = url.searchParams.get("offset") ?? "0";
   const offset = Number(text);
-  if (!/^(0|[1-9]\d*)$/u.test(text) || !Number.isSafeInteger(offset) || offset > 1_000_000)
+  if (
+    !/^(0|[1-9]\d*)$/u.test(text) ||
+    !Number.isSafeInteger(offset) ||
+    offset > REPORTS_MAX_OFFSET
+  )
     throw new HttpError(400, "invalid_offset");
   return offset;
 }
