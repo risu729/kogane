@@ -28,7 +28,27 @@ or weekly/monthly pattern, including a day offset after an nth weekday. Enter a
 URL on the source's already registered official site, the actual time you checked
 the announcement, and the affected scope. `collection` defers daily collection; `session` also defers session keepalive.
 `feature-only` records provenance but
-does not postpone collection. Sources marked `not-found` have no known window;
+does not postpone collection.
+
+Before it sends a maintenance edit, the editor checks what the Processor's
+field validation refuses (`validMaintenanceInput` and `validMaintenance`;
+`apps/web/src/maintenance-form.ts` restates them) and says each problem beside
+its field, focusing the first, instead of sending the form for one generic
+`400`: a rule name outside `[a-z0-9-]{1,100}` or, for a new rule, one a stored
+rule already has (the Processor answers that `409 revision_conflict`); a dated
+window whose end is not after its start; a weekly window with no weekday; a
+recurring window whose end time equals its start time; a week number outside
+1–5 or a day offset outside 0–6; a reference URL that is not `https`, carries a
+user name or password, is longer than 1500 characters, or is not on the host
+of the source's registered reference (the `referenceUrl` the snapshot shows
+for the source's job); and a verification time that is missing or later than
+now. The Processor checks all of it again. An `invalid_reference` it answers
+anyway (the registered reference changed after the page read it) is said on
+the URL field. A job edit likewise says beside the field that a daily job
+needs a time and at least one weekday, and an interval job a whole number of
+minutes from 5 to 1440, and its save stays unavailable until then.
+
+Sources marked `not-found` have no known window;
 that is not a claim that maintenance never happens. A rule changes only through
 an operator's edit or an operator's or delegated acceptance of a re-survey proposal
 ([below](#official-site-re-survey)). The page flags provenance older than

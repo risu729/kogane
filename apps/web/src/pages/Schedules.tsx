@@ -1,12 +1,13 @@
 import { displayLabel } from "../labels.ts";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import type {
-  MaintenanceRule,
-  SchedulePattern,
-  ScheduleSnapshot,
-  ScheduleView,
-  ScheduleOccurrence,
+import {
+  TIME,
+  type MaintenanceRule,
+  type SchedulePattern,
+  type ScheduleSnapshot,
+  type ScheduleView,
+  type ScheduleOccurrence,
 } from "../../../../packages/collection/src/schedule-model";
 import type {
   MaintenanceSurveyProposalView,
@@ -14,13 +15,19 @@ import type {
   ProposalReason,
   SurveyFailureCode,
 } from "../../../../packages/collection/src/maintenance-survey-model";
-import { ApiError } from "../api";
+import { ApiError, errorCode } from "../api";
 import {
   acceptedCollectionMessage,
   collectionRequestKey,
   CollectionRequestError,
   postCollectionRequest,
 } from "../collection-request-api";
+import {
+  firstProblem,
+  japanInstant,
+  maintenanceProblems,
+  type MaintenanceField,
+} from "../maintenance-form.ts";
 import { operationRoute } from "../operations-api.ts";
 import { BusyButton } from "../busy-button.tsx";
 import { Link } from "../router";
@@ -77,7 +84,9 @@ async function request<T>(suffix = "", body?: unknown): Promise<T> {
   });
   // A fixed message chosen from the status, never the server's text: the
   // page's load error (QueryBoundary's ErrorState) shows it as it is.
-  if (!response.ok) throw new ApiError(response.status, statusMessage(response.status));
+  // The closed code is kept only to choose a field's message, never shown.
+  if (!response.ok)
+    throw new ApiError(response.status, statusMessage(response.status), await errorCode(response));
   return response.json() as Promise<T>;
 }
 function statusMessage(status: number): string {
@@ -447,6 +456,22 @@ function decidedAfterReadBack(
     ? "accepted"
     : "decided";
 }
+/**
+ * The field of a job's pattern the Processor refuses (`validPattern`) and what
+ * to say beside it, or null when the pattern may be saved.
+ */
+function jobPatternProblem(
+  pattern: SchedulePattern,
+): { field: "time" | "weekdays" | "minutes"; text: string } | null {
+  if (pattern.kind === "interval")
+    return Number.isInteger(pattern.minutes) && pattern.minutes >= 5 && pattern.minutes <= 1440
+      ? null
+      : { field: "minutes", text: "実行間隔は5から1440までの整数（分）で入力してください。" };
+  if (!TIME.test(pattern.time)) return { field: "time", text: "実行時刻を入力してください。" };
+  if (pattern.weekdays.length === 0)
+    return { field: "weekdays", text: "実行する曜日を1つ以上選んでください。" };
+  return null;
+}
 function ScheduleCard({
   value,
   lease,
@@ -468,10 +493,18 @@ function ScheduleCard({
     [pattern, setPattern] = useState<SchedulePattern>(value.pattern);
   const [busy, setBusy] = useState(false);
   const client = useQueryClient();
+  const problemId = useId();
+  // What the Processor's `validPattern` refuses, said beside the field; the
+  // save stays unavailable until it is fixed.
+  const patternProblem = jobPatternProblem(pattern);
+  const described = (field: "time" | "minutes") =>
+    patternProblem?.field === field
+      ? { "aria-invalid": true as const, "aria-describedby": problemId }
+      : {};
   async function save(event: FormEvent) {
     event.preventDefault();
     // A save in flight ignores another submission, Enter in a field included.
-    if (busy) return;
+    if (busy || patternProblem) return;
     setBusy(true);
     setMessage({ from: value.revision, revision: value.revision, text: "" });
     const intended = canonical({ enabled, timezone, pattern });
@@ -552,6 +585,7 @@ function ScheduleCard({
               <label>
                 実行時刻
                 <input
+                  {...described("time")}
                   aria-label={`${name(value.id)}の実行時刻`}
                   type="time"
                   required
@@ -559,7 +593,9 @@ function ScheduleCard({
                   onChange={(e) => setPattern({ ...pattern, time: e.target.value })}
                 />
               </label>
-              <fieldset>
+              <fieldset
+                aria-describedby={patternProblem?.field === "weekdays" ? problemId : undefined}
+              >
                 <legend>実行する曜日</legend>
                 <div className="schedule-days">
                   {DAYS.map((day, index) => (
@@ -586,6 +622,7 @@ function ScheduleCard({
             <label>
               実行間隔（分）
               <input
+                {...described("minutes")}
                 type="number"
                 min={5}
                 max={1440}
@@ -603,11 +640,16 @@ function ScheduleCard({
               <option value="UTC">UTC</option>
             </select>
           </label>
+          {patternProblem ? (
+            <p className="field-problem" id={problemId}>
+              {patternProblem.text}
+            </p>
+          ) : null}
           {/* In flight it waits as `BusyButton` does (aria-disabled, focus
-              kept); with no weekday chosen there is nothing to save. */}
+              kept); with a pattern the Processor refuses there is nothing to save. */}
           <button
             className="button"
-            disabled={pattern.kind === "daily" && pattern.weekdays.length === 0}
+            disabled={patternProblem !== null}
             aria-disabled={busy ? true : undefined}
           >
             {busy ? "保存中…" : "設定を保存"}
@@ -877,14 +919,25 @@ function SurveySection({
     </section>
   );
 }
+/** The alert a submission the client checks stop says; each field says its own problem. */
+const CHECK_FIELDS = "保存していません。各項目の説明に従って入力を直してください。";
+/** A reference the Processor refused (`invalid_reference`) after the client checks passed. */
+const REFERENCE_REFUSED =
+  "公式案内のURLは保存できませんでした。この取得元に登録された公式案内と同じホストの https のURLを入力してください。";
 function MaintenanceEditor({
   rule,
   sources,
+  references,
+  ruleIds,
   refresh,
   close,
 }: {
   rule: MaintenanceRule | null;
   sources: string[];
+  /** Each source's registered reference URL from the snapshot (`""` when it has none). */
+  references: Readonly<Record<string, string>>;
+  /** Every stored rule's id: a new rule cannot take one. */
+  ruleIds: readonly string[];
   refresh: () => Promise<unknown>;
   close: () => void;
 }): ReactNode {
@@ -921,23 +974,84 @@ function MaintenanceEditor({
     // A stored save's result: the editor then shows only it, since the form
     // still carries the revision the save was made from.
     [saved, setSaved] = useState("");
+  // Once a submission was stopped by the checks below, every field says its
+  // problem as it is typed, until it is fixed.
+  const [checked, setChecked] = useState(false),
+    // The URL and source the Processor refused as `invalid_reference`.
+    [refusedReference, setRefusedReference] = useState<{ url: string; source: string } | null>(
+      null,
+    ),
+    // The field to focus after the render that marks it: a new object each time.
+    [focusField, setFocusField] = useState<{ field: MaintenanceField } | null>(null);
   const client = useQueryClient();
+  const uid = useId();
+  const fieldId = (field: MaintenanceField) => `${uid}-${field}`;
+  useEffect(() => {
+    if (focusField) document.getElementById(`${uid}-${focusField.field}`)?.focus();
+  }, [focusField, uid]);
+  const draft = {
+    id,
+    creating: rule === null,
+    source,
+    kind,
+    from,
+    to,
+    weekdays,
+    nth,
+    offsetDays,
+    start,
+    end,
+    url,
+    verified,
+  };
+  const check = () =>
+    maintenanceProblems(draft, { reference: references[source] ?? "", ruleIds, now: Date.now() });
+  const problems = checked ? check() : {};
+  if (
+    problems.url === undefined &&
+    refusedReference?.url === url &&
+    refusedReference.source === source
+  )
+    problems.url = REFERENCE_REFUSED;
+  /** A field's problem, after the field: never inside its label, which names the field. */
+  const problem = (field: MaintenanceField) =>
+    problems[field] === undefined ? null : (
+      <p className="field-problem" id={`${fieldId(field)}-problem`}>
+        {problems[field]}
+      </p>
+    );
+  /** The attributes that tie a field to its problem. */
+  const invalid = (field: MaintenanceField) =>
+    problems[field] === undefined
+      ? { id: fieldId(field) }
+      : {
+          id: fieldId(field),
+          "aria-invalid": true as const,
+          "aria-describedby": `${fieldId(field)}-problem`,
+        };
   async function save(e: FormEvent) {
     e.preventDefault();
     // A save in flight ignores another submission, Enter in a field included.
     if (busy) return;
+    // What the Processor would refuse is said per field and never sent: the
+    // server would answer one 400 for all of it.
+    const first = firstProblem(check());
+    if (first !== null) {
+      setChecked(true);
+      setMessage(CHECK_FIELDS);
+      setFocusField({ field: first });
+      return;
+    }
     setBusy(true);
     setMessage("");
     // Set once the request is about to be sent: a failure before it stored nothing.
     let intended: string | null = null;
     try {
+      // The checks above found each instant valid.
+      const instant = (local: string) => japanInstant(local) ?? "";
       const pattern =
         kind === "once"
-          ? {
-              kind,
-              from: new Date(`${from}:00+09:00`).toISOString(),
-              to: new Date(`${to}:00+09:00`).toISOString(),
-            }
+          ? { kind, from: instant(from), to: instant(to) }
           : kind === "weekly"
             ? { kind, weekdays, start, end }
             : { kind, weekday, nth, offsetDays, start, end };
@@ -950,7 +1064,7 @@ function MaintenanceEditor({
         timezone,
         pattern,
         referenceUrl: url,
-        verifiedAt: new Date(`${verified}:00+09:00`).toISOString(),
+        verifiedAt: instant(verified),
       };
       intended = ruleChange(body);
       const answer = await request<{ reservation?: string }>("/maintenance", body);
@@ -961,6 +1075,12 @@ function MaintenanceEditor({
     } catch (error) {
       if (intended === null || (!outcomeUnknown(error) && !conflict(error))) {
         setMessage(failure(error));
+        // The one refusal the page cannot check ahead: the registered reference
+        // changed since the page read it.
+        if (error instanceof ApiError && error.code === "invalid_reference") {
+          setRefusedReference({ url, source });
+          setFocusField({ field: "url" });
+        }
         return;
       }
       // The answer does not say whether this revision is stored: read the
@@ -998,12 +1118,15 @@ function MaintenanceEditor({
       </div>
     );
   return (
-    <form onSubmit={save} className="maintenance-editor">
+    // The checks are the page's own (above), so each problem is said in
+    // Japanese beside its field instead of the browser's validation bubble.
+    <form onSubmit={save} className="maintenance-editor" noValidate>
       <h3>{rule ? "停止時間を変更" : "停止時間を追加"}</h3>
       <p>日時指定と確認日時は日本時間です。公式案内を確認して入力してください。</p>
       <label>
         設定名（半角英数字・ハイフン）
         <input
+          {...invalid("id")}
           required
           pattern="[a-z0-9-]{1,100}"
           value={id}
@@ -1011,9 +1134,11 @@ function MaintenanceEditor({
           onChange={(e) => setId(e.target.value)}
         />
       </label>
+      {problem("id")}
       <label>
         取得元
         <select
+          {...invalid("source")}
           aria-label="取得元"
           value={source}
           disabled={!!rule}
@@ -1026,6 +1151,7 @@ function MaintenanceEditor({
           ))}
         </select>
       </label>
+      {problem("source")}
       <label className="schedule-toggle">
         <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
         停止時間を有効にする
@@ -1054,21 +1180,25 @@ function MaintenanceEditor({
           <label>
             開始（日本時間）
             <input
+              {...invalid("from")}
               type="datetime-local"
               required
               value={from}
               onChange={(e) => setFrom(e.target.value)}
             />
           </label>
+          {problem("from")}
           <label>
             終了（日本時間）
             <input
+              {...invalid("to")}
               type="datetime-local"
               required
               value={to}
               onChange={(e) => setTo(e.target.value)}
             />
           </label>
+          {problem("to")}
         </>
       ) : (
         <>
@@ -1081,30 +1211,40 @@ function MaintenanceEditor({
             </select>
           </label>
           {kind === "weekly" ? (
-            <fieldset>
-              <legend>開始曜日</legend>
-              <div className="schedule-days">
-                {DAYS.map((d, i) => (
-                  <label key={d}>
-                    <input
-                      type="checkbox"
-                      checked={weekdays.includes(i)}
-                      onChange={(e) =>
-                        setWeekdays(
-                          e.target.checked ? [...weekdays, i] : weekdays.filter((v) => v !== i),
-                        )
-                      }
-                    />
-                    {d}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <>
+              <fieldset
+                aria-describedby={
+                  problems.weekdays === undefined ? undefined : `${fieldId("weekdays")}-problem`
+                }
+              >
+                <legend>開始曜日</legend>
+                <div className="schedule-days">
+                  {DAYS.map((d, i) => (
+                    <label key={d}>
+                      <input
+                        type="checkbox"
+                        // The first day takes the focus when no day is chosen.
+                        {...(i === 0 ? { id: fieldId("weekdays") } : {})}
+                        checked={weekdays.includes(i)}
+                        onChange={(e) =>
+                          setWeekdays(
+                            e.target.checked ? [...weekdays, i] : weekdays.filter((v) => v !== i),
+                          )
+                        }
+                      />
+                      {d}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              {problem("weekdays")}
+            </>
           ) : (
             <>
               <label>
                 第何週
                 <input
+                  {...invalid("nth")}
                   type="number"
                   required
                   min={1}
@@ -1113,6 +1253,7 @@ function MaintenanceEditor({
                   onChange={(e) => setNth(Number(e.target.value))}
                 />
               </label>
+              {problem("nth")}
               <label>
                 曜日
                 <select value={weekday} onChange={(e) => setWeekday(Number(e.target.value))}>
@@ -1126,6 +1267,7 @@ function MaintenanceEditor({
               <label>
                 その曜日から何日後
                 <input
+                  {...invalid("offsetDays")}
                   type="number"
                   required
                   min={0}
@@ -1134,31 +1276,55 @@ function MaintenanceEditor({
                   onChange={(e) => setOffset(Number(e.target.value))}
                 />
               </label>
+              {problem("offsetDays")}
             </>
           )}
           <label>
             開始時刻
-            <input type="time" required value={start} onChange={(e) => setStart(e.target.value)} />
+            <input
+              {...invalid("start")}
+              type="time"
+              required
+              value={start}
+              onChange={(e) => setStart(e.target.value)}
+            />
           </label>
+          {problem("start")}
           <label>
             終了時刻（開始より前なら翌日）
-            <input type="time" required value={end} onChange={(e) => setEnd(e.target.value)} />
+            <input
+              {...invalid("end")}
+              type="time"
+              required
+              value={end}
+              onChange={(e) => setEnd(e.target.value)}
+            />
           </label>
+          {problem("end")}
         </>
       )}
       <label>
         公式案内のURL
-        <input type="url" required value={url} onChange={(e) => setUrl(e.target.value)} />
+        <input
+          {...invalid("url")}
+          type="url"
+          required
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+        />
       </label>
+      {problem("url")}
       <label>
         公式案内を確認した日時（日本時間）
         <input
+          {...invalid("verified")}
           type="datetime-local"
           required
           value={verified}
           onChange={(e) => setVerified(e.target.value)}
         />
       </label>
+      {problem("verified")}
       <div className="schedule-actions">
         {/* In flight it waits as `BusyButton` does: aria-disabled, focus kept. */}
         <button className="button" aria-disabled={busy ? true : undefined}>
@@ -1172,6 +1338,7 @@ function MaintenanceEditor({
     </form>
   );
 }
+
 export function SchedulesPage(): ReactNode {
   // The page shows every occurrence and rule; the route's default is the summary (ADR 0123).
   const query = useQuery({
@@ -1301,6 +1468,12 @@ export function SchedulesPage(): ReactNode {
                   sources={data.schedules
                     .flatMap((s) => (s.source ? [s.source] : []))
                     .filter((s, i, a) => a.indexOf(s) === i)}
+                  references={Object.fromEntries(
+                    data.schedules.flatMap((s) =>
+                      s.source ? [[s.source, s.maintenance.referenceUrl]] : [],
+                    ),
+                  )}
+                  ruleIds={data.maintenance.map((r) => r.id)}
                   refresh={refresh}
                   close={() => setEditor(undefined)}
                 />

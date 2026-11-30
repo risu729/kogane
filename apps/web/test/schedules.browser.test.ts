@@ -1905,6 +1905,231 @@ describe.if(runnable)("operator schedule administration", () => {
     }
   }, 30000);
 
+  // The maintenance editor checks what the Processor refuses
+  // (validMaintenanceInput, validMaintenance) and says it beside each field,
+  // instead of sending the form for one generic 400.
+  /** The element focused now: its accessible description's text, or its tag. */
+  const focusedField = (page: Page) =>
+    page.evaluate(() => {
+      const active = document.activeElement;
+      const described = active?.getAttribute("aria-describedby");
+      return {
+        invalid: active?.getAttribute("aria-invalid") ?? null,
+        problem: described ? (document.getElementById(described)?.textContent ?? null) : null,
+      };
+    });
+  const problemOf = async (field: Locator) => {
+    const id = await field.getAttribute("aria-describedby");
+    return id === null ? null : field.page().locator(`[id="${id}"]`).textContent();
+  };
+  test("a maintenance form the Processor would refuse says each field's problem, focuses the first and sends nothing", async () => {
+    snapshot.maintenance = [
+      {
+        id: "synthetic-weekly",
+        source: "sony-bank",
+        timezone: "Asia/Tokyo",
+        pattern: { kind: "weekly", weekdays: [0], start: "01:00", end: "04:00" },
+        enabled: true,
+        referenceUrl: "https://example.test/maintenance",
+        verifiedAt: "2026-10-04T14:00:00.000Z",
+        scope: "collection",
+        revision: 1,
+      },
+    ];
+    const page = await browser.newPage({ viewport: { width: 1280, height: 960 } });
+    try {
+      await page.goto(`${origin}/schedules`);
+      await page.getByRole("button", { name: "停止時間を追加", exact: true }).click();
+      const form = page.locator(".maintenance-editor");
+      const id = form.getByLabel("設定名（半角英数字・ハイフン）");
+      const to = form.getByLabel("終了（日本時間）", { exact: true });
+      const url = form.getByLabel("公式案内のURL", { exact: true });
+      const verified = form.getByLabel("公式案内を確認した日時（日本時間）", { exact: true });
+      await id.fill("synthetic-weekly");
+      await form.getByLabel("取得元", { exact: true }).selectOption("sony-bank");
+      await form.getByLabel("開始（日本時間）", { exact: true }).fill("2026-10-06T05:00");
+      await to.fill("2026-10-06T01:00");
+      await url.fill("https://other.test/maintenance");
+      await verified.fill("2099-01-01T00:00");
+      await form.getByRole("button", { name: "停止時間を保存", exact: true }).click();
+      await form
+        .getByRole("alert")
+        .getByText("保存していません。各項目の説明に従って入力を直してください。", {
+          exact: true,
+        })
+        .waitFor();
+      // The first field with a problem takes the focus and is described by it.
+      await page.waitForFunction(() => document.activeElement?.getAttribute("aria-invalid"));
+      expect(await focusedField(page)).toEqual({
+        invalid: "true",
+        problem:
+          "この設定名はすでに使われています。別の名前にするか、一覧の「変更」から編集してください。",
+      });
+      expect(await problemOf(to)).toBe("終了は開始より後の日時にしてください。");
+      expect(await problemOf(url)).toBe(
+        "この取得元の公式案内と同じホスト（example.test）のURLを入力してください。",
+      );
+      expect(await problemOf(verified)).toBe(
+        "公式案内を確認した日時に、これから先の日時は指定できません。",
+      );
+      expect(await auditView(page)).toEqual([]);
+      expect(writes).toHaveLength(0);
+      // A problem leaves its field as soon as the field is fixed.
+      await url.fill("http://example.test/maintenance");
+      expect(await problemOf(url)).toBe("公式案内のURLは https:// で始まるものだけ保存できます。");
+      await id.fill("synthetic-outage");
+      await to.fill("2026-10-06T08:00");
+      await url.fill("https://example.test/maintenance");
+      await verified.fill("2026-10-04T23:00");
+      expect(await form.locator('[aria-invalid="true"]').count()).toBe(0);
+      expect(await form.locator(".field-problem").count()).toBe(0);
+      await form.getByRole("button", { name: "停止時間を保存", exact: true }).click();
+      await form
+        .getByRole("status")
+        .getByText("停止時間を保存しました。", { exact: true })
+        .waitFor();
+      expect(writes.map((w) => w.body)).toMatchObject([
+        {
+          id: "synthetic-outage",
+          revision: 0,
+          pattern: {
+            kind: "once",
+            from: "2026-10-05T20:00:00.000Z",
+            to: "2026-10-05T23:00:00.000Z",
+          },
+          verifiedAt: "2026-10-04T14:00:00.000Z",
+        },
+      ]);
+    } finally {
+      await page.close();
+    }
+  }, 30000);
+  test("a recurring maintenance window needs a weekday and an end apart from its start", async () => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(`${origin}/schedules`);
+      await page.getByRole("button", { name: "停止時間を追加", exact: true }).click();
+      const form = page.locator(".maintenance-editor");
+      await form.getByLabel("設定名（半角英数字・ハイフン）").fill("synthetic-weekly");
+      await form.getByLabel("取得元", { exact: true }).selectOption("sony-bank");
+      await form.getByLabel("繰り返し", { exact: true }).selectOption("weekly");
+      // 日 is the only day chosen by default.
+      await form
+        .getByRole("group", { name: "開始曜日" })
+        .getByLabel("日", { exact: true })
+        .uncheck();
+      await form.getByLabel("開始時刻", { exact: true }).fill("02:00");
+      await form.getByLabel("終了時刻（開始より前なら翌日）", { exact: true }).fill("02:00");
+      await form
+        .getByLabel("公式案内のURL", { exact: true })
+        .fill("https://example.test/maintenance");
+      await form.getByRole("button", { name: "停止時間を保存", exact: true }).click();
+      await page.waitForFunction(
+        () => (document.activeElement as HTMLInputElement | null)?.type === "checkbox",
+      );
+      const days = form.getByRole("group", { name: "開始曜日" });
+      expect(await problemOf(days)).toBe("開始曜日を1つ以上選んでください。");
+      expect(
+        await problemOf(form.getByLabel("終了時刻（開始より前なら翌日）", { exact: true })),
+      ).toBe("終了時刻は開始時刻と別の時刻にしてください。");
+      expect(writes).toHaveLength(0);
+      await days.getByLabel("土", { exact: true }).check();
+      await form.getByLabel("終了時刻（開始より前なら翌日）", { exact: true }).fill("05:00");
+      await form.getByRole("button", { name: "停止時間を保存", exact: true }).click();
+      await form
+        .getByRole("status")
+        .getByText("停止時間を保存しました。", { exact: true })
+        .waitFor();
+      expect(writes.map((w) => w.body["pattern"])).toEqual([
+        { kind: "weekly", weekdays: [6], start: "02:00", end: "05:00" },
+      ]);
+    } finally {
+      await page.close();
+    }
+  }, 30000);
+  test("a reference the Processor refuses after the checks is said on the URL field", async () => {
+    writeAnswer = {
+      before: () => Response.json({ error: "invalid_reference" }, { status: 400 }),
+    };
+    const page = await browser.newPage();
+    try {
+      const form = await addOutage(page);
+      await form
+        .getByRole("alert")
+        .getByText("入力した時刻・出典・確認日時を確認してください。", { exact: true })
+        .waitFor();
+      const url = form.getByLabel("公式案内のURL", { exact: true });
+      await page.waitForFunction(() => document.activeElement?.getAttribute("type") === "url");
+      expect(await problemOf(url)).toBe(
+        "公式案内のURLは保存できませんでした。この取得元に登録された公式案内と同じホストの https のURLを入力してください。",
+      );
+      // Another URL is not the refused one: its problem is gone.
+      await url.fill("https://example.test/maintenance/2026");
+      expect(await problemOf(url)).toBeNull();
+      expect(writes).toHaveLength(1);
+    } finally {
+      await page.close();
+    }
+  }, 30000);
+  test("a maintenance save refused with 409 because this very change is stored reads it back as saved", async () => {
+    const rule: MaintenanceRule = {
+      id: "synthetic-weekly",
+      source: "sony-bank",
+      timezone: "Asia/Tokyo",
+      pattern: { kind: "weekly", weekdays: [0], start: "01:00", end: "04:00" },
+      enabled: true,
+      referenceUrl: "https://example.test/maintenance",
+      verifiedAt: "2026-10-04T14:00:00.000Z",
+      scope: "collection",
+      revision: 1,
+    };
+    snapshot.maintenance = [rule];
+    const page = await browser.newPage();
+    try {
+      await page.goto(`${origin}/schedules`);
+      const item = page.locator(".maintenance-list li").filter({ hasText: "毎週 日 01:00" });
+      await item.getByRole("button", { name: "変更", exact: true }).click();
+      const form = page.locator(".maintenance-editor");
+      await form.getByLabel("開始時刻", { exact: true }).fill("02:00");
+      // An earlier attempt of the same change was stored after the editor opened.
+      snapshot.maintenance = [
+        {
+          ...rule,
+          pattern: { kind: "weekly", weekdays: [0], start: "02:00", end: "04:00" },
+          revision: 2,
+        },
+      ];
+      await form.getByRole("button", { name: "停止時間を保存", exact: true }).click();
+      expect(await focusedStatus(page).then((text) => text.jsonValue())).toBe(
+        "この変更はすでに保存されています。読み直した設定はこの変更と同じです。",
+      );
+      expect(writes.map((w) => w.body["revision"])).toEqual([1]);
+    } finally {
+      await page.close();
+    }
+  }, 30000);
+  test("a job save the Processor would refuse says why beside the field and stays unavailable", async () => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(`${origin}/schedules`);
+      const card = sonyCard(page);
+      const days = card.getByRole("group", { name: "実行する曜日" });
+      for (const day of await days.getByRole("checkbox", { checked: true }).all())
+        await day.uncheck();
+      const save = card.getByRole("button", { name: "設定を保存", exact: true });
+      expect(await save.isDisabled()).toBe(true);
+      expect(await problemOf(days)).toBe("実行する曜日を1つ以上選んでください。");
+      await days.getByLabel("月", { exact: true }).check();
+      expect(await problemOf(days)).toBeNull();
+      expect(await card.locator(".field-problem").count()).toBe(0);
+      await save.click();
+      await card.getByRole("status").getByText("保存しました。", { exact: true }).waitFor();
+      expect(writes.map((w) => w.body["pattern"])).toMatchObject([{ weekdays: [1] }]);
+    } finally {
+      await page.close();
+    }
+  }, 30000);
+
   test("the schedules and the maintenance editor pass the accessibility audit", async () => {
     snapshot.leases = [];
     const page = await browser.newPage({ viewport: { width: 1280, height: 960 } });
