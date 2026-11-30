@@ -1359,7 +1359,8 @@ const rewardExpiry = object<RewardExpiryRow>({
   sourceExpiryRefs: array(text),
 });
 function rewardPage<T>(row: Check<T>): Check<RewardPage<T>> {
-  return object<RewardPage<T>>({
+  // `next` and `paging` are checked against `coverage` where a page carries them.
+  return object<Omit<RewardPage<T>, "next" | "paging">>({
     rows: array(row),
     coverage: object<RewardPage<T>["coverage"]>({
       limit: identifier,
@@ -1481,7 +1482,9 @@ const rewardExpirySummary = object<RewardExpirySummary>({
   }),
   snapshot: rewardSnapshot,
 });
-const rewardReadPage = object<RewardReadExpiryPage & { window?: unknown }>({
+const rewardReadPage = object<
+  Omit<RewardReadExpiryPage, "next" | "paging"> & { window?: unknown }
+>({
   providerDisplaySections: optional(array(validRewardProviderExpirySection)),
   rows: array(rewardReadExpiry),
   page: object<RewardReadExpiryPage["page"]>({
@@ -1497,17 +1500,45 @@ const rewardReadPage = object<RewardReadExpiryPage & { window?: unknown }>({
   snapshot: rewardSnapshot,
 });
 
+// A holdings page counts holdings; its `next` and `paging` (ADR 0128) say
+// what its deprecated coverage says.
+const rewardHoldingsPage: Check<RewardPage<RewardHoldingRow>> = (
+  value,
+): value is RewardPage<RewardHoldingRow> =>
+  rewardPage(rewardHolding)(value) &&
+  pagedFieldsSay(value as unknown as Record<string, unknown>, {
+    next: value.coverage.nextOffset === null ? null : { offset: value.coverage.nextOffset },
+    limit: value.coverage.limit,
+    returned: value.rows.length,
+  }) &&
+  (value.paging === undefined || value.paging.hasMore === value.coverage.truncated);
+// An expiry page's `next` and `paging` name its deprecated `page.nextCursor`.
+const rewardReadExpiryPage: Check<RewardReadExpiryPage> = (
+  value,
+): value is RewardReadExpiryPage => {
+  if (!rewardReadPage(value)) return false;
+  const page = value as RewardReadExpiryPage;
+  return (
+    pagedFieldsSay(value as Record<string, unknown>, {
+      next: page.page.nextCursor === null ? null : { cursor: page.page.nextCursor },
+      limit: page.page.limit,
+      returned: page.rows.length,
+    }) &&
+    (page.paging === undefined || page.paging.hasMore === page.page.hasMore)
+  );
+};
+
 // A response may say which interpretation it was computed under; when it does,
 // the context must be well-formed.
 const context = optional(validInterpretationContext);
 const endpoints: Record<string, Check<unknown>> = {
-  "/api/v2/rewards/holdings": rewardPage(rewardHolding),
+  "/api/v2/rewards/holdings": rewardHoldingsPage,
   "/api/v2/rewards/expiry": (value): value is unknown =>
     record(value) &&
     (value["detail"] === "summary"
       ? rewardExpirySummary(value)
       : "snapshot" in value
-        ? rewardReadPage(value)
+        ? rewardReadExpiryPage(value)
         : rewardPage(rewardExpiry)(value)),
   "/api/meta": metadata,
   "/api/overview": (value): value is Overview | OverviewSummary =>

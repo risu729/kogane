@@ -6,6 +6,7 @@ import {
   createRewardReader,
   REWARD_READ_RELEASE,
   type RewardBucketSqlRow,
+  type RewardReader,
 } from "../src/rewards";
 import { LEGACY_PRE_JPOINT_REWARD_SQL } from "./jpoint-history-legacy-sql";
 import { myJcbJPointHistory } from "../../parsers/src/parsers/myjcb-jpoint-history";
@@ -162,6 +163,12 @@ function captured(
 }
 const current = (s: QualityStore, sql = CURRENT_REWARD_BUCKETS_SQL): RewardBucketSqlRow[] =>
   s.db.query(sql).all(REWARD_READ_RELEASE, "program:j-point", 0) as RewardBucketSqlRow[];
+/** The first holdings page of the J-POINT programme, failing the test on a refusal. */
+async function holdingsPage(reader: RewardReader) {
+  const page = await reader.holdings({ programId: "program:j-point", offset: 0 });
+  if ("refused" in page) throw new Error(page.refused);
+  return page;
+}
 function withoutCohort(rows: RewardBucketSqlRow[]) {
   return rows.map(
     ({
@@ -184,7 +191,7 @@ test("same-capture complete bucket membership replaces total once; newer total e
       first: async <T>(sql: string, args: readonly unknown[]) =>
         s.db.query(sql).get(...(args as SQLQueryBindings[])) as T | null,
     });
-    const holding = (await reader.holdings({ programId: "program:j-point", offset: 0 })).rows[0]!;
+    const holding = (await holdingsPage(reader)).rows[0]!;
     expect(holding.holding.buckets).toHaveLength(3);
     expect(summarizeHolding(holding.holding).consumable.value).toMatchObject({
       status: "exact",
@@ -194,7 +201,7 @@ test("same-capture complete bucket membership replaces total once; newer total e
     expect(current(s).map((r) => [r.quantity_coefficient, r.jpoint_history_state])).toEqual([
       ["200", "stale"],
     ]);
-    const newer = (await reader.holdings({ programId: "program:j-point", offset: 0 })).rows[0]!;
+    const newer = (await holdingsPage(reader)).rows[0]!;
     expect(newer.pointHistoryCoverage).toMatchObject({
       state: "stale",
       reasonCode: "history_not_current",
@@ -292,7 +299,7 @@ test("an uncovered newer history neither becomes current nor replaces the covere
       first: async <T>(sql: string, args: readonly unknown[]) =>
         s.db.query(sql).get(...(args as SQLQueryBindings[])) as T | null,
     });
-    const holding = (await reader.holdings({ programId: "program:j-point", offset: 0 })).rows[0]!;
+    const holding = (await holdingsPage(reader)).rows[0]!;
     expect(holding.holding.buckets).toHaveLength(1);
     expect(holding.pointHistoryCoverage).toEqual({
       state: "stale",

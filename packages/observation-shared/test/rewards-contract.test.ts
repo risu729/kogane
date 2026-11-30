@@ -98,4 +98,34 @@ test("unclassified holding quantities remain valid without claiming consumabilit
     ).toBe(false);
   }
   expect(validRewardBucketKind("unclassified")).toBe(true);
+
+  // ADR 0128 (S1b): a holdings page counts holdings, and its `next` and
+  // `paging` say what its deprecated coverage says.
+  const following = {
+    rows: [row],
+    coverage: { limit: 50, truncated: true, nextOffset: 51 },
+    next: { arguments: { offset: 51 } },
+    paging: { limit: 50, returned: 1, hasMore: true, stoppedBy: "walk" },
+  };
+  expect(validApiResponse("/api/v2/rewards/holdings", following)).toBe(true);
+  const last = {
+    rows: [row],
+    coverage: { limit: 50, truncated: false, nextOffset: null },
+    next: null,
+    paging: { limit: 50, returned: 1, hasMore: false, stoppedBy: null },
+  };
+  expect(validApiResponse("/api/v2/rewards/holdings", last)).toBe(true);
+  for (const broken of [
+    // Another position than coverage's.
+    { ...following, next: { arguments: { offset: 52 } } },
+    // Rows counted in buckets, not holdings.
+    { ...following, paging: { ...following.paging, returned: 2 } },
+    // A page size other than coverage's.
+    { ...following, paging: { ...following.paging, limit: 200 } },
+    // A continuation on a page coverage says is the last.
+    { ...last, next: { arguments: { offset: 1 } } },
+    // `next` without `paging`.
+    { rows: last.rows, coverage: last.coverage, next: null },
+  ])
+    expect(validApiResponse("/api/v2/rewards/holdings", broken)).toBe(false);
 });

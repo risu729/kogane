@@ -54,6 +54,7 @@ import {
 } from "../../../packages/application/src/index";
 import type { Quantity } from "../../../packages/domain/src/values.ts";
 import { HttpError } from "./http";
+import { pagedFields } from "../../../packages/observation-shared/src/paging-contract";
 import { REWARD_PROJECTION_RELEASE } from "../../../packages/read-model/src/reward-projection";
 import { REWARD_READ_RELEASE } from "../../../packages/read-model/src/rewards";
 
@@ -445,6 +446,16 @@ export async function rewardExpiryFromRead(
   const hasMore = rows.length > limit;
   const page = rows.slice(0, limit);
   const last = page[page.length - 1];
+  const nextCursor =
+    hasMore && last
+      ? encodeReadCursor({
+          snapshotId: resolved.snapshot.snapshot_id,
+          readInstanceId: context.readInstanceId,
+          filterDigest: digest,
+          sortKey: last.expires_on ?? "",
+          position: last.row_seq,
+        })
+      : null;
   return {
     providerDisplaySections: await rewardProviderSections(
       context.read,
@@ -452,22 +463,22 @@ export async function rewardExpiryFromRead(
       program,
     ),
     rows: page.map(estimateDto),
-    page: {
-      limit,
-      hasMore,
-      nextCursor:
-        hasMore && last
-          ? encodeReadCursor({
-              snapshotId: resolved.snapshot.snapshot_id,
-              readInstanceId: context.readInstanceId,
-              filterDigest: digest,
-              sortKey: last.expires_on ?? "",
-              position: last.row_seq,
-            })
-          : null,
-    },
+    page: { limit, hasMore, nextCursor },
+    ...expiryPaging(limit, page.length, nextCursor),
     snapshot: snapshotEnvelope(resolved.snapshot),
   };
+}
+
+/**
+ * The `next` and `paging` of an expiry page (ADR 0128): the same cursor as the
+ * deprecated `page.nextCursor`, and the rows it lists.
+ */
+function expiryPaging(limit: number, returned: number, nextCursor: string | null) {
+  return pagedFields({
+    limit,
+    returned,
+    next: nextCursor === null ? null : { cursor: nextCursor },
+  });
 }
 
 /**
@@ -491,6 +502,16 @@ async function windowedExpiryPage(
   const hasMore = after.length > paging.limit;
   const page = after.slice(0, paging.limit);
   const last = page[page.length - 1];
+  const nextCursor =
+    hasMore && last
+      ? encodeReadCursor({
+          snapshotId: resolved.snapshot.snapshot_id,
+          readInstanceId: context.readInstanceId,
+          filterDigest: paging.digest,
+          sortKey: last.expires_on ?? "",
+          position: last.row_seq,
+        })
+      : null;
   return {
     providerDisplaySections: await rewardProviderSections(
       context.read,
@@ -498,20 +519,8 @@ async function windowedExpiryPage(
       program,
     ),
     rows: page.map(estimateDto),
-    page: {
-      limit: paging.limit,
-      hasMore,
-      nextCursor:
-        hasMore && last
-          ? encodeReadCursor({
-              snapshotId: resolved.snapshot.snapshot_id,
-              readInstanceId: context.readInstanceId,
-              filterDigest: paging.digest,
-              sortKey: last.expires_on ?? "",
-              position: last.row_seq,
-            })
-          : null,
-    },
+    page: { limit: paging.limit, hasMore, nextCursor },
+    ...expiryPaging(paging.limit, page.length, nextCursor),
     window: { ...window, rows: inside.counts },
     snapshot: snapshotEnvelope(resolved.snapshot),
   };

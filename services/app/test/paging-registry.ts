@@ -28,6 +28,8 @@ export const PAGING_WALKED = {
   // Slice S7, the parts that wait for no decision: `next` and `paging` beside
   // `result`; financial-error-v1's refusals wait for the owner's decision.
   "kogane.financial.query": "paging-conformance-query.test.ts",
+  // Slice S1b: holdings counted in whole holdings (ADR 0128, amendment of 2026-11-22) and expiry.
+  "kogane.rewards.read": "paging-conformance-rewards.test.ts",
 } as const;
 
 /** Tools that still page their own way, and the slice that converts each. */
@@ -36,7 +38,6 @@ export const PAGING_WAITING = {
   "kogane.balances.read": "S3",
   "kogane.collection-quality.read": "S4",
   "kogane.changes.since": "S5",
-  "kogane.rewards.read": "S1b",
 } as const;
 
 /** The arguments that continue a read, under any of their current names. */

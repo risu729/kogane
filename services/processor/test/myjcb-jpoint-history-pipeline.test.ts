@@ -8,7 +8,10 @@ import {
   migrationSql,
 } from "../../../packages/storage-d1/src/migrations.ts";
 import { persistRun } from "../../../packages/collection/src/writer.ts";
-import { createRewardReader } from "../../../packages/read-model/src/rewards.ts";
+import {
+  createRewardReader,
+  type RewardReader,
+} from "../../../packages/read-model/src/rewards.ts";
 import { createD1ObservationReader, d1Executor } from "../../../packages/read-model/src/d1.ts";
 import {
   DATED_STATEMENTS_SQL,
@@ -160,10 +163,17 @@ async function capture(index: number, total: string, history?: JPointHistory) {
   return at;
 }
 
+/** The first J-POINT holdings page, failing the test on a refusal. */
+async function jPointHoldings(reader: RewardReader) {
+  const page = await reader.holdings({ programId: "program:j-point", offset: 0 });
+  if ("refused" in page) throw new Error(page.refused);
+  return page;
+}
+
 test("real registration selects same-capture history once, falls back on a failed newer history and retires removed lots", async () => {
   const reader = createRewardReader(d1Executor(env.DB));
   const completeAt = await capture(1, "100", syntheticJPointHistory());
-  const first = (await reader.holdings({ programId: "program:j-point", offset: 0 })).rows;
+  const first = (await jPointHoldings(reader)).rows;
   expect(first).toHaveLength(1);
   expect(first[0]!.holding.buckets).toHaveLength(3);
   expect(summarizeHolding(first[0]!.holding).consumable.value).toMatchObject({
@@ -191,7 +201,7 @@ test("real registration selects same-capture history once, falls back on a faile
   // section, and the total they replace is not selected (ADR 0068, ADR 0107).
   expect(input.captured.input.content.providerSections).toEqual([]);
   await capture(2, "200");
-  const newer = (await reader.holdings({ programId: "program:j-point", offset: 0 })).rows[0]!;
+  const newer = (await jPointHoldings(reader)).rows[0]!;
   expect(newer.holding.buckets).toHaveLength(1);
   expect(newer.holding.buckets[0]!.quantity.value).toMatchObject({
     status: "exact",
@@ -214,7 +224,7 @@ test("real registration selects same-capture history once, falls back on a faile
   smaller.rows = [smaller.rows[1]!];
   smaller.reportedTotal = "40";
   await capture(3, "40", smaller);
-  const current = (await reader.holdings({ programId: "program:j-point", offset: 0 })).rows[0]!;
+  const current = (await jPointHoldings(reader)).rows[0]!;
   expect(current.holding.buckets).toHaveLength(1);
   expect(summarizeHolding(current.holding).consumable.value).toMatchObject({
     status: "exact",

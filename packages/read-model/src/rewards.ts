@@ -69,11 +69,11 @@ export function page<T>(rows: T[], offset: number, limit = REWARD_PAGE_LIMIT): P
  * additionally confined to the latest eligible published fetch run, shared
  * with Transactions/Balances. An absent slot is absent, even when an older
  * run still has a published claim. Empty snapshots need no sentinel claim. `?1` is the
- * promotion release, `?2` an optional programme filter, `?3` the offset.
+ * promotion release, `?2` an optional programme filter.
  * `source` picks where the latest V Point run comes from (see `SnapshotSource`).
  */
-export const currentRewardBucketsSql = (
-  source: SnapshotSource = "inline",
+const currentRewardBucketsSelect = (
+  source: SnapshotSource,
 ): string => `WITH ${source === "memo" ? `${MEMO_MEMBERS_CTE}, ${MEMO_VPOINT_RUNS_CTES}` : ELIGIBLE_VPOINT_RUNS}, ${JPOINT_CURRENT_COHORT_CTES}, ranked AS (
   SELECT c.id,c.program_id,c.holding_ref,c.bucket_ref,c.bucket_kind,c.restriction_refs_json,
     c.unit_ref,c.quantity_coefficient,c.quantity_scale,c.quantity_status,c.observed_expiry_json,
@@ -95,11 +95,43 @@ SELECT r.id,r.program_id,r.holding_ref,r.bucket_ref,r.bucket_kind,r.restriction_
   p.institution_ref,p.program_ref,p.source_id,p.unit_ref AS program_unit_ref,p.holding_kind,
   p.terms_evidence_refs_json,p.release_id,${JPOINT_HISTORY_COLUMNS}
 FROM ranked r JOIN reward_programs p ON p.program_id=r.program_id
-WHERE r.rank=1
+WHERE r.rank=1`;
+
+/**
+ * Current buckets in holding order, one bucket-row page of them. `?1` is the
+ * promotion release, `?2` an optional programme filter, `?3` the offset in
+ * bucket rows. The Processor's reward capture reads its first page.
+ */
+export const currentRewardBucketsSql = (source: SnapshotSource = "inline"): string =>
+  `${currentRewardBucketsSelect(source)}
 ORDER BY r.program_id,r.holding_ref,r.bucket_ref
 LIMIT ${REWARD_PAGE_LIMIT + 1} OFFSET ?3`;
 
 export const CURRENT_REWARD_BUCKETS_SQL = currentRewardBucketsSql();
+
+/** The most holdings one holdings page lists (ADR 0128, amendment of 2026-11-22). */
+export const REWARD_HOLDINGS_PAGE_LIMIT = 50;
+/**
+ * The most bucket rows one holdings page holds, the bound the bucket-row page
+ * had: a page ends before a holding whose buckets would pass it, and a holding
+ * whose buckets alone pass it is refused, never listed in part.
+ */
+export const REWARD_HOLDINGS_BUCKET_BOUND = REWARD_PAGE_LIMIT;
+
+/**
+ * The current buckets of one holdings page: every bucket of the holdings
+ * numbered `?3 + 1` to `?3 + REWARD_HOLDINGS_PAGE_LIMIT + 1` in holding order
+ * (`holding_seq`), the last of them only to tell whether holdings follow, cut
+ * at one bucket row past `REWARD_HOLDINGS_BUCKET_BOUND`. `?1` and `?2` are
+ * the bucket query's; `?3` is the offset in holdings.
+ */
+export const CURRENT_REWARD_HOLDINGS_PAGE_SQL = `SELECT * FROM (
+  SELECT b.*, dense_rank() OVER(ORDER BY b.program_id,b.holding_ref) AS holding_seq
+  FROM (${currentRewardBucketsSelect("inline")}) b
+)
+WHERE holding_seq > ?3 AND holding_seq <= ?3 + ${REWARD_HOLDINGS_PAGE_LIMIT + 1}
+ORDER BY program_id,holding_ref,bucket_ref
+LIMIT ${REWARD_HOLDINGS_BUCKET_BOUND + 1}`;
 
 export const EXPIRY_RULES_SQL = `SELECT rule_id,version,family,program_id,applicability_json,
  qualifying_activity_policy_ref,deadline_calendar_ref,priority_policy_ref,evidence_refs_json,verification
@@ -523,20 +555,35 @@ export interface RewardHoldingView {
   /** Observed-at text per bucket, exactly as the provider reported it. */
   observedAt: Record<string, string>;
   qualification: QualificationMeasure[];
-  /**
-   * The page may hold only some of this holding's buckets: its buckets run
-   * past the page's last row, or the page starts at an offset and the
-   * holding may have begun on the page before. A total over `buckets` is then
-   * a part of the holding, never its whole (INV05).
-   */
-  cutByPage: boolean;
 }
 
-/** The reason a holding's totals are not given while the page cuts its buckets. */
-export const HOLDING_CUT_BY_PAGE = "holding_cut_by_page";
+/**
+ * One holdings page (ADR 0128, amendment of 2026-11-22): whole holdings,
+ * never a part of one, so a holding's totals are always over all its current
+ * buckets. `coverage` counts holdings: `limit` is the most a page lists and
+ * `nextOffset` the holdings before the next page.
+ */
+export interface RewardHoldingsPage extends Page<RewardHoldingView> {
+  /**
+   * What ended a page that holdings follow: `limit` when it lists `limit`
+   * holdings, `walk` when the next holding's buckets would pass the page's
+   * bucket bound first; null when none follow.
+   */
+  stoppedBy: "limit" | "walk" | null;
+}
+
+/** The first holding a page would list has more buckets than a page holds. */
+export interface RewardHoldingTooLarge {
+  refused: "holding_too_large";
+  /** The bucket rows a page holds at most. */
+  bucketBound: number;
+}
 
 export interface RewardReader {
-  holdings(scope: { programId?: string; offset: number }): Promise<Page<RewardHoldingView>>;
+  holdings(scope: {
+    programId?: string;
+    offset: number;
+  }): Promise<RewardHoldingsPage | RewardHoldingTooLarge>;
   expiryRules(programId?: string): Promise<ExpiryRule[]>;
   membership(programId?: string): Promise<MembershipState[]>;
   offers(scope: { offerId?: string; offset: number }): Promise<Page<ConversionOffer>>;
@@ -550,20 +597,27 @@ function holdingKey(row: RewardBucketSqlRow): string {
 export function createRewardReader(sql: SqlExecutor, release = REWARD_READ_RELEASE): RewardReader {
   return {
     async holdings(scope) {
-      const rows = await sql.all<RewardBucketSqlRow>(CURRENT_REWARD_BUCKETS_SQL, [
-        release,
-        scope.programId ?? null,
-        scope.offset,
-      ]);
-      // The offset walks bucket rows, not holdings: a holding whose buckets
-      // straddle a page boundary is reported on both pages rather than being
-      // silently completed from rows the caller did not ask for.
-      const truncated = rows.length > REWARD_PAGE_LIMIT;
+      const rows = await sql.all<RewardBucketSqlRow & { holding_seq: number }>(
+        CURRENT_REWARD_HOLDINGS_PAGE_SQL,
+        [release, scope.programId ?? null, scope.offset],
+      );
+      // The query lists every bucket of up to one holding past the page, cut
+      // at one row past the bucket bound. Past the bound, the last holding
+      // read may be cut: the page keeps only the holdings before it.
+      const cutByBound = rows.length > REWARD_HOLDINGS_BUCKET_BOUND;
+      const lastSeq = rows.at(-1)?.holding_seq;
+      const whole = cutByBound ? rows.filter((row) => row.holding_seq !== lastSeq) : rows;
       const views = new Map<string, RewardHoldingView>();
-      for (const row of rows.slice(0, REWARD_PAGE_LIMIT)) {
+      let following = cutByBound;
+      for (const row of whole) {
         const key = holdingKey(row);
         let view = views.get(key);
         if (!view) {
+          if (views.size === REWARD_HOLDINGS_PAGE_LIMIT) {
+            // A holding past the page: it starts the next one.
+            following = true;
+            break;
+          }
           view = {
             program: rewardProgramOf(row),
             holding: {
@@ -577,9 +631,6 @@ export function createRewardReader(sql: SqlExecutor, release = REWARD_READ_RELEA
             sourceId: row.source_id,
             observedAt: {},
             qualification: [],
-            // The rows are ordered by holding, so only the first holding of
-            // a page that starts past row 0 can have begun on an earlier page.
-            cutByPage: views.size === 0 && scope.offset > 0,
           };
           views.set(key, view);
         }
@@ -608,18 +659,18 @@ export function createRewardReader(sql: SqlExecutor, release = REWARD_READ_RELEA
           });
         else view.holding.buckets.push(bucket);
       }
-      // The row past the page belongs to the page's last holding: that
-      // holding continues on the next page.
-      const next = rows[REWARD_PAGE_LIMIT];
-      const continued = next ? views.get(holdingKey(next)) : undefined;
-      if (continued) continued.cutByPage = true;
+      // The first holding alone passes the bound: no page can hold it whole.
+      if (views.size === 0 && cutByBound)
+        return { refused: "holding_too_large", bucketBound: REWARD_HOLDINGS_BUCKET_BOUND };
+      const returned = views.size;
       return {
         rows: [...views.values()],
         coverage: {
-          limit: REWARD_PAGE_LIMIT,
-          truncated,
-          nextOffset: truncated ? scope.offset + REWARD_PAGE_LIMIT : null,
+          limit: REWARD_HOLDINGS_PAGE_LIMIT,
+          truncated: following,
+          nextOffset: following ? scope.offset + returned : null,
         },
+        stoppedBy: !following ? null : returned === REWARD_HOLDINGS_PAGE_LIMIT ? "limit" : "walk",
       };
     },
     async expiryRules(programId) {
