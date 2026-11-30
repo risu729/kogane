@@ -19,7 +19,7 @@ import type { OwnershipDeclarationScope } from "../../domain/src/ownership-decla
  * The role and status are the current mapping's, not the values of the first
  * identity run that the `accounts` row keeps (ADR 0012 amendment 2026-12-01,
  * #1599): a rule revision's role is the one its plan recorded
- * (`account_mapping_roles`, migration 0115). A manual revision records none;
+ * (`account_mapping_roles`, migration 0117). A manual revision records none;
  * it takes the newest role recorded for a rule revision of the same source
  * account onto the same entity (as its label and status come from that
  * reference's current claims, `targetMetadata`), so confirming a reclassified

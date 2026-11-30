@@ -22,7 +22,7 @@ for current behavior.
 - [ADR 0009: Lane tick records are bounded operational state](0009-lane-tick-records.md) — accepted; amended 2026-11-06 (#947): the settlement sweep counts its unmatched statements; amended 2026-11-07 (accepted, #1029): refund and zero totals get their own code
 - [ADR 0010: Bound terminal registration by a per-invocation operation budget](0010-terminal-registration-budget.md)
 - [ADR 0011: Resolve settlement ownership through keyed CTEs, keep the 0044 views as the contract](0011-keyed-ownership-ctes.md)
-- [ADR 0012: Map Mizuho ordinary deposits under identity policy version 2](0012-mizuho-identity-policy-v2.md) — amendment 2026-12-01 (proposed, #1599): each rule mapping revision records its plan's role (`account_mapping_roles`, migration 0115), and the ownership-declaration check reads the current mapping's role and status instead of the entity's
+- [ADR 0012: Map Mizuho ordinary deposits under identity policy version 2](0012-mizuho-identity-policy-v2.md) — amendment 2026-12-01 (proposed, #1599): each rule mapping revision records its plan's role (`account_mapping_roles`, migration 0117), and the ownership-declaration check reads the current mapping's role and status instead of the entity's
 - [ADR 0013: Give agents card purchases through a separate read-only tool](0013-agent-card-purchase-read.md) — accepted; amended by ADR 0063; next-page amendment 2026-11-08 accepted (#1173)
 - [ADR 0014: A shared-R2 collector's producer is `collector-<collector id>`](0014-collector-producer-ids.md)
 - [ADR 0015: Source authority v2 names CORE source ids](0015-source-authority-v2.md)

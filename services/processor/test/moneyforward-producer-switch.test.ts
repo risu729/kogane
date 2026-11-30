@@ -102,7 +102,7 @@ afterEach(async () => {
  * `collection_runs.provider_failure_code`. It touches only `collection_runs`,
  * which neither 0063 nor any migration between them rebuilds. 0113 creates
  * `aggregator_link_status_observations`, which today's processor writes the
- * index's link statuses into (ADR 0132); it only adds that table. 0115
+ * index's link statuses into (ADR 0132); it only adds that table. 0117
  * creates `account_mapping_roles`, which today's identity store writes each
  * rule revision's role into (ADR 0012 amendment 2026-12-01); it only adds that
  * table.
@@ -110,7 +110,7 @@ afterEach(async () => {
 const WRITER_COLUMNS = [
   "0086_collection_provider_failure_code.sql",
   "0113_aggregator_link_status_observations.sql",
-  "0115_account_mapping_roles.sql",
+  "0117_account_mapping_roles.sql",
 ];
 
 /** A store with every CORE migration before `before` applied (all by default). */

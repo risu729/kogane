@@ -212,7 +212,7 @@ async function accountMapping(
         ref,
         version,
       ),
-    // The plan's role (migration 0115, ADR 0012 amendment 2026-12-01): the
+    // The plan's role (migration 0117, ADR 0012 amendment 2026-12-01): the
     // entity keeps the role of the run that first wrote it, so a revision that
     // reclassifies the reference records its own. It names the current rule
     // revision when that revision is exactly this plan at this version (the

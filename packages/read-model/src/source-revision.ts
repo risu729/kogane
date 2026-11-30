@@ -88,7 +88,7 @@ export const VISIBILITY_REVISION_LEDGER = [
 // projection reads. They are not operational state either, so they do not
 // belong in the exclusion list below, whose entries are checkpoint, job and
 // projection-output tables. The same holds for `account_mapping_roles`
-// (migration 0115): no projection reads it; the ownership-declaration check
+// (migration 0117): no projection reads it; the ownership-declaration check
 // reads it per request, so a role recorded later than its revision changes
 // nothing a projection computed.
 

@@ -870,7 +870,7 @@ scoped (`identified` or `provider-local`) with the role `card-statement` or
 `deposit`. Both are read from the source account's current mapping revision,
 not from the account entity, which keeps the role and status of the first
 identity run that wrote it: the role is the one the revision's rule plan
-recorded (`account_mapping_roles`, migration 0115); for a manual revision it
+recorded (`account_mapping_roles`, migration 0117); for a manual revision it
 is the newest role recorded for a rule revision of the same reference onto
 the same entity; otherwise (a rule revision written before that table and
 not yet seen by a run of its version, or a manual revision onto an entity no

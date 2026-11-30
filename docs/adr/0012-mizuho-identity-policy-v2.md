@@ -66,7 +66,7 @@ overlap outcomes unchanged.
   ownership-declaration check reads the role and status of the subject's
   current mapping, not the first identity run's values kept on the `accounts`
   row.
-- Carried by: migration 0115 (`account_mapping_roles`),
+- Carried by: migration 0117 (`account_mapping_roles`),
   `accountMapping` in `packages/storage-d1/src/core/identity-store.ts`,
   `OWNERSHIP_DECLARATION_CONTEXT_SQL` in
   `packages/read-model/src/ownership-declaration.ts`,
@@ -110,7 +110,7 @@ but no mapping revision stores a role: the rule's plan computes one
 
 ### Decision
 
-- Migration 0115 adds `account_mapping_roles(account_mapping_id, role)`:
+- Migration 0117 adds `account_mapping_roles(account_mapping_id, role)`:
   one row per rule mapping revision, append-only (no update, delete or
   replace), refused for a revision that is not a `rule` revision.
 - `accountMapping` writes the plan's role in the batch that may append the

@@ -828,7 +828,7 @@ The ownership declaration's single-account check reads the current mapping's
 role and status since the [ADR 0012 amendment of 2026-12-01](adr/0012-mizuho-identity-policy-v2.md#amendment-2026-12-01-a-rule-revision-records-its-role-and-the-ownership-declaration-reads-the-current-mapping):
 the policy-2 revision's `deposit` role is recorded in `account_mapping_roles`
 by the first identity run at policy 2 that plans the reference after
-migration 0115 (a later AUD balance capture), and from then on a
+migration 0117 (a later AUD balance capture), and from then on a
 beneficial-owner declaration on the account is admitted.
 Policy-1 runs, their rows and revisions and Layer A/B stay as recorded, and a
 manual decision on the reference is not replaced. SBI Securities income and

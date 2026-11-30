@@ -190,7 +190,7 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
   },
   // source_accounts, identifiers, identity runs/seals, mapping revisions → CORE
   account_mappings: { classification: "core-keep", planRow: "identity and mappings" },
-  // ADR 0012 amendment 2026-12-01 (0115): the role each rule revision's plan
+  // ADR 0012 amendment 2026-12-01 (0117): the role each rule revision's plan
   // gave its source account, append-only like the revisions.
   account_mapping_roles: { classification: "core-keep", planRow: "identity and mappings" },
   accounts: { classification: "core-keep", planRow: "identity and mappings" },

@@ -125,7 +125,7 @@ ALTER TABLE fetch_artifacts ADD COLUMN format_version TEXT;`);
     "0025_parse_coverage.sql",
     "0026_publication_gate.sql",
     "0029_decision_log.sql",
-    "0115_account_mapping_roles.sql",
+    "0117_account_mapping_roles.sql",
   ]) {
     for (const sql of splitSql(readFileSync(new URL(name, migrationDir), "utf8")))
       await db.prepare(sql).run();
@@ -1057,7 +1057,7 @@ test("SMBC AUD balance parses are re-identified at policy 2; yen and AUD history
   ]);
   // The entity keeps the first run's placeholder role and status (the ADR 0012
   // limit), and each rule revision records its own plan's role (migration
-  // 0115), so the current mapping says `deposit` (#1599).
+  // 0117), so the current mapping says `deposit` (#1599).
   const audAccount = audRecorded[0]!.account_id as string;
   expect(
     await db.prepare("SELECT role,status FROM accounts WHERE id=?").bind(audAccount).first(),
@@ -1109,10 +1109,10 @@ test("SMBC AUD balance parses are re-identified at policy 2; yen and AUD history
   ]);
 });
 
-test("a rule revision written before migration 0115 gains its role only when a run at its version plans exactly it", async () => {
+test("a rule revision written before migration 0117 gains its role only when a run at its version plans exactly it", async () => {
   // Two references whose current rule revision (version 7) predates the role
   // table: one equal to what the synthetic policy plans, one with another
-  // reason. Rows as a pre-0115 build wrote them, with no role row.
+  // reason. Rows as a pre-0117 build wrote them, with no role row.
   const references = ["smbc-bank:synthetic-role-same", "smbc-bank:synthetic-role-other"];
   const written: string[] = [];
   for (const [index, reference] of references.entries()) {
