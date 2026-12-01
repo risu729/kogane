@@ -1072,7 +1072,9 @@ describe("property: the planner agrees with a brute-force oracle", () => {
           shared &&
           !candidates
             .flat()
-            .some((id) => expected.filter((other) => other.candidates.flat().includes(id)).length > 1)
+            .some(
+              (id) => expected.filter((other) => other.candidates.flat().includes(id)).length > 1,
+            )
         )
           seen.set("contested_across", (seen.get("contested_across") ?? 0) + 1);
         expect(outcome.status).toBe(

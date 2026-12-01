@@ -453,7 +453,12 @@ describe("covers", () => {
     // the later line counts both units and is unit_mismatch, its first bill
     // (the dollar one) choosing the balance shown.
     expect(
-      answer.byDebitAccount.map((line) => [line.debitDate, line.balance, line.covers, line.reasons]),
+      answer.byDebitAccount.map((line) => [
+        line.debitDate,
+        line.balance,
+        line.covers,
+        line.reasons,
+      ]),
     ).toEqual([
       [
         "2098-03-26",

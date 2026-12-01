@@ -669,9 +669,7 @@ describe("covers", () => {
     });
     store.identify(capture, "smbc-bank", "acct-bank-b", "identified");
     const lines = (await review(store)).byDebitAccount;
-    expect(
-      lines.map((line) => [line.debitDate, line.balance, line.covers, line.reasons]),
-    ).toEqual([
+    expect(lines.map((line) => [line.debitDate, line.balance, line.covers, line.reasons])).toEqual([
       [
         "2026-09-26",
         { value: "50000", unit: "JPY", status: "exact", capturedAt: "2026-09-19T01:00:00.000Z" },
