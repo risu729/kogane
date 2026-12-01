@@ -8,6 +8,7 @@ import {
   type BucketKind,
   type BucketExpiryBasis,
 } from "../../domain/src/rewards.ts";
+import type { PagedWireFields } from "./paging-contract.ts";
 /** Provider enum values are never guessed into a supported kind. */
 export function validRewardBucketKind(value: unknown): value is BucketKind {
   return typeof value === "string" && (BUCKET_KINDS as readonly string[]).includes(value);
@@ -77,7 +78,12 @@ export interface RewardExpiryRow {
   }[];
   sourceExpiryRefs: string[];
 }
-export interface RewardPage<T> {
+/**
+ * A reward page. The holdings page counts whole holdings (ADR 0128, amendment
+ * of 2026-11-22) and carries `next` and `paging` beside the deprecated
+ * `coverage.nextOffset`.
+ */
+export interface RewardPage<T> extends PagedWireFields {
   rows: T[];
   coverage: { limit: number; truncated: boolean; nextOffset: number | null };
 }
@@ -119,7 +125,7 @@ export function validRewardExpiryBasis(value: unknown): value is RewardExpiryBas
   return validBucketExpiryBasis(value);
 }
 
-export interface RewardReadExpiryPage {
+export interface RewardReadExpiryPage extends PagedWireFields {
   providerDisplaySections?: RewardProviderExpirySection[];
   rows: RewardReadExpiryRow[];
   page: { limit: number; hasMore: boolean; nextCursor: string | null };

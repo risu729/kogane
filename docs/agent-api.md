@@ -2200,7 +2200,18 @@ the page offers no cursor (`result.nextCursor` and `next` are null) and says
 `offset + limit + 1` passes `maxRows` (a larger `limit` than the page that
 offered the cursor) is still `413 budget_exceeded`.
 
-The other paged reads (`observations.list`, `balances.read`, `rewards.read`,
+Converted in slice S1b: `kogane.rewards.read` and its routes
+(`/api/v2/rewards/holdings`, `/api/v2/rewards/expiry`). A holdings page counts
+whole holdings, never a part of one (ADR 0128, amendment of 2026-11-22):
+`offset`, `paging.limit` and `paging.returned` count holdings, at most 50 a
+page and at most 200 bucket rows; a page the bucket bound ends before the next
+holding says `stoppedBy: "walk"`, and a holding with more than 200 current
+buckets is `413 result_limit_exceeded`
+([rewards: read API](rewards.md#8-read-api)). `next.arguments` is `{offset}`, beside
+the deprecated `coverage.nextOffset`. An expiry page (not `detail: "summary"`)
+answers `next: {arguments: {cursor}}` beside the deprecated `page.nextCursor`.
+
+The other paged reads (`observations.list`, `balances.read`,
 `collection-quality.read`, `changes.since`) still page as their sections say,
 until their slice of the [MCP consistency plan](plans/2026-11-mcp-consistency.md).
 

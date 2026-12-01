@@ -5,6 +5,7 @@ import {
   conversionOffer,
   createRewardReader,
   CURRENT_REWARD_BUCKETS_SQL,
+  CURRENT_REWARD_HOLDINGS_PAGE_SQL,
   deadlineCalendar,
   expiryRule,
   membershipState,
@@ -12,10 +13,14 @@ import {
   OFFER_TERMS_UNREADABLE,
   QUALIFYING_ACTIVITY_POLICIES,
   rewardBucket,
+  REWARD_HOLDINGS_BUCKET_BOUND,
+  REWARD_HOLDINGS_PAGE_LIMIT,
   REWARD_PAGE_LIMIT,
   type ConversionOfferSqlRow,
   type ExpiryRuleSqlRow,
   type RewardBucketSqlRow,
+  type RewardHoldingsPage,
+  type RewardHoldingTooLarge,
   type StoredConversionOffer,
 } from "../src/rewards.ts";
 import type { SqlExecutor } from "../src/reader.ts";
@@ -520,10 +525,43 @@ describe("reward reader", () => {
     expect(CURRENT_REWARD_BUCKETS_SQL).toContain("WHERE r.rank=1");
   });
 
+  /** A page the reader answers, failing the test on a refusal. */
+  const listed = (answer: RewardHoldingsPage | RewardHoldingTooLarge): RewardHoldingsPage => {
+    if ("refused" in answer) throw new Error(answer.refused);
+    return answer;
+  };
+  /** Bucket `index` of holding number `seq`, as the holdings page query numbers holdings. */
+  const bucketOf = (seq: number, index: number) => ({
+    ...bucketRow,
+    id: seq * 1000 + index,
+    holding_ref: `program:synthetic:holding-${String(seq).padStart(3, "0")}`,
+    bucket_ref: `program:synthetic:holding-${String(seq).padStart(3, "0")}:slot-${String(index).padStart(3, "0")}`,
+    holding_seq: seq,
+  });
+  /** The rows the page query returns for holdings `seqs`, each with `buckets(seq)` buckets. */
+  const pageRows = (seqs: number[], buckets: (seq: number) => number) =>
+    seqs
+      .flatMap((seq) => Array.from({ length: buckets(seq) }, (_, index) => bucketOf(seq, index)))
+      .slice(0, REWARD_HOLDINGS_BUCKET_BOUND + 1);
+  const range = (from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, index) => from + index);
+
+  test("the holdings page query numbers holdings and bounds the page by holdings and bucket rows", () => {
+    expect(CURRENT_REWARD_HOLDINGS_PAGE_SQL).toContain(
+      "dense_rank() OVER(ORDER BY b.program_id,b.holding_ref) AS holding_seq",
+    );
+    expect(CURRENT_REWARD_HOLDINGS_PAGE_SQL).toContain(
+      `holding_seq > ?3 AND holding_seq <= ?3 + ${REWARD_HOLDINGS_PAGE_LIMIT + 1}`,
+    );
+    expect(CURRENT_REWARD_HOLDINGS_PAGE_SQL).toContain(`LIMIT ${REWARD_HOLDINGS_BUCKET_BOUND + 1}`);
+    // The bucket-row page the Processor's capture reads is unchanged.
+    expect(CURRENT_REWARD_BUCKETS_SQL).toContain(`LIMIT ${REWARD_PAGE_LIMIT + 1} OFFSET ?3`);
+  });
+
   test("buckets group into one holding and a qualification bucket stays outside it", async () => {
     const reader = createRewardReader(
       executor([
-        bucketRow,
+        { ...bucketRow, holding_seq: 1 },
         {
           ...bucketRow,
           id: 2,
@@ -531,10 +569,11 @@ describe("reward reader", () => {
           bucket_kind: "qualification",
           quantity_coefficient: "100",
           observed_expiry_json: null,
+          holding_seq: 1,
         },
       ]),
     );
-    const result = await reader.holdings({ offset: 0 });
+    const result = listed(await reader.holdings({ offset: 0 }));
     expect(result.rows).toHaveLength(1);
     const view = result.rows[0]!;
     expect(view.holding.buckets.map((bucket) => bucket.bucketRef)).toEqual([
@@ -544,58 +583,70 @@ describe("reward reader", () => {
     expect(view.qualification[0]!.consumable).toBe(false);
     expect(view.observedAt["program:synthetic:slot-0"]).toBe("2026-09-08T00:00:00.000Z");
     expect(result.coverage).toEqual({
-      limit: REWARD_PAGE_LIMIT,
+      limit: REWARD_HOLDINGS_PAGE_LIMIT,
       truncated: false,
       nextOffset: null,
     });
+    expect(result.stoppedBy).toBeNull();
   });
 
-  test("a full page reports truncation and the next bucket-row offset", async () => {
-    const rows = Array.from({ length: REWARD_PAGE_LIMIT + 1 }, (_, index) => ({
-      ...bucketRow,
-      id: index + 1,
-      bucket_ref: `program:synthetic:slot-${index}`,
-    }));
-    const result = await createRewardReader(executor(rows)).holdings({ offset: 0 });
+  test("a full page lists whole holdings and continues at the next holding", async () => {
+    // One holding past the page tells that holdings follow; it is not listed.
+    const rows = pageRows(range(11, 11 + REWARD_HOLDINGS_PAGE_LIMIT), () => 3);
+    const result = listed(await createRewardReader(executor(rows)).holdings({ offset: 10 }));
+    expect(result.rows).toHaveLength(REWARD_HOLDINGS_PAGE_LIMIT);
+    expect(result.rows.every((view) => view.holding.buckets.length === 3)).toBe(true);
+    expect(result.rows.at(-1)!.holding.holdingRef).toBe(
+      `program:synthetic:holding-${String(10 + REWARD_HOLDINGS_PAGE_LIMIT).padStart(3, "0")}`,
+    );
     expect(result.coverage).toEqual({
-      limit: REWARD_PAGE_LIMIT,
+      limit: REWARD_HOLDINGS_PAGE_LIMIT,
       truncated: true,
-      nextOffset: REWARD_PAGE_LIMIT,
+      nextOffset: 10 + REWARD_HOLDINGS_PAGE_LIMIT,
     });
-    expect(result.rows[0]!.holding.buckets).toHaveLength(REWARD_PAGE_LIMIT);
-    // The row past the page is this holding's: the page holds only part of it.
-    expect(result.rows[0]!.cutByPage).toBe(true);
+    expect(result.stoppedBy).toBe("limit");
   });
 
-  test("a holding is cut by the page only where its buckets run past either edge", async () => {
-    const other = (index: number) => ({
-      ...bucketRow,
-      id: 1000 + index,
-      holding_ref: "program:synthetic:other-holding",
-      bucket_ref: `program:synthetic:other-${index}`,
+  test("the last page lists its holdings whole and continues nowhere", async () => {
+    const rows = pageRows(range(1, 3), (seq) => seq * 2);
+    const result = listed(await createRewardReader(executor(rows)).holdings({ offset: 0 }));
+    expect(result.rows.map((view) => view.holding.buckets.length)).toEqual([2, 4, 6]);
+    expect(result.coverage).toEqual({
+      limit: REWARD_HOLDINGS_PAGE_LIMIT,
+      truncated: false,
+      nextOffset: null,
     });
-    const own = (index: number) => ({
-      ...bucketRow,
-      id: index + 1,
-      bucket_ref: `program:synthetic:slot-${index}`,
+    expect(result.stoppedBy).toBeNull();
+  });
+
+  test("a page ends before a holding the bucket bound would cut, never listing part of it", async () => {
+    // Holding 2 has 150 buckets and holding 3 has 60: the query's rows stop
+    // inside holding 3, so the page ends after holding 2.
+    const rows = pageRows([1, 2, 3], (seq) => (seq === 1 ? 1 : seq === 2 ? 150 : 60));
+    expect(rows).toHaveLength(REWARD_HOLDINGS_BUCKET_BOUND + 1);
+    const result = listed(await createRewardReader(executor(rows)).holdings({ offset: 0 }));
+    expect(result.rows.map((view) => view.holding.buckets.length)).toEqual([1, 150]);
+    expect(result.coverage).toEqual({
+      limit: REWARD_HOLDINGS_PAGE_LIMIT,
+      truncated: true,
+      nextOffset: 2,
     });
-    // The page ends exactly where the next holding begins: nothing is cut.
-    const whole = await createRewardReader(
-      executor([...Array.from({ length: REWARD_PAGE_LIMIT }, (_, index) => own(index)), other(0)]),
-    ).holdings({ offset: 0 });
-    expect(whole.coverage.truncated).toBe(true);
-    expect(whole.rows.map((view) => view.cutByPage)).toEqual([false]);
-    // The second holding continues past the page; the first is whole.
-    const tail = await createRewardReader(
-      executor([own(0), ...Array.from({ length: REWARD_PAGE_LIMIT }, (_, index) => other(index))]),
-    ).holdings({ offset: 0 });
-    expect(tail.rows.map((view) => view.cutByPage)).toEqual([false, true]);
-    // A page that starts past row 0 cannot tell whether its first holding
-    // began on the page before; the holdings after it are whole.
-    const head = await createRewardReader(executor([own(0), other(0)])).holdings({ offset: 5 });
-    expect(head.rows.map((view) => view.cutByPage)).toEqual([true, false]);
-    const first = await createRewardReader(executor([own(0), other(0)])).holdings({ offset: 0 });
-    expect(first.rows.map((view) => view.cutByPage)).toEqual([false, false]);
+    expect(result.stoppedBy).toBe("walk");
+  });
+
+  test("a holding with exactly the bound's buckets is listed whole", async () => {
+    const rows = pageRows([1], () => REWARD_HOLDINGS_BUCKET_BOUND);
+    const result = listed(await createRewardReader(executor(rows)).holdings({ offset: 0 }));
+    expect(result.rows[0]!.holding.buckets).toHaveLength(REWARD_HOLDINGS_BUCKET_BOUND);
+    expect(result.coverage.truncated).toBe(false);
+  });
+
+  test("a holding whose buckets alone pass the bound is refused, not cut", async () => {
+    const rows = pageRows([4], () => REWARD_HOLDINGS_BUCKET_BOUND + 5);
+    expect(await createRewardReader(executor(rows)).holdings({ offset: 3 })).toEqual({
+      refused: "holding_too_large",
+      bucketBound: REWARD_HOLDINGS_BUCKET_BOUND,
+    });
   });
 });
 
@@ -613,18 +664,20 @@ test("the legacy reader preserves unknown kinds as holding buckets rather than q
   const reader = createRewardReader({
     all: <T>() =>
       Promise.resolve([
-        { ...bucketRow, bucket_kind: "future-provider-enum" },
+        { ...bucketRow, bucket_kind: "future-provider-enum", holding_seq: 1 },
         {
           ...bucketRow,
           id: 2,
           bucket_ref: "program:synthetic:undated",
           bucket_kind: "unclassified",
           observed_expiry_json: null,
+          holding_seq: 1,
         },
       ] as T[]),
     first: <T>() => Promise.resolve(null as T | null),
   });
   const result = await reader.holdings({ offset: 0 });
+  if ("refused" in result) throw new Error(result.refused);
   expect(result.rows[0]!.holding.buckets).toHaveLength(2);
   expect(result.rows[0]!.holding.buckets.map((bucket) => bucket.kind)).toEqual([
     "unclassified",

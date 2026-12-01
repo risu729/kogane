@@ -32,11 +32,11 @@ import { tokyoToday } from "../../../packages/application/src/index";
 import { d1Executor } from "../../../packages/read-model/src/d1";
 import {
   createRewardReader,
-  HOLDING_CUT_BY_PAGE,
   OFFER_TERMS_UNREADABLE,
   type Page,
   type RewardHoldingView,
 } from "../../../packages/read-model/src/index";
+import { pagedFields } from "../../../packages/observation-shared/src/paging-contract";
 import { assertMethod, HttpError, json, READ_METHODS } from "./http";
 import { rewardExpiryFromRead, rewardReadContext, rewardSimulationsFromRead } from "./rewards-read";
 
@@ -85,28 +85,10 @@ function bucketDto(bucket: RewardBucket): BucketDto {
   };
 }
 
-/**
- * A holding's totals, or the reason there are none: when the page holds only
- * some of the holding's buckets, a sum of them is a part of the holding and
- * is never given as its consumable quantity or a per-kind subtotal (INV05).
- * The buckets themselves are still listed.
- */
-function holdingTotals(view: RewardHoldingView) {
-  const summary = summarizeHolding(view.holding, view.qualification);
-  if (!view.cutByPage) return summary;
-  const cut = (unitRef: string): Quantity => ({
-    unitRef,
-    value: { status: "missing", reasonCode: HOLDING_CUT_BY_PAGE },
-  });
-  return {
-    ...summary,
-    consumable: cut(summary.consumable.unitRef),
-    byKind: summary.byKind.map((entry) => ({ ...entry, quantity: cut(entry.quantity.unitRef) })),
-  };
-}
-
 function holdingDto(view: RewardHoldingView, membership: readonly MembershipState[]) {
-  const summary = holdingTotals(view);
+  // A page lists whole holdings (ADR 0128, amendment of 2026-11-22), so the
+  // totals are over every current bucket of the holding.
+  const summary = summarizeHolding(view.holding, view.qualification);
   return {
     programId: view.program.programId,
     programRef: view.program.programRef,
@@ -228,12 +210,25 @@ export async function readRewardRoute(
 
   if (path === `${REWARDS_PREFIX}/holdings`) {
     const membership = await reader.membership(program);
+    const offset = offsetOf(url);
     const holdings = await reader.holdings({
       ...(program === undefined ? {} : { programId: program }),
-      offset: offsetOf(url),
+      offset,
     });
+    // A holding is never listed in part: one whose buckets alone pass a
+    // page's bucket bound is refused, not cut.
+    if ("refused" in holdings) throw new HttpError(413, "result_limit_exceeded");
+    const { nextOffset } = holdings.coverage;
     return {
       ...pageEnvelope(holdings, (view) => holdingDto(view, membership)),
+      // ADR 0128: the page counts holdings; `coverage.nextOffset` is the same
+      // position, deprecated.
+      ...pagedFields({
+        limit: holdings.coverage.limit,
+        returned: holdings.rows.length,
+        next: nextOffset === null ? null : { offset: nextOffset },
+        ...(holdings.stoppedBy === null ? {} : { stoppedBy: holdings.stoppedBy }),
+      }),
       interpretation: {
         release: REWARD_POLICY_RELEASE,
         basis: "provider-observed",

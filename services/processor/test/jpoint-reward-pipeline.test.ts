@@ -86,6 +86,7 @@ test("bounded resume fixes original subset, new missing/not-displayed replaces i
     programId: "program:j-point",
     offset: 0,
   });
+  if ("refused" in holdings) throw new Error(holdings.refused);
   expect(holdings.rows).toHaveLength(2);
   expect(holdings.rows[0]!.holding.buckets).toHaveLength(1);
   expect(holdings.rows[0]!.holding.buckets[0]!.observedExpiry).toBeNull();
@@ -129,6 +130,7 @@ test("bounded resume fixes original subset, new missing/not-displayed replaces i
     programId: "program:j-point",
     offset: 0,
   });
+  if ("refused" in nowHoldings) throw new Error(nowHoldings.refused);
   expect(nowHoldings.rows[0]!.holding.buckets[0]!.quantity.value.status).toBe("missing");
 });
 

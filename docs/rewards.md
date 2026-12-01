@@ -267,21 +267,34 @@ As addendum 08 §7 states, **points are not converted to yen and added to asset 
 | `GET /api/v2/rewards/expiry`          | Expiry judgment per rule: state, reason codes, both provider display and derivation                      |
 | `GET /api/v2/rewards/offers/simulate` | Pure query: a single simulation for a named offer, or depth-bounded route search for a goal              |
 
-All are GET routes, with no writes or external communications. `Page<T>` = `{rows, coverage:{limit,truncated,nextOffset}}`.
+All are GET routes, with no writes or external communications. `Page<T>` = `{rows, coverage:{limit,truncated,nextOffset}}`;
+the holdings page also carries `next` and `paging` ([ADR 0128](adr/0128-one-paging-contract.md)).
 `/offers/simulate` is not paged: it reads at most 200 offers and reports the bound in
 `offerCoverage`, refusing with `offer_set_too_large` beyond it (§4).
-`offset` traverses bucket rows. Reads see only claims linked to published parse runs, so rolling back a publication pointer also removes them from reward presentation.
+`offset` counts holdings. Reads see only claims linked to published parse runs, so rolling back a publication pointer also removes them from reward presentation.
 A holding's `membership` lists the newest claim per tier of its own programme and holding
 reference (`MEMBERSHIP_SQL`), the key `estimateExpiry` also matches claims by; another
 programme's claim that names the same holding reference is not listed. `MEMBERSHIP_SQL`
 does not check publication: the published-parse-run filter above covers bucket claims, and
 rolling back a publication pointer does not remove a membership claim.
-A holding whose buckets a page cuts is listed on each page that holds some of them, with
-those buckets, but its `consumable` and every `byKind` quantity are `missing` with
-`holding_cut_by_page`, never the sum of the buckets on that page (INV05; 2026-11-18). The
-reader marks the last holding of a page cut when the row past the page is that holding's,
-and the first holding of a page whose `offset` is not 0 cut always, since it cannot see the
-row before the page.
+A holdings page lists whole holdings, never a part of one (ADR 0128, amendment of
+2026-11-22; implemented 2026-12-01), so a holding's `consumable` and `byKind` are always over
+all its current buckets (`CURRENT_REWARD_HOLDINGS_PAGE_SQL` and `holdings` in
+`packages/read-model/src/rewards.ts`). The query numbers holdings in programme and holding
+order and reads the buckets of the holdings after `offset`. A page lists at most 50 holdings
+(`REWARD_HOLDINGS_PAGE_LIMIT`) and at most 200 bucket rows (`REWARD_HOLDINGS_BUCKET_BOUND`,
+the bound the bucket-row page had, so no answer is larger than before). When the next
+holding's buckets would pass 200, the page ends before it with fewer than 50 holdings and
+`paging.stoppedBy: "walk"`; a full page says `limit`. A holding that alone has more than 200
+current buckets is refused `413 result_limit_exceeded`, never listed in part.
+`paging.limit` and `paging.returned` count holdings; `next.arguments` is `{offset}`, the
+offset after the page's last holding, the same as the deprecated `coverage.nextOffset`.
+Until 2026-12-01 the offset walked bucket rows, a holding whose buckets the page cut was
+listed again on the next page, and its totals were `missing` with `holding_cut_by_page`; the
+server no longer answers that code.
+An expiry page (not `detail: summary`) carries `next: {arguments: {cursor}}` with the same
+cursor as the deprecated `page.nextCursor`, and `paging` with the page's `limit` and the
+rows it lists.
 The holdings and expiry pages are also the MCP page read `kogane.rewards.read`,
 answered by the routes' own reader `readRewardRoute`
 ([agent API](agent-api.md#ui-read-pages)); no agent tool runs `/offers/simulate`.
@@ -298,11 +311,14 @@ answered by the routes' own reader `readRewardRoute`
 - On a connection whose `/api/meta` does not advertise `rewardsV2`, the page says the
   connection does not offer rewards and sends no reward request.
 - The page reads only the first page of each route (`offset=0`). When the server's
-  page bound cuts a list, that block says how many rows it shows and that it did not
-  read the rest; it offers no link to a next page. A holding the bound cuts shows its
-  total as `未確定` with the reason in words (the code is the badge's title), never the
-  sum of the buckets shown. Every missing quantity's reason is shown through the same
-  labels as the other reason codes, and a code without a label is shown verbatim.
+  page bound cuts a list, that block states the page's bound (`coverage.limit`, for
+  holdings 50 holdings, though a page the bucket bound ended lists fewer) and that it
+  did not read the rest; it offers no link to a next page. A holding total that is
+  `missing` shows as `未確定` with the reason in words (the code is the badge's title),
+  never the sum of the buckets shown; the page keeps the words for
+  `holding_cut_by_page`, which the server answered before 2026-12-01. Every missing
+  quantity's reason is shown through the same labels as the other reason codes, and a
+  code without a label is shown verbatim.
 - Each expiry panel is named by what tells it apart: a published-snapshot row by its
   programme, bucket kind, bucket reference and rule (the snapshot holds one row per
   bucket for every rule version of the programme); a provider display section by its

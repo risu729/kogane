@@ -268,6 +268,8 @@ describe("reward reads", () => {
         valueModel: { netAssetEligible: boolean; cashLikeRedemptionEstimate: unknown };
       }[];
       coverage: { limit: number; truncated: boolean; nextOffset: number | null };
+      next: unknown;
+      paging: unknown;
     };
     expect(body.rows).toHaveLength(1);
     const holding = body.rows[0]!;
@@ -302,33 +304,25 @@ describe("reward reads", () => {
       zone: "Asia/Tokyo",
       basis: "provider",
     });
-    expect(body.coverage).toEqual({ limit: 200, truncated: false, nextOffset: null });
+    // The page counts holdings (ADR 0128, amendment of 2026-11-22).
+    expect(body.coverage).toEqual({ limit: 50, truncated: false, nextOffset: null });
+    expect(body.next).toBeNull();
+    expect(body.paging).toEqual({ limit: 50, returned: 1, hasMore: false, stoppedBy: null });
   });
 
-  it("gives no total for a holding whose buckets the page cuts, only the reason", async () => {
-    // The offset walks bucket rows: from row 1 the page holds the restricted
-    // bucket and the qualification measure, not the regular 5,000. Their 3,000
-    // is a part of the holding, never its consumable quantity (INV05).
-    const body = (await (
-      await get("/api/v2/rewards/holdings?program=program:v-point&offset=1")
-    ).json()) as {
-      rows: {
-        consumable: unknown;
-        byKind: { kind: string; quantity: unknown }[];
-        buckets: { kind: string }[];
-      }[];
-    };
-    expect(body.rows).toHaveLength(1);
-    const holding = body.rows[0]!;
-    expect(holding.buckets.map((bucket) => bucket.kind)).toEqual(["restricted"]);
-    const cut = {
-      unitRef: "points:v-point",
-      value: { status: "missing", reasonCode: "holding_cut_by_page" },
-    };
-    expect(holding.consumable).toEqual(cut);
-    expect(holding.byKind).toEqual([
-      { kind: "restricted", quantity: cut, bucketRefs: [expect.any(String)] },
-    ]);
+  it("pages by holding: an offset skips whole holdings, never part of one", async () => {
+    // Offset 1 is past the programme's one holding, where a bucket-row offset
+    // would have listed its later buckets as a part of it.
+    const response = await get("/api/v2/rewards/holdings?program=program:v-point&offset=1");
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(validApiResponse("/api/v2/rewards/holdings", body)).toBe(true);
+    expect(body).toMatchObject({
+      rows: [],
+      coverage: { limit: 50, truncated: false, nextOffset: null },
+      next: null,
+      paging: { limit: 50, returned: 0, hasMore: false, stoppedBy: null },
+    });
   });
 
   it("requires a published READ snapshot for expiry even when CORE has holdings", async () => {
