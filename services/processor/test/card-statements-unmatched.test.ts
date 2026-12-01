@@ -333,7 +333,7 @@ test("each statement without a candidate carries its closed code and, where aske
   expect(page.manifest).toMatchObject({
     acceptance: "single-debit-candidates-only",
     planner: {
-      release: "card-statement-allocation-v2",
+      release: "card-statement-allocation-v3",
       partition: "page-overlapping-windows",
       policy: {
         policyVersion: "card-statement-unmatched-display-v1",
