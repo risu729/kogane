@@ -153,19 +153,46 @@ test("a window from Saturday night to a skipped Sunday end defers past the chang
 });
 // Sydney moves its clocks back from 03:00 summer time to 02:00 standard time on
 // Sunday 2026-04-05 (2026-04-04T16:00:00Z); 02:00–02:59 is shown twice.
-test("a repeated wall time places a window edge at its first occurrence, as before", () => {
+test("on the fall-back day a repeated window end is placed at its second occurrence", () => {
   const ending = [sydney({ kind: "weekly", weekdays: [0], start: "01:00", end: "02:30" })];
-  // 01:00 to the first 02:30 (summer time); the second pass is not deferred.
+  // 01:00 summer time to the second 02:30 (standard time): no run starts in
+  // either pass of 02:00–02:29, nor between them.
   expect(afterMaintenance(ms("2026-04-04T14:00:00.000Z"), ending)).toBe(
-    ms("2026-04-04T15:30:00.000Z"),
+    ms("2026-04-04T16:30:00.000Z"),
+  );
+  // The first 02:30 (summer time) is still inside the window.
+  expect(afterMaintenance(ms("2026-04-04T15:30:00.000Z"), ending)).toBe(
+    ms("2026-04-04T16:30:00.000Z"),
   );
   expect(afterMaintenance(ms("2026-04-04T16:15:00.000Z"), ending)).toBe(
-    ms("2026-04-04T16:15:00.000Z"),
+    ms("2026-04-04T16:30:00.000Z"),
   );
+  // The minute the second 02:30 is shown, the window has ended.
+  expect(afterMaintenance(ms("2026-04-04T16:30:00.000Z"), ending)).toBe(
+    ms("2026-04-04T16:30:00.000Z"),
+  );
+  // The joined deferral counts the whole span, two and a half hours: the
+  // stated ninety minutes and the repeated hour.
+  expect(longestDeferral(ending, ms("2026-04-04T00:00:00.000Z"), 86_400_000, 86_400_000)).toBe(
+    150 * 60_000,
+  );
+});
+test("on the fall-back day a repeated window start keeps its first occurrence", () => {
   const starting = [sydney({ kind: "weekly", weekdays: [0], start: "02:30", end: "04:00" })];
   // From the first 02:30 to 04:00 standard time, two and a half hours.
+  expect(afterMaintenance(ms("2026-04-04T15:29:00.000Z"), starting)).toBe(
+    ms("2026-04-04T15:29:00.000Z"),
+  );
   expect(afterMaintenance(ms("2026-04-04T15:30:00.000Z"), starting)).toBe(
     ms("2026-04-04T18:00:00.000Z"),
+  );
+  // A window wholly inside the repeated hour covers both of its passes.
+  const inside = [sydney({ kind: "weekly", weekdays: [0], start: "02:15", end: "02:45" })];
+  expect(afterMaintenance(ms("2026-04-04T15:15:00.000Z"), inside)).toBe(
+    ms("2026-04-04T16:45:00.000Z"),
+  );
+  expect(afterMaintenance(ms("2026-04-04T16:20:00.000Z"), inside)).toBe(
+    ms("2026-04-04T16:45:00.000Z"),
   );
 });
 test("a dated survey time and a daily run in the skipped hour stay unplaced", () => {

@@ -1,10 +1,8 @@
 // Price selection (src/price-selection.ts) over the migrated CORE schema, with
 // synthetic prices and claims only.
 import { Database } from "bun:sqlite";
-import { fromTemplate } from "./schema-template";
+import { migratedDatabase } from "./schema-template";
 import { beforeAll, describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import type { SqlExecutor } from "../src/reader";
 import {
   PRICE_SELECTION_BOUND,
@@ -12,19 +10,6 @@ import {
   PriceSelectionError,
   selectPrices,
 } from "../src/price-selection";
-
-const MIGRATIONS = join(import.meta.dir, "../../../packages/storage-d1/migrations/core");
-
-function migratedDatabase(): Database {
-  return fromTemplate("core", () => {
-    const db = new Database(":memory:");
-    for (const name of readdirSync(MIGRATIONS)
-      .filter((entry) => entry.endsWith(".sql"))
-      .sort())
-      db.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
-    return db;
-  });
-}
 
 // The first build of the migrated template runs every CORE migration; pay it
 // here under its own budget, not inside whichever test first asks for a copy

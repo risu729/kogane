@@ -39,8 +39,11 @@ import { settledTest } from "./support/settle.ts";
 let mf: Miniflare;
 let env: Env;
 
-const EVALUATED_AT = "2026-09-11T00:00:00.000Z";
-const LATER = "2026-10-01T00:00:00.000Z";
+// Captures are pinned to the start of their Asia/Tokyo day (00:00 JST), which
+// is 15:00 UTC on the previous date; a clock at that instant is its own
+// evaluation instant (ADR 0049, amendment of 2026-12-01).
+const EVALUATED_AT = "2026-09-10T15:00:00.000Z";
+const LATER = "2026-09-30T15:00:00.000Z";
 
 /** The reward lane with the READ database as its target. */
 const on = (base: Env = env): Env =>
@@ -220,7 +223,7 @@ test("G2-19: a build fixes its evaluation instant, publishes it, and writes noth
   );
   expect(snapshot).toMatchObject({
     evaluated_at: EVALUATED_AT,
-    calendar_rule_id: "UTC:start-of-day:assumed",
+    calendar_rule_id: "Asia/Tokyo:start-of-day:assumed",
     status: "complete",
     claims_release: "reward-promotion-v2",
   });
@@ -332,7 +335,7 @@ test("a bounded invocation publishes nothing: building rows are invisible", asyn
   const pointerBefore = await readFirst<{ snapshot_id: string }>(
     "SELECT snapshot_id FROM reward_snapshot_pointer WHERE id=1",
   );
-  const partial = await run("2026-10-03T00:00:00.000Z", { writeBudget: 1 });
+  const partial = await run("2026-10-02T15:00:00.000Z", { writeBudget: 1 });
   expect(partial.status).toBe("building");
   expect(partial.active).toBe(false);
   expect(
@@ -349,11 +352,11 @@ test("a bounded invocation publishes nothing: building rows are invisible", asyn
 
   // The next invocation resumes the same build from its stored input and
   // finishes it; the rows it wrote before the pause are not rewritten.
-  const finished = await run("2026-10-04T00:00:00.000Z");
+  const finished = await run("2026-10-03T15:00:00.000Z");
   expect(finished.snapshotId).toBe(partial.snapshotId);
   expect(finished.status).toBe("complete");
   // The resumed build kept the instant of its own input, not the new clock.
-  expect(finished.evaluatedAt).toBe("2026-10-03T00:00:00.000Z");
+  expect(finished.evaluatedAt).toBe("2026-10-02T15:00:00.000Z");
   expect(
     await readFirst<{ snapshot_id: string }>(
       "SELECT snapshot_id FROM reward_snapshot_pointer WHERE id=1",
@@ -381,21 +384,22 @@ test("the capture is refused when the reward context will not hold still", async
   expect(unstable).toMatchObject({ ok: false, status: "pending", code: "input_capture_unstable" });
 });
 
-test("two ticks of one day are one input, and the next day is a new snapshot", async () => {
+test("two ticks of one Tokyo day are one input, and the next Tokyo day is a new snapshot", async () => {
   // The rules consume a calendar day, so the fixed instant is the start of the
-  // captured day: a second tick an hour later is the same input and rebuilds
-  // nothing.
-  const morning = await run("2026-11-01T01:00:00.000Z");
+  // captured Asia/Tokyo day: 01:00 JST is still the previous UTC date, and a
+  // tick at 23:30 JST is the same input and rebuilds nothing.
+  const morning = await run("2026-10-31T16:00:00.000Z");
   expect(["complete", "unchanged"]).toContain(morning.status);
-  expect(morning.evaluatedAt).toBe("2026-11-01T00:00:00.000Z");
-  const evening = await run("2026-11-01T23:30:00.000Z");
+  expect(morning.evaluatedAt).toBe("2026-10-31T15:00:00.000Z");
+  const evening = await run("2026-11-01T14:30:00.000Z");
   expect(evening.snapshotId).toBe(morning.snapshotId);
   expect(evening.status).toBe("unchanged");
   expect(evening.written).toBe(0);
-  // The next day is a new evaluation and therefore a new snapshot.
-  const tomorrow = await run("2026-11-02T00:30:00.000Z");
+  // 00:30 JST the next day is a new evaluation and therefore a new snapshot,
+  // although the UTC date has not changed.
+  const tomorrow = await run("2026-11-01T15:30:00.000Z");
   expect(tomorrow.snapshotId).not.toBe(morning.snapshotId);
-  expect(tomorrow.evaluatedAt).toBe("2026-11-02T00:00:00.000Z");
+  expect(tomorrow.evaluatedAt).toBe("2026-11-01T15:00:00.000Z");
 });
 
 test("an unchanged build still moves the watermark, so a restriction change clears itself", async () => {
@@ -427,7 +431,7 @@ test("an unchanged build still moves the watermark, so a restriction change clea
 });
 
 test("G0-09: dropping the reward READ tables leaves every CORE claim intact and expires old cursors", async () => {
-  const LOST_AT = "2026-10-05T00:00:00.000Z";
+  const LOST_AT = "2026-10-04T15:00:00.000Z";
   const built = await run(LOST_AT);
   expect(["complete", "unchanged"]).toContain(built.status);
   const lostSnapshot = built.snapshotId!;
@@ -561,30 +565,30 @@ async function newMembershipProbe(id: string) {
     .run();
 }
 
-test("a quiet same-day tick skips claim capture; the next UTC day captures again", async () => {
+test("a quiet same-day tick skips claim capture; the next Tokyo day captures again", async () => {
   const first = await run("2026-12-01T01:00:00.000Z");
   const observed = observedCore();
   const again = await runRewardReadProjection(observed.base, store(), {
-    now: () => "2026-12-01T23:59:00.000Z",
+    now: () => "2026-12-01T14:59:00.000Z",
   });
   expect(again).toMatchObject({ status: "unchanged", snapshotId: first.snapshotId, active: true });
   expect(observed.captures()).toBe(0);
   expect(observed.queries.some((sql) => sql.includes("FROM expiry_rules"))).toBe(false);
   const tomorrow = await runRewardReadProjection(observed.base, store(), {
-    now: () => "2026-12-02T00:00:00.000Z",
+    now: () => "2026-12-01T15:00:00.000Z",
   });
-  expect(tomorrow.evaluatedAt).toBe("2026-12-02T00:00:00.000Z");
+  expect(tomorrow.evaluatedAt).toBe("2026-12-01T15:00:00.000Z");
   expect(tomorrow.snapshotId).not.toBe(first.snapshotId);
   expect(observed.captures()).toBeGreaterThan(0);
 }, 30000);
 
-test("a tick crossing midnight falls through to the new day's capture", async () => {
+test("a tick crossing Tokyo midnight falls through to the new day's capture", async () => {
   const observed = observedCore();
   let calls = 0;
   const result = await runRewardReadProjection(observed.base, store(), {
-    now: () => (++calls === 1 ? "2026-12-02T23:59:59.999Z" : "2026-12-03T00:00:00.001Z"),
+    now: () => (++calls === 1 ? "2026-12-02T14:59:59.999Z" : "2026-12-02T15:00:00.001Z"),
   });
-  expect(result.evaluatedAt).toBe("2026-12-03T00:00:00.000Z");
+  expect(result.evaluatedAt).toBe("2026-12-02T15:00:00.000Z");
   expect(observed.captures()).toBeGreaterThan(0);
 }, 30000);
 
@@ -670,7 +674,7 @@ test("an unfinished build resumes before a matching published context can shortc
   expect(resumed).toMatchObject({
     status: "complete",
     snapshotId: partial.snapshotId,
-    evaluatedAt: "2026-12-04T00:00:00.000Z",
+    evaluatedAt: "2026-12-03T15:00:00.000Z",
   });
   expect(observed.captures()).toBe(0);
 }, 30000);

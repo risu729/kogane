@@ -274,6 +274,15 @@ and matched to `from` and `to`, by the text of their `as_of`, which mixes
 calendar dates with instants in UTC and in `+09:00`: a limit described in
 [read model: order of `as_of` across shapes](read-model.md#order-of-as_of-across-shapes).
 
+`limit` is 1 to 999 (`MAX_QUERY_LIMIT`, the published `maximum`; 100 when it
+is absent or null), and a value outside it is `invalid_query` with
+`refs: ["limit"]`. A page reads one row past its limit to know whether
+another follows, and that row stays inside the 1000-row read cap
+([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)): the budget check is
+`offset + limit + 1 <= maxRows`, so 999 is the largest first page every grant
+serves (issue [#1628](https://github.com/risu729/kogane/issues/1628),
+2026-12-01 UTC; it was 1000, which the budget refused for every grant).
+
 `coverage` lists each in-scope source — the grant's sources, narrowed by the
 `source` filter — with its `artifactCount` and `collectionRunCount`: the
 exact number of visible fetch artifacts and fetch runs of that source over its
@@ -949,10 +958,12 @@ Output `kogane-card-upcoming-bills-v1` for `date` (today, Asia/Tokyo):
   `reasons` below then also names `unit_mismatch`, between
   `debit_account_unknown` and `bill_not_exact`);
   `balance` is the account's `deposit.balance` in the reported state for the
-  date with `capturedAt` (null on the line of bills with no known account);
+  date, in the line's unit (its first bill's), with `capturedAt` (null on the
+  line of bills with no known account);
   `covers` is `yes` or `no` only when both are exact and no reason holds,
   else `unknown` with `reasons` from `debit_account_unknown`,
-  `bill_not_exact`, `balance_not_exact`, `balance_before_previous_debit`
+  `bill_not_exact`, `balance_not_exact` (also when the balance's capture
+  time is absent or has no capture date), `balance_before_previous_debit`
   (also when the balance was captured on the due date of a bill the line
   counts: it may already show that debit),
   `cards_with_unknown_account` and `cards_with_unknown_due_date`; `notes` is always
@@ -1273,7 +1284,9 @@ every value that is not exact as its status (`missing`, `unparsed`,
 dataCoverage, subtotals }`: each item is `{ observationId, account, metric,
 amount: { value, unit, status, scale }, asOf, reasons }`, with `freshness`
 and `adoption` on `latest` and its reasons `adoption:<code>` and
-`freshness:<code>`; a `history` line's reasons say when its row is not a
+`freshness:<code>`, from the closed `LATEST_BALANCE_SUMMARY_REASONS`
+([ADR 0123's amendment of 2026-12-01](adr/0123-summary-detail-for-large-reads.md#amendment-the-latest-balance-reasons-and-datacoverage-reasons-are-closed-lists-2026-12-01));
+a `history` line's reasons say when its row is not a
 current successful parse's (`parse:superseded`, `parse:pending`,
 `parse:error`, closed codes), since history carries superseded and failed
 parses' rows beside current ones. `account`
@@ -1472,9 +1485,19 @@ grant scope, so a narrower grant is refused, never served a filtered page.
 Both checks run before the argument is
 validated. An argument outside the closed schema is `400 invalid_request` with
 the offending keys as refs, even where the route would answer another code
-for the same value (`identityRead=snapshot` is `unsupported_semantics` there,
-an unsafe `offset` `invalid_offset`). `tools/list` lists each tool only to a grant that
-passes both checks. Each call is recorded as an R0 `read` under the tool name
+for the same value (`identityRead=snapshot` is `unsupported_semantics` there).
+Each page read publishes the largest `offset` its route takes as the
+`maximum` of `offset` (and of `latestOffset`): 1,000,000 for
+`kogane.observations.list`, `kogane.rewards.read`, `kogane.events.read` and
+`kogane.reports.read`, 9,999,999 for `kogane.collection-quality.read`, and
+2^53−1 for `kogane.identity.read`, whose route takes any safe integer. A
+larger value is the schema's `400 invalid_request` (`refs: ["offset"]` or
+`["latestOffset"]`), where
+the route answers `400 invalid_offset` (issue
+[#1628](https://github.com/risu729/kogane/issues/1628), 2026-12-01 UTC;
+`services/app/test/page-read-offset-bounds.test.ts` reads each published
+maximum and asks the route at it and one above it). `tools/list` lists each
+tool only to a grant that passes both checks. Each call is recorded as an R0 `read` under the tool name
 without `kogane.` (`identity.read`, `rewards.read`, …), with the page's row
 count ([audit log](audit-log.md)); the browser route records nothing, as
 before. The grant's `budget.maxRows` does not bound these reads: each
@@ -2071,9 +2094,16 @@ pinned input holds, although each request's `contextId` includes its own
 clock ([ADR 0091](adr/0091-query-cursor-paging-basis.md)). The digest covers
 the intent, perimeter, bases and filters but not the page size or the
 effective time, so a client cannot change the answer by resizing a page. A
-cursor from a context with other pinned inputs (a later publication, another
-perimeter) or another query is `stale_context`; it is never quietly restarted
-from the newest rows. The publication marker (`publicationRef`,
+cursor is never quietly restarted from the newest rows
+([ADR 0128, amendment of 2026-11-22](adr/0128-one-paging-contract.md#amendment-owner-decisions-2026-11-22);
+`packages/application/src/query/cursor.ts`): one that does not decode as a
+cursor this service issued is `400 invalid_cursor`; one from a context with
+other pinned inputs (a later publication, another perimeter) is
+`410 context_expired`, with this request's `contextId` as its ref; and one
+issued on the same pinned inputs for another query is `400 cursor_mismatch`,
+whose refs name the arguments to repeat beside it, `argument:intent` and
+`argument:filters`. The basis is checked before the query digest, so a cursor
+whose basis and query both differ is `context_expired`. The publication marker (`publicationRef`,
 `financial-context-v2`) is
 `published-parse-runs@<id>+publication-events@<id>+exclusions@<n>+snapshot-policies@<digest>`
 over the grant's sources: the highest visible parse run, the newest
@@ -2082,7 +2112,7 @@ a digest of the `dataset_snapshot_policies` columns the lists read. A release
 activation onto older candidate runs, a rollback, an exclusion and an
 operator's policy update (a dataset named for the `unit` eligibility scope)
 change the rows a page reads without a newer parse run, and each moves the
-marker, so a cursor across one is `stale_context` and, at one clock, the
+marker, so a cursor across one is `context_expired` and, at one clock, the
 `contextId` differs
 ([ADR 0091 amendment](adr/0091-query-cursor-paging-basis.md#amendment-2026-11-21-a-publication-marker-that-moves-with-every-publication-change);
 `services/app/test/query-paging-basis.test.ts`). Limits: the marker is read
@@ -2154,13 +2184,21 @@ Converted in slice S7, the part that waits for no decision:
 `result` ([result contract](#result-contract)); `next.arguments` is
 `{cursor}`, the same token as `result.nextCursor`, and `paging.limit` is the
 resolved page size. `coverage` and `holdings` answer whole and carry neither.
-Two limits stay until the owner decides
-([ADR 0128, S7: open decision](adr/0128-one-paging-contract.md#s7-open-decision)):
-a refused cursor is still `financial-error-v1` (`409 stale_context` for a
-cursor this context or query did not issue, never `invalid_cursor` or
-`cursor_mismatch`), and the query does not withhold by budget, so a page can
-offer a cursor whose continued call, at the same `limit`, is
-`413 budget_exceeded` (when `offset + 2 × limit + 1` passes `maxRows`).
+The owner's decision of 2026-11-22
+([ADR 0128 amendment](adr/0128-one-paging-contract.md#amendment-owner-decisions-2026-11-22))
+keeps the refusals in `financial-error-v1`, grown in place: a refused cursor
+is `400 invalid_cursor`, `400 cursor_mismatch` (refs `argument:intent` and
+`argument:filters`, the arguments to repeat; `financial-error-v1` has no
+`mustMatch` field) or `410 context_expired`
+([contexts and cursors](#contexts-cursors-and-hand-off)), and
+`kogane.capabilities` publishes each code's remedy. The query withholds a page
+the grant's `maxRows` would refuse, as the other reads do: when the continued
+call at the same `limit` would pass it (`offset + 2 × limit + 1 > maxRows`),
+the page offers no cursor (`result.nextCursor` and `next` are null) and says
+`paging.stoppedBy: "budget"` with `hasMore: true`, while `result` stays
+`partial` with its `more_rows_available` warning. A call whose own
+`offset + limit + 1` passes `maxRows` (a larger `limit` than the page that
+offered the cursor) is still `413 budget_exceeded`.
 
 The other paged reads (`observations.list`, `balances.read`, `rewards.read`,
 `collection-quality.read`, `changes.since`) still page as their sections say,
@@ -2232,18 +2270,22 @@ Every successful query returns
 ```
 
 `next` and `paging` sit beside `result`, not inside it: `financial-result-v1`
-is a versioned shape with exact keys, and whether it changes in place is part
-of the owner's open S7 decision. They say exactly what `result.nextCursor`
-says (`packages/application/src/query/query-paging.ts`), and the browser's
-validator refuses an answer whose two fields disagree with it.
+is a versioned shape with exact keys, which the owner kept in place
+([ADR 0128 amendment](adr/0128-one-paging-contract.md#amendment-owner-decisions-2026-11-22)).
+They say what `result` says (`packages/application/src/query/query-paging.ts`):
+`next` is `result.nextCursor`, and a page without one whose
+`more_rows_available` warning says rows follow is one the budget withheld
+(`stoppedBy: "budget"`). The browser's validator refuses an answer whose two
+fields disagree with it.
 
 `result` is the `FinancialResult<T>` of addendum 10 §4: `completeness`
 (`complete` / `partial` / `unavailable`), `data`, `coverage` (scope, covered
 scope, gaps, truncated), five `QualityDimension`s, `nextCursor`,
-`explanationRefs` and typed `warnings`. A business state — an unknown account,
-a missing price, an uncollected source — is `partial` with a reason, never an
-empty array with HTTP 200; a transport, authorization or budget failure is a
-typed error.
+`explanationRefs` and typed `warnings` (`more_rows_available` exactly when
+rows follow the page, whether or not it offers a cursor). A business state —
+an unknown account, a missing price, an uncollected source — is `partial` with
+a reason, never an empty array with HTTP 200; a transport, authorization or
+budget failure is a typed error.
 
 How the quality dimensions are filled today, from what the shared read model
 actually knows:
@@ -2354,20 +2396,22 @@ Converting them to JSON does not make them instructions.
 
 ## Errors
 
-| Code                      | HTTP | What the caller may do                                            |
-| ------------------------- | ---- | ----------------------------------------------------------------- |
-| `unsupported_semantics`   | 400  | Return to the provider record; do not invent a computed answer    |
-| `invalid_query`           | 400  | Correct the request against the published schema                  |
-| `unauthorized`            | 403  | Stop; the principal has no grant for this capability              |
-| `evidence_restricted`     | 403  | Stay inside the current grant; do not look for another route      |
-| `approval_required`       | 403  | Hand the plan to an authenticated human approval path             |
-| `stale_context`           | 409  | Open a new context and re-run; do not reuse the old approval      |
-| `context_expired`         | 409  | Open a new context and read from the beginning                    |
-| `idempotency_conflict`    | 409  | Do not resend a different payload under the same key              |
-| `budget_exceeded`         | 413  | Narrow the scope or the page, or switch to a bounded job          |
-| `needs_scope_resolution`  | 422  | Choose a target from the granted candidates                       |
-| `incomplete_evidence`     | 422  | Explain the gap; request the missing scope under a separate grant |
-| `needs_rule_verification` | 422  | Ask for the rule to be verified; an estimate is not a fact        |
+| Code                      | HTTP | What the caller may do                                                       |
+| ------------------------- | ---- | ---------------------------------------------------------------------------- |
+| `unsupported_semantics`   | 400  | Return to the provider record; do not invent a computed answer               |
+| `invalid_query`           | 400  | Correct the request against the published schema                             |
+| `invalid_cursor`          | 400  | Read again without a cursor; send only a cursor this read issued             |
+| `cursor_mismatch`         | 400  | Repeat the arguments the refs name with the cursor, or read again without it |
+| `unauthorized`            | 403  | Stop; the principal has no grant for this capability                         |
+| `evidence_restricted`     | 403  | Stay inside the current grant; do not look for another route                 |
+| `approval_required`       | 403  | Hand the plan to an authenticated human approval path                        |
+| `stale_context`           | 409  | Open a new context and re-run; do not reuse the old approval                 |
+| `idempotency_conflict`    | 409  | Do not resend a different payload under the same key                         |
+| `context_expired`         | 410  | Open a new context and read from the beginning                               |
+| `budget_exceeded`         | 413  | Narrow the scope or the page, or switch to a bounded job                     |
+| `needs_scope_resolution`  | 422  | Choose a target from the granted candidates                                  |
+| `incomplete_evidence`     | 422  | Explain the gap; request the missing scope under a separate grant            |
+| `needs_rule_verification` | 422  | Ask for the rule to be verified; an estimate is not a fact                   |
 
 `kogane.reconstructed-state.read` keeps its route's status (`unknown_account`
 is 404); the category is advisory. `kogane.reported-state.read` answers its
@@ -2463,6 +2507,27 @@ are unchanged.
 - An `Origin` that is present and not the Worker's own is
   `403 origin_not_allowed` on every agent path, before the body or the grant
   is read. Bodies are bounded at 64 KiB (`413`).
+- JSON-RPC batches are not supported: the protocol dropped them after the
+  2025-03-26 revision, and a client sends one message per POST. The SDK still
+  answers a batch, in a shape this server does not promise (a batch with one
+  response is answered as a bare object, and requests that repeat an id get
+  one answer between them); it is left as the SDK answers it (issue
+  [#1628](https://github.com/risu729/kogane/issues/1628), 2026-12-01 UTC).
+- `tools/list` answers the whole tool list as one page, with no `nextCursor`.
+  A `cursor` it is sent is ignored and the same whole list is answered
+  ([#1628](https://github.com/risu729/kogane/issues/1628)).
+- Params of `initialize` or `tools/list` that the method's schema refuses (an
+  `initialize` without `clientInfo`, a `cursor` that is not a string) are
+  JSON-RPC `-32602` with the closed message `invalid_params` inside an HTTP
+  200, never the validator's text: the server wraps the SDK's handlers for
+  those two methods through the SDK's `_wrapHandler` hook (`KoganeServer` in
+  `services/app/src/mcp.ts`), because the SDK answers its own params check
+  `-32603` with the validator's issue list
+  ([#1628](https://github.com/risu729/kogane/issues/1628)). Malformed
+  `tools/call` params (a `name` that is not a string) are still the SDK's
+  `-32602` with its validator's text. Params that are not an object, or a
+  `_meta` that is not one, are the transport's `400` (`-32600`), and a
+  2026-07-28 request without its `_meta` envelope the SDK's own `400`.
 
 ### Refusals a client sees
 
@@ -2478,6 +2543,7 @@ are unchanged.
 | `GET` / `HEAD` / `DELETE`; a query string                                                                                                                         | Worker                                      | `405 method_not_allowed` with `Allow: POST` / `400 invalid_query`                                                                                 |
 | media type, `Accept`, protocol version header, malformed JSON, body bound                                                                                         | SDK                                         | `415` / `406` / `400` / `400` / `413`                                                                                                             |
 | unknown method; unknown or unpublished tool                                                                                                                       | SDK / dispatcher                            | JSON-RPC `-32601` (under HTTP `404` in the 2026-07-28 revision, whose methods do not include `ping`); `-32602 unknown_tool`                       |
+| `initialize` or `tools/list` params their schema refuses                                                                                                          | SDK, wrapped by `KoganeServer`              | JSON-RPC `-32602 invalid_params` under HTTP 200, without the validator's text                                                                     |
 | an operations tool whose principal does not resolve (a malformed subject, a bad clock)                                                                            | `callDelegatedOpsTool`, from the resolution | `isError: true`, `{"error":"delegation_not_mcp_client"}` (or the resolution's other closed code); only the refusal record                         |
 | a delegated command or schedule write that is not published but still dispatched ([which, and when](#contract-for-tools-on-mcp))                                  | tool                                        | `isError: true`, `{"error":"commands_disabled"}`, `schedules_disabled` or `command_executor_unavailable`; one audit record                        |
 | capability not granted                                                                                                                                            | tool                                        | `isError: true`, `code: unauthorized`, `refs: ["capability:<name>"]`                                                                              |
@@ -2589,11 +2655,12 @@ values. These steps do not assert that production or any client has passed.
      refusal. Preserve their actual completeness and gap reasons; a missing
      projection or empty data is not proof of a complete financial result.
      `maxRows` is a read budget, not a returned-page size: the shared query
-     requires `offset + limit + 1 <= maxRows` for lookahead, so on the first
-     page 999 is the largest allowed limit.
+     requires `offset + limit + 1 <= maxRows` for lookahead, so the published
+     and accepted `limit` is 1 to 999 ([Intents](#intents)).
    - The same activity query with `limit: 1000`: expect a tool error with
-     `code: "budget_exceeded"`, not silent truncation. A `limit` above 1000
-     is `invalid_query` before the store is read.
+     `code: "invalid_query"` and `refs: ["limit"]`, before the store is read.
+     A later page at a large `limit` can still be `budget_exceeded`, never
+     silently truncated.
    - The whole-store grant holds `evidence.read` and
      `interpretation.propose`, so `kogane.explain` may show raw-locator nodes
      and `kogane.reconcile.propose` records a proposal: neither is a refusal

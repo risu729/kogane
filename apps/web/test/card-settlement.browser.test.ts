@@ -211,7 +211,7 @@ const unmatched = {
   manifest: {
     codes: [],
     planner: {
-      release: "card-statement-allocation-v2",
+      release: "card-statement-allocation-v3",
       policy: {
         policyVersion: "card-statement-unmatched-display-v1",
         window: { minDaysFromDue: -3, maxDaysFromDue: 3 },

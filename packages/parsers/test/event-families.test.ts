@@ -765,6 +765,18 @@ const record = (value: unknown): Record<string, unknown> | undefined =>
     : undefined;
 const at = (extra: Record<string, unknown>, path: readonly string[]): unknown =>
   path.reduce<unknown>((value, step) => record(value)?.[step], extra);
+/**
+ * Registry entries whose parser refuses every row-bearing input today, so no
+ * fixture row can prove them. The entry still describes the rows earlier
+ * releases stored. Each parser must emit no row for any contract case and
+ * refuse the named row-bearing case.
+ *
+ * - `sbi-vc-position-summary` 0.3.0 refuses a non-empty summary (issue 1601).
+ */
+const ROWLESS_ENTRIES: Readonly<Record<string, string>> = {
+  "sbi-vc-trade/sbi-vc-position-summary": "complete-rows",
+};
+
 const key = (entry: Pick<TransactionFamilyEntry, "sourceId" | "parserName">) =>
   `${entry.sourceId}/${entry.parserName}`;
 
@@ -904,10 +916,23 @@ describe("transaction-family registry against PARSERS", () => {
     }
     expect(rowsChecked).toBeGreaterThanOrEqual(50);
     expect([...unexplained]).toEqual([]);
-    // Every entry was proven on at least one row of its own parser.
-    expect(TRANSACTION_FAMILY_REGISTRY.map(key).filter((name) => !rowsByEntry.has(name))).toEqual(
-      [],
-    );
+    // Every entry was proven on at least one row of its own parser, except a
+    // rowless entry, which must have no row and refuse its row-bearing case.
+    expect(
+      TRANSACTION_FAMILY_REGISTRY.map(key).filter(
+        (name) => !rowsByEntry.has(name) && !Object.hasOwn(ROWLESS_ENTRIES, name),
+      ),
+    ).toEqual([]);
+    for (const [name, refusedCase] of Object.entries(ROWLESS_ENTRIES)) {
+      expect(rowsByEntry.has(name), name).toBe(false);
+      const refused = CASES.filter(
+        (parse) =>
+          key({ sourceId: parse.meta.sourceId, parserName: parse.parser.name }) === name &&
+          parse.name === refusedCase,
+      );
+      expect(refused, name).toHaveLength(1);
+      expect(() => rowsOf(refused[0]!), name).toThrow();
+    }
     // Every declared closed status value is seen on a fixture row, or listed
     // as declared from the parser's closed vocabulary without a fixture.
     const declaredStatuses = TRANSACTION_FAMILY_REGISTRY.flatMap((entry) =>

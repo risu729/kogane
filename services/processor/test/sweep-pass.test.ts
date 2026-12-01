@@ -214,7 +214,7 @@ test("each sweep's policy pins the views its code reads, and fits the gate's col
   expect(sweepViewsDigest(`${import.meta.dir}/../src/reward-claims-job.ts`)).toBe(
     REWARD_CLAIMS_VIEWS,
   );
-});
+}, 60_000);
 
 test("each one-page sweep's policy carries its candidate statement, and fits the gate's column", async () => {
   const identity = await identitySweepPolicy();

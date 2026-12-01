@@ -258,6 +258,7 @@ export {
   type GrantBudget,
   GRANT_LIMITS,
   grantAllows,
+  MAX_QUERY_LIMIT,
   grantAllowsAccount,
   grantAllowsRow,
   grantAllowsScheduleSource,

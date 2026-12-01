@@ -152,7 +152,9 @@ categories without returning provider values:
   unit prices as exact decimals and preserves them unchanged in `extra`.
   Settlement `amount` still requires exact currency minor units. The canonical
   provider-row fingerprint and duplicate occurrence suffix are unchanged, so
-  previously accepted executions retain their `externalId` on replay.
+  previously accepted executions retain their `externalId` on replay. (Parser
+  `1.1.0` later changed every id once; see
+  [2026-12-01](#2026-12-01-foreign-trade-ids-leave-out-the-securitys-name-ric-and-listing-status).)
   A second in-memory replay using `1.0.2` accepted the same object and returned
   five observations with no rejection; it did not publish them.
 - Among the five newest distinct incomplete `foreign-cash-balances` objects,
@@ -1314,3 +1316,23 @@ in observed use. Occurrence identities count across the whole bundle, so a row
 keeps its identity when a later capture moves it to another page.
 `sbi-foreign-cash-history@0.1.4` and `sbi-yen-detail-history@1.1.4` (shared
 schema module) publish these bundles; neither has a pinned snapshot policy.
+
+## 2026-12-01: foreign trade ids leave out the security's name, RIC and listing status
+
+No provider data was read for this entry. A foreign trade row carries no
+provider id, and `sbi-foreign-trade-records` 1.0.2 fingerprinted the whole
+row for its external id, the security's `securitiesName`,
+`securitiesShortName`, `ric` and the row's `listedSecuritiesStatus` included,
+so a rename, a RIC change or a delisting would have given every past trade in
+that security a new id ([#1603](https://github.com/risu729/kogane/issues/1603)).
+Whether SBI rewrites those fields on past rows has not been observed; the
+parser no longer depends on it. Parser 1.1.0 builds the id only from the
+trade's own fields: the trade and settlement dates, `tradeRecordTypeCode`,
+the quantity, the unit price and trade currency, the settled amount and
+settlement currency, `specificAccountCode`, and the security's
+`securitiesCode` and `countryCode`. The descriptive fields stay in the
+observation. The id still moves when `securitiesCode` itself changes, for
+example if SBI re-codes a security after a ticker change; how SBI treats past
+rows then has not been observed. Every stored trade's id changes once to the
+`sbi-foreign-trade:v2:` form when its capture is re-parsed; no stored id is
+rewritten ([release note](../observations.md#sbi-securities-a-foreign-trade-keeps-its-external-id-when-its-security-is-renamed-or-delisted-trade-records-110)).

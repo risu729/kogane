@@ -3,10 +3,8 @@
 // MyJCB parsers on CORE migrations 0017+ over the synthetic Layer A stub (see
 // card-usage-fixture.ts); every value is synthetic.
 import { Database } from "bun:sqlite";
-import { fromTemplate } from "./schema-template";
+import { migratedDatabase } from "./schema-template";
 import { beforeAll, describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import {
   CARD_USAGE_PAGE_LIMIT,
   CARD_USAGE_TEXT_BOUND,
@@ -39,7 +37,6 @@ import {
 } from "./card-usage-legacy-sql";
 import { resolveRelativePeriod } from "../../domain/src/relative-period.ts";
 
-const MIGRATIONS = join(import.meta.dir, "../../../packages/storage-d1/migrations/core");
 const TOKEN_C = `vpass-card-v1-${"c".repeat(64)}`;
 
 interface TransactionRow {
@@ -97,22 +94,11 @@ function transactions(db: Database): TransactionRow[] {
   return db.query(page.sql).all(...(page.args as never[])) as TransactionRow[];
 }
 
-function productionSchema(): Database {
-  return fromTemplate("core", () => {
-    const db = new Database(":memory:");
-    for (const name of readdirSync(MIGRATIONS)
-      .filter((entry) => entry.endsWith(".sql"))
-      .sort())
-      db.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
-    return db;
-  });
-}
-
 // The first build of the migrated template runs every CORE migration; pay it
 // here under its own budget, not inside whichever test first asks for a copy
 // (see ./schema-template).
 beforeAll(() => {
-  productionSchema().close();
+  migratedDatabase().close();
 }, 60_000);
 
 const ids = (rows: readonly { observation_id: number }[]): number[] =>
@@ -228,7 +214,7 @@ describe("the Transactions page composes the shared snapshot currentness", () =>
 
 describe("current card usage", () => {
   test("compiles on the full production schema and is empty on an empty store", () => {
-    const db = productionSchema();
+    const db = migratedDatabase();
     expect(usage(db)).toEqual([]);
     db.close();
   });
@@ -238,7 +224,7 @@ describe("current card usage", () => {
     // `eligible_identity_runs` was re-checked for every row of every card
     // artifact before the snapshot filter, which grew quadratically with the
     // store (bun:sqlite, 180 synthetic days of captures: about 7 s, now under 0.1 s).
-    const db = productionSchema();
+    const db = migratedDatabase();
     const page = currentCardUsageSql({ afterId: 0, limit: 500 });
     const plan = db.query(`EXPLAIN QUERY PLAN ${page.sql}`).all(...(page.args as never[])) as {
       id: number;

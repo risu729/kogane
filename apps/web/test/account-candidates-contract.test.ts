@@ -82,6 +82,19 @@ describe("the account candidate review contract", () => {
     decidedWithoutRelation.items[0].commands.reject = null;
     const otherEvidence = copy("open");
     otherEvidence.items[0].commands.accept.payload.evidenceRefs = ["fetch_artifact:1"];
+    // A closed code listed twice. The evidence list has one member today, so
+    // its length bound already refused a repeat; the uniqueness rule keeps
+    // refusing it once the list grows.
+    const repeatedReason = copy("open");
+    repeatedReason.items[0].sameAccount.reasons = [
+      "aggregator-account-connection-scoped",
+      "aggregator-account-connection-scoped",
+    ];
+    const repeatedEvidence = copy("open");
+    repeatedEvidence.items[0].evidence = [
+      "connection-review-confirmed",
+      "connection-review-confirmed",
+    ];
     const tooMany = copy("open");
     tooMany.items = Array.from({ length: 51 }, () => tooMany.items[0]);
     for (const value of [
@@ -99,6 +112,8 @@ describe("the account candidate review contract", () => {
       unknownRelationStatus,
       decidedWithoutRelation,
       otherEvidence,
+      repeatedReason,
+      repeatedEvidence,
       tooMany,
       { ...copy("open"), decisions: "operator-only" },
       null,

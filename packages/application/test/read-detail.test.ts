@@ -273,7 +273,7 @@ test("a latest line keeps its adoption and freshness states and their reason cod
       memberEvidence: [],
       evidenceCount: 0,
     },
-    freshness: { state: "stale", reasonCode: "older_than_policy" },
+    freshness: { state: "stale", reasonCode: "no_new_observation" },
   };
   const summary = latestBalanceSummary({
     schemaVersion: "snapshot-page-v1",
@@ -292,7 +292,7 @@ test("a latest line keeps its adoption and freshness states and their reason cod
       asOf: "2026-01-31",
       freshness: "stale",
       adoption: "unresolved",
-      reasons: ["adoption:value_not_exact", "freshness:older_than_policy"],
+      reasons: ["adoption:value_not_exact", "freshness:no_new_observation"],
     },
   ]);
 });
@@ -323,7 +323,7 @@ test("a default summary page whose every line names its own account and metric s
         },
         metric: { ...base.metric, metricId: `synthetic.deposit.metric-${index}` },
         adoption: { state: "unresolved", reasonCode: "value_not_exact" },
-        freshness: { state: "stale", reasonCode: "older_than_policy" },
+        freshness: { state: "stale", reasonCode: "no_new_observation" },
       };
     });
     const pageInfo = {

@@ -971,6 +971,14 @@ describe("which containers hold positions", () => {
       if (texts.some((text) => EMITS_POSITION.test(text))) emitting.push(parser.name);
     }
     expect(PARSERS.length).toBeGreaterThan(20);
-    expect(emitting.sort()).toEqual([...DATED_POSITION_CONTAINER_PARSERS].sort());
+    // A container whose parser refuses every position-bearing body still
+    // holds positions: a refused capture is holdings the date cannot include,
+    // never an empty book. Such a parser emits no position and is named here.
+    // sbi-vc-position-summary 0.3.0 refuses a non-empty summary (issue 1601).
+    const refusingPositions = ["sbi-vc-position-summary"];
+    for (const name of refusingPositions) expect(emitting).not.toContain(name);
+    expect([...emitting, ...refusingPositions].sort()).toEqual(
+      [...DATED_POSITION_CONTAINER_PARSERS].sort(),
+    );
   });
 });

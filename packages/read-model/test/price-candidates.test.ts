@@ -28,7 +28,8 @@ import {
   selectPrices,
   type PriceCandidateWant,
 } from "../src/price-selection";
-import { executor, migratedDatabase, PriceStore, USD } from "./price-candidates-fixture";
+import { executor, PriceStore, USD } from "./price-candidates-fixture";
+import { migratedDatabase } from "./schema-template";
 
 beforeAll(() => {
   migratedDatabase().close();

@@ -87,6 +87,15 @@ export const GRANT_LIMITS = {
 /** The page size a query gets when it asks for none. */
 export const DEFAULT_QUERY_LIMIT = 100;
 
+/**
+ * The largest page size a query takes, and the maximum `kogane.financial.query`
+ * publishes. A page reads one row past its limit to know whether another page
+ * follows, and that row must stay inside the grant's `maxRows`
+ * (`offset + limit + 1 <= maxRows`), so the first page of the largest grant
+ * takes one row less than `GRANT_LIMITS.maxRows` (issue #1628).
+ */
+export const MAX_QUERY_LIMIT = GRANT_LIMITS.maxRows - 1;
+
 export function grantAllows(grant: Grant, capability: AgentCapability): boolean {
   return grant.capabilities.includes(capability);
 }
