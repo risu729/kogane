@@ -366,7 +366,11 @@ describe("kogane.instruments.coverage", () => {
       const http = await agentCall(AGENT_PATH, body);
       expect(http.status, JSON.stringify(body)).toBe(400);
       const overHttp = await http.json();
-      expect(overHttp).toEqual({ error: "invalid_request" });
+      // The refusal names the argument; an unknown key is the body's.
+      expect(overHttp).toEqual({
+        error: "invalid_request",
+        refs: ["identifierId" in body ? "(body)" : "source"],
+      });
       const overMcp = await mcpCoverage(body);
       expect(overMcp.isError).toBe(true);
       expect(overMcp.structuredContent).toEqual(overHttp);

@@ -504,7 +504,13 @@ async function readTool(
       }
     }
   } catch (error) {
-    if (error instanceof HttpError) return { status: error.status, body: { error: error.code } };
+    // A refusal names the arguments it judged, as `errorResponse` does: field
+    // paths only, never a value (`HttpError.refs`).
+    if (error instanceof HttpError)
+      return {
+        status: error.status,
+        body: { error: error.code, ...(error.refs.length > 0 ? { refs: error.refs } : {}) },
+      };
     throw error;
   }
 }
