@@ -176,6 +176,22 @@ describe("the agent query answer agrees with result.nextCursor (S7)", () => {
     ).toBe(true);
   });
 
+  test("a page with rows behind it and no cursor is one the budget withheld", () => {
+    // ADR 0128, amendment of 2026-11-22: `more_rows_available` without a
+    // cursor says `stoppedBy: "budget"`, and only that does.
+    const withheld = pagedFields({ limit: 2, returned: 2, next: null, withheld: true });
+    const ended = pagedFields({ limit: 2, returned: 2, next: null });
+    const page = queryAnswer("activity", null, rows);
+    const following = {
+      ...page,
+      result: { ...page.result, warnings: [{ code: "more_rows_available", severity: "info" }] },
+    };
+    expect(validApiResponse(path, { ...following, ...withheld })).toBe(true);
+    expect(validApiResponse(path, { ...following, ...ended })).toBe(false);
+    expect(validApiResponse(path, { ...page, ...ended })).toBe(true);
+    expect(validApiResponse(path, { ...page, ...withheld })).toBe(false);
+  });
+
   test("an intent that answers whole carries neither field", () => {
     const coverage = queryAnswer("coverage", null, { intent: "coverage", scopes: [] });
     expect(validApiResponse(path, coverage)).toBe(true);

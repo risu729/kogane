@@ -1,8 +1,6 @@
 import { Database } from "bun:sqlite";
-import { fromTemplate } from "./schema-template";
+import { migratedDatabase } from "./schema-template";
 import { beforeAll, describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import {
   LOCAL_SNAPSHOT_RELATIONS,
   SNAPSHOT_CTES,
@@ -37,7 +35,6 @@ import {
 } from "../src/index";
 import * as sql from "../src/sql";
 
-const MIGRATIONS = join(import.meta.dir, "../../../packages/storage-d1/migrations/core");
 /** The bounded classic SBI VC datasets retain snapshot selection independently. */
 const SBI_VC_UNIT_POLICIES = [
   ...(
@@ -151,18 +148,6 @@ function compareUnitPolicies(
         : left.dataset > right.dataset
           ? 1
           : 0;
-}
-
-/** The production schema, views included, on an in-memory SQLite. */
-function migratedDatabase(): Database {
-  return fromTemplate("core", () => {
-    const db = new Database(":memory:");
-    for (const name of readdirSync(MIGRATIONS)
-      .filter((entry) => entry.endsWith(".sql"))
-      .sort())
-      db.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
-    return db;
-  });
 }
 
 // The first build of the migrated template runs every CORE migration; pay it

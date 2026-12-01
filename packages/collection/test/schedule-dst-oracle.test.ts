@@ -12,10 +12,11 @@ import {
 // October to 03:00 summer time on the first Sunday of April, else +10:00), every
 // window is placed by scanning minutes, and a deferral ends at the first minute
 // no window covers. The placement it states is the documented one
-// (docs/schedules.md, ADR 0039 amendment of 2026-11-22): a wall time shown
-// once is placed there; a repeated wall time at its first occurrence; a skipped
-// start at the first minute whose wall time reaches it; a skipped end on the
-// clock before the change.
+// (docs/schedules.md, ADR 0039 amendments of 2026-11-22 and 2026-12-01): a
+// wall time shown once is placed there; a repeated start at its first
+// occurrence and a repeated end at its second; a skipped start at the first
+// minute whose wall time reaches it; a skipped end on the clock before the
+// change.
 
 const MINUTE = 60_000,
   HOUR = 60 * MINUTE,
@@ -42,11 +43,13 @@ function place(date: number, time: string, zone: Zone, edge: "start" | "end"): n
   const [h, m] = time.split(":").map(Number);
   const target = date + h! * HOUR + m! * MINUTE;
   let firstReach: number | null = null;
+  const shown: number[] = [];
   for (let t = target - 12 * HOUR; t <= target; t += MINUTE) {
     const w = wall(t, zone);
-    if (w === target) return t;
+    if (w === target) shown.push(t);
     if (w > target && firstReach === null) firstReach = t;
   }
+  if (shown.length) return edge === "start" ? shown[0]! : shown.at(-1)!;
   if (firstReach === null) throw new Error("oracle_unplaced");
   if (edge === "start") return firstReach;
   // The wall time the clock before the change would show at `firstReach`.

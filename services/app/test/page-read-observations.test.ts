@@ -231,12 +231,8 @@ describe("observation page reads", () => {
         { kind: "transactions", from: "2026-09-30", to: "2026-09-01" },
         400,
       ],
-      [
-        "/api/transactions?offset=1000001",
-        "kogane.observations.list",
-        { kind: "transactions", offset: 1_000_001 },
-        400,
-      ],
+      // An offset above the route's cap is the schema's refusal, not the route's:
+      // page-read-offset-bounds.test.ts.
       [
         "/api/artifacts?cursor=0",
         "kogane.observations.list",

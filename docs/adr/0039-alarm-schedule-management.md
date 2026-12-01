@@ -281,7 +281,8 @@ rule and has no run that day, and the re-survey keeps refusing a dated time the
 zone skips. Times that exist are placed exactly as before, so no Japan-time or
 UTC rule changes, and on the day clocks move back a repeated wall time is still
 read at its first occurrence: a window ending in the repeated hour ends at its
-first pass, and collection may run in the second.
+first pass, and collection may run in the second (a repeated end: superseded
+by the amendment of 2026-12-01 below).
 
 ### Consequences and verification
 
@@ -299,3 +300,92 @@ takes Sydney's offsets from the written rules (checked against the runtime's
 zone data) and places windows by scanning minutes, over random Sydney, Japan
 and UTC rule sets around both changes of 2026 and 2027; it fails on the code
 before this amendment.
+
+## Amendment: a save keeps a deferred run, the fall-back hour, and the retry period (2026-12-01)
+
+Status: proposed
+Date: 2026-12-01
+
+### Context
+
+Review of the 2026-11-22 amendment
+([issue 1600](https://github.com/risu729/kogane/issues/1600)) found two gaps
+and one loose end:
+
+1. `updateSchedule` in `services/processor/src/schedule-store.ts` set the next
+   occurrence from the time of the save, overwriting one that was due but not
+   yet claimed. A save at 07:30 on a Monday inside a 00:00–08:00 window lost
+   that day's run even when the pattern was unchanged, against the decision
+   above that a delayed collection runs once after the window.
+2. On the day clocks move back, a window end in the repeated hour was placed
+   at its first pass, so collection could start during the second pass of the
+   stated window.
+3. `retryableOccurrence` had no age limit: a pre-call stop claimed before a
+   long disable was retried, with its old nominal, when the job was enabled
+   again.
+
+### Options considered
+
+For the save: always restart from the save's time (the loss above); keep the
+pending occurrence on every save (a changed time or zone would then run an
+occurrence the new settings never had); or keep it only when the pattern and
+zone are unchanged. For the repeated end: the first pass (the gap above), or
+the second, the same cautious choice the 2026-11-22 amendment made for a
+skipped end. For the retry: no limit; a fixed age; or one period of the job's
+pattern, measured from the occurrence's nominal time or from its claim.
+Measured from the nominal time, a run that maintenance deferred past its next
+nominal time would lose its only retry, although that later occurrence was
+folded into the deferred run and never claimed on its own.
+
+### Decision
+
+The owner decided the first two on 2026-11-22 in issue 1600; the third is
+the issue's optional item, measured from the claim for the reason above.
+
+1. A save that leaves the job enabled with the same pattern and the same zone
+   keeps the stored next occurrence when it is already due and not yet
+   claimed, and recomputes its maintenance-adjusted due time from the later of
+   that occurrence and the save. Any other save (a changed pattern or zone, a
+   disable, an enable) computes the next occurrence from the save's time as
+   before. Patterns are compared as the audit diff compares them: key order
+   is ignored, weekday order is not. Should the alarm claim the occurrence while the save is in flight,
+   the save writes back a nominal already claimed, and the alarm's next claim
+   of it is a `claim_conflict` on the occurrence key: no second run.
+2. A weekly or monthly maintenance window's end that the zone shows twice is
+   placed at its second (later) instant; its start keeps the first. The
+   window then covers both passes of the repeated wall time and the time
+   between them (`01:00`–`02:30` in Sydney on 2026-04-05 runs from 01:00
+   summer time to 02:30 standard time, two and a half hours). An end at the
+   change itself is shown twice too (02:00 is both the change and the start
+   of the repeated hour), so `01:00`–`02:00` ends at 02:00 standard time. A
+   dated window is unchanged: the re-survey places its times with
+   `wallTimeInstant`, which keeps the first pass. A window that lies entirely
+   inside the skipped hour on the day clocks move forward still defers only
+   when its end is skipped too, as the 2026-11-22 amendment decided. A daily
+   run's nominal time keeps the first pass of a repeated wall time.
+3. A `not_dispatched` occurrence is retryable only until the next occurrence
+   of the job's current pattern and zone after its claim (`started_at`); with
+   the settings unchanged since the claim, that is the occurrence the claim
+   reserved as the next one. From then that occurrence takes its place and
+   the stop is never retried. A settings change after the claim moves the
+   limit with it. Only the newest stop not yet retried is considered.
+
+### Consequences and verification
+
+A save made during a deferral no longer drops the deferred run. A Sydney-zone
+rule whose end falls in the repeated hour defers collection an hour longer on
+that day, and the joined-deferral bound of a delegated revision counts that
+hour. A job enabled again after a long disable makes no retry of a stop from
+before it; a stop on a running job is retried as before until the next
+occurrence after its claim. No stored rule, schedule or occurrence changes.
+
+`services/processor/test/schedule-save-deferral.test.ts` saves the same
+pattern at 07:30 on a Monday inside a 00:00–08:00 window and keeps 07:00 with
+the window's end as its due time, and shows that a changed time, a changed
+zone, a disable and an enable start from the save. The model tests place a
+repeated end at its second pass and a repeated start at its first on Sydney's
+2026-04-05, and `packages/collection/test/schedule-dst-oracle.test.ts` places
+repeated ends the same way in its minute-by-minute oracle; both fail on the
+code before this amendment. `services/processor/test/schedule-dispatch-marker.test.ts`
+shows a stop retryable until the next occurrence after its claim and not at
+it, and an alarm that claims its due occurrence without replaying an old stop.

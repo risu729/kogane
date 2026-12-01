@@ -75,6 +75,22 @@ test("unclassified holding quantities remain valid without claiming consumabilit
         ],
       }),
     ).toBe(false);
+    // The breakdown is current exactly when it names no reason (INV05): a
+    // current one with a reason, or a stale or unavailable one without.
+    expect(
+      validApiResponse("/api/v2/rewards/holdings", {
+        ...response,
+        rows: [
+          {
+            ...row,
+            pointHistoryCoverage: {
+              ...pointHistoryCoverage,
+              reasonCode: state === "current" ? "history_not_current" : null,
+            },
+          },
+        ],
+      }),
+    ).toBe(false);
   }
   for (const kind of ["future-provider-enum", "", null]) {
     expect(validRewardBucketKind(kind)).toBe(false);

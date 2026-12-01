@@ -210,12 +210,8 @@ describe("reward and holdings-change page reads", () => {
         { collection: "holdings", program: "bad ref" },
         400,
       ],
-      [
-        "/api/v2/rewards/holdings?offset=1000001",
-        REWARDS,
-        { collection: "holdings", offset: 1_000_001 },
-        400,
-      ],
+      // An offset above the route's cap is the schema's refusal, not the route's:
+      // page-read-offset-bounds.test.ts.
       [
         "/api/v2/rewards/expiry?cursor=not-a-cursor",
         REWARDS,

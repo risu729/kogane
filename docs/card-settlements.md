@@ -140,11 +140,13 @@ combine, 1 to 3; no defaults), it answers per statement:
 
 - `proposed`: exactly one set of whole debits whose exact sum is the total
   (`single-debit` or `multiple-debits`), none of them in another statement's
-  candidate, and no refused debit competing;
+  candidate or in another statement's sum a refused debit completes, and no
+  refused debit competing;
 - `needs_review` (`candidate_not_unique`, with
   `debit_in_other_statement_allocation` when a debit could pay two
   statements, and `excluded_debit_competes` when a debit refused as an
-  unresolved duplicate or for a missing date could complete an exact sum):
+  unresolved duplicate or for a missing date could complete an exact sum of
+  this statement):
   every candidate counted (`allocationCount`), the first 50 listed (fewest
   debits first, then by member ref ids) with `allocationsTruncated: true`
   when more exist, none chosen;
@@ -161,13 +163,15 @@ Contests between statements and competing refused debits are judged within
 one run only, so a caller that splits overlapping windows across runs would
 lose them.
 
-A refused debit competes only for a statement whose own exact sums it could
-complete. When it could instead complete another statement's exact sum
-together with a debit of this statement's single candidate, this statement
-stays `proposed`, although, had the refused debit been admitted, the shared
-debit would have made both statements `needs_review`
-(`debit_in_other_statement_allocation`). In that case the refusal does pick
-which statement the shared debit pays.
+A refused debit competes across statements too
+([ADR 0074, amendment 2026-12-01](adr/0074-card-statement-allocation-planner.md#amendment-2026-12-01-a-refused-debit-competes-across-statements)):
+when it could complete another statement's exact sum together with a debit
+of this statement's candidate, that debit counts as in the other statement's
+allocation, so this statement is `needs_review` with
+`debit_in_other_statement_allocation`, as it would be had the refused debit
+been admitted. The refusal never picks which statement the shared debit
+pays. The other statement keeps its own outcome: with no candidate of its
+own it stays `unsupported`.
 
 A debit given twice, two debits sharing a key or alias class, a debit whose
 key or alias class is held, and a debit without an admitted identity take no
@@ -519,12 +523,17 @@ statements before the payable window nor the scheduled payments is read.
 - One line per debit account and debit date counts every bill to the account
   due by then, summed with `sumQuantities`. The balance is the
   `deposit.balance` of the entity's references from the newest capture,
-  never a sum of references. `covers` is `yes` or `no` only on exact figures
+  never a sum of references, in the line's unit (its first bill's): the
+  service reads the account's balance once per unit a statement of a card
+  debited from it is in, so a card in another unit does not make a line
+  `balance_not_exact`. `covers` is `yes` or `no` only on exact figures
   with no reason; otherwise `unknown` with `debit_account_unknown`,
   `unit_mismatch` (the bills the line counts are in more than one unit, so
   `sumQuantities` does not add them and `cardBills` is `missing` with that
   code),
-  `bill_not_exact`, `balance_not_exact`, `balance_before_previous_debit` (the
+  `bill_not_exact`, `balance_not_exact` (the balance is not exact or not
+  reported, or its capture time is absent or has no capture date, so it
+  cannot be placed against the previous debit), `balance_before_previous_debit` (the
   balance was captured on or before the latest card debit from the account
   due by the date, so it may not show it; or on the due date of a bill the
   line counts, so it may already show it, and comparing it with that bill
@@ -590,14 +599,22 @@ Limits:
 - A card's earlier statements are taken as debited from the account its
   answer names now. One the bank took from another account before the card
   moved counts for that account only through the debit date of the card's
-  newest accepted settlement from it, when there is one. A card whose debit
-  account is unknown has no statement's due date taken as any account's
-  previous debit (only its accepted settlements' debit dates count), so a
-  balance captured before such a card's statement already due is still
-  compared; only its bill (`cards_with_unknown_account`) or an undated newest
-  statement (`cards_with_unknown_due_date`) makes lines `unknown`. An earlier
+  newest accepted settlement from it, when there is one. An earlier
   statement with no readable due date (absent, or not a civil date) is not
   taken as debited.
+- A card whose debit account is unknown has no statement's due date taken as
+  any account's previous debit (only its accepted settlements' debit dates
+  count), so a balance captured before such a card's statement already due is
+  still compared; only its bill (`cards_with_unknown_account`) or an undated
+  newest statement (`cards_with_unknown_due_date`) makes lines `unknown`.
+  This is a design choice, kept by the owner
+  ([#1648](https://github.com/risu729/kogane/issues/1648), 2026-11-23 06:35
+  UTC). Which account such a statement was debited from is not known, and
+  taking its due date as every account's previous debit would make the lines
+  of every account whose balance was captured before it `unknown` whenever
+  any card's debit account is unknown (every Vpass card without an accepted
+  settlement). The cost is that a balance captured before that due date may
+  still hold the debit and is compared with the bill.
 
 ## Candidate and decision lifecycle
 

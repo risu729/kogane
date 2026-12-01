@@ -1,6 +1,6 @@
 // Reward read model mappers and reader (A11). Synthetic rows only.
 import { describe, expect, test } from "bun:test";
-import { estimateExpiry } from "../../domain/src/rewards.ts";
+import { estimateExpiry, type ConversionOffer } from "../../domain/src/rewards.ts";
 import {
   conversionOffer,
   createRewardReader,
@@ -10,6 +10,7 @@ import {
   expiryRule,
   membershipState,
   observedAtValue,
+  OFFER_TERMS_UNREADABLE,
   QUALIFYING_ACTIVITY_POLICIES,
   rewardBucket,
   REWARD_HOLDINGS_BUCKET_BOUND,
@@ -20,8 +21,60 @@ import {
   type RewardBucketSqlRow,
   type RewardHoldingsPage,
   type RewardHoldingTooLarge,
+  type StoredConversionOffer,
 } from "../src/rewards.ts";
 import type { SqlExecutor } from "../src/reader.ts";
+
+const offerRow: ConversionOfferSqlRow = {
+  offer_id: "offer:synthetic",
+  version: "v1",
+  source_program_ref: "program:a",
+  destination_program_ref: "program:b",
+  from_unit_ref: "points:a",
+  to_unit_ref: "points:b",
+  ratio_numerator: "1",
+  ratio_denominator: "2",
+  minimum_coefficient: "1000",
+  minimum_scale: 0,
+  increment_coefficient: "1000",
+  increment_scale: 0,
+  maximum_per_request_coefficient: null,
+  maximum_per_request_scale: null,
+  shared_quota_ref: "quota:synthetic",
+  fixed_fees_json: "[]",
+  variable_fee_policy_ref: null,
+  eligibility_policy_ref: "policy:eligibility",
+  eligible_bucket_kinds_json: '["regular","invented"]',
+  eligible_restriction_refs_json: "[]",
+  eligible_tiers_json: null,
+  valid_time_json: "{}",
+  application_deadline_json:
+    '{"kind":"local-date","value":"2027-01-31","zone":null,"basis":"provider"}',
+  processing_policy_ref: "policy:processing",
+  processing_days: 3,
+  rounding_policy_ref: "policy:rounding",
+  rounding_scale: 0,
+  rounding_mode: "down",
+  cancellation_policy_ref: null,
+  evidence_refs_json: "[]",
+  verification: "verified",
+};
+
+/** The offer a readable row maps to; a test failure when the row is withheld. */
+function readable(row: ConversionOfferSqlRow): ConversionOffer {
+  const read = conversionOffer(row);
+  if (!read.readable) throw new Error(`offer withheld: ${read.withheld.reasonCode}`);
+  return read.offer;
+}
+
+const FEE = {
+  unitRef: "JPY",
+  value: {
+    status: "exact",
+    value: { coefficient: "55", scale: 0 },
+    normalizationVersion: "decimal-v1",
+  },
+} as const;
 
 const bucketRow: RewardBucketSqlRow = {
   id: 1,
@@ -323,41 +376,8 @@ describe("reward mappers", () => {
   });
 
   test("an offer keeps its integer ratio and its policy references", () => {
-    const row: ConversionOfferSqlRow = {
-      offer_id: "offer:synthetic",
-      version: "v1",
-      source_program_ref: "program:a",
-      destination_program_ref: "program:b",
-      from_unit_ref: "points:a",
-      to_unit_ref: "points:b",
-      ratio_numerator: "1",
-      ratio_denominator: "2",
-      minimum_coefficient: "1000",
-      minimum_scale: 0,
-      increment_coefficient: "1000",
-      increment_scale: 0,
-      maximum_per_request_coefficient: null,
-      maximum_per_request_scale: null,
-      shared_quota_ref: "quota:synthetic",
-      fixed_fees_json: "[]",
-      variable_fee_policy_ref: null,
-      eligibility_policy_ref: "policy:eligibility",
-      eligible_bucket_kinds_json: '["regular","invented"]',
-      eligible_restriction_refs_json: "[]",
-      eligible_tiers_json: null,
-      valid_time_json: "{}",
-      application_deadline_json:
-        '{"kind":"local-date","value":"2027-01-31","zone":null,"basis":"provider"}',
-      processing_policy_ref: "policy:processing",
-      processing_days: 3,
-      rounding_policy_ref: "policy:rounding",
-      rounding_scale: 0,
-      rounding_mode: "down",
-      cancellation_policy_ref: null,
-      evidence_refs_json: "[]",
-      verification: "verified",
-    };
-    const offer = conversionOffer(row);
+    const row = offerRow;
+    const offer = readable(row);
     expect(offer.ratio).toEqual({ numerator: "1", denominator: "2" });
     expect(offer.maximumPerRequest).toBeNull();
     expect(offer.sharedQuotaRef).toBe("quota:synthetic");
@@ -365,7 +385,7 @@ describe("reward mappers", () => {
     expect(offer.eligibleBucketKinds).toEqual(["regular"]);
     expect(offer.validTime).toEqual({ kind: "unknown", reasonCode: "stored_offer_time_invalid" });
     // A standing offer: no end and no deadline are stored values, not unknowns.
-    const standing = conversionOffer({
+    const standing = readable({
       ...row,
       valid_time_json: '{"kind":"open-ended","start":"2026-04-01","zone":"Asia/Tokyo"}',
       application_deadline_json: "null",
@@ -379,14 +399,14 @@ describe("reward mappers", () => {
     // Neither shape is guessed from damaged text.
     for (const text of ["", "{}", '{"kind":"open-ended","start":"2026-04-01"}'])
       expect(
-        conversionOffer({ ...row, valid_time_json: text, application_deadline_json: text }),
+        readable({ ...row, valid_time_json: text, application_deadline_json: text }),
       ).toMatchObject({
         validTime: { kind: "unknown", reasonCode: "stored_offer_time_invalid" },
         applicationDeadline: { kind: "unknown", reasonCode: "stored_offer_time_invalid" },
       });
     // A missing value is not the JSON text `null`.
     expect(
-      conversionOffer({
+      readable({
         ...row,
         valid_time_json: null as never,
         application_deadline_json: null as never,
@@ -396,12 +416,107 @@ describe("reward mappers", () => {
       applicationDeadline: { kind: "unknown", reasonCode: "stored_offer_time_invalid" },
     });
   });
+
+  test("an offer whose quantities cannot be read is withheld with offer_terms_unreadable", () => {
+    const withheld: StoredConversionOffer = {
+      readable: false,
+      withheld: {
+        offerRef: "offer:synthetic@v1",
+        offerId: "offer:synthetic",
+        version: "v1",
+        reasonCode: OFFER_TERMS_UNREADABLE,
+      },
+    };
+    expect(OFFER_TERMS_UNREADABLE).toBe("offer_terms_unreadable");
+    // A coefficient BigInt cannot read, one that is not canonical, a negative
+    // or oversized scale, and a maximum with only one of its two columns.
+    for (const damaged of [
+      { minimum_coefficient: "1,000" },
+      { minimum_coefficient: "" },
+      { increment_coefficient: "1e3" },
+      { increment_coefficient: "0.5", increment_scale: 0 },
+      { increment_coefficient: "10", increment_scale: 1 },
+      { minimum_scale: -1 },
+      { minimum_scale: 4097 },
+      { maximum_per_request_coefficient: "abc", maximum_per_request_scale: 0 },
+      { maximum_per_request_coefficient: "5000", maximum_per_request_scale: null },
+      { maximum_per_request_coefficient: null, maximum_per_request_scale: 0 },
+      // A rounding scale whose power of ten BigInt cannot hold, an unknown
+      // rounding mode, and a processing delay past the domain's bound.
+      { rounding_scale: 2_000_000_000 },
+      { rounding_scale: 4097 },
+      { rounding_mode: "nearest" },
+      { processing_days: 3651 },
+    ] satisfies Partial<ConversionOfferSqlRow>[])
+      expect(conversionOffer({ ...offerRow, ...damaged })).toEqual(withheld);
+    // A fee list that is not JSON, not a list, or holds anything but quantities.
+    for (const fixed_fees_json of [
+      "",
+      "not json",
+      "{}",
+      "null",
+      '[{"unitRef":"JPY","value":{"status":"exact","value":{"coefficient":"x","scale":0},"normalizationVersion":"decimal-v1"}}]',
+      '[{"unitRef":"JPY"}]',
+      JSON.stringify(Array.from({ length: 21 }, () => FEE)),
+      null as never,
+    ])
+      expect(conversionOffer({ ...offerRow, fixed_fees_json })).toEqual(withheld);
+    // Readable values still read: a maximum, a fee list, a decimal step and the
+    // domain's largest rounding scale and processing delay.
+    const offer = readable({
+      ...offerRow,
+      increment_coefficient: "5",
+      increment_scale: 1,
+      maximum_per_request_coefficient: "5000",
+      maximum_per_request_scale: 0,
+      fixed_fees_json: JSON.stringify([FEE]),
+      rounding_scale: 4096,
+      processing_days: 3650,
+    });
+    expect(offer.increment).toEqual({ coefficient: "5", scale: 1 });
+    expect(offer.maximumPerRequest).toEqual({ coefficient: "5000", scale: 0 });
+    expect(offer.fixedFees).toEqual([FEE]);
+    expect(offer.rounding).toEqual({ scale: 4096, mode: "down" });
+    expect(offer.processingDays).toBe(3650);
+  });
 });
 
 describe("reward reader", () => {
   const executor = (rows: unknown[]): SqlExecutor => ({
     all: <T>(_sql: string, _args: readonly unknown[]) => Promise.resolve(rows as T[]),
     first: <T>() => Promise.resolve(null as T | null),
+  });
+
+  test("a withheld offer does not stop the page: the other offers are still read", async () => {
+    const reader = createRewardReader(
+      executor([
+        { ...offerRow, offer_id: "offer:a" },
+        { ...offerRow, offer_id: "offer:b", minimum_coefficient: "one thousand" },
+        { ...offerRow, offer_id: "offer:c", fixed_fees_json: "[" },
+        { ...offerRow, offer_id: "offer:d" },
+      ]),
+    );
+    const offers = await reader.offers({ offset: 0 });
+    expect(offers.rows.map((offer) => offer.offerId)).toEqual(["offer:a", "offer:d"]);
+    expect(offers.withheld).toEqual([
+      {
+        offerRef: "offer:b@v1",
+        offerId: "offer:b",
+        version: "v1",
+        reasonCode: "offer_terms_unreadable",
+      },
+      {
+        offerRef: "offer:c@v1",
+        offerId: "offer:c",
+        version: "v1",
+        reasonCode: "offer_terms_unreadable",
+      },
+    ]);
+    expect(offers.coverage).toEqual({
+      limit: REWARD_PAGE_LIMIT,
+      truncated: false,
+      nextOffset: null,
+    });
   });
 
   test("only published claims are visible and only the newest per slot is current", () => {

@@ -43,6 +43,7 @@ import {
   type TerminalRange,
   type TerminalTransformation,
   type TerminalUnit,
+  sha256Hex,
 } from "../../../packages/collection/src/index";
 import {
   deriveVpassCardBinding,
@@ -138,13 +139,6 @@ export interface SharedRunOutcome {
  */
 export function sharedBucket(binding: R2Bucket): R2BucketLike {
   return binding as unknown as R2BucketLike;
-}
-
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const digest = await crypto.subtle.digest("SHA-256", copy.buffer);
-  return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("");
 }
 
 function identifier(value: string | undefined, code: string): string | undefined {

@@ -1118,3 +1118,31 @@ collector transport, full retention, annual PDF downloads, valuation semantics
 and a scheduled acceptance run remain unverified. Document capability remains
 partial; valuation history remains uncollected. This observation changes no
 runtime event allowlist, parser, publication policy or provider setting.
+
+## 2026-12-01: unobserved shapes are refused or kept out
+
+Owner decisions of 2026-11-22 in
+[issue 1601](https://github.com/risu729/kogane/issues/1601). No provider was
+contacted and production was not read for this change; the evidence below is
+what the repository records.
+
+- **Position summary.** Every `positionSummaryList` this repository records is
+  an empty body: the live response of section 12 and the 9 runs the R2 canary
+  scanned (section 15). Which field states a group's direction, and what
+  `totalAmount` and `evaluationPl` mean for a short, are unknown, so
+  `sbi-vc-position-summary` 0.3.0 refuses any body with a group until a
+  non-empty summary is observed. The synthetic run fixture now carries the
+  empty body.
+- **Cash-flow status.** Section 17 observed only `PROCESSED`.
+  `sbi-vc-cashflows` 0.2.3 publishes only that status; a row with another
+  status stays in the raw page and is warned, not published as a movement.
+- **Execution direction label.** The fixtures pair `buySellType` `value`
+  `"3"` with `attribute` `買` and `"1"` with `売`. Section 18 recorded
+  production `isExOrder` and `isCloseOrder` attributes as codes (`EX`,
+  `new`), where the fixtures carry `販売所` and `新規`, and no section records
+  a production `buySellType` attribute. `sbi-vc-executions` 0.2.3 refuses a
+  row whose attribute is the other direction's label and warns on any other
+  attribute, keeping the code's direction. Whether production labels are
+  `買`/`売` remains unverified.
+
+See [observations](../observations.md#unobserved-provider-shapes-no-longer-publish-as-facts-sony-gross-balance-110-sbi-vc-position-summary-030-cashflows-023-executions-023).

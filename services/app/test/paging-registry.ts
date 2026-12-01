@@ -25,8 +25,8 @@ export const PAGING_WALKED = {
   // Slice S6: the candidate reviews, with the budget stop their nextOffset hid.
   "kogane.accounts.candidates": "paging-conformance-candidates.test.ts",
   "kogane.instruments.candidates": "paging-conformance-candidates.test.ts",
-  // Slice S7, the parts that wait for no decision: `next` and `paging` beside
-  // `result`; financial-error-v1's refusals wait for the owner's decision.
+  // Slice S7: `next` and `paging` beside `result`, the budget stop, and
+  // financial-error-v1's paging refusals (ADR 0128, amendment of 2026-11-22).
   "kogane.financial.query": "paging-conformance-query.test.ts",
   // Slice S1b: holdings counted in whole holdings (ADR 0128, amendment of 2026-11-22) and expiry.
   "kogane.rewards.read": "paging-conformance-rewards.test.ts",

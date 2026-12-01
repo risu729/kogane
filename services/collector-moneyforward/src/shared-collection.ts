@@ -30,6 +30,7 @@ import {
   type TerminalRange,
   type TerminalReport,
   type TerminalUnit,
+  sha256Hex,
 } from "../../../packages/collection/src/index";
 
 export const SOURCE = "moneyforward-me";
@@ -123,13 +124,6 @@ function capturedMonthRanges(unitKey: string, months: readonly string[]): Termin
     endValue: segment.end,
     unitKey,
   }));
-}
-
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const digest = await crypto.subtle.digest("SHA-256", copy.buffer);
-  return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("");
 }
 
 function coverage(status: CollectionManifest["status"]): CoverageStatus {

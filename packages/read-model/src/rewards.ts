@@ -31,7 +31,14 @@ import {
 } from "../../domain/src/rewards";
 import { canonicalZone } from "../../domain/src/civil-date";
 import { validTemporalValue, type TemporalValue } from "../../domain/src/time";
-import type { Quantity, RoundingMode, ValueStatus } from "../../domain/src/values";
+import {
+  type ExactDecimal,
+  type Quantity,
+  validExactDecimal,
+  validQuantity,
+  validRounding,
+  type ValueStatus,
+} from "../../domain/src/values";
 import type { SqlExecutor } from "./reader";
 import { ELIGIBLE_VPOINT_RUNS, VPOINT_MEMBER } from "./current-captures";
 import { MEMO_MEMBERS_CTE, MEMO_VPOINT_RUNS_CTES } from "./snapshot-memo";
@@ -488,55 +495,139 @@ export function membershipState(row: MembershipSqlRow): MembershipState {
   };
 }
 
-function fees(json: string): Quantity[] {
+/**
+ * The closed reason a stored offer is withheld with: a minimum, increment or
+ * maximum that is not an exact decimal (`validExactDecimal`), a
+ * `fixed_fees_json` that is not a JSON array of at most 20 quantities
+ * (`validQuantity`), a rounding scale above 4096 (`validRounding`), or
+ * processing days above 3650. CORE has no CHECK or no upper bound on these
+ * columns, and the domain's arithmetic turns such a value into a `BigInt`
+ * error (or a power of ten no Worker can compute), so the offer is not
+ * answered at all rather than answered with terms nobody stated (ADR 0049,
+ * amendment of 2026-12-01). The bounds are `validConversionOffer`'s.
+ */
+export const OFFER_TERMS_UNREADABLE = "offer_terms_unreadable";
+
+/** A stored offer whose terms cannot be read, named but not answered. */
+export interface WithheldOffer {
+  /** `offerId@version`, as a plan names an offer. */
+  offerRef: string;
+  offerId: string;
+  version: string;
+  reasonCode: typeof OFFER_TERMS_UNREADABLE;
+}
+
+/** One stored offer row, read: the offer, or the reason it is withheld. */
+export type StoredConversionOffer =
+  | { readable: true; offer: ConversionOffer }
+  | { readable: false; withheld: WithheldOffer };
+
+/** A stored coefficient and scale, or null when they are not an exact decimal. */
+function exactDecimal(coefficient: unknown, scale: unknown): ExactDecimal | null {
+  const value = { coefficient, scale };
+  return validExactDecimal(value) ? value : null;
+}
+
+/** The stored fixed fees, or null when the text is not a list of quantities. */
+function fees(json: unknown): Quantity[] | null {
+  if (typeof json !== "string") return null;
   try {
     const parsed: unknown = JSON.parse(json);
-    return Array.isArray(parsed) ? (parsed as Quantity[]) : [];
+    return Array.isArray(parsed) && parsed.length <= 20 && parsed.every(validQuantity)
+      ? parsed
+      : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
-export function conversionOffer(row: ConversionOfferSqlRow): ConversionOffer {
+/**
+ * Read one stored offer. Its quantities are checked here, not by CORE: an
+ * unreadable minimum, increment, maximum, fee list, rounding scale or
+ * processing delay withholds this offer with `offer_terms_unreadable`, and
+ * every other offer is still read.
+ */
+export function conversionOffer(row: ConversionOfferSqlRow): StoredConversionOffer {
+  const minimum = exactDecimal(row.minimum_coefficient, row.minimum_scale);
+  const increment = exactDecimal(row.increment_coefficient, row.increment_scale);
+  // Both columns null is "no maximum"; CORE's CHECK keeps them null together.
+  const maximumStored =
+    row.maximum_per_request_coefficient !== null || row.maximum_per_request_scale !== null;
+  const maximumPerRequest = maximumStored
+    ? exactDecimal(row.maximum_per_request_coefficient, row.maximum_per_request_scale)
+    : null;
+  const fixedFees = fees(row.fixed_fees_json);
+  const rounding = { scale: row.rounding_scale, mode: row.rounding_mode };
+  if (
+    minimum === null ||
+    increment === null ||
+    (maximumStored && maximumPerRequest === null) ||
+    fixedFees === null ||
+    !validRounding(rounding) ||
+    !Number.isSafeInteger(row.processing_days) ||
+    row.processing_days < 0 ||
+    row.processing_days > 3650
+  )
+    return {
+      readable: false,
+      withheld: {
+        offerRef: `${row.offer_id}@${row.version}`,
+        offerId: row.offer_id,
+        version: row.version,
+        reasonCode: OFFER_TERMS_UNREADABLE,
+      },
+    };
   const unknownTime: TemporalValue = { kind: "unknown", reasonCode: "stored_offer_time_invalid" };
   return {
-    offerId: row.offer_id,
-    version: row.version,
-    sourceProgramRef: row.source_program_ref,
-    destinationProgramRef: row.destination_program_ref,
-    fromUnitRef: row.from_unit_ref,
-    toUnitRef: row.to_unit_ref,
-    ratio: { numerator: row.ratio_numerator, denominator: row.ratio_denominator },
-    minimum: { coefficient: row.minimum_coefficient, scale: row.minimum_scale },
-    increment: { coefficient: row.increment_coefficient, scale: row.increment_scale },
-    maximumPerRequest:
-      row.maximum_per_request_coefficient === null || row.maximum_per_request_scale === null
-        ? null
-        : {
-            coefficient: row.maximum_per_request_coefficient,
-            scale: row.maximum_per_request_scale,
-          },
-    sharedQuotaRef: row.shared_quota_ref,
-    fixedFees: fees(row.fixed_fees_json),
-    variableFeePolicyRef: row.variable_fee_policy_ref,
-    eligibilityPolicyRef: row.eligibility_policy_ref,
-    eligibleBucketKinds: refs(row.eligible_bucket_kinds_json).filter((kind): kind is BucketKind =>
-      (BUCKET_KINDS as readonly string[]).includes(kind),
-    ),
-    eligibleRestrictionRefs: refs(row.eligible_restriction_refs_json),
-    eligibleTiers: row.eligible_tiers_json === null ? null : refs(row.eligible_tiers_json),
-    validTime: offerValidity(row.valid_time_json) ?? unknownTime,
-    applicationDeadline: offerDeadline(row.application_deadline_json),
-    processingPolicyRef: row.processing_policy_ref,
-    processingDays: row.processing_days,
-    roundingPolicyRef: row.rounding_policy_ref,
-    rounding: { scale: row.rounding_scale, mode: row.rounding_mode as RoundingMode },
-    cancellationPolicyRef: row.cancellation_policy_ref,
-    evidenceRefs: refs(row.evidence_refs_json),
-    verification: (RULE_VERIFICATIONS as readonly string[]).includes(row.verification)
-      ? (row.verification as RuleVerification)
-      : "needs-rule-verification",
+    readable: true,
+    offer: {
+      offerId: row.offer_id,
+      version: row.version,
+      sourceProgramRef: row.source_program_ref,
+      destinationProgramRef: row.destination_program_ref,
+      fromUnitRef: row.from_unit_ref,
+      toUnitRef: row.to_unit_ref,
+      ratio: { numerator: row.ratio_numerator, denominator: row.ratio_denominator },
+      minimum,
+      increment,
+      maximumPerRequest,
+      sharedQuotaRef: row.shared_quota_ref,
+      fixedFees,
+      variableFeePolicyRef: row.variable_fee_policy_ref,
+      eligibilityPolicyRef: row.eligibility_policy_ref,
+      eligibleBucketKinds: refs(row.eligible_bucket_kinds_json).filter((kind): kind is BucketKind =>
+        (BUCKET_KINDS as readonly string[]).includes(kind),
+      ),
+      eligibleRestrictionRefs: refs(row.eligible_restriction_refs_json),
+      eligibleTiers: row.eligible_tiers_json === null ? null : refs(row.eligible_tiers_json),
+      validTime: offerValidity(row.valid_time_json) ?? unknownTime,
+      applicationDeadline: offerDeadline(row.application_deadline_json),
+      processingPolicyRef: row.processing_policy_ref,
+      processingDays: row.processing_days,
+      roundingPolicyRef: row.rounding_policy_ref,
+      rounding,
+      cancellationPolicyRef: row.cancellation_policy_ref,
+      evidenceRefs: refs(row.evidence_refs_json),
+      verification: (RULE_VERIFICATIONS as readonly string[]).includes(row.verification)
+        ? (row.verification as RuleVerification)
+        : "needs-rule-verification",
+    },
   };
+}
+
+/** The readable offers of `rows`, in their order, and the withheld ones apart. */
+export function readConversionOffers(rows: readonly ConversionOfferSqlRow[]): {
+  offers: ConversionOffer[];
+  withheld: WithheldOffer[];
+} {
+  const offers: ConversionOffer[] = [];
+  const withheld: WithheldOffer[] = [];
+  for (const row of rows) {
+    const read = conversionOffer(row);
+    if (read.readable) offers.push(read.offer);
+    else withheld.push(read.withheld);
+  }
+  return { offers, withheld };
 }
 
 // ── reader ───────────────────────────────────────────────────────────
@@ -586,7 +677,18 @@ export interface RewardReader {
   }): Promise<RewardHoldingsPage | RewardHoldingTooLarge>;
   expiryRules(programId?: string): Promise<ExpiryRule[]>;
   membership(programId?: string): Promise<MembershipState[]>;
-  offers(scope: { offerId?: string; offset: number }): Promise<Page<ConversionOffer>>;
+  offers(scope: { offerId?: string; offset: number }): Promise<OfferPage>;
+}
+
+/**
+ * One page of stored offers: the readable ones as `rows`, and the page's rows
+ * whose terms could not be read as `withheld`. `coverage` counts both, so a
+ * withheld offer is never mistaken for an offer that is not stored.
+ */
+export interface OfferPage extends Page<ConversionOffer> {
+  withheld: WithheldOffer[];
+  /** `offerId@version` of every row of the page, readable or withheld, in reader order. */
+  offerRefs: string[];
 }
 
 /** One holding's key among a page's bucket rows. */
@@ -688,7 +790,14 @@ export function createRewardReader(sql: SqlExecutor, release = REWARD_READ_RELEA
         scope.offerId ?? null,
         scope.offset,
       ]);
-      return page(rows.map(conversionOffer), scope.offset);
+      const read = page(rows, scope.offset);
+      const { offers, withheld } = readConversionOffers(read.rows);
+      return {
+        rows: offers,
+        withheld,
+        offerRefs: read.rows.map((row) => `${row.offer_id}@${row.version}`),
+        coverage: read.coverage,
+      };
     },
   };
 }

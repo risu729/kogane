@@ -3,6 +3,7 @@ import { validFinancialResult } from "../../domain/src/result.ts";
 import { contextIdOf, openContext } from "../src/context/open.ts";
 import { executeQuery, type QueryData } from "../src/query/execute.ts";
 import { encodeCursor } from "../src/query/cursor.ts";
+import { ERROR_STATUS } from "../src/errors.ts";
 import { financialQueryPaging } from "../src/query/query-paging.ts";
 import { parseQueryRequest, querySpecDigest, type QueryRequest } from "../src/query/spec.ts";
 import { CONTEXT_INPUTS, grant, HOSTILE_DESCRIPTION, OVERVIEW, reader } from "./fixture.ts";
@@ -177,7 +178,8 @@ describe("query spec validation", () => {
     refused({ intent: "activity", filters: { to: "2026/09/30" } }, "filter:to");
     refused({ intent: "reported-state", filters: { view: "net-worth" } }, "filter:view");
     for (const cursor of [1, "c".repeat(2049)]) refused({ intent: "coverage", cursor }, "cursor");
-    for (const limit of [0, 1001, 1.5, "10", Number.NaN])
+    // The largest limit is one row under the read cap (MAX_QUERY_LIMIT, issue #1628).
+    for (const limit of [0, 1000, 1001, 1.5, "10", Number.NaN])
       refused({ intent: "coverage", limit }, "limit");
   });
 
@@ -191,7 +193,7 @@ describe("query spec validation", () => {
         intent: "activity",
         filters: { source: "fixture-a", from: "2026-09-01", to: "2026-09-30", q: "x".repeat(512) },
         cursor: "c".repeat(2048),
-        limit: 1000,
+        limit: 999,
       }),
     ).toEqual({
       ok: true,
@@ -199,7 +201,7 @@ describe("query spec validation", () => {
         intent: "activity",
         filters: { source: "fixture-a", from: "2026-09-01", to: "2026-09-30", q: "x".repeat(512) },
         cursor: "c".repeat(2048),
-        limit: 1000,
+        limit: 999,
       },
     });
     expect(
@@ -806,7 +808,7 @@ describe("holdings from the adopted projection", () => {
 });
 
 describe("cursors and budgets", () => {
-  test("a cursor from another context is stale, never answered from the newest rows", async () => {
+  test("a cursor from another context has expired, never answered from the newest rows", async () => {
     const body = request({ intent: "activity", limit: 1 });
     const opened = await openContext(grant(), CONTEXT_INPUTS, { query: body });
     const other = await openContext(grant(), {
@@ -820,7 +822,10 @@ describe("cursors and budgets", () => {
     });
     const outcome = await run(grant(), { ...body, cursor: foreign });
     expect(outcome.ok).toBe(false);
-    if (!outcome.ok) expect(outcome.error.code).toBe("stale_context");
+    if (!outcome.ok) {
+      expect(outcome.error.code).toBe("context_expired");
+      expect(ERROR_STATUS[outcome.error.code]).toBe(410);
+    }
   });
 
   test("a cursor pages on a later request over the same pinned inputs", async () => {
@@ -847,14 +852,14 @@ describe("cursors and budgets", () => {
     expect(outcome.result.nextCursor).toBeNull();
     // A pinned input that moved is still another context.
     const moved = { ...later, publicationHighWater: "published-parse-runs@43" };
-    const stale = await executeQuery({
+    const expired = await executeQuery({
       grant: grant(),
       opened: await openContext(grant(), moved, { query: next }),
       request: next,
       reader: reader(),
       overview: OVERVIEW,
     });
-    expect(stale).toMatchObject({ ok: false, error: { code: "stale_context" } });
+    expect(expired).toMatchObject({ ok: false, error: { code: "context_expired" } });
   });
 
   test("a stated knowledge cutoff stays in the paging basis; a defaulted one does not", async () => {
@@ -871,7 +876,7 @@ describe("cursors and budgets", () => {
     );
   });
 
-  test("a cursor of the shape before ADR 0091 is refused as stale_context", async () => {
+  test("a cursor of the shape before ADR 0091 is refused as invalid_cursor", async () => {
     const body = request({ intent: "activity", limit: 1 });
     const opened = await openContext(grant(), CONTEXT_INPUTS, { query: body });
     const legacy = Buffer.from(
@@ -882,10 +887,10 @@ describe("cursors and budgets", () => {
       }),
     ).toString("base64url");
     const outcome = await run(grant(), { ...body, cursor: legacy });
-    expect(outcome).toMatchObject({ ok: false, error: { code: "stale_context" } });
+    expect(outcome).toMatchObject({ ok: false, error: { code: "invalid_cursor", refs: [] } });
   });
 
-  test("a cursor from another query on the same context is stale too", async () => {
+  test("a cursor from another query on the same context is cursor_mismatch, naming the arguments", async () => {
     const body = request({ intent: "activity", limit: 1 });
     const first = await run(grant(), body);
     expect(first.ok).toBe(true);
@@ -895,7 +900,11 @@ describe("cursors and budgets", () => {
       request({ intent: "reported-state", limit: 1, cursor: first.result.nextCursor }),
     );
     expect(outcome.ok).toBe(false);
-    if (!outcome.ok) expect(outcome.error.code).toBe("stale_context");
+    if (!outcome.ok) {
+      expect(outcome.error.code).toBe("cursor_mismatch");
+      expect(outcome.error.refs).toEqual(["argument:intent", "argument:filters"]);
+      expect(ERROR_STATUS[outcome.error.code]).toBe(400);
+    }
   });
 
   test("a page past the budget is refused, not truncated", async () => {
@@ -911,7 +920,46 @@ describe("cursors and budgets", () => {
   test("an invented cursor value is refused", async () => {
     const outcome = await run(grant(), request({ intent: "activity", cursor: "not-a-cursor" }));
     expect(outcome.ok).toBe(false);
-    if (!outcome.ok) expect(outcome.error.code).toBe("stale_context");
+    if (!outcome.ok) {
+      expect(outcome.error.code).toBe("invalid_cursor");
+      expect(ERROR_STATUS[outcome.error.code]).toBe(400);
+    }
+  });
+
+  test("a page whose next page would pass maxRows withholds its cursor and stays partial", async () => {
+    // Three rows at a limit of one. The continued call of the first page reads
+    // one row from offset one and needs 1 + 1 + 1 = 3 rows of budget.
+    const budget = (maxRows: number) =>
+      grant({ budget: { maxRows, maxProposalTargets: 2, maxExplainDepth: 2 } });
+    const offered = await run(budget(3), request({ intent: "activity", limit: 1 }));
+    expect(offered.ok).toBe(true);
+    if (!offered.ok) return;
+    expect(offered.result.nextCursor).not.toBeNull();
+    expect(financialQueryPaging(offered.result)?.paging.stoppedBy).toBe("limit");
+    const withheld = await run(budget(2), request({ intent: "activity", limit: 1 }));
+    expect(withheld.ok).toBe(true);
+    if (!withheld.ok) return;
+    expect(withheld.result.nextCursor).toBeNull();
+    expect(withheld.result.completeness).toBe("partial");
+    expect(withheld.result.warnings).toEqual([{ code: "more_rows_available", severity: "info" }]);
+    expect(financialQueryPaging(withheld.result)).toEqual({
+      next: null,
+      paging: { limit: 1, returned: 1, hasMore: true, stoppedBy: "budget" },
+    });
+    // The same page is withheld on the second call of a budget of three.
+    const second = await run(
+      budget(3),
+      request({ intent: "activity", limit: 1, cursor: offered.result.nextCursor }),
+    );
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    expect(second.result.nextCursor).toBeNull();
+    expect(financialQueryPaging(second.result)?.paging).toEqual({
+      limit: 1,
+      returned: 1,
+      hasMore: true,
+      stoppedBy: "budget",
+    });
   });
 });
 

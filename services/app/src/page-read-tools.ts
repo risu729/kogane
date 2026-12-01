@@ -27,19 +27,23 @@ import {
 import type { ToolResult } from "./agent-service";
 import { HttpError } from "./http";
 import { IDENTITY_COLLECTIONS } from "../../../packages/application/src/query/identity-pages.ts";
-import { readIdentityCollection } from "./identity-api";
+import { IDENTITY_MAX_OFFSET, readIdentityCollection } from "./identity-api";
 import { parseRequest } from "./ops-api";
-import { readObservationRoute } from "./observation-api";
+import { OBSERVATION_LIST_MAX_OFFSET, readObservationRoute } from "./observation-api";
 import {
   readHoldingsChange,
   reportedHoldingsChangeAvailable,
 } from "./reported-holdings-change-api";
 import { HOLDINGS_CHANGE_DETAILS } from "../../../packages/domain/src/holdings-change-summary.ts";
-import { readRewardRoute } from "./rewards-api";
-import { eventsV2Available, readEventsRoute } from "./events-api";
+import { readRewardRoute, REWARD_HOLDINGS_MAX_OFFSET } from "./rewards-api";
+import { EVENTS_MAX_OFFSET, eventsV2Available, readEventsRoute } from "./events-api";
 import { ACTIVITY_BASES } from "../../../packages/read-model/src/index";
-import { readReportRoute, reportArtifactsAvailable } from "./reports-api";
-import { collectionQualityAvailable, readCollectionQuality } from "./collection-quality-api";
+import { readReportRoute, REPORTS_MAX_OFFSET, reportArtifactsAvailable } from "./reports-api";
+import {
+  COLLECTION_QUALITY_MAX_OFFSET,
+  collectionQualityAvailable,
+  readCollectionQuality,
+} from "./collection-quality-api";
 import { catalogue, rawBytes } from "./read";
 import { BALANCE_READ_DETAILS } from "../../../packages/application/src/query/read-detail.ts";
 import { mcpInputSchema } from "./mcp-input-schema";
@@ -65,7 +69,12 @@ const IDENTITY_READ = z.enum(["latest", "as-recorded"]);
 const MEASURE_VIEW = z.enum(["balances", "summaries"]);
 /** How much each row or line says (ADR 0123); absent is `summary`, as on the routes. */
 const READ_DETAIL = z.enum(BALANCE_READ_DETAILS);
-const OFFSET = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+/**
+ * A page position, bounded by the largest one its route takes: the published
+ * maximum is the route's own, so a value above it is the schema's
+ * `invalid_request`, never a value the schema offers and the route refuses.
+ */
+const offsetUpTo = (max: number) => z.number().int().min(0).max(max);
 
 interface PageReadTool<Schema extends z.ZodType> {
   title: string;
@@ -109,7 +118,7 @@ const TOOLS = {
     schema: z.strictObject({
       collection: z.enum(IDENTITY_COLLECTIONS),
       source: ROUTE_TEXT.optional(),
-      offset: OFFSET.optional(),
+      offset: offsetUpTo(IDENTITY_MAX_OFFSET).optional(),
       identityRead: IDENTITY_READ.optional(),
     }),
     capability: "records.read",
@@ -145,8 +154,8 @@ const TOOLS = {
       instrument: FILTER_TEXT.optional(),
       metric: FILTER_TEXT.optional(),
       view: MEASURE_VIEW.optional(),
-      offset: OFFSET.optional(),
-      latestOffset: OFFSET.optional(),
+      offset: offsetUpTo(OBSERVATION_LIST_MAX_OFFSET).optional(),
+      latestOffset: offsetUpTo(OBSERVATION_LIST_MAX_OFFSET).optional(),
       cursor: FILTER_TEXT.optional(),
       identityRead: IDENTITY_READ.optional(),
       detail: READ_DETAIL.optional(),
@@ -200,7 +209,7 @@ const TOOLS = {
     schema: z.strictObject({
       collection: z.enum(["holdings", "expiry"]),
       program: ROUTE_TEXT.optional(),
-      offset: OFFSET.optional(),
+      offset: offsetUpTo(REWARD_HOLDINGS_MAX_OFFSET).optional(),
       limit: z.number().int().min(1).max(1000).optional(),
       cursor: FILTER_TEXT.optional(),
       from: ROUTE_TEXT.optional(),
@@ -240,7 +249,7 @@ const TOOLS = {
     schema: z.strictObject({
       collection: z.enum(["activity", "obligations"]),
       basis: z.enum(ACTIVITY_BASES).optional(),
-      offset: OFFSET.optional(),
+      offset: offsetUpTo(EVENTS_MAX_OFFSET).optional(),
       since: ROUTE_TEXT.optional(),
       before: ROUTE_TEXT.optional(),
       account: routeText(300).optional(),
@@ -263,7 +272,7 @@ const TOOLS = {
         .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u)
         .optional(),
       view: z.enum(["body", "explanation"]).optional(),
-      offset: OFFSET.optional(),
+      offset: offsetUpTo(REPORTS_MAX_OFFSET).optional(),
       decimalPolicy: ROUTE_TEXT.optional(),
     }),
     capability: "records.read",
@@ -303,7 +312,7 @@ const TOOLS = {
         .regex(/^[a-z0-9][a-z0-9-]{0,99}$/u)
         .optional(),
       view: z.enum(["cells", "accounts", "status"]).optional(),
-      offset: OFFSET.optional(),
+      offset: offsetUpTo(COLLECTION_QUALITY_MAX_OFFSET).optional(),
       detail: READ_DETAIL.optional(),
     }),
     capability: "evidence.read",

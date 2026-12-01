@@ -20,6 +20,7 @@
 // silently claiming "no expiry".
 
 import type { RewardProviderExpirySection } from "../../domain/src/reward-expiry-observations.ts";
+import { civilDateOfInstant } from "../../domain/src/civil-date.ts";
 import { canonicalDigest, sha256Hex } from "../../domain/src/context.ts";
 import {
   CONVERSION_SEARCH_RELEASE,
@@ -40,9 +41,10 @@ import {
 import type { TemporalValue } from "../../domain/src/time.ts";
 import type { Quantity } from "../../domain/src/values.ts";
 import {
-  conversionOffer,
   expiryRule,
   membershipState,
+  OFFER_TERMS_UNREADABLE,
+  readConversionOffers,
   rewardBucket,
   REWARD_READ_RELEASE,
   type ConversionOfferSqlRow,
@@ -64,14 +66,40 @@ export const REWARD_PROJECTION_CONTRACT_VERSION = "reward-projection-input-v3";
  */
 export const REWARD_PROJECTION_RELEASE = "reward-projection-v4";
 
+/** The zone whose day one capture is pinned to; see `REWARD_EVALUATION_CALENDAR`. */
+const EVALUATION_ZONE = "Asia/Tokyo";
+/** `EVALUATION_ZONE`'s only offset: Asia/Tokyo has no daylight saving time. */
+const EVALUATION_ZONE_OFFSET = "+09:00";
+
 /**
- * How the fixed instant becomes the calendar day the rules are evaluated on:
- * the UTC day of `evaluatedAt`, with the zone recorded as assumed because no
- * programme's terms state one for "today" (docs/rewards.md §3). It is
- * deliberately separate from each rule's own `deadlineCalendar`, which decides
- * the day a deadline falls on and travels with the rule.
+ * How a capture pins its evaluation instant: the start of the Asia/Tokyo day
+ * that contains the capture time, with the zone recorded as assumed because no
+ * programme's terms state one for "today" (docs/rewards.md §12). The rules do
+ * not read this day: each rule reads the instant on its own `deadlineCalendar`
+ * (`evaluationClock`), the calendar its deadlines are stated in, so for an
+ * `Asia/Tokyo` rule the evaluation day is the Tokyo day at every hour (ADR
+ * 0049, amendment of 2026-12-01). Before that amendment the capture was pinned
+ * to the UTC day (`UTC:start-of-day:assumed`) and rules were evaluated on it.
  */
-export const REWARD_EVALUATION_CALENDAR = "UTC:start-of-day:assumed";
+export const REWARD_EVALUATION_CALENDAR = `${EVALUATION_ZONE}:start-of-day:assumed`;
+
+/**
+ * The instant one capture evaluates against: the start of the Asia/Tokyo day
+ * containing `now`, written as a fixed-length UTC instant
+ * (`YYYY-MM-DDT15:00:00.000Z` of the previous UTC date; Asia/Tokyo has no
+ * daylight saving time), so lexical order is time order for the pointer's
+ * forward-only check.
+ *
+ * The rules consume a calendar day, not a time of day, so pinning the instant
+ * to the day is what keeps two ticks of the same day one input. Were the raw
+ * instant used, every cron tick would digest to new content and rebuild rows
+ * identical to the published ones, five minutes apart, for ever.
+ */
+export function rewardEvaluationInstant(now: string): string {
+  const day = civilDateOfInstant(now, EVALUATION_ZONE);
+  if (day === null) throw new RangeError("reward evaluation clock is not an instant");
+  return new Date(Date.parse(`${day}T00:00:00.000${EVALUATION_ZONE_OFFSET}`)).toISOString();
+}
 
 /**
  * The reward activity history the store can classify today: none. The V Point
@@ -220,9 +248,16 @@ export async function ruleSetDigest(ruleRefs: readonly string[]): Promise<string
   return await sha256Hex([...ruleRefs].sort().join("\n"));
 }
 
-/** The clock `estimateExpiry` is given: the UTC day of the fixed instant. */
+/**
+ * The clock `estimateExpiry` is given: the fixed instant itself. `estimateExpiry`
+ * reads it on each rule's deadline calendar (`civilDateOfInstant`, ADR 0056),
+ * so the evaluation day is the civil date in the zone the rule's deadlines are
+ * stated in, never the UTC date of the instant: a deadline on a Tokyo date is
+ * `deadline_passed` from 00:00 JST of the next day, not from 09:00 (ADR 0049,
+ * amendment of 2026-12-01).
+ */
 export function evaluationClock(evaluatedAt: string): TemporalValue {
-  return { kind: "local-date", value: evaluatedAt.slice(0, 10), zone: null, basis: "derived" };
+  return { kind: "instant", value: evaluatedAt, zone: "UTC", basis: "derived" };
 }
 
 /**
@@ -353,7 +388,9 @@ export function buildRewardProjection(content: RewardProjectionInputContent): Re
   const clock = evaluationClock(evaluatedAt);
   const rules: ExpiryRule[] = content.rules.map(expiryRule);
   const membership: MembershipState[] = content.membership.map(membershipState);
-  const offers: ConversionOffer[] = content.offers.map(conversionOffer);
+  // An offer whose terms cannot be read is withheld, never a thrown build: a
+  // simulation that names it is `not_reproducible` with its reason.
+  const { offers, withheld } = readConversionOffers(content.offers);
   const estimates: RewardExpiryProjectionRow[] = [];
   const usedRules = new Set<string>();
 
@@ -403,7 +440,12 @@ export function buildRewardProjection(content: RewardProjectionInputContent): Re
   estimates.sort((left, right) => (left.rowKey < right.rowKey ? -1 : 1));
   for (const [index, row] of estimates.entries()) row.rowSeq = index;
 
-  const simulations = replaySimulations(content.simulations, offers, evaluatedAt);
+  const simulations = replaySimulations(
+    content.simulations,
+    offers,
+    new Set(withheld.map((offer) => offer.offerRef)),
+    evaluatedAt,
+  );
   return {
     estimates,
     simulations,
@@ -422,16 +464,19 @@ export function buildRewardProjection(content: RewardProjectionInputContent): Re
 /**
  * Replay the saved simulations against the fixed offer set.
  *
- * Three outcomes, and only the first is a result:
+ * Four outcomes, and only the first is a result:
  *   * the request was retained and its offer version is in the fixed input —
  *     the plan is recomputed and stored;
  *   * the request was retained but names an offer this input does not carry —
  *     `offer_not_in_fixed_input`; nothing is recomputed against a substitute;
+ *   * the request names an offer this input carries with terms that cannot be
+ *     read — `offer_terms_unreadable`;
  *   * the row kept only a digest — `simulation_input_not_retained` (G2-20).
  */
 function replaySimulations(
   rows: readonly SavedSimulationSqlRow[],
   offers: readonly ConversionOffer[],
+  withheld: ReadonlySet<string>,
   evaluatedAt: string,
 ): RewardSimulationProjectionRow[] {
   const byRef = new Map(offers.map((offer) => [`${offer.offerId}@${offer.version}`, offer]));
@@ -458,12 +503,13 @@ function replaySimulations(
           offerVersion: null,
           result: null,
         };
-      const offer = byRef.get(`${request.offerId}@${request.offerVersion}`);
+      const ref = `${request.offerId}@${request.offerVersion}`;
+      const offer = byRef.get(ref);
       if (!offer)
         return {
           ...base,
           reproducibility: "not_reproducible",
-          reasonCode: "offer_not_in_fixed_input",
+          reasonCode: withheld.has(ref) ? OFFER_TERMS_UNREADABLE : "offer_not_in_fixed_input",
           request: null,
           offerId: null,
           offerVersion: null,

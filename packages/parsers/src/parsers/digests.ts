@@ -117,7 +117,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/sbi-foreign-cash-positions.ts":
       "78cd220292407b31e78c4987491ad12c72ea000cb37213512344a32babd85cc1",
     "poc/observation-pipeline/src/parsers/sbi-foreign-trade-records.ts":
-      "dc653e2aca7b42294ef3e6a7c2f674640faa751a769cd9dc0c98dfbb845fec01",
+      "cc8d28714c581f66f3fe972b9a1d27e1e2821178a2ec2948a2ca85f9d1925d3e",
     "poc/observation-pipeline/src/parsers/sbi-income-history-schema.ts":
       "7dd0e1519cb85735d1aac740bb375c45507ed6e495f3a51b3b33d69b161c5907",
     "poc/observation-pipeline/src/parsers/sbi-income-history.ts":
@@ -143,15 +143,15 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/sbi-vc-cash-balances.ts":
       "5fefa22703031dfa49be4a0d7a8fe3c795eca50de820ef12ae414808be1d23c9",
     "poc/observation-pipeline/src/parsers/sbi-vc-cashflows.ts":
-      "a2906d66cf2be2785a8644007962ccf62e68d4cbdf90632de7e9613e3488911e",
+      "c19f055a237a2b01ef9d27439b2ae166ce827680e4d9c54fff07bb5f7a5914d4",
     "poc/observation-pipeline/src/parsers/sbi-vc-common.ts":
       "6a3ea6520c1ebab0689aee143c0f55cc9f86094bf9ad129e9b9af2bb3d2932f1",
     "poc/observation-pipeline/src/parsers/sbi-vc-documents.ts":
       "d4d3ed503c99bcfe3ce9cee8c1362c9a0a8f93a29912da833a354df30aabf8de",
     "poc/observation-pipeline/src/parsers/sbi-vc-executions.ts":
-      "cafbd219c21c71c7284342664e553c5e031037ce79669e03e5ec411966f961e5",
+      "d77aed985f7fb82b770044141ea6a992ea24a9090fb25c69c51de6469b23dae5",
     "poc/observation-pipeline/src/parsers/sbi-vc-position-summary.ts":
-      "09b08a920f3e35f3814e2ddafff46b8f54b8e5ed1fffbdc41614f6e0d87a6ca2",
+      "e0668c2bfd1a7429dae634ffb1f0530ef42656bcafd3364e10c274a866002fff",
     "poc/observation-pipeline/src/parsers/sbi-yen-detail-history.ts":
       "2797b36e7faa49be78d187df5bbc52209d24d3cf2583ba0609f39dd409c86992",
     "poc/observation-pipeline/src/parsers/smbc-direct.ts":
@@ -159,7 +159,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/smbc-foreign-ordinary.ts":
       "1d40097c914a72d010de215303c2021a4a19fe1ec54ccfbe9546637c15297b04",
     "poc/observation-pipeline/src/parsers/sony-bank.ts":
-      "7033d60ab44010dc7918504a8d5831a28a68247f4cc2ae620e0fd1534dcd6a8f",
+      "1fba2ee9633026bd04de2a149dddb9a3efabca50476eae9312757f4d5b2ca7a8",
     "poc/observation-pipeline/src/parsers/sony-csv.ts":
       "0ba763384e89a0dbc0fbf5d436e70bf0173ca26e658b77c8ca985efa6c135141",
     "poc/observation-pipeline/src/parsers/sony-document-metadata.ts":
@@ -635,8 +635,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sbi-foreign-trade-records": {
-      version: "1.0.2",
-      codeDigest: "5fe7780b87cea3882f4f0cd4de1e28ef63cafddda1c5f8d980105ab7fa41dde4",
+      version: "1.1.0",
+      codeDigest: "d6c6cd6a3f4242926ccd42c98eb7f0a4a8a901214d196a121c01aa7fbd2b1860",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -797,8 +797,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sbi-vc-cashflows": {
-      version: "0.2.2",
-      codeDigest: "2357f36f319a2b944c69c9fda52d6e70b111ca547d53dfd2b5a468614fe9d161",
+      version: "0.2.3",
+      codeDigest: "f151041f08bb60b1e6ef79949ae813f2657070adc5b5bb85180afaa8b8573940",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -824,8 +824,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sbi-vc-executions": {
-      version: "0.2.2",
-      codeDigest: "095df643a07f50e75329158c95fe451bf807aa4cd8c693a353829f887d7c0304",
+      version: "0.2.3",
+      codeDigest: "d04adf1d377af9bfa6cae68ca42a00d5c28439fcb8a34138be583ae399f181d3",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -838,8 +838,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sbi-vc-position-summary": {
-      version: "0.2.2",
-      codeDigest: "03d91e857896cbf0f0c1d3d0965afaa343b206b84a8a59d346c583c05d9251a1",
+      version: "0.3.0",
+      codeDigest: "9eaf3b776b969f28414c9dd96d8fa18576800c7b8804346592d7ab78c8316313",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -941,8 +941,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sony-bank-gross-balance": {
-      version: "1.0.8",
-      codeDigest: "bb2836f3f8329084ddaf470368fae5c44d32de0bf00e14d5d878ac2bf455eb51",
+      version: "1.1.0",
+      codeDigest: "aceafefb717aec50a0b12c8c293ace90bcada3eef4d00ee9531c0b2cf51a9b24",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -956,8 +956,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sony-bank-history-csv": {
-      version: "1.0.8",
-      codeDigest: "bb2836f3f8329084ddaf470368fae5c44d32de0bf00e14d5d878ac2bf455eb51",
+      version: "1.0.9",
+      codeDigest: "aceafefb717aec50a0b12c8c293ace90bcada3eef4d00ee9531c0b2cf51a9b24",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -971,8 +971,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sony-bank-history-json": {
-      version: "1.1.0",
-      codeDigest: "bb2836f3f8329084ddaf470368fae5c44d32de0bf00e14d5d878ac2bf455eb51",
+      version: "1.1.1",
+      codeDigest: "aceafefb717aec50a0b12c8c293ace90bcada3eef4d00ee9531c0b2cf51a9b24",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -1000,8 +1000,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sony-bank-wallet-history": {
-      version: "1.0.9",
-      codeDigest: "bb2836f3f8329084ddaf470368fae5c44d32de0bf00e14d5d878ac2bf455eb51",
+      version: "1.0.10",
+      codeDigest: "aceafefb717aec50a0b12c8c293ace90bcada3eef4d00ee9531c0b2cf51a9b24",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

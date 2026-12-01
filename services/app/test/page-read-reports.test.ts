@@ -329,7 +329,8 @@ describe("report page reads", () => {
   it("refuse what the routes refuse, and what the schema does not take", async () => {
     for (const [query, args, status] of [
       ["/api/v2/reports/rpt-absent", { reportId: "rpt-absent" }, 404],
-      ["/api/v2/reports?offset=1000001", { offset: 1_000_001 }, 400],
+      // An offset above the route's cap is the schema's refusal, not the route's:
+      // page-read-offset-bounds.test.ts.
       [
         "/api/v2/reports/rpt-absent?decimalPolicy=unknown-policy",
         { reportId: "rpt-absent", decimalPolicy: "unknown-policy" },

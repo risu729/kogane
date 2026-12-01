@@ -137,7 +137,8 @@ Ownership is carried as today's matcher carries it: `established-same`,
 `owner_not_established` or `owner_differs` as a rejection condition, never a
 refusal and never a decision. The manifest pins the planner release
 (`card-statement-allocation-v1`; `-v2` since the amendment "a bounded list of
-allocations"), the policy version and the arithmetic version.
+allocations"; `-v3` since the amendment "a refused debit competes across
+statements"), the policy version and the arithmetic version.
 
 ### Nothing calls it
 
@@ -470,3 +471,102 @@ contract refuses a null without it; the code (`statement_not_comparable`),
 the window read and the planner are unchanged; and
 `kogane.card-settlements.unmatched`'s description names the field and both
 codes.
+
+## Amendment 2026-12-01: a refused debit competes across statements
+
+- Status: proposed
+- Date: 2026-12-01
+- Owner approval: given in [#1648](https://github.com/risu729/kogane/issues/1648)
+  (2026-11-23 06:35 UTC, option 1 of
+  [#1647](https://github.com/risu729/kogane/pull/1647)'s F2). It changes the
+  published answer of `kogane.card-settlements.unmatched`: a statement that
+  was `proposed` can read `needs_review`.
+
+### Context
+
+The decision above says a refused debit still competes "so a refusal never
+picks the payer", but the planner checked the competition only within the
+statement whose own exact sums the refused debit completes, and only for a
+statement with a candidate. Statement S1 with the one candidate {d1}, and
+statement S2 that d1 and a refused debit r (dateless, or an unresolved
+duplicate) together pay exactly: S1 came out `proposed` and S2
+`unsupported`. Had r been admitted, d1 would have been in both statements'
+candidates and both would have been `needs_review`
+(`debit_in_other_statement_allocation`). So the refusal picked which
+statement d1 pays. [#1647](https://github.com/risu729/kogane/pull/1647)
+wrote this down as a limit and pinned it with a test.
+
+### Options considered
+
+1. **Extend the competition check across statements, with
+   `debit_in_other_statement_allocation` (chosen).** The code already names
+   a member debit another statement's allocation could use, which is what
+   happens: r would put d1 in S2's allocation.
+2. **The same, with `excluded_debit_competes`.** Rejected: that code says a
+   refused debit could complete this statement's own sum; here it completes
+   another statement's, and S1's own candidates are untouched by r.
+3. **Keep the documented limit.** Rejected by the owner: it breaks this
+   ADR's rule that a refusal never picks the payer.
+
+### Decision
+
+For every planned statement, with or without a candidate, the planner
+visits the exact combinations of its in-window admitted debits and its
+competing refused debits (the same rivals as above: same unit, inside the
+window or without a date), and records as contested every admitted debit in
+a combination a rival completes. A contested debit counts as in that
+statement's candidates for the two-sided uniqueness check: a statement
+whose candidate uses a debit another statement contests is `needs_review`
+with `candidate_not_unique` and `debit_in_other_statement_allocation`, as it
+would be had the refused debit been admitted. A statement's own outcome
+otherwise follows the decision above: `excluded_debit_competes` still needs
+a candidate of its own, and a statement with no candidate stays
+`unsupported`. A held debit still does not compete, and the refused debit is
+never a member of a listed allocation. The search for one statement stops
+once every in-window debit is contested. The release becomes
+`card-statement-allocation-v3`.
+
+The same release also orders the listed allocations of one size by their
+members' ref ids compared one by one (the order "by the members' ref ids"
+says); it compared the ids joined with a newline, which misorders an id
+holding a character below the newline
+([#1648](https://github.com/risu729/kogane/issues/1648), low finding 3).
+
+### Consequences
+
+- In the review read of statements without a candidate, a statement whose
+  one candidate shares a debit with another statement's sum that a dateless
+  or duplicate debit completes reads `needs_review` where it read
+  `proposed`, or, where it already read `needs_review`, also names
+  `debit_in_other_statement_allocation`. Nothing accepts a multi-debit
+  allocation, and every listed allocation is `acceptable: false`, so no
+  decision changes.
+- The wire schema, the codes and the fields are unchanged;
+  `manifest.planner.release` reads `card-statement-allocation-v3`.
+- Contests are still judged within one run only.
+- A statement with a rival now runs the search even without a candidate:
+  at most C(32,1) + C(32,2) + C(32,3) combinations per statement, the bound
+  the candidate search already has.
+
+### Verification
+
+`packages/domain/test/card-settlement-allocation.test.ts`:
+
+- "a refused debit competes across statements: the payer is refused, never
+  picked": S1 is `needs_review` with `debit_in_other_statement_allocation`
+  for a dateless and for a duplicate rival, its candidate still listed (fails
+  before the change, which pinned `proposed`); "across statements, only a sum
+  the refused debit completes contests" keeps S1 `proposed` for a rival that
+  pays S2 alone, completes no sum with d1, is in another unit, is outside
+  S2's window, or is held.
+- The brute-force oracle now contests the debits a dateless debit, or an
+  unresolved duplicate inside the window, completes another statement's sum
+  with, and a second seeded run with many dateless and duplicate debits
+  checks every statement's status and codes against it, drawing the
+  cross-statement case more than ten times (fails before the change).
+- The differential test against the frozen planner allows exactly one
+  difference, and only in a run with a dateless or duplicate debit: a
+  statement gaining `debit_in_other_statement_allocation` (and
+  `needs_review`); everything else is equal, and the case is drawn.
+- "allocations of one size are ordered by their members' ref ids one by
+  one" (fails before the change).

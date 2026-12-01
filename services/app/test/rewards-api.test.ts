@@ -695,6 +695,94 @@ describe("reward reads", () => {
       });
   });
 
+  // Before the bound test below; every later goal search names these offers
+  // as withheld, so it stores them on units no other test converts.
+  it("withholds a stored offer whose terms cannot be read and still answers the others", async () => {
+    const unit = "points:synthetic-unreadable";
+    const goal = "points:synthetic-unreadable-goal";
+    const base = { ...OFFER, from_unit_ref: unit, to_unit_ref: goal, fixed_fees_json: "[]" };
+    await storeOffers([
+      { ...base, offer_id: "offer:synthetic-unreadable-fees", fixed_fees_json: "[{" },
+      { ...base, offer_id: "offer:synthetic-unreadable-minimum", minimum_coefficient: "1,000" },
+      { ...base, offer_id: "offer:synthetic-unreadable-readable" },
+      { ...base, offer_id: "offer:synthetic-unreadable-versioned", version: "v1" },
+      {
+        ...base,
+        offer_id: "offer:synthetic-unreadable-versioned",
+        version: "v2",
+        increment_coefficient: "1e3",
+      },
+    ]);
+    const simulate = async (query: string) => {
+      const response = await get(`/api/v2/rewards/offers/simulate?${query}`);
+      expect(response.status).toBe(200);
+      return (await response.json()) as Record<string, unknown>;
+    };
+    const withheld = (...refs: string[]) =>
+      refs.map((offerRef) => ({ offerRef, reasonCode: "offer_terms_unreadable" }));
+
+    // A goal search runs over the readable offers and names the rest.
+    const search = (await simulate(`goal=${goal}&quantity=2000&unit=${unit}`)) as {
+      paths: { hops: { offerRef: string }[] }[];
+      withheldOffers: unknown;
+    };
+    expect(
+      search.paths.map((path) => path.hops.map((hop) => hop.offerRef).join(" ")).sort(),
+    ).toEqual([
+      "offer:synthetic-unreadable-readable@v1",
+      "offer:synthetic-unreadable-versioned@v1",
+    ]);
+    expect(search.withheldOffers).toEqual(
+      withheld(
+        "offer:synthetic-unreadable-fees@v1",
+        "offer:synthetic-unreadable-minimum@v1",
+        "offer:synthetic-unreadable-versioned@v2",
+      ),
+    );
+
+    // A named offer with an unreadable minimum or fee list is not simulated.
+    for (const offer of ["offer:synthetic-unreadable-minimum", "offer:synthetic-unreadable-fees"])
+      expect(await simulate(`offer=${offer}&quantity=2000`)).toEqual({
+        simulation: null,
+        searchCoverage: "bounded",
+        offerCoverage: { limit: 200, truncated: false },
+        withheldOffers: withheld(`${offer}@v1`),
+        reasonCodes: ["offer_terms_unreadable"],
+        release: "conversion-search-v5",
+      });
+    // The readable offer stored beside them is.
+    const readable = (await simulate(
+      "offer=offer:synthetic-unreadable-readable&quantity=2000",
+    )) as { simulation: { offerRef: string; receive: { value: { value: unknown } } } };
+    expect(readable.simulation).toMatchObject({
+      offerRef: "offer:synthetic-unreadable-readable@v1",
+      receive: { value: { value: { coefficient: "1000", scale: 0 } } },
+    });
+
+    // An unreadable version is still a stored version: no version is chosen.
+    expect(await simulate("offer=offer:synthetic-unreadable-versioned&quantity=2000")).toEqual({
+      simulation: null,
+      offerCoverage: { limit: 200, truncated: false },
+      offerVersions: [
+        "offer:synthetic-unreadable-versioned@v1",
+        "offer:synthetic-unreadable-versioned@v2",
+      ],
+      withheldOffers: withheld("offer:synthetic-unreadable-versioned@v2"),
+      reasonCodes: ["offer_version_not_selected"],
+      release: "conversion-search-v5",
+    });
+    expect(
+      await simulate("offer=offer:synthetic-unreadable-versioned&version=v2&quantity=2000"),
+    ).toMatchObject({
+      simulation: null,
+      withheldOffers: withheld("offer:synthetic-unreadable-versioned@v2"),
+      reasonCodes: ["offer_terms_unreadable"],
+    });
+    expect(
+      await simulate("offer=offer:synthetic-unreadable-versioned&version=v1&quantity=2000"),
+    ).toMatchObject({ simulation: { offerRef: "offer:synthetic-unreadable-versioned@v1" } });
+  });
+
   // Last in the file: it stores 200 more offers, and conversion_offers is
   // append-only, so nothing after it may assume the single fixture offer.
   it("refuses a goal search over an offer set larger than its bound instead of answering from part of it", async () => {
