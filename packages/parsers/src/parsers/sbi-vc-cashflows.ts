@@ -26,13 +26,21 @@ const ITEM_FIELDS = [
   "publicMemo",
   "valueYmdDate",
 ] as const;
+/**
+ * The only `processStatusType` observed on a cash-flow row
+ * (docs/sources/sbi-vc-trade.md). Another status may be pending, cancelled
+ * or failed; none is observed, so such a row is not published as a movement.
+ */
+const PUBLISHED_STATUS = "PROCESSED";
 
 export const sbiVcCashflows: Parser = {
   name: "sbi-vc-cashflows",
   // 0.2.1: an ISO provider timestamp whose date, clock or offset does not
   // exist is refused like the slash form (sbi-vc-common providerTimestamp);
   // every timestamp that exists reads exactly as in 0.2.0.
-  version: "0.2.2",
+  // 0.2.3: only the observed `PROCESSED` status is published (issue 1601); a
+  // row with any other `processStatusType` is kept out with a warning.
+  version: "0.2.3",
 
   accepts(artifact: ArtifactMeta): boolean {
     return acceptsSbiVcDataset(artifact, DATASET);
@@ -82,6 +90,15 @@ export const sbiVcCashflows: Parser = {
         throw new Error(`${locator}.cashflowType: outside the audited transfer filter`);
       }
       const status = requireNonEmptyString(entry, "processStatusType", locator);
+      if (status !== PUBLISHED_STATUS) {
+        // The row stays in the raw page; neither its transaction nor its
+        // after-flow balance is published. The status text is provider data,
+        // so the warning names the field, not the value.
+        diagnostics.warnings.push(
+          `${locator}.processStatusType: not the observed PROCESSED status; row not published`,
+        );
+        return;
+      }
       const amount = decimalText(entry["cashflowAmount"]);
       if (!amount) {
         throw new Error(`${locator}.cashflowAmount: expected an exact signed decimal`);

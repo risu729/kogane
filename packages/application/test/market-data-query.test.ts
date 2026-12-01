@@ -15,12 +15,8 @@ import {
   type SelectionBound,
 } from "../../domain/src/market-data.ts";
 import { exactQuantity, decimalLiteral, decimalToString } from "../../domain/src/values.ts";
-import {
-  executor,
-  migratedDatabase,
-  PriceStore,
-  USD,
-} from "../../read-model/test/price-candidates-fixture.ts";
+import { executor, PriceStore, USD } from "../../read-model/test/price-candidates-fixture.ts";
+import { migratedDatabase } from "../../read-model/test/schema-template.ts";
 import {
   MarketDataRequestError,
   selectMarketData,

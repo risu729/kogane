@@ -34,6 +34,10 @@ import {
 } from "../../domain/src/time.ts";
 import { validZoneOffsetInstantText } from "../../domain/src/zone-offset.ts";
 import type { NormalizedDecimal } from "../../../packages/observation-shared/src/normalized-decimal.ts";
+import type {
+  BalanceAdoptionReason,
+  BalanceFreshnessReason,
+} from "../../../packages/observation-shared/src/api-contract.ts";
 import { canonicalDigest } from "../../domain/src/context.ts";
 import { AUTHORITY_POLICY_RELEASE, AUTHORITY_RANKS } from "./authority";
 import type { MeasureView } from "./scope";
@@ -735,9 +739,14 @@ function policyDisjointness(
   return relations;
 }
 
+/**
+ * One row's adoption outcome. Its code is one of the read's closed lists
+ * (ADR 0123, amendment 2026-12-01), so a new code written here does not
+ * compile until it is listed there.
+ */
 interface Outcome {
   state: ProjectionState;
-  reasonCode: string | null;
+  reasonCode: BalanceAdoptionReason | null;
 }
 
 function adoptionOutcomes(
@@ -911,7 +920,14 @@ export function buildBalanceProjection(
     // is not described as "excluded because a total covers it".
     const outcome: Outcome =
       candidate.freshness.state === "stale"
-        ? { state: "stale", reasonCode: candidate.freshness.reasonCode ?? "no_new_observation" }
+        ? {
+            state: "stale",
+            // The job marks a row stale only under a claim that does not
+            // replace the previous holdings, whose reasons are the closed
+            // freshness list (pinned to `snapshotEligibility` by a test).
+            reasonCode: (candidate.freshness.reasonCode ??
+              "no_new_observation") as BalanceFreshnessReason,
+          }
         : candidate.witnessConflict
           ? { state: "conflict", reasonCode: "witness_value_conflict" }
           : adoption;

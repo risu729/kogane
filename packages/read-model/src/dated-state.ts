@@ -43,7 +43,9 @@ export const DATED_STATE_EXCLUDED_SOURCES = ["moneyforward-me"] as const;
  * The container parsers in the perimeter whose snapshots hold positions. A
  * valuation on the date reads a container of these without a snapshot as
  * holdings it cannot include. dated-state.test.ts fails when a parser that
- * emits a position observation is missing here, or one here emits none.
+ * emits a position observation is missing here, or one here emits none and
+ * is not named there as refusing every position-bearing body (the SBI VC
+ * position summary since 0.3.0, issue 1601).
  */
 export const DATED_POSITION_CONTAINER_PARSERS = [
   "sbi-domestic-cash-positions",

@@ -490,6 +490,11 @@ function localDate(ms: number, timezone: string): number {
   return Date.UTC(y!, m! - 1, d!);
 }
 function at(date: number, time: string, timezone: string): number | null {
+  // A missing DST wall time is skipped; the earlier repeated wall time is used once.
+  return placements(date, time, timezone)[0] ?? null;
+}
+/** Every instant that shows wall time `time` on a local date, earliest first. */
+function placements(date: number, time: string, timezone: string): number[] {
   const [h, m] = time.split(":").map(Number);
   const target = date + h! * 3_600_000 + m! * 60_000;
   const offsets = new Set<number>();
@@ -498,14 +503,13 @@ function at(date: number, time: string, timezone: string): number | null {
     const [y, mo, d, hh, mm] = parts(t, timezone);
     offsets.add(Date.UTC(y!, mo! - 1, d!, hh!, mm!) - t);
   }
-  const candidates = [...offsets]
+  return [...offsets]
     .map((o) => target - o)
     .filter((t) => {
       const [y, mo, d, hh, mm] = parts(t, timezone);
       return Date.UTC(y!, mo! - 1, d!, hh!, mm!) === target;
-    });
-  // A missing DST wall time is skipped; the earlier repeated wall time is used once.
-  return candidates.length ? Math.min(...candidates) : null;
+    })
+    .sort((a, b) => a - b);
 }
 /** The wall time an instant shows in `timezone`, as a UTC instant, to the minute. */
 function wallClock(ms: number, timezone: string): number {
@@ -520,9 +524,11 @@ function wallClock(ms: number, timezone: string): number {
  * it, the clock change itself for a whole-hour change; a skipped end is read
  * on the clock before the change (02:30 in a skipped 02:00–03:00 is 03:30
  * summer time). Either way the window covers every minute whose wall time
- * lies within it, and from a start that exists it keeps its stated length. A
- * repeated wall time keeps `at`'s first occurrence. A scheduled run's nominal
- * time keeps `at`, which skips such a day.
+ * lies within it, and from a start that exists it keeps its stated length. On
+ * the day clocks move back, a repeated start keeps its first occurrence and a
+ * repeated end is placed at its second (the later instant), so the window
+ * covers both passes of the repeated wall time. A scheduled run's nominal time
+ * keeps `at`, which skips a missing wall time and uses a repeated one once.
  */
 function windowAt(
   date: number,
@@ -530,8 +536,8 @@ function windowAt(
   timezone: string,
   edge: "start" | "end",
 ): number | null {
-  const exact = at(date, time, timezone);
-  if (exact !== null) return exact;
+  const exact = placements(date, time, timezone);
+  if (exact.length) return edge === "end" ? exact.at(-1)! : exact[0]!;
   const [h, m] = time.split(":").map(Number);
   const target = date + h! * 3_600_000 + m! * 60_000;
   // The offsets a day before and a day after are those either side of the change.

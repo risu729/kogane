@@ -58,7 +58,10 @@ const balance = (
   value: Quantity,
   capturedAt: string | null = "2098-03-19T01:00:00.000Z",
   previousDebit: string | null = "2098-02-26",
-): UpcomingAccountInput => ({ balance: value, capturedAt, previousDebit });
+): UpcomingAccountInput => ({
+  balances: new Map([[value.unitRef, { balance: value, capturedAt }]]),
+  previousDebit,
+});
 
 describe("which statements are bills", () => {
   test("a statement due today or later is a bill; every other card says why, never a zero", () => {
@@ -395,9 +398,108 @@ describe("covers", () => {
     });
     // 00:30 on 3/11 in Tokyo is still 3/10 in UTC: the next day, after the debit.
     expect(run("2098-03-10T15:30:00.000Z")).toMatchObject({ covers: "yes", reasons: [] });
-    // A capture time with no capture date is never compared as if it came after the debit.
+    // A capture time with no capture date cannot be placed against the
+    // debit: the balance is not exact, never compared as if it came after it.
     for (const at of ["2098-02-30T01:00:00.000Z", "2098-03-10T24:00:00.000Z", "2098-03-10"])
-      expect(() => run(at)).toThrow("invalid_capture_time");
+      expect(run(at)).toMatchObject({
+        balance: { value: "1000", status: "exact", capturedAt: at },
+        covers: "unknown",
+        reasons: ["balance_not_exact"],
+      });
+  });
+
+  test("an exact balance with no capture time is not exact, never compared", () => {
+    const line = upcomingCardBills({
+      date: DATE,
+      cards: [card("one", bill("2098-03-26", yen(100)), "a")],
+      accounts: new Map([["entity:a", balance(yen(1000), null, "2098-03-10")]]),
+    }).byDebitAccount[0]!;
+    expect(line).toMatchObject({
+      balance: { value: "1000", status: "exact", capturedAt: null },
+      covers: "unknown",
+      reasons: ["balance_not_exact"],
+    });
+  });
+
+  test("each line compares the account's balance in its own unit", () => {
+    const usd = (value: number): Quantity =>
+      exactQuantity("USD", integerDecimal(value), "decimal-v1");
+    const answer = upcomingCardBills({
+      date: DATE,
+      cards: [
+        card("yen", bill("2098-03-27", yen(100)), "a"),
+        card("dollar", bill("2098-03-26", usd(5)), "a"),
+      ],
+      accounts: new Map([
+        [
+          "entity:a",
+          {
+            balances: new Map([
+              ["JPY", { balance: yen(50), capturedAt: "2098-03-19T01:00:00.000Z" }],
+              [
+                "USD",
+                {
+                  balance: usd(8),
+                  capturedAt: "2098-03-18T01:00:00.000Z",
+                },
+              ],
+            ]),
+            previousDebit: "2098-02-26",
+          },
+        ],
+      ]),
+    });
+    // The dollar line compares the dollar balance with its own capture time;
+    // the later line counts both units and is unit_mismatch, its first bill
+    // (the dollar one) choosing the balance shown.
+    expect(
+      answer.byDebitAccount.map((line) => [
+        line.debitDate,
+        line.balance,
+        line.covers,
+        line.reasons,
+      ]),
+    ).toEqual([
+      [
+        "2098-03-26",
+        { value: "8", unit: "USD", status: "exact", capturedAt: "2098-03-18T01:00:00.000Z" },
+        "yes",
+        [],
+      ],
+      [
+        "2098-03-27",
+        { value: "8", unit: "USD", status: "exact", capturedAt: "2098-03-18T01:00:00.000Z" },
+        "unknown",
+        ["unit_mismatch"],
+      ],
+    ]);
+    // A yen-only line compares the yen balance even though a dollar card
+    // is debited from the same account.
+    const yenFirst = upcomingCardBills({
+      date: DATE,
+      cards: [
+        card("yen", bill("2098-03-26", yen(100)), "a"),
+        card("dollar", bill("2098-03-27", usd(5)), "a"),
+      ],
+      accounts: new Map([
+        [
+          "entity:a",
+          {
+            balances: new Map([
+              ["JPY", { balance: yen(50), capturedAt: "2098-03-19T01:00:00.000Z" }],
+              ["USD", { balance: usd(8), capturedAt: "2098-03-18T01:00:00.000Z" }],
+            ]),
+            previousDebit: "2098-02-26",
+          },
+        ],
+      ]),
+    });
+    expect(yenFirst.byDebitAccount[0]).toMatchObject({
+      debitDate: "2098-03-26",
+      balance: { value: "50", unit: "JPY" },
+      covers: "no",
+      reasons: [],
+    });
   });
 
   test("a balance captured on a counted bill's own due date may already show it (INV06)", () => {

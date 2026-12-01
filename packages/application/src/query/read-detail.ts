@@ -19,6 +19,7 @@ import type {
   BalanceSummaryLine,
   LatestBalancePage,
   LatestBalanceSummaryPage,
+  LatestBalanceSummaryReason,
   ObservedQuantityWire,
   SummaryAccount,
   SummaryAmount,
@@ -149,9 +150,15 @@ export function latestBalanceSummary(page: LatestBalancePage): LatestBalanceSumm
     ...lines(items, registryMetric, (item) => ({
       freshness: item.freshness.state,
       adoption: item.adoption.state,
+      // The row's stored codes, from the projection's closed lists; the
+      // contract refuses a code outside `LATEST_BALANCE_SUMMARY_REASONS`.
       reasons: [
-        ...(item.adoption.reasonCode === null ? [] : [`adoption:${item.adoption.reasonCode}`]),
-        ...(item.freshness.reasonCode === null ? [] : [`freshness:${item.freshness.reasonCode}`]),
+        ...(item.adoption.reasonCode === null
+          ? []
+          : [`adoption:${item.adoption.reasonCode}` as LatestBalanceSummaryReason]),
+        ...(item.freshness.reasonCode === null
+          ? []
+          : [`freshness:${item.freshness.reasonCode}` as LatestBalanceSummaryReason]),
       ],
     })),
     ...rest,

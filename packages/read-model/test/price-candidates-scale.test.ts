@@ -30,7 +30,8 @@ import {
   selectPriceCandidates,
   selectPrices,
 } from "../src/price-selection";
-import { executor, migratedDatabase, PriceStore } from "./price-candidates-fixture";
+import { executor, PriceStore } from "./price-candidates-fixture";
+import { migratedDatabase } from "./schema-template";
 
 const FULL = process.env["KOGANE_PRICE_CANDIDATES_SCALE"] === "full";
 const CI_BOARDS = 200;

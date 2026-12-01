@@ -5,6 +5,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  GROSS_ASSET_UNACQUIRED_REASON,
   type SonyBankArtifactMeta,
   sonyBankGrossBalance,
   sonyBankHistoryCsv,
@@ -42,6 +43,51 @@ describe("sony-bank gross balance", () => {
       encode(JSON.stringify({ ...body(), updateDttm })),
       meta("gross-balance"),
     );
+
+  test('an asset row with assetAcqRsltFlg "0" publishes no amount and carries the closed reason', () => {
+    type Row = Record<string, unknown>;
+    const value = body() as Record<string, unknown> & { assetBalAcTypTyp: Row[] };
+    // Synthetic: one flag-"0" row with a non-zero balance, so the omission
+    // does not depend on the balance being zero.
+    value.assetBalAcTypTyp[2] = { ...value.assetBalAcTypTyp[2]!, assetBalance: "700" };
+    const result = sonyBankGrossBalance.parse(encode(JSON.stringify(value)), meta("gross-balance"));
+    expect(result.warnings).toEqual([]);
+    const assets = result.observations.filter(
+      (o) => o.kind === "balance" && o.metric === "gross_asset_balance",
+    );
+    expect(assets).toHaveLength(11);
+    for (const [index, observation] of assets.entries()) {
+      if (observation.kind !== "balance") throw new Error("expected a balance");
+      const row = value.assetBalAcTypTyp[index]!;
+      expect(observation.rawLocator).toBe(`json:$.assetBalAcTypTyp[${index}]`);
+      if (row["assetAcqRsltFlg"] === "1") {
+        expect(observation.amountText).toBe(row["assetBalance"] as string);
+        expect(observation.extra).toEqual(row);
+        continue;
+      }
+      // No row with the flag "0" publishes an amount, zero or not.
+      expect(observation).not.toHaveProperty("amountMinor");
+      expect(observation).not.toHaveProperty("amountText");
+      expect(observation).not.toHaveProperty("amountScale");
+      expect(observation.instrument).toBe("JPY");
+      expect(observation.extra).toEqual({
+        ...row,
+        _kogane: { amountUnknownReason: GROSS_ASSET_UNACQUIRED_REASON },
+      });
+    }
+    expect(GROSS_ASSET_UNACQUIRED_REASON).toBe("sony_gross_asset_acquisition_flag_unconfirmed");
+    expect(assets.filter((o) => o.kind === "balance" && o.amountText === undefined)).toHaveLength(
+      value.assetBalAcTypTyp.filter((row) => row["assetAcqRsltFlg"] === "0").length,
+    );
+    // Loans and the provider totals are unchanged and keep their amounts.
+    expect(
+      result.observations
+        .filter((o) => o.kind !== "balance" || o.metric !== "gross_asset_balance")
+        .every(
+          (o) => (o.kind === "balance" || o.kind === "valuation") && o.amountText !== undefined,
+        ),
+    ).toBe(true);
+  });
 
   test("updateDttm keeps a clock time that exists, in either form, as before", () => {
     expect(parse("2026/09/01 00:00:00").observations[0]?.asOf).toBe("2026-09-01T00:00:00");

@@ -409,3 +409,25 @@ one.
 - One word, `view`, picks what a tool answers, and `measure` names the measure, on every tool.
 - A client that sends `collection`, `page` or the old `view` meaning gets an `invalid_request`
   naming the argument, and re-reads the tool list.
+
+### Decision 4 as implemented
+
+- **Refusals.** `FINANCIAL_ERROR_CODES` gains `invalid_cursor` and `cursor_mismatch` (400), and
+  `ERROR_STATUS` maps `context_expired` to 410 (no other path answered it). A query cursor that does
+  not decode is `invalid_cursor`; one whose paging basis differs from this request's is
+  `context_expired`, with the request's `contextId` as its ref; one on the same basis whose query
+  digest differs is `cursor_mismatch` with refs `argument:intent` and `argument:filters`. The basis
+  is checked first: the digest also covers the perimeter and the bases, which the basis pins, so an
+  equal basis leaves only the intent and the filters to differ. A cursor across a publication change
+  was `409 stale_context` and is now `410 context_expired`; `stale_context` stays for plans and
+  approvals. `kogane.capabilities` publishes the three remedies from `ERROR_REMEDIES`.
+- **Budget stop.** A row page offers its cursor only when the continued call at the same `limit`
+  stays within `maxRows` (`offset + 2 × limit + 1 ≤ maxRows`). Otherwise `result.nextCursor` and
+  `next` are null and `paging.stoppedBy` is `budget`; `result` stays `partial` with
+  `more_rows_available`, which now marks exactly a page with rows behind it, cursor or not.
+  `financial-result-v1` keeps its keys; only the value of `nextCursor` changes on such a page.
+- **Verification.** `packages/application/test/query.test.ts` pins each refusal and the withheld
+  page; `services/app/test/paging-conformance-query.test.ts` walks a tight grant to its budget stop;
+  `services/app/test/paging-conformance-query-refusals.test.ts` checks the three refusals and the
+  budget stop on the route, the agent HTTP path and `/mcp`, and that `kogane.capabilities` lists
+  the remedies.

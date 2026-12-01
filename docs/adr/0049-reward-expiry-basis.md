@@ -1036,3 +1036,150 @@ for a rule without a readable calendar, an instant clock is read in its own
 zone (in force or not, a display passed or not), an unknown clock zone passes
 nothing, and no date is computed. The `Z`, `UTC`, unknown-zone and clock cases
 fail on the slicing reader.
+
+## Amendment: the READ projection evaluates on the rule's calendar day
+
+- Status: proposed (in [#1763](https://github.com/risu729/kogane/pull/1763))
+- Date: 2026-12-01
+- Issue: [#1676](https://github.com/risu729/kogane/issues/1676) (owner decision of 2026-11-24 on [#1649](https://github.com/risu729/kogane/pull/1649), item 1)
+
+### Context
+
+The READ projection gave `estimateExpiry` the clock
+`evaluationClock(evaluatedAt)`, a `local-date` cut from the text of the
+evaluation instant, and the Processor pinned that instant to the start of the
+UTC day containing the capture (`UTC:start-of-day:assumed`). The seeded rules'
+deadlines are Asia/Tokyo dates. From 00:00 to 09:00 JST the UTC date is the
+previous Tokyo day, so a bucket whose deadline was the previous Tokyo day was
+not `deadline_passed` until 09:00 JST, a version whose validity ended on the
+previous Tokyo day was still in force, and a tier claim was judged on the
+wrong day. `docs/rewards.md` recorded the UTC boundary as how the capture
+works.
+
+The amendment of 2026-11-23 already makes `estimateExpiry` read an instant
+clock on the rule's deadline calendar (`civilDateOfInstant`, ADR 0056); no
+caller gave it one.
+
+### Options considered
+
+1. Keep the UTC day and the documented limit. `deadline_passed` stays up to
+   nine hours late on every Tokyo day; rejected by the owner (2026-11-24).
+2. Keep a `local-date` clock and cut it from the Tokyo date of the instant.
+   Right for `Asia/Tokyo` rules, but a rule of another zone would be judged on
+   a Tokyo date as if the calendars agreed; rejected.
+3. Give `estimateExpiry` the instant and let each rule read it on its own
+   deadline calendar, and pin the capture to the start of the Tokyo day so
+   that two ticks of one Tokyo day stay one input.
+
+### Decision
+
+Option 3.
+
+- `evaluationClock(evaluatedAt)` is
+  `{kind: "instant", value: evaluatedAt, zone: "UTC", basis: "derived"}`.
+  The evaluation day of a rule is `civilDateOfInstant(evaluatedAt, rule
+  zone)`; a rule without a readable calendar reads it in UTC, as the amendment
+  of 2026-11-23 states.
+- The capture's instant is `rewardEvaluationInstant(now)`: the start of the
+  Asia/Tokyo day containing `now`, written as a fixed-length UTC instant
+  (`YYYY-MM-DDT15:00:00.000Z` of the previous UTC date; Asia/Tokyo has no
+  daylight saving time). `REWARD_EVALUATION_CALENDAR` is
+  `Asia/Tokyo:start-of-day:assumed`.
+- `EXPIRY_DERIVATION_RELEASE` is `reward-expiry-v4`: the same stored rules,
+  claims and capture time now produce a different reason between 00:00 and
+  09:00 JST (the release rule of the amendment of 2026-11-21). The build
+  digest also changes with the evaluation calendar, so the Processor builds a
+  new snapshot; `REWARD_PROJECTION_RELEASE` is unchanged.
+
+### Consequences
+
+- For an `Asia/Tokyo` rule the evaluation day is the Tokyo day at every hour:
+  a deadline on a Tokyo date is `deadline_passed` from 00:00 JST the next day.
+- A new snapshot is built per Tokyo day instead of per UTC day.
+- A rule in another zone is evaluated on that zone's date at the start of the
+  Tokyo day for the whole Tokyo day: a `UTC` rule's evaluation day moves at
+  00:00 JST, up to 15 hours after UTC midnight, and a zone east of Tokyo
+  (`Pacific/Auckland`) moves a few hours late as well (a limit; every stored
+  rule is `Asia/Tokyo`).
+- Deployment: the first new capture is pinned to the start of the Tokyo day,
+  which before 15:00 UTC is earlier than the published pointer's UTC-day
+  instant. The pointer is forward-only per source revision, so on a quiet
+  CORE it keeps serving the old snapshot until the source revision moves or
+  the next Tokyo day starts (at most 15 hours); no row is lost. In that
+  window the new snapshot is sealed but not published, so the quiet-day
+  shortcut does not match and every tick captures CORE again and answers
+  `unchanged` with `active: false`. Rolling back between 15:00 and 24:00 UTC
+  stalls the same way, for up to 9 hours.
+- Snapshots built before this amendment keep their `UTC:start-of-day:assumed`
+  calendar and `reward-expiry-v3` rows.
+
+### Verification
+
+- `packages/read-model/test/reward-projection.test.ts` ("between 00:00 and
+  09:00 JST the day after a Tokyo deadline, the bucket is deadline_passed"):
+  a bucket displayed with an `Asia/Tokyo` deadline is `deadline_passed` at
+  00:00, 01:00 and 08:59:59 JST the next day, both with the raw instant and
+  with the pinned one, and not one second before Tokyo midnight. It fails on
+  the `local-date` clock. The same file pins `rewardEvaluationInstant` at both
+  sides of Tokyo midnight.
+- `services/processor/test/reward-read-projection.test.ts`: two ticks of one
+  Tokyo day (01:00 JST, on the previous UTC date, and 23:30 JST) are one input,
+  00:30 JST the next day is a new snapshot on the same UTC date, and a tick
+  crossing Tokyo midnight falls through to the new day's capture.
+
+### Addendum: an offer whose terms cannot be read is withheld
+
+Owner decision of 2026-11-24 on [#1649](https://github.com/risu729/kogane/pull/1649), item 2.
+
+The `conversionOffer` mapper copied the minimum, increment and maximum
+coefficients and scales as stored and read `fixed_fees_json` as `[]` when it
+was not a JSON list. CORE has no CHECK on these columns, and a malformed
+coefficient made the domain's arithmetic throw a `BigInt` error: a 500 on
+`/api/v2/rewards/offers/simulate`, or a READ build that failed on every tick.
+A fee list that did not parse was read as no fees. No offer is stored today.
+
+The mapper now validates them, in code and without a CORE CHECK migration (the
+owner's choice): a minimum, increment or maximum that is not an exact decimal
+(`validExactDecimal`, so also a non-canonical one such as `10` at scale 1), a
+maximum with one of its two columns null, a `fixed_fees_json` that is not a
+JSON list of at most 20 quantities (`validQuantity`), a rounding outside
+`validRounding` (a scale above 4096 makes `10n ** scale` throw or run away),
+or processing days above 3650 (`validConversionOffer`'s bounds) withholds the
+offer with the new closed reason `offer_terms_unreadable`. `conversionOffer` returns
+`{readable: true, offer}` or `{readable: false, withheld}`, and the reader's
+offer page carries the withheld offers apart from `rows`, with `coverage`
+still counting them. A withheld offer is never computed from, and every other
+offer is answered:
+
+- `/offers/simulate` names the matching withheld offers in `withheldOffers`
+  (absent when none is). A goal search runs over the readable offers; a named
+  offer or version that is withheld answers `simulation: null` with
+  `reasonCodes: ["offer_terms_unreadable"]`; a named offer with several
+  versions still lists a withheld one in `offerVersions` and chooses none.
+- The READ projection replays a saved simulation of a withheld offer as
+  `not_reproducible` with `offer_terms_unreadable`, and builds the rest.
+
+Verified by `packages/read-model/test/rewards.test.ts` (each malformed
+coefficient, scale, maximum pair, fee list, rounding and processing delay is
+withheld; the reader page
+keeps the readable offers around two withheld ones),
+`packages/read-model/test/reward-projection.test.ts` (a replay of each
+withheld offer beside a reproduced one) and
+`services/app/test/rewards-api.test.ts` (a goal search, named offers and a
+versioned offer beside withheld ones).
+
+### Addendum: the membership capture is bounded
+
+Owner decision of 2026-11-24 on [#1650](https://github.com/risu729/kogane/pull/1650).
+
+`captureRewardInput` bounded the rules, bucket claims and offers at 200 and
+refused a larger set (`rule_set_too_large`, `claim_set_too_large`,
+`offer_set_too_large`), but read every membership row `MEMBERSHIP_SQL`
+returned; `docs/rewards.md` recorded that as a limit. The capture now reads
+`MEMBERSHIP_SQL` with `LIMIT 201`, as the claim and offer reads take one row
+past their bound, and refuses more than 200 current claims (newest per
+programme, holding and tier) with the new closed code
+`membership_set_too_large`. No code writes membership claims today.
+`services/processor/test/reward-membership-bound.test.ts` captures 200 tiers
+(and a second claim of a stored tier, which is not a new current row) and
+refuses 201.

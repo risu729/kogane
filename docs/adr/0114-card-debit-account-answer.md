@@ -864,3 +864,78 @@ order and the wire contract stay.
   reaches only that card's statement totals by key.
 - `services/processor/test/card-debit-accounts.test.ts`: on D1's SQLite the
   source account is pushed into the ranking.
+
+## Amendment 2026-12-01: a balance with no capture date is not exact, and each line reads the balance in its own unit
+
+- Status: proposed
+- Date: 2026-12-01
+- Owner approval: given in [#1648](https://github.com/risu729/kogane/issues/1648)
+  (2026-11-23 06:35 UTC). No field, code or type changes, but the published
+  answer of `kogane.card-settlements.debit-accounts` with `view: "upcoming"`
+  changes in the two cases below.
+
+### Context
+
+[#1647](https://github.com/risu729/kogane/pull/1647) left owner decisions
+on the `upcoming` view. The first, that the previous debit of decision 5
+(2026-11-19 amendment) includes any statement already due of a card the
+account answers for, is the 2026-11-23 amendment above. Three low findings
+remained:
+
+1. A balance whose `capturedAt` is null was compared with the bills without
+   the previous-debit check; a non-null one with no capture date threw
+   `invalid_capture_time` (since
+   [#1662](https://github.com/risu729/kogane/pull/1662)) and failed the
+   whole read. Neither is reachable from the reported state today (a
+   reported balance always has its snapshot's capture time, which
+   `snapshotFreshness` checks first).
+2. The service read each account's balance in the unit of the first card
+   with a statement debited from it. A line whose bills are in another unit
+   then read `balance_not_exact` though the account reports a balance in
+   that unit.
+3. A past-due statement of a card whose debit account is unknown never
+   counts as any account's previous debit.
+
+### Options considered
+
+- For 1, keep the throw: rejected, a value that cannot be placed is a
+  reason, never a failed read (INV05); or a new reason code: not needed,
+  `balance_not_exact` already says the balance cannot be compared.
+- For 2, compare the balance in the line's unit (chosen), which needs one
+  balance per unit an account's cards are in.
+- For 3, take such a due date as every account's previous debit: rejected
+  by the owner; kept as a design choice (docs/card-settlements.md, Upcoming
+  bills).
+
+### Decision
+
+- `upcomingCardBills` reads a line's balance with `balance_not_exact` when
+  its `capturedAt` is null or has no capture date (`captureDate`), as for a
+  balance that is not exact; nothing throws.
+- `UpcomingAccountInput.balances` holds the account's reported balance and
+  capture time per unit; the service reads it once for each unit a
+  statement of a card debited from the account is in, and each line takes
+  the balance in its own unit (its first bill's, as `cardBills`).
+- Item 3 stays as it is, written down as a design choice.
+
+The rule version, the reasons and their order and the wire contract stay.
+
+### Consequences
+
+- A line whose first bill is in another unit than the account's first card
+  is compared with the balance in its unit where it read `unknown`
+  (`balance_not_exact`).
+- A balance with no capture date makes its lines `unknown` instead of
+  failing the read.
+- One more reported-state lookup per extra unit per account, in memory.
+
+### Verification
+
+- `packages/domain/test/card-upcoming-bills.test.ts`: a capture time with no
+  capture date and an exact balance with no capture time read
+  `balance_not_exact` (the first threw before the change); each line
+  compares the balance in its own unit.
+- `packages/application/test/card-upcoming-bills.test.ts`: a yen bill and a
+  dollar bill debited from one bank that reports both, the yen line due
+  first, compares the yen balance and reads `yes` (fails before the change,
+  which read the dollar balance and `balance_not_exact`).

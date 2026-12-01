@@ -152,7 +152,9 @@ categories without returning provider values:
   unit prices as exact decimals and preserves them unchanged in `extra`.
   Settlement `amount` still requires exact currency minor units. The canonical
   provider-row fingerprint and duplicate occurrence suffix are unchanged, so
-  previously accepted executions retain their `externalId` on replay.
+  previously accepted executions retain their `externalId` on replay. (Parser
+  `1.1.0` later changed every id once; see
+  [2026-12-01](#2026-12-01-foreign-trade-ids-leave-out-the-securitys-name-ric-and-listing-status).)
   A second in-memory replay using `1.0.2` accepted the same object and returned
   five observations with no rejection; it did not publish them.
 - Among the five newest distinct incomplete `foreign-cash-balances` objects,
@@ -213,6 +215,7 @@ Each `outlist` row has these observed fields and types:
   etsuranKigen,sIntFileId,sOriFileId,sCount,sCd,sCdSeq,userTokuteiId,sTypeCd,
   starSts,sDoiyoKbn,rDoiyoKbn`. `sBaseDate` has the `YYYYMMDD` shape.
 - Nulls: `kofuInfoKinfo,kofuDetailList,kakuninFlg`.
+- By 2026-11-30 every row also carried the string `saveYmd` (see below).
 - `sType` included the literal string `"NULL"`; that is not JSON null.
 
 Expanding one visible `投資信託取引報告書（特定投信等）` item sent
@@ -577,6 +580,15 @@ the audited JSON, `inventory` for the cross-checked contract), `contractRule`
 `row-identity`, `row-group`, `group-listed`) and, for a key-set rule,
 `contractCount`, how many keys the object had (at most 99). Never a key, a
 value or the envelope message.
+
+The 2026-11-30 21:00 UTC run logged `step=inventory`, `contractRule=row-keys`,
+`contractCount=22`: the list rows had one key more than the 21 observed on
+2026-11-09 and 2026-11-10 (above). Reloading the application in the owner's
+browser later on 2026-11-30 UTC and recording only key names and JSON types showed all 74 list rows with the
+same 22-key shape: the 21 keys above plus `saveYmd:string`. The contract now
+requires `saveYmd` as a string, like the other list strings; it is not used
+for identity, detail or PDF requests and is kept in the private inventory
+like the other list strings. No value was copied.
 
 ## Assessment scale
 
@@ -1304,3 +1316,23 @@ in observed use. Occurrence identities count across the whole bundle, so a row
 keeps its identity when a later capture moves it to another page.
 `sbi-foreign-cash-history@0.1.4` and `sbi-yen-detail-history@1.1.4` (shared
 schema module) publish these bundles; neither has a pinned snapshot policy.
+
+## 2026-12-01: foreign trade ids leave out the security's name, RIC and listing status
+
+No provider data was read for this entry. A foreign trade row carries no
+provider id, and `sbi-foreign-trade-records` 1.0.2 fingerprinted the whole
+row for its external id, the security's `securitiesName`,
+`securitiesShortName`, `ric` and the row's `listedSecuritiesStatus` included,
+so a rename, a RIC change or a delisting would have given every past trade in
+that security a new id ([#1603](https://github.com/risu729/kogane/issues/1603)).
+Whether SBI rewrites those fields on past rows has not been observed; the
+parser no longer depends on it. Parser 1.1.0 builds the id only from the
+trade's own fields: the trade and settlement dates, `tradeRecordTypeCode`,
+the quantity, the unit price and trade currency, the settled amount and
+settlement currency, `specificAccountCode`, and the security's
+`securitiesCode` and `countryCode`. The descriptive fields stay in the
+observation. The id still moves when `securitiesCode` itself changes, for
+example if SBI re-codes a security after a ticker change; how SBI treats past
+rows then has not been observed. Every stored trade's id changes once to the
+`sbi-foreign-trade:v2:` form when its capture is re-parsed; no stored id is
+rewritten ([release note](../observations.md#sbi-securities-a-foreign-trade-keeps-its-external-id-when-its-security-is-renamed-or-delisted-trade-records-110)).

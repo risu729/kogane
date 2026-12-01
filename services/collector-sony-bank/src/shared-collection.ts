@@ -40,6 +40,7 @@ import {
   type TerminalReport,
   type TerminalTransformation,
   type TerminalUnit,
+  sha256Hex,
 } from "../../../packages/collection/src/index";
 
 export const SOURCE = "sony-bank";
@@ -179,13 +180,6 @@ export function assertCentralSafe(artifact: RawArtifact, bytes: Uint8Array): voi
     throw new Error("artifact_json_invalid");
   }
   if (containsSecretField(parsed)) throw new Error("artifact_secret_field_present");
-}
-
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const digest = await crypto.subtle.digest("SHA-256", copy.buffer);
-  return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("");
 }
 
 function providerOutcome(status: CollectionManifest["status"]): ProviderOutcome {

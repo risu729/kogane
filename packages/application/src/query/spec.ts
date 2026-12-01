@@ -13,7 +13,7 @@ import { canonicalDigest } from "../../../domain/src/context.ts";
 import { validLocalDateText, type TemporalValue } from "../../../domain/src/time.ts";
 import { MEASURE_VIEWS } from "../../../../packages/observation-shared/src/api-schema.ts";
 import { refPrefix, unknownKeyRefs } from "../errors.ts";
-import { DEFAULT_QUERY_LIMIT, GRANT_LIMITS } from "../grants.ts";
+import { DEFAULT_QUERY_LIMIT, MAX_QUERY_LIMIT } from "../grants.ts";
 
 /**
  * The intents this service answers today. `net-worth`, `liquidity`,
@@ -62,7 +62,7 @@ export interface QueryRequest {
   filters: Partial<Record<QueryFilterKey, string>>;
   /** Opaque cursor from a previous result of the same context and spec. */
   cursor: string | null;
-  /** Page size; null takes the default. Never larger than the grant's budget. */
+  /** Page size; null takes the default. At most `MAX_QUERY_LIMIT`, and inside the grant's budget. */
   limit: number | null;
 }
 
@@ -132,7 +132,7 @@ export function parseQueryRequest(value: unknown): SpecOutcome<QueryRequest> {
     (typeof limit !== "number" ||
       !Number.isSafeInteger(limit) ||
       limit < 1 ||
-      limit > GRANT_LIMITS.maxRows)
+      limit > MAX_QUERY_LIMIT)
   )
     return reject("invalid_query", ["limit"]);
   return { ok: true, value: { intent: supported, filters, cursor, limit } };

@@ -187,7 +187,8 @@ describe("the events page read", () => {
         { collection: "obligations", basis: "cash-movement" },
         400,
       ],
-      ["/api/v2/activity?offset=1000001", { collection: "activity", offset: 1_000_001 }, 400],
+      // An offset above the route's cap is the schema's refusal, not the route's:
+      // page-read-offset-bounds.test.ts.
     ] as [string, Record<string, unknown>, number][]) {
       const refused = await page.expectSameAnswer(query, EVENTS, args);
       expect(refused.status, query).toBe(status);

@@ -48,6 +48,7 @@ import {
   type TerminalReport,
   type TerminalTransformation,
   type TerminalUnit,
+  sha256Hex,
 } from "../../../packages/collection/src/index";
 
 export const SOURCE = "myjcb";
@@ -126,13 +127,6 @@ export function artifactRole(artifact: RawArtifact): string {
 
 function bodyBytes(body: string | ArrayBuffer): Uint8Array {
   return typeof body === "string" ? new TextEncoder().encode(body) : new Uint8Array(body);
-}
-
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const digest = await crypto.subtle.digest("SHA-256", copy.buffer);
-  return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("");
 }
 
 /**

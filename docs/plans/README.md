@@ -36,6 +36,11 @@ and limits are in [roadmap](../roadmap.md) and [current status](../current-statu
   the part of S7 that needs no decision are implemented on a branch stacked on it, and S7's
   `financial-error-v1` refusals wait for the owner's decision.
 
+- [2026-12 which manual decision lanes a recorded rule could take over](2026-12-manual-decision-lanes.md):
+  proposed on 2026-12-01; a survey of the proposal-only lanes outside card settlement,
+  why none has a provider-stated basis for a new rule today, and what evidence would
+  allow one. Three owner questions (§4).
+
 - [2026-10 PRESTIA bank Worker integration](2026-10-prestia-bank-worker.md): implemented
   collector/parser integration, merged in #437; deployment and first production
   verification pending. The seeded schedule remains disabled.

@@ -79,7 +79,7 @@ export class ApiError extends Error {
 }
 
 /** A refusal's closed code from a JSON error body, or null. */
-async function errorCode(response: Response): Promise<string | null> {
+export async function errorCode(response: Response): Promise<string | null> {
   if (
     response.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase() !==
     "application/json"

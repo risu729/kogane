@@ -21,6 +21,7 @@ const ROW_STRINGS = [
   "starSts",
   "sDoiyoKbn",
   "rDoiyoKbn",
+  "saveYmd",
 ] as const;
 const ROW_NULLS = ["kofuInfoKinfo", "kofuDetailList", "kakuninFlg"] as const;
 const DETAIL_STRINGS = [
