@@ -10,7 +10,10 @@ import { COMPUTED_EXPIRY_REASONS, validBucketExpiryBasis } from "../../domain/sr
 import type { TemporalValue } from "../../domain/src/time.ts";
 import {
   buildRewardProjection,
+  evaluationClock,
+  REWARD_EVALUATION_CALENDAR,
   REWARD_PROJECTION_RELEASE,
+  rewardEvaluationInstant,
   savedSimulationRequest,
   UNCLASSIFIED_REWARD_HISTORY,
   type RewardExpiryProjectionRow,
@@ -18,6 +21,7 @@ import {
 } from "../src/reward-projection.ts";
 import {
   EXPIRY_RULES_SQL,
+  type ConversionOfferSqlRow,
   type ExpiryRuleSqlRow,
   type RewardBucketSqlRow,
 } from "../src/rewards.ts";
@@ -107,7 +111,10 @@ const DISPLAYED: TemporalValue = {
 };
 const UNREADABLE: TemporalValue = { kind: "unknown", reasonCode: "provider_expiry_unparsed" };
 
-function projection(ruleRows: ExpiryRuleSqlRow[] = rules): RewardExpiryProjectionRow[] {
+function projection(
+  ruleRows: ExpiryRuleSqlRow[] = rules,
+  evaluatedAt = "2026-09-12T00:00:00.000Z",
+): RewardExpiryProjectionRow[] {
   const buckets = [
     bucketRow(
       "program:v-point",
@@ -152,8 +159,8 @@ function projection(ruleRows: ExpiryRuleSqlRow[] = rules): RewardExpiryProjectio
   ];
   const content: RewardProjectionInputContent = {
     manifest: {
-      evaluatedAt: "2026-09-12T00:00:00.000Z",
-      evaluationCalendar: "UTC:start-of-day:assumed",
+      evaluatedAt,
+      evaluationCalendar: REWARD_EVALUATION_CALENDAR,
       promotionRelease: "reward-promotion-v1",
       policyRelease: REWARD_PROJECTION_RELEASE,
       claimsHighWater: nextId,
@@ -360,5 +367,135 @@ describe("a saved simulation is replayed only from a whole retained request", ()
       quantity({ unitRef: null }),
     ])
       expect(savedSimulationRequest(planJson)).toBeNull();
+  });
+});
+
+describe("the evaluation day is the rule's calendar day of the evaluation instant", () => {
+  test("a capture is pinned to the start of its Asia/Tokyo day, whatever the UTC date", () => {
+    expect(REWARD_EVALUATION_CALENDAR).toBe("Asia/Tokyo:start-of-day:assumed");
+    // 01:00 and 08:59 JST on 2027-01-01 are still 2026-12-31 in UTC.
+    expect(rewardEvaluationInstant("2026-12-31T16:00:00.000Z")).toBe("2026-12-31T15:00:00.000Z");
+    expect(rewardEvaluationInstant("2026-12-31T23:59:00.000Z")).toBe("2026-12-31T15:00:00.000Z");
+    expect(rewardEvaluationInstant("2027-01-01T09:00:00+09:00")).toBe("2026-12-31T15:00:00.000Z");
+    // Tokyo midnight is the boundary, not UTC midnight.
+    expect(rewardEvaluationInstant("2026-12-31T14:59:59.999Z")).toBe("2026-12-30T15:00:00.000Z");
+    expect(rewardEvaluationInstant("2026-12-31T15:00:00.000Z")).toBe("2026-12-31T15:00:00.000Z");
+    expect(() => rewardEvaluationInstant("2026-12-31")).toThrow(RangeError);
+    // The rules are given the instant, never a date cut from its text.
+    expect(evaluationClock("2026-12-31T15:00:00.000Z")).toEqual({
+      kind: "instant",
+      value: "2026-12-31T15:00:00.000Z",
+      zone: "UTC",
+      basis: "derived",
+    });
+  });
+
+  test("between 00:00 and 09:00 JST the day after a Tokyo deadline, the bucket is deadline_passed", () => {
+    // DISPLAYED is 2026-12-31 on the Asia/Tokyo calendar of the seeded V Point
+    // rules. 01:00 JST on 2027-01-01 is 16:00 UTC on 2026-12-31: the UTC day
+    // was the deadline day, so the old clock raised nothing until 09:00 JST.
+    const dated = (evaluatedAt: string) =>
+      row(projection(rules, evaluatedAt), "rule:v-point:fixed-expiry-lot", "dated");
+    for (const now of [
+      "2026-12-31T15:00:00.000Z",
+      "2026-12-31T16:00:00.000Z",
+      "2026-12-31T23:59:59.000Z",
+    ]) {
+      for (const evaluatedAt of [now, rewardEvaluationInstant(now)])
+        expect(dated(evaluatedAt).reasonCodes).toContain("deadline_passed");
+    }
+    // One second before Tokyo midnight the deadline day is not over.
+    const before = "2026-12-31T14:59:59.000Z";
+    for (const evaluatedAt of [before, rewardEvaluationInstant(before)])
+      expect(dated(evaluatedAt).reasonCodes).not.toContain("deadline_passed");
+  });
+});
+
+/** A synthetic stored offer, readable as written. */
+const offerRow: ConversionOfferSqlRow = {
+  offer_id: "offer:synthetic",
+  version: "v1",
+  source_program_ref: "program:v-point",
+  destination_program_ref: "program:synthetic-cash",
+  from_unit_ref: "points:v-point",
+  to_unit_ref: "JPY",
+  ratio_numerator: "1",
+  ratio_denominator: "2",
+  minimum_coefficient: "100",
+  minimum_scale: 0,
+  increment_coefficient: "100",
+  increment_scale: 0,
+  maximum_per_request_coefficient: null,
+  maximum_per_request_scale: null,
+  shared_quota_ref: null,
+  fixed_fees_json: "[]",
+  variable_fee_policy_ref: null,
+  eligibility_policy_ref: "policy:synthetic:eligibility",
+  eligible_bucket_kinds_json: '["regular"]',
+  eligible_restriction_refs_json: "[]",
+  eligible_tiers_json: null,
+  valid_time_json: '{"kind":"unknown","reasonCode":"synthetic"}',
+  application_deadline_json: "null",
+  processing_policy_ref: "policy:synthetic:processing",
+  processing_days: 3,
+  rounding_policy_ref: "policy:synthetic:rounding",
+  rounding_scale: 0,
+  rounding_mode: "down",
+  cancellation_policy_ref: null,
+  evidence_refs_json: "[]",
+  verification: "verified",
+};
+
+describe("a stored offer whose terms cannot be read", () => {
+  test("is withheld from a replay with its reason; the build and the other offers go on", () => {
+    const saved = (offerId: string) => ({
+      input_digest: `digest:${offerId}`,
+      plan_json: JSON.stringify({
+        request: {
+          offerId,
+          offerVersion: "v1",
+          quantity: { coefficient: "1500", scale: 0, unitRef: "points:v-point" },
+        },
+      }),
+      search_coverage: "complete",
+      policy_release: "reward-model-v2",
+      computed_at: "2026-09-08T00:00:00.000Z",
+    });
+    const offers: ConversionOfferSqlRow[] = [
+      { ...offerRow, offer_id: "offer:a" },
+      { ...offerRow, offer_id: "offer:b", increment_coefficient: "1,000" },
+      { ...offerRow, offer_id: "offer:c", fixed_fees_json: '[{"unitRef":"JPY"}]' },
+    ];
+    const built = buildRewardProjection({
+      manifest: {
+        evaluatedAt: "2026-09-11T15:00:00.000Z",
+        evaluationCalendar: REWARD_EVALUATION_CALENDAR,
+        promotionRelease: "reward-promotion-v2",
+        policyRelease: REWARD_PROJECTION_RELEASE,
+        claimsHighWater: 0,
+        ruleCount: 0,
+        bucketCount: 0,
+        membershipCount: 0,
+        offerCount: offers.length,
+        simulationCount: 3,
+      },
+      rules: [],
+      buckets: [],
+      membership: [],
+      offers,
+      simulations: [saved("offer:a"), saved("offer:b"), saved("offer:c")],
+    });
+    expect(
+      built.simulations.map((entry) => [
+        entry.requestDigest,
+        entry.reproducibility,
+        entry.reasonCode,
+      ]),
+    ).toEqual([
+      ["digest:offer:a", "reproduced", null],
+      ["digest:offer:b", "not_reproducible", "offer_terms_unreadable"],
+      ["digest:offer:c", "not_reproducible", "offer_terms_unreadable"],
+    ]);
+    expect(built.offerRefs).toEqual(["offer:a@v1"]);
   });
 });

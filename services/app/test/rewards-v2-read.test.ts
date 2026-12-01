@@ -40,7 +40,8 @@ let issuer: string;
 let jwks: { keys: unknown[] };
 let sequence = 0;
 
-const EVALUATED_AT = "2026-09-11T00:00:00.000Z";
+// The start of the 2026-09-11 Asia/Tokyo day: a capture is pinned to it.
+const EVALUATED_AT = "2026-09-10T15:00:00.000Z";
 
 async function token() {
   return new SignJWT({ type: "app" })
@@ -247,7 +248,7 @@ describe("the reward routes over the READ database", () => {
     const first = (await (await call("/api/v2/rewards/expiry")).json()) as ExpiryPage;
     expect(first.snapshot.snapshotId).toBe(built.snapshotId);
     expect(first.snapshot.evaluatedAt).toBe(EVALUATED_AT);
-    expect(first.snapshot.evaluationCalendar).toBe("UTC:start-of-day:assumed");
+    expect(first.snapshot.evaluationCalendar).toBe("Asia/Tokyo:start-of-day:assumed");
     expect(first.rows.length).toBeGreaterThan(0);
     // The provider's own date is a calendar date, and a bucket with none keeps
     // its row rather than disappearing from a deadline-ordered list.
@@ -389,11 +390,11 @@ describe("the reward routes over the READ database", () => {
   it("a later evaluation publishes a new snapshot and the page follows it", async () => {
     const first = await build();
     const before = (await (await call("/api/v2/rewards/expiry")).json()) as ExpiryPage;
-    const later = await build("2026-12-01T00:00:00.000Z");
+    const later = await build("2026-11-30T15:00:00.000Z");
     expect(later.snapshotId).not.toBe(first.snapshotId);
     const after = (await (await call("/api/v2/rewards/expiry")).json()) as ExpiryPage;
     expect(after.snapshot.snapshotId).toBe(later.snapshotId);
-    expect(after.snapshot.evaluatedAt).toBe("2026-12-01T00:00:00.000Z");
+    expect(after.snapshot.evaluatedAt).toBe("2026-11-30T15:00:00.000Z");
     expect(before.snapshot.evaluatedAt).toBe(EVALUATED_AT);
   });
 
