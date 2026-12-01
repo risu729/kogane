@@ -378,18 +378,31 @@ export async function buildSharedRunPlan(input: SharedRunInput): Promise<Persist
       }),
     );
     if (foreignArtifact(entry)) {
-      // 0.2.0 also keeps the account the detail request selected (ADR 0034
-      // amendment 2026-11-29): request context, not page text, so the step is
-      // generated. A capture stored before it keeps its 0.1.0 description.
+      // The page is always redacted: a sanitized capture without a `redacted`
+      // step is refused at registration. 0.2.0 also keeps the account the
+      // detail request selected (ADR 0034 amendment 2026-11-29): request
+      // context, not page text, so a second, `generated` step follows. A
+      // capture stored before it keeps its 0.1.0 description.
       const selected = selectedForeignAccount(bytes);
+      const version = selected ? "0.2.0" : "0.1.0";
+      const id = `sanitized-foreign-${String(index).padStart(4, "0")}`;
       transformations.push({
-        transformationId: `sanitized-foreign-${String(index).padStart(4, "0")}`,
-        stepKind: selected ? "generated" : "redacted",
+        transformationId: id,
+        stepKind: "redacted",
         transformerId: "smbc-foreign-ordinary-sanitizer",
-        transformerVersion: selected ? "0.2.0" : "0.1.0",
+        transformerVersion: version,
         inputArtifactKeys: [],
         outputArtifactKey: artifactKey,
       });
+      if (selected)
+        transformations.push({
+          transformationId: `${id}-context`,
+          stepKind: "generated",
+          transformerId: "smbc-foreign-ordinary-sanitizer",
+          transformerVersion: version,
+          inputArtifactKeys: [],
+          outputArtifactKey: artifactKey,
+        });
     }
     if (entry.dataset.endsWith("-normalized")) {
       const parent = artifactKey
