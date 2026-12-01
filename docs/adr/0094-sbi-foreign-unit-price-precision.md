@@ -52,7 +52,7 @@ only closed categories, schema keys and counts.
 
 ## Amendment 2026-12-01: the external id is built from the trade's own fields
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-01
 - Issue: [#1603](https://github.com/risu729/kogane/issues/1603) (owner
   decision of 2026-11-22 on the issue)

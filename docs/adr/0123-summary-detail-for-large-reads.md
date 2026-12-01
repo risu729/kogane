@@ -1705,7 +1705,7 @@ Measured as the bytes of the tool's answer (`pageReadAnswerBytes`;
 
 ## Amendment: the latest balance reasons and `dataCoverage` reasons are closed lists (2026-12-01)
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-01
 - Tracking: [issue 1630](https://github.com/risu729/kogane/issues/1630),
   decision 2 (a finding of bug hunt #33 in

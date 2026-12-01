@@ -10,7 +10,7 @@
   [2026-12-01 statement-month amendment](#amendment-2026-12-01-each-statement-month-is-its-own-measurement)
   and the
   [2026-12-01 release amendment](#amendment-2026-12-01-a-release-removes-the-manual-decision-the-next-identity-run-applies-the-rule)
-  are proposed
+  are accepted
 - Date: 2026-09-09; amended 2026-11-06, 2026-11-18, 2026-11-20 and 2026-12-01
 - Review basis: whole-architecture addendum 00, 04 (AR01–AR18), 05, 06, 13 §1–§3
   of the design review of commit `130912af`
@@ -733,7 +733,7 @@ Shinsei and Mizuho pair sharing an entity counts neither (2 on v2).
 
 ## Amendment 2026-12-01: a release removes the manual decision; the next identity run applies the rule
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-01
 - Decided by: the owner, 2026-11-22 (#1599, option a of #1572)
 - Carried by: `identityPlan` in `packages/application/src/operations/targets.ts`
@@ -822,7 +822,7 @@ lists under 無効化される読み取りモデル, and a published receipt, wh
 
 ## Amendment 2026-12-01: each statement month is its own measurement
 
-- Status: proposed (accepted when its PR merges). The owner chose option
+- Status: accepted. The owner chose option
   (a) of [#1598](https://github.com/risu729/kogane/issues/1598) on
   2026-11-22, option 3 below.
 - Date: 2026-12-01

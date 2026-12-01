@@ -474,7 +474,7 @@ codes.
 
 ## Amendment 2026-12-01: a refused debit competes across statements
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-01
 - Owner approval: given in [#1648](https://github.com/risu729/kogane/issues/1648)
   (2026-11-23 06:35 UTC, option 1 of
