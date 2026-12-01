@@ -120,6 +120,10 @@ export const FINANCIAL_ERROR_CODES = [
   "context_expired",
   "unauthorized",
   "invalid_query",
+  // The paging refusals (ADR 0128, amendment of 2026-11-22), in place in v1:
+  // a cursor this read did not issue, and one issued for other arguments.
+  "invalid_cursor",
+  "cursor_mismatch",
 ] as const;
 export type FinancialErrorCode = (typeof FINANCIAL_ERROR_CODES)[number];
 

@@ -33,6 +33,7 @@ import { d1Executor } from "../../../packages/read-model/src/d1";
 import {
   createRewardReader,
   HOLDING_CUT_BY_PAGE,
+  OFFER_TERMS_UNREADABLE,
   type Page,
   type RewardHoldingView,
 } from "../../../packages/read-model/src/index";
@@ -155,10 +156,17 @@ function holdingDto(view: RewardHoldingView, membership: readonly MembershipStat
   };
 }
 
+/** The largest `offset` the holdings route takes; above it is `invalid_offset`. */
+export const REWARD_HOLDINGS_MAX_OFFSET = 1_000_000;
+
 function offsetOf(url: Pick<URL, "searchParams">): number {
   const text = url.searchParams.get("offset") ?? "0";
   const offset = Number(text);
-  if (!/^(0|[1-9]\d*)$/u.test(text) || !Number.isSafeInteger(offset) || offset > 1_000_000)
+  if (
+    !/^(0|[1-9]\d*)$/u.test(text) ||
+    !Number.isSafeInteger(offset) ||
+    offset > REWARD_HOLDINGS_MAX_OFFSET
+  )
     throw new HttpError(400, "invalid_offset");
   return offset;
 }
@@ -278,13 +286,30 @@ export async function readRewardRoute(
     };
   const matching =
     version === undefined ? offers.rows : offers.rows.filter((row) => row.version === version);
-  if (matching.length === 0)
+  // A stored offer whose terms cannot be read is named, never computed from
+  // and never dropped as if it were not stored (`offer_terms_unreadable`).
+  const withheld = (
+    version === undefined
+      ? offers.withheld
+      : offers.withheld.filter((offer) => offer.version === version)
+  ).map((offer) => ({ offerRef: offer.offerRef, reasonCode: offer.reasonCode }));
+  const withheldOffers = withheld.length === 0 ? {} : { withheldOffers: withheld };
+  if (matching.length === 0 && withheld.length === 0)
     return {
       simulation: null,
       searchCoverage: "bounded",
       offerCoverage,
       // Nothing to simulate is not "impossible": no verified offer is stored.
       reasonCodes: ["no_stored_offer"],
+      release: CONVERSION_SEARCH_RELEASE,
+    };
+  if (matching.length === 0)
+    return {
+      simulation: null,
+      searchCoverage: "bounded",
+      offerCoverage,
+      ...withheldOffers,
+      reasonCodes: [OFFER_TERMS_UNREADABLE],
       release: CONVERSION_SEARCH_RELEASE,
     };
   if (goal) {
@@ -300,6 +325,7 @@ export async function readRewardRoute(
         searchCoverage: "bounded",
         offerCoverage,
         sourceUnits,
+        ...withheldOffers,
         reasonCodes: ["source_unit_not_selected"],
         release: CONVERSION_SEARCH_RELEASE,
       };
@@ -319,6 +345,9 @@ export async function readRewardRoute(
       searchCoverage: result.searchCoverage,
       offerCoverage,
       rejected: result.rejected,
+      // The matching offers the search could not read, apart from `rejected`:
+      // they were never examined.
+      ...withheldOffers,
       // Offer examinations used against `budget.maxExpansions`, and the caps
       // that ended the search early: with a non-empty `stoppedBy`, an empty or
       // short `paths` may be the cap rather than the offers.
@@ -332,15 +361,18 @@ export async function readRewardRoute(
       release: result.release,
     };
   }
-  if (matching.length > 1)
+  if (matching.length + withheld.length > 1)
     return {
       simulation: null,
       offerCoverage,
       // Versions are append-only reference claims with no adoption pointer, and
       // version text has no defined order, so none of them is "the" offer: the
       // caller names one with `version` (docs/rewards.md §4). Simulating the
-      // first row would answer for a version nobody chose.
-      offerVersions: matching.map((row) => `${row.offerId}@${row.version}`),
+      // first row would answer for a version nobody chose. A version whose
+      // terms cannot be read is still a stored version and is listed too.
+      // `version` is absent here: with it at most one row matches.
+      offerVersions: offers.offerRefs,
+      ...withheldOffers,
       reasonCodes: ["offer_version_not_selected"],
       release: CONVERSION_SEARCH_RELEASE,
     };

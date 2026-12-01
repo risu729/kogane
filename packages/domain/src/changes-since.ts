@@ -54,8 +54,12 @@ export const CHANGES_SINCE_OBSERVATION_KINDS = [
 export const CHANGES_SINCE_SECTIONS = ["runs", "captures", "parses", "observations"] as const;
 export type ChangesSinceSection = (typeof CHANGES_SINCE_SECTIONS)[number];
 
-/** Why a section or the events line has no count. */
-export const CHANGES_SINCE_UNAVAILABLE = ["unauthorized", "not_served"] as const;
+/**
+ * Why the events line has no count: only the deployment without the events
+ * projection leaves it uncounted (ADR 0127 amendment 2026-12-01). A section a
+ * grant cannot read is `unauthorized` in `sections`, never here.
+ */
+export const CHANGES_SINCE_UNAVAILABLE = ["not_served"] as const;
 type ChangesSinceUnavailable = (typeof CHANGES_SINCE_UNAVAILABLE)[number];
 
 /** How far back `since` may be (days of 24 hours before the read). */

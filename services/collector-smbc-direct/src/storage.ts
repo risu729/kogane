@@ -1,18 +1,11 @@
 import type { BackfillManifest, StoredArtifact } from "./types";
+import { sha256Hex } from "../../../packages/collection/src/digest";
 
 const encoder = new TextEncoder();
 
 export function runPrefix(startedAt: string, runId: string): string {
   const date = startedAt.slice(0, 10).replaceAll("-", "/");
   return `raw/smbc-direct/${date}/${runId}`;
-}
-
-export async function sha256Hex(value: ArrayBuffer | Uint8Array): Promise<string> {
-  const bytes = value instanceof Uint8Array ? value : new Uint8Array(value);
-  const copy = new Uint8Array(new ArrayBuffer(bytes.byteLength));
-  copy.set(bytes);
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", copy));
-  return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 export async function storeBytes(options: {

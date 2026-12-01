@@ -171,3 +171,9 @@
   font-size: 15px;
   margin: 0 0 8px;
 }
+/* A field's problem, said right after the field it names. */
+.field-problem {
+  margin: -6px 0 0;
+  color: var(--bad-fg, #9b1c1c);
+  font-size: 13px;
+}

@@ -177,6 +177,18 @@ test("a line or an answer the service cannot produce is refused", () => {
     }),
     answer({ events: { ...answer().events, newestAt: null } }),
     answer({ events: { ...answer().events, state: "unavailable", reason: "budget" } }),
+    // Only a deployment without the events projection leaves the line
+    // uncounted; a grant never does (ADR 0127 amendment 2026-12-01).
+    answer({
+      events: {
+        state: "unavailable",
+        reason: "unauthorized",
+        complete: false,
+        new: null,
+        revised: null,
+        newestAt: null,
+      },
+    }),
   ])
     expect(validChangesSince(bad)).toBe(false);
 });

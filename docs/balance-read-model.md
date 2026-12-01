@@ -241,6 +241,18 @@ rows; the page, cursor, coverage and subtotals are those of the full page
 response limit is never evidence about a portfolio, and the two are never
 merged into one `truncated` flag.
 
+Every reason is a closed code
+([ADR 0123's amendment of 2026-12-01](adr/0123-summary-detail-for-large-reads.md#amendment-the-latest-balance-reasons-and-datacoverage-reasons-are-closed-lists-2026-12-01)).
+A latest row's `adoption.reasonCode` is one of its state's
+`BALANCE_ADOPTION_REASONS` (none when `adopted`) and its
+`freshness.reasonCode` one of `BALANCE_FRESHNESS_REASONS`, only when it is
+`stale`. A latest page's `dataCoverage.reasons` are
+`LATEST_BALANCE_COVERAGE_REASONS`: `snapshot:behind_published_evidence`,
+`<state>:<code>` of each row that is not adopted, and `freshness:stale` or
+`freshness:unknown`; the cash page adds `cash:account_reported_twice`, and a
+history page has only `history:not_a_membership_claim`. The web's validator
+refuses any other code.
+
 Each latest item carries:
 
 - `row` — the v1-shaped evidence row, with `organization`, `normalized` and

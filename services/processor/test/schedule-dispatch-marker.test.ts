@@ -443,9 +443,12 @@ test("a lost D1 marker acknowledgement never calls the collector or becomes repl
 test.each(["disabled", "revision_changed", "reservation_changed"] as const)(
   "a retry whose schedule was %s during the alarm write neither dispatches nor consumes its allowance",
   async (change) => {
+    // Claimed just now, so still within its one period (ADR 0039 amendment of
+    // 2026-12-01): only the schedule change can stop its retry.
     await db
       .prepare(`INSERT INTO collection_schedule_occurrences(id,schedule_id,nominal_at,started_at,status,failure_code,dispatch_protocol,attempt_ref)
-      VALUES('synthetic-stopped','mizuho-bank','2026-01-01T00:00:00.000Z','2026-01-01T00:00:01.000Z','not_dispatched','not_dispatched',1,'synthetic-original')`)
+      VALUES('synthetic-stopped','mizuho-bank','2026-01-01T00:00:00.000Z',?,'not_dispatched','not_dispatched',1,'synthetic-original')`)
+      .bind(new Date().toISOString())
       .run();
     const before = await db
       .prepare("SELECT * FROM collection_schedule_occurrences WHERE id='synthetic-stopped'")
@@ -497,3 +500,46 @@ test.each(["disabled", "revision_changed", "reservation_changed"] as const)(
     });
   },
 );
+
+test("a stopped occurrence is retried only until the pattern's next occurrence after its claim", async () => {
+  const stopped = (id: string, nominal: string, startedAt: string) =>
+    db
+      .prepare(`INSERT INTO collection_schedule_occurrences(id,schedule_id,nominal_at,started_at,status,failure_code,dispatch_protocol,attempt_ref)
+      VALUES(?,'mizuho-bank',?,?,'not_dispatched','not_dispatched',1,?)`)
+      .bind(id, nominal, startedAt, `synthetic-${id}`)
+      .run();
+  // A stop claimed long ago, before the job was disabled for months.
+  await stopped("synthetic-old", "2026-01-01T21:25:00.000Z", "2026-01-01T21:25:01.000Z");
+  // The job runs at 06:25 Japan time. This stop's nominal is 06:25 on June 2;
+  // maintenance deferred its claim to 09:00, so its period runs to 06:25 on
+  // June 3 (2026-06-02T21:25Z), the next occurrence its claim reserved.
+  await stopped("synthetic-deferred", "2026-06-01T21:25:00.000Z", "2026-06-02T00:00:00.000Z");
+  expect(
+    await retryableOccurrence(db, "mizuho-bank", Date.parse("2026-06-02T21:24:59.999Z")),
+  ).toEqual({ id: "synthetic-deferred", nominal_at: "2026-06-01T21:25:00.000Z" });
+  expect(
+    await retryableOccurrence(db, "mizuho-bank", Date.parse("2026-06-02T21:25:00.000Z")),
+  ).toBeNull();
+  expect(await retryableOccurrence(db, "mizuho-bank")).toBeNull();
+  // Re-enabled now, the alarm claims its due nominal occurrence and replays
+  // neither old stop.
+  let calls = 0;
+  await new AlarmClass(
+    state(),
+    environment(db, async () => {
+      calls++;
+    }),
+  ).alarm();
+  expect(calls).toBe(1);
+  expect(
+    await db
+      .prepare(
+        "SELECT id,status,retry_claimed_at FROM collection_schedule_occurrences WHERE id LIKE 'synthetic-%' ORDER BY id",
+      )
+      .all()
+      .then((result) => result.results),
+  ).toEqual([
+    { id: "synthetic-deferred", status: "not_dispatched", retry_claimed_at: null },
+    { id: "synthetic-old", status: "not_dispatched", retry_claimed_at: null },
+  ]);
+});

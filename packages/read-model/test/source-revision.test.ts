@@ -7,10 +7,8 @@
 // counting query the read model used before cannot see the change that made
 // the old identity wrong. Every row below is synthetic.
 import { Database } from "bun:sqlite";
-import { fromTemplate } from "./schema-template";
+import { migratedDatabase } from "./schema-template";
 import { beforeAll, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import {
   CORE_REVISION_SQL,
   PROJECTION_INPUTS_SQL,
@@ -24,19 +22,6 @@ import {
   type CoreRevisionRow,
   type ProjectionInputsRow,
 } from "../src/index";
-
-const MIGRATIONS = join(import.meta.dir, "../../../packages/storage-d1/migrations/core");
-
-function migratedDatabase(): Database {
-  return fromTemplate("core", () => {
-    const db = new Database(":memory:");
-    for (const name of readdirSync(MIGRATIONS)
-      .filter((entry) => entry.endsWith(".sql"))
-      .sort())
-      db.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
-    return db;
-  });
-}
 
 // The first build of the migrated template runs every CORE migration; pay it
 // here under its own budget, not inside whichever test first asks for a copy

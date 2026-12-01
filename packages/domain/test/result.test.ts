@@ -92,6 +92,8 @@ describe("shared result contract", () => {
       "budget_exceeded",
       "evidence_restricted",
       "context_expired",
+      "invalid_cursor",
+      "cursor_mismatch",
     ])
       expect([...FINANCIAL_ERROR_CODES] as string[]).toContain(code);
     expect(

@@ -10,14 +10,14 @@ import {
   migrationFiles,
   migrationSql,
 } from "../../../packages/storage-d1/src/migrations.ts";
-import { readTerminal, terminalKey } from "../../../packages/collection/src/index.ts";
+import { readTerminal, sha256Hex, terminalKey } from "../../../packages/collection/src/index.ts";
 import {
   dataBucket,
   manifestBytes,
   persistBackfillRun,
   persistSharedRun,
 } from "../../collector-smbc-direct/src/shared-collection.ts";
-import { runPrefix, sha256Hex } from "../../collector-smbc-direct/src/storage.ts";
+import { runPrefix } from "../../collector-smbc-direct/src/storage.ts";
 import type { BackfillManifest, StoredArtifact } from "../../collector-smbc-direct/src/types.ts";
 import { registerCollectionRun } from "../src/collection/index.ts";
 import { sweep } from "../src/worker.ts";

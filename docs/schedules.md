@@ -17,6 +17,12 @@ successful collection (fetch run) of the same source followed before the next
 receipt as recovered ([collection](collection.md#is-anything-stuck-the-collection-status-view)).
 
 Save a daily time/weekdays or an interval and enable/disable the job. A save
+that keeps the job enabled with the same pattern and zone keeps an occurrence
+that is due but not yet claimed, such as a run deferred by maintenance, so it
+still runs once after the window; any other save computes the next occurrence
+from the save's time
+([ADR 0039 amendment](adr/0039-alarm-schedule-management.md#amendment-a-save-keeps-a-deferred-run-the-fall-back-hour-and-the-retry-period-2026-12-01)).
+A save
 whose answer does not say what is stored, or a version conflict, reads the job
 back and says how the stored settings compare with the change
 ([below](#after-an-answer-that-does-not-say-what-is-stored)). A successful database save with
@@ -28,7 +34,31 @@ or weekly/monthly pattern, including a day offset after an nth weekday. Enter a
 URL on the source's already registered official site, the actual time you checked
 the announcement, and the affected scope. `collection` defers daily collection; `session` also defers session keepalive.
 `feature-only` records provenance but
-does not postpone collection. Sources marked `not-found` have no known window;
+does not postpone collection.
+
+Before it sends a maintenance edit, the editor checks what the Processor's
+field validation refuses (`validMaintenanceInput` and `validMaintenance`;
+`apps/web/src/maintenance-form.ts` restates them) and says each problem beside
+its field, focusing the first, instead of sending the form for one generic
+`400`: a rule name outside `[a-z0-9-]{1,100}` or, for a new rule, one a stored
+rule already has with another change (the Processor answers that
+`409 revision_conflict`; a stored rule holding exactly this change is this
+create, stored by an attempt whose answer was lost, so it is sent and the
+`409` reads back as saved); a missing start or end, or a dated window whose
+end is not after its start; a weekly window with no weekday; a recurring
+window whose end time equals its start time; a week number outside 1–5 or a
+day offset outside 0–6; a reference URL that is missing, is not `https`,
+carries a user name or password, is longer than 1500 characters, or is not on
+the host of the source's registered reference (the `referenceUrl` the
+snapshot shows for the source's job); and a verification time that is missing
+or more than five minutes after the browser's now (the browser's clock may
+trail the Processor's). The Processor checks all of it again. An `invalid_reference` it answers
+anyway (the registered reference changed after the page read it) is said on
+the URL field. A job edit likewise says beside the field that a daily job
+needs a time and at least one weekday, and an interval job a whole number of
+minutes from 5 to 1440, and its save stays unavailable until then.
+
+Sources marked `not-found` have no known window;
 that is not a claim that maintenance never happens. A rule changes only through
 an operator's edit or an operator's or delegated acceptance of a re-survey proposal
 ([below](#official-site-re-survey)). The page flags provenance older than
@@ -46,9 +76,14 @@ was dropped for that day, and collection could run inside it
 ([ADR 0039 amendment](adr/0039-alarm-schedule-management.md#amendment-a-maintenance-window-is-never-dropped-at-a-clock-change-2026-11-22)).
 A window wholly inside the skipped hour defers from the change only if its
 end is skipped too (`02:15`–`02:45` defers 03:00–03:45; `02:30`–`03:00` is
-empty). On the day clocks move back, a repeated wall time is read at its first
-occurrence, so a window ending in the repeated hour ends at its first pass and
-collection may run in the second.
+empty). On the day clocks move back, a window's repeated start is read at
+its first occurrence and a repeated end at its second, so a window ending in
+the repeated hour covers both passes of it (`01:00`–`02:30` in Sydney ends at
+02:30 standard time, and `01:00`–`02:00` at 02:00 standard time, since 02:00
+is shown twice). Before 2026-12-01 such an end was read at its first
+pass, and collection could run in the second
+([ADR 0039 amendment](adr/0039-alarm-schedule-management.md#amendment-a-save-keeps-a-deferred-run-the-fall-back-hour-and-the-retry-period-2026-12-01)).
+A daily job time in the repeated hour still runs once, at its first pass.
 
 **When a refresh fails.** The page reads its snapshot through the shared
 `QueryBoundary` ([frontend](frontend.md#shared-primitives)). The first read
@@ -92,7 +127,9 @@ New-protocol alarms durably write `dispatched_at` before collector RPC
 After one hour, a stopped claim with no marker becomes `not_dispatched`, shown
 as a stop before calling the collector. The next tick's reservation repair or
 job alarm may retry that occurrence once through the normal collection lease,
-while enabled and outside maintenance. While a retry wakeup is earlier than the
+while enabled and outside maintenance, and only until the next
+occurrence of the job's current pattern after its claim: from then that occurrence takes its place, so a
+job enabled again after a long disable replays no old stop. While a retry wakeup is earlier than the
 normal next-run reservation, the actual alarm shows that earlier time and the
 normal reservation can briefly read pending. The retry handler reserves the
 normal next run before claiming the retry. The retry keeps the original nominal

@@ -35,6 +35,7 @@ import {
   CARD_UPCOMING_BILLS_RULE,
   CARD_UPCOMING_BILLS_SCHEMA,
   upcomingCardBills,
+  type UpcomingAccountBalance,
   type UpcomingAccountInput,
   type UpcomingCardBills,
   type UpcomingCardInput,
@@ -154,7 +155,7 @@ function reportedBalance(
   resolved: ResolvedAccount,
   unit: string,
   stateReason: string | null,
-): { balance: Quantity; capturedAt: string | null } {
+): UpcomingAccountBalance {
   if (stateReason !== null)
     return { balance: absentQuantity(unit, "missing", stateReason), capturedAt: null };
   const found: { balance: Quantity; capturedAt: string }[] = [];
@@ -355,19 +356,29 @@ export async function reviewUpcomingCardBillsWith(
     };
   });
 
-  // The balance of every account a bill is debited from, in the bills' unit.
-  const accounts = new Map<string, UpcomingAccountInput>();
+  // The balance of every account a bill is debited from, in each unit a
+  // statement of a card debited from it is in: a line compares the balance
+  // in its own unit, so a card in another unit does not blank it.
+  const byUnit = new Map<string, Map<string, UpcomingAccountBalance>>();
   for (const card of cards) {
     const key = card.debitAccount.key;
-    if (key === null || card.statement === null || accounts.has(key)) continue;
-    const account = [...resolved.values()].find((entry) => entry.key === key)!;
-    const { balance, capturedAt } = reportedBalance(
-      account,
-      card.statement.amount.unitRef,
-      stateReason,
-    );
-    accounts.set(key, { balance, capturedAt, previousDebit: previous.get(key) ?? null });
+    if (key === null || card.statement === null) continue;
+    let units = byUnit.get(key);
+    if (units === undefined) {
+      units = new Map();
+      byUnit.set(key, units);
+    }
+    const unit = card.statement.amount.unitRef;
+    if (units.has(unit)) continue;
+    const account = [...resolved.values()].find((item) => item.key === key)!;
+    units.set(unit, reportedBalance(account, unit, stateReason));
   }
+  const accounts = new Map<string, UpcomingAccountInput>(
+    [...byUnit].map(([key, balances]) => [
+      key,
+      { balances, previousDebit: previous.get(key) ?? null },
+    ]),
+  );
 
   return {
     ok: true,

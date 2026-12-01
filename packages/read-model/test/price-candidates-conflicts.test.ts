@@ -16,7 +16,8 @@ import {
   type SelectionBound,
 } from "../../domain/src/market-data.ts";
 import { selectPriceCandidates, type ReadPriceCandidate } from "../src/price-selection";
-import { executor, migratedDatabase, PriceStore } from "./price-candidates-fixture";
+import { executor, PriceStore } from "./price-candidates-fixture";
+import { migratedDatabase } from "./schema-template";
 
 beforeAll(() => {
   migratedDatabase().close();

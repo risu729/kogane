@@ -191,6 +191,48 @@ describe("sbi-vc cashflows", () => {
     );
   });
 
+  test("only the observed PROCESSED status is published; another status is kept out with a warning", () => {
+    const valid = fixture(CASHFLOWS);
+    expect(valid.body.list.every((item) => item["processStatusType"] === "PROCESSED")).toBe(true);
+    const published = cashflows(valid);
+    expect(published.warnings).toEqual([]);
+    expect(published.observations).toHaveLength(4);
+    for (const processStatusType of ["COMPLETED", "PENDING", "processed", "CANCELLED"]) {
+      // A synthetic unobserved status on the first row only, with amounts that
+      // would be refused if they were read: the row is not read as a movement.
+      const list = [
+        {
+          ...valid.body.list[0]!,
+          processStatusType,
+          cashflowAmount: "",
+          cashbalance: "",
+        },
+        valid.body.list[1]!,
+      ];
+      const result = cashflows({ ...valid, body: { ...valid.body, list } });
+      expect(result.warnings, processStatusType).toEqual([
+        "json:$.body.list[0].processStatusType: not the observed PROCESSED status; row not published",
+      ]);
+      expect(result.observations.map((item) => item.rawLocator)).toEqual([
+        "json:$.body.list[1]",
+        "json:$.body.list[1].cashbalance",
+      ]);
+      expect(
+        result.observations.every(
+          (item) => item.kind !== "transaction" || item.status === "PROCESSED",
+        ),
+      ).toBe(true);
+    }
+    // A kept-out row still takes part in the page's identity check.
+    const duplicate = [
+      { ...valid.body.list[0]!, processStatusType: "PENDING" },
+      { ...valid.body.list[1]!, cashflowID: valid.body.list[0]!["cashflowID"] },
+    ];
+    expect(() => cashflows({ ...valid, body: { ...valid.body, list: duplicate } })).toThrow(
+      "duplicate cashflow identity",
+    );
+  });
+
   test("a zero amount states no direction; a JSON-number amount is warned about", () => {
     const zero = cashflows(row({ cashflowAmount: "0" })).observations[0]!;
     expect(zero.extra["_kogane"]).not.toHaveProperty("direction");
@@ -229,6 +271,53 @@ describe("sbi-vc executions", () => {
     );
     expect(() => executions(row({ currencyPair: "btc/jpy" }))).toThrow(
       "currencyPair: expected the audited BASE/QUOTE form",
+    );
+  });
+
+  test("a buy/sell label that disagrees with its code refuses the row", () => {
+    // The fixtures carry 買 with "3" and 売 with "1"; the code alone decided
+    // the direction before 0.2.3.
+    expect(
+      (
+        executions(row({ buySellType: { attribute: "買", value: "3" } })).observations[0]!.extra[
+          "_kogane"
+        ] as Record<string, unknown>
+      )["direction"],
+    ).toBe("buy");
+    expect(
+      (
+        executions(row({ buySellType: { attribute: "売", value: "1" } })).observations[0]!.extra[
+          "_kogane"
+        ] as Record<string, unknown>
+      )["direction"],
+    ).toBe("sell");
+    for (const buySellType of [
+      { attribute: "売", value: "3" },
+      { attribute: "買", value: "1" },
+    ]) {
+      expect(() => executions(row({ buySellType }))).toThrow(
+        "buySellType: attribute label disagrees with the value code",
+      );
+    }
+  });
+
+  test("a buy/sell label outside the known pair is warned and the code decides", () => {
+    for (const attribute of ["BUY", "", 3, null]) {
+      const result = executions(row({ buySellType: { attribute, value: "3" } }));
+      expect(result.observations).toHaveLength(1);
+      expect(
+        (result.observations[0]!.extra["_kogane"] as Record<string, unknown>)["direction"],
+      ).toBe("buy");
+      expect(result.warnings).toContain(
+        "json:$.body.list[0].buySellType.attribute: label not recognized; direction read from value",
+      );
+    }
+    const missing = executions(row({ buySellType: { value: "1" } }));
+    expect(
+      (missing.observations[0]!.extra["_kogane"] as Record<string, unknown>)["direction"],
+    ).toBe("sell");
+    expect(missing.warnings).toContain(
+      "json:$.body.list[0].buySellType.attribute: label not recognized; direction read from value",
     );
   });
 

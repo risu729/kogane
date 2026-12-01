@@ -836,3 +836,43 @@ and replaces complete boundary-day suffixes, and preserves occurrences. It retai
 sanitized pages and per-page provenance, with bounds and failure rules in
 [ADR 0104](../adr/0104-mobile-suica-retained-history.md). No live collector or
 production ingestion was invoked for this observation.
+
+## 2026-12-01: rows a year old on the one-page and walked paths
+
+`mobile-suica-sf-history` reads two bundle forms, and they treat a row whose
+inferred date is at least 365 days before `asOfDateJst` differently (owner
+decision 2026-11-22, [issue 1601](https://github.com/risu729/kogane/issues/1601):
+no behaviour change, document why).
+
+- **One-page bundle** (no `pages`). A row older than the documented 26 weeks
+  (182 days), a year old or more included, is kept with the warning `date
+  exceeds the documented 26-week history window; preserved`. Nothing refuses it.
+- **Walked bundle** (`pages`, two or more). The parser replays the collector's
+  merge (`mergeHistoryPage` in `packages/parsers/src/parsers/mobile-suica-walk.ts`)
+  page by page, and the merge refuses a row 365 days old or more
+  (`history_date_order_invalid`). A row between 182 and 365 days old keeps the
+  same preserved warning as the one-page path.
+
+Why each path does what it does:
+
+- The page shows only month and day. The collector infers the year from the
+  search date, stepping back a year whenever a row would be later than the row
+  above it. Within the 26 weeks the page states, a row inferred a year or more
+  back can only come from that step going wrong, so
+  [ADR 0104](../adr/0104-mobile-suica-retained-history.md) made it an
+  impossible date in the merge that the walk added.
+- Since that change (2026-11-11), the collector runs the same merge on every
+  page, the first and only page of a one-page run included, so a one-page bundle
+  it writes cannot carry such a row: the run fails before the bundle exists.
+- A one-page bundle written before then went through the same year inference
+  without that check. ADR 0104 keeps those bundles "accepted and unchanged",
+  and the 2026-09-07 production aggregate (above) found stored rows older than
+  the 26-week window whose source-side cause is not understood. The one-page
+  path therefore keeps its earlier rule for them rather than refusing stored
+  evidence on the next re-parse.
+
+The difference is deliberate, not an oversight: the stricter rule lives in the
+merge both the collector and the walked parse share, and it was not
+back-applied to bundles written before it. If a stored one-page bundle shows a
+year-old row that is a year-wrap error, make the one-page path refuse such rows
+too, as the issue says. Production was not read for this note.

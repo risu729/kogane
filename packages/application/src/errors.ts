@@ -18,6 +18,8 @@ export const ERROR_REMEDIES: Record<FinancialErrorCode, string> = {
   context_expired: "open a new context and read from the beginning",
   unauthorized: "stop; the principal has no grant for this capability",
   invalid_query: "correct the request against the published schema",
+  invalid_cursor: "read again without a cursor; send only a cursor this read issued",
+  cursor_mismatch: "repeat the arguments the refs name with the cursor, or read again without it",
 };
 
 export function financialError(
@@ -74,7 +76,10 @@ export const ERROR_STATUS: Record<FinancialErrorCode, number> = {
   idempotency_conflict: 409,
   budget_exceeded: 413,
   evidence_restricted: 403,
-  context_expired: 409,
+  // The paging refusals' statuses (ADR 0128): the fixed context is gone.
+  context_expired: 410,
   unauthorized: 403,
   invalid_query: 400,
+  invalid_cursor: 400,
+  cursor_mismatch: 400,
 };

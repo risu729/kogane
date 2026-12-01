@@ -5,9 +5,12 @@
 // `next.arguments` over `/mcp`; the route (`GET /api/v2/query`), the agent
 // HTTP path and `/mcp` give one answer; and, with the two fields stripped,
 // every answer is byte for byte the answer of the function as it shipped
-// before S7 (`query-response-frozen.ts`). `financial-error-v1` is untouched:
-// whether it gains the paging refusals in place or moves to a v2 is the
-// owner's open decision. Every row is invented.
+// before S7 (`query-response-frozen.ts`). The owner kept `financial-error-v1`
+// and grew it in place (ADR 0128, amendment of 2026-11-22): a refused cursor
+// is `400 invalid_cursor`, `400 cursor_mismatch` or `410 context_expired`, and
+// a page whose next page the grant's `maxRows` refuses withholds its cursor
+// (`stoppedBy: "budget"`). `paging-conformance-query-refusals.test.ts` checks
+// both on the route, the agent HTTP path and `/mcp`. Every row is invented.
 import { env } from "cloudflare:test";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { walkPages } from "../../../packages/observation-shared/test-support/paging-walk";
@@ -207,48 +210,87 @@ describe("kogane.financial.query, walked by next.arguments alone", () => {
     }
   });
 
-  it("a continued call past the grant's maxRows is still refused 413 budget_exceeded (S7 open decision)", async () => {
-    // financial.query does not withhold by budget: it offers the cursor, and
-    // the continued call with the same limit is refused in financial-error-v1.
-    // Whether it says `stoppedBy: "budget"` and how the refusal reads are the
-    // owner's open S7 decision; until then `next` says exactly what
-    // `nextCursor` says.
+  it("a page whose next page passes the grant's maxRows withholds its cursor (stoppedBy: budget)", async () => {
+    // maxRows 25 at limit 10: the second page's continued call would read
+    // rows 20 to 30 (`offset + limit + 1` is 31), so the walk ends there,
+    // with rows still following, and never meets a 413.
     const tight = { ...WHOLE_STORE, budget: { ...WHOLE_STORE.budget, maxRows: 25 } };
-    const one = await page.direct(
-      "kogane.financial.query",
-      { intent: "activity", limit: 10 },
-      tight,
-    );
-    const two = await page.direct(
-      "kogane.financial.query",
-      { intent: "activity", limit: 10, ...one.body.next.arguments },
-      tight,
-    );
-    expect(two.body.paging).toEqual({ limit: 10, returned: 10, hasMore: true, stoppedBy: "limit" });
-    const three = await page.direct(
-      "kogane.financial.query",
-      { intent: "activity", limit: 10, ...two.body.next.arguments },
-      tight,
-    );
-    expect(three.status).toBe(413);
-    expect(three.body).toMatchObject({
-      schemaVersion: "financial-error-v1",
-      code: "budget_exceeded",
-      refs: ["budget:maxRows=25"],
+    const walk = await walkPages({
+      first: { intent: "activity", limit: 10 },
+      call: async (args) => {
+        const answer = await page.direct("kogane.financial.query", args, tight);
+        expect(answer.status).toBe(200);
+        expect(validApiResponse("/api/v2/query", answer.body)).toBe(true);
+        return answer.body;
+      },
+      items: rowsOf,
+      id: (row) => row.observationRef,
     });
+    expect(walk.calls).toHaveLength(2);
+    expect(walk.withheld).toBe(true);
+    expect(walk.items).toHaveLength(20);
+    const last = await page.direct("kogane.financial.query", walk.calls[1]!, tight);
+    expect(last.body.next).toBeNull();
+    expect(last.body.paging).toEqual({
+      limit: 10,
+      returned: 10,
+      hasMore: true,
+      stoppedBy: "budget",
+    });
+    // The result says what `paging` says: no cursor, rows follow, not complete.
+    expect(last.body.result.nextCursor).toBeNull();
+    expect(last.body.result.completeness).toBe("partial");
+    expect(last.body.result.warnings).toEqual([{ code: "more_rows_available", severity: "info" }]);
+    // The first page's continued call stays within the budget, so it was offered.
+    const first = await page.direct("kogane.financial.query", walk.calls[0]!, tight);
+    expect(first.body.paging.stoppedBy).toBe("limit");
   });
 
-  it("a refused cursor keeps its financial-error-v1 code and status until the owner decides", async () => {
+  it("a page whose next page fits the budget exactly still offers it", async () => {
+    // maxRows 21 at limit 10: the continued call reads rows 10 to 20 and
+    // needs 21 rows, which the grant allows.
+    const edge = { ...WHOLE_STORE, budget: { ...WHOLE_STORE.budget, maxRows: 21 } };
+    const first = await page.direct(
+      "kogane.financial.query",
+      { intent: "activity", limit: 10 },
+      edge,
+    );
+    expect(first.body.paging.stoppedBy).toBe("limit");
+    const second = await page.direct(
+      "kogane.financial.query",
+      { intent: "activity", limit: 10, ...first.body.next.arguments },
+      edge,
+    );
+    expect(second.status).toBe(200);
+    expect(second.body.paging.stoppedBy).toBe("budget");
+  });
+
+  it("a cursor of another query on the same inputs is 400 cursor_mismatch naming the arguments", async () => {
     const first = await overMcp({ intent: "activity", limit: 1 });
     const answer = await page.direct(
       "kogane.financial.query",
       { intent: "reported-state", limit: 1, cursor: first["next"].arguments.cursor },
       WHOLE_STORE,
     );
-    expect(answer.status).toBe(409);
+    expect(answer.status).toBe(400);
     expect(answer.body).toMatchObject({
       schemaVersion: "financial-error-v1",
-      code: "stale_context",
+      code: "cursor_mismatch",
+      refs: ["argument:intent", "argument:filters"],
+    });
+  });
+
+  it("a cursor this read did not issue is 400 invalid_cursor", async () => {
+    const answer = await page.direct(
+      "kogane.financial.query",
+      { intent: "activity", cursor: "not-a-cursor" },
+      WHOLE_STORE,
+    );
+    expect(answer.status).toBe(400);
+    expect(answer.body).toMatchObject({
+      schemaVersion: "financial-error-v1",
+      code: "invalid_cursor",
+      refs: [],
     });
   });
 });
