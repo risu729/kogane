@@ -204,83 +204,53 @@ describe("SBI VC Trade envelope and balance schemas", () => {
 });
 
 describe("SBI VC Trade positions", () => {
-  test("keeps provider grouping and exact quantity provenance", () => {
-    const result = sbiVcPositionSummary.parse(
-      fixture("position-summary"),
-      artifact("position-summary"),
-    );
-    expect(result.warnings).toEqual([]);
-    expect(result.observations).toHaveLength(1);
-    const position = result.observations[0]!;
-    if (position.kind !== "position") throw new Error("expected position");
-    expect(position.securityCode).toBe("BTCJPY");
-    expect(position.quantityText).toBe("0.12345678");
-    expect(position.quantityScale).toBe(8);
-    expect(position.rawLocator).toBe('json:$.body["BTC"]["0"]');
-    expect(position.extra["evaluationPl"]).toBe("1234");
-  });
+  const complete = {
+    observations: [],
+    warnings: [],
+    issues: [],
+    // Contract v2: zero rows in a validated body is a complete-empty claim,
+    // which is what lets an emptied book replace the previous positions.
+    coverage: [
+      expect.objectContaining({
+        completeness: "complete",
+        membershipComplete: true,
+        observedCount: 0,
+        absenceMeaning: "complete-empty",
+      }),
+    ],
+  };
 
   test("accepts the audited empty position summary as genuine zero cardinality", () => {
-    const empty = {
-      meta: {
-        sessUpdTime: "2026/09/07 09:00:00",
-        status: "OK",
-        timestamp: "2026/09/07 09:00:03",
-      },
-      body: {},
-    };
-    expect(sbiVcPositionSummary.parse(encode(empty), artifact("position-summary"))).toEqual({
-      observations: [],
-      warnings: [],
-      issues: [],
-      // Contract v2: zero rows in a validated body is a complete-empty claim,
-      // which is what lets an emptied book replace the previous positions.
-      coverage: [
-        expect.objectContaining({
-          completeness: "complete",
-          membershipComplete: true,
-          observedCount: 0,
-          absenceMeaning: "complete-empty",
-        }),
-      ],
-    });
+    // The fixture is the only observed shape: an empty body.
+    expect(
+      sbiVcPositionSummary.parse(fixture("position-summary"), artifact("position-summary")),
+    ).toEqual(complete);
   });
 
-  test("rejects malformed position rows and duplicate provider identities", () => {
-    type PositionFixture = {
+  test("refuses any non-empty summary until one is observed", () => {
+    const envelope = JSON.parse(new TextDecoder().decode(fixture("position-summary"))) as {
       meta: Record<string, unknown>;
-      body: Record<string, Record<string, unknown>>;
+      body: Record<string, unknown>;
     };
-    for (const field of ["productId", "totalAmount", "evaluationPl"]) {
-      const value = JSON.parse(
-        new TextDecoder().decode(fixture("position-summary")),
-      ) as PositionFixture;
-      const group = Object.keys(value.body)[0]!;
-      const key = Object.keys(value.body[group]!)[0]!;
-      const row = value.body[group]![key] as Record<string, unknown>;
-      delete row[field];
+    const position = (totalAmount: string) => ({
+      productId: "BTCJPY",
+      totalAmount,
+      evaluationPl: "1",
+    });
+    // Synthetic shapes only: the 0.2.x reading of the public DTO, a long and a
+    // short in one productId (which 0.2.x refused as a duplicate), a group
+    // with no position, and a non-object group.
+    for (const body of [
+      { BTC: { "0": position("0.12345678") } },
+      { BUY: { "0": position("0.1") }, SELL: { "0": position("0.2") } },
+      { BTC: { "0": position("-0.1") } },
+      { BTC: {} },
+      { BTC: "missing" },
+    ]) {
       expect(() =>
-        sbiVcPositionSummary.parse(encode(value), artifact("position-summary")),
-      ).toThrow();
+        sbiVcPositionSummary.parse(encode({ ...envelope, body }), artifact("position-summary")),
+      ).toThrow("json:$.body: a non-empty position summary is unobserved");
     }
-    const nonObject = JSON.parse(
-      new TextDecoder().decode(fixture("position-summary")),
-    ) as PositionFixture;
-    const nonObjectGroup = Object.keys(nonObject.body)[0]!;
-    const nonObjectKey = Object.keys(nonObject.body[nonObjectGroup]!)[0]!;
-    nonObject.body[nonObjectGroup]![nonObjectKey] = "not-an-object";
-    expect(() =>
-      sbiVcPositionSummary.parse(encode(nonObject), artifact("position-summary")),
-    ).toThrow(/position object/u);
-    const duplicate = JSON.parse(
-      new TextDecoder().decode(fixture("position-summary")),
-    ) as PositionFixture;
-    const group = Object.keys(duplicate.body)[0]!;
-    const row = Object.values(duplicate.body[group]!)[0] as Record<string, unknown>;
-    duplicate.body["duplicate"] = { "1": { ...row } };
-    expect(() =>
-      sbiVcPositionSummary.parse(encode(duplicate), artifact("position-summary")),
-    ).toThrow(/duplicate position identity/u);
   });
 });
 
@@ -586,7 +556,8 @@ describe("SBI VC Trade determinism", () => {
     const results = DATASETS.map((dataset) =>
       parserFor(dataset).parse(fixture(dataset), artifact(dataset)),
     );
-    expect(results.reduce((count, result) => count + result.observations.length, 0)).toBe(19);
+    // 18 since position-summary 0.3.0: the run's summary is the observed empty body.
+    expect(results.reduce((count, result) => count + result.observations.length, 0)).toBe(18);
     expect(results.flatMap((result) => result.warnings)).toEqual([]);
   });
 

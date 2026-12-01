@@ -211,7 +211,11 @@ const margin = vcBody("account-margin");
 const SBI_VC: ContractParser[] = [
   cases(sbiVcPositionSummary, meta("sbi-vc-trade", "position-summary"), {
     "complete-empty": envelope({}),
-    "complete-rows": fixture(...VC_RUN, "position-summary.json"),
+    // The run fixture held this body until 0.3.0; it now holds the observed
+    // empty body, so the case keeps its frozen input inline.
+    "complete-rows": envelope({
+      BTC: { "0": { productId: "BTCJPY", totalAmount: "0.12345678", evaluationPl: "1234" } },
+    }),
     "unknown-fields": envelope({
       BTC: { "0": { productId: "BTCJPY", totalAmount: "0.5", evaluationPl: "1", extraField: "x" } },
     }),

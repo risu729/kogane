@@ -65,6 +65,12 @@ const ROW_FOREIGN_EXCHANGE = [
   "otherPrtyCcyCd",
 ] as const;
 const PAGE_SIZE = 3;
+/**
+ * Closed reason of a gross asset row whose `assetAcqRsltFlg` is "0". Whether
+ * the flag means "not held" or "acquisition failed" has not been observed, so
+ * the row's balance is published as unknown rather than as zero.
+ */
+export const GROSS_ASSET_UNACQUIRED_REASON = "sony_gross_asset_acquisition_flag_unconfirmed";
 const CUSTOMER_DISPLAY_ORDER = "customerDispOrdr";
 
 export const sonyBankGrossBalance: Parser = {
@@ -72,7 +78,11 @@ export const sonyBankGrossBalance: Parser = {
   // Patch release: shared Sony module keeps exact decimals for non-table currencies (issue 1231).
   // 1.0.7: patch release for the shared module's WALLET change; output unchanged.
   // 1.0.8: patch release for the shared module's history-JSON account entry; output unchanged.
-  version: "1.0.8",
+  // 1.1.0: an asset row with assetAcqRsltFlg "0" publishes no amount and
+  // carries a closed reason instead (issue 1601): what the flag means (not
+  // held, or acquisition failed) was never observed, so its "0" balance is not
+  // a zero.
+  version: "1.1.0",
   accepts: (artifact) => artifact.sourceId === "sony-bank" && artifact.dataset === "gross-balance",
   parse(bytes, artifact) {
     requireSuccessfulRun(artifact);
@@ -110,19 +120,25 @@ export const sonyBankGrossBalance: Parser = {
         "asset account type",
       );
       unique(seen, accountType, "asset account type");
-      enumText(row.assetAcqRsltFlg, ["0", "1"], "asset acquisition flag");
+      const acquired = enumText(row.assetAcqRsltFlg, ["0", "1"], "asset acquisition flag") === "1";
       enumText(row.assetItmDispFlg, ["0", "1"], "asset display flag");
       const money = exactMoney(row.assetBalance, "JPY", "asset balance");
+      const sourceAccount = `sony-bank:gross:asset:${accountType}`;
+      const locator = `json:$.assetBalAcTypTyp[${index}]`;
       observations.push(
-        balance(
-          `sony-bank:gross:asset:${accountType}`,
-          "gross_asset_balance",
-          money,
-          "JPY",
-          `json:$.assetBalAcTypTyp[${index}]`,
-          row,
-          asOf,
-        ),
+        acquired
+          ? balance(sourceAccount, "gross_asset_balance", money, "JPY", locator, row, asOf)
+          : // The provider balance stays in extra as raw evidence; it is not
+            // published as an amount (INV05: an unknown is a reason, not a zero).
+            {
+              kind: "balance",
+              sourceAccount,
+              metric: "gross_asset_balance",
+              instrument: "JPY",
+              ...(asOf ? { asOf } : {}),
+              rawLocator: locator,
+              extra: { ...row, _kogane: { amountUnknownReason: GROSS_ASSET_UNACQUIRED_REASON } },
+            },
       );
     }
     for (const [index, value] of loans.entries()) {
@@ -203,7 +219,8 @@ export const sonyBankHistoryJson: Parser = {
   // 1.0.6: patch release for the shared module's WALLET change; output unchanged.
   // 1.1.0: a first page's rows record the page currency's `ordinaryDepAcInfo`
   // entry as `_kogane.bankAccount`; a currency listed twice is refused.
-  version: "1.1.0",
+  // 1.1.1: patch release for the shared module's gross-balance change; output unchanged.
+  version: "1.1.1",
   accepts: (artifact) =>
     artifact.sourceId === "sony-bank" &&
     /^(yen-history|foreign-history-[a-z]{3})-page-\d{4}$/u.test(artifact.dataset ?? ""),
@@ -309,7 +326,8 @@ export const sonyBankHistoryCsv: Parser = {
   // Exact decimals for CAD/CHF/EUR/GBP/HKD/NZD/SEK/ZAR history, no invented minor units (issue 1231).
   // 1.0.7: patch release for the shared module's WALLET change; output unchanged.
   // 1.0.8: patch release for the shared module's history-JSON account entry; output unchanged.
-  version: "1.0.8",
+  // 1.0.9: patch release for the shared module's gross-balance change; output unchanged.
+  version: "1.0.9",
   accepts: (artifact) =>
     artifact.sourceId === "sony-bank" &&
     /^(yen-history|foreign-history-[a-z]{3})-csv$/u.test(artifact.dataset ?? ""),
@@ -441,7 +459,8 @@ export const sonyBankWalletHistory: Parser = {
   // table (EUR, GBP, ...) keeps its exact decimal and no amountMinor, as
   // history does since 1.0.5/1.0.6 (issue 1231); 1.0.7 refused the month.
   // 1.0.9: patch release for the shared module's history-JSON account entry; output unchanged.
-  version: "1.0.9",
+  // 1.0.10: patch release for the shared module's gross-balance change; output unchanged.
+  version: "1.0.10",
   accepts: (artifact) =>
     artifact.sourceId === "sony-bank" && /^wallet-history-\d{6}$/u.test(artifact.dataset ?? ""),
   parse(bytes, artifact) {

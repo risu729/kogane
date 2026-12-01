@@ -826,3 +826,19 @@ GBP, HKD, NZD, SEK, USD and ZAR with `02`, all `accountStat` `1`. BRL and CNH,
 which `currencyMst` names, have no entry. See
 [observations](../observations.md#sony-bank-a-first-history-page-records-its-currencys-account-entry-history-json-110).
 No provider was contacted for this change.
+
+## 2026-12-01: gross asset rows with acquisition flag "0"
+
+Each `gross-balance/acq` asset row carries `assetAcqRsltFlg` (`"0"` or
+`"1"`) beside `assetBalance` and `assetItmDispFlg`. In the shape the
+synthetic fixture mirrors, the nine rows with flag `"0"` (account types 003 to 011) have balance `"0"` and display flag `"0"`. What flag `"0"` means, an
+account type not held or a balance whose acquisition failed, has not been
+observed, so `sony-bank-gross-balance` 1.1.0 publishes such a row with no
+amount and the closed reason `sony_gross_asset_acquisition_flag_unconfirmed`
+(owner decision 2026-11-22,
+[issue 1601](https://github.com/risu729/kogane/issues/1601)). Revisit when a
+stored artifact shows the meaning, for example a flag-`"0"` row with a
+non-zero balance or a flag change on an account type the owner holds. The
+totals `assetTtl` and `loanTtl` are published as before. See
+[observations](../observations.md#unobserved-provider-shapes-no-longer-publish-as-facts-sony-gross-balance-110-sbi-vc-position-summary-030-cashflows-023-executions-023).
+No provider was contacted and production was not read for this change.

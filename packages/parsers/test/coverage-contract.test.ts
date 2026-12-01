@@ -67,6 +67,11 @@ for (const file of [
  *   under 1.0.x. 1.1.0 adds `_kogane.cardName` (the file's card name, here the
  *   fixture's "Synthetic card") last in `_kogane` of every observation, and
  *   changes nothing else.
+ * - `sony-bank-gross-balance` 1.1.0 (issue 1601, 2026-12-01): its case was
+ *   frozen under 1.0.x. 1.1.0 drops `amountMinor`, `amountText` and
+ *   `amountScale` from an asset row whose `assetAcqRsltFlg` is "0" and adds
+ *   `_kogane.amountUnknownReason` last in its `extra`; every other row and
+ *   both totals are unchanged.
  */
 const RELEASE_DELTAS: Record<string, (frozen: Observation[]) => Observation[]> = {
   "sbi-shinsei-top-balances-and-activity@0.1.4": (frozen) =>
@@ -96,6 +101,44 @@ const RELEASE_DELTAS: Record<string, (frozen: Observation[]) => Observation[]> =
         extra: { ...observation.extra, _kogane: { ...kogane, cardName: "Synthetic card" } },
       };
     }),
+  "sony-bank-gross-balance@1.1.0": (frozen) =>
+    frozen.map((observation) => {
+      if (observation.kind !== "balance" || observation.extra["assetAcqRsltFlg"] !== "0")
+        return observation;
+      expect(observation.metric).toBe("gross_asset_balance");
+      expect(observation.extra).not.toHaveProperty("_kogane");
+      const { amountMinor, amountText, amountScale, ...rest } = observation;
+      expect([amountMinor, amountText, amountScale]).toEqual([0, "0", 0]);
+      return {
+        ...rest,
+        extra: {
+          ...observation.extra,
+          _kogane: { amountUnknownReason: "sony_gross_asset_acquisition_flag_unconfirmed" },
+        },
+      };
+    }),
+};
+
+/**
+ * Cases frozen as successful parses that a later release refuses, keyed like
+ * a delta. The frozen bytes stay; the case must now throw and has no claim.
+ *
+ * - `sbi-vc-position-summary` 0.3.0 (issue 1601, 2026-12-01): a non-empty
+ *   summary is unobserved, so every case with a position is refused.
+ */
+const RELEASE_REFUSALS: Record<string, { cases: readonly string[]; error: string }> = {
+  "sbi-vc-position-summary@0.3.0": {
+    cases: ["complete-rows", "unknown-fields", "non-string-field"],
+    error: "a non-empty position summary is unobserved",
+  },
+};
+/** The refusal a release declares for this case, if it declares one. */
+const releaseRefusal = (
+  parser: { name: string; version: string },
+  name: string,
+): string | undefined => {
+  const refusal = RELEASE_REFUSALS[`${parser.name}@${parser.version}`];
+  return refusal?.cases.includes(name) ? refusal.error : undefined;
 };
 
 interface Expectation {
@@ -168,11 +211,9 @@ const CLAIMS: Record<string, Record<string, Expectation>> = {
     "complete-empty": complete(0),
     "complete-rows": complete(24),
   },
+  // 0.3.0 refuses the frozen cases with a position (RELEASE_REFUSALS).
   "sbi-vc-position-summary": {
     "complete-empty": complete(0),
-    "complete-rows": complete(1),
-    "unknown-fields": complete(1, ["unknown_fields_preserved"]),
-    "non-string-field": complete(1, ["row_unreadable"]),
   },
   "sbi-vc-cash-balances": {
     "complete-empty": complete(0),
@@ -233,6 +274,21 @@ describe("coverage contract registry", () => {
   test("every release delta names a deployed parser release with contract cases", () => {
     const deployed = CONTRACT_PARSERS.map(({ parser }) => `${parser.name}@${parser.version}`);
     for (const key of Object.keys(RELEASE_DELTAS)) expect(deployed).toContain(key);
+    for (const key of Object.keys(RELEASE_REFUSALS)) expect(deployed).toContain(key);
+  });
+
+  test("every release refusal names a case frozen as a successful parse", () => {
+    for (const { parser, cases } of CONTRACT_PARSERS) {
+      const refused = RELEASE_REFUSALS[`${parser.name}@${parser.version}`]?.cases ?? [];
+      for (const name of refused) {
+        expect(
+          cases.some((entry) => entry.name === name),
+          `${parser.name}/${name}`,
+        ).toBe(true);
+        const frozen = FROZEN[parser.name]?.[name];
+        expect(frozen !== undefined && !("error" in frozen), `${parser.name}/${name}`).toBe(true);
+      }
+    }
   });
 
   test("a throwing case has no claim and every non-throwing case has one", () => {
@@ -240,7 +296,8 @@ describe("coverage contract registry", () => {
       for (const entry of cases) {
         const frozen = FROZEN[parser.name]?.[entry.name];
         expect(frozen, `${parser.name}/${entry.name}`).toBeDefined();
-        expect("error" in frozen! ? "throws" : "claims", `${parser.name}/${entry.name}`).toBe(
+        const throws = "error" in frozen! || releaseRefusal(parser, entry.name) !== undefined;
+        expect(throws ? "throws" : "claims", `${parser.name}/${entry.name}`).toBe(
           CLAIMS[parser.name]?.[entry.name] ? "claims" : "throws",
         );
       }
@@ -253,6 +310,12 @@ for (const { parser, cases } of CONTRACT_PARSERS) {
       const frozen = FROZEN[parser.name]![entry.name]!;
       const claim = CLAIMS[parser.name]?.[entry.name];
       test(entry.name, () => {
+        const refusal = releaseRefusal(parser, entry.name);
+        if (refusal !== undefined) {
+          // The release's own refusal, not some other failure of the case.
+          expect(() => parser.parse(entry.bytes, entry.artifact)).toThrow(refusal);
+          return;
+        }
         if ("error" in frozen) {
           expect(() => parser.parse(entry.bytes, entry.artifact)).toThrow();
           return;
