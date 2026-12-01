@@ -177,7 +177,8 @@ describe("query spec validation", () => {
     refused({ intent: "activity", filters: { to: "2026/09/30" } }, "filter:to");
     refused({ intent: "reported-state", filters: { view: "net-worth" } }, "filter:view");
     for (const cursor of [1, "c".repeat(2049)]) refused({ intent: "coverage", cursor }, "cursor");
-    for (const limit of [0, 1001, 1.5, "10", Number.NaN])
+    // The largest limit is one row under the read cap (MAX_QUERY_LIMIT, issue #1628).
+    for (const limit of [0, 1000, 1001, 1.5, "10", Number.NaN])
       refused({ intent: "coverage", limit }, "limit");
   });
 
@@ -191,7 +192,7 @@ describe("query spec validation", () => {
         intent: "activity",
         filters: { source: "fixture-a", from: "2026-09-01", to: "2026-09-30", q: "x".repeat(512) },
         cursor: "c".repeat(2048),
-        limit: 1000,
+        limit: 999,
       }),
     ).toEqual({
       ok: true,
@@ -199,7 +200,7 @@ describe("query spec validation", () => {
         intent: "activity",
         filters: { source: "fixture-a", from: "2026-09-01", to: "2026-09-30", q: "x".repeat(512) },
         cursor: "c".repeat(2048),
-        limit: 1000,
+        limit: 999,
       },
     });
     expect(

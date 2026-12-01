@@ -155,10 +155,17 @@ function holdingDto(view: RewardHoldingView, membership: readonly MembershipStat
   };
 }
 
+/** The largest `offset` the holdings route takes; above it is `invalid_offset`. */
+export const REWARD_HOLDINGS_MAX_OFFSET = 1_000_000;
+
 function offsetOf(url: Pick<URL, "searchParams">): number {
   const text = url.searchParams.get("offset") ?? "0";
   const offset = Number(text);
-  if (!/^(0|[1-9]\d*)$/u.test(text) || !Number.isSafeInteger(offset) || offset > 1_000_000)
+  if (
+    !/^(0|[1-9]\d*)$/u.test(text) ||
+    !Number.isSafeInteger(offset) ||
+    offset > REWARD_HOLDINGS_MAX_OFFSET
+  )
     throw new HttpError(400, "invalid_offset");
   return offset;
 }

@@ -392,6 +392,34 @@ describe("query validation over HTTP", () => {
     const body = (await response.json()) as { code: string; message: string };
     expect(body.message).not.toMatch(/select|insert|sqlite/iu);
   });
+
+  it("serves the published largest limit under the smallest grant, and refuses one more (issue #1628)", async () => {
+    const query = MCP_TOOLS.find((tool) => tool.name === "kogane.financial.query")!;
+    const published = (query.inputSchema as { properties: { limit: { maximum: number } } })
+      .properties.limit.maximum;
+    // The extra row that finds a next page stays inside the 1000-row read cap.
+    expect(published).toBe(999);
+    expect(published).toBe(GRANT_LIMITS.maxRows - 1);
+    // A subject in no list holds the browser reader grant: the fewest
+    // capabilities and the budget every grant has.
+    const report = (await (await call("/api/agent/v1/capabilities", { body: {} })).json()) as {
+      capabilities: string[];
+      limits: { maxRows: number };
+    };
+    expect(report.capabilities).toEqual(["summary.read", "records.read", "evidence.read"]);
+    expect(report.limits.maxRows).toBe(GRANT_LIMITS.maxRows);
+    for (const intent of ["activity", "coverage"]) {
+      const response = await call("/api/agent/v1/financial.query", {
+        body: { intent, limit: published },
+      });
+      expect(response.status, intent).toBe(200);
+    }
+    const over = await call("/api/agent/v1/financial.query", {
+      body: { intent: "activity", limit: published + 1 },
+    });
+    expect(over.status).toBe(400);
+    expect(await over.json()).toMatchObject({ code: "invalid_query", refs: ["limit"] });
+  });
 });
 
 describe("explanations", () => {
