@@ -344,7 +344,7 @@ test("holdings pages count whole holdings: a walk by offset lists every bucket o
     // Two holdings more than a page; the holdings at the page edge have
     // several buckets each, so a bucket-row page would split one of them.
     const holdings = REWARD_HOLDINGS_PAGE_LIMIT + 2;
-    const bucketsOf = (index: number) => (index >= REWARD_HOLDINGS_PAGE_LIMIT - 2 ? 3 : 1);
+    const bucketsOf = (index: number): number => (index >= REWARD_HOLDINGS_PAGE_LIMIT - 2 ? 3 : 1);
     for (let index = 0; index < holdings; index++)
       for (let slot = 0; slot < bucketsOf(index); slot++)
         claim(

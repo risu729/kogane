@@ -8,10 +8,7 @@ import {
   migrationSql,
 } from "../../../packages/storage-d1/src/migrations.ts";
 import { persistRun } from "../../../packages/collection/src/writer.ts";
-import {
-  createRewardReader,
-  type RewardReader,
-} from "../../../packages/read-model/src/rewards.ts";
+import { createRewardReader, type RewardReader } from "../../../packages/read-model/src/rewards.ts";
 import { createD1ObservationReader, d1Executor } from "../../../packages/read-model/src/d1.ts";
 import {
   DATED_STATEMENTS_SQL,

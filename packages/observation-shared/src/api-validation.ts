@@ -1482,23 +1482,23 @@ const rewardExpirySummary = object<RewardExpirySummary>({
   }),
   snapshot: rewardSnapshot,
 });
-const rewardReadPage = object<
-  Omit<RewardReadExpiryPage, "next" | "paging"> & { window?: unknown }
->({
-  providerDisplaySections: optional(array(validRewardProviderExpirySection)),
-  rows: array(rewardReadExpiry),
-  page: object<RewardReadExpiryPage["page"]>({
-    limit: identifier,
-    hasMore: boolean,
-    nextCursor: nullableText,
-  }),
-  // Present exactly when the request named a window.
-  window: optional(
-    (value): value is RewardReadExpiryWindowedPage["window"] =>
-      rewardExpiryWindow(value) && record(value) && rewardWindowCounts(value["rows"]),
-  ),
-  snapshot: rewardSnapshot,
-});
+const rewardReadPage = object<Omit<RewardReadExpiryPage, "next" | "paging"> & { window?: unknown }>(
+  {
+    providerDisplaySections: optional(array(validRewardProviderExpirySection)),
+    rows: array(rewardReadExpiry),
+    page: object<RewardReadExpiryPage["page"]>({
+      limit: identifier,
+      hasMore: boolean,
+      nextCursor: nullableText,
+    }),
+    // Present exactly when the request named a window.
+    window: optional(
+      (value): value is RewardReadExpiryWindowedPage["window"] =>
+        rewardExpiryWindow(value) && record(value) && rewardWindowCounts(value["rows"]),
+    ),
+    snapshot: rewardSnapshot,
+  },
+);
 
 // A holdings page counts holdings; its `next` and `paging` (ADR 0128) say
 // what its deprecated coverage says.

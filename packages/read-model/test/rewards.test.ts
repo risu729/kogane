@@ -438,9 +438,7 @@ describe("reward reader", () => {
     expect(CURRENT_REWARD_HOLDINGS_PAGE_SQL).toContain(
       `holding_seq > ?3 AND holding_seq <= ?3 + ${REWARD_HOLDINGS_PAGE_LIMIT + 1}`,
     );
-    expect(CURRENT_REWARD_HOLDINGS_PAGE_SQL).toContain(
-      `LIMIT ${REWARD_HOLDINGS_BUCKET_BOUND + 1}`,
-    );
+    expect(CURRENT_REWARD_HOLDINGS_PAGE_SQL).toContain(`LIMIT ${REWARD_HOLDINGS_BUCKET_BOUND + 1}`);
     // The bucket-row page the Processor's capture reads is unchanged.
     expect(CURRENT_REWARD_BUCKETS_SQL).toContain(`LIMIT ${REWARD_PAGE_LIMIT + 1} OFFSET ?3`);
   });
