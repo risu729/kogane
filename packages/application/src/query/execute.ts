@@ -793,8 +793,7 @@ function rowResult(input: {
           offset: following,
         })
       : null;
-  const completeness: CompletenessState =
-    gaps.length === 0 && !input.more ? "complete" : "partial";
+  const completeness: CompletenessState = gaps.length === 0 && !input.more ? "complete" : "partial";
   return {
     ok: true,
     result: {
