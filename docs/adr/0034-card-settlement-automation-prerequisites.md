@@ -234,8 +234,12 @@ fields.
   no identity mapping, relation or source-account name changes. It lands on
   the next SMBC Direct run, which only the owner starts.
 - The run manifest describes a balance capture that carries it as
-  `smbc-foreign-ordinary-sanitizer` 0.2.0, step `generated` (request context,
-  as for the yen normalizer); a capture without it stays 0.1.0 `redacted`.
+  `smbc-foreign-ordinary-sanitizer` 0.2.0 with two steps: the `redacted` step
+  every sanitized capture needs (registration refuses one without it,
+  `sanitized_capture_without_redaction`), then a `generated` step for the
+  request context, as for the yen normalizer. A capture without it stays
+  0.1.0 `redacted` only. (Correction 2026-12-01: the first 0.2.0 manifests
+  named only the `generated` step, and registration blocked them.)
 
 Options considered: reusing the yen context shape (rejected: it would recut
 unobserved selector digits to three and seven, or drop them), and a separate

@@ -1,5 +1,6 @@
 import { afterEach, expect, mock, setSystemTime, spyOn, test } from "bun:test";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
+import { artifactRequest } from "../../../packages/application/src/collection/descriptors";
 import { readTerminal } from "../../../packages/collection/src/index";
 import { encryptJson } from "../src/crypto";
 import * as smbc from "../src/smbc";
@@ -232,10 +233,21 @@ test("a yen balance failure preserves independently complete AUD balance and his
   const steps = terminal.manifest.transformations.filter(
     (step) => step.transformerId === "smbc-foreign-ordinary-sanitizer",
   );
-  // The balance keeps request context; the history stays a redacted page.
+  // The balance is a redacted page that also keeps request context; the
+  // history stays a redacted page.
   expect(
-    steps.find((step) => step.outputArtifactKey === "foreign-ordinary-aud/balance.json"),
-  ).toMatchObject({ stepKind: "generated", transformerVersion: "0.2.0" });
+    steps
+      .filter((step) => step.outputArtifactKey === "foreign-ordinary-aud/balance.json")
+      .map((step) => [step.stepKind, step.transformerVersion]),
+  ).toEqual([
+    ["redacted", "0.2.0"],
+    ["generated", "0.2.0"],
+  ]);
+  // Registration accepts every artifact (a sanitized capture needs a
+  // `redacted` step).
+  const unitIds = new Map(terminal.manifest.units.map((unit, index) => [unit.unitKey, index + 1]));
+  for (const artifact of terminal.manifest.artifacts)
+    expect(() => artifactRequest(terminal.manifest, artifact, unitIds)).not.toThrow();
   expect(
     steps.filter((step) => step.outputArtifactKey.startsWith("foreign-ordinary-aud/history/")),
   ).not.toHaveLength(0);
