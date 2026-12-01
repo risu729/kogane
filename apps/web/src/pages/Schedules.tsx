@@ -1180,7 +1180,11 @@ function MaintenanceEditor({
       </label>
       <label>
         繰り返し
-        <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+        <select
+          aria-label="繰り返し"
+          value={kind}
+          onChange={(e) => setKind(e.target.value as typeof kind)}
+        >
           <option value="once">日時指定</option>
           <option value="weekly">毎週</option>
           <option value="monthly">毎月</option>
