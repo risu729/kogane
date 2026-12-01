@@ -33,9 +33,43 @@ const TEXT_SEARCH_COLUMNS = [
   "source_account",
 ] as const;
 
+/**
+ * The statement-month totals: the one audited period-total family in which
+ * each statement month is its own fact, so a capture reports several of them
+ * side by side (MyJCB's past-month payment amounts). The request-time
+ * summaries view keeps every month of it rather than only its group's ranked
+ * latest (`latestBalancesInner`), and the balance projection puts the month
+ * in the family's scope key and adoption target (`statementMonthKey`), so
+ * neither path folds one month into another and no month contends with
+ * another (ADR 0001's amendment of 2026-12-01).
+ */
+const STATEMENT_MONTH_TOTAL = {
+  sourceId: "myjcb",
+  parserName: "myjcb-credit-past-month-balances",
+  metric: "credit_statement_payment_amount",
+} as const;
+
+/** `STATEMENT_MONTH_TOTAL` over three SQL expressions; `parser` is `name@version`. */
+export function statementMonthTotalSql(source: string, parser: string, metric: string): string {
+  return `(${source} = '${STATEMENT_MONTH_TOTAL.sourceId}' AND ${parser} LIKE '${STATEMENT_MONTH_TOTAL.parserName}@%' AND ${metric} = '${STATEMENT_MONTH_TOTAL.metric}')`;
+}
+
+/** `STATEMENT_MONTH_TOTAL` over one row's provider coordinates; `parserName` has no version. */
+export function isStatementMonthTotal(row: {
+  sourceId: string;
+  parserName: string;
+  metric: string;
+}): boolean {
+  return (
+    row.sourceId === STATEMENT_MONTH_TOTAL.sourceId &&
+    row.parserName === STATEMENT_MONTH_TOTAL.parserName &&
+    row.metric === STATEMENT_MONTH_TOTAL.metric
+  );
+}
+
 /** Exact audited source/parser/metric families that are period totals rather than balances. */
 export function periodMeasureSql(source: string, parser: string, metric: string): string {
-  return `((${source} = 'myjcb' AND ${parser} LIKE 'myjcb-credit-past-month-balances@%' AND ${metric} = 'credit_statement_payment_amount') OR (${source} = 'v-point' AND ${parser} LIKE 'v-point-smfg-point@%' AND ${metric} = 'displayed_point_balance') OR (${source} = 'myjcb' AND ${parser} LIKE 'myjcb-jpoint-history@%' AND ${metric} IN ('jpoint_acquisition_earned','jpoint_acquisition_used','jpoint_acquisition_expired')))`;
+  return `(${statementMonthTotalSql(source, parser, metric)} OR (${source} = 'v-point' AND ${parser} LIKE 'v-point-smfg-point@%' AND ${metric} = 'displayed_point_balance') OR (${source} = 'myjcb' AND ${parser} LIKE 'myjcb-jpoint-history@%' AND ${metric} IN ('jpoint_acquisition_earned','jpoint_acquisition_used','jpoint_acquisition_expired')))`;
 }
 
 /**
