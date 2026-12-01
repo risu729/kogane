@@ -26,6 +26,12 @@ import {
   readAuditRecordForGrant,
 } from "../../../packages/application/src/audit/read.ts";
 import {
+  AUDIT_OPERATION,
+  AUDIT_PATHS,
+  AUDIT_PRINCIPAL_KINDS,
+  AUDIT_RESULTS,
+} from "../../../packages/application/src/audit/vocabulary.ts";
+import {
   ACCOUNT_CANDIDATE_VIEWS,
   ACCOUNT_CANDIDATES_MAX_OFFSET,
   ACCOUNT_SOURCE_ACCOUNT_ID,
@@ -87,6 +93,11 @@ export const CARD_SETTLEMENT_TOOL_NAMES: ReadonlySet<string> = new Set([
   "kogane.card-settlements.unmatched",
   "kogane.card-settlements.debit-accounts",
 ]);
+
+/** A day of the audit filter's form; `auditPageFilters` judges the calendar. */
+const AUDIT_DAY = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/u;
+/** The audit filter arguments a cursor is bound to, as `GET /api/v2/audit` names them. */
+const AUDIT_FILTER_ARGUMENTS = ["operation", "path", "principalKind", "result", "from", "to"];
 
 const schemas = {
   "kogane.instruments.history": z.strictObject({
@@ -163,8 +174,16 @@ const schemas = {
   "kogane.card-settlements.ownership": z.strictObject({
     proposalId: z.string().regex(CARD_SETTLEMENT_PROPOSAL_ID),
   }),
+  // The filters of `GET /api/v2/audit`, as top-level arguments (ADR 0128,
+  // amendment of 2026-11-22), with the closed vocabulary `auditPageFilters`
+  // checks; `from` and `to` are Asia/Tokyo calendar days.
   "kogane.audit.search": z.strictObject({
-    filters: z.record(z.string(), z.string()).optional(),
+    operation: z.string().regex(AUDIT_OPERATION).optional(),
+    path: z.enum(AUDIT_PATHS).optional(),
+    principalKind: z.enum(AUDIT_PRINCIPAL_KINDS).optional(),
+    result: z.enum(AUDIT_RESULTS).optional(),
+    from: z.string().regex(AUDIT_DAY).optional(),
+    to: z.string().regex(AUDIT_DAY).optional(),
     cursor: z.string().min(1).max(400).nullable().optional(),
   }),
   "kogane.audit.get": z.strictObject({
@@ -205,7 +224,7 @@ const DESCRIPTIONS: Record<ReadToolName, string> = {
   "kogane.card-settlements.ownership":
     "The ownership review of one card settlement candidate: both accounts' current mappings, recorded ownership claims, self-declaration and owner-default blockers, the same answer as GET /api/v2/reconciliation/card-settlements/ownership, under records.read and a whole-store read grant. Read-only; recording ownership is a relation plan through the change lifecycle, graded there.",
   "kogane.audit.search":
-    "Read permitted audit records, scoped before paging, with other subjects pseudonymized. A cursor issued under other filters is 400 cursor_mismatch (`mustMatch`: `filters`); one this read did not issue is 400 invalid_cursor. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended; the result's `cursor` is deprecated.",
+    "Read permitted audit records, newest first, scoped before paging, with other subjects pseudonymized. Filters, each optional: `operation`, `path`, `principalKind`, `result`, and `from` and `to`, Asia/Tokyo calendar days (YYYY-MM-DD, both included; `2026-11-22` covers 2026-11-21T15:00Z up to 2026-11-22T15:00Z), while each record's `recordedAt` stays a UTC instant. A day outside the calendar, or a `from` after `to`, is 400 invalid_query. A cursor issued under other filters is 400 cursor_mismatch (`mustMatch`: the filters that must repeat); one this read did not issue is 400 invalid_cursor. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended; the result's `cursor` is deprecated.",
   "kogane.audit.get":
     "Read permitted audit records, scoped before paging, with other subjects pseudonymized.",
 };
@@ -429,23 +448,32 @@ async function readTool(
         return { status: 200, body: outcome };
       }
       case "kogane.audit.search": {
-        const input = parseRequest(schemas[name], body ?? {});
-        // The keys as sent: a zod record drops a `__proto__` key without an
-        // issue, so the closed vocabulary judges the argument's own filters,
-        // as `GET /api/v2/audit` judges its query string.
-        const sent = (body as { filters?: Record<string, string> } | undefined)?.filters;
-        const filters = auditPageFilters(sent ?? {});
+        // The filters moved to top-level arguments (ADR 0128, amendment of
+        // 2026-11-22); the old nested argument is refused by name.
+        if (body !== null && typeof body === "object" && Object.hasOwn(body, "filters"))
+          throw new HttpError(400, "invalid_request", ["filters"]);
+        const { cursor = null, ...sent } = parseRequest(schemas[name], body ?? {});
+        // The calendar and the range are judged as `GET /api/v2/audit` judges
+        // its query string: a day outside the calendar, or a range that ends
+        // before it starts, is `invalid_query`.
+        const filters = auditPageFilters(
+          Object.fromEntries(
+            Object.entries(sent).filter(
+              (entry): entry is [string, string] => typeof entry[1] === "string",
+            ),
+          ),
+        );
         if (!filters) throw new HttpError(400, "invalid_query");
         const outcome = await readAuditForGrant({
           store: d1CommandStore(env.DB),
           grant,
           filters,
-          cursor: input.cursor ?? null,
+          cursor,
         });
         // A refused cursor answers the paging family (ADR 0128): a cursor
-        // issued under other filters names `filters` as what must repeat.
+        // issued under other filters names the filter arguments that must repeat.
         if (!outcome.ok && outcome.code === "cursor_mismatch")
-          return pagingRefusal(cursorMismatch(["filters"]));
+          return pagingRefusal(cursorMismatch(AUDIT_FILTER_ARGUMENTS));
         if (!outcome.ok && outcome.code === "invalid_cursor") return pagingRefusal(invalidCursor());
         return outcome.ok
           ? {
@@ -476,7 +504,13 @@ async function readTool(
       }
     }
   } catch (error) {
-    if (error instanceof HttpError) return { status: error.status, body: { error: error.code } };
+    // A refusal names the arguments it judged, as `errorResponse` does: field
+    // paths only, never a value (`HttpError.refs`).
+    if (error instanceof HttpError)
+      return {
+        status: error.status,
+        body: { error: error.code, ...(error.refs.length > 0 ? { refs: error.refs } : {}) },
+      };
     throw error;
   }
 }

@@ -2200,7 +2200,18 @@ the page offers no cursor (`result.nextCursor` and `next` are null) and says
 `offset + limit + 1` passes `maxRows` (a larger `limit` than the page that
 offered the cursor) is still `413 budget_exceeded`.
 
-The other paged reads (`observations.list`, `balances.read`, `rewards.read`,
+Converted in slice S1b: `kogane.rewards.read` and its routes
+(`/api/v2/rewards/holdings`, `/api/v2/rewards/expiry`). A holdings page counts
+whole holdings, never a part of one (ADR 0128, amendment of 2026-11-22):
+`offset`, `paging.limit` and `paging.returned` count holdings, at most 50 a
+page and at most 200 bucket rows; a page the bucket bound ends before the next
+holding says `stoppedBy: "walk"`, and a holding with more than 200 current
+buckets is `413 result_limit_exceeded`
+([rewards: read API](rewards.md#8-read-api)). `next.arguments` is `{offset}`, beside
+the deprecated `coverage.nextOffset`. An expiry page (not `detail: "summary"`)
+answers `next: {arguments: {cursor}}` beside the deprecated `page.nextCursor`.
+
+The other paged reads (`observations.list`, `balances.read`,
 `collection-quality.read`, `changes.since`) still page as their sections say,
 until their slice of the [MCP consistency plan](plans/2026-11-mcp-consistency.md).
 
@@ -2369,11 +2380,10 @@ Converting them to JSON does not make them instructions.
   its top level (`additionalProperties: false`). AT71 checks the tool list
   its own configuration publishes, which has none of the command, ops and
   schedules tools: no such property name or `format: uri`, and
-  `additionalProperties: false` somewhere in each schema. Two arguments are
-  open maps in the published schema and are closed on the server instead: `kogane.audit.search`
-  `filters` (string values; `auditPageFilters` refuses any key or value
-  outside its closed filters) and `kogane.command.plan` `payload` (forwarded
-  as sent; the Processor checks its exact keys for the plan's kind). Most
+  `additionalProperties: false` somewhere in each schema. One argument is an
+  open map in the published schema and is closed on the server instead:
+  `kogane.command.plan` `payload` (forwarded as sent; the Processor checks its
+  exact keys for the plan's kind). Most
   strings are enums or bounded identifier patterns; these are bounded by
   length only: `kogane.financial.query` and `kogane.context.open` `filters`
   (`source`, `account`, `instrument`, `metric`, `q`, 512 characters each),
@@ -2381,8 +2391,8 @@ Converting them to JSON does not make them instructions.
   `since` (64) and `after` (100), `kogane.card-settlements.read`
   `statementKey` (1,024), `kogane.audit.search` `cursor` (400),
   `kogane.command.plan` `baseContextId` (256) and `kogane.command.approve`
-  `scope` items (512). The keys of both open maps, and the values of
-  `kogane.audit.search` `filters`, have no length bound in the schema.
+  `scope` items (512). The keys of the open map have no length bound in the
+  schema.
 - `explain` returns identifiers only — `account_mapping:`,
   `instrument_mapping:`, `identity-decision:`, `parse_run:`,
   `fetch_artifact:`, `raw:<sha256>`. The provider URL an artifact was fetched
@@ -2775,8 +2785,8 @@ What another tool set (maintenance, #560; operation tracking, #544) relies on:
   a Zod record drops that key without an issue, so a request body is never
   built from a query string by assignment (the routes use
   `Object.fromEntries`). Where a record stands in front of a key check, the
-  tool passes the argument's own object on: `kogane.audit.search` judges
-  `filters`, and `kogane.command.plan` forwards `payload`, as sent, and
+  tool passes the argument's own object on: `kogane.command.plan` forwards
+  `payload` as sent, and
   binds its idempotency key to the digest of that same payload, so a
   payload that differs only by a `__proto__` key is `idempotency_conflict`
   under an earlier key, never a replay of the earlier plan. A
@@ -2969,8 +2979,14 @@ history contract and do not write a mapping or decision.
 
 `POST /api/agent/v1/audit.search` / `audit.get` and the corresponding
 `kogane.audit.search` / `kogane.audit.get` require `audit.read`.
-Search accepts the common closed filters plus an opaque cursor; detail accepts
-an `auditId`. Source scope is applied in SQL before the page window, account
+Search takes the route's closed filters as top-level arguments (`operation`,
+`path`, `principalKind`, `result`, and `from` and `to` as Asia/Tokyo calendar
+days, both included, over the records' UTC instants: `2026-11-22` covers
+`2026-11-21T15:00Z` up to `2026-11-22T15:00Z`) plus an opaque cursor, whose
+`cursor_mismatch` names those six arguments in `mustMatch`; the former nested
+`filters` argument is `400 invalid_request` with `refs: ["filters"]`
+([ADR 0128 amendment of 2026-11-22](adr/0128-one-paging-contract.md#amendment-owner-decisions-2026-11-22),
+[audit log](audit-log.md)). Detail accepts an `auditId`. Source scope is applied in SQL before the page window, account
 scope must be whole-store, and other subjects are pseudonymized. Schedule
 sources use their own `scheduleSources` axis; null-source records need both
 source axes whole-store. An absent detail and an out-of-scope detail are

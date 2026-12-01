@@ -276,15 +276,26 @@ the whole store, newest first, 50 records a page:
 ```
 
 Query parameters, each at most once: `operation`, `path`, `principalKind`,
-`result`, `from` and `to` (UTC days, inclusive) and `cursor`; anything else is
-`400 invalid_query`. The filters are in the SQL `WHERE` before the `LIMIT`, no
+`result`, `from` and `to` (Asia/Tokyo calendar days, inclusive) and `cursor`;
+anything else is `400 invalid_query`. The records keep their UTC instants;
+only the day bounds are Tokyo days, so `from=2026-11-22&to=2026-11-22` reads
+the records from `2026-11-21T15:00:00.000Z` up to, not including,
+`2026-11-22T15:00:00.000Z` (`auditDayBounds`; owner decision of 2026-11-22,
+[ADR 0128 amendment](adr/0128-one-paging-contract.md#amendment-owner-decisions-2026-11-22)).
+A cursor issued while the days were UTC days does not continue: it answers
+`400 cursor_mismatch`. The filters are in the SQL `WHERE` before the `LIMIT`, no
 total is computed, and the cursor binds the filters it was issued under: a
 cursor presented with other filters is `400 cursor_mismatch` with `mustMatch`
 naming the six filter parameters, and a cursor this read did not issue is
 `400 invalid_cursor` ([ADR 0128](adr/0128-one-paging-contract.md)). `next` and
 `paging` carry the paging contract; the result's `cursor` is the same value,
-deprecated for one release. `kogane.audit.search` answers the same codes, with
-`mustMatch: ["filters"]`. Reading the log is
+deprecated for one release. `kogane.audit.search` takes the same six filters
+as top-level arguments, read the same way, and answers the same codes with
+the same `mustMatch`. Its schema publishes the closed values, so a value
+outside them is `400 invalid_request` naming the argument; a day outside the
+calendar or a range that ends before it starts is `400 invalid_query`, as on
+the route. The former nested `filters` argument is refused as
+`400 invalid_request` with `refs: ["filters"]`. Reading the log is
 a page load and is not recorded. Agent routes `POST /api/agent/v1/audit.search` and `/audit.get`, also served as
 `kogane.audit.search` and `kogane.audit.get`, require `audit.read` and whole
 account scope. Their source predicates precede the page window and cursor,
@@ -317,7 +328,8 @@ to show: the record holds no amount,
 provider text or body.
 
 - **Filters** are the server's closed values only: operation (the names of
-  `OPERATION_CATALOGUE`), result, path, principal kind and a UTC day range.
+  `OPERATION_CATALOGUE`), result, path, principal kind and an Asia/Tokyo day
+  range (labelled 日本時間; the record times stay UTC).
   They are query parameters of the page URL (`/audit?result=refused`), so a
   filtered view deep-links; a URL with any other key, a repeated key, a value
   outside those lists, a day that is not a calendar day or a range that ends

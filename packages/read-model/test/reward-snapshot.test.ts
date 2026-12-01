@@ -4,8 +4,11 @@ import { readFileSync } from "node:fs";
 import { fullCoreSchema } from "./card-usage-scale-fixture";
 import { QualityStore, type ParseSpec } from "./collection-quality-fixture";
 import { LEGACY_REWARD_BUCKETS_SQL } from "./reward-snapshot-legacy";
+import type { SQLQueryBindings } from "bun:sqlite";
 import {
+  createRewardReader,
   CURRENT_REWARD_BUCKETS_SQL,
+  REWARD_HOLDINGS_PAGE_LIMIT,
   REWARD_READ_RELEASE,
   type RewardBucketSqlRow,
 } from "../src/rewards";
@@ -30,7 +33,14 @@ const current = (s: QualityStore, sql = CURRENT_REWARD_BUCKETS_SQL) =>
     )
     .all(REWARD_READ_RELEASE, "program:v-point", 0) as RewardBucketSqlRow[];
 
-function claim(s: QualityStore, parse: number, slot: number, amount: number, at: string): void {
+function claim(
+  s: QualityStore,
+  parse: number,
+  slot: number,
+  amount: number,
+  at: string,
+  holding = "program:v-point:member",
+): void {
   const fact = s.db
     .query(`INSERT INTO balance_observations
     (parse_run_id,source_account,metric,amount_minor,amount_text,amount_scale,instrument,
@@ -42,13 +52,14 @@ function claim(s: QualityStore, parse: number, slot: number, amount: number, at:
     (claim_digest,parse_run_id,source_fact_kind,source_fact_id,program_id,holding_ref,bucket_ref,
      bucket_kind,restriction_refs_json,unit_ref,quantity_coefficient,quantity_scale,quantity_status,
      observed_expiry_json,observed_at,promotion_release,recorded_at)
-    VALUES(?,?,'balance',?,'program:v-point','program:v-point:member',?,
+    VALUES(?,?,'balance',?,'program:v-point',?,?,
       'regular','[]','points:v-point',?,0,'exact',NULL,?,?,?)`,
     [
       `synthetic-claim-${fact.id}`,
       parse,
       fact.id,
-      `program:v-point:v-point:common:bucket-${slot}`,
+      holding,
+      `${holding}:bucket-${slot}`,
       String(amount),
       at,
       REWARD_READ_RELEASE,
@@ -324,4 +335,60 @@ test("a V Point claim attached to another provider cannot join an eligible V Poi
     [real.parses[0]!, "10"],
   ]);
   s.db.close();
+});
+
+test("holdings pages count whole holdings: a walk by offset lists every bucket once, none split", async () => {
+  const s = new QualityStore();
+  try {
+    const run = capture(s, 1, []);
+    // Two holdings more than a page; the holdings at the page edge have
+    // several buckets each, so a bucket-row page would split one of them.
+    const holdings = REWARD_HOLDINGS_PAGE_LIMIT + 2;
+    const bucketsOf = (index: number): number => (index >= REWARD_HOLDINGS_PAGE_LIMIT - 2 ? 3 : 1);
+    for (let index = 0; index < holdings; index++)
+      for (let slot = 0; slot < bucketsOf(index); slot++)
+        claim(
+          s,
+          run.parses[0]!,
+          slot,
+          index * 10 + slot + 1,
+          run.at,
+          `program:v-point:holding-${String(index).padStart(3, "0")}`,
+        );
+    const reader = createRewardReader({
+      all: async <T>(sql: string, args: readonly unknown[]) =>
+        s.db.query(sql).all(...(args as SQLQueryBindings[])) as T[],
+      first: async <T>(sql: string, args: readonly unknown[]) =>
+        s.db.query(sql).get(...(args as SQLQueryBindings[])) as T | null,
+    });
+    const seen: string[] = [];
+    const pages: number[] = [];
+    let offset: number | null = 0;
+    while (offset !== null) {
+      const page = await reader.holdings({ programId: "program:v-point", offset });
+      if ("refused" in page) throw new Error(page.refused);
+      pages.push(page.rows.length);
+      for (const view of page.rows) {
+        expect(seen).not.toContain(view.holding.holdingRef);
+        seen.push(view.holding.holdingRef);
+        const index = Number(view.holding.holdingRef.slice(-3));
+        // Every current bucket of the holding is on the page that lists it.
+        expect(view.holding.buckets.map((bucket) => bucket.bucketRef)).toEqual(
+          Array.from(
+            { length: bucketsOf(index) },
+            (_, slot) => `${view.holding.holdingRef}:bucket-${slot}`,
+          ),
+        );
+      }
+      offset = page.coverage.nextOffset;
+    }
+    expect(pages).toEqual([REWARD_HOLDINGS_PAGE_LIMIT, 2]);
+    expect(seen).toHaveLength(holdings);
+    // The same buckets as the current bucket query, which is unchanged.
+    expect(current(s)).toHaveLength(
+      Array.from({ length: holdings }, (_, index) => bucketsOf(index)).reduce((a, b) => a + b),
+    );
+  } finally {
+    s.db.close();
+  }
 });

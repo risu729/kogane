@@ -230,7 +230,7 @@ describe("each converted read, walked by next.arguments alone", () => {
   });
 
   it("kogane.audit.search: one operation's records across the 50-record page", async () => {
-    const first = { filters: { operation: "capabilities" } };
+    const first = { operation: "capabilities" };
     const walk = await walkPages({
       first,
       call: async (args) => {
@@ -242,17 +242,20 @@ describe("each converted read, walked by next.arguments alone", () => {
       id: (item) => item.auditId,
     });
     expect(walk.calls).toHaveLength(3);
-    expect(walk.calls.slice(1).every((call) => call.filters === first.filters)).toBe(true);
+    expect(walk.calls.slice(1).every((call) => call.operation === first.operation)).toBe(true);
     expect(walk.items.map((item) => item.auditId).sort()).toEqual([...auditIds].sort());
     // Changing a filter mid-walk is the family's mismatch, naming what must repeat.
     const second = walk.calls[1]!;
     const refused = await page.mcp("kogane.audit.search", {
       ...second,
-      filters: { operation: "audit.search" },
+      operation: "audit.search",
     });
     expect(refused).toEqual({
       isError: true,
-      body: { error: "cursor_mismatch", mustMatch: ["filters"] },
+      body: {
+        error: "cursor_mismatch",
+        mustMatch: ["operation", "path", "principalKind", "result", "from", "to"],
+      },
     });
     expect(await page.mcp("kogane.audit.search", { ...first, cursor: "not-a-cursor" })).toEqual({
       isError: true,

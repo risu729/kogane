@@ -40,9 +40,18 @@ import type {
 } from "../../../packages/observation-shared/src/api-contract.ts";
 import { canonicalDigest } from "../../domain/src/context.ts";
 import { AUTHORITY_POLICY_RELEASE, AUTHORITY_RANKS } from "./authority";
-import type { MeasureView } from "./scope";
+import { isStatementMonthTotal, type MeasureView } from "./scope";
 
-export const BALANCE_PROJECTION_RELEASE = "balance-projection-v1";
+/**
+ * v2: a statement-month total (`STATEMENT_MONTH_TOTAL`) has its statement
+ * month in its adoption target (`statementMonthKey`), and the job puts the
+ * month in its scope key, so each month is its own measurement; v1 put every
+ * month of a card in one target. The release is part of the build digest and
+ * the input manifest, so the first tick after a deploy builds a new snapshot
+ * instead of serving a v1 one as current (ADR 0001's amendment of
+ * 2026-12-01).
+ */
+export const BALANCE_PROJECTION_RELEASE = "balance-projection-v2";
 /**
  * v2: the declared relations are the newest decision of each relation triple
  * (`projectionRelationsSql`), so a later rejection withdraws an earlier
@@ -297,16 +306,52 @@ function sortKeyFor(asOf: string | null, observedAt: string | null): string {
 
 // ── targets ──────────────────────────────────────────────────────────────
 
+const YEAR_MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/u;
+
 /**
- * The measurement a candidate contends for. A metric the registry does not
- * know is targeted per provider metric: unknown meanings are stored and
- * displayed but never pooled with each other, so an unknown column can never
- * become a contender for another unknown column's value.
+ * The statement month a statement-month total (`STATEMENT_MONTH_TOTAL`)
+ * stands for, or null for every other candidate. It is the row's `as_of`,
+ * the absolute `YYYY-MM` the provider's label gives. A row whose label names
+ * no absolute month (the parser's relative `detailMonth-N` fallback, which
+ * leaves `as_of` empty) is keyed by its own observation: the month is not
+ * known, so it is neither folded into nor contended with any other month.
+ *
+ * Each statement month's total is its own fact, so the month is part of the
+ * candidate's scope key (`scopeKeyFor` in the Processor's job, which also
+ * adds the observation so no row is dropped as a repeat) and of its
+ * adoption target (`adoptionTargetKey`): the months of one card are all
+ * kept, as the request-time summaries view keeps them, and none reads as
+ * `conflict` because another month exists (ADR 0001's amendment of
+ * 2026-12-01). Two witnesses of one month still share a target and contend.
+ */
+export function statementMonthKey(candidate: {
+  sourceId: string;
+  parserName: string;
+  metric: string;
+  asOf: string | null;
+  observationId: number;
+}): string | null {
+  if (!isStatementMonthTotal(candidate)) return null;
+  return candidate.asOf !== null && YEAR_MONTH.test(candidate.asOf)
+    ? `month:${candidate.asOf}`
+    : `observation:${String(candidate.observationId)}`;
+}
+
+/**
+ * The measurement a candidate contends for: its metric and unit, plus the
+ * statement month for a statement-month total (`statementMonthKey`). A
+ * metric the registry does not know is targeted per provider metric: unknown
+ * meanings are stored and displayed but never pooled with each other, so an
+ * unknown column can never become a contender for another unknown column's
+ * value.
  */
 function adoptionTargetKey(definition: MetricDefinition, candidate: ProjectionCandidate): string {
-  return definition.metricId === UNKNOWN_METRIC.metricId
-    ? `unknown:${candidate.sourceId}:${candidate.parserName}:${candidate.metric}|${candidate.instrument}`
-    : `${definition.metricId}|${candidate.instrument}`;
+  const target =
+    definition.metricId === UNKNOWN_METRIC.metricId
+      ? `unknown:${candidate.sourceId}:${candidate.parserName}:${candidate.metric}|${candidate.instrument}`
+      : `${definition.metricId}|${candidate.instrument}`;
+  const month = statementMonthKey(candidate);
+  return month === null ? target : `${target}|${month}`;
 }
 
 // ── relations ────────────────────────────────────────────────────────────
