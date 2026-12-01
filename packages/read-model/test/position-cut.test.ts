@@ -11,7 +11,7 @@ import { POSITION_CUT_SQL, positionsSql } from "../src/sql";
 import { PAGE_LIMIT } from "../src/scope";
 import { migrated } from "./card-usage-fixture";
 import { DatedStore } from "./dated-state-fixture";
-import { migratedDatabase } from "./price-candidates-fixture";
+import { migratedDatabase } from "./schema-template";
 
 /** Positions one page answers; the extra row only says another page exists. */
 const PAGE = PAGE_LIMIT - 1;

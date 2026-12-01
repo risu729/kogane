@@ -16,7 +16,7 @@ import {
 import type { SqlExecutor } from "../../read-model/src/reader.ts";
 import { migrated } from "../../read-model/test/card-usage-fixture.ts";
 import { DatedStore, type Capture } from "../../read-model/test/dated-state-fixture.ts";
-import { migratedDatabase } from "../../read-model/test/price-candidates-fixture.ts";
+import { migratedDatabase } from "../../read-model/test/schema-template.ts";
 import { queryDatedState } from "../src/query/dated-state.ts";
 import type { MarketDataPolicies } from "../src/query/market-data.ts";
 import {

@@ -8,6 +8,10 @@
 // still migrates, so a suite whose template is the full CORE schema builds it
 // in `beforeAll` with its own timeout rather than inside its first test.
 import { Database } from "bun:sqlite";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const MIGRATIONS = join(import.meta.dir, "../../../packages/storage-d1/migrations/core");
 
 const templates = new Map<string, Uint8Array>();
 
@@ -24,4 +28,19 @@ export function fromTemplate(key: string, build: () => Database): Database {
     templates.set(key, bytes);
   }
   return Database.deserialize(bytes);
+}
+
+/**
+ * The production schema, views included, on an in-memory SQLite: every CORE
+ * migration in file order, built once per process under the `core` key.
+ */
+export function migratedDatabase(): Database {
+  return fromTemplate("core", () => {
+    const db = new Database(":memory:");
+    for (const name of readdirSync(MIGRATIONS)
+      .filter((entry) => entry.endsWith(".sql"))
+      .sort())
+      db.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
+    return db;
+  });
 }
