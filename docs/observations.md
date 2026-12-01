@@ -17,6 +17,105 @@ minimal, or where its behaviour diverges from what the schema comments
 claim, this document says so rather than describing an intention as a
 fact.
 
+## SBI Securities: a foreign trade keeps its external id when its security is renamed or delisted (trade records 1.1.0)
+
+2026-12-01, [#1603](https://github.com/risu729/kogane/issues/1603).
+`sbi-foreign-trade-records` 1.0.2 built a trade's external id,
+`sbi-foreign-trade:<fingerprint>:<occurrence>`, from a fingerprint of the
+whole provider row, the security's `securitiesName`, `securitiesShortName`,
+`ric` and the row's `listedSecuritiesStatus` included. A rename, a RIC change
+or a delisting would therefore give every past trade in that security a new
+id in the next capture, and the Transactions read, which keeps one row per
+`(source, source account, parser, external id)` across the overlapping
+execution windows, would list each such trade twice (INV06). Nothing in
+production was read for this release, so whether any stored trade was
+affected is not established.
+
+1.1.0 builds the id only from the fields that identify the trade (owner
+decision of 2026-11-22 on the issue): the trade and settlement dates
+(`tradeDate`, `valueDate`, as calendar dates), the side
+(`tradeRecordTypeCode`), the quantity, the unit price and its trade currency,
+the settled amount and its settlement currency (exact decimals with grouping
+removed), the account (`specificAccountCode`), and the security's
+`securitiesCode` and `countryCode`. The name, short name, RIC, listing status,
+`orderPriceKindCode` and `marginCloseLimitType` stay in `extra` and no longer
+move the id; the description is still the name. Limit: the id still moves
+when `securitiesCode` itself changes, for example if SBI re-codes a security
+after a ticker change; whether SBI does that to past rows has not been
+observed. The id is
+`sbi-foreign-trade:v2:<fingerprint>:<occurrence>`, the occurrence counting
+equal trade keys across every page of the capture as before, and
+`_kogane.identityOrigin` reads `trade-fields+occurrence` instead of
+`canonical-provider-row+occurrence`. No other field of an observation changes,
+and no other parser's digest changed.
+
+| Parser                    | Previous | Release |
+| ------------------------- | -------- | ------- |
+| sbi-foreign-trade-records | 1.0.2    | 1.1.0   |
+
+**How existing stored ids map: a documented id change, no crosswalk.** Every
+trade's id changes once, from the 1.0.x form to the `v2` form; the `v2`
+segment keeps the two forms apart, so no 1.1.0 id can equal a 1.0.x id. No
+stored id is rewritten and no crosswalk table is kept: observations and their
+external ids are evidence and append-only
+([design: mutation policy](design.md#mutation-policy)); the only rewrite of
+evidence ever allowed was the one-time identity-value rewrite of account
+identities, which also keeps every external id as stored
+([ADR 0030](adr/0030-identity-crosswalk.md#consequences-1)), and its crosswalk
+table was retired with it. The 1.0.2 observations stay readable as superseded
+history. The mapping between the two forms is reproducible from the evidence
+alone: both versions read the same stored raw object, and the same row's
+1.0.2 and 1.1.0 observations share the artifact and the raw locator
+(`json:$.pages[P].listTradeRecords.tradeRecords[R]`). The release comparison
+keys on these plus the external id, so it reports such a pair as one
+`baseOnly` and one `candidateOnly` key at the same locator. Nothing else keys
+on these ids:
+
+| Consumer                                       | Keys on                                               | Effect of 1.1.0                                                                                                                                                                               |
+| ---------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Transactions page (`listTransactions`)         | `(source, source account, parser, external id)`       | After the drain, one row per trade as before, under its `v2` id; a later rename, RIC change or delisting no longer adds a row. During the drain, see below.                                   |
+| Release comparison (`POST /release/compare`)   | Artifact, raw locator and external id                 | A 1.1.0 candidate against a published 1.0.2 run differs in every row: one `baseOnly` and one `candidateOnly` key at the same raw locator, which is the expected difference, not a regression. |
+| Economic events, reconciliation, card purchase | Not read: the parser's families are `unsupported`     | None. `securities-execution` stays unsupported (`identity_fingerprint_only`, `direction_code_unmapped`), and no reconciliation slice reads SBI Securities.                                    |
+| Identity sweep                                 | Source account (`sbi-securities:foreign`), not the id | None.                                                                                                                                                                                         |
+
+**Deploying rewrites nothing**, and needs no migration and no adoption
+decision: the dataset's only snapshot policy row (migration 0100) has
+`snapshot_selection = 0` and no `required_parser_version`, and no migration
+creates an `active_releases` row for it. Maintenance registers 1.1.0, the incremental
+lane parses new captures under it, and the repair lane re-parses every stored
+`foreign-trade-records` artifact
+([observation lanes](observation-lanes.md#repair-budget-and-drain-rate)); each
+successful 1.1.0 run supersedes the artifact's 1.0.2 run.
+
+**During the drain one trade can be listed twice.** The execution windows
+overlap across captures, so one trade is in many artifacts. While some of them
+still publish 1.0.2 and others already publish 1.1.0, the Transactions read
+sees the trade under both its 1.0.x id and its `v2` id and lists it once per
+id; this ends when every artifact that holds it has published 1.1.0. Nothing
+sums these rows into an event or a total (`trade.execution-amount` is
+`non-additive`). To shorten the window, run a bounded replay through the
+internal helper, without `targetRelease`
+([observation lanes](observation-lanes.md#bounded-operator-replay)), as for
+[Vpass 1.2.0](#vpass-page-qualified-external-ids-statement-parser-120):
+
+```sh
+mise run //services/processor:ops replay plan '{"source":"sbi-securities","dataset":"foreign-trade-records","parser":"sbi-foreign-trade-records","version":"1.1.0","reason":"SBI foreign trade ids from trade fields"}'
+mise run //services/processor:ops replay start '{"planId":<id>}'
+mise run //services/processor:ops sweep replay 20
+```
+
+After catch-up, verify with counts only: `replay inspect` on the plan shows no
+pending or running 1.1.0 job of the scope, and a new plan for the same scope
+(cancelled without starting) reports in `already_parsed` how many of its
+`estimated_artifacts` publish 1.1.0. A failed 1.1.0 job supersedes nothing:
+its artifact keeps publishing 1.0.2 ids, and its trades stay listed twice
+until it is fixed, so every `failed` count needs a look. Tests:
+`packages/parsers/test/sbi-additional-parsers.test.ts` (the frozen `v2` id;
+the same trade with another name, short name, RIC, listing status, order kind
+or margin code keeps its id; a different date, side, quantity, price, trade
+currency, amount, settlement currency, account or security code gives another
+id).
+
 ## MoneyForward: the accounts index's link status is read (link-status parser 1.0.0)
 
 2026-11-29. The owner asked to see MoneyForward's own update errors and when
@@ -3495,10 +3594,12 @@ when positions are joined to valuations. `sbi-account-assets-current` keeps each
 provider summary view/category distinct rather than merging similar totals.
 `sbi-yen-detail-history` uses the provider `did` as its transaction identity and
 refuses truncated or count-inconsistent pages. `sbi-foreign-trade-records` validates the complete
-GraphQL page chain and assigns a deterministic canonical-row fingerprint plus
-occurrence ordinal because the provider supplies no transaction id; identical
-legitimate trades remain distinct, while rerunning the same parser version is
-still idempotent at parse-run level.
+GraphQL page chain and assigns a deterministic fingerprint of the trade's own
+fields plus an occurrence ordinal because the provider supplies no transaction
+id; identical legitimate trades remain distinct, while rerunning the same parser
+version is still idempotent at parse-run level. Since 1.1.0 the fingerprint
+leaves out the security's name, RIC and listing status
+([release note](#sbi-securities-a-foreign-trade-keeps-its-external-id-when-its-security-is-renamed-or-delisted-trade-records-110)).
 
 SBI domestic parser `1.0.1` and yen-history parser `1.0.2` also handle the verified production response forms.
 The domestic collector requests MTS offset zero and limit 999 in

@@ -464,15 +464,92 @@ describe("sbi-foreign-trade-records", () => {
     expect(first.currency).toBe("USD");
     expect(first.asOf).toBe("2026-08-18");
     expect(first.externalId).not.toBe(second.externalId);
-    // Frozen from parser 1.0.1: accepting additional price precision must not
-    // give previously accepted executions a new identity on versioned replay.
-    expect(first.externalId).toBe("sbi-foreign-trade:6a7036564b9d25ba24bebd081f686686:0");
+    // Frozen from parser 1.1.0, whose id is built from the trade fields only.
+    expect(first.externalId).toBe("sbi-foreign-trade:v2:491ca0769b7a52daf98f1de42158f086:0");
     expect(first.externalId?.replace(/:0$/u, "")).toBe(second.externalId?.replace(/:1$/u, ""));
     expect(first.extra["_kogane"]).toMatchObject({
       transactionType: "BUY",
       tradeCurrency: "USD",
       quantityText: "10",
+      identityOrigin: "trade-fields+occurrence",
     });
+  });
+
+  const tradeIds = (edit: (record: Record<string, any>) => void): (string | undefined)[] => {
+    const body = parsedFixture(meta.dataset!) as Record<string, any>;
+    edit(body["pages"][0].listTradeRecords.tradeRecords[0]);
+    return sbiForeignTradeRecords
+      .parse(encoded(body), meta)
+      .observations.map((row) => (row.kind === "transaction" ? row.externalId : undefined));
+  };
+
+  test("a renamed, delisted or RIC-changed security keeps the trade's id", () => {
+    const [base] = tradeIds(() => {});
+    expect(base).toMatch(/^sbi-foreign-trade:v2:[0-9a-f]{32}:0$/u);
+    const descriptive: Record<string, (record: Record<string, any>) => void> = {
+      securitiesName: (record) => (record.securities.securitiesName = "Renamed Synthetic Inc."),
+      securitiesShortName: (record) => (record.securities.securitiesShortName = "Renamed"),
+      ric: (record) => (record.securities.ric = "SYN.N"),
+      emptyRic: (record) => (record.securities.ric = ""),
+      listedSecuritiesStatus: (record) => (record.listedSecuritiesStatus = "DELISTED"),
+      orderPriceKindCode: (record) => (record.orderPriceKindCode = "MARKET"),
+      marginCloseLimitType: (record) => (record.marginCloseLimitType = "SYSTEM"),
+    };
+    for (const [field, edit] of Object.entries(descriptive)) {
+      expect([field, tradeIds(edit)]).toEqual([field, [base]]);
+    }
+    // The descriptive fields stay in the observation.
+    const body = parsedFixture(meta.dataset!) as Record<string, any>;
+    const record = body["pages"][0].listTradeRecords.tradeRecords[0];
+    record.securities.securitiesName = "Renamed Synthetic Inc.";
+    record.listedSecuritiesStatus = "DELISTED";
+    const [renamed] = sbiForeignTradeRecords.parse(encoded(body), meta).observations;
+    if (renamed?.kind !== "transaction") throw new Error("expected a transaction");
+    expect(renamed.description).toBe("Renamed Synthetic Inc.");
+    expect(renamed.extra).toMatchObject({
+      listedSecuritiesStatus: "DELISTED",
+      securities: { securitiesName: "Renamed Synthetic Inc.", ric: "SYN.O" },
+    });
+  });
+
+  test("two different trades get different ids", () => {
+    const [base] = tradeIds(() => {});
+    const identifying: Record<string, (record: Record<string, any>) => void> = {
+      tradeDate: (record) => (record.tradeDate = "2026-08-19"),
+      valueDate: (record) => (record.valueDate = "2026-08-21"),
+      side: (record) => (record.tradeRecordTypeCode = "SELL"),
+      quantity: (record) => (record.quantity = "11"),
+      price: (record) => (record.price = "12.06"),
+      amount: (record) => (record.amount = "120.60"),
+      account: (record) => (record.specificAccountCode = "GENERAL"),
+      securitiesCode: (record) => (record.securities.securitiesCode = "SYNB"),
+      tradeCurrency: (record) => (record.tradeCurrencyCode = "JPY"),
+    };
+    const ids = new Set([base]);
+    for (const [field, edit] of Object.entries(identifying)) {
+      const [id] = tradeIds(edit);
+      expect([field, ids.has(id)]).toEqual([field, false]);
+      ids.add(id);
+    }
+
+    // The settlement currency alone tells two amounts apart.
+    const [usd] = tradeIds((record) => (record.amount = "121"));
+    const [jpy] = tradeIds((record) => {
+      record.amount = "121";
+      record.settlementCurrencyCode = "JPY";
+    });
+    expect(usd).not.toBe(jpy);
+
+    // Two different trades in one capture are two ids, each at occurrence 0.
+    const body = parsedFixture(meta.dataset!) as Record<string, any>;
+    const rows = body["pages"][0].listTradeRecords.tradeRecords;
+    rows.push({ ...structuredClone(rows[0]), tradeDate: "2026-08-19", valueDate: "2026-08-21" });
+    const pair = sbiForeignTradeRecords
+      .parse(encoded(body), meta)
+      .observations.map((row) => (row.kind === "transaction" ? row.externalId : undefined));
+    expect(pair).toHaveLength(2);
+    expect(pair[0]).not.toBe(pair[1]);
+    expect(pair.every((id) => id?.endsWith(":0"))).toBe(true);
   });
 
   test("sub-cent unit prices stay exact while settlement amounts still require minor units", () => {
