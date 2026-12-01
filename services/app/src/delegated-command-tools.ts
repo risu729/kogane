@@ -11,6 +11,7 @@ import {
   type OperationCall,
   CHANGE_KINDS,
   loadPlan,
+  RELEASE_RULE_PENDING_INVALIDATION,
 } from "../../../packages/application/src/index";
 import type { ToolResult } from "./agent-service";
 import { HttpError } from "./http";
@@ -34,6 +35,13 @@ const schemas = {
   }),
 };
 export type DelegatedCommandTool = keyof typeof schemas;
+/**
+ * What an `identity.release-override` does, said where an agent plans,
+ * decides and reads its receipt (#1599): it removes the manual decision and
+ * writes no mapping, so neither its plan nor a published receipt means the
+ * rule was applied.
+ */
+export const RELEASE_OVERRIDE_NOTE = `An identity.release-override only removes the manual decision: it writes no mapping, its plan lists ${RELEASE_RULE_PENDING_INVALIDATION}, and the released mapping stays current until a later identity run that plans the reference (a new capture, a reparse, or a raised policy version) appends the rule's revision. A published receipt does not mean the rule was applied.`;
 export const EXECUTABLE_COMMAND_CAPABILITIES = [
   "commands.plan",
 ] as const satisfies readonly DelegationCapability[];
@@ -46,7 +54,8 @@ export const DELEGATED_COMMAND_TOOLS = Object.entries(schemas).map(([name, schem
     name,
     title: name.slice(7),
     description:
-      "Use the same planning, simulation and own-receipt service as the owner UI. Planning adopts no financial state.",
+      "Use the same planning, simulation and own-receipt service as the owner UI. Planning adopts no financial state. " +
+      RELEASE_OVERRIDE_NOTE,
     inputSchema: generated,
     annotations: {
       readOnlyHint: name !== "kogane.command.plan",

@@ -499,6 +499,24 @@ describe("one paging contract across the published tools (ADR 0128)", () => {
     expect(long).toEqual([]);
   });
 
+  it("says where an identity release is planned and decided that it does not apply the rule (#1599)", async () => {
+    const tools = new Map(
+      (await publishedDefinitions()).map((tool) => [tool.name, tool.description]),
+    );
+    for (const name of [
+      "kogane.command.plan",
+      "kogane.command.simulate",
+      "kogane.command.operation.get",
+      "kogane.command.approve",
+      "kogane.command.commit",
+    ]) {
+      const description = tools.get(name) ?? "";
+      expect(description).toContain("policy:rule-at-next-identity-run");
+      expect(description).toContain("A published receipt does not mean the rule was applied.");
+      expect(description).not.toMatch(/re-?appl(y|ies|ied)/iu);
+    }
+  });
+
   it("classes every tool that takes a continuation argument as walked or waiting for its slice", async () => {
     const tools = (await publishedDefinitions()) as unknown as {
       name: string;

@@ -18,7 +18,11 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { prepareIdentityCommand } from "../../storage-d1/src/core/identity-commands.ts";
 import { IDENTITY_POLICY_VERSION } from "../../storage-d1/src/core/identity-store.ts";
 import { sqliteD1 } from "../../storage-d1/test/sqlite.ts";
-import { PROTECTED_SUBJECT_SQL, resolveAndSimulate } from "../src/operations/targets.ts";
+import {
+  PROTECTED_SUBJECT_SQL,
+  RELEASE_RULE_PENDING_INVALIDATION,
+  resolveAndSimulate,
+} from "../src/operations/targets.ts";
 import { decide, ids, OPERATOR, world, type World } from "./instrument-resolution-world.ts";
 import { migratedDatabase, sqliteCommandStore } from "./sqlite-store.ts";
 
@@ -94,6 +98,17 @@ describe("an override release's target", () => {
       ).result,
     ).toMatchObject({ ok: true, replayed: false });
     expect(await agreement(w, subject)).toEqual({ planned: true, holds: true });
+    // The plan says the rule comes at a later identity run, never that the
+    // commit re-applies it (#1599), and proposes no target.
+    const plan = await resolveAndSimulate(
+      sqliteCommandStore(w.db),
+      "identity.release-override",
+      RELEASE(subject),
+    );
+    if (!plan.ok) throw new Error(plan.error);
+    expect(plan.resolved.simulation.invalidations).toContain(RELEASE_RULE_PENDING_INVALIDATION);
+    expect(plan.resolved.simulation.invalidations).not.toContain("policy:reapplied");
+    expect(plan.resolved.simulation.targets[0]!.proposedTargetRef).toBeNull();
     // Its release ends the protection without moving the mapping revision.
     expect(
       (await decide(w, OPERATOR, "identity.release-override", RELEASE(subject), "op-target-1"))

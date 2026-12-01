@@ -86,7 +86,10 @@ Manual decisions are durable records in the decision log
 ([decision-log.md](decision-log.md), migration 0029): an `assign` command
 appends the manual mapping revision and its decision under an idempotent
 operation id and a server-verified actor; a `release-override` appends a
-decision that lets automatic policy apply again without deleting anything.
+decision that removes the manual decision's protection without deleting
+anything. It writes no mapping: the released mapping stays current until a
+later identity run that plans the reference appends the rule's revision
+([decision log](decision-log.md#automatic-protection)).
 Automatic rules yield to the latest effective decision, not to the fact that a
 manual row once existed. Which policy family and release produced an identity
 run, and the digest of the evidence it depended on, is recorded per run

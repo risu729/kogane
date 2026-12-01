@@ -1460,6 +1460,12 @@
       "statementCount": 11,
       "insertStatements": [],
       "sha256": "4872e03b52c38357c17a25a722a4980159efcca1e6d7fc32d309105ae3e830cd"
+    },
+    {
+      "file": "0117_account_mapping_roles.sql",
+      "statementCount": 6,
+      "insertStatements": [],
+      "sha256": "d449b7a474b8c63dab40c9cbb3f56ec3704162037f706adaabca7ea8fc381c89"
     }
   ],
   "tables": [
@@ -1862,6 +1868,56 @@
       ],
       "appendOnly": true,
       "sqlSha256": "0de1b45f7c0d42a4"
+    },
+    {
+      "name": "account_mapping_roles",
+      "classification": "core-keep",
+      "planRow": "identity and mappings",
+      "strict": true,
+      "withoutRowid": false,
+      "columns": [
+        {
+          "name": "account_mapping_id",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "role",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "primaryKey": [
+        "account_mapping_id"
+      ],
+      "foreignKeys": [
+        {
+          "column": "account_mapping_id",
+          "references": "account_mappings(id)",
+          "onDelete": "NO ACTION",
+          "onUpdate": "NO ACTION"
+        }
+      ],
+      "indexes": [],
+      "triggers": [
+        "account_mapping_roles_no_delete",
+        "account_mapping_roles_no_replace",
+        "account_mapping_roles_no_replace_rowid",
+        "account_mapping_roles_no_update",
+        "account_mapping_roles_rule_only"
+      ],
+      "noUpdateTriggers": [
+        "account_mapping_roles_no_update"
+      ],
+      "noDeleteTriggers": [
+        "account_mapping_roles_no_delete"
+      ],
+      "appendOnly": true,
+      "sqlSha256": "f23596cc21420c43"
     },
     {
       "name": "account_mappings",
@@ -18705,6 +18761,41 @@
       "sqlSha256": "f633e06e06cf1042"
     },
     {
+      "name": "account_mapping_roles_no_delete",
+      "table": "account_mapping_roles",
+      "timing": "BEFORE",
+      "event": "DELETE",
+      "sqlSha256": "d058bf7892dcef26"
+    },
+    {
+      "name": "account_mapping_roles_no_replace",
+      "table": "account_mapping_roles",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "sqlSha256": "6ec5f64c6d77b6c7"
+    },
+    {
+      "name": "account_mapping_roles_no_replace_rowid",
+      "table": "account_mapping_roles",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "sqlSha256": "c3184f40fabbda7f"
+    },
+    {
+      "name": "account_mapping_roles_no_update",
+      "table": "account_mapping_roles",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "sqlSha256": "7b72bc3bd77db4cf"
+    },
+    {
+      "name": "account_mapping_roles_rule_only",
+      "table": "account_mapping_roles",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "sqlSha256": "1902ac8bcbeb601d"
+    },
+    {
       "name": "account_mappings_bump_revision_delete",
       "table": "account_mappings",
       "timing": "AFTER",
@@ -23703,14 +23794,15 @@
     }
   ],
   "summary": {
-    "tableCount": 152,
+    "tableCount": 153,
     "viewCount": 45,
-    "triggerCount": 616,
+    "triggerCount": 621,
     "explicitIndexCount": 152,
     "byClassification": {
       "core-keep": [
         "account_connection_reviews",
         "account_connection_reviews_v2",
+        "account_mapping_roles",
         "account_mappings",
         "accounts",
         "acquisition_sessions",
@@ -24004,6 +24096,6 @@
       "0109_processor_sweep_passes.sql",
       "0110_processor_sweep_passes_one_page.sql"
     ],
-    "schemaSha256": "65e672705b061b100b87ece11fb92f53bb2b5a812079f8865ebf5dd81bb29079"
+    "schemaSha256": "17e5885ee29511a1df7250fc5ab0a453cb7982eb979eb943693c49155fa7f9c0"
   }
 }

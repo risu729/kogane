@@ -38,6 +38,13 @@ import { ownershipReviewPlan } from "./ownership-review.ts";
 import { pendingPostedReviewPlan } from "./pending-posted-review.ts";
 
 const SCOPE_LIMIT = 50;
+/**
+ * What a release plan lists in place of a re-application (#1599): a release
+ * removes the manual decision only, and the rule's revision comes when a later
+ * identity run plans the reference (docs/decision-log.md#automatic-protection).
+ * It was `policy:reapplied`, which read as if the commit re-applied the rule.
+ */
+export const RELEASE_RULE_PENDING_INVALIDATION = "policy:rule-at-next-identity-run";
 
 interface IdentitySubjectRow {
   reference_count: number;
@@ -250,8 +257,9 @@ async function identityPlan(
     subjectRef,
     currentRevision: revision,
     currentTargetRef: subject.current_target,
-    // A release does not choose a target: it lets automatic policy choose the
-    // next one, so the plan shows "unknown until the policy runs", not a guess.
+    // A release does not choose a target: it removes the manual decision, and
+    // the rule chooses the next one only when a later identity run plans the
+    // reference. The plan shows "unknown until then", not a guess.
     proposedTargetRef: targetId,
   };
   const measures = impact.measures ?? 0;
@@ -261,7 +269,9 @@ async function identityPlan(
     "read-model:identity-catalogue",
     "read-model:organization",
     ...(measures > 0 ? ["read-model:balances", "snapshot:dataset-snapshots"] : []),
-    ...(assign ? [] : ["policy:reapplied"]),
+    // A release writes no mapping: the released one stays current until a
+    // later identity run that plans the reference appends the rule's revision.
+    ...(assign ? [] : [RELEASE_RULE_PENDING_INVALIDATION]),
   ];
   return {
     ok: true,

@@ -27,6 +27,7 @@ import type { ToolResult } from "./agent-service";
 import { HttpError } from "./http";
 import { parseRequest } from "./ops-api";
 import { commandsEnabled } from "./command-api";
+import { RELEASE_OVERRIDE_NOTE } from "./delegated-command-tools";
 import { upstreamOutcome, UpstreamLost } from "./audit";
 import { mcpInputSchema } from "./mcp-input-schema";
 
@@ -62,7 +63,8 @@ const descriptors = Object.entries(schemas).map(([name, schema]) => {
     name,
     title: name.slice(7),
     description:
-      "Prepare a pinned owner-equivalent decision, then confirm its exact digest within ten minutes. Preparation changes no adopted state. Reversal is a new explicit decision, never deletion of history.",
+      "Prepare a pinned owner-equivalent decision, then confirm its exact digest within ten minutes. Preparation changes no adopted state. Reversal is a new explicit decision, never deletion of history. " +
+      RELEASE_OVERRIDE_NOTE,
     inputSchema,
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   };

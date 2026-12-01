@@ -68,6 +68,15 @@ const simulation = {
   outboxTargets: ["identity-projection", "balance-projection"],
 };
 
+// A release of a manual mapping: it proposes no target and lists that the
+// rule applies at a later identity run, never that the commit re-applies it.
+const releaseSimulation = {
+  ...simulation,
+  kind: "identity.release-override",
+  targets: [{ ...simulation.targets[0]!, proposedTargetRef: null }],
+  invalidations: ["read-model:identity-catalogue", "policy:rule-at-next-identity-run"],
+};
+
 // Launched while the module loads, and only for a suite that runs: a timeout
 // kills a browser a hook launched (test/settle.ts).
 let browser: Browser;
@@ -97,6 +106,10 @@ describe.if(runnable)("change confirmation screen", () => {
   // The server reports no current revision for the subject (it reads one only
   // for a pinned subject, 0 when none exists) and the plan reaches no source.
   let vanished = false;
+  /** The plan is a release of a manual mapping (`releaseSimulation`). */
+  let release = false;
+  /** That release plan was stored before #1599 and lists `policy:reapplied`. */
+  let legacyRelease = false;
   const posted: string[] = [];
   /**
    * A pending-to-posted review plan: its kind, its pins, the proposal status
@@ -120,6 +133,8 @@ describe.if(runnable)("change confirmation screen", () => {
     receiptStatus = null;
     commitFailure = null;
     vanished = false;
+    release = false;
+    legacyRelease = false;
     link = null;
     purchaseAdvertised = true;
     purchaseReads.length = 0;
@@ -194,7 +209,13 @@ describe.if(runnable)("change confirmation screen", () => {
               report: {
                 planId: PLAN_ID,
                 planDigest: PLAN_ID,
-                simulation: vanished ? { ...simulation, affectedScopes: [] } : simulation,
+                simulation: release
+                  ? legacyRelease
+                    ? { ...releaseSimulation, invalidations: ["policy:reapplied"] }
+                    : releaseSimulation
+                  : vanished
+                    ? { ...simulation, affectedScopes: [] }
+                    : simulation,
                 expectedRevisions: { [SUBJECT]: 7 },
                 currentRevisions: vanished ? {} : { [SUBJECT]: stale || committed ? 8 : 7 },
                 stale: stale || committed,
@@ -224,14 +245,16 @@ describe.if(runnable)("change confirmation screen", () => {
           }
           const receipt = {
             operationId: "op-synthetic",
-            operationKind: "identity.assign",
+            operationKind: release ? "identity.release-override" : "identity.assign",
             planId: PLAN_ID,
             status: receiptStatus ?? (published ? "published" : "accepted"),
             acceptedAt: "2098-01-01T00:00:00.000Z",
             publishedAt: published ? "2098-01-01T00:05:00.000Z" : null,
             decisionRevisionId: `dr_${"d".repeat(64)}`,
             outboxTargets: simulation.outboxTargets,
-            result: { action: "assign", revision: 8 },
+            result: release
+              ? { action: "release-override", revision: 7 }
+              : { action: "assign", revision: 8 },
           };
           return Response.json({ receipt });
         }
@@ -352,6 +375,59 @@ describe.if(runnable)("change confirmation screen", () => {
       "/api/command/v1/operation",
     ]);
     await page.close();
+  }, 30_000);
+
+  test("a release says the rule applies at the next identity run, before and after it is published", async () => {
+    commands = true;
+    stale = false;
+    published = true;
+    release = true;
+    const page = await open();
+    expect(await page.getByRole("heading", { level: 2 }).allInnerTexts()).toContain(
+      "手動確定の解除（自動方針は次の識別で適用）",
+    );
+    const diff = await page
+      .getByRole("region", { name: "サーバーが計算した差分", exact: true })
+      .innerText();
+    expect(diff).toContain("自動方針はこの確定では適用されず、次の識別で適用");
+    expect(diff).toContain("read-model:identity-catalogue");
+    expect(diff).toContain("この解除は手動の判断を外すだけで、対応付けは変更しません。");
+    // The counts name what the released mapping covers, never a change or a
+    // reprocessing this commit makes.
+    expect(diff).toMatch(/解除する対応付けの明細\s+12 件（この確定では対応付けは変わりません）/u);
+    expect(diff).toMatch(/対象の参照を含む解析実行\s+3 件（この確定では再処理しません）/u);
+    expect(diff).not.toContain("対応付けが変わる明細");
+    expect(diff).not.toContain("再処理対象の解析実行");
+    const proposed = await page
+      .getByRole("region", { name: "変更の対象", exact: true })
+      .locator("tbody tr")
+      .first()
+      .locator("td")
+      .nth(3)
+      .innerText();
+    expect(proposed).toBe("未定（次の識別で自動方針が決定）");
+    await page.getByRole("button", { name: "承認する" }).click();
+    await page.getByRole("button", { name: "承認済み" }).waitFor();
+    await page.getByRole("button", { name: "確定する" }).click();
+    const receipt = page.getByRole("region", { name: "操作の記録" });
+    await receipt.getByText("反映済み", { exact: true }).waitFor();
+    const text = await receipt.innerText();
+    expect(text).toContain("自動方針はまだ適用されていません。");
+    expect(text).not.toContain("判断が保存され、対象の読み取りモデルへの反映も完了しました。");
+    const main = await page.locator("main").innerText();
+    for (const claim of ["自動方針に戻す", "policy:reapplied", "再適用"])
+      expect(main).not.toContain(claim);
+    await page.close();
+    // A release plan stored before #1599 lists `policy:reapplied`; it reads
+    // the same, never as a re-application.
+    legacyRelease = true;
+    const stored = await open();
+    const storedDiff = await stored
+      .getByRole("region", { name: "サーバーが計算した差分", exact: true })
+      .innerText();
+    expect(storedDiff).toContain("自動方針はこの確定では適用されず、次の識別で適用");
+    expect(storedDiff).not.toContain("policy:reapplied");
+    await stored.close();
   }, 30_000);
 
   test("a window refocused while the commit is in flight does not read the plan again", async () => {

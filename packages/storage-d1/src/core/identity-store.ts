@@ -212,6 +212,19 @@ async function accountMapping(
         ref,
         version,
       ),
+    // The plan's role (migration 0117, ADR 0012 amendment 2026-12-01): the
+    // entity keeps the role of the run that first wrote it, so a revision that
+    // reclassifies the reference records its own. It names the current rule
+    // revision when that revision is exactly this plan at this version (the
+    // one just appended, or an equal one written before the table existed);
+    // a manual revision, another version's or another entity's gets none.
+    db
+      .prepare(`INSERT INTO account_mapping_roles(account_mapping_id,role)
+      SELECT current.id,? FROM current_account_mappings current
+      WHERE current.source_account_id=? AND current.method='rule' AND current.policy_version=?
+        AND current.account_id=? AND current.reason=? AND current.label=? AND current.status=?
+        AND NOT EXISTS(SELECT 1 FROM account_mapping_roles r WHERE r.account_mapping_id=current.id)`)
+      .bind(account.role, ref, version, entity, account.reason, account.label, account.status),
   ]);
   const mapping = await db
     .prepare("SELECT id FROM current_account_mappings WHERE source_account_id=?")
