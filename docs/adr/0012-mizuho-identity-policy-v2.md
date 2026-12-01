@@ -60,7 +60,7 @@ overlap outcomes unchanged.
 
 ## Amendment 2026-12-01: a rule revision records its role, and the ownership declaration reads the current mapping
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-01
 - Decided by: the owner, 2026-11-22 (#1599, from #1572): the
   ownership-declaration check reads the role and status of the subject's

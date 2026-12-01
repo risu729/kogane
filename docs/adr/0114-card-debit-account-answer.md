@@ -867,7 +867,7 @@ order and the wire contract stay.
 
 ## Amendment 2026-12-01: a balance with no capture date is not exact, and each line reads the balance in its own unit
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-01
 - Owner approval: given in [#1648](https://github.com/risu729/kogane/issues/1648)
   (2026-11-23 06:35 UTC). No field, code or type changes, but the published

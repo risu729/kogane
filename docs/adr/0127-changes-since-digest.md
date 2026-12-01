@@ -504,7 +504,7 @@ the years 0 to 99 went from `since:format` to `since:too_old`.
 
 ## Amendment: the events line is unavailable only as `not_served` (2026-12-01)
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-01
 - Tracking: [issue 1630](https://github.com/risu729/kogane/issues/1630),
   decision 1 (a finding of bug hunt #33 in
