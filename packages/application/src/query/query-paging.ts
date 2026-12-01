@@ -6,11 +6,12 @@
 //
 // Both fields sit at the top level of the answer the route and the tool
 // serve (`kogane-query-response-v1`), beside `result`, never inside it:
-// `financial-result-v1` is a versioned shape with exact keys, and whether it
-// (with `financial-error-v1`) changes in place or moves to a v2 is the
-// owner's open decision (ADR 0128, "S7: open decision"). They say exactly
-// what `result.nextCursor` says, so nothing here decides anything new: the
-// cursor is the same token, and a page that has one is full.
+// `financial-result-v1` is a versioned shape with exact keys, and the owner
+// kept it, and `financial-error-v1`, in place (ADR 0128, amendment of
+// 2026-11-22). They say what the result says: `next` is `result.nextCursor`,
+// and a page whose cursor the grant's budget withheld (rows follow, as
+// `more_rows_available` says, but no cursor is offered) is
+// `stoppedBy: "budget"` with `next: null`.
 import { PAGED_QUERY_INTENTS, type FinancialResult } from "../../../domain/src/result.ts";
 import { pagedFields, type PagedFields } from "../../../observation-shared/src/paging-contract.ts";
 
@@ -30,5 +31,23 @@ export function financialQueryPaging(result: FinancialResult<unknown>): PagedFie
     limit: result.resolvedQuery.limit,
     returned: data.rows.length,
     next: result.nextCursor === null ? null : { cursor: result.nextCursor },
+    withheld: queryPageWithheld(result),
   });
+}
+
+/** The warning a row page carries exactly when rows follow it. */
+const MORE_ROWS_WARNING = "more_rows_available";
+
+/**
+ * Whether rows follow a row page that offers no cursor: the grant's `maxRows`
+ * withholds its next page (`executeQuery`).
+ */
+function queryPageWithheld(result: {
+  nextCursor: string | null;
+  warnings: readonly { code: string }[];
+}): boolean {
+  return (
+    result.nextCursor === null &&
+    result.warnings.some((warning) => warning.code === MORE_ROWS_WARNING)
+  );
 }

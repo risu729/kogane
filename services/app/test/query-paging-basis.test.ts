@@ -127,8 +127,8 @@ describe("the paging basis moves with every input the rows are read from (INV09)
     expect(after.body.contextId).not.toBe(before.body.contextId);
     expect(basisOf(after.body)).not.toBe(basisOf(before.body));
     const resumed = await query(before.body.result.nextCursor!);
-    expect(resumed.status).toBe(409);
-    expect(resumed.body).toMatchObject({ code: "stale_context" });
+    expect(resumed.status).toBe(410);
+    expect(resumed.body).toMatchObject({ code: "context_expired" });
   });
 
   it("moves the basis when a run is excluded from financial views", async () => {
@@ -145,8 +145,8 @@ describe("the paging basis moves with every input the rows are read from (INV09)
     expect(after.body.contextId).not.toBe(before.body.contextId);
     expect(basisOf(after.body)).not.toBe(basisOf(before.body));
     const resumed = await query(before.body.result.nextCursor!);
-    expect(resumed.status).toBe(409);
-    expect(resumed.body).toMatchObject({ code: "stale_context" });
+    expect(resumed.status).toBe(410);
+    expect(resumed.body).toMatchObject({ code: "context_expired" });
   });
 
   it("moves the basis when a dataset's eligibility policy changes", async () => {
@@ -172,8 +172,8 @@ describe("the paging basis moves with every input the rows are read from (INV09)
     expect(after.body.contextId).not.toBe(before.body.contextId);
     expect(basisOf(after.body)).not.toBe(basisOf(before.body));
     const resumed = await query(before.body.result.nextCursor!);
-    expect(resumed.status).toBe(409);
-    expect(resumed.body).toMatchObject({ code: "stale_context" });
+    expect(resumed.status).toBe(410);
+    expect(resumed.body).toMatchObject({ code: "context_expired" });
   });
 
   it("moves nothing of a listed grant when a source outside it changes (SC18)", async () => {

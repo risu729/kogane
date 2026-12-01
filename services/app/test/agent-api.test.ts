@@ -368,7 +368,7 @@ describe("query validation over HTTP", () => {
     );
   });
 
-  it("refuses a cursor from a different query as stale_context", async () => {
+  it("refuses a cursor from a different query as cursor_mismatch", async () => {
     const environment = {};
     const first = await call("/api/agent/v1/financial.query", {
       body: { intent: "activity", limit: 1 },
@@ -380,8 +380,11 @@ describe("query validation over HTTP", () => {
       body: { intent: "reported-state", limit: 1, cursor: page.result.nextCursor },
       environment,
     });
-    expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({ code: "stale_context" });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "cursor_mismatch",
+      refs: ["argument:intent", "argument:filters"],
+    });
   });
 
   it("refuses a page past the published row bound instead of truncating it", async () => {
