@@ -2141,6 +2141,9 @@ describe.if(runnable)("operator schedule administration", () => {
       await page.goto(`${origin}/schedules`);
       const card = sonyCard(page);
       const days = card.getByRole("group", { name: "実行する曜日" });
+      // The schedules load after the page does: a count read before the card
+      // renders is 0 and would uncheck nothing.
+      await days.waitFor();
       // The filter shrinks with each uncheck, so it is read again each time.
       const checked = days.getByRole("checkbox", { checked: true });
       while ((await checked.count()) > 0) await checked.first().uncheck();
