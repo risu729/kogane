@@ -193,7 +193,7 @@ export const AUDIT_PATTERNS = {
   lanePrincipal: /^lane:[a-z0-9-]{1,64}$/u,
   /** The server's cursor text. */
   cursor: /^[A-Za-z0-9_-]{1,400}$/u,
-  /** A UTC day filter. */
+  /** A day filter: an Asia/Tokyo calendar day (ADR 0128, amendment of 2026-11-22). */
   day: /^\d{4}-\d{2}-\d{2}$/u,
 } as const;
 
@@ -250,7 +250,7 @@ const exactKeys = (value: Record<string, unknown>, keys: readonly string[]): boo
   Object.keys(value).every((key) => keys.includes(key)) &&
   keys.every((key) => Object.hasOwn(value, key));
 
-/** A UTC day the server's filter accepts (a real calendar day). */
+/** A day the server's filter accepts (a real calendar day, read in Asia/Tokyo). */
 export function validAuditDay(value: string): boolean {
   return (
     AUDIT_PATTERNS.day.test(value) &&

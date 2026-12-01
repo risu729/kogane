@@ -444,6 +444,7 @@ export {
   appendAnswerRecord,
   AUDIT_PAGE_SIZE,
   AUDIT_PAGE_SQL,
+  auditDayBounds,
   type AuditPageFilters,
   auditPageFilters,
   type AuditPageOutcome,

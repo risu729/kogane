@@ -460,7 +460,7 @@ describe("ADR 0084: every MCP client activates only installed operations", () =>
       ]),
     });
     expect(JSON.stringify(mcp.structuredContent)).not.toContain(fixture.actor);
-    const filter = { filters: { operation: "instruments.history" } };
+    const filter = { operation: "instruments.history" };
     const auditHttp = await send(
       "/api/agent/v1/audit.search",
       filter,

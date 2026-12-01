@@ -633,7 +633,7 @@ describe("untrusted provider content (AT71)", () => {
         name: "kogane.audit.search",
         required: [],
         closed: false,
-        properties: ["cursor", "filters"],
+        properties: ["cursor", "from", "operation", "path", "principalKind", "result", "to"],
         annotations: readOnly,
       },
       {

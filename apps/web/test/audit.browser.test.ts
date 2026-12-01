@@ -211,8 +211,8 @@ describe.if(runnable)("the operator's audit log page", () => {
       ]);
       expect(await page.getByLabel("経路", { exact: true }).locator("option").count()).toBe(6);
       await result.selectOption("refused");
-      await page.getByLabel("開始日（UTC）").fill("2026-10-09");
-      await page.getByLabel("終了日（UTC）").fill("2026-10-09");
+      await page.getByLabel("開始日（日本時間）").fill("2026-10-09");
+      await page.getByLabel("終了日（日本時間）").fill("2026-10-09");
       await page.getByRole("button", { name: "条件を適用" }).click();
       await page.waitForURL(`${origin}/audit?result=refused&from=2026-10-09&to=2026-10-09`);
       // A new filter is a new read from the newest record: the earlier cursor is not sent.
@@ -228,7 +228,7 @@ describe.if(runnable)("the operator's audit log page", () => {
       expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe("H1");
 
       // A range that ends before it starts is not sent.
-      await page.getByLabel("開始日（UTC）").fill("2026-10-10");
+      await page.getByLabel("開始日（日本時間）").fill("2026-10-10");
       await page.getByText("開始日を終了日以前にしてください。").waitFor();
       expect(await page.getByRole("button", { name: "条件を適用" }).isDisabled()).toBe(true);
 

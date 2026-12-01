@@ -82,7 +82,7 @@ function FilterForm({ filters }: { filters: AuditFilters }): ReactNode {
   return (
     <section className="panel" aria-label="監査ログの絞り込み">
       <div className="panel-note">
-        絞り込みは保存されたすべての記録に対して行い、その結果を新しい順に50件ずつ表示します。日付は協定世界時（UTC）の日付で、開始日と終了日を含みます。
+        絞り込みは保存されたすべての記録に対して行い、その結果を新しい順に50件ずつ表示します。日付は日本時間の日付で、開始日と終了日を含みます。記録の日時は保存されたUTCの表記のままです。
       </div>
       <form className="filter-grid" onSubmit={submit}>
         {SELECTS.map((select) => (
@@ -103,7 +103,7 @@ function FilterForm({ filters }: { filters: AuditFilters }): ReactNode {
           </label>
         ))}
         <label className="filter-field">
-          開始日（UTC）
+          開始日（日本時間）
           <input
             type="date"
             value={draft.from ?? ""}
@@ -112,7 +112,7 @@ function FilterForm({ filters }: { filters: AuditFilters }): ReactNode {
           />
         </label>
         <label className="filter-field">
-          終了日（UTC）
+          終了日（日本時間）
           <input
             type="date"
             value={draft.to ?? ""}

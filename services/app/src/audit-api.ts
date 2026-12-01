@@ -2,12 +2,13 @@
 // 0064, "Reading"; docs/audit-log.md).
 //
 // The whole store, newest first, 50 records a page, filtered by closed values
-// only (operation, path, principal kind, result, a UTC day range). The filter
-// is in the SQL `WHERE` before the `LIMIT`, no total is computed, and the
-// cursor binds the filters it was issued under. Reading the log is itself a
-// page load and is not recorded. The agents' read (`audit.read`, scoped by
-// source, `kogane.audit.search` / `kogane.audit.get`) is served separately by
-// `read-tools.ts`; no agent route serves this operator page.
+// only (operation, path, principal kind, result, an Asia/Tokyo day range over
+// the stored UTC instants). The filter is in the SQL `WHERE` before the
+// `LIMIT`, no total is computed, and the cursor binds the filters it was
+// issued under. Reading the log is itself a page load and is not recorded.
+// The agents' read (`audit.read`, scoped by source, `kogane.audit.search` /
+// `kogane.audit.get`) is served separately by `read-tools.ts`; no agent route
+// serves this operator page.
 import {
   auditPageFilters,
   d1CommandStore,
