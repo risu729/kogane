@@ -228,7 +228,7 @@ test("a refused inventory names the contract part it departed from, never a key 
     [
       mailboxList([{ ...mailboxRow(), syntheticSecret: "x" }]),
       mailboxSummary(),
-      { code: unobserved, rule: "row-keys", count: 22 },
+      { code: unobserved, rule: "row-keys", count: 23 },
     ],
     [
       mailboxList([{ ...mailboxRow(), sName: null }]),

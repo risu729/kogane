@@ -498,6 +498,44 @@ describe("a client connects through the MCP application, in either protocol era"
     expect(unknown.error).toMatchObject({ code: -32602, message: "unknown_tool" });
   });
 
+  it("answers malformed initialize and tools/list params -32602 invalid_params, with no validator text (issue #1628)", async () => {
+    const environment = {};
+    const INVALID = { code: -32602, message: "invalid_params" };
+    const errorOf = async (response: Response) => {
+      expect(response.status).toBe(200);
+      const message = (await response.json()) as { result?: unknown; error?: unknown };
+      expect(message.result).toBeUndefined();
+      return message.error;
+    };
+    const initialize = (params: Record<string, unknown>) =>
+      send(
+        "/mcp",
+        { jsonrpc: "2.0", id: 1, method: "initialize", params },
+        { environment, headers: MCP_CLIENT_HEADERS },
+      );
+    const valid = {
+      protocolVersion: "2025-11-25",
+      capabilities: {},
+      clientInfo: { name: "synthetic-client", version: "0" },
+    };
+    for (const params of [
+      { protocolVersion: "2025-11-25", capabilities: {} },
+      { ...valid, protocolVersion: 5 },
+      { ...valid, capabilities: "none" },
+    ])
+      expect(await errorOf(await initialize(params)), JSON.stringify(params)).toEqual(INVALID);
+    expect(await errorOf(await rpc("tools/list", { cursor: 5 }, { environment }))).toEqual(INVALID);
+    expect(await errorOf(await modern("tools/list", { cursor: 5 }, { environment }))).toEqual(
+      INVALID,
+    );
+    // Well-formed params still answer, and a cursor is ignored: the list is one page.
+    expect(await result(await initialize(valid))).toMatchObject({ protocolVersion: "2025-11-25" });
+    const whole = await result(await rpc("tools/list", {}, { environment }));
+    const withCursor = await result(await rpc("tools/list", { cursor: "page-2" }, { environment }));
+    expect(withCursor).toEqual(whole);
+    expect(whole["nextCursor"]).toBeUndefined();
+  });
+
   it("publishes tool definitions that pass the checks a client makes before loading them", async () => {
     // SEP-986 names, and Claude Code's load-time checks: top-level property
     // names of 1-64 [A-Za-z0-9_.-], and no combinator at the schema root.

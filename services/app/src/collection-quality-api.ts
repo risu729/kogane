@@ -43,7 +43,8 @@ import { readerGrant } from "./agent-api";
 import { assertMethod, HttpError, json, READ_METHODS } from "./http";
 
 const SOURCE = /^[a-z0-9][a-z0-9-]{0,99}$/u;
-const OFFSET = /^(?:0|[1-9][0-9]{0,6})$/u;
+/** The largest `offset` a summary, cell or account page takes; above it is `invalid_offset`. */
+export const COLLECTION_QUALITY_MAX_OFFSET = 9_999_999;
 /** The status view's query (ADR 0045, amendment 2026-11-19), exactly. */
 const STATUS_SEARCH = "?view=status";
 
@@ -190,8 +191,10 @@ function detailOf(params: URLSearchParams, others: readonly string[]): Collectio
 /** The `offset` a summary, cell or account request names; absent is 0. */
 function offsetOf(params: URLSearchParams): number {
   const text = params.get("offset") ?? "0";
-  if (!OFFSET.test(text)) throw new HttpError(400, "invalid_offset");
-  return Number(text);
+  const offset = Number(text);
+  if (!/^(?:0|[1-9][0-9]*)$/u.test(text) || offset > COLLECTION_QUALITY_MAX_OFFSET)
+    throw new HttpError(400, "invalid_offset");
+  return offset;
 }
 
 /** Enrich only matching stored configurations; a relay failure stays unknown. */

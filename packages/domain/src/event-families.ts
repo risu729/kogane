@@ -420,7 +420,8 @@ export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
     families: [unsupported("securities-execution", "snapshot_only")],
   },
   {
-    // Canonical-row fingerprint + occurrence; `tradeRecordTypeCode` unmapped;
+    // Trade-field fingerprint + occurrence (1.1.0: no name, RIC or listing
+    // status); `tradeRecordTypeCode` unmapped;
     // amount in the settlement currency, price in the trade currency, value
     // date; no fee field and no order id.
     sourceId: "sbi-securities",

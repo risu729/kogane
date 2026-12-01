@@ -274,6 +274,15 @@ and matched to `from` and `to`, by the text of their `as_of`, which mixes
 calendar dates with instants in UTC and in `+09:00`: a limit described in
 [read model: order of `as_of` across shapes](read-model.md#order-of-as_of-across-shapes).
 
+`limit` is 1 to 999 (`MAX_QUERY_LIMIT`, the published `maximum`; 100 when it
+is absent or null), and a value outside it is `invalid_query` with
+`refs: ["limit"]`. A page reads one row past its limit to know whether
+another follows, and that row stays inside the 1000-row read cap
+([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)): the budget check is
+`offset + limit + 1 <= maxRows`, so 999 is the largest first page every grant
+serves (issue [#1628](https://github.com/risu729/kogane/issues/1628),
+2026-12-01 UTC; it was 1000, which the budget refused for every grant).
+
 `coverage` lists each in-scope source — the grant's sources, narrowed by the
 `source` filter — with its `artifactCount` and `collectionRunCount`: the
 exact number of visible fetch artifacts and fetch runs of that source over its
@@ -949,10 +958,12 @@ Output `kogane-card-upcoming-bills-v1` for `date` (today, Asia/Tokyo):
   `reasons` below then also names `unit_mismatch`, between
   `debit_account_unknown` and `bill_not_exact`);
   `balance` is the account's `deposit.balance` in the reported state for the
-  date with `capturedAt` (null on the line of bills with no known account);
+  date, in the line's unit (its first bill's), with `capturedAt` (null on the
+  line of bills with no known account);
   `covers` is `yes` or `no` only when both are exact and no reason holds,
   else `unknown` with `reasons` from `debit_account_unknown`,
-  `bill_not_exact`, `balance_not_exact`, `balance_before_previous_debit`
+  `bill_not_exact`, `balance_not_exact` (also when the balance's capture
+  time is absent or has no capture date), `balance_before_previous_debit`
   (also when the balance was captured on the due date of a bill the line
   counts: it may already show that debit),
   `cards_with_unknown_account` and `cards_with_unknown_due_date`; `notes` is always
@@ -1273,7 +1284,9 @@ every value that is not exact as its status (`missing`, `unparsed`,
 dataCoverage, subtotals }`: each item is `{ observationId, account, metric,
 amount: { value, unit, status, scale }, asOf, reasons }`, with `freshness`
 and `adoption` on `latest` and its reasons `adoption:<code>` and
-`freshness:<code>`; a `history` line's reasons say when its row is not a
+`freshness:<code>`, from the closed `LATEST_BALANCE_SUMMARY_REASONS`
+([ADR 0123's amendment of 2026-12-01](adr/0123-summary-detail-for-large-reads.md#amendment-the-latest-balance-reasons-and-datacoverage-reasons-are-closed-lists-2026-12-01));
+a `history` line's reasons say when its row is not a
 current successful parse's (`parse:superseded`, `parse:pending`,
 `parse:error`, closed codes), since history carries superseded and failed
 parses' rows beside current ones. `account`
@@ -1472,9 +1485,19 @@ grant scope, so a narrower grant is refused, never served a filtered page.
 Both checks run before the argument is
 validated. An argument outside the closed schema is `400 invalid_request` with
 the offending keys as refs, even where the route would answer another code
-for the same value (`identityRead=snapshot` is `unsupported_semantics` there,
-an unsafe `offset` `invalid_offset`). `tools/list` lists each tool only to a grant that
-passes both checks. Each call is recorded as an R0 `read` under the tool name
+for the same value (`identityRead=snapshot` is `unsupported_semantics` there).
+Each page read publishes the largest `offset` its route takes as the
+`maximum` of `offset` (and of `latestOffset`): 1,000,000 for
+`kogane.observations.list`, `kogane.rewards.read`, `kogane.events.read` and
+`kogane.reports.read`, 9,999,999 for `kogane.collection-quality.read`, and
+2^53−1 for `kogane.identity.read`, whose route takes any safe integer. A
+larger value is the schema's `400 invalid_request` (`refs: ["offset"]` or
+`["latestOffset"]`), where
+the route answers `400 invalid_offset` (issue
+[#1628](https://github.com/risu729/kogane/issues/1628), 2026-12-01 UTC;
+`services/app/test/page-read-offset-bounds.test.ts` reads each published
+maximum and asks the route at it and one above it). `tools/list` lists each
+tool only to a grant that passes both checks. Each call is recorded as an R0 `read` under the tool name
 without `kogane.` (`identity.read`, `rewards.read`, …), with the page's row
 count ([audit log](audit-log.md)); the browser route records nothing, as
 before. The grant's `budget.maxRows` does not bound these reads: each
@@ -2464,6 +2487,27 @@ are unchanged.
 - An `Origin` that is present and not the Worker's own is
   `403 origin_not_allowed` on every agent path, before the body or the grant
   is read. Bodies are bounded at 64 KiB (`413`).
+- JSON-RPC batches are not supported: the protocol dropped them after the
+  2025-03-26 revision, and a client sends one message per POST. The SDK still
+  answers a batch, in a shape this server does not promise (a batch with one
+  response is answered as a bare object, and requests that repeat an id get
+  one answer between them); it is left as the SDK answers it (issue
+  [#1628](https://github.com/risu729/kogane/issues/1628), 2026-12-01 UTC).
+- `tools/list` answers the whole tool list as one page, with no `nextCursor`.
+  A `cursor` it is sent is ignored and the same whole list is answered
+  ([#1628](https://github.com/risu729/kogane/issues/1628)).
+- Params of `initialize` or `tools/list` that the method's schema refuses (an
+  `initialize` without `clientInfo`, a `cursor` that is not a string) are
+  JSON-RPC `-32602` with the closed message `invalid_params` inside an HTTP
+  200, never the validator's text: the server wraps the SDK's handlers for
+  those two methods through the SDK's `_wrapHandler` hook (`KoganeServer` in
+  `services/app/src/mcp.ts`), because the SDK answers its own params check
+  `-32603` with the validator's issue list
+  ([#1628](https://github.com/risu729/kogane/issues/1628)). Malformed
+  `tools/call` params (a `name` that is not a string) are still the SDK's
+  `-32602` with its validator's text. Params that are not an object, or a
+  `_meta` that is not one, are the transport's `400` (`-32600`), and a
+  2026-07-28 request without its `_meta` envelope the SDK's own `400`.
 
 ### Refusals a client sees
 
@@ -2479,6 +2523,7 @@ are unchanged.
 | `GET` / `HEAD` / `DELETE`; a query string                                                                                                                         | Worker                                      | `405 method_not_allowed` with `Allow: POST` / `400 invalid_query`                                                                                 |
 | media type, `Accept`, protocol version header, malformed JSON, body bound                                                                                         | SDK                                         | `415` / `406` / `400` / `400` / `413`                                                                                                             |
 | unknown method; unknown or unpublished tool                                                                                                                       | SDK / dispatcher                            | JSON-RPC `-32601` (under HTTP `404` in the 2026-07-28 revision, whose methods do not include `ping`); `-32602 unknown_tool`                       |
+| `initialize` or `tools/list` params their schema refuses                                                                                                          | SDK, wrapped by `KoganeServer`              | JSON-RPC `-32602 invalid_params` under HTTP 200, without the validator's text                                                                     |
 | an operations tool whose principal does not resolve (a malformed subject, a bad clock)                                                                            | `callDelegatedOpsTool`, from the resolution | `isError: true`, `{"error":"delegation_not_mcp_client"}` (or the resolution's other closed code); only the refusal record                         |
 | a delegated command or schedule write that is not published but still dispatched ([which, and when](#contract-for-tools-on-mcp))                                  | tool                                        | `isError: true`, `{"error":"commands_disabled"}`, `schedules_disabled` or `command_executor_unavailable`; one audit record                        |
 | capability not granted                                                                                                                                            | tool                                        | `isError: true`, `code: unauthorized`, `refs: ["capability:<name>"]`                                                                              |
@@ -2590,11 +2635,12 @@ values. These steps do not assert that production or any client has passed.
      refusal. Preserve their actual completeness and gap reasons; a missing
      projection or empty data is not proof of a complete financial result.
      `maxRows` is a read budget, not a returned-page size: the shared query
-     requires `offset + limit + 1 <= maxRows` for lookahead, so on the first
-     page 999 is the largest allowed limit.
+     requires `offset + limit + 1 <= maxRows` for lookahead, so the published
+     and accepted `limit` is 1 to 999 ([Intents](#intents)).
    - The same activity query with `limit: 1000`: expect a tool error with
-     `code: "budget_exceeded"`, not silent truncation. A `limit` above 1000
-     is `invalid_query` before the store is read.
+     `code: "invalid_query"` and `refs: ["limit"]`, before the store is read.
+     A later page at a large `limit` can still be `budget_exceeded`, never
+     silently truncated.
    - The whole-store grant holds `evidence.read` and
      `interpretation.propose`, so `kogane.explain` may show raw-locator nodes
      and `kogane.reconcile.propose` records a proposal: neither is a refusal

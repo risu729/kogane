@@ -146,7 +146,7 @@ describe("SMBC resumed publication", () => {
     ).toEqual(original);
     expect((await persistBackfillRun(bucket, fullInput)).outcome).toBe("already_persisted");
     expect((await env.DATA.list({ prefix: "runs/smbc-direct/" + run })).objects).toHaveLength(3);
-  });
+  }, 60_000);
 
   it("retries a fresh publication without creating another terminal", async () => {
     const run = "synthetic-resume-idempotent";

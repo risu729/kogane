@@ -85,6 +85,12 @@ function boundedPage(value: Record<string, unknown>, offset?: number): Record<st
   };
 }
 
+/**
+ * The largest `offset` (and the balances list's `latestOffset`) the observation
+ * lists take; above it is `invalid_offset`.
+ */
+export const OBSERVATION_LIST_MAX_OFFSET = 1_000_000;
+
 const OBSERVATION_PATH =
   /^\/api\/(meta|overview|transactions|balances|positions|artifacts|observations|raw|filter-options|v2\/balances\/(latest|history|cash))(\/|$)/;
 
@@ -164,7 +170,11 @@ export async function readObservationRoute(
     throw new HttpError(400, "invalid_query");
   const identityRead = identityReadMode(url);
   const offset = Number(offsetText);
-  if (!/^(0|[1-9]\d*)$/.test(offsetText) || !Number.isSafeInteger(offset) || offset > 1_000_000)
+  if (
+    !/^(0|[1-9]\d*)$/.test(offsetText) ||
+    !Number.isSafeInteger(offset) ||
+    offset > OBSERVATION_LIST_MAX_OFFSET
+  )
     throw new HttpError(400, "invalid_offset");
   const filter: RequestScope = {
     source: url.searchParams.get("source") ?? undefined,
@@ -283,7 +293,7 @@ export async function readObservationRoute(
     if (
       !/^(0|[1-9]\d*)$/.test(value) ||
       !Number.isSafeInteger(latestOffset) ||
-      latestOffset > 1_000_000
+      latestOffset > OBSERVATION_LIST_MAX_OFFSET
     )
       throw new HttpError(400, "invalid_offset");
     // When READ is bound, the same list comes from the sealed snapshot:

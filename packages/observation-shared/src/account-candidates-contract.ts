@@ -32,8 +32,12 @@ const oneOf =
   (values: readonly string[]) =>
   (value: unknown): boolean =>
     text(value) && values.includes(value);
+/** Codes of a closed list, each at most once. */
 const listOf = (values: readonly string[], value: unknown): boolean =>
-  Array.isArray(value) && value.length <= values.length && value.every(oneOf(values));
+  Array.isArray(value) &&
+  value.length <= values.length &&
+  value.every(oneOf(values)) &&
+  new Set(value).size === value.length;
 const texts = (value: unknown, limit = 1_000): boolean =>
   Array.isArray(value) && value.length <= limit && value.every(text);
 

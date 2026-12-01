@@ -3,24 +3,9 @@
 // packages/application. Synthetic only: every instrument, amount and time is
 // invented by the caller.
 import { Database } from "bun:sqlite";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import type { PriceKey } from "../../domain/src/market-data.ts";
 import type { SqlExecutor } from "../src/reader";
-import { fromTemplate } from "./schema-template";
-
-const MIGRATIONS = join(import.meta.dir, "../../../packages/storage-d1/migrations/core");
-
-export function migratedDatabase(): Database {
-  return fromTemplate("core", () => {
-    const db = new Database(":memory:");
-    for (const name of readdirSync(MIGRATIONS)
-      .filter((entry) => entry.endsWith(".sql"))
-      .sort())
-      db.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
-    return db;
-  });
-}
+import { migratedDatabase } from "./schema-template";
 
 export function executor(db: Database): SqlExecutor {
   return {

@@ -501,3 +501,54 @@ seeded random strings, well formed and malformed: the activity answer is equal
 on every one, and `changes.since` differs only where a real time written in
 the years 0 to 99 went from `since:format` to `since:too_old`.
 `packages/application/test/changes-since.test.ts` holds that refusal.
+
+## Amendment: the events line is unavailable only as `not_served` (2026-12-01)
+
+- Status: proposed
+- Date: 2026-12-01
+- Tracking: [issue 1630](https://github.com/risu729/kogane/issues/1630),
+  decision 1 (a finding of bug hunt #33 in
+  [#1624](https://github.com/risu729/kogane/pull/1624))
+
+### Context
+
+`CHANGES_SINCE_UNAVAILABLE`, the closed reasons of an `unavailable` events
+line, listed `unauthorized` and `not_served`, and the contract
+(`validEvents` in `changes-since-contract.ts`) accepted both. `readEvents`
+writes only `not_served`, where the events projection is absent: point 3 of
+the decision never reads the events table under a grant that cannot, because
+every grant this read admits (`records.read` and a whole-store perimeter)
+can read `kogane.events.read`. A section a grant cannot read says
+`unauthorized` in `sections`, never on the events line. So an
+`unauthorized` events line was a code nothing emits, and the docs named only
+`not_served`. The owner decided on issue 1630 to narrow the line, since MCP
+clients are the only other readers and narrowing a published answer is fine.
+
+### Options considered
+
+1. **Narrow the line to `not_served` (chosen).**
+2. Keep `unauthorized` as a reserved code and document it: a client then
+   handles a case no deployment produces.
+3. Leave it: the contract keeps admitting a code nothing writes.
+
+### Decision
+
+`CHANGES_SINCE_UNAVAILABLE` is `["not_served"]`. The contract refuses an
+events line that is `unavailable` with any other reason, `unauthorized`
+included, and the ホーム panel's label table has only `not_served`. If a
+later read makes the events line depend on a capability, it adds the code
+back with its own amendment.
+
+### Consequences
+
+- An answer that says `unauthorized` on its events line is refused by the
+  web's validator; none is produced, so no real answer changes.
+- The published shape of `kogane.changes.since` narrows; its description
+  already names only `not_served`.
+
+### Verification
+
+`packages/observation-shared/test/changes-since-contract.test.ts` admits the
+`not_served` line and refuses an `unavailable` line with `unauthorized`;
+`packages/application/test/changes-since.test.ts` (unchanged) holds that the
+service writes `not_served` where the projection is absent.

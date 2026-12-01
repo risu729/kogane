@@ -20,11 +20,12 @@
 // and none is chosen. A debit refused as an unresolved duplicate or for a
 // missing date still competes (as in ADR 0057): if it could complete an exact
 // allocation of a statement, that statement is `needs_review`, so the refusal
-// never picks among its payers. It does not compete across statements: one
-// that could complete another statement's sum with a member of this
-// statement's single candidate leaves this one `proposed`, where an admitted
-// debit would have made both `needs_review` (docs/card-settlements.md,
-// Multiple debits and partial payments). Amounts are compared and added with the exact decimal
+// never picks among its payers. It competes across statements too: an
+// admitted debit it could complete another statement's exact sum with counts
+// as in that statement's allocation, so a statement whose candidate uses that
+// debit is `needs_review` (`debit_in_other_statement_allocation`), as it
+// would be had the refused debit been admitted (ADR 0074, amendment
+// 2026-12-01). Amounts are compared and added with the exact decimal
 // helpers of `values.ts` (INV03); a value that is not exact is a reason,
 // never zero (INV05). The date window and the most debits one allocation may
 // combine come from an explicit, versioned policy without defaults; nothing
@@ -50,7 +51,7 @@ import {
 } from "./values.ts";
 
 /** The planner release, pinned in every manifest. A changed rule is a new release. */
-export const CARD_STATEMENT_ALLOCATION_RELEASE = "card-statement-allocation-v2";
+export const CARD_STATEMENT_ALLOCATION_RELEASE = "card-statement-allocation-v3";
 /** Statements one run reads at most; past it the run is refused, never cut. */
 export const CARD_STATEMENT_ALLOCATION_STATEMENTS_MAX = 16;
 /** Debits one run reads at most; past it the run is refused, never cut. */
@@ -200,7 +201,11 @@ export type AllocationPairExclusion = (typeof ALLOCATION_PAIR_EXCLUSIONS)[number
 export const ALLOCATION_OUTCOME_CODES = [
   /** More than one allocation, a member debit in another statement's allocation, or a competing refused debit. */
   "candidate_not_unique",
-  /** A member debit is also in an allocation of another statement of this run. */
+  /**
+   * A member debit is also in an allocation of another statement of this
+   * run, or in an exact combination of another statement that a competing
+   * refused debit completes.
+   */
   "debit_in_other_statement_allocation",
   /**
    * A debit refused `duplicate_unresolved` (inside the window) or
@@ -457,10 +462,18 @@ function visitExactCombinations<T extends { input: AllocationDebitInput }>(
   walk(0, [], null);
 }
 
-/** The listing order: fewest members first, then by the members' ref ids (each list ordered by ref id). */
+/**
+ * The listing order: fewest members first, then by the members' ref ids
+ * (each list ordered by ref id), compared one by one. Joining the lists would
+ * misorder an id holding a character below the separator.
+ */
 function listedOrder(a: readonly string[], b: readonly string[]): number {
   if (a.length !== b.length) return a.length - b.length;
-  return compareText(a.join("\n"), b.join("\n"));
+  for (let index = 0; index < a.length; index++) {
+    const order = compareText(a[index]!, b[index]!);
+    if (order !== 0) return order;
+  }
+  return 0;
 }
 
 /** A statement's exact combinations: how many, which debits any of them uses, and the first ones. */
@@ -623,6 +636,12 @@ export function planCardStatementAllocations(
     inWindow: AdmittedDebit[];
     /** Whether a competing refused debit could complete an exact allocation. */
     competes: boolean;
+    /**
+     * Admitted debits in an exact combination a competing refused debit
+     * completes: had it been admitted, they would be in this statement's
+     * candidates, so they contest other statements as candidates do.
+     */
+    contested: ReadonlySet<string>;
   }
   const planned: Planned[] = [];
   for (const item of input.statements) {
@@ -638,6 +657,7 @@ export function planCardStatementAllocations(
         candidates: NO_CANDIDATES,
         inWindow: [],
         competes: false,
+        contested: new Set(),
       });
       continue;
     }
@@ -653,6 +673,7 @@ export function planCardStatementAllocations(
       candidates: NO_CANDIDATES,
       inWindow: [],
       competes: false,
+      contested: new Set(),
     });
     const value = exactPositive(statement.amount);
     const due = localDate(statement.paymentDate);
@@ -687,23 +708,33 @@ export function planCardStatementAllocations(
         [...inWindow].sort(byAmountThenRef),
         policy.maxDebitsPerAllocation,
       );
-      // Only a statement that has a candidate can be demoted; one with none is
-      // unsupported whatever a refused debit could have done.
+      // Only a statement that has a candidate is demoted here; one with none
+      // is unsupported whatever a refused debit could have done. Either way,
+      // the admitted debits a rival completes an exact sum with are
+      // contested, and contest the other statements below.
       const rivals = competing.filter(
         (debit) =>
           debit.input.debit.amount.unitRef === statement.amount.unitRef &&
           (debit.date === null || withinWindow(debit.date)),
       );
       const rivalIds = new Set(rivals.map((debit) => debit.input.debit.ref.id));
-      // The search stops at the first exact combination a rival completes.
+      // The search stops once every in-window debit is contested: nothing
+      // more can be learned, and a rival has then completed a sum.
       let competes = false;
-      if (candidates.count > 0 && rivals.length > 0)
+      const contested = new Set<string>();
+      if (rivals.length > 0)
         visitExactCombinations(
           statement.amount,
           [...inWindow, ...rivals].sort(byAmountThenRef),
           policy.maxDebitsPerAllocation,
-          (members) =>
-            (competes = members.some((member) => rivalIds.has(member.input.debit.ref.id))),
+          (members) => {
+            if (!members.some((member) => rivalIds.has(member.input.debit.ref.id))) return false;
+            competes = candidates.count > 0;
+            for (const member of members)
+              if (!rivalIds.has(member.input.debit.ref.id))
+                contested.add(member.input.debit.ref.id);
+            return contested.size === inWindow.length;
+          },
         );
       planned.push({
         result: {
@@ -724,15 +755,18 @@ export function planCardStatementAllocations(
         candidates,
         inWindow,
         competes,
+        contested,
       });
     }
   }
 
   // Uniqueness: a statement is paid once, so two candidates of one statement
   // are ambiguous; a debit in the candidates of two statements contests both.
+  // A debit a refused rival contests counts as in that statement's
+  // candidates, so the refusal does not pick which statement it pays.
   const statementsByDebit = new Map<string, Set<number>>();
   planned.forEach((plan, index) => {
-    for (const id of plan.candidates.debitIds) {
+    for (const id of [...plan.candidates.debitIds, ...plan.contested]) {
       const set = statementsByDebit.get(id) ?? new Set<number>();
       set.add(index);
       statementsByDebit.set(id, set);

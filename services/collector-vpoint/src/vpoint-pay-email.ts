@@ -1,4 +1,5 @@
 import PostalMime, { type Email } from "postal-mime";
+import { sha256Hex } from "../../../packages/collection/src/digest";
 
 const VPOINT_PAY_SENDER = "info@prepaid.smbc-card.com";
 const MAX_RFC822_DEPTH = 2;
@@ -377,11 +378,4 @@ function pointsField(text: string, label: string): number | null {
 
 function toBytes(raw: ArrayBuffer | Uint8Array): Uint8Array {
   return raw instanceof Uint8Array ? raw : new Uint8Array(raw);
-}
-
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const digest = await crypto.subtle.digest("SHA-256", copy.buffer);
-  return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("");
 }

@@ -40,6 +40,7 @@ import type {
   LatestBalanceSummaryPage,
   MeasureDescriptor,
   ObservedQuantityWire,
+  SnapshotCoverageReason,
   SnapshotDataCoverage,
 } from "../../../packages/observation-shared/src/api-contract.ts";
 import type { NormalizedDecimal } from "../../../packages/observation-shared/src/normalized-decimal.ts";
@@ -93,7 +94,10 @@ import {
   cashPerAccount,
   type KeyedCashLine,
 } from "../../../packages/application/src/query/cash-per-account.ts";
-import { CASH_METRIC_IDS } from "../../../packages/observation-shared/src/api-contract.ts";
+import {
+  CASH_METRIC_IDS,
+  SNAPSHOT_BEHIND_REASON,
+} from "../../../packages/observation-shared/src/api-contract.ts";
 
 export const V2_LATEST_PATH = "/api/v2/balances/latest";
 export const V2_HISTORY_PATH = "/api/v2/balances/history";
@@ -476,16 +480,19 @@ async function dataCoverage(
   behind: boolean,
 ): Promise<SnapshotDataCoverage> {
   const rows = await reader.coverage(snapshotId, scope);
-  const reasons = new Set<string>();
+  // The rows' stored states and codes, from the projection's closed lists;
+  // the contract refuses a code outside `LATEST_BALANCE_COVERAGE_REASONS`.
+  const reasons = new Set<SnapshotCoverageReason>();
   let stale = behind;
   let unresolved = false;
-  if (behind) reasons.add("snapshot:behind_published_evidence");
+  if (behind) reasons.add(SNAPSHOT_BEHIND_REASON);
   for (const row of rows) {
     if (row.state === "adopted" && row.freshness === "current") continue;
     if (row.state === "stale" || row.freshness === "stale") stale = true;
     if (row.state === "unresolved" || row.state === "conflict") unresolved = true;
-    if (row.reason_code) reasons.add(`${row.state}:${row.reason_code}`);
-    if (row.freshness !== "current") reasons.add(`freshness:${row.freshness}`);
+    if (row.reason_code) reasons.add(`${row.state}:${row.reason_code}` as SnapshotCoverageReason);
+    if (row.freshness !== "current")
+      reasons.add(`freshness:${row.freshness}` as SnapshotCoverageReason);
   }
   return {
     completeness: unresolved || stale ? "partial" : "complete",

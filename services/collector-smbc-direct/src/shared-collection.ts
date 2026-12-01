@@ -30,8 +30,8 @@ import {
   type TerminalRange,
   type TerminalRunFields,
   type TerminalTransformation,
+  sha256Hex,
 } from "../../../packages/collection/src/index";
-import { sha256Hex } from "./storage";
 import { lastFinishedJapanDay, monthRanges } from "./dates";
 import {
   FOREIGN_BALANCE_UNIT,

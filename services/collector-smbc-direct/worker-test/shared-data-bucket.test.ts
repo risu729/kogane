@@ -6,6 +6,7 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import {
   readTerminal,
+  sha256Hex,
   terminalKey,
   verifyReferencedObjects,
 } from "../../../packages/collection/src/index";
@@ -15,7 +16,7 @@ import {
   persistSharedRun,
   readStagedArtifacts,
 } from "../src/shared-collection";
-import { runPrefix, sha256Hex, storeBytes, storeJson } from "../src/storage";
+import { runPrefix, storeBytes, storeJson } from "../src/storage";
 import type { BackfillManifest, StoredArtifact } from "../src/types";
 
 const RUN_ID = "44444444-4444-4444-8444-444444444444";
