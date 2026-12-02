@@ -11,6 +11,6 @@
     "@types/node": "26.6.11",
     "cf": "1.0.0-rc.7",
     "typescript": "7.0.2",
-    "wrangler": "4.169.1"
+    "wrangler": "4.170.0"
   }
 }
