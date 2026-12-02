@@ -210,6 +210,7 @@ export function mailboxDetailFields(row: MailboxRow): Record<string, string> {
     sCd: row.sCd,
     sBaseDate: row.sBaseDate,
     sCdSeq: row.sCdSeq,
+    saveYmd: row.saveYmd,
   };
 }
 

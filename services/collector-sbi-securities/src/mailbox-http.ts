@@ -282,12 +282,13 @@ export class MailboxHttp {
       kind === "summary" || kind === "list"
         ? []
         : kind === "detail"
-          ? ["userTokuteiId", "sCd", "sBaseDate", "sCdSeq"]
+          ? ["userTokuteiId", "sCd", "sBaseDate", "sCdSeq", "saveYmd"]
           : [
               "userTokuteiId",
               "sCd",
               "sBaseDate",
               "sCdSeq",
+              "saveYmd",
               "sTypeCd",
               "sIntFileIds",
               "xmlPreviewFlg",

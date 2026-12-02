@@ -4,6 +4,7 @@ import {
   mailboxInventory,
   mailboxDetail,
   mailboxPdfFields,
+  mailboxDetailFields,
   mailboxDocumentIdentity,
   assertSupportedMailboxRow,
   MAX_MAILBOX_ROWS,
@@ -128,11 +129,19 @@ test("constructs the witnessed PDF form from the sole detail file without trimmi
   const detail = mailboxDetail(mailboxDetailFixture());
   expect(mailboxDetail({ ...mailboxDetailFixture(), torizanKbn: null })).toEqual(detail);
   expect(mailboxDetail({ ...mailboxDetailFixture(), tsuchiInfoKinfo: null })).toEqual(detail);
+  expect(mailboxDetailFields(row)).toEqual({
+    userTokuteiId: "synthetic-user",
+    sCd: "FR81011D02",
+    sBaseDate: "20990101",
+    sCdSeq: "synthetic-sequence-1",
+    saveYmd: "synthetic-save",
+  });
   expect(mailboxPdfFields(row, detail)).toEqual({
     userTokuteiId: "synthetic-user",
     sCd: "FR81011D02",
     sBaseDate: "20990101",
     sCdSeq: "synthetic-sequence-1",
+    saveYmd: "synthetic-save",
     sTypeCd: " ",
     sIntFileIds: "synthetic-detail-file",
     xmlPreviewFlg: "0",

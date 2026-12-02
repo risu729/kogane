@@ -126,6 +126,30 @@ test("rotates CSRF before a refused response so the next independent document ca
   );
 });
 
+test("sends the detail form with saveYmd and refuses the field set without it", async () => {
+  const { fetcher, calls } = sequence(
+    async () => new Response("{}", { headers: { "content-type": "application/json" } }),
+  );
+  const client = new MailboxHttp([], fetcher);
+  await client.open();
+  const detail = {
+    userTokuteiId: "synthetic-user",
+    sCd: "FR81011D02",
+    sBaseDate: "20990101",
+    sCdSeq: "synthetic-sequence",
+    saveYmd: "synthetic-save",
+  };
+  await client.api("detail", detail);
+  expect(calls.at(-1)!.url).toBe("https://plus.e-shishobako.ne.jp/dp-uw/v1/DPAW010501080");
+  expect(
+    [...new URLSearchParams(calls.at(-1)!.init.body as URLSearchParams).keys()].sort(),
+  ).toEqual(["_csrf", "riyoCd", "sBaseDate", "sCd", "sCdSeq", "saveYmd", "userTokuteiId"]);
+  const sent = calls.length;
+  const { saveYmd: _, ...previous } = detail;
+  await expect(client.api("detail", previous)).rejects.toThrow("sbi_mailbox_transport_failed");
+  expect(calls.length).toBe(sent);
+});
+
 test("admits only the exact Edeliv hand-off as an intermediate hop, never as a landing", async () => {
   for (const location of [
     "https://m.sbisec.co.jp/switchnavi?page=Other&parm=synthetic",
@@ -445,6 +469,7 @@ test("lease abort cancels a PDF response and forbids subsequent requests", async
     sCd: "FR81011D02",
     sBaseDate: "20990101",
     sCdSeq: "synthetic-sequence",
+    saveYmd: "synthetic-save",
     sTypeCd: " ",
     sIntFileIds: "synthetic-file",
     xmlPreviewFlg: "0",
