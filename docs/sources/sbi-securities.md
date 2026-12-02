@@ -220,7 +220,8 @@ Each `outlist` row has these observed fields and types:
 
 Expanding one visible `投資信託取引報告書（特定投信等）` item sent
 POST `/dp-uw/v1/DPAW010501080` with form fields
-`_csrf,riyoCd,userTokuteiId,sCd,sBaseDate,sCdSeq`. In addition to the common
+`_csrf,riyoCd,userTokuteiId,sCd,sBaseDate,sCdSeq` (since 2026-12 also
+`saveYmd`; see below). In addition to the common
 response keys, the detail response contains:
 
 - Strings: `kofuInfoKinfo,kofuInfo,readSts,readHms,tsuchiInfo,tsuchiInfoKinfo,
@@ -238,7 +239,7 @@ changed.
 Clicking the expanded item's PDF control sent POST
 `/dp-uw/v1/DPAW010501020` with form fields
 `_csrf,sCd,sTypeCd,sBaseDate,sCdSeq,userTokuteiId,sIntFileIds,xmlPreviewFlg,
-riyoCd`. The observed literal is `xmlPreviewFlg="0"`;
+riyoCd` (since 2026-12 also `saveYmd`; see below). The observed literal is `xmlPreviewFlg="0"`;
 `sIntFileIds` is a string, not a JSON array. Other values came from the
 selected list/detail rows and authenticated session. The response was HTTP
 200 with `application/pdf`, and its decoded body began with `%PDF-`.
@@ -586,9 +587,19 @@ The 2026-11-30 21:00 UTC run logged `step=inventory`, `contractRule=row-keys`,
 2026-11-09 and 2026-11-10 (above). Reloading the application in the owner's
 browser later on 2026-11-30 UTC and recording only key names and JSON types showed all 74 list rows with the
 same 22-key shape: the 21 keys above plus `saveYmd:string`. The contract now
-requires `saveYmd` as a string, like the other list strings; it is not used
-for identity, detail or PDF requests and is kept in the private inventory
-like the other list strings. No value was copied.
+requires `saveYmd` as a string, like the other list strings, and keeps it in
+the private inventory; it is not part of the row identity. No value was copied.
+
+The 2026-12-01 21:00 UTC run passed the inventory contract and stored the
+inventory, then every one of the 75 detail requests came back as HTTP 200
+`text/html` instead of JSON (`step=api`, `api=detail`), so no PDF was
+requested. On 2026-12-02 UTC the owner's browser showed why, by form field
+names only: the application now also sends the row's `saveYmd` on the detail
+POST (`_csrf,riyoCd,userTokuteiId,sCd,sBaseDate,sCdSeq,saveYmd`) and on the PDF
+POST (the fields above plus `saveYmd`). The detail response keys were
+unchanged. The PDF request was intercepted in the page and never sent, and
+an already-read item was used, so no read state changed. The collector now
+sends `saveYmd` with both requests and refuses either field set without it.
 
 ## Assessment scale
 
