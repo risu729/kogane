@@ -1208,9 +1208,9 @@ Registration v11 maps `delivered-document-pdf` only, freezing v1–v10 mappings;
 the metadata parser emits evidence-only coverage with independent unit
 eligibility on partial runs. A bounded round-robin hash cursor commits only
 after durable terminal persistence. The 2026-12-02 21:00 UTC scheduled run was
-the first to archive the whole current list (75 documents, 75 metadata units
-current, no failures). The legacy archive for documents before 2022-04-22 (a
-separate link from the mailbox) and unsupported document formats remain
+the first to archive the whole current list (75 documents, 75 `delivered-document-pdf` units
+current under the metadata parser, no failures). The legacy archive for documents on or before 2022-04-22 (a
+separate link beside the mailbox) and unsupported document formats remain
 unproved or unsupported ([ADR 0108](adr/0108-sbi-delivered-documents.md)).
 
 | Artifact key                                 | Role                | Unit                    |

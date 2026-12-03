@@ -605,8 +605,8 @@ With that change deployed, the 2026-12-02 21:00 UTC run archived the whole
 current list: the mailbox terminal stored 151 artifacts (the inventory plus a
 PDF and its metadata for each of 75 rows) with no failure, and by 2026-12-03
 03:00 UTC all 75 `delivered-document-pdf` units were current under
-`sbi-delivered-document-metadata`. The legacy archive for documents before
-2022-04-22, reached through a separate link from the mailbox, is not
+`sbi-delivered-document-metadata`. The legacy archive for documents on or before
+2022-04-22, reached through a separate link beside the mailbox, is not
 collected.
 
 ## Assessment scale
