@@ -601,6 +601,14 @@ unchanged. The PDF request was intercepted in the page and never sent, and
 an already-read item was used, so no read state changed. The collector now
 sends `saveYmd` with both requests and refuses either field set without it.
 
+With that change deployed, the 2026-12-02 21:00 UTC run archived the whole
+current list: the mailbox terminal stored 151 artifacts (the inventory plus a
+PDF and its metadata for each of 75 rows) with no failure, and by 2026-12-03
+03:00 UTC all 75 `delivered-document-pdf` units were current under
+`sbi-delivered-document-metadata`. The legacy archive for documents before
+2022-04-22, reached through a separate link from the mailbox, is not
+collected.
+
 ## Assessment scale
 
 Automation levels are defined as follows.
