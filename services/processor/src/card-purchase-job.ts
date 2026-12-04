@@ -218,7 +218,7 @@ const RETIREMENT_CHECK_POLICY = "card-purchase-retirement-v2";
  * migrated schema: a migration that redefines one moves no revision, so it
  * changes this value, and with it the pass's policy, to run a pass again.
  */
-export const CARD_PURCHASE_SWEEP_VIEWS = "965c621cd38dddbd";
+export const CARD_PURCHASE_SWEEP_VIEWS = "ec0dc7547e198094";
 /**
  * What a complete recognition pass decides, for its gate (src/sweep-pass.ts):
  * the recognition writer release, the matcher's release and options, the

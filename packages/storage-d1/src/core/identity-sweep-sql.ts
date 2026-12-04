@@ -1,3 +1,4 @@
+import { unitScopedEligibilitySql } from "../../../parsers/src/snapshot-query.ts";
 import { identityPolicyCeilingSql, requiredIdentityPolicySql } from "./identity-policies/index.ts";
 
 export const EMPTY_IDENTITY_PARSE_SQL = ["transaction", "balance", "position", "valuation"]
@@ -22,7 +23,7 @@ export function identitySweepCandidatesSql(sourceScoped: boolean): string {
       ${requiredIdentityPolicySql("a")} AS required_policy
     FROM parse_runs p JOIN fetch_artifacts a ON a.id=p.fetch_artifact_id
     JOIN observation_fetch_runs f ON f.id=a.fetch_run_id
-    WHERE p.status='ok' AND f.status='success' AND f.failure_count=0
+    WHERE p.status='ok' AND ${unitScopedEligibilitySql("f", "a")}
       ${sourceScoped ? "AND a.source_id=?1" : ""}
       AND (SELECT CASE
           WHEN max(i.policy_version)>=${identityPolicyCeilingSql("a")} THEN 0

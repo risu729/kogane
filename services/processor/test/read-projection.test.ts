@@ -27,7 +27,7 @@ import type { OutboxRow } from "../src/decision-outbox.ts";
 import { applyTestReadMigrations } from "./migration-setup.ts";
 import { checkReadCursor } from "../../../packages/storage-d1/src/read/index.ts";
 import { sha256Hex } from "../../../packages/domain/src/context.ts";
-import { STORE_SNAPSHOT_MEMO_SQL } from "../../../packages/read-model/src/index";
+import { organizationSql, STORE_SNAPSHOT_MEMO_SQL } from "../../../packages/read-model/src/index";
 import { publishParse, seedArtifact, startPipeline } from "./harness.ts";
 import { settledTest } from "./support/settle.ts";
 
@@ -380,9 +380,15 @@ test("G0-09/G3-12: dropping every READ table leaves CORE and DATA untouched, and
 
 // The shortcut is observable as the absence of the historical candidate
 // query, not merely as the old "unchanged" status after doing those queries.
-/** A statement that selects current captures, other than the memo's store. */
+/**
+ * A statement that selects current captures, other than the memo's store and
+ * the organization read (which names the policy table only in its identity
+ * eligibility, migration 0118, and selects no capture).
+ */
 const latestStateRead = (sql: string): boolean =>
-  sql.includes("snapshot_policies") && sql !== STORE_SNAPSHOT_MEMO_SQL.insertMembers;
+  sql.includes("snapshot_policies") &&
+  sql !== STORE_SNAPSHOT_MEMO_SQL.insertMembers &&
+  sql !== organizationSql("latest");
 
 test("an unchanged published context avoids historical capture; updates still capture", async () => {
   await seedBalances(env, ["smbc:read-fast"]);

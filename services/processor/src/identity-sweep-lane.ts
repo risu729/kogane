@@ -43,7 +43,7 @@ import { finishSweepPass, ONE_PAGE_CURSOR_SQL, openSweepTick, shortDigest } from
  * migration that redefines one moves no revision, so it changes this value,
  * and with it the gate's policy, to read again.
  */
-export const IDENTITY_SWEEP_VIEWS = "1d25cf4f67d1dc3f";
+export const IDENTITY_SWEEP_VIEWS = "ebe2f689b64034d9";
 
 /** The gate policy of the scheduled identity sweep. */
 export async function identitySweepPolicy(): Promise<string> {

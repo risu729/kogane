@@ -12,6 +12,9 @@ import {
 import type { TerminalManifest } from "../../../packages/collection/src/manifest.ts";
 import { unitScopedEligibilitySql } from "../../../packages/parsers/src/snapshot-query.ts";
 import { createD1ObservationReader, PAGE_LIMIT } from "../../../packages/read-model/src/index.ts";
+import { organizationSql } from "../../../packages/read-model/src/organization.ts";
+import { resolveIdentity } from "../../../packages/identity/src/index.ts";
+import { identitySweep } from "../src/identity-store.ts";
 import { registerCollectionRun } from "../src/collection/index.ts";
 import { sweep } from "../src/worker.ts";
 import { applyTestReadMigrations, applyTestSql } from "./migration-setup.ts";
@@ -122,6 +125,37 @@ async function publishedFor(run: number): Promise<string[]> {
       .all<{ parser_name: string }>()
   ).results.map((row) => row.parser_name);
 }
+/**
+ * Identity reads what the parse gate admits: after a sweep, every balance a
+ * published parse of this partial run produced is organized, in the view and
+ * in the organization read the balance projection uses.
+ */
+async function expectOrganized(run: number) {
+  for (let pass = 0; pass < 20; pass++) {
+    const swept = await identitySweep(env.DB, resolveIdentity, 40);
+    if (swept.processedRuns === 0) break;
+  }
+  const ids = (
+    await env.DB.prepare(
+      `SELECT b.id FROM balance_observations b JOIN published_parse_runs pub ON pub.parse_run_id=b.parse_run_id JOIN parse_runs p ON p.id=pub.parse_run_id JOIN observation_fetch_artifacts a ON a.id=p.fetch_artifact_id WHERE a.fetch_run_id=? ORDER BY b.id`,
+    )
+      .bind(run)
+      .all<{ id: number }>()
+  ).results.map((row) => row.id);
+  expect(ids.length).toBeGreaterThan(0);
+  const current = await env.DB.prepare(
+    `SELECT DISTINCT observation_id FROM current_identity_observations WHERE kind='balance' AND observation_id IN (SELECT value FROM json_each(?)) ORDER BY observation_id`,
+  )
+    .bind(JSON.stringify(ids))
+    .all<{ observation_id: number }>();
+  expect(current.results.map((row) => row.observation_id)).toEqual(ids);
+  const organized = await env.DB.prepare(organizationSql("latest"))
+    .bind(JSON.stringify(ids.map((id) => ({ kind: "balance", id }))))
+    .all<{ observation_id: number }>();
+  expect(
+    [...new Set(organized.results.map((row) => row.observation_id))].sort((a, b) => a - b),
+  ).toEqual(ids);
+}
 async function readers() {
   const reader = createD1ObservationReader(env.DB);
   return {
@@ -159,6 +193,7 @@ test("raw failures preserve fresh classic publications without rescuing a failed
   ).toBe(true);
   expect(await sweep(env)).toMatchObject({ parsed: 6, error: 0 });
   expect(await publishedFor(first.fetchRunId)).toEqual(expected);
+  await expectOrganized(first.fetchRunId);
   const initial = await readers();
   expect(initial.balances.length).toBeGreaterThan(0);
   expect(initial.transactions.some((row) => row.parser.startsWith("sbi-vc-executions@"))).toBe(
@@ -184,6 +219,7 @@ test("raw failures preserve fresh classic publications without rescuing a failed
   });
   expect(await sweep(env)).toMatchObject({ parsed: 6, error: 0 });
   expect(await publishedFor(partial.fetchRunId)).toEqual(expected);
+  await expectOrganized(partial.fetchRunId);
   const fresh = await readers();
   const freshIds = new Set(
     (

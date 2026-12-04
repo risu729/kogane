@@ -1466,6 +1466,12 @@
       "statementCount": 6,
       "insertStatements": [],
       "sha256": "d449b7a474b8c63dab40c9cbb3f56ec3704162037f706adaabca7ea8fc381c89"
+    },
+    {
+      "file": "0118_identity_unit_scope_eligibility.sql",
+      "statementCount": 2,
+      "insertStatements": [],
+      "sha256": "dd79aa8ac3ef978ec8659ff86578d0b85739684dadb20fe7474bc7c8eb59a692"
     }
   ],
   "tables": [
@@ -18319,7 +18325,7 @@
         "policy_version",
         "parse_run_id"
       ],
-      "sqlSha256": "08ba23cefd5589a2"
+      "sqlSha256": "ef65b364b27d8477"
     },
     {
       "name": "current_instrument_mappings",
@@ -24096,6 +24102,6 @@
       "0109_processor_sweep_passes.sql",
       "0110_processor_sweep_passes_one_page.sql"
     ],
-    "schemaSha256": "17e5885ee29511a1df7250fc5ab0a453cb7982eb979eb943693c49155fa7f9c0"
+    "schemaSha256": "630cc72d5b4c07ef115b3e4505869dc2bf55c1259829a834f04abe3311291934"
   }
 }

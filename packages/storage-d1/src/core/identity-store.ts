@@ -2,6 +2,7 @@ import {
   EMPTY_IDENTITY_PARSE_SQL as EMPTY_PARSE_SQL,
   identitySweepCandidatesSql,
 } from "./identity-sweep-sql.ts";
+import { unitScopedEligibilitySql } from "../../../parsers/src/snapshot-query.ts";
 import type { D1Like } from "../d1.ts";
 import type {
   AccountIdentity,
@@ -617,7 +618,7 @@ export async function identitySweep(
         JOIN parse_runs p ON p.id=json_extract(candidate.value,'$[1]')
         JOIN observation_fetch_artifacts a ON a.id=p.fetch_artifact_id
         JOIN observation_fetch_runs f ON f.id=a.fetch_run_id
-        WHERE p.status='ok' AND f.status='success' AND f.failure_count=0
+        WHERE p.status='ok' AND ${unitScopedEligibilitySql("f", "a")}
           AND ${requiredIdentityPolicySql("a")}=json_extract(candidate.value,'$[2]') AND ${EMPTY_PARSE_SQL}
           AND NOT EXISTS(SELECT 1 FROM identity_runs existing WHERE existing.id=json_extract(candidate.value,'$[0]'))`)
         .bind(createdAt, values),
@@ -638,7 +639,7 @@ export async function identitySweep(
         JOIN parse_runs p ON p.id=r.parse_run_id AND p.id=json_extract(candidate.value,'$[1]')
         JOIN observation_fetch_artifacts a ON a.id=p.fetch_artifact_id
         JOIN observation_fetch_runs f ON f.id=a.fetch_run_id
-        WHERE p.status='ok' AND f.status='success' AND f.failure_count=0
+        WHERE p.status='ok' AND ${unitScopedEligibilitySql("f", "a")}
           AND ${requiredIdentityPolicySql("a")}=json_extract(candidate.value,'$[2]') AND ${EMPTY_PARSE_SQL}
           AND NOT EXISTS(SELECT 1 FROM identity_run_seals existing WHERE existing.identity_run_id=r.id)
         RETURNING identity_run_id`)

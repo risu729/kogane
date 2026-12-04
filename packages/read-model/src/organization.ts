@@ -5,6 +5,7 @@
 // a rewrite of its text.
 import { type IdentityReadMode, MAPPING_RELATIONS } from "./identity";
 import { mappingDecisionOriginSql } from "./decision-origin.ts";
+import { unitParseable } from "./concepts";
 
 // Do not widen a 500-row list into a bulk download of every provider body.
 // These fixed paths retain JSON types and missing fields (not synthetic nulls).
@@ -52,7 +53,7 @@ export function organizationSql(mode: IdentityReadMode): string {
  CROSS JOIN observation_fetch_artifacts a ON a.id=p.fetch_artifact_id
  CROSS JOIN observation_fetch_runs f ON f.id=a.fetch_run_id
  LEFT JOIN published_parse_runs pub ON pub.parse_run_id=p.id
- WHERE p.status='ok' AND f.status='success' AND f.failure_count=0
+ WHERE p.status='ok' AND ${unitParseable.policyPredicate("f", "a")}
   AND (pub.parse_run_id IS NOT NULL OR p.superseded_by_parse_run_id IS NOT NULL)
 )
 SELECT o.kind,o.observation_id,o.historical,o.parse_run_id,o.parser_name,o.artifact_id,o.dataset,

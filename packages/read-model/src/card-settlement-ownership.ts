@@ -37,6 +37,9 @@
 // proposal changes nothing (INV07), so here it neither retires an accepted
 // claim nor a dated veto. The two agree on every store where no proposal
 // follows a decision of the same owner; no reader queries the view.
+
+import { unitParseable } from "./concepts";
+
 export type OwnershipKind = "balance" | "transaction";
 
 /**
@@ -69,7 +72,7 @@ export function cardSettlementOwnershipCtes(
  CROSS JOIN identity_run_seals seal ON seal.identity_run_id=r.id
  CROSS JOIN observation_fetch_artifacts a ON a.id=p.fetch_artifact_id
  CROSS JOIN observation_fetch_runs f ON f.id=a.fetch_run_id
- WHERE p.status='ok' AND f.status='success' AND f.failure_count=0
+ WHERE p.status='ok' AND ${unitParseable.policyPredicate("f", "a")}
 ), ${at}owned_latest AS MATERIALIZED (
  SELECT parse_run_id,max(policy_version) AS policy_version
  FROM ${at}owned_candidates GROUP BY parse_run_id

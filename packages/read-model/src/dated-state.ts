@@ -65,7 +65,7 @@ const EXCLUDED_SOURCES = DATED_STATE_EXCLUDED_SOURCES.map((name) => `'${name}'`)
  * join on `published_parse_runs`; the status test is the view's own, kept so
  * the dated identities equal the view's rows.
  */
-const IDENTITY_ELIGIBLE = `CASE WHEN p.status='ok' AND f.status='success' AND f.failure_count=0 THEN 1 ELSE 0 END`;
+const IDENTITY_ELIGIBLE = `CASE WHEN p.status='ok' AND ${unitParseable.policyPredicate("f", "fa")} THEN 1 ELSE 0 END`;
 
 /**
  * `dated_parses`: one row per published parse of a chosen snapshot, with the

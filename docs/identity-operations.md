@@ -35,6 +35,30 @@ are no candidate runs, not merely when a large partial job has no seal yet.
 It prints counters only. The maximum sweep argument is a safety bound, not
 proof of completion; verify remaining coverage afterward.
 
+## Which captures identity reads
+
+Identity reads exactly the artifacts the parse gate admits: an `ok` parse of
+an artifact whose whole fetch run succeeded, or, for a dataset whose
+`dataset_snapshot_policies` row names `unit_scope = 'unit'`, an artifact whose
+own fetch unit succeeded (`unit-independent-v1`, migration 0037). Every place
+that decides it uses the one predicate `unitScopedEligibilitySql`
+(`unitParseable.policyPredicate` in the read model): the sweep's candidates and
+the guarded batch writes in `packages/storage-d1/src/core/identity-store.ts`,
+`current_identity_observations` (migration 0118), the organization read
+(`organizationSql`), the dated-state and card-ownership CTEs, the identity
+pages' coverage denominator, the account-label read and both identity audits.
+
+Until 2026-12-04 identity kept the whole-run rule while parsing and
+publication used the unit rule, so a published row from a partial run was
+never organized. The balance projection then saw it as an `unresolved` scope:
+an SMBC yen balance from a run whose AUD unit failed had an unknown overlap
+with every other bank's deposit, and no JPY deposit was adopted. Migration 0118
+and this rule close that gap; after deploy the sweep identifies the parses it
+skipped, oldest unpublished last, within its usual budget.
+
+A unit that is itself `partial` is still not read (its unit status is not
+`success`), so the Vpass case below is unchanged.
+
 ## Corrections
 
 Inspect the protected account/instrument list for the reference ID, existing

@@ -7,6 +7,7 @@
 // The label is display only. It never changes which account a row is
 // attributed to, which mapping is current or what a mapping records; a
 // mapping the owner wrote by hand (`manual`) keeps its own label.
+import { unitParseable } from "../../../read-model/src/index.ts";
 import type { SqlExecutor } from "../../../read-model/src/reader.ts";
 import { connectionAccountLabel, readAccountConnections } from "./account-connections.ts";
 
@@ -61,7 +62,7 @@ const CARD_NAMES_SQL = `WITH runs AS MATERIALIZED (
  CROSS JOIN observation_fetch_runs f ON f.id=a.fetch_run_id
  CROSS JOIN eligible_identity_runs r ON r.id=ir.id
  -- A published parse is an ok one (the 0026 publication triggers).
- WHERE f.status='success' AND f.failure_count=0
+ WHERE ${unitParseable.policyPredicate("f", "a")}
   AND r.policy_version=(SELECT max(newer.policy_version) FROM eligible_identity_runs newer
    JOIN identity_run_seals newer_seal ON newer_seal.identity_run_id=newer.id
    WHERE newer.parse_run_id=r.parse_run_id)
