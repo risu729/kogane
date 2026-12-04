@@ -125,7 +125,9 @@ ALTER TABLE fetch_artifacts ADD COLUMN format_version TEXT;`);
     "0025_parse_coverage.sql",
     "0026_publication_gate.sql",
     "0029_decision_log.sql",
+    "0037_unit_scope_eligibility.sql",
     "0117_account_mapping_roles.sql",
+    "0118_identity_unit_scope_eligibility.sql",
   ]) {
     for (const sql of splitSql(readFileSync(new URL(name, migrationDir), "utf8")))
       await db.prepare(sql).run();

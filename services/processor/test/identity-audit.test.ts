@@ -26,7 +26,9 @@ function fixture() {
     CREATE TABLE position_observations(id INTEGER PRIMARY KEY,parse_run_id INTEGER);
     CREATE TABLE valuation_observations(id INTEGER PRIMARY KEY,parse_run_id INTEGER);
     CREATE TABLE trusted_vpass_card_bindings(financial_artifact_id INTEGER,financial_unit_id INTEGER,binding_artifact_id INTEGER,card_token TEXT);
-    CREATE TABLE identity_vpass_bindings(identity_run_id TEXT PRIMARY KEY,financial_unit_id INTEGER,binding_artifact_id INTEGER,card_token TEXT);`);
+    CREATE TABLE identity_vpass_bindings(identity_run_id TEXT PRIMARY KEY,financial_unit_id INTEGER,binding_artifact_id INTEGER,card_token TEXT);
+    CREATE TABLE dataset_snapshot_policies(source_id TEXT,dataset TEXT,unit_scope TEXT NOT NULL DEFAULT 'run');
+    CREATE TABLE observation_fetch_artifact_units(fetch_artifact_id INTEGER,unit_status TEXT);`);
   db.exec(
     readFileSync(
       new URL("../../../packages/storage-d1/migrations/core/0018_identity.sql", import.meta.url),

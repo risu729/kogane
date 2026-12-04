@@ -61,7 +61,7 @@ const EXCLUDED_SOURCES = DATED_STATE_EXCLUDED_SOURCES.map((name) => `'${name}'`)
 
 /**
  * The run and parse condition `current_identity_observations` puts on a
- * candidate identity run (migration 0026). Publication itself comes from the
+ * candidate identity run (migration 0118). Publication itself comes from the
  * join on `published_parse_runs`; the status test is the view's own, kept so
  * the dated identities equal the view's rows.
  */

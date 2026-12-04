@@ -45,6 +45,9 @@ test("current identities select keyed eligible run winners before observation fa
       "0022_identity_current_run_plan.sql",
       "0026_publication_gate.sql",
       "0036_publication_event_guard.sql",
+      // 0118 re-creates the view with the parse gate's unit-scoped
+      // eligibility; the plan shape is 0026's.
+      "0118_identity_unit_scope_eligibility.sql",
     ] as const) {
       db.exec(readFileSync(new URL(migration, dir), "utf8"));
       for (const [sql, values] of [
