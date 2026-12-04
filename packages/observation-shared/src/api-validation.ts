@@ -1253,7 +1253,7 @@ const cashPerAccountPage: Check<CashPerAccountPage> = (value): value is CashPerA
     (entry) => entry.units.length > 0 && orderedUnique(entry.units),
   ) &&
   [...value.subtotals.byUnit, ...value.subtotals.bySource].every(
-    (entry) => !(entry.notCounted === 0 && zeroText(entry.value)),
+    (entry) => !(entry.status === "complete" && zeroText(entry.value)),
   ) &&
   unique(value.leftOut.map((entry) => entry.reason)) &&
   // Whole lines up to `limit` measurements; a longer line is a page alone.

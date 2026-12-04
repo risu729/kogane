@@ -812,7 +812,8 @@ export interface CashSourceSubtotal extends CashSubtotal {
 
 /**
  * The cash subtotals over the whole filter scope. A subtotal that is exactly
- * zero and complete (every amount of it counted, adding to zero) is named in
+ * zero and complete (its counted amounts add to zero, and any it does not
+ * count is one the projection `excluded` as covered elsewhere) is named in
  * `zeroUnits` or `zeroBySource` instead of `byUnit` or `bySource`, so every
  * unit and every source and unit of the scope is in exactly one of the two.
  */

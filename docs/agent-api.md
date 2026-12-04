@@ -1349,7 +1349,8 @@ leftOut, liabilitiesCoverage: "unknown", dataCoverage, page }`:
   never a zero; `counted`, `notCounted`, `status` (`partial` when an amount
   is not counted for a reason other than adoption's `excluded`) and the
   not-counted amounts' `reasons`. No two units are added. A subtotal that
-  is exactly zero and complete (every amount counted, adding to zero) is
+  is exactly zero and complete (the counted amounts add to zero, and any
+  amount not counted is `excluded`) is
   named instead of listed: `zeroUnits` holds such units and `zeroBySource`
   (`[{ source, units }]`) such source and unit pairs, so every unit of the
   scope is in `byUnit` or `zeroUnits`, and every source and unit in

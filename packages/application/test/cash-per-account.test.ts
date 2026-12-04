@@ -461,6 +461,62 @@ describe("lines and subtotals", () => {
     ]);
     expect(validApiResponse("/api/v2/balances/cash", page(rows))).toBe(true);
   });
+
+  test("a zero subtotal whose only uncounted amount is excluded is complete, so it is named", () => {
+    // SBI Shinsei reports each foreign currency deposit twice, the second
+    // excluded as the same balance through another route; all of them zero.
+    const account = "acc_" + "d".repeat(64);
+    const deposit = {
+      source_id: "sbi-shinsei-bank",
+      source_account: "sbi-shinsei:synthetic-usd",
+      account,
+      label: "合成外貨預金",
+      unit_ref: "USD",
+      quantity_coefficient: "0",
+      quantity_scale: 0,
+    };
+    const counted = row(deposit);
+    const duplicate = row({ ...deposit, state: "excluded", reason_code: "duplicate_evidence" });
+    const answer = cashPerAccount([counted, duplicate], false);
+    expect(answer.subtotals).toEqual({
+      byUnit: [],
+      bySource: [],
+      zeroUnits: ["USD"],
+      zeroBySource: [{ source: "sbi-shinsei-bank", units: ["USD"] }],
+    });
+    // The excluded zero stays on its line with its reason.
+    expect(answer.lines[0]!.line.references).toEqual([
+      {
+        source: "sbi-shinsei-bank",
+        sourceAccount: "sbi-shinsei:synthetic-usd",
+        amounts: [
+          expect.objectContaining({
+            unit: "USD",
+            adoption: "excluded",
+            reasons: ["adoption:duplicate_evidence"],
+          }),
+        ],
+        zeroUnits: ["USD"],
+      },
+    ]);
+    const valid = page([counted, duplicate]);
+    expect(validApiResponse("/api/v2/balances/cash", valid)).toBe(true);
+    // Listing it instead is refused.
+    const listed = page([counted, duplicate]);
+    listed.subtotals.byUnit = [
+      {
+        unit: "USD",
+        value: "0",
+        scale: 0,
+        counted: 1,
+        notCounted: 1,
+        status: "complete",
+        reasons: ["adoption:duplicate_evidence"],
+      },
+    ];
+    listed.subtotals.zeroUnits = [];
+    expect(validApiResponse("/api/v2/balances/cash", listed)).toBe(false);
+  });
 });
 
 describe("the validator", () => {
