@@ -1787,3 +1787,100 @@ code twice, two adoption reasons, a reason of another state, a reason on an
 adopted line, a freshness reason on a line that is not stale, and another
 page's coverage reason. The test fixtures that used invented codes
 (`unknown_overlap`, `older_than_policy`) now use the projection's.
+
+## Amendment: a counted zero in the cash read is named by its unit (2026-12-04)
+
+- Status: proposed
+- Date: 2026-12-04
+- Carried by: `packages/application/src/query/cash-per-account.ts`,
+  `packages/observation-shared/src/api-contract.ts`,
+  `packages/observation-shared/src/api-validation.ts`,
+  `services/app/src/page-read-tools.ts`
+
+### Context
+
+From 2026-12-04 at the latest, every `kogane.balances.read`
+`{collection: "cash"}` without a `source` or `instrument` filter answered
+`413 result_limit_exceeded`, at any `limit`. SBI VC Trade reports an
+`exchange.cash-balance` per asset on its one account, 46 assets on that day,
+45 of them zero. Each zero was a full amount on the account's line (about
+210 bytes) and an entry in `byUnit` and in `bySource` (about 260 bytes
+more), so that one line was about 9.5 KB and the header, which every page
+repeats, about 12 KB: no page could hold its first line within the 8,192
+bytes of the
+[amendment of 2026-11-20](#amendment-cash-per-account-and-per-bank-in-one-call-collection-cash-2026-11-20),
+and `{source: "sbi-vc-trade"}` was refused too. The 5,000-row bound was not
+the cause (the scope holds a few hundred rows). The same amendment named
+this limit (about 50 source and unit pairs fill the header) but expected
+it only of many institutions; one exchange reaches it alone.
+
+### Options considered
+
+1. **Name a counted zero by its unit (chosen).** A counted amount of
+   exactly zero adds nothing and needs no reason; its unit is all the
+   answer has to say. The reference lists such units in `zeroUnits`, and a
+   subtotal that is exactly zero and complete is named in
+   `subtotals.zeroUnits` or `subtotals.zeroBySource` instead of listed. A
+   zero costs about 6 bytes in each place instead of about 470.
+2. **Leave zeros out.** As short, but the answer would no longer say that
+   the exchange holds the asset at zero, and a source holding only zeros
+   would vanish from the per-bank answer.
+3. **Page the subtotals, or let a line continue on the next page.** Fixes
+   the bound in general, but the subtotals are the scope's answer on every
+   page by design, and a split line has to be put back together by the
+   client. Not needed for any store seen so far.
+4. **Raise the byte bound.** The bound is what a client shows; a longer
+   page is cut there.
+
+### Decision
+
+- An amount that is counted (adopted, exact, the only one of its unit on
+  its reference and line) and whose value is exactly zero is not in its
+  reference's `amounts`. The reference's `zeroUnits` lists the units of such
+  amounts in order, and is absent when there is none, so a page of ordinary
+  deposits is no longer than before. A zero that is not counted (stale,
+  unresolved, excluded, reported twice) keeps its whole amount and its
+  reasons. A zero unit has no `observationId` on the page; the latest page
+  with `source` and `instrument` gives it.
+- `byUnit` and `bySource` are computed as before; an entry that is exactly
+  zero and complete (`notCounted` 0, every counted amount adding to zero)
+  is named instead: its unit in `subtotals.zeroUnits`, its source and unit
+  in `subtotals.zeroBySource` (`[{ source, units }]`). Every unit of the
+  scope is in `byUnit` or `zeroUnits`, every source and unit in `bySource`
+  or `zeroBySource`, never both. A unit with a zero and another amount (the
+  exchange's zero yen beside a bank's deposit) keeps its entry, which still
+  counts the zero.
+- Each zero unit is one measurement for `limit`, as its amount was, so the
+  exchange's line is a page of its own at the default `limit`.
+- The cursor's grouping digest includes each reference's `zeroUnits`.
+- The validator refuses a counted zero listed as an amount, an empty
+  `zeroUnits`, a unit both counted and zero on one reference, a zero
+  complete entry in `byUnit` or `bySource`, and a unit (or source and unit)
+  both listed and named.
+
+### Consequences
+
+| `{collection: cash}`, the realistic store above plus one 46-asset exchange account with 45 zeros (`packages/application/test/cash-per-account.test.ts`), each page | Bytes                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| `limit: 10`                                                                                                                                                        | 7,730, 6,988, 6,988, 8,029, 8,092, 6,012, 5,228, 6,976 |
+| `limit: 25`                                                                                                                                                        | 7,730, 8,162, 8,163, 7,761, 7,383, 5,228, 6,976        |
+| `limit: 500`                                                                                                                                                       | 7,731, 8,163, 8,164, 7,762, 7,971, 6,977               |
+
+- The unfiltered cash read answers again, and `{source: "sbi-vc-trade"}`
+  is one short line.
+- Open limit, unchanged in kind: about 50 source and unit pairs that are
+  not zero still fill the header, and a line whose nonzero amounts pass
+  8 KB is still refused. An exchange account holding dozens of nonzero
+  assets would reach it; option 3 is the follow-up then.
+
+### Verification
+
+`packages/application/test/cash-per-account.test.ts`: a counted zero is a
+zero unit on its reference while a stale zero keeps its amount, an ordinary
+reference has no `zeroUnits`, a unit with a zero and a deposit keeps its
+subtotal, zero complete subtotals are named per unit and per source; the
+46-asset exchange account beside the realistic store pages within 8,192
+bytes at `limit` 10, 25 and 500 (before this amendment it threw
+`CashPageLimitError`); and the validator refusals above.
+`services/app/test/cash-per-account-api.test.ts` passes unchanged, with the
+tool's description within 2,048 characters.
