@@ -179,9 +179,13 @@ const isZeroText = (value: string): boolean => /^-?0(\.0+)?$/.test(value);
 const countedZero = (amount: CashAmount): boolean =>
   amount.counted && amount.value !== null && isZeroText(amount.value);
 
-/** A subtotal that is exactly zero and complete: every amount counted, and they add to zero. */
+/**
+ * A subtotal that is exactly zero and complete: its counted amounts add to
+ * zero, and any amount it does not count is `excluded` (covered by a counted
+ * one, as a second route to the same balance), so nothing is missing from it.
+ */
 const zeroSubtotal = (entry: CashSubtotal): boolean =>
-  entry.notCounted === 0 && entry.value !== null && isZeroText(entry.value);
+  entry.status === "complete" && entry.value !== null && isZeroText(entry.value);
 
 /** One cash row as an amount: its value or its status, and why it is not counted. */
 function amountOf(row: OrganizedMeasureRow, twice: boolean): Entry {
