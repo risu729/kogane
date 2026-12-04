@@ -607,7 +607,8 @@ PDF and its metadata for each of 75 rows) with no failure, and by 2026-12-03
 03:00 UTC all 75 `delivered-document-pdf` units were current under
 `sbi-delivered-document-metadata`. The legacy archive for documents on or before
 2022-04-22, reached through a separate link beside the mailbox, is not
-collected.
+collected; the owner ruled it out of scope on 2026-12-04, and the catalogue
+lists `document` as collected.
 
 ## Assessment scale
 
