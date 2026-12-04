@@ -112,6 +112,12 @@ coverage, multiple files, other formats and multiple-group behavior remain
 unsupported or unproved; catalogue `document` stays `partial`. See the
 [dated source evidence](../../docs/sources/sbi-securities.md#2026-11-11-observed-bootstrap-producer-and-current-mailbox-contract).
 
+Since then, the 2026-12-02 21:00 UTC scheduled run archived the whole current
+list over HTTP only (75 documents, no failures), and the owner ruled the
+legacy archive out of scope on 2026-12-04 15:26 UTC, so catalogue `document`
+is `collected`. The statements above about unverified transport and
+`partial` describe 2026-11-11; see [ADR 0108](../../docs/adr/0108-sbi-delivered-documents.md).
+
 <a id="公開接続先とsecret"></a>
 
 ## Public endpoints and secrets

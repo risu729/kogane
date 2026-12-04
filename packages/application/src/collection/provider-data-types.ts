@@ -140,8 +140,12 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
       1238,
     ),
     // Scheduled runs archive every row of the current e-delivery mailbox since
-    // 2026-12-02 (#1248). The legacy archive for documents on or before
-    // 2022-04-22 is out of scope by the owner's decision (2026-12-04).
+    // 2026-12-02 (#1248, ADR 0108). The legacy archive for documents on or
+    // before 2022-04-22 is out of scope (owner, 2026-12-04 15:26 UTC).
+    // Multi-file, non-PDF, unknown-kind and multi-group details, never seen on
+    // the current list, are refused per document and leave that unit partial,
+    // and lists over 999 rows are refused; these are unobserved shapes, not
+    // known gaps, so the entry is collected (ADR 0087, ADR 0004).
     collected("document", ["sbi-delivered-document-metadata"]),
   ],
   // SBI新生銀行: top accounts with recent activity, balance summary and the yen
