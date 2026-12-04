@@ -1844,8 +1844,9 @@ it only of many institutions; one exchange reaches it alone.
   with `source` and `instrument` gives it.
 - `byUnit` and `bySource` are computed as before; an entry that is exactly
   zero and complete (`status` `complete`, the counted amounts adding to
-  zero; an amount it does not count is then `excluded`, covered by a
-  counted one) is named instead: its unit in `subtotals.zeroUnits`, its source and unit
+  zero; an amount it does not count is then one the projection
+  `excluded` as covered elsewhere, as `subtotal` already treats it) is
+  named instead: its unit in `subtotals.zeroUnits`, its source and unit
   in `subtotals.zeroBySource` (`[{ source, units }]`). Every unit of the
   scope is in `byUnit` or `zeroUnits`, every source and unit in `bySource`
   or `zeroBySource`, never both. A unit with a zero and another amount (the
@@ -1869,13 +1870,18 @@ it only of many institutions; one exchange reaches it alone.
 
 - The unfiltered cash read answers again, and `{source: "sbi-vc-trade"}`
   is one short line.
-- Refined the same day, after the first production read: the first version
+- Refined the same day in
+  [#1798](https://github.com/risu729/kogane/pull/1798), after the first
+  production read: the first version
   named only an entry with `notCounted` 0. SBI Shinsei reports each of its
   14 foreign currency deposits twice (the second `excluded` as
   `duplicate_evidence`), all zero, so 28 such entries stayed listed (about
   4.7 KB) and the first page of `{limit: 25}` held 2 of 19 lines. An
-  excluded amount is covered by the counted one, which is why the entry
-  is `complete`; the excluded amounts and their reasons stay on the lines.
+  excluded amount does not make a subtotal `partial` (the projection
+  excluded it as covered elsewhere, possibly outside the filter scope), so
+  such an entry is `complete`; the excluded amounts and their reasons stay
+  on the lines, which are the only place a client sees them for a named
+  zero. `cash-per-account.test.ts` pins the SBI Shinsei shape.
 - Open limit, unchanged in kind: about 50 source and unit pairs that are
   not zero still fill the header, and a line whose nonzero amounts pass
   8 KB is still refused. An exchange account holding dozens of nonzero

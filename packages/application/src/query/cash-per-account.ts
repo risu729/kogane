@@ -181,8 +181,9 @@ const countedZero = (amount: CashAmount): boolean =>
 
 /**
  * A subtotal that is exactly zero and complete: its counted amounts add to
- * zero, and any amount it does not count is `excluded` (covered by a counted
- * one, as a second route to the same balance), so nothing is missing from it.
+ * zero, and any amount it does not count is one the projection `excluded`
+ * as covered elsewhere (a second route to the same balance), which
+ * `subtotal` does not count as missing either.
  */
 const zeroSubtotal = (entry: CashSubtotal): boolean =>
   entry.status === "complete" && entry.value !== null && isZeroText(entry.value);
