@@ -384,8 +384,82 @@ describe("lines and subtotals", () => {
   test("an empty scope has no line, no subtotal and no zero", () => {
     const answer = cashPerAccount([], false);
     expect(answer.lines).toEqual([]);
-    expect(answer.subtotals).toEqual({ byUnit: [], bySource: [] });
+    expect(answer.subtotals).toEqual({ byUnit: [], bySource: [], zeroUnits: [], zeroBySource: [] });
     expect(validApiResponse("/api/v2/balances/cash", page([]))).toBe(true);
+  });
+
+  test("a counted zero is named by its unit, and a zero complete subtotal by its unit alone", () => {
+    // An exchange account with an empty balance in most of its assets, as
+    // SBI VC Trade reports one per asset; one asset and the yen hold cash.
+    const account = "acc_" + "c".repeat(64);
+    const exchange = {
+      source_id: "sbi-vc-trade",
+      source_account: "sbi-vc-trade:synthetic",
+      metric_id: "exchange.cash-balance",
+      account,
+      label: "合成取引所",
+    };
+    const zeros = ["ADA", "XRP", "ALGO"].map((unit) =>
+      row({ ...exchange, unit_ref: unit, quantity_coefficient: "0", quantity_scale: 0 }),
+    );
+    const btc = row({
+      ...exchange,
+      unit_ref: "BTC",
+      quantity_coefficient: "1125",
+      quantity_scale: 6,
+    });
+    const yen = row({ ...exchange, unit_ref: "JPY", quantity_coefficient: "0", quantity_scale: 0 });
+    // A zero that is not counted keeps its whole amount and its reason.
+    const staleZero = row({
+      ...exchange,
+      source_account: "sbi-vc-trade:synthetic-2",
+      unit_ref: "ETH",
+      quantity_coefficient: "0",
+      quantity_scale: 0,
+      state: "stale",
+      reason_code: "no_new_observation",
+    });
+    const deposit = row({ quantity_coefficient: "5000" });
+    const rows = [...zeros, btc, yen, staleZero, deposit];
+    const answer = cashPerAccount(rows, false);
+    const line = answer.lines.find((entry) => entry.line.account === account)!.line;
+    expect(line.references).toEqual([
+      {
+        source: "sbi-vc-trade",
+        sourceAccount: "sbi-vc-trade:synthetic",
+        amounts: [expect.objectContaining({ unit: "BTC", value: "0.001125", counted: true })],
+        zeroUnits: ["ADA", "ALGO", "JPY", "XRP"],
+      },
+      {
+        source: "sbi-vc-trade",
+        sourceAccount: "sbi-vc-trade:synthetic-2",
+        amounts: [
+          expect.objectContaining({ unit: "ETH", value: "0", counted: false, adoption: "stale" }),
+        ],
+      },
+    ]);
+    // An ordinary deposit has no `zeroUnits` at all.
+    const other = answer.lines.find((entry) => entry.line.account === deposit.account)!.line;
+    expect(other.references[0]).not.toHaveProperty("zeroUnits");
+    // JPY is not zero over the scope (the deposit), so it keeps its entry and
+    // counts the exchange's zero; ETH is partial, so it keeps its entry too.
+    expect(
+      answer.subtotals.byUnit.map((entry) => [entry.unit, entry.value, entry.counted]),
+    ).toEqual([
+      ["BTC", "0.001125", 1],
+      ["ETH", null, 0],
+      ["JPY", "5000", 2],
+    ]);
+    expect(answer.subtotals.zeroUnits).toEqual(["ADA", "ALGO", "XRP"]);
+    expect(answer.subtotals.bySource.map((entry) => [entry.source, entry.unit])).toEqual([
+      ["sbi-vc-trade", "BTC"],
+      ["sbi-vc-trade", "ETH"],
+      ["smbc-bank", "JPY"],
+    ]);
+    expect(answer.subtotals.zeroBySource).toEqual([
+      { source: "sbi-vc-trade", units: ["ADA", "ALGO", "JPY", "XRP"] },
+    ]);
+    expect(validApiResponse("/api/v2/balances/cash", page(rows))).toBe(true);
   });
 });
 
@@ -408,6 +482,42 @@ describe("the validator", () => {
     expect(validApiResponse("/api/v2/balances/cash", silent)).toBe(false);
     const netWorth = { ...valid(), netWorth: "1" };
     expect(validApiResponse("/api/v2/balances/cash", netWorth)).toBe(false);
+  });
+
+  test("refuses a counted zero listed as an amount, an empty zeroUnits and a zero subtotal entry", () => {
+    const zeroRows = () => [
+      row({ quantity_coefficient: "0" }),
+      row({ quantity_coefficient: "0", unit_ref: "USD" }),
+    ];
+    const zeros = () => page(zeroRows());
+    expect(validApiResponse("/api/v2/balances/cash", zeros())).toBe(true);
+    const listed = zeros();
+    const reference = listed.lines[0]!.references[0]!;
+    const unit = reference.zeroUnits![0]!;
+    reference.amounts = [{ ...amountsOf(valid().lines[0]!)[0]!, unit, value: "0", scale: 0 }];
+    delete reference.zeroUnits;
+    expect(validApiResponse("/api/v2/balances/cash", listed)).toBe(false);
+    const empty = valid();
+    empty.lines[0]!.references[0]!.zeroUnits = [];
+    expect(validApiResponse("/api/v2/balances/cash", empty)).toBe(false);
+    const entry = zeros();
+    entry.subtotals.byUnit.push({
+      unit: entry.subtotals.zeroUnits[0]!,
+      value: "0",
+      scale: 0,
+      counted: 1,
+      notCounted: 0,
+      status: "complete",
+      reasons: [],
+    });
+    entry.subtotals.zeroUnits = entry.subtotals.zeroUnits.slice(1);
+    expect(validApiResponse("/api/v2/balances/cash", entry)).toBe(false);
+    const twice = zeros();
+    twice.subtotals.zeroBySource = [
+      ...twice.subtotals.zeroBySource,
+      twice.subtotals.zeroBySource[0]!,
+    ];
+    expect(validApiResponse("/api/v2/balances/cash", twice)).toBe(false);
   });
 });
 
@@ -601,5 +711,42 @@ describe("size", () => {
     expect(() => walk(wide)).toThrow(CashPageLimitError);
     // An empty scope is its header alone, and fits.
     expect(walk([]).pages).toHaveLength(1);
+  });
+
+  test("an exchange account with dozens of empty assets fits a page beside the realistic store", () => {
+    // Production on 2026-12-04: SBI VC Trade reported an exchange cash
+    // balance in 46 assets on one account, 45 of them zero, and every
+    // unfiltered cash read was 413. Each zero was an amount of about 210
+    // bytes on the line and two subtotal entries of about 260 more.
+    const units = Array.from(
+      { length: 46 },
+      (_, index) =>
+        `S${String.fromCharCode(65 + Math.floor(index / 26))}${String.fromCharCode(65 + (index % 26))}`,
+    );
+    const exchange = units.map((unit, index) =>
+      row({
+        source_id: "sbi-vc-trade",
+        source_account: "sbi-vc-trade:main",
+        subject_scope_key: "source_account:sbi-vc-trade:main",
+        metric_id: "exchange.cash-balance",
+        account: null,
+        label: null,
+        unit_ref: unit,
+        quantity_coefficient: index === 0 ? "1125" : "0",
+        quantity_scale: index === 0 ? 6 : 0,
+      }),
+    );
+    const sizes: string[] = [];
+    for (const limit of [10, 25, 500]) {
+      const { pages } = walk([...store(30, 5), ...exchange], limit);
+      const line = pages
+        .flatMap((entry) => entry.lines)
+        .find((entry) => entry.references[0]!.source === "sbi-vc-trade" && entry.account === null)!;
+      expect(line.references[0]!.zeroUnits).toHaveLength(45);
+      for (const entry of pages) expect(cashAnswerBytes(entry)).toBeLessThanOrEqual(8_192);
+      expect(pages[0]!.subtotals.zeroUnits).toHaveLength(45);
+      sizes.push(`limit ${String(limit)}: ${pages.map(cashAnswerBytes).join(", ")}`);
+    }
+    console.log(`cash pages with a 46-asset exchange account: ${sizes.join("; ")}`);
   });
 });

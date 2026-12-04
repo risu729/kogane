@@ -37,9 +37,11 @@ and limits are in [roadmap](../roadmap.md) and [current status](../current-statu
   `financial-error-v1` refusals wait for the owner's decision.
 
 - [2026-12 which manual decision lanes a recorded rule could take over](2026-12-manual-decision-lanes.md):
-  proposed on 2026-12-01; a survey of the proposal-only lanes outside card settlement,
-  why none has a provider-stated basis for a new rule today, and what evidence would
-  allow one. Three owner questions (§4).
+  proposed on 2026-12-01, decided on 2026-12-04; a survey of the proposal-only lanes
+  outside card settlement, why none has a provider-stated basis for a new rule today,
+  and what evidence would allow one. §4: no rule actor for owner defaults now (applied per
+  authorized scope when ADR 0034's lane is designed); no new observation for pending-to-posted links or transfer
+  destinations.
 
 - [2026-10 PRESTIA bank Worker integration](2026-10-prestia-bank-worker.md): implemented
   collector/parser integration, merged in #437; deployment and first production

@@ -488,6 +488,12 @@ transfer into lots are owner items (ADR 0057); the planners do not re-read the
 account mapping (only the alias class they recompute) or whether a cited row
 is still published.
 
+Decided on 2026-12-04 ([manual decision lanes, §4](plans/2026-12-manual-decision-lanes.md#4-owner-decisions-2026-12-04)):
+no collector reads a transfer's destination account for now. The bank rows
+already name the counterpart's account holder, which a person or an MCP
+client can weigh when deciding a proposal; a rule would need the account
+itself, so own-transfer proposals stay decided one by one.
+
 ### Where the decisions live
 
 Judgements are recorded in `decision_revisions` (migration 0029). Its
@@ -713,7 +719,10 @@ fixtures):
 | V Point history                                                                                                                                                                                                                              | No external id (`_kogane.providerStableId: "unavailable"`)                                                                                                          | Nothing to pair.                                                                                                                                                                                                                                                                                                             |
 
 So **no source currently supplies a pending-to-posted link id**, and every
-proposal this job writes stays `proposed`. The automatic path exists, is
+proposal this job writes stays `proposed`. The stored Vpass captures and the MyJCB
+credit ledger columns were checked for one on 2026-12-04: neither collected
+display carries an approval or transaction number on the pending and the
+posted row, so none is requested ([manual decision lanes, §4](plans/2026-12-manual-decision-lanes.md#4-owner-decisions-2026-12-04)). The automatic path exists, is
 guarded, and is covered by a test with a synthetic source that does report one.
 
 ### Acceptance

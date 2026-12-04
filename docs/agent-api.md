@@ -1339,13 +1339,21 @@ leftOut, liabilitiesCoverage: "unknown", dataCoverage, page }`:
   `value` and `scale` (none when the value is not exact), `status`,
   `adoption`, `counted`, `asOf` and `reasons` (`adoption:<code>`,
   `freshness:<code>`, `cash:account_reported_twice`; an amount not counted
-  always has one). Lines are ordered by source, then label.
+  always has one). A counted amount of exactly zero is not an amount: the
+  reference names its unit in `zeroUnits` (in order; absent when there is
+  none), so an exchange account with dozens of empty assets stays a short
+  line (amendment of 2026-12-04). Lines are ordered by source, then label.
 - **`subtotals`.** `byUnit` and `bySource` (per source and unit), over the
   whole filter scope on every page: `value` and `scale` are the exact sum
   (`sumQuantities`) of the counted amounts, null when nothing is counted,
   never a zero; `counted`, `notCounted`, `status` (`partial` when an amount
   is not counted for a reason other than adoption's `excluded`) and the
-  not-counted amounts' `reasons`. No two units are added.
+  not-counted amounts' `reasons`. No two units are added. A subtotal that
+  is exactly zero and complete (every amount counted, adding to zero) is
+  named instead of listed: `zeroUnits` holds such units and `zeroBySource`
+  (`[{ source, units }]`) such source and unit pairs, so every unit of the
+  scope is in `byUnit` or `zeroUnits`, and every source and unit in
+  `bySource` or `zeroBySource`, never both.
 - **What is counted (INV06).** An adopted exact amount, as the projection
   adopted it for the known-assets subtotal and `financial.query` `holdings`,
   and only when it is the only adopted amount of its unit on its account
@@ -1361,23 +1369,24 @@ leftOut, liabilitiesCoverage: "unknown", dataCoverage, page }`:
   Mobile Suica balance (`restates_a_balance`) and a PRESTIA term deposit
   (`overlaps_another_measure`) are left out here, as from every known-assets
   subtotal.
-- **Paging.** A page holds whole lines up to `limit` measurements (10 by
+- **Paging.** A page holds whole lines up to `limit` measurements (each
+  amount and each zero unit is one; 10 by
   default; 10, 25, 50, 100, 200 or 500), a line with more being a page
   alone, and fewer when the next line would carry the tool's answer past
   8,192 bytes as `/mcp` writes it (UTF-8, cursor included); a page that
   cannot hold its first line is `413 result_limit_exceeded`, never cut,
   with no hint (no `retryWith`: the read has no other `detail`). The
   subtotals and `leftOut` repeat on every page, so a scope of about 50
-  source and unit pairs leaves no room for a line; `source` or
-  `instrument` narrows them. `page.lines` counts the scope's lines. The cursor is the v2 balance
+  source and unit pairs that are not zero leaves no room for a line;
+  `source` or `instrument` narrows them. `page.lines` counts the scope's lines. The cursor is the v2 balance
   cursor: bound to the snapshot, the route, `source`, `account`,
   `instrument` and `identityRead`, continued at any offered `limit`
   ([ADR 0119](adr/0119-cursor-page-size.md)), `400 cursor_mismatch` with
   `mustMatch` otherwise, and `410 context_expired` when an identity
   decision between two pages changed the grouping of the scope's lines
   anywhere (merged, split, relabelled or reordered them). It carries a
-  digest of every line's key, label and references' observations, never an
-  account key or label.
+  digest of every line's key, label and references' observations and zero
+  units, never an account key or label.
 - **Filters.** `source`, `account`, `instrument` (the unit), `identityRead`,
   `limit`, `cursor`; `metric`, `view` and `detail` are `400 invalid_query`.
   A scope of more than 5,000 latest rows is `413 result_limit_exceeded`,

@@ -765,7 +765,16 @@ export interface CashReference {
   source: string;
   /** The provider account key, as the read's `account` filter takes it. */
   sourceAccount: string;
+  /** Every amount except a counted exact zero, which `zeroUnits` names instead. */
   amounts: CashAmount[];
+  /**
+   * The units, in order, of the reference's counted amounts whose value is
+   * exactly zero (an exchange's empty asset balances): counted as `amounts`
+   * counts them, named by unit alone so that an account holding dozens of
+   * empty units still fits a page (`CASH_PAGE_BYTES`). Absent when there is
+   * none, so a page of ordinary deposits is no longer than before.
+   */
+  zeroUnits?: string[];
 }
 
 /**
@@ -799,6 +808,21 @@ export interface CashSubtotal {
 
 export interface CashSourceSubtotal extends CashSubtotal {
   source: string;
+}
+
+/**
+ * The cash subtotals over the whole filter scope. A subtotal that is exactly
+ * zero and complete (every amount of it counted, adding to zero) is named in
+ * `zeroUnits` or `zeroBySource` instead of `byUnit` or `bySource`, so every
+ * unit and every source and unit of the scope is in exactly one of the two.
+ */
+export interface CashSubtotals {
+  byUnit: CashSubtotal[];
+  bySource: CashSourceSubtotal[];
+  /** The units whose subtotal is exactly zero and complete, in order. */
+  zeroUnits: string[];
+  /** Per source, in order, the units whose subtotal there is exactly zero and complete. */
+  zeroBySource: { source: string; units: string[] }[];
 }
 
 /**
@@ -836,7 +860,8 @@ export function cashAnswerBytes(data: unknown): number {
 
 /**
  * A page holds whole lines up to `limit` measurements (ten by default,
- * `DEFAULT_SUMMARY_PAGE_LIMIT`), as `limit` counts rows on the latest page,
+ * `DEFAULT_SUMMARY_PAGE_LIMIT`; each amount and each zero unit is one), as
+ * `limit` counts rows on the latest page,
  * and fewer when the next line would carry the tool's answer past
  * `CASH_PAGE_BYTES`. A line with more measurements than `limit` is a page of
  * its own; a page that cannot hold its first line within the bytes is
@@ -854,7 +879,7 @@ export interface CashPerAccountPage {
   policyRelease: string;
   lines: CashLine[];
   /** Over the whole filter scope, never the page. */
-  subtotals: { byUnit: CashSubtotal[]; bySource: CashSourceSubtotal[] };
+  subtotals: CashSubtotals;
   leftOut: CashLeftOut[];
   /** Unfetched liabilities mean cash is not a net worth, or a lower bound of one. */
   liabilitiesCoverage: "unknown";
