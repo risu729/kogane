@@ -114,7 +114,9 @@ writer fencing and captured CORE references; the contract is in
    source, two distinct non-aggregate scopes are disjoint, because the
    provider listed them as separate accounts, unless identity has not
    organized one of them yet (its subject is `source-local:`): that row may be
-   a second route to an organized account, so its overlap stays unknown
+   a second route to an organized account, so its overlap stays unknown,
+   and at equal rank it holds back that source's other rows of the same metric
+   and unit until identity organizes it
    ([ADR 0093's amendment of 2026-12-04](adr/0093-direct-bank-deposit-disjointness.md#amendment-2026-12-04-an-unorganized-subject-is-not-listed-apart)). Across sources, identified
    accounts are disjoint. Also, rank-zero readings resolved by the metric
    registry to `deposit.balance` at different listed institutions (SBI Shinsei,

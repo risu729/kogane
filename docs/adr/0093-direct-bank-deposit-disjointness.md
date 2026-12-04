@@ -8,7 +8,7 @@
   (accepted 2026-12-04): `distinct-identified-accounts-v3` declares no pair of scopes
   whose mappings name one account entity disjoint, under any of the rules
   below. [Amendment of 2026-12-04](#amendment-2026-12-04-an-unorganized-subject-is-not-listed-apart)
-  (accepted 2026-12-04): `distinct-identified-accounts-v4` lists no subject identity has
+  (proposed): `distinct-identified-accounts-v4` lists no subject identity has
   not organized apart from another scope of its source.
 
 ## Context
@@ -72,7 +72,7 @@ retain possible duplicates. Workspace and root checks are recorded in the PR.
 
 ## Amendment 2026-12-04: an unorganized subject is not listed apart
 
-- Status: accepted (2026-12-04)
+- Status: proposed
 - Decision basis: the owner chose "A+B" at 2026-12-04 15:25 UTC after the
   2026-12-04 JPY-deposit incident. Part A is this amendment; part B (the balance
   projection waits for identity before it builds) is a separate change.
@@ -115,8 +115,19 @@ declared disjoint by it stands.
 ### Consequences
 
 While identity lags, an unorganized row of a source stays `overlap_unknown`
-beside that source's other rows instead of being adopted beside them. Once
-identity organizes it, the rules are v3's. The release is part of the build
+beside that source's other rows instead of being adopted beside them. An
+unknown overlap at equal rank leaves both sides unresolved (domain step 7), so
+one unorganized row also holds back the organized rows of its source in the
+same metric and unit: for example every card statement month, point balance
+or MoneyForward line of that source, not only deposits. Cross-bank deposits
+were already held back under v3 (the 2026-12-04 incident). This is fail-closed
+and consistent with INV06. Identity normally organizes a capture in the tick
+that publishes it, because the identity lane runs before the projection, so
+the window is short. It is longer when identity lags: a repair drain past the
+sweep's per-tick bound (40 parses, 200 observations), or an identity run that
+keeps failing for one capture. Part B of the same decision, the projection
+waiting for identity before it builds, closes that window. Once identity
+organizes the row, the rules are v3's. The release is part of the build
 digest, so the first tick after deploy builds a new snapshot; nothing is
 rewritten. No reason code, schema or identity mapping changes.
 
@@ -127,4 +138,6 @@ an unorganized SBI Shinsei route to one account in both input orders: no
 relation names the unorganized subject and both stay `overlap_unknown` (v3
 adopted both). Two organized accounts of one source are still listed apart.
 The processor tests that build a snapshot from distinct accounts of one source
-organize them first, as the identity lane does before a build.
+organize them first, as the identity lane does before a build. This also closes
+ADR 0001's 2026-11-20 open limit for `source-local:` subjects: they gain no
+policy disjointness at all.

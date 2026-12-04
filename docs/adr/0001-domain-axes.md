@@ -648,7 +648,11 @@ in one adoption target was not checked.
   (for example `z ⊂ a` and `z ⊂ b` accepted, `z` outside the target, and no
   entity on `z`, `a` or `b`). Since every reference-keyed subject is mapped,
   this is left only where neither subject of the pair has a mapping
-  (`source-local:` subjects) and no scope on any way has one.
+  (`source-local:` subjects) and no scope on any way has one. Since
+  `distinct-identified-accounts-v4`
+  ([ADR 0093's amendment of 2026-12-04](0093-direct-bank-deposit-disjointness.md#amendment-2026-12-04-an-unorganized-subject-is-not-listed-apart))
+  a `source-local:` subject gains no policy disjointness, so this case no
+  longer arises.
 - Open limit: an entity is read only from the build's candidates. A scope
   that appears only in a decision, with no candidate in the captured input
   under any metric or unit, carries no entity, because its mapping is not
@@ -966,9 +970,13 @@ third without an absolute month. It then reads it as the readers do. The
 latest page and the v1 window answer the same rows as the request-time
 list, in the summaries view (every item of the current captures and none of
 the older one) and unfiltered (each card's ranked latest). The first card's
-three months and the second card's month are `adopted` (the test runs no
-identity, so each root is an `unresolved` subject the within-source policy
-declares disjoint), the third card's two items of one month are a
+card's 2026-09 and 2026-08 months are `adopted`. The test organizes the
+captures first, as the identity lane does, so each connection root is an
+`aggregate` subject that no policy declares disjoint from another root: the
+2026-10 month both cards report is `overlap_unknown` on both, not a
+`conflict`, because neither card's month is a witness of the other's (before
+`distinct-identified-accounts-v4` the test ran no identity and expected all
+four `adopted`). The third card's two items of one month are a
 `conflict` with each other and its unplaced item is `adopted`, and an SMBC
 row in the same build keeps its key. On the
 previous code the projection had one month of each card and no unfiltered

@@ -94,6 +94,16 @@ async function capture(id: number, connection: string, fetchedAtMs: number): Pro
   return await parse(id, PARSER, "1.0.0");
 }
 
+/**
+ * Organizes every published observation, as the identity lane does before a
+ * build, so each connection root is the subject production builds from.
+ */
+async function organize(): Promise<void> {
+  for (let pass = 0; pass < 20; pass++)
+    if ((await identitySweep(env.DB, resolveIdentity, 40)).processedRuns === 0) return;
+  throw new Error("identity sweep did not settle");
+}
+
 const views: (MeasureView | undefined)[] = ["summaries", undefined];
 
 /** The request-time read and the projection's v1 window, as observation ids. */
@@ -150,10 +160,7 @@ test("three MyJCB statement months answer three months from the projection and t
     .bind(await parse(904, "smbc-direct-balance", "1"))
     .run();
 
-  // Organized as the identity lane does before a build: only organized cards
-  // of one source are listed apart (ADR 0093 amendment 2026-12-04).
-  for (let pass = 0; pass < 20; pass++)
-    if ((await identitySweep(env.DB, resolveIdentity, 40)).processedRuns === 0) break;
+  await organize();
   const result = await runBalanceProjection(on());
   expect(result).toMatchObject({ status: "complete" });
 
@@ -182,8 +189,8 @@ test("three MyJCB statement months answer three months from the projection and t
   ]);
   // No month is a conflict because another month of its card exists, and
   // the second card's month is not a witness of the first card's. Each
-  // organized connection root is an aggregate, which identity never lists
-  // apart from another connection of its source, so the one month both cards
+  // organized connection root is an aggregate, which no disjointness policy
+  // lists apart from another root of its source, so the one month both cards
   // report is a possible overlap; the other months are adopted.
   expect(c1.map((row) => row.state)).toEqual(["unresolved", "adopted", "adopted"]);
   expect(c1[0]!.reason_code).toBe("overlap_unknown");
