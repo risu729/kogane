@@ -166,3 +166,23 @@ scheduled result), and `test/mailbox-contract.test.ts`
 covers the row, declared-total and issued-summary bounds (one group past it,
 or groups that each fit but sum past it) and the malformed counts that stay
 unobserved; no provider was contacted.
+
+## Amendment 2026-12-04: the current mailbox is collected; legacy is out of scope
+
+The 2026-12-02 21:00 UTC scheduled run was the first to archive the whole
+current list over the HTTP-only transport: the mailbox terminal stored 151
+artifacts (the inventory, plus a PDF and its metadata for each of 75 rows) with
+no failure, and by 2026-12-03 03:00 UTC every `delivered-document-pdf` unit was
+current under `sbi-delivered-document-metadata`. Earlier runs had stopped on
+two provider changes, a new list-row field and the same field required on the
+detail and PDF forms; both are now part of the contract.
+
+On 2026-12-04 15:26 UTC the owner ruled the legacy archive (documents on or
+before 2022-04-22, a separate link beside the mailbox) out of scope. The
+catalogue therefore lists `document` for `sbi-securities` as `collected`,
+replacing "The catalogue stays partial" above. Multi-file, non-PDF,
+unknown-kind and multi-group details stay refused per document, leaving that
+unit partial, and lists over 999 rows stay refused (amendment 2026-11-18).
+None of these shapes has been seen on the current list, so they are unobserved
+semantics rather than known gaps (ADR 0004); `collected` does not claim
+completeness for shapes that never appeared (ADR 0087).

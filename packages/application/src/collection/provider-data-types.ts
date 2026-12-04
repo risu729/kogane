@@ -118,7 +118,8 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   ],
   // SBI証券: domestic and US positions and trades, retained yen and observed
   // USD cash statements, My Assets current/weekly valuations, observed stock
-  // income and domestic gains; other products and delivered documents remain incomplete
+  // income and domestic gains, and the current delivered-document mailbox; other
+  // products remain incomplete
   // (docs/sources/sbi-securities.md, #446).
   "sbi-securities": [
     partial("position", ["sbi-domestic-cash-positions", "sbi-foreign-cash-positions"], 1237),
@@ -138,7 +139,14 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
       ["sbi-account-assets-current", "sbi-account-assets-history", "sbi-realised-gains"],
       1238,
     ),
-    partial("document", ["sbi-delivered-document-metadata"], 1248),
+    // Scheduled runs archive every row of the current e-delivery mailbox since
+    // 2026-12-02 (#1248, ADR 0108). The legacy archive for documents on or
+    // before 2022-04-22 is out of scope (owner, 2026-12-04 15:26 UTC).
+    // Multi-file, non-PDF, unknown-kind and multi-group details, never seen on
+    // the current list, are refused per document and leave that unit partial,
+    // and lists over 999 rows are refused; these are unobserved shapes, not
+    // known gaps, so the entry is collected (ADR 0087, ADR 0004).
+    collected("document", ["sbi-delivered-document-metadata"]),
   ],
   // SBI新生銀行: top accounts with recent activity, balance summary and the yen
   // deposit account, exchange rates; dated history and CSV, term and foreign

@@ -609,6 +609,14 @@ PDF and its metadata for each of 75 rows) with no failure, and by 2026-12-03
 2022-04-22, reached through a separate link beside the mailbox, is not
 collected.
 
+#### 2026-12-04: legacy archive out of scope
+
+The owner ruled the legacy archive out of scope (2026-12-04 15:26 UTC), so
+the catalogue lists `document` as collected. Multi-file, non-PDF,
+unknown-kind and multi-group details are still refused per document (that
+unit stays partial), and lists over 999 rows are refused; none of these shapes
+has been seen on the current list.
+
 ## Assessment scale
 
 Automation levels are defined as follows.
