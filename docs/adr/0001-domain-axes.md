@@ -4,9 +4,9 @@
   [2026-11-06 amendment](#amendment-2026-11-06-a-relation-triples-status-is-its-newest-decision)
   is accepted (owner approved 2026-11-07 13:39 UTC); the
   [2026-11-18 amendment](#amendment-2026-11-18-same-is-an-equivalence-in-adoption)
-  is proposed; the
+  is accepted (merged 2026-11-20 in #1420); the
   [2026-11-20 amendment](#amendment-2026-11-20-two-references-of-one-account-entity-are-not-disjoint)
-  is proposed and needs the owner's approval; the
+  is accepted (owner's delegation, 2026-12-04); the
   [2026-12-01 statement-month amendment](#amendment-2026-12-01-each-statement-month-is-its-own-measurement)
   and the
   [2026-12-01 release amendment](#amendment-2026-12-01-a-release-removes-the-manual-decision-the-next-identity-run-applies-the-rule)
@@ -464,9 +464,20 @@ adopted one route next to the direct account.
 
 ## Amendment 2026-11-20: two references of one account entity are not disjoint
 
-- Status: proposed. It changes published answers (the latest balance page,
-  its known-assets subtotal and `holdings`), so it takes effect only once the
-  owner approves it; the approval is recorded here with its time in UTC.
+- Status: accepted 2026-12-04 under the owner's delegation (12:25 UTC:
+  "approve if appropriate"). It changes published answers (the latest balance
+  page, its known-assets subtotal and `holdings`); it merged with its
+  implementation on 2026-11-22 in
+  [#1497](https://github.com/risu729/kogane/pull/1497) and has served
+  production since. On 2026-12-04 the published snapshot named no
+  `account_entity_shared` row. It is accepted because a published subtotal
+  must not count one account twice as `complete` (INV06): a pair the owner
+  has to decide is shown as `partial` with its reason (INV05) instead. The
+  acceptance includes the consequence below for pairs that accepted
+  decisions force to overlap through a mapped scope: both whole amounts
+  leave the subtotal, as `overlap_unknown`, until a forcing decision is
+  revised. Counting a common part twice as `complete` would be the worse
+  answer.
 - Date: 2026-11-20
 - Carried by: `policyDisjointness`, `scopeOrder`, `entitySharing`,
   `entityTakesPart` and `adoptionOutcomes` in `packages/read-model/src/balance-projection.ts`,

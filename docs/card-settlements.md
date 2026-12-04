@@ -1860,6 +1860,15 @@ and effective account scope, connect the evaluator to a complete read-only
 candidate adapter, then add the versioned authorized atomic acceptance lane.
 Workers AI is deferred until unresolved deterministic cases are measured.
 
+Initial ownership (decided 2026-12-04, [manual decision lanes, §4](plans/2026-12-manual-decision-lanes.md#4-owner-decisions-2026-12-04)):
+when the owner configures an authorized scope, the owner default
+([ADR 0082](adr/0082-owner-default-ownership.md)) is applied for its card
+and debit account where `ownerDefaultBlockers` is empty, before the sweep
+proposes the candidates the lane evaluates. The lane never writes ownership
+inside its acceptance: a candidate's ownership is fixed when it is proposed.
+Until the lane exists, a person or an MCP client plans the default per
+account, as today.
+
 ### Sharing bank reads for repeated due dates
 
 Within a sweep invocation, bank rows for the same due date are reused only
