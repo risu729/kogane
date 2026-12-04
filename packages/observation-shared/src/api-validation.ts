@@ -1144,12 +1144,24 @@ const cashAmount: Check<CashAmount> = (value): value is CashAmount =>
     : value.value === null && value.scale === null) &&
   (!value.counted || (value.adoption === "adopted" && value.status === "exact")) &&
   (value.counted || value.reasons.length > 0);
+// A counted exact zero is named by its unit in `zeroUnits`, never as an amount.
+const zeroText = (value: string | null) => value !== null && /^-?0(\.0+)?$/.test(value);
+const orderedUnique = (keys: readonly string[]) =>
+  keys.every((key, index) => index === 0 || keys[index - 1]! < key);
 const cashReference: Check<CashReference> = (value): value is CashReference =>
   object<CashReference>({
     source: text,
     sourceAccount: text,
     amounts: array(cashAmount),
-  })(value) && value.amounts.length > 0;
+    zeroUnits: optional(array(text)),
+  })(value) &&
+  // Absent rather than empty; a reference holds at least one measurement.
+  value.zeroUnits?.length !== 0 &&
+  value.amounts.length + (value.zeroUnits?.length ?? 0) > 0 &&
+  value.amounts.every((amount) => !(amount.counted && zeroText(amount.value))) &&
+  orderedUnique(value.zeroUnits ?? []) &&
+  // A counted amount is the only adopted one of its unit on its reference.
+  !value.amounts.some((amount) => amount.counted && (value.zeroUnits ?? []).includes(amount.unit));
 const cashLine: Check<CashLine> = (value): value is CashLine =>
   object<CashLine>({
     account: nullableText,
@@ -1211,6 +1223,13 @@ const cashPerAccountPage: Check<CashPerAccountPage> = (value): value is CashPerA
     subtotals: object<CashPerAccountPage["subtotals"]>({
       byUnit: array(cashSubtotal),
       bySource: array(cashSourceSubtotal),
+      zeroUnits: array(text),
+      zeroBySource: array(
+        object<CashPerAccountPage["subtotals"]["zeroBySource"][number]>({
+          source: text,
+          units: array(text),
+        }),
+      ),
     }),
     leftOut: array(cashLeftOut),
     liabilitiesCoverage: literal("unknown"),
@@ -1219,14 +1238,32 @@ const cashPerAccountPage: Check<CashPerAccountPage> = (value): value is CashPerA
   })(value) &&
   withoutNetWorth(value) &&
   withoutNetWorth(value.subtotals) &&
-  unique(value.subtotals.byUnit.map((entry) => entry.unit)) &&
-  unique(value.subtotals.bySource.map((entry) => JSON.stringify([entry.source, entry.unit]))) &&
+  // Every unit (and source and unit) is a subtotal or a zero one, never both,
+  // and a zero subtotal is named, not listed.
+  unique([...value.subtotals.byUnit.map((entry) => entry.unit), ...value.subtotals.zeroUnits]) &&
+  orderedUnique(value.subtotals.zeroUnits) &&
+  unique([
+    ...value.subtotals.bySource.map((entry) => JSON.stringify([entry.source, entry.unit])),
+    ...value.subtotals.zeroBySource.flatMap((entry) =>
+      entry.units.map((unit) => JSON.stringify([entry.source, unit])),
+    ),
+  ]) &&
+  orderedUnique(value.subtotals.zeroBySource.map((entry) => entry.source)) &&
+  value.subtotals.zeroBySource.every(
+    (entry) => entry.units.length > 0 && orderedUnique(entry.units),
+  ) &&
+  [...value.subtotals.byUnit, ...value.subtotals.bySource].every(
+    (entry) => !(entry.notCounted === 0 && zeroText(entry.value)),
+  ) &&
   unique(value.leftOut.map((entry) => entry.reason)) &&
   // Whole lines up to `limit` measurements; a longer line is a page alone.
   (value.lines.length <= 1 ||
     value.lines
       .flatMap((line) => line.references)
-      .reduce((sum, reference) => sum + reference.amounts.length, 0) <= value.page.limit) &&
+      .reduce(
+        (sum, reference) => sum + reference.amounts.length + (reference.zeroUnits?.length ?? 0),
+        0,
+      ) <= value.page.limit) &&
   value.lines.length <= value.page.lines &&
   value.page.hasMore === (value.page.nextCursor !== null) &&
   // At most the bytes an MCP client shows, as the tool answers it.

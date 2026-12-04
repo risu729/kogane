@@ -22,7 +22,12 @@
 //   * the subtotals (INV03): `sumQuantities` of the counted amounts of one
 //     unit, never across units; a unit with nothing counted has no value,
 //     never a zero, and an amount that is not counted for a reason other
-//     than `excluded` makes its subtotal `partial` with that reason (INV05).
+//     than `excluded` makes its subtotal `partial` with that reason (INV05);
+//   * where a counted zero goes (ADR 0123, amendment 2026-12-04): a counted
+//     amount of exactly zero is named by its unit on its reference
+//     (`zeroUnits`), and a subtotal that is exactly zero and complete by its
+//     unit (`zeroUnits`, `zeroBySource`), so an exchange account with dozens
+//     of empty asset balances still fits one page.
 import { metricById, UNKNOWN_METRIC } from "../../../domain/src/metrics.ts";
 import {
   decimalToString,
@@ -38,8 +43,8 @@ import {
   type CashLine,
   type CashMetricId,
   type CashReference,
-  type CashSourceSubtotal,
   type CashSubtotal,
+  type CashSubtotals,
   CASH_LEFT_OUT_METRICS,
   CASH_LEFT_OUT_REASONS,
   CASH_METRIC_IDS,
@@ -68,7 +73,7 @@ export interface KeyedCashLine {
 export interface CashPerAccount {
   /** Every line of the scope, in the read's order (source, label, key). */
   lines: KeyedCashLine[];
-  subtotals: { byUnit: CashSubtotal[]; bySource: CashSourceSubtotal[] };
+  subtotals: CashSubtotals;
   leftOut: CashLeftOut[];
   dataCoverage: SnapshotDataCoverage;
 }
@@ -166,6 +171,17 @@ function subtotal(unit: string, entries: readonly Entry[]): CashSubtotal {
     reasons: [...reasons].sort(),
   };
 }
+
+/** Whether an exact decimal text is zero ("0", "0.00", "-0"). */
+const isZeroText = (value: string): boolean => /^-?0(\.0+)?$/.test(value);
+
+/** A counted amount whose value is exactly zero: named by its unit alone. */
+const countedZero = (amount: CashAmount): boolean =>
+  amount.counted && amount.value !== null && isZeroText(amount.value);
+
+/** A subtotal that is exactly zero and complete: every amount counted, and they add to zero. */
+const zeroSubtotal = (entry: CashSubtotal): boolean =>
+  entry.notCounted === 0 && entry.value !== null && isZeroText(entry.value);
 
 /** One cash row as an amount: its value or its status, and why it is not counted. */
 function amountOf(row: OrganizedMeasureRow, twice: boolean): Entry {
@@ -291,19 +307,20 @@ export function cashPerAccount(
     for (const row of sorted) {
       const entry = amountOf(row, twice.has(row));
       entries.push(entry);
-      const last = references[references.length - 1];
+      let reference = references[references.length - 1];
       if (
-        last !== undefined &&
-        last.source === row.source_id &&
-        last.sourceAccount === row.source_account
-      )
-        last.amounts.push(entry.amount);
-      else
-        references.push({
-          source: row.source_id,
-          sourceAccount: row.source_account,
-          amounts: [entry.amount],
-        });
+        reference === undefined ||
+        reference.source !== row.source_id ||
+        reference.sourceAccount !== row.source_account
+      ) {
+        reference = { source: row.source_id, sourceAccount: row.source_account, amounts: [] };
+        references.push(reference);
+      }
+      // Rows are in unit order within a reference, so `zeroUnits` is too; a
+      // counted amount is the only adopted one of its unit there (INV06).
+      if (countedZero(entry.amount))
+        reference.zeroUnits = [...(reference.zeroUnits ?? []), entry.amount.unit];
+      else reference.amounts.push(entry.amount);
     }
     // The rows of a line share an account entity; the label is its first
     // reference's (ADR 0120 gives one label per entity, except a manual
@@ -328,22 +345,31 @@ export function cashPerAccount(
     ).values(),
   ].sort((a, b) => compareTuples(a, b));
 
+  const byUnit = units.map((unit) =>
+    subtotal(
+      unit,
+      entries.filter(({ amount }) => amount.unit === unit),
+    ),
+  );
+  const bySource = sourceUnits.map(([source, unit]) => ({
+    source: source!,
+    ...subtotal(
+      unit!,
+      entries.filter((entry) => entry.source === source && entry.amount.unit === unit),
+    ),
+  }));
+  const zeroBySource = new Map<string, string[]>();
+  for (const entry of bySource)
+    if (zeroSubtotal(entry))
+      zeroBySource.set(entry.source, [...(zeroBySource.get(entry.source) ?? []), entry.unit]);
+
   return {
     lines: lines.map(({ key, line }) => ({ key, line })),
     subtotals: {
-      byUnit: units.map((unit) =>
-        subtotal(
-          unit,
-          entries.filter(({ amount }) => amount.unit === unit),
-        ),
-      ),
-      bySource: sourceUnits.map(([source, unit]) => ({
-        source: source!,
-        ...subtotal(
-          unit!,
-          entries.filter((entry) => entry.source === source && entry.amount.unit === unit),
-        ),
-      })),
+      byUnit: byUnit.filter((entry) => !zeroSubtotal(entry)),
+      bySource: bySource.filter((entry) => !zeroSubtotal(entry)),
+      zeroUnits: byUnit.filter(zeroSubtotal).map((entry) => entry.unit),
+      zeroBySource: [...zeroBySource].map(([source, zeroUnits]) => ({ source, units: zeroUnits })),
     },
     leftOut: CASH_LEFT_OUT_REASONS.flatMap((reason) => {
       const metrics = leftOut.get(reason);
@@ -374,13 +400,17 @@ export function cashGrouping(lines: readonly KeyedCashLine[]): unknown {
       reference.source,
       reference.sourceAccount,
       reference.amounts.map((amount) => amount.observationId),
+      reference.zeroUnits ?? [],
     ]),
   ]);
 }
 
-/** How many measurements a line holds, over all its references. */
-function cashLineMeasurements(line: CashLine): number {
-  return line.references.reduce((sum, reference) => sum + reference.amounts.length, 0);
+/** How many measurements a line holds, over all its references: each amount and each zero unit. */
+export function cashLineMeasurements(line: CashLine): number {
+  return line.references.reduce(
+    (sum, reference) => sum + reference.amounts.length + (reference.zeroUnits?.length ?? 0),
+    0,
+  );
 }
 
 /**
