@@ -18,6 +18,7 @@ import {
   type IdentityReadMode,
   identityReleaseFor,
   interpretationContext,
+  unitParseable,
 } from "../../../read-model/src/index.ts";
 import type { SqlExecutor } from "../../../read-model/src/reader.ts";
 import {
@@ -56,7 +57,7 @@ const ELIGIBLE = `all_observations AS (
  JOIN parse_runs p ON p.id=pub.parse_run_id
  JOIN observation_fetch_artifacts a ON a.id=p.fetch_artifact_id
  JOIN observation_fetch_runs f ON f.id=a.fetch_run_id
- WHERE f.status='success' AND f.failure_count=0
+ WHERE ${unitParseable.policyPredicate("f", "a")}
 )`;
 
 /**

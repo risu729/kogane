@@ -15,6 +15,11 @@
 //   * the fetch run's terminal reports and the fetch artifacts: written before
 //     the run is sealed, and only a sealed run is a candidate (the
 //     `observation_fetch_runs` view joins `fetch_run_seals`);
+//   * the unit-scoped eligibility (migration 0118): the policy rows of
+//     `dataset_snapshot_policies` are on the CORE dependency ledger, and the
+//     fetch units, their terminal reports and the collector errors that
+//     `observation_fetch_artifact_units` reads are written before the run is
+//     sealed, and that view requires the seal;
 //   * the trusted Vpass card bindings a policy-2 artifact needs: a view whose
 //     financial and binding runs must both be sealed, so a new binding arrives
 //     with a fetch run seal, which moves the revision (an unsealed row written
@@ -43,7 +48,7 @@ import { finishSweepPass, ONE_PAGE_CURSOR_SQL, openSweepTick, shortDigest } from
  * migration that redefines one moves no revision, so it changes this value,
  * and with it the gate's policy, to read again.
  */
-export const IDENTITY_SWEEP_VIEWS = "1d25cf4f67d1dc3f";
+export const IDENTITY_SWEEP_VIEWS = "ebe2f689b64034d9";
 
 /** The gate policy of the scheduled identity sweep. */
 export async function identitySweepPolicy(): Promise<string> {

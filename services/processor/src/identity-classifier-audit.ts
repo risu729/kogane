@@ -8,6 +8,7 @@
 // holds counts and closed codes only (AGENTS.md).
 import { resolveIdentity } from "../../../packages/identity/src/index.ts";
 import type { D1Like } from "../../../packages/storage-d1/src/d1.ts";
+import { unitScopedEligibilitySql } from "../../../packages/parsers/src/snapshot-query.ts";
 import {
   identityObservationInput,
   type IdentityObservationKind,
@@ -132,7 +133,7 @@ export async function auditIdentityClassification(
     .prepare(`SELECT a.source_id,count(*) successful_parses
     FROM published_parse_runs p JOIN observation_fetch_artifacts a ON a.id=p.fetch_artifact_id
     JOIN observation_fetch_runs f ON f.id=a.fetch_run_id
-    WHERE f.status='success' AND f.failure_count=0 AND p.parse_run_id<=?
+    WHERE ${unitScopedEligibilitySql("f", "a")} AND p.parse_run_id<=?
     GROUP BY a.source_id ORDER BY a.source_id`)
     .bind(maxParse)
     .all<{ source_id: string; successful_parses: number }>();
@@ -149,7 +150,7 @@ export async function auditIdentityClassification(
         FROM ${kind}_observations o JOIN published_parse_runs p ON p.parse_run_id=o.parse_run_id
         JOIN observation_fetch_artifacts a ON a.id=p.fetch_artifact_id
         JOIN observation_fetch_runs f ON f.id=a.fetch_run_id JOIN financial_fetch_runs r ON r.id=a.fetch_run_id
-        WHERE f.status='success' AND f.failure_count=0 AND p.parse_run_id<=? AND o.id>?
+        WHERE ${unitScopedEligibilitySql("f", "a")} AND p.parse_run_id<=? AND o.id>?
         ORDER BY o.id LIMIT ${PAGE}`)
         .bind(maxParse, after)
         .all<Row>();

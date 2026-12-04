@@ -16,6 +16,7 @@ import {
   LEGACY_OWNERSHIP_CTES,
   LEGACY_OWNERSHIP_CTES_SHA256,
   withProposalRule,
+  withUnitScopedIdentity,
 } from "./card-settlement-ownership-legacy-sql";
 import {
   LATER_PROPOSAL_STATES,
@@ -157,10 +158,12 @@ describe("a later ownership proposal changes no owner", () => {
       );
   });
 
-  test("the current texts are the frozen ones with only the two newer-row checks changed", () => {
+  test("the current texts are the frozen ones with only the two newer-row checks and the identity eligibility changed", () => {
     for (const kind of ["balance", "transaction"] as const) {
       expect(cardSettlementOwnershipCtes(kind)).not.toBe(LEGACY_OWNERSHIP_CTES[kind]);
-      expect(withProposalRule(LEGACY_OWNERSHIP_CTES[kind])).toBe(cardSettlementOwnershipCtes(kind));
+      expect(withUnitScopedIdentity(withProposalRule(LEGACY_OWNERSHIP_CTES[kind]))).toBe(
+        cardSettlementOwnershipCtes(kind),
+      );
     }
   });
 

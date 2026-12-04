@@ -1068,6 +1068,70 @@ describe("current card usage", () => {
     expectNamedIdentity(store.db, rows);
   });
 
+  test("a capture from a partial run is organized when its own unit succeeded, under the parse gate's rule", () => {
+    // MyJCB `credit-ledger` is unit-scoped (migration 0094), so the parse gate
+    // admits its artifact from a partial run when the artifact's own fetch
+    // unit succeeded; identity (0118) reads it under the same rule. Read
+    // directly: the frozen comparison text keeps the whole-run identity rule.
+    const store = new CardStore();
+    const ledger = (run: number, connection: string, account: string): Parsed => {
+      const parsed = store.myjcbLedger({
+        run,
+        connection,
+        detailMonth: 1,
+        state: "confirmed",
+        period: "202605",
+        fetchedAt: "2026-06-12T00:00:00.000Z",
+        rows: [
+          { date: "2026/04/20", merchant: "架空店舗G", amount: "1,000", paymentType: "1回払" },
+        ],
+      });
+      store.identify(parsed, myjcbRoot(connection, account), { version: 1 });
+      return parsed;
+    };
+    const unit = (run: number, key: string, outcome: "success" | "failure"): number => {
+      const id = Number(
+        store.db.run(
+          "INSERT INTO fetch_units(fetch_run_id,unit_key,unit_kind) VALUES(?,?,'connection')",
+          [run, key],
+        ).lastInsertRowid,
+      );
+      store.db.run("INSERT INTO fetch_unit_reports VALUES(?,'terminal',?,NULL)", [id, outcome]);
+      return id;
+    };
+    // Run A: conn-a's unit succeeded, its sibling failed, so the run is partial.
+    const runA = store.run("myjcb");
+    const organized = ledger(runA, "conn-a", "acct-jcb-a");
+    store.db.run("UPDATE fetch_artifacts SET fetch_unit_id=? WHERE id=?", [
+      unit(runA, "conn-a", "success"),
+      organized.artifact,
+    ]);
+    unit(runA, "conn-sibling", "failure");
+    // Run B: the artifact's own unit failed, so it is neither current nor organized.
+    const runB = store.run("myjcb");
+    const failed = ledger(runB, "conn-b", "acct-jcb-b");
+    store.db.run("UPDATE fetch_artifacts SET fetch_unit_id=? WHERE id=?", [
+      unit(runB, "conn-b", "failure"),
+      failed.artifact,
+    ]);
+    expect(
+      store.db
+        .query("SELECT id, status FROM observation_fetch_runs WHERE id IN (?,?) ORDER BY id")
+        .all(runA, runB),
+    ).toEqual([
+      { id: runA, status: "partial" },
+      { id: runB, status: "partial" },
+    ]);
+
+    const page = currentCardUsageSql({ afterId: 0, limit: CARD_USAGE_PAGE_LIMIT });
+    const rows = store.db.query(page.sql).all(...(page.args as never[])) as CurrentCardUsageRow[];
+    expect(ids(rows)).toEqual(organized.observations);
+    expect(rows.map((row) => [row.account_id, row.account_status])).toEqual([
+      ["acct-jcb-a", "aggregate"],
+    ]);
+    expectNamedIdentity(store.db, rows);
+  });
+
   test("provider extras are NULL, never an error, for malformed, non-text, empty or oversized values", () => {
     const store = new CardStore();
     const run = store.run("vpass");

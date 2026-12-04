@@ -44,7 +44,7 @@
 // integer. Provider extras are read at the exact `extra_json` paths the
 // deployed parsers emit; each is cited below. Nothing is classified here:
 // what counts as a purchase is the domain's decision.
-import { activeStateProjection, successfulFetchRuns } from "./concepts";
+import { activeStateProjection, unitParseable } from "./concepts";
 import { DECIMAL_POLICY_RELEASE } from "./identity";
 import type { PageSql } from "./scope";
 import {
@@ -202,8 +202,10 @@ const DISPLAY_STATE = `CASE
 
 /**
  * The sealed identity run of each current parse: `current_identity_observations`
- * (0026) restated per parse, the way `organizationSql` reads it for the
- * Transactions page. For a published parse on a successful fetch run, the
+ * (0118) restated per parse, the way `organizationSql` reads it for the
+ * Transactions page. For a published parse of an artifact the parse gate
+ * admits (`run_succeeded` is `unitParseable`, the whole run or, for a
+ * unit-scoped dataset, the artifact's own unit), the
  * sealed eligible identity run with the highest policy version (unique per
  * parse, 0018). The view itself would materialize every source's identity
  * catalogue on each call, and a per-row lookup would re-check the Vpass binding
@@ -294,7 +296,7 @@ export const CURRENT_CARD_USAGE_SQL = `WITH ${MYJCB_LEDGER_SNAPSHOT_CTES}, ${VPA
                 fa.fetch_run_id, t.raw_locator,
                 fa.source_id, fr.producer_id, ses.external_id_namespace,
                 t.source_account, t.external_id,
-                (${successfulFetchRuns.predicate("f")}) AS run_succeeded,
+                (${unitParseable.policyPredicate("f", "fa")}) AS run_succeeded,
                 t.status AS provider_status,
                 ${PROVIDER_FAMILY} AS provider_family,
                 ${DISPLAY_STATE} AS display_state,

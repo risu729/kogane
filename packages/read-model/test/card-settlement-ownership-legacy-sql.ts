@@ -9,6 +9,8 @@
 // against its own frozen text. The digests below pin the texts: never edit them
 // by hand, and never import them outside tests.
 
+import { unitParseable } from "../src/concepts";
+
 /** SHA-256 of `LEGACY_OWNERSHIP_CTES.balance` and `.transaction`. */
 export const LEGACY_OWNERSHIP_CTES_SHA256 = {
   balance: "06c9c4f080d2920b7fa0c3597478d9a6710073bb56d4e56ee0fc36162beac617",
@@ -124,4 +126,20 @@ export function withProposalRule(text: string): string {
       "AND newer.rowid>r.rowid)",
       "AND newer.rowid>r.rowid\n  AND newer.status<>'proposed')",
     );
+}
+
+/**
+ * Migration 0118's change to the embedded ownership CTEs (with any prefix):
+ * `owned_candidates` keeps the identity runs of a published parse whose
+ * artifact the parse gate admits (`unitParseable`), not only one of a wholly
+ * successful fetch run, as `current_identity_observations` does since then.
+ * Applied after `withProposalRule` by every check of a frozen text that
+ * embeds the CTEs.
+ */
+export function withUnitScopedIdentity(text: string): string {
+  return text.replace(
+    /WHERE p\.status='ok' AND f\.status='success' AND f\.failure_count=0\n\), (\w*)owned_latest/g,
+    (_match, prefix: string) =>
+      `WHERE p.status='ok' AND ${unitParseable.policyPredicate("f", "a")}\n), ${prefix}owned_latest`,
+  );
 }

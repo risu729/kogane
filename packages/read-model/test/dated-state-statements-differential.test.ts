@@ -32,6 +32,7 @@ import {
   LEGACY_DATED_STATEMENTS_SHA256,
   LEGACY_DATED_STATEMENTS_SQL,
 } from "./dated-state-statements-legacy-sql";
+import { withUnitScopedIdentity } from "./card-settlement-ownership-legacy-sql";
 
 const SHAPE = "payment_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'";
 const CALENDAR = `${SHAPE} AND date(payment_date,'+0 days')=payment_date`;
@@ -175,8 +176,9 @@ describe("the frozen statement reads", () => {
     );
   });
 
-  test("differ from the shipped reads only by the calendar check on each shape test", () => {
-    const withCalendar = (text: string) => text.replaceAll(`WHEN ${SHAPE}\n`, `WHEN ${CALENDAR}\n`);
+  test("differ from the shipped reads only by the calendar check on each shape test and the identity eligibility", () => {
+    const withCalendar = (text: string) =>
+      withUnitScopedIdentity(text.replaceAll(`WHEN ${SHAPE}\n`, `WHEN ${CALENDAR}\n`));
     expect(LEGACY_DATED_STATEMENTS_SQL.split(SHAPE)).toHaveLength(2);
     expect(LEGACY_DATED_STATEMENTS_BEFORE_WINDOW_SQL.split(SHAPE)).toHaveLength(3);
     expect(withCalendar(LEGACY_DATED_STATEMENTS_SQL)).toBe(DATED_STATEMENTS_SQL);
@@ -359,7 +361,10 @@ describe("the shipped statement reads against the frozen text", () => {
       [DATED_STATEMENTS_SQL, LEGACY_DATED_STATEMENTS_SQL],
       [DATED_STATEMENTS_BEFORE_WINDOW_SQL, LEGACY_DATED_STATEMENTS_BEFORE_WINDOW_SQL],
     ] as const) {
-      const frozen = plan(legacy);
+      // The calendar check changes no plan step; migration 0118's identity
+      // eligibility adds its two subqueries, so the frozen plan is planned
+      // from the frozen text with that change.
+      const frozen = plan(withUnitScopedIdentity(legacy));
       expect(frozen.length).toBeGreaterThan(5);
       expect(plan(shipped)).toEqual(frozen);
     }
@@ -407,9 +412,11 @@ describe("the shipped statement reads on the scaled store", () => {
         (db.query(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as { detail: string }[]).map(
           (step) => step.detail,
         );
-      expect(plan(DATED_STATEMENTS_SQL)).toEqual(plan(LEGACY_DATED_STATEMENTS_SQL));
+      expect(plan(DATED_STATEMENTS_SQL)).toEqual(
+        plan(withUnitScopedIdentity(LEGACY_DATED_STATEMENTS_SQL)),
+      );
       expect(plan(DATED_STATEMENTS_BEFORE_WINDOW_SQL)).toEqual(
-        plan(LEGACY_DATED_STATEMENTS_BEFORE_WINDOW_SQL),
+        plan(withUnitScopedIdentity(LEGACY_DATED_STATEMENTS_BEFORE_WINDOW_SQL)),
       );
     }
     expect(rows).toBeGreaterThan(10);

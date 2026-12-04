@@ -35,6 +35,35 @@ are no candidate runs, not merely when a large partial job has no seal yet.
 It prints counters only. The maximum sweep argument is a safety bound, not
 proof of completion; verify remaining coverage afterward.
 
+## Which captures identity reads
+
+Identity reads exactly the artifacts the parse gate admits: an `ok` parse of
+an artifact whose whole fetch run succeeded, or, for a dataset whose
+`dataset_snapshot_policies` row names `unit_scope = 'unit'`, an artifact whose
+own fetch unit succeeded (`unit-independent-v1`, migration 0037). Every place
+that decides it uses the one predicate `unitScopedEligibilitySql`
+(`unitParseable.policyPredicate` in the read model): the sweep's candidates and
+the guarded batch writes in `packages/storage-d1/src/core/identity-store.ts`,
+`current_identity_observations` (migration 0118), the organization read
+(`organizationSql`), the dated-state and card-ownership CTEs, card usage's
+per-parse identity (`run_succeeded` in `CURRENT_CARD_USAGE_SQL`), the identity
+pages' coverage denominator, the account-label read and both identity audits.
+Limit: the economic row readiness read (`ECONOMIC_ROW_READINESS_SQL`) still
+treats a row as visible only when its whole fetch run succeeded, so a row from
+a partial run is reported `visible` 0 there even when it is organized.
+
+Until 2026-12-04 identity kept the whole-run rule while parsing and
+publication used the unit rule, so a published row from a partial run was
+never organized. The balance projection then saw it as an `unresolved` scope:
+an SMBC yen balance from a run whose AUD unit failed had an unknown overlap
+with every other bank's deposit, and no JPY deposit was adopted. Migration 0118
+and this rule close that gap; after deploy the sweep identifies the parses it
+skipped, published parses first and each in parse order, within its usual
+budget.
+
+A unit that is itself `partial` is still not read (its unit status is not
+`success`), so the Vpass case below is unchanged.
+
 ## Corrections
 
 Inspect the protected account/instrument list for the reference ID, existing
@@ -280,9 +309,11 @@ The card's unit reports `complete` coverage only when every month's captured
 rows equal the total the provider states for it
 ([collection: Vpass](collection.md#vpass-servicescollector-vpass-kogane-vpass-collector-poc)).
 Otherwise it is `partial`: registration records a `partial` unit report,
-which makes the whole fetch run `partial` in `observation_fetch_runs`, and
-neither this view nor `current_identity_observations` reads a partial run, so
-the rows stay unresolved even with a binding. The persist diagnostic's
+which makes the whole fetch run `partial` in `observation_fetch_runs`.
+`trusted_vpass_card_bindings` reads only a wholly successful run, and
+`current_identity_observations` reads an artifact of a partial run only when
+its own unit succeeded ([above](#which-captures-identity-reads)), which this
+card unit did not, so the rows stay unresolved even with a binding. The persist diagnostic's
 `coverage` code says which it was.
 
 **Account continuity.** A source-account reference still includes the

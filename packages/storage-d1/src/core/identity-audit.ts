@@ -1,4 +1,5 @@
 /** Aggregate-only audit: no identifiers, labels, references, amounts, or raw issues leave SQL. */
+import { unitScopedEligibilitySql } from "../../../parsers/src/snapshot-query.ts";
 import { requiredIdentityPolicySql } from "./identity-policies/index.ts";
 const BASE = `WITH b AS (
  SELECT 'transaction' kind,id,parse_run_id FROM transaction_observations UNION ALL
@@ -9,7 +10,7 @@ const BASE = `WITH b AS (
  SELECT b.*,a.source_id FROM b JOIN published_parse_runs pub ON pub.parse_run_id=b.parse_run_id
  JOIN parse_runs p ON p.id=pub.parse_run_id
  JOIN observation_fetch_artifacts a ON a.id=p.fetch_artifact_id JOIN observation_fetch_runs f ON f.id=a.fetch_run_id
- WHERE f.status='success' AND f.failure_count=0
+ WHERE ${unitScopedEligibilitySql("f", "a")}
 ), c AS MATERIALIZED (SELECT * FROM current_identity_observations)`;
 // Lineage follows the publication projection: a run is current when it is
 // the published run of its (artifact, parser), historical otherwise.
@@ -74,7 +75,7 @@ export const IDENTITY_AUDIT_QUERIES = [
     sql: `SELECT a.source_id source,${LINEAGE},count(*) eligible_parses,
     sum(CASE WHEN EXISTS(SELECT 1 FROM eligible_identity_runs r JOIN identity_run_seals s ON s.identity_run_id=r.id WHERE r.parse_run_id=p.id AND r.policy_version>=(${requiredIdentityPolicySql("a")})) THEN 0 ELSE 1 END) pending_parses
     FROM parse_runs p JOIN observation_fetch_artifacts a ON a.id=p.fetch_artifact_id JOIN observation_fetch_runs f ON f.id=a.fetch_run_id
-    WHERE p.status='ok' AND f.status='success' AND f.failure_count=0 GROUP BY 1,2 ORDER BY 1,2 LIMIT 1001`,
+    WHERE p.status='ok' AND ${unitScopedEligibilitySql("f", "a")} GROUP BY 1,2 ORDER BY 1,2 LIMIT 1001`,
   },
   {
     name: "vpass_coverage",

@@ -183,7 +183,15 @@ describe("the shipped dated reads against the frozen text", () => {
         )
           .map((step) => step.detail)
           .filter((detail) => detail.startsWith("SCAN "))
-          .map((detail) => detail.slice(5).split(" ")[0]!),
+          // A subquery's number is its position in the text: migration 0118's
+          // identity eligibility adds subqueries before the co-routines, so
+          // the same co-routine is numbered differently in the two texts.
+          .map((detail) =>
+            detail
+              .slice(5)
+              .split(" ")[0]!
+              .replace(/^\(subquery-\d+\)$/, "(subquery)"),
+          ),
       );
     for (const read of READS) {
       const legacy = scanned(read.legacy);

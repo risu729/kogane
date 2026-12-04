@@ -49,7 +49,7 @@ const STATEMENT_PAGE = 100;
  * that redefines one moves no revision, so it changes this value, and with it
  * the sweep's policy, to run a pass again.
  */
-export const CARD_SETTLEMENT_SWEEP_VIEWS = "91965967c608ce81";
+export const CARD_SETTLEMENT_SWEEP_VIEWS = "3a3326f08e48a497";
 /**
  * What a complete pass of the sweep decides, for its gate (src/sweep-pass.ts):
  * the matching and debit-account policies, the card information reader, the
