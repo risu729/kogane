@@ -14,6 +14,11 @@
 // that no plan choice (join order, materialization, ranking) reads, so the
 // shipped text keeps proving what it was frozen for, the plan rewrite, while a
 // column change the rewrite did not make is not reported as a row difference.
+//
+// Known gap: the frozen text keeps the whole-run identity rule. Since migration
+// 0118 the current text organizes a capture of a partial run whose own unit
+// succeeded; no generated store holds one, and card-usage.test.ts checks that
+// case against `CURRENT_CARD_USAGE_SQL` and the identity view directly.
 import { myjcbStatementSlot } from "../src/sql";
 
 export const LEGACY_CURRENT_CARD_USAGE_SQL = `WITH ranked_myjcb_snapshots AS (
