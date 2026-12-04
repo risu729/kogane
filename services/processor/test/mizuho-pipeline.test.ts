@@ -12,7 +12,9 @@ import {
 import { persistRun } from "../../../packages/collection/src/writer.ts";
 import { registerCollectionRun } from "../src/collection/index.ts";
 import { sweep } from "../src/worker.ts";
+import { resolveIdentity } from "../../../packages/identity/src/index.ts";
 import { runBalanceProjection } from "../src/balance-projection-job.ts";
+import { identitySweep } from "../src/identity-store.ts";
 import { artifact, run } from "./collection-harness.ts";
 import {
   mizuhoAccountHtml,
@@ -23,6 +25,17 @@ import {
 import { latestBalancesSql, transactionsSql } from "../../../packages/read-model/src/sql.ts";
 import { PAGE_LIMIT } from "../../../packages/read-model/src/scope.ts";
 import { settledTest } from "./support/settle.ts";
+
+/**
+ * One tick's identity and projection lanes, in the Processor's order: identity
+ * organizes what the parse sweep published before the projection builds.
+ */
+async function project(env: Env): ReturnType<typeof runBalanceProjection> {
+  for (let pass = 0; pass < 20; pass++)
+    if ((await identitySweep(env.DB, resolveIdentity, 40)).processedRuns === 0)
+      return await runBalanceProjection(env);
+  throw new Error("identity sweep did not settle");
+}
 
 let mf: Miniflare;
 let env: Env;
@@ -201,7 +214,7 @@ test("Mizuho terminal registers, publishes exact observations and projects balan
       expect.objectContaining({ coverageScope: "observed-page-only", hasMore: true }),
     ),
   );
-  const projection = await runBalanceProjection(env);
+  const projection = await project(env);
   expect(projection).toMatchObject({ enabled: true, status: "complete", rowCount: 2 });
   const projected = await env.READ.prepare(
     "SELECT metric_id,quantity_coefficient,state FROM current_balance_projection WHERE snapshot_id=? ORDER BY metric_id",
@@ -225,7 +238,7 @@ test("Mizuho terminal registers, publishes exact observations and projects balan
     await registerCollectionRun(env, { source: "mizuho-bank", runId: "mizuho-synthetic-1" }),
   ).toMatchObject({ outcome: "already_registered" });
   expect(await sweep(env)).toMatchObject({ parsed: 0, error: 0 });
-  expect(await runBalanceProjection(env)).toMatchObject({ status: "unchanged" });
+  expect(await project(env)).toMatchObject({ status: "unchanged" });
 }, 60000);
 
 test("a different bank's collector cannot register Mizuho evidence", async () => {
@@ -270,7 +283,7 @@ async function accountRemovalRegression() {
     }),
   ).toMatchObject({ outcome: "registered", artifacts: 2 });
   expect(await sweep(env)).toMatchObject({ parsed: 2, error: 0 });
-  const before = await runBalanceProjection(env);
+  const before = await project(env);
   expect(before).toMatchObject({ status: "complete", rowCount: 4 });
 
   await persistPages(
@@ -296,7 +309,7 @@ async function accountRemovalRegression() {
     ).results,
   ).toHaveLength(4);
   expect(await sweep(env)).toMatchObject({ parsed: 1, error: 0 });
-  const after = await runBalanceProjection(env);
+  const after = await project(env);
   expect(after).toMatchObject({ status: "complete", rowCount: 2 });
 
   const current = await env.DB.prepare(balances.sql)
@@ -337,7 +350,7 @@ test("an acquisition failure preserves evidence without publishing the successfu
   ).toBe(2);
   // The failed collection updates freshness provenance, but contributes no
   // replacement balance to the new projection.
-  const projection = await runBalanceProjection(env);
+  const projection = await project(env);
   expect(projection).toMatchObject({ status: "complete", rowCount: 2 });
   expect(
     (

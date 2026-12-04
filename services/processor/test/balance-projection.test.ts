@@ -9,6 +9,7 @@ import { scopeRelationsFromEntityRelations } from "../../../packages/read-model/
 import {
   balanceProjectionOutboxProcessor,
   captureFixedInput,
+  IDENTITY_WAIT_MS,
   currentCoreRevision,
   runBalanceProjection,
 } from "../src/balance-projection-job.ts";
@@ -595,4 +596,83 @@ test("freshness reads the newest attempt over the candidate's own fetch unit", a
     },
     { source_account: "unit:b", state: "adopted", freshness: "current", freshness_reason: null },
   ]);
+}, 60000);
+
+test("a build waits for identity to organize a parse published within the bound", async () => {
+  // ADR 0093's amendment of 2026-12-04, part B. Synthetic ids and amounts.
+  await organize();
+  const settled = await runBalanceProjection(on());
+  expect(["complete", "unchanged"]).toContain(settled.status);
+  const pointer = await count("SELECT count(*) AS n FROM balance_read_snapshots");
+
+  const publishedAt = "2026-12-01T00:00:00.000Z";
+  await seedArtifact(env, 701, "smbc-bank", "balance-normalized", "balances-wait.json", {
+    synthetic: 701,
+  });
+  const row = await env.DB.prepare(
+    `INSERT INTO parse_runs (fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json)
+     VALUES (701,'smbc-direct-balance','1','2026-12-01T00:00:00Z','ok','[]') RETURNING id`,
+  ).first<{ id: number }>();
+  await publishParse(env.DB, row!.id, publishedAt);
+  await balance(row!.id, "smbc:waiting", "account_balance", 7, "2026-12-01");
+  const at = (ms: number) => () => new Date(Date.parse(publishedAt) + ms).toISOString();
+
+  // Not organized, published under the bound ago: the build yields and writes
+  // nothing, and the outbox reports the same progress code.
+  const waiting = await runBalanceProjection(on(), { now: at(IDENTITY_WAIT_MS - 1) });
+  expect(waiting).toMatchObject({ status: "pending", reasonCode: "input_identity_pending" });
+  expect(await count("SELECT count(*) AS n FROM balance_read_snapshots")).toBe(pointer);
+  const outbox = await balanceProjectionOutboxProcessor(on(), {
+    now: at(IDENTITY_WAIT_MS - 1),
+  })(env.DB, await outboxRow());
+  expect(outbox).toEqual({ status: "pending", progress: "input_identity_pending" });
+  // A publication a little ahead of the capture's clock is waited for; one
+  // far ahead is not, so a wrong stored time cannot hold builds back forever.
+  expect(await captureFixedInput(env.DB, { now: at(-60_000) })).toMatchObject({
+    ok: false,
+    code: "input_identity_pending",
+  });
+  expect(await captureFixedInput(env.DB, { now: at(-IDENTITY_WAIT_MS) })).toMatchObject({
+    ok: true,
+  });
+
+  // At the bound the build proceeds: the row is built unorganized, and its
+  // overlap with its source's other rows stays unknown (v4).
+  const late = await runBalanceProjection(on(), { now: at(IDENTITY_WAIT_MS) });
+  expect(late.status).toBe("complete");
+  const built = await env.READ.prepare(
+    `SELECT subject_scope_key,state FROM current_balance_projection
+     WHERE snapshot_id=?1 AND source_account='smbc:waiting'`,
+  )
+    .bind(late.snapshotId)
+    .first<{ subject_scope_key: string; state: string }>();
+  expect(built?.subject_scope_key.startsWith("source-local:")).toBe(true);
+
+  // A newer unorganized parse does not restart the wait: the bound counts
+  // from the oldest unorganized publication, so builds keep going while one
+  // parse stays unorganized and other sources keep publishing.
+  await seedArtifact(env, 702, "sony-bank", "gross-balance", "balances-wait-2.json", {
+    synthetic: 702,
+  });
+  const newer = await env.DB.prepare(
+    `INSERT INTO parse_runs (fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json)
+     VALUES (702,'sony-bank-gross-balance','1','2026-12-01T05:00:00Z','ok','[]') RETURNING id`,
+  ).first<{ id: number }>();
+  await publishParse(env.DB, newer!.id, at(IDENTITY_WAIT_MS - 60_000)());
+  await balance(newer!.id, "sony:waiting", "gross_asset_balance", 8, "2026-12-01");
+  expect(await captureFixedInput(env.DB, { now: at(IDENTITY_WAIT_MS) })).toMatchObject({
+    ok: true,
+  });
+
+  // Once identity organizes it, the next build within the bound proceeds.
+  await organize();
+  const organized = await runBalanceProjection(on(), { now: at(1) });
+  expect(organized.status).toBe("complete");
+  const after = await env.READ.prepare(
+    `SELECT subject_scope_key FROM current_balance_projection
+     WHERE snapshot_id=?1 AND source_account='smbc:waiting'`,
+  )
+    .bind(organized.snapshotId)
+    .first<{ subject_scope_key: string }>();
+  expect(after?.subject_scope_key.startsWith("source_account:")).toBe(true);
 }, 60000);

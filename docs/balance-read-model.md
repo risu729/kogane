@@ -519,6 +519,20 @@ retired: the retirement restates that in its own statement, so a build the
 pointer is switched to after the selection read it stays complete, and
 abandoning a build another writer has sealed leaves it as it is.
 
+A capture waits for identity. While a candidate that identity has not
+organized (its subject is `source-local:`) comes from a published parse, and
+the oldest such publication is less than six hours before the capture, the job
+captures nothing and reports
+`pending(input_identity_pending)`; the next tick tries again. The identity lane
+runs before the projection in each tick, so normally a capture is organized in
+the tick that publishes it and nothing waits. While it waits, the latest reads
+serve the previous snapshot with `stale: true` and
+`snapshot:behind_published_evidence`, and the history read omits the newer
+rows until the next snapshot. Six hours after the oldest unorganized
+publication the build proceeds, and the unorganized rows stay
+`overlap_unknown` beside their source's rows (step 5,
+[ADR 0093's amendment of 2026-12-04](adr/0093-direct-bank-deposit-disjointness.md#amendment-2026-12-04-an-unorganized-subject-is-not-listed-apart)).
+
 Rebuild is currently whole-context, not per scope: the snapshot id changes on
 any published parse, and the build recomputes every candidate. That is bounded
 (5,000 candidates, 1,000 writes per tick) and correct. Incremental rebuild by
@@ -568,7 +582,7 @@ row depends on the projection tables.
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
 | SC01 adopted set, SC06 unknown overlap, SC15 four empty meanings, oversized target bound                                                                                                                                                                           | `packages/read-model/test/balance-projection.test.ts`                       |
 | Page envelope, cursor round-trip, mismatch and expiry, `ObservedQuantity`                                                                                                                                                                                          | `packages/domain/test/paging.test.ts`                                       |
-| Seal, resume, immutability, retirement, deterministic snapshot id                                                                                                                                                                                                  | `services/processor/test/balance-projection.test.ts`                        |
+| Seal, resume, immutability, retirement, deterministic snapshot id, the identity wait                                                                                                                                                                               | `services/processor/test/balance-projection.test.ts`                        |
 | Fixed input capture and resume, budgets, chunk re-send, the writer fence, the active pointer and the four outcomes (G2-02, G2-05 … G2-14)                                                                                                                          | `services/processor/test/projection-input.test.ts`                          |
 | The dependency ledger, the trigger set and the 100 → 150 counter-example (G2-01, G2-03, G2-04)                                                                                                                                                                     | `packages/read-model/test/source-revision.test.ts`                          |
 | 1,003-row keyset paging on a fixed snapshot while new evidence lands; 5,002-row history paging; cursor mismatch; 410; v1 parity; no `netWorth`; query plan; the stored `quantity.normalized.basis` on both routes                                                  | `services/app/test/balances-v2.test.ts`                                     |

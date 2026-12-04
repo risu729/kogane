@@ -18,10 +18,11 @@
 //   snapshot memo        ensureSnapshotMemo (the walk, once per snapshot-input revision)
 //   stale keys, usage    cardPurchaseSweep (STALE_CARD_PURCHASE_KEYS_SQL, currentCardUsageSql)
 //   Vpass binding insert identitySweep (the empty-parse batch)
+//   identity wait        captureFixedInput (unorganized candidates' publication times)
 //
 // What it asserts is a ceiling on today's growth: the ratio of rows read at 2N
 // to rows read at N stays at or under what the current plans do (linear in
-// the history, constant for the valuations and the Vpass insert), so a change that makes one of
+// the history, constant for the valuations, the Vpass insert and the identity wait), so a change that makes one of
 // these reads grow faster with history fails here. A change that makes a read
 // cheaper passes; it restates the cost in docs/read-model.md and lowers the
 // ceiling to its new measurement in the same PR. The issue's acceptance, a
@@ -109,6 +110,9 @@ const NAMED = {
     sql.startsWith("WITH ranked_myjcb_snapshots") && sql.includes("current_rows AS MATERIALIZED"),
   vpassBindingInsert: (sql: string) =>
     sql.startsWith("INSERT INTO identity_vpass_bindings SELECT r.id,b.financial_unit_id"),
+  // The balance capture's identity wait (ADR 0093's amendment of 2026-12-04,
+  // part B): the publication times of the unorganized candidates' parses.
+  identityWait: (sql: string) => sql.startsWith("SELECT published_at FROM published_parse_runs"),
 } as const;
 type Named = keyof typeof NAMED;
 
@@ -130,6 +134,7 @@ const GROWTH_CEILING: Record<Named, number> = {
   staleKeys: 2.4,
   cardUsage: 2.4,
   vpassBindingInsert: 1.1,
+  identityWait: 1.1,
 };
 
 /**
@@ -600,7 +605,11 @@ test("rows read per call grow with the history no faster than today", () => {
 // Issue #1491's acceptance: doubling the historical artifacts at the same
 // current state adds at most a small constant. A statement that reaches it
 // is a test; the others stay a `test.todo` until their slice.
-const CONSTANT_IN_HISTORY: readonly Named[] = ["positionValuations", "vpassBindingInsert"];
+const CONSTANT_IN_HISTORY: readonly Named[] = [
+  "positionValuations",
+  "vpassBindingInsert",
+  "identityWait",
+];
 for (const name of Object.keys(NAMED) as Named[])
   if (CONSTANT_IN_HISTORY.includes(name))
     test(`${name}: rows read per call at 2N within a small constant of N (issue #1491)`, () => {
