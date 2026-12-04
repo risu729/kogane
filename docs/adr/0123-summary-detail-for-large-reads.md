@@ -1790,7 +1790,7 @@ page's coverage reason. The test fixtures that used invented codes
 
 ## Amendment: a counted zero in the cash read is named by its unit (2026-12-04)
 
-- Status: accepted
+- Status: proposed
 - Date: 2026-12-04
 - Carried by: `packages/application/src/query/cash-per-account.ts`,
   `packages/observation-shared/src/api-contract.ts`,
