@@ -53,6 +53,7 @@ import {
   type ProjectionInputs,
   type SnapshotSource,
   type SubjectStatus,
+  unorganizedSubjectScopeKey,
 } from "../../../packages/read-model/src/index";
 import {
   blockedOutcome,
@@ -435,7 +436,7 @@ function subjectScopeFor(row: CandidateRow, organization: OrganizationFields | u
   const reference = organization?.account_reference;
   return reference
     ? `source_account:${reference}`
-    : `source-local:${row.source_id}:${row.source_account}`;
+    : unorganizedSubjectScopeKey(row.source_id, row.source_account);
 }
 
 function projectionInput(
