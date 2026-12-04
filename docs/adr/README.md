@@ -16,7 +16,7 @@ Use [current status](../current-status.md), [design](../design.md),
 [rollout controls](../rollout.md) and the [documentation index](../README.md)
 for current behavior.
 
-- [ADR 0001: Keep A/B/C/D as provenance, add independent domain axes](0001-domain-axes.md) — amendment 2026-12-01 (accepted, #1599): a release-override removes the manual decision and writes no mapping; the next identity run that plans the subject applies the rule, and no UI or MCP text says the release re-applies it
+- [ADR 0001: Keep A/B/C/D as provenance, add independent domain axes](0001-domain-axes.md) — amendments 2026-11-18 (accepted, #1420): `same` bundles candidates as an equivalence, in any input order; 2026-11-20 (accepted 2026-12-04, #1497): two references of one account entity are not declared disjoint (`distinct-identified-accounts-v3`); 2026-12-01 (accepted, #1599): a release-override removes the manual decision and writes no mapping; the next identity run that plans the subject applies the rule, and no UI or MCP text says the release re-applies it
 - [ADR 0002: Recognise card purchases per provider row, one live holder per key](0002-card-purchase-recognition.md) — accepted; amendment 2026-11-21 (accepted, #1559): a merged event is retired by its posted row
 - [ADR 0003: Relative period labels are evidence; the month is derived afterwards](0003-relative-period-labels.md)
 - [ADR 0004: Accept only the payment-type shapes production evidence shows](0004-payment-type-shapes-from-evidence.md) — accepted; amendment 2026-11-07 (accepted): closed reasons for unrecognised rows and `refundsAllocated: false` on the purchases read and `kogane.purchases.explain`
