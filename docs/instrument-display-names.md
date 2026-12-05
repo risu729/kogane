@@ -5,10 +5,24 @@ immutable instrument mapping revision. This fixes first-observation ordering:
 when an English name is projected first and a Japanese name appears later for
 the same identifier, both views can show the observed Japanese name.
 
-`preferredInstrumentNames` performs one bounded set-oriented query for up to
-500 distinct identifiers. It considers only successful, currently eligible,
-sealed identity observations and the exact identifier already assigned to each
-security use. Identifier namespace and scope remain part of equality: matching
+`preferredInstrumentNames` answers up to 500 distinct identifiers with at most
+two bounded set-oriented queries. It considers only successful, currently
+eligible, sealed identity observations and the exact identifier already
+assigned to each security use.
+
+The first query (`NAME_EVIDENCE_GATE_SQL`) reads each identifier's current
+mapping and asks, by the identifier index of `identity_instrument_uses` (CORE
+0119), whether any SBI Securities identity observation of any run uses it as a
+`security`. An identifier without such a use, or with a manual mapping, cannot
+get an observed name, so its answer is its mapping label. Only the marked
+identifiers go to the second query (`PREFERRED_INSTRUMENT_NAMES_SQL`), which
+walks `current_identity_observations`. That walk materializes the current
+identity run of every published parse: on production D1 in December 2026 it
+read about 1.2 million rows and took 1 to 2.4 seconds per call. Every organized
+page ran it before 2026-12-05, a page of deposits or coins included. Three
+balance reads in one 10-second window then left CORE D1 overloaded and the
+reads failed with `catalogue_read_failed`. A page whose identifiers are all
+currencies or exchange asset codes now runs only the first query. Identifier namespace and scope remain part of equality: matching
 tickers in different markets do not share names. A manual mapping's label is
 always authoritative. The selector does not follow manual targets to harvest
 names from unrelated identifiers or replace the operator's chosen label.
@@ -37,5 +51,9 @@ without a shared ISIN, RIC or security code are at most a hint
 
 Tests cover the late Japanese name, transaction/position/valuation origins,
 market separation, manual decisions, superseded parses, deterministic choice,
-and bounded requests. The existing 35,000-observation/6,000-parse fixture also
-executes the lookup and verifies a single materialized candidate relation.
+and bounded requests. They also check that an identifier without name evidence
+never reaches the second query, that the two queries answer exactly what the
+second alone answers for every identifier, and that the first seeks the
+identifier index instead of scanning. The existing
+35,000-observation/6,000-parse fixture also executes the lookup and verifies a
+single materialized candidate relation.

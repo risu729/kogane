@@ -1472,6 +1472,12 @@
       "statementCount": 2,
       "insertStatements": [],
       "sha256": "dd79aa8ac3ef978ec8659ff86578d0b85739684dadb20fe7474bc7c8eb59a692"
+    },
+    {
+      "file": "0119_identity_instrument_uses_identifier.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "7ba63538693bf4192f777a1c513f5dae97b474def82c1708814a1409e119b42e"
     }
   ],
   "tables": [
@@ -9757,7 +9763,17 @@
           "onUpdate": "NO ACTION"
         }
       ],
-      "indexes": [],
+      "indexes": [
+        {
+          "name": "identity_instrument_uses_identifier",
+          "unique": false,
+          "partial": false,
+          "columns": [
+            "identifier_id",
+            "role"
+          ]
+        }
+      ],
       "triggers": [
         "identity_instrument_uses_bump_revision_delete",
         "identity_instrument_uses_bump_revision_insert",
@@ -23284,6 +23300,11 @@
       "sqlSha256": "a6c72bc0cb92c65c"
     },
     {
+      "name": "identity_instrument_uses_identifier",
+      "table": "identity_instrument_uses",
+      "sqlSha256": "a0d3d70a40aa1d07"
+    },
+    {
       "name": "identity_observation_account",
       "table": "identity_observations",
       "sqlSha256": "ce0b88f7b473e740"
@@ -23803,7 +23824,7 @@
     "tableCount": 153,
     "viewCount": 45,
     "triggerCount": 621,
-    "explicitIndexCount": 152,
+    "explicitIndexCount": 153,
     "byClassification": {
       "core-keep": [
         "account_connection_reviews",
@@ -24102,6 +24123,6 @@
       "0109_processor_sweep_passes.sql",
       "0110_processor_sweep_passes_one_page.sql"
     ],
-    "schemaSha256": "630cc72d5b4c07ef115b3e4505869dc2bf55c1259829a834f04abe3311291934"
+    "schemaSha256": "7892726a5dc3d6b40097ed0cc2dd533a1aa78cae5251bcc9672434bbe39e8fa0"
   }
 }
