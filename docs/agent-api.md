@@ -1647,7 +1647,7 @@ the cell and line counts). Both summaries page their lines by `offset`: up to
 line, or the summary's `otherSchedules`, alone would pass that is
 `413 result_limit_exceeded`, never cut
 ([ADR 0123, amendment of 2026-11-21](adr/0123-summary-detail-for-large-reads.md#amendment-every-collection-quality-summary-page-is-held-to-8-kb-2026-11-21);
-proposed, needs the owner's approval). `offset` with the summary's
+accepted in [#1524](https://github.com/risu729/kogane/pull/1524)). `offset` with the summary's
 `detail: "full"`, which is unpaged, is `400 invalid_request`.
 The account view's summary
 ([ADR 0123, amendment of 2026-11-20](adr/0123-summary-detail-for-large-reads.md#amendment-the-collection-quality-account-view-answers-a-paged-summary-by-default-2026-11-20))
@@ -1679,10 +1679,9 @@ and before the next one, whether or not its parses have published yet), `lastSuc
 `disabled`) and `notPublishing` (each dataset whose newest capture has no
 published parse, with its units, newest parsed capture, age and the cells'
 reasons). Its audit record counts the job lines. The rules are
-[ADR 0045's amendment of 2026-11-19](adr/0045-collection-quality-read.md#amendment-2026-11-19-a-status-view-one-line-per-configured-job);
-that amendment changes the tool's published schema and needs the owner's
-approval before it merges. Prefer it to combining `kogane.schedules.read`'s
-receipts by hand.
+[ADR 0045's amendment of 2026-11-19](adr/0045-collection-quality-read.md#amendment-2026-11-19-a-status-view-one-line-per-configured-job),
+accepted in [#1451](https://github.com/risu729/kogane/pull/1451). Prefer it to
+combining `kogane.schedules.read`'s receipts by hand.
 Each source of the summary and each cell of `view: "cells"` carries its
 freshness under `collection-freshness-v1`, counted to the answer's
 `freshnessAsOf`

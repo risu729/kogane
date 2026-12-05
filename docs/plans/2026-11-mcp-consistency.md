@@ -2,8 +2,9 @@
 
 - Status: **proposed** (2026-11-20). The owner asked on 2026-11-20 to "unify the paging method, and fix
   the other places that are needlessly inconsistent" across the MCP tools and their routes. The design
-  is [ADR 0128](../adr/0128-one-paging-contract.md) (proposed); every change to a published tool's
-  arguments, results or refusals needs the owner's approval before merge. Slice S1 (the shared contract
+  is [ADR 0128](../adr/0128-one-paging-contract.md) (accepted 2026-11-22). Until 2026-12-05 every
+  change to a published tool's arguments, results or refusals needed the owner's approval before
+  merge; since then it merges like any other PR ([merging](../../AGENTS.md#merging)). Slice S1 (the shared contract
   and the tools no in-flight branch touches) is implemented on the same branch as this plan. Slice S6
   and the part of S7 that needs no decision are implemented on the branch stacked on it,
   `claude/adoring-faraday-co4por-mcp-consistency-s6-s7` (2026-11-21, with main merged in for #1457);
@@ -125,8 +126,8 @@ stoppedBy}`, `cursor` as the one token argument, one refusal family with fixed s
 
 ## 3. Slices
 
-Each slice is its own pull request with an independent review; a slice that changes a published tool
-needs the owner's approval before merge.
+Each slice is its own pull request with an independent review and merges without owner approval
+([merging](../../AGENTS.md#merging), 2026-12-05).
 
 | Slice | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Waits for                                       | Status                                                    |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------- |
