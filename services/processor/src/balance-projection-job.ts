@@ -53,6 +53,7 @@ import {
   type ProjectionInputs,
   type SnapshotSource,
   type SubjectStatus,
+  UNORGANIZED_SUBJECT_PREFIX,
   unorganizedSubjectScopeKey,
 } from "../../../packages/read-model/src/index";
 import {
@@ -87,6 +88,19 @@ const COVERAGE_CLAIM_LIMIT = 5000;
 const RELATION_ROW_BOUND = 5000;
 /** Optimistic input captures before the job yields and waits for a quiet tick. */
 const CAPTURE_ATTEMPTS = 3;
+/**
+ * How long a build waits for identity to organize published parses (ADR
+ * 0093's amendment of 2026-12-04, part B). Counted from the oldest
+ * publication among the candidates identity has not organized, so builds are
+ * held back at most this long however many sources keep publishing; after it
+ * the build proceeds and those rows stay unresolved.
+ */
+export const IDENTITY_WAIT_MS = 6 * 60 * 60 * 1000;
+/**
+ * A publication time ahead of the capture by more than this is not waited
+ * for: the wait must end even if a clock or a stored time is wrong.
+ */
+const PUBLICATION_SKEW_MS = 5 * 60 * 1000;
 
 /**
  * A declared budget was exceeded. Every one of these is fail-closed: the build
@@ -612,6 +626,52 @@ export async function currentCoreRevision(db: D1Like): Promise<CoreRevisionRow> 
   return await createCoreProjectionSource(d1Executor(db)).coreRevision();
 }
 
+/**
+ * Whether the build should wait for identity: some candidate that identity has
+ * not organized comes from a published parse, and the oldest such publication
+ * (ignoring times more than `PUBLICATION_SKEW_MS` after `capturedAt`) is less
+ * than `IDENTITY_WAIT_MS` before `capturedAt`. Identity organizes oldest
+ * parses first, so a parse it has left for longer than the bound will not be
+ * organized by waiting for newer ones. One read of the publication pointer by
+ * its unique `parse_run_id` index per 500 unorganized candidate parses.
+ */
+async function awaitingIdentity(
+  db: D1Like,
+  candidates: readonly ProjectionCandidate[],
+  capturedAt: string,
+): Promise<boolean> {
+  const parses = [
+    ...new Set(
+      candidates
+        .filter(
+          (candidate) =>
+            candidate.subjectScopeKey.startsWith(UNORGANIZED_SUBJECT_PREFIX) &&
+            candidate.parseRunId > 0,
+        )
+        .map((candidate) => candidate.parseRunId),
+    ),
+  ];
+  const now = Date.parse(capturedAt);
+  if (parses.length === 0 || !Number.isFinite(now)) return false;
+  let oldest = Number.POSITIVE_INFINITY;
+  for (let start = 0; start < parses.length; start += ORGANIZATION_CHUNK) {
+    const page = parses.slice(start, start + ORGANIZATION_CHUNK);
+    const result = await db
+      .prepare(
+        `SELECT published_at FROM published_parse_runs
+         WHERE parse_run_id IN (SELECT value FROM json_each(?1))`,
+      )
+      .bind(JSON.stringify(page))
+      .all<{ published_at: string }>();
+    for (const row of result.results) {
+      const published = Date.parse(row.published_at);
+      if (Number.isFinite(published) && published - now <= PUBLICATION_SKEW_MS)
+        oldest = Math.min(oldest, published);
+    }
+  }
+  return Number.isFinite(oldest) && now - oldest < IDENTITY_WAIT_MS;
+}
+
 export type CaptureOutcome =
   | { ok: true; captured: CapturedProjectionInput }
   | { ok: false; status: "refused" | "pending"; code: string };
@@ -629,6 +689,12 @@ export type CaptureOutcome =
  * publication and what was read after it do not go into one snapshot. After
  * `CAPTURE_ATTEMPTS` unstable reads the job yields `pending` and waits for a
  * quieter tick rather than spinning.
+ *
+ * A candidate identity has not organized yet, from a parse published less than
+ * `IDENTITY_WAIT_MS` ago, also yields `pending` (`input_identity_pending`):
+ * built now, it would hold back its source's rows as an unknown overlap
+ * (`distinct-identified-accounts-v4`), and identity normally organizes it
+ * within a tick or two.
  */
 export async function captureFixedInput(
   db: D1Like,
@@ -649,6 +715,8 @@ export async function captureFixedInput(
         return { ok: false, status: "refused", code: error.code };
       throw error;
     }
+    if (await awaitingIdentity(db, candidates, capturedAt))
+      return { ok: false, status: "pending", code: "input_identity_pending" };
     // Test seam: a writer that lands between the two revision reads.
     await options.duringCapture?.(attempt);
     const after = await currentCoreRevision(db);

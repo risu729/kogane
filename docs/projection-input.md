@@ -130,6 +130,16 @@ r0 != r1  → discard it and retry, bounded (3 attempts, then `pending`)
 A mixture of two contexts is never accepted, and an endlessly moving store
 yields `pending(input_capture_unstable)` instead of spinning (G2-02).
 
+The balance projection also yields `pending(input_identity_pending)` while a
+candidate that identity has not organized comes from a published parse and the
+oldest such publication (`published_parse_runs.published_at`) is less than six
+hours (`IDENTITY_WAIT_MS`) before the capture. Counting from the oldest
+publication holds builds back for at most six hours however many sources keep
+publishing; a publication time more than five minutes ahead of the capture is
+ignored. After that the build proceeds and the unorganized rows stay
+`overlap_unknown` beside their source's rows
+([ADR 0093's amendment of 2026-12-04](adr/0093-direct-bank-deposit-disjointness.md#amendment-2026-12-04-an-unorganized-subject-is-not-listed-apart)).
+
 The relations captured are the current row of each relation triple (its
 newest decision, or its newest proposal when it has none), not every stored
 row ([balance read model](balance-read-model.md#how-a-row-gets-its-state),

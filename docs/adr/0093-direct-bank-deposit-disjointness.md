@@ -8,8 +8,9 @@
   (accepted 2026-12-04): `distinct-identified-accounts-v3` declares no pair of scopes
   whose mappings name one account entity disjoint, under any of the rules
   below. [Amendment of 2026-12-04](#amendment-2026-12-04-an-unorganized-subject-is-not-listed-apart)
-  (proposed): `distinct-identified-accounts-v4` lists no subject identity has
-  not organized apart from another scope of its source.
+  (accepted 2026-12-05): `distinct-identified-accounts-v4` lists no subject identity has
+  not organized apart from another scope of its source, and the balance
+  projection waits up to six hours for identity before it builds.
 
 ## Context
 
@@ -72,10 +73,13 @@ retain possible duplicates. Workspace and root checks are recorded in the PR.
 
 ## Amendment 2026-12-04: an unorganized subject is not listed apart
 
-- Status: proposed
+- Status: accepted (part A merged 2026-12-05 in [#1801](https://github.com/risu729/kogane/pull/1801); part B accepted with the PR that ships it)
 - Decision basis: the owner chose "A+B" at 2026-12-04 15:25 UTC after the
-  2026-12-04 JPY-deposit incident. Part A is this amendment; part B (the balance
-  projection waits for identity before it builds) is a separate change.
+  2026-12-04 JPY-deposit incident: part A (v4, below) and part B (the balance
+  projection waits for identity before it builds), shipped as separate PRs.
+  The six-hour bound is the one in the proposal the owner approved. Counting it
+  from the oldest unorganized publication, rather than per parse as proposed,
+  was decided in review on merit (see Part B).
 
 ### Context
 
@@ -129,7 +133,47 @@ keeps failing for one capture. Part B of the same decision, the projection
 waiting for identity before it builds, closes that window. Once identity
 organizes the row, the rules are v3's. The release is part of the build
 digest, so the first tick after deploy builds a new snapshot; nothing is
-rewritten. No reason code, schema or identity mapping changes.
+rewritten. Part A changes no reason code, schema or identity mapping.
+
+### Part B: the projection waits for identity
+
+The balance projection's capture yields `pending(input_identity_pending)` while
+a candidate that identity has not organized comes from a published parse and
+the oldest such publication (`published_parse_runs.published_at`) is less than
+six hours (`IDENTITY_WAIT_MS`) before the capture. A publication time more than
+five minutes ahead of the capture's clock is ignored, so a wrong stored time
+cannot hold builds back. After the bound the build proceeds, fail-closed under
+v4. The check is one read of the publication pointer, by its unique
+`parse_run_id` index, per 500 unorganized candidate parses.
+
+Options for the bound:
+
+1. Per parse (the proposal): wait while any unorganized parse is younger than
+   six hours. Review found that this never ends while identity is stuck and
+   sources keep publishing, because each new collection brings a younger
+   unorganized parse. Identity organizes oldest parses first, and one parse
+   that keeps failing stops it for every later parse, so the projection would
+   freeze for as long as the failure lasts.
+2. From the oldest unorganized publication (chosen): builds are held back at
+   most six hours however many sources publish. While identity has left a
+   parse for longer than that, nothing waits, which is the v4 behavior without
+   part B. Waiting would not help then: identity reaches newer parses only
+   after the old one.
+
+Consequences:
+
+- While a build waits, the latest reads serve the previous snapshot flagged
+  `stale` (`snapshot:behind_published_evidence`), and the history read omits
+  the newer rows until the next snapshot.
+- A `balance-projection` decision-outbox row, and the `projected` stage of a
+  collection operation, stay `pending` for up to six hours while identity
+  catches up.
+- An activation or a rollback rewrites `published_at` of every parse it
+  publishes, including unchanged ones, so it restarts the bound for those that
+  are still unorganized. These are operator actions, and the bound still ends.
+- While it waits, each tick captures the input again and discards it; that
+  read does not grow with history.
+- New progress code `input_identity_pending`; no schema change.
 
 ### Verification
 
@@ -138,6 +182,15 @@ an unorganized SBI Shinsei route to one account in both input orders: no
 relation names the unorganized subject and both stay `overlap_unknown` (v3
 adopted both). Two organized accounts of one source are still listed apart.
 The processor tests that build a snapshot from distinct accounts of one source
-organize them first, as the identity lane does before a build. This also closes
+organize them first, as the identity lane does before a build.
+`services/processor/test/balance-projection.test.ts` ("a build waits for
+identity…") publishes an unorganized parse: one millisecond before the bound
+the build and the outbox report `pending(input_identity_pending)` and nothing is
+written; a publication one minute ahead of the capture is waited for and one
+six hours ahead is not; at the bound the build proceeds with a `source-local:`
+subject; a younger unorganized parse of another source does not restart the
+wait; and once identity organizes them a build within the bound proceeds.
+`services/processor/test/tick-rows-read.test.ts` measures the new read
+(`identityWait`) as constant in history. This also closes
 ADR 0001's 2026-11-20 open limit for `source-local:` subjects: they gain no
 policy disjointness at all.
