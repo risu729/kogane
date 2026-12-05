@@ -1,7 +1,12 @@
 import { env } from "cloudflare:test";
 import { d1Executor } from "../../../packages/read-model/src/d1";
 import { beforeAll, expect, it } from "vitest";
-import { preferredInstrumentNames } from "../../../packages/application/src/query/preferred-instrument-names";
+import {
+  NAME_EVIDENCE_GATE_SQL,
+  PREFERRED_INSTRUMENT_NAMES_SQL,
+  preferredInstrumentNames,
+} from "../../../packages/application/src/query/preferred-instrument-names";
+import type { SqlExecutor } from "../../../packages/read-model/src/reader";
 import { publishParse, seedRegistry, seedRun, supersedeParse } from "./fixtures";
 import { identifyParse } from "../../processor/src/identity-store";
 import { resolveIdentity } from "../../../packages/identity/src/index.ts";
@@ -176,6 +181,93 @@ it("protects manual labels and ignores names from a superseded parse", async () 
     decisionOrigin: "automatic",
     origin: null,
   });
+});
+
+/** The store, recording each statement it runs and its arguments. */
+function recording() {
+  const store = d1Executor(env.DB);
+  const statements: { sql: string; args: readonly unknown[] }[] = [];
+  const sql: SqlExecutor = {
+    all: (text, args) => (statements.push({ sql: text, args }), store.all(text, args)),
+    first: (text, args) => (statements.push({ sql: text, args }), store.first(text, args)),
+  };
+  return { sql, statements };
+}
+
+it("walks the identity runs only for identifiers an SBI Securities security use can name", async () => {
+  const data = await seed([
+    { code: "GATED", label: "Example Corp" },
+    { code: "GATED", label: "ゲート企業" },
+  ]);
+  // The positions' JPY is a `unit` use, never a `security` one: no name evidence.
+  const units = await env.DB.prepare(`SELECT d.id FROM instrument_identifiers d
+    JOIN current_instrument_mappings m ON m.identifier_id=d.id WHERE d.namespace='iso4217'`).all<{
+    id: string;
+  }>();
+  expect(units.results.length).toBeGreaterThan(0);
+  const unitIds = units.results.map((row) => row.id);
+  const stock = data.identifiers.find((row) => row.value === "GATED")!.id;
+
+  const deposits = recording();
+  const unitNames = await preferredInstrumentNames(deposits.sql, unitIds);
+  expect(deposits.statements.map((row) => row.sql)).toEqual([NAME_EVIDENCE_GATE_SQL]);
+  expect(unitNames.size).toBe(unitIds.length);
+
+  const mixed = recording();
+  const ids = [...unitIds, stock];
+  const names = await preferredInstrumentNames(mixed.sql, ids);
+  expect(mixed.statements.map((row) => row.sql)).toEqual([
+    NAME_EVIDENCE_GATE_SQL,
+    PREFERRED_INSTRUMENT_NAMES_SQL,
+  ]);
+  expect(mixed.statements[1]!.args).toEqual([JSON.stringify([stock])]);
+  expect(names.get(stock)).toMatchObject({
+    label: "ゲート企業",
+    reason: "observed-japanese-script",
+  });
+
+  // The gate changes the cost, never the answer: the name read over every
+  // identifier answers the same.
+  const whole = await env.DB.prepare(PREFERRED_INSTRUMENT_NAMES_SQL).bind(JSON.stringify(ids)).all<{
+    referenceId: string;
+    label: string;
+    reason: string;
+    decisionOrigin: string;
+    kind: string | null;
+    observationId: number | null;
+  }>();
+  expect(new Map([...names].sort(([a], [b]) => a.localeCompare(b)))).toEqual(
+    new Map(
+      whole.results
+        .map(
+          (row) =>
+            [
+              row.referenceId,
+              {
+                label: row.label,
+                reason: row.reason,
+                decisionOrigin: row.decisionOrigin,
+                origin:
+                  row.kind !== null && row.observationId !== null
+                    ? { kind: row.kind, id: row.observationId }
+                    : null,
+              },
+            ] as const,
+        )
+        .sort(([a], [b]) => a.localeCompare(b)),
+    ),
+  );
+
+  // The gate reads uses by identifier, never the table or the identity runs.
+  const plan = await env.DB.prepare("EXPLAIN QUERY PLAN " + NAME_EVIDENCE_GATE_SQL)
+    .bind(JSON.stringify(ids))
+    .all<{ detail: string }>();
+  const details = plan.results.map((row) => row.detail);
+  expect(details).toContain(
+    "SEARCH u USING INDEX identity_instrument_uses_identifier (identifier_id=? AND role=?)",
+  );
+  expect(details.some((detail) => /^SCAN (u|o|pub)\b/u.test(detail))).toBe(false);
+  expect(details.some((detail) => detail.startsWith("MATERIALIZE eligible"))).toBe(false);
 });
 
 it("deduplicates requested IDs and rejects an oversized lookup", async () => {

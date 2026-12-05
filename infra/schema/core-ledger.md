@@ -10,15 +10,15 @@ confirmed, not the whole schema, and sets the rule this ledger exists to keep: *
 classified is kept** (`unclassified-keep`) and is out of scope for any cleanup — acceptance
 test G0-01.
 
-Schema digest: `630cc72d5b4c07ef115b3e4505869dc2bf55c1259829a834f04abe3311291934`
+Schema digest: `7892726a5dc3d6b40097ed0cc2dd533a1aa78cae5251bcc9672434bbe39e8fa0`
 
 ## Summary
 
-- Migrations applied: 109
+- Migrations applied: 110
 - Tables: 153 (all `STRICT`: yes)
 - Views: 45
 - Triggers: 621
-- Explicit indexes: 152
+- Explicit indexes: 153
 - `WITHOUT ROWID` tables: artifact_relations, artifact_transform_steps, fetch_run_annotations, ingest_client_producers, ingest_client_routes, origin_template_policies, producer_sources, run_inventory_items, snapshot_selection_containers, snapshot_selection_members, source_external_ids
 
 | classification | count | tables |
@@ -107,7 +107,7 @@ account_connection_review_state, active_releases, allocations, approvals, audit_
 | `fetch_unit_reports` | core-keep | acquisition and fetch history | yes | no | yes | fetch_unit_reports_no_update | fetch_unit_reports_no_delete | 15 | 2 | 2 | 9 |
 | `fetch_units` | core-keep | acquisition and fetch history | yes | no | yes | fetch_units_no_update | fetch_units_no_delete | 8 | 4 | 4 | 8 |
 | `http_scope_rules` | core-keep | sources, producers and routes | yes | no | no | — | — | 9 | 1 | 2 | 0 |
-| `identity_instrument_uses` | core-keep | identity and mappings | yes | no | yes | identity_instrument_uses_no_update | identity_instrument_uses_no_delete | 4 | 3 | 0 | 8 |
+| `identity_instrument_uses` | core-keep | identity and mappings | yes | no | yes | identity_instrument_uses_no_update | identity_instrument_uses_no_delete | 4 | 3 | 1 | 8 |
 | `identity_observations` | core-keep | identity and mappings | yes | no | yes | identity_observations_no_update | identity_observations_no_delete | 7 | 3 | 2 | 9 |
 | `identity_run_policies` | core-keep | identity and mappings | yes | no | yes | identity_run_policies_no_update | identity_run_policies_no_delete | 6 | 2 | 0 | 8 |
 | `identity_run_seals` | core-keep | identity and mappings | yes | no | yes | identity_run_seals_no_update | identity_run_seals_no_delete | 3 | 1 | 0 | 10 |
@@ -313,4 +313,4 @@ rows, listed so that the config work of 06 §3 and the backfill work of 06 §4 s
 | `0109_processor_sweep_passes.sql` | 2 | processor_sweep_passes |
 | `0110_processor_sweep_passes_one_page.sql` | 5 | processor_sweep_passes, processor_sweep_passes_v2 |
 
-Migrations with no `INSERT`: 0001_initial.sql, 0004_exclude_synthetic_view.sql, 0018_identity.sql, 0019_identity_seal_provenance.sql, 0020_vpass_identity_binding.sql, 0021_vpass_binding_lookup_plan.sql, 0022_identity_current_run_plan.sql, 0023_account_connections.sql, 0028_parse_releases.sql, 0030_balance_read_model.sql, 0031_operations.sql, 0032_economic_events.sql, 0036_publication_event_guard.sql, 0037_unit_scope_eligibility.sql, 0040_operations_api.sql, 0041_reward_revision_triggers.sql, 0042_retire_legacy_projections.sql, 0048_reconciliation_scan_cursor.sql, 0049_processor_lane_ticks.sql, 0050_statement_fact_indexes.sql, 0052_sbi_shinsei_bank_debits.sql, 0055_vpass_collector_card_binding.sql, 0056_sbi_shinsei_exchange_rate_policy_version.sql, 0059_sbi_shinsei_exchange_rate_policy_version_1_0_2.sql, 0060_card_debit_account_statements.sql, 0061_scheduled_payment_observations.sql, 0068_ops_collector_dispatches.sql, 0069_maintenance_survey.sql, 0072_own_transfer_proposals.sql, 0075_audit_records.sql, 0077_reward_bucket_claims_v2.sql, 0078_maintenance_change_provenance.sql, 0079_instrument_temporal_journal.sql, 0082_collection_lease_heartbeat.sql, 0083_parse_runs_pending_index.sql, 0084_csv_reader_release_snapshot_policies.sql, 0086_collection_provider_failure_code.sql, 0102_vpass_authori_transition_policy.sql, 0103_sbi_income_policy_version_0_1_3.sql, 0104_vpass_credit_card_name_policy.sql, 0105_observation_no_replace.sql, 0106_no_replace_rowid.sql, 0107_scheduled_read_guards.sql, 0111_moneyforward_detail_balances_policy_1_0_2.sql, 0112_smbc_foreign_ordinary_account_context.sql, 0113_aggregator_link_status_observations.sql, 0114_account_connection_reviews_v2.sql, 0117_account_mapping_roles.sql, 0118_identity_unit_scope_eligibility.sql
+Migrations with no `INSERT`: 0001_initial.sql, 0004_exclude_synthetic_view.sql, 0018_identity.sql, 0019_identity_seal_provenance.sql, 0020_vpass_identity_binding.sql, 0021_vpass_binding_lookup_plan.sql, 0022_identity_current_run_plan.sql, 0023_account_connections.sql, 0028_parse_releases.sql, 0030_balance_read_model.sql, 0031_operations.sql, 0032_economic_events.sql, 0036_publication_event_guard.sql, 0037_unit_scope_eligibility.sql, 0040_operations_api.sql, 0041_reward_revision_triggers.sql, 0042_retire_legacy_projections.sql, 0048_reconciliation_scan_cursor.sql, 0049_processor_lane_ticks.sql, 0050_statement_fact_indexes.sql, 0052_sbi_shinsei_bank_debits.sql, 0055_vpass_collector_card_binding.sql, 0056_sbi_shinsei_exchange_rate_policy_version.sql, 0059_sbi_shinsei_exchange_rate_policy_version_1_0_2.sql, 0060_card_debit_account_statements.sql, 0061_scheduled_payment_observations.sql, 0068_ops_collector_dispatches.sql, 0069_maintenance_survey.sql, 0072_own_transfer_proposals.sql, 0075_audit_records.sql, 0077_reward_bucket_claims_v2.sql, 0078_maintenance_change_provenance.sql, 0079_instrument_temporal_journal.sql, 0082_collection_lease_heartbeat.sql, 0083_parse_runs_pending_index.sql, 0084_csv_reader_release_snapshot_policies.sql, 0086_collection_provider_failure_code.sql, 0102_vpass_authori_transition_policy.sql, 0103_sbi_income_policy_version_0_1_3.sql, 0104_vpass_credit_card_name_policy.sql, 0105_observation_no_replace.sql, 0106_no_replace_rowid.sql, 0107_scheduled_read_guards.sql, 0111_moneyforward_detail_balances_policy_1_0_2.sql, 0112_smbc_foreign_ordinary_account_context.sql, 0113_aggregator_link_status_observations.sql, 0114_account_connection_reviews_v2.sql, 0117_account_mapping_roles.sql, 0118_identity_unit_scope_eligibility.sql, 0119_identity_instrument_uses_identifier.sql

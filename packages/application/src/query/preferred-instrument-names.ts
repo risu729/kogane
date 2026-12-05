@@ -18,12 +18,42 @@ export interface PreferredInstrumentName {
  * SBI is a Japanese-language source, so Han-only names are eligible there too.
  * Names from unknown language contexts are not classified as Japanese.
  */
-export const PREFERRED_INSTRUMENT_NAMES_SQL = `WITH requested AS MATERIALIZED (
+const REQUESTED_CTE = `requested AS MATERIALIZED (
   SELECT m.identifier_id,m.label,m.method,
     ${mappingDecisionOriginSql("instrument_mapping", "m.identifier_id", "m.revision", "m.method")} decisionOrigin
   FROM json_each(?1) requested
   JOIN current_instrument_mappings m ON m.identifier_id=requested.value
-), eligible AS MATERIALIZED (
+)`;
+
+/**
+ * Each requested identifier with its current mapping's label, as the name
+ * read answers an identifier that has no observed name, and whether it can
+ * have one: a rule mapping that some SBI Securities identity observation, of
+ * any run, uses as a `security` (`nameEvidence`). It reads no observation and
+ * no published-run state: the uses by `identity_instrument_uses_identifier`
+ * (CORE 0119), each observation and its source account by their keys. An
+ * identifier without such a use never gets a name from
+ * `PREFERRED_INSTRUMENT_NAMES_SQL`, whose evidence is a subset of these uses,
+ * so this answer is already that read's answer for it.
+ */
+export const NAME_EVIDENCE_GATE_SQL = `WITH ${REQUESTED_CTE}
+SELECT r.identifier_id referenceId,r.label,
+  CASE WHEN r.method='manual' THEN 'manual' ELSE 'provider-current' END reason,
+  r.decisionOrigin,
+  CASE WHEN r.method<>'manual' AND EXISTS(SELECT 1 FROM identity_instrument_uses u
+    JOIN identity_observations o ON o.id=u.identity_observation_id
+    JOIN source_accounts s ON s.id=o.source_account_id
+    WHERE u.identifier_id=r.identifier_id AND u.role='security' AND s.source_id='sbi-securities')
+    THEN 1 ELSE 0 END nameEvidence
+FROM requested r`;
+
+/**
+ * The name read proper. It walks `current_identity_observations`, which
+ * materializes the current identity run of every published parse (about a
+ * million rows read on production D1 in 2026-12, 1-2 s), so it runs only for
+ * the identifiers `NAME_EVIDENCE_GATE_SQL` marks.
+ */
+export const PREFERRED_INSTRUMENT_NAMES_SQL = `WITH ${REQUESTED_CTE}, eligible AS MATERIALIZED (
   SELECT o.id,o.kind,o.observation_id,o.parse_run_id,u.identifier_id
   FROM current_identity_observations o
   JOIN source_accounts s ON s.id=o.source_account_id AND s.source_id='sbi-securities'
@@ -66,7 +96,33 @@ export const PREFERRED_INSTRUMENT_NAMES_SQL = `WITH requested AS MATERIALIZED (
   n.kind,n.observation_id observationId,r.decisionOrigin
   FROM requested r LEFT JOIN ranked n ON n.identifier_id=r.identifier_id AND n.priority=1`;
 
-/** One set-oriented query per bounded response page; no process-global cache. */
+type NameRow = {
+  referenceId: string;
+  label: string;
+  reason: PreferredInstrumentName["reason"];
+  decisionOrigin: DecisionOrigin;
+  kind: "transaction" | "position" | "valuation" | null;
+  observationId: number | null;
+};
+
+function nameOf(row: NameRow): PreferredInstrumentName {
+  return {
+    label: row.label,
+    reason: row.reason,
+    decisionOrigin: row.decisionOrigin,
+    origin:
+      row.kind !== null && row.observationId !== null
+        ? { kind: row.kind, id: row.observationId }
+        : null,
+  };
+}
+
+/**
+ * At most two set-oriented queries per bounded response page; no
+ * process-global cache. The gate answers every identifier; the name read
+ * runs only when some identifier can have an observed name, and only for
+ * those, so a page of deposits or coins never walks the identity runs.
+ */
 export async function preferredInstrumentNames(
   sql: SqlExecutor,
   referenceIds: readonly string[],
@@ -74,26 +130,16 @@ export async function preferredInstrumentNames(
   const ids = [...new Set(referenceIds)];
   if (ids.length > 500) throw new Error("preferred_instrument_name_budget_invalid");
   if (!ids.length) return new Map();
-  const rows = await sql.all<{
-    referenceId: string;
-    label: string;
-    reason: PreferredInstrumentName["reason"];
-    decisionOrigin: DecisionOrigin;
-    kind: "transaction" | "position" | "valuation" | null;
-    observationId: number | null;
-  }>(PREFERRED_INSTRUMENT_NAMES_SQL, [JSON.stringify(ids)]);
-  return new Map(
-    rows.map((row) => [
-      row.referenceId,
-      {
-        label: row.label,
-        reason: row.reason,
-        decisionOrigin: row.decisionOrigin,
-        origin:
-          row.kind !== null && row.observationId !== null
-            ? { kind: row.kind, id: row.observationId }
-            : null,
-      },
-    ]),
+  const gated = await sql.all<Omit<NameRow, "kind" | "observationId"> & { nameEvidence: 0 | 1 }>(
+    NAME_EVIDENCE_GATE_SQL,
+    [JSON.stringify(ids)],
   );
+  const names = new Map(
+    gated.map((row) => [row.referenceId, nameOf({ ...row, kind: null, observationId: null })]),
+  );
+  const evidenced = gated.filter((row) => row.nameEvidence === 1).map((row) => row.referenceId);
+  if (!evidenced.length) return names;
+  const rows = await sql.all<NameRow>(PREFERRED_INSTRUMENT_NAMES_SQL, [JSON.stringify(evidenced)]);
+  for (const row of rows) names.set(row.referenceId, nameOf(row));
+  return names;
 }
