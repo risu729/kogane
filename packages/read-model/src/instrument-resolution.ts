@@ -28,11 +28,13 @@
 //
 // The facts read walks every current identity observation once, as the
 // identity catalogue's instrument list already does, and reaches each
-// observation's uses by the primary key (identity_observation_id, role); no
-// index on the use table's identifier column is needed and this change adds
-// no migration. Its cost is measured on `bun:sqlite` and workerd, not remote
-// D1, and the review service refuses before the walk above a count of current
-// identity observations (`IDENTITY_OBSERVATION_COUNT_SQL`; ADR 0055
+// observation's uses by the primary key (identity_observation_id, role). The
+// unary `+` on `u.identifier_id` keeps it off the identifier index CORE 0119
+// added for the preferred-name read: from the eligible identifiers, that
+// index reaches every use of every run, current or not, and measured slower
+// on the scaled store. Its cost is measured on `bun:sqlite` and workerd, not
+// remote D1, and the review service refuses before the walk above a count of
+// current identity observations (`IDENTITY_OBSERVATION_COUNT_SQL`; ADR 0055
 // amendment 2026-10-09, Cost).
 import type { SqlExecutor } from "./reader";
 import type { DecisionOrigin } from "../../domain/src/decision-origin.ts";
@@ -57,7 +59,7 @@ export const INSTRUMENT_FACTS_SQL = `WITH eligible AS MATERIALIZED (
  FROM identity_instrument_uses u
  JOIN current_identity_observations o ON o.id=u.identity_observation_id
  JOIN source_accounts s ON s.id=o.source_account_id
- WHERE u.identifier_id IN (SELECT identifier_id FROM eligible)
+ WHERE +u.identifier_id IN (SELECT identifier_id FROM eligible)
 ), denominated AS (
  SELECT x.identifier_id,x.source_id,x.role,
   CASE WHEN x.role<>'security' THEN NULL

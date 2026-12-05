@@ -22,10 +22,11 @@ read about 1.2 million rows and took 1 to 2.4 seconds per call. Every organized
 page ran it before 2026-12-05, a page of deposits or coins included. Three
 balance reads in one 10-second window then left CORE D1 overloaded and the
 reads failed with `catalogue_read_failed`. A page whose identifiers are all
-currencies or exchange asset codes now runs only the first query. Identifier namespace and scope remain part of equality: matching
-tickers in different markets do not share names. A manual mapping's label is
-always authoritative. The selector does not follow manual targets to harvest
-names from unrelated identifiers or replace the operator's chosen label.
+currencies or exchange asset codes now runs only the first query. Identifier
+namespace and scope remain part of equality: matching tickers in different
+markets do not share names. A manual mapping's label is always authoritative.
+The selector does not follow manual targets to harvest names from unrelated
+identifiers or replace the operator's chosen label.
 
 The currently supported name-bearing source is SBI Securities. Candidate fields
 follow its resolver's precedence: position `security_name`, then
