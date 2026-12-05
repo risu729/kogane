@@ -71,6 +71,13 @@ const MESSAGE_READS: Readonly<Record<string, { count: number; reason: string }>>
     count: 2,
     reason: "a ReconstructedStateRefusedError's message is its own closed *_exceeded code",
   },
+  "packages/collection/src/error-kind.ts": {
+    count: 1,
+    reason:
+      "tested against runtime and D1 phrases (connection lost, object reset, timeout, limit, " +
+      "overloaded) by errorKind; only the closed kind is kept, by the processor's alarm and " +
+      "the app's catalogue reads",
+  },
   "packages/collection/src/manifest.ts": {
     count: 1,
     reason: "a CollectionKeyError's message is its closed key-refusal code",
@@ -179,12 +186,6 @@ const MESSAGE_READS: Readonly<Record<string, { count: number; reason: string }>>
     count: 1,
     reason:
       "tested against the fixed SQLite text a stale snapshot memo raises; only a boolean is kept, the message is never retained or logged",
-  },
-  "services/processor/src/schedule-alarm.ts": {
-    count: 1,
-    reason:
-      "tested against runtime phrases (connection lost, object reset, timeout, limit) by " +
-      "alarmErrorKind; only the closed kind is kept",
   },
   "services/processor/src/account-connection-review.ts": {
     count: 1,
