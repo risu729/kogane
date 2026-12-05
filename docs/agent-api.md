@@ -1647,7 +1647,7 @@ the cell and line counts). Both summaries page their lines by `offset`: up to
 line, or the summary's `otherSchedules`, alone would pass that is
 `413 result_limit_exceeded`, never cut
 ([ADR 0123, amendment of 2026-11-21](adr/0123-summary-detail-for-large-reads.md#amendment-every-collection-quality-summary-page-is-held-to-8-kb-2026-11-21);
-proposed, needs the owner's approval). `offset` with the summary's
+accepted in [#1524](https://github.com/risu729/kogane/pull/1524)). `offset` with the summary's
 `detail: "full"`, which is unpaged, is `400 invalid_request`.
 The account view's summary
 ([ADR 0123, amendment of 2026-11-20](adr/0123-summary-detail-for-large-reads.md#amendment-the-collection-quality-account-view-answers-a-paged-summary-by-default-2026-11-20))

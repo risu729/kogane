@@ -139,32 +139,32 @@ An agent merges its own PR when all of these hold:
 Merge with squash (the only allowed method). Do not use admin bypass or merge
 before green.
 
-Merging needs no owner approval in general. Before merging a large or
-hard-to-undo change, ask the owner, unless the owner already asked for that
-change (owner, 2026-11-06 13:25 UTC). Examples:
+Merging needs no owner approval. An agent merges every PR that meets the
+conditions above, whatever it changes: D1 migrations, `wrangler.jsonc`
+configuration and bindings, `infra/resources.json`, feature flags, grants,
+`OPERATOR_SUBJECTS`, Access audiences and policies, secret names, agent and
+MCP operations and capabilities, published tool arguments and results,
+`.github/workflows/`, the release ledger and the rollback floor, major
+libraries, frameworks and providers, and ADRs. Do not ask the owner before a
+merge (owner, 2026-12-05 02:40 UTC:
+`一々聞いてくる必要ある？聞くことがルールになってるなら消して`, "Do you really
+need to ask me every time? If asking is a rule, delete it."). The one
+exception: only the owner merges a release PR.
 
-- adds or changes a resource in `infra/resources.json`;
-- changes a feature flag, grant, `OPERATOR_SUBJECTS`, Access audience or
-  policy, or secret name;
-- adds an agent or MCP operation or capability in
-  `packages/application/src/operation-path/catalogue.ts`;
-- changes `.github/workflows/`, the release ledger or the rollback floor;
-- adopts or replaces a major library, framework or provider.
-
-A D1 migration (`packages/storage-d1/migrations/`) or a `wrangler.jsonc`
-configuration or binding change needs no owner approval (owner, 2026-11-09
-00:37 UTC). Rollback restores no database
+A change that needs an owner-only step first, such as a secret value the
+owner has to set ([production data](#production-data)), waits for that step;
+the merge itself still needs no approval. Rollback restores no database
 ([CI/CD: rollback](docs/ci-cd.md#rollback-plan-11-7)), so after merging a
-migration, check that the production deploy applied it.
+migration, check that the production deploy applied it. After merging a
+change to `infra/resources.json`, `.github/workflows/` or the release ledger,
+check that the production deploy succeeded.
 
 Renovate PRs: those with native auto-merge on follow the shared preset and
-need no agent and no owner approval, even when they update a workflow or
-action (owner, 2026-11-09 00:36 UTC). An agent may merge another Renovate PR
-after green CI and a check of the changelog, unless it is one of the changes above (for example a
-workflow or action update). A Renovate PR whose `renovate/stability-days`
-status is still pending is not merged, by an agent or through auto-merge
-enabled by an agent, until the owner says so for that PR (owner, 2026-11-06
-13:52 UTC).
+need no agent. An agent merges any other Renovate PR, major updates and
+workflow or action updates included, after green CI and a check of the
+changelog. A Renovate PR whose `renovate/stability-days` status is still
+pending waits until it passes; neither an agent nor auto-merge enabled by an
+agent merges it earlier.
 
 After a merge, delete the branch if GitHub did not, and close PRs the merge
 superseded with a comment linking it. An agent never pushes to, closes or

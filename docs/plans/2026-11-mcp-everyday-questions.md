@@ -14,9 +14,9 @@
   ([#1459](https://github.com/risu729/kogane/pull/1459), ADR 0075 amendment) and G9
   ([#1457](https://github.com/risu729/kogane/pull/1457), [ADR 0126](../adr/0126-pending-decisions-summary.md)).
   G7 and G8 need owner decisions (§3) and are not started. Each answer's 8 KB bound: the collection quality
-  summary without a source and a source's cell summary are held to 8 KB a page on a branch of their own
+  summary without a source and a source's cell summary are held to 8 KB a page
   ([ADR 0123, amendment of 2026-11-21](../adr/0123-summary-detail-for-large-reads.md#amendment-every-collection-quality-summary-page-is-held-to-8-kb-2026-11-21),
-  a published tool change that needs the owner's approval). The tables below describe main at `c9cd0c9`.
+  merged in [#1524](https://github.com/risu729/kogane/pull/1524)). The tables below describe main at `c9cd0c9`.
 - Issue: [#1414](https://github.com/risu729/kogane/issues/1414) (done when: "how much is my next card bill, from
   which account, and will that account cover it?" and "which sources are failing?" take one or two calls, each
   answer under 8 KB).

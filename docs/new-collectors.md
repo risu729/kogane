@@ -231,11 +231,10 @@ Container experiment; reading or changing a secret, so the owner sets the
 Worker's secrets (`wrangler secret put`). A collection requested through
 `kogane.ops.collection.request`, and the login it makes, needs no approval.
 
-Before merge ([merging](../AGENTS.md#merging)): the collector PR adds a Worker
-to `infra/resources.json`, new secret names and deploy steps in
-`.github/workflows/`, so the owner approves it unless the owner already asked
-for that change. A D1 migration or a `wrangler.jsonc` binding change alone
-needs no approval.
+Merging the collector PR needs no owner approval
+([merging](../AGENTS.md#merging)), although it adds a Worker to
+`infra/resources.json`, new secret names and deploy steps in
+`.github/workflows/`. It waits only for the owner to set the new secrets.
 
 `infra/bootstrap/ingest-clients.sql` is applied to production by an operator,
 not by CD
