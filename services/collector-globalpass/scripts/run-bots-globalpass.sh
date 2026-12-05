@@ -57,14 +57,14 @@ done
 curl -fsS "http://127.0.0.1:${cdp_port}/json/version" >/dev/null
 
 for _ in $(seq 1 300); do
-  if curl -fsS "http://127.0.0.1:${cdp_port}/json/list" \
-    | grep -q 'www.debit.vpass.ne.jp/p/login/'; then
+  if grep -q 'www.debit.vpass.ne.jp/p/login/' \
+    < <(curl -fsS "http://127.0.0.1:${cdp_port}/json/list"); then
     break
   fi
   sleep 0.1
 done
-curl -fsS "http://127.0.0.1:${cdp_port}/json/list" \
-  | grep -q 'www.debit.vpass.ne.jp/p/login/'
+grep -q 'www.debit.vpass.ne.jp/p/login/' \
+  < <(curl -fsS "http://127.0.0.1:${cdp_port}/json/list")
 
 for _ in $(seq 1 300); do
   token_length=$(
