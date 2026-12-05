@@ -5,6 +5,7 @@ import {
   type SchedulePattern,
 } from "../../../packages/collection/src/schedule-model";
 import { alarmClaimWrite } from "../../../packages/application/src/index.ts";
+import { errorKind as alarmErrorKind } from "../../../packages/collection/src/error-kind";
 import { loggedErrorName } from "../../../packages/collection/src/error-name";
 import { isLeaseAbortCode } from "../../../packages/collection/src/schedule-result";
 import { collectorBindingName } from "./collector-binding";
@@ -21,39 +22,8 @@ interface DispatchResult {
   runIds: string[];
   failureCode: string | null;
 }
-/**
- * Closed classes of a thrown error. Only the class and the error's `name` are
- * logged: a collector's error message may carry provider text.
- */
-type AlarmErrorKind =
-  | "network_lost"
-  | "object_reset"
-  | "timeout"
-  | "limit_exceeded"
-  | "overloaded"
-  | "d1"
-  | "other";
-export function alarmErrorKind(error: unknown): AlarmErrorKind {
-  let message: string;
-  try {
-    message = error instanceof Error ? String(error.message) : String(error);
-  } catch {
-    // A value that cannot be turned into text (no prototype, a throwing getter).
-    return "other";
-  }
-  if (/network connection lost/iu.test(message)) return "network_lost";
-  if (
-    /blockConcurrencyWhile|durable object (?:was )?reset|code was updated|object.*broken/iu.test(
-      message,
-    )
-  )
-    return "object_reset";
-  if (/timed? ?out/iu.test(message)) return "timeout";
-  if (/exceeded/iu.test(message)) return "limit_exceeded";
-  if (/overloaded/iu.test(message)) return "overloaded";
-  if (/D1_|SQLITE/u.test(message)) return "d1";
-  return "other";
-}
+/** The closed class of a thrown error (`packages/collection/src/error-kind.ts`). */
+export { alarmErrorKind };
 /**
  * One structured line per alarm decision (ADR 0085 follow-up): which job,
  * which occurrence, and what the alarm did with it. Identifiers, schedule
