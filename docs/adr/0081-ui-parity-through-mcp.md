@@ -991,3 +991,85 @@ identifier's namespace, scope and value stay out of the graph.
   depths, the mode they are read under, that labels, reasons, entities and
   identifier values stay out, and that a row outside the grant is refused
   before any organization read.
+
+## Amendment: an overloaded store is asked again, and a failed read is logged by class (2026-12-05)
+
+- Status: proposed
+- Date: 2026-12-05
+
+### Context
+
+On 2026-12-05 around 05:30 UTC an agent's `kogane.balances.read` calls
+answered `503 catalogue_read_failed` several times in a row. Earlier calls of
+`kogane.observations.get` and `kogane.decisions.pending` had failed the same
+way, and a few minutes later the same calls answered. The amendment of
+2026-11-18 keeps the failure's text out of the answer and the log, so nothing
+in the logs said why. CORE D1's query analytics and the processor's own log
+did: in that window the processor tick failed with `errorKind: "overloaded"`,
+and three of the reads had each spent about 2.4 s and 1.16 million rows on the
+preferred-name query. D1 runs one database's queries one at a time and
+refuses with "D1 DB is overloaded" when they queue too long or use too much
+within 10 seconds. Its documentation asks a client to retry those errors
+(code 7429) with exponential backoff and jitter. D1 retries a read-only query
+by itself up to twice only for errors it calls retryable, such as a lost
+connection, and does not list an overload among them. The preferred-name
+query is made cheap in [#1807](https://github.com/risu729/kogane/pull/1807); a
+busy tick can still overload CORE.
+
+### Options considered
+
+1. **Keep failing at once and keep the log silent.** The client retries by
+   itself, but the next failure is as unexplained as this one.
+2. **Retry every store failure.** A failure that is not load, such as a
+   missing table or a bug, fails the same way again, only later.
+3. **Retry only `overloaded`, and log one closed line per failed read
+   (chosen).**
+
+### Decision
+
+Option 3. `catalogue` (`services/app/src/read.ts`), which runs every UI read
+route, every read tool's read and every table check, repeats an operation that
+fails with an error of class `overloaded`. It waits 500 ms and then 2,000 ms,
+each plus up to half again at random, so at most 3.75 s in all. A refusal the
+read raises (`HttpError`) is never repeated, and neither is any other failure.
+Every caller of `catalogue` reads; the routes run after the Worker's GET/HEAD
+guard and `kogane.reconcile.propose` is outside it. So repeating the whole
+operation writes nothing twice. A `catalogue` nested in another (a table check
+the request remembers, an evidence read inside a page read) repeats on its
+own; once it fails, its `HttpError` passes through the outer `catalogue`
+unrepeated, and a remembered check's failure is answered again, not asked
+again.
+
+A read that still fails answers `503 catalogue_read_failed` as before. It
+also writes one `console.error` line:
+`{"event":"catalogue_read_failed","errorName":…,"errorKind":…,"attempts":…}`.
+`errorName` is the closed name of `packages/collection/src/error-name.ts`.
+`errorKind` is the closed class of `packages/collection/src/error-kind.ts`:
+`overloaded`, `network_lost`, `object_reset`, `timeout`, `limit_exceeded`, `d1`
+or `other`. The class is moved there from the processor's alarm, which logs
+the same classes. The error's message, which may carry SQL or provider text,
+still reaches neither the answer, the log nor the audit record.
+
+### Consequences
+
+- A read that meets a short overload, such as a processor tick's burst,
+  answers after a delay instead of failing. A longer overload fails after
+  about 2.5 to 3.75 s more than before.
+- A repeated read adds load to a store that is already busy, at most twice
+  per read and only after a refusal.
+- A `catalogue_read_failed` answer now has a log line that tells load
+  (`overloaded`), a store or schema error (`d1`) and a bug (`other`) apart.
+  The amendment of 2026-11-18 said `catalogue` cannot tell a store failure
+  from a bug; the answer still does not, but the log does.
+
+### Verification
+
+`services/app/test/catalogue-retry.test.ts` checks four cases. An overloaded
+read is repeated after waits within the backoff and then answers. An overload
+that persists answers `503 catalogue_read_failed` after three attempts, with
+exactly one closed log line that carries no part of the message. Another store
+failure and a bug are not repeated, and each is logged with its class. A
+raised refusal is answered at once without a log line.
+`packages/collection/test/error-kind.test.ts` maps D1's documented error
+messages to their classes. `services/app/test/agent-read-store-failure.test.ts`
+still finds no failure text in any answer, log line or record.

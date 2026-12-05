@@ -1,13 +1,66 @@
 import type { EvidenceArtifactRow } from "../../../packages/application/src/query/evidence-catalogue.ts";
 import type { ToolResult } from "./agent-service";
+import { errorKind } from "../../../packages/collection/src/error-kind";
+import { loggedErrorName } from "../../../packages/collection/src/error-name";
 import { HttpError } from "./http";
 
-export async function catalogue<T>(operation: () => Promise<T>): Promise<T> {
+/**
+ * The waits before each repeat of a read the store refused as overloaded, in
+ * milliseconds; each wait adds up to half of itself again at random. D1 asks
+ * a client to retry its overload errors (7429) with exponential backoff and
+ * jitter (https://developers.cloudflare.com/d1/observability/debug-d1/); its
+ * own retries of a read-only query are for the errors it calls retryable,
+ * such as a lost connection, not an overload. Two repeats wait at most
+ * 3.75 s in all (ADR 0081, amendment of 2026-12-05).
+ */
+export const OVERLOADED_READ_RETRY_DELAYS_MS: readonly number[] = [500, 2_000];
+
+/** Waits `ms`; replaced in tests. */
+export type Wait = (ms: number) => Promise<void>;
+const sleep: Wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * One closed line per read that ends in `catalogue_read_failed`: the error's
+ * closed name and class and how many times the read ran, never its message
+ * (ADR 0081, amendments of 2026-11-18 and 2026-12-05).
+ */
+function logReadFailure(error: unknown, attempts: number): void {
   try {
-    return await operation();
-  } catch (error) {
-    if (error instanceof HttpError) throw error;
-    throw new HttpError(503, "catalogue_read_failed");
+    console.error(
+      JSON.stringify({
+        event: "catalogue_read_failed",
+        errorName: loggedErrorName(error),
+        errorKind: errorKind(error),
+        attempts,
+      }),
+    );
+  } catch {
+    /* Logging never changes the answer. */
+  }
+}
+
+/**
+ * Run one read. A refusal the read raises (`HttpError`) is its answer; a
+ * store failure is `503 catalogue_read_failed`. A failure of class
+ * `overloaded` (CORE or READ D1 busy, for example while a processor tick
+ * runs heavy queries) is repeated after each of
+ * `OVERLOADED_READ_RETRY_DELAYS_MS` first. Every caller runs a read here, so
+ * repeating the whole operation writes nothing twice.
+ */
+export async function catalogue<T>(operation: () => Promise<T>, wait: Wait = sleep): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      const delay = OVERLOADED_READ_RETRY_DELAYS_MS[attempt - 1];
+      if (delay !== undefined && errorKind(error) === "overloaded") {
+        await wait(delay + Math.floor((Math.random() * delay) / 2));
+        continue;
+      }
+      logReadFailure(error, attempt);
+      throw new HttpError(503, "catalogue_read_failed");
+    }
   }
 }
 
@@ -16,8 +69,9 @@ export async function catalogue<T>(operation: () => Promise<T>): Promise<T> {
  * `catalogue`, so a store failure is the route's `503 catalogue_read_failed`.
  * The tool answers it, as any `HttpError` its read ends in, as its result
  * (`isError: true` on `/mcp`), never as an exception of the whole request, and
- * the failure's text reaches neither the answer nor the log (ADR 0081,
- * amendment of 2026-11-18).
+ * the failure's text reaches neither the answer nor the log; the log line
+ * carries its closed name and class (ADR 0081, amendments of 2026-11-18 and
+ * 2026-12-05).
  */
 export async function catalogueTool(read: () => Promise<ToolResult>): Promise<ToolResult> {
   try {
