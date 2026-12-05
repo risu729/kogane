@@ -110,9 +110,14 @@ writer fencing and captured CORE references; the contract is in
    still reads unknown (scope
    relation release `scope-relations-v3`,
    [ADR 0001's amendment of 2026-11-18](adr/0001-domain-axes.md#amendment-2026-11-18-same-is-an-equivalence-in-adoption)).
-5. **Disjointness policy** (`distinct-identified-accounts-v3`). Within one
+5. **Disjointness policy** (`distinct-identified-accounts-v4`). Within one
    source, two distinct non-aggregate scopes are disjoint, because the
-   provider listed them as separate accounts. Across sources, identified
+   provider listed them as separate accounts, unless identity has not
+   organized one of them yet (its subject is `source-local:`): that row may be
+   a second route to an organized account, so its overlap stays unknown,
+   and at equal rank it holds back that source's other rows of the same metric
+   and unit until identity organizes it
+   ([ADR 0093's amendment of 2026-12-04](adr/0093-direct-bank-deposit-disjointness.md#amendment-2026-12-04-an-unorganized-subject-is-not-listed-apart)). Across sources, identified
    accounts are disjoint. Also, rank-zero readings resolved by the metric
    registry to `deposit.balance` at different listed institutions (SBI Shinsei,
    SMBC and Mizuho) are disjoint when neither scope is aggregate or unresolved.

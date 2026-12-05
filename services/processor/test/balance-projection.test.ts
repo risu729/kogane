@@ -4,6 +4,7 @@
 // provider body appears here.
 import { afterAll, expect } from "bun:test";
 import type { Miniflare } from "miniflare";
+import { resolveIdentity } from "../../../packages/identity/src/index.ts";
 import { scopeRelationsFromEntityRelations } from "../../../packages/read-model/src/index";
 import {
   balanceProjectionOutboxProcessor,
@@ -16,6 +17,7 @@ import {
   dispatchDecisionOutbox,
   type OutboxRow,
 } from "../src/decision-outbox.ts";
+import { identitySweep } from "../src/identity-store.ts";
 import { publishParse, seedArtifact, seedUnitRun, startPipeline } from "./harness.ts";
 import { settledTest } from "./support/settle.ts";
 
@@ -61,6 +63,19 @@ async function balance(
   return row!.id;
 }
 
+/**
+ * Organizes every published observation, as the identity lane does before a
+ * build. Only organized accounts of one source are listed apart (ADR 0093
+ * amendment 2026-12-04), so a test about distinct accounts organizes them.
+ */
+async function organize(): Promise<void> {
+  for (let pass = 0; pass < 20; pass++) {
+    const swept = await identitySweep(env.DB, resolveIdentity, 40);
+    if (swept.processedRuns === 0) return;
+  }
+  throw new Error("identity sweep did not settle");
+}
+
 /** The row the dispatcher hands a processor, with the revision it stamps. */
 async function outboxRow(): Promise<OutboxRow> {
   return {
@@ -100,6 +115,7 @@ test("a build seals one snapshot and records every candidate with its state", as
   const run = await parse(101, "smbc-direct-balance");
   await balance(run, "smbc:ordinary", "account_balance", 60000, "2026-09-08");
   await balance(run, "smbc:savings", "account_balance", 100000, "2026-09-07");
+  await organize();
 
   const result = await runBalanceProjection(on());
   expect(result).toMatchObject({ enabled: true, status: "complete", rowCount: 2 });
@@ -539,6 +555,7 @@ test("freshness reads the newest attempt over the candidate's own fetch unit", a
       .run();
   };
   const freshness = async () => {
+    await organize();
     const result = await runBalanceProjection(on());
     expect(result.status).toBe("complete");
     const rows = await env.READ.prepare(

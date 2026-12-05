@@ -53,6 +53,7 @@ import {
   type ProjectionInputs,
   type SnapshotSource,
   type SubjectStatus,
+  unorganizedSubjectScopeKey,
 } from "../../../packages/read-model/src/index";
 import {
   blockedOutcome,
@@ -428,14 +429,15 @@ function scopeKeyFor(row: CandidateRow, dataset: string | null): string {
  * The scope adoption reasons about. An identity-resolved account reference is
  * the scope other routes can be related to, so a decision recorded against
  * `source_account:<id>` in migration 0029 lines up with it. Without a
- * reference the scope is provider-local and stays outside every disjointness
- * policy (SC06).
+ * reference the observation is unorganized: its `source-local:` scope stays
+ * outside every disjointness policy (SC06; ADR 0093's amendment of
+ * 2026-12-04, `distinct-identified-accounts-v4`).
  */
 function subjectScopeFor(row: CandidateRow, organization: OrganizationFields | undefined): string {
   const reference = organization?.account_reference;
   return reference
     ? `source_account:${reference}`
-    : `source-local:${row.source_id}:${row.source_account}`;
+    : unorganizedSubjectScopeKey(row.source_id, row.source_account);
 }
 
 function projectionInput(

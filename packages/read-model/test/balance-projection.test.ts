@@ -15,6 +15,8 @@ import {
   scopeRelationsFromEntityRelations,
   statementMonthKey,
   temporalReferenceFor,
+  UNORGANIZED_SUBJECT_PREFIX,
+  unorganizedSubjectScopeKey,
   type DerivedScopeRelation,
   type ProjectionCandidate,
 } from "../src/balance-projection";
@@ -380,6 +382,58 @@ describe("balance projection builder", () => {
     }
   });
 
+  test("an unorganized route to an account is not listed apart from its organized route (v4)", () => {
+    // SBI Shinsei's top page and yen-deposit page read one account. With the
+    // top page organized and the yen-deposit capture not yet, the two are two
+    // subjects of one source. v3 declared them listed apart and adopted both:
+    // one account counted twice (INV06), visible whenever no other bank's
+    // unknown overlap happened to hold the unorganized row back.
+    const organized = deposit("m-top", "source_account:shinsei:ordinary", "40000", {
+      subjectStatus: "provider-local",
+      sourceId: "sbi-shinsei-bank",
+      sourceAccount: "sbi-shinsei:synthetic",
+      parserName: "sbi-shinsei-top-balances-and-activity",
+    });
+    const unorganized = deposit(
+      "m-yen",
+      unorganizedSubjectScopeKey("sbi-shinsei-bank", "sbi-shinsei:synthetic"),
+      "40000",
+      {
+        subjectStatus: "unresolved",
+        sourceId: "sbi-shinsei-bank",
+        sourceAccount: "sbi-shinsei:synthetic",
+        parserName: "sbi-shinsei-yen-deposit-account",
+        metric: "yen_deposit_account_balance",
+      },
+    );
+    for (const order of [
+      [organized, unorganized],
+      [unorganized, organized],
+    ]) {
+      const build = buildBalanceProjection(order, []);
+      expect(build.relations).toEqual([]);
+      for (const scopeKey of ["m-top", "m-yen"])
+        expect(stateOf(build, scopeKey)).toMatchObject({
+          state: "unresolved",
+          reasonCode: "overlap_unknown",
+        });
+      expect(build.completeness).toBe("partial");
+    }
+    // Once identity organizes the second route, the two are one subject again
+    // and the organized pair of different accounts is listed apart as before.
+    const other = deposit("m-other", "source_account:shinsei:savings", "5000", {
+      subjectStatus: "provider-local",
+      sourceId: "sbi-shinsei-bank",
+      sourceAccount: "sbi-shinsei:synthetic-savings",
+      parserName: "sbi-shinsei-top-balances-and-activity",
+    });
+    expect(buildBalanceProjection([organized, other], []).rows.map((row) => row.state)).toEqual([
+      "adopted",
+      "adopted",
+    ]);
+    expect(UNORGANIZED_SUBJECT_PREFIX).toBe("source-local:");
+  });
+
   test("a shared scope with an unlisted witness cannot gain the new policy by input order", () => {
     const smbc = deposit("m-smbc", "smbc-own", "11", { subjectStatus: "provider-local" });
     const direct = deposit("m-direct", "shinsei-own", "17", {
@@ -451,7 +505,7 @@ describe("balance projection builder", () => {
         ).toEqual([]);
         expect(
           build.relations.every(
-            (relation) => relation.release === "distinct-identified-accounts-v3",
+            (relation) => relation.release === "distinct-identified-accounts-v4",
           ),
         ).toBe(true);
       }

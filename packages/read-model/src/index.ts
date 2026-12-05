@@ -126,6 +126,7 @@ export {
   BALANCE_PROJECTION_RELEASE,
   buildBalanceProjection,
   DISJOINT_ACCOUNTS_POLICY,
+  unorganizedSubjectScopeKey,
   KNOWN_ASSETS_POLICY,
   knownAssetMetricIds,
   type DerivedScopeRelation,

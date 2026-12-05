@@ -6,6 +6,7 @@
 // card or amount appears here.
 import { afterAll, expect } from "bun:test";
 import type { Miniflare } from "miniflare";
+import { resolveIdentity } from "../../../packages/identity/src/index.ts";
 import { d1Executor } from "../../../packages/read-model/src/d1.ts";
 import {
   createD1ObservationReader,
@@ -14,6 +15,7 @@ import {
 } from "../../../packages/read-model/src/index.ts";
 import { createReadProjectionReader } from "../../../packages/storage-d1/src/read/reader.ts";
 import { runBalanceProjection } from "../src/balance-projection-job.ts";
+import { identitySweep } from "../src/identity-store.ts";
 import { publishParse, seedArtifact, startPipeline } from "./harness.ts";
 import { settledTest } from "./support/settle.ts";
 
@@ -92,6 +94,16 @@ async function capture(id: number, connection: string, fetchedAtMs: number): Pro
   return await parse(id, PARSER, "1.0.0");
 }
 
+/**
+ * Organizes every published observation, as the identity lane does before a
+ * build, so each connection root is the subject production builds from.
+ */
+async function organize(): Promise<void> {
+  for (let pass = 0; pass < 20; pass++)
+    if ((await identitySweep(env.DB, resolveIdentity, 40)).processedRuns === 0) return;
+  throw new Error("identity sweep did not settle");
+}
+
 const views: (MeasureView | undefined)[] = ["summaries", undefined];
 
 /** The request-time read and the projection's v1 window, as observation ids. */
@@ -148,6 +160,7 @@ test("three MyJCB statement months answer three months from the projection and t
     .bind(await parse(904, "smbc-direct-balance", "1"))
     .run();
 
+  await organize();
   const result = await runBalanceProjection(on());
   expect(result).toMatchObject({ status: "complete" });
 
@@ -174,10 +187,15 @@ test("three MyJCB statement months answer three months from the projection and t
     ["2026-09", "52000"],
     ["2026-08", "41000"],
   ]);
-  // No month is a conflict because another month of its card exists.
-  expect(c1.every((row) => row.state === "adopted")).toBe(true);
+  // No month is a conflict because another month of its card exists, and
+  // the second card's month is not a witness of the first card's. Each
+  // organized connection root is an aggregate, which no disjointness policy
+  // lists apart from another root of its source, so the one month both cards
+  // report is a possible overlap; the other months are adopted.
+  expect(c1.map((row) => row.state)).toEqual(["unresolved", "adopted", "adopted"]);
+  expect(c1[0]!.reason_code).toBe("overlap_unknown");
   const c2 = projected.filter((row) => row.source_account === "myjcb:c2:root");
-  expect(c2.map((row) => row.state)).toEqual(["adopted"]);
+  expect(c2.map((row) => row.state)).toEqual(["unresolved"]);
   // Two items of one capture naming one month are two witnesses of that
   // month: both are kept, and their disagreement is a conflict. The item
   // with no absolute month contends with neither.

@@ -75,8 +75,25 @@ export const SCOPE_RELATION_RELEASE = "scope-relations-v3";
  * reference of one account was adopted beside the first and counted twice
  * (INV06; ADR 0001's amendment of 2026-11-20). The release is part of the
  * build digest, so the first tick after a deploy builds a new snapshot.
+ *
+ * v4: a subject identity has not organized yet (`UNORGANIZED_SUBJECT_PREFIX`)
+ * is never listed apart from another scope of its source. Its key is the raw
+ * source account, so it is not the same subject as an organized route to the
+ * same account: SBI Shinsei's top page and yen-deposit page read one account,
+ * and with one of them organized v3 declared the two disjoint and could adopt
+ * both (INV06; ADR 0093's amendment of 2026-12-04).
  */
-export const DISJOINT_ACCOUNTS_POLICY = "distinct-identified-accounts-v3";
+export const DISJOINT_ACCOUNTS_POLICY = "distinct-identified-accounts-v4";
+
+/**
+ * The subject key of a candidate identity has not organized: no sealed,
+ * eligible identity run names its observation, so its scope is the source's
+ * own account string rather than an identity reference. The capture writes
+ * it (`unorganizedSubjectScopeKey`); the disjointness policy reads it.
+ */
+export const UNORGANIZED_SUBJECT_PREFIX = "source-local:";
+export const unorganizedSubjectScopeKey = (sourceId: string, sourceAccount: string): string =>
+  `${UNORGANIZED_SUBJECT_PREFIX}${sourceId}:${sourceAccount}`;
 
 /**
  * The reason a candidate is left unresolved when another contender of its
@@ -730,10 +747,12 @@ const DEPOSIT_INSTITUTIONS = new Map([
 /**
  * Which scope pairs the policy declares disjoint, and on what evidence.
  *
- * Within one source: two distinct non-aggregate scopes, because the provider
- * itself listed them as separate accounts or pockets. That is the same
- * account-list evidence a bank's own screen gives, written as an explicit
- * relation so it can be inspected and revoked.
+ * Within one source: two distinct non-aggregate scopes that identity has
+ * organized, because the provider itself listed them as separate accounts or
+ * pockets. That is the same account-list evidence a bank's own screen gives,
+ * written as an explicit relation so it can be inspected and revoked. A
+ * subject identity has not organized yet may be a second route to one of
+ * them, so it is not listed apart (v4).
  *
  * Across sources: identified accounts, or direct deposit.balance readings
  * from the metric registry at different listed institutions. The latter
@@ -762,8 +781,14 @@ function policyDisjointness(
   for (const [index, [left, leftSubject]] of entries.entries())
     for (const [right, rightSubject] of entries.slice(index + 1)) {
       const sameSource = leftSubject.sourceId === rightSubject.sourceId;
+      // An unorganized subject may be another route to an organized account
+      // of the same source, so the provider's listing says nothing (v4).
       const listedApart =
-        sameSource && leftSubject.status !== "aggregate" && rightSubject.status !== "aggregate";
+        sameSource &&
+        leftSubject.status !== "aggregate" &&
+        rightSubject.status !== "aggregate" &&
+        !left.startsWith(UNORGANIZED_SUBJECT_PREFIX) &&
+        !right.startsWith(UNORGANIZED_SUBJECT_PREFIX);
       const bothIdentified =
         leftSubject.status === "identified" && rightSubject.status === "identified";
       const differentDepositInstitutions =
