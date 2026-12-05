@@ -149,7 +149,9 @@ libraries, frameworks and providers, and ADRs. Do not ask the owner before a
 merge (owner, 2026-12-05 02:40 UTC:
 `一々聞いてくる必要ある？聞くことがルールになってるなら消して`, "Do you really
 need to ask me every time? If asking is a rule, delete it."). The one
-exception: only the owner merges a release PR.
+exception: only the owner merges a release PR. This repository has none: a PR
+whose merge deploys to production, as every merge to `main` does, is not a
+release PR.
 
 A change that needs an owner-only step first, such as a secret value the
 owner has to set ([production data](#production-data)), waits for that step;

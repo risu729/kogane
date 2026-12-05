@@ -234,7 +234,9 @@ Worker's secrets (`wrangler secret put`). A collection requested through
 Merging the collector PR needs no owner approval
 ([merging](../AGENTS.md#merging)), although it adds a Worker to
 `infra/resources.json`, new secret names and deploy steps in
-`.github/workflows/`. It waits only for the owner to set the new secrets.
+`.github/workflows/`. The owner sets the new secrets in the production check
+([step 5](#1-order-of-work)); the merge waits for them only if the deploy
+refuses the Worker without them.
 
 `infra/bootstrap/ingest-clients.sql` is applied to production by an operator,
 not by CD
