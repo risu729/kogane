@@ -26,6 +26,10 @@ export const SUBTOTAL_ROW_BOUND = 5000;
 // The metric filter is applied over every witness of a measurement, not only
 // the representative, so a filter can never split a bundled group across
 // pages or hide the group because its representative used the other column.
+// On the v2 reads it also matches the row's registry metric (`metric_id`,
+// `deposit.balance`), which is what a v2 answer names as `metric`; the
+// provider's name (`account_balance`) stays its `providerMetric`. The v1
+// compatibility list keeps the provider name alone, as the query it replaced.
 const PROJECTION_SCOPE_KEYS: readonly ScopeKey[] = [
   "source",
   "account",
@@ -35,11 +39,19 @@ const PROJECTION_SCOPE_KEYS: readonly ScopeKey[] = [
 const MEMBER_METRIC_PREDICATE =
   "EXISTS (SELECT 1 FROM json_each(member_metrics_json) member WHERE member.value = ?)";
 
-function projectionPredicates(scope: CollectionScope): { where: string; args: unknown[] } {
+function projectionPredicates(
+  scope: CollectionScope,
+  { registryMetric }: { registryMetric: boolean } = { registryMetric: true },
+): { where: string; args: unknown[] } {
   const { metric, ...rest } = scope;
   const base = scopePredicates(rest, PROJECTION_SCOPE_KEYS);
   if (metric === undefined) return base;
-  return { where: `${base.where} AND ${MEMBER_METRIC_PREDICATE}`, args: [...base.args, metric] };
+  if (!registryMetric)
+    return { where: `${base.where} AND ${MEMBER_METRIC_PREDICATE}`, args: [...base.args, metric] };
+  return {
+    where: `${base.where} AND (metric_id = ? OR ${MEMBER_METRIC_PREDICATE})`,
+    args: [...base.args, metric, metric],
+  };
 }
 
 /**
@@ -207,7 +219,7 @@ export function projectionLegacyPageSql(
 ): PageSql {
   if (!Number.isSafeInteger(offset) || offset < 0)
     throw new Error("read-model: legacy projection offset out of range");
-  const { where, args } = projectionPredicates(scope);
+  const { where, args } = projectionPredicates(scope, { registryMetric: false });
   // Placeholders are positional throughout, so the bound order is the order
   // they appear in the text; mixing them with numbered ones would silently
   // reuse an argument.

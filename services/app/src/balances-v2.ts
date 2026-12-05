@@ -99,6 +99,15 @@ import {
   SNAPSHOT_BEHIND_REASON,
 } from "../../../packages/observation-shared/src/api-contract.ts";
 
+/**
+ * A metric id of the registry (`deposit.balance`, or `unknown` for a row it
+ * does not know), never a provider's metric name: no provider names a metric
+ * with a registry id.
+ */
+function isRegistryMetricId(metric: string): boolean {
+  return metricById(metric) !== null;
+}
+
 export const V2_LATEST_PATH = "/api/v2/balances/latest";
 export const V2_HISTORY_PATH = "/api/v2/balances/history";
 export const V2_CASH_PATH = "/api/v2/balances/cash";
@@ -770,9 +779,16 @@ export async function balanceHistoryPage(
   mode: IdentityReadMode,
 ): Promise<BalanceHistoryPage | BalanceHistorySummaryPage> {
   const detail = detailOf(url);
+  const scope = scopeOf(url);
+  // A history row is a parse result that stores the provider's metric name
+  // alone; its registry metric (`metric.metricId`) is resolved from the
+  // provider coordinates only after the page is read, so the store cannot
+  // select by it. A registry id (`unknown` included) would match nothing, so
+  // it is refused instead of answered as an empty list.
+  if (scope.metric !== undefined && isRegistryMetricId(scope.metric))
+    throw new HttpError(400, "invalid_metric", ["metric"]);
   const target = await readTarget(env);
   const reader = target.reader;
-  const scope = scopeOf(url);
   const limit = pageLimit(url, detail);
   const digest = await filterDigest(V2_HISTORY_PATH, scope, limit, mode);
   const resolved = await continuation(target, url, digest, () =>
