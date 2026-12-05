@@ -440,6 +440,71 @@ describe("v2 balance read model", () => {
     ]);
   });
 
+  it("filters latest by the registry metric or the provider's name, and refuses a registry id on history", async () => {
+    // A v2 answer names the registry metric (`exchange.cash-balance`) as each
+    // row's `metric` and the provider's name (`cash_balance`) as
+    // `providerMetric`; a filter by the name the answer shows finds the row.
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT OR IGNORE INTO producer_sources (producer_id,source_id) VALUES ('evidence-test','sbi-vc-trade')",
+      ),
+      env.DB.prepare(
+        "INSERT OR IGNORE INTO ingest_client_routes (ingest_client_id,producer_id,source_id) VALUES ('evidence-test','evidence-test','sbi-vc-trade')",
+      ),
+    ]);
+    const run = await seedRun({ count: 1, source: "sbi-vc-trade", dataset: "cash-balances" });
+    const parse = await parseRun(run.artifacts[0].id, "sbi-vc-cash-balances");
+    await env.DB.prepare(
+      `INSERT INTO balance_observations
+         (parse_run_id,source_account,metric,instrument,amount_minor,amount_text,as_of,raw_locator,extra_json)
+       VALUES (?1,'sbi-vc-trade:metric-filter','cash_balance','JPY','700','700','2026-09-07','json:$[0]','{}'),
+              (?1,'sbi-vc-trade:metric-filter','synthetic_other','JPY','5','5','2026-09-07','json:$[1]','{}')`,
+    )
+      .bind(parse)
+      .run();
+    expect((await build()).status).toBe("complete");
+    const latest = async (metric: string) => {
+      const response = await call(
+        `/api/v2/balances/latest?account=sbi-vc-trade:metric-filter&metric=${metric}&detail=full`,
+      );
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as LatestPage & {
+        subtotals: { knownAssetsSubtotal: unknown };
+      };
+      return {
+        rows: body.items.map((item) => [item.row.metric, item.metric.metricId]),
+        subtotal: body.subtotals.knownAssetsSubtotal,
+      };
+    };
+    const registry = await latest("exchange.cash-balance");
+    expect(registry.rows).toEqual([["cash_balance", "exchange.cash-balance"]]);
+    expect(registry.subtotal).toEqual([
+      { unitRef: "JPY", coefficient: "700", scale: 0, adoptedCount: 1 },
+    ]);
+    // The provider's name still selects the same row, and the subtotal agrees.
+    expect(await latest("cash_balance")).toEqual(registry);
+    expect((await latest("synthetic_other")).rows).toEqual([["synthetic_other", "unknown"]]);
+    expect((await latest("unknown")).rows).toEqual([["synthetic_other", "unknown"]]);
+    expect((await latest("deposit.balance")).rows).toEqual([]);
+
+    // A history row stores the provider's name alone and its registry metric
+    // is resolved after the page is read: a registry id there would match
+    // nothing, so it is refused rather than answered as an empty list.
+    for (const metric of ["exchange.cash-balance", "unknown"]) {
+      const refused = await call(
+        `/api/v2/balances/history?account=sbi-vc-trade:metric-filter&metric=${metric}`,
+      );
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toMatchObject({ error: "invalid_metric", refs: ["metric"] });
+    }
+    const history = (await (
+      await call(
+        "/api/v2/balances/history?account=sbi-vc-trade:metric-filter&metric=cash_balance&detail=full",
+      )
+    ).json()) as { items: { row: { metric: string } }[] };
+    expect(history.items.map((item) => item.row.metric)).toEqual(["cash_balance"]);
+  });
+
   it("states the decimal-v1 basis each observation's value rests on, never a blanket agreement", async () => {
     // `basis` is how the observation's own representations normalized
     // (docs/normalized-decimals.md): both valid and equal is `agreement`, one

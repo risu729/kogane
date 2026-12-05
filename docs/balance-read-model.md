@@ -373,6 +373,7 @@ It is **opaque but never trusted**:
 | Snapshot retired or deleted                        | `410 context_expired`                  |
 | Page size outside `10 / 25 / 50 / 100 / 200 / 500` | `400 invalid_limit`                    |
 | `detail` other than `summary` or `full`            | `400 invalid_detail`                   |
+| `metric` a registry id on `history`                | `400 invalid_metric`                   |
 
 `cursor_mismatch` names the inputs a continuation must repeat as they were,
 absent included: `mustMatch: ["collection", "source", "account",
@@ -381,6 +382,20 @@ route's path; the names are `kogane.balances.read`'s,
 [ADR 0123](adr/0123-summary-detail-for-large-reads.md)). The `detail` of a
 page is not bound to its cursor either: a page read as `summary` continues as
 `full` and the reverse.
+
+The `metric` filter takes the name a v2 answer shows. On `latest` it matches
+a row whose registry metric is the value (`metric_id`, such as
+`deposit.balance`, the row's `metric`; `unknown` matches every row the
+registry does not know) or any of whose witnesses has it as the provider's
+metric name (`account_balance`, the row's `providerMetric`); the coverage and
+the subtotals read the same rows. A history row is a parse result that stores
+the provider's name alone: its registry metric is resolved from the provider
+coordinates after the page is read, so the store cannot select by it. On
+`history` the filter matches the provider's name, and a registry id
+(`unknown` included) is `400 invalid_metric` rather than an empty list. The
+v1 `/api/balances` list keeps the provider's name alone. Before 2026-12-05 the
+v2 reads matched the provider's name only, so a filter by the `metric` a page
+showed answered nothing.
 
 The reader is never moved silently to a newer list. "Read the newest
 snapshot" is an explicit action: drop the cursor. Under `identityRead: latest`
