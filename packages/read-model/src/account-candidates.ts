@@ -40,7 +40,7 @@ export const ACCOUNT_CONNECTION_REVIEWS_SQL = `SELECT producer_id AS producerId,
  connection_key AS connectionKey,revision,label,status,related_source_id AS relatedSourceId,
  direct_producer_id AS directProducerId,detail_artifact_id AS detailArtifactId,
  direct_artifact_id AS directArtifactId,branch_artifact_id AS branchArtifactId,
- direct_reference_ids_json AS directReferenceIdsJson,evidence_eligible AS evidenceEligible
+ foreign_artifact_id AS foreignArtifactId,direct_reference_ids_json AS directReferenceIdsJson,evidence_eligible AS evidenceEligible
 FROM current_account_connection_reviews ORDER BY producer_id,connection_key LIMIT 65`;
 
 export interface AccountConnectionReviewRow {
@@ -54,6 +54,8 @@ export interface AccountConnectionReviewRow {
   detailArtifactId: number;
   directArtifactId: number | null;
   branchArtifactId: number | null;
+  /** The SMBC AUD balance capture a review pinned (CORE 0120). */
+  foreignArtifactId: number | null;
   directReferenceIdsJson: string;
   evidenceEligible: number;
 }

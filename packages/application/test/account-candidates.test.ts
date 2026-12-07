@@ -480,6 +480,7 @@ describe("grant, request and bounds", () => {
                       detailArtifactId: 1,
                       directArtifactId: null,
                       branchArtifactId: null,
+                      foreignArtifactId: null,
                       directReferenceIdsJson: "[]",
                       evidenceEligible: 1,
                     }

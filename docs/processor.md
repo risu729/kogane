@@ -650,7 +650,7 @@ counted `refused` and writes nothing.
 
 `account_connection_review` has no flag. It reviews each MoneyForward
 connection against the newest direct capture of its provider by account
-number (SBI Shinsei, SMBC, PRESTIA) and appends a revision to
+number (SBI Shinsei, SMBC with its AUD account, PRESTIA) and appends a revision to
 `account_connection_reviews_v2` when the claim changes
 ([account connections](account-connections.md#processor-reviews-adr-0133),
 [ADR 0133](adr/0133-processor-account-connection-reviews.md)). Its gate reads

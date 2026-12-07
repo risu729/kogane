@@ -1478,6 +1478,12 @@
       "statementCount": 1,
       "insertStatements": [],
       "sha256": "7ba63538693bf4192f777a1c513f5dae97b474def82c1708814a1409e119b42e"
+    },
+    {
+      "file": "0120_account_connection_foreign_evidence.sql",
+      "statementCount": 6,
+      "insertStatements": [],
+      "sha256": "3243c09de88b2d8f02eb02cf1b943d2da0f18008295c92bd5a942167abb7fe58"
     }
   ],
   "tables": [
@@ -1810,6 +1816,13 @@
           "notNull": true,
           "default": null,
           "pk": 0
+        },
+        {
+          "name": "foreign_artifact_id",
+          "type": "INTEGER",
+          "notNull": false,
+          "default": null,
+          "pk": 0
         }
       ],
       "primaryKey": [
@@ -1841,6 +1854,12 @@
           "onUpdate": "NO ACTION"
         },
         {
+          "column": "foreign_artifact_id",
+          "references": "fetch_artifacts(id)",
+          "onDelete": "NO ACTION",
+          "onUpdate": "NO ACTION"
+        },
+        {
           "column": "producer_id",
           "references": "producers(id)",
           "onDelete": "NO ACTION",
@@ -1867,6 +1886,7 @@
       ],
       "triggers": [
         "account_connection_v2_evidence",
+        "account_connection_v2_foreign_evidence",
         "account_connection_v2_no_delete",
         "account_connection_v2_no_replace",
         "account_connection_v2_no_update",
@@ -1879,7 +1899,7 @@
         "account_connection_v2_no_delete"
       ],
       "appendOnly": true,
-      "sqlSha256": "0de1b45f7c0d42a4"
+      "sqlSha256": "42b2c47ea80a7628"
     },
     {
       "name": "account_mapping_roles",
@@ -18074,9 +18094,10 @@
         "direct_artifact_id",
         "branch_artifact_id",
         "direct_reference_ids_json",
-        "created_at"
+        "created_at",
+        "foreign_artifact_id"
       ],
-      "sqlSha256": "d40f35a99c858592"
+      "sqlSha256": "3d8b7a29b58076fc"
     },
     {
       "name": "active_ingest_client_producers",
@@ -18228,9 +18249,10 @@
         "branch_artifact_id",
         "direct_reference_ids_json",
         "created_at",
+        "foreign_artifact_id",
         "evidence_eligible"
       ],
-      "sqlSha256": "6132b5fbd4c081ea"
+      "sqlSha256": "85826be3d8bef899"
     },
     {
       "name": "current_account_mappings",
@@ -18746,6 +18768,13 @@
       "timing": "BEFORE",
       "event": "INSERT",
       "sqlSha256": "bc6ed283ec59f7dd"
+    },
+    {
+      "name": "account_connection_v2_foreign_evidence",
+      "table": "account_connection_reviews_v2",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "sqlSha256": "abdf3f512eade6b9"
     },
     {
       "name": "account_connection_v2_no_delete",
@@ -23823,7 +23852,7 @@
   "summary": {
     "tableCount": 153,
     "viewCount": 45,
-    "triggerCount": 621,
+    "triggerCount": 622,
     "explicitIndexCount": 153,
     "byClassification": {
       "core-keep": [
@@ -24123,6 +24152,6 @@
       "0109_processor_sweep_passes.sql",
       "0110_processor_sweep_passes_one_page.sql"
     ],
-    "schemaSha256": "7892726a5dc3d6b40097ed0cc2dd533a1aa78cae5251bcc9672434bbe39e8fa0"
+    "schemaSha256": "cd9e5bc131f005d327d5a20b7236f8e7197a9c00ca563b3937c0874fb4ca3aa9"
   }
 }

@@ -20,6 +20,8 @@ interface ReviewRow {
   detail_artifact_id: number;
   direct_artifact_id: number | null;
   branch_artifact_id: number | null;
+  /** The SMBC AUD balance capture a review pinned (CORE 0120; absent before it). */
+  foreign_artifact_id?: number | null;
   direct_reference_ids_json: string;
   evidence_eligible: number;
   revision: number;
@@ -55,6 +57,7 @@ function presentation(row: ReviewRow): AccountConnection {
       row.detail_artifact_id,
       row.direct_artifact_id,
       row.branch_artifact_id,
+      row.foreign_artifact_id ?? null,
     ].filter((id): id is number => id !== null),
     revision: row.revision,
   };

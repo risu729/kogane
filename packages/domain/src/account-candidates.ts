@@ -124,7 +124,7 @@ export interface ConnectionReviewFact {
   directProducerId: string | null;
   /** The exact direct source accounts the review pinned; empty unless confirmed. */
   directSourceAccountIds: readonly string[];
-  /** The detail, direct and branch artifacts the review pinned, those present. */
+  /** The detail, direct, branch and foreign artifacts the review pinned, those present. */
   artifactIds: readonly number[];
 }
 
