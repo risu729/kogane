@@ -5,7 +5,8 @@
   owner chose this proposal with rule acceptance on 2026-11-29); the
   [amendment of 2026-11-29](#amendment-2026-11-29-rule-account-connection-auto-v1-accepts-the-pinned-accounts)
   is accepted (merged in [#1740](https://github.com/risu729/kogane/pull/1740)); the
-  [amendment of 2026-12-07](#amendment-2026-12-07-smbcs-aud-account) is proposed
+  [amendment of 2026-12-07](#amendment-2026-12-07-smbcs-aud-account) is accepted (merged in
+  [#1822](https://github.com/risu729/kogane/pull/1822))
 - Date: 2026-11-29
 - Issue: part of #545
 - Carried by: `packages/storage-d1/migrations/core/0114_account_connection_reviews_v2.sql`,
@@ -176,7 +177,7 @@ ids that the 0029 backfilled relations name
 
 ## Amendment 2026-11-29: rule `account-connection-auto-v1` accepts the pinned accounts
 
-- Status: proposed
+- Status: accepted (merged 2026-11-29 in [#1740](https://github.com/risu729/kogane/pull/1740))
 - Date: 2026-11-29
 - Carried by: `packages/domain/src/account-connection-auto.ts`
   (`planConnectionDecisions`), `decideCandidates` in
@@ -294,7 +295,7 @@ changes what the account reads show as a connection's members, not a total.
 
 ## Amendment 2026-12-07: SMBC's AUD account
 
-- Status: proposed
+- Status: accepted (merged 2026-12-07 in [#1822](https://github.com/risu729/kogane/pull/1822))
 - Carried by: `packages/storage-d1/migrations/core/0120_account_connection_foreign_evidence.sql`,
   `services/processor/src/account-connection-review.ts`,
   `services/processor/src/account-connection-proof.ts`
