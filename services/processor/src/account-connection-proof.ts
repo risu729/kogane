@@ -1,5 +1,6 @@
 import { parse, type DefaultTreeAdapterMap } from "parse5";
 import { validSmbcAccountContext } from "../../../packages/domain/src/smbc-account-context.ts";
+import { validSmbcForeignAccountContext } from "../../../packages/domain/src/smbc-foreign-account-context.ts";
 import type { PrestiaBankBalancePage } from "../../../packages/parsers/src/parsers/prestia-bank-html.ts";
 type Node = DefaultTreeAdapterMap["node"];
 const nodes = (node: Node): Node[] => [
@@ -180,6 +181,21 @@ export interface NumberMatch {
 
 /** The yen ordinary deposit the SMBC normalizers name (`smbc-direct.ts`). */
 export const SMBC_ORDINARY_YEN_REFERENCE = "smbc-bank:ordinary-yen";
+/** The AUD foreign ordinary deposit the SMBC balance parser names (`smbc-foreign-ordinary.ts`). */
+export const SMBC_FOREIGN_ORDINARY_AUD_REFERENCE = "smbc-bank:ordinary-foreign-aud";
+
+/** What the SMBC verifier found, and whether the AUD capture could be compared. */
+export interface SmbcNumberMatch extends NumberMatch {
+  /**
+   * False when no AUD capture was given or it carries no foreign account
+   * context (captures before the collector recorded it): rows that match no
+   * yen number were then not compared with the AUD account.
+   */
+  foreignCompared: boolean;
+}
+
+/** Digits without leading zeros: MoneyForward drops them and the AUD selector is kept as sent. */
+const significant = (digits: string) => digits.replace(/^0+(?=\d)/u, "");
 
 /**
  * SMBC (ADR 0133). MoneyForward shows the branch by name (`<name> 支店`) and
@@ -191,20 +207,47 @@ export const SMBC_ORDINARY_YEN_REFERENCE = "smbc-bank:ordinary-yen";
  * capture has no selection (captures before ADR 0034),
  * `connection_number_format` on a number of another shape, and
  * `connection_number_mismatch` when no row matches.
+ *
+ * With the newest AUD balance capture (`foreign-ordinary-aud-balance`) that
+ * carries the foreign ordinary account the login selected (ADR 0133's
+ * amendment of 2026-12-07), a row the yen number does not match is compared
+ * with that account number, both without leading zeros, and a match also
+ * pins the AUD reference. The yen match stays required: the AUD account alone
+ * never confirms the connection. An AUD capture without that context is not
+ * compared (`foreignCompared` false), never refused.
  */
-export function verifySmbcConnection(detail: ConnectionDetail, normalized: unknown): NumberMatch {
+export function verifySmbcConnection(
+  detail: ConnectionDetail,
+  normalized: unknown,
+  foreignBalance: unknown = null,
+): SmbcNumberMatch {
   if (detail.relatedSource !== "smbc-bank") throw new Error("connection_wrong_provider");
   const account = object(normalized).account;
   if (!validSmbcAccountContext(account)) throw new Error("connection_direct_witness_missing");
   if (detail.rows.some((row) => !/^\d{1,7}$/u.test(row.number)))
     throw new Error("connection_number_format");
-  const matched = detail.rows.filter(
-    (row) => row.number.padStart(7, "0") === account.accountNumber,
+  const rest = detail.rows.filter((row) => row.number.padStart(7, "0") !== account.accountNumber);
+  if (rest.length === detail.rows.length) throw new Error("connection_number_mismatch");
+  const foreign =
+    foreignBalance && typeof foreignBalance === "object" && !Array.isArray(foreignBalance)
+      ? (foreignBalance as Record<string, unknown>).account
+      : null;
+  if (!validSmbcForeignAccountContext(foreign))
+    return {
+      directSourceAccounts: [SMBC_ORDINARY_YEN_REFERENCE],
+      unmatchedRows: rest.length,
+      foreignCompared: false,
+    };
+  const unmatched = rest.filter(
+    (row) => significant(row.number) !== significant(foreign.accountNumber),
   ).length;
-  if (matched === 0) throw new Error("connection_number_mismatch");
   return {
-    directSourceAccounts: [SMBC_ORDINARY_YEN_REFERENCE],
-    unmatchedRows: detail.rows.length - matched,
+    directSourceAccounts:
+      unmatched < rest.length
+        ? [SMBC_FOREIGN_ORDINARY_AUD_REFERENCE, SMBC_ORDINARY_YEN_REFERENCE]
+        : [SMBC_ORDINARY_YEN_REFERENCE],
+    unmatchedRows: unmatched,
+    foreignCompared: true,
   };
 }
 

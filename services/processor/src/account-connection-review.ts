@@ -15,14 +15,17 @@
 // 2. Otherwise it reads that run's `account-detail` pages (at most 64) and, per related provider, the
 //    newest successful direct capture: SBI Shinsei's top and branch summary
 //    (the 2026-09-08 verifier, unchanged), SMBC's normalized balance (the
-//    login-selected account, ADR 0034) and PRESTIA's balance page. Each raw
-//    object is read from R2 and checked against its SHA-256 and size.
+//    login-selected account, ADR 0034) with its newest AUD balance (the
+//    login's foreign ordinary account, read under the parse gate's
+//    unit-scoped eligibility) and PRESTIA's balance page. Each raw object is
+//    read from R2 and checked against its SHA-256 and size.
 // 3. For each connection the verifier's claim (status, related source, direct
 //    producer, pinned references, reason, label) is compared with the current
 //    review of every chain of that connection key; a chain whose claim differs
 //    gets the next revision in `account_connection_reviews_v2`. Evidence that
 //    cannot be read or has an unknown shape never turns a confirmed review
-//    unresolved; only a number that differs does.
+//    unresolved, nor drops an account it pins; only a number that differs
+//    does.
 // 4. Rule `account-connection-auto-v1` (ADR 0133 amendment) then reads, by
 //    key, the current reviews of the connections the run listed and the
 //    `connection_contains` rows on their direct accounts, and writes one
@@ -44,8 +47,10 @@ import {
 } from "../../../packages/domain/src/account-candidates.ts";
 import { canonicalDigest } from "../../../packages/domain/src/context.ts";
 import { parsePrestiaBankBalancePage } from "../../../packages/parsers/src/parsers/prestia-bank-html.ts";
+import { unitParseable } from "../../../packages/read-model/src/concepts.ts";
 import {
   readConnectionDetail,
+  SMBC_FOREIGN_ORDINARY_AUD_REFERENCE,
   verifyPrestiaConnection,
   verifyShinseiConnection,
   verifySmbcConnection,
@@ -61,9 +66,10 @@ const CONNECTION_REVIEW_VERIFIER = "mf-connection-proof-v2";
 /**
  * Part of the gate's key: a new verifier or acceptance release evaluates
  * again (`.2`: rule `account-connection-auto-v1`, so its first deploy decides
- * the reviews already stored).
+ * the reviews already stored; `.3`: SMBC's AUD account, so its first deploy
+ * pins it).
  */
-const POLICY = `${CONNECTION_REVIEW_VERIFIER}.2+${ACCOUNT_CONNECTION_AUTO_POLICY}`;
+const POLICY = `${CONNECTION_REVIEW_VERIFIER}.3+${ACCOUNT_CONNECTION_AUTO_POLICY}`;
 /** Rule decisions one evaluation writes; more wait for the next MoneyForward run. */
 const DECISIONS_PER_EVALUATION = 100;
 /** Stored `connection_contains` rows one probe (one reference) reads; more are refused. */
@@ -96,6 +102,8 @@ const REASONS: Record<string, string> = {
     "保存原本の支店番号＋口座番号が直接取得の接続識別子と一致し、支店情報も一致しました。同じ接続先の確認であり、円普通預金・ハイパー預金・通貨別口座の個別対応は未確認です。",
   "smbc-bank:number-match":
     "連携の口座番号が、直接取得でログイン時に選択された口座番号と一致しました。連携は支店名のみを表示するため支店番号は照合していません。同じ接続先の確認であり、円預金・外貨の個別対応は未確認です。",
+  "smbc-bank:number-match+foreign":
+    "連携の口座番号が、直接取得でログイン時に選択された円普通預金と外貨普通預金（AUD）の口座番号と一致しました。連携は支店名のみを表示するため支店番号は照合していません。同じ接続先の確認であり、連携の各行と直接取得の口座の個別対応は未確認です。",
   "prestia:number-match":
     "連携の口座番号が直接取得の口座番号と一致しました。同じ接続先の確認であり、円預金・マルチマネー・定期預金の個別対応は未確認です。",
   "numbers-differ": "連携の口座番号が直接取得の口座番号と一致しません。同じ口座として扱いません。",
@@ -122,6 +130,20 @@ JOIN observation_fetch_artifacts a ON a.fetch_run_id=r.id AND a.dataset=?2
 JOIN raw_objects o ON o.sha256=a.sha256
 WHERE r.status='success' AND r.failure_count=0
 ORDER BY a.fetch_run_id DESC,a.id DESC LIMIT 1`,
+  /**
+   * ?1 source, ?2 dataset: as `latest`, but under the parse gate's own
+   * eligibility (`unitParseable`): an artifact of a `unit`-scoped dataset
+   * whose own unit succeeded counts in a partial run. Reads SMBC's AUD
+   * balance, whose run is partial whenever the AUD history unit fails.
+   */
+  latestUnit: `SELECT a.id,a.fetch_run_id AS runId,r.tool AS producer,a.sha256,o.blob_key AS blobKey,
+ o.byte_size AS byteSize
+FROM (SELECT id FROM fetch_runs WHERE source_id=?1 ORDER BY id DESC LIMIT 20) newest
+JOIN observation_fetch_runs r ON r.id=newest.id
+JOIN observation_fetch_artifacts a ON a.fetch_run_id=r.id AND a.dataset=?2
+JOIN raw_objects o ON o.sha256=a.sha256
+WHERE ${unitParseable.policyPredicate("r", "a")}
+ORDER BY a.fetch_run_id DESC,a.id DESC LIMIT 1`,
   /** Current review chains, read only before one is started (0023's inventory bound). */
   chains: "SELECT count(*) AS n FROM current_account_connection_reviews",
   /** ?1 run, ?2 source, ?3 dataset: that run's artifacts of the dataset. */
@@ -133,10 +155,11 @@ WHERE a.fetch_run_id=?1 AND a.source_id=?2 AND a.dataset=?3 ORDER BY a.id LIMIT 
   reviews: `SELECT producer_id AS producerId,revision,label,status,related_source_id AS relatedSourceId,
  direct_producer_id AS directProducerId,reason,direct_reference_ids_json AS referencesJson,
  evidence_eligible AS evidenceEligible,detail_artifact_id AS detailArtifactId,
- direct_artifact_id AS directArtifactId,branch_artifact_id AS branchArtifactId
+ direct_artifact_id AS directArtifactId,branch_artifact_id AS branchArtifactId,
+ foreign_artifact_id AS foreignArtifactId
 FROM current_account_connection_reviews WHERE connection_key=?1 ORDER BY producer_id LIMIT ${String(CHAIN_BOUND + 1)}`,
-  /** ?1 source, ?2 producer, ?3 JSON array of references: their source account ids. */
-  sourceAccounts: `SELECT id FROM source_accounts WHERE source_id=?1 AND producer_id=?2
+  /** ?1 source, ?2 producer, ?3 JSON array of references: their source accounts (id, reference). */
+  sourceAccounts: `SELECT id,json_extract(reference_json,'$[0]') AS reference FROM source_accounts WHERE source_id=?1 AND producer_id=?2
  AND json_extract(reference_json,'$[0]') IN (SELECT value FROM json_each(?3)) ORDER BY id LIMIT 101`,
   /**
    * ?1 connection reference: the direct references stored `connection_contains`
@@ -189,8 +212,8 @@ WHERE kind='connection_contains' AND from_ref=?1 AND to_ref=?2`,
   WHERE c.connection_key=? AND c.status='confirmed' AND j.value=?)`,
   insert: `INSERT INTO account_connection_reviews_v2(producer_id,connection_key,revision,label,status,
  related_source_id,direct_producer_id,reason,reason_code,verifier_version,detail_artifact_id,
- direct_artifact_id,branch_artifact_id,direct_reference_ids_json,created_at)
- VALUES(?,?,?,?,?,?,?,?,?,'${CONNECTION_REVIEW_VERIFIER}',?,?,?,?,?)`,
+ direct_artifact_id,branch_artifact_id,direct_reference_ids_json,created_at,foreign_artifact_id)
+ VALUES(?,?,?,?,?,?,?,?,?,'${CONNECTION_REVIEW_VERIFIER}',?,?,?,?,?,?)`,
 } as const;
 
 export interface AccountConnectionReviewResult {
@@ -236,6 +259,7 @@ interface ReviewRow {
   detailArtifactId: number;
   directArtifactId: number | null;
   branchArtifactId: number | null;
+  foreignArtifactId: number | null;
 }
 
 interface Claim {
@@ -247,7 +271,16 @@ interface Claim {
   reasonCode: ReasonCode;
   directArtifactId: number | null;
   branchArtifactId: number | null;
+  foreignArtifactId: number | null;
   references: string[];
+  /**
+   * The evidence covered only part of what may be pinned: a matched reference
+   * has no source account yet, or rows the yen number does not match were not
+   * compared with an AUD capture. Such a claim never replaces a confirmed
+   * review that pins an account it leaves out, so a missing capture never
+   * withdraws an account.
+   */
+  partial: boolean;
 }
 
 class ConnectionEvidence {
@@ -258,9 +291,17 @@ class ConnectionEvidence {
     private readonly evidence: R2Bucket,
   ) {}
 
-  async latest(source: string, dataset: string): Promise<ArtifactRow | null> {
+  async latest(
+    source: string,
+    dataset: string,
+    scope: "run" | "unit" = "run",
+  ): Promise<ArtifactRow | null> {
     return this.db
-      .prepare(ACCOUNT_CONNECTION_REVIEW_SQL.latest)
+      .prepare(
+        scope === "run"
+          ? ACCOUNT_CONNECTION_REVIEW_SQL.latest
+          : ACCOUNT_CONNECTION_REVIEW_SQL.latestUnit,
+      )
       .bind(source, dataset)
       .first<ArtifactRow>();
   }
@@ -322,15 +363,19 @@ class ConnectionEvidence {
     }
   }
 
-  async sourceAccounts(source: string, producer: string, references: string[]): Promise<string[]> {
+  async sourceAccounts(
+    source: string,
+    producer: string,
+    references: string[],
+  ): Promise<{ id: string; reference: string }[]> {
     const rows = (
       await this.db
         .prepare(ACCOUNT_CONNECTION_REVIEW_SQL.sourceAccounts)
         .bind(source, producer, JSON.stringify(references))
-        .all<{ id: string }>()
+        .all<{ id: string; reference: string }>()
     ).results;
     if (rows.length > 100) throw new ConnectionReviewBoundExceeded();
-    return rows.map((row) => row.id).sort();
+    return rows;
   }
 }
 
@@ -353,7 +398,9 @@ const unresolved = (detail: ConnectionDetail, reasonCode: ReasonCode, reason?: s
   reasonCode,
   directArtifactId: null,
   branchArtifactId: null,
+  foreignArtifactId: null,
   references: [],
+  partial: false,
 });
 
 /**
@@ -384,25 +431,35 @@ async function confirmedByNumber(
   direct: ArtifactRow,
   match: NumberMatch,
   reasonCode: "branch-and-number-match" | "number-match",
-  branch: ArtifactRow | null = null,
+  extra: { branch?: ArtifactRow; foreign?: ArtifactRow; foreignUncompared?: boolean } = {},
 ): Promise<Claim> {
-  const references = await evidence.sourceAccounts(
+  const accounts = await evidence.sourceAccounts(
     source,
     direct.producer!,
     match.directSourceAccounts,
   );
+  const references = accounts.map((account) => account.id).sort();
   // A capture whose references were never identified pins nothing yet.
   if (references.length === 0) return unresolved(detail, "direct-evidence-missing", detail.reason);
+  const identified = new Set(accounts.map((account) => account.reference));
+  // The AUD capture is evidence only of the AUD account it pins, and only
+  // once that account is identified.
+  const foreign =
+    extra.foreign && identified.has(SMBC_FOREIGN_ORDINARY_AUD_REFERENCE) ? extra.foreign : null;
   return {
     label: detail.label,
     status: "confirmed",
     relatedSourceId: source,
     directProducerId: direct.producer!,
-    reason: REASONS[`${source}:${reasonCode}`]!,
+    reason: REASONS[`${source}:${reasonCode}${foreign ? "+foreign" : ""}`]!,
     reasonCode,
     directArtifactId: direct.id,
-    branchArtifactId: branch?.id ?? null,
+    branchArtifactId: extra.branch?.id ?? null,
+    foreignArtifactId: foreign?.id ?? null,
     references,
+    partial:
+      match.directSourceAccounts.some((reference) => !identified.has(reference)) ||
+      extra.foreignUncompared === true,
   };
 }
 
@@ -429,13 +486,27 @@ async function verify(evidence: ConnectionEvidence, detail: ConnectionDetail): P
           { ...top, producer: top.producer! },
           { directSourceAccounts: proof.directSourceAccounts, unmatchedRows: 0 },
           "branch-and-number-match",
-          branch,
+          { branch },
         );
       }
       case "smbc-bank": {
         const balance = await evidence.latest("smbc-bank", "balance-normalized");
         if (!balance) return unresolved(detail, "direct-evidence-missing", detail.reason);
-        const match = verifySmbcConnection(detail, await evidence.json(balance));
+        // The newest AUD capture, whichever run it came from, if the yen
+        // capture's producer made it.
+        const aud = await evidence.latest("smbc-bank", "foreign-ordinary-aud-balance", "unit");
+        const foreign = aud?.producer === balance.producer ? aud : null;
+        let foreignBalance: unknown = null;
+        if (foreign) {
+          try {
+            foreignBalance = await evidence.json(foreign);
+          } catch (error) {
+            // An AUD capture that cannot be read is not compared; the yen
+            // number still decides the connection.
+            if (!(error instanceof ConnectionEvidenceError)) throw error;
+          }
+        }
+        const match = verifySmbcConnection(detail, await evidence.json(balance), foreignBalance);
         return await confirmedByNumber(
           evidence,
           detail,
@@ -443,6 +514,10 @@ async function verify(evidence: ConnectionEvidence, detail: ConnectionDetail): P
           balance,
           match,
           "number-match",
+          {
+            ...(foreign ? { foreign } : {}),
+            foreignUncompared: !match.foreignCompared && match.unmatchedRows > 0,
+          },
         );
       }
       case "prestia": {
@@ -486,6 +561,10 @@ const sameClaim = (review: ReviewRow, claim: Claim): boolean =>
   review.directProducerId === claim.directProducerId &&
   review.reason === claim.reason &&
   review.referencesJson === JSON.stringify(claim.references);
+
+/** Whether the claim leaves out an account the current review pins. */
+const dropsPinned = (review: ReviewRow, claim: Claim): boolean =>
+  (JSON.parse(review.referencesJson) as string[]).some((id) => !claim.references.includes(id));
 
 /** Outcomes that say the evidence could not be compared, not that it disagrees. */
 const UNCOMPARED: ReadonlySet<ReasonCode> = new Set([
@@ -563,7 +642,10 @@ export async function accountConnectionReviewLane(
     for (const chain of targets) {
       const current = chains.find((row) => row.producerId === chain.producerId);
       if (current && sameClaim(current, claim)) continue;
-      if (current?.status === "confirmed" && UNCOMPARED.has(claim.reasonCode)) {
+      if (
+        current?.status === "confirmed" &&
+        (UNCOMPARED.has(claim.reasonCode) || (claim.partial && dropsPinned(current, claim)))
+      ) {
         result.kept += 1;
         continue;
       }
@@ -584,6 +666,7 @@ export async function accountConnectionReviewLane(
           claim.branchArtifactId,
           JSON.stringify(claim.references),
           now.toISOString(),
+          claim.foreignArtifactId,
         )
         .run();
       result.written += 1;
@@ -628,6 +711,7 @@ async function decideCandidates(
           chain.detailArtifactId,
           chain.directArtifactId,
           chain.branchArtifactId,
+          chain.foreignArtifactId,
         ].filter((id): id is number => id !== null),
       });
   }

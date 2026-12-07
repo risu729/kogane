@@ -221,9 +221,12 @@ function reviewFact(row: AccountConnectionReviewRow): ConnectionReviewFact {
     relatedSourceId: row.relatedSourceId,
     directProducerId: row.directProducerId,
     directSourceAccountIds: directReferences(row.directReferenceIdsJson),
-    artifactIds: [row.detailArtifactId, row.directArtifactId, row.branchArtifactId].filter(
-      (id): id is number => id !== null,
-    ),
+    artifactIds: [
+      row.detailArtifactId,
+      row.directArtifactId,
+      row.branchArtifactId,
+      row.foreignArtifactId,
+    ].filter((id): id is number => id !== null),
   };
 }
 

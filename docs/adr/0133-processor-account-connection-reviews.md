@@ -4,7 +4,8 @@
   [#1736](https://github.com/risu729/kogane/pull/1736); part of #545, the
   owner chose this proposal with rule acceptance on 2026-11-29); the
   [amendment of 2026-11-29](#amendment-2026-11-29-rule-account-connection-auto-v1-accepts-the-pinned-accounts)
-  is proposed
+  is accepted (merged in [#1740](https://github.com/risu729/kogane/pull/1740)); the
+  [amendment of 2026-12-07](#amendment-2026-12-07-smbcs-aud-account) is proposed
 - Date: 2026-11-29
 - Issue: part of #545
 - Carried by: `packages/storage-d1/migrations/core/0114_account_connection_reviews_v2.sql`,
@@ -155,7 +156,9 @@ ids that the 0029 backfilled relations name
 - Leaf-account equivalence (`same_account`) between an MF row and a direct
   account: still needs a leaf witness MF does not show.
 - SMBC foreign-currency rows: the direct capture records only the yen
-  login-selected account, so they are not pinned.
+  login-selected account, so they are not pinned. (Decided by the
+  [amendment of 2026-12-07](#amendment-2026-12-07-smbcs-aud-account) once the
+  AUD capture recorded its account.)
 
 ## Verification
 
@@ -288,3 +291,90 @@ changes what the account reads show as a connection's members, not a total.
   proposal; SMBC's withdrawn when
   its number differs and not accepted again when it matches later; the
   rule's reads and guards on the full CORE schema reach relations by key.
+
+## Amendment 2026-12-07: SMBC's AUD account
+
+- Status: proposed
+- Carried by: `packages/storage-d1/migrations/core/0120_account_connection_foreign_evidence.sql`,
+  `services/processor/src/account-connection-review.ts`,
+  `services/processor/src/account-connection-proof.ts`
+
+### Context
+
+Since the 2026-11-29 amendment of
+[ADR 0034](0034-card-settlement-automation-prerequisites.md) the SMBC
+collector records, in each AUD balance capture (`foreign-ordinary-aud-balance`),
+the branch and account selectors the login's one foreign ordinary account was
+requested with (`packages/domain/src/smbc-foreign-account-context.ts`). The
+first production capture that carries it (2026-12-07) shows the AUD number
+equal to the MoneyForward SMBC connection's foreign-currency row once both drop
+leading zeros, and its branch differs from the yen account's. The owner asked
+that every account MoneyForward shows be merged with its direct account
+(#545). Two facts shape the design: the AUD history unit still fails
+(#1779), so every run that carries an AUD capture is `partial`, and the
+dataset is `unit`-scoped, so the parse gate and identity (CORE 0118) admit it
+while 0114's whole-run evidence rule would not; and 0114's CHECK keeps
+`branch_artifact_id` for SBI Shinsei.
+
+### Options considered
+
+1. Pin the AUD account from the capture read in memory and record no
+   artifact for it. Rejected: the review and the rule's decision would cite
+   only the yen capture for an account it does not show.
+2. Rebuild `account_connection_reviews_v2` to relax its CHECK and reuse
+   `branch_artifact_id`. Rejected: a table rebuild to give one column two
+   meanings.
+3. A nullable `foreign_artifact_id` column, its own evidence trigger and the
+   views extended to it (chosen).
+
+### Decision
+
+1. **Store.** CORE 0120 adds `foreign_artifact_id` to
+   `account_connection_reviews_v2`. A trigger admits it only on a confirmed
+   SMBC review, naming a `foreign-ordinary-aud-balance` artifact of the direct
+   producer that the parse gate's own predicate admits (whole-run success, or
+   the dataset's `unit` scope and the artifact's unit succeeded). Both views
+   carry the column last (the 0023 rows have none), and
+   `evidence_eligible` also rechecks it with that predicate.
+2. **Read.** The SMBC verifier also reads the newest AUD balance artifact
+   among the source's twenty newest runs under that predicate (`latestUnit`),
+   and compares it only when its producer is the yen capture's. The yen
+   capture and the MoneyForward detail keep the whole-run rule.
+3. **Rule.** The yen number must match as before. A MoneyForward row it does
+   not match is compared with the AUD `accountNumber`, both without leading
+   zeros; a match also pins `smbc-bank:ordinary-foreign-aud` (a provider-local
+   deposit since [ADR 0118](0118-smbc-aud-deposit-identity.md)), and the
+   review records the AUD artifact and its own reason text. A different AUD
+   number pins the yen account alone, so a pinned AUD account is dropped and
+   rule `account-connection-auto-v1` withdraws it.
+4. **Missing evidence never drops an account.** An AUD capture that is
+   missing, unreadable or without the account selection is not compared, and a
+   matched reference with no source account yet is not pinned; such a claim
+   never replaces a confirmed review that pins an account it leaves out (the
+   lane counts it `kept`), so the rule withdraws nothing on it.
+5. **Gate.** The policy key becomes
+   `mf-connection-proof-v2.3+account-connection-auto-v1`, so the first tick
+   after the deploy evaluates once and pins the AUD account if identity has
+   created its source account by then; otherwise the next MoneyForward run
+   does.
+
+### Consequences
+
+- The SMBC connection pins the yen and AUD accounts, and the rule accepts the
+  AUD account as a member of the MoneyForward connection without a person.
+- A confirmed SMBC review whose AUD capture later leaves the views reads
+  `evidence_eligible = 0` until a newer capture restates it.
+- One more read per evaluation: the AUD artifact among the twenty newest SMBC
+  runs, each candidate's unit outcome and the dataset's policy row by key.
+
+### Verification
+
+- `services/processor/test/account-connection-proof.test.ts`: the AUD
+  number with and without leading zeros, a different AUD number, the yen
+  number still required, and AUD captures without a selection or of another
+  shape not compared.
+- `services/processor/test/account-connection-review.test.ts`: the AUD
+  account pinned and accepted from a partial run's AUD unit, its artifact
+  recorded and eligible; a newer capture without a selection kept; a different
+  AUD number withdraws it; the store refusing a foreign artifact that is not
+  an AUD balance; `latestUnit` follows the newest runs by key.

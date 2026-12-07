@@ -55,7 +55,12 @@ async function seedRun(run: {
   outcome?: "success" | "partial";
   /** False leaves the run without its terminal report, as while it is registered. */
   terminal?: boolean;
-  units: { key: string; artifacts: { dataset: string; text: string }[] }[];
+  units: {
+    key: string;
+    /** Default success; a failed unit with a partial run is a sibling failure. */
+    outcome?: "success" | "failed";
+    artifacts: { dataset: string; text: string }[];
+  }[];
 }): Promise<{ runId: number; artifactIds: number[] }> {
   const runId = nextId++;
   const now = Date.now();
@@ -79,8 +84,8 @@ async function seedRun(run: {
         "INSERT INTO fetch_units(id,fetch_run_id,unit_key,unit_kind) VALUES(?,?,?,'connection')",
       ).bind(unitId, runId, unit.key),
       env.DB.prepare(
-        "INSERT INTO fetch_unit_reports(fetch_unit_id,report_kind,normalized_outcome,safe_failure_code) VALUES(?,'terminal','success',NULL)",
-      ).bind(unitId),
+        "INSERT INTO fetch_unit_reports(fetch_unit_id,report_kind,normalized_outcome,safe_failure_code) VALUES(?,'terminal',?,NULL)",
+      ).bind(unitId, unit.outcome ?? "success"),
     );
     for (const artifact of unit.artifacts) {
       const id = nextId++;
@@ -490,6 +495,129 @@ describe("account connection review lane", () => {
     );
   });
 
+  test("pins SMBC's AUD account from a partial run's AUD unit and never drops it on missing evidence", async () => {
+    await sourceAccount(
+      "sa-smbc-aud",
+      "smbc-bank",
+      "collector-smbc-direct",
+      "smbc-bank:ordinary-foreign-aud",
+    );
+    // The collector's AUD balance unit succeeded and its history unit failed,
+    // so the run is partial; the yen balance stays the earlier capture.
+    const audRun = (account: object | null) =>
+      seedRun({
+        source: "smbc-bank",
+        producer: "collector-smbc-direct",
+        outcome: "partial",
+        units: [
+          {
+            key: "foreign-ordinary-aud-balance",
+            artifacts: [
+              {
+                dataset: "foreign-ordinary-aud-balance",
+                text: JSON.stringify({
+                  currency: "AUD",
+                  amount: "1.00",
+                  yenEquivalent: "1",
+                  referenceRate: "1.00",
+                  observedAt: "2099-01-01T00:00:00.000Z",
+                  ...(account ? { account } : {}),
+                }),
+              },
+            ],
+          },
+          { key: "foreign-ordinary-aud-history", outcome: "failed", artifacts: [] },
+        ],
+      });
+    const audAccount = (accountNumber: string) => ({
+      basis: "authenticated-request-v1",
+      accountType: "foreign-ordinary",
+      branchCode: "4321",
+      accountNumber,
+    });
+    const {
+      artifactIds: [aud],
+    } = await audRun(audAccount("765432"));
+    await moneyForwardRun();
+    // The yen account's acceptance was withdrawn above and waits for a person.
+    expect(await accountConnectionReviewLane(env.DB, env.EVIDENCE)).toMatchObject({
+      written: 1,
+      accepted: 1,
+      withdrawn: 0,
+    });
+    const current = () =>
+      env.DB.prepare(
+        `SELECT status,direct_reference_ids_json AS refs,foreign_artifact_id AS foreign_,
+ evidence_eligible AS eligible,reason FROM current_account_connection_reviews WHERE connection_key=?`,
+      )
+        .bind(SMBC_KEY)
+        .first<{
+          status: string;
+          refs: string;
+          foreign_: number;
+          eligible: number;
+          reason: string;
+        }>();
+    expect(await current()).toMatchObject({
+      status: "confirmed",
+      refs: '["sa-smbc-aud","sa-smbc-yen"]',
+      foreign_: aud,
+      eligible: 1,
+    });
+    expect((await current())?.reason).toContain("外貨普通預金（AUD）");
+    expect(await containment("source_account:sa-smbc-aud")).toEqual([
+      { status: "accepted", method: "rule", actor: "rule:account-connection-auto-v1", revision: 1 },
+    ]);
+    // A newer AUD capture without the account selection is not compared: the
+    // review keeps the AUD account and the rule keeps its acceptance.
+    await audRun(null);
+    await moneyForwardRun();
+    expect(await accountConnectionReviewLane(env.DB, env.EVIDENCE)).toMatchObject({
+      written: 0,
+      kept: 1,
+      withdrawn: 0,
+    });
+    expect((await current())?.refs).toBe('["sa-smbc-aud","sa-smbc-yen"]');
+    // An AUD number MoneyForward does not show drops it.
+    await audRun(audAccount("765433"));
+    await moneyForwardRun();
+    expect(await accountConnectionReviewLane(env.DB, env.EVIDENCE)).toMatchObject({
+      written: 1,
+      withdrawn: 1,
+    });
+    expect(await current()).toMatchObject({ refs: '["sa-smbc-yen"]', foreign_: null });
+  });
+
+  test("the store refuses a foreign artifact that is not an AUD balance capture", async () => {
+    const row = await env.DB.prepare(
+      `SELECT revision,detail_artifact_id AS detail,direct_artifact_id AS direct
+ FROM current_account_connection_reviews WHERE connection_key=?`,
+    )
+      .bind(SMBC_KEY)
+      .first<{ revision: number; detail: number; direct: number }>();
+    await expect(
+      env.DB.prepare(ACCOUNT_CONNECTION_REVIEW_SQL.insert)
+        .bind(
+          MF,
+          SMBC_KEY,
+          row!.revision + 1,
+          "三井住友銀行（MoneyForward連携）",
+          "confirmed",
+          "smbc-bank",
+          "collector-smbc-direct",
+          "x",
+          "number-match",
+          row!.detail,
+          row!.direct,
+          null,
+          '["sa-smbc-yen"]',
+          "2099",
+          row!.direct,
+        )
+        .run(),
+    ).rejects.toThrow("connection_evidence_invalid");
+  });
+
   test("the store refuses a v2 confirmation without direct evidence of its source", async () => {
     const detail = await env.DB.prepare(
       "SELECT detail_artifact_id AS id FROM account_connection_reviews_v2 WHERE connection_key=? ORDER BY id DESC LIMIT 1",
@@ -513,6 +641,7 @@ describe("account connection review lane", () => {
           null,
           '["sa-smbc-yen"]',
           "2099",
+          null,
         )
         .run();
     // A MoneyForward detail is not an SMBC balance.
@@ -538,11 +667,23 @@ describe("the lane's reads on the whole CORE schema without statistics", () => {
     expect(latest).toContain(
       "SEARCH fetch_runs USING COVERING INDEX idx_fetch_runs_source (source_id=?)",
     );
+    const latestUnit = plan(ACCOUNT_CONNECTION_REVIEW_SQL.latestUnit, [
+      "smbc-bank",
+      "foreign-ordinary-aud-balance",
+    ]);
+    expect(latestUnit).toContain(
+      "SEARCH fetch_runs USING COVERING INDEX idx_fetch_runs_source (source_id=?)",
+    );
     const reviews = plan(ACCOUNT_CONNECTION_REVIEW_SQL.reviews, ["k"]);
     expect(reviews).toContain(
       "SEARCH account_connection_reviews_v2 USING INDEX idx_account_connection_reviews_v2_key (connection_key=?)",
     );
-    for (const text of [latest, reviews, plan(ACCOUNT_CONNECTION_REVIEW_SQL.ofRun, [1, "s", "d"])])
+    for (const text of [
+      latest,
+      latestUnit,
+      reviews,
+      plan(ACCOUNT_CONNECTION_REVIEW_SQL.ofRun, [1, "s", "d"]),
+    ])
       expect(text).not.toMatch(
         /SCAN (fetch_artifacts|fetch_runs|a|r|account_connection_reviews_v2)\b/u,
       );

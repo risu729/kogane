@@ -12,6 +12,7 @@ import {
   verifyPrestiaConnection,
   verifyShinseiConnection,
   verifySmbcConnection,
+  SMBC_FOREIGN_ORDINARY_AUD_REFERENCE,
 } from "../src/account-connection-proof";
 const html = (number = "1234567") =>
   `<html><body><h1>SBI新生銀行</h1><table class="table table-bordered"><tr><th>名称</th><th>種類</th><th>番号</th><th>残高</th></tr><tr><td>架空支店(123)</td><td>円普通預金</td><td>${number}</td><td>0</td></tr><tr><td>架空支店(123)</td><td>SBIハイパー預金</td><td>${number}</td><td>0</td></tr></table></body></html>`;
@@ -138,6 +139,7 @@ test("SMBC: the MoneyForward number padded to seven digits equals the login-sele
   expect(verifySmbcConnection(smbcPage(), smbcBalance())).toEqual({
     directSourceAccounts: [SMBC_ORDINARY_YEN_REFERENCE],
     unmatchedRows: 1,
+    foreignCompared: false,
   });
   expect(() => verifySmbcConnection(smbcPage("123457"), smbcBalance())).toThrow(
     "connection_number_mismatch",
@@ -153,6 +155,50 @@ test("SMBC: the MoneyForward number padded to seven digits equals the login-sele
   expect(() =>
     verifySmbcConnection({ ...smbcPage(), relatedSource: "prestia" }, smbcBalance()),
   ).toThrow("connection_wrong_provider");
+});
+const smbcForeignBalance = (accountNumber = "765432") => ({
+  currency: "AUD",
+  amount: "1.00",
+  yenEquivalent: "1",
+  referenceRate: "1.00",
+  observedAt: "2099-01-01T00:00:00.000Z",
+  account: {
+    basis: "authenticated-request-v1",
+    accountType: "foreign-ordinary",
+    branchCode: "4321",
+    accountNumber,
+  },
+});
+test("SMBC: a row the yen number misses is compared with the AUD account, without leading zeros", () => {
+  expect(verifySmbcConnection(smbcPage(), smbcBalance(), smbcForeignBalance())).toEqual({
+    directSourceAccounts: [SMBC_FOREIGN_ORDINARY_AUD_REFERENCE, SMBC_ORDINARY_YEN_REFERENCE],
+    unmatchedRows: 0,
+    foreignCompared: true,
+  });
+  expect(verifySmbcConnection(smbcPage(), smbcBalance(), smbcForeignBalance("0765432"))).toEqual({
+    directSourceAccounts: [SMBC_FOREIGN_ORDINARY_AUD_REFERENCE, SMBC_ORDINARY_YEN_REFERENCE],
+    unmatchedRows: 0,
+    foreignCompared: true,
+  });
+  // A different AUD number pins the yen account alone.
+  expect(verifySmbcConnection(smbcPage(), smbcBalance(), smbcForeignBalance("765433"))).toEqual({
+    directSourceAccounts: [SMBC_ORDINARY_YEN_REFERENCE],
+    unmatchedRows: 1,
+    foreignCompared: true,
+  });
+  // The AUD number never confirms the connection without the yen number.
+  expect(() =>
+    verifySmbcConnection(smbcPage("123457"), smbcBalance(), smbcForeignBalance()),
+  ).toThrow("connection_number_mismatch");
+  // An AUD capture without the selection (before the collector recorded it),
+  // or of another shape, is not compared and refuses nothing.
+  const { account: _, ...legacy } = smbcForeignBalance();
+  for (const foreign of [legacy, [], "x", { account: { accountNumber: "765432" } }])
+    expect(verifySmbcConnection(smbcPage(), smbcBalance(), foreign)).toEqual({
+      directSourceAccounts: [SMBC_ORDINARY_YEN_REFERENCE],
+      unmatchedRows: 1,
+      foreignCompared: false,
+    });
 });
 const prestiaPage = (yen = "03141592") =>
   readConnectionDetail(

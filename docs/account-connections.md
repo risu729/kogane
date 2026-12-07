@@ -66,6 +66,7 @@ compares account numbers in memory:
 | ----------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | SBI Shinsei | `top-accounts-balance-and-activity` + `balance-summary-and-stage` | Branch and number equal the direct `nationalid`; branch summary agrees (the 2026-09-08 verifier).     |
 | SMBC        | `balance-normalized`, the login-selected `account` (ADR 0034)     | MF number padded to 7 digits equals `accountNumber`; MF shows only a branch name, so no branch check. |
+| SMBC (AUD)  | `foreign-ordinary-aud-balance`, its foreign ordinary `account`    | With the yen match, a row the yen number misses equal to the AUD number (no leading zeros) pins AUD.  |
 | PRESTIA     | `prestia-bank-balance-html`                                       | Both numbers padded to 8 digits; every direct row of that number is pinned.                           |
 | Vpass       | None with a number                                                | Unresolved (`no-direct-number`).                                                                      |
 
@@ -75,7 +76,12 @@ the newest revision across both. A revision is appended only when the claim
 (label, status, related source, direct producer, reason, pinned references)
 changes, or when the current review's evidence is no longer eligible. A number
 that differs unconfirms a review; evidence that is missing or of an unknown
-shape keeps it. The read helpers must only run after the browser's existing
+shape keeps it. The SMBC AUD capture is read under the parse gate's
+unit-scoped eligibility (its run is partial whenever the AUD history unit
+fails), recorded as `foreign_artifact_id` (migration 0120) when it pins the
+AUD account, and an AUD capture that is missing or carries no account
+selection never drops an AUD account a review already pins
+([ADR 0133 amendment of 2026-12-07](adr/0133-processor-account-connection-reviews.md#amendment-2026-12-07-smbcs-aud-account)). The read helpers must only run after the browser's existing
 Access gate. `listAccountConnections` also includes connections with no parsed
 observations, so absence of transactions does not hide their evidence.
 
