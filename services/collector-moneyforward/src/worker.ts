@@ -9,6 +9,7 @@ import { collectMoneyForward, type MoneyForwardCollection } from "./moneyforward
 import { persistSharedRun, sharedBucket, sharedRunDiagnostic } from "./shared-collection";
 import type { CollectionFailure, CollectionManifest, RawArtifact } from "./types";
 import { parseCredential } from "./webauthn";
+import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
@@ -75,19 +76,31 @@ export async function runSharedCollection(env: Env): Promise<SharedResult> {
     // no counts rather than zeros (INV05).
     let counts: CollectionCounts | undefined;
     let stage: Stage = "credential-load";
+    // Every provider request writes a `collector-trace` line (ADR 0135).
+    const trace = createTrace("moneyforward-me", runId);
     const onStage = (next: Stage) => {
       stage = next;
+      trace.setStage(stage);
       logStage(runId, stage);
     };
     onStage(stage);
     try {
-      const collection = await collectMoneyForward({
-        onStage,
-        startedAt: started,
-        credential: parseCredential(
-          requiredSecret(env.MONEYFORWARD_CREDENTIAL_JSON, "MONEYFORWARD_CREDENTIAL_JSON"),
-        ),
-      });
+      const credential = parseCredential(
+        requiredSecret(env.MONEYFORWARD_CREDENTIAL_JSON, "MONEYFORWARD_CREDENTIAL_JSON"),
+      );
+      trace.secret(credential.credentialId);
+      trace.secret(credential.keyValue);
+      trace.secret(credential.userHandle);
+      const collection = await trace.op("collect", () =>
+        collectMoneyForward({
+          onStage,
+          startedAt: started,
+          credential,
+          fetcher: trace.fetch((input, init) => fetch(input, init)),
+        }),
+      );
+      trace.count("account-details", collection.accountDetailCount);
+      trace.count("monthly-fragments", collection.monthlyFragmentCount);
       counts = {
         accountDetailCount: collection.accountDetailCount,
         monthlyFragmentCount: collection.monthlyFragmentCount,

@@ -100,7 +100,13 @@ the enclosing operation `op`, and a `kind`:
   are parsed and rebuilt from host and path (a query value left in text that
   is not an absolute URL becomes `*`), with matrix parameters
   (`;jsessionid=`), cookieless session segments (`(S(…))`), segments holding
-  `%` or `@` and token-like segments removed or masked; e-mail addresses
+  `%` or `@`, segments and query key names holding a registered secret, and
+  token-like segments removed or masked, except that a path segment shaped
+  like a provider screen name is kept whole: letters, one run of digits,
+  letters and an optional extension, the run at most nine digits after
+  upper-case letters (`LOGBNK0000000B.do`) and at most six after lower case
+  (`dbca0100`), so a second digit run (a base32 token) or ten or more digits
+  (a card number) never passes; e-mail addresses
   become `<email>`; a word before 様 or さん becomes `<name>`; 16+ characters of
   a base64, base64url, hex or JWT alphabet with at least two letters and two
   digits become `<token>`, unless they are a code identifier (`transactions_http_500`); every
@@ -132,14 +138,20 @@ not become permanent.
 - A failure names its request, status, redirect, page and the provider's own
   message without a code change, in every collector that adopts the emitter.
   Collectors adopt it one PR at a time ([plan](../plans/2026-12-collector-trace-logs.md));
-  SMBC Direct is the first.
+  SMBC Direct was the first, then Mizuho, Sony Bank, PRESTIA bank, Money
+  Forward and SBI VC Trade.
 - Workers Logs (and the `containers` dataset, for container collectors) now
   hold redacted provider text for 7 days. Anyone who can read the account's
   observability data, including agents through the Cloudflare API, can read
   it. Redaction is pattern-based: a secret that the collector did not
   register and that matches no pattern (a short alphanumeric password in a
-  provider message, say) would pass. Collectors register every credential and
-  code they hold to close that path.
+  provider message, say) would pass. Collectors register every credential,
+  login ID, one-time code and passkey value they hold to close that path, and
+  session values (cookies, secure keys, form tokens) wherever they can reach a
+  URL path or a message; values that only travel in headers, bodies or query
+  values are never written. A screen-name-shaped path segment keeps a short
+  digit run (`/pin123456/`), so a one-time code in a path relies on its
+  registration.
 - A name written without 様 or さん, or an amount, can appear in a title or a
   notice. That is accepted for 7-day logs; names are permitted even in stored
   evidence (ADR 0029, amendment 2).
@@ -150,7 +162,8 @@ not become permanent.
 - Cost: an upper bound of about 110 runs a day (SBI VC every 15 minutes) ×
   600 lines × about 300 bytes is about 20 MB a day, inside the paid plan's
   observability ingestion allowance. Whether Workers Logs also caps the log
-  volume of one invocation is not documented; the SMBC pilot checks it.
+  volume of one invocation is not documented; the first production runs of
+  the adopting collectors check it.
 
 ## Verification
 
@@ -166,8 +179,17 @@ not become permanent.
   failures and `dropped` lines are written; a throwing sink changes no
   result; a secret holding another registered secret is removed whole, a
   query value in a relative URL in text is dropped, and 100,000 characters
-  of one word are redacted in well under a second.
+  of one word are redacted in well under a second; a path keeps
+  `LOGBNK0000000B.do`, `AIFDDT1meisai.smbc` and `dbca0100` but masks
+  `/accounts/0427/`, a 16-digit number inside a word, a hex or base32 token
+  and a segment or query key holding a registered secret.
 - `services/collector-smbc-direct/test/retry-diagnostics.test.ts`: a provider
   answering 500 to a transactions request leaves an `http` line with that
   status and path and a failed `transactions-month` line, and no line holds
   the configured user or password.
+- Each adopting collector's Worker test (Durable Object test for SBI VC
+  Trade) runs the real Worker entry with a failing fake provider: the `http`
+  line carries the request's host and path (and stage where the collector
+  has stages), and a credential, passkey value, cookie or secure key placed
+  in a URL path, a query key or a transport error message comes out as `*`
+  or `<secret>`.

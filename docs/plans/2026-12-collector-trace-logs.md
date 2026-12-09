@@ -38,11 +38,15 @@ code, account list, each history page, each statement), passes
 `onStage: trace.setStage` to `createDiagnostics`, and adds a test in which a
 failing fake provider produces the expected lines and no configured secret.
 
-## Checked on the pilot (PR 1)
+## Checked on the first production runs
+
+SMBC Direct runs only when the owner approves its login, so these are checked
+on the daily runs of PR 2's collectors (Mizuho, Sony Bank, PRESTIA bank,
+Money Forward, SBI VC Trade) instead.
 
 - That a failed trace line (`console.warn`, no `Error` object) creates no
   Workers Issues occurrence.
-- Lines and bytes one SMBC invocation writes, and whether Workers Logs keeps
+- Lines and bytes one invocation writes, and whether Workers Logs keeps
   all of them (no per-invocation cap is documented); the 600-line cap is
   tuned from that.
 
