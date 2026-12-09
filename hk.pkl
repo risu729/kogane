@@ -15,6 +15,7 @@ local picked =
     "typos"
     "hygiene"
     "shellcheck"
+    "ruff"
   })
 
 // Top-level steps feed hk's implicit check, fix and pre-commit hooks, so fast
@@ -27,16 +28,6 @@ steps = (picked) {
         exclude = List("experiments/st-george-automation/test/probe.test.ts")
       }
     }
-  }
-  ["ruff"] = new Step {
-    glob = "**/*.py"
-    check = "ruff check {{ files }}"
-    fix = "ruff check --fix {{ files }}"
-  }
-  ["ruff-format"] = new Step {
-    glob = "**/*.py"
-    check_diff = "ruff format --check --diff {{ files }}"
-    fix = "ruff format {{ files }}"
   }
 }
 
