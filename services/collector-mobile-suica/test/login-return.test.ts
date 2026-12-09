@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { safeShape } from "../../../packages/collector-diagnostics/src/index";
 import { assertionResultClass, loginReturnShape } from "../src/login-return";
 
 describe("the passkey assertion's resultCode becomes a closed class", () => {
@@ -46,6 +47,8 @@ describe("login-return names where the page stopped in closed classes and counts
       ...counts,
     });
     expect(JSON.stringify(shape)).not.toContain("private-text");
+    // Every value the shape can hold survives the log filter unchanged.
+    expect(safeShape(shape)).toEqual(shape);
   });
 
   test("a page whose scripts do not answer still names its location", async () => {
@@ -68,5 +71,17 @@ describe("login-return names where the page stopped in closed classes and counts
       0,
     );
     expect(failed).not.toHaveProperty("visibleInputs");
+  });
+
+  test("a page whose URL cannot be read still yields a shape", async () => {
+    const throwing = {
+      url: () => {
+        throw new Error("private-text");
+      },
+      evaluate: async () => counts,
+    } as unknown as Parameters<typeof loginReturnShape>[0];
+    const shape = await loginReturnShape(throwing, "success-code", 0);
+    expect(shape).toMatchObject({ pageOrigin: "unknown", pagePath: "unknown" });
+    expect(safeShape(shape)).toEqual(shape);
   });
 });

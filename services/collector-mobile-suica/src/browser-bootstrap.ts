@@ -117,9 +117,13 @@ async function performPasskeyLogin(
     }
   });
   await step("passkey-assertion", async () => {
-    assertionResult = assertionResultClass(
-      await responseResultCode(await assertionResponsePromise),
-    );
+    const response = await assertionResponsePromise;
+    // The body is read only for the diagnostic, so it may not hold the login.
+    const resultCode = await Promise.race([
+      responseResultCode(response),
+      new Promise<string>((resolve) => setTimeout(() => resolve("unavailable"), 5_000)),
+    ]);
+    assertionResult = assertionResultClass(resultCode);
   });
   await step("login-return", async () => {
     try {

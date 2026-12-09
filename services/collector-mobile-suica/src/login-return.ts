@@ -34,7 +34,7 @@ export async function loginReturnShape(
   const shape: Record<string, string | number | boolean> = {
     assertionResult,
     dialogs,
-    ...pageLocationClass(page.url()),
+    ...pageLocationClass(currentUrl(page)),
   };
   const counts = await Promise.race([
     page
@@ -57,6 +57,14 @@ export async function loginReturnShape(
     new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 3_000)),
   ]);
   return counts ? { ...shape, ...counts } : shape;
+}
+
+function currentUrl(page: Pick<Page, "url">): string {
+  try {
+    return page.url();
+  } catch {
+    return "";
+  }
 }
 
 function pageLocationClass(url: string): { pageOrigin: string; pagePath: string } {

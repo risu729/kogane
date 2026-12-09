@@ -894,8 +894,8 @@ The `login-return` failure line now carries a closed `shape`
   `success-code` (`CO-SC` and four digits, as the challenge answers),
   `other-code`, `missing` or `unavailable`. The code itself is not logged.
 - `pageOrigin` (`jre-id`, `mobilesuica`, `blank`, `other`, `unknown`) and
-  `pagePath` (`login` for `/idcs/contents/login`, else `other`), read from the
-  page URL without running page script.
+  `pagePath` (`login` for `/idcs/contents/login`, `other`, or `unknown` when
+  the URL is blank or unreadable), read from the page URL without running page script.
 - `dialogs`: how many alert/confirm dialogs the page opened, since an open one
   stops the page's scripts.
 - `visibleInputs`, `visibleButtons`, `idInput`, `oneTimeCodeInput`: counts and
