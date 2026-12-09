@@ -148,7 +148,7 @@ export function createTrace(source: string, runId: string, options: TraceOptions
 
   function pageFields(context: PageContext | undefined): Record<string, unknown> | undefined {
     if (!context) return undefined;
-    const url = context.url === undefined ? undefined : redactUrl(context.url);
+    const url = context.url === undefined ? undefined : redactUrl(context.url, undefined, secrets);
     const title = text(context.title);
     const notice = text(context.notice);
     const page = {
@@ -243,7 +243,7 @@ export function createTrace(source: string, runId: string, options: TraceOptions
           method = /^[A-Z]{3,7}$/u.test(requestMethod.toUpperCase())
             ? requestMethod.toUpperCase()
             : "OTHER";
-          url = redactUrl(input);
+          url = redactUrl(input, undefined, secrets);
         } catch {
           url = undefined;
         }
@@ -267,7 +267,7 @@ export function createTrace(source: string, runId: string, options: TraceOptions
         try {
           const location = response.headers.get("location");
           const redirect =
-            location && url ? redactUrl(location, `https://${url.host}/`) : undefined;
+            location && url ? redactUrl(location, `https://${url.host}/`, secrets) : undefined;
           const length = Number(response.headers.get("content-length"));
           const contentType = contentTypeClass(response.headers.get("content-type"));
           write(
@@ -297,7 +297,7 @@ export function createTrace(source: string, runId: string, options: TraceOptions
 
     /** A browser request that failed: Chrome's `net::ERR_*` code only. */
     requestFailed(requestUrl: unknown, errorText: unknown): void {
-      const url = redactUrl(requestUrl);
+      const url = redactUrl(requestUrl, undefined, secrets);
       write(
         {
           kind: "http",

@@ -19,6 +19,7 @@ import {
   type MizuhoPhase,
 } from "./diagnostics";
 import { persistMizuhoRun } from "./storage";
+import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 
 type Dependencies = {
   login: typeof loginMizuho;
@@ -47,6 +48,12 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
       let loginDiagnostic: ReturnType<typeof mizuhoLoginDiagnostic> = {};
       const phaseDurationsMs = { login: 0, "account-list": 0, history: 0, persistence: 0 };
       let phaseStarted = deps.monotonicNow();
+      // Every provider request and the login write `collector-trace` lines
+      // (ADR 0135); the phase names their stage.
+      const trace = createTrace("mizuho", runId);
+      trace.secret(env.MIZUHO_CUSTOMER_NUMBER);
+      trace.secret(env.MIZUHO_LOGIN_PASSWORD);
+      const fetcher = trace.fetch((input, init) => fetch(input, init));
       const finishPhase = () => {
         const now = deps.monotonicNow();
         if (
@@ -61,19 +68,28 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
       const beginPhase = (next: MizuhoPhase) => {
         finishPhase();
         phase = next;
+        trace.setStage(phase);
         logMizuhoPhase(runId, phase);
       };
+      trace.setStage(phase);
       logMizuhoPhase(runId, phase);
       try {
         if (!env.MIZUHO_CUSTOMER_NUMBER || !env.MIZUHO_LOGIN_PASSWORD)
           throw new MizuhoClientError("mizuho-credentials-missing");
         beginPhase("login");
-        const session = await deps.login({
-          customerNumber: env.MIZUHO_CUSTOMER_NUMBER,
-          password: env.MIZUHO_LOGIN_PASSWORD,
-        });
+        const session = await trace.op("login", () =>
+          deps.login({
+            customerNumber: env.MIZUHO_CUSTOMER_NUMBER,
+            password: env.MIZUHO_LOGIN_PASSWORD,
+            fetcher,
+          }),
+        );
         beginPhase("collection");
-        collection = await deps.collect({ session, onPhase: beginPhase });
+        collection = await trace.op("collect", () =>
+          deps.collect({ session, onPhase: beginPhase, fetcher }),
+        );
+        trace.count("accounts", collection.accounts.length);
+        trace.count("histories", collection.histories.length);
       } catch (error) {
         errorCode = safeMizuhoErrorCode(error);
         failurePhase = phase;

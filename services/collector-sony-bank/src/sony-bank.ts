@@ -179,13 +179,15 @@ export async function collectSonyBank(options: {
   to: string;
   fetcher?: Fetcher;
   runId?: string;
+  /** Told each stage as it starts and ends (`trace.setStage`, ADR 0135). */
+  onStage?: (stage: string | undefined) => void;
   includeRetainedHistory?: boolean;
   includeSupplementaryData?: boolean;
   /** Receives each finished core step's artifacts; see {@link CoreProgress}. */
   progress?: CoreProgress;
 }): Promise<SonyBankCollection> {
   const fetcher = options.fetcher ?? fetch;
-  const diagnostics = new SonyBankDiagnostics(options.runId);
+  const diagnostics = new SonyBankDiagnostics(options.runId, options.onStage);
   const client = new SonyBankClient(fetcher, options.credential, diagnostics);
   const progress = options.progress ?? coreProgress();
   let step: CoreStep = "login";

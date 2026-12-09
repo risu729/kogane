@@ -165,6 +165,59 @@ describe("Mizuho Worker and shared DATA integration", () => {
     }
   });
 
+  it("traces each provider request of a failing login without the credentials", async () => {
+    const lines: Array<Record<string, unknown>> = [];
+    const capture = (value: unknown) => {
+      lines.push(JSON.parse(String(value)) as Record<string, unknown>);
+    };
+    const log = vi.spyOn(console, "log").mockImplementation(capture);
+    const warn = vi.spyOn(console, "warn").mockImplementation(capture);
+    const upstream = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("busy", { status: 503 }));
+    try {
+      const execute = createCollection({
+        login: async (options) => {
+          await options.fetcher!(
+            "https://web1.ib.mizuhobank.co.jp/servlet/LOGBNK0000000B.do?SyntheticPassword123=1",
+            { method: "POST", body: "pw=SyntheticPassword123" },
+          );
+          throw new MizuhoClientError("login-http-error");
+        },
+      });
+      await execute({
+        ...env,
+        MIZUHO_CUSTOMER_NUMBER: "12345678",
+        MIZUHO_LOGIN_PASSWORD: "SyntheticPassword123",
+      });
+      const trace = lines.filter((line) => line.event === "collector-trace");
+      expect(trace).toEqual([
+        expect.objectContaining({ stage: "login", op: "login", kind: "op", outcome: "started" }),
+        expect.objectContaining({
+          stage: "login",
+          op: "login",
+          kind: "http",
+          method: "POST",
+          host: "web1.ib.mizuhobank.co.jp",
+          path: "/servlet/LOGBNK0000000B.do",
+          status: 503,
+        }),
+        expect.objectContaining({
+          stage: "login",
+          op: "login",
+          kind: "op",
+          outcome: "failed",
+        }),
+      ]);
+      for (const forbidden of ["SyntheticPassword", "12345678"])
+        expect(JSON.stringify(trace)).not.toContain(forbidden);
+    } finally {
+      log.mockRestore();
+      warn.mockRestore();
+      upstream.mockRestore();
+    }
+  });
+
   it("accumulates each timed phase across repeated account-list and history reads", async () => {
     let clock = 0;
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -429,8 +482,13 @@ describe("Mizuho Worker and shared DATA integration", () => {
     expect(login).toHaveBeenCalledExactlyOnceWith({
       customerNumber: "0000000000",
       password: "syntheticpassword",
+      fetcher: expect.any(Function),
     });
-    expect(collect).toHaveBeenCalledExactlyOnceWith({ session, onPhase: expect.any(Function) });
+    expect(collect).toHaveBeenCalledExactlyOnceWith({
+      session,
+      onPhase: expect.any(Function),
+      fetcher: expect.any(Function),
+    });
     const text = JSON.stringify(response.body);
     const manifest = await manifestFor(response);
     const persisted = [JSON.stringify(manifest)];

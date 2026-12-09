@@ -470,8 +470,8 @@ an `Error` object or stack trace. Today that covers:
 `collector-trace` lines ([below](#collector-trace-lines)) are written with
 `console.log` and, when failed, `console.warn`, as plain strings with no
 `Error` object, so by the rule above they are not occurrences. That a failed
-trace line creates none in production is checked once on the SMBC Direct
-pilot and not asserted here.
+trace line creates none in production is checked once on the first
+production runs of the adopting collectors and not asserted here.
 
 It does not cover a collector run that catches its failure and only returns
 or `console.log`s a result: Mizuho (`mizuho-collection-result`), PRESTIA,
@@ -494,10 +494,21 @@ no Workers Observability scope, so it cannot read them.
 `createTrace` (`packages/collector-diagnostics/src/trace.ts`) writes one
 `collector-trace` line per provider request, per named operation or wait
 (`started`, then `success` or `failed`), per page it reports and per count,
-next to its coarse `collector-diagnostic` stage lines. Today: SMBC Direct
-(every request through its `TAMIA` transport, the `login-start`,
-`login-finish` and `transactions-month` operations, and a `transactions`
-count per month).
+next to its coarse `collector-diagnostic` stage lines. Today:
+
+- SMBC Direct: every request through its `TAMIA` transport, the
+  `login-start`, `login-finish` and `transactions-month` operations, and a
+  `transactions` count per month;
+- Mizuho: every request, under its phase as `stage`, inside the `login` and
+  `collect` operations, and `accounts` and `histories` counts;
+- Sony Bank: every request, under its diagnostic stage;
+- PRESTIA bank: every request inside one `collect` operation;
+- Money Forward: every request, under its stage, inside one `collect`
+  operation, and `account-details` and `monthly-fragments` counts;
+- SBI VC Trade: every gateway request of a collection run, under its
+  diagnostic stage (`gateway-cash-balances`, …); all go to one gateway path,
+  so the stage names the read. Keepalive and re-authentication are not
+  traced.
 
 A failed transactions request looks like this (synthetic values):
 

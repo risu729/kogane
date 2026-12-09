@@ -6,6 +6,7 @@ import {
 } from "../../../packages/collection/src/schedule-result";
 import { collectPrestiaBank, safePrestiaBankError, type PrestiaBankCollection } from "./client";
 import { persistPrestiaBankRun } from "./storage";
+import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 type Dependencies = { collect: typeof collectPrestiaBank; persist: typeof persistPrestiaBankRun };
 /** Module-only executor factory, shared by scheduled/RPC collection and synthetic tests. */
 export function createCollection(overrides: Partial<Dependencies> = {}) {
@@ -19,12 +20,21 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
       const runId = crypto.randomUUID(),
         startedAt = new Date().toISOString();
       let collection: PrestiaBankCollection | undefined, errorCode: string | undefined;
+      // Every provider request writes a `collector-trace` line (ADR 0135).
+      const trace = createTrace("prestia-bank", runId);
+      trace.secret(env.PRESTIA_BANK_USER_ID);
+      trace.secret(env.PRESTIA_BANK_PASSWORD);
       try {
-        collection = await deps.collect({
-          userId: env.PRESTIA_BANK_USER_ID,
-          password: env.PRESTIA_BANK_PASSWORD,
-          userAgent: env.PRESTIA_BANK_USER_AGENT,
-        });
+        collection = await trace.op("collect", () =>
+          deps.collect(
+            {
+              userId: env.PRESTIA_BANK_USER_ID,
+              password: env.PRESTIA_BANK_PASSWORD,
+              userAgent: env.PRESTIA_BANK_USER_AGENT,
+            },
+            trace.fetch((input, init) => fetch(input, init)),
+          ),
+        );
       } catch (error) {
         errorCode = safePrestiaBankError(error);
       }

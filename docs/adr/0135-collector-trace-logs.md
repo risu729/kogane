@@ -100,7 +100,13 @@ the enclosing operation `op`, and a `kind`:
   are parsed and rebuilt from host and path (a query value left in text that
   is not an absolute URL becomes `*`), with matrix parameters
   (`;jsessionid=`), cookieless session segments (`(S(…))`), segments holding
-  `%` or `@` and token-like segments removed or masked; e-mail addresses
+  `%` or `@`, segments and query key names holding a registered secret, and
+  token-like segments removed or masked (in a path, a provider screen name
+  such as `LOGBNK0000000B.do` or `dbca0100` is kept: a segment that is only a
+  number is masked from four digits, a digit run inside a word from seven,
+  and none between upper-case letters up to nine digits, while a path
+  segment is token-like when it is plain hex or changes between upper case,
+  lower case and digits five or more times); e-mail addresses
   become `<email>`; a word before 様 or さん becomes `<name>`; 16+ characters of
   a base64, base64url, hex or JWT alphabet with at least two letters and two
   digits become `<token>`, unless they are a code identifier (`transactions_http_500`); every
@@ -132,7 +138,8 @@ not become permanent.
 - A failure names its request, status, redirect, page and the provider's own
   message without a code change, in every collector that adopts the emitter.
   Collectors adopt it one PR at a time ([plan](../plans/2026-12-collector-trace-logs.md));
-  SMBC Direct is the first.
+  SMBC Direct was the first, then Mizuho, Sony Bank, PRESTIA bank, Money
+  Forward and SBI VC Trade.
 - Workers Logs (and the `containers` dataset, for container collectors) now
   hold redacted provider text for 7 days. Anyone who can read the account's
   observability data, including agents through the Cloudflare API, can read
@@ -150,7 +157,8 @@ not become permanent.
 - Cost: an upper bound of about 110 runs a day (SBI VC every 15 minutes) ×
   600 lines × about 300 bytes is about 20 MB a day, inside the paid plan's
   observability ingestion allowance. Whether Workers Logs also caps the log
-  volume of one invocation is not documented; the SMBC pilot checks it.
+  volume of one invocation is not documented; the first production runs of
+  the adopting collectors check it.
 
 ## Verification
 
@@ -166,8 +174,15 @@ not become permanent.
   failures and `dropped` lines are written; a throwing sink changes no
   result; a secret holding another registered secret is removed whole, a
   query value in a relative URL in text is dropped, and 100,000 characters
-  of one word are redacted in well under a second.
+  of one word are redacted in well under a second; a path keeps
+  `LOGBNK0000000B.do` and `dbca0100` but masks `/accounts/0427/`, a
+  16-digit number inside a word, a hex segment and a segment or query key
+  holding a registered secret.
 - `services/collector-smbc-direct/test/retry-diagnostics.test.ts`: a provider
   answering 500 to a transactions request leaves an `http` line with that
   status and path and a failed `transactions-month` line, and no line holds
   the configured user or password.
+- The Mizuho, Sony Bank, PRESTIA bank and Money Forward Worker tests and the
+  SBI VC Trade Durable Object test: a fake provider answering 503 leaves an
+  `http` line with that status, host, path and stage, and no line holds the
+  configured credentials, passkey material, session cookies or secure key.

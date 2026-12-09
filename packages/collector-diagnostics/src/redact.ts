@@ -49,19 +49,48 @@ const CALL_LOG = /\bCall log:/u;
  * count as part of the run) with `**` and its last two digits: card and
  * account numbers, PINs and one-time codes all have four or more.
  */
-function maskDigits(text: string): string {
+function maskDigits(text: string, minDigits = 4): string {
   return text.replace(DIGIT_RUN, (run) => {
     const digits = run.match(DIGIT) ?? [];
-    return digits.length >= 4 ? `**${digits.slice(-2).join("")}` : run;
+    return digits.length >= minDigits ? `**${digits.slice(-2).join("")}` : run;
   });
 }
+
+// Path segments name provider screens (`dbca0100`, `BALINQ0301002B.do`), so a
+// digit run inside a word is masked from seven digits on (an account or card
+// number); a segment that is only a number is masked from four.
+const NUMBER_SEGMENT = /^[0-9０-９ \-‐－]+$/u;
+const PATH_DIGITS_IN_WORD = 7;
 
 // A code's own identifiers (`transactions_http_500`, `ERR_HTTP2_PROTOCOL`)
 // are words joined by `_` or `-`, which a random token almost never is.
 const IDENTIFIER = /^(?:[a-z]+(?:[_-][a-z0-9]+)+|[A-Z]+(?:_[A-Z0-9]+)+)$/u;
 
-function isTokenLike(candidate: string): boolean {
+/** Changes between upper case, lower case and digits, punctuation ignored. */
+function classChanges(candidate: string): number {
+  let changes = 0;
+  let previous = "";
+  for (const char of candidate) {
+    const kind = /[A-Z]/u.test(char)
+      ? "u"
+      : /[a-z]/u.test(char)
+        ? "l"
+        : /[0-9]/u.test(char)
+          ? "d"
+          : "";
+    if (kind === "") continue;
+    if (previous !== "" && kind !== previous) changes += 1;
+    previous = kind;
+  }
+  return changes;
+}
+
+function isTokenLike(candidate: string, pathSegment = false): boolean {
   if (IDENTIFIER.test(candidate)) return false;
+  // In a URL path, a provider's screen or file name (`LOGBNK0000000B.do`,
+  // `AIFDDT1meisai.smbc`) changes character class a few times, while a random
+  // token changes it often or is plain hex.
+  if (pathSegment && !/^[0-9a-f]+$/iu.test(candidate) && classChanges(candidate) < 5) return false;
   const letters = candidate.match(/[A-Za-z]/gu)?.length ?? 0;
   const digits = candidate.match(/[0-9]/gu)?.length ?? 0;
   return letters >= 2 && digits >= 2;
@@ -89,24 +118,44 @@ function cap(text: string): string {
 }
 
 /** One path segment, as a trace line may show it. */
-function redactSegment(raw: string): string {
+// A digit run of up to nine between upper-case letters in one path segment is
+// part of a provider's screen name (`BALINQ0301002B.do`), not a number; a card
+// number (ten or more digits) is still masked.
+const EMBEDDED_DIGITS = /^[A-Z]{3,}[0-9]{1,9}[A-Z][A-Za-z0-9]*(?:\.[A-Za-z0-9]{1,8})?$/u;
+
+function containsSecret(text: string, secrets: readonly string[]): boolean {
+  return secrets.some((secret) => secret.length >= 3 && text.includes(secret));
+}
+
+function redactSegment(raw: string, secrets: readonly string[]): string {
   // `;jsessionid=…` and any other matrix parameter.
   let segment = raw.split(";", 1)[0] ?? "";
   // ASP.NET cookieless session: `(S(…))`, `(A(…))`, `(F(…))`.
   segment = segment.replace(/\([A-Z]\([^()]*\)\)/gu, "");
   if (segment === "") return segment;
+  if (containsSecret(segment, secrets)) return "*";
   if (segment.includes("%") || segment.includes("@")) return "*";
-  if (/^[A-Za-z0-9+/=_.-]{16,}$/u.test(segment) && isTokenLike(segment)) return "*";
-  return maskDigits(segment);
+  if (/^[A-Za-z0-9+/=_.-]{16,}$/u.test(segment) && isTokenLike(segment, true)) return "*";
+  if (EMBEDDED_DIGITS.test(segment)) return segment;
+  return NUMBER_SEGMENT.test(segment)
+    ? maskDigits(segment)
+    : maskDigits(segment, PATH_DIGITS_IN_WORD);
 }
 
 /**
  * The host, path and query key names of a URL, with user and password, query
  * values and fragment dropped, matrix parameters and cookieless session
- * segments removed, and digit runs and token-like segments masked. Returns
+ * segments removed, a segment or key holding a registered secret dropped, and
+ * numbers (a whole segment of four or more digits, seven or more inside a
+ * word, none inside an upper-case screen name such as `BALINQ0301002B.do`)
+ * and token-like segments masked. Returns
  * `undefined` for anything that does not parse as an absolute http(s) URL.
  */
-export function redactUrl(input: unknown, base?: string): RedactedUrl | undefined {
+export function redactUrl(
+  input: unknown,
+  base?: string,
+  secrets: Iterable<string> = [],
+): RedactedUrl | undefined {
   try {
     const href =
       typeof input === "string"
@@ -119,9 +168,23 @@ export function redactUrl(input: unknown, base?: string): RedactedUrl | undefine
     if (href === undefined) return undefined;
     const url = base === undefined ? new URL(href) : new URL(href, base);
     if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
-    const path = cap(url.pathname.split("/").map(redactSegment).join("/"));
+    const held = [...secrets];
+    const path = cap(
+      url.pathname
+        .split("/")
+        .map((segment) => redactSegment(segment, held))
+        .join("/"),
+    );
+    // A key is provider text too: one holding a secret, a long digit run or a
+    // token is dropped.
     const queryKeys = [...new Set([...url.searchParams.keys()])]
-      .filter((key) => QUERY_KEY.test(key))
+      .filter(
+        (key) =>
+          QUERY_KEY.test(key) &&
+          !containsSecret(key, held) &&
+          maskDigits(key, PATH_DIGITS_IN_WORD) === key &&
+          !(key.length >= 16 && isTokenLike(key, true)),
+      )
       .slice(0, 16);
     return { host: url.hostname.toLowerCase(), path, queryKeys };
   } catch {

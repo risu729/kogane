@@ -135,11 +135,16 @@ describe("PRESTIA bank Worker shared DATA acquisition", () => {
       const collect = vi.fn(async () => {
         throw thrown;
       });
-      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      const log = vi.spyOn(console, "log").mockImplementation(() => {}),
+        warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       try {
         const result = await createHandler({ collect }).alarmCollection(env);
         expect(result).toMatchObject({ status: "failed", failureCode: "collection_failed" });
-        const lines = log.mock.calls.map(([value]) => String(value));
+        // collector-trace lines may carry redacted provider text (ADR 0135);
+        // the run's result line stays closed-code.
+        const lines = log.mock.calls
+          .map(([value]) => String(value))
+          .filter((line) => !line.includes('"event":"collector-trace"'));
         const records = lines.map((line) => JSON.parse(line) as Record<string, unknown>);
         expect(records).toEqual([
           {
@@ -155,6 +160,7 @@ describe("PRESTIA bank Worker shared DATA acquisition", () => {
           expect(lines.join("\n")).not.toContain(privateValue);
       } finally {
         log.mockRestore();
+        warn.mockRestore();
       }
     },
   );
@@ -166,7 +172,9 @@ describe("PRESTIA bank Worker shared DATA acquisition", () => {
         controller as unknown as ScheduledController,
         env,
       );
-      const records = log.mock.calls.map(([value]) => JSON.parse(String(value)));
+      const records = log.mock.calls
+        .map(([value]) => JSON.parse(String(value)) as Record<string, unknown>)
+        .filter((record) => record.event !== "collector-trace");
       expect(records).toHaveLength(1);
       expect(records[0]).toMatchObject({
         event: "prestia-bank-scheduled-collection",
@@ -177,6 +185,48 @@ describe("PRESTIA bank Worker shared DATA acquisition", () => {
       expect(controller.noRetry).toHaveBeenCalledTimes(1);
     } finally {
       log.mockRestore();
+    }
+  });
+  it("traces each provider request of a failing run without the credentials", async () => {
+    const lines: Array<Record<string, unknown>> = [];
+    const capture = (value: unknown) => {
+      lines.push(JSON.parse(String(value)) as Record<string, unknown>);
+    };
+    const log = vi.spyOn(console, "log").mockImplementation(capture),
+      warn = vi.spyOn(console, "warn").mockImplementation(capture),
+      upstream = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValue(new Response("busy", { status: 503 }));
+    try {
+      const response = await createCollection({
+        collect: async (input, fetcher = fetch) => {
+          await fetcher(`https://bank.test/web/login?id=${input.userId}`, {
+            method: "POST",
+            body: `password=${input.password}`,
+          });
+          throw new PrestiaBankError("login-http-error");
+        },
+      })(env);
+      expect(response.body).toMatchObject({ status: "failed" });
+      const trace = lines.filter((line) => line.event === "collector-trace");
+      expect(trace).toEqual([
+        expect.objectContaining({ source: "prestia-bank", op: "collect", outcome: "started" }),
+        expect.objectContaining({
+          op: "collect",
+          kind: "http",
+          method: "POST",
+          host: "bank.test",
+          path: "/web/login",
+          status: 503,
+        }),
+        expect.objectContaining({ op: "collect", kind: "op", outcome: "failed" }),
+      ]);
+      for (const secret of [env.PRESTIA_BANK_USER_ID, env.PRESTIA_BANK_PASSWORD])
+        expect(JSON.stringify(trace)).not.toContain(secret);
+    } finally {
+      log.mockRestore();
+      warn.mockRestore();
+      upstream.mockRestore();
     }
   });
   it("never persists executable or authentication material injected into a body", async () => {

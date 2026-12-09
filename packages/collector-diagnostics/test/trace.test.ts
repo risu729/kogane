@@ -54,6 +54,35 @@ describe("redactUrl", () => {
     expect(redactUrl("https://bank.example/u/someone@example.com/top")?.path).toBe("/u/*/top");
   });
 
+  test("keeps provider screen names and drops segments and keys holding a secret", () => {
+    expect(
+      redactUrl(
+        "https://web1.example.jp/servlet/LOGBNK0000000B.do?SyntheticPw123=1&acct1234567=2&page=3",
+        undefined,
+        ["SyntheticPw123"],
+      ),
+    ).toEqual({
+      host: "web1.example.jp",
+      path: "/servlet/LOGBNK0000000B.do",
+      queryKeys: ["page"],
+    });
+    expect(redactUrl("https://bank.example/u/pw1234/top", undefined, ["pw1234"])?.path).toBe(
+      "/u/*/top",
+    );
+    expect(redactUrl("https://bank.example/s/deadbeef12345678/view")?.path).toBe("/s/*/view");
+    expect(redactUrl("https://bank.example/u/user12345678abc/top")?.path).toBe(
+      "/u/user**78abc/top",
+    );
+    expect(redactUrl("https://bank.example/s/a1b2c3d4e5f6g7h8/view")?.path).toBe("/s/*/view");
+    expect(redactUrl("https://bank.example/pages/db/dbca0100/input/")?.path).toBe(
+      "/pages/db/dbca0100/input/",
+    );
+    expect(redactUrl("https://bank.example/accounts/0427/pin")?.path).toBe("/accounts/**27/pin");
+    expect(redactUrl("https://bank.example/CARD4111111111111111X/view")?.path).toBe(
+      "/CARD**11X/view",
+    );
+  });
+
   test("refuses what is not an absolute http(s) URL", () => {
     expect(redactUrl("javascript:alert(1)")).toBeUndefined();
     expect(redactUrl("/relative/path")).toBeUndefined();

@@ -38,8 +38,12 @@ Every consumer is a collector Worker; nothing in `services/app`, `services/proce
 | `services/collector-mobile-suica`   | `createDiagnostics`, `safeErrorDetails` |
 | `services/collector-myjcb`          | `createDiagnostics`, `safeErrorDetails` |
 | `services/collector-sbi-securities` | `createDiagnostics`, `safeErrorDetails` |
-| `services/collector-sbi-vc-trade`   | `createDiagnostics`                     |
+| `services/collector-mizuho`         | `createTrace`                           |
+| `services/collector-moneyforward`   | `createTrace`                           |
+| `services/collector-prestia-bank`   | `createTrace`                           |
+| `services/collector-sbi-vc-trade`   | `createDiagnostics`, `createTrace`      |
 | `services/collector-smbc-direct`    | `createDiagnostics`, `createTrace`      |
+| `services/collector-sony-bank`      | `createTrace`                           |
 | `services/collector-st-george`      | `createDiagnostics`                     |
 | `services/collector-vpass`          | `createDiagnostics`, `safeErrorDetails` |
 
