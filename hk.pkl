@@ -15,6 +15,7 @@ local picked =
     "typos"
     "hygiene"
     "shellcheck"
+    "ruff"
     "rumdl"
     "mise"
     "hk-validate"
@@ -40,16 +41,6 @@ steps = (picked) {
         exclude = List("mise.toml")
       }
     }
-  }
-  ["ruff"] = new Step {
-    glob = "**/*.py"
-    check = "ruff check {{ files }}"
-    fix = "ruff check --fix {{ files }}"
-  }
-  ["ruff-format"] = new Step {
-    glob = "**/*.py"
-    check_diff = "ruff format --check --diff {{ files }}"
-    fix = "ruff format {{ files }}"
   }
 }
 

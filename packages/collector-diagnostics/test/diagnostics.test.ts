@@ -5,6 +5,7 @@ import {
   createDiagnostics,
   safeErrorDetails,
   safeShape,
+  withDiagnosticShape,
 } from "../src/index";
 
 const runId = "00000000-0000-4000-8000-000000000001";
@@ -329,5 +330,61 @@ describe("closed error types", () => {
       category: "unknown",
       errorType: "UnknownError",
     });
+  });
+});
+
+describe("a failing step's error may carry a closed shape", () => {
+  test("the step line keeps only what safeShape allows, and the error is rethrown", async () => {
+    const records = capture();
+    const diagnostic = createDiagnostics("mobile-suica", runId);
+    const timeout = Object.assign(new Error("private-text"), { name: "TimeoutError" });
+    const error = withDiagnosticShape(timeout, {
+      assertionResult: "other-code",
+      pageOrigin: "jre-id",
+      pagePath: "other",
+      dialogs: 1,
+      visibleInputs: 2,
+      oneTimeCodeInput: true,
+      title: "private-text",
+      pageUrl: "https://example.invalid/private-text",
+    });
+    await expect(
+      diagnostic.step("login-return", () => {
+        throw error;
+      }),
+    ).rejects.toBe(error);
+    expect(records.at(-1)).toMatchObject({
+      stage: "login-return",
+      outcome: "failed",
+      category: "timeout",
+      errorType: "TimeoutError",
+      shape: {
+        assertionResult: "other-code",
+        pageOrigin: "jre-id",
+        pagePath: "other",
+        dialogs: 1,
+        visibleInputs: 2,
+        oneTimeCodeInput: true,
+      },
+    });
+    expect(JSON.stringify(records)).not.toContain("private-text");
+  });
+
+  test("an error without a shape, a primitive and a frozen error log no shape", async () => {
+    const records = capture();
+    const diagnostic = createDiagnostics("mobile-suica", runId);
+    const frozen = Object.freeze(new Error("x"));
+    expect(withDiagnosticShape(frozen, { dialogs: 1 })).toBe(frozen);
+    expect(withDiagnosticShape("text", { dialogs: 1 })).toBe("text");
+    for (const thrown of [new Error("x"), "text", frozen]) {
+      await diagnostic
+        .step("login-return", () => {
+          throw thrown;
+        })
+        .catch(() => undefined);
+    }
+    const failed = records.filter((entry) => entry.outcome === "failed");
+    expect(failed).toHaveLength(3);
+    for (const record of failed) expect(record).not.toHaveProperty("shape");
   });
 });

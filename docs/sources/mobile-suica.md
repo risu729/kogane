@@ -891,3 +891,33 @@ merge both the collector and the walked parse share, and it was not
 back-applied to bundles written before it. If a stored one-page bundle shows a
 year-old row that is a year-wrap error, make the one-page path refuse such rows
 too, as the issue says. Production was not read for this note.
+
+## 2026-12-10: login stops after the passkey assertion
+
+Every daily run since 2026-12-01 UTC has failed in the browser login. With the
+login split into diagnostic stages
+([#1844](https://github.com/risu729/kogane/pull/1844)), the 2026-12-09 21:10
+UTC run showed every stage up to `passkey-assertion` succeed (the assertion
+POST to `/idcs/account/login` was answered) and `login-return` time out after
+45 s: the page never came back to `https://www.mobilesuica.com`.
+
+The `login-return` failure line now carries a closed `shape`
+(`packages/collector-diagnostics` `withDiagnosticShape`, kept only as
+`safeShape` allows; ADR 0026's amendment of 2026-09-28):
+
+- `assertionResult`: the assertion response's `resultCode` as a class,
+  `success-code` (`CO-SC` and four digits, as the challenge answers),
+  `other-code`, `missing` or `unavailable`. The code itself is not logged.
+- `pageOrigin` (`jre-id`, `mobilesuica`, `blank`, `other`, `unknown`) and
+  `pagePath` (`login` for `/idcs/contents/login`, `other`, or `unknown` when the
+  URL is blank or unreadable), read from the page URL without running page
+  script.
+- `dialogs`: how many alert/confirm dialogs the page opened, since an open one
+  stops the page's scripts.
+- `visibleInputs`, `visibleButtons`, `idInput`, `oneTimeCodeInput`: counts and
+  booleans from the page, when its scripts answer within 3 s.
+
+An `other-code` assertion points at the credential (for example the stored
+signature counter, which scheduled runs never advance; see "Local Bitwarden
+WebAuthn feasibility"); a `success-code` with the page still on JRE ID points
+at a new step between JRE ID and Mobile Suica.
