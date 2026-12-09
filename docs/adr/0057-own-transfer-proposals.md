@@ -2,15 +2,18 @@
 
 - Status: accepted (merged 2026-10-09 in #620)
 - Date: 2026-10-09
-- Issue: #549 (own-account transfers), stage G3-a of [ADR 0054](0054-economic-consumption-guard.md#staged-plan)
+- Issue: #549 (own-account transfers), stage G3-a of
+  [ADR 0054](0054-economic-consumption-guard.md#staged-plan)
 - Related: [ADR 0053](0053-transaction-family-registry.md) (families),
   [ADR 0054](0054-economic-consumption-guard.md) (claims, seals, commit log, the
   eight identity rules, the G2 command vocabulary, the production gate),
   [ADR 0058](0058-knowledge-selector-and-reconstruction-adapter.md) (the
-  selector that reads stored holders), [ADR 0034](0034-card-settlement-automation-prerequisites.md)
-  (a rule needs an owner-authorised, versioned policy),
-  [ADR 0051](0051-provisional-lot-engine.md) and [ADR 0059](0059-lot-adapter-from-selected-revisions.md)
-  (lots; transfers with carried cost are not decided here)
+  selector that reads stored holders),
+  [ADR 0034](0034-card-settlement-automation-prerequisites.md) (a rule needs an
+  owner-authorised, versioned policy),
+  [ADR 0051](0051-provisional-lot-engine.md) and
+  [ADR 0059](0059-lot-adapter-from-selected-revisions.md) (lots; transfers with
+  carried cost are not decided here)
 - Carried by: `packages/domain/src/own-transfer-proposals.ts`,
   `packages/storage-d1/migrations/core/0072_own_transfer_proposals.sql`,
   `packages/storage-d1/src/atomic/own-transfer-proposals.ts`,
@@ -30,10 +33,11 @@ production gate". What the code holds before this ADR:
   other own account.
 - The guard (CORE 0070) holds one live holder per (book, key) and per (book,
   alias class); both card writers write claims, seals and commit rows (G1b).
-- The G2 vocabulary (CORE 0071) names `economic-event.adopt|correct|withdraw|move`
-  with exact payloads; `ECONOMIC_EVENT_PLANNERS` is empty, so the lifecycle
-  refuses every command of them (`unsupported_semantics`) at plan, simulate,
-  approve and commit, and the processor's writer slot answers null.
+- The G2 vocabulary (CORE 0071) names
+  `economic-event.adopt|correct|withdraw|move` with exact payloads;
+  `ECONOMIC_EVENT_PLANNERS` is empty, so the lifecycle refuses every command of
+  them (`unsupported_semantics`) at plan, simulate, approve and commit, and the
+  processor's writer slot answers null.
 - Human-adopted identity is `humanAdoptedRowIdentity` (`row-identity.ts`): an
   SMBC row whose parser records `_kogane.identityOrigin: provider-id` is
   admitted with its alias class; an SBI Shinsei row of a 0.1.2 run is refused
@@ -161,11 +165,10 @@ version, the arithmetic version and the contract version.
 `proposed|needs_review`; `codes_json` is a set of the closed codes; a guard
 trigger refuses an unknown or repeated code, a status that disagrees with
 `candidate_not_unique`, and a proposal under an identity epoch that is not the
-current one (`own_transfer_proposal_invalid`). CHECK constraints refuse one account, key
-or alias class on both sides. Each row pins `policy_version`,
-`engine_release`, `identity_epoch` (a foreign key to
-`economic_identity_epochs`) and the run's `manifest_json`. No amount, provider
-text or merchant is stored.
+current one (`own_transfer_proposal_invalid`). CHECK constraints refuse one
+account, key or alias class on both sides. Each row pins `policy_version`,
+`engine_release`, `identity_epoch` (a foreign key to `economic_identity_epochs`)
+and the run's `manifest_json`. No amount, provider text or merchant is stored.
 
 `own_transfer_proposal_retirements`: once per proposal, append-only, reason
 `engine_superseded`, `evidence_changed` or `identity_epoch_changed`. A retired
@@ -301,14 +304,14 @@ Rollback). 0072 stays; an older build never reads or writes its tables.
 - **Families beyond `bank-movement`** (broker and exchange cash, stored value):
   owner.
 - **The SBI Shinsei origin route.** Rule 2 is unchanged and SBI-Shinsei-shaped
-  rows without a recorded origin are refused here (`identity_origin_unrecorded`).
-  The owner reports (2026-10-09), from read-only production aggregates, that
-  the parser uses `txnReferenceNo` as it is and that it was stable across
-  re-observations in the captured range. Parser release 0.1.3 records
-  `identityOrigin: provider-id`
+  rows without a recorded origin are refused here
+  (`identity_origin_unrecorded`). The owner reports (2026-10-09), from read-only
+  production aggregates, that the parser uses `txnReferenceNo` as it is and that
+  it was stable across re-observations in the captured range. Parser release
+  0.1.3 records `identityOrigin: provider-id`
   ([ADR 0018 note](0018-sbi-shinsei-bank-debit-adapter.md#2026-10-09-release-013-records-the-provider-id-origin));
-  it admits the rows 0.1.3 runs store, rows of 0.1.2 runs stay refused, and
-  this ADR does not depend on it.
+  it admits the rows 0.1.3 runs store, rows of 0.1.2 runs stay refused, and this
+  ADR does not depend on it.
 - **The `economic-event.resolve-identity` exemption** stays closed (ADR 0054,
   G2 amendment): owner question, unchanged.
 - **Enabling the planners and a writer in production**: after ADR 0054's
@@ -350,19 +353,19 @@ Synthetic data only; nothing read from production.
 
 - `packages/domain/test/own-transfer-proposals.test.ts` (25 tests): no policy
   and every malformed or unversioned policy refused; the bound, epoch and
-  ownership-version refusals; an SMBC-shaped row with `identityOrigin:
-  provider-id` admitted with its alias class; an SBI-Shinsei-shaped row
-  without an origin refused `identity_origin_unrecorded` (and an SMBC row
-  without one too); fingerprints, other families, unresolved and foreign
-  accounts, missing dates, inexact, zero and currency-less amounts; a held
-  alias class (also under another producer's key) `alias_conflict`, a held key
-  `economic_claim_held`; rule 3 (two producers' keys for one provider row
-  refused, a recapture kept once, a recapture whose value moved refused); the
-  codes and pins of a proposal and no amount in the output; `1000` equals
+  ownership-version refusals; an SMBC-shaped row with
+  `identityOrigin: provider-id` admitted with its alias class; an
+  SBI-Shinsei-shaped row without an origin refused `identity_origin_unrecorded`
+  (and an SMBC row without one too); fingerprints, other families, unresolved
+  and foreign accounts, missing dates, inexact, zero and currency-less amounts;
+  a held alias class (also under another producer's key) `alias_conflict`, a
+  held key `economic_claim_held`; rule 3 (two producers' keys for one provider
+  row refused, a recapture kept once, a recapture whose value moved refused);
+  the codes and pins of a proposal and no amount in the output; `1000` equals
   `1000.00`; a fee difference refused under `exact` and proposed under
-  `fee-within`, a difference past the bound and an unlisted currency refused, the
-  policy giving another id; a larger credit and a partial amount never a fee;
-  cross-currency and same-account refusals; inclusive, directional window
+  `fee-within`, a difference past the bound and an unlisted currency refused,
+  the policy giving another id; a larger credit and a partial amount never a
+  fee; cross-currency and same-account refusals; inclusive, directional window
   bounds; ties in both directions `needs_review` and two disjoint pairs
   proposed; permutation determinism and a recapture keeping the id; and a
   mutation-style comparison of 600 perturbations of amount, day and fee bound
@@ -370,8 +373,8 @@ Synthetic data only; nothing read from production.
   an unknown ownership state and a `self` without an account unresolved, an
   observation id given twice `row_invalid`, the identity epoch changing the
   proposal id, and a competing `duplicate_unresolved` group or dateless credit
-  making the pair `needs_review` (and not when it does not fit); review round
-  2: a dateless recapture of the debit making its own pair `needs_review`.
+  making the pair `needs_review` (and not when it does not fit); review round 2:
+  a dateless recapture of the debit making its own pair `needs_review`.
 - `packages/storage-d1/test/own-transfer-proposals.test.ts` (7 tests): 0072
   leaves every earlier object's `sqlite_master` row unchanged and its objects
   name no table but their own and `economic_identity_epochs`; a proposal

@@ -10,10 +10,11 @@ in 632 seconds. Its 606.43-second native graph included 607 processor tests/64
 files (606 passed, one existing benchmark skipped) and a separate deployment
 post graph that repeated 19 Worker type commands and the production client.
 [Recent main](https://github.com/risu729/kogane/actions/runs/37179821065) passed
-in 617 seconds; [direct base](https://github.com/risu729/kogane/actions/runs/37180511042)
-passed in 967 seconds with the same 616 processor tests/66 files. Several
-unchanged tasks also slowed, so individual hosted runs are not controlled
-performance comparisons.
+in 617 seconds;
+[direct base](https://github.com/risu729/kogane/actions/runs/37180511042) passed
+in 967 seconds with the same 616 processor tests/66 files. Several unchanged
+tasks also slowed, so individual hosted runs are not controlled performance
+comparisons.
 
 Three combined PR attempts failed existing storage/processor deadlines:
 [two file workers](https://github.com/risu729/kogane/actions/runs/37180913140),
@@ -45,22 +46,24 @@ Local and hosted verification must retain all checks and existing deadlines.
 ## Decision
 
 Local `mise exec -- hk check --all --no-fail-fast` and its complete native graph
-remain in force. Hosted `Checks` runs all hk lint steps and native `ci:remainder`.
-Two `Processor` matrix jobs run `bun test --shard=1/2` and `--shard=2/2` through
-native workspace tasks, retaining their working directory, preload and serial
-within-runner behavior. Bun's default discovery sorts paths and assigns files
-by index modulo two; no custom/manual file list or test-name filter is used.
+remain in force. Hosted `Checks` runs all hk lint steps and native
+`ci:remainder`. Two `Processor` matrix jobs run `bun test --shard=1/2` and
+`--shard=2/2` through native workspace tasks, retaining their working directory,
+preload and serial within-runner behavior. Bun's default discovery sorts paths
+and assigns files by index modulo two; no custom/manual file list or test-name
+filter is used.
 
 The remainder owns every other executable leaf, including processor/storage
 typechecks. Its full storage suite waits for the selected remainder workspace
-aggregate, and Docker bodies wait for storage. Preparation runs once within
-that graph; standalone dry runs do not select tests. A native leaf-union guard
+aggregate, and Docker bodies wait for storage. Preparation runs once within that
+graph; standalone dry runs do not select tests. A native leaf-union guard
 compares all hosted partitions to local `checks` and rejects missing/extra
 leaves, including future workspace or processor/storage check additions. An
 executed Bun fixture verifies all default discovery suffixes, exclusions,
 preload behavior, sequential tests and disjoint shard union. Since native Bun
-can return success for an empty shard, required coverage validation rejects
-that state and guards against unaccounted discovery overrides. Newly discovered processor files join automatically.
+can return success for an empty shard, required coverage validation rejects that
+state and guards against unaccounted discovery overrides. Newly discovered
+processor files join automatically.
 
 The public Ubuntu runner provides four CPUs. Hosted native task concurrency is
 bounded at four; each processor shard uses one serial Bun process. The processor
@@ -88,11 +91,14 @@ release gates and production credential boundaries remain in force.
 
 See [CI measurements and limits](../ci.md#waiting-time-baseline-and-limits),
 [native mise tasks](https://mise.jdx.dev/tasks/task-configuration.html#wait_for)
-and [native Bun sharding](https://bun.com/docs/test/parallel#splitting-a-suite-across-ci-machines-with-shard).
+and
+[native Bun sharding](https://bun.com/docs/test/parallel#splitting-a-suite-across-ci-machines-with-shard).
 
 ## Amendment: native browser preparation guard (2026-11-06)
 
-Status: accepted (merged 2026-11-06 in [#966](https://github.com/risu729/kogane/pull/966); first proposed 2026-10-15 in #729).
+Status: accepted (merged 2026-11-06 in
+[#966](https://github.com/risu729/kogane/pull/966); first proposed 2026-10-15
+in #729).
 
 Use mise 2026.10.10 `skip_if` on `//apps/web:browser` to express its existing
 condition before the task body starts: skip when `CI` is not exactly `true`, or
@@ -104,7 +110,7 @@ unversioned schema as the other `mise.toml` files.
 
 Keeping the shell `if` would preserve behavior but report a completed installer
 body even when no installation was needed. The native guard makes that decision
-visible as a skipped task, while retaining its successful dependency edge. Tests,
-typechecks and builds remain in the full graph; this does not cache test results
-or change browser provisioning policy. Verification exercises unset, false and
-true CI with empty and nonempty browser paths.
+visible as a skipped task, while retaining its successful dependency edge.
+Tests, typechecks and builds remain in the full graph; this does not cache test
+results or change browser provisioning policy. Verification exercises unset,
+false and true CI with empty and nonempty browser paths.

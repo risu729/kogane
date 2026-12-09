@@ -17,12 +17,14 @@ production freshness.
 
 Do not move old docs wholesale into ADRs. Move only an actual design decision
 that lacks a repository decision record; keep contracts and operational steps in
-living docs. Existing ADRs remain historical even when their original trigger
-or deployment assumptions have been superseded. See [ADR 0041](adr/0041-documentation-scope.md).
+living docs. Existing ADRs remain historical even when their original trigger or
+deployment assumptions have been superseded. See
+[ADR 0041](adr/0041-documentation-scope.md).
 
 Code/configs and generated [infrastructure ledgers](infra-ledgers.md) are the
-implementation authority. Distinguish implemented, enabled, deployed and verified
-with real data; do not infer product completion from a schema or a pure function.
+implementation authority. Distinguish implemented, enabled, deployed and
+verified with real data; do not infer product completion from a schema or a pure
+function.
 
 ## Start here
 
@@ -36,7 +38,8 @@ with real data; do not infer product completion from a schema or a pure function
 - [Collection contract (`packages/collection`)](collection-contract.md)
 - [Evidence ingest contract (descriptor-v1)](evidence-contract.md)
 - [Authenticated Collectors](authenticated-collectors.md)
-- PRESTIA bank snapshots: [implementation decision](adr/0042-prestia-bank-worker.md),
+- PRESTIA bank snapshots:
+  [implementation decision](adr/0042-prestia-bank-worker.md),
   [delivery plan](plans/2026-10-prestia-bank-worker.md) and
   [dated source evidence](sources/prestia.md#prestia-bank-worker-integration-2026-10-05)
   (implemented; production verification pending)
@@ -120,7 +123,6 @@ with real data; do not infer product completion from a schema or a pure function
 ## Historical records
 
 - [Initial raw evidence store contract and rollout](raw-store.md)
-
 - [Production observations rollout](production-observations-rollout.md)
 - [Production evidence browser](production-evidence-browser.md)
 - [Account and instrument identity rollout](identity-rollout.md)

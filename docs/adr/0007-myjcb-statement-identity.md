@@ -4,9 +4,9 @@
 - Date: 2026-09-26
 - Implemented by: #255
 - Carried by:
-  [observations](../observations.md#myjcb-statements-keep-their-identity-when-their-position-moves-collector-no-parser-release), `creditStatementPeriod` in
-  `services/collector-myjcb/src/parsers.ts`, `myjcbStatementMonth` in
-  `packages/read-model/src/sql.ts`
+  [observations](../observations.md#myjcb-statements-keep-their-identity-when-their-position-moves-collector-no-parser-release),
+  `creditStatementPeriod` in `services/collector-myjcb/src/parsers.ts`,
+  `myjcbStatementMonth` in `packages/read-model/src/sql.ts`
 
 ## Context
 
@@ -30,13 +30,14 @@ once from its position-1 capture and once from its position-2 capture.
    from a different artifact published on its own schedule. Rejected.
 2. **A parser release deriving the external id from a stable key.** A parser
    sees one artifact, and the ledger artifact names no month: it could resolve
-   positions 0 and 1 from `fetched_at` ([ADR 0003](0003-relative-period-labels.md)),
-   fixing an interpretation into an identity, but not position 2, where the
-   churn is. It would also re-key every existing MyJCB event. Rejected.
+   positions 0 and 1 from `fetched_at`
+   ([ADR 0003](0003-relative-period-labels.md)), fixing an interpretation into
+   an identity, but not position 2, where the churn is. It would also re-key
+   every existing MyJCB event. Rejected.
 3. **The collector records the month a confirmed page names.** A closed page
-   carries the `(確定分)` heading ([ADR 0005](0005-myjcb-statement-state-from-page.md))
-   and names its payment month in `<h2>YYYY年M月お支払い分のカードご利用明細</h2>`.
-   Chosen.
+   carries the `(確定分)` heading
+   ([ADR 0005](0005-myjcb-statement-state-from-page.md)) and names its payment
+   month in `<h2>YYYY年M月お支払い分のカードご利用明細</h2>`. Chosen.
 
 ## Decision
 
@@ -70,8 +71,9 @@ once from its position-1 capture and once from its position-2 capture.
 
 ## Verification
 
-Synthetic data only: `services/collector-myjcb/test/credit-statement-state.test.ts`
-(the recorded period), `packages/read-model/test/card-usage.test.ts` and
+Synthetic data only:
+`services/collector-myjcb/test/credit-statement-state.test.ts` (the recorded
+period), `packages/read-model/test/card-usage.test.ts` and
 `card-purchase-keys.test.ts` (the slot), and
 `services/processor/test/myjcb-statement-identity.test.ts` (a closed statement's
 events untouched from position 1 to 3, and each pending row retired and

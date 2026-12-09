@@ -1,43 +1,112 @@
 # SBI証券 (SBI Securities): initial assessment of official data sources
 
 > Dated source research and implementation notes. Earlier runtime/schedule
-> claims may be superseded by later changes. See the [research scope](README.md),
-> [current status](../current-status.md) and [schedules](../schedules.md) before
-> using these notes as operational instructions.
+> claims may be superseded by later changes. See the
+> [research scope](README.md), [current status](../current-status.md) and
+> [schedules](../schedules.md) before using these notes as operational
+> instructions.
 
 - Research date: 2026-08-26
 - Scope: SBI Securities' comprehensive securities account only
-- Excluded: SBI新生銀行 (SBI Shinsei Bank), 住信SBIネット銀行 (Sumishin SBI Net Bank), SBI VCトレード (SBI VC Trade), household-finance/asset-management aggregators, placing/amending/cancelling orders
-- Purpose: an initial assessment of implementation cost and automation feasibility, rather than detailed API implementation
+- Excluded: SBI新生銀行 (SBI Shinsei Bank), 住信SBIネット銀行 (Sumishin SBI Net
+  Bank), SBI VCトレード (SBI VC Trade), household-finance/asset-management
+  aggregators, placing/amending/cancelling orders
+- Purpose: an initial assessment of implementation cost and automation
+  feasibility, rather than detailed API implementation
 
 ## Conclusion
 
-SBI Securities is rated **implementation cost 3/5, conditionally suitable for scheduled automation (currently B, with A achievable after consecutive validation)**. Using real credentials for the current account, the browserless WebAuthn challenge, assertion, SSO callback, access-token decryption, MTS session establishment, and read-only retrieval of domestic cash-equity holdings all succeeded. Technical uncertainty from authentication through primary data retrieval has been resolved; the main remaining issues are session lifetime, consecutive runs, changes in execution origin, and reduction to a read-only bundle.
+SBI Securities is rated **implementation cost 3/5, conditionally suitable for
+scheduled automation (currently B, with A achievable after consecutive
+validation)**. Using real credentials for the current account, the browserless
+WebAuthn challenge, assertion, SSO callback, access-token decryption, MTS
+session establishment, and read-only retrieval of domestic cash-equity holdings
+all succeeded. Technical uncertainty from authentication through primary data
+retrieval has been resolved; the main remaining issues are session lifetime,
+consecutive runs, changes in execution origin, and reduction to a read-only
+bundle.
 
-The recommended route is a read-only client that calls the MTS transport used by the official stock app directly, from passkey authentication onward, without a browser. Use this as the primary route for frequent cash-equity holdings retrieval, with the official website's `My資産` (My Assets) as a secondary route for cross-product valuations, history, realized gains/losses, and dividends. For Kogane integration, extract only the required authentication, MTS login, and read TR codes rather than depending on all of `mnie`.
+The recommended route is a read-only client that calls the MTS transport used by
+the official stock app directly, from passkey authentication onward, without a
+browser. Use this as the primary route for frequent cash-equity holdings
+retrieval, with the official website's `My資産` (My Assets) as a secondary route
+for cross-product valuations, history, realized gains/losses, and dividends. For
+Kogane integration, extract only the required authentication, MTS login, and
+read TR codes rather than depending on all of `mnie`.
 
-Existing implementations have already demonstrated unattended login using a stored passkey and direct calls to internal Web/app transport. In the real-account test on 2026-08-26, only the minimum credentials required by SBI Securities were passed from Bitwarden CLI into the process, connecting `mnie`'s existing signing function and passkey session. Results were entry 200, challenge 200, assertion 302, callback 200, MTS login 200, and cash-equity holdings inquiry 200; the server total matched the parsed count. Other than counts, no account data were recorded; tokens, SIDs, and credential identifiers were not recorded either. However, authentication changed in June 2026, and the login entrypoint has Everspin defenses. Browserless HTTP was accepted at this point, but stable operation requires session-expiry detection and ongoing comparison with values on official screens.
+Existing implementations have already demonstrated unattended login using a
+stored passkey and direct calls to internal Web/app transport. In the
+real-account test on 2026-08-26, only the minimum credentials required by SBI
+Securities were passed from Bitwarden CLI into the process, connecting `mnie`'s
+existing signing function and passkey session. Results were entry 200, challenge
+200, assertion 302, callback 200, MTS login 200, and cash-equity holdings
+inquiry 200; the server total matched the parsed count. Other than counts, no
+account data were recorded; tokens, SIDs, and credential identifiers were not
+recorded either. However, authentication changed in June 2026, and the login
+entrypoint has Everspin defenses. Browserless HTTP was accepted at this point,
+but stable operation requires session-expiry detection and ongoing comparison
+with values on official screens.
 
-The executable code for this `mnie` overlay was removed from main during the repository cleanup in 2026-09. The confirmed coverage, evidence for the 90-day window, limitation that yen deposit/withdrawal statements lack security codes, reasons and verification procedure for keeping the MTS origin out of the repo, and decision rules for extracting only SBI-specific minimum credentials from Bitwarden CLI remain in [`../research/sbi-securities.md`](../research/sbi-securities.md).
+The executable code for this `mnie` overlay was removed from main during the
+repository cleanup in 2026-09. The confirmed coverage, evidence for the 90-day
+window, limitation that yen deposit/withdrawal statements lack security codes,
+reasons and verification procedure for keeping the MTS origin out of the repo,
+and decision rules for extracting only SBI-specific minimum credentials from
+Bitwarden CLI remain in
+[`../research/sbi-securities.md`](../research/sbi-securities.md).
 
-Kogane must never enable trading functionality. The SBI provider in `pnsk-lab/mnie` is useful specification material, but exposes order placement, amendment, and cancellation and must not be used or registered as-is. Extract only the read components into a separate package, never configure or store a trading password, and exclude order code and destinations from the build.
+Kogane must never enable trading functionality. The SBI provider in
+`pnsk-lab/mnie` is useful specification material, but exposes order placement,
+amendment, and cancellation and must not be used or registered as-is. Extract
+only the read components into a separate package, never configure or store a
+trading password, and exclude order code and destinations from the build.
 
 ### 2026-08-27: independent Cloudflare Worker PoC
 
-This policy was implemented as an independent Workers-only implementation in [`services/collector-sbi-securities`](../../services/collector-sbi-securities/). It does not reuse Mnie as a runtime dependency, submodule, or configuration source; only the necessary passkey signing, SBI-specific RSA token decryption, domestic MTS, foreign-equity REST/GraphQL, and main-site SSO read-only components were ported. Public destinations are hardcoded on the Kogane side; Mnie's repo rule of making base URLs runtime variables was not carried over.
+This policy was implemented as an independent Workers-only implementation in
+[`services/collector-sbi-securities`](../../services/collector-sbi-securities/).
+It does not reuse Mnie as a runtime dependency, submodule, or configuration
+source; only the necessary passkey signing, SBI-specific RSA token decryption,
+domestic MTS, foreign-equity REST/GraphQL, and main-site SSO read-only
+components were ported. Public destinations are hardcoded on the Kogane side;
+Mnie's repo rule of making base URLs runtime variables was not carried over.
 
-This PoC stores only the six minimum fields for an SBI-specific passkey and the fixed RSA transport key for token decryption in Cloudflare secrets. It does not store the login ID/password, trading password, or entire Bitwarden item. Access tokens, SIDs, Cookies, MTS session headers, and account numbers are not saved to R2 or normal logs; only data artifacts and redacted manifests go to private R2. D1 is not used. On actual Cloudflare infrastructure, foreign scope succeeded in about 7 seconds and domestic scope in about 15 seconds, but running both in the same invocation produced Error 1102.
+This PoC stores only the six minimum fields for an SBI-specific passkey and the
+fixed RSA transport key for token decryption in Cloudflare secrets. It does not
+store the login ID/password, trading password, or entire Bitwarden item. Access
+tokens, SIDs, Cookies, MTS session headers, and account numbers are not saved to
+R2 or normal logs; only data artifacts and redacted manifests go to private R2.
+D1 is not used. On actual Cloudflare infrastructure, foreign scope succeeded in
+about 7 seconds and domestic scope in about 15 seconds, but running both in the
+same invocation produced Error 1102.
 
-Queue splitting was also measured, but authentication and collection exceeded the CPU limits applied to Free-plan consumers and service-binding targets. Even after moving RSA-4096 key generation out of runtime, a normal foreign-scope request used about 0.94 seconds of CPU time; fitting within the official Free limit of 10ms through optimization alone was unrealistic. After moving to Workers Paid on 2026-08-27, through 2026-10-05 a Cloudflare Cron Trigger starts `scope=all` once daily at 06:00 JST, collecting domestic and foreign scopes sequentially without GitHub Actions or Queue. The daily Cron's maximum CPU time and wall time are both 15 minutes, sufficient for the measured approximately 7-second plus 15-second processing.
+Queue splitting was also measured, but authentication and collection exceeded
+the CPU limits applied to Free-plan consumers and service-binding targets. Even
+after moving RSA-4096 key generation out of runtime, a normal foreign-scope
+request used about 0.94 seconds of CPU time; fitting within the official Free
+limit of 10ms through optimization alone was unrealistic. After moving to
+Workers Paid on 2026-08-27, through 2026-10-05 a Cloudflare Cron Trigger starts
+`scope=all` once daily at 06:00 JST, collecting domestic and foreign scopes
+sequentially without GitHub Actions or Queue. The daily Cron's maximum CPU time
+and wall time are both 15 minutes, sufficient for the measured approximately
+7-second plus 15-second processing.
 
-Since [#430](https://github.com/risu729/kogane/pull/430) (2026-10-05) the
-Worker has no Cron trigger: the Processor's alarm job `sbi-securities`
-(06:00 JST, `0 21 * * *` in `config/alarm-jobs.json`) calls its private
+Since [#430](https://github.com/risu729/kogane/pull/430) (2026-10-05) the Worker
+has no Cron trigger: the Processor's alarm job `sbi-securities` (06:00 JST,
+`0 21 * * *` in `config/alarm-jobs.json`) calls its private
 `ScheduledCollection` entrypoint, which runs `scope=all` once, and the run holds
 the source's execution lease in D1 (`SCHEDULE_DB`). Runs are stored in the
-shared `DATA` bucket, not a private one ([below](#addendum-switch-to-shared-data-r2-u09)).
+shared `DATA` bucket, not a private one
+([below](#addendum-switch-to-shared-data-r2-u09)).
 
-For the initial backfill, 2024-08-28–2026-05-29 was split into eight non-overlapping intervals of at most 90 days. All runs succeeded, domestic 8/8 and foreign 8/8, with failure 0, and were saved to private R2. The recent 2026-05-30–2026-08-27 interval also succeeded for both domestic and foreign scopes. R2 therefore currently holds about two years of domestic/US equity transaction history, plus raw snapshots at each run of domestic/US equity holdings, yen/USD cash deposits, My Assets, and yen deposit/withdrawal statements.
+For the initial backfill, 2024-08-28–2026-05-29 was split into eight
+non-overlapping intervals of at most 90 days. All runs succeeded, domestic 8/8
+and foreign 8/8, with failure 0, and were saved to private R2. The recent
+2026-05-30–2026-08-27 interval also succeeded for both domestic and foreign
+scopes. R2 therefore currently holds about two years of domestic/US equity
+transaction history, plus raw snapshots at each run of domestic/US equity
+holdings, yen/USD cash deposits, My Assets, and yen deposit/withdrawal
+statements.
 
 ### 2026-11-09: two-year execution windows
 
@@ -117,9 +186,9 @@ collection, 2026-08-27, not a private transaction date:
 
 No counted observation lacked an external ID. The historical backfill had
 therefore already published 72 domestic and seven US executions before daily
-collection. These counts do not prove present two-year completeness; the web
-US total and published execution count still differ, with the independent
-parser refusal tracked in [#1220](https://github.com/risu729/kogane/issues/1220).
+collection. These counts do not prove present two-year completeness; the web US
+total and published execution count still differ, with the independent parser
+refusal tracked in [#1220](https://github.com/risu729/kogane/issues/1220).
 
 The domestic historical requests also began January 1 of year minus two.
 The scheduled collector uses that same lower-bound policy for domestic
@@ -142,9 +211,10 @@ equality remain unverified; no manual collector invocation was performed.
 
 ### 2026-11-10: foreign trade price precision and empty cash metrics
 
-Read-only in-memory replay of stored evidence for [#1220](https://github.com/risu729/kogane/issues/1220),
-with each object's SHA-256 and byte size verified, named the following
-categories without returning provider values:
+Read-only in-memory replay of stored evidence for
+[#1220](https://github.com/risu729/kogane/issues/1220), with each object's
+SHA-256 and byte size verified, named the following categories without returning
+provider values:
 
 - One distinct rejected `foreign-trade-records` object failed at
   `pages[].listTradeRecords.tradeRecords[].price`: the exact decimal was not
@@ -236,28 +306,26 @@ summary. Opening a document with this side effect is explicitly allowed by
 issue 1248. No consent, agreement, enrollment or authentication setting was
 changed.
 
-Clicking the expanded item's PDF control sent POST
-`/dp-uw/v1/DPAW010501020` with form fields
-`_csrf,sCd,sTypeCd,sBaseDate,sCdSeq,userTokuteiId,sIntFileIds,xmlPreviewFlg,
-riyoCd` (since 2026-12 also `saveYmd`; see below). The observed literal is `xmlPreviewFlg="0"`;
-`sIntFileIds` is a string, not a JSON array. Other values came from the
-selected list/detail rows and authenticated session. The response was HTTP
-200 with `application/pdf`, and its decoded body began with `%PDF-`.
-Only the response type and magic were verified in memory. No PDF content,
-raw bytes, identifiers or private document dates were persisted. Multiple
-document types, multiple detail files and any concatenation semantics remain
-unverified; identifier splitting or a one-row/one-file rule must not be
-inferred.
+Clicking the expanded item's PDF control sent POST `/dp-uw/v1/DPAW010501020`
+with form fields
+`_csrf,sCd,sTypeCd,sBaseDate,sCdSeq,userTokuteiId,sIntFileIds,xmlPreviewFlg, riyoCd`
+(since 2026-12 also `saveYmd`; see below). The observed literal is
+`xmlPreviewFlg="0"`; `sIntFileIds` is a string, not a JSON array. Other values
+came from the selected list/detail rows and authenticated session. The response
+was HTTP 200 with `application/pdf`, and its decoded body began with `%PDF-`.
+Only the response type and magic were verified in memory. No PDF content, raw
+bytes, identifiers or private document dates were persisted. Multiple document
+types, multiple detail files and any concatenation semantics remain unverified;
+identifier splitting or a one-row/one-file rule must not be inferred.
 
 #### Legacy mailbox: empty visible folders without a proved zero total
 
 The visible `2022年4月22日以前の取引報告書等` link opened
-`https://m.sbisec.co.jp/edeliv/deisw070.jsp` without `ePoboxFlag`,
-then the [legacy mailbox](https://sbisec.postub.mypot.jp/web/DocumentListInitAction.do),
-titled `POSTUB`. The default `電子ポスト` view showed no rows or document
-links, and month selectors offered only `すべて=-1`. The visible status
-options were all `-1`, unread `10`, needs consent `50`, consented `60`
-and read `30`.
+`https://m.sbisec.co.jp/edeliv/deisw070.jsp` without `ePoboxFlag`, then the
+[legacy mailbox](https://sbisec.postub.mypot.jp/web/DocumentListInitAction.do),
+titled `POSTUB`. The default `電子ポスト` view showed no rows or document links,
+and month selectors offered only `すべて=-1`. The visible status options were
+all `-1`, unread `10`, needs consent `50`, consented `60` and read `30`.
 
 The `保存箱` link advertised
 `goNext('/web/TrashDisplayAction.do',document.f_sub03)` and reached the same
@@ -339,42 +407,40 @@ shapes. No token, provider identifier, account value, private document date or
 document bytes were retained in these notes or synthetic fixtures.
 
 The authenticated main page was `https://site4.sbisec.co.jp/ETGate/`; opening
-the `www` landing page alone did not prove an authenticated session. Its
-visible delivered-report link was
+the `www` landing page alone did not prove an authenticated session. Its visible
+delivered-report link was
 `https://site4.sbisec.co.jp/ETGate/?_ControlID=WPLETsmR001Control&_DataStoreID=DSWPLETsmR001Control&sw_page=Edeliv&cat1=home&cat2=none&getFlg=on`.
-Ordinary navigation reached `https://m.sbisec.co.jp/switchnaviMain`.
-Two ordinary report buttons opened the previously observed
-`/edeliv/deisw070.jsp?ePoboxFlag=true` entry. That entry contained one POST
-form to the exact `https://m.sbisec.co.jp/deisw081`, with the sole field
+Ordinary navigation reached `https://m.sbisec.co.jp/switchnaviMain`. Two
+ordinary report buttons opened the previously observed
+`/edeliv/deisw070.jsp?ePoboxFlag=true` entry. That entry contained one POST form
+to the exact `https://m.sbisec.co.jp/deisw081`, with the sole field
 `ePoboxFlag`. Its value was not read or recorded; the collector forwards the
-runtime form value rather than assuming that it equals the query literal.
-The connecting page then supplied the already observed seven-field POST
-carrier to the exact mailbox SSO destination.
-The connecting page's observed doctype was HTML 4.01 Transitional, with
-public ID `-//W3C//DTD HTML 4.01 Transitional//EN` and system ID
-`http://www.w3.org/TR/html4/loose.dtd`. Only that exact known legacy doctype
-is admitted beside ordinary HTML5 or absent doctypes; other parse errors,
-including duplicate attributes, still refuse the carrier. The initial entry's
-doctype was not separately established.
+runtime form value rather than assuming that it equals the query literal. The
+connecting page then supplied the already observed seven-field POST carrier to
+the exact mailbox SSO destination. The connecting page's observed doctype was
+HTML 4.01 Transitional, with public ID `-//W3C//DTD HTML 4.01 Transitional//EN`
+and system ID `http://www.w3.org/TR/html4/loose.dtd`. Only that exact known
+legacy doctype is admitted beside ordinary HTML5 or absent doctypes; other parse
+errors, including duplicate attributes, still refuse the carrier. The initial
+entry's doctype was not separately established.
 
-The transient DOM at
-`https://plus.e-shishobako.ne.jp/dp-uw/v1/DPAW010501000` had no forms and
-one inline classic script. Its complete observed executable structure was
-`window.onload = function() { ...; autoRedirect(); };` followed by
+The transient DOM at `https://plus.e-shishobako.ne.jp/dp-uw/v1/DPAW010501000`
+had no forms and one inline classic script. Its complete observed executable
+structure was `window.onload = function() { ...; autoRedirect(); };` followed by
 `function autoRedirect() { window.location.href = <origin literal> + <path literal>; }`.
-The handler contained eight `sessionStorage.setItem` calls, each with a
-literal key and nonempty string literal value: `dp-csrf`, `dp-riyoCd`,
-`dp-dId`, `dp-userName`, `dp-lastLoginTime`, `dp-sentakukino`,
-`dp-hyoujiseigyo`, and `dp-sfn`. The concatenated destination was the exact
-`https://plus.e-shishobako.ne.jp/dp_apl/usr/`. This establishes the producer
-of the two required runtime values. The collector parses DOM and the entire
-JavaScript AST without executing it, validates all eight setters, and keeps
-only the two required values in request-local memory.
-The same DOM had no meta/base elements or script attributes. It also contained
-a fallback `a` element with `href="#"`, `onclick="autoRedirect()"` and
-the visible provider text `こちら` ("here"). Only this exact inert fallback
-handler is admitted; it is not executed. Unrelated injected embedded elements
-outside the transition forms do not supply fields and are not fetched.
+The handler contained eight `sessionStorage.setItem` calls, each with a literal
+key and nonempty string literal value: `dp-csrf`, `dp-riyoCd`, `dp-dId`,
+`dp-userName`, `dp-lastLoginTime`, `dp-sentakukino`, `dp-hyoujiseigyo`, and
+`dp-sfn`. The concatenated destination was the exact
+`https://plus.e-shishobako.ne.jp/dp_apl/usr/`. This establishes the producer of
+the two required runtime values. The collector parses DOM and the entire
+JavaScript AST without executing it, validates all eight setters, and keeps only
+the two required values in request-local memory. The same DOM had no meta/base
+elements or script attributes. It also contained a fallback `a` element with
+`href="#"`, `onclick="autoRedirect()"` and the visible provider text `こちら`
+("here"). Only this exact inert fallback handler is admitted; it is not
+executed. Unrelated injected embedded elements outside the transition forms do
+not supply fields and are not fetched.
 
 The main-to-mobile and SSO-to-bootstrap HTTP status/redirect-header sequences
 were not retained across origin changes. Neither was the bootstrap response
@@ -439,24 +505,24 @@ stored production archive.
 
 ### 2026-11-20: main-to-mobile hand-off before the mailbox
 
-Seven scheduled mailbox attempts through 2026-11-19, after the archive
-shipped in [#1281](https://github.com/risu729/kogane/pull/1281), each ended in a
-mailbox terminal with `sbi_mailbox_transport_failed`, while the financial
-terminal of the same run published. The owner's ordinary Chrome session showed
-a likely cause, with only paths, statuses and form shapes read; later steps
-share the same code, so the next scheduled run decides whether it was the only
-one. The main-site report link
-answers with an HTTP redirect (a `fetch` with `redirect: "manual"` returned an
-opaque redirect) to the mobile site's one-time hand-off
+Seven scheduled mailbox attempts through 2026-11-19, after the archive shipped
+in [#1281](https://github.com/risu729/kogane/pull/1281), each ended in a mailbox
+terminal with `sbi_mailbox_transport_failed`, while the financial terminal of
+the same run published. The owner's ordinary Chrome session showed a likely
+cause, with only paths, statuses and form shapes read; later steps share the
+same code, so the next scheduled run decides whether it was the only one. The
+main-site report link answers with an HTTP redirect (a `fetch` with
+`redirect: "manual"` returned an opaque redirect) to the mobile site's one-time
+hand-off
 `https://m.sbisec.co.jp/switchnavi?page=Edeliv&parm=<one-time>&SwitchFromSite=site4.sbisec.co.jp&...`,
-which redirects again to `https://m.sbisec.co.jp/switchnaviMain` with no
-query. A sandboxed frame without scripts landed on `switchnaviMain`, so neither
-hop is a script or meta-refresh navigation. The collector admitted only a
-direct redirect to `switchnaviMain` and refused the hand-off. It now admits
-that hand-off as an intermediate redirect only (HTTPS, host `m.sbisec.co.jp`,
-path `/switchnavi`, exactly one `page=Edeliv`, no fragment, no port or user
-information); a 200 there is still refused, and the one-time hand-off URL is
-not sent as the landing's referer.
+which redirects again to `https://m.sbisec.co.jp/switchnaviMain` with no query.
+A sandboxed frame without scripts landed on `switchnaviMain`, so neither hop is
+a script or meta-refresh navigation. The collector admitted only a direct
+redirect to `switchnaviMain` and refused the hand-off. It now admits that
+hand-off as an intermediate redirect only (HTTPS, host `m.sbisec.co.jp`, path
+`/switchnavi`, exactly one `page=Edeliv`, no fragment, no port or user
+information); a 200 there is still refused, and the one-time hand-off URL is not
+sent as the landing's referer.
 
 The rest of the chain matched the earlier observations in the same session:
 the entry `deisw070.jsp?ePoboxFlag=true` is 200 `text/html; charset=Shift_JIS`
@@ -535,10 +601,10 @@ refusal line now also carries `bootstrapRule`, the part of that grammar the page
 departed from (`html`, `elements`, `script-element`, `script-parse`,
 `statements`, `onload`, `storage`, `redirect-call`, `redirect-function`, and
 since 2026-11-27 `redirect-navigation`, `redirect-dynamic`, `redirect-origin`,
-`redirect-path`, and since 2026-11-28 `redirect-query`, `redirect-fragment`), and for a count rule `bootstrapCount`, how many scripts,
-statements, handler actions or redirect-body statements the page had (at most
-99). Never the page text, a script, a key or a
-value.
+`redirect-path`, and since 2026-11-28 `redirect-query`, `redirect-fragment`),
+and for a count rule `bootstrapCount`, how many scripts, statements, handler
+actions or redirect-body statements the page had (at most 99). Never the page
+text, a script, a key or a value.
 
 The 2026-11-27 21:00 UTC run named it: `bootstrapRule` `redirect-function`. The
 page still had one script that stored the eight known keys and then called
@@ -568,27 +634,27 @@ application URL is refused as `redirect-query`, any other fragment as
 `redirect-fragment`, and any other path stays `redirect-path`, so the next
 refusal tells the cases apart.
 
-The 2026-11-29 21:00 UTC run, the first with the route fragment accepted,
-logged no transport or bootstrap refusal: every hop, the SSO bootstrap, the
-application and both index API requests passed, and the mailbox still ended
-with one failure and no artifacts. That leaves the inventory contract (the
-summary and list responses), whose refusals were not logged. They now are:
-`sbi-mailbox-refused` with the closed `code`, `step` (`summary` or `list` for a body that is not
-the audited JSON, `inventory` for the cross-checked contract), `contractRule`
+The 2026-11-29 21:00 UTC run, the first with the route fragment accepted, logged
+no transport or bootstrap refusal: every hop, the SSO bootstrap, the application
+and both index API requests passed, and the mailbox still ended with one failure
+and no artifacts. That leaves the inventory contract (the summary and list
+responses), whose refusals were not logged. They now are: `sbi-mailbox-refused`
+with the closed `code`, `step` (`summary` or `list` for a body that is not the
+audited JSON, `inventory` for the cross-checked contract), `contractRule`
 (`json`, `list-envelope-keys`, `list-envelope-status`, `summary-envelope-keys`,
-`summary-envelope-status`, `list-rows`, `list-total`,
-`summary-groups`, `summary-group`, `summary-total`, `row-keys`, `row-value`,
-`row-identity`, `row-group`, `group-listed`) and, for a key-set rule,
-`contractCount`, how many keys the object had (at most 99). Never a key, a
-value or the envelope message.
+`summary-envelope-status`, `list-rows`, `list-total`, `summary-groups`,
+`summary-group`, `summary-total`, `row-keys`, `row-value`, `row-identity`,
+`row-group`, `group-listed`) and, for a key-set rule, `contractCount`, how many
+keys the object had (at most 99). Never a key, a value or the envelope message.
 
 The 2026-11-30 21:00 UTC run logged `step=inventory`, `contractRule=row-keys`,
 `contractCount=22`: the list rows had one key more than the 21 observed on
 2026-11-09 and 2026-11-10 (above). Reloading the application in the owner's
-browser later on 2026-11-30 UTC and recording only key names and JSON types showed all 74 list rows with the
-same 22-key shape: the 21 keys above plus `saveYmd:string`. The contract now
-requires `saveYmd` as a string, like the other list strings, and keeps it in
-the private inventory; it is not part of the row identity. No value was copied.
+browser later on 2026-11-30 UTC and recording only key names and JSON types
+showed all 74 list rows with the same 22-key shape: the 21 keys above plus
+`saveYmd:string`. The contract now requires `saveYmd` as a string, like the
+other list strings, and keeps it in the private inventory; it is not part of the
+row identity. No value was copied.
 
 The 2026-12-01 21:00 UTC run passed the inventory contract and stored the
 inventory, then every one of the 75 detail requests came back as HTTP 200
@@ -622,21 +688,37 @@ has been seen on the current list.
 Automation levels are defined as follows.
 
 - A: normally runs unattended on a schedule after initial registration
-- B: scheduled execution is possible, but authentication changes, risk decisions, or session expiry may require manual recovery
+- B: scheduled execution is possible, but authentication changes, risk
+  decisions, or session expiry may require manual recovery
 - C: user interaction is required every time or frequently
 - D: currently impractical
 
-SBI Securities is currently B. Confirmation of passkey use and Bitwarden storage for the current account improves the prospect of reaching A compared with the initial assessment. It may be raised to A after passing tests with a fixed Japanese IP, secure use through a local issuer, and consecutive runs over multiple days.
+SBI Securities is currently B. Confirmation of passkey use and Bitwarden storage
+for the current account improves the prospect of reaching A compared with the
+initial assessment. It may be raised to A after passing tests with a fixed
+Japanese IP, secure use through a local issuer, and consecutive runs over
+multiple days.
 
 ## Official entrypoints and available information
 
-No official public API for general individual users to retrieve balances, holdings, or history through OAuth or similar mechanisms was found in the SBI Securities official material checked in this research. An official futures/options API exists, but it is a trading connection requiring external-tool configuration and API-key issuance beforehand, and is not used for the comprehensive securities account's read collector. Thus, API in this assessment means undocumented internal transport used by the official website/apps, without a public specification or compatibility guarantee.
+No official public API for general individual users to retrieve balances,
+holdings, or history through OAuth or similar mechanisms was found in the SBI
+Securities official material checked in this research. An official
+futures/options API exists, but it is a trading connection requiring
+external-tool configuration and API-key issuance beforehand, and is not used for
+the comprehensive securities account's read collector. Thus, API in this
+assessment means undocumented internal transport used by the official
+website/apps, without a public specification or compatibility guarantee.
 
 ### 1. Main site (PC/smartphone) and My Assets
 
-The login entrypoint is `https://login.sbisec.co.jp/login/entry`; the authenticated main site uses the `ETGate` family. Since October 2025, the public top-page ID/password fields have been removed in favor of navigation to a dedicated login domain.
+The login entrypoint is `https://login.sbisec.co.jp/login/entry`; the
+authenticated main site uses the `ETGate` family. Since October 2025, the public
+top-page ID/password fields have been removed in favor of navigation to a
+dedicated login domain.
 
-`My資産` is the official asset-management feature on PC and smartphone sites, displaying the following cross-product data.
+`My資産` is the official asset-management feature on PC and smartphone sites,
+displaying the following cross-product data.
 
 | Item                                                   | Granularity                                                                            | Period/updates                                                                                                                              | Value for Kogane                                                                |
 | ------------------------------------------------------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -648,15 +730,27 @@ The login entrypoint is `https://login.sbisec.co.jp/login/entry`; the authentica
 | Cash deposits                                          | Yen/US dollars                                                                         | Generally real-time                                                                                                                         | Cash balance                                                                    |
 | Sweep-only bank account                                | Total balance                                                                          | Generally real-time                                                                                                                         | Purchase funding, separate from bank-side transaction history                   |
 
-Officially covered products are domestic equities (cash/margin), US equities (cash), domestic investment trusts, foreign-currency MMFs, yen/USD-denominated bonds, SBIラップ (SBI Wrap), iDeCo, yen/USD cash deposits, and sweep-only bank accounts. Official material focuses primarily on USD-denominated foreign-currency assets.
+Officially covered products are domestic equities (cash/margin), US equities
+(cash), domestic investment trusts, foreign-currency MMFs, yen/USD-denominated
+bonds, SBIラップ (SBI Wrap), iDeCo, yen/USD cash deposits, and sweep-only bank
+accounts. Official material focuses primarily on USD-denominated
+foreign-currency assets.
 
-Public client code confirms that the following can be read from the main site's asset-valuation JSON.
+Public client code confirms that the following can be read from the main site's
+asset-valuation JSON.
 
-- Total valuation, previous-day change/percentage, previous-month change/percentage, unrealized gains/losses and percentage, acquisition amount
+- Total valuation, previous-day change/percentage, previous-month
+  change/percentage, unrealized gains/losses and percentage, acquisition amount
 - Totals including/excluding cash deposits and including/excluding iDeCo
 - The same fields by product category, plus composition percentages
 
-The same code also retrieves date, deposit/withdrawal category, statement category, description, amount, and stable ID from internal yen deposit/withdrawal statement JSON. The Kogane collector validates the initial response's page metadata and row cardinality, saving a page bundle without dropping provider fields only when a single page contains all rows. The next-page request contract has not yet been observed, so responses indicating multiple pages fail closed rather than count as success.
+The same code also retrieves date, deposit/withdrawal category, statement
+category, description, amount, and stable ID from internal yen
+deposit/withdrawal statement JSON. The Kogane collector validates the initial
+response's page metadata and row cardinality, saving a page bundle without
+dropping provider fields only when a single page contains all rows. The
+next-page request contract has not yet been observed, so responses indicating
+multiple pages fail closed rather than count as success.
 
 ### 2. Account management, transaction history, and electronic delivery
 
@@ -673,19 +767,33 @@ The official website provides the following history.
 | Bond transaction/redemption/interest-payment summaries    | Past 5 years                                                           | Summaries; documents provide detail                                                       |
 | Foreign equities                                          | Execution history/account summary on the foreign-currency trading site | Holdings, executions, FX order history; retention period not established in this research |
 
-For initial backfill, combine My Assets (weekly assets, realized gains/losses, dividends, etc. since 2021-08), two-year CSVs, and five-year electronically delivered documents. CSVs/documents retrieved directly from the official site are not an aggregator route.
+For initial backfill, combine My Assets (weekly assets, realized gains/losses,
+dividends, etc. since 2021-08), two-year CSVs, and five-year electronically
+delivered documents. CSVs/documents retrieved directly from the official site
+are not an aggregator route.
 
 ### 3. Buying power and holdings
 
 The official website and stock-app transport provide at least the following.
 
 - Cash/margin buying power, withdrawable amount
-- Collateral securities valuation, margin maintenance ratio, balance equivalent to SBIハイブリッド預金 (SBI Hybrid Deposit)
-- Domestic cash equities: security, market, custody category, quantity, sellable quantity, unexecuted quantity, acquisition/average unit price, current price, market valuation, unrealized gains/losses and percentage
-- Domestic margin: position ID, buy/sell category, quantity, closeable quantity, opening price, current price, market valuation, unrealized gains/losses and percentage, opening date, maturity date, charges
-- US equities: security/ticker, quantity, acquisition amount/valuation/gains and losses in local currency and yen equivalents
+- Collateral securities valuation, margin maintenance ratio, balance equivalent
+  to SBIハイブリッド預金 (SBI Hybrid Deposit)
+- Domestic cash equities: security, market, custody category, quantity, sellable
+  quantity, unexecuted quantity, acquisition/average unit price, current price,
+  market valuation, unrealized gains/losses and percentage
+- Domestic margin: position ID, buy/sell category, quantity, closeable quantity,
+  opening price, current price, market valuation, unrealized gains/losses and
+  percentage, opening date, maturity date, charges
+- US equities: security/ticker, quantity, acquisition amount/valuation/gains and
+  losses in local currency and yen equivalents
 
-The official `取得単価` (acquisition unit price) for domestic equities is a moving-average price including fees, and is not always identical to general-custody `参考単価` (reference unit price) or a specific account's tax acquisition value. Kogane preserves the meaning and source screen and must not collapse `取得単価`, `参考単価`, `平均取得価額` (average acquisition value), and `税務上取得価額` (tax acquisition value) into one field.
+The official `取得単価` (acquisition unit price) for domestic equities is a
+moving-average price including fees, and is not always identical to
+general-custody `参考単価` (reference unit price) or a specific account's tax
+acquisition value. Kogane preserves the meaning and source screen and must not
+collapse `取得単価`, `参考単価`, `平均取得価額` (average acquisition value), and
+`税務上取得価額` (tax acquisition value) into one field.
 
 ### Additional products checked on 2026-11-09 UTC
 
@@ -755,190 +863,382 @@ responses are retained, and no order or account-opening action was submitted.
 | SBI証券 株アプリ (SBI Securities Stock App) internal transport | Detailed buying power, domestic holdings, order book/prices, etc.; direct HTTP implementation example         | Proprietary fixed-length Shift-JIS protocol; shares API surface with orders, requiring isolation |  4/5 | B→A candidate        |
 | Foreign-equity app REST/GraphQL                                | Detailed US equity holdings, orders, executions                                                               | Separate SSO/session, hashes, etc.; separate implementation from domestic scope                  |  4/5 | B                    |
 
-Officially, PC and smartphone My Assets have the same coverage and aggregation periods. Access to internal JSON matters more than screen width. SBI Securities Plus provides similar cross-product information to My Assets, making it worth examining before the trading-oriented Stock App when analyzing APKs. However, existing implementations provide stronger evidence for stock-app transport for buying power and domestic equity details.
+Officially, PC and smartphone My Assets have the same coverage and aggregation
+periods. Access to internal JSON matters more than screen width. SBI Securities
+Plus provides similar cross-product information to My Assets, making it worth
+examining before the trading-oriented Stock App when analyzing APKs. However,
+existing implementations provide stronger evidence for stock-app transport for
+buying power and domestic equity details.
 
 ## Authentication, devices, and sessions
 
 ### Official specifications as of August 2026
 
-- Passkey authentication has been required in principle since 2026-06-30, although username/login-password login remains available.
-- Passkeys allow login without password entry or additional login authentication.
-- Password login on the PC/smartphone main site, smartphone-only site, or SBI Securities Plus requires an email authentication code when risk is detected.
+- Passkey authentication has been required in principle since 2026-06-30,
+  although username/login-password login remains available.
+- Passkeys allow login without password entry or additional login
+  authentication.
+- Password login on the PC/smartphone main site, smartphone-only site, or SBI
+  Securities Plus requires an email authentication code when risk is detected.
 - The previous email-URL-based device authentication ended on 2026-06-13.
-- Password login in the Stock App and similar apps requires FIDO or phone-number authentication.
-- Trading has a separate risk decision and may require phone authentication. Kogane does not trade and must not activate this route.
-- The apps' former automatic login can continue, but requires additional phone-number or FIDO authentication. Creating fresh sessions with a passkey is structurally clearer for scheduled collection.
+- Password login in the Stock App and similar apps requires FIDO or phone-number
+  authentication.
+- Trading has a separate risk decision and may require phone authentication.
+  Kogane does not trade and must not activate this route.
+- The apps' former automatic login can continue, but requires additional
+  phone-number or FIDO authentication. Creating fresh sessions with a passkey is
+  structurally clearer for scheduled collection.
 
 ### Confirmed for the current account
 
 - The user logs in to SBI Securities with a passkey.
 - That passkey is already stored in the user's Bitwarden vault.
-- Bitwarden CLI returns the item's FIDO2 credential metadata and private key as decrypted JSON. Actual values have not been exposed in logs, the repo, or PRs.
-- The passkey uses ECDSA P-256, is discoverable, and had one candidate for the same RP. Actual RP ID, credential ID, user handle, and counter values are not recorded.
-- SBI Securities accepted the assertion generated by `mnie`'s existing `createBitwardenAssertion`, returning an SSO callback and decryptable access token.
-- Passing the decrypted token to the stock app's MTS login established a session, and read-only TR code `F2631` retrieved domestic cash-equity holdings. All HTTP responses were 200, and server total matched parsed count.
-- The same authentication flow created a separate passkey channel and SSO session for the foreign-equity app, retrieving US cash-equity holdings through official REST/GraphQL. Separate NASDAQ, NYSE, and NYSE Arca queries classified all actual account holdings without omissions.
-- SSO to the main site through ETGate retrieved current valuation JSON for `My資産`. The presence of product categories and valuations was confirmed without putting security names, quantities, or amounts in normal logs.
-- Yen deposit/withdrawal statement JSON was retrieved successfully. Only the initial list's row count and oldest/newest dates went to validation logs; descriptions and amounts did not.
-- Foreign-equity transaction-history GraphQL succeeded for a 90-day range. A single request for over five years was rejected, so implementation must retrieve the server's searchable period and split it.
-- Domestic order inquiry retrieved same-day executions, unexecuted orders, and recent orders. Complete past domestic execution history is not implemented in the current PoC/`mnie` high-level API.
-- For domestic cash equities, current holdings-list prices, individual order books/current prices, and daily charts were retrieved from the real account. For US equities, previous closing prices and daily charts were retrieved for all holdings at test time, but `last` and holdings-list current prices were empty.
-- USD foreign-exchange input-rate inquiry failed with the same main-site session. Saving official My Assets valuations for account reconciliation and using an independent market-data source for generic UI FX conversion is more stable.
-- For the local PoC, only the login ID, login password, RP-matching URI, and single passkey were saved outside Git management in WSL. No trading password or Bitwarden custom fields were saved. Directory permissions are `0700` and file permissions `0600`.
+- Bitwarden CLI returns the item's FIDO2 credential metadata and private key as
+  decrypted JSON. Actual values have not been exposed in logs, the repo, or PRs.
+- The passkey uses ECDSA P-256, is discoverable, and had one candidate for the
+  same RP. Actual RP ID, credential ID, user handle, and counter values are not
+  recorded.
+- SBI Securities accepted the assertion generated by `mnie`'s existing
+  `createBitwardenAssertion`, returning an SSO callback and decryptable access
+  token.
+- Passing the decrypted token to the stock app's MTS login established a
+  session, and read-only TR code `F2631` retrieved domestic cash-equity
+  holdings. All HTTP responses were 200, and server total matched parsed count.
+- The same authentication flow created a separate passkey channel and SSO
+  session for the foreign-equity app, retrieving US cash-equity holdings through
+  official REST/GraphQL. Separate NASDAQ, NYSE, and NYSE Arca queries classified
+  all actual account holdings without omissions.
+- SSO to the main site through ETGate retrieved current valuation JSON for
+  `My資産`. The presence of product categories and valuations was confirmed
+  without putting security names, quantities, or amounts in normal logs.
+- Yen deposit/withdrawal statement JSON was retrieved successfully. Only the
+  initial list's row count and oldest/newest dates went to validation logs;
+  descriptions and amounts did not.
+- Foreign-equity transaction-history GraphQL succeeded for a 90-day range. A
+  single request for over five years was rejected, so implementation must
+  retrieve the server's searchable period and split it.
+- Domestic order inquiry retrieved same-day executions, unexecuted orders, and
+  recent orders. Complete past domestic execution history is not implemented in
+  the current PoC/`mnie` high-level API.
+- For domestic cash equities, current holdings-list prices, individual order
+  books/current prices, and daily charts were retrieved from the real account.
+  For US equities, previous closing prices and daily charts were retrieved for
+  all holdings at test time, but `last` and holdings-list current prices were
+  empty.
+- USD foreign-exchange input-rate inquiry failed with the same main-site
+  session. Saving official My Assets valuations for account reconciliation and
+  using an independent market-data source for generic UI FX conversion is more
+  stable.
+- For the local PoC, only the login ID, login password, RP-matching URI, and
+  single passkey were saved outside Git management in WSL. No trading password
+  or Bitwarden custom fields were saved. Directory permissions are `0700` and
+  file permissions `0600`.
 
-Thus, CLI exportability of existing credentials, local signing, WebAuthn compatibility with SBI Securities, domestic MTS and foreign-equity sessions, domestic/US cash-equity holdings, current My Assets valuations, yen deposit/withdrawal statements, and US equity transaction-history read-only retrieval are confirmed. Unconfirmed areas are consecutive counter-use decisions, assertion-reuse rejection, session lifetime, IP/UA changes, historical domestic executions, My Assets trends/realized gains and losses/dividends, and full-period history pagination.
+Thus, CLI exportability of existing credentials, local signing, WebAuthn
+compatibility with SBI Securities, domestic MTS and foreign-equity sessions,
+domestic/US cash-equity holdings, current My Assets valuations, yen
+deposit/withdrawal statements, and US equity transaction-history read-only
+retrieval are confirmed. Unconfirmed areas are consecutive counter-use
+decisions, assertion-reuse rejection, session lifetime, IP/UA changes,
+historical domestic executions, My Assets trends/realized gains and
+losses/dividends, and full-period history pagination.
 
 ### Session mechanisms confirmed from public implementations
 
-`pnsk-lab/mnie` generates signatures from stored WebAuthn credentials and implements FIDO challenge/assertion, app-channel SSO-token acquisition, and stock-app session establishment without a browser. It also supports session export/import, but caches main-site SSO authentication for 20 minutes. Rather than reusing the same cookie for long periods, the safer assumption is that passkeys can reauthenticate when required.
+`pnsk-lab/mnie` generates signatures from stored WebAuthn credentials and
+implements FIDO challenge/assertion, app-channel SSO-token acquisition, and
+stock-app session establishment without a browser. It also supports session
+export/import, but caches main-site SSO authentication for 20 minutes. Rather
+than reusing the same cookie for long periods, the safer assumption is that
+passkeys can reauthenticate when required.
 
-The same repo's `auth-bitwarden` decrypts Bitwarden Desktop's local `data.json` with the master password, handling PBKDF2-SHA256/Argon2id KDFs, item keys, and FIDO2 credentials. For a retrieved challenge, `createBitwardenPasskeyProvider` selects a credential with an exactly matching RP ID, builds `clientDataJSON` containing the specified origin and `authenticatorData`, and signs with the private key. The SBI provider accepts a generic `PasskeyAssertionProvider`, allowing direct connection. The real-account PoC minimized a decrypted item returned by official Bitwarden CLI and passed it to the same signing function rather than decrypting `data.json` directly.
+The same repo's `auth-bitwarden` decrypts Bitwarden Desktop's local `data.json`
+with the master password, handling PBKDF2-SHA256/Argon2id KDFs, item keys, and
+FIDO2 credentials. For a retrieved challenge, `createBitwardenPasskeyProvider`
+selects a credential with an exactly matching RP ID, builds `clientDataJSON`
+containing the specified origin and `authenticatorData`, and signs with the
+private key. The SBI provider accepts a generic `PasskeyAssertionProvider`,
+allowing direct connection. The real-account PoC minimized a decrypted item
+returned by official Bitwarden CLI and passed it to the same signing function
+rather than decrypting `data.json` directly.
 
 Implementation caveats follow.
 
-- Multiple credentials for the same RP ID require explicit selection; ambiguous selection is rejected. Credential IDs and private keys must remain within SBI-specific Cloudflare secrets and must not go to the repo, GitHub Actions, R2, or normal logs.
-- The `userVerification` option sets the authenticator-data UV flag, but does not perform OS/Bitwarden UI biometric authentication or user verification. The real account accepted this assertion once; how the server evaluates actual UV, or whether it remains accepted over consecutive runs or after authentication changes, is unconfirmed.
-- A positive stored counter is incremented by one for signing by default, but the updated value is not written back to the vault. Repeated logins may therefore use the same value; behavior for a stored zero and SBI Securities' decision need verification. Actual values are not recorded.
-- The current default `data.json` path targets macOS. Using Bitwarden CLI 2026.8.0 in the WSL PoC avoided direct dependence on this path and vault format.
-- In addition to synthetic credential tests, real SBI Securities credentials confirmed passkey callback, access-token decryption, MTS session, and domestic cash-equity holdings retrieval. Orders, device registration, and trading passwords were not invoked.
+- Multiple credentials for the same RP ID require explicit selection; ambiguous
+  selection is rejected. Credential IDs and private keys must remain within
+  SBI-specific Cloudflare secrets and must not go to the repo, GitHub Actions,
+  R2, or normal logs.
+- The `userVerification` option sets the authenticator-data UV flag, but does
+  not perform OS/Bitwarden UI biometric authentication or user verification. The
+  real account accepted this assertion once; how the server evaluates actual UV,
+  or whether it remains accepted over consecutive runs or after authentication
+  changes, is unconfirmed.
+- A positive stored counter is incremented by one for signing by default, but
+  the updated value is not written back to the vault. Repeated logins may
+  therefore use the same value; behavior for a stored zero and SBI Securities'
+  decision need verification. Actual values are not recorded.
+- The current default `data.json` path targets macOS. Using Bitwarden CLI
+  2026.8.0 in the WSL PoC avoided direct dependence on this path and vault
+  format.
+- In addition to synthetic credential tests, real SBI Securities credentials
+  confirmed passkey callback, access-token decryption, MTS session, and domestic
+  cash-equity holdings retrieval. Orders, device registration, and trading
+  passwords were not invoked.
 
-`createBitwardenAuthManager().credentials()` can return a `portableCredential` containing a FIDO2 private key as private JWK in addition to username/password. This generic export route is prohibited in Kogane. Only minimum fields for an SBI Securities passkey extracted from a Bitwarden CLI-decrypted item are synchronized to the Worker; the entire vault, master password, derived key, and login password are not placed in the cloud.
+`createBitwardenAuthManager().credentials()` can return a `portableCredential`
+containing a FIDO2 private key as private JWK in addition to username/password.
+This generic export route is prohibited in Kogane. Only minimum fields for an
+SBI Securities passkey extracted from a Bitwarden CLI-decrypted item are
+synchronized to the Worker; the entire vault, master password, derived key, and
+login password are not placed in the cloud.
 
-`azuki774/myscrapers` restores a stored passkey private key into a Chromium virtual WebAuthn authenticator and uses Playwright through the official login screen. It demonstrates login without user interaction, but exports the passkey private key to a server, so Kogane must treat it as a stronger secret than a normal password.
+`azuki774/myscrapers` restores a stored passkey private key into a Chromium
+virtual WebAuthn authenticator and uses Playwright through the official login
+screen. It demonstrates login without user interaction, but exports the passkey
+private key to a server, so Kogane must treat it as a stronger secret than a
+normal password.
 
-The currently adopted PoC extracts minimum SBI-specific credentials from an existing Bitwarden-stored passkey into WSL and synchronizes them to Cloudflare encrypted secrets. They do not go into container images, the repo, GitHub Actions, or CI artifacts. Credential IDs, private keys, user handles, session IDs, cookies, account numbers, and financial data are not recorded in normal logs, the repo, or PRs. If a design without cloud passkey duplication is required, return to the local issuer described next.
+The currently adopted PoC extracts minimum SBI-specific credentials from an
+existing Bitwarden-stored passkey into WSL and synchronizes them to Cloudflare
+encrypted secrets. They do not go into container images, the repo, GitHub
+Actions, or CI artifacts. Credential IDs, private keys, user handles, session
+IDs, cookies, account numbers, and financial data are not recorded in normal
+logs, the repo, or PRs. If a design without cloud passkey duplication is
+required, return to the local issuer described next.
 
 ### Security-first alternative: local issuer and source-scoped envelope
 
-The safest design has a scheduler pass collection requests to a local agent on the user's device. The agent completes Bitwarden decryption, WebAuthn signing, SBI Securities login, and read-only retrieval within the same trust boundary, sending only encrypted official raw evidence or normalized results to the cloud. The vault and SBI session never leave the device.
+The safest design has a scheduler pass collection requests to a local agent on
+the user's device. The agent completes Bitwarden decryption, WebAuthn signing,
+SBI Securities login, and read-only retrieval within the same trust boundary,
+sending only encrypted official raw evidence or normalized results to the cloud.
+The vault and SBI session never leave the device.
 
-If authentication must be separated, make the issuer SBI Securities-specific and satisfy the following.
+If authentication must be separated, make the issuer SBI Securities-specific and
+satisfy the following.
 
-1. Fix requests to `source=sbi-sec`, `purpose=read-only`, a one-time nonce, short expiry, and permitted RP ID/origin.
-2. Verify the RP ID/origin locally against the actual challenge returned by SBI Securities and official login screen; do not hardcode guesses.
-3. Pass assertions only to the local SBI auth component as challenge responses; do not persist, relay through the cloud, or put them in normal logs.
-4. If passing a session, use a short-lived `source-scoped session envelope` referencing an opaque handle inside the local agent rather than the cookie itself. The envelope contains only source, read-only purpose, audience, issue/expiry times, and allowed hosts/paths/TR codes, with no trading routes.
-5. Avoid a permanently public inbound endpoint from the cloud scheduler to the local agent. Have the agent pull signed short-lived jobs, with rate limits, single execution, and reuse rejection.
-6. Audit logs retain only success/failure, source, time, and failure category, with no credential IDs, user handles, challenges, assertions, cookies, or financial data.
+1. Fix requests to `source=sbi-sec`, `purpose=read-only`, a one-time nonce,
+   short expiry, and permitted RP ID/origin.
+2. Verify the RP ID/origin locally against the actual challenge returned by SBI
+   Securities and official login screen; do not hardcode guesses.
+3. Pass assertions only to the local SBI auth component as challenge responses;
+   do not persist, relay through the cloud, or put them in normal logs.
+4. If passing a session, use a short-lived `source-scoped session envelope`
+   referencing an opaque handle inside the local agent rather than the cookie
+   itself. The envelope contains only source, read-only purpose, audience,
+   issue/expiry times, and allowed hosts/paths/TR codes, with no trading routes.
+5. Avoid a permanently public inbound endpoint from the cloud scheduler to the
+   local agent. Have the agent pull signed short-lived jobs, with rate limits,
+   single execution, and reuse rejection.
+6. Audit logs retain only success/failure, source, time, and failure category,
+   with no credential IDs, user handles, challenges, assertions, cookies, or
+   financial data.
 
-This alternative passes neither assertions nor session cookies to the cloud. For operational simplicity, the current Worker PoC stores only minimum SBI-specific passkey secrets in Cloudflare secrets, without the Bitwarden vault/master password/derived key.
+This alternative passes neither assertions nor session cookies to the cloud. For
+operational simplicity, the current Worker PoC stores only minimum SBI-specific
+passkey secrets in Cloudflare secrets, without the Bitwarden vault/master
+password/derived key.
 
 ## WAF, anti-bot, and delivery infrastructure
 
 ### Confirmed facts
 
-- Public responses from `www.sbisec.co.jp` passed through CloudFront and returned AWS ALB cookies and `JSESSIONID`.
-- DNS for `login.sbisec.co.jp` CNAMEs to `*.sbi-everspin.com`; observed responses had `server: evfw` and passed through CloudFront/API Gateway.
-- Public static images are served from `sbisec.akamaized.net`. This proves Akamai CDN use, but not Akamai WAF protection of authentication.
-- SBI Securities' official material explains that EVERSPIN technology in the Stock App and similar apps assigns a different token per login to check authentication and the communication environment.
-- Ordinary unauthenticated curl retrieved the public top page; no CAPTCHA/reCAPTCHA/Turnstile references were found.
-- During research, a simple HTTP request to the login URL redirected 302 to maintenance. This observation alone cannot determine whether actual maintenance, UA detection, or missing request elements caused it.
+- Public responses from `www.sbisec.co.jp` passed through CloudFront and
+  returned AWS ALB cookies and `JSESSIONID`.
+- DNS for `login.sbisec.co.jp` CNAMEs to `*.sbi-everspin.com`; observed
+  responses had `server: evfw` and passed through CloudFront/API Gateway.
+- Public static images are served from `sbisec.akamaized.net`. This proves
+  Akamai CDN use, but not Akamai WAF protection of authentication.
+- SBI Securities' official material explains that EVERSPIN technology in the
+  Stock App and similar apps assigns a different token per login to check
+  authentication and the communication environment.
+- Ordinary unauthenticated curl retrieved the public top page; no
+  CAPTCHA/reCAPTCHA/Turnstile references were found.
+- During research, a simple HTTP request to the login URL redirected 302 to
+  maintenance. This observation alone cannot determine whether actual
+  maintenance, UA detection, or missing request elements caused it.
 
 ### Third-party observations and inferences
 
-- `myscrapers` records in code comments that the login API redirects 302 to maintenance for a `HeadlessChrome` UA, so it uses a normal Chrome UA. This third-party observation requires reproduction.
-- The main automation cost is inferred to be the combination of Everspin tokens, browser/device information, risk-based authentication, execution IP, and channel-specific sessions, rather than CAPTCHA-centered protection.
-- The official FAQ says some services may be stopped for access from overseas. Prefer a fixed Japanese IP over overseas/variable egress.
+- `myscrapers` records in code comments that the login API redirects 302 to
+  maintenance for a `HeadlessChrome` UA, so it uses a normal Chrome UA. This
+  third-party observation requires reproduction.
+- The main automation cost is inferred to be the combination of Everspin tokens,
+  browser/device information, risk-based authentication, execution IP, and
+  channel-specific sessions, rather than CAPTCHA-centered protection.
+- The official FAQ says some services may be stopped for access from overseas.
+  Prefer a fixed Japanese IP over overseas/variable egress.
 
-Thus, this does not establish that Akamai protects login. The current finding is **Akamai for static assets; CloudFront/AWS/Everspin for public/login routes; anti-bot details unconfirmed**.
+Thus, this does not establish that Akamai protects login. The current finding is
+**Akamai for static assets; CloudFront/AWS/Everspin for public/login routes;
+anti-bot details unconfirmed**.
 
 ## APK and static analysis
 
-Android apps are distributed through official Google Play. No raw standalone APK published by SBI Securities was confirmed; the official acquisition route is Google Play. Obtain analysis files from a legitimate installation on the user's device or Google Play distribution under its terms. Do not trust unofficial APK mirrors.
+Android apps are distributed through official Google Play. No raw standalone APK
+published by SBI Securities was confirmed; the official acquisition route is
+Google Play. Obtain analysis files from a legitimate installation on the user's
+device or Google Play distribution under its terms. Do not trust unofficial APK
+mirrors.
 
 | Official app     | Package ID                | Priority | Static-analysis aim                                                                          |
 | ---------------- | ------------------------- | -------: | -------------------------------------------------------------------------------------------- |
 | SBI証券Plus      | `jp.co.sbisec.sbiapp`     |        1 | My Assets-equivalent endpoints, history/pagination, response schemas, authentication channel |
 | SBI証券 株アプリ | `jp.co.sbisec.hyperkabu2` |        2 | MTS base URL, TR codes, device registration, buying-power/holdings inquiries                 |
 
-APK analysis is useful, particularly for current auth/MTS/foreign-equity endpoints that `mnie` externalizes as environment variables, SBI Securities Plus history APIs, and app schemas. However, official material describes EVERSPIN source/URL encryption and tamper detection, so static analysis alone may be insufficient. Defer detailed analysis and first check only strings, manifest, network security config, hostnames, and the presence of read-only methods.
+APK analysis is useful, particularly for current auth/MTS/foreign-equity
+endpoints that `mnie` externalizes as environment variables, SBI Securities Plus
+history APIs, and app schemas. However, official material describes EVERSPIN
+source/URL encryption and tamper detection, so static analysis alone may be
+insufficient. Defer detailed analysis and first check only strings, manifest,
+network security config, hostnames, and the presence of read-only methods.
 
-On 2026-08-26, a distributed copy of the stock-app package was obtained, and its JAR signature was verified rather than trusting the mirror alone. The signer name was SBI SECURITIES, and the target MTS host's TLS certificate was also in SBI Securities' name. JADX 1.5.6 confirmed an MTS origin in a production/test environment table and a passkey login class that appends the relative path `/mtsmobile/ssologingate`. The actual origin itself is not saved to the repo.
+On 2026-08-26, a distributed copy of the stock-app package was obtained, and its
+JAR signature was verified rather than trusting the mirror alone. The signer
+name was SBI SECURITIES, and the target MTS host's TLS certificate was also in
+SBI Securities' name. JADX 1.5.6 confirmed an MTS origin in a production/test
+environment table and a passkey login class that appends the relative path
+`/mtsmobile/ssologingate`. The actual origin itself is not saved to the repo.
 
-The absence of an actual `SBI_MTS_BASE_URL` value in `mnie` does not mean it is undiscovered. That repo's `AGENTS.md` explicitly requires keeping actual endpoint origins out of hardcoded source, storing only paths. The app also separates origins in an environment table from relative MTS method paths; origins may change with app updates/environment switching. Accordingly, `.env.example` stays blank, and runtime injects values verified against current official distributions or transport.
+The absence of an actual `SBI_MTS_BASE_URL` value in `mnie` does not mean it is
+undiscovered. That repo's `AGENTS.md` explicitly requires keeping actual
+endpoint origins out of hardcoded source, storing only paths. The app also
+separates origins in an environment table from relative MTS method paths;
+origins may change with app updates/environment switching. Accordingly,
+`.env.example` stays blank, and runtime injects values verified against current
+official distributions or transport.
 
-TLS pinning, root/emulator detection, and the scope of EVERSPIN in the Plus app are unconfirmed.
+TLS pinning, root/emulator detection, and the scope of EVERSPIN in the Plus app
+are unconfirmed.
 
 ## Third-party client code research
 
 ### `pnsk-lab/mnie` (`c87e65c0a04c03c560962f8ead6e77415fb841f4`)
 
-TypeScript implementation as of 2026-08-05. It connects directly to SBI Securities' official Web/app internal transport rather than through an aggregator.
+TypeScript implementation as of 2026-08-05. It connects directly to SBI
+Securities' official Web/app internal transport rather than through an
+aggregator.
 
 Main implementation:
 
 - Retrieves WebAuthn challenges and generates assertions with stored credentials
-- Obtains app-channel SSO tokens and establishes sessions at `/mtsmobile/ssologingate`
-- Retrieves domestic-equity buying power, holdings, prices, orders, etc. with the fixed-length Shift-JIS protocol at `/mtsmobile/commgate`
-- Performs main-site SSO and retrieves JSON from `/account/api/assets/valuations/current`
+- Obtains app-channel SSO tokens and establishes sessions at
+  `/mtsmobile/ssologingate`
+- Retrieves domestic-equity buying power, holdings, prices, orders, etc. with
+  the fixed-length Shift-JIS protocol at `/mtsmobile/commgate`
+- Performs main-site SSO and retrieves JSON from
+  `/account/api/assets/valuations/current`
 - Retrieves yen deposit/withdrawal statement JSON from `member.c.sbisec.co.jp`
 - Uses REST/GraphQL, `Set-Session`, `Account-Id`, etc. for foreign equities
-- Browser cookie jar, session export/import, 20-minute main-site authentication cache
+- Browser cookie jar, session export/import, 20-minute main-site authentication
+  cache
 
 Code-level assessment of `auth-bitwarden`:
 
-- `vault.ts`/`crypto.ts` decrypt Bitwarden Desktop's local vault and expand FIDO2 credentials in-process.
-- `provider.ts` filters credentials by RP ID and signs the SBI provider's requested challenge locally. It does not implicitly select among multiple candidates.
-- `fido2.ts` generates the RP ID hash, UV/UP/BE/BS flags, counter, and client data containing the origin.
-- `auth-manager.ts` has a generic portable private-JWK export function, so it is not adopted. Use only an SBI Securities-specific provider/issuer as the boundary.
-- This demonstrates technical feasibility of assertion generation, but is not an official Bitwarden SDK. Kogane is responsible for verifying current vault-format compatibility, safe master-password entry, and SBI Securities acceptance.
+- `vault.ts`/`crypto.ts` decrypt Bitwarden Desktop's local vault and expand
+  FIDO2 credentials in-process.
+- `provider.ts` filters credentials by RP ID and signs the SBI provider's
+  requested challenge locally. It does not implicitly select among multiple
+  candidates.
+- `fido2.ts` generates the RP ID hash, UV/UP/BE/BS flags, counter, and client
+  data containing the origin.
+- `auth-manager.ts` has a generic portable private-JWK export function, so it is
+  not adopted. Use only an SBI Securities-specific provider/issuer as the
+  boundary.
+- This demonstrates technical feasibility of assertion generation, but is not an
+  official Bitwarden SDK. Kogane is responsible for verifying current
+  vault-format compatibility, safe master-password entry, and SBI Securities
+  acceptance.
 
 Problems:
 
-- Provider capabilities include `investments:trade`, implementing placement, amendment, and cancellation for cash/margin/IFD/theme-investment/FX orders.
-- It can accept trading passwords, device ID registration, and phone-authentication callbacks during trading.
+- Provider capabilities include `investments:trade`, implementing placement,
+  amendment, and cancellation for cash/margin/IFD/theme-investment/FX orders.
+- It can accept trading passwords, device ID registration, and
+  phone-authentication callbacks during trading.
 - Reads and writes share the same provider/session surface.
-- Some endpoint hosts require environment variables, so the repo alone is insufficient for reproduction.
+- Some endpoint hosts require environment variables, so the repo alone is
+  insufficient for reproduction.
 
 Adoption policy:
 
 - Do not register this code in Kogane as-is.
 - Port or fork only read methods and parsers into a separate module.
-- Fix public capabilities to `accounts:read`, `balances:read`, `transactions:read`, and `investments:read` only.
-- Exclude `tradePassword`, trading-authentication callbacks, device registration, order payload builders, and order-placement endpoints from the dependency graph and distribution.
-- Allow only known read-only destinations/operations through runtime egress and method allowlists.
+- Fix public capabilities to `accounts:read`, `balances:read`,
+  `transactions:read`, and `investments:read` only.
+- Exclude `tradePassword`, trading-authentication callbacks, device
+  registration, order payload builders, and order-placement endpoints from the
+  dependency graph and distribution.
+- Allow only known read-only destinations/operations through runtime egress and
+  method allowlists.
 
-The reproduction overlay for real-account tests, synthetic tests, and secret-management boundaries are recorded in [`docs/research/sbi-securities.md`](../research/sbi-securities.md) (the overlay code has been removed from main; that document identifies the commit to read). This PoC was placed in the target commit's `mnie/scripts/`, and is not Kogane's production collector.
+The reproduction overlay for real-account tests, synthetic tests, and
+secret-management boundaries are recorded in
+[`docs/research/sbi-securities.md`](../research/sbi-securities.md) (the overlay
+code has been removed from main; that document identifies the commit to read).
+This PoC was placed in the target commit's `mnie/scripts/`, and is not Kogane's
+production collector.
 
 ### `azuki774/myscrapers` (`e58339122eef9273fb2566f0a867057d3219b2f6`)
 
-Go/Playwright implementation as of 2026-08-23. It reads SBI Securities' official login screen and five fixed pages without an aggregator.
+Go/Playwright implementation as of 2026-08-23. It reads SBI Securities' official
+login screen and five fixed pages without an aggregator.
 
 Main implementation:
 
-- Noninteractive login through CDP `WebAuthn.addVirtualAuthenticator` and a stored passkey
+- Noninteractive login through CDP `WebAuthn.addVirtualAuthenticator` and a
+  stored passkey
 - Headless Chromium with a normal Chrome UA
-- Visits official portfolio, NISA, foreign-equity holdings, and domestic/foreign account-summary pages at fixed URLs
-- Parses body text into JSON for cash, NISA/old NISA, investment trusts, domestic/US equities, and USD cash deposits
-- Outputs quantity, unit cost, unit price, valuation, unrealized gains/losses, previous-day/month changes, etc.
+- Visits official portfolio, NISA, foreign-equity holdings, and domestic/foreign
+  account-summary pages at fixed URLs
+- Parses body text into JSON for cash, NISA/old NISA, investment trusts,
+  domestic/US equities, and USD cash deposits
+- Outputs quantity, unit cost, unit price, valuation, unrealized gains/losses,
+  previous-day/month changes, etc.
 
 Limitations:
 
 - DOM/display-text parsing is vulnerable to HTML changes.
-- It does not cover all realized gains/losses, dividends, transaction history, or deposit/withdrawal history.
+- It does not cover all realized gains/losses, dividends, transaction history,
+  or deposit/withdrawal history.
 - Chromium and Playwright are required; it does not fit a Workers isolate.
-- The design reads passkey private keys as plaintext JSON and needs better secret management.
-- The old Python Selenium version in the repo assumes password login and has its execution route disabled; it is not evidence for current specifications.
+- The design reads passkey private keys as plaintext JSON and needs better
+  secret management.
+- The old Python Selenium version in the repo assumes password login and has its
+  execution route disabled; it is not evidence for current specifications.
 
-This implementation suits the quickest connectivity check and value comparison against official screens. Reducing the final collector to read-only JSON confirmed from the screens would reduce maintenance cost.
+This implementation suits the quickest connectivity check and value comparison
+against official screens. Reducing the final collector to read-only JSON
+confirmed from the screens would reduce maintenance cost.
 
 ### Others
 
-SBI Securities clients and order bots using `requests`/Selenium from around 2017–2018 are also public, but assume the old login form and trading passwords. They are outdated for current authentication implementation and include ordering functionality, so Kogane does not reuse them.
+SBI Securities clients and order bots using `requests`/Selenium from around
+2017–2018 are also public, but assume the old login form and trading passwords.
+They are outdated for current authentication implementation and include ordering
+functionality, so Kogane does not reuse them.
 
 ## Strict separation of reading and trading
 
-Kogane's SBI Securities collector is not complete until all the following conditions hold.
+Kogane's SBI Securities collector is not complete until all the following
+conditions hold.
 
 1. Never enter, store, put in environment variables, or log a trading password.
-2. Do not register order preview/place/replace/cancel or foreign-exchange conversion in public APIs, CLI, or MCP.
+2. Do not register order preview/place/replace/cancel or foreign-exchange
+   conversion in public APIs, CLI, or MCP.
 3. Exclude order-related source files from the collector image/bundle.
-4. Allowlist official read hosts and paths for runtime egress. For read protocols requiring `POST`, allowlist paths and TR codes too.
-5. Verify zero order-related routes in fixtures/schema tests for retrieval routes.
-6. In real-account tests, check only login history and official screen values; do not navigate to trading screens.
-7. Store raw responses encrypted and never put them in the repo/CI artifacts/PRs. Fixtures must be fully synthetic data preserving structure.
+4. Allowlist official read hosts and paths for runtime egress. For read
+   protocols requiring `POST`, allowlist paths and TR codes too.
+5. Verify zero order-related routes in fixtures/schema tests for retrieval
+   routes.
+6. In real-account tests, check only login history and official screen values;
+   do not navigate to trading screens.
+7. Store raw responses encrypted and never put them in the repo/CI
+   artifacts/PRs. Fixtures must be fully synthetic data preserving structure.
 
-The HTTP method `POST` alone cannot identify trading: passkey challenges and MTS read inquiries also use POST. Layered host/path/TR-code/capability allowlists are required.
+The HTTP method `POST` alone cannot identify trading: passkey challenges and MTS
+read inquiries also use POST. Layered host/path/TR-code/capability allowlists
+are required.
 
 ## Execution-environment suitability
 
@@ -951,46 +1251,107 @@ The HTTP method `POST` alone cannot identify trading: passkey challenges and MTS
 | Cloudflare Workers                      | High        | Independent HTTP implementation, encrypted secrets, and private R2 succeeded for real domestic/foreign account retrieval. Paid daily Cron can collect sequentially in one invocation |
 | Cloudflare Browser Rendering            | Low–medium  | CDP endpoint available, but virtual WebAuthn credential support and persistent secret management unconfirmed. Not the first implementation target                                    |
 
-Recent Workers runtimes have improving Node.js API compatibility, but `node:child_process` is a nonfunctional stub. Thus, instead of using Mnie as-is, the necessary parts, including RSA mixed OAEP, were implemented independently using only `node:crypto`. The entire vault is not placed in the cloud; only minimum SBI-specific passkey fields go into encrypted secrets. After moving to Workers Paid, daily invocation through R2 storage completes within Cloudflare Cron. GitHub Actions, Queue, and dispatcher used in Free testing are not adopted.
+Recent Workers runtimes have improving Node.js API compatibility, but
+`node:child_process` is a nonfunctional stub. Thus, instead of using Mnie as-is,
+the necessary parts, including RSA mixed OAEP, were implemented independently
+using only `node:crypto`. The entire vault is not placed in the cloud; only
+minimum SBI-specific passkey fields go into encrypted secrets. After moving to
+Workers Paid, daily invocation through R2 storage completes within Cloudflare
+Cron. GitHub Actions, Queue, and dispatcher used in Free testing are not
+adopted.
 
 ## Recommended architecture
 
-1. **Minimize into an SBI-specific secret**: synchronize only RP ID, origin, credential ID, private key, user handle, and counter from the Bitwarden-stored passkey to Cloudflare secrets. No vault, master password, derived key, login/trading password; recreate sessions each run without persistence.
-2. **Official Web as primary data source**: retrieve My Assets current valuations, weekly asset trends, realized gains/losses, dividends, and distributions.
-3. **Supplement with official Web CSV/documents**: use two-year transaction/deposit-withdrawal CSVs and five-year electronically delivered documents for initial backfill and audit evidence.
-4. **Supplement with stock-app read-only transport**: retrieve only fields absent from cross-product Web JSON, such as buying power and domestic holdings details.
-5. **Separate foreign-equity adapter**: keep REST/GraphQL sessions separate from the domestic adapter and save US equity holdings/executions as a separate source.
-6. **Preserve official values as raw evidence**: save the meanings of acquisition unit price, reference unit price, valuation, and gains/losses with source and timestamp; integrate in downstream normalization.
-7. **No aggregators**: do not use Money Forward, Moneytree, etc. for login, retrieval, or fallback.
+1. **Minimize into an SBI-specific secret**: synchronize only RP ID, origin,
+   credential ID, private key, user handle, and counter from the
+   Bitwarden-stored passkey to Cloudflare secrets. No vault, master password,
+   derived key, login/trading password; recreate sessions each run without
+   persistence.
+2. **Official Web as primary data source**: retrieve My Assets current
+   valuations, weekly asset trends, realized gains/losses, dividends, and
+   distributions.
+3. **Supplement with official Web CSV/documents**: use two-year
+   transaction/deposit-withdrawal CSVs and five-year electronically delivered
+   documents for initial backfill and audit evidence.
+4. **Supplement with stock-app read-only transport**: retrieve only fields
+   absent from cross-product Web JSON, such as buying power and domestic
+   holdings details.
+5. **Separate foreign-equity adapter**: keep REST/GraphQL sessions separate from
+   the domestic adapter and save US equity holdings/executions as a separate
+   source.
+6. **Preserve official values as raw evidence**: save the meanings of
+   acquisition unit price, reference unit price, valuation, and gains/losses
+   with source and timestamp; integrate in downstream normalization.
+7. **No aggregators**: do not use Money Forward, Moneytree, etc. for login,
+   retrieval, or fallback.
 
 ## Next validation procedure
 
-1. Authenticate to SBI Securities with the official passkey flow in the user's normal browser; open My Assets, holdings, realized gains/losses, dividends/distributions, transaction history, and yen deposit/withdrawal statements in order. Network logs record only host, path, method, status, and schema, never tokens/cookies/account numbers/actual data.
-2. **Complete**: retrieved the SBI Securities item using Bitwarden CLI 2026.8.0 only on the user's device, verifying RP match, unique candidate, and passkey metadata without displaying secrets.
-3. **Complete**: matched the RP ID returned by the official challenge to the Bitwarden credential and generated an assertion containing the origin. Actual values, credential IDs, and user handles are not recorded in the repo.
-4. **Complete**: a one-time HTTP test connecting existing `createBitwardenAssertion` and the SBI provider completed passkey callback, access-token decryption, MTS login, and domestic cash-equity holdings `F2631` entirely without a browser. Server total matched parsed count.
-5. Only if HTTP assertions are not accepted, try a local Playwright/CDP virtual authenticator. Compare resident/discoverable credentials, user verification, conditional UI, `allowCredentials`, and passkey-button route differences; do not export private keys to plaintext fixtures.
-6. After successful login, observe idle/absolute session lifetimes, concurrent sessions, reuse after restart, IP/UA changes, daytime/night/weekend behavior, 429/403/302, and additional email/phone authentication for at least 7 days. Save no session cookies or identifiers, only lifetimes and failure categories.
-7. Obtain SBI Securities Plus legitimately from Google Play and statically check only the manifest, hostnames, network security config, and My Assets-equivalent read endpoints. The Stock App is second priority.
-8. Build a minimal prototype completely excluding order code, device registration, trading passwords, and generic `credentials()`/`portableCredential` export from `mnie`. Initially allowlist only MTS login and cash-equity holdings `F2631`; then add buying power, My Assets current JSON, and yen deposits/withdrawals individually.
-9. Implement local-agent pull jobs, one-time nonces, short-lived envelopes, egress allowlists, prevention of duplicate runs, exponential backoff, failure-only notifications, raw encryption, and redacted schema logs. Send only encrypted results to OCI/Cloudflare.
-10. Once stable, compare Cloudflare Containers, then pure-fetch Workers as scheduling/result-processing layers. Reject them if overseas/variable egress increases additional authentication.
-11. Retrieve two-year CSVs, five-year electronic delivery, and My Assets history since 2021-08 once, visualizing duplicates and period gaps.
+1. Authenticate to SBI Securities with the official passkey flow in the user's
+   normal browser; open My Assets, holdings, realized gains/losses,
+   dividends/distributions, transaction history, and yen deposit/withdrawal
+   statements in order. Network logs record only host, path, method, status, and
+   schema, never tokens/cookies/account numbers/actual data.
+2. **Complete**: retrieved the SBI Securities item using Bitwarden CLI 2026.8.0
+   only on the user's device, verifying RP match, unique candidate, and passkey
+   metadata without displaying secrets.
+3. **Complete**: matched the RP ID returned by the official challenge to the
+   Bitwarden credential and generated an assertion containing the origin. Actual
+   values, credential IDs, and user handles are not recorded in the repo.
+4. **Complete**: a one-time HTTP test connecting existing
+   `createBitwardenAssertion` and the SBI provider completed passkey callback,
+   access-token decryption, MTS login, and domestic cash-equity holdings `F2631`
+   entirely without a browser. Server total matched parsed count.
+5. Only if HTTP assertions are not accepted, try a local Playwright/CDP virtual
+   authenticator. Compare resident/discoverable credentials, user verification,
+   conditional UI, `allowCredentials`, and passkey-button route differences; do
+   not export private keys to plaintext fixtures.
+6. After successful login, observe idle/absolute session lifetimes, concurrent
+   sessions, reuse after restart, IP/UA changes, daytime/night/weekend behavior,
+   429/403/302, and additional email/phone authentication for at least 7 days.
+   Save no session cookies or identifiers, only lifetimes and failure
+   categories.
+7. Obtain SBI Securities Plus legitimately from Google Play and statically check
+   only the manifest, hostnames, network security config, and My
+   Assets-equivalent read endpoints. The Stock App is second priority.
+8. Build a minimal prototype completely excluding order code, device
+   registration, trading passwords, and generic
+   `credentials()`/`portableCredential` export from `mnie`. Initially allowlist
+   only MTS login and cash-equity holdings `F2631`; then add buying power, My
+   Assets current JSON, and yen deposits/withdrawals individually.
+9. Implement local-agent pull jobs, one-time nonces, short-lived envelopes,
+   egress allowlists, prevention of duplicate runs, exponential backoff,
+   failure-only notifications, raw encryption, and redacted schema logs. Send
+   only encrypted results to OCI/Cloudflare.
+10. Once stable, compare Cloudflare Containers, then pure-fetch Workers as
+    scheduling/result-processing layers. Reject them if overseas/variable egress
+    increases additional authentication.
+11. Retrieve two-year CSVs, five-year electronic delivery, and My Assets history
+    since 2021-08 once, visualizing duplicates and period gaps.
 
 ## Unconfirmed items
 
-- Server decisions on consecutive signature-counter use, assertion-reuse rejection, compatibility after authentication changes
+- Server decisions on consecutive signature-counter use, assertion-reuse
+  rejection, compatibility after authentication changes
 - FIDO2 credential JSON schema compatibility on Bitwarden CLI updates
-- Whether passwords can be disabled, phone-number authentication, conditional UI versus passkey-button route differences
-- Current idle/absolute session lifetimes, reuse conditions, additional authentication after IP/UA changes
+- Whether passwords can be disabled, phone-number authentication, conditional UI
+  versus passkey-button route differences
+- Current idle/absolute session lifetimes, reuse conditions, additional
+  authentication after IP/UA changes
 - All current My Assets endpoints, pagination, rate limits, session lifetime
-- Next-page request endpoint/parameters for internal yen deposit/withdrawal APIs and conditions returning all two years shown in UI (do not guess/send unobserved requests; currently fail closed on multiple-page detection)
-- Exact online retention periods for foreign-equity order/execution/deposit-withdrawal history
+- Next-page request endpoint/parameters for internal yen deposit/withdrawal APIs
+  and conditions returning all two years shown in UI (do not guess/send
+  unobserved requests; currently fail closed on multiple-page detection)
+- Exact online retention periods for foreign-equity
+  order/execution/deposit-withdrawal history
 - SBI Securities Plus endpoints and backend sharing with PC My Assets
 - Plus/Stock App TLS pinning, emulator/root detection, scope of EVERSPIN
-- Practicality of Japanese egress and virtual WebAuthn authenticators from Cloudflare Containers/Browser Rendering
-- Whether server-side use of stored passkeys complies with SBI Securities' latest terms/conditions
-- Official-screen maintenance periods and the direct cause of simple HTTP access being redirected to maintenance
+- Practicality of Japanese egress and virtual WebAuthn authenticators from
+  Cloudflare Containers/Browser Rendering
+- Whether server-side use of stored passkeys complies with SBI Securities'
+  latest terms/conditions
+- Official-screen maintenance periods and the direct cause of simple HTTP access
+  being redirected to maintenance
 
 ## Evidence
 
@@ -1047,18 +1408,18 @@ importer were retired on 2026-09-13 (`docs/collection.md`). The same
 `runs/sbi-securities/<runId>/terminal.json` is written last.
 
 All artifacts have role `collector_derived` and are assigned to
-`domestic`/`foreign` units by the dataset name's `foreign-` prefix (the same rule
-as the Importer). The terminal has a unit per requested scope and records each
-scope's artifact count, coverage, and safe code separately. Failure in one scope
-does not make the other look incomplete; a scope with 0 artifacts is `unknown`,
-not an observation of zero balance. The `requested-window` range and `date_range`
-are recorded only when the trigger specifies a period.
+`domestic`/`foreign` units by the dataset name's `foreign-` prefix (the same
+rule as the Importer). The terminal has a unit per requested scope and records
+each scope's artifact count, coverage, and safe code separately. Failure in one
+scope does not make the other look incomplete; a scope with 0 artifacts is
+`unknown`, not an observation of zero balance. The `requested-window` range and
+`date_range` are recorded only when the trigger specifies a period.
 
 Passkey credentials, handshake keys, and session IDs appear in neither artifacts
-nor terminals; failures retain only machine codes derived from `safeErrorDetails`.
-Worker names and secrets are unchanged. The Processor's
-`SHARED_R2_INGEST_ENABLED` gates registration, rather than switching the collector's
-storage destination. See `docs/collection.md` for details.
+nor terminals; failures retain only machine codes derived from
+`safeErrorDetails`. Worker names and secrets are unchanged. The Processor's
+`SHARED_R2_INGEST_ENABLED` gates registration, rather than switching the
+collector's storage destination. See `docs/collection.md` for details.
 
 ## 2026-11-09 weekly asset history
 
@@ -1103,11 +1464,12 @@ Further value-free comparisons established:
   arrays. This is an unavailable shape, not a zero financial position. Their
   positive-data shape has not been observed.
 
-[ADR 0098](../adr/0098-sbi-weekly-asset-history.md) implements only this observed
-route and retains the catalogue as partial. Scheduled collection, publication,
-returned earliest/latest keys and count, freshness, execution budget and any
-account-specific earlier history remain unverified. A different retention
-route or positive iDeCo shape requires observation before implementation.
+[ADR 0098](../adr/0098-sbi-weekly-asset-history.md) implements only this
+observed route and retains the catalogue as partial. Scheduled collection,
+publication, returned earliest/latest keys and count, freshness, execution
+budget and any account-specific earlier history remain unverified. A different
+retention route or positive iDeCo shape requires observation before
+implementation.
 
 ## 2026-11-10 retained cash statements
 
@@ -1130,35 +1492,36 @@ Each response had exactly these fields:
   `totalPaymentCount`, `totalTransDepositAmount`, `totalTransDepositCount`,
   `totalTransPaymentAmount`, `totalTransPaymentCount`: strings.
 - `totalCount`, `pageCount`, `pageNumber`, `pageSize`: numbers.
-- `detailsConditions`: the fixed filter labels `['入金：すべて','出金：すべて']`.
+- `detailsConditions`: the fixed filter labels
+  `['入金：すべて','出金：すべて']`.
 - `exceededMaxCount`, `isExceededMaxCount`: booleans, both false.
 - `depositRecordList`: rows with exactly `payDepDate`, `payDepKbn`, `detailKbn`,
   `dispAbstract`, `payAmount` strings and numeric `did`.
 
 There was no `nextBusinessDate` field in this query response; historical init
 artifacts have a different shape. Both pages declared total 20, two pages and
-size 10, each returned ten rows, and all twenty `did` values were distinct.
-The controls stayed identical across pages. Direction strings were `入金` and
+size 10, each returned ten rows, and all twenty `did` values were distinct. The
+controls stayed identical across pages. Direction strings were `入金` and
 `出金`; the observed detail labels were `その他`, `利金・配当金`,
-`金融機関への出金`, `金融機関からの入金`. Exact value-free checks established that
-each direction's count and sum of unsigned amounts matched its deposit/payment
-controls. Both transfer counts were zero, so their relationship to the other
-controls was not established.
+`金融機関への出金`, `金融機関からの入金`. Exact value-free checks established
+that each direction's count and sum of unsigned amounts matched its
+deposit/payment controls. Both transfer counts were zero, so their relationship
+to the other controls was not established.
 
 The official foreign-cash link reaches `/banking/fc/detail-history`. Selecting
 the five-year preset issued `GET /banking/api/fc/detail-history/search` with
-`startDate=2021/11/11`, `endDate=2026/11/10`, `tradeKind=''`,
-`currencyCode=''`, `pageNumber=1`, `pageSize=10`, `termKind=1`, `sortType=1`.
-Opening detailed conditions, selecting the USD radio and querying issued the
-same request with `currencyCode=011`. Both returned HTTP 200 and exactly
+`startDate=2021/11/11`, `endDate=2026/11/10`, `tradeKind=''`, `currencyCode=''`,
+`pageNumber=1`, `pageSize=10`, `termKind=1`, `sortType=1`. Opening detailed
+conditions, selecting the USD radio and querying issued the same request with
+`currencyCode=011`. Both returned HTTP 200 and exactly
 `{pageCount:number,totalCount:number,items:array,businessErrorMessage:null}`.
 The observed filtered response had one page, total ten and ten rows, all code
-`011`, whose fixed currency name was `米ドル`. Each row had exactly
-`valueDate`, `tradeType`, `cometCurrencyCode`, `cometCurrencyName`, `description`,
-`amount` strings and nullable/string `cashType`. Trade types were `入金` and
-`出金`; cash types were null, `分配金`, `配当金`; all amount text was unsigned
-decimal. No stable row-id field was present. A foreign second-page request
-was not observable with the current one-page data and remains unsupported.
+`011`, whose fixed currency name was `米ドル`. Each row had exactly `valueDate`,
+`tradeType`, `cometCurrencyCode`, `cometCurrencyName`, `description`, `amount`
+strings and nullable/string `cashType`. Trade types were `入金` and `出金`; cash
+types were null, `分配金`, `配当金`; all amount text was unsigned decimal. No
+stable row-id field was present. A foreign second-page request was not
+observable with the current one-page data and remains unsupported.
 
 [ADR 0102](../adr/0102-sbi-retained-cash-history.md) uses only these request
 shapes and exact labels. The normal collector requests all retained yen pages
@@ -1166,7 +1529,7 @@ and the retained USD statement, preserving per-page raw inputs. Unknown labels,
 positive transfer controls, unknown currencies, changed totals or missing pages
 keep coverage partial. Scheduled runs now publish every retained yen page and
 the USD statement with complete coverage; the catalogue remains partial under
-#446 (positive yen transfer controls and non-USD statements are unobserved; a
+\#446 (positive yen transfer controls and non-USD statements are unobserved; a
 USD statement longer than one page was refused until 2026-11-28, below).
 Dividend-labelled cash rows
 publish settlement cash only; they establish no separate income dataset.
@@ -1178,7 +1541,8 @@ shapes. Only schema, counts and in-memory equality predicates were retained;
 no provider amounts, personal dates, security names, account identifiers or
 authentication material were copied.
 
-The visible `/account/assets/dividends` page states retention since August 2021. Setting the normal date inputs to `2021/08/01`–`2026/11/10` made:
+The visible `/account/assets/dividends` page states retention since August 2021.
+Setting the normal date inputs to `2021/08/01`–`2026/11/10` made:
 
 - `GET /account/api/assets/dividends` with `category=''`, `accountType=''`,
   `dispositionDateFrom=2021/08/01`, `dispositionDateTo=2026/11/10`, `offset=1`,
@@ -1198,43 +1562,44 @@ Summary keys are `dividendsSummaries`, numeric `receivedTotal` and `countTotal`.
 Each category has numeric `receivedTotal`, `dividendTotal`, `taxTotal`, `count`,
 nullable numeric `receivedTotalLc`, `dividendTotalLc`, `taxTotalLc`, and
 string/null `currencyCode` plus string `category`. The summary count of 14
-matched all 14 rows and the visible total; category counts were 11 domestic
-and 3 US rows. No row response count/header or continuation control was observed.
+matched all 14 rows and the visible total; category counts were 11 domestic and
+3 US rows. No row response count/header or continuation control was observed.
 
 Expanded US detail's six USD-labelled values matched `dividendUnitCostLc`,
-`dividendTotalLc`, `taxTotalLc`, `incomeTaxLc`, `residentTaxLc`, `receivedAmountLc`
-exactly. Expanded domestic detail's six JPY-labelled values matched the same
-unsuffixed fields; all 11 domestic rows had numeric values there and null
-`interestAmount`, `specialDividend`, `currencyCode`. The final label is
-`受取額(税引後)` (after-tax received amount); preceding detail labels establish
-dividend per unit, gross dividend, total tax, income tax and resident tax.
-The main table shows received amounts in yen. A US payment's `Lc` amount and
-its unsuffixed yen equivalent are two representations of one payment.
-Null gross/tax domestic semantics and a universal precision bound were not observed.
+`dividendTotalLc`, `taxTotalLc`, `incomeTaxLc`, `residentTaxLc`,
+`receivedAmountLc` exactly. Expanded domestic detail's six JPY-labelled values
+matched the same unsuffixed fields; all 11 domestic rows had numeric values
+there and null `interestAmount`, `specialDividend`, `currencyCode`. The final
+label is `受取額(税引後)` (after-tax received amount); preceding detail labels
+establish dividend per unit, gross dividend, total tax, income tax and resident
+tax. The main table shows received amounts in yen. A US payment's `Lc` amount
+and its unsuffixed yen equivalent are two representations of one payment. Null
+gross/tax domestic semantics and a universal precision bound were not observed.
 
 The visible realised-gains detail leads to `/account/assets/profits`, also
 stating retention since August 2021. The same date inputs made
 `GET /account/api/assets/profit-loss/summary` with `baseDateFrom=2021/08/01`,
-`baseDateTo=2026/11/10`, `baseDateType=CONTRACT`, `accountType=''`, `product=ALL`,
-`domesticCategory=''`, `countryCode=''`, `bondCategory=''`, `fundCategory=''`.
-Its response is `{profitLossSummary,profitLossSummaryDetails:[...]}`. The
-aggregate has null `assetsErrorType` and numeric `total`, `profitLoss`, `profit`,
-`loss`, `profitLossLc`, `profitLc`, `lossLc`. Details have null `assetsErrorType`,
+`baseDateTo=2026/11/10`, `baseDateType=CONTRACT`, `accountType=''`,
+`product=ALL`, `domesticCategory=''`, `countryCode=''`, `bondCategory=''`,
+`fundCategory=''`. Its response is
+`{profitLossSummary,profitLossSummaryDetails:[...]}`. The aggregate has null
+`assetsErrorType` and numeric `total`, `profitLoss`, `profit`, `loss`,
+`profitLossLc`, `profitLc`, `lossLc`. Details have null `assetsErrorType`,
 string `assetsBalanceCategory`, numeric `total`, `profitLoss`, `profit`, `loss`,
 and null `profitLossLc`, `profitLc`, `lossLc`, `currencyCode`.
 
 The domestic detail link uses `product=DOMESTIC_STOCK&category=SPOT`. Opening it
-made the summary request with `product=DOMESTIC_STOCK&domesticCategory=SPOT`
-and `GET /account/api/assets/profit-loss` with those same filters plus
+made the summary request with `product=DOMESTIC_STOCK&domesticCategory=SPOT` and
+`GET /account/api/assets/profit-loss` with those same filters plus
 `offset=1&limit=30`. Rows are `{profitLosses:[...]}` with string `category`,
-`contractDate`, `dispositionDate` (dates `YYYYMMDD`), `accountType`, `productCode`,
-`productName`, `transactionType`, and numeric `quantity`, `amount`, `price`,
-`acquisitionCost`, `profitLoss`. Observed codes were `DOMESTIC_STOCK_SPOT`,
-`NISA_GROWTH`, `SELL`. The one row matched summary total 1 and the visible total.
-Headers establish contract date, account/transaction, security, quantity,
-sale/settlement proceeds, unit price, **average acquisition unit cost**, and
-realised gain/loss **before tax**. Do not treat the acquisition unit cost as
-total cost or calculate a gain from trades.
+`contractDate`, `dispositionDate` (dates `YYYYMMDD`), `accountType`,
+`productCode`, `productName`, `transactionType`, and numeric `quantity`,
+`amount`, `price`, `acquisitionCost`, `profitLoss`. Observed codes were
+`DOMESTIC_STOCK_SPOT`, `NISA_GROWTH`, `SELL`. The one row matched summary total
+1 and the visible total. Headers establish contract date, account/transaction,
+security, quantity, sale/settlement proceeds, unit price,
+**average acquisition unit cost**, and realised gain/loss **before tax**. Do not
+treat the acquisition unit cost as total cost or calculate a gain from trades.
 
 Other menu product/account codes do not prove response semantics. Foreign
 gains, interest/fund/bond income, offset values beyond 1 and totals over 30
@@ -1262,12 +1627,13 @@ not one of the same artifact's `summaryDetails` categories. `valuation`,
 `profitLossRate`, `percentChange`, `monthOnMonthRatio`, `compositionRatio` and
 `assetsErrorType` were null.
 
-The parser accepts the key as optional (older artifacts lack it), validates
-each element to that exact key set, and emits provider valuations under
+The parser accepts the key as optional (older artifacts lack it), validates each
+element to that exact key set, and emits provider valuations under
 `portfolio:summaryDetailItems:<category>:<categoryDetail>`, refusing two
-elements that would give the same subject. Whether those amounts are a breakdown of a `summaryDetails` category was
-not established, so nothing sums them with other subjects; the container stays
-an aggregate excluded from the dated-state perimeter.
+elements that would give the same subject. Whether those amounts are a breakdown
+of a `summaryDetails` category was not established, so nothing sums them with
+other subjects; the container stays an aggregate excluded from the dated-state
+perimeter.
 
 ## 2026-11-19: US dividend summary without yen gross and tax
 
@@ -1286,23 +1652,23 @@ copied) found:
   `residentTax`, numeric yen `receivedAmount`, and numeric `Lc` values.
   Domestic rows are as before.
 
-The summary audit admitted null only for the `Lc` totals, so the first
-response was refused. Null yen `dividendTotal` and `taxTotal` are now accepted
-only for `FOREIGN_STOCK_US`, only both together, and only while all three USD
-totals are present; the yen `receivedTotal` stays required, and a domestic
-null is still refused. The parsers move to 0.1.3, and migration 0103 moves the
-two snapshot-policy pins from 0.1.2 to 0.1.3 so their parses can become current. The
-parser already publishes US payments in USD from the `Lc` fields, so nothing
-it emits changes. Tracked under #1236.
+The summary audit admitted null only for the `Lc` totals, so the first response
+was refused. Null yen `dividendTotal` and `taxTotal` are now accepted only for
+`FOREIGN_STOCK_US`, only both together, and only while all three USD totals are
+present; the yen `receivedTotal` stays required, and a domestic null is still
+refused. The parsers move to 0.1.3, and migration 0103 moves the two
+snapshot-policy pins from 0.1.2 to 0.1.3 so their parses can become current. The
+parser already publishes US payments in USD from the `Lc` fields, so nothing it
+emits changes. Tracked under #1236.
 
 ## 2026-11-22: foreign cash schedule dates are read only as calendar dates
 
 No provider data was read for this entry; the stored captures' `businessDate`
-form was not re-checked. The repository's `GetForeignCashBalance` fixtures
-state it as a calendar `YYYY-MM-DD` date. Parser `sbi-foreign-cash-balances` 0.2.2 reads only that
-form as a row's `as_of`; any other stated value is a `row_unreadable`
-membership issue that leaves the capture partial, instead of a text `as_of`
-that could rank ahead of the real schedule dates
+form was not re-checked. The repository's `GetForeignCashBalance` fixtures state
+it as a calendar `YYYY-MM-DD` date. Parser `sbi-foreign-cash-balances` 0.2.2
+reads only that form as a row's `as_of`; any other stated value is a
+`row_unreadable` membership issue that leaves the capture partial, instead of a
+text `as_of` that could rank ahead of the real schedule dates
 ([release note](../observations.md#sbi-securities-a-foreign-cash-schedule-date-that-is-not-a-date-is-no-as_of-cash-balances-022)).
 
 ## 2026-11-22: domestic trade dates are read only as calendar dates
@@ -1347,19 +1713,19 @@ schema module) publish these bundles; neither has a pinned snapshot policy.
 ## 2026-12-01: foreign trade ids leave out the security's name, RIC and listing status
 
 No provider data was read for this entry. A foreign trade row carries no
-provider id, and `sbi-foreign-trade-records` 1.0.2 fingerprinted the whole
-row for its external id, the security's `securitiesName`,
-`securitiesShortName`, `ric` and the row's `listedSecuritiesStatus` included,
-so a rename, a RIC change or a delisting would have given every past trade in
-that security a new id ([#1603](https://github.com/risu729/kogane/issues/1603)).
-Whether SBI rewrites those fields on past rows has not been observed; the
-parser no longer depends on it. Parser 1.1.0 builds the id only from the
-trade's own fields: the trade and settlement dates, `tradeRecordTypeCode`,
-the quantity, the unit price and trade currency, the settled amount and
-settlement currency, `specificAccountCode`, and the security's
-`securitiesCode` and `countryCode`. The descriptive fields stay in the
-observation. The id still moves when `securitiesCode` itself changes, for
+provider id, and `sbi-foreign-trade-records` 1.0.2 fingerprinted the whole row
+for its external id, the security's `securitiesName`, `securitiesShortName`,
+`ric` and the row's `listedSecuritiesStatus` included, so a rename, a RIC change
+or a delisting would have given every past trade in that security a new id
+([#1603](https://github.com/risu729/kogane/issues/1603)). Whether SBI rewrites
+those fields on past rows has not been observed; the parser no longer depends on
+it. Parser 1.1.0 builds the id only from the trade's own fields: the trade and
+settlement dates, `tradeRecordTypeCode`, the quantity, the unit price and trade
+currency, the settled amount and settlement currency, `specificAccountCode`, and
+the security's `securitiesCode` and `countryCode`. The descriptive fields stay
+in the observation. The id still moves when `securitiesCode` itself changes, for
 example if SBI re-codes a security after a ticker change; how SBI treats past
 rows then has not been observed. Every stored trade's id changes once to the
 `sbi-foreign-trade:v2:` form when its capture is re-parsed; no stored id is
-rewritten ([release note](../observations.md#sbi-securities-a-foreign-trade-keeps-its-external-id-when-its-security-is-renamed-or-delisted-trade-records-110)).
+rewritten
+([release note](../observations.md#sbi-securities-a-foreign-trade-keeps-its-external-id-when-its-security-is-renamed-or-delisted-trade-records-110)).

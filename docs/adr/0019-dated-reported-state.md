@@ -13,14 +13,14 @@
 ## Context
 
 Phase 8 asks what each provider reported at a point in time, including
-positions, provider valuations and card payables, not only today's cash
-balances ([roadmap](../roadmap.md#layers-8--11--dated-reported-and-reconstructed-state)).
+positions, provider valuations and card payables, not only today's cash balances
+([roadmap](../roadmap.md#layers-8--11--dated-reported-and-reconstructed-state)).
 The current-state reads already choose one complete container snapshot per
-partition (policy table, coverage claims, published parses), but only the
-newest one. The plan's binding decisions 4.1 (what "reported state on D"
-means), 4.2 (perimeter) and 4.5 (reproducibility) were proposed there and are
-recorded here as they apply to this first slice; 4.3 and 4.4 (price promotion
-and valuation) belong to P2-2 and P2-3.
+partition (policy table, coverage claims, published parses), but only the newest
+one. The plan's binding decisions 4.1 (what "reported state on D" means), 4.2
+(perimeter) and 4.5 (reproducibility) were proposed there and are recorded here
+as they apply to this first slice; 4.3 and 4.4 (price promotion and valuation)
+belong to P2-2 and P2-3.
 
 ## Options considered
 
@@ -93,12 +93,13 @@ a fixed window, decision 2.
 - A statement due before the window (or undated and captured before it) is
   not listed even when no settlement was ever accepted for it; the answer
   states the gap but does not count those statements.
-- Adoption across sources is not applied, so two providers reporting one
-  holding both appear; P2-3 applies `selectAdoptedSet` before valuing anything.
-  _Note (2026-10-09, [ADR 0056 amendment](0056-as-of-price-fx-selection.md#amendment-2026-10-09-valuation-on-a-date-as-implemented)):_
-  the valuation on a date does not apply it; it values each listing on its
-  own and withholds a total across sources (`adoption_not_applied`). The
-  adoption rule is left to the owner.
+- Adoption across sources is not applied, so two providers reporting one holding
+  both appear; P2-3 applies `selectAdoptedSet` before valuing anything. _Note
+  (2026-10-09,
+  [ADR 0056 amendment](0056-as-of-price-fx-selection.md#amendment-2026-10-09-valuation-on-a-date-as-implemented)):_
+  the valuation on a date does not apply it; it values each listing on its own
+  and withholds a total across sources (`adoption_not_applied`). The adoption
+  rule is left to the owner.
 - No migration: measured without an index (below).
 
 ## Verification
@@ -136,18 +137,18 @@ because two copies of the request rules can drift. (3) One function for the
 route's request rules and read, called by the route and by a read tool:
 chosen.
 
-**Decision.** `kogane.reported-state.read` (`POST /api/agent/v1/reported-state.read`
-and MCP `tools/call`) takes `{date, source?, account?}` as a closed object with
-the route's patterns, requires `records.read` over `"*"` sources and accounts
-(else `403 unauthorized` or `403 evidence_restricted` before the body is
-validated), and answers through `readReportedState`
-(`services/app/src/reported-state-api.ts`), which the route also calls: the
-same body (`apiVersion: 2` and the reported state), the same refusals
-(`invalid_date`, `date_in_future`, `413 result_limit_exceeded`) on both agent
-paths. It exists while the route does (`reportedStateOnDate`): otherwise its
-name is `unknown_tool` and its path `404`. It is listed only to a grant that
-can call it. It is R0: one audit record per served call, whose row count is
-the answer's accounts plus payables.
+**Decision.** `kogane.reported-state.read`
+(`POST /api/agent/v1/reported-state.read` and MCP `tools/call`) takes
+`{date, source?, account?}` as a closed object with the route's patterns,
+requires `records.read` over `"*"` sources and accounts (else `403 unauthorized`
+or `403 evidence_restricted` before the body is validated), and answers through
+`readReportedState` (`services/app/src/reported-state-api.ts`), which the route
+also calls: the same body (`apiVersion: 2` and the reported state), the same
+refusals (`invalid_date`, `date_in_future`, `413 result_limit_exceeded`) on both
+agent paths. It exists while the route does (`reportedStateOnDate`): otherwise
+its name is `unknown_tool` and its path `404`. It is listed only to a grant that
+can call it. It is R0: one audit record per served call, whose row count is the
+answer's accounts plus payables.
 
 **Consequences.** The committed MCP reader grant (`summary.read` and
 `records.read` over the whole store) is listed the tool. The route's own grant
@@ -165,7 +166,8 @@ included) and `services/app/test/mcp-client.test.ts`.
 
 ## Request rules amendment — 2026-11-08
 
-- Status: accepted (merged 2026-11-08 in [#1173](https://github.com/risu729/kogane/pull/1173))
+- Status: accepted (merged 2026-11-08 in
+  [#1173](https://github.com/risu729/kogane/pull/1173))
 - Date: 2026-11-08
 
 **Context.** The agent read amendment above shared `readReportedState`
@@ -209,7 +211,8 @@ codes and the same status on the route and both agent paths": the route,
 
 ## Account entries amendment — 2026-11-18
 
-- Status: accepted (merged 2026-11-19 in [#1399](https://github.com/risu729/kogane/pull/1399))
+- Status: accepted (merged 2026-11-19 in
+  [#1399](https://github.com/risu729/kogane/pull/1399))
 - Date: 2026-11-18
 
 **Context.** `queryDatedState` listed one account entry per (source,
@@ -264,7 +267,8 @@ page.
 
 ## Statements before the window amendment — 2026-11-18
 
-- Status: accepted (merged 2026-11-20 in [#1404](https://github.com/risu729/kogane/pull/1404))
+- Status: accepted (merged 2026-11-20 in
+  [#1404](https://github.com/risu729/kogane/pull/1404))
 - Date: 2026-11-18
 
 **Context.** Decision 2 lists as payables of D only the statements due on or
@@ -407,26 +411,26 @@ their dated manifest has no `statementsBeforeWindow` key, decision 6.
 
 **Verification.** `packages/read-model/test/dated-state.test.ts` ("statements
 the payable window leaves out": per source, account and reason; on random
-synthetic stores the listed and counted statements split the statements as
-of the cutoff exactly, with statements placed on each boundary: a due date on
-`D − 31` days and the day before, an undated capture on the 45-day bound and
-a millisecond before, and captures just before and at the cutoff), `packages/application/test/dated-state-query.test.ts`
-(counts under the source and account filters in the coverage and the
-manifest, the gap named only when a statement is left out; an older
-statement published after an answer, and then its account resolved, each
-give a new `contextId` while the listed refs stay the same; a state read
-without the count runs no `DATED_STATEMENTS_BEFORE_WINDOW_SQL`, records no
-count and is otherwise the counted answer),
-`packages/application/test/holdings-change-query.test.ts`,
+synthetic stores the listed and counted statements split the statements as of
+the cutoff exactly, with statements placed on each boundary: a due date on
+`D − 31` days and the day before, an undated capture on the 45-day bound and a
+millisecond before, and captures just before and at the cutoff),
+`packages/application/test/dated-state-query.test.ts` (counts under the source
+and account filters in the coverage and the manifest, the gap named only when a
+statement is left out; an older statement published after an answer, and then
+its account resolved, each give a new `contextId` while the listed refs stay the
+same; a state read without the count runs no
+`DATED_STATEMENTS_BEFORE_WINDOW_SQL`, records no count and is otherwise the
+counted answer), `packages/application/test/holdings-change-query.test.ts`,
 `packages/application/test/valuation-on-date-query.test.ts` and
 `packages/application/test/reconstructed-state-query.test.ts` (each records
 every statement it runs: no `DATED_STATEMENTS_BEFORE_WINDOW_SQL`; the pinned
-reported context id is the uncounted state's; a statement left out changes
-the reported state's `contextId`, not theirs),
+reported context id is the uncounted state's; a statement left out changes the
+reported state's `contextId`, not theirs),
 `packages/application/test/holdings-change-scale.test.ts` (the same on the
-scaled store), `packages/application/test/dated-state-scale.test.ts`
-(the count equals an independent count of the due-before-window statement
-keys; no whole scan beyond the statement ranking's own),
+scaled store), `packages/application/test/dated-state-scale.test.ts` (the count
+equals an independent count of the due-before-window statement keys; no whole
+scan beyond the statement ranking's own),
 `apps/web/test/reported-state-contract.test.ts` (the refusals above, and
 manifest counts that do not add up to the coverage's),
 `apps/web/test/reported-state.browser.test.ts` (the page lists the counts) and
@@ -435,7 +439,8 @@ statements counts none and does not name the gap), all on synthetic data.
 
 ## Context amendment — 2026-11-19
 
-- Status: accepted (merged 2026-11-20 in [#1445](https://github.com/risu729/kogane/pull/1445))
+- Status: accepted (merged 2026-11-20 in
+  [#1445](https://github.com/risu729/kogane/pull/1445))
 - Date: 2026-11-19
 
 **Context.** Decision 3 made `contextId = canonicalDigest(manifest)` and the
@@ -515,25 +520,29 @@ statement account is refused).
 
 ## Scheduled payments amendment — 2026-11-21
 
-- Status: accepted (merged 2026-11-22 in [#1495](https://github.com/risu729/kogane/pull/1495))
+- Status: accepted (merged 2026-11-22 in
+  [#1495](https://github.com/risu729/kogane/pull/1495))
 - Date: 2026-11-21
-- Issue: [#551](https://github.com/risu729/kogane/issues/551) (liabilities on
-  a date), Phase 4 of the [roadmap](../roadmap.md#phase-4--non-card-events-and-dated-state)
+- Issue: [#551](https://github.com/risu729/kogane/issues/551) (liabilities on a
+  date), Phase 4 of the
+  [roadmap](../roadmap.md#phase-4--non-card-events-and-dated-state)
 
-**Context.** Since [ADR 0005, amendment (e)](0005-myjcb-statement-state-from-page.md#amendment-2026-09-27-e-the-skip-payment-schedule-page-is-read-as-scheduled-payments)
+**Context.** Since
+[ADR 0005, amendment (e)](0005-myjcb-statement-state-from-page.md#amendment-2026-09-27-e-the-skip-payment-schedule-page-is-read-as-scheduled-payments)
 `myjcb-skip-payment-schedule` stores each row of MyJCB's
 ショッピングスキップ払い page, the only place the provider states payments it
 deferred, as a `scheduled_payment` observation
 (`scheduled_payment_observations`, migration 0061): usage date, payment date,
 the exact 今後のお支払い金額, merchant text and the page's as-of date. Nothing
 reads that table: the amendment's limits say "no read model, API or UI shows
-scheduled payments yet", and [economic events](../economic-events.md#scheduled-card-payments-are-observations-not-obligations)
-calls the missing read path a limit, not a design. The reported state on a
-date lists card statements as payables and names what it does not show
+scheduled payments yet", and
+[economic events](../economic-events.md#scheduled-card-payments-are-observations-not-obligations)
+calls the missing read path a limit, not a design. The reported state on a date
+lists card statements as payables and names what it does not show
 (`liabilitiesMissing`), but a deferred payment the provider listed was in
 neither. What the amount covers (one deferred payment or the rest of it) and
-whether a later statement month carries it are not confirmed (ADR 0004), and
-the kind has no identity run, so no resolved account.
+whether a later statement month carries it are not confirmed (ADR 0004), and the
+kind has no identity run, so no resolved account.
 
 **Options considered.**
 
@@ -638,15 +647,16 @@ ignored, two pages of one run listed, and the plan without table statistics);
 `packages/application/test/dated-state-query.test.ts` ("scheduled payments on
 the date": exact amounts and due statuses, an empty capture, the manifest pins
 and a new capture's new context id, the source and account filters, the
-uncounted state skipping the read, the pure due rule and contract refusals;
-the random-store test now also holds skip pages); `packages/application/test/propose-store.test.ts`;
+uncounted state skipping the read, the pure due rule and contract refusals; the
+random-store test now also holds skip pages);
+`packages/application/test/propose-store.test.ts`;
 `services/app/test/reported-state-api.test.ts`;
-`apps/web/test/reported-state.browser.test.ts` (the panel lists both
-payments with their due statuses, the empty page as empty, no sum, and before
-any capture says that is not "none scheduled");
+`apps/web/test/reported-state.browser.test.ts` (the panel lists both payments
+with their due statuses, the empty page as empty, no sum, and before any capture
+says that is not "none scheduled");
 `packages/application/test/dated-state-scale.test.ts` (on the complete CORE
 schema without statistics, the read walks no stored table whole but the
 publication pointers); `services/processor/test/myjcb-shared-r2.test.ts` (on
-workerd, a skip page the collector's plan registers and the processor parses
-is listed with both rows by the read and by `queryDatedState` through the wire
+workerd, a skip page the collector's plan registers and the processor parses is
+listed with both rows by the read and by `queryDatedState` through the wire
 contract, with D1's plan and `rows_read` as above).

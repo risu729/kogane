@@ -3,11 +3,12 @@
 - Status: accepted
 - Date: 2026-09-25
 - Implemented by: #246
-- Carried by: [economic events](../economic-events.md#single-payment-per-source),
+- Carried by:
+  [economic events](../economic-events.md#single-payment-per-source),
   `classifyCardUsage` in `packages/domain/src/card-purchase.ts`,
-  `myjcbSinglePayment` in `packages/domain/src/myjcb-amounts.ts` (moved
-  there by [ADR 0005's amendment (d)](0005-myjcb-statement-state-from-page.md#amendment-2026-09-27-d-a-confirmed-page-under-the-usage-header-proven-by-the-page)), `payment_type` in
-  `packages/read-model/src/card-usage.ts`
+  `myjcbSinglePayment` in `packages/domain/src/myjcb-amounts.ts` (moved there by
+  [ADR 0005's amendment (d)](0005-myjcb-statement-state-from-page.md#amendment-2026-09-27-d-a-confirmed-page-under-the-usage-header-proven-by-the-page)),
+  `payment_type` in `packages/read-model/src/card-usage.ts`
 
 ## Context
 
@@ -82,20 +83,20 @@ rows.
 This record keeps every payment type nobody has observed and confirmed
 `payment_type_unsupported`. Installment, revolving and bonus rows are among
 them: no such shape is recorded here as observed and confirmed for either
-provider, so nothing tells which Vpass code or MyJCB wording means which. The lane counts
-skipped rows per code in its tick record (`skipped`), for the rows that tick
-scanned only. The purchases read (`GET /api/v2/card-purchases`, the
-`/purchases` page and the agent's `kogane.purchases.explain`) gave one count
-of current rows no live event holds, beside the static list of every
-exclusion code, so neither the operator nor an agent could tell whether a row
-was an unsupported payment type, an unreadable amount or a row the writer had
-not reached. The Phase 2 plan's step 2d
+provider, so nothing tells which Vpass code or MyJCB wording means which. The
+lane counts skipped rows per code in its tick record (`skipped`), for the rows
+that tick scanned only. The purchases read (`GET /api/v2/card-purchases`, the
+`/purchases` page and the agent's `kogane.purchases.explain`) gave one count of
+current rows no live event holds, beside the static list of every exclusion
+code, so neither the operator nor an agent could tell whether a row was an
+unsupported payment type, an unreadable amount or a row the writer had not
+reached. The Phase 2 plan's step 2d
 ([plan](../plans/2026-11-phase2-card-flow.md)) asked for that count per closed
-code, without a recognition change. Refunds are recognised as their own
-events and shown and summed apart from purchases; nothing plans or writes
-`card-refund.allocate` ([ADR 0017](0017-card-purchase-review-commands.md)).
-The page said so beside each refund and on its refund figures (対応不明); the
-route and the agent read did not.
+code, without a recognition change. Refunds are recognised as their own events
+and shown and summed apart from purchases; nothing plans or writes
+`card-refund.allocate` ([ADR 0017](0017-card-purchase-review-commands.md)). The
+page said so beside each refund and on its refund figures (対応不明); the route
+and the agent read did not.
 
 ### Options considered
 
@@ -140,9 +141,10 @@ route and the agent read did not.
   a pair given twice, a code or source outside the closed lists, a count of
   zero, and counts that do not add up to the total when `complete` or that
   reach it when not.
-- `coverage.refundsAllocated` is always `false`, on the route and the agent
-  read alike (both read `queryCardPurchases`, [ADR 0081](0081-ui-parity-through-mcp.md)),
-  and the wire contract refuses any other value or its absence.
+- `coverage.refundsAllocated` is always `false`, on the route and the agent read
+  alike (both read `queryCardPurchases`,
+  [ADR 0081](0081-ui-parity-through-mcp.md)), and the wire contract refuses any
+  other value or its absence.
 - The `/purchases` page lists the counts under its unrecognised-rows notice
   and says when they are partial.
 
@@ -172,7 +174,7 @@ route and the agent read did not.
   `card-purchase-scale.test.ts` checks the same keys and count on the scaled
   store and the plan without table statistics.
 - `apps/web/test/card-purchase-contract.test.ts` refuses the shapes above and
-  `refundsAllocated` other than `false`; `card-purchases.browser.test.ts`
-  checks the listed reasons. `packages/application/test/purchases-explain.test.ts`
-  and `services/app/test/card-purchases-api.test.ts` check the agent read and
-  the route carry `refundsAllocated: false`.
+  `refundsAllocated` other than `false`; `card-purchases.browser.test.ts` checks
+  the listed reasons. `packages/application/test/purchases-explain.test.ts` and
+  `services/app/test/card-purchases-api.test.ts` check the agent read and the
+  route carry `refundsAllocated: false`.

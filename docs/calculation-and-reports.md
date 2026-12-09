@@ -7,9 +7,9 @@ unconditional permanent storage) and AR18 (protecting the record of truth
 treated as forbidding a fast derived read model).
 
 Nothing here concludes anything about tax, and nothing fetches a price from
-outside. The verification section records synthetic component tests. The committed
-Processor enables `REPORTS_ENABLED`, but that does not establish a complete
-portfolio/P&L/tax product or fresh real-data coverage. See
+outside. The verification section records synthetic component tests. The
+committed Processor enables `REPORTS_ENABLED`, but that does not establish a
+complete portfolio/P&L/tax product or fresh real-data coverage. See
 [current status](current-status.md).
 
 ## Product implementation boundary
@@ -82,25 +82,24 @@ observation, of which parse run, at which JSON path:
 | `sbi-foreign-stock-price-last-v1` | an `sbi-foreign-cash-positions` position, `$.stockPrice.last` in its element | base `instrument:sbi-securities:<market>:<code>`, quote the position's `currencyCode`, per 1 share | quantity × `stockPrice.last` = `evaluationProfitLoss.frnEvaluationAmount` of the same element exactly                                                                                                                                                                                                                                                                                                                     |
 
 The base instrument reference is the report job's
-(`instrument:<source>:<market>:<code>`). A claim whose check fails is counted
-as `basis_unverified`; a currency a rule does not admit, as
-`unsupported_currency`; a board row of a per-1-unit currency of another code
-than the stage its run states, as `tier_unmatched`, and one whose run states
-no stage or more than one, as `stage_unstated`. None writes anything and none
-is retried under
-the same rules. A board row whose run still has its balance summary to parse
-(a job of the deployed stage parser that can still run, and no published
-parse of that page) is not judged yet: the tick stops before it, counts the
-rest of its page as `stage_pending`, and the cursor waits there until that
-job publishes, fails or runs out of attempts; a price is never rescaled, rounded or defaulted. Execution
-prices are never valuation prices, so no rule reads one. The effective time is
-the provider's own instant when the claim states one (the board's
+(`instrument:<source>:<market>:<code>`). A claim whose check fails is counted as
+`basis_unverified`; a currency a rule does not admit, as `unsupported_currency`;
+a board row of a per-1-unit currency of another code than the stage its run
+states, as `tier_unmatched`, and one whose run states no stage or more than one,
+as `stage_unstated`. None writes anything and none is retried under the same
+rules. A board row whose run still has its balance summary to parse (a job of
+the deployed stage parser that can still run, and no published parse of that
+page) is not judged yet: the tick stops before it, counts the rest of its page
+as `stage_pending`, and the cursor waits there until that job publishes, fails
+or runs out of attempts; a price is never rescaled, rounded or defaulted.
+Execution prices are never valuation prices, so no rule reads one. The effective
+time is the provider's own instant when the claim states one (the board's
 `transactionTime`, basis `provider`), otherwise the artifact's fetch instant
 with basis `collector`. The price id is `price_<sha256(rule, claimRef)>`, where
 the claim reference (`source_claim_ref`) is
 `<kind>_observations/<id>#<json path>`, so a re-parse, which writes new
-observations, yields new price rows, and replaying the lane over the same
-claims writes nothing.
+observations, yields new price rows, and replaying the lane over the same claims
+writes nothing.
 
 Survey (2026-09-26, read-only aggregates over the currently published parses,
 no values): of 936 domestic positions, 666 carry a `current_price` and 635 of
@@ -174,36 +173,35 @@ own currency, so a JPY report still leaves them `missing-price`: nothing is
 converted 1:1.
 
 **Limits.** No selection policy is adopted: the freshness windows, accepted
-bases, overlap rule and FX pivot in `PROPOSED_*` constants are
-recommendations, and ADR 0056 lists the fourteen questions the owner has not
-decided. Nothing in a service calls `selectMarketData` or the valuation on a
-date built on it (§2), so no valuation cell, route or page uses them yet. No market calendar is
+bases, overlap rule and FX pivot in `PROPOSED_*` constants are recommendations,
+and ADR 0056 lists the fourteen questions the owner has not decided. Nothing in
+a service calls `selectMarketData` or the valuation on a date built on it (§2),
+so no valuation cell, route or page uses them yet. No market calendar is
 shipped, so a business-day rule refuses with `calendar_missing`. A price is
 keyed by the provider-scoped base reference, so another source's price for the
 same instrument is never used. Exclusion counts cover only the rows the read
-returns. Before the window the read returns only the rows of the newest
-instant (`before-window`), whatever their rule, kind, amount, basis or
-effective-time shape (a date-only row, or one the domain cannot read). When
-every one of them is excluded (by the policy, a non-positive amount, an
-unreadable effective time or, in `known-at` mode, a `recorded_at` after K) and
-no other row read is eligible, no older row is read, so a key whose older
-price would have been usable reads `missing` rather than `stale`, and the age
-of that price is not reported; no amount is taken as zero. In `known-at` mode
-a row whose `recorded_at` SQLite cannot read as a time is not read. Nothing
-fetches a price or rate from an external source.
-The candidate read reaches each key by index but reads that key's whole
-history (the window bounds what it returns, not what it reads): 13 currencies
-four times a day took about 90 ms over 1,000 boards and 360–500 ms over 4,380
-boards (three years), against 70–300 ms for `selectPrices` (ADR 0056;
-`price-candidates-scale.test.ts`).
-SBI Shinsei's board is a customer rate tiered by `customerCategory` (5 tiers for most
-currencies on the stored boards, [ADR 0028](adr/0028-sbi-shinsei-observed-capture-shapes.md)),
-not a market reference. The rule reads the tier the same run's balance
-summary names as the owner's stage (ADR 0031); the two were observed on
-2026-09-27 to use one scheme, and the matching row is the one the logged-in
-FX page shows. `price_observations` and `price_observation_claims` are outside the
-source-revision ledger: valuation reads CORE per request, and a READ
-projection over prices would need bump triggers first.
+returns. Before the window the read returns only the rows of the newest instant
+(`before-window`), whatever their rule, kind, amount, basis or effective-time
+shape (a date-only row, or one the domain cannot read). When every one of them
+is excluded (by the policy, a non-positive amount, an unreadable effective time
+or, in `known-at` mode, a `recorded_at` after K) and no other row read is
+eligible, no older row is read, so a key whose older price would have been
+usable reads `missing` rather than `stale`, and the age of that price is not
+reported; no amount is taken as zero. In `known-at` mode a row whose
+`recorded_at` SQLite cannot read as a time is not read. Nothing fetches a price
+or rate from an external source. The candidate read reaches each key by index
+but reads that key's whole history (the window bounds what it returns, not what
+it reads): 13 currencies four times a day took about 90 ms over 1,000 boards and
+360–500 ms over 4,380 boards (three years), against 70–300 ms for `selectPrices`
+(ADR 0056; `price-candidates-scale.test.ts`). SBI Shinsei's board is a customer
+rate tiered by `customerCategory` (5 tiers for most currencies on the stored
+boards, [ADR 0028](adr/0028-sbi-shinsei-observed-capture-shapes.md)), not a
+market reference. The rule reads the tier the same run's balance summary names
+as the owner's stage (ADR 0031); the two were observed on 2026-09-27 to use one
+scheme, and the matching row is the one the logged-in FX page shows.
+`price_observations` and `price_observation_claims` are outside the
+source-revision ledger: valuation reads CORE per request, and a READ projection
+over prices would need bump triggers first.
 
 ## 2. The valuation order and typed unvalued reasons
 
@@ -265,9 +263,10 @@ when liability coverage is `complete`; otherwise it returns a
 ### Valuation on a date
 
 `queryValuationOnDate` (`packages/application/src/query/valuation-on-date.ts`)
-values the positions the [reported state](reported-state.md) lists on a date
-D, in a base unit, at prices and rates selected for the end of D under the
-caller's policies ([ADR 0056, amendment of 2026-10-09](adr/0056-as-of-price-fx-selection.md#amendment-2026-10-09-valuation-on-a-date-as-implemented)).
+values the positions the [reported state](reported-state.md) lists on a date D,
+in a base unit, at prices and rates selected for the end of D under the caller's
+policies
+([ADR 0056, amendment of 2026-10-09](adr/0056-as-of-price-fx-selection.md#amendment-2026-10-09-valuation-on-a-date-as-implemented)).
 It has no route, page or service caller yet, no default policy, and no clock:
 the caller states today's date, and D after it is `date_in_future`.
 
@@ -454,14 +453,14 @@ CORE 0070 refuses the `security-quantity` book and no securities writer
 exists, every real answer is `unsupported`
 (`security_quantity_writer_missing`), with the manifest produced.
 
-Limits: no writer produces security-quantity movements, so the engine
-computes real lots nowhere; no FX rate, corporate-action or transfer evidence
-reaches it; the wrapper key's source is not decided; a security instrument's
-class is not recorded; the input contract is provisional; own-account
-transfers, other corporate actions and short or margin positions are not
-handled; a re-parse that pins the same row under a different JSON path is
-not detected as a duplicate; results are not stored (`calculation_results` cannot hold the lot
-reason codes); P&L and tax outputs are absent.
+Limits: no writer produces security-quantity movements, so the engine computes
+real lots nowhere; no FX rate, corporate-action or transfer evidence reaches it;
+the wrapper key's source is not decided; a security instrument's class is not
+recorded; the input contract is provisional; own-account transfers, other
+corporate actions and short or margin positions are not handled; a re-parse that
+pins the same row under a different JSON path is not detected as a duplicate;
+results are not stored (`calculation_results` cannot hold the lot reason codes);
+P&L and tax outputs are absent.
 
 ## 4. Reports are not projections
 
@@ -569,14 +568,14 @@ served as cached otherwise, without a shape check of its own (the web
 client's contract checks it), and one over the size bound is refused with
 `report_body_too_large`. No stored text reaches the answer or the log
 ([ADR 0072, amendment of 2026-11-21](adr/0072-report-artifact-pages.md#amendment-a-cached-explanation-that-is-not-json-is-refused-as-such-2026-11-21)).
-The page has no recompute or share control. Amounts are formatted by
-the shared exact formatter; a decimal with more places than its unit's minor
-unit, or in a unit with no known minor unit, is shown with every place
-through `formatDecimal` (integer digits grouped in threes), never rounded.
-While the report's `capabilities.export` is true the page links to
-`/api/v2/reports/{id}/export` (the id encoded as one path segment) as a
-download; a restricted or unavailable report, which the reader would refuse,
-gets no link and a sentence saying why ([ADR 0072, amendment](adr/0072-report-artifact-pages.md#amendment-the-export-link-and-no-agent-report-read-yet-2026-11-06)).
+The page has no recompute or share control. Amounts are formatted by the shared
+exact formatter; a decimal with more places than its unit's minor unit, or in a
+unit with no known minor unit, is shown with every place through `formatDecimal`
+(integer digits grouped in threes), never rounded. While the report's
+`capabilities.export` is true the page links to `/api/v2/reports/{id}/export`
+(the id encoded as one path segment) as a download; a restricted or unavailable
+report, which the reader would refuse, gets no link and a sentence saying why
+([ADR 0072, amendment](adr/0072-report-artifact-pages.md#amendment-the-export-link-and-no-agent-report-read-yet-2026-11-06)).
 
 Limits: the list has no index on `created_at` and sorts the table per page;
 paging is by offset, so a report stored between two page loads shifts the
@@ -726,11 +725,11 @@ would discard later collection and later decisions (docs/operations.md).
   checks in order, date-only and zone rules, freshness at and past the limit,
   business days over a synthetic calendar (a century counted exactly, with
   closed-date reads counted and bounded linearly in the calendar size),
-  disagreement and corroboration, overlap among possibly fresh
-  candidates and priority, FX paths, exact two-hop values, inverse rounding
-  once with its inputs, policy mismatches, non-positive prices, validators,
-  digests, the manifest, and a guard that no production source, script or task
-  names a proposal; `civil-date.test.ts` — `civilDateOfInstant`, `canonicalZone`.
+  disagreement and corroboration, overlap among possibly fresh candidates and
+  priority, FX paths, exact two-hop values, inverse rounding once with its
+  inputs, policy mismatches, non-positive prices, validators, digests, the
+  manifest, and a guard that no production source, script or task names a
+  proposal; `civil-date.test.ts` — `civilDateOfInstant`, `canonicalZone`.
 - `packages/read-model/test/price-candidates.test.ts` — both candidate texts
   on migrated CORE: re-parse and rollback in current and known-at modes, ties
   and sub-millisecond times at the knowledge instant, same-snapshot scope,
@@ -744,17 +743,18 @@ would discard later collection and later decisions (docs/operations.md).
   end to end; the same inputs give the same context id, a new price a new one;
   unquotable currencies, malformed requests, misaligned bounds, ambiguous ids
   and proposals.
-- `packages/domain/test/valuation-on-date.test.ts` — every holding outcome
-  (a stale snapshot's holding `snapshot_stale`), stale and non-positive prices, inexact bases, missing and unquotable rates,
-  policy mismatches, totals absent for an unvalued holding, two sources or
-  none and `partial-verified-scope` for a lacking position container or a
-  stale one that listed no holding, a USD holding into AUD rounded once, the `needs-policy` gate, and a
-  context id stable across equal inputs and new for a corrected price;
+- `packages/domain/test/valuation-on-date.test.ts` — every holding outcome (a
+  stale snapshot's holding `snapshot_stale`), stale and non-positive prices,
+  inexact bases, missing and unquotable rates, policy mismatches, totals absent
+  for an unvalued holding, two sources or none and `partial-verified-scope` for
+  a lacking position container or a stale one that listed no holding, a USD
+  holding into AUD rounded once, the `needs-policy` gate, and a context id
+  stable across equal inputs and new for a corrected price;
   `packages/application/test/valuation-on-date-query.test.ts` — the query on
-  migrated CORE with synthetic snapshots, prices and a board, known-at
-  before a correction, a 40-day-old snapshot under `latest-in-window`, a
-  lacking VC container, `unknown_source`, refusals, the 500-holding and 500-selection bounds, and
-  plans without statistics for its account and source checks
+  migrated CORE with synthetic snapshots, prices and a board, known-at before a
+  correction, a 40-day-old snapshot under `latest-in-window`, a lacking VC
+  container, `unknown_source`, refusals, the 500-holding and 500-selection
+  bounds, and plans without statistics for its account and source checks
   (`packages/read-model/test/dated-state.test.ts` for its quantity read).
 - `packages/domain/test/reports.test.ts` — body validation and digest
   stability, storage key, event shapes, replayability and capabilities (AT66).

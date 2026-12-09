@@ -2,7 +2,8 @@
 
 - Status: accepted (merged 2026-11-06 in #936)
 - Date: 2026-11-06
-- Related: [roadmap, layers 0–5](../roadmap.md#layers-05--coverage-and-cross-source-identity),
+- Related:
+  [roadmap, layers 0–5](../roadmap.md#layers-05--coverage-and-cross-source-identity),
   [ADR 0055](0055-instrument-candidates.md) (the candidate read and its
   identifier states), [identity](../identity.md),
   [identity operations](../identity-operations.md)

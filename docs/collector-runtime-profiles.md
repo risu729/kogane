@@ -1,8 +1,15 @@
 # Collector runtime profiles
 
-This table covers only financial-source collectors deployable to Cloudflare (`services/collector-<source>/`). Research-only Browser Run, Camoufox, Kameleo, OCI, runtime probes, the TAMIA bridge and observation-pipeline UI tests are not collectors and are excluded. Fetching/parsing HTML alone does not count as browser use; classification depends on whether Chrome/Chromium is launched at runtime.
+This table covers only financial-source collectors deployable to Cloudflare
+(`services/collector-<source>/`). Research-only Browser Run, Camoufox, Kameleo,
+OCI, runtime probes, the TAMIA bridge and observation-pipeline UI tests are not
+collectors and are excluded. Fetching/parsing HTML alone does not count as
+browser use; classification depends on whether Chrome/Chromium is launched at
+runtime.
 
-The table identifies each collector by its Worker name, which survives directory moves, rather than by directory name. Current configurations, bindings, crons and buckets are in [`../infra/resources.md`](../infra/resources.md).
+The table identifies each collector by its Worker name, which survives directory
+moves, rather than by directory name. Current configurations, bindings, crons
+and buckets are in [`../infra/resources.md`](../infra/resources.md).
 
 | Collector                                                                       | Worker name                         | Browser use                    | Runtime                                               | Where and why the browser is used                                                                                                                     | Work outside the browser                                                |
 | ------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------ | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -39,7 +46,10 @@ at a time and aborts it 13 minutes after its claim (`LEASE_TIMING`,
 collection occurrence at most once, and only one that was never dispatched
 (`retryableOccurrence`, `services/processor/src/schedule-store.ts`).
 
-The GLOBAL PASS Worker also has a Browser Run binding, but its former `/browser-probe` entrypoint is retired and the binding is unused. Normal daily collection uses Container Chrome. MyJCB instead closes Browser Run immediately after session bootstrap and uses only ordinary Worker `fetch` afterward.
+The GLOBAL PASS Worker also has a Browser Run binding, but its former
+`/browser-probe` entrypoint is retired and the binding is unused. Normal daily
+collection uses Container Chrome. MyJCB instead closes Browser Run immediately
+after session bootstrap and uses only ordinary Worker `fetch` afterward.
 
 <a id="新しいcollectorで必ず明記する項目"></a>
 
@@ -48,15 +58,24 @@ The GLOBAL PASS Worker also has a Browser Run binding, but its former `/browser-
 Place `Runtime profile` at the start of each collector README and state:
 
 1. One of `Browser: none / login only / entire collection`.
-2. Whether the actual runtime is a Browser Run binding, Container Chrome/Chromium or an external browser.
-3. The specific reason a browser is needed. A WAF name alone is insufficient: identify which work it handles, such as WebAuthn, Turnstile, a dynamic script or rendered navigation.
-4. The boundary where ordinary `fetch` takes over after obtaining a session, and the data captured in the browser.
-5. If only diagnostics/probes use a browser, distinguish them explicitly from production collection.
+2. Whether the actual runtime is a Browser Run binding, Container
+   Chrome/Chromium or an external browser.
+3. The specific reason a browser is needed. A WAF name alone is insufficient:
+   identify which work it handles, such as WebAuthn, Turnstile, a dynamic script
+   or rendered navigation.
+4. The boundary where ordinary `fetch` takes over after obtaining a session, and
+   the data captured in the browser.
+5. If only diagnostics/probes use a browser, distinguish them explicitly from
+   production collection.
 
-Using Kogane Capture Chrome during research, parsing HTML, or sending a browser-derived User-Agent alone is not a runtime browser dependency.
+Using Kogane Capture Chrome during research, parsing HTML, or sending a
+browser-derived User-Agent alone is not a runtime browser dependency.
 
 <a id="終了した-browser-実験"></a>
 
 ## Retired browser experiments
 
-Research browser runtimes absent from this table have their findings and stopping reasons in [`research/`](research/), with their code removed from main. Ongoing experiments have an owner, deadline and stopping conditions in `experiments/<name>/EXPERIMENT.md`.
+Research browser runtimes absent from this table have their findings and
+stopping reasons in [`research/`](research/), with their code removed from main.
+Ongoing experiments have an owner, deadline and stopping conditions in
+`experiments/<name>/EXPERIMENT.md`.

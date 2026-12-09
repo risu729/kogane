@@ -27,6 +27,8 @@ yamlfmt = "0.21.0"
 uv = "0.13.13"
 yamllint = "1.38.0"
 typos = "1.53.0"
+rumdl = "v0.4.0"
+pkl = "0.33.1"
 ruff = "0.17.6"
 
 [settings]
@@ -46,13 +48,13 @@ _.path = ["{{config_root}}/node_modules/.bin"]
 [deps.bun]
 auto = true
 sources = [
-	"package.json",
-	"bun.lock",
-	"bunfig.toml",
-	"apps/*/package.json",
-	"experiments/*/package.json",
-	"packages/*/package.json",
-	"services/*/package.json",
+  "package.json",
+  "bun.lock",
+  "bunfig.toml",
+  "apps/*/package.json",
+  "experiments/*/package.json",
+  "packages/*/package.json",
+  "services/*/package.json",
 ]
 outputs = ["node_modules/.bun"]
 run = "bun install --frozen-lockfile"
@@ -103,7 +105,10 @@ description = "Reject unresolved or unlisted imports, then report advisory unuse
 # route, a Durable Object — is the normal case in this repository, so its
 # findings are read by a human against the resource ledger and never acted on
 # automatically. `docs/unused-report.md` holds the committed summary.
-run = ["./node_modules/.bin/knip --include unlisted,unresolved --no-config-hints", "./node_modules/.bin/knip --no-exit-code"]
+run = [
+  "./node_modules/.bin/knip --include unlisted,unresolved --no-config-hints",
+  "./node_modules/.bin/knip --no-exit-code",
+]
 
 [tasks."ci:root"]
 description = "Every check CI runs for the repository-wide guards."
@@ -142,31 +147,37 @@ depends = ["//services/...:dry-run", "//experiments/...:dry-run"]
 
 [tasks."ci:workspaces"]
 description = "Complete repository and workspace checks before container deployment builds."
-depends = ["ci:root", "//apps/...:ci", "//experiments/...:ci", "//packages/...:ci", "//services/...:ci"]
+depends = [
+  "ci:root",
+  "//apps/...:ci",
+  "//experiments/...:ci",
+  "//packages/...:ci",
+  "//services/...:ci",
+]
 
 # Hosted CI partitions the full graph; the leaf-union guard rejects omissions.
 # Keep new workspaces here as well as in the automatically discovered local graph.
 [tasks."ci:remainder:workspaces"]
 description = "Check every workspace except the isolated processor and storage test suites."
 depends = [
-	"ci:root",
-	"//apps/...:ci",
-	"//experiments/...:ci",
-	"//services/app:ci",
-	"//services/collector-*:ci",
-	"//services/processor:typecheck",
-	"//services/processor:cf-typecheck",
-	"//packages/application:ci",
-	"//packages/collection:ci",
-	"//packages/collector-diagnostics:ci",
-	"//packages/domain:ci",
-	"//packages/evidence-contract:ci",
-	"//packages/identity:ci",
-	"//packages/observation-shared:ci",
-	"//packages/parsers:ci",
-	"//packages/read-model:ci",
-	"//packages/sbi-vc-trade-client:ci",
-	"//packages/storage-d1:typecheck",
+  "ci:root",
+  "//apps/...:ci",
+  "//experiments/...:ci",
+  "//services/app:ci",
+  "//services/collector-*:ci",
+  "//services/processor:typecheck",
+  "//services/processor:cf-typecheck",
+  "//packages/application:ci",
+  "//packages/collection:ci",
+  "//packages/collector-diagnostics:ci",
+  "//packages/domain:ci",
+  "//packages/evidence-contract:ci",
+  "//packages/identity:ci",
+  "//packages/observation-shared:ci",
+  "//packages/parsers:ci",
+  "//packages/read-model:ci",
+  "//packages/sbi-vc-trade-client:ci",
+  "//packages/storage-d1:typecheck",
 ]
 
 [tasks."ci:remainder"]

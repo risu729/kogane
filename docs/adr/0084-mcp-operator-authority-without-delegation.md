@@ -1,6 +1,7 @@
 # ADR 0084: Every MCP client Access verifies acts with the UI's authority; MCP_DELEGATIONS and AGENT_API_GRANTS are removed
 
-- Status: accepted (merged 2026-11-07 in [#1034](https://github.com/risu729/kogane/pull/1034))
+- Status: accepted (merged 2026-11-07 in
+  [#1034](https://github.com/risu729/kogane/pull/1034))
 - Date: 2026-11-07
 - Decided by: the owner, 2026-11-07 06:00:39 UTC (15:00 JST), 06:32:23 UTC
   and 06:32:43 UTC (15:32 JST)
@@ -37,10 +38,11 @@ The owner decided, on 2026-11-07:
 - 06:32:23 UTC, on the review finding that nothing would stop MCP writes while
   keeping MCP reads: "i'll control them in the mcp settings in the mcp client,
   so fine".
-- 06:32:43 UTC: 「本番グラントみたいなサーバー側でコントロールする仕組みもいったん消して。
-  必要になったら追加しますが、個人利用なので今のところ不要」 (remove server-side control
-  such as the production grant too, for now; it will be added when needed, but
-  for personal use it is not needed at present).
+- 06:32:43 UTC:
+  「本番グラントみたいなサーバー側でコントロールする仕組みもいったん消して。
+  必要になったら追加しますが、個人利用なので今のところ不要」 (remove server-side
+  control such as the production grant too, for now; it will be added when
+  needed, but for personal use it is not needed at present).
 
 ## Options considered
 

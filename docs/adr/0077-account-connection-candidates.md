@@ -20,7 +20,8 @@
   check), `apps/web/src/pages/AccountCandidates.tsx` and
   `apps/web/src/account-candidates-api.ts`
 - Related: [ADR 0027](0027-moneyforward-collector-account-identity.md) (the
-  MoneyForward account identity), [ADR 0029](0029-data-classification-and-unkeyed-identity.md),
+  MoneyForward account identity),
+  [ADR 0029](0029-data-classification-and-unkeyed-identity.md),
   [ADR 0030](0030-identity-crosswalk.md) (the one-time v1-to-v2 rewrite),
   [ADR 0055](0055-instrument-candidates.md) (the instrument analogue),
   [account connections](../account-connections.md),
@@ -216,20 +217,19 @@ change lifecycle unchanged.
 - Reviews are producer-scoped: a collector-era MoneyForward source account is
   listed with a reviewed connection only when its identity value equals the
   review's key; a value no review names is `unreviewed`.
-- Only SBI Shinsei can have confirmed reviews (CORE 0023 CHECK), so only
-  Shinsei pairs can be proposed. SMBC, Vpass and PRESTIA connections stay
-  `unresolved` until a verifier records a witness for them. (Since
+- Only SBI Shinsei can have confirmed reviews (CORE 0023 CHECK), so only Shinsei
+  pairs can be proposed. SMBC, Vpass and PRESTIA connections stay `unresolved`
+  until a verifier records a witness for them. (Since
   [ADR 0133](0133-processor-account-connection-reviews.md), the Processor
-  confirms SMBC and PRESTIA by account number too; Vpass stays unresolved.
-  Its [amendment of 2026-11-29](0133-processor-account-connection-reviews.md#amendment-2026-11-29-rule-account-connection-auto-v1-accepts-the-pinned-accounts)
-  accepts a candidate by rule when nobody has decided about its direct
-  account.)
+  confirms SMBC and PRESTIA by account number too; Vpass stays unresolved. Its
+  [amendment of 2026-11-29](0133-processor-account-connection-reviews.md#amendment-2026-11-29-rule-account-connection-auto-v1-accepts-the-pinned-accounts)
+  accepts a candidate by rule when nobody has decided about its direct account.)
 - No server-side candidate provenance is checked: a `relation.accept` of
-  `connection_contains` was plannable before this read and still is. The
-  plan pinned only the revision of the candidate's own reference, so a
-  decision recorded in between under one of the pair's other references
-  (another producer's, or a pre-rewrite key) did not make it stale. Closed by
-  the [amendment of 2026-11-08](#amendment-2026-11-08-a-pair-plan-pins-every-reference-of-the-pair):
+  `connection_contains` was plannable before this read and still is. The plan
+  pinned only the revision of the candidate's own reference, so a decision
+  recorded in between under one of the pair's other references (another
+  producer's, or a pre-rewrite key) did not make it stale. Closed by the
+  [amendment of 2026-11-08](#amendment-2026-11-08-a-pair-plan-pins-every-reference-of-the-pair):
   the plan now pins every reference of the pair.
 
 ## Explicitly not decided
@@ -283,10 +283,12 @@ Synthetic data only, no production access.
 
 ## Amendment 2026-11-08: a later proposal never replaces a pair's decision
 
-- Status: accepted (merged 2026-11-08 in [#1163](https://github.com/risu729/kogane/pull/1163))
+- Status: accepted (merged 2026-11-08 in
+  [#1163](https://github.com/risu729/kogane/pull/1163))
 - Date: 2026-11-08
 - Carried by: `ACCOUNT_RELATIONS_SQL` in
-  `packages/read-model/src/account-candidates.ts`, [identity](../identity.md#aggregator-to-direct-account-candidates)
+  `packages/read-model/src/account-candidates.ts`,
+  [identity](../identity.md#aggregator-to-direct-account-candidates)
 
 ### Context
 
@@ -359,7 +361,8 @@ Synthetic data only.
 
 ## Amendment 2026-11-08: a pair plan pins every reference of the pair
 
-- Status: accepted (merged 2026-11-08 in [#1128](https://github.com/risu729/kogane/pull/1128))
+- Status: accepted (merged 2026-11-08 in
+  [#1128](https://github.com/risu729/kogane/pull/1128))
 - Date: 2026-11-08
 - Carried by: `packages/application/src/operations/pair-references.ts`
   (`CONNECTION_PAIR_REFS_SQL`, `withPairPins`, `pairStaleRefs`,
@@ -450,8 +453,8 @@ or an adoption between plan and commit did not make the other plan stale.
 
 ### Consequences
 
-- The last item of Consequences ("does not") is closed: a decision recorded under any
-  reference of the pair between plan and commit makes the plan stale.
+- The last item of Consequences ("does not") is closed: a decision recorded
+  under any reference of the pair between plan and commit makes the plan stale.
 - A plan of a pair with several references changes digest (its pins are part
   of it), so a plan made before this change is stale at simulation and is
   refused at approval and commit; it is planned again.
@@ -495,7 +498,8 @@ Synthetic data only.
 
 ## Amendment 2026-11-08: the correction history of a source account
 
-- Status: accepted (merged 2026-11-08 in [#1118](https://github.com/risu729/kogane/pull/1118))
+- Status: accepted (merged 2026-11-08 in
+  [#1118](https://github.com/risu729/kogane/pull/1118))
 - Date: 2026-11-08
 - Issue: part of #545; roadmap Phase 3 ("Expose the existing correction
   history in the review flow")

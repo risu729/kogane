@@ -129,10 +129,12 @@ relied on across owners.
 SHA-256 of the canonical JSON tuple the v1 derivation used, with a new version
 in the prefix and the domain string:
 
-- Vpass: `vpass-card-v2-` + SHA-256(`JSON(["vpass-card-binding-v2", externalId, globalid, cardCode])`),
+- Vpass: `vpass-card-v2-` +
+  SHA-256(`JSON(["vpass-card-binding-v2", externalId, globalid, cardCode])`),
   with the importer's tuple checks and closed codes; `binding_key_absent` and
   `binding_key_invalid` are removed (nothing can produce them).
-- MoneyForward: `moneyforward-account-v2-` + SHA-256(`JSON(["moneyforward-account-v2", account[id_hash], service[id]])`),
+- MoneyForward: `moneyforward-account-v2-` +
+  SHA-256(`JSON(["moneyforward-account-v2", account[id_hash], service[id]])`),
   with the importer's checks and closed codes; `identity_key_absent` and
   `identity_key_invalid` are removed, and every run derives.
 
@@ -163,9 +165,10 @@ confirmed the field shapes.
   the rewrite migration is not shipped yet):
   - MoneyForward: collector runs parse as soon as they register, and the
     transactions read ranks snapshots per unit key and month, so a month both
-    the importer and the collector captured is listed under two source
-    accounts and two account entities. `services/processor/test/moneyforward-producer-switch.test.ts`
-    pins this limit.
+    the importer and the collector captured is listed under two source accounts
+    and two account entities.
+    `services/processor/test/moneyforward-producer-switch.test.ts` pins this
+    limit.
   - Vpass: the collector's statement pages are still registered without a
     parser dataset (ADR 0022), so none is parsed; when one is, purchase
     recognition retires the importer-era event of the card-month and
@@ -244,8 +247,9 @@ confirmed the field shapes.
 
 ## Amendment (2026-09-27): names are removed from stored evidence
 
-- Status: accepted (merged in [#333](https://github.com/risu729/kogane/pull/333));
-  its decision is withdrawn by
+- Status: accepted (merged in
+  [#333](https://github.com/risu729/kogane/pull/333)); its decision is withdrawn
+  by
   [amendment 2](#amendment-2-2026-09-27-person-names-are-kept-in-stored-evidence),
   and the code it names no longer exists. Kept as the record of what objects
   written under it contain.
@@ -324,32 +328,32 @@ exactly the four responses of its plan, so that object is not stored.
     and are kept; a test fails when a schema admits a new `Name` field that is
     not classified.
   - MyJCB statement pages: the `td` that follows a `th` whose whole text is
-    「口座名義」 (`PERSON_NAME_ROW_LABELS`). The other rows of the 「カード情報」
-    table (カード名称, カード発行会社, 金融機関名, 支店名, 科目・口座番号) are
-    class (b)/(c) or product text and are kept. A 口座名義 header without a
-    following `td` is a layout nobody has observed; the page is refused with
-    `artifact_name_redaction_invalid` rather than stored, and the shared
-    path's `assertRedactedHtml` refuses any page whose 口座名義 cell is not the
-    marker alone.
+    「口座名義」 (`PERSON_NAME_ROW_LABELS`). The other rows of the
+    「カード情報」 table (カード名称, カード発行会社, 金融機関名, 支店名,
+    科目・口座番号) are class (b)/(c) or product text and are kept. A 口座名義
+    header without a following `td` is a layout nobody has observed; the page is
+    refused with `artifact_name_redaction_invalid` rather than stored, and the
+    shared path's `assertRedactedHtml` refuses any page whose 口座名義 cell is
+    not the marker alone.
 - The sanitizing steps are recorded under new versions:
   `sbi-shinsei-token-sanitizer` v2 and `myjcb-sanitizer` v2.
 
 ### Consequences
 
 - An SBI Shinsei capture with a name is not serialized again: the marker is
-  written into the provider's own text as the string value of each redacted
-  key, so every other byte (numbers as written, spacing, escapes, key order)
-  stays the provider's. The result must parse, pass the same schema and equal
-  the original object with exactly the listed fields redacted; a listed key
-  that also appears elsewhere, or a name value that is not a JSON string, is
-  refused as an unknown shape (the closed `provider_response_invalid`)
-  rather than stored altered. Captures of the other datasets leave the
-  redaction as the provider's text byte for byte. Unchanged by this
-  amendment: on the shared path the token sanitizer (`sanitizeProviderCapture`
-  in `src/shared-collection.ts`, like the retired importer) parses every
-  provider capture and serializes it again to drop `header.newToken`, so what
-  reaches DATA there was never the provider's exact text. In memory the collector still holds the
-  provider's values for the length of the run.
+  written into the provider's own text as the string value of each redacted key,
+  so every other byte (numbers as written, spacing, escapes, key order) stays
+  the provider's. The result must parse, pass the same schema and equal the
+  original object with exactly the listed fields redacted; a listed key that
+  also appears elsewhere, or a name value that is not a JSON string, is refused
+  as an unknown shape (the closed `provider_response_invalid`) rather than
+  stored altered. Captures of the other datasets leave the redaction as the
+  provider's text byte for byte. Unchanged by this amendment: on the shared path
+  the token sanitizer (`sanitizeProviderCapture` in `src/shared-collection.ts`,
+  like the retired importer) parses every provider capture and serializes it
+  again to drop `header.newToken`, so what reaches DATA there was never the
+  provider's exact text. In memory the collector still holds the provider's
+  values for the length of the run.
 - **Objects already stored keep their names.** They are append-only and this
   change does not rewrite them. Deleting or replacing them is the owner's
   decision, not this change's. Known to carry names, by kind (counts from
@@ -378,15 +382,17 @@ exactly the four responses of its plan, so that object is not stored.
 
 ### Verification
 
-- `services/collector-sbi-shinsei/test/name-redaction.test.ts`: the three
-  fields of a synthetic balance summary become the marker and every other
-  value is unchanged; the redacted object passes the schema; absent, null and
-  empty fields are not counted and keep the provider bytes; with balances
-  written as `1.50`, `1e3` and a 20-digit integer, indentation and an escaped
-  name, the stored text differs from the input only in the three values; a
-  name key found elsewhere or a non-string name is refused (also through the
-  handoff, as a closed failure); the redaction returns the other datasets byte for byte; every `name` field in the schemas (any case) is classified; the Chrome handoff and the local diagnostic collector both
-  produce redacted captures with their counts.
+- `services/collector-sbi-shinsei/test/name-redaction.test.ts`: the three fields
+  of a synthetic balance summary become the marker and every other value is
+  unchanged; the redacted object passes the schema; absent, null and empty
+  fields are not counted and keep the provider bytes; with balances written as
+  `1.50`, `1e3` and a 20-digit integer, indentation and an escaped name, the
+  stored text differs from the input only in the three values; a name key found
+  elsewhere or a non-string name is refused (also through the handoff, as a
+  closed failure); the redaction returns the other datasets byte for byte; every
+  `name` field in the schemas (any case) is classified; the Chrome handoff and
+  the local diagnostic collector both produce redacted captures with their
+  counts.
 - `services/collector-sbi-shinsei/test/shared-collection.test.ts` (Worker end
   to end, synthetic container handoff): nothing in DATA and nothing logged
   contains the placeholder names; the stored balance summary carries the
@@ -396,10 +402,10 @@ exactly the four responses of its plan, so that object is not stored.
   with the observed table structure, the 口座名義 cell becomes the marker and
   金融機関名, 支店名, 科目・口座番号, カード名称 and カード発行会社 are kept;
   the label must be the whole header text; a header with no value cell is
-  refused; `assertRedactedHtml` finds the header on the parsed tree the way
-  the redaction does and refuses an unredacted cell in any markup; the shared run
-  stores the marker, records the count on the page's manifest entry, and
-  nothing logged contains any page value.
+  refused; `assertRedactedHtml` finds the header on the parsed tree the way the
+  redaction does and refuses an unredacted cell in any markup; the shared run
+  stores the marker, records the count on the page's manifest entry, and nothing
+  logged contains any page value.
 - `services/processor/test/account-connection-proof.test.ts`: a balance
   summary carrying the marker still proves the account connection.
 - Not verified: the live pages were not fetched by this change; the list of
@@ -413,7 +419,8 @@ exactly the four responses of its plan, so that object is not stored.
 - Decided by: the owner, 2026-09-27: person names in stored evidence are
   acceptable; what is forbidden is payment-instrument numbers such as a full
   card number, and credentials
-- Withdraws: the [amendment above](#amendment-2026-09-27-names-are-removed-from-stored-evidence)
+- Withdraws: the
+  [amendment above](#amendment-2026-09-27-names-are-removed-from-stored-evidence)
   ([#333](https://github.com/risu729/kogane/pull/333))
 - Carried by:
   `services/collector-sbi-shinsei/src/local/windows-chrome-collector.ts`,

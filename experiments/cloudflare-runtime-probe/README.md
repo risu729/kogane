@@ -29,8 +29,9 @@ mise run //experiments/cloudflare-runtime-probe:dry-run
 ./node_modules/.bin/wrangler deploy
 ```
 
-`./node_modules/.bin/wrangler deploy` uploads the Worker version before Cloudflare attempts the
-Container image. On the current Free plan the command therefore ends with an
-expected `Unauthorized` error after leaving the Worker/VPC probe deployed.
+`./node_modules/.bin/wrangler deploy` uploads the Worker version before
+Cloudflare attempts the Container image. On the current Free plan the command
+therefore ends with an expected `Unauthorized` error after leaving the
+Worker/VPC probe deployed.
 
 See `RESOURCE_INVENTORY.md` before changing or deleting any deployed resource.

@@ -1,9 +1,10 @@
 # Temporary Cloudflare collector
 
-> Historical record: original Vpass PoC and subsequent storage updates. Scope, counts, resources and rollout
-> instructions below describe that record, not a current production check.
-> Use [current status](current-status.md), [rollout controls](rollout.md) and
-> the [documentation index](README.md) for maintained references.
+> Historical record: original Vpass PoC and subsequent storage updates. Scope,
+> counts, resources and rollout instructions below describe that record, not a
+> current production check. Use [current status](current-status.md),
+> [rollout controls](rollout.md) and the [documentation index](README.md) for
+> maintained references.
 
 This PoC is temporarily deployed as a plain Cloudflare Worker. It authenticates
 through the Vpass Android API once per day and writes the sanitized statement
@@ -38,14 +39,15 @@ runs/vpass/<session run id>-card-NNN/terminal.json  written last, one per card
 A card run's artifacts are `card-list.json`, `select-card.json`,
 `web-meisai-top.json`, `months/<yyyymm>/<top|answer>-NNN.json` and
 `manifest.json`, sanitized by `vpass-json-sanitizer` v1 before anything is
-stored ([collection.md](collection.md#vpass-servicescollector-vpass-kogane-vpass-collector-poc)).
+stored
+([collection.md](collection.md#vpass-servicescollector-vpass-kogane-vpass-collector-poc)).
 The daily Cloudflare Cron Trigger opens one authenticated session, enumerates
 the cards returned by Vpass, and captures them sequentially in the same
-`scheduled()` invocation. All card runs of a daily session carry the session
-run id as `acquisitionSessionRef`. A card that collected nothing writes a
-`failed` terminal with no artifact; the handler still attempts the remaining
-cards and reports the Cron invocation as failed after it has written all
-available evidence.
+`scheduled()` invocation. All card runs of a daily session carry the session run
+id as `acquisitionSessionRef`. A card that collected nothing writes a `failed`
+terminal with no artifact; the handler still attempts the remaining cards and
+reports the Cron invocation as failed after it has written all available
+evidence.
 
 This deliberately targets Workers Paid. The previous Queue fan-out existed to
 stay below the Workers Free limit of 50 external subrequests per invocation. A
@@ -54,7 +56,8 @@ Trigger has a 15-minute execution window. The live six-card capture was measured
 well below both limits, so Queue fan-out and six independent logins add cost and
 failure surface without providing useful isolation. See Cloudflare's current
 [Workers limits](https://developers.cloudflare.com/workers/platform/limits/)
-and [Cron Trigger documentation](https://developers.cloudflare.com/workers/configuration/cron-triggers/).
+and
+[Cron Trigger documentation](https://developers.cloudflare.com/workers/configuration/cron-triggers/).
 
 The daily Cron Trigger described above was the scheduler until #430. Today the
 Processor's `ScheduleAlarm` is the only periodic scheduler: it calls
@@ -128,4 +131,12 @@ If the legacy Free-plan Queue still exists, remove it separately with
 
 ## Switch to shared DATA R2 (U09)
 
-The collector always writes to the shared `kogane-raw-evidence` bucket. It stores bytes sanitized by `src/sanitize.ts` (the former importer's same `vpass-json-sanitizer` v1) under content-addressed keys, then writes the terminal manifest last. Each card is 1 run (`<runId>-card-NNN`, with the session runId as `acquisitionSessionRef`); raw envelopes, cookies and card identify keys are not retained. The `COLLECTION_TARGET` switch, per-source bucket and central transfer by the importer were retired on 2026-09-13 ([legacy-retirement.md](legacy-retirement.md)). See the relevant section of `docs/collection.md` for artifact-to-role mappings and deployment order.
+The collector always writes to the shared `kogane-raw-evidence` bucket. It
+stores bytes sanitized by `src/sanitize.ts` (the former importer's same
+`vpass-json-sanitizer` v1) under content-addressed keys, then writes the
+terminal manifest last. Each card is 1 run (`<runId>-card-NNN`, with the session
+runId as `acquisitionSessionRef`); raw envelopes, cookies and card identify keys
+are not retained. The `COLLECTION_TARGET` switch, per-source bucket and central
+transfer by the importer were retired on 2026-09-13
+([legacy-retirement.md](legacy-retirement.md)). See the relevant section of
+`docs/collection.md` for artifact-to-role mappings and deployment order.

@@ -154,9 +154,9 @@ but no mapping revision stores a role: the rule's plan computes one
   placeholder role; a declaration on it stays refused, as before this
   amendment.
 - A rule revision written while an entity's status was individual and the
-  revision's is not is now refused on the revision's status alone, as
-  before; the entity's status no longer adds a refusal of its own. The SBI
-  Shinsei board and stage references ([ADR 0076](0076-sbi-shinsei-non-account-identity.md))
+  revision's is not is now refused on the revision's status alone, as before;
+  the entity's status no longer adds a refusal of its own. The SBI Shinsei board
+  and stage references ([ADR 0076](0076-sbi-shinsei-non-account-identity.md))
   stay refused: their current revisions are `aggregate`.
 - `account_mapping_roles` is outside the source-revision ledger: no
   projection reads it.

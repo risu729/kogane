@@ -1,12 +1,13 @@
 # Raw evidence store
 
-Type: historical Layer A contract and initial rollout record (2026-09-02,
-with subsequent amendments). The original store invariants remain relevant,
-but the raw-evidence Worker/importer paths and source staging architecture
-below are retired. Current acquisition/registration contracts are in
-[collection contract](collection-contract.md), [evidence contract](evidence-contract.md)
-and [Processor](processor.md); current deployment uses [rollout controls](rollout.md).
-See [legacy retirement](legacy-retirement.md) for retired resources.
+Type: historical Layer A contract and initial rollout record (2026-09-02, with
+subsequent amendments). The original store invariants remain relevant, but the
+raw-evidence Worker/importer paths and source staging architecture below are
+retired. Current acquisition/registration contracts are in
+[collection contract](collection-contract.md),
+[evidence contract](evidence-contract.md) and [Processor](processor.md); current
+deployment uses [rollout controls](rollout.md). See
+[legacy retirement](legacy-retirement.md) for retired resources.
 
 This is the canonical design for layer A of Kogane. It was derived from the
 current collector manifests **and** the source and architecture notes under
@@ -83,15 +84,16 @@ idea, but not enough to preserve the cases already documented in this repo:
 - SMBC backfill can stop for renewed QR approval and resume from a later chunk;
 - SBI VC Trade, SBI Securities, V Point, and other sources have pagination,
   separate ledgers, or requested/declared date windows;
-- MyJCB and Sony Bank can require redaction before an artifact is safe to retain;
+- MyJCB and Sony Bank can require redaction before an artifact is safe to
+  retain;
 - V Point Pay can arrive as a direct or forwarded `message/rfc822` attachment;
 - CSV, CP932/Shift-JIS HTML, JSON, PDF, ZIP, XLSX, OFX, QIF, MT940, CAMT, and
   unknown legacy bytes must remain representable without parsing;
 - a producer reporting `success` is different from the central importer proving
   that it received every declared artifact.
 
-The schema in `packages/storage-d1/migrations/core/0001_initial.sql` encodes these
-differences rather than hiding them in JSON blobs.
+The schema in `packages/storage-d1/migrations/core/0001_initial.sql` encodes
+these differences rather than hiding them in JSON blobs.
 
 ## Entity model
 
@@ -228,8 +230,8 @@ conflicting with the prior attempt.
 1. The client creates/reuses its acquisition session and source run. This
    proves an exact active client + producer + source route before any bytes are
    accepted.
-2. The client streams the original/safe-to-retain bytes through that run to R2 with its expected
-   SHA-256 and exact byte size.
+2. The client streams the original/safe-to-retain bytes through that run to R2
+   with its expected SHA-256 and exact byte size.
 3. R2 validates the checksum. A conditional write prevents a racing writer from
    replacing the same content-addressed key.
 4. Only after R2 succeeds does the Worker register `raw_objects` in D1. An R2
@@ -259,25 +261,26 @@ Authentication is `Authorization: Bearer <client-id>.<secret>`. The JSON map of
 client IDs to high-entropy secrets is the Worker secret
 `INGEST_CLIENT_KEYS`; secrets are never stored in D1 or Git.
 
-For the local bootstrap of that Worker (retired; `services/raw-evidence/scripts/`
-was removed with it on 2026-09-13), `scripts/sync-ingest-key.sh --rotate` created a
-random key, encrypted it with the WSL systemd host credential key at
+For the local bootstrap of that Worker (retired;
+`services/raw-evidence/scripts/` was removed with it on 2026-09-13),
+`scripts/sync-ingest-key.sh --rotate` created a random key, encrypted it with
+the WSL systemd host credential key at
 `~/.config/kogane/ingest-client-keys.cred`, and published the complete local
 authoritative client-key map to the Worker secret. Rotation merges only the
 selected client into that map, verifies the new remote credential before the
 encrypted local blob is atomically replaced, and rolls the remote map back on
 failure. `origin-fingerprint.cred` is separate. Import and verification scripts
 pass credentials through inherited file descriptors/config streams, not
-arguments or environment variables.
-The encrypted local file is a bootstrap, not a replacement for the repository's
-Bitwarden sync model: when the credential sync command is unified, the same
-secret payload can come from a dedicated Bitwarden item without changing the
-Worker or D1 schema. Do not place it in `.dev.vars`, shell history, or Git.
-On the current WSL host, `systemd-creds` reports that its host key is not itself
-on encrypted media. The credential blob therefore prevents casual/non-root
-file reads but is not a security boundary against WSL root or offline access to
-the host-key storage. This is acceptable only for the local bootstrap assumed
-here; a future Bitwarden-backed sync should remain the authoritative copy.
+arguments or environment variables. The encrypted local file is a bootstrap, not
+a replacement for the repository's Bitwarden sync model: when the credential
+sync command is unified, the same secret payload can come from a dedicated
+Bitwarden item without changing the Worker or D1 schema. Do not place it in
+`.dev.vars`, shell history, or Git. On the current WSL host, `systemd-creds`
+reports that its host key is not itself on encrypted media. The credential blob
+therefore prevents casual/non-root file reads but is not a security boundary
+against WSL root or offline access to the host-key storage. This is acceptable
+only for the local bootstrap assumed here; a future Bitwarden-backed sync should
+remain the authoritative copy.
 
 | Request                                          | Purpose                                                                                                               |
 | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
@@ -313,10 +316,10 @@ Artifact descriptor version `v1` is SHA-256 over UTF-8 JSON after:
 3. sorting every object key recursively while preserving array order;
 4. rejecting non-safe-integer JSON numbers.
 
-Inventory digest version `v1` is stored explicitly and is SHA-256 over the same canonical JSON encoding of items
-sorted by `artifactKey`, each containing `artifactKey`, `sha256`, and
-`descriptorSha256`. The Worker recomputes both digests; callers do not choose
-stored descriptor digests.
+Inventory digest version `v1` is stored explicitly and is SHA-256 over the same
+canonical JSON encoding of items sorted by `artifactKey`, each containing
+`artifactKey`, `sha256`, and `descriptorSha256`. The Worker recomputes both
+digests; callers do not choose stored descriptor digests.
 
 ## Use-case coverage review
 
@@ -385,21 +388,23 @@ The registry includes explicit collector-manifest aliases:
 | `v-point` (collector R2 importer)  | `v-point`          |
 
 `v-point-pay-email-reconciliation` is a generated report emitted by the V Point
-collector while reconciling its own point-history evidence with V Point Pay mail.
-Layer A therefore catalogues the bytes as a `collector_summary` in the `v-point`
-source run that produced it; it does not claim cross-source raw lineage or a
-financial match. Any interpretation of its entries, including match confidence
-and links to V Point Pay observations, starts in phase 3. The archived direct and
-forwarded messages are `user_capture / unknown` artifacts under `v-point-pay`:
-new mail records the SMTP envelope and retained-message boundary, but EmailEvent
-does not expose trusted authentication results and legacy mail has no saved
-envelope provenance. Neither path is promoted to a provider-source claim.
+collector while reconciling its own point-history evidence with V Point Pay
+mail. Layer A therefore catalogues the bytes as a `collector_summary` in the
+`v-point` source run that produced it; it does not claim cross-source raw
+lineage or a financial match. Any interpretation of its entries, including match
+confidence and links to V Point Pay observations, starts in phase 3. The
+archived direct and forwarded messages are `user_capture / unknown` artifacts
+under `v-point-pay`: new mail records the SMTP envelope and retained-message
+boundary, but EmailEvent does not expose trusted authentication results and
+legacy mail has no saved envelope provenance. Neither path is promoted to a
+provider-source claim.
 
-The Layer A validator still proves every reconciliation candidate is structurally
-real: its source names a validated history page, its index is within that page's
-actual row count, and its fingerprint equals SHA-256 of the exact JSON-serialized
-row. Duplicate source/index candidates in one entry fail closed. This integrity
-check does not promote the generated match to financial truth.
+The Layer A validator still proves every reconciliation candidate is
+structurally real: its source names a validated history page, its index is
+within that page's actual row count, and its fingerprint equals SHA-256 of the
+exact JSON-serialized row. Duplicate source/index candidates in one entry fail
+closed. This integrity check does not promote the generated match to financial
+truth.
 
 Migration `0012` gives the V Point R2 importer a dedicated client route and
 enables only the reviewed `raw/v-point/{date}/{run-id}/{artifact}.json` and
@@ -427,27 +432,27 @@ redacted template plus a separate-key HMAC fingerprint.
 
 ## Deployment order
 
-Historical raw-evidence Worker deployment; the directory/script no longer exists.
-Use [current release order](rollout.md#4-deployment-order), not the following
-retired procedure.
+Historical raw-evidence Worker deployment; the directory/script no longer
+exists. Use [current release order](rollout.md#4-deployment-order), not the
+following retired procedure.
 
 The old procedure ran `bash scripts/deploy.sh` from `services/raw-evidence`.
-That deployment script listed and applies pending remote D1 migrations first, deploys the Worker
-second, then runs the authenticated synthetic round trip. `0003` is additive;
-the prior Worker remains compatible if Worker deployment fails after migration.
-Do not deploy the new Worker before the migration because it reads the new
-inventory digest-version column and synthetic route.
+That deployment script listed and applies pending remote D1 migrations first,
+deploys the Worker second, then runs the authenticated synthetic round trip.
+`0003` is additive; the prior Worker remains compatible if Worker deployment
+fails after migration. Do not deploy the new Worker before the migration because
+it reads the new inventory digest-version column and synthetic route.
 
 The sanitized `source-usecases.v1.json` acceptance fixture and its independent
-Worker integration suite, both removed with the Worker on 2026-09-13, retained coverage
-for Vpass multi-card bundles, SBI Securities partial/failure, SBI Shinsei
-raw-to-normalized artifacts, SBI VC pagination, MyJCB multi-connection
-redaction/re-encoding, Mobile Suica Shift-JIS pages, V Point empty pages, V Point
-Pay direct/forwarded mail, Sony source non-retention, MoneyForward ordering, and
-SMBC chunk resume. The same suite crosses the 1,000-item direct-seal boundary and
-seals 1,001 artifacts through the resumable staged-inventory API. All fixture
-payloads are invented and explicitly contain no credentials, real financial
-values, raw URLs, or query values.
+Worker integration suite, both removed with the Worker on 2026-09-13, retained
+coverage for Vpass multi-card bundles, SBI Securities partial/failure, SBI
+Shinsei raw-to-normalized artifacts, SBI VC pagination, MyJCB multi-connection
+redaction/re-encoding, Mobile Suica Shift-JIS pages, V Point empty pages, V
+Point Pay direct/forwarded mail, Sony source non-retention, MoneyForward
+ordering, and SMBC chunk resume. The same suite crosses the 1,000-item
+direct-seal boundary and seals 1,001 artifacts through the resumable
+staged-inventory API. All fixture payloads are invented and explicitly contain
+no credentials, real financial values, raw URLs, or query values.
 
 MoneyForward additionally has a real-D1 regression for the importer-shaped
 `provider_response / exact / not_applicable` descriptor, fixed contract
@@ -457,8 +462,8 @@ source-side validator tests use only invented HTML and manifest fixtures.
 ## Backfill order
 
 Historical importer/staging procedure. Retired buckets are not a current
-backfill target; use the current resource ledger and Processor replay/registration
-procedures for a separately scoped repair.
+backfill target; use the current resource ledger and Processor
+replay/registration procedures for a separately scoped repair.
 
 Backfill was read-only against each staging bucket and must never delete or move
 its source object. For every bucket:
@@ -482,7 +487,8 @@ and object counts are live state.
 ## Remaining implementation steps
 
 Historical backlog at the initial rollout, superseded by shared collection and
-legacy retirement. This list is not the current work queue; see [roadmap](roadmap.md).
+legacy retirement. This list is not the current work queue; see
+[roadmap](roadmap.md).
 
 - Add importer commands for collector R2 and Kuebiko. The local-file importer is
   implemented. They share

@@ -8,9 +8,11 @@
   [next-milestone plan](../plans/2026-09-next-milestone.md#11-add-real-command-kinds-with-one-rebuild-not-more-relation-markers)
   on 2026-09-26; this record carries it into the repository.
 - Implemented by: PR #261 (plan P1-1)
-- Carried by: `packages/storage-d1/migrations/core/0051_card_purchase_review_commands.sql`,
-  `CHANGE_KINDS` and `validPayload` in `packages/application/src/command/contract.ts`,
-  `REVIEW_PLANNERS` in `packages/application/src/operations/targets.ts`,
+- Carried by:
+  `packages/storage-d1/migrations/core/0051_card_purchase_review_commands.sql`,
+  `CHANGE_KINDS` and `validPayload` in
+  `packages/application/src/command/contract.ts`, `REVIEW_PLANNERS` in
+  `packages/application/src/operations/targets.ts`,
   `packages/domain/src/card-purchase-review.ts`,
   [change lifecycle](../change-lifecycle.md#card-purchase-review-kinds-migration-0051)
 
@@ -128,16 +130,18 @@ No `entity_relations` kind means "this row is not a purchase", "refund of" or
 
 ## Amendment 2026-11-06: a later proposal never replaces a relation decision
 
-- Status: accepted (merged 2026-11-07 in [#991](https://github.com/risu729/kogane/pull/991))
+- Status: accepted (merged 2026-11-07 in
+  [#991](https://github.com/risu729/kogane/pull/991))
 - Date: 2026-11-06
-- Carried by: `RELATION_SQL` in `packages/application/src/operations/targets.ts`,
-  `LISTED_AS_SQL` in `packages/read-model/src/instrument-resolution.ts`,
-  `CANDIDATE_RELATIONS_SQL` in
-  `packages/application/src/query/card-purchase-candidates.ts`,
+- Carried by: `RELATION_SQL` in
+  `packages/application/src/operations/targets.ts`, `LISTED_AS_SQL` in
+  `packages/read-model/src/instrument-resolution.ts`, `CANDIDATE_RELATIONS_SQL`
+  in `packages/application/src/query/card-purchase-candidates.ts`,
   `ACCEPTED_APART_GUARD_SQL` in `services/processor/src/card-purchase-job.ts`,
   `cardSettlementOwnershipCtes` in
   `packages/read-model/src/card-settlement-ownership.ts`,
-  `CARD_OWNERSHIP_CLAIMS_SQL` in `packages/application/src/query/card-ownership.ts`,
+  `CARD_OWNERSHIP_CLAIMS_SQL` in
+  `packages/application/src/query/card-ownership.ts`,
   [card settlements](../card-settlements.md),
   [change lifecycle](../change-lifecycle.md#pending-to-posted-link-review),
   [identity](../identity.md)
@@ -201,11 +205,12 @@ A later proposal could only disable the pending-to-posted paths (they act on
   alias. The card ownership review shows per owner the same current row,
   so the owner the readers adopt is the one the review offers to reject.
 - The migration 0044 views `card_settlement_fact_ownership` and
-  `card_settlement_readiness` keep the older rule. No reader queries them
-  (every reader uses the keyed CTEs; [ADR 0011's amendment](0011-keyed-ownership-ctes.md#amendment-2026-11-06-the-ctes-depart-from-the-views-in-one-rule) records the departure),
-  they agree with the CTEs wherever no proposal follows a decision of the same
-  owner, and replacing them would rebuild two views for no reader.
-  `card-settlements-api.ts` only checks that they exist.
+  `card_settlement_readiness` keep the older rule. No reader queries them (every
+  reader uses the keyed CTEs;
+  [ADR 0011's amendment](0011-keyed-ownership-ctes.md#amendment-2026-11-06-the-ctes-depart-from-the-views-in-one-rule)
+  records the departure), they agree with the CTEs wherever no proposal follows
+  a decision of the same owner, and replacing them would rebuild two views for
+  no reader. `card-settlements-api.ts` only checks that they exist.
 - Pins do not change: the change lifecycle's relation pin, the
   pending-to-posted relation pin and the ownership pin still count every row,
   so a proposal still moves a pin and stales an open plan, which is safe.

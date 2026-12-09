@@ -19,13 +19,13 @@ fixed toolchain:
 - **mise** pins every CLI (`mise.toml` + `mise.lock`, Linux x64 and Windows x64)
   and is the **only task runner**. No `package.json` carries a `scripts` field;
   each workspace owns a `mise.toml`, discovered through native mise monorepo
-  config roots and addressed as `//<workspace>:<task>`. Dependencies are installed by the `bun` deps provider
-  (`bun install --frozen-lockfile`), never by a task that downloads a tool on
-  demand. The three Container relays under `services/*/container` keep their own
-  npm trees; each service's `mise.toml` installs one with a `[deps.npm]`
-  provider (`npm ci --ignore-scripts`), which mise runs before that service's
-  tasks, so the `container` tasks no longer run `npm ci`. Tool lockfiles use
-  format version 3 and mise's default
+  config roots and addressed as `//<workspace>:<task>`. Dependencies are
+  installed by the `bun` deps provider (`bun install --frozen-lockfile`), never
+  by a task that downloads a tool on demand. The three Container relays under
+  `services/*/container` keep their own npm trees; each service's `mise.toml`
+  installs one with a `[deps.npm]` provider (`npm ci --ignore-scripts`), which
+  mise runs before that service's tasks, so the `container` tasks no longer run
+  `npm ci`. Tool lockfiles use format version 3 and mise's default
   `lockfile_mode`, `generate`, which rebuilds them from current requests while
   reusing unchanged artifacts. mise 2026.10.19 is the minimum because
   `lockfile_mode` defaults to `generate` from that release; it also includes
@@ -67,9 +67,9 @@ fixed toolchain:
   `--dry-run` through workspace mise tasks in both local checks and CI.
   Production uploads retain the pinned `risu729/wrangler-deploy-action`.
 
-[Development checks and CI](ci.md) describes the native monorepo task names,
-the shared hk check and how to add a workspace; `infra/dependency-resolution.md` records
-how the single lockfile resolves.
+[Development checks and CI](ci.md) describes the native monorepo task names, the
+shared hk check and how to add a workspace; `infra/dependency-resolution.md`
+records how the single lockfile resolves.
 
 ## Summary
 

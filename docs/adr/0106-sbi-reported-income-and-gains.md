@@ -1,6 +1,7 @@
 # ADR 0106: Preserve reported SBI payments and sales as complete retained containers
 
-- Status: accepted (merged 2026-11-11 in [#1282](https://github.com/risu729/kogane/pull/1282))
+- Status: accepted (merged 2026-11-11 in
+  [#1282](https://github.com/risu729/kogane/pull/1282))
 - Date: 2026-11-10
 - Issue: [#1236](https://github.com/risu729/kogane/issues/1236)
 
@@ -70,8 +71,9 @@ boundary than an invented cross-capture correction match.
 - Use valuation observations with separate payment/sale subjects and source
   accounts, not new cash transactions, trades or adopted economic events.
   Explicit domain metric definitions are provider-reported event flows/prices,
-  non-additive and in overlap groups with cash/trades. They never enter automatic
-  totals or net assets, and observed metrics do not fall back to unknown types.
+  non-additive and in overlap groups with cash/trades. They never enter
+  automatic totals or net assets, and observed metrics do not fall back to
+  unknown types.
 - Within a response, normalized quantity, original-currency net/proceeds and
   product/account/date fields plus occurrence identify repeated rows. Labels,
   numeric spelling and USD yen equivalents do not change that identity.
@@ -81,10 +83,11 @@ boundary than an invented cross-capture correction match.
   always starts at August 2021; the newer complete response replaces all prior
   membership, including corrected or removed identities. An explicitly counted
   complete-empty response replaces old rows. Failed/partial captures preserve
-  the last complete current snapshot; raw objects and observations stay append-only.
-  Local bootstrap applies the same idempotent migration after creating the
-  additive policy table and columns. It seeds missing rows without overwriting
-  an existing operator alternative, including when only one policy is missing.
+  the last complete current snapshot; raw objects and observations stay
+  append-only. Local bootstrap applies the same idempotent migration after
+  creating the additive policy table and columns. It seeds missing rows without
+  overwriting an existing operator alternative, including when only one policy
+  is missing.
 - `ObservationReader.listSbiIncomeHistory` is an internal typed production read
   over that existing snapshot selection. It returns per-payment/sale facts with
   provenance and exact amounts, filtering/paging after membership selection.
@@ -108,18 +111,19 @@ coverage, counts and publication. No production collection is part of this PR.
 
 Synthetic parser/collector cases check exact decimal tokens, native type guards,
 decoded duplicate-key secrets, malformed fragments, nulls, unsupported codes,
-control counts, continuation refusal, exact raw bytes and missing/altered inputs.
-Historical coverage fixtures remain unchanged; new expectations live separately.
+control counts, continuation refusal, exact raw bytes and missing/altered
+inputs. Historical coverage fixtures remain unchanged; new expectations live
+separately.
 
 The production-path integration test uses shared R2, actual registration,
-`parseJob`/publication and the production reader. Repeated captures remain unique;
-a changed net/date/quantity and a removed row replace old current membership;
-a corrected sale stays one sale. An inexact partial capture keeps eligible raw
-evidence and the preceding current snapshot. A complete-empty payment response
-retires payments without removing gains. The cash transaction reader remains
-empty. Metric tests prove typed non-additivity; frozen registration checks keep
-versions 1–8 unchanged.
-Local-store regressions cover fresh initialization, repeated reopening, repair
-of one missing policy while preserving an operator alternative, and the two
-histories' complete-empty replacement. Their coverage fixtures keep this
-behavior separate from existing coverage policies that retain old rows on empty.
+`parseJob`/publication and the production reader. Repeated captures remain
+unique; a changed net/date/quantity and a removed row replace old current
+membership; a corrected sale stays one sale. An inexact partial capture keeps
+eligible raw evidence and the preceding current snapshot. A complete-empty
+payment response retires payments without removing gains. The cash transaction
+reader remains empty. Metric tests prove typed non-additivity; frozen
+registration checks keep versions 1–8 unchanged. Local-store regressions cover
+fresh initialization, repeated reopening, repair of one missing policy while
+preserving an operator alternative, and the two histories' complete-empty
+replacement. Their coverage fixtures keep this behavior separate from existing
+coverage policies that retain old rows on empty.

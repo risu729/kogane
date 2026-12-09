@@ -1,12 +1,12 @@
 # Domain contracts (`packages/domain`)
 
-`@kogane/domain` holds the pure contracts services persist, query and
-expose: exact quantities, role-typed time, metric definitions, scope and
-adoption, coverage, contexts, decisions and the shared result shape. It has no
-runtime dependencies, no I/O and no clock. Services import it by relative path
-(`../../../packages/domain/src/...`), the same way they import the other
-shared packages ([package layout](package-layout.md)). The architectural decision behind it
-is [ADR 0001](adr/0001-domain-axes.md).
+`@kogane/domain` holds the pure contracts services persist, query and expose:
+exact quantities, role-typed time, metric definitions, scope and adoption,
+coverage, contexts, decisions and the shared result shape. It has no runtime
+dependencies, no I/O and no clock. Services import it by relative path
+(`../../../packages/domain/src/...`), the same way they import the other shared
+packages ([package layout](package-layout.md)). The architectural decision
+behind it is [ADR 0001](adr/0001-domain-axes.md).
 
 Every validator in the package rejects unknown keys. A new field is a reviewed
 contract change, not a free extension. Every "cannot add / cannot adopt"
@@ -142,21 +142,20 @@ policy it applies; none has a default.
 [ADR 0056, amendment of 2026-10-09](adr/0056-as-of-price-fx-selection.md#amendment-2026-10-09-valuation-on-a-date-as-implemented);
 [calculation and reports §2](calculation-and-reports.md#valuation-on-a-date).
 
-- `valueHoldingsOnDate(input)` takes `HoldingOnDate`s (source, snapshot,
-  its freshness and age, parse run, provider-scoped instrument reference,
-  instrument identity status, quote unit, quantity), a `ValuationOnDatePolicy` (`price` with exactly one
-  price kind, `fx`, `calendars`) or null, the base unit, the bound and the
-  selections, and returns `needs-policy` (`policy_missing`,
-  `policy_proposal`) or one `HOLDING_VALUE_OUTCOMES` code per holding
-  (`valued`, `unpriced`, `unconverted`, `quantity_unknown`,
-  `snapshot_stale`, `instrument_unresolved`, `policy_mismatch`), the counts,
-  a total that is `exact` only when every holding is valued, all come from
-  one source and no position container lacks a snapshot or has a stale one
-  that listed no holding (`partial-verified-scope` with both counts when one
-  does; else `absent` with
-  a `TOTAL_ABSENCE_REASONS` code), and a manifest of ids and codes, including
-  the reported state's context id, whose `canonicalDigest` is the context
-  id. Claim adoption is not applied.
+- `valueHoldingsOnDate(input)` takes `HoldingOnDate`s (source, snapshot, its
+  freshness and age, parse run, provider-scoped instrument reference, instrument
+  identity status, quote unit, quantity), a `ValuationOnDatePolicy` (`price`
+  with exactly one price kind, `fx`, `calendars`) or null, the base unit, the
+  bound and the selections, and returns `needs-policy` (`policy_missing`,
+  `policy_proposal`) or one `HOLDING_VALUE_OUTCOMES` code per holding (`valued`,
+  `unpriced`, `unconverted`, `quantity_unknown`, `snapshot_stale`,
+  `instrument_unresolved`, `policy_mismatch`), the counts, a total that is
+  `exact` only when every holding is valued, all come from one source and no
+  position container lacks a snapshot or has a stale one that listed no holding
+  (`partial-verified-scope` with both counts when one does; else `absent` with a
+  `TOTAL_ABSENCE_REASONS` code), and a manifest of ids and codes, including the
+  reported state's context id, whose `canonicalDigest` is the context id. Claim
+  adoption is not applied.
 - `holdingPriceWant` and `fxCurrenciesFor` name exactly the selections a
   holding will read, so a caller selects nothing more; a selection it needs
   and was not handed, a duplicate, an invalid policy or base unit, or an
@@ -215,14 +214,14 @@ policy it applies; none has a default.
 ## `context.ts` — fixing the inputs of a result
 
 - `FinancialContext` (schema `financial-context-v2`; v2's publication marker
-  also moves with an activation, a rollback, a run exclusion or a dataset
-  policy update,
-  [ADR 0091 amendment](adr/0091-query-cursor-paging-basis.md#amendment-2026-11-21-a-publication-marker-that-moves-with-every-publication-change)): query semantics
-  version, perimeter, effective time, knowledge cutoff, publication and the
-  manifest references for source selection, parser build, metadata build,
-  identity decisions, event decisions, reference data, calculation policy and
-  the evaluation clock. `changedContextInputs` lists any differing input; a
-  difference requires a new `contextId` (INV09).
+  also moves with an activation, a rollback, a run exclusion or a dataset policy
+  update,
+  [ADR 0091 amendment](adr/0091-query-cursor-paging-basis.md#amendment-2026-11-21-a-publication-marker-that-moves-with-every-publication-change)):
+  query semantics version, perimeter, effective time, knowledge cutoff,
+  publication and the manifest references for source selection, parser build,
+  metadata build, identity decisions, event decisions, reference data,
+  calculation policy and the evaluation clock. `changedContextInputs` lists any
+  differing input; a difference requires a new `contextId` (INV09).
 - `TransformManifest` (root review 03, D03) identifies a transformation by
   code digest and contract versions, not by semver alone.
 - `Replayability`: `replayable | artifact-preserved | restricted |
@@ -262,9 +261,9 @@ policy it applies; none has a default.
 ## `event-families.ts` — which transaction families have an event writer
 
 - `TRANSACTION_FAMILIES` is a closed list of 14 economic-event families
-  (deposit-account movement, stored-value movement, FX, remittance, securities order/execution/settlement cash,
-  crypto execution and fiat remittance, reward exchange, prepaid funding and
-  notification, card purchase, card settlement);
+  (deposit-account movement, stored-value movement, FX, remittance, securities
+  order/execution/settlement cash, crypto execution and fiat remittance, reward
+  exchange, prepaid funding and notification, card purchase, card settlement);
   `FAMILY_UNSUPPORTED_REASONS`, `PROVIDER_LINK_CODES`, `EXTERNAL_ID_BASES` and
   the recorded origin keys and stage A readings are closed as well.
 - `TRANSACTION_FAMILY_REGISTRY` has one entry per parser whose rows are
@@ -453,17 +452,19 @@ admitted by CORE 0071, refused by the change lifecycle until a planner exists
   warnings; `Page<T>` with `dataCoverage`.
 - `FinancialErrorCode`: the codes of addendum 10 §9 plus `context_expired`,
   `unauthorized`, `invalid_query` and the paging refusals `invalid_cursor` and
-  `cursor_mismatch` ([ADR 0128 amendment](adr/0128-one-paging-contract.md#amendment-owner-decisions-2026-11-22)).
+  `cursor_mismatch`
+  ([ADR 0128 amendment](adr/0128-one-paging-contract.md#amendment-owner-decisions-2026-11-22)).
   Messages carry no provider content, tokens or raw exceptions.
 
 ## `reconstruction.ts` — reconstructed state from adopted events
 
-- [Reconstructed state](reconstructed-state.md), [ADR 0052](adr/0052-reconstructed-state-fold.md):
-  `selectKnowledge` resolves every event's active revision at a commit-sequence
-  cut over the whole chains before any filter; `reconstructState` folds a
-  start snapshot plus the selected movements per (account, unit) and
-  (account, instrument) in exact decimals and explains the difference against
-  the reported end with closed codes; `explainLate` diffs two selections.
+- [Reconstructed state](reconstructed-state.md),
+  [ADR 0052](adr/0052-reconstructed-state-fold.md): `selectKnowledge` resolves
+  every event's active revision at a commit-sequence cut over the whole chains
+  before any filter; `reconstructState` folds a start snapshot plus the selected
+  movements per (account, unit) and (account, instrument) in exact decimals and
+  explains the difference against the reported end with closed codes;
+  `explainLate` diffs two selections.
 - The event input (`provisional-adopted-events-v1`) is provisional and is
   replaced by the hand-off contract. The policy `reconstruction-fold-v1` is a
   required parameter and any other content under its id is refused. Absent
@@ -546,7 +547,7 @@ addendum 14 §7 against them and the helpers.
 
 ## Verified locally
 
-With synthetic data only: `mise run //packages/domain:typecheck` and `bun test` in
-`packages/domain` (today `mise run //packages/domain:ci`), the repository-wide guards
-(today `mise run ci:root`), and `hk check`. Not verified: any
-service integration, D1, Workers, production data or load.
+With synthetic data only: `mise run //packages/domain:typecheck` and `bun test`
+in `packages/domain` (today `mise run //packages/domain:ci`), the
+repository-wide guards (today `mise run ci:root`), and `hk check`. Not verified:
+any service integration, D1, Workers, production data or load.

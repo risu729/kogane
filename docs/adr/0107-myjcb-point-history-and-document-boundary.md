@@ -1,6 +1,7 @@
 # ADR 0107: MyJCB acquisition-month points and statement document boundary
 
-- Status: accepted (merged 2026-11-11 in [#1283](https://github.com/risu729/kogane/pull/1283))
+- Status: accepted (merged 2026-11-11 in
+  [#1283](https://github.com/risu729/kogane/pull/1283))
 - Date: 2026-11-10
 
 ## Context
@@ -43,10 +44,11 @@ The raw history has three `.tab-panel > .js-scrollable-tbl > table` elements,
 each with THEAD/TBODY. Scroll-head/body wrappers and toggle buttons are inserted
 by JavaScript and are not raw response contracts. Exact headers, complete
 document/section/table structure, unique acquisition dates, matching row
-membership, earned totals, their observed three-component exact sum and remaining quantities are checked across the
-three tabs. The exact sum of overview remaining quantities must equal the
-same run's existing total. Detail components are retained without publishing
-them again. There is no fixed observed row-count assumption.
+membership, earned totals, their observed three-component exact sum and
+remaining quantities are checked across the three tabs. The exact sum of
+overview remaining quantities must equal the same run's existing total. Detail
+components are retained without publishing them again. There is no fixed
+observed row-count assumption.
 
 Normalization validates the original response before the sanitizer can repair
 its DOM, then verifies that the sanitized evidence yields identical measures.
@@ -86,10 +88,11 @@ current. The reader prefers the current total and reports a stale/unavailable
 history gap, preserving the previous history capture time and a source-fact
 reference. Older observations and claims remain append-only dated evidence.
 
-Registration v10 maps only the new normalized history artifact, preserving
-the actual v1–v9 derivations. Migration 0094 installs coverage-based history snapshots under the independent
-reward unit. Unavailable/empty pages cannot clear prior evidence. The local
-observation store mirrors this policy idempotently.
+Registration v10 maps only the new normalized history artifact, preserving the
+actual v1–v9 derivations. Migration 0094 installs coverage-based history
+snapshots under the independent reward unit. Unavailable/empty pages cannot
+clear prior evidence. The local observation store mirrors this policy
+idempotently.
 
 History failure remains an explicit failed unit, which makes the parent run
 partial. Leaving the existing credit datasets run-scoped would consequently
@@ -158,21 +161,22 @@ months. The existing h2 month / h3 schedule distinction is unchanged.
 Finalised markers and the actual same-month statement hrefs determine offers;
 a different PDF-labelled newsletter does not qualify.
 
-At this original boundary, files remained unfetched. The sanitized manifest records the closed
-`documentCode: statement_export_bytes_unverified` beside offered kinds.
-Statement HTML and its observed export offers are retained. An unavailable
-file response has not been observed; the file gap is recorded without
-asserting a document acquisition unit. This is uncollected document coverage, not
-proof that PDF/CSV bytes were archived. Root-card switching and unobserved
-accounts remain outside this change.
+At this original boundary, files remained unfetched. The sanitized manifest
+records the closed `documentCode: statement_export_bytes_unverified` beside
+offered kinds. Statement HTML and its observed export offers are retained. An
+unavailable file response has not been observed; the file gap is recorded
+without asserting a document acquisition unit. This is uncollected document
+coverage, not proof that PDF/CSV bytes were archived. Root-card switching and
+unobserved accounts remain outside this change.
 
 ## Consequences
 
 Reward activity becomes available for the observed J-POINT product. Expiry
 coverage remains partial for unobserved row statuses; document coverage remains
-not collected until the offered file responses can be observed and validated. #1251
-remains open for those acceptance gaps and production validation. Existing statement HTML is catalogued under
-`card_statement`; offered links alone do not promote the `document` type.
+not collected until the offered file responses can be observed and
+validated. #1251 remains open for those acceptance gaps and production
+validation. Existing statement HTML is catalogued under `card_statement`;
+offered links alone do not promote the `document` type.
 
 Only sanitized provider evidence and financial observations carry quantities,
 dates and provider text. Operational records contain counts and closed codes.
@@ -213,30 +217,32 @@ including sparse past-JSON positions, without a window or continuation cursor.
 The read client requires the observed attachment/media headers, refuses
 redirects and retries, and bounds each export to 30 seconds and 8 MiB while
 streaming. One request-scoped 32 MiB export budget is shared across all
-configured connections. The remaining allowance caps each response stream
-before decoding; retained validated originals consume it. Failed files retain
-no bytes and release their temporary allowance. Once exhausted, later file
-requests are skipped with the closed `budget_exhausted` result, while later
-financial pages still run. This is an operational memory guard, not a provider
-retention limit. A full offered archive remains conditional on fitting it. Shared validation checks the observed CP932/CRLF CSV header anywhere
-after its unclassified preamble, PDF 1.4 signature and EOF, and UTF-8 OFX 1.02
-SGML envelope. These checks establish file envelopes only. They neither prove
-file financial contents nor extract dates, amounts, rows or account identity.
-The collector retains original bytes without redaction or transcoding in the
-private evidence bucket; original provider filenames and response/session
-headers are not stored. Existing content addressing writes a repeated hash once
-and retains changed-byte revisions. Stable artifact keys are
-`<connection>/credit-document-YYYY-MM.<kind>`; the period is the page's validated
-provenance. Conflicting same-byte manifest period metadata remains refused by
-the existing metadata extractor, without choosing a witness.
+configured connections. The remaining allowance caps each response stream before
+decoding; retained validated originals consume it. Failed files retain no bytes
+and release their temporary allowance. Once exhausted, later file requests are
+skipped with the closed `budget_exhausted` result, while later financial pages
+still run. This is an operational memory guard, not a provider retention limit.
+A full offered archive remains conditional on fitting it. Shared validation
+checks the observed CP932/CRLF CSV header anywhere after its unclassified
+preamble, PDF 1.4 signature and EOF, and UTF-8 OFX 1.02 SGML envelope. These
+checks establish file envelopes only. They neither prove file financial contents
+nor extract dates, amounts, rows or account identity. The collector retains
+original bytes without redaction or transcoding in the private evidence bucket;
+original provider filenames and response/session headers are not stored.
+Existing content addressing writes a repeated hash once and retains changed-byte
+revisions. Stable artifact keys are
+`<connection>/credit-document-YYYY-MM.<kind>`; the period is the page's
+validated provenance. Conflicting same-byte manifest period metadata remains
+refused by the existing metadata extractor, without choosing a witness.
 
-Each file has its own `connection:document:credit:YYYY-MM:kind` unit. A malformed
-file cannot discard its valid financial page/ledger, healthy sibling or later
-month. Its closed result is unavailable and the parent is partial. A session-wide
-401/403/429 or redirect stops further provider reads and preserves the valid
-current financial artifacts, without asserting complete history. Unknown export
-offer shapes have a separate failed discovery unit. Manifests contain only
-closed results and page-period provenance, never provider error text.
+Each file has its own `connection:document:credit:YYYY-MM:kind` unit. A
+malformed file cannot discard its valid financial page/ledger, healthy sibling
+or later month. Its closed result is unavailable and the parent is partial. A
+session-wide 401/403/429 or redirect stops further provider reads and preserves
+the valid current financial artifacts, without asserting complete history.
+Unknown export offer shapes have a separate failed discovery unit. Manifests
+contain only closed results and page-period provenance, never provider error
+text.
 
 Registration v12 adds exactly the three credit export datasets while v1–v11
 remain reproducible. `myjcb-statement-document-metadata@1.0.1` revalidates file

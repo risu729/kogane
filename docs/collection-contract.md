@@ -27,12 +27,13 @@ projection-inputs/<digest>/<path>      frozen inputs for a repeatable projection
 ```
 
 `objectKey`, `terminalKey`, `runPrefix`, `reportKey` and `projectionInputKey`
-are the only places these strings are formed. Every input is validated and
-never normalized: an upper-case digest, a `.`/`..` segment, an empty segment, a
-backslash, a leading slash, a missing or out-of-charset source or run id, and
-a run id without a source are all rejected, because a normalized key would silently address a different object
-than the caller named. `parseTerminalKey` is the exact inverse and returns null
-for anything else, so a listing can skip unrelated objects.
+are the only places these strings are formed. Every input is validated and never
+normalized: an upper-case digest, a `.`/`..` segment, an empty segment, a
+backslash, a leading slash, a missing or out-of-charset source or run id, and a
+run id without a source are all rejected, because a normalized key would
+silently address a different object than the caller named. `parseTerminalKey` is
+the exact inverse and returns null for anything else, so a listing can skip
+unrelated objects.
 
 The object prefix is the same content-addressed layout `docs/raw-store.md`
 already describes for `kogane-raw-evidence`; this contract adds the `runs/`,
@@ -183,20 +184,19 @@ SBI Securities' daily run stopped on one on 2026-12-07 and 2026-12-08
 
 The writer HEADs the terminal key first and compares digests, then issues the
 put with `onlyIf: { etagDoesNotMatch: "*" }`. If the runtime returns `null` it
-re-reads the winner and compares digests again. The comparison uses the
-reader's own `readTerminalAt`, so a stored terminal the Processor would block
-(not canonical bytes, identity that does not match the key, corrupt JSON) is a
+re-reads the winner and compares digests again. The comparison uses the reader's
+own `readTerminalAt`, so a stored terminal the Processor would block (not
+canonical bytes, identity that does not match the key, corrupt JSON) is a
 `conflict` carrying that reason code — never `already_persisted`, and never
-overwritten. Both halves are deliberate:
-the conditional put closes the race between the HEAD and the write, and the
-digest comparison keeps a resend correct on an R2 implementation that does
-not honour the wildcard condition (there, a second writer that races the first
-between its HEAD and its put is not caught). The public Workers R2 reference does not
-document `"*"`, so it is verified here rather than assumed:
-`packages/collection/worker-test/r2-terminal.test.ts` runs against real
-workerd/Miniflare R2 and asserts that the second create-only put returns
-`null` and leaves the first object in place. The retired `services/raw-evidence`
-Worker used the same pattern in production.
+overwritten. Both halves are deliberate: the conditional put closes the race
+between the HEAD and the write, and the digest comparison keeps a resend correct
+on an R2 implementation that does not honour the wildcard condition (there, a
+second writer that races the first between its HEAD and its put is not caught).
+The public Workers R2 reference does not document `"*"`, so it is verified here
+rather than assumed: `packages/collection/worker-test/r2-terminal.test.ts` runs
+against real workerd/Miniflare R2 and asserts that the second create-only put
+returns `null` and leaves the first object in place. The retired
+`services/raw-evidence` Worker used the same pattern in production.
 
 ## Reading and re-checking
 

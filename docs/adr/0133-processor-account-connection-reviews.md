@@ -1,26 +1,30 @@
 # ADR 0133: The Processor reviews every MoneyForward connection against the direct captures by account number
 
 - Status: accepted (merged 2026-11-29 in
-  [#1736](https://github.com/risu729/kogane/pull/1736); part of #545, the
-  owner chose this proposal with rule acceptance on 2026-11-29); the
+  [#1736](https://github.com/risu729/kogane/pull/1736); part of #545, the owner
+  chose this proposal with rule acceptance on 2026-11-29); the
   [amendment of 2026-11-29](#amendment-2026-11-29-rule-account-connection-auto-v1-accepts-the-pinned-accounts)
-  is accepted (merged in [#1740](https://github.com/risu729/kogane/pull/1740)); the
-  [amendment of 2026-12-07](#amendment-2026-12-07-smbcs-aud-account) is accepted (merged in
-  [#1822](https://github.com/risu729/kogane/pull/1822))
+  is accepted (merged in [#1740](https://github.com/risu729/kogane/pull/1740));
+  the [amendment of 2026-12-07](#amendment-2026-12-07-smbcs-aud-account) is
+  accepted (merged in [#1822](https://github.com/risu729/kogane/pull/1822))
 - Date: 2026-11-29
 - Issue: part of #545
-- Carried by: `packages/storage-d1/migrations/core/0114_account_connection_reviews_v2.sql`,
+- Carried by:
+  `packages/storage-d1/migrations/core/0114_account_connection_reviews_v2.sql`,
   `services/processor/src/account-connection-review.ts` (the
-  `account_connection_review` lane), `services/processor/src/account-connection-proof.ts`
-  (`verifySmbcConnection`, `verifyPrestiaConnection`, `prestiaSourceAccount`),
+  `account_connection_review` lane),
+  `services/processor/src/account-connection-proof.ts` (`verifySmbcConnection`,
+  `verifyPrestiaConnection`, `prestiaSourceAccount`),
   `packages/application/src/query/account-connections.ts`
-  (`connectionAccountLabel`), `packages/application/src/operations/pair-references.ts`
+  (`connectionAccountLabel`),
+  `packages/application/src/operations/pair-references.ts`
 - Related: [ADR 0027](0027-moneyforward-collector-account-identity.md),
   [ADR 0029](0029-data-classification-and-unkeyed-identity.md) (account numbers
-  are class (c)), [ADR 0034](0034-card-settlement-automation-prerequisites.md) (the SMBC
-  login-selected account), [ADR 0077](0077-account-connection-candidates.md)
-  (the candidates these reviews feed), [ADR 0129](0129-d1-rows-read-latest-state.md)
-  (scheduled reads cost what changed), [account connections](../account-connections.md)
+  are class (c)), [ADR 0034](0034-card-settlement-automation-prerequisites.md)
+  (the SMBC login-selected account),
+  [ADR 0077](0077-account-connection-candidates.md) (the candidates these
+  reviews feed), [ADR 0129](0129-d1-rows-read-latest-state.md) (scheduled reads
+  cost what changed), [account connections](../account-connections.md)
 
 ## Context
 
@@ -127,9 +131,9 @@ ids that the 0029 backfilled relations name
    (`readAccountConnections`, matched by producer) reaches the importer's
    source account only; the entity label reaches both through it.
 6. **Display.** A confirmed connection's account label reads
-   「<label>（直接取得と同じ接続先・個別口座未確定）」; an unresolved one keeps
-   「<label>（個別口座未確定）」. A confirmed review still proves the provider
-   connection, never which leaf account an MF row belongs to.
+   `「<label>（直接取得と同じ接続先・個別口座未確定）」`; an unresolved one
+   keeps `「<label>（個別口座未確定）」`. A confirmed review still proves the
+   provider connection, never which leaf account an MF row belongs to.
 7. **Rule acceptance.** The owner also chose that `connection_contains`
    candidates of confirmed reviews be accepted by rule: the
    [amendment of 2026-11-29](#amendment-2026-11-29-rule-account-connection-auto-v1-accepts-the-pinned-accounts).
@@ -177,7 +181,8 @@ ids that the 0029 backfilled relations name
 
 ## Amendment 2026-11-29: rule `account-connection-auto-v1` accepts the pinned accounts
 
-- Status: accepted (merged 2026-11-29 in [#1740](https://github.com/risu729/kogane/pull/1740))
+- Status: accepted (merged 2026-11-29 in
+  [#1740](https://github.com/risu729/kogane/pull/1740))
 - Date: 2026-11-29
 - Carried by: `packages/domain/src/account-connection-auto.ts`
   (`planConnectionDecisions`), `decideCandidates` in
@@ -238,22 +243,21 @@ changes what the account reads show as a connection's members, not a total.
    decision by anyone after the rule's ends the rule's part: a withdrawn or
    person-decided account is never accepted by rule again, and a person
    decides it from the candidates page.
-4. **How it is written.** Each decision is one batch: a `decision_revisions`
-   row (`subject_kind` `relation`, method `rule`, actor
-   `rule:account-connection-auto-v1`, no operation, the review and its
-   artifacts as evidence, revision the triple's row count plus one) and the
-   `entity_relations` row it names, with deterministic ids from the policy,
-   the triple and its row count. The batch's guard re-checks, against the
-   store at write time and by key: for an acceptance, that the triple has
-   the rows the read saw, no decision names the direct account and that the connection's current review is still
-   confirmed, eligible and pins it; for a withdrawal, that the triple has the
-   rows the read saw, no decision about the account came since, the review's
-   evidence is eligible and no confirmed review of the identity value pins
-   it. The review's revision is not re-checked: a newer revision that says
-   the same passes, and the decision cites the revision the read saw.
-   Otherwise nothing is written and it is counted `refused`.
-   At most 100 decisions an evaluation; more wait for the next MoneyForward
-   run.
+4. **How it is written.** Each decision is one batch: a `decision_revisions` row
+   (`subject_kind` `relation`, method `rule`, actor
+   `rule:account-connection-auto-v1`, no operation, the review and its artifacts
+   as evidence, revision the triple's row count plus one) and the
+   `entity_relations` row it names, with deterministic ids from the policy, the
+   triple and its row count. The batch's guard re-checks, against the store at
+   write time and by key: for an acceptance, that the triple has the rows the
+   read saw, no decision names the direct account and that the connection's
+   current review is still confirmed, eligible and pins it; for a withdrawal,
+   that the triple has the rows the read saw, no decision about the account came
+   since, the review's evidence is eligible and no confirmed review of the
+   identity value pins it. The review's revision is not re-checked: a newer
+   revision that says the same passes, and the decision cites the revision the
+   read saw. Otherwise nothing is written and it is counted `refused`. At most
+   100 decisions an evaluation; more wait for the next MoneyForward run.
 5. **When.** Only on a tick that evaluated (once per complete MoneyForward
    run). The gate's policy key becomes
    `mf-connection-proof-v2.2+account-connection-auto-v1`, so the first tick
@@ -295,8 +299,10 @@ changes what the account reads show as a connection's members, not a total.
 
 ## Amendment 2026-12-07: SMBC's AUD account
 
-- Status: accepted (merged 2026-12-07 in [#1822](https://github.com/risu729/kogane/pull/1822))
-- Carried by: `packages/storage-d1/migrations/core/0120_account_connection_foreign_evidence.sql`,
+- Status: accepted (merged 2026-12-07 in
+  [#1822](https://github.com/risu729/kogane/pull/1822))
+- Carried by:
+  `packages/storage-d1/migrations/core/0120_account_connection_foreign_evidence.sql`,
   `services/processor/src/account-connection-review.ts`,
   `services/processor/src/account-connection-proof.ts`
 

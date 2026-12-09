@@ -162,7 +162,8 @@ stored row. What the guards cover today:
   value as undefined, bun:sqlite and Miniflare's D1 give -1, and no writer
   names a rowid.
 
-Open limits, pinned by `packages/storage-d1/test/no-replace-rowid-migration.test.ts`:
+Open limits, pinned by
+`packages/storage-d1/test/no-replace-rowid-migration.test.ts`:
 
 - Thirty-six tables refuse `DELETE` by trigger but have no replacement guard,
   among them `card_debit_account_statement`,

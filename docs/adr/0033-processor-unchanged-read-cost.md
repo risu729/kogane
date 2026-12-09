@@ -32,9 +32,9 @@ a concurrent write falls back to the existing stable-capture protocol.
 
 Use the pointer's context watermark, which can advance after a no-content
 change, rather than requiring equality with the immutable snapshot's original
-source revision, visibility revision or epoch. The optimization does not update either database or skip an
-unfinished build. The existing capture test hook continues to request a full
-capture explicitly.
+source revision, visibility revision or epoch. The optimization does not update
+either database or skip an unfinished build. The existing capture test hook
+continues to request a full capture explicitly.
 
 For job retirement, materialize eligible candidate keys and enforce a keyed
 replacement lookup after those candidates. Artifact-specific calls use a

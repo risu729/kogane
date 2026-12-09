@@ -70,15 +70,16 @@ the next tick lists the same page; the runs it already registered answer in
 one query each and the rest make progress. That cannot skip a run, which a
 remembered position inside a page could.
 
-**What spends one of the five** ([ADR 0024](adr/0024-collection-scan-judged-terminals.md)).
-Only new work does: a registration, a pending run the listing reaches, a
-first verdict, a retry that is due, a missing terminal. A registration that
-threw spends none (amendment of 2026-11-06, below). The continuations that run before the listing have their own bound of
-five and spend none of these; a continuation whose terminal is not found
-spends none of that five either (§3.3, amendment of 2026-11-08), nor does one
-answered from its `collection_runs` row (§3.3, amendment of 2026-11-19). A terminal
-CORE has already judged under the current registration contract and the same
-terminal digest is answered from its `collection_runs` row and spends
+**What spends one of the five**
+([ADR 0024](adr/0024-collection-scan-judged-terminals.md)). Only new work does:
+a registration, a pending run the listing reaches, a first verdict, a retry that
+is due, a missing terminal. A registration that threw spends none (amendment of
+2026-11-06, below). The continuations that run before the listing have their own
+bound of five and spend none of these; a continuation whose terminal is not
+found spends none of that five either (§3.3, amendment of 2026-11-08), nor does
+one answered from its `collection_runs` row (§3.3, amendment of 2026-11-19). A
+terminal CORE has already judged under the current registration contract and the
+same terminal digest is answered from its `collection_runs` row and spends
 nothing:
 
 | Listed terminal                                                  | Attempted?                                   | Spends one of the five | Holds the page                |
@@ -91,22 +92,22 @@ nothing:
 | `pending`                                                        | yes (continued first, and again when listed) | yes, when listed       | if over budget                |
 | its registration throws (nothing recorded)                       | yes, on every walk                           | no                     | if the 500 operations run out |
 
-Such an answer costs three operations of the invocation's budget (the
-terminal read, the conditional insert and the row read) for a registered or
-blocked run, four for a corrupt terminal already recorded (it reads the
-bytes twice), and five for a retryable run within its interval (two stage
-reads more); it writes nothing. A page of 25 such terminals costs at most 125
-of the 500, plus the scan's own four (the list, the pending read, the state
-read and the state write), so a page of 25 judged terminals finishes in one tick and the cursor
+Such an answer costs three operations of the invocation's budget (the terminal
+read, the conditional insert and the row read) for a registered or blocked run,
+four for a corrupt terminal already recorded (it reads the bytes twice), and
+five for a retryable run within its interval (two stage reads more); it writes
+nothing. A page of 25 such terminals costs at most 125 of the 500, plus the
+scan's own four (the list, the pending read, the state read and the state
+write), so a page of 25 judged terminals finishes in one tick and the cursor
 moves on even when nothing registered. The retry interval is
 `RETRYABLE_RETRY_INTERVAL_MS` (24 hours); each attempt that is refused again
 appends one `registered` `retryable` row, whose `recorded_at` is what the
-interval is measured from, so a retryable run is attempted at most once per
-day and only when the walk reaches it. A blocked run is never attempted again:
-the block is write-once, and only a new registration contract version, which
-is a new identity and so a new row, judges it again. The queue consumer passes
-no interval: every delivery is a real attempt, and the queue's own
-`max_retries` bounds it.
+interval is measured from, so a retryable run is attempted at most once per day
+and only when the walk reaches it. A blocked run is never attempted again: the
+block is write-once, and only a new registration contract version, which is a
+new identity and so a new row, judges it again. The queue consumer passes no
+interval: every delivery is a real attempt, and the queue's own `max_retries`
+bounds it.
 
 `pages_completed` and `cycles_completed` in `collection_scan_state` count
 finished pages and finished walks only. A tick held by its budget records when
@@ -231,12 +232,12 @@ identity a capped terminal is recorded, is an owner decision not yet made.
 
 ### 3.1 Collector ids, CORE source ids and producers
 
-A collector names itself in its terminal and in its `runs/<source>/` prefix
-by its **own** id. For most collectors that is the CORE source id; for four
-it is not (`sbi-shinsei` → `sbi-shinsei-bank`, `prestia-globalpass` →
-`global-pass`, `prestia-bank` → `prestia`, `smbc-direct` → `smbc-bank`), and `v-point-pay-email` shares
-the `v-point-pay` source with the V Point Pay collector. The mapping is the
-closed table `COLLECTOR_SOURCE_IDS` in
+A collector names itself in its terminal and in its `runs/<source>/` prefix by
+its **own** id. For most collectors that is the CORE source id; for four it is
+not (`sbi-shinsei` → `sbi-shinsei-bank`, `prestia-globalpass` → `global-pass`,
+`prestia-bank` → `prestia`, `smbc-direct` → `smbc-bank`), and
+`v-point-pay-email` shares the `v-point-pay` source with the V Point Pay
+collector. The mapping is the closed table `COLLECTOR_SOURCE_IDS` in
 `packages/application/src/collection/descriptors.ts`:
 
 - `collection_runs.source` keeps the collector's id — it is the R2 identity
@@ -331,15 +332,14 @@ never sealed.
 
 **The budget.** Every registration of one Worker invocation — the queue
 consumer's whole batch, or the scheduled tick's `collection_scan` and
-`operation_dispatch` lanes together — spends from one `RegistrationBudget`
-of **500 operations**, where an operation is one D1 statement (each statement
-of a batch counts) or one R2 call
-(`packages/application/src/collection/budget.ts`). The count is measured,
-not estimated: registration wraps the bindings it is handed in a meter and
-builds its port over them. 500 is half the documented D1 limit — the queue
-consumer spends nothing else, and a scheduled invocation shares the rest with its
-other lanes — and a twentieth of the subrequest limit. No lower provider
-limit is assumed.
+`operation_dispatch` lanes together — spends from one `RegistrationBudget` of
+**500 operations**, where an operation is one D1 statement (each statement of a
+batch counts) or one R2 call (`packages/application/src/collection/budget.ts`).
+The count is measured, not estimated: registration wraps the bindings it is
+handed in a meter and builds its port over them. 500 is half the documented D1
+limit — the queue consumer spends nothing else, and a scheduled invocation
+shares the rest with its other lanes — and a twentieth of the subrequest limit.
+No lower provider limit is assumed.
 
 **The steps.** Registration is a sequence of steps, each idempotent on its own
 key, and a step only starts while its reserve and the audit reserve still fit.
@@ -371,31 +371,31 @@ code (`invalid_relations`, say) instead of failing on every tick.
 
 Within one registration call the fetch run is read once. `registerTerminal`
 builds its port over an env made by `rememberingRunLookups`
-(`packages/application/src/ingest/access.ts`), and every later operation on
-that run answers its id, producer and source from the call's memory instead
-of reading `fetch_runs` again: one statement fewer per port operation, two
-per artifact. Those columns never change, because CORE refuses every
-update and delete of `fetch_runs`. Nothing is remembered across calls, so the
-next invocation reads the run again. The client and route checks are not
-remembered: they still run before every port operation, so a revocation takes
-effect at the next one. `services/processor/test/registration-round-trips.test.ts`
-pins the statement count of a synthetic registration and registers the same
-captures with and without the memory: every CORE table ends identical and
-every verdict is the same, including a route or client revoked half-way through.
+(`packages/application/src/ingest/access.ts`), and every later operation on that
+run answers its id, producer and source from the call's memory instead of
+reading `fetch_runs` again: one statement fewer per port operation, two per
+artifact. Those columns never change, because CORE refuses every update and
+delete of `fetch_runs`. Nothing is remembered across calls, so the next
+invocation reads the run again. The client and route checks are not remembered:
+they still run before every port operation, so a revocation takes effect at the
+next one. `services/processor/test/registration-round-trips.test.ts` pins the
+statement count of a synthetic registration and registers the same captures with
+and without the memory: every CORE table ends identical and every verdict is the
+same, including a route or client revoked half-way through.
 
 **The continuation.** A registration that reaches the budget yields `pending`:
 the `registered` stage says `pending` and names the fetch run, and everything
-written so far stays in CORE, unsealed and invisible to normal readers. The
-next call reads what exists and does only what is missing. The
-`collection_scan` lane continues up to five pending runs, oldest first, before
-it lists anything (one whose terminal is not found, or that is answered from
-its row, spends none of the five; see below), so a large run finishes over consecutive ticks instead of
+written so far stays in CORE, unsealed and invisible to normal readers. The next
+call reads what exists and does only what is missing. The `collection_scan` lane
+continues up to five pending runs, oldest first, before it lists anything (one
+whose terminal is not found, or that is answered from its row, spends none of
+the five; see below), so a large run finishes over consecutive ticks instead of
 waiting for the walk to come round to it. A registration that could not start
 because the invocation's budget was already spent is `deferred`: nothing was
 registered, the queue retries the message, the scan leaves its cursor, and an
 `import` operation waits with `registration_deferred`. A message deferred on
-every delivery reaches the DLQ after `max_retries` like any retried message,
-and the scan walk registers its run anyway (G1-04).
+every delivery reaches the DLQ after `max_retries` like any retried message, and
+the scan walk registers its run anyway (G1-04).
 
 **A pending run whose terminal is not found**
 ([ADR 0024, amendment of 2026-11-08](adr/0024-collection-scan-judged-terminals.md#amendment-2026-11-08-a-pending-run-whose-terminal-is-missing-spends-no-continuation)).
@@ -443,12 +443,12 @@ A pending run whose continuation throws on every tick records nothing either,
 and still spends one (the amendment of 2026-11-08 keeps it bounded by the
 five, because a throw can come after any number of operations).
 
-The final step is never split by a yield, but an invocation can still end
-inside it. The next call then re-enters it: the run report is found under its
-report key, the seal under its attempt id
-(`<runId>:<registration contract version>`), and the link is made once, so each is
-recorded once. The same test file kills an invocation after the run report
-and after the seal, for a direct and a staged seal.
+The final step is never split by a yield, but an invocation can still end inside
+it. The next call then re-enters it: the run report is found under its report
+key, the seal under its attempt id (`<runId>:<registration contract version>`),
+and the link is made once, so each is recorded once. The same test file kills an
+invocation after the run report and after the seal, for a direct and a staged
+seal.
 
 Objects are verified before anything is recorded for them. On the first call
 that happens before the fetch run exists, for as many artifacts as the
@@ -492,28 +492,28 @@ What the table maps (from each collector's persist path and each parser's
 `accepts`; [ADR 0022](adr/0022-registration-artifact-datasets.md) has the
 full list):
 
-- Mobile Suica `sf-history.json` → `sf-history`; Money Forward's index,
-  detail and monthly pages; MyJCB's J-POINT balance, discovery, past-months,
-  detail, ledger and skip-payment schedule artifacts; GlobalPass activity pages; the SBI Securities, SBI Shinsei and
-  SBI VC Trade datasets; SMBC's normalized balance and transactions; Sony
-  Bank's balance, history pages, history CSVs and wallet pages; St George's
-  account snapshot; V Point's balance, SMFG point and history pages; the V
-  Point Pay notification event; PRESTIA Bank's sanitized `balance.html`;
-  since `terminal-registration-v3`, the Vpass collector's statement pages
-  (`months/<yyyymm>/<top|answer>-NNN.json`, `sanitized_provider_capture`) →
-  `statement-page`.
+- Mobile Suica `sf-history.json` → `sf-history`; Money Forward's index, detail
+  and monthly pages; MyJCB's J-POINT balance, discovery, past-months, detail,
+  ledger and skip-payment schedule artifacts; GlobalPass activity pages; the SBI
+  Securities, SBI Shinsei and SBI VC Trade datasets; SMBC's normalized balance
+  and transactions; Sony Bank's balance, history pages, history CSVs and wallet
+  pages; St George's account snapshot; V Point's balance, SMFG point and history
+  pages; the V Point Pay notification event; PRESTIA Bank's sanitized
+  `balance.html`; since `terminal-registration-v3`, the Vpass collector's
+  statement pages (`months/<yyyymm>/<top|answer>-NNN.json`,
+  `sanitized_provider_capture`) → `statement-page`.
 - Not mapped: evidence no parser reads (manifests, summaries, raw pages beside
   their normalized form); Mizuho, whose parsers read artifacts without a
   dataset; MyJCB `credit-menu.html`, whose parser requires a media type
   parameter a terminal cannot carry.
-- **Vpass, released by [ADR 0083](adr/0083-release-vpass-collector-statement-pages.md).**
-  ADR 0022 withheld the statement-page rule (`WITHHELD_ARTIFACT_DATASETS`,
-  now empty) until the collector's card binding matched the importer's
-  ([ADR 0023](adr/0023-vpass-collector-card-binding.md)). Only a successful
-  card run's pages are parsed: `statement-page` has run-scope eligibility, and
-  a card run whose card unit is `partial` (a month short of its stated total)
-  is a `partial` run, so its pages get no parse job and are never a current
-  snapshot.
+- **Vpass, released by
+  [ADR 0083](adr/0083-release-vpass-collector-statement-pages.md).** ADR 0022
+  withheld the statement-page rule (`WITHHELD_ARTIFACT_DATASETS`, now empty)
+  until the collector's card binding matched the importer's
+  ([ADR 0023](adr/0023-vpass-collector-card-binding.md)). Only a successful card
+  run's pages are parsed: `statement-page` has run-scope eligibility, and a card
+  run whose card unit is `partial` (a month short of its stated total) is a
+  `partial` run, so its pages get no parse job and are never a current snapshot.
 
 `scripts/artifact-datasets.test.ts` checks the table against both sides:
 every mapped or withheld dataset is accepted by a registered parser, every
@@ -635,9 +635,9 @@ observation_sweep → collection_scan → identity_sweep → instrument_auto_ado
   → audit_overflow
 ```
 
-`instrument_auto_adoption` has no flag. It adopts SBI Securities' bare
-domestic code onto SBI's Japanese listing of the same code by rule
-`instrument-auto-v1` ([identity](identity.md#automatic-adoption-rule-instrument-auto-v1),
+`instrument_auto_adoption` has no flag. It adopts SBI Securities' bare domestic
+code onto SBI's Japanese listing of the same code by rule `instrument-auto-v1`
+([identity](identity.md#automatic-adoption-rule-instrument-auto-v1),
 [ADR 0055 amendment 2026-11-08](adr/0055-instrument-candidates.md#amendment-2026-11-08-adopt-sbis-bare-domestic-code-onto-its-listing-by-rule)).
 A gate over `instrument_identifiers` and the current mappings ends the tick
 when no pair of the shape is on two instruments; otherwise the full candidate
@@ -648,9 +648,9 @@ anchor's mapping is still the one read and that no `listed_as` relation about
 either identifier or either instrument was recorded since; otherwise it is
 counted `refused` and writes nothing.
 
-`account_connection_review` has no flag. It reviews each MoneyForward
-connection against the newest direct capture of its provider by account
-number (SBI Shinsei, SMBC with its AUD account, PRESTIA) and appends a revision to
+`account_connection_review` has no flag. It reviews each MoneyForward connection
+against the newest direct capture of its provider by account number (SBI
+Shinsei, SMBC with its AUD account, PRESTIA) and appends a revision to
 `account_connection_reviews_v2` when the claim changes
 ([account connections](account-connections.md#processor-reviews-adr-0133),
 [ADR 0133](adr/0133-processor-account-connection-reviews.md)). Its gate reads
@@ -691,11 +691,12 @@ observations to `price_observations` by the closed rule list of
 valuation claims before position claims, one cursor per claim kind in
 `price_promotion_cursor`, every write `INSERT … WHERE NOT EXISTS` in one batch
 with the cursor. The cursor never passes a row of a parse that is still
-`pending`, so a parse being written while the lane runs is read on a later
-tick; a parse left `pending` for good would hold that claim kind's cursor
-until the run is closed, which shows as `scanned: 0` tick after tick. It runs
-right before `report_job`, which values a holding only with a price claimed
-from the holding's own parse run; its log line is counts only (§6.1, [calculation-and-reports.md](calculation-and-reports.md#1-a-price-is-an-observation-with-a-basis),
+`pending`, so a parse being written while the lane runs is read on a later tick;
+a parse left `pending` for good would hold that claim kind's cursor until the
+run is closed, which shows as `scanned: 0` tick after tick. It runs right before
+`report_job`, which values a holding only with a price claimed from the
+holding's own parse run; its log line is counts only (§6.1,
+[calculation-and-reports.md](calculation-and-reports.md#1-a-price-is-an-observation-with-a-basis),
 [ADR 0020](adr/0020-price-promotion-by-rule.md)).
 
 `card_settlement_sweep` shares `RECONCILIATION_ENABLED` with
@@ -724,11 +725,11 @@ only the pairs a provider itself linked, bounded per tick
 ([economic-events.md](economic-events.md#card-purchase-recognition)). A
 reviewed merge or split is the change lifecycle's commit, not this lane's.
 
-`observation_sweep` executes at most 12 incremental, 28 repair and 8 replay
-jobs a tick, and `identity_sweep` takes up to 40 parse runs, the incremental
-and repair budgets together, so a re-parse is identified on the tick that
-published it unless the sweep's 200-observation cap or an older backlog defers
-it to the next ticks; the repair budget sets how fast a parser version bump drains
+`observation_sweep` executes at most 12 incremental, 28 repair and 8 replay jobs
+a tick, and `identity_sweep` takes up to 40 parse runs, the incremental and
+repair budgets together, so a re-parse is identified on the tick that published
+it unless the sweep's 200-observation cap or an older backlog defers it to the
+next ticks; the repair budget sets how fast a parser version bump drains
 ([observation-lanes.md](observation-lanes.md#repair-budget-and-drain-rate)).
 
 The scheduled `identity_sweep` and `reward_claims_sweep` each read their whole
@@ -741,14 +742,14 @@ and of the views the code reads). A tick that found candidates closes nothing,
 so the next tick reads again. The private `POST /identity-sweep` route calls
 the sweep directly and is not gated.
 
-`collection_scan` sits after the parse sweep and before identity so a run
-found this tick can reach identity and parsing on the same tick.
-`operation_dispatch` sits before `decision_outbox`, which stays after every
-lane that changes what a projection reads; only `audit_overflow`, which touches
-the audit tables alone, runs after it. Each lane is isolated: a
-failure is logged as its own event and stops nothing else. Both new lanes are
-always wired, like `balance_projection`: while their flags are off each logs
-one line per tick — `{"event":"collection_scan","enabled":false,"status":"skipped",…}`,
+`collection_scan` sits after the parse sweep and before identity so a run found
+this tick can reach identity and parsing on the same tick. `operation_dispatch`
+sits before `decision_outbox`, which stays after every lane that changes what a
+projection reads; only `audit_overflow`, which touches the audit tables alone,
+runs after it. Each lane is isolated: a failure is logged as its own event and
+stops nothing else. Both new lanes are always wired, like `balance_projection`:
+while their flags are off each logs one line per tick —
+`{"event":"collection_scan","enabled":false,"status":"skipped",…}`,
 `{"event":"operation_dispatch","enabled":false,"status":"skipped",…}` — and
 touches neither R2 nor any table it owns, so an operator can see from the log
 that the lane exists and is off ([observation-lanes.md](observation-lanes.md));
@@ -783,13 +784,13 @@ the plan includes per month):
   `{"event":"d1_read_budget_exceeded","rowsRead24h":…,"budget":…}` line at error
   level, which Workers Issues reports;
 - the later ticks of that hour skip the lanes that recompute from stored state
-  (`identity_sweep`, `instrument_auto_adoption`, `account_connection_review`, `balance_projection`,
-  `reconciliation_sweep`, `card_debit_account_sweep`, `card_settlement_sweep`,
-  `purchase_recognition`, `reward_claims_sweep`, `reward_read_projection`,
-  `price_promotion`, `report_job`, `decision_outbox`), each with a
-  `{"event":<lane>,"skipped":"read_budget"}` line and no tick record. Collection,
-  parsing, operation dispatch, the maintenance survey and the audit overflow
-  keep their cadence;
+  (`identity_sweep`, `instrument_auto_adoption`, `account_connection_review`,
+  `balance_projection`, `reconciliation_sweep`, `card_debit_account_sweep`,
+  `card_settlement_sweep`, `purchase_recognition`, `reward_claims_sweep`,
+  `reward_read_projection`, `price_promotion`, `report_job`, `decision_outbox`),
+  each with a `{"event":<lane>,"skipped":"read_budget"}` line and no tick
+  record. Collection, parsing, operation dispatch, the maintenance survey and
+  the audit overflow keep their cadence;
 - the identity sweep is the exception while it drains a backlog: when its
   latest tick record is from the last 15 minutes, ran, made progress (sealed a
   run or identified an observation) and took a full page
@@ -894,16 +895,16 @@ no amount, key, account label or provider wording can be stored. A tick killed
 mid-lane (a Worker limit) leaves no row for that lane, and the gap is the
 signal.
 
-The table is bounded: each insert deletes that lane's rows beyond the latest
-288 (one day of the five-minute alarm) in the same batch. Rows are never
-updated. It is `operational-mutable` in the CORE ledger and outside the
-source-revision ledger, so recording a tick never makes a projection stale. A
-row that cannot be written is logged as
-`{"event":"lane_tick_record_failed","lane":…,"code":…}`, the code being the
-error's built-in class or `unknown` (`safeFailureCode`, §7), and changes
-nothing the lane did. `GET /status` (`mise run //services/processor:ops status`) and
-`GET /internal/health` (§13) report the latest tick of each lane as
-`laneTicks`; reading them is in [operations.md](operations.md#lane-tick-records).
+The table is bounded: each insert deletes that lane's rows beyond the latest 288
+(one day of the five-minute alarm) in the same batch. Rows are never updated. It
+is `operational-mutable` in the CORE ledger and outside the source-revision
+ledger, so recording a tick never makes a projection stale. A row that cannot be
+written is logged as `{"event":"lane_tick_record_failed","lane":…,"code":…}`,
+the code being the error's built-in class or `unknown` (`safeFailureCode`, §7),
+and changes nothing the lane did. `GET /status`
+(`mise run //services/processor:ops status`) and `GET /internal/health` (§13)
+report the latest tick of each lane as `laneTicks`; reading them is in
+[operations.md](operations.md#lane-tick-records).
 
 ### 6.2 Lane audit records
 
@@ -978,51 +979,50 @@ A failed dispatch never deletes the request. How each kind ends:
 | `collection`, unattended `session-refresh` | the closed execution states of [ADR 0048](adr/0048-operation-collector-dispatch.md), including `expired` 24 h after acceptance | per the gates above, never past the expiry                                                                                                                                                                 |
 
 An import whose terminal is not in the bucket is retried, not failed: the
-collector may still be running, and a terminal that lands late registers at
-the next look. That is also an open limit: **nothing expires an import**. One
-whose terminal never appears, or whose registration stays `retryable`, stays
+collector may still be running, and a terminal that lands late registers at the
+next look. That is also an open limit: **nothing expires an import**. One whose
+terminal never appears, or whose registration stays `retryable`, stays
 `accepted` / `dispatch_pending` with its `failure_code` and is looked at every
 five minutes for as long as the lane runs; each look adds one to
-`dispatch_attempts` (about 288 a day), spends one of the tick's five
-dispatches when it is due and a few operations of the invocation's shared
-registration budget; a `terminal_not_found` look updates only the request
-row, and a repeated `retryable` refusal appends at most one CORE stage row a
-day (ADR 0024). There is no cancel route, and a request under a new idempotency key is
-a separate operation that does not close the old one. The ADR 0048 expiry
-applies to collector starts only; an import expiry would be a new decision.
-`services/processor/test/operation-dispatch.test.ts` ("an import has no
-expiry") pins this.
+`dispatch_attempts` (about 288 a day), spends one of the tick's five dispatches
+when it is due and a few operations of the invocation's shared registration
+budget; a `terminal_not_found` look updates only the request row, and a repeated
+`retryable` refusal appends at most one CORE stage row a day (ADR 0024). There
+is no cancel route, and a request under a new idempotency key is a separate
+operation that does not close the old one. The ADR 0048 expiry applies to
+collector starts only; an import expiry would be a new decision.
+`services/processor/test/operation-dispatch.test.ts` ("an import has no expiry")
+pins this.
 
-An import whose stored payload names no source or run, or a source or run id
-the bucket key grammar refuses (the App refuses such a run id at acceptance,
-so this catches a payload stored before it did), fails at once with `operation_payload_invalid`
-and writes no stage row; it is not looked at again.
+An import whose stored payload names no source or run, or a source or run id the
+bucket key grammar refuses (the App refuses such a run id at acceptance, so this
+catches a payload stored before it did), fails at once with
+`operation_payload_invalid` and writes no stage row; it is not looked at again.
 
-An import whose registration **throws** — R2 or CORE unavailable, or a
-refusal CORE made that the derivation did not foresee — is treated as the
-collection scan treats one (§2): it is not a verdict about the terminal, so no
-stage row is written for it. It is counted in the tick's `failed` and logged
-as `{"event":"operation_dispatch_registration_failed","code":…}` with the
-error's class only, never its message. Collection and dispatch diagnostic callbacks
+An import whose registration **throws** — R2 or CORE unavailable, or a refusal
+CORE made that the derivation did not foresee — is treated as the collection
+scan treats one (§2): it is not a verdict about the terminal, so no stage row is
+written for it. It is counted in the tick's `failed` and logged as
+`{"event":"operation_dispatch_registration_failed","code":…}` with the error's
+class only, never its message. Collection and dispatch diagnostic callbacks
 share `safeFailureCode`, which uses built-in type checks and never reads the
 exception's writable name, constructor or message. Its finite labels are
 `AggregateError`, `EvalError`, `RangeError`, `ReferenceError`, `SyntaxError`,
 `TypeError`, `URIError` and `Error`; a custom Error is generic `Error`, and
-unclassifiable or non-error throws become `unknown`. The request stays `dispatch_pending`
-and `accepted`: its `dispatch_attempts` goes up by one, its `failure_code` is
-`registration_failed` and its `available_at_ms` moves five minutes ahead.
-The queue is ordered by `available_at_ms`, so the request moves behind every
-request already due; the requests after it in the same tick are still
-dispatched, the collector executions are still tracked, and the lane tick is
-`ran`. It is registered on a later look once the cause is gone; the
-`registration_failed` code stays on the request after that, as every retry
-code does, because a dispatch that names no code keeps the last one. **Open
-limit:** there is no cap. A throw that never goes away (a refusal no code
-classifies) is retried every five minutes for as long as the lane runs, one
-more `dispatch_attempts` and one more `failed` each time, and nothing closes
-the request. If recording the attempt also fails
-(CORE itself unavailable), that error fails the lane tick as any other D1
-error in the lane does.
+unclassifiable or non-error throws become `unknown`. The request stays
+`dispatch_pending` and `accepted`: its `dispatch_attempts` goes up by one, its
+`failure_code` is `registration_failed` and its `available_at_ms` moves five
+minutes ahead. The queue is ordered by `available_at_ms`, so the request moves
+behind every request already due; the requests after it in the same tick are
+still dispatched, the collector executions are still tracked, and the lane tick
+is `ran`. It is registered on a later look once the cause is gone; the
+`registration_failed` code stays on the request after that, as every retry code
+does, because a dispatch that names no code keeps the last one. **Open limit:**
+there is no cap. A throw that never goes away (a refusal no code classifies) is
+retried every five minutes for as long as the lane runs, one more
+`dispatch_attempts` and one more `failed` each time, and nothing closes the
+request. If recording the attempt also fails (CORE itself unavailable), that
+error fails the lane tick as any other D1 error in the lane does.
 
 ## 8. Retired legacy import
 
@@ -1059,9 +1059,11 @@ rule), and `infra/resources.md` lists the queue as declared. What a fresh
 account needs:
 
 1. `kogane-collection-terminals` and `kogane-collection-terminals-dlq`;
+
 2. an R2 event-notification rule on `kogane-raw-evidence` for object creation,
    prefix `runs/`, suffix `/terminal.json`, delivering to
    `kogane-collection-terminals`;
+
 3. CORE rows for the ingest client `processor-shared-r2`, the shared-R2
    producers `collector-<collector id>` and one route per source. They are
    declared in `config/ingest-clients.json` and rendered by
@@ -1075,11 +1077,11 @@ account needs:
    ```
 
    It is not a migration: it creates no schema, and it is applied by an
-   operator, not by CD. No token is generated — the client registers in
-   process through `directRegistrationPort` and cannot authenticate to the
-   retired HTTP ingest Worker. To retire a route, set its
-   `active` to `false`, re-render and re-apply; the Processor then answers
-   `retryable` with `inactive_ingest_route` for that source.
+   operator, not by CD. No token is generated — the client registers in process
+   through `directRegistrationPort` and cannot authenticate to the retired HTTP
+   ingest Worker. To retire a route, set its `active` to `false`, re-render and
+   re-apply; the Processor then answers `retryable` with `inactive_ingest_route`
+   for that source.
 
 Until (1) exists, the consumer has nothing to consume; until (3) exists,
 registration answers `retryable` with `inactive_ingest_client` and records it
@@ -1087,10 +1089,13 @@ as a stage rather than blocking the run.
 
 ## 11. Deploy order and rollback
 
-GitHub Actions applies CORE then READ migrations. ADR 0039 deploys named collector RPC entrypoints before the Processor and App, replacing the former order of consumers before
-collectors. `services/processor/wrangler.jsonc` declares the collection Queue
-consumer and its DLQ; no config file declares the R2 notification rule (only a comment in that
-file records it; §10 lists it), and `config/ingest-clients.json` declares 16 registration routes. Deploying a Worker does not invoke a collector.
+GitHub Actions applies CORE then READ migrations. ADR 0039 deploys named
+collector RPC entrypoints before the Processor and App, replacing the former
+order of consumers before collectors. `services/processor/wrangler.jsonc`
+declares the collection Queue consumer and its DLQ; no config file declares the
+R2 notification rule (only a comment in that file records it; §10 lists it), and
+`config/ingest-clients.json` declares 16 registration routes. Deploying a Worker
+does not invoke a collector.
 
 Turning a lane flag off pauses its work; terminals and recorded progress remain.
 Projections use READ only. Select only code compatible with the current schema
@@ -1165,11 +1170,12 @@ not turn the answer into a 503, and before migration 0049 the list is empty.
 ## 14. Seams for later work items
 
 - **U09** (collectors to shared R2): the producer ids in
-  `config/ingest-clients.json` must be what each collector writes as
-  `producer`; new collector ids go into `COLLECTOR_SOURCE_IDS` with a route,
-  and a new alarm job also needs its `OPERATION_CONNECTIONS` entry
+  `config/ingest-clients.json` must be what each collector writes as `producer`;
+  new collector ids go into `COLLECTOR_SOURCE_IDS` with a route, and a new alarm
+  job also needs its `OPERATION_CONNECTIONS` entry
   (`packages/collection/test/operation-rpc.test.ts` compares the two) and its
-  collector's `runOperation` (`tests/collector-operation-rpc.test.ts`), ADR 0048.
+  collector's `runOperation` (`tests/collector-operation-rpc.test.ts`), ADR
+  0048.
 - **U11** (READ projection): the `projected` stage of `collection_runs` is
   unwritten. For an operation, the collector tracker stores `projected` as
   `pending` with the CORE revision READ has to reach when it records an

@@ -12,5 +12,6 @@ Recheck time-sensitive provider/runtime facts before restarting an experiment.
 - [SBI証券 Bitwarden CLI passkey overlay (retired)](sbi-securities.md)
 - [Vpass probe cleanup — 2026-08-26](vpass-probe-cleanup-2026-08-26.md)
 
-See [current status](../current-status.md), [collector runtimes](../collector-runtime-profiles.md)
-and the [documentation index](../README.md) for maintained references.
+See [current status](../current-status.md),
+[collector runtimes](../collector-runtime-profiles.md) and the
+[documentation index](../README.md) for maintained references.

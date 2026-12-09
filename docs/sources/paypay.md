@@ -1,9 +1,10 @@
 # PayPay consumer wallet source assessment
 
 > Dated source research and implementation notes. Earlier runtime/schedule
-> claims may be superseded by later changes. See the [research scope](README.md),
-> [current status](../current-status.md) and [schedules](../schedules.md) before
-> using these notes as operational instructions.
+> claims may be superseded by later changes. See the
+> [research scope](README.md), [current status](../current-status.md) and
+> [schedules](../schedules.md) before using these notes as operational
+> instructions.
 
 Research date: 2026-08-26
 
@@ -299,8 +300,10 @@ production collector.
 | User-controlled physical Android      | **Best issuer / validation environment**                                     | It is the official supported environment and already owns the account session. Use it to perform manual CSV export and to issue a narrowly scoped, encrypted replay session if live capture proves that safe. It need not be the always-on collector.                                                                                                       |
 
 Cloudflare can run server-side browser sessions, but that capability does not
-change the app-only authentication boundary. See [Cloudflare Browser Run](https://developers.cloudflare.com/browser-run/get-started/)
-and [Cloudflare Containers](https://developers.cloudflare.com/containers/platform-details/limits/).
+change the app-only authentication boundary. See
+[Cloudflare Browser Run](https://developers.cloudflare.com/browser-run/get-started/)
+and
+[Cloudflare Containers](https://developers.cloudflare.com/containers/platform-details/limits/).
 
 ## Cost and automation scorecard
 

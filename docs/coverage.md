@@ -5,7 +5,8 @@ upload service, runner migration, provider upgrade or product behavior change.
 
 ## Entrypoints and reports
 
-Ordinary local tasks retain native execution without instrumentation. Opt in with:
+Ordinary local tasks retain native execution without instrumentation. Opt in
+with:
 
 ```sh
 KOGANE_TEST_COVERAGE=true mise run //packages/collection:test
@@ -37,18 +38,18 @@ Never substitute the two faster native shard artifacts for this baseline.
 Bun 1.4.2 measures the host process's loaded sources. Unimported owned files are
 absent from its denominator: collection.json lists them but does not fabricate
 their executable lines or force-import them. Branch/statement coverage is N/A.
-Its text All files is an unweighted per-file average. LCOV has line and aggregate
-function counters but no FN/FNDA identities; no shard-rate averaging or function
-counter merging is performed. Test helpers and cross-workspace imports in raw
-LCOV are identified outside the owned source inventory, not silently counted as
-a repository total.
+Its text All files is an unweighted per-file average. LCOV has line and
+aggregate function counters but no FN/FNDA identities; no shard-rate averaging
+or function counter merging is performed. Test helpers and cross-workspace
+imports in raw LCOV are identified outside the owned source inventory, not
+silently counted as a repository total.
 
-The existing 13 Workers suites use Vitest/coverage-istanbul 4.1.11. Their explicit
-`src/**/*.{ts,tsx,js,mjs}` include (excluding declaration files) retains unloaded
-owned sources as zero. These reports describe each workspace's workerd execution,
-not Bun. Source paths resolve from that workspace; collection normalizes file
-identity only and leaves provider output unchanged. Repeated shared identities
-across scopes are not added together.
+The existing 13 Workers suites use Vitest/coverage-istanbul 4.1.11. Their
+explicit `src/**/*.{ts,tsx,js,mjs}` include (excluding declaration files)
+retains unloaded owned sources as zero. These reports describe each workspace's
+workerd execution, not Bun. Source paths resolve from that workspace; collection
+normalizes file identity only and leaves provider output unchanged. Repeated
+shared identities across scopes are not added together.
 
 Child processes, separate Node tests and Chromium/browser execution are not
 measured by Bun-host coverage. Miniflare/workerd subprocess integration success
@@ -72,11 +73,12 @@ The expected-suite guard rejects runner/manifest drift, while the existing
 partition guard retains native shard arguments, default discovery and preload.
 
 Initial trials used checkout 9b5262bf586b25edcb338d4adf223a085eb7b854 with this
-measurement change in the working tree. Collection Bun: 54 tests passed; Workers:
-5 passed. The Workers report contains 13 owned TypeScript source files,
-including unloaded schedule/operation sources at zero; SF paths are src-relative.
-The source maps refer to original TypeScript line positions, not build outputs.
-This is a local instrumented scope check, not proof of hosted CI or deployment.
+measurement change in the working tree. Collection Bun: 54 tests passed;
+Workers: 5 passed. The Workers report contains 13 owned TypeScript source files,
+including unloaded schedule/operation sources at zero; SF paths are
+src-relative. The source maps refer to original TypeScript line positions, not
+build outputs. This is a local instrumented scope check, not proof of hosted CI
+or deployment.
 
 Processor timings and additional Workers trials are recorded in the PR's actual
 verification evidence. Compare a noninstrumented full serial run with the
@@ -88,10 +90,11 @@ artifact sizes are observed per suite/run, not a guaranteed hosted storage cost.
 
 ## Follow-up
 
-Once the measurement PR is reviewed, merged and its hosted artifacts are visible,
-Cursor can add tests for concrete uncovered cases. Hand off exact SHA/artifact
-links and runtime-specific uncovered lines or absent owned files. A raw low rate
-in one runtime is not evidence that another runtime's tests are missing.
+Once the measurement PR is reviewed, merged and its hosted artifacts are
+visible, Cursor can add tests for concrete uncovered cases. Hand off exact
+SHA/artifact links and runtime-specific uncovered lines or absent owned files. A
+raw low rate in one runtime is not evidence that another runtime's tests are
+missing.
 
 ## Bun 1.4.2 bundle-URL negative control
 

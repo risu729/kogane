@@ -18,9 +18,9 @@ No index of `parse_runs` serves `status='pending'` (its one partial index,
 `idx_parse_runs_success`, holds the `ok` runs). D1 never runs `ANALYZE`, and
 without statistics SQLite planned the statement as `SCAN parse_runs`: every
 parse run ever written, on every sweep, to find the few still pending. Parse
-runs are evidence and only grow (16,056 published parses in the scaled store
-of [card settlements: cost](../card-settlements.md#cost)). The lanes are documented as bounded per
-sweep (docs/observation-lanes.md); this statement was not.
+runs are evidence and only grow (16,056 published parses in the scaled store of
+[card settlements: cost](../card-settlements.md#cost)). The lanes are documented
+as bounded per sweep (docs/observation-lanes.md); this statement was not.
 
 The scan was found by the plan check of one whole scheduled tick
 (`services/processor/test/tick-query-plan.test.ts`), which explains every

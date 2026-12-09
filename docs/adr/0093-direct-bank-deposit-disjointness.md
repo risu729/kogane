@@ -1,16 +1,20 @@
 # ADR 0093: Treat listed direct deposit readings at different banks as disjoint
 
-- Status: accepted (merged 2026-11-08 in [#1195](https://github.com/risu729/kogane/pull/1195))
+- Status: accepted (merged 2026-11-08 in
+  [#1195](https://github.com/risu729/kogane/pull/1195))
 - Date: 2026-11-08
 - Decision basis: the owner's allow-list variant of option 2, recorded at
-  2026-11-08 06:59 UTC in [issue 1150](https://github.com/risu729/kogane/issues/1150).
-- Amended by: [ADR 0001's amendment of 2026-11-20](0001-domain-axes.md#amendment-2026-11-20-two-references-of-one-account-entity-are-not-disjoint)
-  (accepted 2026-12-04): `distinct-identified-accounts-v3` declares no pair of scopes
-  whose mappings name one account entity disjoint, under any of the rules
-  below. [Amendment of 2026-12-04](#amendment-2026-12-04-an-unorganized-subject-is-not-listed-apart)
-  (accepted 2026-12-05): `distinct-identified-accounts-v4` lists no subject identity has
-  not organized apart from another scope of its source, and the balance
-  projection waits up to six hours for identity before it builds.
+  2026-11-08 06:59 UTC in
+  [issue 1150](https://github.com/risu729/kogane/issues/1150).
+- Amended by:
+  [ADR 0001's amendment of 2026-11-20](0001-domain-axes.md#amendment-2026-11-20-two-references-of-one-account-entity-are-not-disjoint)
+  (accepted 2026-12-04): `distinct-identified-accounts-v3` declares no pair of
+  scopes whose mappings name one account entity disjoint, under any of the rules
+  below.
+  [Amendment of 2026-12-04](#amendment-2026-12-04-an-unorganized-subject-is-not-listed-apart)
+  (accepted 2026-12-05): `distinct-identified-accounts-v4` lists no subject
+  identity has not organized apart from another scope of its source, and the
+  balance projection waits up to six hours for identity before it builds.
 
 ## Context
 
@@ -35,9 +39,10 @@ ownership evidence, and is unnecessary for this limited disjointness rule.
 Use `distinct-identified-accounts-v2`. Preserve the existing within-source and
 identified-account rules. Add cross-institution disjointness only when every
 witness of both scopes has direct authority rank zero, neither scope is
-aggregate or unresolved, and the metric registry resolves it to `deposit.balance`.
-The source-to-institution allow-list contains SBI Shinsei, SMBC and Mizuho.
-Unknown sources do not qualify even if a later registry entry describes them.
+aggregate or unresolved, and the metric registry resolves it to
+`deposit.balance`. The source-to-institution allow-list contains SBI Shinsei,
+SMBC and Mizuho. Unknown sources do not qualify even if a later registry entry
+describes them.
 
 The registry currently names SBI Shinsei's yen-deposit account and top-page
 account balance, SMBC Direct balance and Mizuho account-list balance. The list
@@ -73,7 +78,9 @@ retain possible duplicates. Workspace and root checks are recorded in the PR.
 
 ## Amendment 2026-12-04: an unorganized subject is not listed apart
 
-- Status: accepted (part A merged 2026-12-05 in [#1801](https://github.com/risu729/kogane/pull/1801); part B accepted with the PR that ships it)
+- Status: accepted (part A merged 2026-12-05 in
+  [#1801](https://github.com/risu729/kogane/pull/1801); part B accepted with the
+  PR that ships it)
 - Decision basis: the owner chose "A+B" at 2026-12-04 15:25 UTC after the
   2026-12-04 JPY-deposit incident: part A (v4, below) and part B (the balance
   projection waits for identity before it builds), shipped as separate PRs.

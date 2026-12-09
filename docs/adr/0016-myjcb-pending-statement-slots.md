@@ -94,17 +94,20 @@ information.
 
 - Both pending statements are listed and recognised as `authorized` purchases,
   and alternating captures no longer retire and recognise anything.
+
 - At confirmation the statement's confirmed capture of position 1 ends its
   pending capture in the same read, so the two are never current together, as
   before. Their rows are different keys (the state is in the external id), so
   the lane retires each pending event once (`provider_status_absent`) and
   recognises the posted row once as `captured`; `authorized` and `captured`
   are never added, and the candidate pass may propose the pair for review.
+
 - A pending statement that moves from position 0 to position 1 on the 16th
   still gets new keys, because its label is in its rows' fingerprint: its
   events retire and are recognised again once per cycle. This ADR does not
   change that; fixing it would be an identity change of the kind ADR 0007
   weighed.
+
 - The switch on the 16th stays unverified. The position rule bounds its
   effect: two captures of one position are never current together, whatever
   months the rule gives them, so a statement that stays at one position is
@@ -140,11 +143,13 @@ information.
   no rows at a position does not end another connection's pending rows there
   (as step 3's slot rule already did not). A capture without a statement state
   is not pending: the position rules leave it, as before.
+
 - Deploy: nothing is re-parsed or rewritten, no migration. Where the newest
   captures hold a pending position 1 beside position 0, position 0's rows
   become current and are recognised on the next tick. A position-1 capture
   stored as `unconfirmed` before ADR 0005 stays not current once any newer
   capture of position 1 exists. Rollback restores the one slot.
+
 - ADR 0005's "one unconfirmed snapshot slot" and ADR 0006's "one unconfirmed
   MyJCB slot per connection" describe the read model before this ADR. ADR
   0006's conclusion still holds: a pending capture and the posted capture it

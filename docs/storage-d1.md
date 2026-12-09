@@ -1,7 +1,7 @@
 # `packages/storage-d1`: CORE database access
 
-Unified plan **U05** (chapters 02 §3, 04, 06 §2, 09 §2–3; decisions D2, D3, D11),
-extended by **U12**, whose Drizzle pilot has its own section below.
+Unified plan **U05** (chapters 02 §3, 04, 06 §2, 09 §2–3; decisions D2, D3,
+D11), extended by **U12**, whose Drizzle pilot has its own section below.
 
 Until this change, three deployed Workers each held part of the CORE SQL.
 `kogane-ingest` owned registration, cataloguing and sealing; the observation
@@ -25,7 +25,7 @@ end. Rollback is reverting the commits.
 
 ## Layout
 
-```
+```text
 packages/storage-d1/
   migrations/core/      0001…0037 moved byte-for-byte from services/raw-evidence; 0039 (U08), 0040 (U06) and later land here
   migrations/read/      READ's own history: 0001_read_baseline.sql (U11) to 0005
@@ -131,7 +131,7 @@ parts that argue against widening it.
 
 ### What was added
 
-```
+```text
 src/drizzle/
   schema/core.ts    fifteen tables as sqliteTable declarations — a mirror of the SQL
   columns.ts        customType columns backed by ../codecs/: money, date-only, flags, row ids
@@ -146,12 +146,13 @@ row mapper reads every projected select and every `RETURNING` that way, and
 `test/sqlite.ts` implements it over `bun:sqlite`. Nothing in `src/core/` or
 `src/atomic/` uses it. Every `D1Like` a test hands to the pilot is either that
 adapter or a real D1 (the `services/raw-evidence` suite ran the switched reads
-on the Workers runtime through `@cloudflare/vitest-plugin` until that Worker
-was retired on 2026-09-13), so `raw()` was exercised on both. The mapper coerces nothing: a NULL stays `null` before any
-column type sees it, `integer()` and `text()` columns return the driver value
-untouched, and the codec-backed columns below raise on anything they cannot
-read. The `id` columns the six reads return are rowids; no column that could
-exceed 2^53 (a decimal coefficient) is read as a number on either path.
+on the Workers runtime through `@cloudflare/vitest-plugin` until that Worker was
+retired on 2026-09-13), so `raw()` was exercised on both. The mapper coerces
+nothing: a NULL stays `null` before any column type sees it, `integer()` and
+`text()` columns return the driver value untouched, and the codec-backed columns
+below raise on anything they cannot read. The `id` columns the six reads return
+are rowids; no column that could exceed 2^53 (a decimal coefficient) is read as
+a number on either path.
 
 `services/raw-evidence/tsconfig.json` gained `skipLibCheck: true`, which every
 package `tsconfig` in the repository already had. Without it, `tsc` on
@@ -160,10 +161,10 @@ files (`gel-core`, `mysql-core`, `pg-core`, `singlestore*`, `sqlite-core`,
 `d1/driver.d.ts`): `Buffer` without `@types/node`, optional peer modules that
 are not installed (`gel`, `mysql2/promise`, `@miniflare/d1`) and `keyof this`
 constraints TypeScript 7 rejects — none in repository code. The Worker's own
-sources are still checked in full. `services/app` keeps checking
-library declarations and still passes, because `packages/application/src/index.ts`
-does not export the ingest use cases; a Worker that starts importing them
-without `skipLibCheck` will meet the same 85 errors.
+sources are still checked in full. `services/app` keeps checking library
+declarations and still passes, because `packages/application/src/index.ts` does
+not export the ingest use cases; a Worker that starts importing them without
+`skipLibCheck` will meet the same 85 errors.
 
 ### The parity guard
 
@@ -234,7 +235,8 @@ The four cases the plan asks a pilot to break (09 §7) are in the fixture rather
 than in prose: the terminal report leaves eleven nullable columns empty, the two
 artifact keys differ only in case so a BINARY ordering and a case-insensitive
 one disagree, two verification events share a millisecond so "most recent" is
-decided by the id tiebreaker, and `byte_size` 0 is a size rather than an absence.
+decided by the id tiebreaker, and `byte_size` 0 is a size rather than an
+absence.
 
 ### What did not switch, and why
 

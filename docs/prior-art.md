@@ -384,12 +384,12 @@ And `mcp_audit_log`, recording every AI tool call, is the concrete mechanism for
 **MIT.** v1.30.16 (2026-08-18), 2.6k stars, steadily maintained.
 
 **Stack.** Python 3.10+ on Flask with Jinja2, `msgspec`, and beancount 3.2
-alongside `beangulp` (importers) and `beanquery` (BQL). Front end is **Svelte 5**
-built with esbuild, CodeMirror 6 for editing, `web-tree-sitter` parsing
-Beancount in the browser, and **hand-rolled d3** — there is no charting library.
-There is no database: the store of record is the user's plain-text file, watched
-for changes. There is no authentication; it ships `--read-only` and
-`--incognito` flags and expects a reverse proxy.
+alongside `beangulp` (importers) and `beanquery` (BQL). Front end is
+**Svelte 5** built with esbuild, CodeMirror 6 for editing, `web-tree-sitter`
+parsing Beancount in the browser, and **hand-rolled d3** — there is no charting
+library. There is no database: the store of record is the user's plain-text
+file, watched for changes. There is no authentication; it ships `--read-only`
+and `--incognito` flags and expects a reverse proxy.
 
 **Includes.** Accounts, commodities, documents, an editor, errors, events,
 holdings, an import screen, journal, options, a query console, statistics, and

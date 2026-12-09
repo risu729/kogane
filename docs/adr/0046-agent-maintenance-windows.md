@@ -1,8 +1,8 @@
 # ADR 0046: Maintenance windows as a separately granted agent capability
 
-Status: accepted (#564 merged on 2026-10-10 JST); the S3 execution amendment is accepted (merged 2026-10-10 in #660)
-Date: 2026-10-08
-Amended by: [ADR 0063](0063-delegated-ai-operation-path.md) item 8, as
+Status: accepted (#564 merged on 2026-10-10 JST); the S3 execution amendment is
+accepted (merged 2026-10-10 in #660) Date: 2026-10-08 Amended by:
+[ADR 0063](0063-delegated-ai-operation-path.md) item 8, as
 [the amendment below](#amendment-a-delegated-operation-not-an-agent-grant-2026-10-09)
 records (slice S4 of the
 [AI operation path plan](../plans/2026-10-ai-operation-path.md)). The
@@ -238,17 +238,18 @@ AI, and not anonymous-agent power
   The writer's actor kinds are `operator` and `delegated` (an `mcp-client:`
   name only); there is no `agent` kind in the code or the table.
 - **Closed reasons.** The free-text reason becomes a closed code,
-  `MAINTENANCE_CHANGE_REASONS` (`packages/collection/src/schedule-model.ts`):
-  a delegated principal chooses `official-notice-added`,
+  `MAINTENANCE_CHANGE_REASONS` (`packages/collection/src/schedule-model.ts`): a
+  delegated principal chooses `official-notice-added`,
   `official-notice-changed`, `official-notice-withdrawn`, `outage-observed`,
   `owner-instructed` or `correction`; the operator's edit records
   `operator-edit`; an accepted survey proposal records
   `maintenance-survey-proposal-accepted` with its proposal as the decision
-  reference (the only decision reference the writer accepts from the operator;
-  a delegated acceptance gives the same reason with its
-  `delegated-audit:` reference under the private survey route's trusted
-  option, [ADR 0050, 2026-11-07 amendment](0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07)). The writer
-  answers `invalid_reason` for anything else, in place of `reason_required`.
+  reference (the only decision reference the writer accepts from the operator; a
+  delegated acceptance gives the same reason with its `delegated-audit:`
+  reference under the private survey route's trusted option,
+  [ADR 0050, 2026-11-07 amendment](0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07)).
+  The writer answers `invalid_reason` for anything else, in place of
+  `reason_required`.
 - **One writer, one batch, one record.** `writeMaintenanceRevision(env,
   write, append)` stays the only code that writes a maintenance revision; it
   takes ADR 0050's `append` argument and sends the revision, its guarded
@@ -287,19 +288,19 @@ AI, and not anonymous-agent power
   reader's own delegated revisions. `kogane.capabilities` no longer reports
   `writes.maintenanceRules`.
 
-What this replaces above: the Vocabulary and Tools paragraphs' update
-capability and its agent-API grant; the "Agent-only limits" (they hold for a
-delegated principal, with a closed reason); "Adopted when saved, not
-proposed" holds inside the direct envelope under a delegation, and its
-statement that this path "is not an exception to the agent invariants" is
-replaced by ADR 0063 item 12; Provenance's CORE 0067, its `agent` kind and
-free-text reason; the Revocation paragraph (a delegated write is revoked by
-the ways ADR 0063 item 11 lists); and the Consequences' agent grant and
-`writes.maintenanceRules`, and their "`AGENT_API_GRANTS` ships `""`": since
-#640 the committed configuration holds one entry, the owner's MCP reader,
-which names no schedule capability. ADR 0039's amendment already states that settings
-are edited by the operator, or by the owner's own MCP principal holding the
-setting's capability once delegation exists.
+What this replaces above: the Vocabulary and Tools paragraphs' update capability
+and its agent-API grant; the "Agent-only limits" (they hold for a delegated
+principal, with a closed reason); "Adopted when saved, not proposed" holds
+inside the direct envelope under a delegation, and its statement that this path
+"is not an exception to the agent invariants" is replaced by ADR 0063 item 12;
+Provenance's CORE 0067, its `agent` kind and free-text reason; the Revocation
+paragraph (a delegated write is revoked by the ways ADR 0063 item 11 lists); and
+the Consequences' agent grant and `writes.maintenanceRules`, and their
+"`AGENT_API_GRANTS` ships `""`": since \#640 the committed configuration holds
+one entry, the owner's MCP reader, which names no schedule capability. ADR
+0039's amendment already states that settings are edited by the operator, or by
+the owner's own MCP principal holding the setting's capability once delegation
+exists.
 
 **The writer's contract for S3** (owner-approved, the same day). Three
 writer-side decisions give slice S3 a contract without executing anything:
@@ -409,10 +410,11 @@ official URL or other provider text.
 
 The tests use synthetic local D1 data and synthetic Access keys. They cover
 signed MCP entry, revocation and scope-before-replay, both hard bounds,
-prepare/effect linkage, shared daily budget, rollback, exact retries,
-concurrent joined windows and losing-provenance writes. Production migration
-state and real-client use were not checked. `MCP_DELEGATIONS` stays empty and
-the committed MCP financial-reader grant receives no schedule authority.
-S6 survey acceptance remained unavailable pending the separate owner decision
-(delegated survey decisions since 2026-11-07: [ADR 0050, 2026-11-07 amendment](0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07));
+prepare/effect linkage, shared daily budget, rollback, exact retries, concurrent
+joined windows and losing-provenance writes. Production migration state and
+real-client use were not checked. `MCP_DELEGATIONS` stays empty and the
+committed MCP financial-reader grant receives no schedule authority. S6 survey
+acceptance remained unavailable pending the separate owner decision (delegated
+survey decisions since 2026-11-07:
+[ADR 0050, 2026-11-07 amendment](0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07));
 no survey grammar, grants, Access, authentication or deployment is changed.

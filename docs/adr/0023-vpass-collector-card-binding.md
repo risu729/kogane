@@ -2,18 +2,19 @@
 
 - Status: accepted (merged 2026-09-27 in #260); amended to implement option 3
   (see [Amendment](#amendment-option-3-implemented)), merged 2026-09-27 in #273;
-  amended by [ADR 0029](0029-data-classification-and-unkeyed-identity.md)
-  (the token is derived without a key; see
-  [Amendment: ADR 0029](#amendment-adr-0029-the-token-needs-no-key)); noted
-  on 2026-09-27 that both stated-total fields are on the live site (see
-  [Note](#note-2026-09-27-both-stated-total-fields-are-on-the-live-site));
-  a counts-only statement shape diagnostic added (accepted, merged 2026-10-10
-  in [#676](https://github.com/risu729/kogane/pull/676); see
+  amended by [ADR 0029](0029-data-classification-and-unkeyed-identity.md) (the
+  token is derived without a key; see
+  [Amendment: ADR 0029](#amendment-adr-0029-the-token-needs-no-key)); noted on
+  2026-09-27 that both stated-total fields are on the live site (see
+  [Note](#note-2026-09-27-both-stated-total-fields-are-on-the-live-site)); a
+  counts-only statement shape diagnostic added (accepted, merged 2026-10-10 in
+  [#676](https://github.com/risu729/kogane/pull/676); see
   [Counts-only shape diagnostic amendment](#counts-only-shape-diagnostic-amendment-2026-10-10));
-  the hold released by [ADR 0083](0083-release-vpass-collector-statement-pages.md)
-  (2026-11-07, see its amendment); option 8 amended to leave a finalized
-  page's `45` and `4C` header rows out of the count (accepted, merged
-  2026-11-20 in [#1448](https://github.com/risu729/kogane/pull/1448); owner decision D1; see
+  the hold released by
+  [ADR 0083](0083-release-vpass-collector-statement-pages.md) (2026-11-07, see
+  its amendment); option 8 amended to leave a finalized page's `45` and `4C`
+  header rows out of the count (accepted, merged 2026-11-20 in
+  [#1448](https://github.com/risu729/kogane/pull/1448); owner decision D1; see
   [Amendment (2026-11-19)](#amendment-2026-11-19-a-finalized-pages-45-and-4c-header-rows-are-not-counted))
 - Date: 2026-09-26
 - Carried by:
@@ -189,11 +190,11 @@ its first two points and the hold's release condition.
   bean stores no `card-identity-binding.json` and no `collector_derived`
   artifact, no stored byte holds the external id, global id, card code or a
   `vpass-card-v1-` token.
-- Read from the code on main at `bd3f1a5`, not tested here: the view,
-  trigger and policy references (migrations 0020/0021,
-  `identity-policies/vpass.ts`, `identity-store.ts`,
-  `packages/identity/src/other.ts`) and the registration namespace and run
-  key (`createRunRequest` in `packages/application/src/collection/descriptors.ts`).
+- Read from the code on main at `bd3f1a5`, not tested here: the view, trigger
+  and policy references (migrations 0020/0021, `identity-policies/vpass.ts`,
+  `identity-store.ts`, `packages/identity/src/other.ts`) and the registration
+  namespace and run key (`createRunRequest` in
+  `packages/application/src/collection/descriptors.ts`).
 - The retirement without replacement is #259's
   `services/processor/test/card-purchase-producer-switch.test.ts` (Vpass).
   That test records the collector capture under the importer's session
@@ -250,11 +251,11 @@ For where the binding lives:
 
 For the view:
 
-- **0021's select byte for byte, `UNION ALL` the collector's select.**
-  Rejected as the shipped text, kept as the specification: `eligible_identity_runs`
-  joins the view, SQLite does not flatten a compound view into a join, and the
-  planner then materializes every row of the view behind an automatic index
-  on each current identity read.
+- **0021's select byte for byte, `UNION ALL` the collector's select.** Rejected
+  as the shipped text, kept as the specification: `eligible_identity_runs` joins
+  the view, SQLite does not flatten a compound view into a join, and the planner
+  then materializes every row of the view behind an automatic index on each
+  current identity read.
 - **One select whose binding-run join finds the sibling run for the importer
   and the financial run itself for the collector.** Chosen, proven equal to
   the union on random stores, with 0021's plans.
@@ -674,7 +675,8 @@ binds nor displaces the importer-era snapshot of its card-month.
 
 ## Amendment (2026-11-19): a finalized page's `45` and `4C` header rows are not counted
 
-- Status: accepted (merged 2026-11-20 in [#1448](https://github.com/risu729/kogane/pull/1448); owner decision D1)
+- Status: accepted (merged 2026-11-20 in
+  [#1448](https://github.com/risu729/kogane/pull/1448); owner decision D1)
 - Date: 2026-11-19
 - Issue: the cause of [#1415](https://github.com/risu729/kogane/issues/1415)
 - Decided by: the owner's decision D1 ("on finalized pages, don't count the
@@ -684,7 +686,8 @@ binds nor displaces the importer-era snapshot of its card-month.
 - Carried by: `services/collector-vpass/src/statement-rows.ts`
   (`finalizedRowKind`, `isFinalizedHeaderRow`),
   `services/collector-vpass/src/shared-collection.ts` (`monthCheck`,
-  `manifest.json`), `services/collector-vpass/src/statement-count-diagnostic.ts`,
+  `manifest.json`),
+  `services/collector-vpass/src/statement-count-diagnostic.ts`,
   `services/collector-vpass/test/shared-collection.test.ts`,
   `services/collector-vpass/test/statement-walk.test.ts`,
   [collection: Vpass](../collection.md#vpass-servicescollector-vpass-kogane-vpass-collector-poc),
@@ -694,13 +697,13 @@ binds nor displaces the importer-era snapshot of its card-month.
 ### Context
 
 Since the release of the collector's statement pages
-([ADR 0083](0083-release-vpass-collector-statement-pages.md)) only a
-successful card run is parsed. The collector walks every card every day and
-persists its pages, but every card unit is `partial` with
-`stated_total_mismatch`, so none of its new statement pages is parsed (on
-2026-11-19 the newest parsed `statement-page` capture of one card was 69 days
-old) and the Vpass statement answers
-[#1415](https://github.com/risu729/kogane/issues/1415) asks for are not published.
+([ADR 0083](0083-release-vpass-collector-statement-pages.md)) only a successful
+card run is parsed. The collector walks every card every day and persists its
+pages, but every card unit is `partial` with `stated_total_mismatch`, so none of
+its new statement pages is parsed (on 2026-11-19 the newest parsed
+`statement-page` capture of one card was 69 days old) and the Vpass statement
+answers [#1415](https://github.com/risu729/kogane/issues/1415) asks for are not
+published.
 
 The 2026-10-10 amendment added the counts-only diagnostic
 (`vpass-statement-count-shapes`) because the mismatch could be a short walk or
@@ -790,11 +793,12 @@ expected from the code and the observation above, not yet seen in production:
   its payment date (`webStatementPayment`), the reported-state read gets Vpass
   payables, and the settlement sweep proposes Vpass candidates again.
 - About 16 months of each of the 7 cards switch at once from importer-era
-  snapshots to the collector's ([ADR 0083](0083-release-vpass-collector-statement-pages.md)
-  option 2). The importer-era purchase events retire and are recognized again
-  under the collector's keys (recognition keys carry the producer); nothing
-  is counted twice and the retired revisions stay readable. Proposed
-  settlement candidates on importer-era statements go stale.
+  snapshots to the collector's
+  ([ADR 0083](0083-release-vpass-collector-statement-pages.md) option 2). The
+  importer-era purchase events retire and are recognized again under the
+  collector's keys (recognition keys carry the producer); nothing is counted
+  twice and the retired revisions stay readable. Proposed settlement candidates
+  on importer-era statements go stale.
 - An accepted settlement on an importer-era statement stays `accepted` and
   keeps answering `kogane.card-settlements.debit-accounts`; it gains the
   `statement_changed` blocker, and a candidate on the collector's statement

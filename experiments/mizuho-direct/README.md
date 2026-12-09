@@ -50,9 +50,9 @@ On 2026-09-13, an owner-authorized browser login and read-only account/history
 navigation succeeded under Kuebiko capture. A separate local WSL HTTP test
 reused that session to fetch the account list successfully without resubmitting
 the password. This establishes a local balance-read path, not unattended login,
-session renewal, direct HTTP history pagination or cloud compatibility.
-The collector's implementation and readiness are documented with the
-[service](../../services/collector-mizuho/); this public probe does not establish
-its deployment or session-refresh status. No authenticated fetch runner or
-credential storage is included in this experiment. See the current
+session renewal, direct HTTP history pagination or cloud compatibility. The
+collector's implementation and readiness are documented with the
+[service](../../services/collector-mizuho/); this public probe does not
+establish its deployment or session-refresh status. No authenticated fetch
+runner or credential storage is included in this experiment. See the current
 [source research](../../docs/sources/mizuho-bank.md).

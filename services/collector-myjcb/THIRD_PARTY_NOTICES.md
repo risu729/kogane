@@ -10,16 +10,17 @@ current public MyJCB origin, login/mypage paths, debit menu/detail paths, the
 and the fact that MyJCB's official login-protection JavaScript must run before
 the protected form is submitted. Historical source research used commit
 `afc6057fba78b5bfd6364654548fbfd91c76692a`; the PoC implementation review used
-commit `bbf11e032aba4a380009508e91954361a3f9d658`. Those protocol observations are
-documented in `docs/sources/myjcb.md`. Kogane's code uses Cloudflare Browser Run
-to execute the official script in its original page and was written
+commit `bbf11e032aba4a380009508e91954361a3f9d658`. Those protocol observations
+are documented in `docs/sources/myjcb.md`. Kogane's code uses Cloudflare Browser
+Run to execute the official script in its original page and was written
 independently.
 
 Okura's authenticated-session validator requires both a logout control and the
 debit navigation marker `toNaviDebitDetailMenu`, so a credit-only valid session
 can be rejected by that validator. Its protection sandbox also uses `node:vm`.
 Cloudflare documents `node:vm` as a non-functional stub in the plain Workers
-runtime: https://developers.cloudflare.com/workers/runtime-apis/nodejs/#non-functional-stub-modules
+runtime:
+<https://developers.cloudflare.com/workers/runtime-apis/nodejs/#non-functional-stub-modules>
 This PoC therefore uses Browser Run for official-page JavaScript execution and
 does not copy Okura's runtime.
 

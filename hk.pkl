@@ -15,6 +15,10 @@ local picked =
     "typos"
     "hygiene"
     "shellcheck"
+    "rumdl"
+    "mise"
+    "hk-validate"
+    "pkl-format"
   })
 
 // Top-level steps feed hk's implicit check, fix and pre-commit hooks, so fast
@@ -25,6 +29,15 @@ steps = (picked) {
       ["fix-smart-quotes"] = ((picked["hygiene"] as Group).steps["fix-smart-quotes"]) {
         // The synthetic request-error page mirrors the curly apostrophes the bank page shows.
         exclude = List("experiments/st-george-automation/test/probe.test.ts")
+      }
+    }
+  }
+  ["tombi"] = (picked["tombi"] as Group) {
+    steps = ((picked["tombi"] as Group).steps) {
+      ["tombi-format"] = ((picked["tombi"] as Group).steps["tombi-format"]) {
+        // mise-fmt formats the root mise.toml and always indents with two
+        // spaces, which tombi.toml's tab indent would undo.
+        exclude = List("mise.toml")
       }
     }
   }

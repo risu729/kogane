@@ -8,13 +8,14 @@
 Default-scheduling Container convergence can outlast the original 180-second
 postcheck. Republishing the same Worker and image on a failed-job rerun starts
 another rollout. A control-plane snapshot observed later does not establish that
-it belongs to the original publication, even when the image content is identical.
+it belongs to the original publication, even when the image content is
+identical.
 
 The serial GlobalPass, SBI Shinsei and St.George guards must continue to stop
 later publication when a Container has not been verified. The normal release
-still selects all seventeen Workers. Schema compatibility, exact source checkout,
-trusted-workflow compatibility adapters and explicit rollback subsets remain
-part of the release contract.
+still selects all seventeen Workers. Schema compatibility, exact source
+checkout, trusted-workflow compatibility adapters and explicit rollback subsets
+remain part of the release contract.
 
 ## Options considered
 
@@ -38,10 +39,10 @@ inner-job reruns acquire the same production interlock.
 Before opening the deployment, save the original stamped configurations,
 bundles, cf output, release manifest, plan, previous schema record, Container/DO
 baselines and Docker image archives. The immutable deployment payload binds the
-prepared artifact's exact ID and SHA-256 digest, run ID, original attempt, target
-source SHA and trusted workflow SHA. The Container manifest and baseline hashes
-are also bound. The archive contains no deployment record, avoiding a circular
-artifact/record digest.
+prepared artifact's exact ID and SHA-256 digest, run ID, original attempt,
+target source SHA and trusted workflow SHA. The Container manifest and baseline
+hashes are also bound. The archive contains no deployment record, avoiding a
+circular artifact/record digest.
 
 Immediately after each successful Container publication, capture a receipt:
 
@@ -77,14 +78,15 @@ ID first. It refuses a completed release and any newer genuine release record,
 including a newer failed or pending publication.
 
 On a same-run rerun, download artifacts by exact ID. Metadata must match the
-same run, unexpired state and bound digest. Recompute the downloaded ZIP's digest
-and fail on mismatch before extraction; a warning is insufficient. The trusted
-helper is fetched at the original workflow SHA before target checkout, including
-its complete local import graph. Archive paths and descriptor-based regular-file
-packing prevent uncontrolled extraction paths, symlink inputs and source path
-swaps. Artifact and deployment IDs are positive safe numeric values at the
-network boundary. Capture and postchecks re-read the authenticated registry
-namespace and require equality to the original baseline before registry access.
+same run, unexpired state and bound digest. Recompute the downloaded ZIP's
+digest and fail on mismatch before extraction; a warning is insufficient. The
+trusted helper is fetched at the original workflow SHA before target checkout,
+including its complete local import graph. Archive paths and descriptor-based
+regular-file packing prevent uncontrolled extraction paths, symlink inputs and
+source path swaps. Artifact and deployment IDs are positive safe numeric values
+at the network boundary. Capture and postchecks re-read the authenticated
+registry namespace and require equality to the original baseline before registry
+access.
 
 Restore the original prepared bytes without rebuilding, pushing or redeploying
 receipt-bound Containers. Loading saved Docker images onto a new runner first
@@ -101,10 +103,10 @@ prior Container publication successes only; a current failed Container guard
 always records that Container as failed.
 
 Before any resumed migration or publication, re-read all originally selected
-Container baselines. Bound ones must retain their receipt target; still-unpublished
-ones must retain their original Worker/app version, immutable image and namespaces.
-Verify the packed original DO identity/lifecycle snapshot too. Never recapture a
-changed baseline as acceptable.
+Container baselines. Bound ones must retain their receipt target;
+still-unpublished ones must retain their original Worker/app version, immutable
+image and namespaces. Verify the packed original DO identity/lifecycle snapshot
+too. Never recapture a changed baseline as acceptable.
 
 Every Container postcheck remains mandatory on resume. Every poll checks the
 exact Worker UUID and rejects a newer application version or desired image
@@ -173,11 +175,11 @@ Unexpected restore errors report only closed stage codes; signed URLs, tokens,
 raw filesystem errors and command stderr are not printed. CI adds a mandatory
 native Node check that writes and hashes 2 GiB plus 64 KiB through the same
 streaming path, checks an independently calculated SHA-256 and file size, and
-requires peak RSS below 256 MiB. It has its own two-minute timeout and runs before
-resource-heavy repository checks; existing test deadlines are unchanged. Small
-synthetic tests cover quarantine lifecycle, interruption, tamper, exclusive
-promotion, staging reuse, oversized chunks, native/legacy restoration and the
-unchanged image proof. This does not establish live recovery success.
+requires peak RSS below 256 MiB. It has its own two-minute timeout and runs
+before resource-heavy repository checks; existing test deadlines are unchanged.
+Small synthetic tests cover quarantine lifecycle, interruption, tamper,
+exclusive promotion, staging reuse, oversized chunks, native/legacy restoration
+and the unchanged image proof. This does not establish live recovery success.
 
 ## Amendment: bounded publication target readback (2026-10-09)
 
@@ -234,8 +236,9 @@ privileged manual mutation timing limitation described above.
 
 ## Amendment: 600-second total Container postcheck (2026-10-09)
 
-- Status: accepted (merged 2026-10-09 in [#631](https://github.com/risu729/kogane/pull/631),
-  commit `5d46e1bd60e0d1b7ad65fcf3b018fa83146b4453`)
+- Status: accepted (merged 2026-10-09 in
+  [#631](https://github.com/risu729/kogane/pull/631), commit
+  `5d46e1bd60e0d1b7ad65fcf3b018fa83146b4453`)
 
 The owner explicitly authorizes changing the original 180-second polling
 contract to a 600-second total postcheck budget. This is a deadline extension,
@@ -249,13 +252,13 @@ Create one absolute deadline at the `post` command's entry, before prepared
 metadata is read. Every Worker/application/allocation and authenticated registry
 namespace read, registry pull-credential request, immutable registry manifest
 body, and final complete live readback uses its remaining budget. Individual
-requests still have at most 30 seconds. Reject results at or beyond the deadline,
-including a response that completes late. After registry proof, re-read the exact
-Worker UUID, application version/image, DO and registry namespaces, resource
-policy and allocations. The final bound target must be at 100%, all others at 0%,
-with no active rollout. A final pending state may poll again only under the same
-entry deadline. Unknown responses, identity drift and supersession fail
-immediately; never refresh the accepted original baseline.
+requests still have at most 30 seconds. Reject results at or beyond the
+deadline, including a response that completes late. After registry proof,
+re-read the exact Worker UUID, application version/image, DO and registry
+namespaces, resource policy and allocations. The final bound target must be at
+100%, all others at 0%, with no active rollout. A final pending state may poll
+again only under the same entry deadline. Unknown responses, identity drift and
+supersession fail immediately; never refresh the accepted original baseline.
 
 The serial three Container boundaries, all seventeen normal Workers, explicit
 rollback subsets, immutable artifact/source/trusted-workflow bindings and
@@ -271,8 +274,8 @@ complete postcheck budgets consume at most 30 minutes, and three capture budgets
 at most another 90 seconds, excluding artifact upload time. One observed
 [original job](https://github.com/risu729/kogane/actions/runs/37903737597/job/113732081758)
 completed its prepared archive three minutes 51 seconds after job start,
-including checkout/toolchain work; the archive-packing step itself took 61 seconds.
-The
+including checkout/toolchain work; the archive-packing step itself took 61
+seconds. The
 [resumed job](https://github.com/risu729/kogane/actions/runs/37903737597/job/113737270531)
 restored its original release in six minutes 31 seconds. These observations are
 not worst-case bounds:
@@ -285,11 +288,12 @@ must not be interpreted as success. No automatic rollback is added.
 Reverting this deadline policy affects future trusted runs, while original
 same-run recovery and explicit rollback remain available under their existing
 proofs. Synthetic clock and native Node tests verify delayed success beyond the
-old limit, exact 600-second expiry, near-boundary success, shared CF/registry/body
-budgets, final identity drift, resumed final pending state without clock reset,
-legacy image proof, serial ordering and unchanged capture/artifact trust. The
-successful same-run proof recorded above exercised the earlier 180-second guard;
-it does not establish live success for this new deadline policy.
+old limit, exact 600-second expiry, near-boundary success, shared
+CF/registry/body budgets, final identity drift, resumed final pending state
+without clock reset, legacy image proof, serial ordering and unchanged
+capture/artifact trust. The successful same-run proof recorded above exercised
+the earlier 180-second guard; it does not establish live success for this new
+deadline policy.
 
 ## Amendment: type Docker image identities before publication (2026-10-10)
 
@@ -306,11 +310,11 @@ Publication succeeded and receipt capture refused the mismatched identity types.
 No authenticated registry config read is claimed by this diagnosis.
 
 Do not accept either digest opportunistically, change registry/image identity
-guards, or reinterpret old receipts using the current registry response.
-Capture a typed identity from Docker before publication: an omitted or null
-descriptor denotes the classic config ID; a descriptor must match the returned ID
-and use an admitted OCI/Docker manifest or index media type. Refuse malformed,
-unknown, contradictory descriptors and non-linux/amd64 local images.
+guards, or reinterpret old receipts using the current registry response. Capture
+a typed identity from Docker before publication: an omitted or null descriptor
+denotes the classic config ID; a descriptor must match the returned ID and use
+an admitted OCI/Docker manifest or index media type. Refuse malformed, unknown,
+contradictory descriptors and non-linux/amd64 local images.
 
 Use Docker's standard raw JSON inspect output and require exactly one image
 object. Go template field names differ from JSON names, and a missing optional
@@ -320,9 +324,9 @@ the registry, and never print unrelated image metadata. Native CLI fixtures
 check the exact invocation and raw omitted-Descriptor response shape.
 
 Bind `imageIdKind` alongside `imageId` in the existing immutable Container
-manifest. Every tag recheck, prepared-image restore and legacy preparation checks
-both fields. Registry verification hashes the exact immutable manifest bytes.
-Config identities require the selected manifest's config digest; manifest
+manifest. Every tag recheck, prepared-image restore and legacy preparation
+checks both fields. Registry verification hashes the exact immutable manifest
+bytes. Config identities require the selected manifest's config digest; manifest
 identities require the selected manifest digest; index identities require the
 root index digest. Index traversal still requires exactly one linux/amd64 entry
 without a variant and independently verifies that child's bytes. Typed

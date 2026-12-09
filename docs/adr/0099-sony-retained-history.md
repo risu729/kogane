@@ -1,6 +1,7 @@
 # ADR 0099: Sony Bank scheduled collection includes all retained deposit history
 
-- Status: accepted (merged 2026-11-13 in [#1271](https://github.com/risu729/kogane/pull/1271))
+- Status: accepted (merged 2026-11-13 in
+  [#1271](https://github.com/risu729/kogane/pull/1271))
 - Date: 2026-11-10
 - Issue: [1231](https://github.com/risu729/kogane/issues/1231)
 
@@ -45,7 +46,8 @@ Every JSON page must match the stable declared total, its expected page size,
 and `returnCnt` when supplied; CSV logical row counts must match the JSON total.
 Missing or inconsistent pages/CSV and the 1,000-page cap fail closed with
 allowlisted codes. No JSON transaction fallback, cursor, manual range parameter
-or remote operation is introduced. The retained walk is bounded by the per-currency page cap.
+or remote operation is introduced. The retained walk is bounded by the
+per-currency page cap.
 
 ## Consequences
 
@@ -71,12 +73,13 @@ production ingestion are not claimed.
 
 ## Amendment 2026-11-11: observed encoding and retained row order
 
-Read-only owner-browser checks for [1295](https://github.com/risu729/kogane/issues/1295)
-and [1302](https://github.com/risu729/kogane/issues/1302) establish that `00002`
+Read-only owner-browser checks for
+[1295](https://github.com/risu729/kogane/issues/1295) and
+[1302](https://github.com/risu729/kogane/issues/1302) establish that `00002`
 returns newest-first dates and reverses the within-day transaction chain.
 Retained CSV parsing therefore emits oldest-first, retaining original row
-locators and occurrence-qualified identities. Monthly parsing is unchanged.
-The source document records the shape without account-specific counts.
+locators and occurrence-qualified identities. Monthly parsing is unchanged. The
+source document records the shape without account-specific counts.
 
 The observed JPY octet-stream CSV declares UTF-8 but contains strict Shift-JIS
 bytes. One shared Sony decoder permits strict Shift-JIS fallback only after
@@ -108,7 +111,8 @@ day's final transaction. Unrelated sources keep their existing ordering.
 
 ## Amendment 2026-11-18: a mid-core failure keeps the finished steps as a partial run
 
-- Status: accepted (merged 2026-11-20 in [#1425](https://github.com/risu729/kogane/pull/1425))
+- Status: accepted (merged 2026-11-20 in
+  [#1425](https://github.com/risu729/kogane/pull/1425))
 - Date: 2026-11-18
 - Amends: this ADR's consequence "Failure still persists no fetched artifacts",
   and the matching consequence of
@@ -196,14 +200,13 @@ A stopped core run states its scope:
   missing total is not 0). The run's result carries the same null.
 - No `collection-summary.json` is written and, since WALLET is the last step,
   no `wallet-history-*` artifact and no `wallet-months` range.
-- The terminal keeps `full_snapshot` with a null start as the request, and
-  says `providerOutcome: partial`, `coverageStatus: partial`, with the
-  account unit's `coverageStatus` `partial` and the same code (so its
-  registered unit report is `failed`). Its code is the allowlisted history reason when
-  there is one (ADR 0092 keeps those in the terminal, unit and report);
-  otherwise it names the step: `core_monthly_history_failed`,
-  `core_retained_history_failed` or `core_wallet_failed`. A `failed` core run
-  keeps `collector_failed`.
+- The terminal keeps `full_snapshot` with a null start as the request, and says
+  `providerOutcome: partial`, `coverageStatus: partial`, with the account unit's
+  `coverageStatus` `partial` and the same code (so its registered unit report is
+  `failed`). Its code is the allowlisted history reason when there is one (ADR
+  0092 keeps those in the terminal, unit and report); otherwise it names the
+  step: `core_monthly_history_failed`, `core_retained_history_failed` or
+  `core_wallet_failed`. A `failed` core run keeps `collector_failed`.
 - `sonyBankRunPlan` refuses (`core_partial_scope_invalid`) a stopped run whose
   artifacts a finished step did not produce: a canonical history name before
   the retained step finished, an unprefixed month-window file, a summary or a

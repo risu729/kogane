@@ -48,26 +48,27 @@ locked Playwright Chromium in CI. Wrangler telemetry is disabled in CI.
 ## One Bun workspace
 
 The root `package.json` defines `apps/*`, `services/*`, `packages/*`,
-`experiments/*`, with one root `bun.lock`. `bunfig.toml` selects the
-isolated linker. Each workspace declares its direct imports and retains its
-own pinned TypeScript, Wrangler and other dependencies. Workspace tasks invoke
-`./node_modules/.bin/<binary>` from that workspace; root tooling comes from
-root `node_modules/.bin` on mise's PATH. No task uses an `npx` or `bunx` fallback.
+`experiments/*`, with one root `bun.lock`. `bunfig.toml` selects the isolated
+linker. Each workspace declares its direct imports and retains its own pinned
+TypeScript, Wrangler and other dependencies. Workspace tasks invoke
+`./node_modules/.bin/<binary>` from that workspace; root tooling comes from root
+`node_modules/.bin` on mise's PATH. No task uses an `npx` or `bunx` fallback.
 
 The root `bun` deps provider uses `bun install --frozen-lockfile`. Its automatic
 freshness check runs before mise tasks and `mise exec` when a source manifest,
 lockfile or install configuration changed, or the declared output is missing.
-`mise deps --explain bun` explains that decision; `mise deps --force bun` repairs
-an installation. This is dependency preparation, not a second task runner.
-[The dependency ledger](../infra/dependency-resolution.md) records resolution.
+`mise deps --explain bun` explains that decision; `mise deps --force bun`
+repairs an installation. This is dependency preparation, not a second task
+runner. [The dependency ledger](../infra/dependency-resolution.md) records
+resolution.
 
 The runtime-probe container uses the repository root as `image_build_context`,
-copies the root lockfile, install configuration and its workspace manifest,
-then installs only that workspace with Bun's hoisted linker inside the image.
-The image needs dependencies beside its entrypoint rather than the repository's
-isolated layout. `.dockerignore` excludes evidence, credentials and build output.
-The GlobalPass and SBI Shinsei containers retain their independent, frozen npm
-container installs and workspace-local build contexts.
+copies the root lockfile, install configuration and its workspace manifest, then
+installs only that workspace with Bun's hoisted linker inside the image. The
+image needs dependencies beside its entrypoint rather than the repository's
+isolated layout. `.dockerignore` excludes evidence, credentials and build
+output. The GlobalPass and SBI Shinsei containers retain their independent,
+frozen npm container installs and workspace-local build contexts.
 
 ## Native monorepo tasks
 
@@ -102,12 +103,13 @@ changed-path filters, test-name selectors, retries or new test exclusions.
 `ci:remainder:workspaces` includes repository guards and all other workspace
 checks, plus processor/storage typechecks. The full storage test task waits for
 that selected aggregate; Docker dry-run bodies wait for storage as well. All
-three stages share one native graph, so the remainder reuses its preparation.
-A new workspace or executable CI leaf must also be accounted for in the hosted
+three stages share one native graph, so the remainder reuses its preparation. A
+new workspace or executable CI leaf must also be accounted for in the hosted
 partition; a root guard compares the exact executable leaf union with local
-`checks` and fails on omitted or extra leaves. It treats the two native processor
-shards as the complete processor test leaf and tests Bun's discovery/disjoint
-union on an executed fixture, including every default suffix and ignored paths.
+`checks` and fails on omitted or extra leaves. It treats the two native
+processor shards as the complete processor test leaf and tests Bun's
+discovery/disjoint union on an executed fixture, including every default suffix
+and ignored paths.
 
 The local command remains `mise exec -- hk check --all --no-fail-fast`. Hosted
 `Checks` replaces hk's repository step with the guarded native remainder;
@@ -117,11 +119,12 @@ cancel the other. Unexpected skipped/cancelled results fail the required gate.
 The workflow caps native mise concurrency at four on the documented four-CPU
 public Ubuntu runner; each processor runner uses one serial Bun test process.
 
-The processor tests read Miniflare's synchronous Node-side proxy through `services/processor/test/miniflare-sync-proxy.ts`,
-preloaded by `services/processor/bunfig.toml`: under that load Miniflare's
-blocked caller could read its port before the helper thread's reply was on it,
-and that one early read failed every later call of the file. The same preload
-also restores Miniflare's locked npm Undici implementation through
+The processor tests read Miniflare's synchronous Node-side proxy through
+`services/processor/test/miniflare-sync-proxy.ts`, preloaded by
+`services/processor/bunfig.toml`: under that load Miniflare's blocked caller
+could read its port before the helper thread's reply was on it, and that one
+early read failed every later call of the file. The same preload also restores
+Miniflare's locked npm Undici implementation through
 `services/processor/test/miniflare-http-proxy.ts`. Bun's built-in Undici fetch
 ignores its dispatcher, bypassing Miniflare's per-runtime connection ownership,
 original-URL routing and `reset = true` connection closure. Regression tests
@@ -153,30 +156,29 @@ Success, rejection, synchronous outcomes, detached calls, mutable arrays and
 cleanup are also checked independently. No operation is retried and existing
 test deadlines are unchanged.
 
-When a case times out, Bun's test runner sends SIGTERM to every child process
-a hook or a case of the file spawned (it prints `killed 1 dangling process`)
-and leaves the ones spawned while the module loaded;
+When a case times out, Bun's test runner sends SIGTERM to every child process a
+hook or a case of the file spawned (it prints `killed 1 dangling process`) and
+leaves the ones spawned while the module loaded;
 `services/processor/test/bun-timeout-kill.test.ts` pins both on a fixture. A
 Miniflare started in `beforeAll` is such a process, so one timeout kills its
 workerd: the timed-out case's request fails with `ECONNRESET` and every later
 case of the file with `ECONNREFUSED`. The timed-out case's body also keeps
-running against the shared store while later cases read it.
-Every processor test file that shares one Miniflare across its cases, but
-the one named below, therefore starts it while the module loads (a top-level
-`await`; `startPipeline` also bundles the Worker and applies the schema
-there), keeps its seeding and any schema setup of its own in `beforeAll`,
-disposes it in `afterAll`, and declares its cases with `settledTest()` from
-`services/processor/test/support/settle.ts`. That `test`
-keeps each case's body, and its `afterEach` waits for the body to settle before
-the next case begins, so a timeout fails that case alone; Bun still reports a
-late rejection as an error between tests. The wait is bounded by `afterEach`'s
-default 5 s deadline: a body that has not settled by then fails its case at
-the hook and goes on running while the next case reads the store.
+running against the shared store while later cases read it. Every processor test
+file that shares one Miniflare across its cases, but the one named below,
+therefore starts it while the module loads (a top-level `await`; `startPipeline`
+also bundles the Worker and applies the schema there), keeps its seeding and any
+schema setup of its own in `beforeAll`, disposes it in `afterAll`, and declares
+its cases with `settledTest()` from `services/processor/test/support/settle.ts`.
+That `test` keeps each case's body, and its `afterEach` waits for the body to
+settle before the next case begins, so a timeout fails that case alone; Bun
+still reports a late rejection as an error between tests. The wait is bounded by
+`afterEach`'s default 5 s deadline: a body that has not settled by then fails
+its case at the hook and goes on running while the next case reads the store.
 `settledTest()` refuses `test.concurrent`, since it keeps one body at a time;
 `services/processor/test/settled-test.test.ts` pins its behaviour on a fixture.
 Bun loads, runs and finishes one test file before it loads the next, so a
-runtime started at load is disposed before the next file starts its own. Files that
-start a runtime per case, in `beforeEach` or in the case itself
+runtime started at load is disposed before the next file starts its own. Files
+that start a runtime per case, in `beforeEach` or in the case itself
 (`unit-scope.test.ts`, `sbi-supplemental-snapshot-compatibility.test.ts`, the
 card purchase worlds), lose only that case's runtime at a timeout.
 `miniflare-d1-lifetime.test.ts` still starts its two runtimes in `beforeAll`;
@@ -207,30 +209,31 @@ before the next one loads, so a workspace's test run holds at most one
 Chromium; with the three browser workspaces' `ci` tasks run in parallel, as
 CI's `MISE_JOBS` allows, at most three are alive at once.
 
-hk's `repository` check
-invokes this graph, never `check` or `verify`, avoiding recursion. Selected root aliases for old operational `<short>:<verb>` names keep the
-deployment ledger and existing operational instructions working. Workspace
-checks use native names; `ci:<short>` aliases are not retained. New code and docs
-should use `//<workspace>:<task>`.
+hk's `repository` check invokes this graph, never `check` or `verify`, avoiding
+recursion. Selected root aliases for old operational `<short>:<verb>` names keep
+the deployment ledger and existing operational instructions working. Workspace
+checks use native names; `ci:<short>` aliases are not retained. New code and
+docs should use `//<workspace>:<task>`.
 
-Test schema setup batches the statements of each migration file through D1
-using `services/processor/test/migration-setup.ts`, preserving order and file
+Test schema setup batches the statements of each migration file through D1 using
+`services/processor/test/migration-setup.ts`, preserving order and file
 boundaries. Sending the growing CORE schema statement by statement took about
 26–28 seconds before worker bundling and fixture work, breaching existing
 30-second hooks; per-file batches reduced the measured setup to about 7–9
 seconds. Native differential tests compare complete schema and seeded data,
-foreign keys, append-only trigger refusal and a failed file's rollback.
-Explicit upgrade tests still choose the migration subset and apply later files
-at their own boundary. Production migrations, statement text and existing hook deadlines are not
-changed.
+foreign keys, append-only trigger refusal and a failed file's rollback. Explicit
+upgrade tests still choose the migration subset and apply later files at their
+own boundary. Production migrations, statement text and existing hook deadlines
+are not changed.
 
 The Vpass credit-snapshot pipeline fixture fixes the clock separately for each
 collection and restores it afterward. Its captured timestamps must precede the
 fixed dated-state query cutoff, independent of the day CI runs.
 
 `ci:root` owns manifest/task coverage, repository tests, import-boundary checks
-and Knip, including hosted partition coverage. Root `bundle` and `dry-run` compose workspace tasks. Deployable
-Workers' bundle locations stay aligned with `infra/deploy-order.json`.
+and Knip, including hosted partition coverage. Root `bundle` and `dry-run`
+compose workspace tasks. Deployable Workers' bundle locations stay aligned with
+`infra/deploy-order.json`.
 
 Automation tasks under `tasks/automation/` call tested implementation modules in
 `tasks/_lib/ci/`. Release workflows use these mise tasks;
@@ -362,16 +365,18 @@ reuse preserves all SQL/values/order/migrations/assertions and removes that
 setup cost. Existing deadlines remain unchanged.
 
 Shared preparation reduced launches from 38 Worker type commands/four client
-builds to 19/three. That structural improvement did not establish shorter waiting
-or reliable validation on one runner. Count the original execution output;
-hk repeats failed-step output in its final diagnostics. Direct base's unchanged
-suite was itself much slower than recent main, demonstrating timing variation.
+builds to 19/three. That structural improvement did not establish shorter
+waiting or reliable validation on one runner. Count the original execution
+output; hk repeats failed-step output in its final diagnostics. Direct base's
+unchanged suite was itself much slower than recent main, demonstrating timing
+variation.
 
-The final design isolates two native processor shards and the complete remainder.
-Sorted modulo assignment of the latest 68 file-header intervals suggests about
-402/469 seconds per shard; those intervals are planning estimates, not a measured
-speedup or guaranteed 2x gain. Automatic discovery and exact leaf-union guards
-protect full coverage, including newly added files/workspace checks.
+The final design isolates two native processor shards and the complete
+remainder. Sorted modulo assignment of the latest 68 file-header intervals
+suggests about 402/469 seconds per shard; those intervals are planning
+estimates, not a measured speedup or guaranteed 2x gain. Automatic discovery and
+exact leaf-union guards protect full coverage, including newly added
+files/workspace checks.
 
 [Standard public Ubuntu runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 provide four CPUs and 16 GB RAM; this repository is public. Mise defaults to
@@ -384,9 +389,9 @@ financial cost from the durations.
 
 The partitioned PR and merged `main` graphs must pass with the complete expanded
 coverage. Record actual elapsed and summed job durations against these baselines
-before claiming the latency goal achieved. Hosted variation remains a confounder.
-CodeQL, signature verification, release gates and merged-result validation remain
-in force.
+before claiming the latency goal achieved. Hosted variation remains a
+confounder. CodeQL, signature verification, release gates and merged-result
+validation remain in force.
 
 ## Native test coverage
 

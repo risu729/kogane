@@ -1,6 +1,7 @@
 # ADR 0118: Classify the SMBC AUD foreign ordinary deposit under identity policy 2, for AUD balance captures only; SBI income and gains stay unresolved
 
-- Status: accepted (merged 2026-11-20 in [#1413](https://github.com/risu729/kogane/pull/1413))
+- Status: accepted (merged 2026-11-20 in
+  [#1413](https://github.com/risu729/kogane/pull/1413))
 - Date: 2026-11-18
 - Carried by:
   `packages/identity/src/other.ts` (SMBC rule, `SMBC_BANK_POLICY_VERSION`),
@@ -9,10 +10,11 @@
   (`AvailableIdentityEvidence.smbcForeignOrdinaryAudBalanceArtifact`),
   [identity sources](../identity-sources.md),
   [identity operations](../identity-operations.md#policy-2-smbc-aud-foreign-ordinary-deposit)
-- Amended by: [ADR 0012 amendment 2026-12-01](0012-mizuho-identity-policy-v2.md#amendment-2026-12-01-a-rule-revision-records-its-role-and-the-ownership-declaration-reads-the-current-mapping)
-  (the ownership declaration's single-account check reads the current
-  mapping's role and status, so it admits the AUD account once its policy-2
-  revision has its role)
+- Amended by:
+  [ADR 0012 amendment 2026-12-01](0012-mizuho-identity-policy-v2.md#amendment-2026-12-01-a-rule-revision-records-its-role-and-the-ownership-declaration-reads-the-current-mapping)
+  (the ownership declaration's single-account check reads the current mapping's
+  role and status, so it admits the AUD account once its policy-2 revision has
+  its role)
 - Follows: [ADR 0089](0089-myjcb-jpoint-identity.md) (one dataset of a source
   re-identified at policy 2),
   [ADR 0076](0076-sbi-shinsei-non-account-identity.md) and
@@ -21,8 +23,9 @@
   policy modules and append-only re-identification)
 - Related: [ADR 0004](0004-payment-type-shapes-from-evidence.md) (unobserved
   semantics stay unsupported), [ADR 0106](0106-sbi-reported-income-and-gains.md)
-  (SBI reported income and gains), [ADR 0093](0093-direct-bank-deposit-disjointness.md)
-  (direct deposit disjointness)
+  (SBI reported income and gains),
+  [ADR 0093](0093-direct-bank-deposit-disjointness.md) (direct deposit
+  disjointness)
 
 ## Context
 
@@ -119,12 +122,11 @@ a new numeric version (0018: `UNIQUE(parse_run_id, policy_version)`).
 
 - **Rule (policy 2).** In `otherIdentity`, for source `smbc-bank`, the exact
   reference `smbc-bank:ordinary-foreign-aud` maps to role `deposit`, status
-  `provider-local`, reason `collector-single-foreign-ordinary-aud-scope`,
-  label `三井住友銀行 外貨普通預金（AUD）`. The key is unchanged (`[reference]`), so a
-  policy-2 run revises the same source account. The unit identity is
-  unchanged (`iso4217/global/AUD`). Near shapes (`ordinary-aud`, another
-  currency, another case, a suffix) stay unresolved. The yen rule is
-  unchanged.
+  `provider-local`, reason `collector-single-foreign-ordinary-aud-scope`, label
+  `三井住友銀行 外貨普通預金（AUD）`. The key is unchanged (`[reference]`), so a
+  policy-2 run revises the same source account. The unit identity is unchanged
+  (`iso4217/global/AUD`). Near shapes (`ordinary-aud`, another currency, another
+  case, a suffix) stay unresolved. The yen rule is unchanged.
 - **The rule is selected by the run's version** (`IdentityInput.policyVersion`,
   as ADR 0076 and ADR 0113): below 2 the AUD reference keeps policy 1's plan,
   so an explicit policy-1 run still records what release

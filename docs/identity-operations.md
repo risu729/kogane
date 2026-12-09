@@ -93,25 +93,24 @@ durable decision log ([decision-log.md](decision-log.md)). The JSON file may
 carry `"operationId"` (an idempotency key: resending the same file returns the
 stored receipt without a second revision, and reusing the key with a changed
 body is refused) and `"action": "release-override"` with `"targetId": null`,
-which appends a decision that removes the manual decision's protection from
-the reference's current revision on. It does not apply the rule: a release
-writes no mapping, does not delete the manual mapping, and re-identifies
-nothing ([ADR 0001 amendment 2026-12-01](adr/0001-domain-axes.md#amendment-2026-12-01-a-release-removes-the-manual-decision-the-next-identity-run-applies-the-rule)): the sweep only identifies parses that
-have no sealed run at their required policy, so the manual mapping stays
-current until a parse whose plan names the same reference is next identified,
-which appends the rule's revision. Such a parse is a later capture of the
-reference, a reparse of an artifact that carries it (a new parser version or
-a replay), or a parse re-identified because its required policy version rose.
-A run-scoped reference (a Vpass card ordinal without a trusted binding, a
-V Point store-limited bucket or a common bucket without consistent point type
-and expiry, an SBI Securities foreign row without its account discriminator:
-every key that carries `fetch-run`) is named by its own fetch run only, so no
-later capture plans it: after a release its manual mapping stays current
-until a reparse or re-identification of that fetch run's artifact plans the
-same key again. This is a limit (`identity-decisions.test.ts` pins both
-cases). Corrections
-sent through this script are recorded with the actor `legacy-cli`
-(verification `legacy-unknown`); the trusted-caller header
+which appends a decision that removes the manual decision's protection from the
+reference's current revision on. It does not apply the rule: a release writes no
+mapping, does not delete the manual mapping, and re-identifies nothing
+([ADR 0001 amendment 2026-12-01](adr/0001-domain-axes.md#amendment-2026-12-01-a-release-removes-the-manual-decision-the-next-identity-run-applies-the-rule)):
+the sweep only identifies parses that have no sealed run at their required
+policy, so the manual mapping stays current until a parse whose plan names the
+same reference is next identified, which appends the rule's revision. Such a
+parse is a later capture of the reference, a reparse of an artifact that carries
+it (a new parser version or a replay), or a parse re-identified because its
+required policy version rose. A run-scoped reference (a Vpass card ordinal
+without a trusted binding, a V Point store-limited bucket or a common bucket
+without consistent point type and expiry, an SBI Securities foreign row without
+its account discriminator: every key that carries `fetch-run`) is named by its
+own fetch run only, so no later capture plans it: after a release its manual
+mapping stays current until a reparse or re-identification of that fetch run's
+artifact plans the same key again. This is a limit (`identity-decisions.test.ts`
+pins both cases). Corrections sent through this script are recorded with the
+actor `legacy-cli` (verification `legacy-unknown`); the trusted-caller header
 `x-kogane-verified-actor` records a named actor. The response carries the
 receipt (`revision`, `mappingId`, `decisionRevisionId`); a `409` carries the
 error code in `x-kogane-error` (`revision_conflict`, `idempotency_conflict`,
@@ -120,16 +119,16 @@ error code in `x-kogane-error` (`revision_conflict`, `idempotency_conflict`,
 ### Instrument candidates
 
 `/identities/instrument-candidates` lists which instrument identifiers may
-denote the same instrument ([identity](identity.md#review-page-route-and-agent-tool),
-ADR 0055). A proposed candidate's buttons plan its own command with the
-reason you write: adopting is `identity.assign` of the subject identifier to
-the anchor's instrument, keeping apart is `relation.reject` of `listed_as`
-from the anchor's instrument to the subject. The plan opens on
-`/confirm/:planId`, where it is approved and committed like any other
-correction, recorded in the decision log and refused when stale. A held
-candidate (its subject already decided elsewhere or sharing an instrument)
-offers keeping apart only; moving that subject is a correction of the
-earlier decision, made as above. An agent reads the same list through
+denote the same instrument
+([identity](identity.md#review-page-route-and-agent-tool), ADR 0055). A proposed
+candidate's buttons plan its own command with the reason you write: adopting is
+`identity.assign` of the subject identifier to the anchor's instrument, keeping
+apart is `relation.reject` of `listed_as` from the anchor's instrument to the
+subject. The plan opens on `/confirm/:planId`, where it is approved and
+committed like any other correction, recorded in the decision log and refused
+when stale. A held candidate (its subject already decided elsewhere or sharing
+an instrument) offers keeping apart only; moving that subject is a correction of
+the earlier decision, made as above. An agent reads the same list through
 `kogane.instruments.candidates` and plans through the same command API.
 
 On `/identities`, `銘柄の整理状況` counts per source how many of these
@@ -164,28 +163,28 @@ needs a remote D1 measurement first (ADR 0055 amendment, Cost).
 
 ### Account candidates
 
-`/identities/account-candidates` lists which direct source accounts a
-reviewed MoneyForward connection may contain ([identity](identity.md#aggregator-to-direct-account-candidates),
-ADR 0077). Accepting is `relation.accept` of `connection_contains` from the
-connection to the direct source account; keeping apart, or withdrawing an
-acceptance, is `relation.reject` of the same triple. Both are planned with
-the reason you write, after the page reads the candidate again, and approved
-and committed on `/confirm/:planId`; a decision made in between makes the
-plan stale. A held candidate (evidence no longer eligible, or the direct
-account pinned by two connections) offers keeping apart only. Nothing is
-proposed as the same account. New confirmed reviews come from
-the Processor's `account_connection_review` lane
-([account connections](account-connections.md), ADR 0133), which also
-accepts by rule (`account-connection-auto-v1`, actor
-`rule:account-connection-auto-v1`) a candidate whose direct account nobody
-has decided about, and withdraws its own acceptance when the review stops
-pinning the account; once anyone decided about an account, the rule leaves
-it to a person. A rule acceptance is withdrawn here like any other;
-an agent reads the same list through `kogane.accounts.candidates`. Each
-candidate's `取得元の口座の訂正履歴を見る` button lists, oldest first, every
-mapping revision, mapping decision and relation row of its direct source
-account, including earlier acceptances and their withdrawals; an agent reads
-the same history through `kogane.accounts.history`.
+`/identities/account-candidates` lists which direct source accounts a reviewed
+MoneyForward connection may contain
+([identity](identity.md#aggregator-to-direct-account-candidates), ADR 0077).
+Accepting is `relation.accept` of `connection_contains` from the connection to
+the direct source account; keeping apart, or withdrawing an acceptance, is
+`relation.reject` of the same triple. Both are planned with the reason you
+write, after the page reads the candidate again, and approved and committed on
+`/confirm/:planId`; a decision made in between makes the plan stale. A held
+candidate (evidence no longer eligible, or the direct account pinned by two
+connections) offers keeping apart only. Nothing is proposed as the same account.
+New confirmed reviews come from the Processor's `account_connection_review` lane
+([account connections](account-connections.md), ADR 0133), which also accepts by
+rule (`account-connection-auto-v1`, actor `rule:account-connection-auto-v1`) a
+candidate whose direct account nobody has decided about, and withdraws its own
+acceptance when the review stops pinning the account; once anyone decided about
+an account, the rule leaves it to a person. A rule acceptance is withdrawn here
+like any other; an agent reads the same list through
+`kogane.accounts.candidates`. Each candidate's `取得元の口座の訂正履歴を見る`
+button lists, oldest first, every mapping revision, mapping decision and
+relation row of its direct source account, including earlier acceptances and
+their withdrawals; an agent reads the same history through
+`kogane.accounts.history`.
 
 ## Verification and rollback
 
@@ -197,8 +196,8 @@ the same history through `kogane.accounts.history`.
   organized, or whose organized exceeds eligible, is refused by the shared
   validator and not shown
   (`apps/web/test/identities.browser.test.ts`, desktop and phone width).
-- `/api/identity/accounts` and `/api/identity/instruments` read effective mapping
-  revisions, expose their evidence links, and paginate at 100 rows.
+- `/api/identity/accounts` and `/api/identity/instruments` read effective
+  mapping revisions, expose their evidence links, and paginate at 100 rows.
 - `/api/identity/account-list` lists one line per account entity with its
   readable label and `labelOrigin` (`manual`, `connection`, `card-name`,
   `mapping`), role, status, sources, reference and observation counts,
@@ -213,10 +212,10 @@ the same history through `kogane.accounts.history`.
   pages it at 50 items per view; it writes nothing.
 - `/api/identity/instrument-coverage` runs the same candidate read and counts,
   per source, the security, crypto and product identifiers in each ADR 0055
-  state (`銘柄の整理状況` on `/identities`, [ADR 0073](adr/0073-instrument-coverage-per-source.md)).
-  It shares the candidate read's bounds and refusals; an identifier two
-  sources use counts under each, so there is no cross-source total. It writes
-  nothing.
+  state (`銘柄の整理状況` on `/identities`,
+  [ADR 0073](adr/0073-instrument-coverage-per-source.md)). It shares the
+  candidate read's bounds and refusals; an identifier two sources use counts
+  under each, so there is no cross-source total. It writes nothing.
 - `/api/identity/account-candidates` reads the ADR 0077 account candidate set
   and pages it at 50 items per view; it writes nothing.
 - Preserve the original pinned decision IDs to audit what was recorded at the
@@ -231,11 +230,11 @@ the same history through `kogane.accounts.history`.
 Apply additive migration `0020_vpass_identity_binding.sql` before deploying the
 policy-2 pipeline. The lookup uses the exact acquisition session, source,
 producer, financial card unit and sidecar run key described in
-[the Vpass binding contract](vpass-card-identity.md). Both runs must be sealed and
-successful, and the binding artifact's unit must belong to that same run with
-the exact dataset, format, version and key. Extra/malformed/conflicting sidecar
-units or binding artifacts fail closed. No field in provider `extra_json` can
-supply a trusted identity.
+[the Vpass binding contract](vpass-card-identity.md). Both runs must be sealed
+and successful, and the binding artifact's unit must belong to that same run
+with the exact dataset, format, version and key. Extra/malformed/conflicting
+sidecar units or binding artifacts fail closed. No field in provider
+`extra_json` can supply a trusted identity.
 
 Successful policy-2 decisions pin the sidecar artifact, financial unit and HMAC
 token in immutable `identity_vpass_bindings`. The account reference uses the
@@ -246,29 +245,32 @@ recheck binding eligibility, so later run exclusions revoke its current use
 without deleting historical decisions.
 
 Missing or ambiguous sidecars complete as policy-1 run-scoped projections; they
-do not remain at the head of a pending queue. When valid sidecar evidence arrives,
-the bounded sweep selects policy 2 automatically, including already completed
-baseline parses. Run `node scripts/identity-ops.ts catchup 500 vpass` after a
-sidecar backfill and continue only if the bounded run reports more candidates.
-No financial reimport or B reparse is needed. A prior manual decision on the
-run-scoped account reference is retained instead of being silently replaced by
-the new automatic token mapping; the binding is still pinned for review.
+do not remain at the head of a pending queue. When valid sidecar evidence
+arrives, the bounded sweep selects policy 2 automatically, including already
+completed baseline parses. Run `node scripts/identity-ops.ts catchup 500 vpass`
+after a sidecar backfill and continue only if the bounded run reports more
+candidates. No financial reimport or B reparse is needed. A prior manual
+decision on the run-scoped account reference is retained instead of being
+silently replaced by the new automatic token mapping; the binding is still
+pinned for review.
 
-Verify baseline versus policy-2 counts and pin provenance separately from
-global identity status. Other sources remain on policy 1 because their rules did
-not change, except Mizuho (below); explicit future policies of 3 or higher retain numeric upgrade
-behavior. Audits use the exported `requiredIdentityPolicySql` helper, the same
-eligibility expression as the projector. Rollback must preserve migration 0020 and all pins/seals;
-older policy-1 workers cannot replace a newer sealed decision.
+Verify baseline versus policy-2 counts and pin provenance separately from global
+identity status. Other sources remain on policy 1 because their rules did not
+change, except Mizuho (below); explicit future policies of 3 or higher retain
+numeric upgrade behavior. Audits use the exported `requiredIdentityPolicySql`
+helper, the same eligibility expression as the projector. Rollback must preserve
+migration 0020 and all pins/seals; older policy-1 workers cannot replace a newer
+sealed decision.
 
-Current-read query plans must be tested with many parse runs and pinned policies,
-not only many observations in a few parses. Migration 0022 evaluates eligible,
-sealed candidates once per current parse and selects the highest valid policy
-before observation expansion. An unsealed or revoked higher policy cannot hide
-the prior valid sealed policy; a valid sealed empty result still supersedes an
-older result. The writer's keyed eligibility view stays unchanged. This avoids
-the old plan that multiplied acquisition terminal reports by all successful
-parses, even for a direct read of the core identity view without UI joins.
+Current-read query plans must be tested with many parse runs and pinned
+policies, not only many observations in a few parses. Migration 0022 evaluates
+eligible, sealed candidates once per current parse and selects the highest valid
+policy before observation expansion. An unsealed or revoked higher policy cannot
+hide the prior valid sealed policy; a valid sealed empty result still supersedes
+an older result. The writer's keyed eligibility view stays unchanged. This
+avoids the old plan that multiplied acquisition terminal reports by all
+successful parses, even for a direct read of the core identity view without UI
+joins.
 
 ### Collector-vpass runs bind in their own run
 
@@ -277,17 +279,17 @@ The Vpass collector (`collector-vpass`) writes the binding itself
 Before it sanitizes a card's responses, the Worker derives the card token from
 the tuple in the selection and discovery `vpSessionBean`, with the retired
 importer's consistency checks, as the unkeyed, domain-separated SHA-256
-`vpass-card-v2-` + SHA-256(`JSON(["vpass-card-binding-v2", externalId,
-globalid, cardCode])`) ([ADR 0029](adr/0029-data-classification-and-unkeyed-identity.md)).
-No secret is involved. It stores only the token: a second `card` unit of the
-card's run, keyed by the token, with one `collector_derived` artifact
+`vpass-card-v2-` +
+SHA-256(`JSON(["vpass-card-binding-v2", externalId, globalid, cardCode])`)
+([ADR 0029](adr/0029-data-classification-and-unkeyed-identity.md)). No secret is
+involved. It stores only the token: a second `card` unit of the card's run,
+keyed by the token, with one `collector_derived` artifact
 `card-identity-binding.json`. Registration gives that artifact the dataset
 `card-identity-binding` and format `vpass-card-identity-binding-json` version
 `1`. Without the tuple or with a tuple that fails a check, the run is stored
 with no binding and the Worker log carries one closed code
-(`binding_tuple_absent`, `binding_tuple_invalid`,
-`binding_selection_mismatch`, `binding_inventory_invalid`,
-`binding_envelope_invalid`).
+(`binding_tuple_absent`, `binding_tuple_invalid`, `binding_selection_mismatch`,
+`binding_inventory_invalid`, `binding_envelope_invalid`).
 
 Migration 0055 recreated `trusted_vpass_card_bindings` to accept this shape,
 and migration 0057 recreates it again with one change: the token prefix may be
@@ -308,13 +310,13 @@ change.
 The card's unit reports `complete` coverage only when every month's captured
 rows equal the total the provider states for it
 ([collection: Vpass](collection.md#vpass-servicescollector-vpass-kogane-vpass-collector-poc)).
-Otherwise it is `partial`: registration records a `partial` unit report,
-which makes the whole fetch run `partial` in `observation_fetch_runs`.
+Otherwise it is `partial`: registration records a `partial` unit report, which
+makes the whole fetch run `partial` in `observation_fetch_runs`.
 `trusted_vpass_card_bindings` reads only a wholly successful run, and
-`current_identity_observations` reads an artifact of a partial run only when
-its own unit succeeded ([above](#which-captures-identity-reads)), which this
-card unit did not, so the rows stay unresolved even with a binding. The persist diagnostic's
-`coverage` code says which it was.
+`current_identity_observations` reads an artifact of a partial run only when its
+own unit succeeded ([above](#which-captures-identity-reads)), which this card
+unit did not, so the rows stay unresolved even with a binding. The persist
+diagnostic's `coverage` code says which it was.
 
 **Account continuity.** A source-account reference still includes the
 producer, so a collector row gets its own source account
@@ -418,9 +420,9 @@ their entities.
 
 The retired importer's Vpass tokens and MoneyForward identities were derived
 under the importer's key, which no deployed component holds any more, so a
-collector's value for the same card or account differs and resolves to a second account entity. The owner decided to
-replace each importer-era (`v1`) value by its collector-era (`v2`) value in
-the stored rows, once
+collector's value for the same card or account differs and resolves to a second
+account entity. The owner decided to replace each importer-era (`v1`) value by
+its collector-era (`v2`) value in the stored rows, once
 ([ADR 0030's amendment](adr/0030-identity-crosswalk.md#amendment-2026-09-28-a-one-time-identity-value-rewrite-replaces-the-crosswalk)).
 The earlier crosswalk command and its proposal script are removed. The
 rewrite takes two migrations:
@@ -442,9 +444,9 @@ rewrite takes two migrations:
   then. With an empty stage it only drops the staging table. It is merged
   only after the steps below; step 4 is read after it applies.
 
-Every query here is read-only and returns counts only, except the one
-`INSERT` of step 2, which writes only the staging table. Run them from the
-D1 console of the CORE database, or with
+Every query here is read-only and returns counts only, except the one `INSERT`
+of step 2, which writes only the staging table. Run them from the D1 console of
+the CORE database, or with
 `wrangler d1 execute kogane-raw-evidence --remote --config services/processor/wrangler.jsonc --command "<sql>"`.
 
 **0. Before the release with 0062 (optional).** It must be 0, or 0062
@@ -504,9 +506,10 @@ upper-case hex, wrong length) fails the table's CHECK.
 
 **3. Confirm.** The owner's reports of 2026-09-28 expect `moneyforward-me`
 `shared-rows` 4 and `vpass` `owner-recomputed` 6 (an expectation to compare
-against, not a count this repository verifies), each with as many distinct
-old and new values as pairs; and 0 held mappings (a manual or protected mapping on a collector
-source account of a staged new value, which 0063 would refuse to re-point):
+against, not a count this repository verifies), each with as many distinct old
+and new values as pairs; and 0 held mappings (a manual or protected mapping on a
+collector source account of a staged new value, which 0063 would refuse to
+re-point):
 
 ```sql
 SELECT source_id, basis, count(*) AS pairs,
@@ -588,19 +591,20 @@ reference `mizuho-bank:ordinary:{3-digit branch}:{7-digit account}` as a
 provider-local `deposit` (`provider-branch-and-account`, label
 `みずほ銀行 普通預金`); any other Mizuho shape stays unresolved.
 
-A new run for one parse needs a new numeric version, so the `mizuho-bank`
-policy module (`identity-policies/mizuho.ts`) requires version 2 for every
-Mizuho parse. It needs no evidence: the family stays `identity-default`, the
-release is `identity-default-v2` and the dependency set is empty. The bounded
-sweep therefore treats sealed policy-1 Mizuho parses as candidates again and
-appends a policy-2 run and rule mapping revision per source account; the
-current views select the newer sealed run. The source account and account
-entity are the same references as before, so balances and transactions are not
-counted twice. Account entities are append-only, so a Mizuho entity first
-written under policy 1 keeps its `source-account` role (shown as the role in the
-identity browser); the `deposit` label, `provider-local` status and reason are
-on the policy-2 mapping revision, which is what the projections read. Policy-1 runs, their rows and Layer A/B stay as recorded, and a
-manual decision on a Mizuho reference is not replaced.
+A new run for one parse needs a new numeric version, so the `mizuho-bank` policy
+module (`identity-policies/mizuho.ts`) requires version 2 for every Mizuho
+parse. It needs no evidence: the family stays `identity-default`, the release is
+`identity-default-v2` and the dependency set is empty. The bounded sweep
+therefore treats sealed policy-1 Mizuho parses as candidates again and appends a
+policy-2 run and rule mapping revision per source account; the current views
+select the newer sealed run. The source account and account entity are the same
+references as before, so balances and transactions are not counted twice.
+Account entities are append-only, so a Mizuho entity first written under policy
+1 keeps its `source-account` role (shown as the role in the identity browser);
+the `deposit` label, `provider-local` status and reason are on the policy-2
+mapping revision, which is what the projections read. Policy-1 runs, their rows
+and Layer A/B stay as recorded, and a manual decision on a Mizuho reference is
+not replaced.
 
 After deployment the five-minute pipeline sweep picks the parses up on its own;
 to finish sooner run `node scripts/identity-ops.ts catchup 100 mizuho-bank` and
@@ -732,21 +736,21 @@ source's highest version before it reads any evidence.
 
 The bounded sweep treats sealed trade and cash balances parses (policy 1) and
 positions parses (policy 1 or 2) as candidates again and appends one policy-3
-run each; the current views select it. The cash history keeps its policy-1
-runs, and its bare source account, account entity and mapping revisions gain
-nothing. A row that was on the bare reference moves to its capture's
-unresolved account, with an entity of its own; its earlier runs still name
-the bare reference, and a manual decision on the bare reference is not
-carried over. Every other source account and identifier those parses use,
-including the shared currency identifiers `iso4217/global/USD` and
-`iso4217/global/JPY` (no other source's run has revised them at policy 3),
-gains one policy-3 rule revision equal to the current one except for its id,
-revision and version, unless a manual mapping or a rule adoption onto another
-instrument holds it. For USD and JPY that is one revision in all: later runs
-of any source that name them cite it and append none. Their account entity and instrument do not change, but
-an open plan that pinned the earlier revision is refused at approval with
-`stale_context` and has to be planned again; a cash history parse kept at
-policy 1 still cites the revisions it recorded.
+run each; the current views select it. The cash history keeps its policy-1 runs,
+and its bare source account, account entity and mapping revisions gain nothing.
+A row that was on the bare reference moves to its capture's unresolved account,
+with an entity of its own; its earlier runs still name the bare reference, and a
+manual decision on the bare reference is not carried over. Every other source
+account and identifier those parses use, including the shared currency
+identifiers `iso4217/global/USD` and `iso4217/global/JPY` (no other source's run
+has revised them at policy 3), gains one policy-3 rule revision equal to the
+current one except for its id, revision and version, unless a manual mapping or
+a rule adoption onto another instrument holds it. For USD and JPY that is one
+revision in all: later runs of any source that name them cite it and append
+none. Their account entity and instrument do not change, but an open plan that
+pinned the earlier revision is refused at approval with `stale_context` and has
+to be planned again; a cash history parse kept at policy 1 still cites the
+revisions it recorded.
 
 Whether any production observation outside the cash history is on the bare
 reference was not read. A read-only aggregate answers it:
@@ -781,9 +785,10 @@ stage category `sbi-shinsei:customer`. From policy 2 the resolver maps the board
 as `valuation-aggregate` / `aggregate`
 (`provider-fx-board-quotes-not-an-account`, label `SBI新生銀行 外貨為替レート`)
 and the stage as `qualification-aggregate` / `aggregate`
-(`provider-customer-stage-not-an-account`, label `SBI新生銀行 お客さまステージ`),
-and maps every other `sbi-shinsei:{accountNo}` reference exactly as policy 1
-did ([ADR 0076](adr/0076-sbi-shinsei-non-account-identity.md)).
+(`provider-customer-stage-not-an-account`, label
+`SBI新生銀行 お客さまステージ`), and maps every other `sbi-shinsei:{accountNo}`
+reference exactly as policy 1 did
+([ADR 0076](adr/0076-sbi-shinsei-non-account-identity.md)).
 
 The rule reads the identity run's own version, so an explicit policy-1 run
 still records the policy-1 mapping. The `sbi-shinsei-bank` policy module
@@ -830,8 +835,8 @@ keeps its source account, apart from the yen ordinary deposit's. Any other
 `smbc-bank:` shape stays unresolved
 ([ADR 0118](adr/0118-smbc-aud-deposit-identity.md)).
 
-The rule reads the identity run's own version, so an explicit policy-1 run
-still records the policy-1 mapping. The `smbc-bank` policy module
+The rule reads the identity run's own version, so an explicit policy-1 run still
+records the policy-1 mapping. The `smbc-bank` policy module
 (`identity-policies/smbc-bank.ts`) requires version 2 only for AUD balance
 captures (artifact dataset `foreign-ordinary-aud-balance`), with family
 `identity-default`, release `identity-default-v2` and an empty dependency set.
@@ -842,29 +847,29 @@ which card-settlement ownership evidence (`account_mapping:<id>`) cites and
 readiness compares by id, and the explicit-empty AUD history parses, which
 publish no observation, gain no run. The bounded sweep treats the sealed
 policy-1 AUD balance parses as candidates again and appends a policy-2 run, a
-policy-2 mapping revision of the AUD source account and, unless another
-source's policy-2 run already revised it, a policy-2 rule revision of
+policy-2 mapping revision of the AUD source account and, unless another source's
+policy-2 run already revised it, a policy-2 rule revision of
 `iso4217/global/AUD` equal to the policy-1 one except for its id, revision and
-version; the current views select the newer sealed run. The account entity
-keeps the role, label and status it was first written with (`source-account`,
-the yen fallback label, `unresolved`); the classification is on the policy-2
-mapping revision. Reads of the current mapping show the new label and
-`provider-local`: the identity read and 識別 page, observation organization,
-account history, account candidates, dated state and holdings change, the
-audit's `account_status` and collection quality's `unresolved_identities`.
-Reads of the entity do not: the identity read's role (区分) stays
-`source-account`, and collection quality's per-account coverage still labels
-the account with the yen fallback label ([ADR 0118](adr/0118-smbc-aud-deposit-identity.md)).
-The ownership declaration's single-account check reads the current mapping's
-role and status since the [ADR 0012 amendment of 2026-12-01](adr/0012-mizuho-identity-policy-v2.md#amendment-2026-12-01-a-rule-revision-records-its-role-and-the-ownership-declaration-reads-the-current-mapping):
-the policy-2 revision's `deposit` role is recorded in `account_mapping_roles`
-by the first identity run at policy 2 that plans the reference after
-migration 0117 (a later AUD balance capture), and from then on a
-beneficial-owner declaration on the account is admitted.
-Policy-1 runs, their rows and revisions and Layer A/B stay as recorded, and a
-manual decision on the reference is not replaced. SBI Securities income and
-realised-gains references are not changed: their `accountType` names no
-established account scope, so they stay `unresolved`.
+version; the current views select the newer sealed run. The account entity keeps
+the role, label and status it was first written with (`source-account`, the yen
+fallback label, `unresolved`); the classification is on the policy-2 mapping
+revision. Reads of the current mapping show the new label and `provider-local`:
+the identity read and 識別 page, observation organization, account history,
+account candidates, dated state and holdings change, the audit's
+`account_status` and collection quality's `unresolved_identities`. Reads of the
+entity do not: the identity read's role (区分) stays `source-account`, and
+collection quality's per-account coverage still labels the account with the yen
+fallback label ([ADR 0118](adr/0118-smbc-aud-deposit-identity.md)). The
+ownership declaration's single-account check reads the current mapping's role
+and status since the
+[ADR 0012 amendment of 2026-12-01](adr/0012-mizuho-identity-policy-v2.md#amendment-2026-12-01-a-rule-revision-records-its-role-and-the-ownership-declaration-reads-the-current-mapping):
+the policy-2 revision's `deposit` role is recorded in `account_mapping_roles` by
+the first identity run at policy 2 that plans the reference after migration 0117
+(a later AUD balance capture), and from then on a beneficial-owner declaration
+on the account is admitted. Policy-1 runs, their rows and revisions and Layer
+A/B stay as recorded, and a manual decision on the reference is not replaced.
+SBI Securities income and realised-gains references are not changed: their
+`accountType` names no established account scope, so they stay `unresolved`.
 
 Nothing is configured to enable it. After deployment the five-minute pipeline
 sweep picks the parses up on its own; each AUD balance parse is re-identified

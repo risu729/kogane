@@ -40,7 +40,7 @@ The root dependency-cruiser binary is launched programmatically by
 `tasks/_lib/depcruise.ts`; its narrow dependency ignore records that use. The
 root `cf` and `vitest` pins are ignored the same way: no root file imports
 them, and they stay so that `node_modules/.bin` exists at the root (#177,
-#433); removing them is a tooling decision. `services/collector-sbi-shinsei`
+\#433); removing them is a tooling decision. `services/collector-sbi-shinsei`
 ignores `ws` because its `test` task runs the container's `*.node-test.mjs`
 from the workspace directory, independently of the container's own `npm ci`.
 `services/collector-vpass` lists `cloudflare.config.ts` and

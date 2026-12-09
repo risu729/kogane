@@ -1,10 +1,11 @@
 # Layer C source identity boundaries
 
-Identity plans classify existing Layer B observations. They do not assert holdings,
-sum balances, deduplicate transactions, identify people, or create cross-provider
-account aliases. The enclosing identity engine scopes account keys by source and
-producer. Exact provider references stay in key material; labels are not identity.
-The planning snapshot in `data/account-inventory.csv` cannot prove a product is held.
+Identity plans classify existing Layer B observations. They do not assert
+holdings, sum balances, deduplicate transactions, identify people, or create
+cross-provider account aliases. The enclosing identity engine scopes account
+keys by source and producer. Exact provider references stay in key material;
+labels are not identity. The planning snapshot in `data/account-inventory.csv`
+cannot prove a product is held.
 
 | Source       | Accepted source account                            | Meaning and boundary                                                                                                                                                         |
 | ------------ | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -37,16 +38,17 @@ The planning snapshot in `data/account-inventory.csv` cannot prove a product is 
 | PayPay CSV   | `paypay`                                           | Export scope; does not distinguish money, money-lite or reward buckets                                                                                                       |
 
 The classifier accepts exact patterns from the checked-in parser registry.
-Unknown source/pattern combinations remain unresolved. Vpass ordinals without trusted sidecars and reward buckets
-without complete semantic evidence include fetch-run ID because enumeration is
-not durable identity. Common V Point buckets use the exact provider point type
-and expiration tuple, independent of index. Provider enum meanings are not
-inferred. The parser's duplicated metadata must agree if present. Empty expiry
-is preserved as a provider value; it does not assert that points never expire.
-This groups source observations without merging rows or adding balances.
-MoneyForward HMAC identity is stable across ordinal changes; changing an alias
-secret does not authorize a merge. Coarse single-account source scopes remain
-provider-local, not globally identified accounts.
+Unknown source/pattern combinations remain unresolved. Vpass ordinals without
+trusted sidecars and reward buckets without complete semantic evidence include
+fetch-run ID because enumeration is not durable identity. Common V Point buckets
+use the exact provider point type and expiration tuple, independent of index.
+Provider enum meanings are not inferred. The parser's duplicated metadata must
+agree if present. Empty expiry is preserved as a provider value; it does not
+assert that points never expire. This groups source observations without merging
+rows or adding balances. MoneyForward HMAC identity is stable across ordinal
+changes; changing an alias secret does not authorize a merge. Coarse
+single-account source scopes remain provider-local, not globally identified
+accounts.
 
 PRESTIA's groups are exactly the parser's seven: `yen-deposits`,
 `foreign-deposits`, `premium-deposit`, `mutual-funds`, `money-trust`,
@@ -66,15 +68,15 @@ account reference keeps the same source account and account entity
 
 Money uses an explicit currency catalog. `CNH` is an offshore-renminbi variant,
 not an ISO 4217 synonym for `CNY`. `V_POINT` is its own reward program. Unknown
-codes are unresolved and scoped by source: the rules on this page use the source ID as the
-scope, and the SBI Securities rule uses the scope `provider`, which no other
-source's rule uses. SBI VC explicit asset codes are
-provider-local crypto identities; provider products such as `BTCJPY` remain
-products. Product suffixes never imply base/quote, spot holdings, networks or
-global token identity. Only parser-preserved explicit execution currency pairs
-produce trade-unit and quote-unit identities. Sony's usage currency is separate
-from settlement currency. Shinsei's provider yen equivalent stays a JPY valuation
-of the native currency account, not additional yen cash.
+codes are unresolved and scoped by source: the rules on this page use the source
+ID as the scope, and the SBI Securities rule uses the scope `provider`, which no
+other source's rule uses. SBI VC explicit asset codes are provider-local crypto
+identities; provider products such as `BTCJPY` remain products. Product suffixes
+never imply base/quote, spot holdings, networks or global token identity. Only
+parser-preserved explicit execution currency pairs produce trade-unit and
+quote-unit identities. Sony's usage currency is separate from settlement
+currency. Shinsei's provider yen equivalent stays a JPY valuation of the native
+currency account, not additional yen cash.
 
 Provider-local classification is not authorization to add every metric together.
 Sony category totals, MyJCB statement payments, SBI VC margin/withdrawal limits,

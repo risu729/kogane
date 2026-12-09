@@ -1,6 +1,7 @@
 # ADR 0103: MoneyForward detail-page reported measures
 
-- Status: accepted (merged 2026-11-11 in [#1278](https://github.com/risu729/kogane/pull/1278))
+- Status: accepted (merged 2026-11-11 in
+  [#1278](https://github.com/risu729/kogane/pull/1278))
 - Date: 2026-11-10
 
 ## Context
@@ -72,9 +73,10 @@ securities schema and other unobserved account kinds. The position entry names
 the parser that records the unavailable holdings diagnostic; it emits no
 positions today. Stored historical HTML with another shape is rejected.
 
-Raw provider cells remain financial observation evidence. Operational diagnostics
-contain closed codes and locators only. No provider labels, identifiers or
-amounts belong in logs, repository fixtures or review text; fixtures are synthetic.
+Raw provider cells remain financial observation evidence. Operational
+diagnostics contain closed codes and locators only. No provider labels,
+identifiers or amounts belong in logs, repository fixtures or review text;
+fixtures are synthetic.
 
 ## Verification
 
@@ -96,19 +98,19 @@ that code or CI alone can provide.
 ## Amendment 2026-11-29: card summary headings
 
 The 2026-11-28 capture of the one card detail showed three root
-`h1.heading-small` lines instead of one: `資産総額：<integer>円`,
-`負債総額：` with a single `a.restrict-premium-text` premium link, then
+`h1.heading-small` lines instead of one: `資産総額：<integer>円`, `負債総額：`
+with a single `a.restrict-premium-text` premium link, then
 `引き落とし予定額：未定`. 1.0.1 required exactly one heading and rejected the
 page (`account_surface_unsupported`), so its point balance was not published.
 `moneyforward-detail-balances@1.0.2` accepts that sequence and the earlier
-single payment heading with no child element, and nothing else. The asset total is not published:
-it must equal the sum of the published point values
-(`card_asset_total_mismatch` otherwise), so it adds no measure of its own.
-A determined payment amount is still unobserved and still rejected. Bank pages
+single payment heading with no child element, and nothing else. The asset total
+is not published: it must equal the sum of the published point values
+(`card_asset_total_mismatch` otherwise), so it adds no measure of its own. A
+determined payment amount is still unobserved and still rejected. Bank pages
 keep exactly one heading. Migration 0111 advances the snapshot policy's exact
-reader pin from 1.0.1 to 1.0.2 where it is still the shipped default.
-Until a container's newest capture has a 1.0.2 parse it has no current
-snapshot, bank aggregates included: the next daily run is parsed under 1.0.2
-by the incremental lane, and the repair lane re-parses the stored captures;
-old parse runs and observations stay append-only. A Worker rollback to 1.0.1
-also needs the policy row set back to 1.0.1.
+reader pin from 1.0.1 to 1.0.2 where it is still the shipped default. Until a
+container's newest capture has a 1.0.2 parse it has no current snapshot, bank
+aggregates included: the next daily run is parsed under 1.0.2 by the incremental
+lane, and the repair lane re-parses the stored captures; old parse runs and
+observations stay append-only. A Worker rollback to 1.0.1 also needs the policy
+row set back to 1.0.1.

@@ -37,8 +37,8 @@ repaired by building a new snapshot, never by deleting an observation.
 | `balance_snapshot_pointer`   | Migration 0038: which complete snapshot the read model publishes, and the revision that snapshot was last verified against. It switches in the same batch that seals a build, and never moves to an older revision.            |
 
 The projection lives exclusively in the separate READ database. Migration 0042
-removes its former CORE tables. The READ baseline adds snapshot-scoped relations,
-writer fencing and captured CORE references; the contract is in
+removes its former CORE tables. The READ baseline adds snapshot-scoped
+relations, writer fencing and captured CORE references; the contract is in
 [The READ database](read-model-d1.md). No flag restores the CORE target.
 
 ## How a row gets its state
@@ -69,11 +69,13 @@ writer fencing and captured CORE references; the contract is in
    showed one month where the request-time list showed all, and the
    unfiltered list showed none
    ([ADR 0001's amendment of 2026-12-01](adr/0001-domain-axes.md#amendment-2026-12-01-each-statement-month-is-its-own-measurement)).
+
 2. **Witness bundling.** `projectBalanceRows` from
    `packages/observation-shared/src/balance-semantics.ts`, unchanged. The
    strict rule (identical provider minor units _and_ identical raw text, one
    identified product, one parse) is neither relaxed nor duplicated here.
    Disagreeing evidence stays a conflict and is never collapsed.
+
 3. **Targets.** `(metricId, unit)` from the versioned metric registry. A
    metric the registry does not know is targeted per provider metric: unknown
    meanings are stored and displayed but never pooled with each other. A
@@ -87,6 +89,7 @@ writer fencing and captured CORE references; the contract is in
    The rule is projection release `balance-projection-v2`, part of the
    build digest and the input manifest, so the first Processor tick after a
    deploy builds and publishes a new snapshot without an operator step.
+
 4. **Relations.** Adopted `entity_relations` become scope relations:
    `same_account` → `same`, `connection_contains` / `account_has_pocket` /
    `statement_covers` → `subset`. A _proposed_ relation contributes nothing,
@@ -110,61 +113,63 @@ writer fencing and captured CORE references; the contract is in
    still reads unknown (scope
    relation release `scope-relations-v3`,
    [ADR 0001's amendment of 2026-11-18](adr/0001-domain-axes.md#amendment-2026-11-18-same-is-an-equivalence-in-adoption)).
+
 5. **Disjointness policy** (`distinct-identified-accounts-v4`). Within one
-   source, two distinct non-aggregate scopes are disjoint, because the
-   provider listed them as separate accounts, unless identity has not
-   organized one of them yet (its subject is `source-local:`): that row may be
-   a second route to an organized account, so its overlap stays unknown,
-   and at equal rank it holds back that source's other rows of the same metric
-   and unit until identity organizes it
-   ([ADR 0093's amendment of 2026-12-04](adr/0093-direct-bank-deposit-disjointness.md#amendment-2026-12-04-an-unorganized-subject-is-not-listed-apart)). Across sources, identified
-   accounts are disjoint. Also, rank-zero readings resolved by the metric
-   registry to `deposit.balance` at different listed institutions (SBI Shinsei,
-   SMBC and Mizuho) are disjoint when neither scope is aggregate or unresolved.
-   Unknown sources and lower-authority routes do not qualify. The list is
-   based on each bank's own deposit readings, not legacy balance labels;
-   Sony transaction balances and Prestia term-deposit principals are other
-   metrics. No identity mapping is changed ([ADR 0093](adr/0093-direct-bank-deposit-disjointness.md)).
-   None of these rules applies to two scopes whose current account mappings
+   source, two distinct non-aggregate scopes are disjoint, because the provider
+   listed them as separate accounts, unless identity has not organized one of
+   them yet (its subject is `source-local:`): that row may be a second route to
+   an organized account, so its overlap stays unknown, and at equal rank it
+   holds back that source's other rows of the same metric and unit until
+   identity organizes it
+   ([ADR 0093's amendment of 2026-12-04](adr/0093-direct-bank-deposit-disjointness.md#amendment-2026-12-04-an-unorganized-subject-is-not-listed-apart)).
+   Across sources, identified accounts are disjoint. Also, rank-zero readings
+   resolved by the metric registry to `deposit.balance` at different listed
+   institutions (SBI Shinsei, SMBC and Mizuho) are disjoint when neither scope
+   is aggregate or unresolved. Unknown sources and lower-authority routes do not
+   qualify. The list is based on each bank's own deposit readings, not legacy
+   balance labels; Sony transaction balances and Prestia term-deposit principals
+   are other metrics. No identity mapping is changed
+   ([ADR 0093](adr/0093-direct-bank-deposit-disjointness.md)). None of these
+   rules applies to two scopes whose current account mappings
    (`account_mappings.account_id`, read by the build as each candidate's
    `accountEntity`) name one account entity: their overlap stays unknown, so
-   step 7 leaves the worse-ranked side unresolved, or both sides at equal
-   rank, with `account_entity_shared` instead of `overlap_unknown`. Nor do
-   they apply to two scopes that accepted decisions and those mappings force
-   to overlap, with a mapped scope on the way, so a decision cannot carry a
-   shared entity past the policy. The build reads scopes as non-empty sets:
-   an accepted `same` makes two equal, a containment makes its part a
-   subset, and two references of one entity are read as equal. Two scopes
-   are forced to overlap exactly when some scope lies at or below both (two
-   pockets of one account are not), and the policy withholds disjointness
-   when a scope mapped to an entity lies on the way up from that scope to
-   one of the two. Every accepted decision is read, through scopes outside
-   the target too, and a scope's entities come from its candidates in every
-   target. A pair a decision relates directly is read against its own
-   entities. A forced overlap with no mapped scope on the way keeps the v2
-   answer, and a scope known only from a decision carries no entity (the
-   ADR's open limits). The entity is then shown and not counted until a
-   decision accepts the two references as `same_account` (one is adopted,
-   the other is `duplicate_evidence`) or a mapping revision separates them
+   step 7 leaves the worse-ranked side unresolved, or both sides at equal rank,
+   with `account_entity_shared` instead of `overlap_unknown`. Nor do they apply
+   to two scopes that accepted decisions and those mappings force to overlap,
+   with a mapped scope on the way, so a decision cannot carry a shared entity
+   past the policy. The build reads scopes as non-empty sets: an accepted `same`
+   makes two equal, a containment makes its part a subset, and two references of
+   one entity are read as equal. Two scopes are forced to overlap exactly when
+   some scope lies at or below both (two pockets of one account are not), and
+   the policy withholds disjointness when a scope mapped to an entity lies on
+   the way up from that scope to one of the two. Every accepted decision is
+   read, through scopes outside the target too, and a scope's entities come from
+   its candidates in every target. A pair a decision relates directly is read
+   against its own entities. A forced overlap with no mapped scope on the way
+   keeps the v2 answer, and a scope known only from a decision carries no entity
+   (the ADR's open limits). The entity is then shown and not counted until a
+   decision accepts the two references as `same_account` (one is adopted, the
+   other is `duplicate_evidence`) or a mapping revision separates them
    ([ADR 0001's amendment of 2026-11-20](adr/0001-domain-axes.md#amendment-2026-11-20-two-references-of-one-account-entity-are-not-disjoint)).
-   Version 2 declared such pairs disjoint and adopted both. The second rule
-   is not limited to shared entities: every subject keyed by its reference
+   Version 2 declared such pairs disjoint and adopted both. The second rule is
+   not limited to shared entities: every subject keyed by its reference
    (`source_account:<reference>`) has a current mapping, so in practice it
    withholds disjointness from every pair of such subjects that accepted
    decisions alone force to overlap without relating them directly (a
-   sub-account accepted as a part of two accounts, say), shared entity or
-   not. v2 declared such a pair disjoint and adopted both, counting the
-   common part twice. Its unknown overlap keeps `overlap_unknown`
-   (`account_entity_shared` names only a contender that shares the entity,
-   or whose overlap the mapping and not decisions alone forces), and the
-   whole amount of each unresolved side leaves the subtotal. A decision
-   between the pair itself does not clear it while the two keep entities of
-   their own (it contradicts the policy and degrades to unknown, as under
-   v2); revising a decision that forces the overlap does.
-6. **Authority.** `packages/read-model/src/authority.ts`
-   (`source-authority-v3`, [ADR 0042](adr/0042-prestia-bank-worker.md); v2 origin in [ADR 0015](adr/0015-source-authority-v2.md))
-   supplies the caller policy `selectAdoptedSet` takes. It names sources by
-   CORE `sources.id`:
+   sub-account accepted as a part of two accounts, say), shared entity or not.
+   v2 declared such a pair disjoint and adopted both, counting the common part
+   twice. Its unknown overlap keeps `overlap_unknown` (`account_entity_shared`
+   names only a contender that shares the entity, or whose overlap the mapping
+   and not decisions alone forces), and the whole amount of each unresolved side
+   leaves the subtotal. A decision between the pair itself does not clear it
+   while the two keep entities of their own (it contradicts the policy and
+   degrades to unknown, as under v2); revising a decision that forces the
+   overlap does.
+
+6. **Authority.** `packages/read-model/src/authority.ts` (`source-authority-v3`,
+   [ADR 0042](adr/0042-prestia-bank-worker.md); v2 origin in
+   [ADR 0015](adr/0015-source-authority-v2.md)) supplies the caller policy
+   `selectAdoptedSet` takes. It names sources by CORE `sources.id`:
 
    | Rank | Class      | Sources                                                                                                                                                                                          |
    | ---- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -172,12 +177,11 @@ writer fencing and captured CORE references; the contract is in
    | 1    | aggregator | `moneyforward-me`                                                                                                                                                                                |
    | 2    | unreviewed | every other source id                                                                                                                                                                            |
 
-   A rank never establishes that two scopes are the same measurement; it
-   only decides which side of an unproven overlap stays adopted, and equal
-   ranks leave both sides unresolved. A test refuses a policy id that the
-   CORE migrations do not seed and a collector source that ranks
-   `unreviewed`. MoneyForward's only balance parser,
-   `moneyforward-detail-balances`
+   A rank never establishes that two scopes are the same measurement; it only
+   decides which side of an unproven overlap stays adopted, and equal ranks
+   leave both sides unresolved. A test refuses a policy id that the CORE
+   migrations do not seed and a collector source that ranks `unreviewed`.
+   MoneyForward's only balance parser, `moneyforward-detail-balances`
    ([ADR 0103](adr/0103-moneyforward-detail-measures.md)), emits non-additive
    `moneyforward.reported-*` metrics that no direct source shares, so its
    candidates never compete with a direct source for one target and never join
@@ -197,12 +201,12 @@ writer fencing and captured CORE references; the contract is in
 
 Freshness is recorded separately (`current` / `stale` / `unknown`) with the
 `snapshotEligibility` reason code of the failing claim, so "we could not
-observe" is never rendered as "the balance is gone". The attempt compared is
-the newest published coverage claim of the candidate's own fetch unit (the
-artifacts with no unit share one group per source and dataset), as the latest-balance query keys a
-measurement by its unit: another card or connection of the same dataset can
-neither re-observe the scope nor fail to, so its newer attempt neither marks
-the row stale nor hides the failure of the row's own unit
+observe" is never rendered as "the balance is gone". The attempt compared is the
+newest published coverage claim of the candidate's own fetch unit (the artifacts
+with no unit share one group per source and dataset), as the latest-balance
+query keys a measurement by its unit: another card or connection of the same
+dataset can neither re-observe the scope nor fail to, so its newer attempt
+neither marks the row stale nor hides the failure of the row's own unit
 ([ADR 0001's amendment of 2026-12-01](adr/0001-domain-axes.md#amendment-2026-12-01-each-statement-month-is-its-own-measurement)).
 
 ### Build budgets
@@ -276,7 +280,8 @@ Each latest item carries:
   from the projected one the whole page answers `503 catalogue_read_failed`,
   as any unreadable store does. A history item's `quantity.normalized` is its
   observation's stored normalization as is;
-- `metric` — `{ metricId, definitionRelease, measurementKind, aggregationRule }`;
+- `metric` —
+  `{ metricId, definitionRelease, measurementKind, aggregationRule }`;
 - `adoption` — `{ state, reasonCode, memberEvidence[], evidenceCount }`. The
   evidence count is the number of witnesses of one measurement, which is not
   the number of balances shown (addendum 11 §4);
@@ -327,11 +332,11 @@ leaves both references unresolved (`account_entity_shared`), so neither is
 added here and the cash read below counts neither.
 
 The response validator also refuses a subtotal `coefficient` that is not an
-integer, or that is zero at a `scale` other than 0 (INV03), and a `knownAssetsSubtotal` that is `null`
-without a `reasonCode` or a list beside one (INV05). On the summary and cash
-pages an exact `value` must be decimal text with exactly `scale` fraction
-digits, as `decimalToString` writes it; other text is refused, never shown as
-an amount.
+integer, or that is zero at a `scale` other than 0 (INV03), and a
+`knownAssetsSubtotal` that is `null` without a `reasonCode` or a list beside one
+(INV05). On the summary and cash pages an exact `value` must be decimal text
+with exactly `scale` fraction digits, as `decimalToString` writes it; other text
+is refused, never shown as an amount.
 
 `GET /api/v2/balances/cash` (`kogane.balances.read` `collection: cash`)
 answers the same snapshot's cash per account: one line per account entity
@@ -350,8 +355,9 @@ page; its page and the rules of what is cash are in
 
 ### Cursor contract
 
-A cursor is base64url of `{v, s: snapshotId, f: filterDigest, k: sortKey, t: position}`.
-It is **opaque but never trusted**:
+A cursor is base64url of
+`{v, s: snapshotId, f: filterDigest, k: sortKey, t: position}`. It is
+**opaque but never trusted**:
 
 - `f` is the digest of the route, the resolved scope, the page size and the
   identity read mode. A different route, scope or read mode is a different
@@ -500,12 +506,12 @@ published decision reach the read model:
    decision. Nothing serves a projection built before the decision as if it
    were current.
 2. The outbox processor makes the rebuild start on the same tick instead of
-   waiting for the next Processor alarm. It asks one question — does the snapshot the read
-   model publishes cover the revision the decision moved? — so a duplicated or
-   out-of-order delivery cannot rebuild twice or undo a finished build, and it
-   is bounded like every other invocation. It answers
-   `completed(balance_projection_active)` with that snapshot as its evidence,
-   or `pending` / `retryable` / `blocked` with a safe code. It never reports
+   waiting for the next Processor alarm. It asks one question — does the
+   snapshot the read model publishes cover the revision the decision moved? — so
+   a duplicated or out-of-order delivery cannot rebuild twice or undo a finished
+   build, and it is bounded like every other invocation. It answers
+   `completed(balance_projection_active)` with that snapshot as its evidence, or
+   `pending` / `retryable` / `blocked` with a safe code. It never reports
    completion because a rebuild was started, and the CORE side of a decision is
    completed only after the read model is
    ([Fixed projection input](projection-input.md)).

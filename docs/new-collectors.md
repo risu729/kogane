@@ -6,8 +6,8 @@ This page is the checklist for the open new-source issues under
 Each of those issues names its source, its target data and its own acceptance
 criteria; this page holds what every one of them has in common: the order of
 work, the files a new source touches and the checks that close it. It describes
-the repository as it is today. When a step below no longer matches the code,
-fix this page in the same PR.
+the repository as it is today. When a step below no longer matches the code, fix
+this page in the same PR.
 
 A new-source issue starts only when the owner asks, and only after the
 coverage work on the existing collectors (owner, 2026-11-09 19:06 UTC;
@@ -218,8 +218,8 @@ fail until a step is done.
 - Add the workspace to `DISPOSITIONS` in `scripts/resource-ledger.ts`, then
   regenerate `infra/resources.json` and `infra/resources.md` with
   `mise run ledger:resources`.
-- Docs in the same PR: the collector's section in
-  [collection](collection.md), [collector runtime profiles](collector-runtime-profiles.md),
+- Docs in the same PR: the collector's section in [collection](collection.md),
+  [collector runtime profiles](collector-runtime-profiles.md),
   [current status](current-status.md), the collector list in the
   [README](../README.md), and the source's `docs/sources/<source>.md`.
 

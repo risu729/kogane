@@ -8,9 +8,10 @@ from a statement, or calculate net assets.
 
 ## Source evidence
 
-- Vpass uses the finalized Web statement header's `payTotal`, `shiharaiDate`
-  and `seikyuYm`, on page zero only. A statement still being created is excluded.
-  Customized/unconfirmed `shiharaiKin1/2/3` fields are not finalized bill totals.
+- Vpass uses the finalized Web statement header's `payTotal`, `shiharaiDate` and
+  `seikyuYm`, on page zero only. A statement still being created is excluded.
+  Customized/unconfirmed `shiharaiKin1/2/3` fields are not finalized bill
+  totals.
 - MyJCB uses the confirmed HTML heading and the exact dated
   `お支払い金額合計` definition/value pair. The page month must agree with the
   due date. Archived HTML lacking manifest statement metadata can establish
@@ -19,13 +20,13 @@ from a statement, or calculate net assets.
   These observations are statements, excluded from net-asset summation.
   Monthly MyJCB summaries without an exact due date remain useful evidence but
   cannot supply a guessed payment date to this matcher.
-- Bank debits come from `card_bank_debit_facts`, a union of per-bank
-  adapters (migration 0052, [ADR 0018](adr/0018-sbi-shinsei-bank-debit-adapter.md)).
-  Each admits only rows with a provider row id and a debit direction the
-  provider itself states, ranks each provider id's captures so the newest one
-  is the only payment, and states the provider's civil date as `debit_date`.
-  Other banks and aggregator copies are not implicitly interchangeable with
-  these adapters; see [Bank adapters](#bank-adapters).
+- Bank debits come from `card_bank_debit_facts`, a union of per-bank adapters
+  (migration 0052, [ADR 0018](adr/0018-sbi-shinsei-bank-debit-adapter.md)). Each
+  admits only rows with a provider row id and a debit direction the provider
+  itself states, ranks each provider id's captures so the newest one is the only
+  payment, and states the provider's civil date as `debit_date`. Other banks and
+  aggregator copies are not implicitly interchangeable with these adapters; see
+  [Bank adapters](#bank-adapters).
 
 ### A statement's capture
 
@@ -78,9 +79,12 @@ from parser 0.1.3 (2026-10-09,
 which records `_kogane.identityOrigin: provider-id` beside the unchanged
 `txnReferenceNo`; a row a 0.1.2 run stored has no recorded origin, so its
 acceptance is refused (`identity_origin_unrecorded`,
-[lifecycle](#candidate-and-decision-lifecycle)). Rows of 0.1.2 runs stay refused; once the repair lane has re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible instead, and the candidates the sweep then proposes cite the 0.1.3 rows while the earlier candidates stay
-listed with the blocker `bank_debit_changed`. The rule-exception route, treating
-ADR 0018's reviewed adapter evidence as the declared origin, was not taken.
+[lifecycle](#candidate-and-decision-lifecycle)). Rows of 0.1.2 runs stay
+refused; once the repair lane has re-parsed a capture under 0.1.3, its 0.1.3
+rows are admissible instead, and the candidates the sweep then proposes cite the
+0.1.3 rows while the earlier candidates stay listed with the blocker
+`bank_debit_changed`. The rule-exception route, treating ADR 0018's reviewed
+adapter evidence as the declared origin, was not taken.
 
 The currency, status, direction and sign are judged on the newest capture of a
 provider id, so a newer capture that fails them withdraws the row instead of
@@ -130,13 +134,14 @@ that two debits pay together, or that one debit pays in part, gets no
 candidate and no reason: each half fails the equal-amount test, so it looks
 the same as a statement with no debit at all.
 
-`planCardStatementAllocations` (`packages/domain/src/card-settlement-allocation.ts`,
+`planCardStatementAllocations`
+(`packages/domain/src/card-settlement-allocation.ts`,
 [ADR 0074](adr/0074-card-statement-allocation-planner.md)) is a pure planner
 that states these cases. Given at most 16 statements, at most 32 debits (each
 with its `bank_key` and the alias class of its admitted identity), the keys,
-alias classes and statement keys already held, and an explicit, versioned
-policy (the window around the due date and the most debits one allocation may
-combine, 1 to 3; no defaults), it answers per statement:
+alias classes and statement keys already held, and an explicit, versioned policy
+(the window around the due date and the most debits one allocation may combine,
+1 to 3; no defaults), it answers per statement:
 
 - `proposed`: exactly one set of whole debits whose exact sum is the total
   (`single-debit` or `multiple-debits`), none of them in another statement's
@@ -151,11 +156,12 @@ combine, 1 to 3; no defaults), it answers per statement:
   debits first, then by member ref ids) with `allocationsTruncated: true`
   when more exist, none chosen;
 - `unsupported`: `no_debit_in_window`, or `no_exact_allocation`, joined by
-  `in_window_debits_below_total` when the window's debits sum below the total
-  (a shortfall) and `debit_above_total` when one debit exceeds it (an excess);
-  with neither, the debits reach the total but no combination equals it. No remainder is computed and no debit is called a partial
-  payment: how a provider represents a partial payment, an overpayment or a
-  debit paying several statements has not been observed;
+  `in_window_debits_below_total` when the window's debits sum below the total (a
+  shortfall) and `debit_above_total` when one debit exceeds it (an excess); with
+  neither, the debits reach the total but no combination equals it. No remainder
+  is computed and no debit is called a partial payment: how a provider
+  represents a partial payment, an overpayment or a debit paying several
+  statements has not been observed;
 - `refused` for a statement that is malformed, repeated, not exact, not
   positive, without a due date or already reserved.
 
@@ -192,24 +198,25 @@ Design: [ADR 0032](adr/0032-provider-stated-debit-accounts.md), its
 [2026-11-07 amendment](adr/0032-provider-stated-debit-accounts.md#amendment-2026-11-07-the-review-shows-the-evidence-under-the-current-reader)
 (accepted). What the code does today:
 
-**The page.** Every MyJCB credit detail page observed in round 4 (the
-confirmed statement and the ショッピングスキップ払い page, live and in the
-stored redacted HTML) has an `h3.hdg-H3` heading 「カード情報」 after the
-ledger, followed by a `table.table-data` of th/td rows: カード名称, カード発行会社,
-金融機関名 (bank name), 支店名 (branch name, no branch code), 科目・口座番号
-(「普通 ####\*\*\*」 in shape: the account type, a space, the FIRST four digits,
-the rest masked with `*`) and 口座名義 (the holder's name, partly masked).
-`readMyJcbCardInformation` (`packages/domain/src/myjcb-card-information.ts`)
-finds the table by text, not by class names: the one heading element (h1-h6)
-whose text is 「カード情報」, then the first table after it, whose every row
-must be one th with a known label and one td. It reads the bank name, branch
-name, account type, the four leading digits and the mask length, checks the
-other rows' labels, and never reads the card name or the holder name:
-nothing uses them. The stored page keeps the holder name as displayed
-([ADR 0029 amendment 2](adr/0029-data-classification-and-unkeyed-identity.md#amendment-2-2026-09-27-person-names-are-kept-in-stored-evidence)). Any other shape is a closed
-refusal code: `card_information_absent`, `card_information_ambiguous`,
-`card_information_table_missing`, `card_information_table_invalid`,
-`card_information_name_invalid`, `card_information_account_invalid`.
+**The page.** Every MyJCB credit detail page observed in round 4 (the confirmed
+statement and the ショッピングスキップ払い page, live and in the stored redacted
+HTML) has an `h3.hdg-H3` heading 「カード情報」 after the ledger, followed by a
+`table.table-data` of th/td rows: カード名称, カード発行会社, 金融機関名 (bank
+name), 支店名 (branch name, no branch code), 科目・口座番号 (「普通 ####\*\*\*」
+in shape: the account type, a space, the FIRST four digits, the rest masked with
+`*`) and 口座名義 (the holder's name, partly masked). `readMyJcbCardInformation`
+(`packages/domain/src/myjcb-card-information.ts`) finds the table by text, not
+by class names: the one heading element (h1-h6) whose text is 「カード情報」,
+then the first table after it, whose every row must be one th with a known label
+and one td. It reads the bank name, branch name, account type, the four leading
+digits and the mask length, checks the other rows' labels, and never reads the
+card name or the holder name: nothing uses them. The stored page keeps the
+holder name as displayed
+([ADR 0029 amendment 2](adr/0029-data-classification-and-unkeyed-identity.md#amendment-2-2026-09-27-person-names-are-kept-in-stored-evidence)).
+Any other shape is a closed refusal code: `card_information_absent`,
+`card_information_ambiguous`, `card_information_table_missing`,
+`card_information_table_invalid`, `card_information_name_invalid`,
+`card_information_account_invalid`.
 
 **The observation.** The `card_debit_account_sweep` lane
 (`services/processor/src/card-debit-account-job.ts`) reads pages whose
@@ -222,9 +229,10 @@ displayed values, or `refused` with a closed code (also `page_not_utf8`,
 their digest) and no value, so a page is not read again under the same reader
 version. The same bytes stored by several runs are one row. Only artifact keys
 whose connection segment is `[a-z0-9][a-z0-9-]{0,63}` are selected, the shape
-the table accepts; any other key is never read. The table is append-only; a corrected reader is a new version and
-new rows. The lane runs under `RECONCILIATION_ENABLED`, right before
-`card_settlement_sweep`, and logs `scanned`, `read`, `refused`, `written`.
+the table accepts; any other key is never read. The table is append-only; a
+corrected reader is a new version and new rows. The lane runs under
+`RECONCILIATION_ENABLED`, right before `card_settlement_sweep`, and logs
+`scanned`, `read`, `refused`, `written`.
 
 **The rule** (`proposeCardDebitAccount`, policy
 `card-debit-account-statement-v3`). The displayed bank name resolves to a CORE
@@ -444,11 +452,12 @@ settlement candidate is listed, by source and source account, at most 100
   answer).
 
 The page shows it as `カードの引落口座` above `照合候補のない請求`, from
-`GET /api/v2/reconciliation/card-debit-accounts` (operator-only, no
-parameter but `view=upcoming`, [below](#upcoming-bills): any other is
+`GET /api/v2/reconciliation/card-debit-accounts` (operator-only, no parameter
+but `view=upcoming`, [below](#upcoming-bills): any other is
 `400 invalid_query`); agents read the same answer through
-`kogane.card-settlements.debit-accounts` ([agent API](agent-api.md#each-cards-debit-account)).
-A malformed evidence, candidate or statement-total row fails the read
+`kogane.card-settlements.debit-accounts`
+([agent API](agent-api.md#each-cards-debit-account)). A malformed evidence,
+candidate or statement-total row fails the read
 (`card_debit_accounts_row_invalid`), never an answer.
 
 Limits:
@@ -482,28 +491,30 @@ Limits:
 - Nothing is stored: the answer is read from the evidence, decisions and
   candidates each time.
 - A null date's reason says only what is stored: `payment_date_absent` and
-  `payment_date_invalid` do not say why the provider page or the parser left
-  the due date so, and a stored debit date that is an `unknown` time with its
-  own `reasonCode` would read `debit_date_invalid` too (the candidates read
-  takes the date only from a `local-date`). The two parsers the view reads
-  today (`vpass-statement-page`, `myjcb-credit-statement-total`) always
-  record a civil due date, and the only candidate writer always a civil
-  debit date, so the reasons are for rows they did not write. The page shows a null date as
+  `payment_date_invalid` do not say why the provider page or the parser left the
+  due date so, and a stored debit date that is an `unknown` time with its own
+  `reasonCode` would read `debit_date_invalid` too (the candidates read takes
+  the date only from a `local-date`). The two parsers the view reads today
+  (`vpass-statement-page`, `myjcb-credit-statement-total`) always record a civil
+  due date, and the only candidate writer always a civil debit date, so the
+  reasons are for rows they did not write. The page shows a null date as
   不明（reason）; the 次回の引落 view keeps its own `payment_date_not_published`
   for a card whose due date is null, whichever reason it has.
 
 ### Upcoming bills
 
-Design: [ADR 0114's 2026-11-19 amendment](adr/0114-card-debit-account-answer.md#amendment-2026-11-19-the-upcoming-view-answers-each-cards-next-bill-and-whether-its-account-covers-it).
-`reviewUpcomingCardBills` (`packages/application/src/query/card-upcoming-bills.ts`,
-rule `card-upcoming-bills-v1` in `packages/domain/src/card-upcoming-bills.ts`)
+Design:
+[ADR 0114's 2026-11-19 amendment](adr/0114-card-debit-account-answer.md#amendment-2026-11-19-the-upcoming-view-answers-each-cards-next-bill-and-whether-its-account-covers-it).
+`reviewUpcomingCardBills`
+(`packages/application/src/query/card-upcoming-bills.ts`, rule
+`card-upcoming-bills-v1` in `packages/domain/src/card-upcoming-bills.ts`)
 answers, for today in Asia/Tokyo, each card's next bill, the account it is
-debited from and whether that account's reported balance covers it. It reads
-the per-card answer above and the [reported state](reported-state.md) for the
-date, and nothing else but the account entities' labels. It uses only the
-state's accounts and pins no reported-state context id, so it reads the state
-with `includeStatementsBeforeWindow: false`: neither the count of the
-statements before the payable window nor the scheduled payments is read.
+debited from and whether that account's reported balance covers it. It reads the
+per-card answer above and the [reported state](reported-state.md) for the date,
+and nothing else but the account entities' labels. It uses only the state's
+accounts and pins no reported-state context id, so it reads the state with
+`includeStatementsBeforeWindow: false`: neither the count of the statements
+before the payable window nor the scheduled payments is read.
 
 - A bill is a card's newest current statement whose provider due date is on
   or after the date and whose total is not an exact zero or below. Any other
@@ -520,28 +531,27 @@ statements before the payable window nor the scheduled payments is read.
 - The debit account is the per-card answer's, with its basis and codes. The
   bank source account is mapped to the account entity the reported state maps
   it to, when it maps it to exactly one.
-- One line per debit account and debit date counts every bill to the account
-  due by then, summed with `sumQuantities`. The balance is the
-  `deposit.balance` of the entity's references from the newest capture,
-  never a sum of references, in the line's unit (its first bill's): the
-  service reads the account's balance once per unit a statement of a card
-  debited from it is in, so a card in another unit does not make a line
-  `balance_not_exact`. `covers` is `yes` or `no` only on exact figures
-  with no reason; otherwise `unknown` with `debit_account_unknown`,
-  `unit_mismatch` (the bills the line counts are in more than one unit, so
-  `sumQuantities` does not add them and `cardBills` is `missing` with that
-  code),
-  `bill_not_exact`, `balance_not_exact` (the balance is not exact or not
-  reported, or its capture time is absent or has no capture date, so it
-  cannot be placed against the previous debit), `balance_before_previous_debit` (the
-  balance was captured on or before the latest card debit from the account
-  due by the date, so it may not show it; or on the due date of a bill the
-  line counts, so it may already show it, and comparing it with that bill
-  would count the debit twice), `cards_with_unknown_account` (a bill with no known
-  account is due by the line's date) or `cards_with_unknown_due_date` (a card
-  of this account, or of an unknown one, has a newest statement with no
-  readable due date that no accepted settlement pays, so its total may be
-  debited by then: it is never left out as if it were zero).
+- One line per debit account and debit date counts every bill to the account due
+  by then, summed with `sumQuantities`. The balance is the `deposit.balance` of
+  the entity's references from the newest capture, never a sum of references, in
+  the line's unit (its first bill's): the service reads the account's balance
+  once per unit a statement of a card debited from it is in, so a card in
+  another unit does not make a line `balance_not_exact`. `covers` is `yes` or
+  `no` only on exact figures with no reason; otherwise `unknown` with
+  `debit_account_unknown`, `unit_mismatch` (the bills the line counts are in
+  more than one unit, so `sumQuantities` does not add them and `cardBills` is
+  `missing` with that code), `bill_not_exact`, `balance_not_exact` (the balance
+  is not exact or not reported, or its capture time is absent or has no capture
+  date, so it cannot be placed against the previous debit),
+  `balance_before_previous_debit` (the balance was captured on or before the
+  latest card debit from the account due by the date, so it may not show it; or
+  on the due date of a bill the line counts, so it may already show it, and
+  comparing it with that bill would count the debit twice),
+  `cards_with_unknown_account` (a bill with no known account is due by the
+  line's date) or `cards_with_unknown_due_date` (a card of this account, or of
+  an unknown one, has a newest statement with no readable due date that no
+  accepted settlement pays, so its total may be debited by then: it is never
+  left out as if it were zero).
 - The latest card debit from an account is the latest of: the debit date of
   each card's newest accepted settlement per bank account; the due date of
   each card's newest statement when it is due before the date; and, for each
@@ -623,17 +633,18 @@ identity and acquisition namespace. Exact same-unit amounts and nearby dates
 produce candidates only. They never cause automatic acceptance.
 
 The sweep is the `card_settlement_sweep` lane, right after
-`reconciliation_sweep` and under the same `RECONCILIATION_ENABLED` flag. It
-logs `{"event":"card_settlement_sweep","scanned":…,"proposed":…,"written":…,"debitAccountEvidence":…,"unmatched":{…}}`
+`reconciliation_sweep` and under the same `RECONCILIATION_ENABLED` flag. It logs
+`{"event":"card_settlement_sweep","scanned":…,"proposed":…,"written":…,"debitAccountEvidence":…,"unmatched":{…}}`
 (or `card_settlement_sweep_failed` with a safe code) and records each tick,
 including a `skipped-by-flag` one, in `processor_lane_ticks`
 ([processor.md §6.1](processor.md#61-tick-records)).
 
 ### Unmatched statements
 
-A statement that yields no candidate is counted, not recorded: `unmatched`
-maps four closed codes to the number of statements the tick examined that
-yielded none ([ADR 0009, 2026-11-06 amendment](adr/0009-lane-tick-records.md#amendment-2026-11-06-the-settlement-sweep-counts-its-unmatched-statements),
+A statement that yields no candidate is counted, not recorded: `unmatched` maps
+four closed codes to the number of statements the tick examined that yielded
+none
+([ADR 0009, 2026-11-06 amendment](adr/0009-lane-tick-records.md#amendment-2026-11-06-the-settlement-sweep-counts-its-unmatched-statements),
 [2026-11-07 amendment](adr/0009-lane-tick-records.md#amendment-2026-11-07-refund-and-zero-totals-get-their-own-code)),
 checked in this order (`unmatchedStatementCode`,
 `packages/domain/src/card-settlement-unmatched.ts`):
@@ -695,18 +706,18 @@ made). Amounts and dates are the provider's. The total is always a quantity
 ([ADR 0074, amendment 2026-11-19](adr/0074-card-statement-allocation-planner.md#amendment-2026-11-19-a-statement-total-that-is-not-exact-keeps-its-reason)):
 one that is not exact keeps its decimal-v1 status with the reason
 `stored:<status>` (`missing`, `unparsed`, `conflict`), or `missing` with
-`decimal_not_projected` when no decimal-v1 value was recorded, the reasons
-the card purchase read and each card's debit account give the same view's
-total (one helper, `statementTotal` in
-`packages/application/src/query/card-statement-total.ts`); it is never null
-or zero (INV05), and the page shows it as unknown with that reason. Such a
+`decimal_not_projected` when no decimal-v1 value was recorded, the reasons the
+card purchase read and each card's debit account give the same view's total (one
+helper, `statementTotal` in
+`packages/application/src/query/card-statement-total.ts`); it is never null or
+zero (INV05), and the page shows it as unknown with that reason. Such a
 statement is still `statement_not_comparable`. An `exact` status without both
 decimal-v1 columns, or a status outside decimal-v1, which CORE 0024's CHECK
-never stores, fails the read (`card_statements_unmatched_row_invalid`).
-A due date (`paymentDate`) that is null carries `paymentDateReason`, the same
-as each card's debit account gives it: `payment_date_absent` or
-`payment_date_invalid` ([ADR 0114, amendment 2026-11-21](adr/0114-card-debit-account-answer.md#amendment-2026-11-21-a-null-due-or-debit-date-carries-its-reason)). Such a
-statement is `statement_not_comparable`, with no window read.
+never stores, fails the read (`card_statements_unmatched_row_invalid`). A due
+date (`paymentDate`) that is null carries `paymentDateReason`, the same as each
+card's debit account gives it: `payment_date_absent` or `payment_date_invalid`
+([ADR 0114, amendment 2026-11-21](adr/0114-card-debit-account-answer.md#amendment-2026-11-21-a-null-due-or-debit-date-carries-its-reason)).
+Such a statement is `statement_not_comparable`, with no window read.
 
 For `no_equal_amount_debit` only, `planner` is the ADR 0074 planner's answer
 ([amendment 2026-11-07](adr/0074-card-statement-allocation-planner.md#amendment-2026-11-07-a-read-only-caller-on-the-review-page))
@@ -720,7 +731,8 @@ owner, 2026-11-07 03:58 UTC):
   `debit_in_other_statement_allocation` or `excluded_debit_competes`): every
   combination counted, at most the first 50 listed, none chosen. Each answer
   carries `allocationCount` and `allocationsTruncated`; above a truncated list
-  the page says `一致する組み合わせ N件のうち、出金の件数が少ない順に先頭の50件を表示しています。`
+  the page says
+  `一致する組み合わせ N件のうち、出金の件数が少ない順に先頭の50件を表示しています。`
   ([amendment 2026-11-07, a bounded list](adr/0074-card-statement-allocation-planner.md#amendment-2026-11-07-a-bounded-list-of-allocations));
 - `unsupported` (`no_exact_allocation`, joined by
   `in_window_debits_below_total` and/or `debit_above_total` when they apply):
@@ -742,19 +754,19 @@ Limits:
 - `equal_amount_debit_awaiting_sweep` repeats the sweep's matcher; the
   statement stays listed with that code until the sweep's cursor reaches it
   (normally within one pass of five-minute ticks).
-- The page is by statement id, 50 per page, and the grant's `maxRows` bounds
-  how deep a caller pages (`budget_exceeded`). A page never offers a next
-  page past it: `nextPage` is `offered`, `none` (no statement follows) or
+- The page is by statement id, 50 per page, and the grant's `maxRows` bounds how
+  deep a caller pages (`budget_exceeded`). A page never offers a next page past
+  it: `nextPage` is `offered`, `none` (no statement follows) or
   `budget_exceeded` (statements follow, but `nextOffset + 50` would exceed
   `maxRows`, so `nextOffset` is null), and the page says so under its pager
-  rather than showing the end of the list. With the reader grant's `maxRows`
-  of 1000 the last page read starts at offset 950. `offset` counts the statements
-  without a candidate when each page is read: a statement that gains a
-  candidate leaves the list and the later ones move back one place, so paging
-  on can pass over one of them until the list is read again from the start.
-  A later page read again after statements left the list can be empty: the
-  page then says that this page lists no statement and keeps its pager, and
-  says `照合候補のない請求はありません。` only for an empty first page.
+  rather than showing the end of the list. With the reader grant's `maxRows` of
+  1000 the last page read starts at offset 950. `offset` counts the statements
+  without a candidate when each page is read: a statement that gains a candidate
+  leaves the list and the later ones move back one place, so paging on can pass
+  over one of them until the list is read again from the start. A later page
+  read again after statements left the list can be empty: the page then says
+  that this page lists no statement and keeps its pager, and says
+  `照合候補のない請求はありません。` only for an empty first page.
 - A debit without a resolved account has no alias class, so the planner
   excludes it (`identity_not_admitted`).
 - A window row the sweep never compares (no exact amount, or a debit date
@@ -762,11 +774,11 @@ Limits:
   its own code; a dateless one competes, so a statement it could pay is not
   `proposed` beside it.
 
-The `カード照合` page shows the source facts, evidence links, candidate rationale,
-current readiness blockers and decision history. An authenticated human operator
-can plan an acceptance or rejection; the confirmation page then simulates,
-approves and commits the pinned plan. An MCP client does the same through the
-`kogane.command.*` tools with the page's authority
+The `カード照合` page shows the source facts, evidence links, candidate
+rationale, current readiness blockers and decision history. An authenticated
+human operator can plan an acceptance or rejection; the confirmation page then
+simulates, approves and commits the pinned plan. An MCP client does the same
+through the `kogane.command.*` tools with the page's authority
 ([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)).
 
 The page lists statements, not candidates
@@ -819,23 +831,23 @@ passes on a candidate not yet judged takes it out of the search, as it would
 have been on a later load.
 
 The other judged candidates follow, newest first, collapsed under the lead
-(`この請求のほかの候補（N 件）`, N the statement's other candidates). `candidateCount` counts every candidate of the
-statement; when it exceeds the judged ones, `この請求の候補をすべて表示` reads
-the statement's whole list, 50 a page, newest first
+(`この請求のほかの候補（N 件）`, N the statement's other candidates).
+`candidateCount` counts every candidate of the statement; when it exceeds the
+judged ones, `この請求の候補をすべて表示` reads the statement's whole list, 50 a
+page, newest first
 (`GET /api/v2/reconciliation/card-settlements?statementKey=…`). Several
 statements' lists can be open at once, so each list's pager, its spoken count
-and its loading state name the statement by its place in the statement list
-and its card, account and month (`請求 N 件目（カード · 口座 · 請求月）`): the
-place tells apart two statements that share card, account and month. The place
-is the one the statement list's own count uses (`請求 N–M 件目`), so it follows
-the list's order by newest candidate and can change when the list is read
-again. Nothing is
-deleted or hidden for good: candidates and decisions stay append-only and every
-candidate keeps its own history and actions. Every candidate's head shows
-its billing month and when it was created (`候補の作成`), and its region is
-named by the heading, the month and that time, so the candidates of one
-statement are told apart by ear as well as by eye. The flat list
-(`?offset=`) and one review (`?proposalId=`) are unchanged.
+and its loading state name the statement by its place in the statement list and
+its card, account and month (`請求 N 件目（カード · 口座 · 請求月）`): the place
+tells apart two statements that share card, account and month. The place is the
+one the statement list's own count uses (`請求 N–M 件目`), so it follows the
+list's order by newest candidate and can change when the list is read again.
+Nothing is deleted or hidden for good: candidates and decisions stay append-only
+and every candidate keeps its own history and actions. Every candidate's head
+shows its billing month and when it was created (`候補の作成`), and its region
+is named by the heading, the month and that time, so the candidates of one
+statement are told apart by ear as well as by eye. The flat list (`?offset=`)
+and one review (`?proposalId=`) are unchanged.
 
 A limit: the pages are offsets into that order, taken when each page is
 read. A new candidate moves its statement to the head of the list and the
@@ -902,45 +914,45 @@ same root can have separate identities under legacy and current producers;
 those counts are not physical card counts. Self-declaration cannot resolve or
 merge these identities, and the operator must identify the account scope first.
 
-**所有者の既定** (owner default, [ADR 0082](adr/0082-owner-default-ownership.md);
-the owner's decision of 2026-11-07, 03:59 UTC, that an account with no recorded
-owner is theirs) is the same review with the closed marker
+**所有者の既定** (owner default,
+[ADR 0082](adr/0082-owner-default-ownership.md); the owner's decision of
+2026-11-07, 03:59 UTC, that an account with no recorded owner is theirs) is the
+same review with the closed marker
 `ownership-declaration:owner-default-v1:<role>:<date>` and the fixed party
-`party:owner`, so a card account and its debit account defaulted separately
-name the same owner. It has the same refusals as the self-declaration below,
-except that a `liable_party` default also admits a MyJCB connection root
+`party:owner`, so a card account and its debit account defaulted separately name
+the same owner. It has the same refusals as the self-declaration below, except
+that a `liable_party` default also admits a MyJCB connection root
 (`card-statement-aggregate`, status `aggregate`); an unresolved placeholder is
-never admitted. The ownership review answers `ownerDefaultBlockers` per side.
-It is a recorded decision per account, planned and committed like any other
-claim, by the operator or by an MCP client
+never admitted. The ownership review answers `ownerDefaultBlockers` per side. It
+is a recorded decision per account, planned and committed like any other claim,
+by the operator or by an MCP client
 ([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)); nothing is
-defaulted at read time. The
-confirmation page shows its provenance and approves it. The card-ownership
-page plans it as the basis 所有者の既定 (ADR 0082, amendment of 2026-11-18): no
-name is typed, the plan names `party:owner` with the marker dated on the day it
-is planned (Asia/Tokyo), it needs the side's confirmation checkbox and a
-reason, and it is disabled while `ownerDefaultBlockers` is non-empty, listing
-each blocker's reason; the command refuses the same plan
-(`needs_scope_resolution`). It is only ever accepted there; a default is
-withdrawn by an explicit review. The page posts the same `relation.accept`
-payload an MCP client sends to `kogane.command.plan`. The command checks the
-marker's date only as a calendar date, not against the plan or commit day: a
-plan committed on a later day keeps the plan's date, and an MCP client's date
-is not checked.
+defaulted at read time. The confirmation page shows its provenance and approves
+it. The card-ownership page plans it as the basis 所有者の既定 (ADR 0082,
+amendment of 2026-11-18): no name is typed, the plan names `party:owner` with
+the marker dated on the day it is planned (Asia/Tokyo), it needs the side's
+confirmation checkbox and a reason, and it is disabled while
+`ownerDefaultBlockers` is non-empty, listing each blocker's reason; the command
+refuses the same plan (`needs_scope_resolution`). It is only ever accepted
+there; a default is withdrawn by an explicit review. The page posts the same
+`relation.accept` payload an MCP client sends to `kogane.command.plan`. The
+command checks the marker's date only as a calendar date, not against the plan
+or commit day: a plan committed on a later day keeps the plan's date, and an MCP
+client's date is not checked.
 
-The self-declared fallback also refuses any recorded ownership-role history for the
-same resolved account, including rejected or dated claims and the other role.
-It also refuses recorded `contradicts` relations touching the account,
-source-account reference or review evidence. The read response exposes these
-as separate `selfDeclarationBlockers`, together with the side's own blockers
-(a decided candidate, a changed source, an unresolved account, an unresolved
-or changed mapping); explicit evidence review is still available. The
+The self-declared fallback also refuses any recorded ownership-role history for
+the same resolved account, including rejected or dated claims and the other
+role. It also refuses recorded `contradicts` relations touching the account,
+source-account reference or review evidence. The read response exposes these as
+separate `selfDeclarationBlockers`, together with the side's own blockers (a
+decided candidate, a changed source, an unresolved account, an unresolved or
+changed mapping); explicit evidence review is still available. The
 card-ownership page disables 本人申告 while `selfDeclarationBlockers` is
 non-empty and lists each code once with its reason in Japanese, so an
 unconfirmed scope does not hide a recorded claim; the scope reason names the
-individual card statement or deposit account the self-declaration needs, not
-the owner default's wider scope. The command refuses a self-declaration blocked
-by an unadmitted scope (such as a MyJCB connection root), a recorded claim or a
+individual card statement or deposit account the self-declaration needs, not the
+owner default's wider scope. The command refuses a self-declaration blocked by
+an unadmitted scope (such as a MyJCB connection root), a recorded claim or a
 contradiction with `needs_scope_resolution`, the same answer on the page's path
 and over MCP, and writes no plan. These checks do not infer relationships
 through account aliases or provider text, nor detect an unrecorded conflict.
@@ -993,18 +1005,20 @@ Since ADR 0054 G1b the acceptance and the withdrawal write the rows of the
 [common consumption guard](economic-events.md#common-consumption-guard-migration-0070)
 (migration 0070) in the same batch:
 
-- **Identity first.** An acceptance is planned only for a debit whose identity
-  a human-adopted writer may consume (`humanAdoptedRowIdentity`): the bank row
+- **Identity first.** An acceptance is planned only for a debit whose identity a
+  human-adopted writer may consume (`humanAdoptedRowIdentity`): the bank row
   must carry an id the parser records as provider-issued
-  (`_kogane.identityOrigin: provider-id`) under a provider identity function
-  the transaction-family registry declares. SMBC debits qualify (`id`, from the
+  (`_kogane.identityOrigin: provider-id`) under a provider identity function the
+  transaction-family registry declares. SMBC debits qualify (`id`, from the
   provider's `meisaiId`); SBI Shinsei debits qualify when parser 0.1.3 or later
   stored them (`txnReferenceNo`, alias class
   `["sbi-shinsei-bank",[<txnReferenceNo>],<resolved account>,"sbi-shinsei-txn-reference-no-v1"]`).
   An SBI Shinsei debit a 0.1.2 run stored records no origin, so its acceptance
   is refused with `unsupported_semantics` and the closed code
-  `identity_origin_unrecorded`, and stays refused; once the repair lane has re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible instead. Fingerprint, digest and unrecorded ids are refused the same way,
-  with their own codes. Nothing is adopted automatically.
+  `identity_origin_unrecorded`, and stays refused; once the repair lane has
+  re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible instead.
+  Fingerprint, digest and unrecorded ids are refused the same way, with their
+  own codes. Nothing is adopted automatically.
 - **The claim.** The acceptance writes, after its legs and allocation, an
   `economic_claims` row in book `cash-movement` for the debit: the candidate's
   `bank_key` (the 5-tuple, re-derived by the 0070 trigger from the cited
@@ -1059,83 +1073,81 @@ is reviewed as a different candidate. Historical citations keep resolving.
 An agent holding `records.read` on a whole-store grant reads the same three
 answers as the pages, over MCP or the agent HTTP route
 ([agent API](agent-api.md)): `kogane.card-settlements.read` (`{}` or
-`{"offset": n}` for a page, `{"statementKey": key}` with an optional
-`offset` for one statement's candidates, `{"proposalId": id}` alone for one
-review, `{"relatedTo": id}` with an optional `offset` for the candidates a
-review competes with, [correcting a match](#correcting-a-match)) is
+`{"offset": n}` for a page, `{"statementKey": key}` with an optional `offset`
+for one statement's candidates, `{"proposalId": id}` alone for one review,
+`{"relatedTo": id}` with an optional `offset` for the candidates a review
+competes with, [correcting a match](#correcting-a-match)) is
 `GET /api/v2/reconciliation/card-settlements` with the same parameters,
 `kogane.card-settlements.statements` (`{}` or `{"offset": n}`) is its
 `/statements` read, the list grouped by statement, and
-`kogane.card-settlements.ownership` (`{"proposalId": id}`) is its
-`/ownership` read. The route and the three tools are adapters over the same
-three functions, `readCardSettlementsForGrant`,
-`readCardSettlementStatementsForGrant` and `readCardOwnershipForGrant`
+`kogane.card-settlements.ownership` (`{"proposalId": id}`) is its `/ownership`
+read. The route and the three tools are adapters over the same three functions,
+`readCardSettlementsForGrant`, `readCardSettlementStatementsForGrant` and
+`readCardOwnershipForGrant`
 (`packages/application/src/query/card-settlements-read.ts`), so the request
 rules, the refusals and their codes are the service's on every path
 ([ADR 0081](adr/0081-ui-parity-through-mcp.md) point 2). The route turns its
 query string into the tool's arguments (a plain decimal `offset` becomes a
-number, any other `offset` text stays text, a repeated key becomes a list)
-and reads under the browser's reader grant; a tool reads under the caller's
-grant. The tools answer exactly the route's body and write only the R0 audit
-record of the call. They exist
-exactly while the route does: where its views are absent they are not listed,
-the HTTP path is `404` and the MCP name `unknown_tool`. They are refused
-`unauthorized` without `records.read` and `evidence_restricted` on a narrowed
-source or account scope, before the request is validated: a review joins a
-card account to a bank account, so a narrowed grant could see an account
-outside it. A list read deeper than the grant's `maxRows` (`offset + 50`
-above it, for a page, a statement's or a review's competitors; `offset + 10`
-above it for the grouped list, whose `offset` counts statements, ten to a
-page) is `413 budget_exceeded` (`budget:maxRows=<n>`), before the anchor of a
-`relatedTo` read is looked up. The page's reader grant and every MCP client's
-grant ([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md))
-hold the same `maxRows`, 1000 (`GRANT_LIMITS.maxRows`), so the route and the
-tools page equally deep: offset 950 is the last page either reads, and 990
-the last grouped page (statements 991 to 1,000). By the same rule, an answer
-never offers a page its grant is refused: each page carries `nextPage`,
-`offered` (`nextOffset` names the next page), `none` (nothing follows, or one
-review was read by `proposalId`) or `budget_exceeded` (rows follow, but
-`nextOffset + 50`, `+ 10` on the grouped list, would exceed `maxRows`, so
-`nextOffset` is null rather than a page the caller cannot read). Under the
-published budget the page at offset 950 (990 grouped) is the last one
-offered and ends with `budget_exceeded` when rows follow it. The rule is one
-function (`withinBudget` and `pageBeyondBudget` in
-`packages/application/src/query/page-budget.ts`) for the refusal and the
+number, any other `offset` text stays text, a repeated key becomes a list) and
+reads under the browser's reader grant; a tool reads under the caller's grant.
+The tools answer exactly the route's body and write only the R0 audit record of
+the call. They exist exactly while the route does: where its views are absent
+they are not listed, the HTTP path is `404` and the MCP name `unknown_tool`.
+They are refused `unauthorized` without `records.read` and `evidence_restricted`
+on a narrowed source or account scope, before the request is validated: a review
+joins a card account to a bank account, so a narrowed grant could see an account
+outside it. A list read deeper than the grant's `maxRows` (`offset + 50` above
+it, for a page, a statement's or a review's competitors; `offset + 10` above it
+for the grouped list, whose `offset` counts statements, ten to a page) is
+`413 budget_exceeded` (`budget:maxRows=<n>`), before the anchor of a `relatedTo`
+read is looked up. The page's reader grant and every MCP client's grant
+([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)) hold the
+same `maxRows`, 1000 (`GRANT_LIMITS.maxRows`), so the route and the tools page
+equally deep: offset 950 is the last page either reads, and 990 the last grouped
+page (statements 991 to 1,000). By the same rule, an answer never offers a page
+its grant is refused: each page carries `nextPage`, `offered` (`nextOffset`
+names the next page), `none` (nothing follows, or one review was read by
+`proposalId`) or `budget_exceeded` (rows follow, but `nextOffset + 50`, `+ 10`
+on the grouped list, would exceed `maxRows`, so `nextOffset` is null rather than
+a page the caller cannot read). Under the published budget the page at offset
+950 (990 grouped) is the last one offered and ends with `budget_exceeded` when
+rows follow it. The rule is one function (`withinBudget` and `pageBeyondBudget`
+in `packages/application/src/query/page-budget.ts`) for the refusal and the
 offer, and the codes are a closed list (`CARD_SETTLEMENT_NEXT_PAGE` in
-`packages/domain/src/card-settlement-review.ts`). Until 2026-11-08 `nextOffset` did not look at the budget, so the page after
-offset 950 (990 grouped) was named and then refused. A malformed request (an `offset` that is
-not an integer from 0 to 1,000,000, a key outside the four, or on the grouped
-list any key but `offset`, an empty or repeated value), or more than one of
-`proposalId`, `statementKey` and `relatedTo`, is `400 invalid_query`
-(`financial-error-v1`, `refs: ["request"]`, or `["proposalId"]` on
-`/ownership`); a `proposalId` or `relatedTo` that names
-no candidate is `404 not_found`, and a `statementKey` with no candidate is an
-empty page. None of these refusals reads a store row; the only statement
-before them is the `sqlite_master` check every path runs.
+`packages/domain/src/card-settlement-review.ts`). Until 2026-11-08 `nextOffset`
+did not look at the budget, so the page after offset 950 (990 grouped) was named
+and then refused. A malformed request (an `offset` that is not an integer from 0
+to 1,000,000, a key outside the four, or on the grouped list any key but
+`offset`, an empty or repeated value), or more than one of `proposalId`,
+`statementKey` and `relatedTo`, is `400 invalid_query` (`financial-error-v1`,
+`refs: ["request"]`, or `["proposalId"]` on `/ownership`); a `proposalId` or
+`relatedTo` that names no candidate is `404 not_found`, and a `statementKey`
+with no candidate is an empty page. None of these refusals reads a store row;
+the only statement before them is the `sqlite_master` check every path runs.
 
-Until 2026-11-07 the route parsed its own query and called the queries
-directly. It answered a malformed `offset` with `400 invalid_offset` and its
-other malformed requests with `400 invalid_query` as `{error, requestId}`,
-and it read any `offset` up to 1,000,000, so it served pages past offset 950
-that the tools refused. Now both are the service's answers above. The page
-itself does not read the flat list: it reads statements
-(below), and pages a statement's candidates and a review's competitors 50 at a
-time (36 candidates per statement on average on the scaled store of
-[Cost](#cost)). A statement or a competitor list of more than 1,000
-candidates would be readable only to offset 950; its pager then stops there
-and says, under the pager, that candidates follow which the page cannot read
-(`nextPage: "budget_exceeded"`), never that the list ends. The grouped list
+Until 2026-11-07 the route parsed its own query and called the queries directly.
+It answered a malformed `offset` with `400 invalid_offset` and its other
+malformed requests with `400 invalid_query` as `{error, requestId}`, and it read
+any `offset` up to 1,000,000, so it served pages past offset 950 that the tools
+refused. Now both are the service's answers above. The page itself does not read
+the flat list: it reads statements (below), and pages a statement's candidates
+and a review's competitors 50 at a time (36 candidates per statement on average
+on the scaled store of [Cost](#cost)). A statement or a competitor list of more
+than 1,000 candidates would be readable only to offset 950; its pager then stops
+there and says, under the pager, that candidates follow which the page cannot
+read (`nextPage: "budget_exceeded"`), never that the list ends. The grouped list
 (`/statements`) kept these rules of its own (`offset` only, `400 invalid_offset`
 for a malformed one and `400 invalid_query` as `{error, requestId}` for any
-other key, any `offset` up to 1,000,000 read) until it got its MCP read, also
-on 2026-11-07; it now gives the service's answers above, so more than 1,000
-statements would be readable only to offset 990, with the same note under
-its pager. Deciding a review or recording ownership stays a plan through the change
+other key, any `offset` up to 1,000,000 read) until it got its MCP read, also on
+2026-11-07; it now gives the service's answers above, so more than 1,000
+statements would be readable only to offset 990, with the same note under its
+pager. Deciding a review or recording ownership stays a plan through the change
 lifecycle, graded there; on MCP any client the MCP Access application admits
 plans and decides as itself
 ([ADR 0063](adr/0063-delegated-ai-operation-path.md),
-[ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)). This is the read half of the owner's UI-parity
-decision of 2026-11-07 ([ADR 0081](adr/0081-ui-parity-through-mcp.md)).
+[ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)). This is the
+read half of the owner's UI-parity decision of 2026-11-07
+([ADR 0081](adr/0081-ui-parity-through-mcp.md)).
 
 ### Correcting a match
 
@@ -1156,19 +1168,18 @@ is a new decision; the withdrawn acceptance, its receipt and the evidence stay
 in history. Until the withdrawal commits, the right candidate shows
 `allocation_already_used` and its acceptance cannot be planned.
 
-The pages read `GET /api/v2/reconciliation/card-settlements?relatedTo=<proposalId>`
+The pages read
+`GET /api/v2/reconciliation/card-settlements?relatedTo=<proposalId>`
 (operator-only like the list, with an optional `offset` within the reader
-grant's budget; not combined with
-`proposalId` or `statementKey`, nor on the `/ownership` or `/statements`
-routes; `404` when the candidate does not exist), which returns the list's
-DTO, debit-account evidence and history included
+grant's budget; not combined with `proposalId` or `statementKey`, nor on the
+`/ownership` or `/statements` routes; `404` when the candidate does not exist),
+which returns the list's DTO, debit-account evidence and history included
 (`queryRelatedCardSettlements`). Agents read the same answer through
 `kogane.card-settlements.read` with `{"relatedTo": id}`
 ([agent reads](#agent-reads)); the HTTP route and the tool call the same
-service. The `カード照合` list links each
-candidate to its page; the purchase chain's 引落 step links to the statement's
-settlement review, the confirmation screen and the ownership review back to
-the candidate's page.
+service. The `カード照合` list links each candidate to its page; the purchase
+chain's 引落 step links to the statement's settlement review, the confirmation
+screen and the ownership review back to the candidate's page.
 
 Limits:
 
@@ -1183,8 +1194,8 @@ Limits:
 Acceptance allocates the observed payment to a statement. It adds no new cash
 movement and no new purchase expense: the bank debit is already in the source
 evidence. Statement payment totals do not prove principal, fees or the unpaid
-balance, so an obligation principal or exact liability reduction is not invented.
-The screen keeps fee breakdown and net-asset impact unknown.
+balance, so an obligation principal or exact liability reduction is not
+invented. The screen keeps fee breakdown and net-asset impact unknown.
 
 Card purchases now exist separately, recognised from the usage rows themselves
 by the [card purchase recognition](economic-events.md#card-purchase-recognition)
@@ -1218,16 +1229,16 @@ recognised card purchase: 利用 → 請求 → 引落. An agent with a whole-st
   collector records as the period
   ([observations](observations.md#myjcb-statements-keep-their-identity-when-their-position-moves-collector-no-parser-release)),
   or, for captures stored before that, a relative `detailMonth-0` or
-  `detailMonth-1` resolved from the capture time of the ledger artifact
-  (rule `relative-statement-period-v1`,
+  `detailMonth-1` resolved from the capture time of the ledger artifact (rule
+  `relative-statement-period-v1`,
   [observations](observations.md#relative-period-labels-are-resolved-from-the-capture-time)),
-  so a MyJCB purchase joins the statement the same capture's page names. A
-  card ordinal that changed under one account still joins; a statement
-  whose account is not resolved joins nothing.
-  A pending authorisation [linked to its posted row](economic-events.md#pending-to-posted-links)
-  is one event carrying the posted row's facts, so it joins the posted row's
-  statement exactly as the posted event did; a withdrawn link restores the
-  posted event, which joins it again.
+  so a MyJCB purchase joins the statement the same capture's page names. A card
+  ordinal that changed under one account still joins; a statement whose account
+  is not resolved joins nothing. A pending authorisation
+  [linked to its posted row](economic-events.md#pending-to-posted-links) is one
+  event carrying the posted row's facts, so it joins the posted row's statement
+  exactly as the posted event did; a withdrawn link restores the posted event,
+  which joins it again.
 - The statement's settlement review is found by the (source, account, period)
   key an acceptance reserves: an accepted review first, then one still
   proposed, then a withdrawn and a rejected one, newest first within each, so
@@ -1356,63 +1367,63 @@ three-day window (so every row is re-observed twice), which adds rows and one
 branch to the bank debit view; the timings have not been measured again.
 
 The shipped reads resolved owners through `card_settlement_fact_ownership`,
-whose `current_identity_observations` source materializes the candidate
-identity runs of every published parse (`SCAN pub`) and which groups every
-identity of the kind before any key applies: once per request for the
-statements, and for the sweep once per tick for the statements plus once per
-statement for the debits, over every transaction identity of the store (up to
-100 bank reads a tick: about six minutes of reading at this size). The reads
-now name their statements or debits first and resolve owners through
-`packages/read-model/src/card-settlement-ownership.ts`, the view's text
-applied to the parses of those observations only, except that a proposal
-recorded after a decision retires no claim (see
-[candidate and decision lifecycle](#candidate-and-decision-lifecycle)); the view is unchanged. They
-reach identities through `identity_observation_lookup (kind, observation_id)`
-and the identity runs' keys, and the rest through the primary keys and
-`published_parse_runs_run`. The settlement read matched each statement's
-reviews by three `json_extract` terms over every candidate, for every
-statement asked for; migration `0050_statement_fact_indexes.sql` indexes
-exactly those expressions (`card_settlement_candidates_statement_period`), so
-its text is unchanged and each statement's reviews are found by key.
+whose `current_identity_observations` source materializes the candidate identity
+runs of every published parse (`SCAN pub`) and which groups every identity of
+the kind before any key applies: once per request for the statements, and for
+the sweep once per tick for the statements plus once per statement for the
+debits, over every transaction identity of the store (up to 100 bank reads a
+tick: about six minutes of reading at this size). The reads now name their
+statements or debits first and resolve owners through
+`packages/read-model/src/card-settlement-ownership.ts`, the view's text applied
+to the parses of those observations only, except that a proposal recorded after
+a decision retires no claim (see
+[candidate and decision lifecycle](#candidate-and-decision-lifecycle)); the view
+is unchanged. They reach identities through
+`identity_observation_lookup (kind, observation_id)` and the identity runs'
+keys, and the rest through the primary keys and `published_parse_runs_run`. The
+settlement read matched each statement's reviews by three `json_extract` terms
+over every candidate, for every statement asked for; migration
+`0050_statement_fact_indexes.sql` indexes exactly those expressions
+(`card_settlement_candidates_statement_period`), so its text is unchanged and
+each statement's reviews are found by key.
 
 What still grows with history: `card_statement_facts` ranks every captured
-statement total once per request and once per sweep page (74 ms here; the
-scan of every balance observation is 4 ms of it, and neither a partial index
-on the statement metric nor an index on `metric` changed the time), and
-`card_bank_debit_facts` ranks every adapter's rows once per statement of the sweep's
-page (51 ms here, so a full page of 100 is about 5 s of D1 time a tick).
+statement total once per request and once per sweep page (74 ms here; the scan
+of every balance observation is 4 ms of it, and neither a partial index on the
+statement metric nor an index on `metric` changed the time), and
+`card_bank_debit_facts` ranks every adapter's rows once per statement of the
+sweep's page (51 ms here, so a full page of 100 is about 5 s of D1 time a tick).
 Candidates accrue one per recapture of a paid bill, reached by the index. The
 rest of the purchases page is the current card usage pass
 ([read model](read-model.md#cost)).
 
-The sweep reads its pages only while something may have changed (ADR 0129,
-slice 3; migration `0109_processor_sweep_passes.sql`;
+The sweep reads its pages only while something may have changed (ADR 0129, slice
+3; migration `0109_processor_sweep_passes.sql`;
 `services/processor/src/sweep-pass.ts`). A pass that starts from the first
-statement records the CORE revision (source revision, visibility revision,
-core epoch) and the sweep's policy it starts at, and a pass that reaches the
-last statement marks that start clean. While both still equal the clean ones,
-a tick reads the card information mark, then its cursor and the gate in one
-statement, and stops. The statements, debits, owners and decisions it pages through are on
+statement records the CORE revision (source revision, visibility revision, core
+epoch) and the sweep's policy it starts at, and a pass that reaches the last
+statement marks that start clean. While both still equal the clean ones, a tick
+reads the card information mark, then its cursor and the gate in one statement,
+and stops. The statements, debits, owners and decisions it pages through are on
 the CORE dependency ledger. The rest is in the policy:
-`CARD_SETTLEMENT_SWEEP_POLICY` (the matching, debit-account and card
-information reader versions, a digest of the views the sweep's code reads,
-pinned against the migrated schema by `test/sweep-pass.test.ts`, and the
-sweep's own version) and the highest card information reading id
-(`CARD_DEBIT_READING_MARK_SQL`), since the debit-account lane writes those
-readings in its own time and off the ledger. The candidates and debit-account
-evidence it checks for are written only by the sweep and never deleted. So
-the pass that started there saw what a new one would see. The sweep's own
-writes are off the ledger and move nothing; a deploy that changes the policy
-runs a pass again; a change to the code that no version carries (a
-statement's text) is applied by the pass after the next CORE write, or by a
-bump of `sweep-v1`. A pass's end names the token its start recorded, so a pass
-started by an overlapping tick is never marked clean by another's end. A
-tick that stops at the write budget leaves the cursor on its statement, so a
-pass that reaches the end has written everything.
-`services/processor/test/sweep-pass.test.ts` checks that a quiet tick
-prepares those two statements only. In production on 2026-11-24 a pass over
-52 current statements read about 86,000 rows of `card_statement_facts` on
-every 5-minute tick before the gate.
+`CARD_SETTLEMENT_SWEEP_POLICY` (the matching, debit-account and card information
+reader versions, a digest of the views the sweep's code reads, pinned against
+the migrated schema by `test/sweep-pass.test.ts`, and the sweep's own version)
+and the highest card information reading id (`CARD_DEBIT_READING_MARK_SQL`),
+since the debit-account lane writes those readings in its own time and off the
+ledger. The candidates and debit-account evidence it checks for are written only
+by the sweep and never deleted. So the pass that started there saw what a new
+one would see. The sweep's own writes are off the ledger and move nothing; a
+deploy that changes the policy runs a pass again; a change to the code that no
+version carries (a statement's text) is applied by the pass after the next CORE
+write, or by a bump of `sweep-v1`. A pass's end names the token its start
+recorded, so a pass started by an overlapping tick is never marked clean by
+another's end. A tick that stops at the write budget leaves the cursor on its
+statement, so a pass that reaches the end has written everything.
+`services/processor/test/sweep-pass.test.ts` checks that a quiet tick prepares
+those two statements only. In production on 2026-11-24 a pass over 52 current
+statements read about 86,000 rows of `card_statement_facts` on every 5-minute
+tick before the gate.
 
 The list of statements without a candidate costs one ranking of
 `card_statement_facts` (as the sweep's page does, the candidate check keyed
@@ -1426,53 +1437,53 @@ checked without statistics in
 on 2026-11-07, 8 of 35 current statements had no candidate (5 of them refund
 or zero totals), and no window held more than 10 debits.
 
-Each card's debit account costs one ranking of `card_statement_facts` (the
-same as the sweep's page, with each card's resolved account through the
-ownership CTEs for its newest statement only), one scan of
+Each card's debit account costs one ranking of `card_statement_facts` (the same
+as the sweep's page, with each card's resolved account through the ownership
+CTEs for its newest statement only), one scan of
 `card_settlement_debit_account_evidence` under the current policy with each
-cited reading found by its primary key, and one scan of the candidates with
-each latest decision found by `card_settlement_decisions`' key
+cited reading found by its primary key, and one scan of the candidates with each
+latest decision found by `card_settlement_decisions`' key
 (`(proposal_id, revision)`); the evidence returned is that of at most two
 readings per card, and the candidates one row per card, bank account and
 decision state. The settled statement keys and card months (`settled`,
 `settled_month`) are each built once from the scanned candidates, and each
 proposed candidate probes the months through an automatic index on
-`(source, account, period)`. `services/processor/test/card-debit-accounts.test.ts`
-checks without table statistics on D1 that readings, decisions and settled
-months are reached by key, and `card-settlement-review-scale.test.ts` that on
-the scaled store the candidates are the only base table read whole. The
-candidate read returns the rows #1387's text did
-(`packages/application/test/card-debit-account-candidates-legacy-sql.ts`)
-less the proposals an accepted candidate reserves by card month alone:
-`card-debit-account-candidates-differential.test.ts` compares the two on
-random stores, where some seeds draw such proposals and the guard refuses
-each one (`allocation_available` is 0), and the scale test on the scaled
-store, which draws none, so the two texts agree there. Not timed on the
-scale store or on D1.
+`(source, account, period)`.
+`services/processor/test/card-debit-accounts.test.ts` checks without table
+statistics on D1 that readings, decisions and settled months are reached by key,
+and `card-settlement-review-scale.test.ts` that on the scaled store the
+candidates are the only base table read whole. The candidate read returns the
+rows #1387's text did
+(`packages/application/test/card-debit-account-candidates-legacy-sql.ts`) less
+the proposals an accepted candidate reserves by card month alone:
+`card-debit-account-candidates-differential.test.ts` compares the two on random
+stores, where some seeds draw such proposals and the guard refuses each one
+(`allocation_available` is 0), and the scale test on the scaled store, which
+draws none, so the two texts agree there. Not timed on the scale store or on D1.
 
-Upcoming bills cost that read, the reported state for the date without the
-count and the scheduled payments (four reads: positions, balances and
-statements, each bounded by `DATED_STATE_ROW_BOUND`, the snapshots, one row
-per perimeter container and chosen snapshot and not bounded, and its
-settlement read), and `ACCOUNT_LABELS_SQL`, one primary-key lookup per
-account entity named, and `EARLIER_STATEMENT_DUE_SQL` once per card with a
-statement whose debit account is answered (at most `CARD_DEBIT_ACCOUNTS_CARDS_MAX`,
-100, issued together): the card's source and source account are partition
-columns of `card_statement_facts`' ranking, so SQLite pushes them into it and
-ranks only that card's statement totals, found through
+Upcoming bills cost that read, the reported state for the date without the count
+and the scheduled payments (four reads: positions, balances and statements, each
+bounded by `DATED_STATE_ROW_BOUND`, the snapshots, one row per perimeter
+container and chosen snapshot and not bounded, and its settlement read), and
+`ACCOUNT_LABELS_SQL`, one primary-key lookup per account entity named, and
+`EARLIER_STATEMENT_DUE_SQL` once per card with a statement whose debit account
+is answered (at most `CARD_DEBIT_ACCOUNTS_CARDS_MAX`, 100, issued together): the
+card's source and source account are partition columns of
+`card_statement_facts`' ranking, so SQLite pushes them into it and ranks only
+that card's statement totals, found through
 `idx_bal_obs_account (source_account, metric)`, with every other table by key;
-it returns one row. `packages/application/test/card-upcoming-bills.test.ts` checks that the
-view issues only those reads, never `DATED_STATEMENTS_BEFORE_WINDOW_SQL` or
-`DATED_SCHEDULED_PAYMENTS_SQL`; that its answer is byte-identical to the one
-over the full state, on a synthetic store where both skipped reads find rows
-and on random stores; that scheduled payments past the row bound, which
-refused the full state and left every balance `missing`, no longer do; and,
-without table statistics, that labels are reached by `accounts`' key and, on
-the complete CORE schema, that a card's earlier statements are reached as
-above with no scan but of that card's own ranked rows and no automatic index.
-`services/processor/test/card-debit-accounts.test.ts` checks on D1's SQLite
-that the source account is pushed into the ranking there too. Not measured
-on the scale store or on D1.
+it returns one row. `packages/application/test/card-upcoming-bills.test.ts`
+checks that the view issues only those reads, never
+`DATED_STATEMENTS_BEFORE_WINDOW_SQL` or `DATED_SCHEDULED_PAYMENTS_SQL`; that its
+answer is byte-identical to the one over the full state, on a synthetic store
+where both skipped reads find rows and on random stores; that scheduled payments
+past the row bound, which refused the full state and left every balance
+`missing`, no longer do; and, without table statistics, that labels are reached
+by `accounts`' key and, on the complete CORE schema, that a card's earlier
+statements are reached as above with no scan but of that card's own ranked rows
+and no automatic index. `services/processor/test/card-debit-accounts.test.ts`
+checks on D1's SQLite that the source account is pushed into the ranking there
+too. Not measured on the scale store or on D1.
 
 ### Readiness
 
@@ -1486,16 +1497,17 @@ statement total and bank debit row and owns them through
 `card_settlement_fact_ownership`. Each read now chooses its candidates first
 (the page, or the one proposal) and judges only those through
 `packages/read-model/src/card-settlement-readiness.ts`. That file holds the
-view's own select over the facts of those candidates only: the statement
-totals of each candidate statement's source and period, the bank debit rows (both adapter branches) sharing
-each candidate debit's source account and provider id (whole ranking
-partitions, so the newest capture is the same), and their owners through the
-keyed ownership CTEs. The allocation check keeps the view's text and reaches the
-debit's rows by the account index. The view is unchanged, and so is each guard's
-place: the commit guards still run inside the statement that reserves the
-receipt, so a statement, debit, owner or allocation that changed after the plan
-still writes nothing. Median wall time on the store above (bun:sqlite; the
-container was shared with other jobs, so treat these as orders of magnitude):
+view's own select over the facts of those candidates only: the statement totals
+of each candidate statement's source and period, the bank debit rows (both
+adapter branches) sharing each candidate debit's source account and provider id
+(whole ranking partitions, so the newest capture is the same), and their owners
+through the keyed ownership CTEs. The allocation check keeps the view's text and
+reaches the debit's rows by the account index. The view is unchanged, and so is
+each guard's place: the commit guards still run inside the statement that
+reserves the receipt, so a statement, debit, owner or allocation that changed
+after the plan still writes nothing. Median wall time on the store above
+(bun:sqlite; the container was shared with other jobs, so treat these as orders
+of magnitude):
 
 | Read                                       | Shipped   | Now    |
 | ------------------------------------------ | --------- | ------ |
@@ -1508,20 +1520,21 @@ container was shared with other jobs, so treat these as orders of magnitude):
 | ownership review guard, candidate term     | 113 ms    | 33 ms  |
 
 The competitor read of [correcting a match](#correcting-a-match)
-(`CARD_SETTLEMENT_RELATED_SQL`) chooses its candidates the same way: a union
-of three branches, each finding the asked candidate by its key and its
-competitors through one index (`card_settlement_candidates_statement`,
-`card_settlement_candidates_bank`, `card_settlement_candidates_statement_period`),
-then judges only that page. It has no shipped text to equal. At
-`STATEMENT_SCALE` on `bun:sqlite` only (`competitors` in the full-scale
-timings, one sampled candidate, a shared container) its first page took
-62 ms; it has not been measured on workerd. A statement's competitors grow
-with its recaptures (one candidate per recapture once its debit is in), so
-the list pages.
+(`CARD_SETTLEMENT_RELATED_SQL`) chooses its candidates the same way: a union of
+three branches, each finding the asked candidate by its key and its competitors
+through one index (`card_settlement_candidates_statement`,
+`card_settlement_candidates_bank`,
+`card_settlement_candidates_statement_period`), then judges only that page. It
+has no shipped text to equal. At `STATEMENT_SCALE` on `bun:sqlite` only
+(`competitors` in the full-scale timings, one sampled candidate, a shared
+container) its first page took 62 ms; it has not been measured on workerd. A
+statement's competitors grow with its recaptures (one candidate per recapture
+once its debit is in), so the list pages.
 
-The shipped guards were cheaper than the plan reads because SQLite evaluated
-the view's flags for the one row the guard names. The reads by id joined the
-view and evaluated them for every candidate. A rejection or withdrawal guard reads no flag.
+The shipped guards were cheaper than the plan reads because SQLite evaluated the
+view's flags for the one row the guard names. The reads by id joined the view
+and evaluated them for every candidate. A rejection or withdrawal guard reads no
+flag.
 
 `claim_available` (ADR 0054 G1b) is a fifth column the view does not have:
 1 when no live holder other than the candidate's own accepted event holds the
@@ -1644,68 +1657,66 @@ views distinguish (`card-settlement-ownership.test.ts`,
 ## Verification
 
 Synthetic tests cover authoritative totals, missing/ambiguous dates and totals,
-refunds, unconfirmed pages, ownership blockers, stale plans, idempotent decisions,
-allocation conflicts and withdrawal history. Browser tests exercise the explicit
-review/approval flow and refuse a detail revision that changed after planning.
-They also open a candidate's own page from the list, read its competitors
-(`relatedTo`), plan the withdrawal of a wrong acceptance there and link to the
-competing candidate; the confirmation links back to the candidate's page.
-The competitor read is compared on the random stores
+refunds, unconfirmed pages, ownership blockers, stale plans, idempotent
+decisions, allocation conflicts and withdrawal history. Browser tests exercise
+the explicit review/approval flow and refuse a detail revision that changed
+after planning. They also open a candidate's own page from the list, read its
+competitors (`relatedTo`), plan the withdrawal of a wrong acceptance there and
+link to the competing candidate; the confirmation links back to the candidate's
+page. The competitor read is compared on the random stores
 (`card-settlement-review-differential.test.ts`) with the reservation's three
 terms over every candidate, each review as the shipped review read shows it;
 dropping any one term fails that comparison. On the scaled store
 (`card-settlement-review-scale.test.ts`) its pages equal each competitor's own
-review read, its debit-account evidence is read once for the page, and its
-plan scans no candidate table. The App route
+review read, its debit-account evidence is read once for the page, and its plan
+scans no candidate table. The App route
 (`services/app/test/card-settlements-api.test.ts`) lists competitors by each
-term, never the candidate itself or an unrelated one, pages them, answers
-`404` for a missing candidate and refuses mixed or repeated filters and
-non-operators. Over MCP and the agent HTTP route
+term, never the candidate itself or an unrelated one, pages them, answers `404`
+for a missing candidate and refuses mixed or repeated filters and non-operators.
+Over MCP and the agent HTTP route
 (`services/app/test/card-settlements-read-tools.test.ts`),
 `kogane.card-settlements.read` with `relatedTo` or `statementKey` answers the
-route's body, `not_found` for a missing anchor, and refuses
-mixed filters and pages past `maxRows`; the service's own refusals precede
-every read (`packages/application/test/card-settlements-read.test.ts`).
+route's body, `not_found` for a missing anchor, and refuses mixed filters and
+pages past `maxRows`; the service's own refusals precede every read
+(`packages/application/test/card-settlements-read.test.ts`).
 `card-settlements-read-tools.test.ts` also sends offsets -1, 0, 950, 951,
-1,000,000, 1,000,001, 10^20, 1.5, non-numeric and empty to the route, the
-agent HTTP route and MCP, each under its own grant, and gets one status and
-one body on all three. The route's adapter is compared with the handler it replaced
+1,000,000, 1,000,001, 10^20, 1.5, non-numeric and empty to the route, the agent
+HTTP route and MCP, each under its own grant, and gets one status and one body
+on all three. The route's adapter is compared with the handler it replaced
 (`services/app/test/card-settlements-api-frozen.ts`) on a store of 1,101
-candidates, over every offset alone and beside each filter plus a fixed
-sample of 600 combinations of offsets, filters, unknown and repeated keys, on
-the list, `/ownership` and `/statements`, and on every tenth grouped
-offset from 0 to 1,000 over 1,002 statements: every answer is byte-identical
-except the three changes recorded under [Agent reads](#agent-reads) (the
-`400 invalid_query`, the `413 budget_exceeded` past the budget, and the next
-page withheld where the frozen handler named one the route refuses: among the
-compared offsets, 950 and 989 to 990 grouped; in general any page from offset
-941, or 981 grouped), and methods and non-operators answer as before
+candidates, over every offset alone and beside each filter plus a fixed sample
+of 600 combinations of offsets, filters, unknown and repeated keys, on the list,
+`/ownership` and `/statements`, and on every tenth grouped offset from 0 to
+1,000 over 1,002 statements: every answer is byte-identical except the three
+changes recorded under [Agent reads](#agent-reads) (the `400 invalid_query`, the
+`413 budget_exceeded` past the budget, and the next page withheld where the
+frozen handler named one the route refuses: among the compared offsets, 950 and
+989 to 990 grouped; in general any page from offset 941, or 981 grouped), and
+methods and non-operators answer as before
 (`services/app/test/card-settlements-api-differential.test.ts`,
-`card-settlement-statements-differential.test.ts`). Every card settlement
-read and the statements without a candidate are walked from offset 0 along
-the next page they offer, under grants of several `maxRows` and on stores of
-0 to 1,101 rows: every page offered is served, the walk reads as deep as the
-budget allows, and it ends with `none` after the last row or
-`budget_exceeded`, whose next page is the one refused
-(`packages/application/test/card-settlement-paging.test.ts`); the tools and
-the page route answer alike under a narrower grant
+`card-settlement-statements-differential.test.ts`). Every card settlement read
+and the statements without a candidate are walked from offset 0 along the next
+page they offer, under grants of several `maxRows` and on stores of 0 to 1,101
+rows: every page offered is served, the walk reads as deep as the budget allows,
+and it ends with `none` after the last row or `budget_exceeded`, whose next page
+is the one refused (`packages/application/test/card-settlement-paging.test.ts`);
+the tools and the page route answer alike under a narrower grant
 (`card-settlements-read-tools.test.ts`), and the `カード照合` page says the
-bound under each pager (`apps/web/test/card-settlement.browser.test.ts`). The grouped
-list's offsets 0, 990, 991, 1,000,000 and malformed ones give one status and
-one body on the route, the agent HTTP route and MCP, and its tool returns the
-page's grouped answer and writes one R0 audit record counting the statements
-on the page (`card-settlements-read-tools.test.ts`).
-The pending-to-posted review is tested the same way. Its plans carry the
-candidate's own relation, and its confirmation refuses a pin, action or
-candidate that changed after planning.
+bound under each pager (`apps/web/test/card-settlement.browser.test.ts`). The
+grouped list's offsets 0, 990, 991, 1,000,000 and malformed ones give one status
+and one body on the route, the agent HTTP route and MCP, and its tool returns
+the page's grouped answer and writes one R0 audit record counting the statements
+on the page (`card-settlements-read-tools.test.ts`). The pending-to-posted
+review is tested the same way. Its plans carry the candidate's own relation, and
+its confirmation refuses a pin, action or candidate that changed after planning.
 The SBI Shinsei adapter is tested through the processor's parse lane and the
 deployed parser on the synthetic parser-boundary fixture and variants of it
-(`services/processor/test/card-settlement-sbi-shinsei.test.ts`): an
-equal-amount statement yields a candidate; credit, zero and foreign-currency
-rows do not; a re-observed `txnReferenceNo` is one payment; unknown ownership
-blocks acceptance; an owned SBI Shinsei candidate's debit, parsed by 0.1.3, is
-admitted under its declared alias class, and an accepted SMBC debit reserves
-the statement against it until it is withdrawn.
+(`services/processor/test/card-settlement-sbi-shinsei.test.ts`): an equal-amount
+statement yields a candidate; credit, zero and foreign-currency rows do not; a
+re-observed `txnReferenceNo` is one payment; unknown ownership blocks
+acceptance; an owned SBI Shinsei candidate's debit, parsed by 0.1.3, is admitted
+under its declared alias class, and an accepted SMBC debit reserves the
+statement against it until it is withdrawn.
 `services/processor/test/card-settlement-sbi-shinsei-origin.test.ts` walks a
 capture a 0.1.2 run stored: its candidate's acceptance is refused with
 `identity_origin_unrecorded` and writes nothing; the repair lane re-parses the
@@ -1716,65 +1727,62 @@ after its withdrawal a human acceptance claims the debit under its alias class;
 and a later capture reusing the reference is refused against that holder.
 `services/processor/test/economic-card-settlement.test.ts` covers what an
 acceptance and a withdrawal write to the consumption guard, and its refusals
-([economic events](economic-events.md#common-consumption-guard-migration-0070)). `packages/read-model/test/card-bank-debit-facts.test.ts`
-shows the SMBC branch returns exactly the 0044 view's rows.
+([economic events](economic-events.md#common-consumption-guard-migration-0070)).
+`packages/read-model/test/card-bank-debit-facts.test.ts` shows the SMBC branch
+returns exactly the 0044 view's rows.
 `packages/domain/test/card-settlement-allocation.test.ts` covers the allocation
 planner on synthetic inputs: today's matcher on a two-debit and a partial case,
 every refusal, exclusion and outcome code, refused debits competing, and 300
-seeded random runs compared with a brute-force subset oracle (exact sums,
-whole and distinct members, no held or dateless debit, each status and code,
-the count and truncation marker, no debit proposed for two statements, order
+seeded random runs compared with a brute-force subset oracle (exact sums, whole
+and distinct members, no held or dateless debit, each status and code, the count
+and truncation marker, no debit proposed for two statements, order
 independence); the bounded list (a window of 32 equal debits, a run at both
-bounds, exactly 50 and 51) and 200 seeded runs of up to 32 debits compared
-with the planner as shipped before the bound
+bounds, exactly 50 and 51) and 200 seeded runs of up to 32 debits compared with
+the planner as shipped before the bound
 (`packages/domain/test/card-settlement-allocation-legacy.ts`).
 `packages/domain/test/card-debit-account.test.ts` covers the provider-stated
 debit-account rule on synthetic inputs: bank names resolve only through the
-table, a unique account starting with the leading digits is proposed, an
-account ending in them is not, the account type must agree, every other case
-is a closed reason, and a proposal never makes a candidate eligible.
+table, a unique account starting with the leading digits is proposed, an account
+ending in them is not, the account type must agree, every other case is a closed
+reason, and a proposal never makes a candidate eligible.
 `services/processor/test/card-debit-account.test.ts` covers the MyJCB reader on
-synthetic 「カード情報」 tables (the read values, every refusal shape, the holder
-and card names never read), the lane (one row per card and raw object, no
+synthetic 「カード情報」 tables (the read values, every refusal shape, the
+holder and card names never read), the lane (one row per card and raw object, no
 second row on a re-run or for the same bytes of another run, refusals stored
 without values, append-only guards), and the settlement sweep (evidence
 attached, a changed outcome appended, the candidate's facts and eligibility
-unchanged).
-`packages/application/test/card-settlement-query.test.ts` covers the review's
-`debitAccount` on synthetic rows: the latest row under the current policy, a
-later row citing an earlier reader's reading neither shown nor hiding an
-earlier current one, a page refused under the current reader shown as
-`absent` with its code while a refusal under another reader, of another page
-or of another card is not, a current row winning over a refusal, and a
-malformed row or unknown refusal code failing the read.
+unchanged). `packages/application/test/card-settlement-query.test.ts` covers the
+review's `debitAccount` on synthetic rows: the latest row under the current
+policy, a later row citing an earlier reader's reading neither shown nor hiding
+an earlier current one, a page refused under the current reader shown as
+`absent` with its code while a refusal under another reader, of another page or
+of another card is not, a current row winning over a refusal, and a malformed
+row or unknown refusal code failing the read.
 `card-settlement-review-scale.test.ts` checks that its plan reaches the
 evidence, the cited reading and the page's reading by key on the scaled store
-without statistics. Wherever every cited reading is current the read returns
-the rows #1019's text did
+without statistics. Wherever every cited reading is current the read returns the
+rows #1019's text did
 (`packages/application/test/card-settlement-debit-account-legacy-sql.ts`):
-`services/processor/test/card-settlement-scale.test.ts` compares the two
-after the sweep, on random stores and the scaled store, and
-`card-debit-account.test.ts` pins the accepted refusal codes to migration
-0060's CHECK.
-`services/processor/test/card-settlement-unmatched.test.ts` runs the sweep on
-synthetic rows for each [unmatched code](#unmatched-statements): two debits
-summing to the total and a partial debit, an equal debit four days late and no
-debit, a missing total, a missing due date, a zero total and a total with no
-valid unit, and an exact match whose candidate and digest are pinned to what the
-sweep wrote before the codes existed; its tick row holds the closed codes and
-integers only.
-`services/app/test/card-settlement-decisions-parity.test.ts` drives the
-decisions through the real App Worker, the Processor's command route, the
-identity projection and the sweep on one synthetic store. It records one
+`services/processor/test/card-settlement-scale.test.ts` compares the two after
+the sweep, on random stores and the scaled store, and
+`card-debit-account.test.ts` pins the accepted refusal codes to migration 0060's
+CHECK. `services/processor/test/card-settlement-unmatched.test.ts` runs the
+sweep on synthetic rows for each [unmatched code](#unmatched-statements): two
+debits summing to the total and a partial debit, an equal debit four days late
+and no debit, a missing total, a missing due date, a zero total and a total with
+no valid unit, and an exact match whose candidate and digest are pinned to what
+the sweep wrote before the codes existed; its tick row holds the closed codes
+and integers only. `services/app/test/card-settlement-decisions-parity.test.ts`
+drives the decisions through the real App Worker, the Processor's command route,
+the identity projection and the sweep on one synthetic store. It records one
 ownership side on the page's path and the other over MCP. It then accepts and
 withdraws on each path, and rejects on each path. For each pair it checks that
 the receipts agree apart from the caller, the ids and the time. It also checks
 that a competing acceptance and the re-acceptance of a withdrawn candidate get
 the same refusal on both paths and write nothing, and that each commit is
-audited under its own path and principal.
-Archived production samples were inspected read-only to verify provider field
-shapes; private values are not test fixtures and no live financial decision is
-accepted by those checks.
+audited under its own path and principal. Archived production samples were
+inspected read-only to verify provider field shapes; private values are not test
+fixtures and no live financial decision is accepted by those checks.
 
 ### First production decisions (2026-11-07)
 
@@ -1782,10 +1790,10 @@ The first live ownership and card-settlement decisions, the verification of the
 [Phase 2 plan](plans/2026-11-phase2-card-flow.md#2g-settlement-decisions-by-an-agent-and-verification-code--adrs)'s
 unit 2g. An MCP client made them through the Cloudflare MCP Portal with the
 `kogane.command.*` tools, under the owner's approval of 2026-11-07, 16:47 UTC.
-Counts, closed codes and decision kinds only: account labels, statement
-periods, candidate, event and principal ids, decision times and amounts are not
-copied here ([production data](../AGENTS.md#production-data)). Every decision
-below is in the audit log under the one MCP client principal that made them.
+Counts, closed codes and decision kinds only: account labels, statement periods,
+candidate, event and principal ids, decision times and amounts are not copied
+here ([production data](../AGENTS.md#production-data)). Every decision below is
+in the audit log under the one MCP client principal that made them.
 
 1. **Before.** 426 candidates, all `proposed`, every one blocked by
    `owner_not_established`. Ten resolved accounts had no ownership claim and
@@ -1860,14 +1868,14 @@ and effective account scope, connect the evaluator to a complete read-only
 candidate adapter, then add the versioned authorized atomic acceptance lane.
 Workers AI is deferred until unresolved deterministic cases are measured.
 
-Initial ownership (decided 2026-12-04, [manual decision lanes, §4](plans/2026-12-manual-decision-lanes.md#4-owner-decisions-2026-12-04)):
+Initial ownership (decided 2026-12-04,
+[manual decision lanes, §4](plans/2026-12-manual-decision-lanes.md#4-owner-decisions-2026-12-04)):
 when the owner configures an authorized scope, the owner default
-([ADR 0082](adr/0082-owner-default-ownership.md)) is applied for its card
-and debit account where `ownerDefaultBlockers` is empty, before the sweep
-proposes the candidates the lane evaluates. The lane never writes ownership
-inside its acceptance: a candidate's ownership is fixed when it is proposed.
-Until the lane exists, a person or an MCP client plans the default per
-account, as today.
+([ADR 0082](adr/0082-owner-default-ownership.md)) is applied for its card and
+debit account where `ownerDefaultBlockers` is empty, before the sweep proposes
+the candidates the lane evaluates. The lane never writes ownership inside its
+acceptance: a candidate's ownership is fixed when it is proposed. Until the lane
+exists, a person or an MCP client plans the default per account, as today.
 
 ### Sharing bank reads for repeated due dates
 

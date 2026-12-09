@@ -9,8 +9,9 @@ in one guarded transaction and hands back a stable receipt.
 
 There is **no external money action** here and none can be added by
 configuration. The command kinds are a closed list in code (`CHANGE_KINDS`,
-`packages/application/src/command/contract.ts`), and the `change_plans.kind`
-and `operation_receipts.operation_kind` CHECK constraints admit exactly the same list:
+`packages/application/src/command/contract.ts`), and the `change_plans.kind` and
+`operation_receipts.operation_kind` CHECK constraints admit exactly the same
+list:
 
 | Kinds                                                                                              | Since | Plannable                                                                                                 |
 | -------------------------------------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------------------------------------- |
@@ -43,7 +44,7 @@ is already stored.
 
 ### Plan digest
 
-```
+```text
 planId = planDigest = canonicalDigest({ kind, payload, expectedRevisions, baseContextId })
 ```
 
@@ -58,25 +59,25 @@ unexpired (`created: false`). Once a plan has expired while still `planned`
 or `approved`, planning the same change over unchanged data is a **renewal**
 ([ADR 0080](adr/0080-renew-expired-change-plans.md)):
 
-```
+```text
 planId = canonicalDigest({ kind, payload, expectedRevisions, baseContextId,
                            renewal: { ttlSeconds, window } })
 window = floor(createdAt in epoch ms / (ttlSeconds * 1000))
 ```
 
-`createPlan` answers a renewal of the previous window that has not expired,
-and otherwise creates the current window's; a plan created in window w lives
-until at least window w + 1 begins, so three key lookups decide it. The
-expired plan is kept unchanged and stays unapprovable. A committed, stale or
-rejected plan is never renewed. Two callers whose clocks straddle a window
-boundary can each create a renewal; both pin the same revisions, so at most
-one commits and the other is refused `stale_context`. `simulate` re-derives a renewal's id from its
+`createPlan` answers a renewal of the previous window that has not expired, and
+otherwise creates the current window's; a plan created in window w lives until
+at least window w + 1 begins, so three key lookups decide it. The expired plan
+is kept unchanged and stays unapprovable. A committed, stale or rejected plan is
+never renewed. Two callers whose clocks straddle a window boundary can each
+create a renewal; both pin the same revisions, so at most one commits and the
+other is refused `stale_context`. `simulate` re-derives a renewal's id from its
 own `created_at` and `expires_at`, so a renewal is fresh until a pin moves;
 `resimulatedPlanId` is then the plain digest of the current data.
 
 ### Approval id
 
-```
+```text
 approvalId = commandKey("ap", [planId, approver, now, sortedScope, uses])
 ```
 
@@ -197,11 +198,12 @@ not marked stale.
 
 ## Pending-to-posted link review
 
-Reviewing a [pending-to-posted card usage link](economic-events.md#pending-to-posted-links)
+Reviewing a
+[pending-to-posted card usage link](economic-events.md#pending-to-posted-links)
 rides on `relation.accept` / `relation.reject`, the way the card ownership
 review does, so the closed kind list and the `change_plans` /
-`operation_receipts` kind CHECK constraints stay as they are. The payload is
-the candidate's `relation` from `GET /api/v2/card-purchases`, plus a reason:
+`operation_receipts` kind CHECK constraints stay as they are. The payload is the
+candidate's `relation` from `GET /api/v2/card-purchases`, plus a reason:
 
 ```json
 {
@@ -225,8 +227,8 @@ the evidence must be exactly the proposal's own targets, canonical
 `incomplete_evidence`). A `pending_to_posted` relation without the marker is
 refused, because accepting one merges two purchase events and a bare relation
 would claim the link without moving them; the commit re-checks it, so a plan
-stored before the review existed cannot write one either (`invalid_command`). What the command does is decided
-from the stored proposal, never from the caller
+stored before the review existed cannot write one either (`invalid_command`).
+What the command does is decided from the stored proposal, never from the caller
 (`packages/application/src/operations/pending-posted-review.ts`):
 
 | Kind              | Proposal / relation           | Effect                                                                      |
@@ -249,43 +251,46 @@ already linked, a posted event no longer captured, a closed proposal).
 
 The commit batch writes, after the receipt reservation (whose condition also
 re-checks the proposal's status and the merge or split guard): the
-`decision_operations` row, the relation decision and `entity_relations` row
-as for any relation; a `proposal:<id>` decision (`accept`, `reject`, or
-`supersede` for a withdrawal, revision = pinned + 1); the proposal's
-resolution — the 0032 trigger only lets a proposal be resolved by a
-`proposal:` decision — or, for a withdrawal, the accepting decision's
-`superseded_by`, since a proposal row is resolved once; and the merge or split
-batch of `packages/storage-d1/src/atomic/card-purchase-recognition.ts` with
-`manual` event decisions keyed by the operation. All of it is guarded on the
-receipt, so a moved pin writes nothing anywhere, and a resend replays the
-receipt. Every id the batch writes is keyed by the operation (the event
-decisions' digest includes it), so a resend whose batch was built before the
-first commit landed finds its own rows and writes nothing more, and another
-operation of the same plan finds the plan committed and writes nothing. As for every other change, an agent on the browser's command routes cannot approve or commit it; an MCP client can, as itself, through `kogane.command.approve` and `kogane.command.commit` ([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md), [agent API](agent-api.md#change-lifecycle-decisions)). The
-receipt's `result` adds `proposalId`, `proposalDecisionRevisionId`, `review`
-(`accept`, `reject` or `withdraw`) and `eventRevisions`.
+`decision_operations` row, the relation decision and `entity_relations` row as
+for any relation; a `proposal:<id>` decision (`accept`, `reject`, or `supersede`
+for a withdrawal, revision = pinned + 1); the proposal's resolution — the 0032
+trigger only lets a proposal be resolved by a `proposal:` decision — or, for a
+withdrawal, the accepting decision's `superseded_by`, since a proposal row is
+resolved once; and the merge or split batch of
+`packages/storage-d1/src/atomic/card-purchase-recognition.ts` with `manual`
+event decisions keyed by the operation. All of it is guarded on the receipt, so
+a moved pin writes nothing anywhere, and a resend replays the receipt. Every id
+the batch writes is keyed by the operation (the event decisions' digest includes
+it), so a resend whose batch was built before the first commit landed finds its
+own rows and writes nothing more, and another operation of the same plan finds
+the plan committed and writes nothing. As for every other change, an agent on
+the browser's command routes cannot approve or commit it; an MCP client can, as
+itself, through `kogane.command.approve` and `kogane.command.commit`
+([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md),
+[agent API](agent-api.md#change-lifecycle-decisions)). The receipt's `result`
+adds `proposalId`, `proposalDecisionRevisionId`, `review` (`accept`, `reject` or
+`withdraw`) and `eventRevisions`.
 
-A withdrawn link cannot be accepted again, a known limit: the proposal row
-stays `accepted` (0032 resolves a proposal once) and the triple's newest
-decision is `rejected`, so the candidate is closed. A link's status is its
-triple's newest decision (by creation time, then insertion order), never a
-proposal recorded after it, in the candidates read and in the purchase lane's
-merge guard alike
-([ADR 0017's amendment](adr/0017-card-purchase-review-commands.md#amendment-2026-11-06-a-later-proposal-never-replaces-a-relation-decision)). The two rows can be linked
-again only through a new proposal, which the purchase lane writes when either
-row's event moves to a new observation
+A withdrawn link cannot be accepted again, a known limit: the proposal row stays
+`accepted` (0032 resolves a proposal once) and the triple's newest decision is
+`rejected`, so the candidate is closed. A link's status is its triple's newest
+decision (by creation time, then insertion order), never a proposal recorded
+after it, in the candidates read and in the purchase lane's merge guard alike
+([ADR 0017's amendment](adr/0017-card-purchase-review-commands.md#amendment-2026-11-06-a-later-proposal-never-replaces-a-relation-decision)).
+The two rows can be linked again only through a new proposal, which the purchase
+lane writes when either row's event moves to a new observation
 ([economic-events.md](economic-events.md#pending-to-posted-links)).
 
 ## Card purchase review kinds (migration 0051)
 
 [ADR 0017](adr/0017-card-purchase-review-commands.md) adds six kinds for the
-reviews of a recognised card purchase that no relation kind can state
-honestly: "this row is not a purchase", "this refund belongs to that
-purchase" and "these rows are later portions of that installment plan".
-Migration `0051_card_purchase_review_commands.sql` rebuilds `change_plans`,
-`approvals`, `operation_receipts` and `decision_outbox` the way 0045 did,
-statement by statement, so the two kind CHECK constraints admit them; every row, index
-and trigger is carried over unchanged.
+reviews of a recognised card purchase that no relation kind can state honestly:
+"this row is not a purchase", "this refund belongs to that purchase" and "these
+rows are later portions of that installment plan". Migration
+`0051_card_purchase_review_commands.sql` rebuilds `change_plans`, `approvals`,
+`operation_receipts` and `decision_outbox` the way 0045 did, statement by
+statement, so the two kind CHECK constraints admit them; every row, index and
+trigger is carried over unchanged.
 
 The payload contract (`validPayload`) takes exact keys only, with the id
 shapes the lanes name, and the reason must be non-blank text of at most 1000
@@ -316,15 +321,16 @@ invalidations (`review:card-purchase-exclusion`,
 invalidations yet.
 
 **What happens today.** Nothing is executable. `resolveAndSimulate` looks a
-review kind up in `REVIEW_PLANNERS` (`packages/application/src/operations/targets.ts`),
-which is empty, so `plan` answers `400 unsupported_semantics` with the kind as
-its ref, before the plan is stored: no `change_plans` row is written. The
-processor registers `cardReviewMutation` for all six kinds, and it returns
-null; a commit of a plan row of these kinds that reached the table any other
-way re-simulates in `failureReason`, answers `unsupported_semantics` and
-writes nothing. The confirmation screen has labels for the six kinds, and no
-screen offers them. A later change registers one kind's planner and writer;
-none adds a kind or rebuilds these tables again.
+review kind up in `REVIEW_PLANNERS`
+(`packages/application/src/operations/targets.ts`), which is empty, so `plan`
+answers `400 unsupported_semantics` with the kind as its ref, before the plan is
+stored: no `change_plans` row is written. The processor registers
+`cardReviewMutation` for all six kinds, and it returns null; a commit of a plan
+row of these kinds that reached the table any other way re-simulates in
+`failureReason`, answers `unsupported_semantics` and writes nothing. The
+confirmation screen has labels for the six kinds, and no screen offers them. A
+later change registers one kind's planner and writer; none adds a kind or
+rebuilds these tables again.
 
 ## Economic-event kinds (migration 0071)
 
@@ -394,9 +400,9 @@ Triggers, following 0018/0029:
 
 - Nothing may be deleted anywhere; nothing may be inserted twice.
 - `change_plans`: only `status` moves, and only away from `planned`/`approved`.
-- `approvals`: the single permitted update is `uses_remaining = uses_remaining - 1`.
-  An approval's `plan_digest` must equal its `plan_id`; the insert is refused
-  otherwise.
+- `approvals`: the single permitted update is
+  `uses_remaining = uses_remaining - 1`. An approval's `plan_digest` must equal
+  its `plan_id`; the insert is refused otherwise.
 - `operation_receipts`: only `status` (`accepted` → `published`/`failed`) and
   `published_at` move; a receipt is always inserted as `accepted`.
 - `decision_outbox`: only `processed_at`, `attempts`, `outcome`,
@@ -500,41 +506,39 @@ against an identical commit (a relation, a settlement rejection and a
 settlement acceptance), through a D1 wrapper that commits the winner between
 the loser's reads and its batch.
 
-The reservation also carries the planner's own condition on the stored
-subject (`precondition` of the planner's writes). The identity planner's is
-the identity command's ledger condition (`precondition` of
-`prepareIdentityCommand` in `packages/storage-d1/src/core/identity-commands.ts`):
-the mapping is still at the expected revision, and an assignment's target
-exists or a release still has a protection to release. A release keeps the
-mapping revision, so a second release planned while the override stood still
-matches its expected revision once the first has ended it. Before 2026-11-08
-its commit reserved an accepted receipt, spent its approval and closed its
-plan while the identity statements wrote nothing, and the receipt named a
-decision that does not exist. Since 2026-11-08 the identity planner refuses
-a release whose subject has no protection, with `target_missing` and the
-subject reference (`identityPlan` in
+The reservation also carries the planner's own condition on the stored subject
+(`precondition` of the planner's writes). The identity planner's is the identity
+command's ledger condition (`precondition` of `prepareIdentityCommand` in
+`packages/storage-d1/src/core/identity-commands.ts`): the mapping is still at
+the expected revision, and an assignment's target exists or a release still has
+a protection to release. A release keeps the mapping revision, so a second
+release planned while the override stood still matches its expected revision
+once the first has ended it. Before 2026-11-08 its commit reserved an accepted
+receipt, spent its approval and closed its plan while the identity statements
+wrote nothing, and the receipt named a decision that does not exist. Since
+2026-11-08 the identity planner refuses a release whose subject has no
+protection, with `target_missing` and the subject reference (`identityPlan` in
 `packages/application/src/operations/targets.ts`, reading the same
-`protected_mapping_subjects` view the ledger condition reads), and `approve`
-and `commit` re-run the planner for `identity.release-override` before
-anything else is written, as they do for the economic-event kinds. A release
-whose override has ended is refused at whichever step comes next: nothing is
-written, its plan stays open, its approval unspent, and a new plan of that
-subject is refused the same way, so no caller is handed a plan that cannot
-commit. Before then planning did not check protection, so a release of a
-subject no override ever protected (a rule mapping) planned, approved and
-committed the same empty receipt. The MCP decision tools run `approve`'s and
-`commit`'s own pre-check (`approvalPrecheck`, `commitPrecheck`) at prepare
-and at confirm (`previewApproval`, `previewCommit` in
-`packages/application/src/command/decision-preview.ts`), so
+`protected_mapping_subjects` view the ledger condition reads), and `approve` and
+`commit` re-run the planner for `identity.release-override` before anything else
+is written, as they do for the economic-event kinds. A release whose override
+has ended is refused at whichever step comes next: nothing is written, its plan
+stays open, its approval unspent, and a new plan of that subject is refused the
+same way, so no caller is handed a plan that cannot commit. Before then planning
+did not check protection, so a release of a subject no override ever protected
+(a rule mapping) planned, approved and committed the same empty receipt. The MCP
+decision tools run `approve`'s and `commit`'s own pre-check (`approvalPrecheck`,
+`commitPrecheck`) at prepare and at confirm (`previewApproval`, `previewCommit`
+in `packages/application/src/command/decision-preview.ts`), so
 `kogane.command.approve` and `kogane.command.commit` give the same
-`target_missing` with the subject reference, and the same answer whichever
-of an input's refusals comes first, as the HTTP command routes
-([agent API](agent-api.md#change-lifecycle-decisions)). A release whose override another release ends
-between the commit's reads and its batch is refused by the reservation's
-condition instead: it writes nothing and answers `stale_context` with the
-plan id, its plan open and its approval unspent. A batch that wrote nothing
-for none of the earlier reasons answers `stale_context` when the planner's
-condition no longer holds, and `commit_failed` otherwise.
+`target_missing` with the subject reference, and the same answer whichever of an
+input's refusals comes first, as the HTTP command routes
+([agent API](agent-api.md#change-lifecycle-decisions)). A release whose override
+another release ends between the commit's reads and its batch is refused by the
+reservation's condition instead: it writes nothing and answers `stale_context`
+with the plan id, its plan open and its approval unspent. A batch that wrote
+nothing for none of the earlier reasons answers `stale_context` when the
+planner's condition no longer holds, and `commit_failed` otherwise.
 
 `accepted` ≠ `published`. `accepted` means the judgement is durable;
 `published` means every outbox row of that operation has been processed. The
@@ -639,7 +643,7 @@ refusal are recorded by the browser after the answer.
 
 ## HTTP contract
 
-```
+```text
 POST /api/command/v1/plan       { kind, payload, baseContextId? }  -> { plan, created }
 POST /api/command/v1/simulate   { planId }                          -> { report }
 POST /api/command/v1/approve    { planId, planDigest, scope? }      -> { approval, plan }
@@ -756,15 +760,15 @@ lifecycle codes `invalid_command`, `commands_disabled`, `subject_not_granted`,
 
 Statuses: 400 invalid input, 403 refusal (`approval_required`,
 `commands_disabled`, `subject_not_granted`, `actor_not_supported`,
-`evidence_restricted`, `origin_not_allowed`), 404 not found, 409 conflict (`stale_context`,
-`idempotency_conflict`, approval/plan state), 429 `budget_exceeded`, 500
-`commit_failed`, 503 this deployment cannot serve the request at all
-(`grants_misconfigured`, `command_executor_unavailable`). No error text
-carries provider content, an amount, a token or an exception string; `refs`
-holds safe identifiers only, and neither authorization code carries a subject
-or a configured value. A refusal by the common consumption guard (ADR 0054,
-CORE 0070) or by identity admission puts its closed code after the subject or
-plan id: `stale_context` with `economic_claim_held`, `alias_conflict`,
+`evidence_restricted`, `origin_not_allowed`), 404 not found, 409 conflict
+(`stale_context`, `idempotency_conflict`, approval/plan state), 429
+`budget_exceeded`, 500 `commit_failed`, 503 this deployment cannot serve the
+request at all (`grants_misconfigured`, `command_executor_unavailable`). No
+error text carries provider content, an amount, a token or an exception string;
+`refs` holds safe identifiers only, and neither authorization code carries a
+subject or a configured value. A refusal by the common consumption guard (ADR
+0054, CORE 0070) or by identity admission puts its closed code after the subject
+or plan id: `stale_context` with `economic_claim_held`, `alias_conflict`,
 `identity_epoch_changed`, `economic_commit_prior_not_superseded`,
 `economic_event_live_conflict` or `economic_revision_sealed` when a fresh plan
 would see the change; `commit_failed` with any other guard code; and
@@ -773,57 +777,56 @@ would see the change; `commit_failed` with any other guard code; and
 `identity_resolver_missing` or `identity_absent` when a card settlement's bank
 debit cannot be consumed by a human-adopted writer; and `needs_scope_resolution`
 with `economic_claim_conflict_unresolved` when a card settlement withdrawal
-would release a key another live holder also holds. A batch the guard refuses
-is rolled back whole; the commit answers with the code instead of an error.
+would release a key another live holder also holds. A batch the guard refuses is
+rolled back whole; the commit answers with the code instead of an error.
 
 ## UI
 
-`/confirm/:planId` (`apps/web/src/pages/Confirm.tsx`) shows
-the plan's targets, the server-computed diff (counts and identifiers only — no
-amounts), the staleness of the plan and the re-simulated plan id when it went
-stale, and Approve / Commit buttons. The buttons act only when the API
-advertises `commands: true`; without it the screen is read-only and says so.
-After a commit the receipt panel distinguishes `受理` (accepted) from
-`反映済み` (published) and offers a re-check rather than claiming completion
-(addendum 11 §5); one re-check runs at a time, so an earlier answer never
-replaces a later one. A committed plan is not simulated again: its own commit
-moves the revisions it pinned, so the server would answer it `stale` with
-another re-simulated plan id, or refuse it (`stale_context`: a card
-settlement no longer proposed, a pending-to-posted review already decided;
-`target_missing`: an identity protection already released). The re-read
-stops when the commit is sent, and one already in flight is cancelled. A
-commit the server refuses (a client error other than a timeout, or
-`commit_failed`) wrote nothing, and the plan is read again, so a stale plan
-shows its re-simulated plan id. A commit without such an answer (no response,
-a timeout, a server fault) may have landed: the plan stays as read, and the
-same confirmation sent again, with the same operation id, answers with its
-receipt. Until the server refuses it the reviewed item's checks neither warn
-nor block that resend: the item, read again (a refocused window, a
+`/confirm/:planId` (`apps/web/src/pages/Confirm.tsx`) shows the plan's targets,
+the server-computed diff (counts and identifiers only — no amounts), the
+staleness of the plan and the re-simulated plan id when it went stale, and
+Approve / Commit buttons. The buttons act only when the API advertises
+`commands: true`; without it the screen is read-only and says so. After a commit
+the receipt panel distinguishes `受理` (accepted) from `反映済み` (published)
+and offers a re-check rather than claiming completion (addendum 11 §5); one
+re-check runs at a time, so an earlier answer never replaces a later one. A
+committed plan is not simulated again: its own commit moves the revisions it
+pinned, so the server would answer it `stale` with another re-simulated plan id,
+or refuse it (`stale_context`: a card settlement no longer proposed, a
+pending-to-posted review already decided; `target_missing`: an identity
+protection already released). The re-read stops when the commit is sent, and one
+already in flight is cancelled. A commit the server refuses (a client error
+other than a timeout, or `commit_failed`) wrote nothing, and the plan is read
+again, so a stale plan shows its re-simulated plan id. A commit without such an
+answer (no response, a timeout, a server fault) may have landed: the plan stays
+as read, and the same confirmation sent again, with the same operation id,
+answers with its receipt. Until the server refuses it the reviewed item's checks
+neither warn nor block that resend: the item, read again (a refocused window, a
 reconnect), may show the decision the commit wrote, and a resend that did not
 land is checked against every pinned revision by the server again. In their
-place the commit's alert says that no answer came back, so whether the
-decision was saved is unknown, and that 確定する sends the same operation id,
-which never saves twice and shows the receipt if it was saved. Once a receipt is on screen the screen says that the plan it shows
-was read before the commit, and drops the warnings that guard approval and
-commit: the stale plan, the re-simulated plan id, and a pin that moved or an
-action no longer offered. Every receipt is written in the batch that writes
-its decision, so this holds for any status; an `accepted` or `published`
-receipt reads as committed (`確定済み`), and any other (`failed`) says the
-decision was saved but the operation is recorded as failed, and points to the
-receipt. No writer sets `failed` today: the outbox dispatcher moves a receipt
-only to `published`, so the screen's `failed` wording has not been seen on a
-real receipt. The commit reads the reviewed item (the settlement candidate, the
-ownership review, the purchases) again, so its panel shows it after the
-decision, at a revision newer than the plan pinned and without a warning. A refusal from any step (simulate,
-approve, commit or the re-check) is shown by a fixed message for its closed
-code, and every code in
-`COMMAND_ERROR_CODES` has its own (`apps/web/src/command-api.ts`); the
-server's text is never shown. Of the codes outside that list only the App's
-`command_executor_unavailable` has its own message; any other (such as the
-App's `invalid_request` or `internal_error`) falls back to a message chosen by
-HTTP status, which asks to retry later only for a server fault, a timeout or a
-rate limit and otherwise says a retry gets the same answer. A simulate refusal
-the same request would meet again (a 4xx other than 401, 408 or 429, or
+place the commit's alert says that no answer came back, so whether the decision
+was saved is unknown, and that 確定する sends the same operation id, which never
+saves twice and shows the receipt if it was saved. Once a receipt is on screen
+the screen says that the plan it shows was read before the commit, and drops the
+warnings that guard approval and commit: the stale plan, the re-simulated plan
+id, and a pin that moved or an action no longer offered. Every receipt is
+written in the batch that writes its decision, so this holds for any status; an
+`accepted` or `published` receipt reads as committed (`確定済み`), and any other
+(`failed`) says the decision was saved but the operation is recorded as failed,
+and points to the receipt. No writer sets `failed` today: the outbox dispatcher
+moves a receipt only to `published`, so the screen's `failed` wording has not
+been seen on a real receipt. The commit reads the reviewed item (the settlement
+candidate, the ownership review, the purchases) again, so its panel shows it
+after the decision, at a revision newer than the plan pinned and without a
+warning. A refusal from any step (simulate, approve, commit or the re-check) is
+shown by a fixed message for its closed code, and every code in
+`COMMAND_ERROR_CODES` has its own (`apps/web/src/command-api.ts`); the server's
+text is never shown. Of the codes outside that list only the App's
+`command_executor_unavailable` has its own message; any other (such as the App's
+`invalid_request` or `internal_error`) falls back to a message chosen by HTTP
+status, which asks to retry later only for a server fault, a timeout or a rate
+limit and otherwise says a retry gets the same answer. A simulate refusal the
+same request would meet again (a 4xx other than 401, 408 or 429, or
 `budget_exceeded`) offers no 再試行 button.
 
 A plan that reviews something shown elsewhere adds a panel that reads the
@@ -852,24 +855,24 @@ is the same operation and a lost response never commits twice.
 The ホーム page's `判断待ち` panel and `kogane.decisions.pending` list, in one
 answer, every queue this lifecycle and the review pages decide
 ([ADR 0126](adr/0126-pending-decisions-summary.md),
-[agent API](agent-api.md#what-waits-for-a-decision)): card settlement
-statements with an undecided candidate and no live acceptance; the accounts
-those candidates need an ownership decision for; account and instrument
-candidates (`open` and `held`); undecided stage-B pending-to-posted proposals;
-undecided re-survey proposals; and plans `planned` or `approved` whose
-`expires_at` is after now, which wait for `approve` or `commit` here. A plan
-row stays `planned` or `approved` after it expires (only `status` moves, and
-nothing reopens it), so the list reads the 24 hours before now through
-`change_plans_status` and keeps the unexpired ones. Each line gives a count,
-the first ids, the oldest creation time and the page and tool that handle it;
-it decides nothing. The plans line needs `interpretation.propose`, as
-`simulate` does, so a reader without a command grant sees no plan id. The
-panel's total says `以上` when a line is cut at its bound or could not be
-counted; a kind the deployment does not serve leaves it exact. Not listed, with a closed reason in the answer's
-`notCovered`: the economic-event and card purchase review kinds above
-(`no_decision_path`: refused at `plan` until a planner exists), relations an
-agent proposed with `kogane.reconcile.propose` (`no_list`) and unresolved
-account mappings (`no_proposal`).
+[agent API](agent-api.md#what-waits-for-a-decision)): card settlement statements
+with an undecided candidate and no live acceptance; the accounts those
+candidates need an ownership decision for; account and instrument candidates
+(`open` and `held`); undecided stage-B pending-to-posted proposals; undecided
+re-survey proposals; and plans `planned` or `approved` whose `expires_at` is
+after now, which wait for `approve` or `commit` here. A plan row stays `planned`
+or `approved` after it expires (only `status` moves, and nothing reopens it), so
+the list reads the 24 hours before now through `change_plans_status` and keeps
+the unexpired ones. Each line gives a count, the first ids, the oldest creation
+time and the page and tool that handle it; it decides nothing. The plans line
+needs `interpretation.propose`, as `simulate` does, so a reader without a
+command grant sees no plan id. The panel's total says `以上` when a line is cut
+at its bound or could not be counted; a kind the deployment does not serve
+leaves it exact. Not listed, with a closed reason in the answer's `notCovered`:
+the economic-event and card purchase review kinds above (`no_decision_path`:
+refused at `plan` until a planner exists), relations an agent proposed with
+`kogane.reconcile.propose` (`no_list`) and unresolved account mappings
+(`no_proposal`).
 
 ## Capability
 
@@ -1022,11 +1025,11 @@ already recorded is never undone by a DELETE — an undo is a new revision
   widened CHECK, the six kinds accepted and unknown ones refused,
   append-only and forward-only triggers still firing, and an interrupted
   migration rolled back whole.
-- `apps/web/test/confirm.browser.test.ts` (9 tests, one an accessibility audit): read-only
-  without the capability, no action on a stale plan, accepted vs published
-  shown distinctly, and a pending-to-posted review shown against the candidate
-  it pins. That review can be approved and committed only while every pin, the
-  offered action and the candidate itself are unchanged, and while the
+- `apps/web/test/confirm.browser.test.ts` (9 tests, one an accessibility audit):
+  read-only without the capability, no action on a stale plan, accepted vs
+  published shown distinctly, and a pending-to-posted review shown against the
+  candidate it pins. That review can be approved and committed only while every
+  pin, the offered action and the candidate itself are unchanged, and while the
   simulation states an action that matches the plan's kind.
 - `packages/application/test/pair-pins.test.ts` and
   `services/app/test/pair-pins-mcp.test.ts` ([pair pins](#pair-pins)): an
@@ -1062,5 +1065,6 @@ already recorded is never undone by a DELETE — an undo is a new revision
   and the row is claimed again after its backoff. Each delivery is asserted by
   its `outcomes` first, so a failure names its cause.
 
-Not verified: production data; behaviour under more than two concurrent Workers (the receipt reservation and
-the in-batch revision guard are the arbiters, and the tests exercise two).
+Not verified: production data; behaviour under more than two concurrent Workers
+(the receipt reservation and the in-batch revision guard are the arbiters, and
+the tests exercise two).

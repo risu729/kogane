@@ -2,17 +2,18 @@
 
 ## Amendment: leverage execution evidence cannot assert unverified transport coverage (2026-11-12)
 
-Status: accepted (merged 2026-11-13 in [#1318](https://github.com/risu729/kogane/pull/1318)).
+Status: accepted (merged 2026-11-13 in
+[#1318](https://github.com/risu729/kogane/pull/1318)).
 
 Context. Trader Socket.IO navigation established four leverage execution filters
 and empty acknowledgements. The collector uses a different, existing HTTP
 transport. Its acknowledgement cannot establish that the new filter parameters
 were applied, and no populated leverage execution semantics have been observed.
 
-Options considered: treat a numeric-zero HTTP reply as complete leverage absence;
-reuse the spot parser for leverage rows; or retain four independent evidence
-units while refusing unverified transport and row semantics. The third option
-is selected.
+Options considered: treat a numeric-zero HTTP reply as complete leverage
+absence; reuse the spot parser for leverage rows; or retain four independent
+evidence units while refusing unverified transport and row semantics. The third
+option is selected.
 
 Decision. Capture only page one for each observed opening/closing and
 latest/past-history combination, under exact
@@ -24,9 +25,9 @@ not trigger further pagination. These datasets have no publishing parser or
 eligibility policy. No financial observations or empty snapshot replacements
 are produced. The source execution capability remains partial.
 
-A transport/session/redirect/unknown failure halts later leverage reads, including
-when earlier stages have already refused the session. Local pagination and
-unobserved-row refusals leave sibling reads independent. Exact unit routing
+A transport/session/redirect/unknown failure halts later leverage reads,
+including when earlier stages have already refused the session. Local pagination
+and unobserved-row refusals leave sibling reads independent. Exact unit routing
 refuses a missing leverage unit rather than assigning its artifacts to account.
 Classic account and valid document units retain their own completion.
 
@@ -45,7 +46,8 @@ and exclusion from every registered publishing parser. See the
 
 ## Amendment: SBI VC waits for a replacement after a refused session (2026-11-11)
 
-Status: accepted (merged 2026-11-13 in [#1311](https://github.com/risu729/kogane/pull/1311)).
+Status: accepted (merged 2026-11-13 in
+[#1311](https://github.com/risu729/kogane/pull/1311)).
 
 Context. A read-only log review found intermittent HTTP 403 keepalives and
 successful automatic passkey replacement, not a continuous outage. During the
@@ -73,18 +75,20 @@ behavior, not provider semantics, credentials, alarm configuration or authority.
 Verification. Synthetic Workers-runtime tests exercise refusal, repeated
 keepalive, a failed login, successful passkey replacement and resumed keepalive;
 a server error still permits a successful later probe. The dated observations
-and remaining cause uncertainty are in the [source note](../sources/sbi-vc-trade.md#19-intermittent-keepalive-refusals-and-recovery-2026-11-11).
+and remaining cause uncertainty are in the
+[source note](../sources/sbi-vc-trade.md#19-intermittent-keepalive-refusals-and-recovery-2026-11-11).
 
 ## Amendment: SBI VC document evidence is independent of account and CSV checks (2026-11-10)
 
-Status: accepted (merged 2026-11-11 in [#1290](https://github.com/risu729/kogane/pull/1290)).
+Status: accepted (merged 2026-11-11 in
+[#1290](https://github.com/risu729/kogane/pull/1290)).
 
 Authenticated normal navigation confirmed monthly PDF and P&L ZIP reads on the
-same simple-mode HTTP host/session as the existing collector. Downloads use JSON Buffer envelopes;
-the preserved native file is therefore an `extracted` artifact, with its own
-immutable period/hash key and MIME reference. A JSON wrapper is never published
-as a native document. Provider PDF retrieval marks a report read, an intrinsic
-side effect authorized by the requested collection.
+same simple-mode HTTP host/session as the existing collector. Downloads use JSON
+Buffer envelopes; the preserved native file is therefore an `extracted`
+artifact, with its own immutable period/hash key and MIME reference. A JSON
+wrapper is never published as a native document. Provider PDF retrieval marks a
+report read, an intrinsic side effect authorized by the requested collection.
 
 Indices, individual downloads and derived CSV comparisons have separate units.
 A failed comparison cannot discard a valid file; a new report failure cannot
@@ -97,10 +101,10 @@ Raw evidence readers already expose reachable files without a parse policy.
 Publishing metadata coverage from a partial parent additionally requires two
 explicit eligibility-only policies: CORE 0097 uses `INSERT OR IGNORE` for
 `monthly-report-pdf` and `pnl-data-zip`, parser `sbi-vc-document-metadata`
-1.0.0, `coverage-v1`, unit scope, and no snapshot selection or empty replacement.
-No CSV generates economic rows. The existing API publishers remain sole owners
-of executions and cash flows. Independent-unit admission is tied to the same
-acquisition session, never a previous run's successful report.
+1.0.0, `coverage-v1`, unit scope, and no snapshot selection or empty
+replacement. No CSV generates economic rows. The existing API publishers remain
+sole owners of executions and cash flows. Independent-unit admission is tied to
+the same acquisition session, never a previous run's successful report.
 
 Verification uses synthetic native archives, the actual collector Durable
 Object and DATA registration pipeline, parser policy removal/restoration,
@@ -111,7 +115,8 @@ cannot borrow admission, and document metadata emits zero economic rows. See
 
 ## Amendment: SBI VC's unfiltered evidence is independent of its classic account unit (2026-11-10)
 
-Status: accepted (merged 2026-11-11 in [#1287](https://github.com/risu729/kogane/pull/1287)).
+Status: accepted (merged 2026-11-11 in
+[#1287](https://github.com/risu729/kogane/pull/1287)).
 
 Context. The new all-type cash-flow request has only been observed on the
 trader UI's Socket.IO transport. A failure of that additional request must not
@@ -156,7 +161,8 @@ and every nondefault policy field.
 
 ## Amendment: SBI VC retries the login while a terms agreement is pending (2026-11-07)
 
-Status: accepted (merged 2026-11-07 in [#1035](https://github.com/risu729/kogane/pull/1035)).
+Status: accepted (merged 2026-11-07 in
+[#1035](https://github.com/risu729/kogane/pull/1035)).
 
 Context. The 2026-10-10 amendment below made SBI VC's
 `manual_agreement_required` stop every unattended login, leaving the owner's
@@ -242,11 +248,12 @@ financial adoption, authentication authority or unit coverage.
   `services/collector-myjcb/test/shared-collection.test.ts`,
   `services/processor/test/myjcb-shared-r2.test.ts`,
   `services/processor/test/collector-plans.test.ts`
-- Related: [ADR 0021](0021-collector-registration-contract.md) (the
-  registration contract collectors state), [ADR 0022](0022-registration-artifact-datasets.md)
-  (contract v2 and carry-over), [ADR 0025](0025-myjcb-shared-manifest-metadata.md)
-  (which left this blocker open), [ADR 0005](0005-myjcb-statement-state-from-page.md)
-  (the MyJCB stop rule)
+- Related: [ADR 0021](0021-collector-registration-contract.md) (the registration
+  contract collectors state), [ADR 0022](0022-registration-artifact-datasets.md)
+  (contract v2 and carry-over),
+  [ADR 0025](0025-myjcb-shared-manifest-metadata.md) (which left this blocker
+  open), [ADR 0005](0005-myjcb-statement-state-from-page.md) (the MyJCB stop
+  rule)
 - Merge order: after #265 (ADR 0021) and #270 (ADR 0025).
 
 ## Context
@@ -295,27 +302,28 @@ Checked against each collector's persist path and registered with
 | Money Forward ME, Sony Bank, SBI Securities, SBI Shinsei, SBI VC Trade, SMBC Direct, V Point, V Point Pay | `complete`                                                                                                                                                                                                                                 | the collector's own run status                                      |
 | St. George                                                                                                | no units                                                                                                                                                                                                                                   | the run status alone                                                |
 
-For MyJCB, a connection's `success` means the collector enumerated the
-credit months from the credit menu and the past-months response and kept,
-for every one of them, the redacted page, the ledger it derives from a page
-that states its state, and every export the page offers. A page whose state
-is `unknown` keeps its HTML and gets no ledger by rule (ADR 0005). When that
-page shows no ledger row (the older closed months production shows), nothing
-is missing. When it shows rows (no heading, rows at position 2 or later), those
-rows are kept only as HTML that no parser reads, so the month is not captured
-whole: `collectCredit` counts such months and `collectConnection` reports the
-connection `partial`, whose unit is `partial` with `collector_partial`, and
-the Worker makes the run `partial` even with no failure entry. A month whose
-fetch, statement state, period, ledger or export fails stops the connection
-at that month ([ADR 0005's amendment](0005-myjcb-statement-state-from-page.md#amendment-2026-09-27-a-stop-ends-the-connection-and-keeps-its-captured-months)):
+For MyJCB, a connection's `success` means the collector enumerated the credit
+months from the credit menu and the past-months response and kept, for every one
+of them, the redacted page, the ledger it derives from a page that states its
+state, and every export the page offers. A page whose state is `unknown` keeps
+its HTML and gets no ledger by rule (ADR 0005). When that page shows no ledger
+row (the older closed months production shows), nothing is missing. When it
+shows rows (no heading, rows at position 2 or later), those rows are kept only
+as HTML that no parser reads, so the month is not captured whole:
+`collectCredit` counts such months and `collectConnection` reports the
+connection `partial`, whose unit is `partial` with `collector_partial`, and the
+Worker makes the run `partial` even with no failure entry. A month whose fetch,
+statement state, period, ledger or export fails stops the connection at that
+month
+([ADR 0005's amendment](0005-myjcb-statement-state-from-page.md#amendment-2026-09-27-a-stop-ends-the-connection-and-keeps-its-captured-months)):
 the months before it are kept, the connection is `partial`, and its unit is
 `partial` with the closed stop code of that stage (`month_fetch`,
-`credit_statement_state`, `export_fetch`, …). A connection that stops before
-its first month (login, the credit menu, the past-months response) keeps no
-artifact and its unit is `unknown` with its stop code (`login`,
-`human_required`, …). So a MyJCB unit is `complete` only when every month it
-enumerated reached a ledger or had no row. Debit datasets are refused before
-anything is stored (`artifact_dataset_unobserved`).
+`credit_statement_state`, `export_fetch`, …). A connection that stops before its
+first month (login, the credit menu, the past-months response) keeps no artifact
+and its unit is `unknown` with its stop code (`login`, `human_required`, …). So
+a MyJCB unit is `complete` only when every month it enumerated reached a ledger
+or had no row. Debit datasets are refused before anything is stored
+(`artifact_dataset_unobserved`).
 
 A unit is one MyJCB ID (one connection): its root card's statement, which
 carries the family, ETC and QUICPay cards under it. Cards reached by switching
@@ -376,14 +384,14 @@ eligibility rules and registration are unchanged.
   `partial` and `not_eligible`. How often production shows such a page has
   not been measured; the logged `myjcb-credit-statement-unstated` event
   (counts only) says when it happens.
-- A connection that stopped at a month (a failed fetch, a contradicting page,
-  a period or ledger that does not parse, a failed export) keeps the months
-  before it as a `partial` unit carrying its stop code ([ADR 0005's
-  amendment](0005-myjcb-statement-state-from-page.md#amendment-2026-09-27-a-stop-ends-the-connection-and-keeps-its-captured-months)).
-  It registers the same way: its unit report is `failed`, the run is
-  `partial` and `not_eligible`, and the captured months are catalogued but
-  not parsed. The eligibility rule is unchanged. What is kept is the evidence
-  and the cause, not a parse.
+- A connection that stopped at a month (a failed fetch, a contradicting page, a
+  period or ledger that does not parse, a failed export) keeps the months before
+  it as a `partial` unit carrying its stop code
+  ([ADR 0005's amendment](0005-myjcb-statement-state-from-page.md#amendment-2026-09-27-a-stop-ends-the-connection-and-keeps-its-captured-months)).
+  It registers the same way: its unit report is `failed`, the run is `partial`
+  and `not_eligible`, and the captured months are catalogued but not parsed. The
+  eligibility rule is unchanged. What is kept is the evidence and the cause, not
+  a parse.
 - **MyJCB `complete` assumes one detail page holds its whole month.** Whether
   a month's page is capped or paginated has not been observed or confirmed
   (source note, 未確認事項), and nothing compares a page's rows with its
@@ -402,12 +410,11 @@ eligibility rules and registration are unchanged.
   parsed run. Until the first eligible run, the importer's MyJCB captures
   stay current (ADR 0014, merge safety).
 - **GLOBAL PASS shared runs are not parsed** (lifted by the amendment of
-  2026-10-04 below, for runs whose months are proven whole). A successful run registers as
-  `partial` and is `not_eligible`, as MyJCB's were. Lifting that needs
-  evidence that one activity page holds a whole month (a pager that was
-  never there, or the owner's confirmation), recorded in the source note,
-  and then the collector's declaration can change. This ADR does not guess
-  it.
+  2026-10-04 below, for runs whose months are proven whole). A successful run
+  registers as `partial` and is `not_eligible`, as MyJCB's were. Lifting that
+  needs evidence that one activity page holds a whole month (a pager that was
+  never there, or the owner's confirmation), recorded in the source note, and
+  then the collector's declaration can change. This ADR does not guess it.
 - **Vpass (amended below).** A card run whose months all meet their stated
   totals registers `success`; any other stays `partial` and `not_eligible`.
   Registration still withholds a parser dataset from Vpass captures (ADR
@@ -486,8 +493,8 @@ exact counts; the walk's stops and what stays unobserved are in
   (`GlobalPassSanitizerError`, `GLOBALPASS_SANITIZER_CODES`),
   `services/collector-globalpass/src/pagination.ts`,
   `services/collector-globalpass/src/worker.ts`,
-  `services/collector-globalpass/src/model.ts`
-  (`GLOBALPASS_PAGINATION_STATUS`), `packages/collector-diagnostics/src/index.ts`,
+  `services/collector-globalpass/src/model.ts` (`GLOBALPASS_PAGINATION_STATUS`),
+  `packages/collector-diagnostics/src/index.ts`,
   [collection: GLOBAL PASS](../collection.md#prestia-globalpass-kogane-globalpass-collector-poc),
   [PRESTIA / GLOBAL PASS source note](../sources/prestia.md#global-pass-activity-pages-and-refusals-2026-09-27),
   `services/collector-globalpass/test/worker-collection.test.ts`,
@@ -624,7 +631,8 @@ importer's path, or something else). It is recorded as unreconciled.
 
 - Status: accepted (#331)
 - Date: 2026-09-27
-- Carried by: [ADR 0005's amendment (b)](0005-myjcb-statement-state-from-page.md#amendment-2026-09-27-b-export-links-the-third-ledger-header-and-the-stop-page),
+- Carried by:
+  [ADR 0005's amendment (b)](0005-myjcb-statement-state-from-page.md#amendment-2026-09-27-b-export-links-the-third-ledger-header-and-the-stop-page),
   `connectionErrorCode` in `services/collector-myjcb/src/shared-collection.ts`
 
 Two sentences of the MyJCB section above change.
@@ -646,7 +654,8 @@ Two sentences of the MyJCB section above change.
 
 - Status: accepted (#337, merged 2026-09-27)
 - Date: 2026-09-27
-- Carried by: [ADR 0005's amendment (c)](0005-myjcb-statement-state-from-page.md#amendment-2026-09-27-c-the-menus-schedule-pages-are-not-months),
+- Carried by:
+  [ADR 0005's amendment (c)](0005-myjcb-statement-state-from-page.md#amendment-2026-09-27-c-the-menus-schedule-pages-are-not-months),
   `readCreditMenuGroups` in `services/collector-myjcb/src/parsers.ts`
 
 "the collector enumerated the credit months from the credit menu and the
@@ -750,8 +759,9 @@ without someone fetching the page by hand.
   `expectationCode`, the same closed code. The terminal's `safeErrorCode`
   is unchanged (the four top-level codes); the Processor reads nothing new.
 - The page's error banner is not a landmark: no error-banner markup has been
-  observed or reviewed on GLOBAL PASS, and a guessed selector would be
-  provider semantics nobody has observed ([ADR 0004](0004-payment-type-shapes-from-evidence.md)).
+  observed or reviewed on GLOBAL PASS, and a guessed selector would be provider
+  semantics nobody has observed
+  ([ADR 0004](0004-payment-type-shapes-from-evidence.md)).
 
 ### Consequences
 
@@ -795,10 +805,10 @@ without someone fetching the page by hand.
   logged shape is a closed code. The existing no-provider-text assertions
   (no `private-` marker, password field or heading in logs, manifest or DATA)
   still pass.
-- `packages/collector-diagnostics/test/diagnostics.test.ts`: `safeShape`
-  drops text, negative and fractional numbers, unknown strings, keys outside
-  its closed key list, arrays and a third level; the diagnostic line carries a kept shape on a failure and no
-  `shape` when none is passed.
+- `packages/collector-diagnostics/test/diagnostics.test.ts`: `safeShape` drops
+  text, negative and fractional numbers, unknown strings, keys outside its
+  closed key list, arrays and a third level; the diagnostic line carries a kept
+  shape on a failure and no `shape` when none is passed.
 - No production data was read for this amendment.
 
 ## Amendment 2026-09-29: GLOBAL PASS activity pages in English
@@ -1198,12 +1208,12 @@ empty month. It removes one known, observed gap.
 
 **Option 3**, as `global-pass-activity@1.2.0`.
 
-- **Rule.** A page is the empty month only when all of these hold: the
-  doctype, the run precondition, exactly one month select with one selected
-  month and the key's month equal to it (as in 1.1.0); the key names page 1
+- **Rule.** A page is the empty month only when all of these hold: the doctype,
+  the run precondition, exactly one month select with one selected month and the
+  key's month equal to it (as in 1.1.0); the key names page 1
   (`activity-YYYY-MM.html`); no `div.nablarch_currentPageNumber`; no element,
-  whatever its tag, with one of the pager's classes (`nablarch_paging`, `resultCountHeader`,
-  `nablarch_currentPageNumber`, `nablarch_prevSubmit`,
+  whatever its tag, with one of the pager's classes (`nablarch_paging`,
+  `resultCountHeader`, `nablarch_currentPageNumber`, `nablarch_prevSubmit`,
   `nablarch_nextSubmit`); no `Found N Result` / 「検索結果 N件」 and no
   `[p/Ppage]` / 「[p/Pページ]」 in the page's visible text (script, style and
   template text excluded, comments are not text), with the same patterns the
@@ -1249,19 +1259,18 @@ empty month. It removes one known, observed gap.
     from the observed empty month: both would be the same markup. The
     collector waits for the month-selection POST before capturing, and a
     later capture of the same month with rows supersedes the empty reading.
-  - **An empty reading hides older rows of the same month.** The read
-    model's per-month rule (`GLOBAL_PASS_ACTIVITY_SNAPSHOT_CTES`) does not
-    look at the row count: a newer run's `ok` empty page is that month's
-    current snapshot and an older run's rows for the month stop being
-    current, with no reason shown. Nobody has observed a month's statements
-    disappearing from the provider's list, so such a pair would be either
-    that unobserved provider behaviour or a failed render read as empty.
-    Nothing guards against it; it is pinned by
-    `packages/read-model/test/global-pass-snapshots.test.ts` ("limit: a newer
-    empty month ... supersedes an older capture with rows") so a change to
-    it is visible. A guard would change the read model's query and needs its
-    own frozen-SQL differential proof; it is not part of this amendment.
-    Since [the amendment of 2026-10-08](#amendment-2026-10-08-global-pass-empty-months-that-supersede-rows-are-reported)
+  - **An empty reading hides older rows of the same month.** The read model's
+    per-month rule (`GLOBAL_PASS_ACTIVITY_SNAPSHOT_CTES`) does not look at the
+    row count: a newer run's `ok` empty page is that month's current snapshot
+    and an older run's rows for the month stop being current, with no reason
+    shown. Nobody has observed a month's statements disappearing from the
+    provider's list, so such a pair would be either that unobserved provider
+    behaviour or a failed render read as empty. Nothing guards against it; it is
+    pinned by `packages/read-model/test/global-pass-snapshots.test.ts` ("limit:
+    a newer empty month ... supersedes an older capture with rows") so a change
+    to it is visible. A guard would change the read model's query and needs its
+    own frozen-SQL differential proof; it is not part of this amendment. Since
+    [the amendment of 2026-10-08](#amendment-2026-10-08-global-pass-empty-months-that-supersede-rows-are-reported)
     the case is reported, with the currentness unchanged.
   - The rule has met production markup only in the two empty months of
     fetch_run 989 (English display) and the 20 importer-era zero-table
@@ -1273,7 +1282,7 @@ empty month. It removes one known, observed gap.
 
 ### Production result (2026-10-05)
 
-#474 was deployed in Deploy run 269 (2026-10-04, after the deploy-pipeline
+\#474 was deployed in Deploy run 269 (2026-10-04, after the deploy-pipeline
 fixes #511 and #512); 1.2.0 is registered in `parser_releases` at runtime,
 with no migration. The repair lane queued a 1.2.0 job for each of the 72
 eligible `globalpass-activity` artifacts (70 importer-era, 2 from fetch_run
@@ -1297,16 +1306,16 @@ transaction observation yet.
 
 ### Verification
 
-- `packages/parsers/test/global-pass-empty-month.test.ts`: the synthetic
-  empty month (the shared anonymous fixture with its tables removed) parses
-  `ok` with no observation and no warning, deterministically, also with pager
-  and Found text inside a script or comment; a zero-table page with the
-  observed pager (English or Japanese), a Found line alone (either language,
-  with or without its class), a pager alone, an empty pager container, a
-  pager link or a pager class on another tag is refused with `table cardinality drift`; an unreadable pager,
-  a later page with or without a pager, another month, an unselected or
-  missing month select, a missing doctype and a non-success run keep their
-  1.1.0 refusals.
+- `packages/parsers/test/global-pass-empty-month.test.ts`: the synthetic empty
+  month (the shared anonymous fixture with its tables removed) parses `ok` with
+  no observation and no warning, deterministically, also with pager and Found
+  text inside a script or comment; a zero-table page with the observed pager
+  (English or Japanese), a Found line alone (either language, with or without
+  its class), a pager alone, an empty pager container, a pager link or a pager
+  class on another tag is refused with `table cardinality drift`; an unreadable
+  pager, a later page with or without a pager, another month, an unselected or
+  missing month select, a missing doctype and a non-success run keep their 1.1.0
+  refusals.
 - `packages/parsers/test/global-pass-parser.test.ts` (unchanged) passes
   under 1.2.0.
 - `packages/read-model/test/global-pass-snapshots.test.ts`: a newer run's
@@ -1336,8 +1345,9 @@ transaction observation yet.
 - Status: accepted (#563, merged 2026-10-08)
 - Date: 2026-10-08
 - Carried by: `packages/read-model/src/sql.ts`
-  (`GLOBAL_PASS_EMPTY_MONTH_NOTICE_SQL`), `packages/read-model/src/observation-reader.ts`
-  (`globalPassEmptyMonths`), `packages/observation-shared/src/api-contract.ts`
+  (`GLOBAL_PASS_EMPTY_MONTH_NOTICE_SQL`),
+  `packages/read-model/src/observation-reader.ts` (`globalPassEmptyMonths`),
+  `packages/observation-shared/src/api-contract.ts`
   (`ApiMetadata.globalPassEmptyMonths`), `services/app/src/observation-api.ts`
   (`/api/meta`), `apps/web/src/global-pass-empty-months.tsx`,
   [read model](../read-model.md#card-snapshot-currentness-and-current-card-usage),
@@ -1487,15 +1497,15 @@ and settlement do not read them.
 
 ### Context
 
-After #474, `global-pass-activity@1.2.0` refuses 2 of the 72 eligible
-activity pages, both importer-era. The owner replayed one of them (artifact 679) and reported closed counts only: `unclassified_table`; 20 tables (one
-with twelve `th`, nine with four, nine with ten, one other); an activity
-table of 20 body rows, a nine-cell and a four-cell row for each of 10
-records; the detail tables in one parent `div` outside the activity table,
-whose children are a four-`th` table and a `div` wrapping a ten-`th` table
-nine times, then the other table (2 `th`, 1 `td`, one body row of one cell).
-So 10 records have 9 detail pairs, and a two-header table stands where a
-tenth pair would be
+After #474, `global-pass-activity@1.2.0` refuses 2 of the 72 eligible activity
+pages, both importer-era. The owner replayed one of them (artifact 679) and
+reported closed counts only: `unclassified_table`; 20 tables (one with twelve
+`th`, nine with four, nine with ten, one other); an activity table of 20 body
+rows, a nine-cell and a four-cell row for each of 10 records; the detail tables
+in one parent `div` outside the activity table, whose children are a four-`th`
+table and a `div` wrapping a ten-`th` table nine times, then the other table (2
+`th`, 1 `td`, one body row of one cell). So 10 records have 9 detail pairs, and
+a two-header table stands where a tenth pair would be
 ([observations](../observations.md#global-pass-a-refused-page-has-ten-records-and-nine-detail-pairs-replay-diagnostics-no-parser-release)).
 
 The parser pairs compact table i and expanded table i with record i by
@@ -1625,32 +1635,31 @@ The parser, its version and its code digest are unchanged.
 
 ### Verification
 
-- `services/processor/test/global-pass-rejection.test.ts`, on a synthetic
-  month in the observed layout (detail tables in one parent `div` inside a
-  `form`, expanded tables wrapped in a `div`, the activity table outside):
-  four records with four pairs parse `ok` and print every new key, no
-  unmatched record, `monotonic` true; four records with three pairs and a
-  two-header table last, whose cell is the last record's amount, are refused
-  as `unclassified_table` and print the alignment of records 0 to 2, the
-  last record as unmatched, the table's cell equal to that record's desktop
-  cell 2 and responsive cell 0, its id ranked after the detail tables', and
-  `pairsInOrder` 3; a two-header table whose header is a compact header
-  gets its index in the activity and compact lists; swapped pairs, tied
-  records and a nested table are visible; detail tables under several
-  parents, or none, give no container; the synthetic page's texts, class
-  values, ids and numbers never appear in the printed line, and every word of
-  it is a field name, a closed name or a literal; a page with sentinel
-  texts in every class, id, attribute value, header, cell and loose text,
-  five-digit id numbers, an amount and a date prints none of them, no number
-  of more than two digits and no unknown tag or attribute name; the pattern classes
-  use the parser's date and amount literals, read from the parser source;
-  on pages the parser accepts, the records, header lists and value cells
-  the diagnostics read equal the parser's `extra.sourceViews`,
-  `compactFields` and `expandedFields`; the comparison with a published
-  capture counts present records and says whether the unmatched one is
-  among them, an unreadable page or an unmatched record without a desktop
-  row gives `null` rather than `0` or `false`, and the lookup accepts only a
-  key of the parser's form.
+- `services/processor/test/global-pass-rejection.test.ts`, on a synthetic month
+  in the observed layout (detail tables in one parent `div` inside a `form`,
+  expanded tables wrapped in a `div`, the activity table outside): four records
+  with four pairs parse `ok` and print every new key, no unmatched record,
+  `monotonic` true; four records with three pairs and a two-header table last,
+  whose cell is the last record's amount, are refused as `unclassified_table`
+  and print the alignment of records 0 to 2, the last record as unmatched, the
+  table's cell equal to that record's desktop cell 2 and responsive cell 0, its
+  id ranked after the detail tables', and `pairsInOrder` 3; a two-header table
+  whose header is a compact header gets its index in the activity and compact
+  lists; swapped pairs, tied records and a nested table are visible; detail
+  tables under several parents, or none, give no container; the synthetic page's
+  texts, class values, ids and numbers never appear in the printed line, and
+  every word of it is a field name, a closed name or a literal; a page with
+  sentinel texts in every class, id, attribute value, header, cell and loose
+  text, five-digit id numbers, an amount and a date prints none of them, no
+  number of more than two digits and no unknown tag or attribute name; the
+  pattern classes use the parser's date and amount literals, read from the
+  parser source; on pages the parser accepts, the records, header lists and
+  value cells the diagnostics read equal the parser's `extra.sourceViews`,
+  `compactFields` and `expandedFields`; the comparison with a published capture
+  counts present records and says whether the unmatched one is among them, an
+  unreadable page or an unmatched record without a desktop row gives `null`
+  rather than `0` or `false`, and the lookup accepts only a key of the parser's
+  form.
 - `services/processor/test/parser-rejection.test.ts`: the lookup on the
   migrated CORE schema finds the newest other artifact of the same key whose
   parse is published, never the refused one, another month or an artifact

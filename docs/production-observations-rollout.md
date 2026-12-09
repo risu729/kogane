@@ -34,9 +34,9 @@ Confirmed defects repaired in this PR:
   those filters despite having stored observations.
 
 Repairs are reproduced with local synthetic data and the actual production
-bundle before deployment. Browser operation against the deployed site is reserved
-for final verification. No collector, raw evidence, Access policy, or database
-migration is changed by this UI repair.
+bundle before deployment. Browser operation against the deployed site is
+reserved for final verification. No collector, raw evidence, Access policy, or
+database migration is changed by this UI repair.
 
 Local verification: 338 observation/frontend tests passed, including the new
 production-mode suite under CSP at desktop and mobile widths; 26 Workers-runtime
@@ -96,29 +96,30 @@ those historical ingestion/parse limitations.
 
 ## Real-data verification
 
-At 2026-09-07 15:05 UTC, the authenticated read-only API returned 200 for metadata,
-overview, transactions, balances, positions and artifacts. Current positions
-contained 23 rows (18 domestic and 5 foreign SBI securities positions).
-The live Chrome UI showed both domestic account types and foreign holdings;
-following a position reached its parse run, original artifact and download link.
-An old rejected parse and its later successful 108-observation replacement were
-both visible in artifact history. Original provider bytes were not edited.
+At 2026-09-07 15:05 UTC, the authenticated read-only API returned 200 for
+metadata, overview, transactions, balances, positions and artifacts. Current
+positions contained 23 rows (18 domestic and 5 foreign SBI securities
+positions). The live Chrome UI showed both domestic account types and foreign
+holdings; following a position reached its parse run, original artifact and
+download link. An old rejected parse and its later successful 108-observation
+replacement were both visible in artifact history. Original provider bytes were
+not edited.
 
 The off-WARP OCI host returned 403 for `/api/balances` after deployment. A local
 WARP request returned 200, which is expected enrolled-device authentication, not
-evidence of public exposure. Tests additionally reject absent/invalid JWTs before
-serving assets, APIs or raw downloads.
+evidence of public exposure. Tests additionally reject absent/invalid JWTs
+before serving assets, APIs or raw downloads.
 
 Initial real-data parsing exposed discrepancies not represented by synthetic
 fixtures. They were reproduced against size/SHA-verified raw objects in memory:
 
-- SBI domestic MTS index can equal the total count on a complete response; accept
-  only verified complete count/index and exact base/trailer lengths.
+- SBI domestic MTS index can equal the total count on a complete response;
+  accept only verified complete count/index and exact base/trailer lengths.
 - SBI yen history includes a legacy direct single page. Accept it only when its
   own pagination metadata proves completeness, and preserve actual raw locators.
-- Sony date formats include ISO offsets/milliseconds and Japanese calendar dates;
-  blank optional rates do not become numeric values. WALLET's exact MIME comes from the
-  verified collector manifest, not a guessed encoding.
+- Sony date formats include ISO offsets/milliseconds and Japanese calendar
+  dates; blank optional rates do not become numeric values. WALLET's exact MIME
+  comes from the verified collector manifest, not a guessed encoding.
 - SBI Shinsei timestamps also use slash-separated local date/time, and the yen
   response uses an explicit successful status wrapper.
 - D1 rejects LIKE patterns over 50 bytes; equivalent `instr` fixed the shared
@@ -129,9 +130,10 @@ fixtures. They were reproduced against size/SHA-verified raw objects in memory:
 ## Coverage and remaining work
 
 The UI is an evidence viewer, not a complete portfolio calculation. Transactions
-and balance history currently expose a bounded 500-record window with an explicit
-coverage warning. Artifacts support server cursor paging. Cross-source matching,
-tax calculations, FX conversion and aggregate net worth are not implemented.
+and balance history currently expose a bounded 500-record window with an
+explicit coverage warning. Artifacts support server cursor paging. Cross-source
+matching, tax calculations, FX conversion and aggregate net worth are not
+implemented.
 
 At 15:05 UTC, Layer B had no pending/running jobs and 117 unresolved parser
 rejections (retired versions excluded). The importer repair queue still had 113
@@ -141,27 +143,29 @@ results are recorded below as they are verified.
 
 Follow-up diagnoses distinguish a code mismatch from genuinely insufficient
 evidence. SBI yen 1.0.2 accepts the audited legacy schema with only the primary
-limit flag (still explicitly false); all 30 previously rejected captures replayed
-successfully. Sony WALLET 1.0.2 handles blank optional usage amounts and preserves
-unmodelled original-currency values without inventing currency exponents or fees;
-all 12 distinct payloads covering 40 failed artifacts replayed successfully.
-Malformed comma grouping remains rejected, including in supplemental amounts.
+limit flag (still explicitly false); all 30 previously rejected captures
+replayed successfully. Sony WALLET 1.0.2 handles blank optional usage amounts
+and preserves unmodelled original-currency values without inventing currency
+exponents or fees; all 12 distinct payloads covering 40 failed artifacts
+replayed successfully. Malformed comma grouping remains rejected, including in
+supplemental amounts.
 
-MoneyForward already had 10 sealed successful runs in central storage: its absent
-jobs were caused by a MIME acceptance mismatch, not the remaining repair queue.
-The importer declares verified HTML as `text/html`. Monthly 2.0.1 and evidence
-1.0.1 accept that exact MIME as well as the charset-qualified form, with strict
-UTF-8 decoding and the original source/identity/body checks intact. Its subsequent
-real-data replay results must be assessed separately from this routing fix.
+MoneyForward already had 10 sealed successful runs in central storage: its
+absent jobs were caused by a MIME acceptance mismatch, not the remaining repair
+queue. The importer declares verified HTML as `text/html`. Monthly 2.0.1 and
+evidence 1.0.1 accept that exact MIME as well as the charset-qualified form,
+with strict UTF-8 decoding and the original source/identity/body checks intact.
+Its subsequent real-data replay results must be assessed separately from this
+routing fix.
 
 Independent subagent review covered the persistence/publication path, protected
 UI queries, parser changes and diagnostic scripts. A review caught a malformed
 comma grouping case in optional Sony amounts; it was fixed with negative and
 positive regressions before deployment. Local full observation tests passed
-333/333, evidence-browser Workers tests 23/23, backend workerd tests 11/11,
-and CI package-registry tests 16/16. Typechecks and dry runs passed. The shared
-repository checks passed using existing GitHub authentication after unauthenticated
-action-pin verification hit the shared-IP API rate limit.
+333/333, evidence-browser Workers tests 23/23, backend workerd tests 11/11, and
+CI package-registry tests 16/16. Typechecks and dry runs passed. The shared
+repository checks passed using existing GitHub authentication after
+unauthenticated action-pin verification hit the shared-IP API rate limit.
 
 The first clean GitHub runner found a missing shared-parser dependency install
 that the developer checkout already had. The explicit CI plan now installs the
@@ -201,9 +205,10 @@ Final verification at approximately 2026-09-07 15:45 UTC:
 - All six main authenticated APIs still return 200 after full targeted replay.
   Chrome's transaction source filter displays MoneyForward records; its counts
   remain bounded to the API's explicitly limited display window.
-- The separate historical R2 repair queue still reports 110 outstanding messages,
-  DLQ zero, with its weekly Cron and configured single consumer intact. This
-  rollout does not claim that this independent repair queue has drained.
+- The separate historical R2 repair queue still reports 110 outstanding
+  messages, DLQ zero, with its weekly Cron and configured single consumer
+  intact. This rollout does not claim that this independent repair queue has
+  drained.
 
 CodeQL flagged a substring host check in the read-only diagnostic script; it now
 parses the URL and compares the HTTPS hostname exactly. No access-control gate
@@ -213,9 +218,10 @@ the final documentation-only update records the completed rollout counters.
 
 ## Resource and rollback inventory
 
-No public diagnostic Worker, new database, new bucket, container, or paid external
-service was created for this rollout. Local remote-binding diagnostics only read
-metadata/counters or verified bytes in memory and do not store financial bodies.
+No public diagnostic Worker, new database, new bucket, container, or paid
+external service was created for this rollout. Local remote-binding diagnostics
+only read metadata/counters or verified bytes in memory and do not store
+financial bodies.
 
 To stop new parsing, remove the private parser's cron or roll back that Worker;
 retain additive D1 tables, parse history and all Layer A/R2 evidence. To revert

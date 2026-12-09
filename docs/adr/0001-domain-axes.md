@@ -194,10 +194,10 @@ From addendum 13 §1 (right column) and §6:
 
 ## Verification
 
-Locally with synthetic data only: `mise run //packages/domain:typecheck` and `bun test` in
-`packages/domain` (SYN01–SYN24 and per-module unit tests),
-`mise run //packages/domain:ci`, `mise run ci:root`, and
-repository lint via `hk`. No production data, D1 or Workers were involved.
+Locally with synthetic data only: `mise run //packages/domain:typecheck` and
+`bun test` in `packages/domain` (SYN01–SYN24 and per-module unit tests),
+`mise run //packages/domain:ci`, `mise run ci:root`, and repository lint via
+`hk`. No production data, D1 or Workers were involved.
 
 ## Amendment 2026-11-06: a relation triple's status is its newest decision
 
@@ -213,21 +213,20 @@ repository lint via `hk`. No production data, D1 or Workers were involved.
 
 ### Context
 
-`TypedRelation.status` (INV07 above) is stored as `entity_relations.status`,
-and the table is append-only (migration 0029). Every judgement appends a row
-with its own decision, whose `subject_ref` is that row's id:
-`relation.accept` and `relation.reject`
-(`packages/application/src/operations/relation-writes.ts`) write `accepted`
-or `rejected` rows; accepting a reconciliation proposal
+`TypedRelation.status` (INV07 above) is stored as `entity_relations.status`, and
+the table is append-only (migration 0029). Every judgement appends a row with
+its own decision, whose `subject_ref` is that row's id: `relation.accept` and
+`relation.reject` (`packages/application/src/operations/relation-writes.ts`)
+write `accepted` or `rejected` rows; accepting a reconciliation proposal
 (`services/processor/src/reconciliation-commands.ts`, whose kinds include
 `statement_covers`) and the card purchase provider link
 (`services/processor/src/card-purchase-job.ts`, `pending_to_posted`) write
 `accepted` rows; and an agent's `reconcile.propose`
-(`packages/application/src/propose-store.ts`) writes a `proposed` row for any relation
-kind. No relation write sets `superseded_by` on an earlier relation decision,
-and the 0029 trigger could not let it: a decision is superseded only by a
-later decision on the same `subject_ref`, and each row is its own subject. So
-the history of one relation is every row of its triple (kind, `from_ref`,
+(`packages/application/src/propose-store.ts`) writes a `proposed` row for any
+relation kind. No relation write sets `superseded_by` on an earlier relation
+decision, and the 0029 trigger could not let it: a decision is superseded only
+by a later decision on the same `subject_ref`, and each row is its own subject.
+So the history of one relation is every row of its triple (kind, `from_ref`,
 `to_ref`), and which row is in force is a reader's rule.
 
 The balance projection read every row of `same_account`,
@@ -272,16 +271,19 @@ view that names a triple's current row.
   triple's row count, so of two commits planned against the same count the
   second writes nothing, and a tie needs a later plan committed within the
   same millisecond as the first.
+
 - The balance projection reads exactly that row per triple
   (`projectionRelationsSql`) and, as before, adopts only `accepted` rows. Rows
   stay in `id` order, so a store with one row per triple captures the same
   input it captured before. The declared-relation budget (5,000) now counts
   current triples, still with one row read past it so a larger set is
   refused, never cut.
+
 - The rule changes what the projection makes of an input, so the scope
   relation release moves to `scope-relations-v2`. The release is part of the
   build digest and of the stored input manifest, as for
   [ADR 0015](0015-source-authority-v2.md).
+
 - Readers of `entity_relations`, and the rule each applies today:
 
   | Reader                                                                                                 | Kinds                                 | What it reads                                                                                                                                                                                                                                                                                         |
@@ -297,11 +299,11 @@ view that names a triple's current row.
   | Projection input manifest (`PROJECTION_INPUTS_SQL`)                                                    | any                                   | count of `accepted` rows: a change detector next to the decision count, not a status; a rejection moves the decision count and the CORE source revision                                                                                                                                               |
   | Delegated reversal (`delegation/reversal.ts`)                                                          | any                                   | the one row a receipt names, by id                                                                                                                                                                                                                                                                    |
 
-  The order differs only where two rows of one triple share a `created_at`
-  (an `id` tie-break against insertion order) or where `created_at` order and
+  The order differs only where two rows of one triple share a `created_at` (an
+  `id` tie-break against insertion order) or where `created_at` order and
   insertion order disagree. When this amendment merged, the plan, instrument
-  candidate, pending-to-posted and ownership readers still took the newest
-  row of any status, so a later proposal could hide a decision;
+  candidate, pending-to-posted and ownership readers still took the newest row
+  of any status, so a later proposal could hide a decision;
   [ADR 0017's amendment of 2026-11-06](0017-card-purchase-review-commands.md#amendment-2026-11-06-a-later-proposal-never-replaces-a-relation-decision)
   moved each onto this rule in its own order, with its own equality proof.
 
@@ -361,7 +363,8 @@ model. The suite fails when the ranking drops the decision precedence, the
 
 ## Amendment 2026-11-18: `same` is an equivalence in adoption
 
-- Status: accepted (merged 2026-11-20 in [#1420](https://github.com/risu729/kogane/pull/1420))
+- Status: accepted (merged 2026-11-20 in
+  [#1420](https://github.com/risu729/kogane/pull/1420))
 - Date: 2026-11-18
 - Carried by: `selectAdoptedSet` (step 4) in `packages/domain/src/scope.ts`,
   `SCOPE_RELATION_RELEASE` (`scope-relations-v3`) in
@@ -371,22 +374,21 @@ model. The suite fails when the ranking drops the decision precedence, the
 
 ### Context
 
-Step 4 of `selectAdoptedSet` bundles the candidates of one measurement:
-those whose scopes a `same` claim joins. It walked the candidates in ref
-order and put each one into the first existing group holding a member that
-was `same` as it, or into a new group. That rule depends on the order. With
-`a ≡ c` and `b ≡ c` and no claim between `a` and `b`, read in the order
-`a, b, c`, `a` opened a group, `b` opened a second one (it is not `same` as
-`a`), and `c` joined the first. Each group then had a representative: `c`
-(the better rank) for `{a, c}` and `b` for `{b}`. Step 7 skips `same`
-pairs, on the premise that step 4 settled them, so `b` and `c` were both
-adopted: one balance twice in the adopted set, the known-assets subtotal and
-`holdings`, with `completeness: "complete"` (INV06). The input order does
-not matter (the candidates are sorted by ref first); which ref the shared
-scope has does. Had `c` sorted first or between, the same claims made one
-group. With equal ranks the walk above kept `a` and `b` as representatives, which no claim
-joins, so step 7 left both unresolved (`overlap_unknown`): agreeing evidence
-of one measurement adopted nothing.
+Step 4 of `selectAdoptedSet` bundles the candidates of one measurement: those
+whose scopes a `same` claim joins. It walked the candidates in ref order and put
+each one into the first existing group holding a member that was `same` as it,
+or into a new group. That rule depends on the order. With `a ≡ c` and `b ≡ c`
+and no claim between `a` and `b`, read in the order `a, b, c`, `a` opened a
+group, `b` opened a second one (it is not `same` as `a`), and `c` joined the
+first. Each group then had a representative: `c` (the better rank) for `{a, c}`
+and `b` for `{b}`. Step 7 skips `same` pairs, on the premise that step 4 settled
+them, so `b` and `c` were both adopted: one balance twice in the adopted set,
+the known-assets subtotal and `holdings`, with `completeness: "complete"`
+(INV06). The input order does not matter (the candidates are sorted by ref
+first); which ref the shared scope has does. Had `c` sorted first or between,
+the same claims made one group. With equal ranks the walk above kept `a` and `b`
+as representatives, which no claim joins, so step 7 left both unresolved
+(`overlap_unknown`): agreeing evidence of one measurement adopted nothing.
 
 In the balance projection the claims are accepted `same_account` relations,
 which a person or an MCP client decides through the change lifecycle
@@ -448,16 +450,16 @@ account) are enough. Whether production holds such a pair was not checked.
 ### Verification
 
 Synthetic data only. `packages/domain/test/scope.test.ts` ("same is an
-equivalence") adopts one of three scopes joined by two `same` claims, in all
-six input orders and both claim orders, and leaves the whole chain a
-conflict when one member disagrees; it fails on the first-match rule (200
-adopted for a balance of 100). "whatever ref each scope of the chain has"
-puts the shared scope at each ref position, with and without a rank
-difference, plus a path of four scopes, and fails on the first-match rule
-(two adopted, or both unresolved). "a component holds members another claim
-calls disjoint" pins the contradictory-claims bullet above, and that a pair
-claimed both `same` and `disjoint` joins nothing.
-`packages/read-model/test/balance-projection.test.ts` ("two routes each accepted as the same account as a third") builds the
+equivalence") adopts one of three scopes joined by two `same` claims, in all six
+input orders and both claim orders, and leaves the whole chain a conflict when
+one member disagrees; it fails on the first-match rule (200 adopted for a
+balance of 100). "whatever ref each scope of the chain has" puts the shared
+scope at each ref position, with and without a rank difference, plus a path of
+four scopes, and fails on the first-match rule (two adopted, or both
+unresolved). "a component holds members another claim calls disjoint" pins the
+contradictory-claims bullet above, and that a pair claimed both `same` and
+`disjoint` joins nothing. `packages/read-model/test/balance-projection.test.ts`
+("two routes each accepted as the same account as a third") builds the
 projection from two accepted `same_account` rows of two lines of one source
 (which the policy declares disjoint) and fails on the first-match rule, which
 adopted one route next to the direct account.
@@ -480,29 +482,31 @@ adopted one route next to the direct account.
   answer.
 - Date: 2026-11-20
 - Carried by: `policyDisjointness`, `scopeOrder`, `entitySharing`,
-  `entityTakesPart` and `adoptionOutcomes` in `packages/read-model/src/balance-projection.ts`,
-  `DISJOINT_ACCOUNTS_POLICY` (`distinct-identified-accounts-v3`) in the same
-  file, `ProjectionCandidate.accountEntity` and its writer
-  `collectCandidates` in `services/processor/src/balance-projection-job.ts`,
+  `entityTakesPart` and `adoptionOutcomes` in
+  `packages/read-model/src/balance-projection.ts`, `DISJOINT_ACCOUNTS_POLICY`
+  (`distinct-identified-accounts-v3`) in the same file,
+  `ProjectionCandidate.accountEntity` and its writer `collectCandidates` in
+  `services/processor/src/balance-projection-job.ts`,
   [balance read model](../balance-read-model.md#how-a-row-gets-its-state)
 
 ### Context
 
 The balance projection's adoption subject is the provider reference:
-`subjectScopeFor` gives `source_account:<reference id>`, so a decision
-recorded against a reference lines up with it. The disjointness policy
-(`distinct-identified-accounts-v2`, [ADR 0093](0093-direct-bank-deposit-disjointness.md))
-declares two subjects disjoint when they share a source and neither is an
-aggregate (the provider listed them apart), when both are `identified`, or
-when both are direct `deposit.balance` readings at two listed institutions.
-None of the three reads the account entity the identity mapping gives each
-reference (`account_mappings.account_id`). Two references the current
-mapping sends to one entity were therefore declared disjoint, both were
-adopted, and every reader of the adopted set added both amounts: the
-known-assets subtotal (`knownAssetSubtotals` in `services/app/src/balances-v2.ts`)
-and `holdings` (`packages/application/src/query/execute.ts`) count once per
-`subtotalCountKey` (subject and unit), and the two subjects differ. One
-account was counted twice with `completeness: "complete"` (INV06).
+`subjectScopeFor` gives `source_account:<reference id>`, so a decision recorded
+against a reference lines up with it. The disjointness policy
+(`distinct-identified-accounts-v2`,
+[ADR 0093](0093-direct-bank-deposit-disjointness.md)) declares two subjects
+disjoint when they share a source and neither is an aggregate (the provider
+listed them apart), when both are `identified`, or when both are direct
+`deposit.balance` readings at two listed institutions. None of the three reads
+the account entity the identity mapping gives each reference
+(`account_mappings.account_id`). Two references the current mapping sends to one
+entity were therefore declared disjoint, both were adopted, and every reader of
+the adopted set added both amounts: the known-assets subtotal
+(`knownAssetSubtotals` in `services/app/src/balances-v2.ts`) and `holdings`
+(`packages/application/src/query/execute.ts`) count once per `subtotalCountKey`
+(subject and unit), and the two subjects differ. One account was counted twice
+with `completeness: "complete"` (INV06).
 
 A reviewer reproduced it on `main` with a synthetic store: an SMBC capture of
 eight exact yen deposits plus a ninth reference whose mapping names the
@@ -594,9 +598,9 @@ in one adoption target was not checked.
   `relation_conflict` against the policy's `disjoint`), and a mapping
   revision that separates them restores the disjointness.
 - The build reads the entity from the organization read it already makes
-  (`account_target`, the current mapping) into `ProjectionCandidate.accountEntity`.
-  A candidate without it (an input captured before the field existed) has no
-  entity and builds as v2 did.
+  (`account_target`, the current mapping) into
+  `ProjectionCandidate.accountEntity`. A candidate without it (an input captured
+  before the field existed) has no entity and builds as v2 did.
 - The rule changes what the projection makes of an input, so the policy
   release moves to `distinct-identified-accounts-v3`. It is part of the build
   digest and is written on every policy relation the snapshot stores.
@@ -614,25 +618,24 @@ in one adoption target was not checked.
   a shared entity in one target loses the doubled amount from the latest
   subtotal and from `holdings`, which turn `partial` with
   `unresolved:account_entity_shared`, until the owner decides the pair.
-- v3 also changes answers where no entity is shared, and in an organized
-  store it does so almost always where decisions force an overlap. Every subject the build keys by its reference
-  (`source_account:<reference>`) has a current mapping
-  (`account_mappings.account_id` is not null), and a subject lies on its
-  own way up. So v3 withholds disjointness from every pair of such subjects
-  that accepted decisions alone force to overlap without relating the pair
-  directly, whether or not the two share an entity: a sub-account accepted
-  as a part of two accounts, or a chain `a ⊂ w ⊂ b` or `a ≡ w ≡ b` through
-  a scope outside the target. v2 declared such a pair disjoint when a
-  policy rule applied and adopted both, counting the common part twice. v3
-  leaves the pair to step 7: the worse-ranked side, or both at equal rank,
-  is `unresolved` / `overlap_unknown`, and its whole amount, not only the
-  common part, leaves the latest subtotal and `holdings`, which turn
-  `partial`. Neither `same_account` nor a mapping revision clears it while
-  the two keep entities of their own: a decision between the pair itself
-  contradicts the policy, which reads such a pair against its own entities,
-  and degrades the pair to unknown as under v2. The pair is counted again
-  once a decision that forces the overlap is revised. This is part of what
-  the owner approves.
+- v3 also changes answers where no entity is shared, and in an organized store
+  it does so almost always where decisions force an overlap. Every subject the
+  build keys by its reference (`source_account:<reference>`) has a current
+  mapping (`account_mappings.account_id` is not null), and a subject lies on its
+  own way up. So v3 withholds disjointness from every pair of such subjects that
+  accepted decisions alone force to overlap without relating the pair directly,
+  whether or not the two share an entity: a sub-account accepted as a part of
+  two accounts, or a chain `a ⊂ w ⊂ b` or `a ≡ w ≡ b` through a scope outside
+  the target. v2 declared such a pair disjoint when a policy rule applied and
+  adopted both, counting the common part twice. v3 leaves the pair to step 7:
+  the worse-ranked side, or both at equal rank, is `unresolved` /
+  `overlap_unknown`, and its whole amount, not only the common part, leaves the
+  latest subtotal and `holdings`, which turn `partial`. Neither `same_account`
+  nor a mapping revision clears it while the two keep entities of their own: a
+  decision between the pair itself contradicts the policy, which reads such a
+  pair against its own entities, and degrades the pair to unknown as under v2.
+  The pair is counted again once a decision that forces the overlap is revised.
+  This is part of what the owner approves.
 - Open limit: adoption compares scopes only within one target (metric and
   unit). Two references of one entity under two different summable metrics
   of one unit are both adopted and both counted, as before.
@@ -663,88 +666,85 @@ in one adoption target was not checked.
 
 ### Verification
 
-Synthetic data only. `packages/read-model/test/balance-projection.test.ts`
-("two references identity maps to one account entity") builds eight
-provider-local references of one source plus a ninth sharing the first's
-entity, in both input orders: seven are adopted, the entity's two
-references are `account_entity_shared`, no policy relation joins them and
-every policy relation names `distinct-identified-accounts-v3`; it fails on
-v2, which adopted nine. The same block shows that eight references of eight
-entities adopt eight, that an input without the field builds as v2, that an
-accepted `same_account` between the two references adopts one (it fails on
-v2 as a `relation_conflict`), that a cross-source identified pair at two
-listed banks sharing an entity adopts neither while a lower-ranked route of
-the entity leaves the direct reading adopted, that SC01's aggregate beside
-its members gives the same states and reasons with and without entities,
-and that an unknown overlap with no shared entity keeps `overlap_unknown`.
-Two more cases there fail on the rule without a decided closure: a route
-line accepted as a part of one bank account and sharing a second account's
-entity leaves the second adopted and the line `account_entity_shared` (both
-the line and the second were adopted), and a bank account accepted as the
-same as a route line that shares a second account's entity leaves both bank
-accounts `account_entity_shared` (both were adopted), while a third account
-of its own entity stays declared disjoint. Three more fail on the one-level
-closure that rule first had: a bank pocket accepted as a part of a route line
-that shares the bank account's entity (the pocket and the account were both
-adopted; two pockets of the line stay declared disjoint), a part two
-decisions deep under a bank account and sharing a second account's entity
-(both accounts were adopted), and a `same` chain through two scopes with no
-candidate in the target (both accounts were adopted). One more fails on a
-closure that follows decisions but not a shared entity: a route's pocket
-line sharing the bank pocket's entity, accepted as a part of the route's
-account line that shares the bank account's entity, leaves the bank pocket
-and the bank account `account_entity_shared` (both were adopted). Two more
-fail on the closure that read entities only on a common part or between the
-pair, and only from the target's own candidates: a sub-account with no
-candidate and no entity, accepted as a part of the route's line for the bank
-pocket (which shares the pocket's entity) and of the bank account, leaves
-the pocket, the account and the line `account_entity_shared` (the pocket
-and the account were both adopted; with the line mapped to an entity of its
-own, the pocket and the account do not overlap and both stay adopted), and a route line seen only in dollars, sharing the second account's
-entity and accepted as the same as the first, leaves both yen accounts
-`account_entity_shared` (both were adopted). A further case builds two
-targets of 250 subjects with entities shared in pairs and 5,000 accepted
-decisions over 4,000 more scopes, under one second (about 0.3 s locally,
-where the previous closure took about 0.4 s).
+Synthetic data only. `packages/read-model/test/balance-projection.test.ts` ("two
+references identity maps to one account entity") builds eight provider-local
+references of one source plus a ninth sharing the first's entity, in both input
+orders: seven are adopted, the entity's two references are
+`account_entity_shared`, no policy relation joins them and every policy relation
+names `distinct-identified-accounts-v3`; it fails on v2, which adopted nine. The
+same block shows that eight references of eight entities adopt eight, that an
+input without the field builds as v2, that an accepted `same_account` between
+the two references adopts one (it fails on v2 as a `relation_conflict`), that a
+cross-source identified pair at two listed banks sharing an entity adopts
+neither while a lower-ranked route of the entity leaves the direct reading
+adopted, that SC01's aggregate beside its members gives the same states and
+reasons with and without entities, and that an unknown overlap with no shared
+entity keeps `overlap_unknown`. Two more cases there fail on the rule without a
+decided closure: a route line accepted as a part of one bank account and sharing
+a second account's entity leaves the second adopted and the line
+`account_entity_shared` (both the line and the second were adopted), and a bank
+account accepted as the same as a route line that shares a second account's
+entity leaves both bank accounts `account_entity_shared` (both were adopted),
+while a third account of its own entity stays declared disjoint. Three more fail
+on the one-level closure that rule first had: a bank pocket accepted as a part
+of a route line that shares the bank account's entity (the pocket and the
+account were both adopted; two pockets of the line stay declared disjoint), a
+part two decisions deep under a bank account and sharing a second account's
+entity (both accounts were adopted), and a `same` chain through two scopes with
+no candidate in the target (both accounts were adopted). One more fails on a
+closure that follows decisions but not a shared entity: a route's pocket line
+sharing the bank pocket's entity, accepted as a part of the route's account line
+that shares the bank account's entity, leaves the bank pocket and the bank
+account `account_entity_shared` (both were adopted). Two more fail on the
+closure that read entities only on a common part or between the pair, and only
+from the target's own candidates: a sub-account with no candidate and no entity,
+accepted as a part of the route's line for the bank pocket (which shares the
+pocket's entity) and of the bank account, leaves the pocket, the account and the
+line `account_entity_shared` (the pocket and the account were both adopted; with
+the line mapped to an entity of its own, the pocket and the account do not
+overlap and both stay adopted), and a route line seen only in dollars, sharing
+the second account's entity and accepted as the same as the first, leaves both
+yen accounts `account_entity_shared` (both were adopted). A further case builds
+two targets of 250 subjects with entities shared in pairs and 5,000 accepted
+decisions over 4,000 more scopes, under one second (about 0.3 s locally, where
+the previous closure took about 0.4 s).
 `packages/read-model/test/balance-projection-entity-closure.test.ts` first
 checks the model: on 600 random graphs of two to four scopes with `same`,
 containment, proper containment and `disjoint`, a pair is kept apart by some
 non-empty set assignment exactly when it has no common lower bound. It then
-builds 3,000 random graphs of two to nine subjects in a yen target (some
-with a second witness mapped elsewhere or a dollar candidate), up to two
-scopes measured only in dollars, up to two scopes with no candidate,
-accepted `same` and containment decisions and shared or distinct entities
-at two sources and two ranks. An oracle that walks scopes edge by edge,
-carrying whether the walk passed a mapped scope, gives the pairs to
-withhold; against the policy pairs of a frozen copy of v2's adoption
-(`balance-projection-policy-v2-legacy.ts`, from commit `cb6edd41`), the
-build withholds exactly those: no miss and no false positive. No two
-adopted candidates are forced to overlap unless no mapped scope lies on the
-way and v2 adopted both. With every entity removed, or the field absent,
-every row's state and reason and every policy pair equal v2's, and so do
+builds 3,000 random graphs of two to nine subjects in a yen target (some with a
+second witness mapped elsewhere or a dollar candidate), up to two scopes
+measured only in dollars, up to two scopes with no candidate, accepted `same`
+and containment decisions and shared or distinct entities at two sources and two
+ranks. An oracle that walks scopes edge by edge, carrying whether the walk
+passed a mapped scope, gives the pairs to withhold; against the policy pairs of
+a frozen copy of v2's adoption (`balance-projection-policy-v2-legacy.ts`, from
+commit `cb6edd41`), the build withholds exactly those: no miss and no false
+positive. No two adopted candidates are forced to overlap unless no mapped scope
+lies on the way and v2 adopted both. With every entity removed, or the field
+absent, every row's state and reason and every policy pair equal v2's, and so do
 they where entities sit only on scopes no decision touches and no other
-reference shares. A further property names the reason: over the same graphs
-a row is `account_entity_shared` exactly when it has a contender that shares
-its entity or whose overlap with it decisions alone (the same graph with
-every entity removed) do not force, and `overlap_unknown` otherwise; it
-fails on the rule that named every withheld pair.
-`packages/read-model/test/balance-projection.test.ts` ("a common part
-decisions alone give is withheld but not named a shared entity") shows two
-accounts of their own entities with an accepted common sub-account: neither
-is declared disjoint from the other, both are `overlap_unknown` (v2 adopted
-both), and with the entity shared both are `account_entity_shared`; an
-accepted `same` or containment between the two accounts leaves both
-`overlap_unknown`, and dropping one of the two containments adopts both.
-The exact and adoption properties fail on the previous
-closure and on a rule that reads a mapped scope only as a common lower
-bound or between the pair.
-`services/app/test/entity-double-count.test.ts` builds the snapshot through
-the Processor's own job and reads it as the readers do: the latest page with
-its subtotal over the route and `kogane.balances.read`, and `holdings` over
-`/api/v2/query` and `kogane.financial.query`. The reviewer's SMBC case gives
-`adoptedCount` 7 (9 on v2) with both references `account_entity_shared`, a
-`partial` coverage and the reason in the `holdings` gaps; an identified SBI
-Shinsei and Mizuho pair sharing an entity counts neither (2 on v2).
+reference shares. A further property names the reason: over the same graphs a
+row is `account_entity_shared` exactly when it has a contender that shares its
+entity or whose overlap with it decisions alone (the same graph with every
+entity removed) do not force, and `overlap_unknown` otherwise; it fails on the
+rule that named every withheld pair.
+`packages/read-model/test/balance-projection.test.ts` ("a common part decisions
+alone give is withheld but not named a shared entity") shows two accounts of
+their own entities with an accepted common sub-account: neither is declared
+disjoint from the other, both are `overlap_unknown` (v2 adopted both), and with
+the entity shared both are `account_entity_shared`; an accepted `same` or
+containment between the two accounts leaves both `overlap_unknown`, and dropping
+one of the two containments adopts both. The exact and adoption properties fail
+on the previous closure and on a rule that reads a mapped scope only as a common
+lower bound or between the pair. `services/app/test/entity-double-count.test.ts`
+builds the snapshot through the Processor's own job and reads it as the readers
+do: the latest page with its subtotal over the route and `kogane.balances.read`,
+and `holdings` over `/api/v2/query` and `kogane.financial.query`. The reviewer's
+SMBC case gives `adoptedCount` 7 (9 on v2) with both references
+`account_entity_shared`, a `partial` coverage and the reason in the `holdings`
+gaps; an identified SBI Shinsei and Mizuho pair sharing an entity counts neither
+(2 on v2).
 
 ## Amendment 2026-12-01: a release removes the manual decision; the next identity run applies the rule
 
@@ -860,21 +860,20 @@ month's total is its own fact. The request-time summaries view keeps every
 month of the current capture, not only its group's ranked latest.
 
 The balance projection keyed a candidate by source, dataset, parser family,
-provider account, provider metric and unit. Every month of a card had the
-same key, and the job kept the first candidate of a key (the lowest
-observation id) and dropped the rest as repeats. The summaries view served
-from the projection (the v2 latest page, and the v1 `/api/balances` window
-the compatibility adapter serves from it) showed one month where the
-request-time list showed all of them. The parser stores a capture's months
-oldest first, so the month kept was the oldest, not the group's ranked
-latest, and the projection's unfiltered list (each group's ranked latest)
-had no row for such a card, where the request-time list had its newest
-month.
-Adding the month to the key alone would not have been enough: the months
-would then share one adoption target (`card.statement-payment-amount`, JPY)
-and one subject, and `selectAdoptedSet` would read their different values as
-one measurement that disagrees (`conflicting_evidence`, state `conflict`).
-This was found while fixing [#1575](https://github.com/risu729/kogane/pull/1575).
+provider account, provider metric and unit. Every month of a card had the same
+key, and the job kept the first candidate of a key (the lowest observation id)
+and dropped the rest as repeats. The summaries view served from the projection
+(the v2 latest page, and the v1 `/api/balances` window the compatibility adapter
+serves from it) showed one month where the request-time list showed all of them.
+The parser stores a capture's months oldest first, so the month kept was the
+oldest, not the group's ranked latest, and the projection's unfiltered list
+(each group's ranked latest) had no row for such a card, where the request-time
+list had its newest month. Adding the month to the key alone would not have been
+enough: the months would then share one adoption target
+(`card.statement-payment-amount`, JPY) and one subject, and `selectAdoptedSet`
+would read their different values as one measurement that disagrees
+(`conflicting_evidence`, state `conflict`). This was found while fixing
+[#1575](https://github.com/risu729/kogane/pull/1575).
 
 [#1575](https://github.com/risu729/kogane/pull/1575) also changed the
 freshness rule: a candidate is now compared with the newest published
@@ -962,34 +961,32 @@ dataset). The code comment already said so, but no ADR recorded it.
 ### Verification
 
 Synthetic data only.
-`services/processor/test/balance-projection-statement-months.test.ts`
-builds the snapshot through the Processor's own job from an older and a
-current capture of one card (three months), a second card's capture, and a
-third card's capture that names one month at two positions and leaves a
-third without an absolute month. It then reads it as the readers do. The
-latest page and the v1 window answer the same rows as the request-time
-list, in the summaries view (every item of the current captures and none of
-the older one) and unfiltered (each card's ranked latest). The first card's
-card's 2026-09 and 2026-08 months are `adopted`. The test organizes the
-captures first, as the identity lane does, so each connection root is an
-`aggregate` subject that no policy declares disjoint from another root: the
-2026-10 month both cards report is `overlap_unknown` on both, not a
-`conflict`, because neither card's month is a witness of the other's (before
-`distinct-identified-accounts-v4` the test ran no identity and expected all
-four `adopted`). The third card's two items of one month are a
-`conflict` with each other and its unplaced item is `adopted`, and an SMBC
-row in the same build keeps its key. On the
-previous code the projection had one month of each card and no unfiltered
-row for the first.
+`services/processor/test/balance-projection-statement-months.test.ts` builds the
+snapshot through the Processor's own job from an older and a current capture of
+one card (three months), a second card's capture, and a third card's capture
+that names one month at two positions and leaves a third without an absolute
+month. It then reads it as the readers do. The latest page and the v1 window
+answer the same rows as the request-time list, in the summaries view (every item
+of the current captures and none of the older one) and unfiltered (each card's
+ranked latest). The first card's card's 2026-09 and 2026-08 months are
+`adopted`. The test organizes the captures first, as the identity lane does, so
+each connection root is an `aggregate` subject that no policy declares disjoint
+from another root: the 2026-10 month both cards report is `overlap_unknown` on
+both, not a `conflict`, because neither card's month is a witness of the other's
+(before `distinct-identified-accounts-v4` the test ran no identity and expected
+all four `adopted`). The third card's two items of one month are a `conflict`
+with each other and its unplaced item is `adopted`, and an SMBC row in the same
+build keeps its key. On the previous code the projection had one month of each
+card and no unfiltered row for the first.
 `packages/read-model/test/balance-projection.test.ts` ("each MyJCB statement
 month is its own measurement") adopts three months of one subject, adopts a
-fourth month with no absolute month, and keeps two disagreeing witnesses of
-one month a `conflict`. It fails on the v1 target, which made the three
-months a `conflict`. "two MyJCB connection roots reporting one month stay
-an unknown overlap" pins the aggregate consequence above: with both roots
-`aggregate`, the month they share is `unresolved`/`overlap_unknown` on both
-sides and a month only one reports is `adopted`. "only the statement-month total family is keyed by its
-month" pins `statementMonthKey`. The existing projection tests pass without
-fixture edits. The per-fetch-unit freshness rule is pinned by the case
+fourth month with no absolute month, and keeps two disagreeing witnesses of one
+month a `conflict`. It fails on the v1 target, which made the three months a
+`conflict`. "two MyJCB connection roots reporting one month stay an unknown
+overlap" pins the aggregate consequence above: with both roots `aggregate`, the
+month they share is `unresolved`/`overlap_unknown` on both sides and a month
+only one reports is `adopted`. "only the statement-month total family is keyed
+by its month" pins `statementMonthKey`. The existing projection tests pass
+without fixture edits. The per-fetch-unit freshness rule is pinned by the case
 [#1575](https://github.com/risu729/kogane/pull/1575) added to
 `services/processor/test/balance-projection.test.ts`.

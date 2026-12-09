@@ -1,6 +1,7 @@
 # ADR 0095: SBI Shinsei selected-period savings history
 
-- Status: accepted (merged 2026-11-11 in [#1262](https://github.com/risu729/kogane/pull/1262))
+- Status: accepted (merged 2026-11-11 in
+  [#1262](https://github.com/risu729/kogane/pull/1262))
 - Date: 2026-11-10
 - Issue: [#1230](https://github.com/risu729/kogane/issues/1230)
 
@@ -22,7 +23,8 @@ response to make an account-specific empty claim.
 ## Options considered
 
 1. Continue using the latest ten rows: leaves the retained history uncollected.
-2. Use CSV or walk enrichment pages: adds requests without additional money rows.
+2. Use CSV or walk enrichment pages: adds requests without additional money
+   rows.
 3. Capture each selected-period response and bind a separate derived artifact to
    its validated request scope: selected.
 
@@ -63,15 +65,17 @@ inferred from it. Memo and description transformations are retained as evidence
 but do not change the original description or amount.
 
 Top-page and history rows share the existing account-local provider reference
-identity. Current transaction selection uses the newest witness and prefers history at the same capture time; bank
-debit facts and keyed card-settlement readiness admit both parsers under the
-existing JPY/debit/status guards and rank the same provider key once. The same
-provider-identity rule produces the same adoption alias across both parsers.
-This extends evidence availability, not automatic economic adoption.
+identity. Current transaction selection uses the newest witness and prefers
+history at the same capture time; bank debit facts and keyed card-settlement
+readiness admit both parsers under the existing JPY/debit/status guards and rank
+the same provider key once. The same provider-identity rule produces the same
+adoption alias across both parsers. This extends evidence availability, not
+automatic economic adoption.
 
 The provider data-type catalogue marks savings cash movement collected. Its
 vocabulary and status meanings are unchanged, so `provider-data-types-v1` is
-retained as defined in ADR 0087. Runtime failures still make the affected run partial.
+retained as defined in ADR 0087. Runtime failures still make the affected run
+partial.
 
 ## Consequences
 

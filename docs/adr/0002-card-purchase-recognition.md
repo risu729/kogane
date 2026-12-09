@@ -3,7 +3,8 @@
 - Status: accepted (on in production since 2026-09-24)
 - Date: 2026-09-24
 - Implemented by: #232, #233, #234, #235, #236, #237, #238, #239, #240, #241
-- Carried by: [economic events](../economic-events.md#card-purchase-recognition),
+- Carried by:
+  [economic events](../economic-events.md#card-purchase-recognition),
   `packages/domain/src/card-purchase.ts`,
   `packages/storage-d1/migrations/core/0047_card_purchase_recognition.sql`,
   `packages/storage-d1/src/atomic/card-purchase-recognition.ts`,
@@ -35,8 +36,9 @@ event, so the statement and debit review of
 
 - **Recognition key**:
   `json_array(source_id, producer_id, external_id_namespace, source_account, external_id)`,
-  the row's own key in one verified namespace. `card_purchase_recognition_keys_guard` (0047)
-  refuses any other value and pins the observation and its parse run.
+  the row's own key in one verified namespace.
+  `card_purchase_recognition_keys_guard` (0047) refuses any other value and pins
+  the observation and its parse run.
 - **Event id**: `purchase_<sha256>` or `refund_<sha256>` over the policy and
   the key that first recognised it. A key a live event holds keeps that event.
 - **Decisions**: every revision is a `decision_revisions` row with
@@ -92,7 +94,8 @@ enablement is recorded in
 
 ## Amendment 2026-11-21: a merged event is retired by its posted row
 
-- Status: accepted (merged 2026-11-22 in [#1559](https://github.com/risu729/kogane/pull/1559))
+- Status: accepted (merged 2026-11-22 in
+  [#1559](https://github.com/risu729/kogane/pull/1559))
 - Date: 2026-11-21
 - Owner approval: required before merge, as a changed rule of this accepted
   record. No route, tool or wire shape changes; the captured totals of the
@@ -182,12 +185,12 @@ replacement is never counted beside it.
   pins the open limit: the confirmed row gone with no replacement leaves the
   purchase in neither total, one unresolved event, until a `relation.reject`
   of the link authorizes the pending row's own event again.
-- The same test file: a proof certified clean under `card-purchase-retirement-v1`
-  after the confirmed row was re-keyed (before and after its replacement was
-  recognised; at both points the frozen shipped text,
+- The same test file: a proof certified clean under
+  `card-purchase-retirement-v1` after the confirmed row was re-keyed (before and
+  after its replacement was recognised; at both points the frozen shipped text,
   `card-usage-legacy-sql.ts`, reads nothing stale) is not reused; the merged
-  event is retired and the captured total is the purchase once. It failed
-  while the release was still `-v1` (captured total twice the purchase).
+  event is retired and the captured total is the purchase once. It failed while
+  the release was still `-v1` (captured total twice the purchase).
 - `packages/read-model/test/card-purchase-keys.test.ts`: the same shape on the
   card store fixture, reported stale with both keys.
 - `packages/read-model/test/card-purchase-stale-reference.ts`, used by

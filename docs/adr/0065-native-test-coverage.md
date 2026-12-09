@@ -2,7 +2,8 @@
 
 - Status: accepted (merged 2026-10-09 in #603)
 - Date: 2026-10-09
-- Review basis: fixed-version Pro design consultation; Bun 1.4.2 microfixture and Workers pool trials.
+- Review basis: fixed-version Pro design consultation; Bun 1.4.2 microfixture
+  and Workers pool trials.
 
 ## Context
 
@@ -23,16 +24,17 @@ which runtime or source denominator a coverage rate describes.
 
 ## Decision
 
-Choose option 3. Bun 1.4.2 supplies text plus LCOV. The existing 13 Workers suites
-use Vitest and coverage-istanbul 4.1.11 with the unchanged Cloudflare plugin.
-Workers instrument their own src tree, including unloaded sources. A thin
-invocation wrapper only appends provider flags and records lifecycle/identity;
-it never instruments, merges counters or computes a global rate.
+Choose option 3. Bun 1.4.2 supplies text plus LCOV. The existing 13 Workers
+suites use Vitest and coverage-istanbul 4.1.11 with the unchanged Cloudflare
+plugin. Workers instrument their own src tree, including unloaded sources. A
+thin invocation wrapper only appends provider flags and records
+lifecycle/identity; it never instruments, merges counters or computes a global
+rate.
 
 CI publishes distinct native artifacts and a summary for each validation runner.
-Expected suites, actual checkout SHA, requested head/base, run/attempt, versions,
-runtime, shard, exit status, duration and absent owned sources remain visible.
-Failure/cancellation/missing or stale output cannot become a successful
+Expected suites, actual checkout SHA, requested head/base, run/attempt,
+versions, runtime, shard, exit status, duration and absent owned sources remain
+visible. Failure/cancellation/missing or stale output cannot become a successful
 collection. The existing partition union/discovery and required CI gate stay.
 
 The formal Processor baseline is the existing full serial Bun entry with native
@@ -41,12 +43,13 @@ forced imports, external coverage service or production behavior changes.
 
 ## Consequences
 
-Bun excludes unloaded source from its denominator. Branch/statement data are N/A;
-its text All files is an unweighted file mean. Cross-workspace imports and test
-helpers can appear in native reports and are identified outside owned scope.
-Two shard reports are diagnostics, never a formal merged baseline.
+Bun excludes unloaded source from its denominator. Branch/statement data are
+N/A; its text All files is an unweighted file mean. Cross-workspace imports and
+test helpers can appear in native reports and are identified outside owned
+scope. Two shard reports are diagnostics, never a formal merged baseline.
 Workers scopes overlap conceptually with Bun but must not be added together.
-Other processes and browsers remain unmeasured. Absence is not a zero line count.
+Other processes and browsers remain unmeasured. Absence is not a zero line
+count.
 
 Native reports can add runtime, memory and artifact cost. The first rollout
 records observations rather than promising stable overhead or enforcing a
