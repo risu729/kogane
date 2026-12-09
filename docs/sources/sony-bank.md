@@ -733,7 +733,7 @@ observed schema before any parser is added.
 ## 2026-12-09: foreign time-deposit contract list
 
 Read-only check in the owner's signed-in Chrome for
-[issue 1243](https://github.com/risu729/kogane/issues/1243), closing the
+[issue 1243](https://github.com/risu729/kogane/issues/1243), on the
 foreign-time selection boundary left open on 2026-11-09. Only request and
 response shapes were recorded (keys, types and fixed control values); no
 cancellation, withdrawal, maturity change or other transaction was confirmed.
@@ -770,11 +770,18 @@ cancellation, withdrawal, maturity change or other transaction was confirmed.
 - The signed-in top page's asset breakdown listed only the yen and foreign
   ordinary deposit lines.
 - The production transaction history (every retained Sony row) has no row
-  whose description contains `定期`.
+  whose description contains `定期`. Full retention is unproved, so this says
+  nothing about a contract opened before the retained window.
 
-Together with the 2026-11-09 yen and FX-linked lists, the account holds no
-time, foreign time, FX-linked or foreign installment contract. No nonempty
-contract schema exists to build a parser from. `term_deposit` stays
+Together with the 2026-11-09 yen and FX-linked lists, every contract list
+observed so far is empty: yen time, FX-linked (both start types), the list
+this page uses for foreign time deposits, and foreign installment. Not
+established: that `tmSavsBssPdCd=02` also covers the separately offered
+foreign products named in the 2026-11-10 document dropdown (BRL offering,
+ANA-mile, auto-reinvest), that the currency is not a filter (read from the
+page script; no held non-USD contract confirmed it), and the yen
+`積み立て定期預金` list, which was not queried. No nonempty contract schema
+exists to build a parser from. `term_deposit` stays
 `not_collected` (the catalogue describes offered types, not holdings, as for
 SBI Shinsei's issue 1242). When a contract is opened, the route above is the
 list to implement, after a nonempty response has been observed.
