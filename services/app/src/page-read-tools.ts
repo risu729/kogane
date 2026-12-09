@@ -34,6 +34,15 @@ import {
   readHoldingsChange,
   reportedHoldingsChangeAvailable,
 } from "./reported-holdings-change-api";
+import {
+  PORTFOLIO_VALUATION_CATEGORIES,
+  PORTFOLIO_VALUATION_DETAILS,
+  PORTFOLIO_VALUATION_METRICS,
+  PORTFOLIO_VALUATION_PROFILES,
+  PORTFOLIO_VALUATIONS_MAX_OFFSET,
+  PORTFOLIO_VALUATIONS_PATH,
+  readPortfolioValuations,
+} from "./portfolio-valuations-api";
 import { HOLDINGS_CHANGE_DETAILS } from "../../../packages/domain/src/holdings-change-summary.ts";
 import { readRewardRoute, REWARD_HOLDINGS_MAX_OFFSET } from "./rewards-api";
 import { EVENTS_MAX_OFFSET, eventsV2Available, readEventsRoute } from "./events-api";
@@ -241,6 +250,23 @@ const TOOLS = {
     routes: ["/api/v2/reported-holdings-change"],
     needs: "reportedState",
     read: (env, params) => readHoldingsChange(env, query(params)),
+  }),
+  "kogane.portfolio-valuations.read": tool({
+    title: "Weekly portfolio valuation history",
+    description:
+      "SBI証券's weekly My資産 asset history: one point per Saturday (00:00 JST) and metric (`valuation`, `acquisition_cost`, `profit_loss`), the latest witnessed revision of each point. `profile` is `full` (default) or `without-deposit`; `category` is `ALL` (default, the aggregate) or one held category (`DOMESTIC_DEPOSIT`, `DOMESTIC_STOCK_SPOT`, `FOREIGN_DEPOSIT`, `SBI_HYBRID_DEPOSIT`, `FOREIGN_STOCK_US`); `metric` narrows to one metric; `from` and `to` (YYYY-MM-DD, inclusive) bound the weeks. `detail: summary` (default, unpaged) answers per metric the number of weekly points, the `first` and `last` week and the weeks missing between them (`missingWeeks` counts them, `missing` lists the earliest 20). `detail: full` lists the points newest first, 500 a page: observationId, asOf, metric, amount {value, unit, status, scale} (the provider's exact integer yen), artifactId, fetchedAt, parser. Nothing is added, converted or valued. The same answer as GET /api/v2/portfolio-valuations, under records.read and a whole-store read grant. A malformed date is 400 invalid_date, `from` after `to` 400 invalid_date_range; a summary past 100,000 rows is 413 result_limit_exceeded with `retryWith: {detail: \"full\"}`. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended.",
+    schema: z.strictObject({
+      profile: z.enum(PORTFOLIO_VALUATION_PROFILES).optional(),
+      category: z.enum(PORTFOLIO_VALUATION_CATEGORIES).optional(),
+      metric: z.enum(PORTFOLIO_VALUATION_METRICS).optional(),
+      from: ROUTE_TEXT.optional(),
+      to: ROUTE_TEXT.optional(),
+      detail: z.enum(PORTFOLIO_VALUATION_DETAILS).optional(),
+      offset: offsetUpTo(PORTFOLIO_VALUATIONS_MAX_OFFSET).optional(),
+    }),
+    capability: "records.read",
+    routes: [PORTFOLIO_VALUATIONS_PATH],
+    read: (env, params) => readPortfolioValuations(env, query(params)),
   }),
   "kogane.events.read": tool({
     title: "Economic activity by basis, and obligations",
