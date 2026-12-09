@@ -120,8 +120,11 @@ describe("only the three admitted Container configurations change deployment bac
             `
         const {loadAndParseConfig,convertToWranglerConfig}=await import(process.argv[1]);
         const loaded=await loadAndParseConfig(process.argv[2],{mode:"production",isPreview:false});
-        if (!loaded.result.success) process.exit(1);
-        process.stdout.write(JSON.stringify(convertToWranglerConfig(loaded.result.data)));
+        // @cloudflare/config rc.8 returns {config} and throws on an invalid
+        // config; rc.5 returned a zod result under \`result\`.
+        const config=loaded.config ?? (loaded.result?.success ? loaded.result.data : undefined);
+        if (!config) process.exit(1);
+        process.stdout.write(JSON.stringify(convertToWranglerConfig(config)));
       `,
             loaderPath,
             resolve(REPO_ROOT, item.path, "cloudflare.config.ts"),
