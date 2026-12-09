@@ -71,7 +71,8 @@ When `putArtifact` finds an object at the content key and the only problem is
 4. It verifies what R2 returns. If the etag changed, R2 returns `null`, and the
    writer verifies the object that won instead. A winner that still cannot be
    proven stops the run with `object_digest_unverifiable`. The writer does not
-   try again.
+   try again. A put that R2 refuses stops the run with
+   `object_checksum_rejected` or `object_put_failed`, and nothing is written.
 
 This is the one case in which an object already in R2 is written again. It is
 an exception to the mutation policy: the [design](../design.md#mutation-policy)
@@ -99,6 +100,10 @@ next stop names the artifact it stopped at.
 - Repair is lazy: only the copies a collector actually reaches are repaired.
   Copies nothing reaches stay as they are, and a Processor that reads them
   directly still refuses them.
+- Only an object with neither digest is repaired. A copy that kept the
+  `sha256` metadata without R2's native checksum is still reused as before,
+  and the Processor's `adoptStoredObject` refuses it (`r2_object_conflict`).
+  This is an open limit; the copy SBI Securities reached had neither.
 - Collectors already have write access to the whole bucket, so no permission
   changes. This is the first conditional overwrite in collector code. Its
   reach is limited to metadata of bytes that have been proven identical.
