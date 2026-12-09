@@ -171,6 +171,35 @@ describe("safe collector diagnostics", () => {
     expect(records[0]).toMatchObject({ source: "vpass", stage: "shared-persist" });
   });
 
+  test("keeps the Mobile Suica login stages, so a timeout names the wait that stopped", async () => {
+    // services/collector-mobile-suica runs each part of its browser login as
+    // its own step; an unlisted stage would read as `unknown`.
+    const stages = [
+      "browser-launch",
+      "login-page-open",
+      "passkey-form",
+      "passkey-challenge",
+      "passkey-assertion",
+      "login-return",
+      "history-page-open",
+    ];
+    for (const stage of stages) {
+      const records = capture();
+      const timeout = Object.assign(new Error("Waiting failed: 45000ms exceeded"), {
+        name: "TimeoutError",
+      });
+      await expect(
+        createDiagnostics("mobile-suica", runId).step(stage, () => Promise.reject(timeout)),
+      ).rejects.toBe(timeout);
+      expect(records.at(-1)).toMatchObject({
+        source: "mobile-suica",
+        stage,
+        outcome: "failed",
+        errorType: "TimeoutError",
+      });
+    }
+  });
+
   test("exception accessors and proxies cannot replace the original failure", async () => {
     capture();
     for (const key of ["name", "message", "httpStatus", "status", "code"]) {
