@@ -183,7 +183,10 @@ UTC.
 
 - Evidence is never rewritten: raw objects, fetch history and observations
   are append-only, and corrections are new revisions
-  ([design: mutation policy](docs/design.md#mutation-policy)). Only tables
+  ([design: mutation policy](docs/design.md#mutation-policy)). The one
+  raw-object exception gives an object with no digest its digest when its
+  streamed bytes are proven identical, and leaves the bytes as they are
+  ([ADR 0134](docs/adr/0134-digest-for-legacy-copied-objects.md)). Only tables
   classified `operational-mutable` (jobs, cursors, lane state) are mutable by
   design ([infra ledgers](docs/infra-ledgers.md#reading-the-classification)).
 - Heuristics only propose; nothing changes adopted state until a decision

@@ -130,6 +130,27 @@ describe("R2 create-only writes in the Workers runtime", () => {
     expect(after.terminalDigest).toBe(persisted.terminalDigest);
   });
 
+  it("gives an object stored without a digest its digest, only while its etag holds (ADR 0134)", async () => {
+    const runId = "run-no-digest";
+    const text = '{"synthetic":"no-digest"}';
+    const key = objectKey(await sha256Hex(bytesOf(text)));
+    // Stored the way the legacy retirement copied objects: no sha256, no metadata.
+    const legacy = await env.DATA.put(key, bytesOf(text));
+    expect(legacy && nativeSha256Hex(legacy)).toBeNull();
+
+    // A stale etag is refused by real R2 as a failed precondition (null).
+    expect(await env.DATA.put(key, bytesOf(text), { onlyIf: { etagMatches: "stale" } })).toBeNull();
+
+    const persisted = await persistRun(env.DATA, await plan(runId, text));
+    expect(persisted.outcome).toBe("persisted");
+    const after = await env.DATA.head(key);
+    expect(after && nativeSha256Hex(after)).toBe(await sha256Hex(bytesOf(text)));
+    expect(after?.customMetadata?.sha256).toBe(await sha256Hex(bytesOf(text)));
+    const read = await readTerminal(env.DATA, SOURCE, runId);
+    if (read.outcome !== "found") throw new Error("terminal not found");
+    expect((await verifyReferencedObjects(env.DATA, read.manifest)).outcome).toBe("ok");
+  });
+
   it("lists terminals from the real bucket with a bounded cursor scan", async () => {
     for (const runId of ["scan-b", "scan-a", "scan-c"]) {
       const result = await persistRun(env.DATA, await plan(runId, `{"run":"${runId}"}`));

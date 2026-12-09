@@ -220,6 +220,97 @@ describe("persistRun writes the terminal last", () => {
     }
   });
 
+  // ADR 0134: an object the legacy retirement copied has neither a native
+  // checksum nor `sha256` metadata. When its streamed bytes are this run's
+  // bytes, the writer puts them again with the digest and reuses the object.
+  test("an existing object with no digest and the same bytes is given its digest", async () => {
+    const bucket = new FakeR2Bucket();
+    const artifact = await syntheticArtifact("balance.json", '{"synthetic":true}');
+    const key = objectKey(artifact.sha256);
+    await bucket.seed(key, bytesOf('{"synthetic":true}'), {
+      contentType: "text/html",
+      customMetadata: { legacySource: "synthetic-bucket" },
+      nativeChecksum: false,
+    });
+    const before = await bucket.head(key);
+
+    const result = await persistRun(bucket, await syntheticPlan({ artifacts: [artifact] }));
+    expect(result.outcome).toBe("persisted");
+    if (result.outcome !== "persisted") throw new Error("unreachable");
+    expect(result.objects[0]?.reused).toBe(true);
+    expect(bucket.putKeys).toEqual([key, terminalKey(SYNTHETIC_SOURCE, "run-001")]);
+    const after = await bucket.head(key);
+    expect(after?.etag).not.toBe(before?.etag);
+    expect(after?.httpMetadata?.contentType).toBe("application/octet-stream");
+    expect(after?.customMetadata).toEqual({
+      legacySource: "synthetic-bucket",
+      sha256: artifact.sha256,
+      byteSize: String(artifact.byteSize),
+    });
+    const stored = await bucket.get(key);
+    expect([...new Uint8Array(await stored!.arrayBuffer())]).toEqual([
+      ...bytesOf('{"synthetic":true}'),
+    ]);
+    // The Processor now proves it from metadata, without reading it.
+    const terminal = await readTerminal(bucket, SYNTHETIC_SOURCE, "run-001");
+    if (terminal.outcome !== "found") throw new Error("unreachable");
+    expect((await verifyReferencedObjects(bucket, terminal.manifest)).outcome).toBe("ok");
+  });
+
+  test("an existing object with no digest and other bytes is refused and left as it is", async () => {
+    const artifact = await syntheticArtifact("balance.json", '{"synthetic":true}');
+    const key = objectKey(artifact.sha256);
+    for (const [foreign, code] of [
+      [bytesOf("different bytes entirely"), "object_size_mismatch"],
+      [bytesOf('{"synthetic":tree}'), "object_hash_mismatch"],
+    ] as const) {
+      const bucket = new FakeR2Bucket();
+      await bucket.seed(key, foreign, { nativeChecksum: false });
+      const before = await bucket.head(key);
+
+      const result = await persistRun(bucket, await syntheticPlan({ artifacts: [artifact] }));
+      expect(result.outcome).toBe("incomplete");
+      if (result.outcome !== "incomplete") throw new Error("unreachable");
+      expect(result.reasonCode).toBe(code);
+      expect(result.failedArtifactKey).toBe("balance.json");
+      expect(bucket.putKeys).toEqual([]);
+      expect((await bucket.head(key))?.etag).toBe(before?.etag);
+      const stored = await bucket.get(key);
+      expect([...new Uint8Array(await stored!.arrayBuffer())]).toEqual([...foreign]);
+    }
+  });
+
+  test("an object changed while its digest is added is settled by verifying the winner", async () => {
+    const artifact = await syntheticArtifact("balance.json", '{"synthetic":true}');
+    const key = objectKey(artifact.sha256);
+    for (const [winnerHasDigest, expected] of [
+      [true, "persisted"],
+      [false, "incomplete"],
+    ] as const) {
+      const bucket = new FakeR2Bucket();
+      await bucket.seed(key, bytesOf('{"synthetic":true}'), { nativeChecksum: false });
+      let raced = false;
+      bucket.faults = {
+        beforePut: async (putKey) => {
+          if (putKey !== key || raced) return;
+          raced = true;
+          // Another writer replaced the object first; this put's etag is stale.
+          await bucket.seed(key, bytesOf('{"synthetic":true}'), {
+            nativeChecksum: winnerHasDigest,
+          });
+        },
+      };
+
+      const result = await persistRun(bucket, await syntheticPlan({ artifacts: [artifact] }));
+      expect(result.outcome).toBe(expected);
+      expect(bucket.putKeys.filter((putKey) => putKey === key)).toEqual([]);
+      if (result.outcome === "incomplete") {
+        expect(result.reasonCode).toBe("object_digest_unverifiable");
+        expect(await bucket.head(terminalKey(SYNTHETIC_SOURCE, "run-001"))).toBeNull();
+      }
+    }
+  });
+
   // G1-07 as a race: the object appears between the writer's HEAD and its
   // create-only put. The put returns null, the writer verifies the winner.
   test("G1-07 an object race is settled by verifying the winner, never by overwriting", async () => {

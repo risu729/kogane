@@ -10,6 +10,10 @@
 // terminal at all and returns a checkpoint, so the caller resumes from R2
 // instead of logging into the bank again.
 //
+// An existing object is never rewritten, with one exception (ADR 0134): an
+// object with no digest metadata whose streamed bytes are exactly this run's
+// bytes is put again, conditional on its etag, to give it the digest.
+//
 // Idempotency (03 §3): same run + same digest is a resend, not a second run;
 // same run + different digest is a conflict and nothing is overwritten. R2's
 // `etagDoesNotMatch: "*"` makes the create-only put atomic; the HEAD-then-
@@ -33,6 +37,7 @@ import {
   type TerminalRunFields,
 } from "./manifest";
 import { readTerminalAt } from "./reader";
+import { digestOfStream } from "./stream-digest";
 import {
   objectMetadata,
   OBJECT_CONTENT_TYPE,
@@ -211,6 +216,9 @@ async function putArtifact(
   const existing = await bucket.head(key);
   if (existing) {
     const problem = verifyStoredObject(existing, expected);
+    if (problem === "object_digest_unverifiable") {
+      return addDigestToProvenObject(bucket, key, expected, bytes, persisted);
+    }
     return problem === null ? persisted(true) : { error: problem };
   }
 
@@ -228,12 +236,7 @@ async function putArtifact(
         customMetadata: objectMetadata(expected),
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      return {
-        error: /sha.?256|checksum|digest/iu.test(message)
-          ? "object_checksum_rejected"
-          : "object_put_failed",
-      };
+      return { error: putFailureCode(error) };
     }
   }
 
@@ -245,6 +248,54 @@ async function putArtifact(
   }
   const problem = verifyStoredObject(stored, expected);
   return problem === null ? persisted(false) : { error: problem };
+}
+
+/**
+ * An object already at the content key whose metadata cannot prove its digest:
+ * it has neither a native `checksums.sha256` nor the `sha256` custom metadata,
+ * as the objects the 2026-09-13 legacy retirement copied into `objects/` have
+ * (ADR 0134). Its bytes are read and hashed as they stream. Only when they are
+ * exactly this run's bytes are the same bytes put again, with the digest R2
+ * checks, the content type and the digest metadata (other custom metadata
+ * keys are kept), and only while the object still has the etag of the read
+ * that was hashed. Other bytes are refused and left as they are, so a corrupt
+ * object stays visible. A lost etag race is settled by verifying the object
+ * that won; one that still cannot be proven stops the run.
+ */
+async function addDigestToProvenObject(
+  bucket: R2BucketLike,
+  key: string,
+  expected: { sha256: string; byteSize: number },
+  bytes: Uint8Array,
+  persisted: (reused: boolean) => PersistedObject,
+): Promise<PersistedObject | { readonly error: string }> {
+  const object = await bucket.get(key);
+  if (!object) return { error: "object_missing" };
+  const streamed = await digestOfStream(object.body);
+  if (streamed.byteSize !== expected.byteSize) return { error: "object_size_mismatch" };
+  if (streamed.sha256 !== expected.sha256) return { error: "object_hash_mismatch" };
+  let stored: R2ObjectLike | null;
+  try {
+    stored = await bucket.put(key, ownedBuffer(bytes), {
+      onlyIf: { etagMatches: object.etag },
+      sha256: hexToBytes(expected.sha256).buffer as ArrayBuffer,
+      httpMetadata: { contentType: OBJECT_CONTENT_TYPE },
+      customMetadata: { ...object.customMetadata, ...objectMetadata(expected) },
+    });
+  } catch (error) {
+    return { error: putFailureCode(error) };
+  }
+  const settled = stored ?? (await bucket.head(key));
+  const problem = verifyStoredObject(settled, expected);
+  return problem === null ? persisted(true) : { error: problem };
+}
+
+/** A failed put as a closed code: R2's checksum refusal, or any other failure. */
+function putFailureCode(error: unknown): "object_checksum_rejected" | "object_put_failed" {
+  const message = error instanceof Error ? error.message : String(error);
+  return /sha.?256|checksum|digest/iu.test(message)
+    ? "object_checksum_rejected"
+    : "object_put_failed";
 }
 
 async function putMultipart(

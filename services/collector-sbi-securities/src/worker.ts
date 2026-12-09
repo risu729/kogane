@@ -322,6 +322,11 @@ async function runCollection(
             terminalDigest: terminal.terminalDigest,
             objectCount: terminal.objectCount,
             ...(terminal.reasonCode === undefined ? {} : { reasonCode: terminal.reasonCode }),
+            // The collector's own artifact key (dataset and window), so a stopped
+            // persist names the object it stopped at.
+            ...(persisted.outcome === "incomplete" && persisted.failedArtifactKey !== null
+              ? { failedArtifactKey: persisted.failedArtifactKey }
+              : {}),
           }),
         );
         diagnostic.finish(acquisition.status);
