@@ -16,6 +16,7 @@ Source and stage names, error types and domain error codes use explicit allowlis
 | `safeErrorDetails(error)`                    | Reduces an unknown thrown value to the allowlisted error type, domain error code and HTTP status, and to nothing else.                                                            |
 | `closedErrorType`, `closedErrorName`         | A thrown value's name, or a name received as data, as a closed code.                                                                                                              |
 | `safeShape(value)`                           | What a failure's `shape` may carry: closed keys, closed strings, booleans and counts.                                                                                             |
+| `withDiagnosticShape(error, shape)`          | Attaches a closed shape to an error, so its failing `step` line carries it (kept only as `safeShape` allows).                                                                     |
 
 `src/trace.ts` (`./trace`):
 
