@@ -94,9 +94,10 @@ Every issue carries these rules.
 - **19:52 UTC: PRESTIA.** An agent may request PRESTIA bank's first production collection. Done through the [ADR 0048 amendment](../adr/0048-operation-collector-dispatch.md) ([#1232](https://github.com/risu729/kogane/pull/1232)).
 - **20:21 UTC: order.** P0 → P1 → P2 → P3 as above.
 
-## 5. Owner decision (2026-12-09)
+## 5. Owner decisions (2026-12-09)
 
-- **21:55 UTC: St.George first.** Of the items still open, St.George goes first, before the remaining P1 and P2 items: history beyond the default view ([#1246](https://github.com/risu729/kogane/issues/1246)), then term deposits ([#1244](https://github.com/risu729/kogane/issues/1244)) and eStatements ([#1254](https://github.com/risu729/kogane/issues/1254)) in the same observation. The rest keeps the P1 → P3 order.
+- **21:55 UTC: St.George first.** Of the items still open, St.George was to go first ([#1246](https://github.com/risu729/kogane/issues/1246), then [#1244](https://github.com/risu729/kogane/issues/1244) and [#1254](https://github.com/risu729/kogane/issues/1254)).
+- **21:59 UTC: St.George deferred, the rest in parallel.** The owner's sign-in on the St.George logon page did not complete again, so St.George is deferred. The other items that can move are worked in parallel, one per source, instead of one after another.
 - At that time the open items were in three groups:
   - Waiting for rows that the owner's accounts do not hold yet: #1227, #1228, #1229, #1236, #1237, #1250 page 2, #1256 and item 24.
   - Needing a read-only observation with the owner's sign-in: #1235 and #1253 (PRESTIA mobile markup), #1239 (MyJCB in-run card switch, ADR 0101), #1243 (Sony foreign time-deposit list only; the yen and FX-linked lists were observed empty on 2026-11-09), #1244, #1246, #1254 and #1249.
