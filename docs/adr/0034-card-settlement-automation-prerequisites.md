@@ -8,7 +8,7 @@
   [foreign ordinary amendment](#amendment-2026-11-29-the-aud-capture-keeps-its-selected-account)
   is accepted (merged 2026-11-29 in [#1734](https://github.com/risu729/kogane/pull/1734)); the
   [AUD history heading amendment](#amendment-2026-12-09-the-aud-history-heading-matches-the-unpadded-selector)
-  is proposed
+  is accepted (merged 2026-12-09 in [#1861](https://github.com/risu729/kogane/pull/1861))
 - Date: 2026-10-04
 - Related: ADR 0032, ADR 0001 INV07, card-settlements.md
 
@@ -257,7 +257,7 @@ advancement (`packages/storage-d1/test/smbc-foreign-ordinary-account-policy.test
 
 ## Amendment 2026-12-09: the AUD history heading matches the unpadded selector
 
-- Status: proposed
+- Status: accepted (merged 2026-12-09 in [#1861](https://github.com/risu729/kogane/pull/1861))
 - Date: 2026-12-09
 - Carried by: `assertForeignHistoryContext` in
   `services/collector-smbc-direct/src/foreign-ordinary.ts`
