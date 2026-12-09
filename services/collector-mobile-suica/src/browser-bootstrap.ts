@@ -77,7 +77,9 @@ async function performPasskeyLogin(
     { timeout: 45_000 },
   );
   // Both waits start before the clicks; a step that stops first leaves them
-  // pending, so their rejection is handled here and not reported twice.
+  // pending, so their rejection is handled here and not reported twice. Their
+  // timers run from here, so the passkey-challenge and passkey-assertion steps'
+  // durationMs is shorter than the wait's timeout when one of them times out.
   challengeResponsePromise.catch(() => undefined);
   assertionResponsePromise.catch(() => undefined);
   await step("passkey-form", async () => {
