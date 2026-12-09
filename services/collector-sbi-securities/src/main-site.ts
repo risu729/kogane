@@ -137,43 +137,46 @@ export async function collectMainSiteArtifacts(options: {
       );
       return undefined;
     });
-    return collectMailbox({
-      client: new MailboxHttp(
-        // Only SBI cookies with an absolute path go to the mailbox client,
-        // which refuses anything else.
-        (classic?.cookies ?? auth.cookies).filter(
-          (cookie) =>
-            (cookie.domain === "sbisec.co.jp" || cookie.domain.endsWith(".sbisec.co.jp")) &&
-            cookie.path.startsWith("/"),
+    return transportOf(auth).op("mailbox", () =>
+      collectMailbox({
+        client: new MailboxHttp(
+          // Only SBI cookies with an absolute path go to the mailbox client,
+          // which refuses anything else.
+          (classic?.cookies ?? auth.cookies).filter(
+            (cookie) =>
+              (cookie.domain === "sbisec.co.jp" || cookie.domain.endsWith(".sbisec.co.jp")) &&
+              cookie.path.startsWith("/"),
+          ),
+          transportOf(auth).fetch,
+          options.mailboxDeadline ?? Date.now(),
+          options.mailboxSignal,
+          mailboxMainLink(classic?.url),
         ),
-        transportOf(auth).fetch,
-        options.mailboxDeadline ?? Date.now(),
-        options.mailboxSignal,
-        mailboxMainLink(classic?.url),
-      ),
-      retain: options.onMailboxArtifact ?? retain,
-      deadline: options.mailboxDeadline ?? Date.now(),
-      signal: options.mailboxSignal ?? new AbortController().signal,
-      startIdentity,
-      onProgress: (nextIdentity) => options.onMailboxProgress?.(nextIdentity),
-      onUnit: (unit) => options.onMailboxUnit?.(unit),
-      onError: (error) => {
-        if (options.onMailboxError === undefined) throw error;
-        options.onMailboxError(error);
-      },
-    });
+        retain: options.onMailboxArtifact ?? retain,
+        deadline: options.mailboxDeadline ?? Date.now(),
+        signal: options.mailboxSignal ?? new AbortController().signal,
+        startIdentity,
+        onProgress: (nextIdentity) => options.onMailboxProgress?.(nextIdentity),
+        onUnit: (unit) => options.onMailboxUnit?.(unit),
+        onError: (error) => {
+          if (options.onMailboxError === undefined) throw error;
+          options.onMailboxError(error);
+        },
+      }),
+    );
   };
   options.deferMailbox?.(collectReports);
 
-  const assets = await fetchAssets(auth);
+  const assets = await transportOf(auth).op("assets-current", () => fetchAssets(auth));
   retain({
     dataset: "account-assets-current",
     mediaType: "application/json",
     body: assets,
   });
 
+  const op = <T>(name: string, task: () => Promise<T>) => transportOf(auth).op(name, task);
   try {
-    const history = await fetchAssetHistoryCapture(auth);
+    const history = await op("asset-history", () => fetchAssetHistoryCapture(auth));
     retain({
       artifactKey: ASSET_HISTORY_SOURCE_KEY,
       dataset: "account-assets-history-source",
@@ -193,26 +196,28 @@ export async function collectMainSiteArtifacts(options: {
 
   for (const kind of ["income", "gains"] as const) {
     try {
-      await collectIncomeHistory({
-        kind,
-        today: jstDate(new Date()),
-        retain,
-        fetch: async (role, range) => {
-          const url = incomeHistoryUrl(auth.assetsUrl, kind, role, range);
-          const response = await transportOf(auth).fetch(url, {
-            headers: {
-              accept: "application/json, text/plain, */*",
-              cookie: cookieHeader(auth.cookies, url),
-              referer: auth.assetsUrl,
-              "user-agent": MAIN_SITE_USER_AGENT,
-            },
-          });
-          if (!response.ok) throw new IncomeHistoryError("sbi_income_history_fetch_failed");
-          // Cash's bounded reader also counts the actual stream independently
-          // of Content-Length; its transport failures are closed below.
-          return readCashHistoryResponse(response);
-        },
-      });
+      await op(`income-history-${kind}`, () =>
+        collectIncomeHistory({
+          kind,
+          today: jstDate(new Date()),
+          retain,
+          fetch: async (role, range) => {
+            const url = incomeHistoryUrl(auth.assetsUrl, kind, role, range);
+            const response = await transportOf(auth).fetch(url, {
+              headers: {
+                accept: "application/json, text/plain, */*",
+                cookie: cookieHeader(auth.cookies, url),
+                referer: auth.assetsUrl,
+                "user-agent": MAIN_SITE_USER_AGENT,
+              },
+            });
+            if (!response.ok) throw new IncomeHistoryError("sbi_income_history_fetch_failed");
+            // Cash's bounded reader also counts the actual stream independently
+            // of Content-Length; its transport failures are closed below.
+            return readCashHistoryResponse(response);
+          },
+        }),
+      );
     } catch (cause) {
       const error =
         cause instanceof IncomeHistoryError
@@ -227,7 +232,7 @@ export async function collectMainSiteArtifacts(options: {
   // legacy execution-only window arguments.
   for (const kind of ["yen", "foreign"] as const) {
     try {
-      await fetchCashHistory(options.session, auth, kind, retain);
+      await op(`cash-history-${kind}`, () => fetchCashHistory(options.session, auth, kind, retain));
     } catch (cause) {
       const error =
         cause instanceof CashHistoryError
@@ -241,7 +246,10 @@ export async function collectMainSiteArtifacts(options: {
   for (const artifact of await collectHistoryArtifacts({
     dataset: "domestic-trade-records",
     range: { from, to },
-    collect: (window) => fetchDomesticTradeHistory({ session: options.session, auth, ...window }),
+    collect: (window) =>
+      op("domestic-trade-window", () =>
+        fetchDomesticTradeHistory({ session: options.session, auth, ...window }),
+      ),
     ...(options.onHistoryError === undefined ? {} : { onError: options.onHistoryError }),
   }))
     retain(artifact);
@@ -266,7 +274,7 @@ async function createMainSiteAuth(
     },
     redirect: "manual",
   });
-  updateCookieJar(cookies, etGateResponse, etGateUrl);
+  updateCookieJar(cookies, etGateResponse, etGateUrl, transportOf(session));
   const etGateHtml = decodeShiftJis(await etGateResponse.arrayBuffer());
   if (!etGateResponse.ok) {
     throw Object.assign(
@@ -286,7 +294,7 @@ async function createMainSiteAuth(
     body: new URLSearchParams(form.fields),
     redirect: "manual",
   });
-  updateCookieJar(cookies, switchResponse, form.action);
+  updateCookieJar(cookies, switchResponse, form.action, transportOf(session));
   const ssoUrl = responseLocationUrl(switchResponse, form.action);
   const ssoResponse = await transportOf(session).fetch(ssoUrl, {
     headers: {
@@ -296,7 +304,7 @@ async function createMainSiteAuth(
     },
     redirect: "manual",
   });
-  updateCookieJar(cookies, ssoResponse, ssoUrl);
+  updateCookieJar(cookies, ssoResponse, ssoUrl, transportOf(session));
   const assetsUrl = responseLocationUrl(ssoResponse, ssoUrl);
   const assetsResponse = await transportOf(session).fetch(assetsUrl, {
     headers: {
@@ -306,7 +314,7 @@ async function createMainSiteAuth(
     },
     redirect: "manual",
   });
-  updateCookieJar(cookies, assetsResponse, assetsUrl);
+  updateCookieJar(cookies, assetsResponse, assetsUrl, transportOf(session));
   if (!assetsResponse.ok) {
     throw Object.assign(
       new Error(`SBI main-site assets page failed with HTTP ${assetsResponse.status}`),
@@ -679,7 +687,7 @@ async function fetchDomesticTradeHistory(options: {
     body: fields,
     redirect: "manual",
   });
-  updateCookieJar(initial.cookies, searchResponse, form.action);
+  updateCookieJar(initial.cookies, searchResponse, form.action, transportOf(options.auth));
   response = searchResponse;
   if (response.headers.has("location")) {
     const resultUrl = responseLocationUrl(response, form.action);
@@ -692,7 +700,7 @@ async function fetchDomesticTradeHistory(options: {
       },
       redirect: "manual",
     });
-    updateCookieJar(initial.cookies, response, resultUrl);
+    updateCookieJar(initial.cookies, response, resultUrl, transportOf(options.auth));
   }
   html = decodeShiftJis(await response.arrayBuffer());
   if (!response.ok) {
@@ -768,7 +776,7 @@ async function signInClassicSite(
     },
     redirect: "manual",
   });
-  updateCookieJar(cookies, loginResponse, loginUrl);
+  updateCookieJar(cookies, loginResponse, loginUrl, transportOf(auth));
 
   let requestUrl: URL;
   let referer: string;
@@ -796,7 +804,7 @@ async function signInClassicSite(
       body: new URLSearchParams(form.fields),
       redirect: "manual",
     });
-    updateCookieJar(cookies, switchResponse, form.action);
+    updateCookieJar(cookies, switchResponse, form.action, transportOf(auth));
     requestUrl = responseLocationUrl(switchResponse, form.action);
     referer = form.action.toString();
   }
@@ -828,7 +836,7 @@ async function followRedirects(
       },
       redirect: "manual",
     });
-    updateCookieJar(cookies, response, requestUrl);
+    updateCookieJar(cookies, response, requestUrl, transport);
     const location = response.headers.get("location");
     if (!location) return { response, url: requestUrl };
     referer = requestUrl.toString();
@@ -845,6 +853,7 @@ async function fetchMainSiteLinkParam(session: DomesticSession): Promise<string>
   );
   const value = decodeShiftJis(response.payload.subarray(0, 1000)).trim();
   if (!value) throw new Error("SBI MTS F1132 omitted the main-site link");
+  transportOf(session).secret(value);
   return value;
 }
 
@@ -1007,7 +1016,24 @@ function parseHtmlFormContaining(
   return { action, method, fields };
 }
 
-function updateCookieJar(jar: ScopedCookie[], response: Response, requestUrl: URL): void {
+/**
+ * Absorbs the response's cookies and registers each value with the run's
+ * transport, so no trace line can carry one (ADR 0135).
+ */
+function updateCookieJar(
+  jar: ScopedCookie[],
+  response: Response,
+  requestUrl: URL,
+  transport: Transport,
+): void {
+  try {
+    updateCookieJarValues(jar, response, requestUrl);
+  } finally {
+    for (const cookie of jar) transport.secret(cookie.value);
+  }
+}
+
+function updateCookieJarValues(jar: ScopedCookie[], response: Response, requestUrl: URL): void {
   for (const header of setCookieHeaders(response.headers)) {
     const parts = header.split(";").map((part) => part.trim());
     const nameValue = parts[0];

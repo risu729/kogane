@@ -1,4 +1,4 @@
-import { transportOf, type Fetcher, type Transport } from "./transport";
+import { transportOf, type Transport } from "./transport";
 import { createBitwardenAssertion, decryptPasskeyToken } from "./crypto";
 import type { SbiCredential, SbiHandshakeKey, WebAuthnRequest } from "./types";
 
@@ -36,7 +36,7 @@ export async function requestPasskeyAccessToken(options: {
   channel: "kabu-app" | "foreign-kabu-app";
   transport?: Transport;
 }): Promise<string> {
-  const fetcher = transportOf(options).fetch;
+  const transport = transportOf(options);
   const entryUrl = requiredHttpsUrl(options.authEntryUrl, "SBI auth entry URL");
   if (!hostnameMatchesRpId(entryUrl.hostname, options.credential.rpId)) {
     throw new Error("SBI auth entry host does not match the passkey RP ID");
@@ -57,7 +57,7 @@ export async function requestPasskeyAccessToken(options: {
       },
     },
     cookies,
-    fetcher,
+    transport,
   );
   if (!entry.ok) {
     throw Object.assign(new Error(`SBI passkey entry failed with HTTP ${entry.status}`), {
@@ -83,7 +83,7 @@ export async function requestPasskeyAccessToken(options: {
       },
     },
     cookies,
-    fetcher,
+    transport,
   );
   if (!challengeResponse.ok) {
     throw Object.assign(
@@ -126,7 +126,7 @@ export async function requestPasskeyAccessToken(options: {
       }),
     },
     cookies,
-    fetcher,
+    transport,
   );
   if (assertionResponse.status < 300 || assertionResponse.status >= 400) {
     throw Object.assign(
@@ -150,7 +150,7 @@ export async function requestPasskeyAccessToken(options: {
       },
     },
     cookies,
-    fetcher,
+    transport,
   );
   if (!callbackResponse.ok) {
     throw Object.assign(
@@ -185,6 +185,10 @@ class CookieBag {
     }
   }
 
+  values(): string[] {
+    return [...this.#values.values()];
+  }
+
   header(): string {
     return [...this.#values].map(([name, value]) => `${name}=${value}`).join("; ");
   }
@@ -194,13 +198,15 @@ async function fetchWithCookies(
   input: URL,
   init: RequestInit,
   cookies: CookieBag,
-  fetcher: Fetcher,
+  transport: Transport,
 ): Promise<Response> {
   const headers = new Headers(init.headers);
   const cookie = cookies.header();
   if (cookie) headers.set("cookie", cookie);
-  const response = await fetcher(input, { ...init, headers });
+  const response = await transport.fetch(input, { ...init, headers });
   cookies.absorb(response);
+  // No trace line may carry a cookie value (ADR 0135).
+  for (const value of cookies.values()) transport.secret(value);
   return response;
 }
 

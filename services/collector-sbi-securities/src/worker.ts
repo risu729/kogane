@@ -86,7 +86,9 @@ async function runCollection(
     const startedAt = new Date().toISOString();
     const runId = crypto.randomUUID();
     // Every provider request writes a `collector-trace` line (ADR 0135).
-    const trace = createTrace("sbi-securities", runId);
+    // A normal run writes about 400 lines, two more per mailbox document, so
+    // the cap is raised from 600 to keep the mailbox's lines as the list grows.
+    const trace = createTrace("sbi-securities", runId, { maxLines: 1500 });
     const diagnostic = createDiagnostics("sbi-securities", runId, { onStage: trace.setStage });
     const transport: Transport = {
       fetch: trace.fetch((input, init) => fetch(input, init)),

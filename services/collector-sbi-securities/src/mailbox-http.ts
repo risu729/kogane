@@ -1,3 +1,4 @@
+import type { Fetcher } from "./transport";
 import {
   BootstrapRefusal,
   mailboxBootstrap,
@@ -68,7 +69,6 @@ export interface MailboxCookie {
   hostOnly: boolean;
   secure: boolean;
 }
-type Fetcher = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 type MailboxStep = "landing" | "entry" | "connect" | "sso" | "application" | "api";
 /**
  * Where a refusal happened, in closed values only: the step, the redirect hop,

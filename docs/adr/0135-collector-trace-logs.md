@@ -122,8 +122,10 @@ the enclosing operation `op`, and a `kind`:
 `Error` object, so a stalled or killed invocation still leaves every line
 before it. Successes use `console.log`, failures `console.warn`, so trace
 lines create no Workers Issues occurrence; the error-level
-`collector-diagnostic` failure line still does. After 600 lines an emitter
-writes only failures, and one `dropped` line every 100 lines it drops.
+`collector-diagnostic` failure line still does. After 600 lines (a collector
+whose normal run writes more, such as SBI Securities, passes a higher
+`maxLines`) an emitter writes only failures, and one `dropped` line every 100
+lines it drops.
 Logging never changes a result: the operation's value or error passes through,
 the `Response` is returned with its body unread, and a throwing sink is
 ignored.
