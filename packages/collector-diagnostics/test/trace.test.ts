@@ -351,3 +351,11 @@ test("curly-quoted text in an exception message is removed", () => {
     'value "…" refused',
   );
 });
+
+test("unclosed curly and corner quotes stay linear", () => {
+  for (const opener of ["\u201C", "「"]) {
+    const start = performance.now();
+    redactText(opener.repeat(100_000), [], { message: true });
+    expect(performance.now() - start).toBeLessThan(500);
+  }
+});

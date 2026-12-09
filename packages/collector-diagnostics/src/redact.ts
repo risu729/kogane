@@ -38,7 +38,9 @@ const HONORIFIC =
 const URL_IN_TEXT = /[a-z][a-z0-9+.-]{0,31}:\/\/[^\s"'<>`]+/giu;
 // A query value left in text that is not an absolute URL (`/a?sid=…&pw=…`).
 const QUERY_VALUE_IN_TEXT = /([?&;][A-Za-z0-9_.[\]-]{1,64}=)[^\s&;#"'<>]+/gu;
-const QUOTED = /"[^"\n]*"|'[^'\n]*'|`[^`\n]*`|\u201C[^\u201D\n]*\u201D|「[^」\n]*」/gu;
+// An opening quote is excluded from its own body, so a run of unclosed
+// openers fails at the next opener instead of rescanning to the line end.
+const QUOTED = /"[^"\n]*"|'[^'\n]*'|`[^`\n]*`|\u201C[^\u201C\u201D\n]*\u201D|「[^「」\n]*」/gu;
 const ELEMENT_PREVIEW = /<[^<>\n]*>/gu;
 const CALL_LOG = /\bCall log:/u;
 
