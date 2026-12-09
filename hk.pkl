@@ -14,7 +14,8 @@ local picked =
     "yaml"
     "typos"
     "hygiene"
-    "shellcheck"
+    "shell"
+    "hadolint"
   })
 
 // Top-level steps feed hk's implicit check, fix and pre-commit hooks, so fast
