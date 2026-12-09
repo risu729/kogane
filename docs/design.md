@@ -87,11 +87,11 @@ Layer transitions have different rules:
 
 ### Mutation Policy
 
-| Class                  | Examples                                                                       | Policy                                                                     |
-| ---------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| Immutable              | raw objects, fetch history, source observations, historical price observations | Append-only. Never updated or deleted, except by the two migrations below. |
-| Versioned / corrigible | identity mappings, observation links, event interpretation, classification     | May be corrected; corrections are tracked.                                 |
-| Derived / disposable   | current balances, positions, P&L, net worth, tax calculations, dashboards      | Freely regenerated from the layers above.                                  |
+| Class                  | Examples                                                                       | Policy                                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| Immutable              | raw objects, fetch history, source observations, historical price observations | Append-only. Never updated or deleted, except by the two migrations and the digest repair below. |
+| Versioned / corrigible | identity mappings, observation links, event interpretation, classification     | May be corrected; corrections are tracked.                                                       |
+| Derived / disposable   | current balances, positions, P&L, net worth, tax calculations, dashboards      | Freely regenerated from the layers above.                                                        |
 
 What a collector may write in the first place is narrower than what it
 reads: credentials and full payment-instrument numbers are removed before an
@@ -131,6 +131,15 @@ their append-only guards with their exact text, and keeps every id, raw
 object and other column.
 
 No other migration may rewrite evidence without a new ADR.
+
+One raw-object exception lives in the collection writer
+([ADR 0134](adr/0134-digest-for-legacy-copied-objects.md), owner 2026-12-09
+15:56 UTC). When a run reaches an object that has no digest (neither R2's
+native sha256 nor the `sha256` metadata), such as a copy made by the
+2026-09-13 legacy retirement, the writer hashes the stored bytes. When they
+are exactly the run's bytes, it puts the same bytes again with the digest,
+conditional on the etag. The bytes never change; the etag, the upload time,
+the content type and the metadata do. Other bytes are left as they are.
 
 Append-only tables refuse `UPDATE` and `DELETE` by trigger. SQLite's
 `INSERT OR REPLACE` deletes every row a new row collides with (on the primary

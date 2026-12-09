@@ -122,6 +122,8 @@ conflict.
 
 ```text
 for each artifact:  head → reuse if verified │ put (create-only) → verify size + digest
+                    head has no digest: get + hash → same bytes: put again with the
+                    digest, only on that get's etag → verify (ADR 0134)
                     multipart: createMultipartUpload → uploadPart* → complete → verify
 then:               put runs/<source>/<runId>/terminal.json, create-only, last
 ```
@@ -162,6 +164,20 @@ plan and the stored objects are verified and reused rather than fetched from
 the bank again. A lost put response is the same case — the object is in R2, the
 retry HEADs it, verifies it and reuses it, and never writes different bytes
 under the same content key.
+
+An existing object that metadata cannot prove (no native checksum and no
+`sha256` metadata, `object_digest_unverifiable`) is read and hashed as it
+streams. If its bytes are this run's bytes, the writer puts the same bytes
+again with the `sha256` option, `application/octet-stream` and the digest
+metadata, keeping the object's other custom metadata keys. The put is
+conditional on the etag of the read that was hashed
+(`onlyIf: { etagMatches }`), and the writer verifies the result. If another
+writer changed the object first, R2 returns `null` and the writer verifies that
+object instead; one that still cannot be proven stops the run. Other bytes stop
+the run with `object_size_mismatch` or `object_hash_mismatch` and are left as
+they are. The copies made by the 2026-09-13 legacy retirement have no digest:
+SBI Securities' daily run stopped on one on 2026-12-07 and 2026-12-08
+([ADR 0134](adr/0134-digest-for-legacy-copied-objects.md)).
 
 ### Create-only conditional put
 

@@ -130,7 +130,12 @@ export class FakeR2Bucket implements R2BucketLike {
   async seed(
     key: string,
     bytes: Uint8Array,
-    options: { contentType?: string; customMetadata?: Record<string, string> } = {},
+    options: {
+      contentType?: string;
+      customMetadata?: Record<string, string>;
+      /** False stores no native checksum, like an object put without the `sha256` option. */
+      nativeChecksum?: boolean;
+    } = {},
   ): Promise<void> {
     this.entries.set(key, {
       bytes,
@@ -138,7 +143,7 @@ export class FakeR2Bucket implements R2BucketLike {
       uploaded: new Date(1_700_000_000_000 + this.version),
       contentType: options.contentType ?? "application/octet-stream",
       customMetadata: options.customMetadata,
-      nativeSha256: await sha256Hex(bytes),
+      nativeSha256: options.nativeChecksum === false ? null : await sha256Hex(bytes),
     });
   }
 
