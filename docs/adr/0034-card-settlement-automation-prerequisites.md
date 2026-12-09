@@ -273,11 +273,13 @@ zero that the selector does not.
 
 - The heading digits and the selector name the same account when they are
   equal once leading zeros are removed from both and neither is all zeros.
-  Full-width digits in the heading are read as their ASCII digits (NFKC). No
-  other difference is accepted; the check stays fail-closed.
+  Full-width digits (U+FF10 to U+FF19) in the heading are read as their ASCII
+  digits; no other character is (not NFKC, which would also read superscript,
+  circled and mathematical digits). No other difference is accepted; the check
+  stays fail-closed.
 - The stored selector stays exactly as sent; the rule above is only the
-  comparison, as the 11-29 amendment requires ("a comparison normalizes on its
-  own side").
+  comparison, as the 11-29 amendment requires ("A comparison with another
+  source normalizes on its own side").
 - Each refusal now names the page and the check:
   `foreign_history_<page>_<check>`, where `<page>` is `entry`
   (`AIFDDTLmeisai`) or `result` (`AIFDDT1meisai`) and `<check>` is one of
@@ -292,6 +294,6 @@ reading the account from the heading instead of the selector (rejected: the
 selector is what the request sent; the heading only confirms it).
 
 Verification: `foreign-ordinary.test.ts` covers the padded, unpadded and
-full-width headings and every sub-code on both pages, with invented digits.
-The next owner-approved SMBC Direct run either stores the AUD history or names
-the failing check.
+full-width headings, refused superscript and circled digits, and every
+sub-code on both pages, with invented digits. The next owner-approved SMBC
+Direct run either stores the AUD history or names the failing check.

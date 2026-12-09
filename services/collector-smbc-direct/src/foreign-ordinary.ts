@@ -96,9 +96,14 @@ export function assertForeignHistoryContext(
   if (titles.length !== 1) fail("title_count");
   const firstTitle = elements(main, "dt").find((term) => classes(term).includes("title"));
   if (titles[0] !== firstTitle) fail("title_not_first");
-  const digits = /外貨([0-9]+)$/u.exec(visibleText(titles[0]!).normalize("NFKC"))?.[1];
-  if (digits === undefined) fail("title_shape");
-  if (!sameAccountDigits(digits!, accountNo)) fail("account_digits");
+  // Only full-width digits (U+FF10-U+FF19) read as ASCII digits. NFKC would
+  // also turn superscript, circled and mathematical digits into digit runs.
+  const titleText = visibleText(titles[0]!).replace(/[\uFF10-\uFF19]/gu, (digit) =>
+    String.fromCharCode(digit.charCodeAt(0) - 0xfee0),
+  );
+  const digits = /外貨([0-9]+)$/u.exec(titleText)?.[1];
+  if (digits === undefined) return fail("title_shape");
+  if (!sameAccountDigits(digits, accountNo)) fail("account_digits");
   const heading = single(
     elements(main, "dl").filter((element) => {
       const names = classes(element);

@@ -145,6 +145,10 @@ test("each refused check names its page and check, and only zero padding is tole
     [`<dl class="other"><dt class="title">合成</dt></dl>${context()}`, "001234", "title_not_first"],
     [heading("合成 支店 普通<br>001234") + balanceHeading, "001234", "title_shape"],
     [heading("合成 支店 外貨<br>001234 (AUD)") + balanceHeading, "001234", "title_shape"],
+    // Only full-width digits are read as digits: superscript and circled
+    // digits, which NFKC would turn into 1 and 12, stay refused.
+    [heading("合成 支店 外貨<br>00123⁴") + balanceHeading, "001234", "title_shape"],
+    [heading("合成 支店 外貨<br>⑫34") + balanceHeading, "1234", "title_shape"],
     [heading("合成 支店 外貨<br>0012340") + balanceHeading, "001234", "account_digits"],
     [heading("合成 支店 外貨<br>1234") + balanceHeading, "12340", "account_digits"],
     [heading("合成 支店 外貨<br>0000000") + balanceHeading, "0", "account_digits"],
