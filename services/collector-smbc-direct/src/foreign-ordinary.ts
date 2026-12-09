@@ -75,19 +75,30 @@ export function foreignHistoryIndex(html: string): "0" {
   return "0";
 }
 
-/** The unique visible main, account heading and AUD amount bind the page. */
-export function assertForeignHistoryContext(html: string, accountNo: string, amount: string): void {
+/** The page `assertForeignHistoryContext` checks: the history entry page
+ * (`AIFDDTLmeisai`) or the query result (`AIFDDT1meisai`). */
+export type ForeignHistoryPage = "entry" | "result";
+
+/** The unique visible main, account heading and AUD amount bind the page.
+ * Each refusal names the page and the failed check as a closed code
+ * (`foreign_history_<page>_<check>`), never page text or digits. */
+export function assertForeignHistoryContext(
+  html: string,
+  accountNo: string,
+  amount: string,
+  page: ForeignHistoryPage,
+): void {
+  const fail = (check: string): never => refuse(`foreign_history_${page}_${check}`);
   const main = single(elements(documentOf(html), "main"));
   const headers = elements(main, "dl").filter((element) => classes(element).includes("item"));
-  if (headers.length !== 1) refuse("foreign_history_account_mismatch");
+  if (headers.length !== 1) fail("heading_count");
   const titles = elements(headers[0]!, "dt").filter((term) => classes(term).includes("title"));
+  if (titles.length !== 1) fail("title_count");
   const firstTitle = elements(main, "dt").find((term) => classes(term).includes("title"));
-  if (
-    titles.length !== 1 ||
-    titles[0] !== firstTitle ||
-    /外貨([0-9]+)$/u.exec(visibleText(titles[0]!))?.[1] !== accountNo
-  )
-    refuse("foreign_history_account_mismatch");
+  if (titles[0] !== firstTitle) fail("title_not_first");
+  const digits = /外貨([0-9]+)$/u.exec(visibleText(titles[0]!).normalize("NFKC"))?.[1];
+  if (digits === undefined) fail("title_shape");
+  if (!sameAccountDigits(digits!, accountNo)) fail("account_digits");
   const heading = single(
     elements(main, "dl").filter((element) => {
       const names = classes(element);
@@ -104,7 +115,17 @@ export function assertForeignHistoryContext(html: string, accountNo: string, amo
     single(elements(current, "span").filter((element) => classes(element).includes("price"))),
   );
   if (visibleText(current) !== `A$${priceText}` || decimal(priceText) !== amount)
-    refuse("foreign_history_currency_mismatch");
+    fail("currency_mismatch");
+}
+
+/** The heading shows the full account number; the top-page selector carries
+ * the same number without its zero padding (a six-digit selector in the
+ * 2026-12-07 run). Two digit runs name the same account only when they are
+ * equal once leading zeros are removed, and neither is all zeros. */
+function sameAccountDigits(heading: string, selector: string): boolean {
+  if (!/^[0-9]+$/u.test(selector)) return false;
+  const unpadded = (value: string) => value.replace(/^0+/u, "");
+  return unpadded(selector) !== "" && unpadded(heading) === unpadded(selector);
 }
 
 export function sanitizeForeignHistory(html: string, range: DateRange): ForeignOrdinaryHistory {

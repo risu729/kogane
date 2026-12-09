@@ -6,7 +6,9 @@
   [self-declared ownership amendment](#self-declared-ownership-amendment-2026-10-10)
   is accepted (merged 2026-10-10 in #677); the
   [foreign ordinary amendment](#amendment-2026-11-29-the-aud-capture-keeps-its-selected-account)
-  is accepted (merged 2026-11-29 in [#1734](https://github.com/risu729/kogane/pull/1734))
+  is accepted (merged 2026-11-29 in [#1734](https://github.com/risu729/kogane/pull/1734)); the
+  [AUD history heading amendment](#amendment-2026-12-09-the-aud-history-heading-matches-the-unpadded-selector)
+  is proposed
 - Date: 2026-10-04
 - Related: ADR 0032, ADR 0001 INV07, card-settlements.md
 
@@ -252,3 +254,44 @@ selected account and stored capture (`foreign-ordinary.test.ts`,
 `window.test.ts`), the parser's kept, legacy and malformed contexts
 (`packages/parsers/test/smbc-foreign-ordinary.test.ts`) and 0112's default-only
 advancement (`packages/storage-d1/test/smbc-foreign-ordinary-account-policy.test.ts`).
+
+## Amendment 2026-12-09: the AUD history heading matches the unpadded selector
+
+- Status: proposed
+- Date: 2026-12-09
+- Carried by: `assertForeignHistoryContext` in
+  `services/collector-smbc-direct/src/foreign-ordinary.ts`
+- Related: [issue 1779](https://github.com/risu729/kogane/issues/1779)
+
+Every production AUD history attempt, from the first on 2026-12-01 to the
+2026-12-09 run, was refused with one code, `foreign_history_account_mismatch`, so no history was
+ever stored. The 2026-12-07 balance capture shows why the account comparison
+cannot hold as written: its stored `accountNumber` selector has six digits,
+while SMBC account numbers, and the yen context above, have seven. The history
+heading shows the full account number after `外貨`, so it carries a leading
+zero that the selector does not.
+
+- The heading digits and the selector name the same account when they are
+  equal once leading zeros are removed from both and neither is all zeros.
+  Full-width digits in the heading are read as their ASCII digits (NFKC). No
+  other difference is accepted; the check stays fail-closed.
+- The stored selector stays exactly as sent; the rule above is only the
+  comparison, as the 11-29 amendment requires ("a comparison normalizes on its
+  own side").
+- Each refusal now names the page and the check:
+  `foreign_history_<page>_<check>`, where `<page>` is `entry`
+  (`AIFDDTLmeisai`) or `result` (`AIFDDT1meisai`) and `<check>` is one of
+  `heading_count`, `title_count`, `title_not_first`, `title_shape`,
+  `account_digits` and `currency_mismatch`. They replace
+  `foreign_history_account_mismatch` and `foreign_history_currency_mismatch`.
+  The codes are closed; no page text or digits are logged.
+
+Options considered: padding the selector to seven digits (rejected: no real
+selector length rule is recorded, and stripping both sides needs none) and
+reading the account from the heading instead of the selector (rejected: the
+selector is what the request sent; the heading only confirms it).
+
+Verification: `foreign-ordinary.test.ts` covers the padded, unpadded and
+full-width headings and every sub-code on both pages, with invented digits.
+The next owner-approved SMBC Direct run either stores the AUD history or names
+the failing check.

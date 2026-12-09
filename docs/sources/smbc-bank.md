@@ -30,7 +30,11 @@ in the visible `main`. Hidden ancestors and templates cannot supply its
 evidence; a contradictory or duplicate visible account heading is refused.
 `dl.detail-list07.-flexEnd.-account` labels `通貨・現在残高`; its `dd.detail`
 contains `A$` and a `span.price`. The collector compares that runtime account
-number and currency/balance with the foreign detail it selected. The two
+number and currency/balance with the foreign detail it selected. The heading
+shows the full account number, while the selector the detail POST sent can omit
+its zero padding (six digits in the 2026-12-07 run); the two match when equal
+once leading zeros are removed
+([ADR 0034 amendment 2026-12-09](../adr/0034-card-settlement-automation-prerequisites.md#amendment-2026-12-09-the-aud-history-heading-matches-the-unpadded-selector)). The two
 `accountSelect` radio choices are unrelated to this selected AUD context:
 index zero is the default yen choice in that form, while the other choice is
 foreign. The observed history requests nevertheless send zero and empty
