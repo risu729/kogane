@@ -4,7 +4,7 @@
   "type": "module",
   "dependencies": {
     "@clack/prompts": "1.9.0",
-    "impit": "0.14.9",
+    "impit": "0.14.10",
     "tough-cookie": "6.1.0"
   },
   "devDependencies": {
