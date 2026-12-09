@@ -1,6 +1,6 @@
-amends "https://raw.githubusercontent.com/risu729/hk-config/v3.2.2/presets.pkl"
+amends "https://raw.githubusercontent.com/risu729/hk-config/v3.3.0/presets.pkl"
 
-import "https://raw.githubusercontent.com/risu729/hk-config/v3.2.2/helpers.pkl"
+import "https://raw.githubusercontent.com/risu729/hk-config/v3.3.0/helpers.pkl"
 
 // Evidence and parser fixtures retain their exact committed bytes.
 exclude = List("data/**", "**/fixtures/**", "**/patches/**", "**/worker-configuration.d.ts")
@@ -16,6 +16,7 @@ local picked =
     "hygiene"
     "shell"
     "hadolint"
+    "ruff"
   })
 
 // Top-level steps feed hk's implicit check, fix and pre-commit hooks, so fast
@@ -28,16 +29,6 @@ steps = (picked) {
         exclude = List("experiments/st-george-automation/test/probe.test.ts")
       }
     }
-  }
-  ["ruff"] = new Step {
-    glob = "**/*.py"
-    check = "ruff check {{ files }}"
-    fix = "ruff check --fix {{ files }}"
-  }
-  ["ruff-format"] = new Step {
-    glob = "**/*.py"
-    check_diff = "ruff format --check --diff {{ files }}"
-    fix = "ruff format {{ files }}"
   }
 }
 

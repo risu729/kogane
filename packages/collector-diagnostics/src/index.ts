@@ -252,6 +252,17 @@ const SAFE_SHAPE_STRINGS = new Set([
   "src",
   "type",
   "value",
+  // Mobile Suica login-return: how the passkey assertion answered and where
+  // the page was when it did not come back to Mobile Suica.
+  "success-code",
+  "other-code",
+  "missing",
+  "unavailable",
+  "not-awaited",
+  "jre-id",
+  "mobilesuica",
+  "blank",
+  "login",
 ]);
 // The closed keys a failure's `shape` may carry, at either level. Any other
 // key is dropped, so no key can be built from what a page says.
@@ -312,6 +323,15 @@ const SAFE_SHAPE_KEYS = new Set([
   "turnstile",
   "session",
   "localStorage",
+  // Mobile Suica login-return (`loginReturnShape`)
+  "assertionResult",
+  "pageOrigin",
+  "pagePath",
+  "dialogs",
+  "visibleInputs",
+  "visibleButtons",
+  "idInput",
+  "oneTimeCodeInput",
 ]);
 const MAX_SHAPE_KEYS = 64;
 
@@ -454,6 +474,35 @@ function inspectError(error: unknown): SafeErrorDetails {
   return details;
 }
 
+/**
+ * The shape a thrown error carries for its step's failure line, set by
+ * `withDiagnosticShape`. `emit` keeps it only as `safeShape` allows.
+ */
+const DIAGNOSTIC_SHAPE = Symbol.for("kogane.collector-diagnostic.shape");
+
+/**
+ * Attaches a closed shape (closed strings, booleans and counts) to an error, so
+ * the failing `step` line says more than the error type. Returns the same error.
+ */
+export function withDiagnosticShape<E>(error: E, shape: unknown): E {
+  try {
+    if (typeof error === "object" && error !== null) Reflect.set(error, DIAGNOSTIC_SHAPE, shape);
+  } catch {
+    /* A frozen error keeps its line without a shape. */
+  }
+  return error;
+}
+
+function diagnosticShapeOf(error: unknown): unknown {
+  try {
+    return typeof error === "object" && error !== null
+      ? Reflect.get(error, DIAGNOSTIC_SHAPE)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function createDiagnostics(source: string, runId: string) {
   const startedAt = Date.now();
   const safeSource = SOURCES.has(source) ? source : "unknown";
@@ -500,7 +549,7 @@ export function createDiagnostics(source: string, runId: string) {
         emit(stage, "success", Date.now() - start);
         return result;
       } catch (error) {
-        emit(stage, "failed", Date.now() - start, error);
+        emit(stage, "failed", Date.now() - start, error, diagnosticShapeOf(error));
         throw error;
       }
     },
