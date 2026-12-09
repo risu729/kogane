@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { createDiagnostics } from "../../../packages/collector-diagnostics/src/index";
+import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { decryptJson, encryptJson, parseCredentials } from "./crypto";
 import {
   foreignOrdinaryRange,
@@ -25,6 +26,7 @@ import {
   qrDataUrl,
   startLogin,
   type DirectOrigins,
+  type FetchTransport,
 } from "./smbc";
 import { runPrefix, storeBytes, storeJson, storeManifest } from "./storage";
 import type {
@@ -91,10 +93,11 @@ export class SmbcBackfillSession extends DurableObject<Env> {
           expiresAt: existing.expiresAt,
         };
       }
-      const { state, qrSvgDataUrl } = await startLogin(
-        this.#origins(),
-        this.#credentials(),
-        this.env.TAMIA,
+      // The run id is chosen when the approval finishes; until then the
+      // trace's invocation id ties the login's lines together.
+      const { trace, transport } = this.#traced("unknown");
+      const { state, qrSvgDataUrl } = await trace.op("login-start", () =>
+        startLogin(this.#origins(), this.#credentials(), transport),
       );
       const encrypted = await encryptJson(state, this.env.SESSION_ENCRYPTION_KEY);
       const resumable = isResumable(progress);
@@ -140,13 +143,14 @@ export class SmbcBackfillSession extends DurableObject<Env> {
       const ranges = monthRanges(from, to);
       const challenge = await this.#loadChallenge();
       if (!challenge) throw new Error("challenge_missing");
+      // A fresh run's id is chosen here, before the login, so the login's
+      // trace lines carry it; a resumed run keeps its own.
+      const freshRunId = crypto.randomUUID();
+      const { trace, transport } = this.#traced(resume ? (current.runId ?? "unknown") : freshRunId);
       let profile: DirectProfile;
       try {
-        profile = await finishLogin(
-          this.#origins(),
-          this.#credentials(),
-          challenge,
-          this.env.TAMIA,
+        profile = await trace.op("login-finish", () =>
+          finishLogin(this.#origins(), this.#credentials(), challenge, transport),
         );
       } catch (error) {
         if (error instanceof ApprovalNotCompletedError) {
@@ -195,8 +199,8 @@ export class SmbcBackfillSession extends DurableObject<Env> {
         return { phase: resumed.phase, progress: resumed };
       }
       const startedAt = new Date().toISOString();
-      const runId = crypto.randomUUID();
-      const diagnostic = createDiagnostics("smbc-direct", runId);
+      const runId = freshRunId;
+      const diagnostic = createDiagnostics("smbc-direct", runId, { onStage: trace.setStage });
       const prefix = runPrefix(startedAt, runId);
       const artifacts: StoredArtifact[] = [];
       const session = await encryptJson(profile.export(), this.env.SESSION_ENCRYPTION_KEY);
@@ -370,13 +374,16 @@ export class SmbcBackfillSession extends DurableObject<Env> {
         await this.#fail(progress, artifacts, [...failureCodes, "session_missing"]);
         return;
       }
+      const { trace, transport } = this.#traced(progress.runId);
       const profile = DirectProfile.import(
         this.#origins(),
         this.#credentials(),
         await decryptJson<AuthenticatedSession>(encrypted, this.env.SESSION_ENCRYPTION_KEY),
-        this.env.TAMIA,
+        transport,
       );
-      const diagnostic = createDiagnostics("smbc-direct", progress.runId);
+      const diagnostic = createDiagnostics("smbc-direct", progress.runId, {
+        onStage: trace.setStage,
+      });
       const prefix = runPrefix(progress.startedAt, progress.runId);
       let stage = "transactions-collection";
       try {
@@ -391,7 +398,10 @@ export class SmbcBackfillSession extends DurableObject<Env> {
           }
           stage = "transactions-collection";
           const collectedAt = new Date().toISOString();
-          const result = await diagnostic.step(stage, () => profile.getTransactions(range));
+          const result = await diagnostic.step(stage, () =>
+            trace.op("transactions-month", () => profile.getTransactions(range)),
+          );
+          trace.count("transactions", result.transactions.length);
           const rangeName = `${range.start.replaceAll("-", "")}-${range.end.replaceAll("-", "")}`;
           stage = "artifact-write";
           const rawArtifact = await storeBytes({
@@ -635,6 +645,26 @@ export class SmbcBackfillSession extends DurableObject<Env> {
   }
   #credentials() {
     return parseCredentials(this.env.SMBC_CREDENTIAL_JSON);
+  }
+  /**
+   * One invocation's `collector-trace` emitter, with the credentials it holds
+   * registered as secrets, and the provider transport wrapped so that every
+   * request writes a line (ADR 0135).
+   */
+  #traced(runId: string): {
+    trace: ReturnType<typeof createTrace>;
+    transport: FetchTransport;
+  } {
+    const trace = createTrace("smbc-direct", runId);
+    const credentials = this.#credentials();
+    trace.secret(credentials.password);
+    trace.secret(credentials.accountNo);
+    trace.secret(credentials.branchNo);
+    const tamia = this.env.TAMIA;
+    return {
+      trace,
+      transport: { fetch: trace.fetch((input, init) => tamia.fetch(input, init)) },
+    };
   }
   /**
    * U09: finish the run where `COLLECTION_TARGET` says. In legacy mode this is
