@@ -1,10 +1,15 @@
 import puppeteer, { type BrowserWorker, type Page } from "@cloudflare/puppeteer";
 import type { Protocol } from "devtools-protocol";
+import { withDiagnosticShape } from "../../../packages/collector-diagnostics/src/index";
+import {
+  type AssertionResult,
+  assertionResultClass,
+  jreIdOrigin,
+  loginReturnShape,
+  mobileSuicaOrigin,
+} from "./login-return";
 import type { SessionEnvelope } from "./types";
 import type { StoredJreCredential } from "./webauthn";
-
-const mobileSuicaOrigin = "https://www.mobilesuica.com";
-const jreIdOrigin = "https://id.jreast.co.jp";
 
 /**
  * Runs one named part of the login and reports how it ended, so a failure
@@ -82,6 +87,13 @@ async function performPasskeyLogin(
   // durationMs is shorter than the wait's timeout when one of them times out.
   challengeResponsePromise.catch(() => undefined);
   assertionResponsePromise.catch(() => undefined);
+  // An alert or confirm left open stops the page's own scripts, so the login
+  // never returns; only their number is kept for the login-return line.
+  let dialogs = 0;
+  page.on("dialog", () => {
+    dialogs += 1;
+  });
+  let assertionResult: AssertionResult = "not-awaited";
   await step("passkey-form", async () => {
     const switched = await clickButton(page, "パスキーでログインする");
     if (!switched) throw new Error("JRE ID passkey screen switch was not available");
@@ -104,14 +116,22 @@ async function performPasskeyLogin(
       throw new Error(`JRE ID passkey challenge failed; resultCode=${challengeResultCode}`);
     }
   });
-  await step("passkey-assertion", () => assertionResponsePromise);
-  await step("login-return", () =>
-    page.waitForFunction(
-      (origin) => location.origin === origin,
-      { timeout: 45_000 },
-      mobileSuicaOrigin,
-    ),
-  );
+  await step("passkey-assertion", async () => {
+    assertionResult = assertionResultClass(
+      await responseResultCode(await assertionResponsePromise),
+    );
+  });
+  await step("login-return", async () => {
+    try {
+      await page.waitForFunction(
+        (origin) => location.origin === origin,
+        { timeout: 45_000 },
+        mobileSuicaOrigin,
+      );
+    } catch (error) {
+      throw withDiagnosticShape(error, await loginReturnShape(page, assertionResult, dialogs));
+    }
+  });
   await page.waitForNetworkIdle({ idleTime: 500, timeout: 10_000 }).catch(() => undefined);
 }
 
