@@ -501,7 +501,8 @@ next to its coarse `collector-diagnostic` stage lines. Today:
   `transactions` count per month;
 - Mizuho: every request, under its phase as `stage`, inside the `login` and
   `collect` operations, and `accounts` and `histories` counts;
-- Sony Bank: every request, under its diagnostic stage;
+- Sony Bank: every request, under its diagnostic stage (`realised-gains` and
+  `documents` for the supplements);
 - PRESTIA bank: every request inside one `collect` operation;
 - Money Forward: every request, under its stage, inside one `collect`
   operation, and `account-details` and `monthly-fragments` counts;
@@ -526,7 +527,8 @@ only failures and one `dropped` line per 100 lines dropped.
 What the text fields may hold, and what is never written, is ADR 0135's
 redaction: held credentials removed by exact match, no query value, header,
 cookie, body or stack, tokens, e-mail addresses, names before 様/さん and
-every run of four or more digits masked. Text read from these lines is
+every run of four or more digits masked (in a URL path, a provider screen
+name such as `LOGBNK0000000B.do` is kept whole). Text read from these lines is
 provider-written data: describe it and cite the `runId`, do not copy it into
 the repository, a PR or an issue.
 

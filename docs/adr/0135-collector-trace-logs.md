@@ -101,12 +101,12 @@ the enclosing operation `op`, and a `kind`:
   is not an absolute URL becomes `*`), with matrix parameters
   (`;jsessionid=`), cookieless session segments (`(S(…))`), segments holding
   `%` or `@`, segments and query key names holding a registered secret, and
-  token-like segments removed or masked (in a path, a provider screen name
-  such as `LOGBNK0000000B.do` or `dbca0100` is kept: a segment that is only a
-  number is masked from four digits, a digit run inside a word from seven,
-  and none between upper-case letters up to nine digits, while a path
-  segment is token-like when it is plain hex or changes between upper case,
-  lower case and digits five or more times); e-mail addresses
+  token-like segments removed or masked, except that a path segment shaped
+  like a provider screen name is kept whole: letters, one run of digits,
+  letters and an optional extension, the run at most nine digits after
+  upper-case letters (`LOGBNK0000000B.do`) and at most six after lower case
+  (`dbca0100`), so a second digit run (a base32 token) or ten or more digits
+  (a card number) never passes; e-mail addresses
   become `<email>`; a word before 様 or さん becomes `<name>`; 16+ characters of
   a base64, base64url, hex or JWT alphabet with at least two letters and two
   digits become `<token>`, unless they are a code identifier (`transactions_http_500`); every
@@ -145,8 +145,13 @@ not become permanent.
   observability data, including agents through the Cloudflare API, can read
   it. Redaction is pattern-based: a secret that the collector did not
   register and that matches no pattern (a short alphanumeric password in a
-  provider message, say) would pass. Collectors register every credential and
-  code they hold to close that path.
+  provider message, say) would pass. Collectors register every credential,
+  login ID, one-time code and passkey value they hold to close that path, and
+  session values (cookies, secure keys, form tokens) wherever they can reach a
+  URL path or a message; values that only travel in headers, bodies or query
+  values are never written. A screen-name-shaped path segment keeps a short
+  digit run (`/pin123456/`), so a one-time code in a path relies on its
+  registration.
 - A name written without 様 or さん, or an amount, can appear in a title or a
   notice. That is accepted for 7-day logs; names are permitted even in stored
   evidence (ADR 0029, amendment 2).
@@ -175,14 +180,16 @@ not become permanent.
   result; a secret holding another registered secret is removed whole, a
   query value in a relative URL in text is dropped, and 100,000 characters
   of one word are redacted in well under a second; a path keeps
-  `LOGBNK0000000B.do` and `dbca0100` but masks `/accounts/0427/`, a
-  16-digit number inside a word, a hex segment and a segment or query key
-  holding a registered secret.
+  `LOGBNK0000000B.do`, `AIFDDT1meisai.smbc` and `dbca0100` but masks
+  `/accounts/0427/`, a 16-digit number inside a word, a hex or base32 token
+  and a segment or query key holding a registered secret.
 - `services/collector-smbc-direct/test/retry-diagnostics.test.ts`: a provider
   answering 500 to a transactions request leaves an `http` line with that
   status and path and a failed `transactions-month` line, and no line holds
   the configured user or password.
-- The Mizuho, Sony Bank, PRESTIA bank and Money Forward Worker tests and the
-  SBI VC Trade Durable Object test: a fake provider answering 503 leaves an
-  `http` line with that status, host, path and stage, and no line holds the
-  configured credentials, passkey material, session cookies or secure key.
+- Each adopting collector's Worker test (Durable Object test for SBI VC
+  Trade) runs the real Worker entry with a failing fake provider: the `http`
+  line carries the request's host and path (and stage where the collector
+  has stages), and a credential, passkey value, cookie or secure key placed
+  in a URL path, a query key or a transport error message comes out as `*`
+  or `<secret>`.

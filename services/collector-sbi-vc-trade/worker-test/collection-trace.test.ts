@@ -23,7 +23,7 @@ const session: SessionMaterial = {
   secureKey: "SyntheticSecureKey0005",
 };
 
-test("a refused gateway read is traced under its stage without session material", async () => {
+test("a failed gateway read is traced under its stage without session material", async () => {
   const lines: Array<Record<string, unknown>> = [];
   const capture = (value: unknown) => {
     try {
@@ -35,7 +35,10 @@ test("a refused gateway read is traced under its stage without session material"
   vi.spyOn(console, "log").mockImplementation(capture);
   vi.spyOn(console, "warn").mockImplementation(capture);
   vi.spyOn(console, "error").mockImplementation(capture);
-  vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("busy", { status: 503 }));
+  // A transport error quoting the session's secure key and a cookie must lose both.
+  vi.spyOn(globalThis, "fetch").mockRejectedValue(
+    new Error(`refused ${session.secureKey} ${session.cookies.vctBffSid}`),
+  );
   const stub = env.SESSION_STATE.getByName(`trace-${crypto.randomUUID()}`);
   const summary = await runInDurableObject(stub, async (instance, state) => {
     const bindings = (instance as unknown as { env: Env }).env;
@@ -61,7 +64,7 @@ test("a refused gateway read is traced under its stage without session material"
       method: "POST",
       host: "simple.sbivc.co.jp",
       path: "/api/cccmdipresen/gw/trade",
-      status: 503,
+      message: "refused <secret> <secret>",
     }),
   );
   const text = JSON.stringify(trace);

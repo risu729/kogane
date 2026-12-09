@@ -78,8 +78,14 @@ describe("redactUrl", () => {
       "/pages/db/dbca0100/input/",
     );
     expect(redactUrl("https://bank.example/accounts/0427/pin")?.path).toBe("/accounts/**27/pin");
-    expect(redactUrl("https://bank.example/CARD4111111111111111X/view")?.path).toBe(
-      "/CARD**11X/view",
+    // Ten or more digits, or a second digit run, is never a screen name.
+    expect(redactUrl("https://bank.example/CARD4111111111111111X/view")?.path).toBe("/*/view");
+    expect(redactUrl("https://bank.example/XYZ1Q4111111111111111/view")?.path).toBe("/*/view");
+    expect(redactUrl("https://bank.example/AB1C12345/view")?.path).toBe("/AB1C**45/view");
+    // A base32 secret (one case, several digit runs) is a token.
+    expect(redactUrl("https://bank.example/s/JBSWY3DPEHPK3PXP/view")?.path).toBe("/s/*/view");
+    expect(redactUrl("https://bank.example/servlet/AIFDDT1meisai.smbc")?.path).toBe(
+      "/servlet/AIFDDT1meisai.smbc",
     );
   });
 

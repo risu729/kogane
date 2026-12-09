@@ -160,10 +160,15 @@ describe("Money Forward safe stage diagnostics", () => {
       keyValue: "SyntheticKeyValue123",
       userHandle: "SyntheticUserHandle456",
     };
-    spyOn(globalThis, "fetch").mockImplementation((async (input: RequestInfo | URL) =>
-      String(input).endsWith("/sign_in")
-        ? new Response(`<meta name="csrf-token" content="${PRIVATE}">`)
-        : new Response(PRIVATE, { status: 503 })) as typeof fetch);
+    let calls = 0;
+    spyOn(globalThis, "fetch").mockImplementation((async (input: RequestInfo | URL) => {
+      calls += 1;
+      if (String(input).endsWith("/sign_in"))
+        return new Response(`<meta name="csrf-token" content="${PRIVATE}">`);
+      // A transport error quoting passkey material: registration must remove it.
+      if (calls === 2) throw new Error(`refused ${secret.keyValue} ${secret.userHandle}`);
+      return new Response(PRIVATE, { status: 503 });
+    }) as typeof fetch);
     const response = await runSharedCollection(fixture(JSON.stringify(secret), new FakeR2Bucket()));
     expect(response.status).toBe("failed");
     const trace = lines.filter((line) => line.event === "collector-trace");
@@ -175,7 +180,7 @@ describe("Money Forward safe stage diagnostics", () => {
         kind: "http",
         host: "id.moneyforward.com",
         path: "/webauthn/assertion/options",
-        status: 503,
+        message: "refused <secret> <secret>",
       }),
     );
     expect(trace.at(-1)).toMatchObject({ op: "collect", kind: "op", outcome: "failed" });

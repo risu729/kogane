@@ -87,7 +87,8 @@ export async function runSharedCollection(
       const credential = await atStage("credential", async () =>
         parseCredential(requiredSecret(env.SONY_BANK_CREDENTIAL_JSON, "SONY_BANK_CREDENTIAL_JSON")),
       );
-      trace.secret(credential.branchNum);
+      // The three-digit branch number is not a credential, and registering it
+      // would blank every screen name or number holding those digits.
       trace.secret(credential.accountNum);
       trace.secret(credential.loginPwd);
       const collection = await collectSonyBank({

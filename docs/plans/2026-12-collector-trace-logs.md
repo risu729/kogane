@@ -41,8 +41,8 @@ failing fake provider produces the expected lines and no configured secret.
 ## Checked on the first production runs
 
 SMBC Direct runs only when the owner approves its login, so these are checked
-on the daily runs of PR 2's collectors (Mizuho, Sony Bank, Money Forward, SBI
-VC Trade) instead.
+on the daily runs of PR 2's collectors (Mizuho, Sony Bank, PRESTIA bank,
+Money Forward, SBI VC Trade) instead.
 
 - That a failed trace line (`console.warn`, no `Error` object) creates no
   Workers Issues occurrence.

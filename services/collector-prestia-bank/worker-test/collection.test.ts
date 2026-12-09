@@ -200,11 +200,11 @@ describe("PRESTIA bank Worker shared DATA acquisition", () => {
     try {
       const response = await createCollection({
         collect: async (input, fetcher = fetch) => {
-          await fetcher(`https://bank.test/web/login?id=${input.userId}`, {
+          await fetcher(`https://bank.test/web/${input.userId}/login`, {
             method: "POST",
             body: `password=${input.password}`,
           });
-          throw new PrestiaBankError("login-http-error");
+          throw new Error(`refused ${input.userId} ${input.password}`);
         },
       })(env);
       expect(response.body).toMatchObject({ status: "failed" });
@@ -216,10 +216,15 @@ describe("PRESTIA bank Worker shared DATA acquisition", () => {
           kind: "http",
           method: "POST",
           host: "bank.test",
-          path: "/web/login",
+          path: "/web/*/login",
           status: 503,
         }),
-        expect.objectContaining({ op: "collect", kind: "op", outcome: "failed" }),
+        expect.objectContaining({
+          op: "collect",
+          kind: "op",
+          outcome: "failed",
+          message: "refused <secret> <secret>",
+        }),
       ]);
       for (const secret of [env.PRESTIA_BANK_USER_ID, env.PRESTIA_BANK_PASSWORD])
         expect(JSON.stringify(trace)).not.toContain(secret);

@@ -299,6 +299,7 @@ export async function collectSonyBank(options: {
     for (const kind of ["realised-gains", "documents"] as const) {
       const supplementaryArtifacts: RawArtifact[] = [];
       const failures: CollectionFailure[] = [];
+      tellStage(options.onStage, kind);
       try {
         if (kind === "realised-gains") await client.realisedGains(supplementaryArtifacts);
         else {
@@ -321,8 +322,21 @@ export async function collectSonyBank(options: {
         failures,
       });
     }
+    tellStage(options.onStage, undefined);
   }
   return { artifacts, transactionCount: core.transactionCount, supplements };
+}
+
+/** Names the supplement a trace line belongs to; observability never throws into a run. */
+function tellStage(
+  onStage: ((stage: string | undefined) => void) | undefined,
+  stage: string | undefined,
+): void {
+  try {
+    onStage?.(stage);
+  } catch {
+    /* Observability must not change the run's result. */
+  }
 }
 
 async function collectHistoryRange(
