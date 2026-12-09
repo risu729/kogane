@@ -93,3 +93,11 @@ Every issue carries these rules.
 - **19:52 UTC: past data.** No window parameter on collection requests ("指定できるようにしなくていい。対応するためのコードが増えるので", "no need to make it selectable; it adds code"). Past data is collected all at once ("まとめて", "all together") by the scheduled run, and continued only when a run hits its time limit.
 - **19:52 UTC: PRESTIA.** An agent may request PRESTIA bank's first production collection. Done through the [ADR 0048 amendment](../adr/0048-operation-collector-dispatch.md) ([#1232](https://github.com/risu729/kogane/pull/1232)).
 - **20:21 UTC: order.** P0 → P1 → P2 → P3 as above.
+
+## 5. Owner decision (2026-12-09)
+
+- **21:55 UTC: St.George first.** Of the items still open, St.George goes first, before the remaining P1 and P2 items: history beyond the default view ([#1246](https://github.com/risu729/kogane/issues/1246)), then term deposits ([#1244](https://github.com/risu729/kogane/issues/1244)) and eStatements ([#1254](https://github.com/risu729/kogane/issues/1254)) in the same observation. The rest keeps the P1 → P3 order.
+- At that time the open items were in three groups:
+  - Waiting for rows that the owner's accounts do not hold yet: #1227, #1228, #1229, #1236, #1237, #1250 page 2, #1256 and item 24.
+  - Needing a read-only observation with the owner's sign-in: #1235 and #1253 (PRESTIA mobile markup), #1239 (MyJCB in-run card switch, ADR 0101), #1243 (Sony foreign time-deposit list only; the yen and FX-linked lists were observed empty on 2026-11-09), #1244, #1246, #1254 and #1249.
+  - Others: #1238 (production acceptance check) and #1245/#1779 (SMBC AUD history, manual run).
