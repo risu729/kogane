@@ -730,6 +730,55 @@ prove that no older contract is still held, and products such as
 `積み立て定期預金` were not queried separately. A held contract still needs an
 observed schema before any parser is added.
 
+## 2026-12-09: foreign time-deposit contract list
+
+Read-only check in the owner's signed-in Chrome for
+[issue 1243](https://github.com/risu729/kogane/issues/1243), closing the
+foreign-time selection boundary left open on 2026-11-09. Only request and
+response shapes were recorded (keys, types and fixed control values); no
+cancellation, withdrawal, maturity change or other transaction was confirmed.
+
+- The foreign-deposit menu's `解約・払出` (cancellation and withdrawal) entry,
+  `/pages/aa/faca1000/_foreign/search/`, lists the held foreign time-deposit
+  contracts before any choice is made. On load it sends POST
+  `/custom-web00/faca/faca1000s2f/e01` with private `branchNum` and
+  `accountNum`, plus `accountTyp=06` (the page's constant for foreign-currency
+  time deposits), `currencyCd=USD`, `currencyCdOthPrty=JPY`,
+  `acquisitionCnt=10`, `acqStrtCnt=1`, `currencyDsigntNU=0`,
+  `tmSavsBssPdCd=02`, `tmSavsDtlStat=1`, `infAcqStat=0`, `afPrdDtlNUSg=1`,
+  `rglarMakeApblSg=0`, `effAcAst=2`, `exchangeReservationSg=0`. In the page
+  script `currencyDsigntNU=0` is the "currency designation not required"
+  constant, so `currencyCd=USD` is a default rather than a filter, and
+  `tmSavsDtlStat=1` is the active-contract constant. The response was the
+  empty shape already seen for yen and FX-linked lists: `errors` with code
+  `EFA00005`, `responseBizCommon.bizResult` `8`, and the visible
+  `該当する定期預金はありません。`.
+- Before that request the page also sent POST
+  `/custom-web00/daxa/duplication-tr-det-id/get` (empty body; response
+  `formedDuplicationTrDetId: string`), the token a later cancellation would
+  carry. Fetching it submits nothing.
+- The foreign installment contract inquiry `/pages/aa/eaea0900/` sent POST
+  `/custom-web00/eaea/eaea0900s1f/e01` with private account fields plus
+  `maximumAcqCnt` and `acquisitionStrtCnt` (numbers). Its success response
+  (`bizResult` `0`, no errors) has `countFrgnCcyInstContrContntInfo`,
+  `returnCnt`, `countCcyMst`, `countCp` (numbers),
+  `foreignCurrencyInstContrContntInfo` (empty array),
+  `currencyMstInfo` (13 entries of `{currencyCd, currencyNm, customerDispOrdr}`),
+  `currencyPairMstInfo` (23 entries of `{currencyCd, currencyCdOthPrty, perunit}`),
+  and empty `ownedCurrencyInfo`, `ownedContractStatusInfo` and
+  `ownedInstallmentCatInfo`. No installment contract is held.
+- The signed-in top page's asset breakdown listed only the yen and foreign
+  ordinary deposit lines.
+- The production transaction history (every retained Sony row) has no row
+  whose description contains `定期`.
+
+Together with the 2026-11-09 yen and FX-linked lists, the account holds no
+time, foreign time, FX-linked or foreign installment contract. No nonempty
+contract schema exists to build a parser from. `term_deposit` stays
+`not_collected` (the catalogue describes offered types, not holdings, as for
+SBI Shinsei's issue 1242). When a contract is opened, the route above is the
+list to implement, after a nonempty response has been observed.
+
 ## 2026-11-11: retained history row order and CSV encoding
 
 Read-only owner-browser observation at `/pages/ea/eaba0600/`, with the start
