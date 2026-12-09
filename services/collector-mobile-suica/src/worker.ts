@@ -80,7 +80,11 @@ async function runCollection(env: Env, asOfDateJst: string): Promise<CollectionO
         );
         const session = await diagnostic.step("browser-bootstrap", async () =>
           parseSessionEnvelope(
-            JSON.stringify(await bootstrapMobileSuicaSessionWithBrowser(env.BROWSER, credential)),
+            JSON.stringify(
+              await bootstrapMobileSuicaSessionWithBrowser(env.BROWSER, credential, (stage, op) =>
+                diagnostic.step(stage, op),
+              ),
+            ),
           ),
         );
         capturedSessionAt = session.capturedAt;

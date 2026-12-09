@@ -58,6 +58,14 @@ const STAGES = new Set([
   "gateway-report-list",
   "gateway-monthly-report",
   "gateway-pnl-data",
+  // Mobile Suica: the parts of the browser login, so a timeout names its wait.
+  "browser-launch",
+  "login-page-open",
+  "passkey-form",
+  "passkey-challenge",
+  "passkey-assertion",
+  "login-return",
+  "history-page-open",
 ]);
 const ERROR_TYPES = new Set([
   "Error",

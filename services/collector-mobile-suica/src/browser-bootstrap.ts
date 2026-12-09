@@ -6,20 +6,31 @@ import type { StoredJreCredential } from "./webauthn";
 const mobileSuicaOrigin = "https://www.mobilesuica.com";
 const jreIdOrigin = "https://id.jreast.co.jp";
 
+/**
+ * Runs one named part of the login and reports how it ended, so a failure
+ * says which wait stopped (`collector-diagnostic` with that stage).
+ */
+export type BootstrapStep = <T>(stage: string, operation: () => Promise<T>) => Promise<T>;
+
+const unobserved: BootstrapStep = (_stage, operation) => operation();
+
 export async function bootstrapMobileSuicaSessionWithBrowser(
   browserBinding: BrowserRun,
   credential: StoredJreCredential,
+  step: BootstrapStep = unobserved,
 ): Promise<SessionEnvelope> {
   const browserWorker: BrowserWorker = {
     fetch: browserBinding.fetch.bind(browserBinding) as typeof fetch,
   };
-  const browser = await puppeteer.launch(browserWorker);
+  const browser = await step("browser-launch", () => puppeteer.launch(browserWorker));
   try {
-    const page = await openJreLoginPage(browser, credential);
-    await performPasskeyLogin(page, credential);
-    await clickMobileSuicaHistoryApplication(page);
-    await submitMobileSuicaForm(page, "/iq/ir/SuicaDisp.aspx");
-    await page.waitForSelector('input[name="baseVariable"]', { timeout: 20_000 });
+    const page = await step("login-page-open", () => openJreLoginPage(browser, credential));
+    await performPasskeyLogin(page, credential, step);
+    await step("history-page-open", async () => {
+      await clickMobileSuicaHistoryApplication(page);
+      await submitMobileSuicaForm(page, "/iq/ir/SuicaDisp.aspx");
+      await page.waitForSelector('input[name="baseVariable"]', { timeout: 20_000 });
+    });
     const baseVariable = await page.$eval(
       'input[name="baseVariable"]',
       (input) => (input as HTMLInputElement).value,
@@ -40,7 +51,11 @@ export async function bootstrapMobileSuicaSessionWithBrowser(
   }
 }
 
-async function performPasskeyLogin(page: Page, credential: StoredJreCredential): Promise<void> {
+async function performPasskeyLogin(
+  page: Page,
+  credential: StoredJreCredential,
+  step: BootstrapStep,
+): Promise<void> {
   const challengeResponsePromise = page.waitForResponse(
     (response) =>
       isJreLoginResponse(
@@ -61,29 +76,41 @@ async function performPasskeyLogin(page: Page, credential: StoredJreCredential):
       ),
     { timeout: 45_000 },
   );
-  const switched = await clickButton(page, "パスキーでログインする");
-  if (!switched) throw new Error("JRE ID passkey screen switch was not available");
-  await page.waitForFunction(() => document.title.includes("パスキーでログイン"), {
-    timeout: 10_000,
+  // Both waits start before the clicks; a step that stops first leaves them
+  // pending, so their rejection is handled here and not reported twice. Their
+  // timers run from here, so the passkey-challenge and passkey-assertion steps'
+  // durationMs is shorter than the wait's timeout when one of them times out.
+  challengeResponsePromise.catch(() => undefined);
+  assertionResponsePromise.catch(() => undefined);
+  await step("passkey-form", async () => {
+    const switched = await clickButton(page, "パスキーでログインする");
+    if (!switched) throw new Error("JRE ID passkey screen switch was not available");
+    await page.waitForFunction(() => document.title.includes("パスキーでログイン"), {
+      timeout: 10_000,
+    });
+    await page.waitForSelector('input[name="id"]', { visible: true, timeout: 10_000 });
+    await page.type('input[name="id"]', credential.username, { delay: 20 });
+    if (!(await clickButton(page, "パスキーでログインする"))) {
+      throw new Error("JRE ID passkey submit button was not available");
+    }
   });
-  await page.waitForSelector('input[name="id"]', { visible: true, timeout: 10_000 });
-  await page.type('input[name="id"]', credential.username, { delay: 20 });
-  if (!(await clickButton(page, "パスキーでログインする"))) {
-    throw new Error("JRE ID passkey submit button was not available");
-  }
-  const challengeResultCode = await responseResultCode(await challengeResponsePromise);
-  if (
-    challengeResultCode !== "unavailable" &&
-    challengeResultCode !== "CO-SC0001" &&
-    challengeResultCode !== "CO-SC0002"
-  ) {
-    throw new Error(`JRE ID passkey challenge failed; resultCode=${challengeResultCode}`);
-  }
-  await assertionResponsePromise;
-  await page.waitForFunction(
-    (origin) => location.origin === origin,
-    { timeout: 45_000 },
-    mobileSuicaOrigin,
+  await step("passkey-challenge", async () => {
+    const challengeResultCode = await responseResultCode(await challengeResponsePromise);
+    if (
+      challengeResultCode !== "unavailable" &&
+      challengeResultCode !== "CO-SC0001" &&
+      challengeResultCode !== "CO-SC0002"
+    ) {
+      throw new Error(`JRE ID passkey challenge failed; resultCode=${challengeResultCode}`);
+    }
+  });
+  await step("passkey-assertion", () => assertionResponsePromise);
+  await step("login-return", () =>
+    page.waitForFunction(
+      (origin) => location.origin === origin,
+      { timeout: 45_000 },
+      mobileSuicaOrigin,
+    ),
   );
   await page.waitForNetworkIdle({ idleTime: 500, timeout: 10_000 }).catch(() => undefined);
 }
