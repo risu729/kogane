@@ -71,7 +71,9 @@ function context(accountNo = "001234"): string {
 const mainPage = (contents: string) => `<html><main>${contents}</main></html>`;
 
 test("only the unique visible main account heading establishes the history context", () => {
-  expect(() => assertForeignHistoryContext(mainPage(context()), "001234", "1234.56")).not.toThrow();
+  expect(() =>
+    assertForeignHistoryContext(mainPage(context()), "001234", "1234.56", "result"),
+  ).not.toThrow();
   const expected = context();
   const wrong = context("991234");
   for (const lookalike of [
@@ -84,33 +86,78 @@ test("only the unique visible main account heading establishes the history conte
     // A hidden lookalike cannot rescue a contradictory visible account,
     // whether it occurs outside main or inside it.
     expect(() =>
-      assertForeignHistoryContext(mainPage(wrong) + lookalike, "001234", "1234.56"),
-    ).toThrow("foreign_history_account_mismatch");
+      assertForeignHistoryContext(mainPage(wrong) + lookalike, "001234", "1234.56", "result"),
+    ).toThrow("foreign_history_result_account_digits");
     expect(() =>
-      assertForeignHistoryContext(mainPage(wrong + lookalike), "001234", "1234.56"),
-    ).toThrow("foreign_history_account_mismatch");
+      assertForeignHistoryContext(mainPage(wrong + lookalike), "001234", "1234.56", "result"),
+    ).toThrow("foreign_history_result_account_digits");
     // Irrelevant hidden markup also cannot make a valid account ambiguous.
     expect(() =>
       assertForeignHistoryContext(
         mainPage(expected + lookalike.replaceAll("001234", "991234")),
         "001234",
         "1234.56",
+        "result",
       ),
     ).not.toThrow();
   }
   expect(() =>
-    assertForeignHistoryContext(mainPage(wrong + expected), "001234", "1234.56"),
-  ).toThrow("foreign_history_account_mismatch");
+    assertForeignHistoryContext(mainPage(wrong + expected), "001234", "1234.56", "result"),
+  ).toThrow("foreign_history_result_heading_count");
   expect(() =>
     assertForeignHistoryContext(
       `<main-lookalike>${expected}</main-lookalike>`,
       "001234",
       "1234.56",
+      "result",
     ),
   ).toThrow();
   expect(() =>
-    assertForeignHistoryContext(mainPage(expected) + mainPage(wrong), "001234", "1234.56"),
+    assertForeignHistoryContext(
+      mainPage(expected) + mainPage(wrong),
+      "001234",
+      "1234.56",
+      "result",
+    ),
   ).toThrow();
+});
+
+test("each refused check names its page and check, and only zero padding is tolerated", () => {
+  const heading = (title: string) => `<dl class="item"><dt class="title">${title}</dt></dl>`;
+  const balanceHeading = context().slice(accountHeading().length);
+  const check =
+    (contents: string, accountNo = "001234", page: "entry" | "result" = "result") =>
+    () =>
+      assertForeignHistoryContext(mainPage(contents), accountNo, "1234.56", page);
+  // The heading shows the full number; the selector omits its zero padding.
+  expect(check(heading("合成 支店 外貨<br>0012345") + balanceHeading, "12345")).not.toThrow();
+  expect(check(heading("合成 支店 外貨<br>0012345") + balanceHeading, "0012345")).not.toThrow();
+  // Full-width digits are the same digits.
+  expect(check(heading("合成 支店 外貨<br>００１２３４") + balanceHeading)).not.toThrow();
+  for (const [contents, accountNo, code] of [
+    [balanceHeading, "001234", "heading_count"],
+    [context() + accountHeading(), "001234", "heading_count"],
+    [
+      `<dl class="item"><dt class="title">外貨001234</dt><dt class="title">外貨001234</dt></dl>${balanceHeading}`,
+      "001234",
+      "title_count",
+    ],
+    [`<dl class="other"><dt class="title">合成</dt></dl>${context()}`, "001234", "title_not_first"],
+    [heading("合成 支店 普通<br>001234") + balanceHeading, "001234", "title_shape"],
+    [heading("合成 支店 外貨<br>001234 (AUD)") + balanceHeading, "001234", "title_shape"],
+    // Only full-width digits are read as digits: superscript and circled
+    // digits, which NFKC would turn into 1 and 12, stay refused.
+    [heading("合成 支店 外貨<br>00123⁴") + balanceHeading, "001234", "title_shape"],
+    [heading("合成 支店 外貨<br>⑫34") + balanceHeading, "1234", "title_shape"],
+    [heading("合成 支店 外貨<br>0012340") + balanceHeading, "001234", "account_digits"],
+    [heading("合成 支店 外貨<br>1234") + balanceHeading, "12340", "account_digits"],
+    [heading("合成 支店 外貨<br>0000000") + balanceHeading, "0", "account_digits"],
+    [heading("合成 支店 外貨<br>001234") + balanceHeading, "", "account_digits"],
+    [context().replace("1,234.56", "1,234.57"), "001234", "currency_mismatch"],
+  ] as const) {
+    for (const page of ["entry", "result"] as const)
+      expect(check(contents, accountNo, page)).toThrow(`foreign_history_${page}_${code}`);
+  }
 });
 const queryForm = `<form name="AIFDDT1">${fields("AIFDDT1")}${["From", "To"].flatMap((side) => ["Year", "Month", "Day"].map((part) => `<select name="select${side}${part}"><option value="01">01</option></select>`)).join("")}</form>`;
 function profile(wrongAccount = false, hiddenLookalike = false) {
@@ -191,7 +238,7 @@ test("foreign reads preserve observed form blanks and bind the server-selected A
   expect(new URLSearchParams(query.body).get("shoriTaibu")).toBe("05");
   const changed = profile(true);
   await expect(changed.selected.getForeignHistory(range)).rejects.toThrow(
-    "foreign_history_account_mismatch",
+    "foreign_history_entry_account_digits",
   );
   expect(changed.requests.some((request) => request.path.endsWith("AIFDDT1meisai.smbc"))).toBe(
     false,
@@ -201,19 +248,20 @@ test("foreign reads preserve observed form blanks and bind the server-selected A
 test("a template lookalike cannot let a different account publish empty history", async () => {
   const { selected, requests } = profile(true, true);
   await expect(selected.getForeignHistory(range)).rejects.toThrow(
-    "foreign_history_account_mismatch",
+    "foreign_history_entry_account_digits",
   );
   expect(requests.some((request) => request.path.endsWith("AIFDDT1meisai.smbc"))).toBe(false);
 });
 
 test("structural extraction respects quoted attributes, case folding and inert ancestors", () => {
   const expected = mainPage(context()).replace('class="item"', 'class="item" data-note="a > b"');
-  expect(() => assertForeignHistoryContext(expected, "001234", "1234.56")).not.toThrow();
+  expect(() => assertForeignHistoryContext(expected, "001234", "1234.56", "result")).not.toThrow();
   expect(() =>
     assertForeignHistoryContext(
       expected.replaceAll("<main>", "<MAIN>").replaceAll("</main>", "</MAIN>"),
       "001234",
       "1234.56",
+      "result",
     ),
   ).not.toThrow();
   const quoted = balance.replace(
@@ -231,13 +279,19 @@ test("structural extraction respects quoted attributes, case folding and inert a
     `<svg><foreignObject>${context()}</foreignObject></svg>`,
   ]) {
     expect(() =>
-      assertForeignHistoryContext(mainPage(context("991234") + inert), "001234", "1234.56"),
+      assertForeignHistoryContext(
+        mainPage(context("991234") + inert),
+        "001234",
+        "1234.56",
+        "result",
+      ),
     ).toThrow();
     expect(() =>
       assertForeignHistoryContext(
         mainPage(context() + inert.replaceAll("001234", "991234")),
         "001234",
         "1234.56",
+        "result",
       ),
     ).not.toThrow();
   }
@@ -251,7 +305,7 @@ test("malformed raw-text endings, comments and duplicate attributes never establ
     mainPage(context("991234")) + `<!-- nested <!-- ${accountHeading()} -->`,
     mainPage(context("991234")) + `<textarea>${accountHeading()}</textarea>`,
   ])
-    expect(() => assertForeignHistoryContext(malformed, "001234", "1234.56")).toThrow();
+    expect(() => assertForeignHistoryContext(malformed, "001234", "1234.56", "result")).toThrow();
 });
 
 test("HTML entities are decoded once as text and never reinterpreted as elements", () => {
@@ -269,6 +323,7 @@ test("HTML entities are decoded once as text and never reinterpreted as elements
       mainPage(context().replaceAll("001234", "&amp;#48;&amp;#48;1234")),
       "001234",
       "1234.56",
+      "result",
     ),
   ).toThrow();
 });

@@ -816,7 +816,7 @@ export class DirectProfile {
       this.transport,
     );
     const entryHtml = (await responseShiftJis(entry, "foreign_history")).text;
-    assertForeignHistoryContext(entryHtml, detail.selection.accountNo, balance.amount);
+    assertForeignHistoryContext(entryHtml, detail.selection.accountNo, balance.amount, "entry");
     const query = formFields(entryHtml, "AIFDDT1");
     if (required(query, "_FORMID") !== "AIFDDT1") throw new Error("foreign_form_unreviewed");
     const fields: Record<string, string> = {
@@ -858,7 +858,7 @@ export class DirectProfile {
       this.transport,
     );
     const historyHtml = (await responseShiftJis(response, "foreign_history")).text;
-    assertForeignHistoryContext(historyHtml, detail.selection.accountNo, balance.amount);
+    assertForeignHistoryContext(historyHtml, detail.selection.accountNo, balance.amount, "result");
     return sanitizeForeignHistory(historyHtml, range);
   }
 

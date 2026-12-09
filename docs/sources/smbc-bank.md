@@ -25,22 +25,26 @@ The same AUD section's history link has `id=0` and
 
 History responses identify the selected foreign account in `dl.item` /
 `dt.title`: the branch label, `外貨`, a line break and the full account number.
-The collector requires that unique account heading to be the first `dt.title`
-in the visible `main`. Hidden ancestors and templates cannot supply its
-evidence; a contradictory or duplicate visible account heading is refused.
+The collector requires that unique account heading to be the first `dt.title` in
+the visible `main`. Hidden ancestors and templates cannot supply its evidence; a
+contradictory or duplicate visible account heading is refused.
 `dl.detail-list07.-flexEnd.-account` labels `通貨・現在残高`; its `dd.detail`
 contains `A$` and a `span.price`. The collector compares that runtime account
-number and currency/balance with the foreign detail it selected. The two
-`accountSelect` radio choices are unrelated to this selected AUD context:
-index zero is the default yen choice in that form, while the other choice is
-foreign. The observed history requests nevertheless send zero and empty
-named account selectors. Those blanks must be preserved, not replaced with
-the top-page selectors or treated as proof of account identity.
-The detail POST's `moudaiAcNo` differs from the clicked foreign `accountNo`;
-both `moudai` fields remain the existing top form's nonempty values. They are
-not replaced with the foreign selectors. No identifier value was recorded.
-The sanitized AUD balance keeps the link's `accountBranchCode` and `accountNo`
-as sent, as an `account` object with `accountType=foreign-ordinary`
+number and currency/balance with the foreign detail it selected. The heading
+shows the full account number, while the selector the detail POST sent can omit
+its zero padding (six digits in the 2026-12-07 run); the two match when equal
+once leading zeros are removed
+([ADR 0034 amendment 2026-12-09](../adr/0034-card-settlement-automation-prerequisites.md#amendment-2026-12-09-the-aud-history-heading-matches-the-unpadded-selector)).
+The two `accountSelect` radio choices are unrelated to this selected AUD
+context: index zero is the default yen choice in that form, while the other
+choice is foreign. The observed history requests nevertheless send zero and
+empty named account selectors. Those blanks must be preserved, not replaced with
+the top-page selectors or treated as proof of account identity. The detail
+POST's `moudaiAcNo` differs from the clicked foreign `accountNo`; both `moudai`
+fields remain the existing top form's nonempty values. They are not replaced
+with the foreign selectors. No identifier value was recorded. The sanitized AUD
+balance keeps the link's `accountBranchCode` and `accountNo` as sent, as an
+`account` object with `accountType=foreign-ordinary`
 ([ADR 0034 amendment](../adr/0034-card-settlement-automation-prerequisites.md#amendment-2026-11-29-the-aud-capture-keeps-its-selected-account));
 `accountItemCode`, `moudaiBrNo` and `moudaiAcNo` are never stored.
 
