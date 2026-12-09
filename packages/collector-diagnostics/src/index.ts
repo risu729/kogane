@@ -503,7 +503,25 @@ function diagnosticShapeOf(error: unknown): unknown {
   }
 }
 
-export function createDiagnostics(source: string, runId: string) {
+export interface DiagnosticsOptions {
+  /**
+   * Told the stage a `step` runs, and the outer one (or `undefined`) when it
+   * ends, so a `collector-trace` emitter (`trace.ts`) can name the stage of
+   * its lines: pass `trace.setStage`.
+   */
+  onStage?: (stage: string | undefined) => void;
+}
+
+export function createDiagnostics(source: string, runId: string, options: DiagnosticsOptions = {}) {
+  let currentStage: string | undefined;
+  function enterStage(stage: string | undefined): void {
+    currentStage = stage;
+    try {
+      options.onStage?.(stage);
+    } catch {
+      /* Observability must not change the step's result. */
+    }
+  }
   const startedAt = Date.now();
   const safeSource = SOURCES.has(source) ? source : "unknown";
   const safeRunId =
@@ -543,6 +561,8 @@ export function createDiagnostics(source: string, runId: string) {
   return {
     async step<T>(stage: string, operation: () => T | Promise<T>): Promise<T> {
       const start = Date.now();
+      const outerStage = currentStage;
+      enterStage(stage);
       emit(stage, "started", 0);
       try {
         const result = await operation();
@@ -551,6 +571,8 @@ export function createDiagnostics(source: string, runId: string) {
       } catch (error) {
         emit(stage, "failed", Date.now() - start, error, diagnosticShapeOf(error));
         throw error;
+      } finally {
+        enterStage(outerStage);
       }
     },
     retry(stage: string, retryCount: number, retryScheduled: boolean): void {

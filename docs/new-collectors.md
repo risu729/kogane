@@ -176,7 +176,12 @@ fail until a step is done.
   ([collection contract](collection-contract.md)): content-addressed objects,
   then `runs/<collector id>/<runId>/terminal.json` last. A failed or partial
   run says so with a closed `safeErrorCode`; logs carry counts and closed codes
-  only.
+  only, except the `collector-trace` lines below.
+- It traces its provider work with `createTrace`
+  ([ADR 0135](adr/0135-collector-trace-logs.md)): its transport wrapped with
+  `trace.fetch`, each logical step and wait in `trace.op`, every credential
+  and code it holds registered with `trace.secret`, and `createDiagnostics`
+  given `onStage: trace.setStage`.
 - It serves `runOperation` for its own workspace (guard:
   `tests/collector-operation-rpc.test.ts`; add the collector's import and
   terminal source there). Add its connection to

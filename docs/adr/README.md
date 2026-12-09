@@ -553,3 +553,10 @@ for current behavior.
   when the bytes are this run's puts them again with the digest, content type
   and metadata on the same etag; other bytes stay and stop the run; SBI
   Securities stopped on such a 2026-09-13 retirement copy from 2026-12-07
+- [ADR 0135: Collectors log each request and wait as `collector-trace` lines, with redacted provider text and never a secret](0135-collector-trace-logs.md)
+  — proposed (owner-chosen 2026-12-09); `createTrace` writes one line per
+  request (method, host, path, status, timing, redirect), operation and wait
+  (outcome, timeout, page title and notice) and count; provider text is redacted
+  (held secrets by exact match, query values, tokens, 4+ digit runs, e-mail,
+  names before 様/さん) and never holds a secret; amends ADR 0029's logs rule
+  for these lines only; SMBC Direct first

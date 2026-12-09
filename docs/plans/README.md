@@ -89,3 +89,7 @@ and limits are in [roadmap](../roadmap.md) and
 
 - [2026-10 collection quality completion and scoped acceptance](2026-10-collection-quality-completion.md):
   implemented, merged in #968; production acceptance pending.
+
+- [2026-12 detailed step logs in every collector](2026-12-collector-trace-logs.md):
+  in progress; ADR 0135 and the SMBC Direct pilot first, then one PR per
+  collector group.

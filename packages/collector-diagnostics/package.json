@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./trace": "./src/trace.ts"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",

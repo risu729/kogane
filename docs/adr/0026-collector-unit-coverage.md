@@ -777,7 +777,10 @@ without someone fetching the page by hand.
   that shape; this amendment changes no check, so every page refused before
   is refused the same way now.
 - The invariant stays: nothing of a refused page is stored, and logs carry
-  counts and closed codes only.
+  counts and closed codes only. _Since [ADR 0135](0135-collector-trace-logs.md)
+  (2026-12-09), a collector's `collector-trace` lines may carry a page's
+  redacted URL, title and notice text; a refused page is still neither stored
+  nor logged whole._
 - **Limits.** The shape is computed with the sanitizer's own regular
   expressions, not an HTML parser: a tag inside a script string or comment is
   counted. Only the first failed expectation is named; a page that fails

@@ -29,6 +29,11 @@
   stored in raw evidence and observations as the provider shows them (see
   [Amendment 2](#amendment-2-2026-09-27-person-names-are-kept-in-stored-evidence));
   merged 2026-09-28 in [#340](https://github.com/risu729/kogane/pull/340)
+- Amended: 2026-12-09 by [ADR 0135](0135-collector-trace-logs.md): the logs
+  rule below no longer covers a collector's `collector-trace` lines, which may
+  carry redacted provider text (URL host and path, page title, notice text,
+  an exception's first line) and never a secret; stored operational records
+  and every other log line keep counts and closed codes only
 
 ## Context
 
@@ -123,7 +128,9 @@ relied on across owners.
   them in memory but do not persist them. Provider pages that contain names
   stay in R2 under the existing redaction templates."_
 - Logs and stored operational records keep the existing rule: counts and
-  closed codes only.
+  closed codes only. _Since [ADR 0135](0135-collector-trace-logs.md)
+  (2026-12-09), except a collector's `collector-trace` lines, which may carry
+  redacted provider text and never a secret._
 
 **Identity derivation.** Both identities are an unkeyed, domain-separated
 SHA-256 of the canonical JSON tuple the v1 derivation used, with a new version
@@ -482,7 +489,11 @@ What stays forbidden in stored evidence is unchanged:
   remain class (c) as above.
 - Logs and stored operational records keep carrying counts and closed codes
   only, never provider text: a name is provider text, so it never appears in
-  a log, a tick record or a failure message.
+  a log, a tick record or a failure message. _Since
+  [ADR 0135](0135-collector-trace-logs.md) (2026-12-09), a collector's
+  `collector-trace` lines may carry redacted provider text; a name before 様
+  or さん is masked there, and other names may appear for the 7 days logs are
+  kept._
 
 In code:
 
@@ -527,7 +538,9 @@ In code:
   no parser release and no observation changes.
 - **Limits.** The logs rule is the only guard against a name reaching a log:
   names are not scanned for, because the collectors and the processor log
-  closed codes and counts only.
+  closed codes and counts only. _Since [ADR 0135](0135-collector-trace-logs.md)
+  (2026-12-09), `collector-trace` lines are the exception: their redaction
+  masks a word before 様 or さん and nothing else of a name._
 
 ### Verification
 
