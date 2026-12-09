@@ -12,7 +12,7 @@ const gate = steps.find(
 );
 const floor =
   /^          COMPATIBILITY_FLOOR_SHA: ([0-9a-f]{40})$/mu.exec(gate?.body ?? "")?.[1] ?? "";
-const command = (gate?.body.split("        run: |\n")[1] ?? "")
+const command = (gate?.body.split("        run: |-\n")[1] ?? "")
   .split("\n")
   .map((line) => line.slice(10))
   .join("\n");

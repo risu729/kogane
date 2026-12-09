@@ -184,10 +184,10 @@ jobs:
           guard="${RUNNER_TEMP}/container-tools"
           mkdir -p "${guard}/tasks/_lib/ci" "${guard}/scripts"
           for path in tasks/_lib/ci/cf-container-release.mjs tasks/_lib/ci/cf-do-identity.mjs \
-            tasks/_lib/ci/release-resume.mjs tasks/_lib/ci/release-health.mjs \
-            tasks/_lib/ci/github-api.mjs tasks/_lib/ci/alarm-bootstrap.mjs \
-            tasks/_lib/ci/alarm-cron-readback.mjs tasks/_lib/ci/release-ledger.mjs \
-            tasks/_lib/ci/release-manifest.mjs scripts/jsonc.ts; do
+            tasks/_lib/ci/release-resume.mjs \
+            tasks/_lib/ci/release-health.mjs tasks/_lib/ci/github-api.mjs \
+            tasks/_lib/ci/alarm-bootstrap.mjs tasks/_lib/ci/alarm-cron-readback.mjs \
+            tasks/_lib/ci/release-ledger.mjs tasks/_lib/ci/release-manifest.mjs scripts/jsonc.ts; do
             gh api "repos/${GITHUB_REPOSITORY}/contents/${path}?ref=${TRUSTED_SHA}" \
               --jq '.content' | base64 --decode > "${guard}/${path}"
             test -s "${guard}/${path}"

@@ -9,7 +9,7 @@ const workflow = await Bun.file(`${REPO_ROOT}/.github/workflows/_deploy-workers.
 const steps = workflowSteps(workflow);
 const names = steps.map((step) => step.name);
 const gate = steps.find((step) => step.name === "Confirm the target writes cf Build Output v1");
-const command = (gate?.body.split("        run: |\n")[1] ?? "")
+const command = (gate?.body.split("        run: |-\n")[1] ?? "")
   .split("\n")
   .map((line) => line.slice(10))
   .join("\n");
