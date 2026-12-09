@@ -200,6 +200,10 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   // Sony: ordinary retained history, WALLET and the provider's annual realised
   // FX/after-tax-interest summaries. Foreign delivered PDFs are archived from
   // the observed five-year query; full retention and fund documents remain unproved.
+  // The inspected account's yen time and FX-linked lists (2026-11-09) and its
+  // foreign time and foreign installment lists (2026-12-09) were empty (#1243;
+  // docs/sources/sony-bank.md). This catalogue describes offered types, not
+  // live holdings, so term_deposit stays not_collected.
   "sony-bank": [
     collected("balance", ["sony-bank-gross-balance"]),
     collected("cash_movement", ["sony-bank-history-json", "sony-bank-history-csv"]),
