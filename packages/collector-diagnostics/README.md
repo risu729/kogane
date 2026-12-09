@@ -2,18 +2,30 @@
 
 This module emits structured `collector-diagnostic` events, correlated by an internally generated run ID. Stage outcomes describe individual operations; only `stage=terminal` describes the final collection status. A storage error can follow successful source collection and must not be confused with a provider failure; GLOBAL PASS and SBI VC still report their shared DATA write under the `central-import` stage name, although no central import exists any more. SMBC Direct additionally emits `collector-retry` with its existing retry decision; logout has its own stage.
 
-Source and stage names, error types and domain error codes use explicit allowlists. HTTP status is retained only from a numeric error property (100–599) or exact known collector error formats. Arbitrary exception messages, names, stacks, URLs, provider bodies, account identifiers and credentials are never copied into diagnostic events. An unknown error remains unknown rather than being guessed from text. Logging and inspection failures must not replace the provider result or exception.
+Source and stage names, error types and domain error codes use explicit allowlists. HTTP status is retained only from a numeric error property (100–599) or exact known collector error formats. Arbitrary exception messages, names, stacks, URLs, provider bodies, account identifiers and credentials are never copied into `collector-diagnostic` events. An unknown error remains unknown rather than being guessed from text. Logging and inspection failures must not replace the provider result or exception.
+
+`src/trace.ts` emits the detailed `collector-trace` lines of [ADR 0135](../../docs/adr/0135-collector-trace-logs.md): one per provider request, per named operation or wait, per reported page and per count. Unlike `collector-diagnostic` events, these may carry provider text (URL host and path, query key names, page title, notice text, an exception's first line), always after `src/redact.ts` has removed the secrets the collector registered and masked query values, tokens, e-mail addresses, names before 様/さん and every run of four or more digits. They never carry a header, cookie, body, typed value or stack. Operation, count and source names are kebab-case string literals from the caller's code (anything else reads `unknown`), not an allowlist here, because they name the collector's own steps.
 
 ## Public API
 
-`@kogane/collector-diagnostics` exports exactly two entry points from `src/index.ts`, and the package manifest's `exports` map publishes only that module:
+`src/index.ts` (`.` in the package manifest's `exports`):
 
-| export                             | purpose                                                                                                                     |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `createDiagnostics(source, runId)` | The per-run emitter: `stage(...)`, `terminal(...)` and the retry event, with the source and run ID fixed for the whole run. |
-| `safeErrorDetails(error)`          | Reduces an unknown thrown value to the allowlisted error type, domain error code and HTTP status, and to nothing else.      |
+| export                                       | purpose                                                                                                                                                                           |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createDiagnostics(source, runId, options?)` | The per-run emitter: `step(...)`, `failure(...)`, `finish(...)` and the retry event, with the source and run ID fixed; `options.onStage` tells a trace emitter the current stage. |
+| `safeErrorDetails(error)`                    | Reduces an unknown thrown value to the allowlisted error type, domain error code and HTTP status, and to nothing else.                                                            |
+| `closedErrorType`, `closedErrorName`         | A thrown value's name, or a name received as data, as a closed code.                                                                                                              |
+| `safeShape(value)`                           | What a failure's `shape` may carry: closed keys, closed strings, booleans and counts.                                                                                             |
 
-`SafeErrorDetails` is exported as a type for callers that store the result. Everything else in `src/index.ts` — the source, stage, error-type and error-code allowlists — is deliberately internal: adding a source or a stage is an edit here plus a failure-path test, not a consumer-side string.
+`src/trace.ts` (`./trace`):
+
+| export                                 | purpose                                                                                                                                              |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createTrace(source, runId, options?)` | One invocation's `collector-trace` emitter: `fetch(fetchImpl)`, `op(name, fn, opts)`, `secret(value)`, `setStage`, `page`, `requestFailed`, `count`. |
+
+`src/redact.ts` (internal to the package): `redactText`, `redactUrl`, `MAX_TEXT_LENGTH`.
+
+`SafeErrorDetails` is exported as a type for callers that store the result. The source, stage, error-type and error-code allowlists stay internal: adding a source or a stage is an edit here plus a failure-path test, not a consumer-side string.
 
 ## Consumers
 
@@ -26,7 +38,7 @@ Every consumer is a collector Worker; nothing in `services/app`, `services/proce
 | `services/collector-myjcb`          | `createDiagnostics`, `safeErrorDetails` |
 | `services/collector-sbi-securities` | `createDiagnostics`, `safeErrorDetails` |
 | `services/collector-sbi-vc-trade`   | `createDiagnostics`                     |
-| `services/collector-smbc-direct`    | `createDiagnostics`                     |
+| `services/collector-smbc-direct`    | `createDiagnostics`, `createTrace`      |
 | `services/collector-st-george`      | `createDiagnostics`                     |
 | `services/collector-vpass`          | `createDiagnostics`, `safeErrorDetails` |
 

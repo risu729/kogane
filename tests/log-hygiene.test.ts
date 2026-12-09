@@ -1,6 +1,9 @@
 // Logs and stored operational records carry counts and closed codes only,
 // never provider text or amounts (AGENTS.md, docs/processor.md §6.1,
-// docs/observation-lanes.md, packages/collector-diagnostics). The sanitizers
+// docs/observation-lanes.md, packages/collector-diagnostics); the one
+// exception is the `collector-trace` lines of ADR 0135, whose text fields go
+// through `redactText` in `packages/collector-diagnostics/src/redact.ts`
+// before any log call (listed below). The sanitizers
 // that enforce it (`safeErrorDetails`, each collector's closed failure codes)
 // only help where a log line goes through them; this guard keeps the raw
 // material out of the log calls themselves, across every deployed source of
@@ -95,6 +98,15 @@ const MESSAGE_READS: Readonly<Record<string, { count: number; reason: string }>>
   "packages/collector-diagnostics/src/index.ts": {
     count: 1,
     reason: "safeErrorDetails matches known shapes and emits only closed codes and statuses",
+  },
+  "packages/collector-diagnostics/src/redact.ts": {
+    count: 1,
+    reason: "reads the `message` option flag of redactText; no exception is read",
+  },
+  "packages/collector-diagnostics/src/trace.ts": {
+    count: 1,
+    reason:
+      "a collector-trace failure line carries the message's first line only after redactText (ADR 0135)",
   },
   "packages/domain/src/coverage.ts": {
     count: 1,

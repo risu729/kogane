@@ -26,7 +26,8 @@ confused with anyone else's, so CORE may hold it raw or hashed when identity
 needs it. Card holder names (class d) are compared in memory as consistency
 checks and are not part of the binding (class d as redefined by ADR 0029's
 amendment 2 permits names in stored evidence; the binding does not need them); credentials and keys (class a) are never stored or
-logged; logs and operational records carry counts and closed codes only. The
+logged; logs and operational records carry counts and closed codes only
+(collector `collector-trace` lines excepted, [ADR 0135](adr/0135-collector-trace-logs.md)). The
 collector therefore derives the token without a secret, as the unkeyed,
 domain-separated SHA-256 `vpass-card-v2-` +
 SHA-256(`JSON(["vpass-card-binding-v2", externalId, globalid, cardCode])`). The
