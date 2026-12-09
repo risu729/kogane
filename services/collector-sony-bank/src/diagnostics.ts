@@ -198,7 +198,25 @@ interface ProgressFields extends CsvValidationDiagnostics {
 
 /** Only bounded metadata enters logs; never serialize a request, response or error. */
 export class SonyBankDiagnostics {
-  constructor(private readonly runId?: string) {}
+  #stage: string | undefined;
+
+  /**
+   * `onStage` is told each stage as it starts and the outer one when it ends,
+   * so a `collector-trace` emitter (ADR 0135) can name its lines' stage.
+   */
+  constructor(
+    private readonly runId?: string,
+    private readonly onStage?: (stage: string | undefined) => void,
+  ) {}
+
+  #enter(stage: string | undefined): void {
+    this.#stage = stage;
+    try {
+      this.onStage?.(stage);
+    } catch {
+      /* Observability must not change the stage's result. */
+    }
+  }
 
   record(
     operation: string,
@@ -250,6 +268,8 @@ export class SonyBankDiagnostics {
 
   async stage<T>(stage: string, task: () => Promise<T>, fields: ProgressFields = {}): Promise<T> {
     const started = Date.now();
+    const outer = this.#stage;
+    this.#enter(stage);
     this.record(stage, "started", fields);
     try {
       const result = await atStage(stage, task);
@@ -263,6 +283,8 @@ export class SonyBankDiagnostics {
         /* Never replace the original collection failure. */
       }
       throw error;
+    } finally {
+      this.#enter(outer);
     }
   }
 }

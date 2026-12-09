@@ -10,6 +10,7 @@ import {
 } from "../../../packages/collection/src/schedule-result";
 import { DurableObject } from "cloudflare:workers";
 import { createDiagnostics } from "../../../packages/collector-diagnostics/src/index";
+import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { objectKey } from "../../../packages/collection/src/index";
 import { collectSbiVcTrade, isLocalSbiVcCashflowFailure } from "./collector";
 import { collectSbiVcDocuments, isLocalSbiVcReportFailure } from "./documents";
@@ -230,7 +231,16 @@ export class SbiVcSessionState extends DurableObject<Env> {
     const startedAt = new Date().toISOString();
     const runId = crypto.randomUUID();
     const attemptId = `attempt-${crypto.randomUUID()}`;
-    const diagnostic = createDiagnostics("sbi-vc-trade", runId);
+    // Every gateway request writes a `collector-trace` line under the
+    // diagnostic stage it belongs to (ADR 0135). The session's cookies and
+    // secure key are registered as they rotate, so no line can carry them.
+    const trace = createTrace("sbi-vc-trade", runId);
+    const diagnostic = createDiagnostics("sbi-vc-trade", runId, { onStage: trace.setStage });
+    const fetcher = trace.fetch((input, init) => fetch(input, init));
+    const registerSession = (session: SessionMaterial) => {
+      trace.secret(session.secureKey);
+      for (const value of Object.values(session.cookies).flat()) trace.secret(value);
+    };
     try {
       const prefix = runPrefix(startedAt, runId);
       // U09: decided once per run. `shared` writes the run only into DATA — the
@@ -254,6 +264,7 @@ export class SbiVcSessionState extends DurableObject<Env> {
             await encryptSession(updated, this.env.SESSION_ENCRYPTION_KEY),
           ),
         );
+        registerSession(updated);
         liveSession = updated;
         operation = "collect";
       };
@@ -276,12 +287,14 @@ export class SbiVcSessionState extends DurableObject<Env> {
       };
       try {
         const session = await diagnostic.step("session-load", () => this.loadSession(startedAt));
+        registerSession(session);
         liveSession = session;
         operation = "collect";
         await diagnostic.step("collection", () =>
           collectSbiVcTrade({
             session,
             diagnostic,
+            fetcher,
             onClassicComplete: () => {
               classicComplete = true;
             },
@@ -319,6 +332,7 @@ export class SbiVcSessionState extends DurableObject<Env> {
             onSession,
             onArtifact,
             diagnostic,
+            fetcher,
             now: new Date(startedAt),
           });
           units.push(...documents.units);
@@ -341,6 +355,7 @@ export class SbiVcSessionState extends DurableObject<Env> {
           onSession,
           onArtifact,
           diagnostic,
+          fetcher,
         });
         units.push(...leverage.units);
         failures.push(...leverage.failures);

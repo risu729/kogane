@@ -147,6 +147,47 @@ describe("Money Forward safe stage diagnostics", () => {
     expect(contents).not.toContain(PRIVATE);
   });
 
+  test("traces each provider request of a failing run without the passkey material", async () => {
+    const lines: Array<Record<string, unknown>> = [];
+    const capture = (line: unknown) => {
+      lines.push(JSON.parse(String(line)) as Record<string, unknown>);
+    };
+    spyOn(console, "log").mockImplementation(capture);
+    spyOn(console, "warn").mockImplementation(capture);
+    spyOn(console, "error").mockImplementation(capture);
+    const secret = {
+      ...credential,
+      keyValue: "SyntheticKeyValue123",
+      userHandle: "SyntheticUserHandle456",
+    };
+    let calls = 0;
+    spyOn(globalThis, "fetch").mockImplementation((async (input: RequestInfo | URL) => {
+      calls += 1;
+      if (String(input).endsWith("/sign_in"))
+        return new Response(`<meta name="csrf-token" content="${PRIVATE}">`);
+      // A transport error quoting passkey material: registration must remove it.
+      if (calls === 2) throw new Error(`refused ${secret.keyValue} ${secret.userHandle}`);
+      return new Response(PRIVATE, { status: 503 });
+    }) as typeof fetch);
+    const response = await runSharedCollection(fixture(JSON.stringify(secret), new FakeR2Bucket()));
+    expect(response.status).toBe("failed");
+    const trace = lines.filter((line) => line.event === "collector-trace");
+    expect(trace).toContainEqual(
+      expect.objectContaining({
+        source: "moneyforward-me",
+        stage: "passkey-options",
+        op: "collect",
+        kind: "http",
+        host: "id.moneyforward.com",
+        path: "/webauthn/assertion/options",
+        message: "refused <secret> <secret>",
+      }),
+    );
+    expect(trace.at(-1)).toMatchObject({ op: "collect", kind: "op", outcome: "failed" });
+    for (const forbidden of [PRIVATE, secret.keyValue, secret.userHandle, secret.credentialId])
+      expect(JSON.stringify(trace)).not.toContain(forbidden);
+  });
+
   test("failed shared upload publishes no terminal and keeps diagnostics safe", async () => {
     const logs = captureLogs();
     const data = new FakeR2Bucket({

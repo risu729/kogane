@@ -6,6 +6,7 @@ import {
   SonyBankError,
   SonyBankStageError,
 } from "../src/diagnostics";
+import { createTrace, type TraceSink } from "../../../packages/collector-diagnostics/src/trace";
 import { collectSonyBank } from "../src/sony-bank";
 
 describe("safe Sony diagnostics", () => {
@@ -77,6 +78,38 @@ describe("safe Sony diagnostics", () => {
       providerOperation: "login-page",
     });
     expect(JSON.stringify(failure("collect", caught))).not.toContain("synthetic-secret");
+  });
+
+  test("a failing login page leaves trace lines with its stage, path and status, no secret", async () => {
+    const lines: Array<Record<string, unknown>> = [];
+    const sink: TraceSink = {
+      log: (line) => lines.push(JSON.parse(line)),
+      warn: (line) => lines.push(JSON.parse(line)),
+    };
+    const trace = createTrace("sony-bank", "00000000-0000-4000-8000-000000000001", { sink });
+    trace.secret("1234567");
+    trace.secret("synthetic-pw");
+    await expect(
+      collectSonyBank({
+        credential: { branchNum: "001", accountNum: "1234567", loginPwd: "synthetic-pw" },
+        from: "2026-09-01",
+        to: "2026-09-05",
+        fetcher: trace.fetch(async () => new Response("maintenance", { status: 503 })),
+        onStage: trace.setStage,
+      }),
+    ).rejects.toThrow();
+    expect(lines[0]).toMatchObject({
+      event: "collector-trace",
+      source: "sony-bank",
+      stage: "login",
+      kind: "http",
+      method: "GET",
+      host: "sonybank.jp",
+      path: "/pages/db/dbca0100/input/",
+      status: 503,
+    });
+    const all = JSON.stringify(lines);
+    for (const secret of ["1234567", "synthetic-pw"]) expect(all).not.toContain(secret);
   });
 
   test("a real CSV response failure passes through the full collection pipeline", async () => {

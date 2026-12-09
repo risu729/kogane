@@ -89,13 +89,28 @@ function cap(text: string): string {
 }
 
 /** One path segment, as a trace line may show it. */
-function redactSegment(raw: string): string {
+// A provider's screen or file name in a path: letters, one digit run, letters
+// and an optional extension (`LOGBNK0000000B.do`, `AIFDDT1meisai.smbc`,
+// `dbca0100`). The run may be seven to nine digits only after upper-case
+// letters (screen ids); after lower case, where an account number would sit
+// (`user12345678`), at most six. Anything with a second digit run (a token,
+// `JBSWY3DPEHPK3PXP`) or ten or more digits does not match.
+const SCREEN_NAME =
+  /^(?:[A-Z]{2,}[0-9]{1,9}|[A-Za-z]{2,}[0-9]{1,6})[A-Za-z]*(?:\.[A-Za-z]{1,8})?$/u;
+
+function containsSecret(text: string, secrets: readonly string[]): boolean {
+  return secrets.some((secret) => secret.length >= 3 && text.includes(secret));
+}
+
+function redactSegment(raw: string, secrets: readonly string[]): string {
   // `;jsessionid=…` and any other matrix parameter.
   let segment = raw.split(";", 1)[0] ?? "";
   // ASP.NET cookieless session: `(S(…))`, `(A(…))`, `(F(…))`.
   segment = segment.replace(/\([A-Z]\([^()]*\)\)/gu, "");
   if (segment === "") return segment;
+  if (containsSecret(segment, secrets)) return "*";
   if (segment.includes("%") || segment.includes("@")) return "*";
+  if (SCREEN_NAME.test(segment)) return segment;
   if (/^[A-Za-z0-9+/=_.-]{16,}$/u.test(segment) && isTokenLike(segment)) return "*";
   return maskDigits(segment);
 }
@@ -103,10 +118,16 @@ function redactSegment(raw: string): string {
 /**
  * The host, path and query key names of a URL, with user and password, query
  * values and fragment dropped, matrix parameters and cookieless session
- * segments removed, and digit runs and token-like segments masked. Returns
+ * segments removed, a segment or key holding a registered secret dropped, and
+ * runs of four or more digits and token-like segments masked, except in a
+ * provider screen name (`SCREEN_NAME`: `BALINQ0301002B.do`, `dbca0100`). Returns
  * `undefined` for anything that does not parse as an absolute http(s) URL.
  */
-export function redactUrl(input: unknown, base?: string): RedactedUrl | undefined {
+export function redactUrl(
+  input: unknown,
+  base?: string,
+  secrets: Iterable<string> = [],
+): RedactedUrl | undefined {
   try {
     const href =
       typeof input === "string"
@@ -119,9 +140,23 @@ export function redactUrl(input: unknown, base?: string): RedactedUrl | undefine
     if (href === undefined) return undefined;
     const url = base === undefined ? new URL(href) : new URL(href, base);
     if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
-    const path = cap(url.pathname.split("/").map(redactSegment).join("/"));
+    const held = [...secrets];
+    const path = cap(
+      url.pathname
+        .split("/")
+        .map((segment) => redactSegment(segment, held))
+        .join("/"),
+    );
+    // A key is provider text too: one holding a secret, a long digit run or a
+    // token is dropped.
     const queryKeys = [...new Set([...url.searchParams.keys()])]
-      .filter((key) => QUERY_KEY.test(key))
+      .filter(
+        (key) =>
+          QUERY_KEY.test(key) &&
+          !containsSecret(key, held) &&
+          (SCREEN_NAME.test(key) || maskDigits(key) === key) &&
+          !(key.length >= 16 && isTokenLike(key)),
+      )
       .slice(0, 16);
     return { host: url.hostname.toLowerCase(), path, queryKeys };
   } catch {

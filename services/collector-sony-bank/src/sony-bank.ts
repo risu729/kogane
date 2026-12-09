@@ -179,13 +179,15 @@ export async function collectSonyBank(options: {
   to: string;
   fetcher?: Fetcher;
   runId?: string;
+  /** Told each stage as it starts and ends (`trace.setStage`, ADR 0135). */
+  onStage?: (stage: string | undefined) => void;
   includeRetainedHistory?: boolean;
   includeSupplementaryData?: boolean;
   /** Receives each finished core step's artifacts; see {@link CoreProgress}. */
   progress?: CoreProgress;
 }): Promise<SonyBankCollection> {
   const fetcher = options.fetcher ?? fetch;
-  const diagnostics = new SonyBankDiagnostics(options.runId);
+  const diagnostics = new SonyBankDiagnostics(options.runId, options.onStage);
   const client = new SonyBankClient(fetcher, options.credential, diagnostics);
   const progress = options.progress ?? coreProgress();
   let step: CoreStep = "login";
@@ -297,6 +299,7 @@ export async function collectSonyBank(options: {
     for (const kind of ["realised-gains", "documents"] as const) {
       const supplementaryArtifacts: RawArtifact[] = [];
       const failures: CollectionFailure[] = [];
+      tellStage(options.onStage, kind);
       try {
         if (kind === "realised-gains") await client.realisedGains(supplementaryArtifacts);
         else {
@@ -319,8 +322,21 @@ export async function collectSonyBank(options: {
         failures,
       });
     }
+    tellStage(options.onStage, undefined);
   }
   return { artifacts, transactionCount: core.transactionCount, supplements };
+}
+
+/** Names the supplement a trace line belongs to; observability never throws into a run. */
+function tellStage(
+  onStage: ((stage: string | undefined) => void) | undefined,
+  stage: string | undefined,
+): void {
+  try {
+    onStage?.(stage);
+  } catch {
+    /* Observability must not change the run's result. */
+  }
 }
 
 async function collectHistoryRange(

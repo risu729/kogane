@@ -24,12 +24,13 @@ request, per named operation or wait, per reported page and per count. Unlike
 query key names, page title, notice text, an exception's first line), always
 after `src/redact.ts` has removed the secrets the collector registered and
 masked query values, tokens, e-mail addresses, names before 様/さん and every
-run of four or more digits. They never carry a header, cookie, body, typed value
-or stack. Operation, count and source names are kebab-case string literals from
-the caller's code (anything else reads `unknown`), not an allowlist here,
-because they name the collector's own steps. The current stage and operation are
-one value per emitter, not an async context, so a collector runs the operations
-of one emitter one at a time.
+run of four or more digits (in a URL path, a provider screen name such as
+`LOGBNK0000000B.do` is kept whole). They never carry a header, cookie, body,
+typed value or stack. Operation, count and source names are kebab-case string
+literals from the caller's code (anything else reads `unknown`), not an
+allowlist here, because they name the collector's own steps. The current stage
+and operation are one value per emitter, not an async context, so a collector
+runs the operations of one emitter one at a time.
 
 ## Public API
 
@@ -68,8 +69,12 @@ Every consumer is a collector Worker; nothing in `services/app`,
 | `services/collector-mobile-suica`   | `createDiagnostics`, `safeErrorDetails` |
 | `services/collector-myjcb`          | `createDiagnostics`, `safeErrorDetails` |
 | `services/collector-sbi-securities` | `createDiagnostics`, `safeErrorDetails` |
-| `services/collector-sbi-vc-trade`   | `createDiagnostics`                     |
+| `services/collector-mizuho`         | `createTrace`                           |
+| `services/collector-moneyforward`   | `createTrace`                           |
+| `services/collector-prestia-bank`   | `createTrace`                           |
+| `services/collector-sbi-vc-trade`   | `createDiagnostics`, `createTrace`      |
 | `services/collector-smbc-direct`    | `createDiagnostics`, `createTrace`      |
+| `services/collector-sony-bank`      | `createTrace`                           |
 | `services/collector-st-george`      | `createDiagnostics`                     |
 | `services/collector-vpass`          | `createDiagnostics`, `safeErrorDetails` |
 

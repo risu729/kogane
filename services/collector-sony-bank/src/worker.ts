@@ -1,4 +1,5 @@
 import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
+import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import {
   scheduledFailure,
   scheduledResult,
@@ -80,15 +81,23 @@ export async function runSharedCollection(
     let transactionCount: number | null = null;
     let supplements: Supplement[] = [];
     const progress = coreProgress();
+    // Every provider request writes a `collector-trace` line (ADR 0135).
+    const trace = createTrace("sony-bank", runId);
     try {
       const credential = await atStage("credential", async () =>
         parseCredential(requiredSecret(env.SONY_BANK_CREDENTIAL_JSON, "SONY_BANK_CREDENTIAL_JSON")),
       );
+      // The three-digit branch number is not a credential, and registering it
+      // would blank every screen name or number holding those digits.
+      trace.secret(credential.accountNum);
+      trace.secret(credential.loginPwd);
       const collection = await collectSonyBank({
         credential,
         from: window.from,
         to: window.to,
         runId,
+        fetcher: trace.fetch((input, init) => fetch(input, init)),
+        onStage: trace.setStage,
         includeRetainedHistory: true,
         includeSupplementaryData: true,
         progress,

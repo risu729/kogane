@@ -67,3 +67,50 @@ describe("Sony logging remains best effort", () => {
     expect(imports).toBe(0);
   });
 });
+
+describe("Sony collector-trace lines (ADR 0135)", () => {
+  test("the Worker traces a refused login request without the account number or password", async () => {
+    const credential = { branchNum: "001", accountNum: "7654321", loginPwd: "SyntheticPw99" };
+    const lines: Array<Record<string, unknown>> = [];
+    const capture = (line: unknown) => {
+      try {
+        lines.push(JSON.parse(String(line)) as Record<string, unknown>);
+      } catch {
+        /* Not a JSON line. */
+      }
+    };
+    const spies = [
+      spyOn(console, "log").mockImplementation(capture),
+      spyOn(console, "warn").mockImplementation(capture),
+      spyOn(console, "error").mockImplementation(capture),
+      spyOn(globalThis, "fetch").mockImplementation((async () => {
+        throw new Error(`refused ${credential.accountNum} ${credential.loginPwd}`);
+      }) as unknown as typeof fetch),
+    ];
+    try {
+      const response = await runSharedCollection(
+        {
+          COLLECTOR_SCHEMA_VERSION: "sony-bank-worker-poc-v2",
+          SONY_BANK_CREDENTIAL_JSON: JSON.stringify(credential),
+          DATA: new FakeR2Bucket(),
+        } as unknown as Env,
+        { from: "2099-01-01", to: "2099-01-02" },
+      );
+      expect((response as { status?: string }).status).toBe("failed");
+    } finally {
+      spies.forEach((spy) => spy.mockRestore());
+    }
+    const trace = lines.filter((line) => line.event === "collector-trace");
+    expect(trace[0]).toMatchObject({
+      source: "sony-bank",
+      stage: "login",
+      kind: "http",
+      host: "sonybank.jp",
+      path: "/pages/db/dbca0100/input/",
+    });
+    expect(String(trace[0]?.message)).toContain("<secret>");
+    const text = JSON.stringify(trace);
+    for (const secret of [credential.accountNum, credential.loginPwd])
+      expect(text).not.toContain(secret);
+  });
+});
