@@ -1599,7 +1599,7 @@ earliest 20 listed in `missing`), so whether the history is whole is one call.
 `observationId`, `asOf`, `metric`, exact integer yen `amount`, `artifactId`,
 `fetchedAt` and parser, continued by `next.arguments` (ADR 0128). Nothing is
 added, converted or valued. `offset` with `summary` is `400 invalid_query`; a
-summary past 100,000 rows is `413 result_limit_exceeded` with
+summary past 10,000 rows is `413 result_limit_exceeded` with
 `retryWith: {detail: "full"}`. No screen reads the route yet.
 
 `kogane.reported-holdings-change.read` takes `{ from, to, source?, account?,

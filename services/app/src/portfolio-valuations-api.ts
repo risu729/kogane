@@ -37,9 +37,14 @@ export const PORTFOLIO_VALUATION_METRICS = [
 ] as const;
 export const PORTFOLIO_VALUATION_DETAILS = ["summary", "full"] as const;
 /** Points on one `full` page; the reader fetches one more to know whether more follow. */
-export const PORTFOLIO_VALUATIONS_PAGE = 500;
+const PORTFOLIO_VALUATIONS_PAGE = 500;
 /** The deepest offset a `full` page or the summary's walk reaches. */
 export const PORTFOLIO_VALUATIONS_MAX_OFFSET = 100_000;
+/**
+ * The most rows the summary walks: every page re-ranks the whole history, so
+ * the walk is bounded at 20 pages (one subject holds about 156 rows a year).
+ */
+const PORTFOLIO_VALUATIONS_SUMMARY_ROWS = 10_000;
 /** Missing weeks the summary lists per metric; the rest are only counted. */
 const MISSING_WEEKS_LISTED = 20;
 
@@ -166,7 +171,7 @@ async function summary(env: Env, request: ValuationRequest) {
     if (rows.length <= PORTFOLIO_VALUATIONS_PAGE) break;
     offset += PORTFOLIO_VALUATIONS_PAGE;
     // Past the bound the summary would be a partial count: refused, never cut.
-    if (offset > PORTFOLIO_VALUATIONS_MAX_OFFSET)
+    if (offset >= PORTFOLIO_VALUATIONS_SUMMARY_ROWS)
       throw new HttpError(413, "result_limit_exceeded", [], { retryWith: { detail: "full" } });
   }
   const metrics = PORTFOLIO_VALUATION_METRICS.filter(

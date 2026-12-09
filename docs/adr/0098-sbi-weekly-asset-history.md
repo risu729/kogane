@@ -176,7 +176,8 @@ backs `GET /api/v2/portfolio-valuations` and the MCP read
 
 - `detail=summary` (the default, unpaged) answers per metric the number of
   points, the first and last week and the weeks missing between them, read
-  by walking the reader's pages up to 100,000 rows (past that, `413
+  by walking the reader's pages up to 10,000 rows, 20 pages, each of which
+  ranks the whole stored history again (past that, `413
   result_limit_exceeded` with `retryWith: {detail: "full"}`, never a partial
   count).
 - `detail=full` lists the points, 500 a page, with `next.arguments` and
