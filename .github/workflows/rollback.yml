@@ -5,15 +5,19 @@ name: Rollback
 # failure into a silent success. What a code rollback cannot undo — applied
 # migrations, objects already written, decisions already recorded — stays, and
 # docs/ci-cd.md says so per case.
-on:
+"on":
   workflow_dispatch:
     inputs:
       sha:
-        description: The exact commit on main to go back to. It must include the production compatibility floor (#207) and be an ancestor of the recorded release.
+        description: >-
+          The exact commit on main to go back to. It must include the production compatibility floor
+          (#207) and be an ancestor of the recorded release.
         required: true
         type: string
       targets:
-        description: Space- or comma-separated deploy-order names to roll back. Empty rolls back every Worker marked deploy in infra/deploy-order.json.
+        description: >-
+          Space- or comma-separated deploy-order names to roll back. Empty rolls back every Worker
+          marked deploy in infra/deploy-order.json.
         required: false
         default: ""
         type: string
@@ -31,7 +35,8 @@ jobs:
       contents: read # for checkout
       deployments: write # the release ledger
       actions: read # immutable same-run release checkpoints
-    uses: $/.github/workflows/_deploy-workers.yml # zizmor: ignore[secrets-inherit] -- Pass deployment secrets to the reusable workflow.
+    # Pass deployment secrets to the reusable workflow.
+    uses: $/.github/workflows/_deploy-workers.yml # zizmor: ignore[secrets-inherit]
     # The Cloudflare credentials live in the `production` Environment and are
     # read by the called workflow's job, which is where `environment:
     # production` is declared. GitHub resolves `secrets.*` inside a called

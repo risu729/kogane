@@ -271,7 +271,7 @@ Vitest suites live in directories no list names (`worker-test/`, and
 
 ## Checks and coverage
 
-- Oxlint, Oxfmt, Tombi, yamllint and yamlfmt check source and configuration.
+- Oxlint, Oxfmt, Tombi and ryl check source and configuration.
 - Jactionlint, ShellCheck, ghalint, pinact and zizmor check workflow syntax,
   permissions, action pins, shell code and unsafe workflow patterns.
 - Ruff checks Python without executing probes; typos and hk-config's whole

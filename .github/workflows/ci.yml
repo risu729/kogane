@@ -1,20 +1,22 @@
 name: CI
 # No path filters: CI Check is a required status check, and a workflow skipped
 # by a path filter leaves it pending forever instead of reporting success.
-on:
-  pull_request:
+"on":
+  pull_request: {}
   push:
     branches:
       - main
-  workflow_call:
-  workflow_dispatch:
+  workflow_call: {}
+  workflow_dispatch: {}
 # A pull request's newer push replaces its running CI. A running CI on main is
 # never cancelled: Deploy releases only a successful CI run, so cancelling one
 # would leave its commit undeployed, and back-to-back merges would deploy
 # nothing (owner decision 2026-11-07 17:01 UTC,
 # docs/ci-cd.md#continuous-deployment).
 concurrency:
-  group: ci-${{ case(github.event_name == 'pull_request', github.event.pull_request.number, github.ref) }}
+  group: >-
+    ci-${{ case(github.event_name == 'pull_request', github.event.pull_request.number, github.ref)
+    }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions: {}
 defaults:
@@ -50,7 +52,7 @@ jobs:
       - name: Run repository checks and linters
         # All lint steps plus the guarded native remainder. The two processor
         # shards on separate runners complete the same local hk check graph.
-        run: |
+        run: |-
           lint_result=0
           mise exec -- hk check --all --skip-step repository --no-fail-fast || lint_result=$?
           graph_result=0
@@ -67,7 +69,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-checks-${{ github.sha }}-attempt-${{ github.run_attempt }}
-          path: |
+          path: |-
             coverage/
             apps/*/coverage/
             experiments/*/coverage/
@@ -84,7 +86,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard:
+          - 1
+          - 2
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -108,8 +112,10 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-processor-${{ matrix.shard }}-${{ github.sha }}-attempt-${{ github.run_attempt }}
-          path: |
+          name: >-
+            coverage-processor-${{ matrix.shard }}-${{ github.sha }}-attempt-${{ github.run_attempt
+            }}
+          path: |-
             coverage/
             apps/*/coverage/
             experiments/*/coverage/
