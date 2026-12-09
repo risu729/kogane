@@ -10,7 +10,7 @@
   "type": "module",
   "devDependencies": {
     "cf": "1.0.0-rc.9",
-    "dependency-cruiser": "18.9.0",
+    "dependency-cruiser": "18.9.1",
     "istanbul-lib-coverage": "3.2.2",
     "knip": "6.53.0",
     "lcov-parse": "1.0.0",
