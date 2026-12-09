@@ -313,7 +313,7 @@ The second stop breaks that sequence. A demonstrated cause/fix and three
 consecutive scheduled days completing or failing with closed codes after that
 fix is deployed remain open acceptance work in issue 1142.
 
-### Collection dispatch and recovery
+## Collection dispatch and recovery
 
 An accepted operations-API collection or session refresh runs through the same
 named collector RPC and the same lease
@@ -365,7 +365,7 @@ line below. Only that log line names the revision the retry was fenced on
 (after a settings edit in between, the edit's); no record or row does, so it
 lasts only as long as Workers Logs keep the line.
 
-### Alarm and lease log lines
+## Alarm and lease log lines
 
 Each alarm writes structured lines to Workers Logs for
 `kogane-observation-pipeline` (`services/processor/src/schedule-alarm.ts`).

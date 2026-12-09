@@ -33,9 +33,10 @@ mise run ledger:deps        # infra/dependency-resolution.md
 ```
 
 The generators own the exact bytes of the seven generated files, so
-`.oxfmtrc.json` excludes them from the formatter: regenerating is enough, there
-is no second formatting step, and the tests can compare byte for byte instead of
-structurally. A new generated ledger has to be added to that ignore list
+`.oxfmtrc.json` excludes them from the formatter and `rumdl.toml` excludes the
+Markdown ones from the Markdown linter: regenerating is enough, there is no
+second formatting step, and the tests can compare byte for byte instead of
+structurally. A new generated ledger has to be added to those ignore lists
 deliberately.
 
 The generators keep their bodies under `scripts/`; the three tasks above are

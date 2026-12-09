@@ -24,6 +24,7 @@
     "**/worker-configuration.d.ts",
     "**/*.yml",
     "**/*.yaml",
-    "**/*.toml"
+    "**/*.toml",
+    "**/*.md"
   ]
 }
