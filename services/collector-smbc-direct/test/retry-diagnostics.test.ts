@@ -532,3 +532,95 @@ test("a completion step that fails is retried under its own closed stage", async
   expect(lines).not.toContainEqual(expect.objectContaining({ stage: "transactions-collection" }));
   expect(JSON.stringify(lines)).not.toContain("manifest_write_failed");
 });
+
+test("a failing provider request leaves trace lines that name it, without the credentials", async () => {
+  const key = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
+  const values = new Map<string, unknown>([
+    [
+      "progress",
+      {
+        phase: "running",
+        from: "2026-08-01",
+        to: "2026-08-31",
+        startedAt: "2026-09-01T00:00:00Z",
+        runId: "00000000-0000-4000-8000-000000000009",
+        completedChunks: 0,
+        retryCount: 0,
+      },
+    ],
+    ["session", await encryptJson({}, key)],
+  ]);
+  const state = {
+    storage: {
+      get: async (key: string) => values.get(key),
+      put: async (key: string | Record<string, unknown>, value?: unknown) => {
+        if (typeof key === "string") values.set(key, value);
+        else for (const [name, item] of Object.entries(key)) values.set(name, item);
+      },
+      setAlarm: async () => undefined,
+    },
+  } as unknown as DurableObjectState;
+  const profile = spyOn(DirectProfile, "import").mockImplementation(
+    (_origins, _credentials, _session, transport) =>
+      ({
+        getTransactions: async () => {
+          const response = await transport.fetch(
+            new URL(
+              "https://direct3.example.test/ib/web/accountinquiry/AIFDDTLmeisai.smbc?acct=12345",
+            ),
+            { method: "POST", body: "pw=synthetic-only" },
+          );
+          throw new Error(`transactions_http_${response.status}`);
+        },
+        export: () => ({}),
+      }) as unknown as DirectProfile,
+  );
+  restores.push(() => profile.mockRestore());
+  const lines: Array<Record<string, unknown>> = [];
+  for (const method of ["log", "warn", "error"] as const) {
+    const spy = spyOn(console, method).mockImplementation((line) => {
+      lines.push(JSON.parse(String(line)) as Record<string, unknown>);
+    });
+    restores.push(() => spy.mockRestore());
+  }
+  const session = new SmbcBackfillSession(state, {
+    SESSION_ENCRYPTION_KEY: key,
+    SMBC_CREDENTIAL_JSON: JSON.stringify({ user: "1234567-12345", password: "synthetic-only" }),
+    TAMIA: {
+      fetch: async () =>
+        new Response("<html><title>エラー</title></html>", {
+          status: 500,
+          headers: { "content-type": "text/html; charset=Shift_JIS" },
+        }),
+    },
+  } as unknown as Env);
+  await session.alarm();
+  const trace = lines.filter((line) => line.event === "collector-trace");
+  expect(trace).toEqual([
+    expect.objectContaining({
+      stage: "transactions-collection",
+      op: "transactions-month",
+      kind: "op",
+      outcome: "started",
+    }),
+    expect.objectContaining({
+      stage: "transactions-collection",
+      op: "transactions-month",
+      kind: "http",
+      method: "POST",
+      host: "direct3.example.test",
+      path: "/ib/web/accountinquiry/AIFDDTLmeisai.smbc",
+      queryKeys: ["acct"],
+      status: 500,
+      contentType: "html",
+    }),
+    expect.objectContaining({
+      op: "transactions-month",
+      kind: "op",
+      outcome: "failed",
+      message: "transactions_http_500",
+    }),
+  ]);
+  const all = JSON.stringify(trace);
+  for (const secret of ["synthetic-only", "12345", "1234567"]) expect(all).not.toContain(secret);
+});

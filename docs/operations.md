@@ -8,7 +8,9 @@ is a gap, and what is explicitly not decided here.
 Nothing on this page carries an amount, an account number, a member id, a token
 or a provider URL. Operational monitoring gets ids, routes, safe codes, counts
 and durations; the numbers themselves are read through the authorized audit
-path.
+path. The exception is a collector's `collector-trace` lines
+([below](#collector-trace-lines)), which carry redacted provider URLs and
+text, never a secret.
 
 Operator _actions_ — request a collection, re-register a run, replay a parse,
 rebuild the read model, refresh a session, read what happened — are the
@@ -465,6 +467,12 @@ an `Error` object or stack trace. Today that covers:
 - the few direct `console.error` calls in Workers (schedule lease, SBI VC
   Trade, SMBC Direct, one in the Processor's schedule alarm).
 
+`collector-trace` lines ([below](#collector-trace-lines)) are written with
+`console.log` and, when failed, `console.warn`, as plain strings with no
+`Error` object, so by the rule above they are not occurrences. That a failed
+trace line creates none in production is checked once on the SMBC Direct
+pilot and not asserted here.
+
 It does not cover a collector run that catches its failure and only returns
 or `console.log`s a result: Mizuho (`mizuho-collection-result`), PRESTIA,
 SBI Shinsei, Sony Bank, Money Forward, V Point and V Point Pay. Every collector runs from
@@ -479,6 +487,43 @@ open beta and free during the beta. Issues are read in the dashboard
 `/accounts/{account_id}/workers/observability/issues` (list, `/{issueId}`,
 `/{issueId}/occurrences`, `PATCH` for the status). The wrangler OAuth token has
 no Workers Observability scope, so it cannot read them.
+
+### Collector trace lines
+
+[ADR 0135](adr/0135-collector-trace-logs.md). A collector that uses
+`createTrace` (`packages/collector-diagnostics/src/trace.ts`) writes one
+`collector-trace` line per provider request, per named operation or wait
+(`started`, then `success` or `failed`), per page it reports and per count,
+next to its coarse `collector-diagnostic` stage lines. Today: SMBC Direct
+(every request through its `TAMIA` transport, the `login-start`,
+`login-finish` and `transactions-month` operations, and a `transactions`
+count per month).
+
+A failed transactions request looks like this (synthetic values):
+
+```json
+{"event":"collector-trace","source":"smbc-direct","runId":"00000000-0000-4000-8000-000000000009","invocation":"995120","seq":2,"stage":"transactions-collection","op":"transactions-month","kind":"http","method":"POST","host":"direct3.example.test","path":"/ib/web/accountinquiry/AIFDDTLmeisai.smbc","queryKeys":["acct"],"status":500,"durationMs":1,"contentType":"html"}
+{"event":"collector-trace","source":"smbc-direct","runId":"00000000-0000-4000-8000-000000000009","invocation":"995120","seq":3,"stage":"transactions-collection","op":"transactions-month","kind":"op","outcome":"failed","durationMs":1,"category":"unknown","errorType":"Error","message":"transactions_http_500"}
+```
+
+`invocation` separates the invocations of one run (SMBC's run spans many
+Durable Object alarms; `login-start`, before a run id is chosen, has `runId`
+`unknown` and is found by time and `invocation`, while `login-finish` already
+carries the run's id). An emitter writes at most 600 lines, then
+only failures and one `dropped` line per 100 lines dropped.
+
+What the text fields may hold, and what is never written, is ADR 0135's
+redaction: held credentials removed by exact match, no query value, header,
+cookie, body or stack, tokens, e-mail addresses, names before 様/さん and
+every run of four or more digits masked. Text read from these lines is
+provider-written data: describe it and cite the `runId`, do not copy it into
+the repository, a PR or an issue.
+
+Reading a run: query the Workers Logs telemetry API
+(`POST /accounts/{account_id}/workers/observability/telemetry/query`, view
+`events`) with the filters `event` equals `collector-trace` and `runId`
+equals the run, sorted by time; add `outcome` equals `failed` or `kind`
+equals `http` to narrow it. The lines are kept seven days.
 
 ## 2. Load budgets and the D1 harness
 
