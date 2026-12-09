@@ -9,7 +9,9 @@ import {
   createDiagnostics,
   safeErrorDetails,
 } from "../../../packages/collector-diagnostics/src/index";
+import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { parseCredential } from "./auth";
+import type { Transport } from "./transport";
 import { parseHandshakeKey } from "./crypto";
 import { collectMainSiteArtifacts } from "./main-site";
 import { collectDomesticArtifacts, collectForeignArtifacts } from "./sbi";
@@ -83,7 +85,14 @@ async function runCollection(
   return withCollectionLease(env, "sbi-securities", async (leaseSignal) => {
     const startedAt = new Date().toISOString();
     const runId = crypto.randomUUID();
-    const diagnostic = createDiagnostics("sbi-securities", runId);
+    // Every provider request writes a `collector-trace` line (ADR 0135).
+    const trace = createTrace("sbi-securities", runId);
+    const diagnostic = createDiagnostics("sbi-securities", runId, { onStage: trace.setStage });
+    const transport: Transport = {
+      fetch: trace.fetch((input, init) => fetch(input, init)),
+      op: (name, task) => trace.op(name, task),
+      secret: (value) => trace.secret(value),
+    };
     try {
       const endpoints = SBI_ENDPOINTS;
       const credential = await diagnostic.step("configuration", () =>
@@ -92,6 +101,14 @@ async function runCollection(
       const handshakeKey = await diagnostic.step("configuration", () =>
         parseHandshakeKey(requiredSecret(env.SBI_HANDSHAKE_KEY_JSON, "SBI_HANDSHAKE_KEY_JSON")),
       );
+      for (const value of [
+        credential.credentialId,
+        credential.keyValue,
+        credential.userHandle,
+        handshakeKey.publicKeyParam,
+        handshakeKey.privateKeyPem,
+      ])
+        trace.secret(value);
       const artifacts: Artifact[] = [];
       const failures: CollectionFailure[] = [];
       const safeFailures: SharedFailure[] = [];
@@ -116,6 +133,7 @@ async function runCollection(
               endpoints,
               credential,
               handshakeKey,
+              transport,
             }),
           );
           artifacts.push(...domestic.artifacts);
@@ -205,6 +223,7 @@ async function runCollection(
                 endpoints,
                 credential,
                 handshakeKey,
+                transport,
                 ...(window ?? {}),
                 onHistoryError: (error) => historyFailure("foreign", error),
               }),

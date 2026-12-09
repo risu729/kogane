@@ -1,3 +1,4 @@
+import { transportOf, type Transport } from "./transport";
 import { createHash } from "node:crypto";
 import { callMts } from "./sbi";
 import {
@@ -91,6 +92,8 @@ interface MainSiteAuth {
   baseUrl: string;
   assetsUrl: string;
   cookies: ScopedCookie[];
+  /** The signing-in session's transport (`transport.ts`); absent means `DIRECT`. */
+  transport?: Transport;
 }
 
 export async function collectMainSiteArtifacts(options: {
@@ -143,7 +146,7 @@ export async function collectMainSiteArtifacts(options: {
             (cookie.domain === "sbisec.co.jp" || cookie.domain.endsWith(".sbisec.co.jp")) &&
             cookie.path.startsWith("/"),
         ),
-        fetch,
+        transportOf(auth).fetch,
         options.mailboxDeadline ?? Date.now(),
         options.mailboxSignal,
         mailboxMainLink(classic?.url),
@@ -196,7 +199,7 @@ export async function collectMainSiteArtifacts(options: {
         retain,
         fetch: async (role, range) => {
           const url = incomeHistoryUrl(auth.assetsUrl, kind, role, range);
-          const response = await fetch(url, {
+          const response = await transportOf(auth).fetch(url, {
             headers: {
               accept: "application/json, text/plain, */*",
               cookie: cookieHeader(auth.cookies, url),
@@ -256,7 +259,7 @@ async function createMainSiteAuth(
   const etGateUrl = new URL("/ETGate/", baseUrl);
   setParams(etGateUrl, mainSiteAssetLoginParams(siteLinkParam));
 
-  const etGateResponse = await fetch(etGateUrl, {
+  const etGateResponse = await transportOf(session).fetch(etGateUrl, {
     headers: {
       accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       "user-agent": MAIN_SITE_USER_AGENT,
@@ -272,7 +275,7 @@ async function createMainSiteAuth(
     );
   }
   const form = parseHtmlForm(etGateHtml, etGateUrl);
-  const switchResponse = await fetch(form.action, {
+  const switchResponse = await transportOf(session).fetch(form.action, {
     method: "POST",
     headers: {
       "content-type": "application/x-www-form-urlencoded",
@@ -285,7 +288,7 @@ async function createMainSiteAuth(
   });
   updateCookieJar(cookies, switchResponse, form.action);
   const ssoUrl = responseLocationUrl(switchResponse, form.action);
-  const ssoResponse = await fetch(ssoUrl, {
+  const ssoResponse = await transportOf(session).fetch(ssoUrl, {
     headers: {
       cookie: cookieHeader(cookies, ssoUrl),
       referer: form.action.toString(),
@@ -295,7 +298,7 @@ async function createMainSiteAuth(
   });
   updateCookieJar(cookies, ssoResponse, ssoUrl);
   const assetsUrl = responseLocationUrl(ssoResponse, ssoUrl);
-  const assetsResponse = await fetch(assetsUrl, {
+  const assetsResponse = await transportOf(session).fetch(assetsUrl, {
     headers: {
       cookie: cookieHeader(cookies, assetsUrl),
       referer: ssoUrl.toString(),
@@ -314,12 +317,13 @@ async function createMainSiteAuth(
     baseUrl,
     assetsUrl: assetsUrl.toString(),
     cookies,
+    ...(session.transport === undefined ? {} : { transport: session.transport }),
   };
 }
 
 async function fetchAssets(auth: MainSiteAuth): Promise<Record<string, unknown>> {
   const requestUrl = new URL("/account/api/assets/valuations/current", auth.assetsUrl);
-  const response = await fetch(requestUrl, {
+  const response = await transportOf(auth).fetch(requestUrl, {
     headers: {
       accept: "application/json, text/plain, */*",
       cookie: cookieHeader(auth.cookies, requestUrl),
@@ -338,7 +342,7 @@ async function fetchAssets(auth: MainSiteAuth): Promise<Record<string, unknown>>
 
 /** The observed all-period endpoint has no period query or pagination. */
 export async function fetchAssetHistory(
-  auth: Pick<MainSiteAuth, "assetsUrl" | "cookies">,
+  auth: Pick<MainSiteAuth, "assetsUrl" | "cookies" | "transport">,
 ): Promise<unknown> {
   return parseAssetHistoryJson(
     new TextDecoder().decode((await fetchAssetHistoryCapture(auth)).bytes),
@@ -346,7 +350,7 @@ export async function fetchAssetHistory(
 }
 
 async function fetchAssetHistoryCapture(
-  auth: Pick<MainSiteAuth, "assetsUrl" | "cookies">,
+  auth: Pick<MainSiteAuth, "assetsUrl" | "cookies" | "transport">,
 ): Promise<{
   body: unknown;
   bytes: Uint8Array;
@@ -354,7 +358,7 @@ async function fetchAssetHistoryCapture(
 }> {
   const capturedAt = new Date().toISOString();
   const requestUrl = new URL("/account/api/assets/valuations", auth.assetsUrl);
-  const response = await fetch(requestUrl, {
+  const response = await transportOf(auth).fetch(requestUrl, {
     headers: {
       accept: "application/json, text/plain, */*",
       cookie: cookieHeader(auth.cookies, requestUrl),
@@ -403,7 +407,7 @@ async function fetchCashHistory(
     retain,
     fetchPage: async (range, pageNumber) => {
       const requestUrl = cashHistoryRequestUrl(kind, range, pageNumber);
-      const response = await fetch(requestUrl, {
+      const response = await transportOf(auth).fetch(requestUrl, {
         headers: {
           accept: "application/json, text/plain, */*",
           cookie: page.cookieHeader,
@@ -663,7 +667,7 @@ async function fetchDomesticTradeHistory(options: {
   fields.set("ref_to_dd", toDay ?? "");
   fields.set("max_cnt", "200");
 
-  const searchResponse = await fetch(form.action, {
+  const searchResponse = await transportOf(options.auth).fetch(form.action, {
     method: form.method,
     headers: {
       accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -679,7 +683,7 @@ async function fetchDomesticTradeHistory(options: {
   response = searchResponse;
   if (response.headers.has("location")) {
     const resultUrl = responseLocationUrl(response, form.action);
-    response = await fetch(resultUrl, {
+    response = await transportOf(options.auth).fetch(resultUrl, {
       headers: {
         accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         cookie: cookieHeader(initial.cookies, resultUrl),
@@ -737,7 +741,7 @@ async function fetchMainSiteAuthenticatedPage(
   } = await signInClassicSite(session, auth, true);
   const requestUrl =
     typeof entry === "function" ? entry(authenticatedHtml ?? "", authenticatedUrl) : entry;
-  const result = await followRedirects(requestUrl, auth.assetsUrl, cookies);
+  const result = await followRedirects(requestUrl, auth.assetsUrl, cookies, transportOf(auth));
   return {
     response: result.response,
     cookieHeader: cookieHeader(cookies, result.url),
@@ -755,7 +759,7 @@ async function signInClassicSite(
   const siteLinkParam = await fetchMainSiteLinkParam(session);
   const loginUrl = new URL("/ETGate/", auth.baseUrl);
   setParams(loginUrl, mainSiteAssetLoginParams(siteLinkParam));
-  const loginResponse = await fetch(loginUrl, {
+  const loginResponse = await transportOf(auth).fetch(loginUrl, {
     headers: {
       accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       cookie: cookieHeader(cookies, loginUrl),
@@ -781,7 +785,7 @@ async function signInClassicSite(
       );
     }
     const form = parseHtmlForm(loginHtml, loginUrl);
-    const switchResponse = await fetch(form.action, {
+    const switchResponse = await transportOf(auth).fetch(form.action, {
       method: "POST",
       headers: {
         "content-type": "application/x-www-form-urlencoded",
@@ -797,7 +801,7 @@ async function signInClassicSite(
     referer = form.action.toString();
   }
 
-  const authenticated = await followRedirects(requestUrl, referer, cookies);
+  const authenticated = await followRedirects(requestUrl, referer, cookies, transportOf(auth));
   if (!keepHtml) {
     await authenticated.response.body?.cancel();
     return { cookies, url: authenticated.url };
@@ -810,11 +814,12 @@ async function followRedirects(
   initialUrl: URL,
   initialReferer: string,
   cookies: ScopedCookie[],
+  transport: Transport,
 ): Promise<{ response: Response; url: URL }> {
   let requestUrl = initialUrl;
   let referer = initialReferer;
   for (let count = 0; count < 10; count += 1) {
-    const response = await fetch(requestUrl, {
+    const response = await transport.fetch(requestUrl, {
       headers: {
         accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         cookie: cookieHeader(cookies, requestUrl),

@@ -1,3 +1,4 @@
+import { transportOf, type Fetcher, type Transport } from "./transport";
 import { createBitwardenAssertion, decryptPasskeyToken } from "./crypto";
 import type { SbiCredential, SbiHandshakeKey, WebAuthnRequest } from "./types";
 
@@ -33,7 +34,9 @@ export async function requestPasskeyAccessToken(options: {
   credential: SbiCredential;
   handshakeKey: SbiHandshakeKey;
   channel: "kabu-app" | "foreign-kabu-app";
+  transport?: Transport;
 }): Promise<string> {
+  const fetcher = transportOf(options).fetch;
   const entryUrl = requiredHttpsUrl(options.authEntryUrl, "SBI auth entry URL");
   if (!hostnameMatchesRpId(entryUrl.hostname, options.credential.rpId)) {
     throw new Error("SBI auth entry host does not match the passkey RP ID");
@@ -54,6 +57,7 @@ export async function requestPasskeyAccessToken(options: {
       },
     },
     cookies,
+    fetcher,
   );
   if (!entry.ok) {
     throw Object.assign(new Error(`SBI passkey entry failed with HTTP ${entry.status}`), {
@@ -79,6 +83,7 @@ export async function requestPasskeyAccessToken(options: {
       },
     },
     cookies,
+    fetcher,
   );
   if (!challengeResponse.ok) {
     throw Object.assign(
@@ -121,6 +126,7 @@ export async function requestPasskeyAccessToken(options: {
       }),
     },
     cookies,
+    fetcher,
   );
   if (assertionResponse.status < 300 || assertionResponse.status >= 400) {
     throw Object.assign(
@@ -144,6 +150,7 @@ export async function requestPasskeyAccessToken(options: {
       },
     },
     cookies,
+    fetcher,
   );
   if (!callbackResponse.ok) {
     throw Object.assign(
@@ -187,11 +194,12 @@ async function fetchWithCookies(
   input: URL,
   init: RequestInit,
   cookies: CookieBag,
+  fetcher: Fetcher,
 ): Promise<Response> {
   const headers = new Headers(init.headers);
   const cookie = cookies.header();
   if (cookie) headers.set("cookie", cookie);
-  const response = await fetch(input, { ...init, headers });
+  const response = await fetcher(input, { ...init, headers });
   cookies.absorb(response);
   return response;
 }

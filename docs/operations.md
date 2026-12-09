@@ -509,7 +509,13 @@ next to its coarse `collector-diagnostic` stage lines. Today:
 - SBI VC Trade: every gateway request of a collection run, under its
   diagnostic stage (`gateway-cash-balances`, …); all go to one gateway path,
   so the stage names the read. Keepalive and re-authentication are not
-  traced.
+  traced;
+- SBI Securities: every request (app passkey login, MTS, foreign stock REST
+  and GraphQL, main site, mailbox) through one transport
+  (`src/transport.ts`), under its diagnostic stage, with `passkey-login`,
+  `mts-login`, `foreign-login`, `mts-<code>` (`mts-f2631`) and
+  `graphql-<operation>` (`graphql-get-securities-balance-list`) operations,
+  because MTS and GraphQL calls all post to one path.
 
 A failed transactions request looks like this (synthetic values):
 

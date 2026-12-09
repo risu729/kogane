@@ -32,20 +32,20 @@ Source and stage names, error types and domain error codes use explicit allowlis
 
 Every consumer is a collector Worker; nothing in `services/app`, `services/processor` or `apps/` uses it.
 
-| consumer                            | uses                                    |
-| ----------------------------------- | --------------------------------------- |
-| `services/collector-globalpass`     | `createDiagnostics`, `safeErrorDetails` |
-| `services/collector-mobile-suica`   | `createDiagnostics`, `safeErrorDetails` |
-| `services/collector-myjcb`          | `createDiagnostics`, `safeErrorDetails` |
-| `services/collector-sbi-securities` | `createDiagnostics`, `safeErrorDetails` |
-| `services/collector-mizuho`         | `createTrace`                           |
-| `services/collector-moneyforward`   | `createTrace`                           |
-| `services/collector-prestia-bank`   | `createTrace`                           |
-| `services/collector-sbi-vc-trade`   | `createDiagnostics`, `createTrace`      |
-| `services/collector-smbc-direct`    | `createDiagnostics`, `createTrace`      |
-| `services/collector-sony-bank`      | `createTrace`                           |
-| `services/collector-st-george`      | `createDiagnostics`                     |
-| `services/collector-vpass`          | `createDiagnostics`, `safeErrorDetails` |
+| consumer                            | uses                                                   |
+| ----------------------------------- | ------------------------------------------------------ |
+| `services/collector-globalpass`     | `createDiagnostics`, `safeErrorDetails`                |
+| `services/collector-mobile-suica`   | `createDiagnostics`, `safeErrorDetails`                |
+| `services/collector-myjcb`          | `createDiagnostics`, `safeErrorDetails`                |
+| `services/collector-sbi-securities` | `createDiagnostics`, `safeErrorDetails`, `createTrace` |
+| `services/collector-mizuho`         | `createTrace`                                          |
+| `services/collector-moneyforward`   | `createTrace`                                          |
+| `services/collector-prestia-bank`   | `createTrace`                                          |
+| `services/collector-sbi-vc-trade`   | `createDiagnostics`, `createTrace`                     |
+| `services/collector-smbc-direct`    | `createDiagnostics`, `createTrace`                     |
+| `services/collector-sony-bank`      | `createTrace`                                          |
+| `services/collector-st-george`      | `createDiagnostics`                                    |
+| `services/collector-vpass`          | `createDiagnostics`, `safeErrorDetails`                |
 
 The API also supports PRESTIA GLOBAL PASS stages that the GLOBAL PASS Worker does not emit yet. The GLOBAL PASS activity sanitizer's `GlobalPassSanitizerError` and its four refusal codes (`globalpass_html_*`) are on the error-type and code allowlists, so its `artifact-write` failure line names which check refused a page (ADR 0026, 2026-09-27 amendment). Collectors outside this repository are not covered.
 

@@ -139,7 +139,7 @@ not become permanent.
   message without a code change, in every collector that adopts the emitter.
   Collectors adopt it one PR at a time ([plan](../plans/2026-12-collector-trace-logs.md));
   SMBC Direct was the first, then Mizuho, Sony Bank, PRESTIA bank, Money
-  Forward and SBI VC Trade.
+  Forward, SBI VC Trade and SBI Securities.
 - Workers Logs (and the `containers` dataset, for container collectors) now
   hold redacted provider text for 7 days. Anyone who can read the account's
   observability data, including agents through the Cloudflare API, can read
