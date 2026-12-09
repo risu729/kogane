@@ -507,8 +507,9 @@ A failed transactions request looks like this (synthetic values):
 ```
 
 `invocation` separates the invocations of one run (SMBC's run spans many
-Durable Object alarms; the login before a run has `runId` `unknown` and is
-found by time and `invocation`). An emitter writes at most 600 lines, then
+Durable Object alarms; `login-start`, before a run id is chosen, has `runId`
+`unknown` and is found by time and `invocation`, while `login-finish` already
+carries the run's id). An emitter writes at most 600 lines, then
 only failures and one `dropped` line per 100 lines dropped.
 
 What the text fields may hold, and what is never written, is ADR 0135's

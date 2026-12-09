@@ -9,8 +9,10 @@ export const MAX_TEXT_LENGTH = 200;
 
 const SECRET_MARK = "<secret>";
 // Stands in for a removed secret until the other rules have run, so none of
-// them (element previews in particular) can change the mark.
-const SECRET_SENTINEL = "\u0000secret\u0000";
+// them (element previews in particular) can change the mark. One private-use
+// character, so no registered secret (three characters or more) can match
+// inside it.
+const SECRET_SENTINEL = "\uE000";
 const TOKEN_MARK = "<token>";
 const EMAIL_MARK = "<email>";
 
@@ -26,10 +28,17 @@ const DIGIT_RUN = /[0-9０-９](?:[0-9０-９ \-‐－]*[0-9０-９])?/gu;
 const DIGIT = /[0-9０-９]/gu;
 // 16+ characters of a base64, base64url, hex or JWT alphabet.
 const TOKEN_CANDIDATE = /[A-Za-z0-9+/=_.-]{16,}/gu;
-const EMAIL = /[^\s@"'<>()[\]{}、。,;:：]+@[^\s@"'<>()[\]{}、。,;:：]+\.[A-Za-z]{2,}/gu;
-const HONORIFIC = /[^\s、。,，.．:：|｜()（）[\]「」『』【】<>"'・/／]+(様|さん)/gu;
-const URL_IN_TEXT = /\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>`]+/giu;
-const QUOTED = /"[^"\n]*"|'[^'\n]*'|`[^`\n]*`|"[^"\n]*"|「[^」\n]*」/gu;
+// EMAIL and HONORIFIC start only where their word starts (the lookbehind), and
+// URL_IN_TEXT's scheme is bounded: an unanchored `[…]+` retried from every
+// position of one long word is quadratic, and 100k characters took seconds.
+const EMAIL =
+  /(?<![^\s@"'<>()[\]{}、。,;:：])[^\s@"'<>()[\]{}、。,;:：]+@[^\s@"'<>()[\]{}、。,;:：]+\.[A-Za-z]{2,}/gu;
+const HONORIFIC =
+  /(?<![^\s、。,，.．:：|｜()（）[\]「」『』【】<>"'・/／])[^\s、。,，.．:：|｜()（）[\]「」『』【】<>"'・/／]+(様|さん)/gu;
+const URL_IN_TEXT = /[a-z][a-z0-9+.-]{0,31}:\/\/[^\s"'<>`]+/giu;
+// A query value left in text that is not an absolute URL (`/a?sid=…&pw=…`).
+const QUERY_VALUE_IN_TEXT = /([?&;][A-Za-z0-9_.[\]-]{1,64}=)[^\s&;#"'<>]+/gu;
+const QUOTED = /"[^"\n]*"|'[^'\n]*'|`[^`\n]*`|\u201C[^\u201D\n]*\u201D|「[^」\n]*」/gu;
 const ELEMENT_PREVIEW = /<[^<>\n]*>/gu;
 const CALL_LOG = /\bCall log:/u;
 
@@ -64,10 +73,11 @@ function maskTokens(text: string): string {
 
 function scrubSecrets(text: string, secrets: Iterable<string>): string {
   let result = text;
-  for (const secret of secrets) {
-    if (secret.length < 3) continue;
-    result = result.split(secret).join(SECRET_SENTINEL);
-  }
+  // Longest first, so a secret that contains another is removed whole.
+  const ordered = [...secrets]
+    .filter((secret) => secret.length >= 3)
+    .sort((a, b) => b.length - a.length);
+  for (const secret of ordered) result = result.split(secret).join(SECRET_SENTINEL);
   return result;
 }
 
@@ -81,7 +91,7 @@ function redactSegment(raw: string): string {
   // `;jsessionid=…` and any other matrix parameter.
   let segment = raw.split(";", 1)[0] ?? "";
   // ASP.NET cookieless session: `(S(…))`, `(A(…))`, `(F(…))`.
-  segment = segment.replace(/\([A-Z]\([^)]*\)\)/gu, "");
+  segment = segment.replace(/\([A-Z]\([^()]*\)\)/gu, "");
   if (segment === "") return segment;
   if (segment.includes("%") || segment.includes("@")) return "*";
   if (/^[A-Za-z0-9+/=_.-]{16,}$/u.test(segment) && isTokenLike(segment)) return "*";
@@ -165,7 +175,10 @@ export function redactText(
 function redactPlain(text: string): string {
   return maskDigits(
     maskTokens(
-      text.replace(EMAIL, EMAIL_MARK).replace(HONORIFIC, (_match, suffix) => `<name>${suffix}`),
+      text
+        .replace(QUERY_VALUE_IN_TEXT, "$1*")
+        .replace(EMAIL, EMAIL_MARK)
+        .replace(HONORIFIC, (_match, suffix) => `<name>${suffix}`),
     ),
   );
 }

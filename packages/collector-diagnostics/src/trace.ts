@@ -179,7 +179,10 @@ export function createTrace(source: string, runId: string, options: TraceOptions
     /**
      * Runs one named operation and writes a `started` line and a `success` or
      * `failed` line. Lines written inside it (requests) carry its name as
-     * `op`; nested operations restore the outer name when they end.
+     * `op`; nested operations restore the outer name when they end. The
+     * name is one value per emitter, not an async context: operations on one
+     * emitter run one at a time (two in `Promise.all` would label each other's
+     * lines and leave a stale name behind).
      */
     async op<T>(name: string, operation: () => T | Promise<T>, opts: OpOptions = {}): Promise<T> {
       const kind = opts.kind ?? "op";

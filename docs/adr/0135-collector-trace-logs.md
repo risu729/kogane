@@ -94,17 +94,20 @@ the enclosing operation `op`, and a `kind`:
   exception message.
 - Redaction (`redact.ts`), in this order: values the collector registered
   with `trace.secret()` (its password, account number, login ID, one-time
-  code) are removed by exact match; an exception message keeps its first
+  code) are removed by exact match, longest first; an exception message keeps its first
   line, loses Playwright's `Call log:` and everything after it, and has quoted
   strings and `<…>` element previews replaced; URLs, also inside free text,
-  are parsed and rebuilt from host and path, with matrix parameters
+  are parsed and rebuilt from host and path (a query value left in text that
+  is not an absolute URL becomes `*`), with matrix parameters
   (`;jsessionid=`), cookieless session segments (`(S(…))`), segments holding
   `%` or `@` and token-like segments removed or masked; e-mail addresses
   become `<email>`; a word before 様 or さん becomes `<name>`; 16+ characters of
-  a base64, base64url, hex or JWT alphabet with letters and digits become
-  `<token>`, unless they are a code identifier (`transactions_http_500`); every
+  a base64, base64url, hex or JWT alphabet with at least two letters and two
+  digits become `<token>`, unless they are a code identifier (`transactions_http_500`); every
   run of four or more digits (spaces and hyphens inside count) keeps only its
-  last two (`**34`); each string is capped at 200 characters.
+  last two (`**34`); each string is capped at 200 characters. Every pattern
+  runs in time linear in its input, because the emitter runs inside Workers'
+  CPU limit.
 - Unchanged: stored operational records (D1 rows, manifests, terminals,
   audit) and the existing `collector-diagnostic` lines carry counts and
   closed codes only.
@@ -161,7 +164,9 @@ not become permanent.
   host, path, query keys, status, redirect target, content type and length;
   the stage and operation of a line end with their step; past the cap only
   failures and `dropped` lines are written; a throwing sink changes no
-  result.
+  result; a secret holding another registered secret is removed whole, a
+  query value in a relative URL in text is dropped, and 100,000 characters
+  of one word are redacted in well under a second.
 - `services/collector-smbc-direct/test/retry-diagnostics.test.ts`: a provider
   answering 500 to a transactions request leaves an `http` line with that
   status and path and a failed `transactions-month` line, and no line holds

@@ -122,6 +122,29 @@ describe("redactText", () => {
     ).toBe('waiting for selector "…" failed');
   });
 
+  test("removes a secret that contains another one whole", () => {
+    expect(redactText("pw secretpw", ["secret", "secretpw"])).toBe("pw <secret>");
+  });
+
+  test("drops query values from a URL that is not absolute", () => {
+    expect(redactText("at /ib/web/x.smbc?_TOKEN=abcdef12&pw=hunter2")).toBe(
+      "at /ib/web/x.smbc?_TOKEN=*&pw=*",
+    );
+  });
+
+  test("stays linear on long input", () => {
+    // Each of these took seconds at 100k characters while a pattern was
+    // retried from every position of one long word.
+    for (const input of ["a".repeat(100_000), "1".repeat(100_000), "あ".repeat(100_000)]) {
+      const start = performance.now();
+      redactText(input, [], { message: true });
+      expect(performance.now() - start).toBeLessThan(500);
+    }
+    const start = performance.now();
+    redactUrl(`https://bank.example/${"(S(".repeat(30_000)}`);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   test("caps text and returns undefined for nothing", () => {
     expect(Array.from(redactText("あ".repeat(500)) ?? "").length).toBe(MAX_TEXT_LENGTH + 1);
     expect(redactText("   ")).toBeUndefined();
@@ -321,4 +344,10 @@ describe("collector trace", () => {
     const fetch = trace.fetch(async () => new Response("ok"));
     expect(await (await fetch("https://bank.example/")).text()).toBe("ok");
   });
+});
+
+test("curly-quoted text in an exception message is removed", () => {
+  expect(redactText("value \u201Ctaro\u201D refused", [], { message: true })).toBe(
+    'value "…" refused',
+  );
 });
