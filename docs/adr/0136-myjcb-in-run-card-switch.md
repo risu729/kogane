@@ -75,7 +75,9 @@ each switch.
   query), read mypage and check its label names the key
   (`card_switch_card_mismatch` otherwise). The list and relay must have the
   observed shape (`card_switch_list_invalid`, `card_switch_relay_invalid`).
-  After the last card the display is switched back to the root, best effort.
+  After the last card, when a switch reached a card or landed on the wrong
+  one and no stop or deadline intervened, the display is switched back to the
+  root, best effort.
 - **Each card is its own connection.** The card's id is
   `<root>--<key>` (for example `first-card--mizuho-jcb-debit`). Its credit,
   debit, J-POINT and discovery reads are the unchanged per-card body, so its
@@ -133,8 +135,10 @@ mapping, including ambiguity; refusal of every deviation from the observed list
 and relay shapes; a synthetic provider whose list omits the shown card, so the
 same position names different cards (the run re-reads the list each time, ends
 on the root, and persists one unit per card plus the switch unit, with no label
-or transition id in the manifest); a login landing on another card; a failing
-card that does not stop the next; a switch landing on the wrong card; a
+or transition id in the manifest, and every card's `discovery.json` passes the
+Processor's discovery validator); a login landing on another card; a failing
+card that does not stop the next; a switch landing on the wrong card, after
+which the display is still switched back; a
 session-ending list response; the deadline; a card missing from the list; and a
 stopped root leaving failed units for its planned cards.
 `test/policy.test.ts` refuses switch form bodies with any other field, order or

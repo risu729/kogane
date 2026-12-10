@@ -226,7 +226,8 @@ async function collectCard(
     cards,
     periodCount,
     cookieCount: options.cookieCount(),
-    ...(options.rootConnectionId === undefined ? {} : { reachedBy: "switch" }),
+    // The keys the Processor's discovery validator admits, and no others: a
+    // switched card says so in the manifest, not here.
     limitations: [
       options.bootstrapMode === "passkey"
         ? "Passkey bootstrap uses an imported Bitwarden credential with a zero signature counter."
@@ -308,6 +309,9 @@ async function collectSwitchedCards(
   let blocked: ConnectionStopCode | undefined =
     client.sessionStopStatus === undefined ? undefined : "card_switch_stopped";
   let reachedCount = 0;
+  // Whether the display may show another card than the root now: a reached
+  // card, or a switch that landed on the wrong one.
+  let moved = false;
   for (const key of plan.cards) {
     const connectionId = switchedConnectionId(options.rootConnectionId, key);
     if (
@@ -325,10 +329,13 @@ async function collectSwitchedCards(
       mypageHtml = await options.op("card-switch", () => switchToCard(client, key, options.secret));
     } catch (error) {
       cards.push(failedSwitchedCard(connectionId, options, connectionStopCode(error)));
+      if (error instanceof StopConditionError && error.code === "card-switch-mismatch")
+        moved = true;
       if (client.sessionStopStatus !== undefined) blocked = "card_switch_stopped";
       continue;
     }
     reachedCount += 1;
+    moved = true;
     try {
       cards.push(await collectCard(client, mypageHtml, { ...options, connectionId }));
     } catch (error) {
@@ -338,7 +345,7 @@ async function collectSwitchedCards(
   }
   // The next login should land where this one did; the switch back is best
   // effort and decides nothing about what was collected.
-  if (reachedCount > 0 && blocked === undefined) {
+  if (moved && blocked === undefined) {
     try {
       await options.op("card-switch-back", () => switchToCard(client, plan.root, options.secret));
     } catch {

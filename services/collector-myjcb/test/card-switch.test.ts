@@ -12,6 +12,7 @@ import {
 import { collectConnection } from "../src/collector";
 import { myJcbRunPlan } from "../src/shared-collection";
 import { MYJCB_DEBIT_HEADERS } from "../../../packages/domain/src/myjcb-debit-page";
+import { myJcbEvidenceOnly } from "../../../packages/parsers/src/parsers/myjcb";
 
 const ORIGIN = "https://my.jcb.co.jp";
 const LABELS = {
@@ -185,9 +186,17 @@ describe("list and relay shapes", () => {
 
 /** A synthetic MyJCB that keeps which card the session shows. */
 function provider(
-  options: { start?: Key; listStatus?: number; landOn?: Key; failDebitFor?: Key; omit?: Key } = {},
+  options: {
+    start?: Key;
+    listStatus?: number;
+    landOn?: Key;
+    landFirstOn?: Key;
+    failDebitFor?: Key;
+    omit?: Key;
+  } = {},
 ) {
   let current: Key = options.start ?? "jcb-card-w";
+  let logins = 0;
   const requests: string[] = [];
   const bodies: string[] = [];
   const html = (text: string, status = 200) =>
@@ -213,7 +222,11 @@ function provider(
       }
       case "/iss-pc/member/user_manage/userSwitchingIdLogin.html": {
         const form = new URLSearchParams(String(init?.body));
-        current = options.landOn ?? (form.get("transitionId")!.slice(4) as Key);
+        logins += 1;
+        current =
+          options.landOn ??
+          (logins === 1 ? options.landFirstOn : undefined) ??
+          (form.get("transitionId")!.slice(4) as Key);
         return new Response(null, {
           status: 302,
           headers: { location: `${ORIGIN}/iss-pc/member/user_manage/userLoginForward.html` },
@@ -329,6 +342,27 @@ describe("collection through the switch", () => {
     );
     for (const label of Object.values(LABELS)) expect(manifest).not.toContain(label);
     expect(manifest).not.toContain("tid-");
+    // Each card's discovery record passes the Processor's validator, which
+    // admits no key beyond the root connection's.
+    for (const card of [result, ...(result.switched ?? [])]) {
+      const discovery = card.artifacts.find((a) => a.dataset === "discovery")!;
+      expect(
+        myJcbEvidenceOnly.parse(new TextEncoder().encode(String(discovery.body)), {
+          id: 1,
+          sourceId: "myjcb",
+          runStatus: "success",
+          runFailureCount: 0,
+          dataset: "discovery",
+          url: null,
+          mime: "application/json",
+          statementState: null,
+          period: null,
+          fetchedAt: "2030-03-01T00:01:00.000Z",
+          sha256: "0".repeat(64),
+          artifactKey: `${card.summary.connectionId}/discovery.json`,
+        }),
+      ).toEqual({ observations: [], warnings: [] });
+    }
   });
 
   test("a login that lands on another card stops before storing anything", async () => {
@@ -353,6 +387,16 @@ describe("collection through the switch", () => {
     expect(result.switched?.[0]?.summary.status).toBe("success");
     expect(result.switched?.[1]?.summary.stopCode).toBe("card_switch_card_mismatch");
     expect(result.summary.cardSwitch).toMatchObject({ code: "partial", reachedCount: 1 });
+  });
+
+  test("a switch that lands on the wrong card still switches back to the root", async () => {
+    const fake = provider({ landFirstOn: "mizuho-jcb-debit" });
+    const result = await run(fake, {
+      cardSwitch: { root: "jcb-card-w", cards: ["recruit-card"] },
+    });
+    expect(result.switched?.[0]?.summary.stopCode).toBe("card_switch_card_mismatch");
+    expect(result.summary.cardSwitch).toEqual({ code: "partial", cardCount: 1, reachedCount: 0 });
+    expect(fake.current()).toBe("jcb-card-w");
   });
 
   test("a session-ending list response stops every card left", async () => {
