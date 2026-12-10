@@ -97,6 +97,18 @@ describe("redactUrl", () => {
 });
 
 describe("redactText", () => {
+  test("a digit-only secret is removed as a whole digit run only", () => {
+    const secrets = new Set(["1000", "4001234567"]);
+    expect(
+      redactText("Timeout 10000ms at 1000 for 4001234567 in 40012345678", secrets, {
+        message: true,
+      }),
+    ).toBe("Timeout **00ms at <secret> for <secret> in **78");
+    expect(redactUrl("https://x.test/a/1000/b10000/acct4001234567", undefined, secrets)).toEqual(
+      expect.objectContaining({ path: "/a/*/b**00/*" }),
+    );
+  });
+
   test("removes held secrets by exact match before any other rule", () => {
     expect(redactText("login failed for P@ss-w0rd!", ["P@ss-w0rd!"])).toBe(
       "login failed for <secret>",

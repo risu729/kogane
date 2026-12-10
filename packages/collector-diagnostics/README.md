@@ -50,6 +50,7 @@ runs the operations of one emitter one at a time.
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `createTrace(source, runId, options?)` | One invocation's `collector-trace` emitter: `fetch(fetchImpl)`, `op(name, fn, opts)`, `secret(value)`, `setStage`, `page`, `response` (a browser page's response), `requestFailed`, `failure` (a failure no `op` wrapped), `count`. |
 | `readPageContext(page, timeoutMs?)`    | A browser page's URL and title for a failed wait's `page` option; the title is dropped after `timeoutMs` (2 s), because a page with an open dialog never answers it.                                                                |
+| `observePage(page, trace, { hosts })` (`./page`) | Writes a line for each document, XHR and fetch response and failure and each main-frame navigation of a Playwright or Puppeteer page; assets and a cancelled document load are left out, and with `hosts` so are requests to any other host (navigations are always written). |
 
 `src/redact.ts` (internal to the package): `redactText`, `redactUrl`,
 `MAX_TEXT_LENGTH`.
@@ -62,7 +63,7 @@ string.
 ## Consumers
 
 Every consumer is a collector Worker or, through the bundled copy of
-`trace.ts`, a collector container; nothing in `services/app`,
+`container.ts`, a collector container; nothing in `services/app`,
 `services/processor` or `apps/` uses it.
 
 | consumer                                     | uses                                                   |
@@ -74,16 +75,17 @@ Every consumer is a collector Worker or, through the bundled copy of
 | `services/collector-mizuho`                  | `createTrace`                                          |
 | `services/collector-moneyforward`            | `createTrace`                                          |
 | `services/collector-prestia-bank`            | `createTrace`                                          |
-| `services/collector-sbi-shinsei` (container) | `createTrace`, `readPageContext` (bundled copy)        |
+| `services/collector-sbi-shinsei` (container) | `createTrace`, `observePage`, `readPageContext` (bundled copy) |
 | `services/collector-sbi-vc-trade`            | `createDiagnostics`, `createTrace`                     |
 | `services/collector-smbc-direct`             | `createDiagnostics`, `createTrace`                     |
 | `services/collector-sony-bank`               | `createTrace`                                          |
-| `services/collector-st-george`               | `createDiagnostics`                                    |
+| `services/collector-st-george` (and its container) | `createDiagnostics`; the container `createTrace`, `observePage`, `readPageContext` (bundled copy) |
 | `services/collector-vpass`                   | `createDiagnostics`, `safeErrorDetails`, `createTrace` |
 
 A container that drives a browser itself cannot import this package:
 `mise run //packages/collector-diagnostics:container-trace` bundles
-`src/trace.ts` into each container listed in `scripts/container-trace.ts`, and
+`src/container.ts` (the emitter, `readPageContext` and `observePage`) into each
+container listed in `scripts/container-trace.ts`, and
 `test/container-trace.test.ts` fails when a copy is older than the sources or
 writes different lines. Any change under `src/`, an allowlist entry in
 `index.ts` included, needs that task run, and the new copy rebuilds the

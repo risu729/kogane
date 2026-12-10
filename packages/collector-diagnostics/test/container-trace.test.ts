@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { CONTAINER_TRACE_TARGETS, header, sourceHash } from "../scripts/container-trace";
-import * as packageTrace from "../src/trace";
+import * as packageTrace from "../src/container";
 
 const repositoryRoot = path.resolve(import.meta.dir, "../../..");
 

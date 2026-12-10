@@ -10,7 +10,7 @@
   `packages/collector-diagnostics/src/index.ts` (`createDiagnostics`'
   `onStage`), `services/collector-smbc-direct/src/session.ts` (first user),
   `packages/collector-diagnostics/scripts/container-trace.ts` (the bundled copy
-  for containers), `services/collector-sbi-shinsei/container/page-trace.mjs`,
+  for containers), `packages/collector-diagnostics/src/page.ts` (`observePage`),
   [collector diagnostics README](../../packages/collector-diagnostics/README.md),
   [operations](../operations.md#collector-trace-lines),
   [plan](../plans/2026-12-collector-trace-logs.md)
@@ -148,7 +148,8 @@ not become permanent.
   Collectors adopt it one PR at a time
   ([plan](../plans/2026-12-collector-trace-logs.md)); SMBC Direct was the first,
   then Mizuho, Sony Bank, PRESTIA bank, Money Forward, SBI VC Trade, SBI
-  Securities, Vpass, Mobile Suica, MyJCB and SBI Shinsei (its container).
+  Securities, Vpass, Mobile Suica, MyJCB, and the SBI Shinsei and St.George
+  containers.
 - Workers Logs (and the `containers` dataset, for container collectors) now
   hold redacted provider text for 7 days. Anyone who can read the account's
   observability data, including agents through the Cloudflare API, can read
@@ -160,7 +161,9 @@ not become permanent.
   URL path or a message; values that only travel in headers, bodies or query
   values are never written. A screen-name-shaped path segment keeps a short
   digit run (`/pin123456/`), so a one-time code in a path relies on its
-  registration.
+  registration. A registered secret of digits only is removed only where it
+  stands as a whole digit run, so a short security number does not cut into
+  other numbers (`45000ms`).
 - A name written without 様 or さん, or an amount, can appear in a title or a
   notice. That is accepted for 7-day logs; names are permitted even in stored
   evidence (ADR 0029, amendment 2).
@@ -197,11 +200,15 @@ not become permanent.
   the same lines as the package for one scripted run. Any change under
   `src/` (an allowlist entry in `index.ts` included) fails it until the copy
   is rewritten, which also rebuilds that container's image.
-- `services/collector-sbi-shinsei/container/page-trace.node-test.mjs`: page
-  responses, failed in-page reads and main-frame navigations are lines; a
-  cancelled document load, a failed asset and another frame are not; a
-  registered value never appears; a throwing page object never escapes a
-  listener.
+- `packages/collector-diagnostics/test/page.test.ts`: page responses, failed
+  in-page reads and main-frame navigations are lines; a cancelled document
+  load, a failed asset and another frame are not; a registered value never
+  appears; a throwing page object never escapes a listener.
+- `services/collector-st-george/container/browser-runtime.node-test.mjs`: a
+  traced run in a real Chromium against a routed fixture writes the login
+  POST, the account page, the main-frame navigations and its waits with the
+  run's id and no credential; a wait that fails writes the page it stopped
+  on.
 - `services/collector-smbc-direct/test/retry-diagnostics.test.ts`: a provider
   answering 500 to a transactions request leaves an `http` line with that
   status and path and a failed `transactions-month` line, and no line holds

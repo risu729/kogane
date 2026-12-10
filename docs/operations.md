@@ -564,13 +564,23 @@ next to its coarse `collector-diagnostic` stage lines. Today:
   failed document, XHR or fetch request (a cancelled document load is left
   out; a cancelled read is its timeout), every main-frame navigation, and the
   `final-url`, `cafis-collector` and `authenticated-reads` waits, under the
-  container's stage. Failed assets, such as hosts the relay refuses, are not
-  lines (the relay's summary counts those). An early stop writes the page it
+  container's stage. Only requests to the hosts the relay carries are lines;
+  failed assets and other hosts are not (the relay's summary counts the
+  refused ones). An early stop writes the page it
   was on, and an unexpected error one failed line with its first line and
   page. The relay token, account number, login ID and password are
   registered before the first line; the login response's authorization value
   (and its token alone) and CSRF token when they arrive. The cap is 1,500
-  lines, because a first run reads many monthly reports.
+  lines, because a first run reads many monthly reports;
+- St.George: in the container, through its bundled copy, with the run's id that
+  the Worker now sends in the request body (`unknown` from an older Worker): the
+  same page responses, failures and navigations on the relayed hosts as SBI
+  Shinsei, and the `login-navigate`, `login-navigation`, `portfolio-ready`,
+  `portfolio-extract`, `account-navigate` and `account-extract` waits with their
+  page, under the container's stage. A failure no wait wrote is one failed line
+  with its code and page, and a run past its deadline one `deadline-exceeded`
+  line. The login ID, security number, password and relay token are registered
+  before the first line.
 
 A failed transactions request looks like this (synthetic values):
 

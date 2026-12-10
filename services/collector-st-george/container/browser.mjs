@@ -6,6 +6,7 @@ import path from "node:path";
 import { chromium } from "playwright";
 import { startConnectRelay } from "./connect-relay.mjs";
 import { observeChildProcess } from "./child-lifecycle.mjs";
+import { createTrace, observePage, readPageContext } from "./collector-trace.mjs";
 
 const ORIGIN = "https://ibanking.stgeorge.com.au";
 const LOGIN = ORIGIN + "/ibank/loginPage.action";
@@ -45,6 +46,8 @@ export class CollectionError extends Error {
 const fail = (code) => {
   throw new CollectionError(code);
 };
+// Errors a traced wait already wrote, so the run's catch-all writes them once.
+const tracedErrors = new WeakSet();
 export function publicFailure(error, diagnostic) {
   return {
     status: "failed",
@@ -217,7 +220,9 @@ const exactKeys = (value, keys) =>
   Object.keys(value).every((key) => keys.includes(key));
 export function validateRequest(value) {
   if (
-    !exactKeys(value, ["credential", "egress", "relayUrl", "relayToken"]) ||
+    // `runId` only labels trace lines: a malformed one is "unknown" there
+    // (createTrace checks it) and never fails the run.
+    !exactKeys(value, ["credential", "egress", "relayUrl", "relayToken", "runId"]) ||
     !exactKeys(value.credential, ["userId", "securityNumber", "password"]) ||
     !["direct", "tamia"].includes(value.egress)
   )
@@ -401,7 +406,22 @@ export async function collectFromPage(
   onLoginPost = () => {},
   onRefusal = () => {},
   onNotices = () => {},
+  trace = undefined,
 ) {
+  // Named waits write `collector-trace` lines with the page they ended on
+  // (ADR 0135); without a trace they run as before.
+  const wait = (name, action) =>
+    trace
+      ? trace
+          .op(name, action, { kind: "wait", page: () => readPageContext(page) })
+          .catch((error) => {
+            if (error !== null && typeof error === "object") tracedErrors.add(error);
+            throw error;
+          })
+      : action();
+  // Only the bank's own hosts: a relay refuses any other, and each refusal
+  // would be a failed line.
+  if (trace) observePage(page, trace, { hosts: PROXY_HOSTS });
   let stopReason = null;
   let loginSubmitted = false;
   const rejectRoute = (refusal) => {
@@ -448,7 +468,7 @@ export async function collectFromPage(
   try {
     page.setDefaultTimeout(10_000);
     stage("login-navigate");
-    await navigateReadOnly(page, LOGIN);
+    await wait("login-navigate", () => navigateReadOnly(page, LOGIN));
     stage("login-state");
     const initial = await check();
     if (initial.route !== "login" || !initial.login) fail("login-layout-unknown");
@@ -470,32 +490,36 @@ export async function collectFromPage(
     await page.locator("#logonButton").click({ timeout: 30_000 });
     if (routeOf(page.url()) === "login") {
       stage("login-navigation");
-      await page
-        .waitForURL((url) => url.pathname !== "/ibank/loginPage.action", {
+      await wait("login-navigation", () =>
+        page.waitForURL((url) => url.pathname !== "/ibank/loginPage.action", {
           waitUntil: "domcontentloaded",
           timeout: 30_000,
-        })
-        .catch(async () => {
-          stage("login-result-state");
-          await check();
-          fail("login-rejected");
-        });
+        }),
+      ).catch(async () => {
+        stage("login-result-state");
+        await check();
+        fail("login-rejected");
+      });
     }
     stage("login-result-state");
     // The known portfolio URL can commit before its account cards render.
     // Wait only for DOM readiness on that already-allowed route, checking the
     // existing refusal/challenge guards each time. Never navigate or resubmit.
     const portfolioDeadline = Date.now() + 10_000;
-    for (;;) {
-      const authenticated = await check();
-      if (authenticated.login || authenticated.route === "login") fail("login-rejected");
-      if (authenticated.route !== "portfolio") rejectRoute("result-route-not-portfolio");
-      if (authenticated.portfolio) break;
-      if (Date.now() >= portfolioDeadline) rejectRoute("portfolio-marker-missing");
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
+    await wait("portfolio-ready", async () => {
+      for (;;) {
+        const authenticated = await check();
+        if (authenticated.login || authenticated.route === "login") fail("login-rejected");
+        if (authenticated.route !== "portfolio") rejectRoute("result-route-not-portfolio");
+        if (authenticated.portfolio) break;
+        if (Date.now() >= portfolioDeadline) rejectRoute("portfolio-marker-missing");
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    });
     stage("portfolio-extract");
-    const portfolio = await page.evaluate(extractors.extractPortfolio);
+    const portfolio = await wait("portfolio-extract", () =>
+      page.evaluate(extractors.extractPortfolio),
+    );
     stage("portfolio-result-state");
     const portfolioState = await check();
     if (portfolioState.route !== "portfolio" || !portfolioState.portfolio) fail("unexpected-route");
@@ -519,12 +543,14 @@ export async function collectFromPage(
       )
         fail("snapshot-shape");
       stage("account-navigate");
-      await navigateReadOnly(page, details.href);
+      await wait("account-navigate", () => navigateReadOnly(page, details.href));
       stage("account-state");
       const state = await check();
       if (state.login) fail("session-expired");
       stage("account-extract");
-      const projected = await page.evaluate(extractors.extractAccountDetails);
+      const projected = await wait("account-extract", () =>
+        page.evaluate(extractors.extractAccountDetails),
+      );
       stage("account-result-state");
       const projectedState = await check();
       if (projectedState.login) fail("session-expired");
@@ -608,9 +634,38 @@ async function stopChild(child, lifecycle) {
   if (!lifecycle.isStopped()) child.kill("SIGKILL");
 }
 
+/**
+ * The run's `collector-trace` emitter (ADR 0135): labelled with the run id the
+ * Worker sent ("unknown" when missing or malformed), with every credential and
+ * the relay token registered before its first line.
+ */
+export function createRunTrace(options, traceOptions = {}) {
+  const trace = createTrace(
+    "st-george",
+    typeof options.runId === "string" ? options.runId : "unknown",
+    traceOptions,
+  );
+  for (const value of [
+    options.credential.userId,
+    options.credential.securityNumber,
+    options.credential.password,
+    options.relayToken,
+  ])
+    trace.secret(value);
+  return trace;
+}
+
 export async function runBrowserCollection(input) {
   const diagnostic = createRuntimeDiagnostics();
-  let browser, chromeChild, chromeLifecycle, xvfbChild, xvfbLifecycle, relay, profile;
+  // `collector-trace` lines (ADR 0135), once the request names its run.
+  let trace;
+  let stageName = "request-validation";
+  const stage = (value) => {
+    stageName = value;
+    diagnostic.stage(value);
+    trace?.setStage(value);
+  };
+  let browser, page, chromeChild, chromeLifecycle, xvfbChild, xvfbLifecycle, relay, profile;
   let expired = false;
   const timer = setTimeout(() => {
     expired = true;
@@ -618,20 +673,22 @@ export async function runBrowserCollection(input) {
     chromeChild?.kill("SIGTERM");
   }, RUN_TIMEOUT_MS);
   try {
-    diagnostic.stage("request-validation");
+    stage("request-validation");
     const options = validateRequest(input);
+    trace = createRunTrace(options);
+    trace.setStage(stageName);
     if (process.env.DEBUG || process.env.PWDEBUG) fail("runtime-unavailable");
-    diagnostic.stage("profile-create");
+    stage("profile-create");
     profile = await mkdtemp(path.join(os.tmpdir(), "kogane-st-george-"));
     if (options.egress === "tamia") {
-      diagnostic.stage("relay-start");
+      stage("relay-start");
       relay = await startConnectRelay({
         relayToken: options.relayToken,
         relayUrl: options.relayUrl,
         allowedHosts: PROXY_HOSTS,
       });
     }
-    diagnostic.stage("display-start");
+    stage("display-start");
     xvfbChild = spawn("Xvfb", [":99", "-screen", "0", "1365x768x24", "-nolisten", "tcp"], {
       stdio: "ignore",
     });
@@ -640,7 +697,7 @@ export async function runBrowserCollection(input) {
     xvfbLifecycle.assertRunning();
     const port = await freePort();
     const endpoint = `http://127.0.0.1:${port}`;
-    diagnostic.stage("browser-start");
+    stage("browser-start");
     chromeChild = spawn(
       process.env.CHROMIUM_PATH || chromium.executablePath(),
       [
@@ -660,7 +717,7 @@ export async function runBrowserCollection(input) {
     chromeLifecycle = observeChildProcess(chromeChild, "chrome");
     const readyDeadline = Date.now() + 15_000;
     let ready = false;
-    diagnostic.stage("browser-ready");
+    stage("browser-ready");
     while (!ready && Date.now() < readyDeadline) {
       if (expired) break;
       chromeLifecycle.assertRunning();
@@ -672,24 +729,35 @@ export async function runBrowserCollection(input) {
       if (!ready) await new Promise((resolve) => setTimeout(resolve, 100));
     }
     if (!ready || expired) fail(expired ? "deadline-exceeded" : "runtime-unavailable");
-    diagnostic.stage("browser-connect");
+    stage("browser-connect");
     browser = await chromium.connectOverCDP(endpoint, { timeout: 10_000 });
-    const page = browser.contexts()[0]?.pages()[0];
+    page = browser.contexts()[0]?.pages()[0];
     if (!page) fail("runtime-unavailable");
-    diagnostic.stage("extractor-load");
+    stage("extractor-load");
     const extractors = await import("./extract.mjs");
     const result = await collectFromPage(
       page,
       options.credential,
       extractors,
-      diagnostic.stage,
+      stage,
       diagnostic.loginPost,
       diagnostic.refusal,
       diagnostic.notices,
+      trace,
     );
     if (expired) fail("deadline-exceeded");
     return result;
   } catch (error) {
+    // The error's code or first line and the page it was on, redacted.
+    // A run the deadline stopped says so, whatever the error it left.
+    if (expired)
+      trace?.failure(
+        stageName,
+        new CollectionError("deadline-exceeded"),
+        await readPageContext(page),
+      );
+    else if (!(error !== null && typeof error === "object" && tracedErrors.has(error)))
+      trace?.failure(stageName, error, await readPageContext(page));
     const summary = diagnostic.failure(error);
     return expired
       ? publicFailure(new CollectionError("deadline-exceeded"), summary)

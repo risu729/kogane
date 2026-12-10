@@ -73,13 +73,37 @@ function maskTokens(text: string): string {
   );
 }
 
+/**
+ * Whether `secret` stands in `text` at `index`. A digit-only secret (a PIN,
+ * a security number, an account number) counts as a whole digit run only:
+ * inside a longer run (`Timeout 10000ms` for `1000`) it is left to the digit
+ * masking, so a mark never tells which digits a secret holds.
+ */
+function standsAt(text: string, secret: string, index: number): boolean {
+  if (!/^[0-9]+$/u.test(secret)) return true;
+  const before = text[index - 1] ?? "";
+  const after = text[index + secret.length] ?? "";
+  return !/[0-9]/u.test(before) && !/[0-9]/u.test(after);
+}
+
+function replaceSecret(text: string, secret: string): string {
+  let result = "";
+  let from = 0;
+  for (let index = text.indexOf(secret); index >= 0; index = text.indexOf(secret, index + 1)) {
+    if (index < from || !standsAt(text, secret, index)) continue;
+    result += text.slice(from, index) + SECRET_SENTINEL;
+    from = index + secret.length;
+  }
+  return result + text.slice(from);
+}
+
 function scrubSecrets(text: string, secrets: Iterable<string>): string {
   let result = text;
   // Longest first, so a secret that contains another is removed whole.
   const ordered = [...secrets]
     .filter((secret) => secret.length >= 3)
     .sort((a, b) => b.length - a.length);
-  for (const secret of ordered) result = result.split(secret).join(SECRET_SENTINEL);
+  for (const secret of ordered) result = replaceSecret(result, secret);
   return result;
 }
 
@@ -99,7 +123,7 @@ const SCREEN_NAME =
   /^(?:[A-Z]{2,}[0-9]{1,9}|[A-Za-z]{2,}[0-9]{1,6})[A-Za-z]*(?:\.[A-Za-z]{1,8})?$/u;
 
 function containsSecret(text: string, secrets: readonly string[]): boolean {
-  return secrets.some((secret) => secret.length >= 3 && text.includes(secret));
+  return secrets.some((secret) => secret.length >= 3 && replaceSecret(text, secret) !== text);
 }
 
 function redactSegment(raw: string, secrets: readonly string[]): string {

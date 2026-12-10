@@ -1,7 +1,6 @@
 import { XVFB_ARGS, chromeLaunch } from "./browser-launch.mjs";
 import { createStageDiagnostics, relayRunId } from "./stage-diagnostics.mjs";
-import { createTrace, readPageContext } from "./collector-trace.mjs";
-import { observePage } from "./page-trace.mjs";
+import { createTrace, observePage, readPageContext } from "./collector-trace.mjs";
 import { observeChildProcess } from "./child-lifecycle.mjs";
 import http from "node:http";
 import { spawn } from "node:child_process";
@@ -676,7 +675,8 @@ async function collect({ credential, relayToken, relayUrl, storedReportPeriods }
       }
     });
     if (!page) return diagnostic.finish(failure("navigation-page-unavailable"));
-    observePage(page, trace);
+    // Only the hosts the relay carries: each refused request would be a line.
+    observePage(page, trace, { hosts: PROXY_HOSTS });
     advance("navigation-final-url");
     await wait("final-url", () =>
       page.waitForURL(
