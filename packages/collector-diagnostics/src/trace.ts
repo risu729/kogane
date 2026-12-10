@@ -48,6 +48,36 @@ export interface PageContext {
   notice?: string;
 }
 
+/**
+ * Where a browser page is, for a failed wait's line; never throws. The title
+ * is a script in the page, which stops answering while a dialog is open, so
+ * it is given `timeoutMs` and dropped after that; the URL needs no script.
+ */
+export async function readPageContext(
+  page: { url(): string; title(): Promise<string> } | undefined,
+  timeoutMs = 2_000,
+): Promise<PageContext | undefined> {
+  if (!page) return undefined;
+  let url: string | undefined;
+  try {
+    url = page.url();
+  } catch {
+    url = undefined;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const title = await Promise.race([
+    page.title().catch(() => undefined),
+    new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => resolve(undefined), timeoutMs);
+    }),
+  ]);
+  clearTimeout(timer);
+  return {
+    ...(url === undefined ? {} : { url }),
+    ...(typeof title === "string" ? { title } : {}),
+  };
+}
+
 type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
 function safeName(name: unknown): string {

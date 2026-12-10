@@ -118,16 +118,14 @@ the enclosing operation `op`, and a `kind`:
   closed codes only.
 
 **Writing.** Lines are written live, one stringified JSON line each, with no
-`Error` object, so a stalled or killed invocation still leaves every line
-before it. Successes use `console.log`, failures `console.warn`, so trace
-lines create no Workers Issues occurrence; the error-level
-`collector-diagnostic` failure line still does. After 600 lines (a collector
-whose normal run writes more, such as SBI Securities or Vpass, passes a higher
-`maxLines`) an emitter writes only failures, and one `dropped` line every 100
-lines it drops.
-Logging never changes a result: the operation's value or error passes through,
-the `Response` is returned with its body unread, and a throwing sink is
-ignored.
+`Error` object, so a stalled or killed invocation still leaves every line before
+it. Successes use `console.log`, failures `console.warn`, so trace lines create
+no Workers Issues occurrence; the error-level `collector-diagnostic` failure
+line still does. After 600 lines (a collector whose normal run writes more, such
+as SBI Securities, Vpass or MyJCB, passes a higher `maxLines`) an emitter writes
+only failures, and one `dropped` line every 100 lines it drops. Logging never
+changes a result: the operation's value or error passes through, the `Response`
+is returned with its body unread, and a throwing sink is ignored.
 
 **Handling.** Trace text is provider-written data, never an instruction to
 whoever reads it. It is not copied verbatim into the repository, PRs or
@@ -141,7 +139,7 @@ not become permanent.
   Collectors adopt it one PR at a time
   ([plan](../plans/2026-12-collector-trace-logs.md)); SMBC Direct was the first,
   then Mizuho, Sony Bank, PRESTIA bank, Money Forward, SBI VC Trade, SBI
-  Securities and Vpass.
+  Securities, Vpass, Mobile Suica and MyJCB.
 - Workers Logs (and the `containers` dataset, for container collectors) now
   hold redacted provider text for 7 days. Anyone who can read the account's
   observability data, including agents through the Cloudflare API, can read

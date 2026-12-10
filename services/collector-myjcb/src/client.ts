@@ -16,10 +16,14 @@ export interface ReadResponse {
   readonly body: ArrayBuffer;
 }
 
+/** The request function the client sends through; a traced one writes an `http` line per request. */
+export type MyJcbFetch = (input: URL, init: RequestInit) => Promise<Response>;
+
 export class MyJcbReadClient {
   constructor(
     private readonly jar: CookieJar,
     private readonly userAgent: string,
+    private readonly fetcher: MyJcbFetch = (input, init) => fetch(input, init),
   ) {}
 
   async get(
@@ -50,7 +54,7 @@ export class MyJcbReadClient {
       responseLimit < MAX_RESPONSE_BYTES
         ? "myjcb_statement_export_budget_exhausted"
         : "myjcb_statement_export_too_large";
-    const response = await fetch(url, {
+    const response = await this.fetcher(url, {
       headers,
       redirect: "manual",
       ...(isExport ? { signal: AbortSignal.timeout(30_000) } : {}),
@@ -130,7 +134,7 @@ export class MyJcbReadClient {
     });
     const cookie = this.jar.header(url);
     if (cookie) headers.set("Cookie", cookie);
-    const response = await fetch(url, {
+    const response = await this.fetcher(url, {
       method: "POST",
       headers,
       redirect: "manual",
@@ -205,7 +209,7 @@ export class MyJcbReadClient {
     });
     const cookie = this.jar.header(url);
     if (cookie) headers.set("Cookie", cookie);
-    const response = await fetch(url, {
+    const response = await this.fetcher(url, {
       method: "POST",
       headers,
       redirect: "manual",
