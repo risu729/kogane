@@ -169,3 +169,13 @@ Every issue carries these rules.
     acceptance check) and [#1245](https://github.com/risu729/kogane/issues/1245)
     and [#1779](https://github.com/risu729/kogane/issues/1779) (SMBC AUD
     history, manual run).
+
+## 6. Owner decisions (2026-12-10)
+
+- **04:46 UTC: SBI VC balance history recorded, no code.** The balance-history
+  screen's dated quantities are already held in the all-type cash-flow evidence
+  and the daily cash-balance snapshots, as checked against stored evidence. No
+  publisher, HTTP port or Socket.IO client is added.
+  [#1249](https://github.com/risu729/kogane/issues/1249) keeps the report PDFs
+  and the provider's priced history. See
+  [the source note](../sources/sbi-vc-trade.md#2026-12-10-balance-history-is-already-held-no-new-transport).

@@ -52,8 +52,10 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   // (docs/sources/prestia.md "GLOBAL PASS activity").
   "global-pass": [collected("card_usage", ["global-pass-activity"])],
   // みずほダイレクト: accounts and balances; ordinary-account history beyond the
-  // first page, term/foreign/global-account contracts, statement files and
-  // みずほポイント are not collected (docs/sources/mizuho-bank.md, #441).
+  // first page, term/foreign/global-account contracts and みずほポイント are
+  // not collected (docs/sources/mizuho-bank.md, #441). The recent-statement CSV
+  // and PDF are kept unchanged as evidence but, by the owner's decision, not
+  // parsed, so `document` names no parser (ADR 0136).
   "mizuho-bank": [
     collected("balance", ["mizuho-account-list"]),
     partial("cash_movement", ["mizuho-ordinary-history"], 1229),
@@ -173,9 +175,12 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   // executions under one filter, and the yen account (balances, margin,
   // deposits and withdrawals). The unfiltered recent/historical cash-flow
   // lists are captured as evidence only; crypto transfer and staking/lending
-  // row semantics remain unobserved (#1227). Crypto transfers and rewards,
-  // the balance history and annual/daily reports remain uncollected. Monthly
-  // PDFs and P&L ZIPs are archived as evidence only (#1249).
+  // row semantics remain unobserved (#1227). The balance-history screen's
+  // dated quantities are already held in those lists (checked 2026-12-09) and
+  // in the daily cash-balance snapshots; the provider's own valuation history
+  // exists only in report PDFs and the P&L CSV, so `valuation_history` stays
+  // open. Crypto transfers and rewards and annual/daily reports remain
+  // uncollected. Monthly PDFs and P&L ZIPs are archived as evidence only (#1249).
   "sbi-vc-trade": [
     collected("position", ["sbi-vc-cash-balances", "sbi-vc-position-summary"]),
     partial("execution", ["sbi-vc-executions"], 1228),

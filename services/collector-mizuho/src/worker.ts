@@ -46,7 +46,13 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
       let phase: MizuhoPhase = "configuration";
       let failurePhase: MizuhoPhase | undefined;
       let loginDiagnostic: ReturnType<typeof mizuhoLoginDiagnostic> = {};
-      const phaseDurationsMs = { login: 0, "account-list": 0, history: 0, persistence: 0 };
+      const phaseDurationsMs = {
+        login: 0,
+        "account-list": 0,
+        history: 0,
+        statement: 0,
+        persistence: 0,
+      };
       let phaseStarted = deps.monotonicNow();
       // Every provider request and the login write `collector-trace` lines
       // (ADR 0135); the phase names their stage.
@@ -60,6 +66,7 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
           phase === "login" ||
           phase === "account-list" ||
           phase === "history" ||
+          phase === "statement" ||
           phase === "persistence"
         )
           phaseDurationsMs[phase] += Math.max(0, Math.round(now - phaseStarted));

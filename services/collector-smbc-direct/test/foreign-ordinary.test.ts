@@ -65,8 +65,13 @@ const detail = balance.replace(
 );
 const accountHeading = (accountNo = "001234") =>
   `<dl class="item"><dt class="title">合成 支店 外貨<br>${accountNo}</dt></dl>`;
+const balanceList = `<dl class="detail-list07 -flexEnd -account"><dt class="title">通貨・現在残高</dt><dd class="detail">A$ <span class="price">1,234.56</span></dd></dl>`;
+/** The observed (2026-12-10) shape: the balance list, with its own
+ * `dt.title`, sits inside the account item's `dd.detail`. */
+const accountItem = (title: string) =>
+  `<dl class="item"><dt class="title">${title}</dt><dd class="detail">${balanceList}<div class="btn-wrap"></div></dd></dl>`;
 function context(accountNo = "001234"): string {
-  return `${accountHeading(accountNo)}<dl class="detail-list07 -flexEnd -account"><dt class="title">通貨・現在残高</dt><dd class="detail">A$ <span class="price">1,234.56</span></dd></dl>`;
+  return accountItem(`合成　支店&nbsp;外貨<br>${accountNo}`);
 }
 const mainPage = (contents: string) => `<html><main>${contents}</main></html>`;
 
@@ -123,36 +128,46 @@ test("only the unique visible main account heading establishes the history conte
 });
 
 test("each refused check names its page and check, and only zero padding is tolerated", () => {
-  const heading = (title: string) => `<dl class="item"><dt class="title">${title}</dt></dl>`;
-  const balanceHeading = context().slice(accountHeading().length);
+  const heading = accountItem;
   const check =
     (contents: string, accountNo = "001234", page: "entry" | "result" = "result") =>
     () =>
       assertForeignHistoryContext(mainPage(contents), accountNo, "1234.56", page);
+  // The earlier fixture shape, a heading item followed by the balance list,
+  // still binds.
+  expect(check(accountHeading() + balanceList)).not.toThrow();
   // The heading shows the full number; the selector omits its zero padding.
-  expect(check(heading("合成 支店 外貨<br>0012345") + balanceHeading, "12345")).not.toThrow();
-  expect(check(heading("合成 支店 外貨<br>0012345") + balanceHeading, "0012345")).not.toThrow();
+  expect(check(heading("合成 支店 外貨<br>0012345"), "12345")).not.toThrow();
+  expect(check(heading("合成 支店 外貨<br>0012345"), "0012345")).not.toThrow();
   // Full-width digits are the same digits.
-  expect(check(heading("合成 支店 外貨<br>００１２３４") + balanceHeading)).not.toThrow();
+  expect(check(heading("合成 支店 外貨<br>００１２３４"))).not.toThrow();
   for (const [contents, accountNo, code] of [
-    [balanceHeading, "001234", "heading_count"],
+    [balanceList, "001234", "heading_count"],
     [context() + accountHeading(), "001234", "heading_count"],
     [
-      `<dl class="item"><dt class="title">外貨001234</dt><dt class="title">外貨001234</dt></dl>${balanceHeading}`,
+      `<dl class="item"><dt class="title">外貨001234</dt><dt class="title">外貨001234</dt><dd class="detail">${balanceList}</dd></dl>`,
+      "001234",
+      "title_count",
+    ],
+    [
+      context().replace(
+        `<div class="btn-wrap">`,
+        `<dl><dt class="title">合成 支店 外貨<br>991234</dt></dl><div class="btn-wrap">`,
+      ),
       "001234",
       "title_count",
     ],
     [`<dl class="other"><dt class="title">合成</dt></dl>${context()}`, "001234", "title_not_first"],
-    [heading("合成 支店 普通<br>001234") + balanceHeading, "001234", "title_shape"],
-    [heading("合成 支店 外貨<br>001234 (AUD)") + balanceHeading, "001234", "title_shape"],
+    [heading("合成 支店 普通<br>001234"), "001234", "title_shape"],
+    [heading("合成 支店 外貨<br>001234 (AUD)"), "001234", "title_shape"],
     // Only full-width digits are read as digits: superscript and circled
     // digits, which NFKC would turn into 1 and 12, stay refused.
-    [heading("合成 支店 外貨<br>00123⁴") + balanceHeading, "001234", "title_shape"],
-    [heading("合成 支店 外貨<br>⑫34") + balanceHeading, "1234", "title_shape"],
-    [heading("合成 支店 外貨<br>0012340") + balanceHeading, "001234", "account_digits"],
-    [heading("合成 支店 外貨<br>1234") + balanceHeading, "12340", "account_digits"],
-    [heading("合成 支店 外貨<br>0000000") + balanceHeading, "0", "account_digits"],
-    [heading("合成 支店 外貨<br>001234") + balanceHeading, "", "account_digits"],
+    [heading("合成 支店 外貨<br>00123⁴"), "001234", "title_shape"],
+    [heading("合成 支店 外貨<br>⑫34"), "1234", "title_shape"],
+    [heading("合成 支店 外貨<br>0012340"), "001234", "account_digits"],
+    [heading("合成 支店 外貨<br>1234"), "12340", "account_digits"],
+    [heading("合成 支店 外貨<br>0000000"), "0", "account_digits"],
+    [heading("合成 支店 外貨<br>001234"), "", "account_digits"],
     [context().replace("1,234.56", "1,234.57"), "001234", "currency_mismatch"],
   ] as const) {
     for (const page of ["entry", "result"] as const)
