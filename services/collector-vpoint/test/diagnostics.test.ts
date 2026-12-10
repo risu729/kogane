@@ -8,14 +8,15 @@ const { default: worker, runCollection } = await import("../src/worker");
 const PRIVATE = "test-secret-cookie-phone-email-provider-body";
 afterEach(() => mock.restore());
 
+// The closed-code lines only: `collector-trace` lines may carry an
+// exception's redacted first line (ADR 0135) and are checked in trace.test.ts.
 function captureLogs() {
   const lines: string[] = [];
-  spyOn(console, "log").mockImplementation((line) => {
-    lines.push(String(line));
-  });
-  spyOn(console, "error").mockImplementation((line) => {
-    lines.push(String(line));
-  });
+  for (const level of ["log", "warn", "error"] as const)
+    spyOn(console, level).mockImplementation((line) => {
+      const text = String(line);
+      if (!text.includes('"event":"collector-trace"')) lines.push(text);
+    });
   return lines;
 }
 function fixture(session: object, data: FakeR2Bucket) {
@@ -334,6 +335,9 @@ describe("logging cannot change collector behavior", () => {
       throw new Error("logger unavailable");
     });
     spyOn(console, "error").mockImplementation(() => {
+      throw new Error("logger unavailable");
+    });
+    spyOn(console, "warn").mockImplementation(() => {
       throw new Error("logger unavailable");
     });
     const env = Object.assign({} as Env, {

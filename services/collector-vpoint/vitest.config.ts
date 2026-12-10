@@ -14,6 +14,7 @@ export default defineConfig({
       miniflare: {
         bindings: {
           VPOINT_EMAIL_RECIPIENT: "synthetic-otp@example.invalid",
+          VPOINT_MEMBER_NUMBER: "482193765",
         },
         serviceBindings: {
           RAW_EVIDENCE_IMPORTER: () =>

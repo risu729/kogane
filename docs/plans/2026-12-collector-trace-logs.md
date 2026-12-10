@@ -26,7 +26,7 @@ timing, page and the provider's own message.
 | 6   | SBI Shinsei container; the bundled emitter copy and `trace.response` for browser page responses                             | a dependency-free copy of the emitter in the `container/`, checked against the package by a test             |
 | 6b  | St.George container; `observePage` shared from the package (SBI Shinsei moves to it) | St.George's `runId` in the POST body (its relay URL refuses a query) |
 | 6c  | GLOBAL PASS container | each closed diagnostic step is also a traced operation; the Turnstile probe keeps its own network list |
-| 7   | V Point, V Point Pay                                                                                                        | —                                                                                                            |
+| 7   | V Point, V Point Pay                                                                                                        | V Point Pay's app API collector is disabled; its notification mail is handled (and traced) by V Point's `email()` |
 
 Mobile Suica's login currently fails after the passkey assertion; PR 5 may
 move up to right after PR 1. It replaces the closed login-return shape of
