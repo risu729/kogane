@@ -111,7 +111,11 @@ beforeAll(async () => {
   // this exact dependency, independently of the public API wrapper.
   const require = createRequire(import.meta.url);
   const manifest = join(dirname(require.resolve("miniflare")), "../../package.json");
-  expect(JSON.parse(readFileSync(manifest, "utf8")).version).toBe("5.20260831.0-alpha");
+  // 5.20261207.0 passes the same gate; drop the alpha once Renovate's
+  // update lands.
+  expect(["5.20260831.0-alpha", "5.20261207.0"]).toContain(
+    JSON.parse(readFileSync(manifest, "utf8")).version,
+  );
   for (const guarded of [false, true]) {
     const fixture = runtime();
     const db = guarded

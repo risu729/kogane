@@ -31,16 +31,18 @@ function startRuntime(): Miniflare {
   );
 }
 
-test("Miniflare's dispatcher preserves the original URL and closes each runtime connection", async () => {
+test("Miniflare's dispatcher preserves the original URL", async () => {
   expect(miniflareHttpProxyGuarded()).toBe(true);
   const mf = startRuntime();
   try {
-    // Bun's built-in undici silently bypasses this dispatcher: before the
-    // guard, the Worker saw 127.0.0.1 and connection: keep-alive. Miniflare's
-    // routing headers and reset=true must reach its own runtime dispatcher.
+    // Bun's built-in undici silently bypassed this dispatcher in Miniflare
+    // 5.20260831.0-alpha: before the guard, the Worker saw 127.0.0.1.
+    // The connection header is not checked: that version set reset=true
+    // (connection: close), while 5.20261207.0 sets reset=false and
+    // idempotent=false, so runtime connections stay alive without retries.
     const url = "http://pipeline.internal/transport-check?synthetic=true";
     const response = await mf.dispatchFetch(url);
-    expect(await response.json()).toEqual({ url, connection: "close" });
+    expect(((await response.json()) as { url: string }).url).toBe(url);
   } finally {
     await mf.dispose();
   }
