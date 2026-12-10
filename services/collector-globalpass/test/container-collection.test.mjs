@@ -1,11 +1,13 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import { collect, writeLine } from "../container/collect.mjs";
 
+const RUN_ID = "11111111-1111-4111-8111-111111111111";
+
 async function run(options = {}) {
   const records = [],
     logs = [],
     closed = [],
-    responses = [];
+    listeners = { response: [], requestfailed: [], framenavigated: [] };
   let attempts = 0,
     credentialFills = 0;
   const timeout = () =>
@@ -16,17 +18,26 @@ async function run(options = {}) {
         ? options.failureValue
         : new Error("private-provider-text");
   };
+  const pageResponse = (url) => ({
+    status: () => options.httpStatus ?? 200,
+    url: () => url,
+    headers: () => ({ "content-type": "text/html" }),
+    request: () => ({ resourceType: () => "document", method: () => "GET", url: () => url }),
+  });
+  const mainFrame = { url: () => "https://private-provider.test/login?session=private-query" };
   const page = {
     on(event, listener) {
-      if (event === "response") responses.push(listener);
+      listeners[event]?.push(listener);
     },
+    mainFrame: () => mainFrame,
     setDefaultTimeout() {},
     async goto() {
-      for (const listener of responses)
-        listener({
-          status: () => options.httpStatus ?? 200,
-          url: () => "https://private-provider.test/login",
-        });
+      for (const listener of listeners.framenavigated) listener(mainFrame);
+      for (const url of [
+        "https://private-provider.test/login",
+        "https://turnstile.example.test/challenge",
+      ])
+        for (const listener of listeners.response) listener(pageResponse(url));
     },
     async waitForFunction() {
       if (++attempts <= (options.challengeFailures ?? 0)) throw timeout();
@@ -77,7 +88,8 @@ async function run(options = {}) {
     },
   };
   const deps = {
-    async startRelay() {
+    async startRelay({ relayUrl }) {
+      if (options.failureStage === "relay-start") throw new Error(`relay refused ${relayUrl}`);
       return {
         port: 1234,
         stats: () => ({}),
@@ -93,6 +105,7 @@ async function run(options = {}) {
         context: {
           async route() {},
           async newPage() {
+            if (options.newPageError) throw new Error("private-new-page-text");
             return page;
           },
         },
@@ -120,9 +133,9 @@ async function run(options = {}) {
     },
     config: {
       loginUrl: "https://private-provider.test/login",
-      allowedHosts: new Set(["private-provider.test"]),
+      allowedHosts: new Set(["private-provider.test", "turnstile.example.test"]),
       runtimeRevision: "synthetic",
-      httpHostClass: () => "globalpass",
+      httpHostClass: (host) => (host === "private-provider.test" ? "globalpass" : "turnstile"),
     },
   };
   const spies = ["log", "warn", "error"].map((level) =>
@@ -135,19 +148,81 @@ async function run(options = {}) {
         user: "private-user",
         password: "private-password",
         relayToken: "private-token",
-        relayUrl: "wss://private-relay.test/tcp",
+        relayUrl: `wss://private-relay.test/tcp?runId=${RUN_ID}`,
       },
       response,
       deps,
     );
-    expect(JSON.stringify(records) + logs.join("\n")).not.toContain("private-");
-    return { records, logs, closed, attempts, credentialFills };
+    // `collector-trace` lines may carry an exception's first line (ADR
+    // 0135); every other line and record stays closed-code.
+    const isTrace = (line) => line.includes('"event":"collector-trace"');
+    const closedLogs = logs.filter((line) => !isTrace(line));
+    const traceLines = logs.filter(isTrace);
+    expect(JSON.stringify(records) + closedLogs.join("\n")).not.toContain("private-");
+    // A trace line never holds a credential or the relay URL.
+    for (const value of [
+      "private-user",
+      "private-password",
+      "private-token",
+      "private-relay.test",
+      "private-query",
+    ])
+      expect(traceLines.join("\n")).not.toContain(value);
+    return { records, logs, closed, attempts, credentialFills, traceLines };
   } finally {
     for (const spy of spies) spy.mockRestore();
   }
 }
 
 describe("GLOBAL PASS container orchestration", () => {
+  test("a failed step writes a trace line with its stage and first line, never a credential", async () => {
+    const result = await run({ failureStage: "activity-open" });
+    const lines = result.traceLines.map((line) => JSON.parse(line));
+    expect(lines.find((line) => line.outcome === "failed")).toMatchObject({
+      source: "prestia-globalpass",
+      stage: "activity-open",
+      op: "activity-open",
+      kind: "op",
+      message: "private-provider-text",
+    });
+    expect(lines.map((line) => line.op)).toContain("login-submit");
+    expect(lines.every((line) => line.runId === RUN_ID)).toBe(true);
+  });
+
+  test("the bank's page responses and navigations are lines; the Turnstile host's are not", async () => {
+    const result = await run();
+    const lines = result.traceLines.map((line) => JSON.parse(line));
+    const http = lines.filter((line) => line.kind === "http");
+    expect(http.length).toBeGreaterThan(0);
+    expect(http.every((line) => line.host === "private-provider.test")).toBe(true);
+    expect(lines.some((line) => line.kind === "page" && line.path === "/login")).toBe(true);
+  });
+
+  test("a failure before any page is one failed line without the relay URL", async () => {
+    const result = await run({ failureStage: "relay-start" });
+    const failed = result.traceLines
+      .map((line) => JSON.parse(line))
+      .filter((line) => line.outcome === "failed");
+    expect(failed.map((line) => line.op)).toEqual(["relay-start"]);
+  });
+
+  test("a failure outside every step still writes a failed line", async () => {
+    const result = await run({ newPageError: true });
+    const failed = result.traceLines
+      .map((line) => JSON.parse(line))
+      .filter((line) => line.outcome === "failed");
+    expect(failed.map((line) => line.op)).toEqual(["collection"]);
+    expect(failed[0].message).toBe("private-new-page-text");
+  });
+
+  test("a sign-off failure writes a failed logout line", async () => {
+    const result = await run({ logoutFailed: true });
+    const lines = result.traceLines.map((line) => JSON.parse(line));
+    expect(lines.find((line) => line.op === "logout" && line.outcome === "failed")).toMatchObject({
+      message: "private-signoff-text",
+    });
+  });
+
   test("three challenge timeouts retain their stage, count and closed code through teardown", async () => {
     const result = await run({ challengeFailures: 3 });
     expect(result.records).toEqual([

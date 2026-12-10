@@ -147,6 +147,11 @@ const MESSAGE_READS: Readonly<Record<string, { count: number; reason: string }>>
     reason:
       "the bundled copy of packages/collector-diagnostics/src/container.ts: the index.ts, redact.ts and trace.ts reads above, and the bundler's `{ message }` shorthand for a redacted message; its test checks it matches the package",
   },
+  "services/collector-globalpass/container/collector-trace.mjs": {
+    count: 4,
+    reason:
+      "the bundled copy of packages/collector-diagnostics/src/trace.ts, as for SBI Shinsei; its test checks it matches the package",
+  },
   "services/collector-st-george/container/collector-trace.mjs": {
     count: 4,
     reason:

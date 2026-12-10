@@ -1,7 +1,7 @@
 // GENERATED from packages/collector-diagnostics/src/container.ts: do not edit.
 // The collector-trace emitter (ADR 0135) for a container that cannot import
 // packages/. Rewrite with `mise run //packages/collector-diagnostics:container-trace`.
-// source-sha256: adeca719277ad0fbf48c93ba120d38a0a16e836772a5f1d493720d5d62e62c6e
+// source-sha256: 804b7a9eaefeae42087bc9733c3836fcb909c1c5fb6ee3aa7d397d5e8af19fef
 // src/index.ts
 var SOURCES = new Set([
   "mobile-suica",
@@ -499,10 +499,16 @@ async function readPageContext(page, timeoutMs = 2000) {
     url = undefined;
   }
   let timer;
-  const title = await Promise.race([
-    page.title().catch(() => {
+  let read;
+  try {
+    read = Promise.resolve(page.title()).catch(() => {
       return;
-    }),
+    });
+  } catch {
+    read = Promise.resolve(undefined);
+  }
+  const title = await Promise.race([
+    read,
     new Promise((resolve) => {
       timer = setTimeout(() => resolve(undefined), timeoutMs);
     })

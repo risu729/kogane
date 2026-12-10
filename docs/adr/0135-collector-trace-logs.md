@@ -148,8 +148,8 @@ not become permanent.
   Collectors adopt it one PR at a time
   ([plan](../plans/2026-12-collector-trace-logs.md)); SMBC Direct was the first,
   then Mizuho, Sony Bank, PRESTIA bank, Money Forward, SBI VC Trade, SBI
-  Securities, Vpass, Mobile Suica, MyJCB, and the SBI Shinsei and St.George
-  containers.
+  Securities, Vpass, Mobile Suica, MyJCB, and the SBI Shinsei, St.George and
+  GLOBAL PASS containers.
 - Workers Logs (and the `containers` dataset, for container collectors) now
   hold redacted provider text for 7 days. Anyone who can read the account's
   observability data, including agents through the Cloudflare API, can read

@@ -8,6 +8,6 @@ RUN node chrome-install.mjs install && rm chrome-install.mjs chrome-manifest.jso
 COPY container/package.json container/package-lock.json ./
 RUN npm ci --omit=dev
 COPY container/browser-launch.mjs ./
-COPY container/server.mjs container/collect.mjs container/connect-relay.mjs container/diagnostics.mjs container/failure.mjs container/challenge.mjs container/logout.mjs ./
+COPY container/server.mjs container/collect.mjs container/connect-relay.mjs container/diagnostics.mjs container/failure.mjs container/challenge.mjs container/logout.mjs container/collector-trace.mjs ./
 EXPOSE 8080
 CMD ["node", "server.mjs"]
