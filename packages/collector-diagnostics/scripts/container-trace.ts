@@ -41,6 +41,8 @@ export function header(hash: string): string {
 }
 
 async function main(): Promise<void> {
+  // The bundle's module comments are relative to the working directory.
+  process.chdir(packageRoot);
   const built = await Bun.build({
     entrypoints: [path.join(packageRoot, "src/trace.ts")],
     target: "node",

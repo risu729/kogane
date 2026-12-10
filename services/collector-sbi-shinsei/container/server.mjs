@@ -630,8 +630,13 @@ async function collect({ credential, relayToken, relayUrl, storedReportPeriods }
     trace.setStage(stage);
   };
   let page;
+  // An error a wait already wrote is not written again by the catch-all.
+  const traced = new WeakSet();
   const wait = (name, action) =>
-    trace.op(name, action, { kind: "wait", page: () => readPageContext(page) });
+    trace.op(name, action, { kind: "wait", page: () => readPageContext(page) }).catch((error) => {
+      if (error !== null && typeof error === "object") traced.add(error);
+      throw error;
+    });
   // An early stop says where the page was before the terminal line.
   const stopped = async (code, attempted = false) => {
     const context = await readPageContext(page);
@@ -772,6 +777,8 @@ async function collect({ credential, relayToken, relayUrl, storedReportPeriods }
     const loginHeaders = await response.allHeaders();
     let authorization = loginHeaders.authorization;
     trace.secret(authorization);
+    // The token alone, should a message carry it without its scheme.
+    if (typeof authorization === "string") trace.secret(authorization.replace(/^\S+\s+/u, ""));
     let loginRaw = await response.text();
     let loginData;
     try {
@@ -799,7 +806,7 @@ async function collect({ credential, relayToken, relayUrl, storedReportPeriods }
       return diagnostic.finish(failure(`security-connect-http-${security.status()}`, true));
     }
     advance("authenticated-reads");
-    const handoff = await trace.op("authenticated-reads", () =>
+    const handoff = await wait("authenticated-reads", () =>
       page.evaluate(collectAuthenticatedReadsInPage, {
         authorization,
         csrfToken,
@@ -812,9 +819,8 @@ async function collect({ credential, relayToken, relayUrl, storedReportPeriods }
     return diagnostic.finish(validateHandoff(handoff));
   } catch (error) {
     // The error's first line and the page it was on, redacted (ADR 0135).
-    await trace
-      .op(currentStage, () => Promise.reject(error), { page: () => readPageContext(page) })
-      .catch(() => undefined);
+    if (!(error !== null && typeof error === "object" && traced.has(error)))
+      trace.failure(currentStage, error, await readPageContext(page));
     return diagnostic.finish(failure(`container-${currentStage}`, authenticationAttempted));
   } finally {
     credential.powerDirectPassword = "";

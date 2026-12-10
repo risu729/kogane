@@ -20,7 +20,7 @@ async function scenario(module: Emitter): Promise<unknown[]> {
   let clock = 0;
   const trace = module.createTrace("sbi-shinsei", "00000000-0000-4000-8000-000000000001", {
     sink: { log: keep, warn: keep },
-    maxLines: 13,
+    maxLines: 14,
     now: () => (clock += 5),
   });
   trace.secret("fixtureSecret123");
@@ -52,6 +52,9 @@ async function scenario(module: Emitter): Promise<unknown[]> {
   trace.requestFailed("https://cdn.example.test/app.js?v=1", "net::ERR_CONNECTION_RESET");
   trace.page({ url: "https://bank.example.test/top", title: "Top fixtureSecret123" });
   trace.count("rows", 3);
+  trace.failure("handoff", new Error("Unexpected fixtureSecret123"), {
+    url: "https://bank.example.test/x",
+  });
   for (let index = 0; index < 4; index += 1) trace.count("filler", index);
   await trace
     .op("after-cap", async () => {

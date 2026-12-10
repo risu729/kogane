@@ -188,6 +188,31 @@ describe("redactText", () => {
 });
 
 describe("collector trace", () => {
+  test("a failure no operation wrapped is one failed line with its page", () => {
+    const { lines, target } = sink();
+    const trace = createTrace("sbi-shinsei", runId, { sink: target });
+    trace.secret("fixturePassword1");
+    trace.setStage("ui-click");
+    trace.failure("ui-click", new TypeError("Target closed for fixturePassword1\nstack"), {
+      url: "https://bank.example.test/SFC/index.html?mode=1",
+      title: "Login",
+    });
+    expect(lines).toEqual([
+      {
+        level: "warn",
+        record: expect.objectContaining({
+          stage: "ui-click",
+          op: "ui-click",
+          kind: "op",
+          outcome: "failed",
+          errorType: "TypeError",
+          message: "Target closed for <secret>",
+          page: { host: "bank.example.test", path: "/SFC/index.html", title: "Login" },
+        }),
+      },
+    ]);
+  });
+
   test("a browser response is an http line; a 4xx or 5xx is a failure", () => {
     const { lines, target } = sink();
     const trace = createTrace("sbi-shinsei", runId, { sink: target });

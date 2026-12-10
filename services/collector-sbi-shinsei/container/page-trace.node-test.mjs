@@ -48,13 +48,22 @@ test("document, XHR and fetch responses, failures and main-frame navigations are
     status: () => 503,
     headers: () => ({}),
   });
+  // A cancelled document load and a failed asset are not lines.
   page.emit("requestfailed", {
-    url: () => "https://cdn.example.test/old.js",
+    resourceType: () => "document",
+    url: () => "https://bank.example.test/old.html",
     failure: () => ({ errorText: "net::ERR_ABORTED" }),
   });
   page.emit("requestfailed", {
-    url: () => "https://cdn.example.test/app.js",
-    failure: () => ({ errorText: "net::ERR_CONNECTION_RESET" }),
+    resourceType: () => "script",
+    url: () => "https://tags.example.test/app.js",
+    failure: () => ({ errorText: "net::ERR_TUNNEL_CONNECTION_FAILED" }),
+  });
+  // An in-page read its timeout cancelled is.
+  page.emit("requestfailed", {
+    resourceType: () => "fetch",
+    url: () => "https://bank.example.test/SFC/app/history",
+    failure: () => ({ errorText: "net::ERR_ABORTED" }),
   });
   page.emit("framenavigated", main);
   page.emit("framenavigated", { url: () => "https://ads.example.test/frame" });
@@ -78,9 +87,9 @@ test("document, XHR and fetch responses, failures and main-frame navigations are
       {
         kind: "http",
         method: undefined,
-        path: "/app.js",
+        path: "/SFC/app/history",
         status: undefined,
-        netError: "net::ERR_CONNECTION_RESET",
+        netError: "net::ERR_ABORTED",
       },
       {
         kind: "page",
@@ -105,6 +114,6 @@ test("a listener never throws into the page", () => {
     throw new Error("closed");
   };
   page.emit("response", { request: broken, url: broken });
-  page.emit("requestfailed", { url: broken, failure: broken });
+  page.emit("requestfailed", { resourceType: broken, url: broken, failure: broken });
   page.emit("framenavigated", {});
 });

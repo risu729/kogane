@@ -375,6 +375,26 @@ export function createTrace(source: string, runId: string, options: TraceOptions
       }
     },
 
+    /**
+     * A failure that no operation wrapped, such as a container's catch-all:
+     * one failed `op` line with the error fields and, if given, the page.
+     */
+    failure(name: string, error: unknown, context?: PageContext): void {
+      const outer = op;
+      op = safeName(name);
+      try {
+        const page = pageFields(context);
+        write(
+          { kind: "op", outcome: "failed", ...failureFields(error), ...(page ? { page } : {}) },
+          true,
+        );
+      } catch {
+        /* Logging is best effort. */
+      } finally {
+        op = outer;
+      }
+    },
+
     /** A browser request that failed: Chrome's `net::ERR_*` code only. */
     requestFailed(requestUrl: unknown, errorText: unknown): void {
       const url = redactUrl(requestUrl, undefined, secrets);

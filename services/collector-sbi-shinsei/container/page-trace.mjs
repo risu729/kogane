@@ -4,9 +4,10 @@
 const TRACED_RESOURCES = new Set(["document", "xhr", "fetch"]);
 
 /**
- * Writes a line for each document, XHR and fetch response, each failed
- * request (except a load the next navigation cancelled) and each main-frame
- * navigation. A listener never throws into the page.
+ * Writes a line for each document, XHR and fetch response, each of those
+ * requests that failed (except a document load the next navigation
+ * cancelled) and each main-frame navigation. A listener never throws into
+ * the page.
  */
 export function observePage(page, trace) {
   page.on("response", (response) => {
@@ -25,8 +26,14 @@ export function observePage(page, trace) {
   });
   page.on("requestfailed", (request) => {
     try {
+      // Assets (and hosts the relay refuses for them) are left out. A
+      // cancelled document load is no failure; a cancelled XHR or fetch is
+      // an in-page read that timed out.
+      const type = request.resourceType();
+      if (!TRACED_RESOURCES.has(type)) return;
       const errorText = request.failure()?.errorText;
-      if (errorText !== "net::ERR_ABORTED") trace.requestFailed(request.url(), errorText);
+      if (type === "document" && errorText === "net::ERR_ABORTED") return;
+      trace.requestFailed(request.url(), errorText);
     } catch {
       /* Observability must not change the login. */
     }
