@@ -14,6 +14,16 @@ type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
 const ACCOUNT_ROUTE = "/servlet/MENSRV0100002B.do";
 const HISTORY_ROUTE = "/servlet/BALINQ0301002B.do";
 const HISTORY_PERIOD_ROUTE = "/servlet/ACCHST0411009B.do";
+// The history page's `CSVダウンロード` and `PDFダウンロード` controls, observed
+// 2026-12-10 (docs/sources/mizuho-bank.md "Statement file downloads").
+const STATEMENT_ROUTES = {
+  csv: "/servlet/ACCHST0411003B.do",
+  pdf: "/servlet/ACCHST0411004B.do",
+} as const;
+/** The CSV's column header row, as observed (also on an empty window). */
+const STATEMENT_CSV_HEADER = "明細通番,日付,お引出金額,お預入金額,残高,お取引内容";
+/** The CSV's first preamble label, as observed. */
+const STATEMENT_CSV_FIRST_LABEL = "支店名,";
 const CORE = ["_FRAMEID", "_TARGETID", "_LUID", "_TOKEN", "_FORMID", "_SUBINDEX", "POSTKEY"];
 const FIELDS = new Set([
   ...CORE,
@@ -43,6 +53,23 @@ const REDIRECT_FIELDS = new Set([
   "_SUBINDEX",
 ]);
 const MAX_BYTES = 1024 * 1024;
+/** A refusal bound for one statement file, not a provider limit. */
+const MAX_STATEMENT_BYTES = 2 * 1024 * 1024;
+/**
+ * One statement download's own bound, and the time kept back for each account
+ * whose HTML reads are still to come: a download starts only while
+ * `reserveMs` for each later account plus `reserveMs` for itself remains, and
+ * its own timer leaves the later accounts' reserve untouched. So a slow bank
+ * costs statement files, never a later account's balance or history.
+ */
+const STATEMENT_LIMITS = { timeoutMs: 15_000, reserveMs: 20_000 };
+/** Transport failures after which no later download in the run is tried. */
+const STATEMENT_STOP_CODES = new Set<string>([
+  "statement-timeout",
+  "statement-network-error",
+  "statement-http-error",
+  "statement-unexpected-response",
+]);
 
 export interface MizuhoFormState {
   name: string;
@@ -58,6 +85,12 @@ export interface MizuhoSession {
 }
 export interface MizuhoCollection {
   accounts: Account[];
+  /**
+   * The closed code of each statement download that did not yield a file. They never
+   * make the run partial: the files are evidence only, and the next run's
+   * overlapping window downloads them again.
+   */
+  statementIssues: string[];
   histories: History[];
   partial: boolean;
   issues: string[];
@@ -67,16 +100,45 @@ export interface MizuhoCollection {
   artifacts: MizuhoArtifact[];
   session: MizuhoSession;
 }
-export interface MizuhoArtifact {
-  artifactKey: string;
-  unitKey: string;
-  dataset:
-    | "mizuho-account-list-html"
-    | "mizuho-ordinary-history-html"
-    | "mizuho-ordinary-history-unparsed-html";
-  body: string;
-  mediaType: "text/html";
-  partial: boolean;
+export type MizuhoArtifact =
+  | {
+      artifactKey: string;
+      unitKey: string;
+      dataset:
+        | "mizuho-account-list-html"
+        | "mizuho-ordinary-history-html"
+        | "mizuho-ordinary-history-unparsed-html";
+      body: string;
+      mediaType: "text/html";
+      partial: boolean;
+    }
+  | {
+      artifactKey: string;
+      unitKey: string;
+      /** The bank's statement file, byte for byte (ADR 0136). */
+      dataset: "mizuho-ordinary-statement-csv" | "mizuho-ordinary-statement-pdf";
+      body: Uint8Array;
+      mediaType: "text/csv" | "application/pdf";
+      partial: false;
+    };
+/** Why a statement download yielded no file; logged only, never a failed unit. */
+export const MIZUHO_STATEMENT_ISSUE_CODES = [
+  "statement-skipped-budget",
+  "statement-timeout",
+  "statement-network-error",
+  "statement-http-error",
+  "statement-unexpected-response",
+  "statement-too-large",
+  "statement-invalid-pdf",
+  "statement-invalid-csv",
+] as const;
+type StatementIssue = (typeof MIZUHO_STATEMENT_ISSUE_CODES)[number];
+class StatementError extends Error {
+  readonly code: StatementIssue;
+  constructor(code: StatementIssue) {
+    super(code);
+    this.code = code;
+  }
 }
 export const MIZUHO_CLIENT_ERROR_CODES = [
   "mizuho-credentials-missing",
@@ -511,13 +573,30 @@ function matchesHistoryPeriod(form: MizuhoFormState, fields: Record<string, stri
   return Object.entries(fields).every(([key, value]) => form.fields[key] === value);
 }
 
-/** No login, retries, export/download, guessed pagination, or bank-write endpoints. */
+/** Is this the observed statement CSV: Shift_JIS, the preamble, then the column header? */
+function isStatementCsv(bytes: Uint8Array): boolean {
+  const text = iconv.decode(bytes, "shift_jis");
+  if (text.includes("\uFFFD") || !text.startsWith(STATEMENT_CSV_FIRST_LABEL)) return false;
+  return text.split("\r\n").includes(STATEMENT_CSV_HEADER);
+}
+function yyyymmdd(year: string, month: string, day: string): string {
+  return `${year}${month.padStart(2, "0")}${day.padStart(2, "0")}`;
+}
+
+/**
+ * No login, retries, guessed pagination, or bank-write endpoints. The only
+ * downloads are the history page's observed statement CSV and PDF.
+ */
 export async function collectMizuho(options: {
   session: MizuhoSession;
   fetcher?: Fetcher;
   timeoutMs?: number;
   maxAccounts?: number;
-  onPhase?: (phase: "account-list" | "history") => void;
+  /** Download each account's statement CSV and PDF after its history page (default on). */
+  statements?: boolean;
+  /** Tests only: shorter statement bounds than `STATEMENT_LIMITS`. */
+  statementLimits?: { timeoutMs: number; reserveMs: number };
+  onPhase?: (phase: "account-list" | "history" | "statement") => void;
 }): Promise<MizuhoCollection> {
   const timeoutMs = options.timeoutMs ?? 60_000;
   const maxAccounts = options.maxAccounts ?? 10;
@@ -545,13 +624,16 @@ export async function collectMizuho(options: {
   let state: MizuhoFormState = { name: input.form.name, fields: { ...input.form.fields } };
   const cookies = cookieMap(input.cookies);
   const fetcher = options.fetcher ?? fetch;
+  const deadlineAt = Date.now() + timeoutMs;
   const controller = new AbortController();
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let fileReader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       controller.abort();
       void reader?.cancel().catch(() => {});
+      void fileReader?.cancel().catch(() => {});
       reject(new MizuhoClientError("collection-timeout"));
     }, timeoutMs);
   });
@@ -661,6 +743,123 @@ export async function collectMizuho(options: {
     }
     return fail("read-redirect-rejected");
   }
+  /**
+   * Download one statement file for the history page in `state`, with that
+   * page's own form state and period (observed: the download neither
+   * navigates nor consumes `_TOKEN`/`POSTKEY`, so `state` is kept). Returns the
+   * bank's bytes unchanged; any refusal is a `StatementError`, never a run
+   * failure.
+   */
+  const limits = options.statementLimits ?? STATEMENT_LIMITS;
+  async function downloadStatement(
+    kind: keyof typeof STATEMENT_ROUTES,
+    laterAccounts: number,
+  ): Promise<Uint8Array> {
+    const kept = limits.reserveMs * laterAccounts;
+    const remaining = deadlineAt - Date.now();
+    if (controller.signal.aborted || remaining < kept + limits.reserveMs)
+      throw new StatementError("statement-skipped-budget");
+    if (state.name !== "ACCHST_04110B") throw new StatementError("statement-unexpected-response");
+    const own = new AbortController();
+    const abort = () => {
+      own.abort();
+      // A body that stops arriving ends here too, not only on the run deadline.
+      void fileReader?.cancel().catch(() => {});
+    };
+    controller.signal.addEventListener("abort", abort, { once: true });
+    const ownTimer = setTimeout(
+      abort,
+      Math.min(limits.timeoutMs, remaining - kept - limits.reserveMs / 2),
+    );
+    try {
+      let response: Response;
+      try {
+        response = await fetcher(origin + STATEMENT_ROUTES[kind], {
+          method: "POST",
+          headers: {
+            accept: "*/*",
+            "accept-language": "ja,en;q=0.8",
+            "user-agent": input.userAgent,
+            cookie: cookieHeader(),
+            referer,
+            "content-type": "application/x-www-form-urlencoded",
+            origin,
+          },
+          body: encodeForm({ ...state.fields, _SUBINDEX: "", _TARGETID: state.fields._FRAMEID! }),
+          redirect: "manual",
+          credentials: "omit",
+          cache: "no-store",
+          signal: own.signal,
+        });
+      } catch {
+        throw new StatementError(
+          own.signal.aborted ? "statement-timeout" : "statement-network-error",
+        );
+      }
+      if (own.signal.aborted) {
+        void response.body?.cancel().catch(() => {});
+        throw new StatementError("statement-timeout");
+      }
+      // As a browser would: the bank's cookie updates apply whether or not
+      // the file is kept (a refused download also stops later downloads).
+      absorbCookies(cookies, response, origin);
+      const disposition = response.headers.get("content-disposition") ?? "";
+      if (response.status !== 200) {
+        void response.body?.cancel().catch(() => {});
+        throw new StatementError("statement-http-error");
+      }
+      // Observed: `application/octet-stream`, `attachment` with a `.csv`/`.pdf` name.
+      // An HTML page here (a session or error page) is refused, never stored.
+      if (
+        !/^application\/octet-stream(?:;|$)/iu.test(response.headers.get("content-type") ?? "") ||
+        !/^attachment\s*;/iu.test(disposition) ||
+        !new RegExp(`filename\\*?=[^;]*\\.${kind}"?\\s*(?:;|$)`, "iu").test(disposition)
+      ) {
+        void response.body?.cancel().catch(() => {});
+        throw new StatementError("statement-unexpected-response");
+      }
+      if (Number(response.headers.get("content-length")) > MAX_STATEMENT_BYTES) {
+        void response.body?.cancel().catch(() => {});
+        throw new StatementError("statement-too-large");
+      }
+      const fileBody = response.body?.getReader();
+      if (!fileBody) throw new StatementError("statement-unexpected-response");
+      fileReader = fileBody;
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      while (true) {
+        let item: Awaited<ReturnType<typeof fileBody.read>>;
+        try {
+          item = await fileBody.read();
+        } catch {
+          throw new StatementError(
+            own.signal.aborted ? "statement-timeout" : "statement-network-error",
+          );
+        }
+        if (own.signal.aborted) throw new StatementError("statement-timeout");
+        if (item.done) break;
+        size += item.value.byteLength;
+        if (size > MAX_STATEMENT_BYTES) throw new StatementError("statement-too-large");
+        chunks.push(item.value);
+      }
+      const bytes = new Uint8Array(size);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.length;
+      }
+      if (kind === "pdf" && new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-")
+        throw new StatementError("statement-invalid-pdf");
+      if (kind === "csv" && !isStatementCsv(bytes))
+        throw new StatementError("statement-invalid-csv");
+      return bytes;
+    } finally {
+      clearTimeout(ownTimer);
+      controller.signal.removeEventListener("abort", abort);
+      void fileReader?.cancel().catch(() => {});
+      fileReader = undefined;
+    }
+  }
   const snapshot = (): MizuhoSession => ({
     origin,
     cookies: cookieHeader(),
@@ -672,6 +871,8 @@ export async function collectMizuho(options: {
   const accounts: Account[] = [];
   const histories: History[] = [];
   const issues: string[] = [];
+  const statementIssues: string[] = [];
+  let statementsStopped = false;
   const failedUnits: string[] = [];
   const failedUnitCodes: Record<string, string> = {};
   const unit = (account: Account) => `ordinary:${account.branchCode}:${account.accountNumber}`;
@@ -685,6 +886,7 @@ export async function collectMizuho(options: {
     accounts,
     histories,
     artifacts,
+    statementIssues: [...statementIssues],
     partial: issues.length > 0,
     issues: [...new Set(issues)],
     failedUnits: [...new Set(failedUnits)],
@@ -782,6 +984,43 @@ export async function collectMizuho(options: {
         mediaType: "text/html",
         partial: partialPage,
       });
+      if (options.statements ?? true) {
+        options.onPhase?.("statement");
+        const from = yyyymmdd(
+          periodFields.lstDateFromYear!,
+          periodFields.lstDateFromMonth!,
+          periodFields.lstDateFromDay!,
+        );
+        const to = yyyymmdd(
+          periodFields.lstDateToYear!,
+          periodFields.lstDateToMonth!,
+          periodFields.lstDateToDay!,
+        );
+        const laterAccounts = Math.min(accounts.length, maxAccounts) - histories.length;
+        for (const kind of ["csv", "pdf"] as const) {
+          if (statementsStopped) {
+            statementIssues.push("statement-skipped-budget");
+            continue;
+          }
+          try {
+            const bytes = await downloadStatement(kind, laterAccounts);
+            artifacts.push({
+              artifactKey: `${prefix}/statement/${from}-${to}.${kind}`,
+              unitKey: `${unit(account)}:statement-${kind}:${from}:${to}`,
+              dataset: `mizuho-ordinary-statement-${kind}`,
+              body: bytes,
+              mediaType: kind === "csv" ? "text/csv" : "application/pdf",
+              partial: false,
+            });
+          } catch (error) {
+            // A statement file is evidence only: its loss never fails the
+            // account, and the next run's overlapping window fetches it again.
+            if (!(error instanceof StatementError)) throw error;
+            statementIssues.push(error.code);
+            if (STATEMENT_STOP_CODES.has(error.code)) statementsStopped = true;
+          }
+        }
+      }
     }
     return result();
   }

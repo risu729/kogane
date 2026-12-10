@@ -1349,16 +1349,24 @@ read, the old 90-day request remains partial evidence, with
 
 ### `mizuho-bank` (`services/collector-mizuho`, `kogane-mizuho-collector`)
 
-| Artifact key                                           | Role                         | Unit                                           |
-| ------------------------------------------------------ | ---------------------------- | ---------------------------------------------- |
-| `account-list.html`                                    | `sanitized_provider_capture` | `account-list`                                 |
-| `ordinary/<branch>-<account>/history/<from>-<to>.html` | `sanitized_provider_capture` | `ordinary:<branch>:<account>:page:<from>:<to>` |
-| `ordinary/<branch>-<account>/history/empty.html`       | `sanitized_provider_capture` | `ordinary:<branch>:<account>:page:empty`       |
-| `ordinary/<branch>-<account>/history/unparsed.html`    | `sanitized_provider_capture` | `ordinary:<branch>:<account>:page:unparsed`    |
+| Artifact key                                            | Role                                  | Unit                                                                      |
+| ------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------- |
+| `account-list.html`                                     | `sanitized_provider_capture`          | `account-list`                                                            |
+| `ordinary/<branch>-<account>/history/<from>-<to>.html`  | `sanitized_provider_capture`          | `ordinary:<branch>:<account>:page:<from>:<to>`                            |
+| `ordinary/<branch>-<account>/history/empty.html`        | `sanitized_provider_capture`          | `ordinary:<branch>:<account>:page:empty`                                  |
+| `ordinary/<branch>-<account>/history/unparsed.html`     | `sanitized_provider_capture`          | `ordinary:<branch>:<account>:page:unparsed`                               |
+| `ordinary/<branch>-<account>/statement/<from>-<to>.csv` | `provider_export` (`text/csv`)        | `ordinary:<branch>:<account>:statement-csv:<from>:<to>` (kind `document`) |
+| `ordinary/<branch>-<account>/statement/<from>-<to>.pdf` | `provider_export` (`application/pdf`) | `ordinary:<branch>:<account>:statement-pdf:<from>:<to>` (kind `document`) |
 
 One daily cron (`25 21 * * *` UTC, 06:25 JST) signs in once with the Worker
 secrets and reads the account list, then the first displayed history page of
-each ordinary JPY account, at most ten accounts: a run holds up to 11 artifacts.
+each ordinary JPY account, at most ten accounts, and after each parsed history
+page that page's statement CSV and PDF: a run holds up to 31 artifacts. The two
+files are the bank's bytes, unchanged and not parsed
+([ADR 0136](adr/0136-mizuho-statement-files-as-originals.md)); `<from>` and
+`<to>` are the requested period as `YYYYMMDD`. A download that yields no file
+writes no unit and never makes the run partial: its closed code goes to the
+result record's `statementIssueCodes`.
 The client verifies the bank query day's full current-and-two-prior- month
 period, both directions and an empty keyword; a narrower initial page is
 replaced by the observed period-selection read. Invalid or clipped echoed
@@ -1380,17 +1388,17 @@ Mizuho artifacts carry no dataset, and the cell read lists only artifacts with
 a dataset or a parse job.
 Additional authentication stops the run, and scheduled retries are disabled.
 
-The `mizuho-collection-result` record distinguishes six closed login-page
-checks under the existing `login-unrecognized-page` code: `form-count`,
-`field-value`, `missing-token`, `credential-controls`, `entry-base`, and
-`post-login-form`. A refused shape also carries `httpStatusClass` and the
-expected form's allow-listed name, never the observed form name or page text.
-`phaseDurationsMs` counts elapsed milliseconds in `login`, `account-list`,
-`history`, and `persistence`, accumulating repeated phases; unvisited phases
-are zero. Unknown exceptions and unlisted error codes use `internal-error`,
-including on failed units, instead of masquerading as `read-parse-error`.
-Known client and parser errors keep their closed codes. These diagnostics
-change no login retry, publication or evidence-retention rule.
+The `mizuho-collection-result` record distinguishes six closed login-page checks
+under the existing `login-unrecognized-page` code: `form-count`, `field-value`,
+`missing-token`, `credential-controls`, `entry-base`, and `post-login-form`. A
+refused shape also carries `httpStatusClass` and the expected form's
+allow-listed name, never the observed form name or page text. `phaseDurationsMs`
+counts elapsed milliseconds in `login`, `account-list`, `history`, `statement`
+and `persistence`, accumulating repeated phases; unvisited phases are zero.
+Unknown exceptions and unlisted error codes use `internal-error`, including on
+failed units, instead of masquerading as `read-parse-error`. Known client and
+parser errors keep their closed codes. These diagnostics change no login retry,
+publication or evidence-retention rule.
 
 The `mizuho-weekly` maintenance rule defers the Sunday run until 08:15 JST
 (Saturday 22:00 to Sunday 08:15). The official window ends at 08:00
