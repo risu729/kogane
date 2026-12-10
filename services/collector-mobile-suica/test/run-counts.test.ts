@@ -7,9 +7,12 @@ import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
 import { afterEach, describe, expect, mock, setSystemTime, spyOn, test } from "bun:test";
 import { generateKeyPairSync } from "node:crypto";
 import { emptyPage, historyResponse, syntheticSession, walkPages } from "./history-fixture";
+import { TermsAgreementRequiredError } from "../src/login-return";
+import type { ScheduledResult } from "../../../packages/collection/src/schedule-result";
 
+let bootstrap: () => Promise<typeof syntheticSession> = async () => syntheticSession;
 mock.module("../src/browser-bootstrap", () => ({
-  bootstrapMobileSuicaSessionWithBrowser: async () => syntheticSession,
+  bootstrapMobileSuicaSessionWithBrowser: () => bootstrap(),
 }));
 const { alarmCollection } = await import("../src/worker");
 
@@ -17,6 +20,7 @@ const restores: Array<() => void> = [];
 afterEach(() => {
   for (const restore of restores.splice(0)) restore();
   setSystemTime();
+  bootstrap = async () => syntheticSession;
 });
 
 const COUNT_FIELDS = ["transactionCount", "pageCount"] as const;
@@ -38,9 +42,12 @@ function credentialJson(): string {
 }
 
 /** Run one alarm collection against these history responses and return its persisted line. */
-async function run(
-  responses: readonly Response[] | null,
-): Promise<{ line: Record<string, unknown>; fetches: number }> {
+async function run(responses: readonly Response[] | null): Promise<{
+  line: Record<string, unknown>;
+  fetches: number;
+  result: ScheduledResult;
+  data: FakeR2Bucket;
+}> {
   // The fixtures' rows are dated relative to 2026-08-30 JST.
   setSystemTime(new Date("2026-08-30T03:00:00Z"));
   const records: Array<Record<string, unknown>> = [];
@@ -59,17 +66,18 @@ async function run(
     return next;
   }) as unknown as typeof globalThis.fetch);
   restores.push(() => fetchSpy.mockRestore());
+  const data = new FakeR2Bucket();
   const env = {
     COLLECTOR_SCHEMA_VERSION: "mobile-suica-worker-poc-v2",
-    DATA: new FakeR2Bucket(),
+    DATA: data,
     ...(responses === null ? {} : { JRE_ID_CREDENTIAL_JSON: credentialJson() }),
   } as unknown as Env;
-  await alarmCollection(env, "", 0);
+  const result = await alarmCollection(env, "", 0);
   const persisted = records.filter(
     (record) => record.event === "mobile-suica-collection-persisted",
   );
   expect(persisted).toHaveLength(1);
-  return { line: persisted[0]!, fetches };
+  return { line: persisted[0]!, fetches, result, data };
 }
 
 describe("Mobile Suica run counts are reported only when the history walk finished", () => {
@@ -105,5 +113,28 @@ describe("Mobile Suica run counts are reported only when the history walk finish
     expect(fetches).toBe(0);
     expect(line).toMatchObject({ status: "failed", artifactCount: 0, failureCount: 1 });
     for (const field of COUNT_FIELDS) expect(Object.hasOwn(line, field)).toBe(false);
+  });
+});
+
+describe("a login that waits on JRE ID's terms reads as the owner's action", () => {
+  test("the terminal and the scheduled result carry manual_agreement_required", async () => {
+    bootstrap = async () => {
+      throw new TermsAgreementRequiredError();
+    };
+    const { line, fetches, result, data } = await run([]);
+    expect(fetches).toBe(0);
+    expect(line).toMatchObject({ status: "failed", artifactCount: 0, failureCount: 1 });
+    expect(result).toMatchObject({ status: "failed", failureCode: "manual_agreement_required" });
+    expect(result.runIds).toHaveLength(1);
+    const terminal = [...data.entries].find(([key]) => key.endsWith("/terminal.json"));
+    expect(new TextDecoder().decode(terminal![1].bytes)).toContain("manual_agreement_required");
+  });
+
+  test("any other bootstrap failure stays collection_failed", async () => {
+    bootstrap = async () => {
+      throw new Error("private-text");
+    };
+    const { result } = await run([]);
+    expect(result).toMatchObject({ status: "failed", failureCode: "collection_failed" });
   });
 });

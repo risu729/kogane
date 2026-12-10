@@ -2,6 +2,21 @@ import type { Page } from "@cloudflare/puppeteer";
 
 export const mobileSuicaOrigin = "https://www.mobilesuica.com";
 export const jreIdOrigin = "https://id.jreast.co.jp";
+/** The closed code of a login that waits on the owner's terms agreement. */
+export const MANUAL_AGREEMENT_REQUIRED = "manual_agreement_required";
+
+/**
+ * JRE ID waits for the account owner to agree to its terms. Kogane never
+ * agrees for the owner: the run stops with `manual_agreement_required`, a
+ * "a person must act" code, and the next run after the owner agrees continues.
+ */
+export class TermsAgreementRequiredError extends Error {
+  override readonly name = "HumanRequiredError";
+  readonly code = MANUAL_AGREEMENT_REQUIRED;
+  constructor() {
+    super(MANUAL_AGREEMENT_REQUIRED);
+  }
+}
 
 export type AssertionResult =
   | "success-code"

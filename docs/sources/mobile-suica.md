@@ -921,3 +921,16 @@ An `other-code` assertion points at the credential (for example the stored
 signature counter, which scheduled runs never advance; see "Local Bitwarden
 WebAuthn feasibility"); a `success-code` with the page still on JRE ID points
 at a new step between JRE ID and Mobile Suica.
+
+The 2026-12-10 21:10 UTC run answered it: `assertionResult: success-code`, the
+page still on `/idcs/contents/login`, and the run's `collector-trace` line
+(ADR 0135) named the page title `サービス利用規約 | JRE ID` with one visible
+input and two buttons. JRE ID shows its revised terms after a successful
+passkey login and waits there until the account agrees.
+
+Kogane never agrees to provider terms for the owner (as for SBI VC Trade,
+owner 2026-11-07 06:28 UTC). `login-return` now also ends when that title
+appears and stops the run with `manual_agreement_required` (`HumanRequiredError`):
+the terminal's failure code and the scheduled result's `failureCode`, so
+collection status reads `needs-owner`. The first run after the owner agrees
+logs in as before.

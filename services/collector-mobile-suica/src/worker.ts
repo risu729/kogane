@@ -11,6 +11,7 @@ import {
 } from "../../../packages/collector-diagnostics/src/index";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { bootstrapMobileSuicaSessionWithBrowser } from "./browser-bootstrap";
+import { MANUAL_AGREEMENT_REQUIRED, TermsAgreementRequiredError } from "./login-return";
 import { collectMobileSuica, HistoryCollectionError, parseSessionEnvelope } from "./mobile-suica";
 import { persistMobileSuicaRun } from "./shared-run";
 import type { CollectionFailure, CollectionManifest, RawArtifact, StoredArtifact } from "./types";
@@ -139,7 +140,11 @@ async function runCollection(env: Env, asOfDateJst: string): Promise<CollectionO
           failure(
             keptPages > 0 ? "pagination" : "collect",
             error,
-            keptPages > 0 ? "history_boundary_unproven" : "collection_failed",
+            keptPages > 0
+              ? "history_boundary_unproven"
+              : error instanceof TermsAgreementRequiredError
+                ? MANUAL_AGREEMENT_REQUIRED
+                : "collection_failed",
           ),
         );
       }
@@ -274,7 +279,14 @@ export async function alarmCollection(
 ): Promise<ScheduledResult> {
   try {
     const outcome = await runCollection(env, tokyoDate(new Date()));
-    return scheduledResult({ ...outcomeManifest(outcome), terminal: outcome.terminal });
+    const result = scheduledResult({ ...outcomeManifest(outcome), terminal: outcome.terminal });
+    // The owner's pending terms agreement is the failure's own reading, so the
+    // status shows `needs-owner` instead of a plain failure.
+    return result.status === "failed" &&
+      result.failureCode === "collection_failed" &&
+      outcome.manifest.failures.some((entry) => entry.errorCode === MANUAL_AGREEMENT_REQUIRED)
+      ? { ...result, failureCode: MANUAL_AGREEMENT_REQUIRED }
+      : result;
   } catch (error) {
     return scheduledFailure(error);
   }
