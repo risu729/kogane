@@ -79,7 +79,8 @@ separate production readback before changing the pending production state.
 
 ## Amendment 2026-12-10: deposit-account activity
 
-- Status: proposed
+- Status: accepted (merged 2026-12-10 in
+  [#1883](https://github.com/risu729/kogane/pull/1883))
 - Date: 2026-12-10
 - Carried by: `collectPrestiaBank` in
   `services/collector-prestia-bank/src/client.ts`, `prestiaBankRunPlan` in
