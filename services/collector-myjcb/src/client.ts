@@ -22,6 +22,15 @@ type GetOperation = Exclude<
   | "card-switch-forward"
 >;
 
+/** The original files: bounded, typed and attachment-only (ADR 0101, ADR 0107). */
+const EXPORT_OPERATIONS: ReadonlySet<string> = new Set([
+  "credit-csv",
+  "credit-pdf",
+  "credit-ofx",
+  "debit-csv",
+  "debit-pdf",
+]);
+
 /**
  * A response that says the session itself is no longer usable: a redirect
  * where a page was expected, or HTTP 401, 403 or 429 (README stop
@@ -80,7 +89,7 @@ export class MyJcbReadClient {
       "User-Agent": this.userAgent,
     });
     if (cookie) headers.set("Cookie", cookie);
-    const isExport = ["credit-csv", "credit-pdf", "credit-ofx"].includes(operation);
+    const isExport = EXPORT_OPERATIONS.has(operation);
     const responseLimit = options?.maxResponseBytes ?? MAX_RESPONSE_BYTES;
     if (
       !Number.isInteger(responseLimit) ||
@@ -130,9 +139,9 @@ export class MyJcbReadClient {
     if (isExport) {
       const contentType = response.headers.get("content-type") ?? "";
       const expected =
-        operation === "credit-csv"
+        operation === "credit-csv" || operation === "debit-csv"
           ? /^text\/csv;\s*charset=Windows-31j$/iu
-          : operation === "credit-pdf"
+          : operation === "credit-pdf" || operation === "debit-pdf"
             ? /^application\/pdf$/iu
             : /^application\/x-ofx;\s*charset=UTF-8$/iu;
       if (
@@ -467,6 +476,9 @@ function refererFor(operation: GetOperation, query?: URLSearchParams): string {
   }
   if (operation === "credit-detail") return allowedUrl("mypage").href;
   if (operation === "credit-menu") return allowedUrl("mypage").href;
+  if (operation === "debit-csv" || operation === "debit-pdf") {
+    return allowedUrl("debit-detail", new URLSearchParams({ seq: query?.get("seq") ?? "0" })).href;
+  }
   if (operation === "debit-detail") {
     return allowedUrl("debit-menu", new URLSearchParams({ link_id: "myj_main_debitDetailMenu" }))
       .href;

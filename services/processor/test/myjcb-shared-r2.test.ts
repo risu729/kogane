@@ -34,6 +34,7 @@ import { validReportedState } from "../../../packages/observation-shared/src/rep
 import { myJcbRunPlan, PRODUCER } from "../../collector-myjcb/src/shared-collection.ts";
 import type { RawArtifact } from "../../collector-myjcb/src/types.ts";
 import { collectDebit, collectDebitOther } from "../../collector-myjcb/src/debit.ts";
+import { debitExportBytes } from "../../../packages/parsers/test/myjcb-document-fixture.ts";
 import { registerCollectionRun } from "../src/collection/index.ts";
 import { cardPurchaseSweep } from "../src/card-purchase-job.ts";
 import { identitySweep } from "../src/identity-store.ts";
@@ -1103,8 +1104,20 @@ test("ADR 0101: the production reader deduplicates overlapping debit months and 
   const emptyPage =
     '<select name="seq"><option value="2" selected="selected">2030年1月16日～2030年2月15日分</option></select><p class="comment">[2030年1月16日 ～ 2030年2月15日分]のご利用代金明細はございません</p>';
   let followingRun = false;
+  // The first run's period 1 offers its two original files (ADR 0101's
+  // 2026-12-10 amendment): kept byte for byte, read by no parser.
+  const offers =
+    '<a href="debitDetailCsv.html?seq=1">CSV</a><a href="debitDetailPdf.html?seq=1">PDF</a>';
   const client: Parameters<typeof collectDebit>[0] = {
     async get(operation, query) {
+      if (operation === "debit-csv" || operation === "debit-pdf")
+        return {
+          url: new URL("https://my.jcb.co.jp/"),
+          status: 200,
+          contentType:
+            operation === "debit-csv" ? "text/csv;charset=Windows-31j" : "application/pdf",
+          body: Uint8Array.from(debitExportBytes(operation === "debit-csv" ? "csv" : "pdf")).buffer,
+        };
       const body =
         operation === "debit-menu"
           ? `<a href="/iss-pc/member/debit/details/debitDetail.html?seq=0">latest</a><select name="seq">${followingRun ? '<option value="">choose</option>' : '<option value="1">past</option><option value="2">past</option>'}</select>`
@@ -1113,7 +1126,8 @@ test("ADR 0101: the production reader deduplicates overlapping debit months and 
             : operation === "debit-other-detail"
               ? '<h1 class="heading01-01">選択された月のご請求はございません。</h1>'
               : query?.get("seq") !== "2"
-                ? rowPage.replace('value="0"', `value="${query?.get("seq")}"`)
+                ? rowPage.replace('value="0"', `value="${query?.get("seq")}"`) +
+                  (!followingRun && query?.get("seq") === "1" ? offers : "")
                 : emptyPage;
       return {
         url: new URL("https://my.jcb.co.jp/"),
@@ -1177,6 +1191,23 @@ test("ADR 0101: the production reader deduplicates overlapping debit months and 
     outcome: "registered",
   });
   expect(await sweep(env)).toMatchObject({ parsed: 4, error: 0 });
+  const files = await env.DB.prepare(
+    "SELECT artifact_key,artifact_role,dataset FROM fetch_artifacts WHERE fetch_run_id=? AND artifact_key LIKE '%/debit-document-%' ORDER BY artifact_key",
+  )
+    .bind(await fetchRun(runId))
+    .all();
+  expect(files.results).toEqual([
+    {
+      artifact_key: "synthetic-debit/debit-document-01.csv",
+      artifact_role: "provider_export",
+      dataset: null,
+    },
+    {
+      artifact_key: "synthetic-debit/debit-document-01.pdf",
+      artifact_role: "provider_export",
+      dataset: null,
+    },
+  ]);
   const observations = async (id = runId) =>
     (
       await env.DB.prepare(

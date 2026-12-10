@@ -1,4 +1,8 @@
-import { parse } from "parse5";
+import { parse, type DefaultTreeAdapterMap } from "parse5";
+import {
+  validateMyJcbDebitExport,
+  type MyJcbDebitExportKind,
+} from "../../../packages/domain/src/myjcb-debit-export";
 import {
   readMyJcbDebitPage,
   readMyJcbDebitMenu,
@@ -6,10 +10,130 @@ import {
   myJcbDebitSelectedSequence,
 } from "../../../packages/domain/src/myjcb-debit-page";
 import { decodeMyJcbHtml, type MyJcbReadClient } from "./client";
+import { documentBudget, type DocumentBudget } from "./documents";
 import { redactedStatementHtml } from "./parsers";
-import type { RawArtifact, UnreadMonth } from "./types";
+import { assertAllowedRequest, MYJCB_ORIGIN } from "./policy";
+import { StopConditionError, type RawArtifact, type UnreadMonth } from "./types";
 
-export async function collectDebit(client: Pick<MyJcbReadClient, "get">): Promise<{
+const DEBIT_DETAIL_URL = `${MYJCB_ORIGIN}/iss-pc/member/debit/details/debitDetail.html`;
+const DEBIT_EXPORT_PATHS: Readonly<Record<MyJcbDebitExportKind, string>> = {
+  csv: "/iss-pc/member/debit/details/debitDetailCsv.html",
+  pdf: "/iss-pc/member/debit/details/debitDetailPdf.html",
+};
+
+/** The closed codes a skipped file is logged with; any other failure is `unavailable`. */
+const SKIP_CODES = [
+  "myjcb_statement_export_budget_exhausted",
+  "myjcb_statement_export_too_large",
+  "myjcb_statement_export_headers_unsupported",
+  "myjcb_statement_export_unsupported",
+] as const;
+
+export function debitDocumentFilename(sequence: number, kind: MyJcbDebitExportKind): string {
+  if (!Number.isInteger(sequence) || sequence < 0 || sequence > 14)
+    throw new Error("myjcb_debit_document_sequence_invalid");
+  return `debit-document-${String(sequence).padStart(2, "0")}.${kind}`;
+}
+
+/**
+ * The original files one debit period's page offers: only an anchor whose
+ * href is exactly the observed path with `seq` equal to the page's own
+ * sequence and no other parameter. Empty periods offer none
+ * (docs/sources/myjcb.md 2026-12-09).
+ */
+export function debitDocumentOffers(
+  html: string,
+  sequence: number,
+): readonly MyJcbDebitExportKind[] {
+  const found = new Set<MyJcbDebitExportKind>();
+  const visit = (node: DefaultTreeAdapterMap["node"]): void => {
+    if ("tagName" in node && node.tagName === "a") {
+      const href = node.attrs.find((attr) => attr.name === "href")?.value;
+      if (href !== undefined) {
+        let url: URL | undefined;
+        try {
+          url = new URL(href, DEBIT_DETAIL_URL);
+        } catch {
+          url = undefined;
+        }
+        const kind = (Object.keys(DEBIT_EXPORT_PATHS) as MyJcbDebitExportKind[]).find(
+          (candidate) => url?.pathname === DEBIT_EXPORT_PATHS[candidate],
+        );
+        if (
+          url !== undefined &&
+          kind !== undefined &&
+          url.origin === MYJCB_ORIGIN &&
+          !url.hash &&
+          !url.username &&
+          !url.password &&
+          [...url.searchParams.keys()].join("&") === "seq" &&
+          url.searchParams.get("seq") === String(sequence)
+        ) {
+          try {
+            assertAllowedRequest(kind === "csv" ? "debit-csv" : "debit-pdf", "GET", url);
+            found.add(kind);
+          } catch {
+            // Not an offer the allow-list admits: never requested.
+          }
+        }
+      }
+    }
+    if ("childNodes" in node) for (const child of node.childNodes) visit(child);
+  };
+  visit(parse(html));
+  return (["csv", "pdf"] as const).filter((kind) => found.has(kind));
+}
+
+/**
+ * Keeps one period's offered files byte for byte, CSV then PDF. A file that
+ * cannot be kept is a logged closed code and never fails the period: its rows
+ * are already in the page (ADR 0101's 2026-12-10 amendment).
+ */
+async function collectDebitDocuments(
+  client: Pick<MyJcbReadClient, "get">,
+  html: string,
+  sequence: number,
+  budget: DocumentBudget,
+): Promise<RawArtifact[]> {
+  const kept: RawArtifact[] = [];
+  for (const kind of debitDocumentOffers(html, sequence)) {
+    let code: string;
+    if (budget.remainingBytes === 0) {
+      code = "myjcb_statement_export_budget_exhausted";
+    } else {
+      try {
+        const response = await client.get(
+          kind === "csv" ? "debit-csv" : "debit-pdf",
+          new URLSearchParams({ seq: String(sequence) }),
+          { maxResponseBytes: Math.min(8 * 1024 * 1024, budget.remainingBytes) },
+        );
+        if (response.body.byteLength > budget.remainingBytes)
+          throw new StopConditionError("myjcb_statement_export_budget_exhausted");
+        validateMyJcbDebitExport(kind, new Uint8Array(response.body));
+        budget.remainingBytes -= response.body.byteLength;
+        kept.push({
+          dataset: `debit-${kind}`,
+          filename: debitDocumentFilename(sequence, kind),
+          body: response.body,
+          mediaType: kind === "csv" ? "text/csv; charset=windows-31j" : "application/pdf",
+          statementState: "debit",
+        });
+        continue;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "";
+        code =
+          SKIP_CODES.find((known) => known === message) ?? "myjcb_statement_export_unavailable";
+      }
+    }
+    console.warn(JSON.stringify({ event: "myjcb-debit-document-skipped", sequence, kind, code }));
+  }
+  return kept;
+}
+
+export async function collectDebit(
+  client: Pick<MyJcbReadClient, "get">,
+  budget: DocumentBudget = documentBudget(),
+): Promise<{
   readonly periodCount: number;
   readonly artifacts: RawArtifact[];
   readonly unreadMonths: readonly UnreadMonth[];
@@ -35,6 +159,8 @@ export async function collectDebit(client: Pick<MyJcbReadClient, "get">): Promis
     },
   ];
   const unreadMonths: UnreadMonth[] = [];
+  // Kept apart so the captured period count stays the count of pages.
+  const documents: RawArtifact[] = [];
   for (const sequence of sequences) {
     let detailHtml: string;
     try {
@@ -46,16 +172,17 @@ export async function collectDebit(client: Pick<MyJcbReadClient, "get">): Promis
     } catch {
       const captured = artifacts.length - 1;
       return {
-        artifacts,
+        artifacts: [...artifacts, ...documents],
         unreadMonths,
         periodCount: captured,
         stop: { code: "debit", position: sequence, capturedMonthCount: captured },
       };
     }
+    let selected = false;
     try {
       const page = parse(detailHtml);
-      if (myJcbDebitSelectedSequence(page) !== sequence)
-        throw new Error("myjcb_debit_selected_sequence_mismatch");
+      selected = myJcbDebitSelectedSequence(page) === sequence;
+      if (!selected) throw new Error("myjcb_debit_selected_sequence_mismatch");
       readMyJcbDebitPage(page);
     } catch {
       unreadMonths.push({ position: sequence, code: "rows_unstated" });
@@ -67,8 +194,12 @@ export async function collectDebit(client: Pick<MyJcbReadClient, "get">): Promis
       mediaType: "text/html; charset=utf-8",
       statementState: "debit",
     });
+    // The originals are kept even when the page's rows could not be read,
+    // but only from a page that is the period it was asked for.
+    if (selected)
+      documents.push(...(await collectDebitDocuments(client, detailHtml, sequence, budget)));
   }
-  return { periodCount: sequences.length, artifacts, unreadMonths };
+  return { periodCount: sequences.length, artifacts: [...artifacts, ...documents], unreadMonths };
 }
 
 /** The separately offered other-statement periods never replace ordinary differences. */

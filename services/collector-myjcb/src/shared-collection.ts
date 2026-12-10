@@ -1,8 +1,13 @@
+import { debitDocumentFilename } from "./debit";
 import { documentFilename, documentUnitKey } from "./documents";
 import {
   validateMyJcbCreditExport,
   type MyJcbExportKind,
 } from "../../../packages/domain/src/myjcb-statement-export";
+import {
+  validateMyJcbDebitExport,
+  type MyJcbDebitExportKind,
+} from "../../../packages/domain/src/myjcb-debit-export";
 import { readMyJcbJPointResponse } from "../../../packages/domain/src/myjcb-jpoint-response";
 import { readJPointHistory } from "../../../packages/domain/src/myjcb-jpoint-history";
 // MyJCB → the shared DATA bucket (unified plan 03, U09).
@@ -62,6 +67,8 @@ const TRANSFORMER_ID = PRODUCER;
 const IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/u;
 /** Only the observed credit export datasets are admitted as original documents. */
 const documentDataset = (dataset: string): boolean => /^credit-(?:csv|pdf|ofx)$/u.test(dataset);
+/** A debit period's original file, kept unparsed (ADR 0101's 2026-12-10 amendment). */
+const debitDocumentDataset = (dataset: string): boolean => /^debit-(?:csv|pdf)$/u.test(dataset);
 const historyDataset = (dataset: string): boolean =>
   dataset === "jpoint-history" || dataset === "jpoint-history-html" || dataset === "jpoint-inquiry";
 
@@ -115,11 +122,7 @@ export function artifactRole(artifact: RawArtifact): string {
   if (artifact.mediaType.startsWith("text/html")) return "sanitized_provider_capture";
   if (artifact.dataset === "credit-past-months" || artifact.dataset === "jpoint-balance")
     return "provider_response";
-  if (
-    artifact.dataset === "credit-csv" ||
-    artifact.dataset === "credit-pdf" ||
-    artifact.dataset === "credit-ofx"
-  ) {
+  if (documentDataset(artifact.dataset) || debitDocumentDataset(artifact.dataset)) {
     return "provider_export";
   }
   return "collector_derived";
@@ -423,6 +426,21 @@ export async function myJcbRunPlan(input: SharedRunInput): Promise<PersistRunPla
         )
           throw new Error("myjcb_document_metadata_invalid");
         validateMyJcbCreditExport(kind, bytes);
+      }
+      if (debitDocumentDataset(artifact.dataset)) {
+        const kind = artifact.dataset.slice(6) as MyJcbDebitExportKind;
+        const sequence = /^debit-document-(0[0-9]|1[0-4])\.(?:csv|pdf)$/u.exec(artifact.filename);
+        if (
+          typeof artifact.body === "string" ||
+          sequence === null ||
+          artifact.filename !== debitDocumentFilename(Number(sequence[1]), kind) ||
+          artifact.statementState !== "debit" ||
+          artifact.period !== undefined ||
+          artifact.mediaType !==
+            (kind === "csv" ? "text/csv; charset=windows-31j" : "application/pdf")
+        )
+          throw new Error("myjcb_debit_document_metadata_invalid");
+        validateMyJcbDebitExport(kind, bytes);
       }
       if (artifact.dataset === "jpoint-balance") {
         if (

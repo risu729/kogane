@@ -8,6 +8,26 @@ describe("MyJCB read-only allowlist", () => {
     );
   });
 
+  test("permits a debit period's two original files by GET with only its sequence", () => {
+    expect(allowedUrl("debit-csv", new URLSearchParams({ seq: "14" })).pathname).toBe(
+      "/iss-pc/member/debit/details/debitDetailCsv.html",
+    );
+    expect(allowedUrl("debit-pdf", new URLSearchParams({ seq: "0" })).pathname).toBe(
+      "/iss-pc/member/debit/details/debitDetailPdf.html",
+    );
+    expect(() => allowedUrl("debit-csv", new URLSearchParams({ seq: "15" }))).toThrow();
+    expect(() =>
+      allowedUrl("debit-pdf", new URLSearchParams({ seq: "1", output: "pdf" })),
+    ).toThrow();
+    expect(() =>
+      assertAllowedRequest(
+        "debit-csv",
+        "POST",
+        "https://my.jcb.co.jp/iss-pc/member/debit/details/debitDetailCsv.html?seq=1",
+      ),
+    ).toThrow();
+  });
+
   test("rejects unknown query fields and methods", () => {
     expect(() => allowedUrl("debit-detail", new URLSearchParams({ seq: "15" }))).toThrow();
     expect(() =>

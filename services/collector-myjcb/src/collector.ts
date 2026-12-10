@@ -178,7 +178,7 @@ async function collectCard(
     mypageHtml.includes("/iss-pc/member/debit/details/debitDetailMenu.html")
   ) {
     const debit = await collectionStage("collect-debit", () =>
-      op("collect-debit", () => collectDebit(client)),
+      op("collect-debit", () => collectDebit(client, options.documentBudget)),
     );
     artifacts.push(...debit.artifacts);
     periodCount += debit.periodCount;

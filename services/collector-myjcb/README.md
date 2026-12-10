@@ -250,6 +250,8 @@ The active allowlist contains only these operations.
 | credit PDF         | GET           | `detailDbPdf.html?detailMonth=N&output=pdf`                                          | Official statement PDFs for confirmed months                  |
 | debit menu         | GET           | `/iss-pc/member/debit/details/debitDetailMenu.html?link_id=myj_main_debitDetailMenu` | Period enumeration                                            |
 | debit detail       | GET           | `/iss-pc/member/debit/details/debitDetail.html?seq=0..14`                            | Ordinary/difference details                                   |
+| debit CSV          | GET           | `/iss-pc/member/debit/details/debitDetailCsv.html?seq=0..14`                         | Original file of a period whose page offers it; kept, unparsed |
+| debit PDF          | GET           | `/iss-pc/member/debit/details/debitDetailPdf.html?seq=0..14`                         | Original file of a period whose page offers it; kept, unparsed |
 | debit other menu   | GET           | `/iss-pc/member/debit/od_details/debitOdDetailMenu.html`                             | Separate statement period enumeration                         |
 | debit other detail | GET           | `/iss-pc/member/debit/od_details/debitOdDetail.html?seq=1..14&inquiry=%8F%C6%89%EF`  | Observed Shift_JIS form query; known-empty statements only    |
 | card switch list   | POST          | `/iss-pc/member/common/pluralIdChangeAjaxMypage.html`, no body                       | The other cards this login may show (ADR 0137)                |
@@ -360,6 +362,12 @@ collected daily into an independent `:debit-other` unit.
 heading. Unknown nonempty pages are retained, the unit is partial, and the
 parser refuses them. Its outcome does not relabel ordinary-page differences as
 absent. Nonempty `od_details` schemas remain unsupported (ADR 0101).
+When a period's page offers its CSV and PDF (only nonempty periods do), both
+are kept byte for byte as `debit-document-NN.{csv,pdf}` on the connection
+unit, unparsed: the page already publishes their rows. A file that is refused,
+fails or exceeds the shared 32 MiB document budget is logged as
+`myjcb-debit-document-skipped` with a closed code and fails nothing (ADR 0101's
+2026-12-10 amendment).
 
 The initial credit menu is grouped by the last `h2` or `h3` before each link
 (ADR 0005 amendment (j)). Under `h2`, `最新のご利用明細` ("latest usage
@@ -497,6 +505,8 @@ this layout; the terminal maps each saved artifact key to its object.
     debit-detail-00.html
     ...
     debit-detail-14.html
+    debit-document-NN.csv
+    debit-document-NN.pdf
     debit-other-menu.html
     debit-other-detail-NN.html
     jpoint-balance.json

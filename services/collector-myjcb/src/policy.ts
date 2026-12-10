@@ -17,6 +17,8 @@ export type ReadOperation =
   | "jpoint-history"
   | "debit-menu"
   | "debit-detail"
+  | "debit-csv"
+  | "debit-pdf"
   | "debit-other-menu"
   | "debit-other-detail"
   | "card-switch-list"
@@ -115,6 +117,20 @@ const ACTIVE_ALLOWLIST: readonly RoutePolicy[] = [
     operation: "debit-detail",
     method: "GET",
     pathname: "/iss-pc/member/debit/details/debitDetail.html",
+    query: { seq: /^(?:[0-9]|1[0-4])$/u },
+  },
+  // A nonempty debit period's original files, exactly as its page offers
+  // them (docs/sources/myjcb.md 2026-12-09, ADR 0101's 2026-12-10 amendment).
+  {
+    operation: "debit-csv",
+    method: "GET",
+    pathname: "/iss-pc/member/debit/details/debitDetailCsv.html",
+    query: { seq: /^(?:[0-9]|1[0-4])$/u },
+  },
+  {
+    operation: "debit-pdf",
+    method: "GET",
+    pathname: "/iss-pc/member/debit/details/debitDetailPdf.html",
     query: { seq: /^(?:[0-9]|1[0-4])$/u },
   },
   // The display switch between the cards one login may show (ADR 0137,
