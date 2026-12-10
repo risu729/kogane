@@ -533,7 +533,24 @@ next to its coarse `collector-diagnostic` stage lines. Today:
   the reads apart; each month adds a `statement-pages` count. Seven cards of
   about fifteen months write about 600 lines, so its cap is 2,000. The local
   probe and CLI (`mobile-auth-probe.ts`, `mobile-vpass-client.ts`) are not
-  traced.
+  traced;
+- Mobile Suica: each browser login step (`browser-launch`, `login-page-open`,
+  `passkey-form`, `passkey-challenge`, `passkey-assertion`, `login-return`,
+  `history-page-open`, …) as a `wait` whose failed line carries the page's
+  host, path and title; every failed browser request and every main-frame
+  navigation; and each history request. The login ID, passkey material and
+  every browser cookie value are registered as secrets. The existing
+  closed-shape `collector-diagnostic` failure line is kept;
+- MyJCB: the password login's `login-page`, `login-form` and `login-submit`
+  waits and each passkey stage (`passkey-browser-setup` …
+  `passkey-session-import`) as a `wait` with its page, failed browser
+  requests and main-frame navigations, then every read request under the
+  `login`, `collect-credit`, `collect-debit`, `collect-debit-other`,
+  `collect-jpoint` and `collect-jpoint-history` operations. The login ID,
+  password, passkey material, the stored session's cookies, browser cookies
+  and every cookie a response sets (registered before its request's line) are
+  secrets. A run of several connections shares one emitter, capped at 1,500
+  lines.
 
 A failed transactions request looks like this (synthetic values):
 

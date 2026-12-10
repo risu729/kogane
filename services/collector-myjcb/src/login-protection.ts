@@ -1,10 +1,81 @@
-import puppeteer, { type BrowserWorker } from "@cloudflare/puppeteer";
+import puppeteer, { type BrowserWorker, type Page } from "@cloudflare/puppeteer";
 import { CookieJar } from "./cookie-jar";
 import { allowedUrl, assertAllowedRequest, MYJCB_ORIGIN } from "./policy";
 import type { PasskeyCredential, PasswordCredential } from "./types";
 import { HumanRequiredError, StopConditionError, type StopConditionCode } from "./types";
 
 const LOGIN_TIMEOUT_MS = 45_000;
+
+/**
+ * The `collector-trace` emitter's browser side (ADR 0135): named waits with
+ * the page they ended on, failed requests, main-frame navigations, and values
+ * that must never appear in a line.
+ */
+export interface LoginTrace {
+  op<T>(
+    name: string,
+    task: () => Promise<T>,
+    options?: {
+      kind?: "op" | "wait";
+      timeoutMs?: number;
+      page?: () => Promise<{ url?: string; title?: string } | undefined>;
+    },
+  ): Promise<T>;
+  requestFailed(url: unknown, errorText: unknown): void;
+  page(context: { url?: string; title?: string }): void;
+  secret(value: unknown): void;
+}
+
+const untraced: LoginTrace = {
+  op: (_name, task) => task(),
+  requestFailed: () => {},
+  page: () => {},
+  secret: () => {},
+};
+
+/** Where the page is, read only for a failed wait's line; never throws. */
+async function pageContext(page: Pick<Page, "url" | "title"> | undefined) {
+  if (!page) return undefined;
+  try {
+    return { url: page.url(), title: await page.title() };
+  } catch {
+    return undefined;
+  }
+}
+
+/** A named wait whose failed line says where the page was. */
+function waitOn<T>(
+  trace: LoginTrace,
+  page: Pick<Page, "url" | "title">,
+  name: string,
+  task: () => Promise<T>,
+): Promise<T> {
+  return trace.op(name, task, { kind: "wait", page: () => pageContext(page) });
+}
+
+/**
+ * Writes a line for each failed request and each main-frame navigation; a
+ * listener never throws into the page.
+ */
+export function observePage(
+  page: Pick<Page, "on" | "mainFrame">,
+  trace: Pick<LoginTrace, "requestFailed" | "page">,
+): void {
+  page.on("requestfailed", (request) => {
+    try {
+      trace.requestFailed(request.url(), request.failure()?.errorText);
+    } catch {
+      /* Observability must not change the login. */
+    }
+  });
+  page.on("framenavigated", (frame) => {
+    try {
+      if (frame === page.mainFrame()) trace.page({ url: frame.url() });
+    } catch {
+      /* Observability must not change the login. */
+    }
+  });
+}
 
 export interface ProtectedLoginResult {
   readonly jar: CookieJar;
@@ -16,18 +87,26 @@ export interface ProtectedLoginResult {
 export async function loginWithOfficialProtection(
   browserBinding: BrowserRun,
   credential: PasswordCredential,
+  trace: LoginTrace = untraced,
 ): Promise<ProtectedLoginResult> {
-  const browser = await puppeteer.launch(browserBinding as BrowserWorker, {
-    keep_alive: 600_000,
-  });
+  trace.secret(credential.userId);
+  trace.secret(credential.password);
+  const browser = await trace.op("browser-launch", () =>
+    puppeteer.launch(browserBinding as BrowserWorker, {
+      keep_alive: 600_000,
+    }),
+  );
   try {
     const pages = await browser.pages();
     const page = pages[0] ?? (await browser.newPage());
+    observePage(page, trace);
     await page.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
-    await page.goto(allowedUrl("login-page").href, {
-      waitUntil: "domcontentloaded",
-      timeout: LOGIN_TIMEOUT_MS,
-    });
+    await waitOn(trace, page, "login-page", () =>
+      page.goto(allowedUrl("login-page").href, {
+        waitUntil: "domcontentloaded",
+        timeout: LOGIN_TIMEOUT_MS,
+      }),
+    );
     await assertNoHumanChallenge(await page.content(), page.url(), true);
     const form = await page.evaluate(() => {
       const element = document.querySelector<HTMLFormElement>('form[name="loginForm"][action]');
@@ -38,8 +117,10 @@ export async function loginWithOfficialProtection(
 
     const userSelector = 'input[name="userId"]';
     const passwordSelector = 'input[name="password"]';
-    await page.waitForSelector(userSelector, { timeout: LOGIN_TIMEOUT_MS });
-    await page.waitForSelector(passwordSelector, { timeout: LOGIN_TIMEOUT_MS });
+    await waitOn(trace, page, "login-form", async () => {
+      await page.waitForSelector(userSelector, { timeout: LOGIN_TIMEOUT_MS });
+      await page.waitForSelector(passwordSelector, { timeout: LOGIN_TIMEOUT_MS });
+    });
     await page.type(userSelector, credential.userId, { delay: 25 });
     await page.type(passwordSelector, credential.password, { delay: 25 });
 
@@ -49,12 +130,16 @@ export async function loginWithOfficialProtection(
         timeout: LOGIN_TIMEOUT_MS,
       })
       .catch(() => null);
-    await page.evaluate(() => {
-      const formElement = document.querySelector<HTMLFormElement>('form[name="loginForm"][action]');
-      if (!formElement) throw new Error("login form disappeared");
-      formElement.requestSubmit();
+    await waitOn(trace, page, "login-submit", async () => {
+      await page.evaluate(() => {
+        const formElement = document.querySelector<HTMLFormElement>(
+          'form[name="loginForm"][action]',
+        );
+        if (!formElement) throw new Error("login form disappeared");
+        formElement.requestSubmit();
+      });
+      await navigation;
     });
-    await navigation;
 
     const current = new URL(page.url());
     const html = await page.content();
@@ -63,7 +148,9 @@ export async function loginWithOfficialProtection(
       throw new StopConditionError(`Unexpected MyJCB login landing path: ${current.pathname}`);
     }
     const jar = new CookieJar();
-    jar.importBrowserCookies(await page.cookies(), current);
+    const cookies = await page.cookies();
+    for (const cookie of cookies) trace.secret(cookie.value);
+    jar.importBrowserCookies(cookies, current);
     const userAgent = await page.evaluate(() => navigator.userAgent);
     return { jar, userAgent, mypageHtml: html, close: async () => browser.close() };
   } catch (error) {
@@ -75,21 +162,40 @@ export async function loginWithOfficialProtection(
 export async function loginWithBitwardenPasskey(
   browserBinding: BrowserRun,
   credential: PasskeyCredential,
+  trace: LoginTrace = untraced,
 ): Promise<ProtectedLoginResult> {
-  const browser = await puppeteer.launch(browserBinding as BrowserWorker, {
-    keep_alive: 600_000,
-  });
+  for (const value of [
+    credential.credentialId,
+    credential.privateKey,
+    credential.userHandle,
+    credential.userName,
+    credential.userDisplayName,
+  ])
+    trace.secret(value);
+  const browser = await trace.op("browser-launch", () =>
+    puppeteer.launch(browserBinding as BrowserWorker, {
+      keep_alive: 600_000,
+    }),
+  );
+  const open: { page?: Page } = {};
+  const stage = <T>(code: StopConditionCode, action: () => Promise<T>) =>
+    trace.op(code, () => passkeyStage(code, action), {
+      kind: "wait",
+      page: () => pageContext(open.page),
+    });
   try {
-    const { page, cdp } = await passkeyStage("passkey-browser-setup", async () => {
+    const { page, cdp } = await stage("passkey-browser-setup", async () => {
       const pages = await browser.pages();
       const page = pages[0] ?? (await browser.newPage());
+      open.page = page;
+      observePage(page, trace);
       await page.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
       return { page, cdp: await page.createCDPSession() };
     });
-    await passkeyStage("passkey-cdp-enable", async () => {
+    await stage("passkey-cdp-enable", async () => {
       await cdp.send("WebAuthn.enable", { enableUI: false });
     });
-    const { authenticatorId } = await passkeyStage(
+    const { authenticatorId } = await stage(
       "passkey-authenticator-add",
       async () =>
         await cdp.send("WebAuthn.addVirtualAuthenticator", {
@@ -106,7 +212,7 @@ export async function loginWithBitwardenPasskey(
           },
         }),
     );
-    await passkeyStage("passkey-credential-add", async () => {
+    await stage("passkey-credential-add", async () => {
       await cdp.send("WebAuthn.addCredential", {
         authenticatorId,
         credential: {
@@ -130,7 +236,7 @@ export async function loginWithBitwardenPasskey(
       if (event.authenticatorId === authenticatorId) assertionObserved = true;
     });
 
-    await passkeyStage("passkey-login-page", async () => {
+    await stage("passkey-login-page", async () => {
       await page.goto(allowedUrl("login-page").href, {
         waitUntil: "domcontentloaded",
         timeout: LOGIN_TIMEOUT_MS,
@@ -138,7 +244,7 @@ export async function loginWithBitwardenPasskey(
       await assertNoHumanChallenge(await page.content(), page.url(), true);
     });
     const selector = "#passkeyLoginButtonAD";
-    const control = await passkeyStage("passkey-control", async () => {
+    const control = await stage("passkey-control", async () => {
       await page.waitForSelector(selector, { timeout: LOGIN_TIMEOUT_MS });
       return await page.evaluate((passkeySelector) => {
         const element = document.querySelector<HTMLAnchorElement>(passkeySelector);
@@ -151,7 +257,7 @@ export async function loginWithBitwardenPasskey(
       throw new StopConditionError("MyJCB passkey login control changed", "passkey-control");
     }
 
-    await passkeyStage("passkey-trigger", async () => {
+    await stage("passkey-trigger", async () => {
       const navigation = page
         .waitForNavigation({
           waitUntil: "domcontentloaded",
@@ -178,9 +284,11 @@ export async function loginWithBitwardenPasskey(
         assertionObserved ? "passkey-landing" : "passkey-assertion",
       );
     }
-    const { jar, userAgent } = await passkeyStage("passkey-session-import", async () => {
+    const { jar, userAgent } = await stage("passkey-session-import", async () => {
       const jar = new CookieJar();
-      jar.importBrowserCookies(await page.cookies(), current);
+      const cookies = await page.cookies();
+      for (const cookie of cookies) trace.secret(cookie.value);
+      jar.importBrowserCookies(cookies, current);
       const userAgent = await page.evaluate(() => navigator.userAgent);
       return { jar, userAgent };
     });

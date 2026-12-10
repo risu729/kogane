@@ -19,17 +19,77 @@ export type BootstrapStep = <T>(stage: string, operation: () => Promise<T>) => P
 
 const unobserved: BootstrapStep = (_stage, operation) => operation();
 
+/**
+ * The `collector-trace` emitter's browser side (ADR 0135): named waits with
+ * the page they ended on, failed requests, main-frame navigations, and
+ * values that must never appear in a line.
+ */
+export interface BootstrapTrace {
+  op<T>(
+    name: string,
+    task: () => Promise<T>,
+    options?: {
+      kind?: "op" | "wait";
+      timeoutMs?: number;
+      page?: () => Promise<{ url?: string; title?: string } | undefined>;
+    },
+  ): Promise<T>;
+  requestFailed(url: unknown, errorText: unknown): void;
+  page(context: { url?: string; title?: string }): void;
+  secret(value: unknown): void;
+}
+
+const untraced: BootstrapTrace = {
+  op: (_name, task) => task(),
+  requestFailed: () => {},
+  page: () => {},
+  secret: () => {},
+};
+
+/**
+ * Each step is also a traced wait whose failed line says where the page was
+ * (its host, path and title, redacted).
+ */
+export function tracedStep(
+  outerStep: BootstrapStep,
+  trace: BootstrapTrace,
+  current: { readonly page?: Pick<Page, "url" | "title"> },
+): BootstrapStep {
+  return (stage, operation) =>
+    outerStep(stage, () =>
+      trace.op(stage, operation, { kind: "wait", page: () => pageContext(current.page) }),
+    );
+}
+
+/** Where the page is, read only for a failed wait's line; never throws. */
+async function pageContext(page: Pick<Page, "url" | "title"> | undefined) {
+  if (!page) return undefined;
+  try {
+    return { url: page.url(), title: await page.title() };
+  } catch {
+    return undefined;
+  }
+}
+
 export async function bootstrapMobileSuicaSessionWithBrowser(
   browserBinding: BrowserRun,
   credential: StoredJreCredential,
-  step: BootstrapStep = unobserved,
+  outerStep: BootstrapStep = unobserved,
+  trace: BootstrapTrace = untraced,
 ): Promise<SessionEnvelope> {
   const browserWorker: BrowserWorker = {
     fetch: browserBinding.fetch.bind(browserBinding) as typeof fetch,
   };
+  const current: { page?: Page } = {};
+  const step = tracedStep(outerStep, trace, current);
   const browser = await step("browser-launch", () => puppeteer.launch(browserWorker));
   try {
-    const page = await step("login-page-open", () => openJreLoginPage(browser, credential));
+    const page = await step("login-page-open", () =>
+      openJreLoginPage(browser, credential, (opened) => {
+        current.page = opened;
+        observePage(opened, trace);
+      }),
+    );
     await performPasskeyLogin(page, credential, step);
     await step("history-page-open", async () => {
       await clickMobileSuicaHistoryApplication(page);
@@ -43,6 +103,8 @@ export async function bootstrapMobileSuicaSessionWithBrowser(
     if (!baseVariable) throw new Error("Mobile Suica history page had no form state");
     const historyUrl = new URL("/iq/ir/SuicaDisp.aspx", mobileSuicaOrigin).toString();
     const cookies = await page.cookies(historyUrl);
+    for (const cookie of cookies) trace.secret(cookie.value);
+    trace.secret(baseVariable);
     const cookieHeader = cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join("; ");
     const userAgent = await page.evaluate(() => navigator.userAgent);
     return {
@@ -54,6 +116,31 @@ export async function bootstrapMobileSuicaSessionWithBrowser(
   } finally {
     await browser.close();
   }
+}
+
+/**
+ * Writes a line for each failed request and each main-frame navigation. A
+ * listener never throws into the page; dialogs stay with the login's own
+ * counter.
+ */
+export function observePage(
+  page: Pick<Page, "on" | "mainFrame">,
+  trace: Pick<BootstrapTrace, "requestFailed" | "page">,
+): void {
+  page.on("requestfailed", (request) => {
+    try {
+      trace.requestFailed(request.url(), request.failure()?.errorText);
+    } catch {
+      /* Observability must not change the login. */
+    }
+  });
+  page.on("framenavigated", (frame) => {
+    try {
+      if (frame === page.mainFrame()) trace.page({ url: frame.url() });
+    } catch {
+      /* Observability must not change the login. */
+    }
+  });
 }
 
 async function performPasskeyLogin(
@@ -250,8 +337,10 @@ async function clickMobileSuicaHistoryApplication(page: Page): Promise<void> {
 async function openJreLoginPage(
   browser: Awaited<ReturnType<typeof puppeteer.launch>>,
   credential: StoredJreCredential,
+  onPage: (page: Page) => void = () => {},
 ): Promise<Page> {
   const page = await browser.newPage();
+  onPage(page);
   await installVirtualAuthenticator(page, credential);
   await page.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
   await page.setExtraHTTPHeaders({ "Accept-Language": "ja-JP,ja;q=0.9,en;q=0.8" });

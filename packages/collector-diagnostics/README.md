@@ -35,8 +35,8 @@ Every consumer is a collector Worker; nothing in `services/app`, `services/proce
 | consumer                            | uses                                                   |
 | ----------------------------------- | ------------------------------------------------------ |
 | `services/collector-globalpass`     | `createDiagnostics`, `safeErrorDetails`                |
-| `services/collector-mobile-suica`   | `createDiagnostics`, `safeErrorDetails`                |
-| `services/collector-myjcb`          | `createDiagnostics`, `safeErrorDetails`                |
+| `services/collector-mobile-suica`   | `createDiagnostics`, `safeErrorDetails`, `createTrace` |
+| `services/collector-myjcb`          | `createDiagnostics`, `safeErrorDetails`, `createTrace` |
 | `services/collector-sbi-securities` | `createDiagnostics`, `safeErrorDetails`, `createTrace` |
 | `services/collector-mizuho`         | `createTrace`                                          |
 | `services/collector-moneyforward`   | `createTrace`                                          |

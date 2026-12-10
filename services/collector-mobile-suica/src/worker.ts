@@ -9,6 +9,7 @@ import {
   createDiagnostics,
   safeErrorDetails,
 } from "../../../packages/collector-diagnostics/src/index";
+import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { bootstrapMobileSuicaSessionWithBrowser } from "./browser-bootstrap";
 import { collectMobileSuica, HistoryCollectionError, parseSessionEnvelope } from "./mobile-suica";
 import { persistMobileSuicaRun } from "./shared-run";
@@ -62,7 +63,9 @@ async function runCollection(env: Env, asOfDateJst: string): Promise<CollectionO
   return withCollectionLease(env, "mobile-suica", async () => {
     const startedAt = new Date().toISOString();
     const runId = crypto.randomUUID();
-    const diagnostic = createDiagnostics("mobile-suica", runId);
+    // Every request and wait writes a `collector-trace` line (ADR 0135).
+    const trace = createTrace("mobile-suica", runId);
+    const diagnostic = createDiagnostics("mobile-suica", runId, { onStage: trace.setStage });
     try {
       const artifacts: StoredArtifact[] = [];
       const collected: RawArtifact[] = [];
@@ -78,18 +81,32 @@ async function runCollection(env: Env, asOfDateJst: string): Promise<CollectionO
             requiredSecret(secretBinding(env, "JRE_ID_CREDENTIAL_JSON"), "JRE_ID_CREDENTIAL_JSON"),
           ),
         );
+        for (const value of [
+          credential.username,
+          credential.credentialId,
+          credential.privateKeyPkcs8Base64Url,
+          credential.userHandle,
+        ])
+          trace.secret(value);
         const session = await diagnostic.step("browser-bootstrap", async () =>
           parseSessionEnvelope(
             JSON.stringify(
-              await bootstrapMobileSuicaSessionWithBrowser(env.BROWSER, credential, (stage, op) =>
-                diagnostic.step(stage, op),
+              await bootstrapMobileSuicaSessionWithBrowser(
+                env.BROWSER,
+                credential,
+                (stage, op) => diagnostic.step(stage, op),
+                trace,
               ),
             ),
           ),
         );
         capturedSessionAt = session.capturedAt;
         const collection = await diagnostic.step("history-collection", () =>
-          collectMobileSuica({ session, asOfDateJst }),
+          collectMobileSuica({
+            session,
+            asOfDateJst,
+            fetcher: trace.fetch((input, init) => fetch(input, init)),
+          }),
         );
         counts = { transactionCount: collection.rows.length, pageCount: collection.pageCount };
         complete = collection.complete;

@@ -55,6 +55,8 @@ export class HistoryCollectionError extends Error {
 export async function collectMobileSuica(options: {
   session: SessionEnvelope;
   asOfDateJst: string;
+  /** The run's traced transport (ADR 0135); the global `fetch` without one. */
+  fetcher?: (input: string, init: RequestInit) => Promise<Response>;
 }): Promise<{
   artifacts: RawArtifact[];
   rows: HistoryRow[];
@@ -62,6 +64,7 @@ export async function collectMobileSuica(options: {
   complete: boolean;
 }> {
   strictHistoryDate(options.asOfDateJst);
+  const fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
   const cookieJar = parseCookieHeader(options.session.cookieHeader);
   let baseVariable = requiredString(
     new URLSearchParams(options.session.formBody).get("baseVariable"),
@@ -78,7 +81,7 @@ export async function collectMobileSuica(options: {
     for (let index = 0; index < MAX_HISTORY_PAGES; index += 1) {
       const remaining = deadline - Date.now();
       if (remaining <= 0) throw new Error("history_time_budget_exceeded");
-      const response = await fetch(historyUrl, {
+      const response = await fetcher(historyUrl, {
         method: "POST",
         redirect: "manual",
         signal: AbortSignal.timeout(remaining),

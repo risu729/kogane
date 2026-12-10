@@ -802,7 +802,13 @@ describe("ADR 0005 amendment: no stop path carries provider or error text", () =
   async function run(
     fail: (url: URL) => Response | "throw" | undefined,
     menuHtml = menu,
-  ): Promise<{ stored: string; logs: string; response: string; status: number }> {
+  ): Promise<{
+    stored: string;
+    logs: string;
+    trace: string;
+    response: string;
+    status: number;
+  }> {
     const fetchSpy = spyOn(globalThis, "fetch").mockImplementation((async (input: unknown) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
       const failure = fail(url);
@@ -857,9 +863,13 @@ describe("ADR 0005 amendment: no stop path carries provider or error text", () =
       const stored = [...data.entries.entries()]
         .map(([key, entry]) => `${key}\n${decoder.decode(entry.bytes)}`)
         .join("\n");
+      // `collector-trace` lines may carry redacted provider text (ADR 0135);
+      // every other line stays closed-code.
+      const isTrace = (line: string) => line.includes('"event":"collector-trace"');
       return {
         stored,
-        logs: lines.join("\n"),
+        logs: lines.filter((line) => !isTrace(line)).join("\n"),
+        trace: lines.filter(isTrace).join("\n"),
         response: JSON.stringify(response),
         status: response.status,
       };
@@ -876,6 +886,9 @@ describe("ADR 0005 amendment: no stop path carries provider or error text", () =
       expect(text).not.toContain(LEAK_WORD);
       expect(text).not.toContain("example.invalid");
     }
+    // A trace line masks the digit run and never shows the session cookie.
+    expect(result.trace).not.toContain(LEAK_DIGITS);
+    expect(result.trace).not.toContain("synthetic-cookie");
   }
 
   const detail = (month: number) => (url: URL) =>
@@ -891,6 +904,9 @@ describe("ADR 0005 amendment: no stop path carries provider or error text", () =
     // The capture sees the stop log and the diagnostics, so the check below reads them.
     expect(result.logs).toContain('"event":"myjcb-credit-month-failed"');
     expect(result.logs).toContain('"event":"collector-diagnostic"');
+    // The trace shows the failed request where it happened.
+    expect(result.trace).toContain('"path":"/iss-pc/member/details_inquiry/detail.html"');
+    expect(result.trace).toContain('"queryKeys":["detailMonth","output"]');
     expectNoLeak(result);
   });
 
