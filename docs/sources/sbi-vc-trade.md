@@ -1755,3 +1755,59 @@ what the repository records.
 
 See
 [observations](../observations.md#unobserved-provider-shapes-no-longer-publish-as-facts-sony-gross-balance-110-sbi-vc-position-summary-030-cashflows-023-executions-023).
+
+## 2026-12-10: balance history is already held; no new transport
+
+The balance history of section 21 (`getQuarterCashBalance`, trader Socket.IO
+only) answers one question: the quantity of each currency on a date. It has
+no price. The simple-mode public bundles checked on 2026-12-09 never send that
+event, so the HTTP gateway's support for it is unknown.
+
+The same answer is already in the all-type cash-flow lists of section 17,
+which the collector stores every day as evidence only
+(`cashflows-all-{recent,historical}-page-NNNN`, unit `full-cashflows`).
+On 2026-12-09 these checks were run, read-only, over the stored evidence of
+the 2026-12-08 21:05 UTC scheduled run. Only pass/fail was kept; no value or
+count is recorded here.
+
+| Check | Rule | Result |
+| ----- | ---- | ------ |
+| Status | every row `processStatusType` is `PROCESSED` | pass |
+| Value date | `valueYmdDate` equals the date of `eventDatetime` | pass on every row |
+| Views | the recent view shares no `cashflowID` with the historical view | pass (recent view empty) |
+| Chain | per `currency`, walking the historical list in reverse of the provider order, previous `cashbalance` + `cashflowAmount` = `cashbalance`, exact decimals | pass for every currency and every same-second group |
+| Start | the oldest row of each currency has `cashbalance` = `cashflowAmount` | pass: history starts from zero |
+| End | the newest `cashbalance` of each currency equals the same run's `cashBalanceList` `amount` | pass; `settlingAmount` differed for a crypto currency, so `amount` is the matching field |
+| Coverage | no `cashBalanceList` currency with a nonzero `amount` lacks rows | pass |
+
+Ordering rows by `eventDatetime` alone breaks the chain inside same-second
+groups; the provider order (newest first, sorted by `cashflowDatetime`, which
+is not a row field) is the authoritative sequence.
+
+So `cashbalance` is the currency's quantity after its row, and the list runs
+from the first movement to the present: the quantity on date D is the newest
+row of that currency at or before D. The provider's balance-history screen
+would add nothing. Since 2026-09 the daily `cashBalanceList` snapshot
+(`cash_balance`, point-in-time) already answers dated questions in the
+readers; only dates before collection began are held solely in this
+evidence.
+
+Owner decision, 2026-12-10 04:46 UTC: record this and add no code. Not done,
+and why:
+
+- **No publisher of the list's `cashbalance`.** As an event-reported metric it
+  would be excluded from the as-of-date readers as `balance_after_transaction`
+  (`packages/application/src/query/dated-state.ts`,
+  `packages/domain/src/reported-state.ts`), and each run would append the whole
+  history again (`BALANCE_HISTORY_SQL` in `packages/read-model/src/sql.ts`).
+  Making it readable needs a new dated reader. The ADR 0026 amendment that gives
+  the raw lists no publishing parser stands.
+- **No `getQuarterCashBalance` over HTTP.** It would be an event never sent over
+  HTTP (compare section 20) for data already held.
+- **No Socket.IO client.**
+
+The catalogue's `valuation_history` stays `not_collected` for
+[#1249](https://github.com/risu729/kogane/issues/1249). These are quantities,
+not the provider's valuations. Priced history exists only in the report PDFs
+and in the P&L CSV's rate and yen-amount columns. #1249 keeps those and the
+daily and annual reports.
