@@ -523,7 +523,18 @@ next to its coarse `collector-diagnostic` stage lines. Today:
   lines carry the stage `terminal-write`. Cookie values, the main-site link
   parameter, tokens, session ids and the account number are registered as
   secrets as they arrive. A normal run writes about 400 lines plus two per
-  mailbox document, so this collector raises its cap to 1,500.
+  mailbox document, so this collector raises its cap to 1,500;
+- Vpass: every request of the Worker (`Config`, `Fauth`, member API)
+  through the session's cookie jar, which sends with the trace and
+  registers each cookie value as the response arrives; the login ID,
+  password, device ID, session time header, login token and card keys are
+  registered too. Lines carry the stage `session-open` or `card-collection`
+  only (a card's inner stages are not passed on), and the `login`, `card`
+  (one per card), `credit-snapshot` and `statement-month` operations tell
+  the reads apart; each month adds a `statement-pages` count. Seven cards of
+  about fifteen months write about 600 lines, so its cap is 2,000. The local
+  probe and CLI (`mobile-auth-probe.ts`, `mobile-vpass-client.ts`) are not
+  traced.
 
 A failed transactions request looks like this (synthetic values):
 

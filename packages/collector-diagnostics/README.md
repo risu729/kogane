@@ -76,7 +76,7 @@ Every consumer is a collector Worker; nothing in `services/app`,
 | `services/collector-smbc-direct`    | `createDiagnostics`, `createTrace`                     |
 | `services/collector-sony-bank`      | `createTrace`                                          |
 | `services/collector-st-george`      | `createDiagnostics`                                    |
-| `services/collector-vpass`          | `createDiagnostics`, `safeErrorDetails`                |
+| `services/collector-vpass`          | `createDiagnostics`, `safeErrorDetails`, `createTrace` |
 
 The API also supports PRESTIA GLOBAL PASS stages that the GLOBAL PASS Worker
 does not emit yet. The GLOBAL PASS activity sanitizer's
