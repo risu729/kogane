@@ -68,10 +68,10 @@ build stale the moment it wrote a row, and rebuild for ever (05 §2, G2-04):
 `ops_request_stages` (an operator's request and its stage log say what was
 asked, never what the projection reads), the card scan cursors
 `card_settlement_scan_cursor` and `card_purchase_scan_cursor`, and the
-Processor's per-lane tick records `processor_lane_ticks` (0049; that a lane
-ran is not something a projection reads). `fetch_runs` and `fetch_artifacts` are excluded for a
-different reason: evidence reaches a reader only once its run is sealed and its
-parse published, and both of those are in the ledger.
+Processor's per-lane tick records `processor_lane_ticks` (0049; that a lane ran
+is not something a projection reads). `fetch_runs` and `fetch_artifacts` are
+excluded for a different reason: evidence reaches a reader only once its run is
+sealed and its parse published, and both of those are in the ledger.
 
 A revision never goes backwards while `core_epoch` stays the same. A CORE
 restored from a backup may rewind the counters, and the trigger then demands a
@@ -340,15 +340,15 @@ collection is left to a later maintenance workflow).
 
 ## Known limits
 
-- **A retired snapshot id was final — fixed in U11 for the READ database.** Migration 0030 lets a snapshot leave
-  `retired` for nothing, and `projection_input_records` is append-only with
-  one record per job. A capture whose content digests to a snapshot that was
-  retired (the exact content of an earlier build coming back) is reported as
-  `skipped(snapshot_retired)` and the pointer's watermark does not advance,
-  so an outbox row waiting on that revision keeps polling
-  `projection_behind_decision` until the content changes again. This predates
-  0038 (the old identity had the same skip) and still describes the CORE path
-  of this document.
+- **A retired snapshot id was final — fixed in U11 for the READ database.**
+  Migration 0030 lets a snapshot leave `retired` for nothing, and
+  `projection_input_records` is append-only with one record per job. A capture
+  whose content digests to a snapshot that was retired (the exact content of an
+  earlier build coming back) is reported as `skipped(snapshot_retired)` and the
+  pointer's watermark does not advance, so an outbox row waiting on that
+  revision keeps polling `projection_behind_decision` until the content changes
+  again. This predates 0038 (the old identity had the same skip) and still
+  describes the CORE path of this document.
 
   U11 fixes it where the projection is rebuildable. In the READ database the
   content identity and the row identity are separated: `content_key` is the id

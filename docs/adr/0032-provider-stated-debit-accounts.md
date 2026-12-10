@@ -70,10 +70,10 @@ the identity rules accept (`packages/identity/src/other.ts`):
 ## Options considered
 
 1. **Keep amount and date only.** Nothing new to build or store. The operator
-   keeps accepting on amount, date and a separately recorded ownership, with
-   no evidence of which account the card debits. Rejected: the owner reports that
-   the card side states the account, and if round 4 confirms it the evidence
-   is on a page Kogane already stores.
+   keeps accepting on amount, date and a separately recorded ownership, with no
+   evidence of which account the card debits. Rejected: the owner reports that
+   the card side states the account, and if round 4 confirms it the evidence is
+   on a page Kogane already stores.
 2. **An owner-typed card → bank mapping.** The owner records which account
    each card debits. It works for every bank, including SMBC, but it is a
    human assertion with no source, it goes stale silently when the owner
@@ -140,8 +140,8 @@ wiring and the review-page display wait for the round-4 shapes.
 ## Consequences
 
 - **Sources.** MyJCB can supply the statement only if round 4 confirms the
-  owner-reported block. Vpass is unknown until round 4; if no Vpass API carries a
-  payment-account field, Vpass candidates keep amount and date only.
+  owner-reported block. Vpass is unknown until round 4; if no Vpass API carries
+  a payment-account field, Vpass candidates keep amount and date only.
 - **Banks.** Of the two debit adapters, neither can be matched today: SMBC's
   reference has no account number, and SBI Shinsei's `accountNo` layout is
   unverified. Mizuho references are comparable but Mizuho is not an adapter
@@ -208,8 +208,8 @@ The round-4 observation this ADR waited for was made on 2026-09-27
 (structure and counts only, no value recorded):
 
 - **MyJCB.** The statement page (`detail.html?detailMonth=N`, confirmed month)
-  has no 「カード・お振替情報」 or お振替口座 block. The debit account is under an
-  `h3.hdg-H3` heading 「カード情報」 after the ledger grid, in
+  has no 「カード・お振替情報」 or お振替口座 block. The debit account is under
+  an `h3.hdg-H3` heading 「カード情報」 after the ledger grid, in
   `div.detail-lyt-02.border-01 > div.col-01 > table.table-data`, a table of
   vertical th/td rows: カード名称 (product name), カード発行会社 (issuer),
   金融機関名 (bank name, text), 支店名 (branch **name**, text; no branch code),
@@ -255,15 +255,15 @@ unobserved.
 - **Reader.** `readMyJcbCardInformation` finds the 「カード情報」 table by text,
   not by the observed class names, which are layout: the one heading element
   (h1-h6) whose text is 「カード情報」, then the first table after it, read by
-  its th labels: the bank name, the branch name, the 科目 (普通 or 当座), exactly four
-  ASCII leading digits and the number of `*` after them. It checks the labels
-  of カード名称, カード発行会社 and 口座名義 and never reads their values:
-  nothing uses them. The stored page keeps the holder name as displayed
-  ([ADR 0029 amendment 2](0029-data-classification-and-unkeyed-identity.md#amendment-2-2026-09-27-person-names-are-kept-in-stored-evidence)). Any other shape is a closed refusal code, never a partial
-  reading (INV05). The reader lives in `packages/domain` beside
-  `readMyJcbStatementPage` and takes a parse5 tree, so the processor can use
-  it; the collector does not need it, because the redacted page already
-  stores the table.
+  its th labels: the bank name, the branch name, the 科目 (普通 or 当座),
+  exactly four ASCII leading digits and the number of `*` after them. It checks
+  the labels of カード名称, カード発行会社 and 口座名義 and never reads their
+  values: nothing uses them. The stored page keeps the holder name as displayed
+  ([ADR 0029 amendment 2](0029-data-classification-and-unkeyed-identity.md#amendment-2-2026-09-27-person-names-are-kept-in-stored-evidence)).
+  Any other shape is a closed refusal code, never a partial reading (INV05). The
+  reader lives in `packages/domain` beside `readMyJcbStatementPage` and takes a
+  parse5 tree, so the processor can use it; the collector does not need it,
+  because the redacted page already stores the table.
 - **Observation.** A new processor lane, `card_debit_account_sweep`, under
   `RECONCILIATION_ENABLED` and right before `card_settlement_sweep`, reads
   pages whose `myjcb-credit-statement-total` parse is published and writes
@@ -323,18 +323,17 @@ unobserved.
   account ending in the digits is not; two accounts sharing the prefix are
   ambiguous whatever their branch; the account type must agree; missing parts
   are closed reasons; the evidence outcomes and an unchanged candidate.
-- `services/processor/test/card-debit-account.test.ts`: the reader on
-  synthetic tables (values, every refusal, holder and card names never read);
-  the table found by heading text and labels without class names; bank names
-  with collapsed whitespace resolved after NFKC; the lane (one row per card
-  and raw object, none for an unpublished page or on a re-run, refusals
-  without values, bytes failing their digest refused as
-  `raw_object_unreadable`, a key the table cannot hold never selected,
-  append-only guards and the value check); the evidence trigger refusing a
-  reading of another card; the sweep (a `names_other_account` row, no row appended for the same
-  outcome, a new row for a changed one, the candidate's facts and eligibility
-  unchanged, `no_comparable_bank_account` for a bank without comparable
-  references).
+- `services/processor/test/card-debit-account.test.ts`: the reader on synthetic
+  tables (values, every refusal, holder and card names never read); the table
+  found by heading text and labels without class names; bank names with
+  collapsed whitespace resolved after NFKC; the lane (one row per card and raw
+  object, none for an unpublished page or on a re-run, refusals without values,
+  bytes failing their digest refused as `raw_object_unreadable`, a key the table
+  cannot hold never selected, append-only guards and the value check); the
+  evidence trigger refusing a reading of another card; the sweep (a
+  `names_other_account` row, no row appended for the same outcome, a new row for
+  a changed one, the candidate's facts and eligibility unchanged,
+  `no_comparable_bank_account` for a bank without comparable references).
 - Not verified: the reader against a stored production page (the synthetic
   table mirrors the reported shape); whether Mizuho's branch-name rendering
   equals MyJCB's; the relation between the mask length and a bank's account
@@ -342,7 +341,8 @@ unobserved.
 
 ## Amendment 2026-11-07: the review shows the evidence under the current reader
 
-- Status: accepted (merged 2026-11-07 in [#1057](https://github.com/risu729/kogane/pull/1057))
+- Status: accepted (merged 2026-11-07 in
+  [#1057](https://github.com/risu729/kogane/pull/1057))
 - Date: 2026-11-07
 - Carried by:
   `packages/application/src/query/card-settlements.ts`

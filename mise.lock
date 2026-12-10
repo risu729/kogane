@@ -166,6 +166,23 @@ url = "https://github.com/suzuki-shunsuke/pinact/releases/download/v5.0.2/pinact
 url_api = "https://api.github.com/repos/suzuki-shunsuke/pinact/releases/assets/675205667"
 provenance = "github-attestations"
 
+[[tools.pkl]]
+version = "0.33.1"
+backend = "aqua:apple/pkl"
+specifiers = ["0.33.1"]
+
+[tools.pkl."platforms.linux-x64"]
+checksum = "sha256:acbca9bb4f31139d09e295d03c9fb25f77edf5a74af4e772b56b32dc6dc17c44"
+checksum_source = "mise-versions"
+url = "https://github.com/apple/pkl/releases/download/0.33.1/pkl-linux-amd64"
+url_api = "https://api.github.com/repos/apple/pkl/releases/assets/764390166"
+
+[tools.pkl."platforms.windows-x64"]
+checksum = "sha256:b1da686befc4ce4d92fe81bd2892e7457a505328313380010c4791c7f68d7432"
+checksum_source = "mise-versions"
+url = "https://github.com/apple/pkl/releases/download/0.33.1/pkl-windows-amd64.exe"
+url_api = "https://api.github.com/repos/apple/pkl/releases/assets/764390372"
+
 [[tools.ruff]]
 version = "0.17.6"
 backend = "aqua:astral-sh/ruff"
@@ -181,6 +198,23 @@ provenance = "github-attestations"
 checksum = "sha256:00c5d5793d308e8575b16b7303527110dd49bd02d46db0a8668b0eefdca14c2e"
 url = "https://github.com/astral-sh/ruff/releases/download/0.17.6/ruff-x86_64-pc-windows-msvc.zip"
 url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/768307328"
+provenance = "github-attestations"
+
+[[tools.rumdl]]
+version = "v0.4.0"
+backend = "aqua:rvben/rumdl"
+specifiers = ["v0.4.0"]
+
+[tools.rumdl."platforms.linux-x64"]
+checksum = "sha256:1ed1fdab8cfa4fc46f40721504d3ffb752ace08f3ae6a79bb7d2cc3bf5cde1c0"
+url = "https://github.com/rvben/rumdl/releases/download/v0.4.0/rumdl-v0.4.0-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/849520794"
+provenance = "github-attestations"
+
+[tools.rumdl."platforms.windows-x64"]
+checksum = "sha256:7c913510431be257b948f8138e5a568ab7ba813ed80d446432096a633adb8f7a"
+url = "https://github.com/rvben/rumdl/releases/download/v0.4.0/rumdl-v0.4.0-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/849520808"
 provenance = "github-attestations"
 
 [[tools.shellcheck]]

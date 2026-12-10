@@ -129,24 +129,25 @@ need the same decision.
 `POST /api/ops/v1/schedules/proposals/:id` (`{"decision":"accept"|"reject"}`,
 same-origin JSON with the settings header, like every settings write). A
 rejection appends a `maintenance_survey_decisions` row and nothing else. An
-acceptance hands the maintenance writer the revision the proposal describes:
-the operator as actor, the proposal's rule (or `<source>-survey-<id>` for a
-new one) at the revision the proposal was read against, the page URL and
-fetch time as reference and verification time, `maintenance-survey:proposal:<id>`
-as the decision reference and a closed reason. The writer's own version check
-refuses a proposal whose rule moved since (`revision_conflict`); the read side
-marks such a proposal not current and offers only rejection. Only after the
-writer saved does the acceptance row record the revision it produced. The
-writer reconciles the source's alarms, so the next run and the one run after
-the window come from the existing alarm code; the survey never touches a
-schedule, an alarm or a lease.
+acceptance hands the maintenance writer the revision the proposal describes: the
+operator as actor, the proposal's rule (or `<source>-survey-<id>` for a new one)
+at the revision the proposal was read against, the page URL and fetch time as
+reference and verification time, `maintenance-survey:proposal:<id>` as the
+decision reference and a closed reason. The writer's own version check refuses a
+proposal whose rule moved since (`revision_conflict`); the read side marks such
+a proposal not current and offers only rejection. Only after the writer saved
+does the acceptance row record the revision it produced. The writer reconciles
+the source's alarms, so the next run and the one run after the window come from
+the existing alarm code; the survey never touches a schedule, an alarm or a
+lease.
 
 **No agent decides** (on this route; delegated decisions over MCP are in the
 [2026-11-07 amendment](#amendment-delegated-decisions-over-mcp-2026-11-07)).
-Accepting or rejecting a proposal is an operator settings write; agents never approve or commit a change. The #560 MCP tool
-writes its own bounded revisions through the same writer and neither reads
-nor decides survey proposals; a revision it writes simply moves the rule, and
-a proposal read against the older revision then reads as not current.
+Accepting or rejecting a proposal is an operator settings write; agents never
+approve or commit a change. The #560 MCP tool writes its own bounded revisions
+through the same writer and neither reads nor decides survey proposals; a
+revision it writes simply moves the rule, and a proposal read against the older
+revision then reads as not current.
 
 **The writer.** The decision code depends on the narrowest slice of #560's
 `MaintenanceWrite`/`MaintenanceWriteResult` (`RevisionWrite`,
@@ -231,15 +232,16 @@ changed) reads as not current, and a retry is `revision_conflict`.
 
 ## Amendment: the acceptance is one batch with its revision (ADR 0064)
 
-Status: accepted ([ADR 0064](0064-common-audit-log.md)'s slice S1, merged 2026-10-09 in #619)
-Date: 2026-10-09
+Status: accepted ([ADR 0064](0064-common-audit-log.md)'s slice S1, merged
+2026-10-09 in #619) Date: 2026-10-09
 
-Slice S1 of the [AI operation path plan](../plans/2026-10-ai-operation-path.md#8-implementation-slices-in-dependency-order)
-writes an `applied` audit record as the last statement of each settings
-writer's own batch, and requires the survey acceptance to be one write
-(plan, section 6.3). The Consequences paragraph above that says "the writer
-call and the acceptance row are not one transaction" and the last sentence of
-Verification no longer hold:
+Slice S1 of the
+[AI operation path plan](../plans/2026-10-ai-operation-path.md#8-implementation-slices-in-dependency-order)
+writes an `applied` audit record as the last statement of each settings writer's
+own batch, and requires the survey acceptance to be one write (plan, section
+6.3). The Consequences paragraph above that says "the writer call and the
+acceptance row are not one transaction" and the last sentence of Verification no
+longer hold:
 
 - The writer takes a third argument, `append`, and sends the revision insert,
   the provenance update, the acceptance row and the audit record in one D1
@@ -275,13 +277,13 @@ describe the time before #560 merged; with it they no longer hold:
   gone. The writer sends what `append` returns (the acceptance row and its
   audit record) in the revision's own batch, as the amendment above requires,
   so the revision, the decision and the record are still one write.
-- CORE 0078 (which #560 carried as 0067, then 0076, before it merged) stores the accepted
-  revision's actor kind (`operator`), its closed reason
+- CORE 0078 (which #560 carried as 0067, then 0076, before it merged) stores the
+  accepted revision's actor kind (`operator`), its closed reason
   (`maintenance-survey-proposal-accepted`, one of `MAINTENANCE_CHANGE_REASONS`)
   and the proposal as its decision reference
-  (`maintenance-survey:proposal:<id>`). The writer accepts that reason only
-  with exactly such a reference and no other decision reference, and the
-  audit record carries the reason as its `reason_code`.
+  (`maintenance-survey:proposal:<id>`). The writer accepts that reason only with
+  exactly such a reference and no other decision reference, and the audit record
+  carries the reason as its `reason_code`.
 - `RevisionWrite.reason` is that closed code's type, and `SavedRevision`
   also carries the revision's payload digest and reason for what the caller
   appends.
@@ -292,7 +294,8 @@ revision's actor kind, reason and decision reference.
 
 ## Amendment: delegated decisions over MCP (2026-11-07)
 
-- Status: accepted (merged 2026-11-07 in [#1058](https://github.com/risu729/kogane/pull/1058))
+- Status: accepted (merged 2026-11-07 in
+  [#1058](https://github.com/risu729/kogane/pull/1058))
 - Date: 2026-11-07
 - Decided by: the owner, 2026-11-07 06:01 UTC, on which proposals an agent may
   accept (option A below); [ADR 0081](0081-ui-parity-through-mcp.md) (every
@@ -343,7 +346,8 @@ proposal; (C) `proposed` only. The owner chose A.
 4. _Bounds._ The delegated maintenance bounds: no newly caused joined deferral
    over 31 days (`maintenance_deferral_too_long`), the 30-per-day count of
    delegated revisions (shared with `kogane.schedules.maintenance.update`) and
-   the principal's fixed daily budget. The 31-day ceiling limits lengthening only.
+   the principal's fixed daily budget. The 31-day ceiling limits lengthening
+   only.
 5. _Kept with the operator (option A)._ An acceptance of a proposal carrying
    `rule_absent_from_page` (it disables a rule), `rule_disabled_by_operator`
    (it re-enables one the operator disabled), `ambiguous_rule_match` (a new
@@ -357,12 +361,12 @@ proposal; (C) `proposed` only. The owner chose A.
    (`operatorOnlyAcceptance`): a change that disables a rule, re-enables a
    disabled one, or equals or overlaps another enabled rule (one accepted or
    edited since the reading) is refused the same way.
-6. _The writer._ One trusted option, `surveyProposal: { id, ruleId }`, which only
-   the private survey route passes. With it a delegated actor may give the
+6. _The writer._ One trusted option, `surveyProposal: { id, ruleId }`, which
+   only the private survey route passes. With it a delegated actor may give the
    survey's reason, and may create a rule under a named id only when it is
    `<source>-survey-<id>` at expected revision 0; that id held by another
-   source's rule is `revision_conflict`. The public maintenance tool cannot
-   pass it.
+   source's rule is `revision_conflict`. The public maintenance tool cannot pass
+   it.
 7. _Reading._ `kogane.schedules.survey.read` (`schedules.read`, MCP only,
    optionally one `source`) returns the page's re-survey section for the
    caller's sources: lane state, page freshness and undecided proposals, with
@@ -385,12 +389,12 @@ data. Nothing changes in production while every page in
 `config/maintenance-survey.json` is `"fetch": "disabled"`.
 
 **Verification.** `services/app/test/delegated-survey.test.ts` (real local D1,
-the App adapter, the private route and the unchanged writer): rejection and
-its replay and key conflict; prepare, confirm and replay of an acceptance with
-the revision's actor kind, reason and decision reference; a changed proposal
-and a stale base revision; each of the five reasons refused at R3 while
-rejection stays allowed; another source's proposal not found; the 31-day
-ceiling; closed steps and the capability. `services/app/test/schedule-tools.test.ts`
-covers the read's scope, listing and records.
+the App adapter, the private route and the unchanged writer): rejection and its
+replay and key conflict; prepare, confirm and replay of an acceptance with the
+revision's actor kind, reason and decision reference; a changed proposal and a
+stale base revision; each of the five reasons refused at R3 while rejection
+stays allowed; another source's proposal not found; the 31-day ceiling; closed
+steps and the capability. `services/app/test/schedule-tools.test.ts` covers the
+read's scope, listing and records.
 `services/processor/test/schedule-agent-maintenance.test.ts` pins that only the
 writer and the private survey route name `surveyProposal`.

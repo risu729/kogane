@@ -21,11 +21,11 @@ Three facts constrain what can be built now:
    basis; how a revision is selected at a knowledge cutoff; how a book is
    keyed (holder, instrument, wrapper); and how duplicates are removed first
    are open questions for a common contract shared with the B-side work.
-2. The evidence that exists is partial. Broker trade rows carry a date
-   without a time, one settlement amount whose fee inclusion is not
-   confirmed, and foreign rows without fee or FX fields. Provider position
-   rows carry acquisition prices and costs, which are provider claims, not
-   our cost ([calculation and reports §3](../calculation-and-reports.md#3-rounding-and-pl-attribution-are-versioned-inputs)).
+2. The evidence that exists is partial. Broker trade rows carry a date without a
+   time, one settlement amount whose fee inclusion is not confirmed, and foreign
+   rows without fee or FX fields. Provider position rows carry acquisition
+   prices and costs, which are provider claims, not our cost
+   ([calculation and reports §3](../calculation-and-reports.md#3-rounding-and-pl-attribution-are-versioned-inputs)).
    No own-account security transfer and no corporate-action dataset has been
    observed.
 3. The allocation arithmetic itself does not depend on those answers: given
@@ -90,33 +90,33 @@ Add [`packages/domain/src/lots.ts`](../../packages/domain/src/lots.ts):
   (any transfer input).
 - **Ordering.** Inputs are ordered by `compareTemporal` on the policy's basis.
   No id, ref, revision or recorded-at time ever decides an economic order.
-  Inputs are laid out on one line and cut into groups so that every input of
-  a later group is strictly after every input of every earlier group; an
-  input joins the current group as soon as one earlier input is not strictly
-  before it. Dates and periods sit at their civil days. Instants sit at their
-  epoch in a book of instants only; in a book that also has dates or periods
-  they sit at the start of their own calendar day (epoch + their own offset,
-  the day `compareTemporal` uses against a date), and the instants of one day
-  follow each other by epoch. Two instants are compared by epoch, two dates or
-  periods by their day bounds, and an instant against a date or period by
-  the instant's own calendar day against the interval's day bounds (the
-  same order `compareTemporal` gives; it is not called during grouping). A group of more than one input (same date, an instant
-  inside a dated day, overlapping periods, two instants whose calendar-day
-  and epoch orders disagree) is `order_tie`, except same-time acquisitions
-  under moving average and same-time disposals under moving average without
-  rounding, which commute. A cut after an input is allowed exactly when every
-  later input is strictly after every earlier one; with one zone per book
-  that holds when, before the cut against after it, the latest instant epoch
-  is earlier than the earliest instant epoch, the latest instant calendar day
-  is before the earliest date or period start, and the latest date or period
-  exclusive end is on or before both the earliest instant calendar day and
-  the earliest date or period start, so the cut is decided from running extremes
-  in constant time per input and no comparison window is involved. Two
-  rules apply to the whole book: an unknown time is `unknown_time`, and dates
-  or periods in two named zones, or an instant in another zone than the
-  book's dates, are `order_tie` for every input, however far apart, because
-  `compareTemporal` never orders a date against a date or instant in another
-  named zone.
+  Inputs are laid out on one line and cut into groups so that every input of a
+  later group is strictly after every input of every earlier group; an input
+  joins the current group as soon as one earlier input is not strictly before
+  it. Dates and periods sit at their civil days. Instants sit at their epoch in
+  a book of instants only; in a book that also has dates or periods they sit at
+  the start of their own calendar day (epoch + their own offset, the day
+  `compareTemporal` uses against a date), and the instants of one day follow
+  each other by epoch. Two instants are compared by epoch, two dates or periods
+  by their day bounds, and an instant against a date or period by the instant's
+  own calendar day against the interval's day bounds (the same order
+  `compareTemporal` gives; it is not called during grouping). A group of more
+  than one input (same date, an instant inside a dated day, overlapping periods,
+  two instants whose calendar-day and epoch orders disagree) is `order_tie`,
+  except same-time acquisitions under moving average and same-time disposals
+  under moving average without rounding, which commute. A cut after an input is
+  allowed exactly when every later input is strictly after every earlier one;
+  with one zone per book that holds when, before the cut against after it, the
+  latest instant epoch is earlier than the earliest instant epoch, the latest
+  instant calendar day is before the earliest date or period start, and the
+  latest date or period exclusive end is on or before both the earliest instant
+  calendar day and the earliest date or period start, so the cut is decided from
+  running extremes in constant time per input and no comparison window is
+  involved. Two rules apply to the whole book: an unknown time is
+  `unknown_time`, and dates or periods in two named zones, or an instant in
+  another zone than the book's dates, are `order_tie` for every input, however
+  far apart, because `compareTemporal` never orders a date against a date or
+  instant in another named zone.
 - **Allocation.** Partial consumption takes `cost × q / Q` of the lot's
   remaining cost through `multiplyByRatio`. Without rounding an inexact share
   is `inexact_allocation`; with rounding each share is rounded and keeps its
@@ -237,41 +237,41 @@ code before this decision (external advice: adopted / changed / deferred):
 
 ## Verification
 
-`packages/domain/test/lots.test.ts`, synthetic inputs only (invented
-instrument, holder and wrapper ids, round numbers): each method's partial
-disposal spanning lots with the exact check allocated + remaining = total;
-100 / 3 refused without rounding and carried with half-even leg rounding;
-acquisition fee modes, an empty fee list and `fee_unknown`; disposal fee
-modes; FX lot-currency never summing USD and JPY, `convert-at-input-rate`
-recording the rate ref, and `fx_rate_missing`; a split, a reverse split and
-unsupported ratios; a snapshot-only lot giving a limited disposal with null
-cost, a snapshot carrying cost refused, `snapshot_mismatch`, and an unknown
-snapshot boundary; `negative_holding` then `upstream_indeterminate`;
-missing, unknown, stale and mismatched selections; `duplicate_ref` in one
-book and across books of one instrument, the transfer exemption,
-`same_event_revisions` and `same_observation_parse_runs`; same-date ties,
-moving-average commuting, `within_day` and `unknown_time` under the chosen
-time basis; closure grouping (a dated acquisition beside same-day instants, a
-period overlapping later inputs, instants with different offsets); the
-whole-book zone rule and overlapping versus adjacent periods; group failures
-reported as a whole whatever the ref names; an unknown excluded acquisition
-fee kept limited; a rounded share that would overshoot refused; splits
-skipping consumed lots; the gates (tax, null policy, `policy_unsupported` for
-`leg`/`refuse`, `aggregate` and largest-remainder rounding, malformed
-rounding as `invalid_input`, selections under FIFO and moving average, a
-non-list input, margin class, transfer); identical results and manifest
-digests under input permutation, and different digests for a different
-input under the same ref; validators rejecting unknown keys; an evening
-instant at a negative offset ordered before the next day's dated sale;
-inputs about two days apart (instants at +14:00 and −12:00 three calendar
-days apart, and two calendar days apart with inverted epochs, which tie;
-dates against instants 47 to 49 hours away); moving-average pools listed once with
-the number of members each allocation drew on; `unknown_disposal_fee`; every
-limited outcome using only the six limited codes. Review scripts outside the
-repository (input permutation, conservation over random histories, random
+`packages/domain/test/lots.test.ts`, synthetic inputs only (invented instrument,
+holder and wrapper ids, round numbers): each method's partial disposal spanning
+lots with the exact check allocated + remaining = total; 100 / 3 refused without
+rounding and carried with half-even leg rounding; acquisition fee modes, an
+empty fee list and `fee_unknown`; disposal fee modes; FX lot-currency never
+summing USD and JPY, `convert-at-input-rate` recording the rate ref, and
+`fx_rate_missing`; a split, a reverse split and unsupported ratios; a
+snapshot-only lot giving a limited disposal with null cost, a snapshot carrying
+cost refused, `snapshot_mismatch`, and an unknown snapshot boundary;
+`negative_holding` then `upstream_indeterminate`; missing, unknown, stale and
+mismatched selections; `duplicate_ref` in one book and across books of one
+instrument, the transfer exemption, `same_event_revisions` and
+`same_observation_parse_runs`; same-date ties, moving-average commuting,
+`within_day` and `unknown_time` under the chosen time basis; closure grouping (a
+dated acquisition beside same-day instants, a period overlapping later inputs,
+instants with different offsets); the whole-book zone rule and overlapping
+versus adjacent periods; group failures reported as a whole whatever the ref
+names; an unknown excluded acquisition fee kept limited; a rounded share that
+would overshoot refused; splits skipping consumed lots; the gates (tax, null
+policy, `policy_unsupported` for `leg`/`refuse`, `aggregate` and
+largest-remainder rounding, malformed rounding as `invalid_input`, selections
+under FIFO and moving average, a non-list input, margin class, transfer);
+identical results and manifest digests under input permutation, and different
+digests for a different input under the same ref; validators rejecting unknown
+keys; an evening instant at a negative offset ordered before the next day's
+dated sale; inputs about two days apart (instants at +14:00 and −12:00 three
+calendar days apart, and two calendar days apart with inverted epochs, which
+tie; dates against instants 47 to 49 hours away); moving-average pools listed
+once with the number of members each allocation drew on; `unknown_disposal_fee`;
+every limited outcome using only the six limited codes. Review scripts outside
+the repository (input permutation, conservation over random histories, random
 grouping against pairwise `compareTemporal`, and 60,000 random books giving
-byte-identical results before and after the cut rule moved to running
-extremes) found no unsound outcome. Not verified: any real evidence, any adapter, D1, Workers or production data.
+byte-identical results before and after the cut rule moved to running extremes)
+found no unsound outcome. Not verified: any real evidence, any adapter, D1,
+Workers or production data.
 
 ## Note: the C adapter exists (2026-10-09, ADR 0059)
 

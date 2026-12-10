@@ -127,7 +127,7 @@ inside guarded command entry; this manifest cannot authorize a commit.
 
 This makes missing evidence diagnosable without choosing a financial policy
 or weakening existing admission. It deliberately does not complete #549,
-#550 or #556 and does not depend on the unmerged #546 temporal journal.
+\#550 or #556 and does not depend on the unmerged #546 temporal journal.
 Current store dependencies and restrictions are fail-closed. The caller must
 not interpret `ok` as admission: it means the diagnostic itself completed.
 
@@ -151,14 +151,15 @@ ownership mapping, transport authorization or any financial writer activation.
 
 ### Context and options
 
-The internal S0 query already merged in [#653](https://github.com/risu729/kogane/pull/653).
-Rebuilding it from the earlier unmerged economic-events plan would duplicate
-its coherent SQL, restriction and digest contracts. Exposing it directly to
-an arbitrary row-scoped caller would leak cross-account ownership and live
-holder metadata through reason codes and digests. A separate filtered SQL
-implementation would change those semantics and require a new equivalence
-proof. This amendment instead adds a whole-store read boundary over the
-existing query, using the existing HTTP agent/MCP read-tool and audit paths.
+The internal S0 query already merged in
+[#653](https://github.com/risu729/kogane/pull/653). Rebuilding it from the
+earlier unmerged economic-events plan would duplicate its coherent SQL,
+restriction and digest contracts. Exposing it directly to an arbitrary
+row-scoped caller would leak cross-account ownership and live holder metadata
+through reason codes and digests. A separate filtered SQL implementation would
+change those semantics and require a new equivalence proof. This amendment
+instead adds a whole-store read boundary over the existing query, using the
+existing HTTP agent/MCP read-tool and audit paths.
 
 ### Decision
 
@@ -280,7 +281,8 @@ contracts, not production acceptance or evidence of writer enablement.
 
 ## Amendment 2026-11-21: the panel's loading and failure through the shared boundary
 
-- Status: accepted (merged 2026-11-22 in [#1521](https://github.com/risu729/kogane/pull/1521))
+- Status: accepted (merged 2026-11-22 in
+  [#1521](https://github.com/risu729/kogane/pull/1521))
 - Date: 2026-11-21
 
 ### Context

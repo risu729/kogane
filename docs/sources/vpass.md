@@ -138,11 +138,10 @@ is displayed in 万円; its raw scale is not inferred or published here.
 
 The existing `web_meisai_top/v1` statement response lacks these available
 credit/outstanding fields, but does contain credit-limit/revolving advisory
-fields in `webMeisaiTopK3Vo`: `revoOvly,limitOvly,limitWord:string[8],
-limitIncreaseMsg,revoFl:number,limitCnt:number,limitList:string[2][9],revoWaku,
-callLimitMsgFlg:number`. Its masked limit advisory is retained; this work does not
-claim that statements contain no limit information. It does not duplicate
-V Point collection.
+fields in `webMeisaiTopK3Vo`:
+`revoOvly,limitOvly,limitWord:string[8], limitIncreaseMsg,revoFl:number,limitCnt:number,limitList:string[2][9],revoWaku, callLimitMsgFlg:number`.
+Its masked limit advisory is retained; this work does not claim that statements
+contain no limit information. It does not duplicate V Point collection.
 
 Exact installment debt finer than 1,000 JPY was not observed. The catalogue
 therefore keeps Vpass balance coverage partial under #1256. No bank balance,

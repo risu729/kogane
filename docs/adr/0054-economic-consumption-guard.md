@@ -3,7 +3,8 @@
 - Status: accepted (merged 2026-10-08 in #586)
 - Date: 2026-10-08
 - Issues: #549, #550, #556
-- Carried by: [economic events](../economic-events.md#common-consumption-guard-migration-0070),
+- Carried by:
+  [economic events](../economic-events.md#common-consumption-guard-migration-0070),
   `packages/domain/src/economic-contract.ts`,
   `packages/storage-d1/migrations/core/0070_economic_commit_guard.sql`,
   `packages/storage-d1/src/atomic/economic-commit.ts`; since G1b also
@@ -45,12 +46,13 @@ Five platform facts constrain the design:
    say "one live revision per event".
 4. SQLite does not push a correlated or trigger term into a `UNION` view: a
    trigger that reads such a view materializes every row of it.
-5. The 5-tuple key `json_array(source_id, producer_id, external_id_namespace,
-   source_account, external_id)` names a row inside one collection path, not
-   an economic fact. A producer change ([ADR 0014](0014-collector-producer-ids.md)),
-   a client-declared namespace, a parser release that changes id text, the
-   0063 identity rewrite and mirrored sources give one fact several keys;
-   fingerprints can give two facts one key.
+5. The 5-tuple key
+   `json_array(source_id, producer_id, external_id_namespace, source_account, external_id)`
+   names a row inside one collection path, not an economic fact. A producer
+   change ([ADR 0014](0014-collector-producer-ids.md)), a client-declared
+   namespace, a parser release that changes id text, the 0063 identity rewrite
+   and mirrored sources give one fact several keys; fingerprints can give two
+   facts one key.
 
 ## Options considered
 
@@ -101,50 +103,50 @@ Five platform facts constrain the design:
   `card_purchase_recognition_legs_sealed`.
 - **Entry and finalization.** Statement 1 is the entry and carries every
   precondition (the reviewed receipt reservation, or a rule writer's decision
-  insert). Every later statement is `WHERE EXISTS(entry) AND NOT EXISTS(own
-  row)`, so a stale batch is an all-0-rows no-op and a replay writes nothing.
-  A rule writer's entry condition is "this decision exists", not "this batch
-  wrote it" (`decisionEntry`), so a replay finds it and writes whatever it
-  has not written yet. **Decision for G1b:** from G1b on, the card purchase
-  lane's decision digest includes the writer release, so every guard-era
-  batch writes its own entry; where a pre-guard draft id is replayed anyway
-  with the seal and commit appended, that legacy revision is sealed and
-  logged then, with an honest later `known_at`, never backdated (test P9).
-  The **last** statement inserts the `economic_commit_log` row. Its trigger is
-  where the batch's invariants are enforced, after every mutation, in a fixed
-  order with one code each: shape; dense sequence and non-decreasing
-  `known_at`; every member live, newest, sealed for this commit, and the
-  commit's seals exactly the members; identity epoch; every superseded prior
-  points at its member (a 0-row compare-and-set raises
-  `economic_commit_prior_not_superseded`), and every revision that points at
-  a member is declared in its `supersedes`
+  insert). Every later statement is
+  `WHERE EXISTS(entry) AND NOT EXISTS(own row)`, so a stale batch is an
+  all-0-rows no-op and a replay writes nothing. A rule writer's entry condition
+  is "this decision exists", not "this batch wrote it" (`decisionEntry`), so a
+  replay finds it and writes whatever it has not written yet.
+  **Decision for G1b:** from G1b on, the card purchase lane's decision digest
+  includes the writer release, so every guard-era batch writes its own entry;
+  where a pre-guard draft id is replayed anyway with the seal and commit
+  appended, that legacy revision is sealed and logged then, with an honest later
+  `known_at`, never backdated (test P9). The **last** statement inserts the
+  `economic_commit_log` row. Its trigger is where the batch's invariants are
+  enforced, after every mutation, in a fixed order with one code each: shape;
+  dense sequence and non-decreasing `known_at`; every member live, newest,
+  sealed for this commit, and the commit's seals exactly the members; identity
+  epoch; every superseded prior points at its member (a 0-row compare-and-set
+  raises `economic_commit_prior_not_superseded`), and every revision that points
+  at a member is declared in its `supersedes`
   (`economic_commit_supersession_undeclared`: otherwise its claims would be
   released, or a conflict washed, without anyone saying so; a partial index on
-  `superseded_by` finds them across event ids); no other live revision of a member's
-  event; claims equal `claims_json` as a set; no outside live holder of a
-  claimed key or alias class; `released_json` exactly the dropped claims and
+  `superseded_by` finds them across event ids); no other live revision of a
+  member's event; claims equal `claims_json` as a set; no outside live holder of
+  a claimed key or alias class; `released_json` exactly the dropped claims and
   none still live elsewhere (`economic_claim_conflict_unresolved`: a
-  pre-existing double holder is never washed); decisions under this
-  operation and principal. "Accepted" means the commit row exists;
-  "published" stays outbox state.
+  pre-existing double holder is never washed); decisions under this operation
+  and principal. "Accepted" means the commit row exists; "published" stays
+  outbox state.
 - **Correct, withdraw, move.** A correction is a new full revision (every leg
   and claim restated, nothing implicit), its prior superseded, released claims
-  listed; a failure leaves the old state whole. A withdrawal is revision n+1
-  in state `unknown` with no legs or claims, releasing every claim of n; 0070
-  refuses it when a released key is in conflict, and its planner (G3) refuses
-  a plan that names another decision epoch. A move is one commit with two members (X without the key, Y with
-  it); withdraw-then-adopt as two operations surfaces `economic_claim_held`
-  rather than hiding the race. The settlement withdrawals table stays the
-  settlement writer's own record.
-- **Commit sequence.** One dense counter per `core_epoch` (a restored CORE
-  takes a new epoch, 0038), computed in SQL as `max + 1`; `known_at` is
+  listed; a failure leaves the old state whole. A withdrawal is revision n+1 in
+  state `unknown` with no legs or claims, releasing every claim of n; 0070
+  refuses it when a released key is in conflict, and its planner (G3) refuses a
+  plan that names another decision epoch. A move is one commit with two members
+  (X without the key, Y with it); withdraw-then-adopt as two operations surfaces
+  `economic_claim_held` rather than hiding the race. The settlement withdrawals
+  table stays the settlement writer's own record.
+- **Commit sequence.** One dense counter per `core_epoch` (a restored CORE takes
+  a new epoch, 0038), computed in SQL as `max + 1`; `known_at` is
   `max(worker now, previous known_at)`, also in SQL, because worker clocks are
   not monotonic. `known_at` has exactly one form, canonical UTC
   `YYYY-MM-DDTHH:MM:SS.sssZ` (checked by the table, `validKnownAt` and the
-  builder), because the log and every instant cut compare it as text. A resend returns the original receipt and sequence. Revisions
-  written before the log, or by an older build after it, are listed by
-  `unlogged_economic_revisions` and read as `knowledge_unlogged`, never
-  backdated.
+  builder), because the log and every instant cut compare it as text. A resend
+  returns the original receipt and sequence. Revisions written before the log,
+  or by an older build after it, are listed by `unlogged_economic_revisions` and
+  read as `knowledge_unlogged`, never backdated.
 - **Identity pins and epochs.** Seals pin identity revisions; display names
   are not pinned. `economic_identity_epochs` is append-only, seeded with
   `identity-epoch-1`; a declared identity rewrite (as 0063 was) appends the
@@ -189,11 +191,13 @@ Five platform facts constrain the design:
   identity pins and epoch, alias rule version, coverage producer version,
   snapshot contexts, FX policy and rate refs, policy and engine versions.
 - **Authority.** The principal comes from the Access subject and grants
-  ([change lifecycle](../change-lifecycle.md#grants)); payloads have exact
-  keys; no rule, AI or agent adopts, corrects, withdraws or moves an own
-  transfer. A future rule needs an owner-authorised, versioned policy as
+  ([change lifecycle](../change-lifecycle.md#grants)); payloads have exact keys;
+  no rule, AI or agent adopts, corrects, withdraws or moves an own transfer. A
+  future rule needs an owner-authorised, versioned policy as
   [ADR 0034](0034-card-settlement-automation-prerequisites.md) required.
-  _Pointer (2026-10-09): see [ADR 0057](0057-own-transfer-proposals.md): nothing adopts while the production gate is unmet; who may act is decided by the lifecycle's grants, with no principal-kind rule here._
+  _Pointer (2026-10-09): see [ADR 0057](0057-own-transfer-proposals.md): nothing
+  adopts while the production gate is unmet; who may act is decided by the
+  lifecycle's grants, with no principal-kind rule here._
 
 ### Identity: eight fail-closed rules
 
@@ -258,17 +262,18 @@ recording the alias class on every new settlement accept.
 
 - **G1a (this PR):** contract types, migration 0070, statement builders,
   synthetic tests, this ADR. No writer joins.
-- **G1b:** both card writers join. `packages/storage-d1/src/atomic/card-purchase-recognition.ts`
-  appends a seal and commit row after its keys (the keys are its claims; no
-  duplicate storage; the lane is a rule writer under retire-before-recognise),
-  and its decision digest gains the writer release so a guard-era batch never
-  reuses a pre-guard decision id.
-  `services/processor/src/card-settlement-commands.ts` writes an
+- **G1b:** both card writers join.
+  `packages/storage-d1/src/atomic/card-purchase-recognition.ts` appends a seal
+  and commit row after its keys (the keys are its claims; no duplicate storage;
+  the lane is a rule writer under retire-before-recognise), and its decision
+  digest gains the writer release so a guard-era batch never reuses a pre-guard
+  decision id. `services/processor/src/card-settlement-commands.ts` writes an
   `economic_claims` row (cash-movement, `bank_key`, alias class), a seal and a
   commit row; its accepted decision row precedes the seal; its withdrawal is
-  covered by the finalization. `packages/read-model/src/card-settlement-readiness.ts`
-  gains a `claim_available` flag with the old SQL frozen and proven equal
-  under the frozen-SQL differential rule. `packages/storage-d1/src/core/operations.ts`
+  covered by the finalization.
+  `packages/read-model/src/card-settlement-readiness.ts` gains a
+  `claim_available` flag with the old SQL frozen and proven equal under the
+  frozen-SQL differential rule. `packages/storage-d1/src/core/operations.ts`
   `REVISION_OF` gains the `economic-event:` prefix (`card-purchase:` keeps its
   meaning).
 - **G2:** migration 0071, the command-kind vocabulary (`economic-event.adopt`,
@@ -352,14 +357,14 @@ objects that read the same tables are the rebuild's own concern, as before.
 ### Migration number gap
 
 0070 follows 0066 on main; 0067, 0068 and 0069 are held by other open pull
-requests. Wrangler applies migrations by name and records each applied one,
-and the repository's tests tolerate the gap (only 0001–0037 must be
-contiguous). If those pull requests merge after 0070 is deployed, production
-applies them after 0070 while a fresh database applies them before it; none
-of them may therefore depend on 0070's objects or be depended on by it, and
-`services/processor/test/lanes.test.ts` lists 0070 last today and must be
-edited when they merge. If one of them rebuilds a table listed under "Rebuilding a table
-0070 reads" and is applied after 0070 in production, it must drop and
+requests. Wrangler applies migrations by name and records each applied one, and
+the repository's tests tolerate the gap (only 0001–0037 must be contiguous). If
+those pull requests merge after 0070 is deployed, production applies them after
+0070 while a fresh database applies them before it; none of them may therefore
+depend on 0070's objects or be depended on by it, and
+`services/processor/test/lanes.test.ts` lists 0070 last today and must be edited
+when they merge. If one of them rebuilds a table listed under "Rebuilding a
+table 0070 reads" and is applied after 0070 in production, it must drop and
 recreate the listed 0070 objects as that section says.
 
 ### Deviations recorded in this PR
@@ -397,8 +402,9 @@ None is tested here; each needs the selector or an engine adapter.
 | B12 history filled later gives a new cut and a new result               | #550 selector (ADR 0058) and #556 adapter (ADR 0059)                   |
 | B13 the manifest is deterministic under permutation                     | #550 (ADR 0058) and #556 (ADR 0059)                                    |
 
-Pointer (2026-10-09): B1, B2, B4–B6, the B side of B3, B12 and B13, and W11
-are tested by [ADR 0058](0058-knowledge-selector-and-reconstruction-adapter.md#verification).
+Pointer (2026-10-09): B1, B2, B4–B6, the B side of B3, B12 and B13, and W11 are
+tested by
+[ADR 0058](0058-knowledge-selector-and-reconstruction-adapter.md#verification).
 
 Pointer (2026-10-09): B7–B11 and the C side of B3, B12 and B13 are tested by
 [ADR 0059](0059-lot-adapter-from-selected-revisions.md#verification) on
@@ -465,29 +471,30 @@ Synthetic data only. This PR tests:
   the pinned outcome of each of the 48 inputs of the closed shape.
 - `packages/storage-d1/test/economic-commit-guard.test.ts`, on CORE migrated
   through every migration on main and then 0070: additivity (a store with a
-  recognised purchase, two accepted settlements on one debit and an event
-  with two live revisions has every row unchanged after 0070; the union view lists
-  the legacy holders; the conflict and unlogged views list the
-  inconsistencies); the current purchase and settlement writers unchanged;
-  every raised code is the contract's; an adoption's claims, seal and commit
-  row, and a replay that writes 0 rows; W2 (a supersede matching 0 rows
-  raises `economic_commit_prior_not_superseded`, every table unchanged); P1
-  and P2 (a correction or withdrawal that moves its prior's pointer without
-  declaring it raises `economic_commit_supersession_undeclared`, so a dropped
-  claim is never released silently and a double holder is never washed);
-  the trigger lookups' query plans search indexes only; a
-  stale batch writes 0 rows everywhere; a correction must list what it
-  releases; W10 (same count, other key); dense sequence, `known_at`
-  carried forward, gap and regression refused; seal counts; W3 (leg, claim,
-  time, effect, and a card purchase key on a sealed purchase revision written
-  by the lane's batch plus a G1b-style seal and commit); leg effects in one
-  unit only; cross-writer one live holder in both orders, for settlements and
-  for card purchase keys; T2c (two captures of one row sharing a 5-tuple); a
-  released key with another live holder; T1 in both
-  orders and its pinned legacy limit; T4; alias source; P11 (pins that a correction under the new epoch may supersede an old-epoch
-  holder: routing is the planner's), T9 (the reserved resolution kind is refused outright, under the old
-  epoch and the current one, and no receipt of that kind can be stored); the
-  command tables can be rebuilt the 0051 way after 0070; epochs append-only; every 0070 table append-only.
+  recognised purchase, two accepted settlements on one debit and an event with
+  two live revisions has every row unchanged after 0070; the union view lists
+  the legacy holders; the conflict and unlogged views list the inconsistencies);
+  the current purchase and settlement writers unchanged; every raised code is
+  the contract's; an adoption's claims, seal and commit row, and a replay that
+  writes 0 rows; W2 (a supersede matching 0 rows raises
+  `economic_commit_prior_not_superseded`, every table unchanged); P1 and P2 (a
+  correction or withdrawal that moves its prior's pointer without declaring it
+  raises `economic_commit_supersession_undeclared`, so a dropped claim is never
+  released silently and a double holder is never washed); the trigger lookups'
+  query plans search indexes only; a stale batch writes 0 rows everywhere; a
+  correction must list what it releases; W10 (same count, other key); dense
+  sequence, `known_at` carried forward, gap and regression refused; seal counts;
+  W3 (leg, claim, time, effect, and a card purchase key on a sealed purchase
+  revision written by the lane's batch plus a G1b-style seal and commit); leg
+  effects in one unit only; cross-writer one live holder in both orders, for
+  settlements and for card purchase keys; T2c (two captures of one row sharing a
+  5-tuple); a released key with another live holder; T1 in both orders and its
+  pinned legacy limit; T4; alias source; P11 (pins that a correction under the
+  new epoch may supersede an old-epoch holder: routing is the planner's), T9
+  (the reserved resolution kind is refused outright, under the old epoch and the
+  current one, and no receipt of that kind can be stored); the command tables
+  can be rebuilt the 0051 way after 0070; epochs append-only; every 0070 table
+  append-only.
 - `services/processor/test/lanes.test.ts`: the migration pin includes 0070;
   the whole processor suite runs against the new triggers.
 
@@ -593,18 +600,19 @@ parser-release route over a rule exception
 ([ADR 0018 note](0018-sbi-shinsei-bank-debit-adapter.md#2026-10-09-release-013-records-the-provider-id-origin)).
 `sbi-shinsei-top-balances-and-activity` 0.1.3 records
 `_kogane.identityOrigin: provider-id` on every activity row, with the external
-id and every other field unchanged, and the declared function above admits
-such a row; rule 2 and the function are unchanged. The registry becomes
+id and every other field unchanged, and the declared function above admits such
+a row; rule 2 and the function are unchanged. The registry becomes
 `transaction-family-registry-v3`: the entry records its origin under
 `identityOrigin`, and SBI Shinsei's card-settlement membership is `supported`
-again. The admission still reads each stored row, so a row a 0.1.2 run stored
-is refused (`identity_origin_unrecorded`) and stays refused; once the repair lane has re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible instead. The release is deployed by the CD release of the
-commit that merges it (`deploy.yml` releases every green CI run on main), and
-the repair lane then re-parses the stored captures without an operator step:
-the owner's merge is the deploy and re-parse decision. The reference's stability and
-uniqueness stay as listed under Not verified: the owner's read-only
-confirmation covers the captured range only, and nothing shows the provider
-never reuses a reference.
+again. The admission still reads each stored row, so a row a 0.1.2 run stored is
+refused (`identity_origin_unrecorded`) and stays refused; once the repair lane
+has re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible instead. The
+release is deployed by the CD release of the commit that merges it (`deploy.yml`
+releases every green CI run on main), and the repair lane then re-parses the
+stored captures without an operator step: the owner's merge is the deploy and
+re-parse decision. The reference's stability and uniqueness stay as listed under
+Not verified: the owner's read-only confirmation covers the captured range only,
+and nothing shows the provider never reuses a reference.
 
 ### Readiness, heads and refusals
 
@@ -693,10 +701,11 @@ never reuses a reference.
 - A withdrawal that would wash a pre-existing double holder (two settlements
   accepted on one debit the pre-G1b way): refused at plan time and, for a plan
   made before the second holder, at commit, every table unchanged (PROC; the
-  plan's refusal also in `packages/application/test/card-settlement-plan.test.ts`,
-  its SQL against the CTEs and its plan in the readiness test). An SBI Shinsei
-  acceptance made before G1b still reserves every candidate of its provider id
-  in the view and in `claim_available`, and the G1b withdrawal releases it
+  plan's refusal also in
+  `packages/application/test/card-settlement-plan.test.ts`, its SQL against the
+  CTEs and its plan in the readiness test). An SBI Shinsei acceptance made
+  before G1b still reserves every candidate of its provider id in the view and
+  in `claim_available`, and the G1b withdrawal releases it
   (`services/processor/test/card-settlement-sbi-shinsei.test.ts`).
 - Deferred, with the reason: W5 for `move` and W6's re-adoption need the own
   transfer writer (G3); W11 needs the knowledge selector (#550, ADR 0058).
@@ -780,9 +789,12 @@ kind as its ref, and:
 The `approve` and `commit` rows hold for a plan row, and an approval row,
 inserted directly: the lifecycle never writes either for these kinds. A
 malformed payload is still `invalid_command`, before the missing planner. No
-rule writer uses the change lifecycle, and the authority rule above (no rule,
-AI or agent adopts, corrects, withdraws or moves an own transfer) is not
-loosened by anything here. _Pointer (2026-10-09): see [ADR 0057](0057-own-transfer-proposals.md): nothing adopts while the production gate is unmet; who may act is decided by the lifecycle's grants, with no principal-kind rule here._
+rule writer uses the change lifecycle, and the authority rule above (no rule, AI
+or agent adopts, corrects, withdraws or moves an own transfer) is not loosened
+by anything here. _Pointer (2026-10-09): see
+[ADR 0057](0057-own-transfer-proposals.md): nothing adopts while the production
+gate is unmet; who may act is decided by the lifecycle's grants, with no
+principal-kind rule here._
 
 ### The identity-resolution exemption stays closed (owner question)
 

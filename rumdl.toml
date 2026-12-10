@@ -1,0 +1,31 @@
+[global]
+# Same paths as hk.pkl's exclude and .oxfmtrc.json's generated ledgers.
+exclude = [
+	"data/**",
+	"**/fixtures/**",
+	"**/patches/**",
+	"infra/dependency-resolution.md",
+	"infra/resources.md",
+	"infra/schema/core-ledger.md",
+	"infra/schema/read-ledger.md",
+]
+
+[MD013]
+code-blocks = false
+headings = false
+code-spans = false
+reflow-break-code-spans = false
+reflow = true
+
+[MD033]
+# Explicit anchors keep links to the former Japanese heading ids working.
+allowed-elements = ["a"]
+
+[MD041]
+# Those anchors come before a document's first heading.
+allow-preamble = true
+
+[MD038]
+# Code spans quote provider and API text whose edge spaces belong to it, such
+# as the `D1_ERROR: ` prefix and a label ending in ` Fee`.
+enabled = false

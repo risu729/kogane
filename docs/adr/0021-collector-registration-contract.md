@@ -58,11 +58,11 @@ which the ingest range contract refuses (`invalid_start_value`).
 ## Options considered
 
 1. **Relax the Processor.** Treat a stepless `collector_derived` artifact as
-   `source_bytes_not_available`, ignore a unit's count, or derive units
-   itself. Rejected: `descriptors.ts` exists so that "nothing is invented"; a
-   lineage or a count the collector did not state would be the Processor
-   inventing it, and CORE's CHECK constraints and seal trigger enforce the same rules
-   underneath, so the Processor would have to disagree with its own schema.
+   `source_bytes_not_available`, ignore a unit's count, or derive units itself.
+   Rejected: `descriptors.ts` exists so that "nothing is invented"; a lineage or
+   a count the collector did not state would be the Processor inventing it, and
+   CORE's CHECK constraints and seal trigger enforce the same rules underneath,
+   so the Processor would have to disagree with its own schema.
 2. **Change the roles only** (declare derived datasets as provider roles).
    Rejected for re-encoded bytes: `Response.text()` re-encoded, or a
    collector's own envelope, is not the provider's bytes, and a provider role
@@ -168,17 +168,17 @@ version is current and does not depend on the dataset table.
 
 ## Verification
 
-- `services/processor/test/collector-plans.test.ts`: 15 cases — Mizuho,
-  Mobile Suica, St.George, SMBC Direct, sbi-securities, sbi-shinsei,
-  sbi-vc-trade, GLOBAL PASS, MyJCB, V Point, V Point Pay, V Point Pay email,
-  Money Forward ME, Sony Bank and Vpass. Run against the collector sources of
-  `main` (925fdd6, after #259, so no producer is stubbed), 10 fail: `artifact_lineage_unstated`
+- `services/processor/test/collector-plans.test.ts`: 15 cases — Mizuho, Mobile
+  Suica, St.George, SMBC Direct, sbi-securities, sbi-shinsei, sbi-vc-trade,
+  GLOBAL PASS, MyJCB, V Point, V Point Pay, V Point Pay email, Money Forward ME,
+  Sony Bank and Vpass. Run against the collector sources of `main` (925fdd6,
+  after #259, so no producer is stubbed), 10 fail: `artifact_lineage_unstated`
   (sbi-securities, sbi-shinsei, MyJCB, V Point), `run_inventory_incomplete`
-  (SMBC Direct, sbi-vc-trade, GLOBAL PASS, Vpass), `invalid_start_value`
-  (V Point Pay) and the test's manifest-unit assertion (Sony Bank, whose run registers and
-  seals in the test but counts its manifest in its unit);
-  Mizuho, Mobile Suica, St.George, V Point Pay email and Money Forward ME
-  pass. With the collector changes all 15 pass.
+  (SMBC Direct, sbi-vc-trade, GLOBAL PASS, Vpass), `invalid_start_value` (V
+  Point Pay) and the test's manifest-unit assertion (Sony Bank, whose run
+  registers and seals in the test but counts its manifest in its unit); Mizuho,
+  Mobile Suica, St.George, V Point Pay email and Money Forward ME pass. With the
+  collector changes all 15 pass.
 - Each changed collector's own suite asserts its new shape: the steps
   (sbi-securities, MyJCB, V Point, V Point Pay), the manifest role
   (sbi-shinsei), the manifest without a unit and the unit counts (sbi-vc-trade,

@@ -57,10 +57,9 @@ Money Forward, SBI VC Trade) instead. PR 1 is
 
 ## Not in this plan
 
-Moving Mizuho, Sony Bank, Money Forward, V Point, V Point Pay, PRESTIA and
-SBI Shinsei's own phase and result events onto `collector-diagnostic`. Its
-failure lines are `console.error`, so the move would make their failures
-Workers Issues occurrences, which [operations](../operations.md#workers-issues-error-grouping)
+Moving Mizuho, Sony Bank, Money Forward, V Point, V Point Pay, PRESTIA and SBI
+Shinsei's own phase and result events onto `collector-diagnostic`. Its failure
+lines are `console.error`, so the move would make their failures Workers Issues
+occurrences, which [operations](../operations.md#workers-issues-error-grouping)
 says they are not today. That is a separate decision; `event` equals
-`collector-trace` already finds every adopting collector's lines in one
-query.
+`collector-trace` already finds every adopting collector's lines in one query.

@@ -1,44 +1,59 @@
 # Plan: everyday questions over MCP, in one or two calls
 
-- Status: **proposed** (2026-11-19); progress as of 2026-11-21. An audit of the published MCP tools against
-  the questions an owner asks every day, after the owner's request (2026-11-19, in Japanese: "do various MCP
-  improvements; a lot of information takes many tool calls to get", then "you may add new tools if needed").
-  Merged: G1 ([#1449](https://github.com/risu729/kogane/pull/1449), [ADR 0125](../adr/0125-card-purchases-per-card-view.md)),
-  G2 ([#1455](https://github.com/risu729/kogane/pull/1455), [ADR 0125, amendment](../adr/0125-card-purchases-per-card-view.md#amendment-compact-purchase-lines-view-lines-2026-11-19)),
-  G3 (the digest, [#1469](https://github.com/risu729/kogane/pull/1469), [ADR 0127](../adr/0127-changes-since-digest.md);
-  the `events.read` recording-time, account and source filters, [#1493](https://github.com/risu729/kogane/pull/1493),
+- Status: **proposed** (2026-11-19); progress as of 2026-11-21. An audit of the
+  published MCP tools against the questions an owner asks every day, after the
+  owner's request (2026-11-19, in Japanese: "do various MCP improvements; a lot
+  of information takes many tool calls to get", then "you may add new tools if
+  needed"). Merged: G1 ([#1449](https://github.com/risu729/kogane/pull/1449),
+  [ADR 0125](../adr/0125-card-purchases-per-card-view.md)), G2
+  ([#1455](https://github.com/risu729/kogane/pull/1455),
+  [ADR 0125, amendment](../adr/0125-card-purchases-per-card-view.md#amendment-compact-purchase-lines-view-lines-2026-11-19)),
+  G3 (the digest, [#1469](https://github.com/risu729/kogane/pull/1469),
+  [ADR 0127](../adr/0127-changes-since-digest.md); the `events.read`
+  recording-time, account and source filters,
+  [#1493](https://github.com/risu729/kogane/pull/1493),
   [ADR 0081, amendment of 2026-11-20](../adr/0081-ui-parity-through-mcp.md#amendment-activity-filters-on-koganeeventsread-2026-11-20);
-  no event-date filter, which needs its own amendment), G4 ([#1487](https://github.com/risu729/kogane/pull/1487),
+  no event-date filter, which needs its own amendment), G4
+  ([#1487](https://github.com/risu729/kogane/pull/1487),
   [ADR 0123, amendment](../adr/0123-summary-detail-for-large-reads.md#amendment-cash-per-account-and-per-bank-in-one-call-collection-cash-2026-11-20)),
-  G5 ([#1460](https://github.com/risu729/kogane/pull/1460), ADR 0049 amendment), G6
-  ([#1459](https://github.com/risu729/kogane/pull/1459), ADR 0075 amendment) and G9
-  ([#1457](https://github.com/risu729/kogane/pull/1457), [ADR 0126](../adr/0126-pending-decisions-summary.md)).
-  G7 and G8 need owner decisions (§3) and are not started. Each answer's 8 KB bound: the collection quality
-  summary without a source and a source's cell summary are held to 8 KB a page
+  G5 ([#1460](https://github.com/risu729/kogane/pull/1460), ADR 0049 amendment),
+  G6 ([#1459](https://github.com/risu729/kogane/pull/1459), ADR 0075 amendment)
+  and G9 ([#1457](https://github.com/risu729/kogane/pull/1457),
+  [ADR 0126](../adr/0126-pending-decisions-summary.md)). G7 and G8 need owner
+  decisions (§3) and are not started. Each answer's 8 KB bound: the collection
+  quality summary without a source and a source's cell summary are held to 8 KB
+  a page
   ([ADR 0123, amendment of 2026-11-21](../adr/0123-summary-detail-for-large-reads.md#amendment-every-collection-quality-summary-page-is-held-to-8-kb-2026-11-21),
-  merged in [#1524](https://github.com/risu729/kogane/pull/1524)). The tables below describe main at `c9cd0c9`.
-- Issue: [#1414](https://github.com/risu729/kogane/issues/1414) (done when: "how much is my next card bill, from
-  which account, and will that account cover it?" and "which sources are failing?" take one or two calls, each
-  answer under 8 KB).
-- Related work in flight, not repeated here: Units A–F of the owner-shared design "card bills and collection
-  status in one or two MCP calls" (proposal v2, 2026-11-19), and
-  [#1446](https://github.com/risu729/kogane/pull/1446) (a cursor continues at another page size).
-  - **A**: Vpass finalized statements counted the way `allCnt` counts them, so collector statements parse again.
-  - **B**: `kogane.collection-quality.read` `view: status` (per source: last success, failures since,
-    `recovered`, `state`, `notPublishing`).
-  - **C**: `kogane.card-settlements.debit-accounts` `view: upcoming` (next bills, debit account, balance,
-    `covers`).
-  - **D**: `kogane.identity.read` `collection: account-list` (one line per account entity, readable labels).
-  - **E**: `detail: summary | full` on `balances.read`, `schedules.read` and `collection-quality.read`, and
-    `mustMatch` in cursor errors.
+  merged in [#1524](https://github.com/risu729/kogane/pull/1524)). The tables
+  below describe main at `c9cd0c9`.
+- Issue: [#1414](https://github.com/risu729/kogane/issues/1414) (done when: "how
+  much is my next card bill, from which account, and will that account cover
+  it?" and "which sources are failing?" take one or two calls, each answer under
+  8 KB).
+- Related work in flight, not repeated here: Units A–F of the owner-shared
+  design "card bills and collection status in one or two MCP calls" (proposal
+  v2, 2026-11-19), and [#1446](https://github.com/risu729/kogane/pull/1446) (a
+  cursor continues at another page size).
+  - **A**: Vpass finalized statements counted the way `allCnt` counts them, so
+    collector statements parse again.
+  - **B**: `kogane.collection-quality.read` `view: status` (per source: last
+    success, failures since, `recovered`, `state`, `notPublishing`).
+  - **C**: `kogane.card-settlements.debit-accounts` `view: upcoming` (next
+    bills, debit account, balance, `covers`).
+  - **D**: `kogane.identity.read` `collection: account-list` (one line per
+    account entity, readable labels).
+  - **E**: `detail: summary | full` on `balances.read`, `schedules.read` and
+    `collection-quality.read`, and `mustMatch` in cursor errors.
   - **F**: Vpass card names as read-time account labels.
 
 ## 1. The tools today
 
-Main at [`c9cd0c9`](https://github.com/risu729/kogane/commit/c9cd0c97). 52 tools; who may call them is
-[ADR 0084](../adr/0084-mcp-operator-authority-without-delegation.md) (every MCP client holds the whole-store
-grant, `maxRows` 1000). Sizes are estimates from the code (page size × row shape on synthetic stores), or the
-production sizes #1414 and the Units A–F design measured (sizes only, no value).
+Main at [`c9cd0c9`](https://github.com/risu729/kogane/commit/c9cd0c97). 52
+tools; who may call them is
+[ADR 0084](../adr/0084-mcp-operator-authority-without-delegation.md) (every MCP
+client holds the whole-store grant, `maxRows` 1000). Sizes are estimates from
+the code (page size × row shape on synthetic stores), or the production
+sizes #1414 and the Units A–F design measured (sizes only, no value).
 
 | Group                           | Tools                                                                                                                                                                                                                                                                                                                                                | Default answer and size                                                                                                                                                                                                                                                                     |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -50,13 +65,14 @@ production sizes #1414 and the Units A–F design measured (sizes only, no value
 | Collection                      | `collection-quality.read` (summary, `cells`, `accounts`), `schedules.read`, `schedules.maintenance.read`, `schedules.survey.read`, `store.read`, `observations.list`, `observations.get`, `evidence.read`, `evidence.raw.read`, `reports.read`, `audit.search`, `audit.get`                                                                          | `collection-quality.read` ~30 KB (summary), 222 KB (Vpass cells), 107 KB (Vpass accounts); `schedules.read` ~94 KB                                                                                                                                                                          |
 | Operations and changes (writes) | `ops.collection.request`, `ops.import.request`, `ops.projection.request`, `ops.replay.request`, `ops.session.refresh`, `ops.operation.get`, `ops.operation.list`, `command.plan`, `.simulate`, `.approve`, `.commit`, `.operation.get`, `schedules.job.update`, `schedules.maintenance.update`, `schedules.lease.release`, `schedules.survey.decide` | not part of this audit: each answers one request                                                                                                                                                                                                                                            |
 
-Names are `kogane.<name>`. The read tools answer what their UI route answers (ADR 0081), so each is shaped for
-a page, not for a question.
+Names are `kogane.<name>`. The read tools answer what their UI route answers
+(ADR 0081), so each is shaped for a page, not for a question.
 
 ## 2. Everyday questions and what they cost today
 
-"Calls" is the minimal sequence on main today, "bytes" the sum of the answers at production scale (estimate),
-"client" what the client must compute itself. "Units" names the in-flight units (A–F) that change the answer.
+"Calls" is the minimal sequence on main today, "bytes" the sum of the answers at
+production scale (estimate), "client" what the client must compute itself.
+"Units" names the in-flight units (A–F) that change the answer.
 
 | #   | Question                                                              | Calls today                                                                                                                                   | Bytes today               | Client computes                                                                                  | Units     | After A–F and G1                                                                                                                                                                          |
 | --- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------ | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -83,9 +99,10 @@ a page, not for a question.
 | Q21 | What were my largest purchases this month?                            | `purchases.explain period=…` all pages                                                                                                        | 300–700 KB                | sort by amount                                                                                   | –         | **Closed by G2 (implemented):** `view: lines`, `sort: amount` (exact decimals compared in the domain), one call for the largest 25 across cards                                           |
 | Q22 | What does source X not collect?                                       | `collection-quality.read` (provider data types in the summary)                                                                                | ~30 KB                    | find the source                                                                                  | E         | **Closed** by E summary                                                                                                                                                                   |
 
-Summary: of 22 questions, A–F close or nearly close 10 (Q3, Q7, Q13, Q14, Q17–Q19 and Q22; Q2 and Q4 down to
-two calls), G1 closes Q5's figures and Q6, G2 closes Q5's "on what" and Q21, three are already one call (Q9,
-Q12, Q16; Q12 and Q16 with large answers), and six remain (Q1, Q8, Q10, Q11, Q15, Q20).
+Summary: of 22 questions, A–F close or nearly close 10 (Q3, Q7, Q13, Q14,
+Q17–Q19 and Q22; Q2 and Q4 down to two calls), G1 closes Q5's figures and Q6, G2
+closes Q5's "on what" and Q21, three are already one call (Q9, Q12, Q16; Q12 and
+Q16 with large answers), and six remain (Q1, Q8, Q10, Q11, Q15, Q20).
 
 ## 3. Gaps that remain, ranked by value for effort
 
@@ -101,18 +118,24 @@ Q12, Q16; Q12 and Q16 with large answers), and six remain (Q1, Q8, Q10, Q11, Q15
 | G7  | Income per period (dividends, interest) as reported totals per currency                                                                                                                                                                                                                                                                                                                                     | Q10               | Medium; data partly not collected                                                                                         | classifying income rows is a provider semantic (ADR 0004): observed shapes and owner confirmation first; the products ADR 0106 lists as unobserved are not collected, so they are a limit, not a zero |
 | G8  | Net worth, its change, investment performance                                                                                                                                                                                                                                                                                                                                                               | Q1, Q11           | Large                                                                                                                     | liabilities collection (unbilled usage, installments, loans), an adopted valuation and FX policy, owner decisions (addendum 05 §5); not implementable on today's data                                 |
 
-G1 was chosen because it was the only remaining gap that needed three or more calls plus client arithmetic on
-amounts (which INV03 keeps in `packages/domain`), with all its data already collected, and a small change: the
-page already selects and sums the whole filter. G2 followed: it completes Q5 and answers Q21 with the same
-selection, sorting the bounded month by exact amount in the domain rather than in SQL (the amendment's options).
+G1 was chosen because it was the only remaining gap that needed three or more
+calls plus client arithmetic on amounts (which INV03 keeps in
+`packages/domain`), with all its data already collected, and a small change: the
+page already selects and sums the whole filter. G2 followed: it completes Q5 and
+answers Q21 with the same selection, sorting the bounded month by exact amount
+in the domain rather than in SQL (the amendment's options).
 
 ## 4. Acceptance
 
-- G1: one call answers "how much did I spend on each card" for a statement month or a usage month, under 8 KB
-  for ten cards (ADR 0125's tests), with the route, the agent HTTP path and MCP answering the same `data`.
-- G2 (implemented): one call answers "what did I spend on card X, on what" for up to 25 purchases and "my largest
-  purchases this month" with the first page of `sort: amount`; every page within 7,168 bytes of `data` and the
-  agent answer under 8 KB on the largest line shape; keyset pages without a duplicate or a skip; the route, the
-  agent HTTP path and MCP answering the same `data` (the amendment's tests).
-- Each later gap: its question in one or two calls, each answer under 8 KB at today's production scale, the same
-  service for the route and the tool (ADR 0081), and a size test.
+- G1: one call answers "how much did I spend on each card" for a statement month
+  or a usage month, under 8 KB for ten cards (ADR 0125's tests), with the route,
+  the agent HTTP path and MCP answering the same `data`.
+- G2 (implemented): one call answers "what did I spend on card X, on what" for
+  up to 25 purchases and "my largest purchases this month" with the first page
+  of `sort: amount`; every page within 7,168 bytes of `data` and the agent
+  answer under 8 KB on the largest line shape; keyset pages without a duplicate
+  or a skip; the route, the agent HTTP path and MCP answering the same `data`
+  (the amendment's tests).
+- Each later gap: its question in one or two calls, each answer under 8 KB at
+  today's production scale, the same service for the route and the tool (ADR
+  0081), and a size test.

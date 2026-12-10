@@ -90,8 +90,8 @@ Every `ExpiringBucket` carries `expiryBasis: { displayed, computed, agreement }`
 - `computed` is the derivation under one rule version, stamped
   `EXPIRY_DERIVATION_RELEASE = "reward-expiry-v1"`:
   - `status`: `date` (a calendar day in the rule's deadline calendar),
-    `no-expiry` (only from verified, open-ended terms of family `none`, and
-    for a tier-gated version only with a required tier on the evaluation day), or
+    `no-expiry` (only from verified, open-ended terms of family `none`, and for
+    a tier-gated version only with a required tier on the evaluation day), or
     `unavailable` with exactly one `reasonCode`;
   - `rule`: rule ref, id, version, family, verification, the version's
     `validPeriod`, the evidence refs that confirm its terms, the
@@ -177,11 +177,11 @@ disagreement; `partial` when a covered bucket's deadline is not established
   expiry" under a version that cannot give one, and an agreement claimed for an
   unreadable display.
 - `RewardReadExpiryRow` carries `expiryBasis?: RewardExpiryBasis | null`, and
-  the shared response check (`packages/observation-shared/src/api-validation.ts`)
-  validates it with `optional(nullable(validRewardExpiryBasis))`: a malformed
-  basis fails the response; `null`, and a row without the key (a response from
-  an App before the field), pass. The screen checks the basis again before
-  rendering it.
+  the shared response check
+  (`packages/observation-shared/src/api-validation.ts`) validates it with
+  `optional(nullable(validRewardExpiryBasis))`: a malformed basis fails the
+  response; `null`, and a row without the key (a response from an App before the
+  field), pass. The screen checks the basis again before rendering it.
 - `/rewards` shows, per READ row, "取得元が表示した期限（観測）" and
   "規約からの算定（導出）" with the rule version, its period and evidence, the
   activity window and anchor, the membership claims, the reason in words and
@@ -239,16 +239,16 @@ this decision, not a defect: the inputs that would allow one are not confirmed.
   display and computation with the full rule and activity basis; an unreadable
   display; a fixed-lot display; verified `none` (open-ended, displayed,
   bounded); membership basis and another programme's claim; same-day anchor
-  order; every one of the twelve reasons, each with no date, no `deadline_passed`
-  and the observed quantity, and a check that the cases cover the closed list
-  exactly; two rule versions across a period boundary, including the last day
-  of v1 and the first day of v2, an anchor before v2 and a deadline after v1;
-  an unreadable period; a combination sweep (6 rules × 2 histories × 4 kinds ×
-  3 quantities × 4 displays) asserting every bucket is listed, quantities are
-  unchanged, and `deadline_passed` appears only on a displayed or computed day;
-  a tier-gated `none` rule with a current and an ended tier; validator refusals
-  (contradictory status and reason, a date or "no expiry" from a version that
-  cannot give one, agreement with an unreadable display).
+  order; every one of the twelve reasons, each with no date, no
+  `deadline_passed` and the observed quantity, and a check that the cases cover
+  the closed list exactly; two rule versions across a period boundary, including
+  the last day of v1 and the first day of v2, an anchor before v2 and a deadline
+  after v1; an unreadable period; a combination sweep (6 rules × 2 histories × 4
+  kinds × 3 quantities × 4 displays) asserting every bucket is listed,
+  quantities are unchanged, and `deadline_passed` appears only on a displayed or
+  computed day; a tier-gated `none` rule with a current and an ended tier;
+  validator refusals (contradictory status and reason, a date or "no expiry"
+  from a version that cannot give one, agreement with an unreadable display).
 - `packages/domain/test/rewards.test.ts`: the existing SC11–SC14 / AT43–AT54
   cases pass unchanged; the `member-used` case also checks that a missing usage
   date yields `activity_date_unknown`.
@@ -309,25 +309,26 @@ and estimate stores additively. There is one current API and promotion path.
    raw locator and provider fields. Old v1 claims remain historical and are
    neither copied as confirmed v2 claims nor rewritten.
 3. V Point current claims are confined, before slot ranking, to
-   `ELIGIBLE_VPOINT_RUNS` / `VPOINT_MEMBER` in `current-captures.ts`. This is the
-   existing Transactions/Balances published-capture contract extracted by
-   #542, not a second selection implementation. A pending, failed or
+   `ELIGIBLE_VPOINT_RUNS` / `VPOINT_MEMBER` in `current-captures.ts`. This is
+   the existing Transactions/Balances published-capture contract extracted
+   by #542, not a second selection implementation. A pending, failed or
    unpublished page retains the previous eligible capture. An eligible new
    capture removes slots absent from its array, including an empty array.
    Reordering does not resolve lot identities. The shared predicate proves its
    shipped capture eligibility only, not lifetime activity coverage, enum
    semantics, or new guarantees about malformed parser/artifact associations.
 4. READ `0004_reward_unclassified_buckets.sql` adds
-   `reward_expiry_estimates_v2`. Its kind CHECK admits unclassified; fixed-input,
-   chunk-conflict, rule-ref and sealed-row guards remain. Old estimate rows and
-   snapshots are preserved. New readers/writers use the new table. The App
-   refuses a snapshot or cursor from the old promotion/projection release
-   instead of reporting an empty successful page or old kinds as current.
+   `reward_expiry_estimates_v2`. Its kind CHECK admits unclassified;
+   fixed-input, chunk-conflict, rule-ref and sealed-row guards remain. Old
+   estimate rows and snapshots are preserved. New readers/writers use the new
+   table. The App refuses a snapshot or cursor from the old promotion/projection
+   release instead of reporting an empty successful page or old kinds as
+   current.
 5. `reward-projection-input-v2`, `reward-projection-v3`, `reward-model-v2` and
-   `reward-expiry-v2` make the changed interpretation a new input/build identity.
-   The existing input content fixes the v2 claim rows, their source refs,
-   quantities/displays, promotion release, rules and evaluation calendar. Their
-   digest and input-ref digest change with their content. An incompatible
+   `reward-expiry-v2` make the changed interpretation a new input/build
+   identity. The existing input content fixes the v2 claim rows, their source
+   refs, quantities/displays, promotion release, rules and evaluation calendar.
+   Their digest and input-ref digest change with their content. An incompatible
    unfinished build is retired, then a later tick captures afresh; a current
    compatible build still resumes from its original input. A bounded promotion
    backlog yields `pending / reward_promotion_incomplete`, so it is never sealed
@@ -577,7 +578,8 @@ its path without `unit`.
 
 ## Amendment: a goal search's clock is today's Asia/Tokyo day
 
-- Status: accepted (merged 2026-11-19 in [#1418](https://github.com/risu729/kogane/pull/1418))
+- Status: accepted (merged 2026-11-19 in
+  [#1418](https://github.com/risu729/kogane/pull/1418))
 - Date: 2026-11-18
 
 ### Context
@@ -608,9 +610,9 @@ clock's named zone.
 1. Keep the UTC date with zone `null` and leave the limit written down. The
    search would keep answering a day off for nine hours of every Tokyo day;
    rejected.
-2. The Asia/Tokyo date with zone `null`. The boundary error goes for `Asia/Tokyo`
-   offers, but an offer of another zone would still be judged against a Tokyo
-   date as if the zones agreed: the same error, moved; rejected.
+2. The Asia/Tokyo date with zone `null`. The boundary error goes for
+   `Asia/Tokyo` offers, but an offer of another zone would still be judged
+   against a Tokyo date as if the zones agreed: the same error, moved; rejected.
 3. The Asia/Tokyo date with zone `Asia/Tokyo`. The day is right for `Asia/Tokyo`
    and zoneless offers, and an offer of another named zone is not compared, so
    its validity or deadline is a review reason (INV05) rather than a guess.
@@ -629,11 +631,11 @@ computed as the UTC date of `now + 9 h` (Asia/Tokyo has no daylight saving
 time), as the reported-state reads compute it. Nothing in `packages/domain`
 changes, so `CONVERSION_SEARCH_RELEASE` stays `conversion-search-v5`: the
 traversal is the same and only its input day changes. Because the release names
-the traversal and not its input, a computed goal-search answer carries the
-clock it started from as `clock`, so two answers of the same release that
-differ name the day and zone each was judged on. A bump would also change the
-reward READ projection's build digest, which includes the release, and rebuild
-a snapshot whose rows do not change.
+the traversal and not its input, a computed goal-search answer carries the clock
+it started from as `clock`, so two answers of the same release that differ name
+the day and zone each was judged on. A bump would also change the reward READ
+projection's build digest, which includes the release, and rebuild a snapshot
+whose rows do not change.
 
 ### Consequences
 
@@ -676,9 +678,11 @@ offer with `offer_not_valid_at_clock` (the test fails on the old route).
 
 ## Amendment: a deadline window and a summary on the expiry read
 
-- Status: accepted (merged 2026-11-20 in [#1460](https://github.com/risu729/kogane/pull/1460)). Owner approval was required before merge: it changes the
-  published input schema of `kogane.rewards.read` (three new optional
-  arguments) and the query parameters of `GET /api/v2/rewards/expiry`.
+- Status: accepted (merged 2026-11-20 in
+  [#1460](https://github.com/risu729/kogane/pull/1460)). Owner approval was
+  required before merge: it changes the published input schema of
+  `kogane.rewards.read` (three new optional arguments) and the query parameters
+  of `GET /api/v2/rewards/expiry`.
 - Date: 2026-11-19
 - Tracking: [issue 1414](https://github.com/risu729/kogane/issues/1414)
   (everyday questions in one or two MCP calls, each answer under 8 KB;
@@ -704,9 +708,9 @@ adding rows counts a V Point bucket twice (INV06); and a J-POINT expiring
 portion is a part of a displayed total, never a bucket (ADR 0068), so adding
 it to anything double counts.
 
-Measured on the synthetic store of `services/app/test/reward-expiry-window.test.ts`
-(23 buckets of V Point, V Point Pay and J-POINT; 45 rows), as the bytes of the
-MCP result's structured content:
+Measured on the synthetic store of
+`services/app/test/reward-expiry-window.test.ts` (23 buckets of V Point, V Point
+Pay and J-POINT; 45 rows), as the bytes of the MCP result's structured content:
 
 | `kogane.rewards.read` arguments                             |  Bytes |
 | ----------------------------------------------------------- | -----: |
@@ -734,12 +738,12 @@ rules, two more programmes, eight J-POINT sections): 6,875 bytes.
    pure functions the route and the tool share (chosen).** The shipped page
    query is reused unchanged with a larger `LIMIT`; the build caps a snapshot
    at 200 buckets, so the read is bounded.
-4. **`summary` the default, as [ADR 0123](0123-summary-detail-for-large-reads.md)
-   makes it for the balance, schedule and collection quality reads.** ADR 0123
-   left the reward reads' defaults unchanged, and the web page reads the full
-   page. Here `detail` defaults to `full`, so no published answer changes; a
-   later change can make the expiry read's default `summary` as ADR 0123 did
-   for its reads.
+4. **`summary` the default, as
+   [ADR 0123](0123-summary-detail-for-large-reads.md) makes it for the balance,
+   schedule and collection quality reads.** ADR 0123 left the reward reads'
+   defaults unchanged, and the web page reads the full page. Here `detail`
+   defaults to `full`, so no published answer changes; a later change can make
+   the expiry read's default `summary` as ADR 0123 did for its reads.
 
 ### Decision
 
@@ -863,7 +867,8 @@ Limits:
 
 ## Amendment: an unreadable deadline calendar computes nothing
 
-- Status: accepted (merged 2026-11-22 in [#1520](https://github.com/risu729/kogane/pull/1520))
+- Status: accepted (merged 2026-11-22 in
+  [#1520](https://github.com/risu729/kogane/pull/1520))
 - Date: 2026-11-21
 
 ### Context
@@ -947,7 +952,8 @@ Option 3.
 
 ## Amendment: an instant counts on the rule's deadline calendar
 
-- Status: accepted (merged 2026-11-24 in [#1654](https://github.com/risu729/kogane/pull/1654))
+- Status: accepted (merged 2026-11-24 in
+  [#1654](https://github.com/risu729/kogane/pull/1654))
 - Date: 2026-11-23
 
 ### Context
@@ -1041,7 +1047,8 @@ fail on the slicing reader.
 
 - Status: accepted (in [#1763](https://github.com/risu729/kogane/pull/1763))
 - Date: 2026-12-01
-- Issue: [#1676](https://github.com/risu729/kogane/issues/1676) (owner decision of 2026-11-24 on [#1649](https://github.com/risu729/kogane/pull/1649), item 1)
+- Issue: [#1676](https://github.com/risu729/kogane/issues/1676) (owner decision
+  of 2026-11-24 on [#1649](https://github.com/risu729/kogane/pull/1649), item 1)
 
 ### Context
 
@@ -1129,7 +1136,8 @@ Option 3.
 
 ### Addendum: an offer whose terms cannot be read is withheld
 
-Owner decision of 2026-11-24 on [#1649](https://github.com/risu729/kogane/pull/1649), item 2.
+Owner decision of 2026-11-24 on
+[#1649](https://github.com/risu729/kogane/pull/1649), item 2.
 
 The `conversionOffer` mapper copied the minimum, increment and maximum
 coefficients and scales as stored and read `fixed_fees_json` as `[]` when it
@@ -1141,15 +1149,15 @@ A fee list that did not parse was read as no fees. No offer is stored today.
 The mapper now validates them, in code and without a CORE CHECK migration (the
 owner's choice): a minimum, increment or maximum that is not an exact decimal
 (`validExactDecimal`, so also a non-canonical one such as `10` at scale 1), a
-maximum with one of its two columns null, a `fixed_fees_json` that is not a
-JSON list of at most 20 quantities (`validQuantity`), a rounding outside
-`validRounding` (a scale above 4096 makes `10n ** scale` throw or run away),
-or processing days above 3650 (`validConversionOffer`'s bounds) withholds the
-offer with the new closed reason `offer_terms_unreadable`. `conversionOffer` returns
+maximum with one of its two columns null, a `fixed_fees_json` that is not a JSON
+list of at most 20 quantities (`validQuantity`), a rounding outside
+`validRounding` (a scale above 4096 makes `10n ** scale` throw or run away), or
+processing days above 3650 (`validConversionOffer`'s bounds) withholds the offer
+with the new closed reason `offer_terms_unreadable`. `conversionOffer` returns
 `{readable: true, offer}` or `{readable: false, withheld}`, and the reader's
-offer page carries the withheld offers apart from `rows`, with `coverage`
-still counting them. A withheld offer is never computed from, and every other
-offer is answered:
+offer page carries the withheld offers apart from `rows`, with `coverage` still
+counting them. A withheld offer is never computed from, and every other offer is
+answered:
 
 - `/offers/simulate` names the matching withheld offers in `withheldOffers`
   (absent when none is). A goal search runs over the readable offers; a named
@@ -1170,7 +1178,8 @@ versioned offer beside withheld ones).
 
 ### Addendum: the membership capture is bounded
 
-Owner decision of 2026-11-24 on [#1650](https://github.com/risu729/kogane/pull/1650).
+Owner decision of 2026-11-24 on
+[#1650](https://github.com/risu729/kogane/pull/1650).
 
 `captureRewardInput` bounded the rules, bucket claims and offers at 200 and
 refused a larger set (`rule_set_too_large`, `claim_set_too_large`,

@@ -2,11 +2,12 @@
 
 Design-review finding D09 (PR-12). The observation pipeline used one cyclic
 cursor over `fetch_artifacts` both to notice newly sealed evidence and to
-re-examine all history, and one job budget for everything. This change keeps
-the existing D1 job table, lease/claim/publish fencing, retry policy and
+re-examine all history, and one job budget for everything. This change keeps the
+existing D1 job table, lease/claim/publish fencing, retry policy and
 parser-version retirement exactly as they were, and adds three independently
 budgeted lanes on top of them. No new Queue or Worker; D1 plus the existing
-five-minute alarm by default (configurable in [schedule management](schedules.md)).
+five-minute alarm by default (configurable in
+[schedule management](schedules.md)).
 
 Nothing here changes stored Layer A/B semantics, parser versions, publication
 or supersession rules, or what readers see. A job's lane only decides which
@@ -29,25 +30,25 @@ minute ago, and a slow history scan cannot delay either. Jobs are ordered by
 
 The interrupted-attempt repair (`UPDATE parse_runs ... WHERE status='pending'`)
 reads the partial index `parse_runs_pending` (migration 0083,
-[ADR 0079](adr/0079-pending-parse-run-index.md)), which holds the pending
-parse runs only; before it, every sweep read every parse run. Every statement
-one scheduled tick prepares on a one-capture store is explained without table
-statistics by `services/processor/test/tick-query-plan.test.ts`, which lists
-the whole scans a tick still makes and the document that accepts each; a
-statement that store does not reach, such as the Vpass binding insert of the
-identity sweep's empty-parse batch, is measured by
+[ADR 0079](adr/0079-pending-parse-run-index.md)), which holds the pending parse
+runs only; before it, every sweep read every parse run. Every statement one
+scheduled tick prepares on a one-capture store is explained without table
+statistics by `services/processor/test/tick-query-plan.test.ts`, which lists the
+whole scans a tick still makes and the document that accepts each; a statement
+that store does not reach, such as the Vpass binding insert of the identity
+sweep's empty-parse batch, is measured by
 `services/processor/test/tick-rows-read.test.ts` instead
-([read model: rows read by the latest-state reads](read-model.md#rows-read-by-the-latest-state-reads)). Two of the whole reads are open
-limits recorded only here, not changed: the identity sweep's candidate page
-(`identitySweepCandidatesSql`, `identity_page`) orders every successful parse
-run by publication before its `LIMIT`, and the reward claim sweep's candidate
-page (`rewardCandidateQuery`) walks `balance_observations` by id from the
-first row and skips the ones outside its scope or already claimed, so when
-fewer than a page are left it reads every balance observation. Both run on
-every tick; their text is pinned by
+([read model: rows read by the latest-state reads](read-model.md#rows-read-by-the-latest-state-reads)).
+Two of the whole reads are open limits recorded only here, not changed: the
+identity sweep's candidate page (`identitySweepCandidatesSql`, `identity_page`)
+orders every successful parse run by publication before its `LIMIT`, and the
+reward claim sweep's candidate page (`rewardCandidateQuery`) walks
+`balance_observations` by id from the first row and skips the ones outside its
+scope or already claimed, so when fewer than a page are left it reads every
+balance observation. Both run on every tick; their text is pinned by
 `packages/storage-d1/test/identity-sweep-query.test.ts` and
-`services/processor/test/reward-claims-query-differential.test.ts`, and
-neither cost is measured.
+`services/processor/test/reward-claims-query-differential.test.ts`, and neither
+cost is measured.
 
 Existing rows in `observation_parse_jobs` became `lane='incremental'` through
 the column default; jobs created by the repair scan are `repair`, jobs created
@@ -69,39 +70,40 @@ BEGIN INSERT OR IGNORE INTO observation_work_items(fetch_run_id,kind,enqueued_at
 ```
 
 Why a trigger and not a raw-evidence code change: both services already share
-the `kogane-raw-evidence` database and the migrations directory, `fetch_run_seals`
-is a plain append-only table with one row per run, and the trigger runs inside
-the same D1 transaction as the seal insert. A committed seal therefore always
-has its notification; a rolled-back seal never has one; raw-evidence code,
-its API contract and its tests are unchanged, and there is no cross-service
-import. The raw store's own triggers require the terminal run report before a
-seal, so the run is already visible to `observation_fetch_runs` when the item is
-consumed.
+the `kogane-raw-evidence` database and the migrations directory,
+`fetch_run_seals` is a plain append-only table with one row per run, and the
+trigger runs inside the same D1 transaction as the seal insert. A committed seal
+therefore always has its notification; a rolled-back seal never has one;
+raw-evidence code, its API contract and its tests are unchanged, and there is no
+cross-service import. The raw store's own triggers require the terminal run
+report before a seal, so the run is already visible to `observation_fetch_runs`
+when the item is consumed.
 
 Processing: the incremental lane reads unprocessed items in id order, pages the
 run's eligible artifacts (`observation_fetch_artifacts` with a successful run
 and no failures) 100 at a time, inserts a job for every deployed parser that
 accepts the artifact, and advances the item's `cursor_artifact_id`. An item is
-marked processed with an outcome (`jobs_created`, `no_new_jobs`,
-`not_eligible`) only after its last page; a sweep interrupted mid-run resumes
-from the cursor, and re-issued inserts are no-ops: the insert skips only a job
-whose key `(fetch_artifact_id, parser_name, parser_version)` exists
+marked processed with an outcome (`jobs_created`, `no_new_jobs`, `not_eligible`)
+only after its last page; a sweep interrupted mid-run resumes from the cursor,
+and re-issued inserts are no-ops: the insert skips only a job whose key
+`(fetch_artifact_id, parser_name, parser_version)` exists
 (`ON CONFLICT … DO NOTHING`; the repair lane's inserts do the same). A job the
 schema refuses (a CHECK or NOT NULL failure) raises and fails the sweep before
 the item's cursor moves, so an artifact is never passed with no job; the same
 page is read again on the next sweep. Limit: the lanes run in order
-(incremental, repair, replay), each creating its jobs before it executes any,
-so while such a job stays refused every sweep fails the same way
+(incremental, repair, replay), each creating its jobs before it executes any, so
+while such a job stays refused every sweep fails the same way
 (`observation_sweep_failed`, with the error's class as its code) at the lane
 that creates it, and that lane and every lane after it parse nothing: a job the
 incremental lane creates stops all parsing, one the repair or replay lane
-creates stops that lane and those after it once the earlier lanes have run.
-The shipped writers build no row the shipped schema refuses. The item's `jobs_created` is read from the table when the cursor moves
-(the incremental jobs of the artifacts examined), not from the sweep's own
-inserts, so jobs a stopped sweep inserted before it could move the cursor still
-count, and the update is fenced on the cursor it read, so two sweeps never count
-the same pages twice. Partial or failed runs are recorded as `not_eligible` and
-are not retried by this lane.
+creates stops that lane and those after it once the earlier lanes have run. The
+shipped writers build no row the shipped schema refuses. The item's
+`jobs_created` is read from the table when the cursor moves (the incremental
+jobs of the artifacts examined), not from the sweep's own inserts, so jobs a
+stopped sweep inserted before it could move the cursor still count, and the
+update is fenced on the cursor it read, so two sweeps never count the same pages
+twice. Partial or failed runs are recorded as `not_eligible` and are not retried
+by this lane.
 
 Delivery assumptions (addendum §3): items may be consumed twice by concurrent
 sweeps, out of order, or lost by an operator. All three are safe: job creation
@@ -153,13 +155,13 @@ Guarantees:
   has not published the result. The plan estimate above is the operator
   signal and does use the projection.
 - An explicit replay can attach a matching `repair` job only when it is still
-  `pending`, has zero attempts, no lease, no successful parse, no existing replay
-  plan, and exactly the same `target_release` (including null). Its lane becomes
-  `replay`; attempts, backoff, priority and creation time stay unchanged.
-  `jobs_created` includes these newly attached jobs as well as newly inserted jobs.
-  Incremental work, running leases, retries, failed/done jobs and different release
-  targets remain untouched. Cancellation applies to attached jobs too; it never
-  deletes facts or resets attempts.
+  `pending`, has zero attempts, no lease, no successful parse, no existing
+  replay plan, and exactly the same `target_release` (including null). Its lane
+  becomes `replay`; attempts, backoff, priority and creation time stay
+  unchanged. `jobs_created` includes these newly attached jobs as well as newly
+  inserted jobs. Incremental work, running leases, retries, failed/done jobs and
+  different release targets remain untouched. Cancellation applies to attached
+  jobs too; it never deletes facts or resets attempts.
 - `target_release` is how a plan aims its jobs at a registered candidate
   release (A04, `docs/release-adoption.md`). With `RELEASE_CANDIDATES_ENABLED`
   absent it is recorded and ignored, and every replay result publishes
@@ -187,31 +189,33 @@ mise run //services/processor:ops sweep replay 20
 
 Use the returned plan id and the deployed parser version. The plan's dates refer
 to artifact capture dates, not the financial statement month. The recorded
-`estimated_artifacts` is an eligibility upper bound: parser acceptance is checked
-when jobs are created. Zero jobs can mean that the selected metadata is not
-accepted by the parser, or that existing jobs could not join the plan. Inspect
-`scopeJobs`: `attached`, `same_target` and `attempted` are 0/1 flags beside each
-lane/status count. A completed plan does not prove that every matching job in
-another lane finished, or that candidate results were adopted.
+`estimated_artifacts` is an eligibility upper bound: parser acceptance is
+checked when jobs are created. Zero jobs can mean that the selected metadata is
+not accepted by the parser, or that existing jobs could not join the plan.
+Inspect `scopeJobs`: `attached`, `same_target` and `attempted` are 0/1 flags
+beside each lane/status count. A completed plan does not prove that every
+matching job in another lane finished, or that candidate results were adopted.
 
 Omitting `targetRelease` on this internal helper uses normal publication. The
-public `POST /api/ops/v1/replays` API always pins its supplied `parserRelease` as
-`target_release`; with candidate mode enabled and no matching active release,
+public `POST /api/ops/v1/replays` API always pins its supplied `parserRelease`
+as `target_release`; with candidate mode enabled and no matching active release,
 its results remain candidates until explicit comparison and activation. Do not
 use candidate replay when the intended operation is an ordinary deployed-parser
 backfill. See [release adoption](release-adoption.md) for that separate process.
 
 For existing repair retries that intentionally cannot join a replay, the bounded
 `mise run //services/processor:ops sweep repair 20` runs at most 20 ready repair
-jobs across the lane; it is not source-filtered. Inspect progress before repeating.
-`catchup` increases only the incremental budget and does not accelerate repair.
+jobs across the lane; it is not source-filtered. Inspect progress before
+repeating. `catchup` increases only the incremental budget and does not
+accelerate repair.
 
 ## Budgets and overrides
 
 `POST /sweep` runs all lanes with the defaults above. `?maxJobs=N` (1–40)
 overrides the incremental budget only, which is the historical meaning of the
-sweep budget (`mise run //services/processor:ops catchup` relies on it). `?lane=incremental|repair|replay`
-runs that single lane, with `maxJobs` applying to it. Maintenance always runs.
+sweep budget (`mise run //services/processor:ops catchup` relies on it).
+`?lane=incremental|repair|replay` runs that single lane, with `maxJobs` applying
+to it. Maintenance always runs.
 
 Per-source fairness inside a lane is not implemented; a slow source's failing
 jobs back off exponentially and are ordered behind ready work, but a large
@@ -229,10 +233,10 @@ and the identity stage would fail on every tick.
 
 ### Repair budget and drain rate
 
-The repair lane is how history is re-parsed after a parser version bump, so
-its budget is the drain rate. The arithmetic below assumes the default five-minute
-alarm interval; changing that interval changes the hourly drain rate proportionally. It executes `REPAIR_JOBS_PER_SWEEP` = 28 jobs a
-tick:
+The repair lane is how history is re-parsed after a parser version bump, so its
+budget is the drain rate. The arithmetic below assumes the default five-minute
+alarm interval; changing that interval changes the hourly drain rate
+proportionally. It executes `REPAIR_JOBS_PER_SWEEP` = 28 jobs a tick:
 
 ```text
 28 jobs x 12 ticks/hour = 336 artifacts/hour
@@ -246,15 +250,14 @@ ids a tick; on 2026-09-24 the 1.2.0 work not yet scanned was 1,617 artifacts
 in the 4,169 ids beyond its cursor, about 39 per 100 ids, more than the 28 a
 tick executes, so the lane has ready work for the whole drain.
 
-What sets 28 is the identity sweep later in the same tick. A published
-re-parse needs its identity run before the read models resolve its rows to an
-account (current card usage, the account a Transactions row is organized
-under), and
+What sets 28 is the identity sweep later in the same tick. A published re-parse
+needs its identity run before the read models resolve its rows to an account
+(current card usage, the account a Transactions row is organized under), and
 `identitySweep` takes at most 40 parse runs and 200 observations per call. The
 scheduled stage passes `IDENTITY_RUNS_PER_TICK` = incremental 12 + repair 28 =
-40, so a tick's incremental and repair runs fit its run cap. At the function's own default of 8, which the stage used before, a 28-job
-tick would leave 20 published re-parses without identity on every tick of a
-drain.
+40, so a tick's incremental and repair runs fit its run cap. At the function's
+own default of 8, which the stage used before, a 28-job tick would leave 20
+published re-parses without identity on every tick of a drain.
 
 The run cap is not the only bound, so a re-parse is identified on the tick
 that published it only when two more things hold. The sweep stops at 200
@@ -288,7 +291,8 @@ with counting D1 and R2 proxies, and on production counts read on 2026-09-24:
 | Production page size                    | 3,314 pages, 2.6-2.8 KB on average, 23 KB at most                          |
 | Production wall time per job            | 0.32-1.1 s (gaps between consecutive 1.2.0 parse runs, 6 ticks)            |
 
-The original budget was sized against the former Cron invocation limits, per Cloudflare's
+The original budget was sized against the former Cron invocation limits, per
+Cloudflare's
 [Workers limits](https://developers.cloudflare.com/workers/platform/limits/)
 (last updated 2026-09-05, the page `docs/vpass-card-identity.md` cites):
 
@@ -298,13 +302,14 @@ The original budget was sized against the former Cron invocation limits, per Clo
 | Subrequests, Workers Paid (D1 and R2 included): 10,000      | about 450 (16 a job)                       |
 | Wall time, Cron Trigger: 15 minutes; the cadence: 5 minutes | at most 31 s at the slowest production job |
 
-`limits.cpu_ms` (300,000) in `wrangler.jsonc` raises the HTTP ceiling; the
-page lists the Cron trigger ceiling separately, so the original budget used
-30 s. ADR 0039 now dispatches the same bounded tick through private RPC from
-a Durable Object alarm; the conservative budget is unchanged. [D1's limits page](https://developers.cloudflare.com/d1/platform/limits/)
-(last updated 2026-04-21) still lists 1,000 queries per invocation for Workers
-Paid by reference to the subrequest limit the Workers page has since raised to
-10,000, and counts a batch as one query.
+`limits.cpu_ms` (300,000) in `wrangler.jsonc` raises the HTTP ceiling; the page
+lists the Cron trigger ceiling separately, so the original budget used 30 s. ADR
+0039 now dispatches the same bounded tick through private RPC from a Durable
+Object alarm; the conservative budget is unchanged.
+[D1's limits page](https://developers.cloudflare.com/d1/platform/limits/) (last
+updated 2026-04-21) still lists 1,000 queries per invocation for Workers Paid by
+reference to the subrequest limit the Workers page has since raised to 10,000,
+and counts a batch as one query.
 
 That figure counts the whole tick, not only the repair jobs. Measured on
 Miniflare with a counting proxy on both D1 bindings and every flag of
@@ -382,29 +387,28 @@ run…"):
 Why those positions. `collection_scan` registers terminals the shared DATA
 bucket already holds, so it runs before `identity_sweep`: a run it finds this
 tick can reach identity and parsing on the same tick instead of waiting for the
-next one. `purchase_recognition` follows `reconciliation_sweep`, which reads
-the same card usage rows only for provider-issued ids, and runs after `identity_sweep`
-so a row whose card was resolved this tick can be recognised on it.
-`reward_read_projection` builds from the claims
-`reward_claims_sweep` promotes, so it follows it. `price_promotion` runs after
-`identity_sweep` and right before `report_job`, which reads the prices it
-writes. `operation_dispatch` hands
-accepted operations to their executor, so it runs before the outbox — work
-accepted this tick can still reach it — while `decision_outbox` stays after
-every lane that changes what a projection reads; only `audit_overflow`, which
-touches the audit tables alone, runs after it. `operation_dispatch`'s
-collector branch awaits at most one collector call per
+next one. `purchase_recognition` follows `reconciliation_sweep`, which reads the
+same card usage rows only for provider-issued ids, and runs after
+`identity_sweep` so a row whose card was resolved this tick can be recognised on
+it. `reward_read_projection` builds from the claims `reward_claims_sweep`
+promotes, so it follows it. `price_promotion` runs after `identity_sweep` and
+right before `report_job`, which reads the prices it writes.
+`operation_dispatch` hands accepted operations to their executor, so it runs
+before the outbox — work accepted this tick can still reach it — while
+`decision_outbox` stays after every lane that changes what a projection reads;
+only `audit_overflow`, which touches the audit tables alone, runs after it.
+`operation_dispatch`'s collector branch awaits at most one collector call per
 invocation ([ADR 0048](adr/0048-operation-collector-dispatch.md)), so a long
 collection delays `decision_outbox` on that tick by the same amount.
 
 Neither is a parse lane: they create no `observation_parse_jobs` rows and have
 no job budget. `collection_scan` is bounded by one R2 list page (25 keys), at
-most five continuations that find their terminal and are not answered from
-their row (of up to 25 pending runs read) and five registration attempts per tick, and the
-invocation's operation budget of 500 (ADR 0010); a terminal already
-registered, already blocked or refused `retryable` within the last 24 hours
-is answered from its row and spends none of the five, so a page of judged
-terminals is finished in one tick
+most five continuations that find their terminal and are not answered from their
+row (of up to 25 pending runs read) and five registration attempts per tick, and
+the invocation's operation budget of 500 (ADR 0010); a terminal already
+registered, already blocked or refused `retryable` within the last 24 hours is
+answered from its row and spends none of the five, so a page of judged terminals
+is finished in one tick
 ([ADR 0024](adr/0024-collection-scan-judged-terminals.md)). Its cursor lives in
 `collection_scan_state`, not in `observation_lane_state`.
 
@@ -480,19 +484,20 @@ creates one through the internal route; the scheduled tick never starts a plan.
 
 ## Verified locally / not verified
 
-Verified with synthetic data: everything in the table above, `mise run //services/processor:typecheck`,
-`wrangler deploy --dry-run`, the raw-evidence suite with 0035 present. The
-repair budget was sized from the measurements in
-[Repair budget and drain rate](#repair-budget-and-drain-rate). Not verified:
-D1 query cost of `/status` on the real catalogue, and the CPU and wall time of
-a 48-job worst-case sweep (incremental 12 + repair 28 + replay 8) inside a
-whole production tick through the alarm and private RPC path; and whether D1's 1,000 queries per invocation still applies. A tick at
-every budget measured 1,470 D1 calls, above it
+Verified with synthetic data: everything in the table above,
+`mise run //services/processor:typecheck`, `wrangler deploy --dry-run`, the
+raw-evidence suite with 0035 present. The repair budget was sized from the
+measurements in [Repair budget and drain rate](#repair-budget-and-drain-rate).
+Not verified: D1 query cost of `/status` on the real catalogue, and the CPU and
+wall time of a 48-job worst-case sweep (incremental 12 + repair 28 + replay 8)
+inside a whole production tick through the alarm and private RPC path; and
+whether D1's 1,000 queries per invocation still applies. A tick at every budget
+measured 1,470 D1 calls, above it
 ([Repair budget and drain rate](#repair-budget-and-drain-rate)). If that limit
 applies, such a tick fails partway, and every stage after the point logs its
 `_failed` event; the budgets (repair and `IDENTITY_RUNS_PER_TICK` above all)
-would then have to come down. Budgets are constants in `lane-budgets.ts` and should be tuned from
-observed sweep durations.
+would then have to come down. Budgets are constants in `lane-budgets.ts` and
+should be tuned from observed sweep durations.
 
 ## Open items for later PRs
 

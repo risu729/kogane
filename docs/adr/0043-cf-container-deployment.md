@@ -30,18 +30,19 @@ source and does not wake a bank collector to verify deployment.
 ## Decision
 
 Adopt option 3. All seventeen entries declare cf; only the three Container
-entries select `production-strategy: deploy` and explicit `deploy-triggers: true`.
-The shared Action still verifies its returned Worker version at 100%. It also
-synchronizes triggers as part of full deploy. These three configurations have no
-routes/custom domains and preserve their existing empty Cron configuration.
-Workers Previews and secret synchronization are absent. Among code-only versions
-steps, Processor and PRESTIA explicitly enable deploy-triggers. Processor retains
-its existing Queue consumer synchronization. PRESTIA's already checked-in
-workersDev:true and previewUrls:false must be applied after its first version
-upload: version publication alone left its workers.dev endpoint disabled. The
-exact v2.1.1 Action synchronizes prebuilt triggers after its 100% version
-readback; pinned cf beta12 applies the configured workers.dev/preview flags.
-PRESTIA adds no route, custom domain or schedule activation.
+entries select `production-strategy: deploy` and explicit
+`deploy-triggers: true`. The shared Action still verifies its returned Worker
+version at 100%. It also synchronizes triggers as part of full deploy. These
+three configurations have no routes/custom domains and preserve their existing
+empty Cron configuration. Workers Previews and secret synchronization are
+absent. Among code-only versions steps, Processor and PRESTIA explicitly enable
+deploy-triggers. Processor retains its existing Queue consumer synchronization.
+PRESTIA's already checked-in workersDev:true and previewUrls:false must be
+applied after its first version upload: version publication alone left its
+workers.dev endpoint disabled. The exact v2.1.1 Action synchronizes prebuilt
+triggers after its 100% version readback; pinned cf beta12 applies the
+configured workers.dev/preview flags. PRESTIA adds no route, custom domain or
+schedule activation.
 
 The workflow pins the approved and released Action v2.2.0 at its immutable
 release commit. Action PR #109 has been independently reviewed, approved by the
@@ -52,20 +53,20 @@ Every publication still requires the application and image readback gates.
 Each cf build creates its Docker image on the same daemon that later publishes
 it. A separate image manifest records the local tag, Docker image ID, daemon ID,
 and hashes of Dockerfile, optional .dockerignore and the container source tree
-excluding the generated node_modules directory. The admitted Dockerfiles may COPY only actual
-regular, non-symlink files directly inside container; directory COPY and unknown
-COPY forms are rejected. A regular file named node_modules remains hashed.
-Generated dependencies are not consumed by these images. The manifest
-is hashed into the release record and uploaded with the ordinary release
-manifest. Before publication the trusted adapter re-inspects the tags and
-inputs; replacement tags or a different daemon fail closed. File measurement
-opens with O_NOFOLLOW, verifies the same descriptor is a regular file, and hashes
-that descriptor, so replacing the pathname between checking and reading cannot
-substitute another inode. Registry requests remain on the exact controlled host,
-namespace and app repository, with manual redirects and bounded reads. Persisted
-API snapshots contain only validated operational IDs, immutable image digest,
-integer version and optional rollout UUID; no response body or provider text
-is written.
+excluding the generated node_modules directory. The admitted Dockerfiles may
+COPY only actual regular, non-symlink files directly inside container; directory
+COPY and unknown COPY forms are rejected. A regular file named node_modules
+remains hashed. Generated dependencies are not consumed by these images. The
+manifest is hashed into the release record and uploaded with the ordinary
+release manifest. Before publication the trusted adapter re-inspects the tags
+and inputs; replacement tags or a different daemon fail closed. File measurement
+opens with O_NOFOLLOW, verifies the same descriptor is a regular file, and
+hashes that descriptor, so replacing the pathname between checking and reading
+cannot substitute another inode. Registry requests remain on the exact
+controlled host, namespace and app repository, with manual redirects and bounded
+reads. Persisted API snapshots contain only validated operational IDs, immutable
+image digest, integer version and optional rollout UUID; no response body or
+provider text is written.
 
 Before publication, read the fixed application ID/name and the selected
 Worker's active-version DO bindings, then require the expected default policy,
@@ -110,8 +111,8 @@ already installed pin to be stable Wrangler 4.145.0 or later within major 4;
 unknown or incompatible versions fail. No replacement CLI is installed.
 
 Legacy targets build the Docker image once with the existing Wrangler 4.145/
-4.146 no-build-vars linux/amd64 build command and Dockerfile on stdin. The schema
-prefix gate runs before registry upload. The target's existing Wrangler
+4.146 no-build-vars linux/amd64 build command and Dockerfile on stdin. The
+schema prefix gate runs before registry upload. The target's existing Wrangler
 containers push primitive saves that local image; the adapter resolves and
 verifies its immutable registry digest and replaces only containers[0].image
 with that digest before computing the final release manifest. The legacy v1
@@ -131,28 +132,29 @@ manifest/ledger entrypoints remain in use.
 - Docker is unavailable in the local development container. Hosted CI builds
   and validates the three native cf outputs and inspects actual local Docker
   image IDs. The final signed PR head passed these checks before merge.
-- Read-only preflight 37231245363 observed three matches to the Cloudflare account
-  ID, zero to Containers /me.id, and three registry namespaces matching
+- Read-only preflight 37231245363 observed three matches to the Cloudflare
+  account ID, zero to Containers /me.id, and three registry namespaces matching
   /me.external_account_id. Strict Cloudflare-ID comparison is retained.
   Application/Worker/namespace identities and desired-version 100% allocation
-  matched all three. The workflow was cancelled after its read step because concurrent CD was
-  observed. These are structural observations, not an atomic rollout completion proof.
-  Default policy/resource conjunction initially matched zero because GET
-  applications omits instance_type and expands basic into vcpu:0.25,
-  memory_mib:1024 and disk.size_mb:4000. Read-only GETs of all three apps confirmed
-  those exact quantities, default policy, APAC, max2/2/1 and no active rollout.
-  The API guard requires all three numeric values; an optional instance_type
-  must be basic, with null, aliases, numeric strings and partial/contradictory
-  resources rejected. Display memory/disk strings are not used for comparison.
-  Quiet preflight 37233007498 completed successfully on main6ffc at
-  2026-10-04 20:40:53 UTC, with all three app/account/registry/max/APAC/Worker/
-  namespace matches, all three desired versions at 100%, zero active/assigned
-  instances and no active rollouts. Its raw basicInstanceTypes count was zero
-  and missingInstanceTypes three, distinguishing API representation from size.
-  The preflight now uses the same numeric guard for basicResourceSizesMatch and
-  the combined policy/resources count, retaining the raw diagnostic counters.
-  These structural reads do not verify a future deployment or registry push.
-  Native Build Output still requires its explicit instanceType:basic declaration.
+  matched all three. The workflow was cancelled after its read step because
+  concurrent CD was observed. These are structural observations, not an atomic
+  rollout completion proof. Default policy/resource conjunction initially
+  matched zero because GET applications omits instance_type and expands basic
+  into vcpu:0.25, memory_mib:1024 and disk.size_mb:4000. Read-only GETs of all
+  three apps confirmed those exact quantities, default policy, APAC, max2/2/1
+  and no active rollout. The API guard requires all three numeric values; an
+  optional instance_type must be basic, with null, aliases, numeric strings and
+  partial/contradictory resources rejected. Display memory/disk strings are not
+  used for comparison. Quiet preflight 37233007498 completed successfully on
+  main6ffc at 2026-10-04 20:40:53 UTC, with all three
+  app/account/registry/max/APAC/Worker/ namespace matches, all three desired
+  versions at 100%, zero active/assigned instances and no active rollouts. Its
+  raw basicInstanceTypes count was zero and missingInstanceTypes three,
+  distinguishing API representation from size. The preflight now uses the same
+  numeric guard for basicResourceSizesMatch and the combined policy/resources
+  count, retaining the raw diagnostic counters. These structural reads do not
+  verify a future deployment or registry push. Native Build Output still
+  requires its explicit instanceType:basic declaration.
 - Authenticated registry push, application API shape/identity and zero-instance
   rollout readback remain production-verification gates. Synthetic/local passes
   are not evidence that those operations succeeded. A controlled rollback test
@@ -167,7 +169,6 @@ manifest/ledger entrypoints remain in use.
   the real Docker checks. CodeQL 37233556481 also passed. PR #438 merged
   normally as 1b484a0a082f73818b20a79aea0e49001b3465c2. Production
   verification remains separate.
-
 - The first full cf Container release, 37235079565 at source
   1875263d91e77e6a5fd557dc279284a091a22798, published the GlobalPass Worker,
   then failed its Container postcheck with cf_container_api_http. The release
@@ -193,14 +194,17 @@ manifest/ledger entrypoints remain in use.
   GET 201, unknown routes/bodies and credential-safe diagnostics. Live
   credential/image verification and complete production rollout remain separate.
 
-Sources: [cf project configuration](https://developers.cloudflare.com/cf/projects/cloudflare-config/),
+Sources:
+[cf project configuration](https://developers.cloudflare.com/cf/projects/cloudflare-config/),
 [Container rollouts](https://developers.cloudflare.com/containers/configuration/rollouts/),
 [application versions](https://developers.cloudflare.com/api/resources/containers/subresources/applications/subresources/versions/methods/list/),
 [DO migrations](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/),
 [scheduling policy migration](https://developers.cloudflare.com/containers/guides/migrate-to-durable-object-scheduling-policy/).
 
-Resource reference: [Cloudflare instance types](https://developers.cloudflare.com/containers/platform/limits/)
-defines basic as 1/4 vCPU, 1 GiB memory and 4 GB disk.
-The admitted minimum Wrangler 4.145.0 source defines the same
+Resource reference:
+[Cloudflare instance types](https://developers.cloudflare.com/containers/platform/limits/)
+defines basic as 1/4 vCPU, 1 GiB memory and 4 GB disk. The admitted minimum
+Wrangler 4.145.0 source defines the same
 [basic preset and strict inferInstanceType comparison](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.145.0/packages/containers-shared/src/limits.ts)
-and [normalizes expanded GET configuration in cleanApplicationFromAPI](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.145.0/packages/containers-shared/src/deploy.ts).
+and
+[normalizes expanded GET configuration in cleanApplicationFromAPI](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.145.0/packages/containers-shared/src/deploy.ts).

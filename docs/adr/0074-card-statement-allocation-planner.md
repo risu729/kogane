@@ -2,7 +2,8 @@
 
 - Status: accepted (merged 2026-11-06 in #935)
 - Date: 2026-11-06
-- Issue: #548 (partial payments, multiple debits, refund allocation and correction)
+- Issue: #548 (partial payments, multiple debits, refund allocation and
+  correction)
 - Related: [ADR 0002](0002-card-purchase-recognition.md) (one live holder per
   recognition key), [ADR 0004](0004-payment-type-shapes-from-evidence.md)
   (unobserved provider semantics stay unsupported),
@@ -18,13 +19,13 @@
 
 ## Context
 
-The `card_settlement_sweep` lane pairs one card statement payment total with
-one bank debit: `cardSettlementCandidate` (`packages/domain/src/card-settlement.ts`)
-returns facts only for an exact equal amount within three days of the due
-date, and the sweep writes a candidate only when it does. Nothing else
-connects a statement to a debit. Read and tested before this ADR
-(`packages/domain/test/card-settlement-allocation.test.ts`, "what the
-one-to-one matcher does today"):
+The `card_settlement_sweep` lane pairs one card statement payment total with one
+bank debit: `cardSettlementCandidate` (`packages/domain/src/card-settlement.ts`)
+returns facts only for an exact equal amount within three days of the due date,
+and the sweep writes a candidate only when it does. Nothing else connects a
+statement to a debit. Read and tested before this ADR
+(`packages/domain/test/card-settlement-allocation.test.ts`, "what the one-to-one
+matcher does today"):
 
 - A statement of 3,000 that two debits of 1,000 and 2,000 pay together: both
   calls return null, so the sweep writes nothing and records no reason.
@@ -35,15 +36,15 @@ Either way the statement is indistinguishable from one that has no debit at
 all. Issue #548 asks for partial payments, multiple debits and refunds as
 their own states, with every unresolved difference left with a reason.
 
-What the evidence shows. A statement's total is the provider's finalized
-payment total (Vpass `payTotal`, MyJCB `お支払い金額合計`). A bank debit is a
-row an adapter admits: a provider row id, the provider's own debit direction,
-an exact amount and a civil date ([bank adapters](../card-settlements.md#bank-adapters)).
-Both shapes are observed. Nobody has observed, and the owner has not
-confirmed, how a provider represents a partial payment (a carried-forward
-balance, a re-debit after a failed one, a payment by transfer), an
-overpayment, one debit paying several statements, or a refund against a
-statement. Under ADR 0004 none of them may be guessed.
+What the evidence shows. A statement's total is the provider's finalized payment
+total (Vpass `payTotal`, MyJCB `お支払い金額合計`). A bank debit is a row an
+adapter admits: a provider row id, the provider's own debit direction, an exact
+amount and a civil date ([bank adapters](../card-settlements.md#bank-adapters)).
+Both shapes are observed. Nobody has observed, and the owner has not confirmed,
+how a provider represents a partial payment (a carried-forward balance, a
+re-debit after a failed one, a payment by transfer), an overpayment, one debit
+paying several statements, or a refund against a statement. Under ADR 0004 none
+of them may be guessed.
 
 ## Options considered
 
@@ -105,9 +106,10 @@ same-unit, in-window debits whose exact sum (`values.ts`, INV03) equals the
 statement total. Each member allocates its whole amount; no debit is split.
 Outcome per statement:
 
-- `proposed`: exactly one candidate, none of its debits is in a candidate
-  of another statement of the run, and no refused debit competes (below). `single-debit` is the shape the
-  sweep already proposes; `multiple-debits` is new.
+- `proposed`: exactly one candidate, none of its debits is in a candidate of
+  another statement of the run, and no refused debit competes (below).
+  `single-debit` is the shape the sweep already proposes; `multiple-debits` is
+  new.
 - `needs_review` with `candidate_not_unique`: two or more candidates (a
   statement is paid once, so even disjoint candidates are ambiguous), or a
   member debit in another statement's candidate (also
@@ -187,26 +189,25 @@ provider evidence first.
 
 ## Verification
 
-`packages/domain/test/card-settlement-allocation.test.ts`, synthetic inputs
-only (invented ids, keys, round amounts and dates in the adapters' shapes):
-today's matcher on a two-debit and a partial case; every policy refusal and
-bound; exact two- and three-debit allocations across decimal scales; the
-size bound; ownership as a condition; every unsupported code; the signed
-window; mixed currencies never combined; ambiguity within and across
-statements; dateless and unresolved-duplicate debits competing, held ones
-not; every debit and statement refusal; the module's exports and that
-nothing outside the domain calls it; and a property comparison on 300 seeded
-random runs against a brute-force subset oracle: every allocation sums
-exactly to its statement's total, members are whole, distinct, same-unit and
-never held or dateless, each statement's status and codes match the oracle's
-uniqueness, cross-statement and competition rules, no debit is proposed for
-two statements, the result is
-independent of input order, and every outcome and code occurs. That
-comparison found an order-dependent search when debits of two units were
-sorted together by amount, fixed before this ADR. The independent review added the competition rule
-(the planner first let a refused duplicate or dateless debit drop out
-silently, so a statement could be `proposed` beside another possible payer)
-and the oracle's status check.
+`packages/domain/test/card-settlement-allocation.test.ts`, synthetic inputs only
+(invented ids, keys, round amounts and dates in the adapters' shapes): today's
+matcher on a two-debit and a partial case; every policy refusal and bound; exact
+two- and three-debit allocations across decimal scales; the size bound;
+ownership as a condition; every unsupported code; the signed window; mixed
+currencies never combined; ambiguity within and across statements; dateless and
+unresolved-duplicate debits competing, held ones not; every debit and statement
+refusal; the module's exports and that nothing outside the domain calls it; and
+a property comparison on 300 seeded random runs against a brute-force subset
+oracle: every allocation sums exactly to its statement's total, members are
+whole, distinct, same-unit and never held or dateless, each statement's status
+and codes match the oracle's uniqueness, cross-statement and competition rules,
+no debit is proposed for two statements, the result is independent of input
+order, and every outcome and code occurs. That comparison found an
+order-dependent search when debits of two units were sorted together by amount,
+fixed before this ADR. The independent review added the competition rule (the
+planner first let a refused duplicate or dateless debit drop out silently, so a
+statement could be `proposed` beside another possible payer) and the oracle's
+status check.
 
 The oracle property draws no refusal, so it did not see that a debit or
 statement ref id given at two revisions (both refused `debit_repeated` or
@@ -277,7 +278,8 @@ and its wire contract as the only files naming the module.
 
 ## Amendment 2026-11-07: a bounded list of allocations
 
-- Status: accepted (merged 2026-11-08 in [#1100](https://github.com/risu729/kogane/pull/1100))
+- Status: accepted (merged 2026-11-08 in
+  [#1100](https://github.com/risu729/kogane/pull/1100))
 - Date: 2026-11-07
 
 ### Context
@@ -331,8 +333,8 @@ contract now bounds the list at 50 and `allocationCount` at 5,488.
 - The review read passes both fields through and states the bound in
   `manifest.planner.bounds.allocations`. Its wire contract
   (`packages/observation-shared/src/card-statements-unmatched-contract.ts`)
-  refuses a list above 50, a list shorter than its count without the marker,
-  a marker with nothing left out, and members above
+  refuses a list above 50, a list shorter than its count without the marker, a
+  marker with nothing left out, and members above
   `CARD_STATEMENT_ALLOCATION_SIZE_MAX`. The `カード照合` page says
   `一致する組み合わせ N件のうち、出金の件数が少ない順に先頭の50件を表示しています。`
   above a truncated list. `kogane.card-settlements.unmatched` is the same
@@ -354,26 +356,26 @@ contract now bounds the list at 50 and `allocationCount` at 5,488.
 ### Verification
 
 `packages/domain/test/card-settlement-allocation.test.ts`, "a bounded list of
-allocations": a window of 32 equal debits counted whole (4,960) with the
-first 50 of the shipped planner's list, marked truncated; a run at both
-bounds listing 800 allocations in under 2 MB; exactly 50 listed whole and 51
-truncated, singles first; and a differential test on 200 seeded runs of up to
-32 debits against the planner as shipped
-(`packages/domain/test/card-settlement-allocation-legacy.ts`, frozen): equal
-at or below the bound, the shipped list's first 50 above it, with the same
-status, codes and exclusions, both sides drawn. The oracle property test now
-checks the count and the marker. `packages/observation-shared/test/card-statements-unmatched-contract.test.ts`
-covers the contract;
-`services/processor/test/card-statements-unmatched.test.ts` adds the worst
-window on the complete CORE schema;
+allocations": a window of 32 equal debits counted whole (4,960) with the first
+50 of the shipped planner's list, marked truncated; a run at both bounds listing
+800 allocations in under 2 MB; exactly 50 listed whole and 51 truncated, singles
+first; and a differential test on 200 seeded runs of up to 32 debits against the
+planner as shipped (`packages/domain/test/card-settlement-allocation-legacy.ts`,
+frozen): equal at or below the bound, the shipped list's first 50 above it, with
+the same status, codes and exclusions, both sides drawn. The oracle property
+test now checks the count and the marker.
+`packages/observation-shared/test/card-statements-unmatched-contract.test.ts`
+covers the contract; `services/processor/test/card-statements-unmatched.test.ts`
+adds the worst window on the complete CORE schema;
 `services/app/test/card-statements-unmatched-bound-api.test.ts` shows the
-operator's route, the agent route and the MCP tool answer the same bounded
-page; `apps/web/test/card-settlement.browser.test.ts` shows the note and the
-50 listed combinations.
+operator's route, the agent route and the MCP tool answer the same bounded page;
+`apps/web/test/card-settlement.browser.test.ts` shows the note and the 50 listed
+combinations.
 
 ## Amendment 2026-11-19: a statement total that is not exact keeps its reason
 
-- Status: accepted (merged 2026-11-20 in [#1434](https://github.com/risu729/kogane/pull/1434))
+- Status: accepted (merged 2026-11-20 in
+  [#1434](https://github.com/risu729/kogane/pull/1434))
 - Date: 2026-11-19
 - Owner approval: required before merge. The published answer of
   `kogane.card-settlements.unmatched` changes for a non-exact total, and a
@@ -456,7 +458,8 @@ only.
 
 ## Amendment 2026-11-21: a null due date carries its reason
 
-- Status: accepted (merged 2026-11-22 in [#1534](https://github.com/risu729/kogane/pull/1534))
+- Status: accepted (merged 2026-11-22 in
+  [#1534](https://github.com/risu729/kogane/pull/1534))
 - Date: 2026-11-21
 - Owner approval: required before merge, with the change it belongs to.
 
@@ -476,11 +479,11 @@ codes.
 
 - Status: accepted
 - Date: 2026-12-01
-- Owner approval: given in [#1648](https://github.com/risu729/kogane/issues/1648)
-  (2026-11-23 06:35 UTC, option 1 of
-  [#1647](https://github.com/risu729/kogane/pull/1647)'s F2). It changes the
-  published answer of `kogane.card-settlements.unmatched`: a statement that
-  was `proposed` can read `needs_review`.
+- Owner approval: given in
+  [#1648](https://github.com/risu729/kogane/issues/1648) (2026-11-23 06:35 UTC,
+  option 1 of [#1647](https://github.com/risu729/kogane/pull/1647)'s F2). It
+  changes the published answer of `kogane.card-settlements.unmatched`: a
+  statement that was `proposed` can read `needs_review`.
 
 ### Context
 

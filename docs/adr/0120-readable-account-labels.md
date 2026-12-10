@@ -1,6 +1,7 @@
 # ADR 0120: One readable label per account, and a per-account identity list
 
-- Status: accepted (merged 2026-11-20 in [#1473](https://github.com/risu729/kogane/pull/1473))
+- Status: accepted (merged 2026-11-20 in
+  [#1473](https://github.com/risu729/kogane/pull/1473))
 - Date: 2026-11-20
 - Tracking: [issue 1357](https://github.com/risu729/kogane/issues/1357),
   [issue 1414](https://github.com/risu729/kogane/issues/1414)
@@ -70,12 +71,12 @@ account and returns, where one exists:
 2. **Vpass card name.** Otherwise, for each Vpass reference, the newest bound
    credit capture: the highest fetch artifact whose published
    `vpass-credit-snapshot` parse has observations the current identity
-   attributes to the reference (as `current_identity_observations`: the
-   parse's eligible sealed run of its highest sealed policy version, of a
-   successful fetch run the financial views keep). Its observations' `extra._kogane.cardName`,
-   when there is exactly one name and one card in that capture, gives
-   `<card name>（card-00N）` with the collector's card unit key. When the
-   references agree, the account shows it. Origin `card-name`.
+   attributes to the reference (as `current_identity_observations`: the parse's
+   eligible sealed run of its highest sealed policy version, of a successful
+   fetch run the financial views keep). Its observations'
+   `extra._kogane.cardName`, when there is exactly one name and one card in that
+   capture, gives `<card name>（card-00N）` with the collector's card unit key.
+   When the references agree, the account shows it. Origin `card-name`.
 
 An account with neither, or whose references disagree, keeps its mapping
 label: a disagreement is never resolved by a pick. Captures are ordered by

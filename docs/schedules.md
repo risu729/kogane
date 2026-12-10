@@ -2,19 +2,21 @@
 
 Open `/schedules` from **取得履歴** or **収集スケジュール**. Only the configured
 Access operator can open this page; an MCP client can read the same snapshot
-without its re-survey section, and maintenance windows and the re-survey
-section through their own reads ([below](#agent-maintenance-tools)). The page
-shows the original next occurrence, maintenance-adjusted due time, actual alarm
-reservation and the latest scheduling receipt separately. All displayed timestamps use Japan time;
-daily configuration defaults to Japan time and can use Sydney or UTC explicitly.
+without its re-survey section, and maintenance windows and the re-survey section
+through their own reads ([below](#agent-maintenance-tools)). The page shows the
+original next occurrence, maintenance-adjusted due time, actual alarm
+reservation and the latest scheduling receipt separately. All displayed
+timestamps use Japan time; daily configuration defaults to Japan time and can
+use Sydney or UTC explicitly.
 
-To ask whether any job is failing or stuck, read the collection quality
-status view instead of combining this page's receipts by hand:
-`kogane.collection-quality.read` with `{ view: "status" }`, or the table at
-the top of `/collection-quality`. It reads the same receipts from CORE, counts
-failures since the newest success, and treats a failed receipt that a
-successful collection (fetch run) of the same source followed before the next
-receipt as recovered ([collection](collection.md#is-anything-stuck-the-collection-status-view)).
+To ask whether any job is failing or stuck, read the collection quality status
+view instead of combining this page's receipts by hand:
+`kogane.collection-quality.read` with `{ view: "status" }`, or the table at the
+top of `/collection-quality`. It reads the same receipts from CORE, counts
+failures since the newest success, and treats a failed receipt that a successful
+collection (fetch run) of the same source followed before the next receipt as
+recovered
+([collection](collection.md#is-anything-stuck-the-collection-status-view)).
 
 Save a daily time/weekdays or an interval and enable/disable the job. A save
 that keeps the job enabled with the same pattern and zone keeps an occurrence
@@ -22,47 +24,47 @@ that is due but not yet claimed, such as a run deferred by maintenance, so it
 still runs once after the window; any other save computes the next occurrence
 from the save's time
 ([ADR 0039 amendment](adr/0039-alarm-schedule-management.md#amendment-a-save-keeps-a-deferred-run-the-fall-back-hour-and-the-retry-period-2026-12-01)).
-A save
-whose answer does not say what is stored, or a version conflict, reads the job
-back and says how the stored settings compare with the change
-([below](#after-an-answer-that-does-not-say-what-is-stored)). A successful database save with
-pending reservation is not an armed alarm. The five-minute processor job repairs
-pending reservations; deployment bootstrap can also reconcile them.
+A save whose answer does not say what is stored, or a version conflict, reads
+the job back and says how the stored settings compare with the change
+([below](#after-an-answer-that-does-not-say-what-is-stored)). A successful
+database save with pending reservation is not an armed alarm. The five-minute
+processor job repairs pending reservations; deployment bootstrap can also
+reconcile them.
 
-Maintenance settings retain revisions. **停止時間を追加** supports a dated window
-or weekly/monthly pattern, including a day offset after an nth weekday. Enter a
-URL on the source's already registered official site, the actual time you checked
-the announcement, and the affected scope. `collection` defers daily collection; `session` also defers session keepalive.
-`feature-only` records provenance but
-does not postpone collection.
+Maintenance settings retain revisions. **停止時間を追加** supports a dated
+window or weekly/monthly pattern, including a day offset after an nth weekday.
+Enter a URL on the source's already registered official site, the actual time
+you checked the announcement, and the affected scope. `collection` defers daily
+collection; `session` also defers session keepalive. `feature-only` records
+provenance but does not postpone collection.
 
-Before it sends a maintenance edit, the editor checks what the Processor's
-field validation refuses (`validMaintenanceInput` and `validMaintenance`;
+Before it sends a maintenance edit, the editor checks what the Processor's field
+validation refuses (`validMaintenanceInput` and `validMaintenance`;
 `apps/web/src/maintenance-form.ts` restates them) and says each problem beside
 its field, focusing the first, instead of sending the form for one generic
 `400`: a rule name outside `[a-z0-9-]{1,100}` or, for a new rule, one a stored
 rule already has with another change (the Processor answers that
 `409 revision_conflict`; a stored rule holding exactly this change is this
-create, stored by an attempt whose answer was lost, so it is sent and the
-`409` reads back as saved); a missing start or end, or a dated window whose
-end is not after its start; a weekly window with no weekday; a recurring
-window whose end time equals its start time; a week number outside 1–5 or a
-day offset outside 0–6; a reference URL that is missing, is not `https`,
-carries a user name or password, is longer than 1500 characters, or is not on
-the host of the source's registered reference (the `referenceUrl` the
-snapshot shows for the source's job); and a verification time that is missing
-or more than five minutes after the browser's now (the browser's clock may
-trail the Processor's). The Processor checks all of it again. An `invalid_reference` it answers
-anyway (the registered reference changed after the page read it) is said on
-the URL field. A job edit likewise says beside the field that a daily job
-needs a time and at least one weekday, and an interval job a whole number of
-minutes from 5 to 1440, and its save stays unavailable until then.
+create, stored by an attempt whose answer was lost, so it is sent and the `409`
+reads back as saved); a missing start or end, or a dated window whose end is not
+after its start; a weekly window with no weekday; a recurring window whose end
+time equals its start time; a week number outside 1–5 or a day offset outside
+0–6; a reference URL that is missing, is not `https`, carries a user name or
+password, is longer than 1500 characters, or is not on the host of the source's
+registered reference (the `referenceUrl` the snapshot shows for the source's
+job); and a verification time that is missing or more than five minutes after
+the browser's now (the browser's clock may trail the Processor's). The Processor
+checks all of it again. An `invalid_reference` it answers anyway (the registered
+reference changed after the page read it) is said on the URL field. A job edit
+likewise says beside the field that a daily job needs a time and at least one
+weekday, and an interval job a whole number of minutes from 5 to 1440, and its
+save stays unavailable until then.
 
-Sources marked `not-found` have no known window;
-that is not a claim that maintenance never happens. A rule changes only through
-an operator's edit or an operator's or delegated acceptance of a re-survey proposal
-([below](#official-site-re-survey)). The page flags provenance older than
-thirty days.
+Sources marked `not-found` have no known window; that is not a claim that
+maintenance never happens. A rule changes only through an operator's edit or an
+operator's or delegated acceptance of a re-survey proposal
+([below](#official-site-re-survey)). The page flags provenance older than thirty
+days.
 
 Times are wall times in the job's or rule's zone. On the day a zone moves its
 clocks forward (Sydney, the first Sunday of October), a daily job time in the
@@ -87,58 +89,59 @@ A daily job time in the repeated hour still runs once, at its first pass.
 
 **When a refresh fails.** The page reads its snapshot through the shared
 `QueryBoundary` ([frontend](frontend.md#shared-primitives)). The first read
-failing shows `収集スケジュールを読み込めませんでした` ("the collection schedules
-could not be loaded") with the status and a fixed message, and no schedule. A
-later read that fails (a refocus, a retry, the read back after a save)
-keeps the earlier answer only under `更新できませんでした。前回読み込んだ収集スケジュールを表示しています。`
-("could not refresh; showing the collection schedules loaded earlier") with a
-retry, and so does a read paused offline under its own 前回読み込んだ warning.
-Everything below the warning, the `{n}件の提案を確認してください` ("review {n}
-proposals") count included, is that earlier answer. A 401 or 403 hides it. While
-the earlier answer is shown, the two actions that decide from what the page
-shows are held, each with a note saying so: **依頼を送信** (its confirmation
-lists the last run, a held lease, the next run and the maintenance status as
-what to read first, the request carries none of them for the server to
-check, and a started collection cannot be taken back) and **採用**/**却下** of a re-survey proposal (the list of
+failing shows `収集スケジュールを読み込めませんでした` ("the collection
+schedules could not be loaded") with the status and a fixed message, and no
+schedule. A later read that fails (a refocus, a retry, the read back after a
+save) keeps the earlier answer only under
+`更新できませんでした。前回読み込んだ収集スケジュールを表示しています。` ("could
+not refresh; showing the collection schedules loaded earlier") with a retry, and
+so does a read paused offline under its own 前回読み込んだ warning. Everything
+below the warning, the `{n}件の提案を確認してください` ("review {n} proposals")
+count included, is that earlier answer. A 401 or 403 hides it. While the earlier
+answer is shown, the two actions that decide from what the page shows are held,
+each with a note saying so: **依頼を送信** (its confirmation lists the last run,
+a held lease, the next run and the maintenance status as what to read first, the
+request carries none of them for the server to check, and a started collection
+cannot be taken back) and **採用**/**却下** of a re-survey proposal (the list of
 undecided proposals may be out of date). The other writes stay available,
-because the server checks each against exactly what the page showed and
-refuses it with 409 when that changed: **設定を保存** and **停止時間を保存** carry
-the revision they were made from, and **停止した実行を解除** carries the exact
-lease reference, so repeating it after a failed read back is safe (below). A
+because the server checks each against exactly what the page showed and refuses
+it with 409 when that changed: **設定を保存** and **停止時間を保存** carry the
+revision they were made from, and **停止した実行を解除** carries the exact lease
+reference, so repeating it after a failed read back is safe (below). A
 successful read lifts the warning and the holds.
 
-The initial public snapshot is in `config/maintenance-research.json` (2026-10-04).
-It includes Mizuho Saturday night, Sony login/debit windows, the GLOBAL PASS debit
-member site, Vpass's partial Monday outage, Mobile Suica PC site availability,
-SBI's currently published windows and MyJCB payment/point notices. SBI Shinsei's
-transfer/ATM-only notices do not block balance/history reads. Money Forward ME is
-not assigned Money Forward Cloud's maintenance hours. SBI VC's trading-system
-window conservatively defers session maintenance and collection. SMBC Direct and
-VPoint Pay remain unsupported for automatic login.
+The initial public snapshot is in `config/maintenance-research.json`
+(2026-10-04). It includes Mizuho Saturday night, Sony login/debit windows, the
+GLOBAL PASS debit member site, Vpass's partial Monday outage, Mobile Suica PC
+site availability, SBI's currently published windows and MyJCB payment/point
+notices. SBI Shinsei's transfer/ATM-only notices do not block balance/history
+reads. Money Forward ME is not assigned Money Forward Cloud's maintenance hours.
+SBI VC's trading-system window conservatively defers session maintenance and
+collection. SMBC Direct and VPoint Pay remain unsupported for automatic login.
 
-Receipts link to their exact saved **取得記録** once ingestion has registered it.
-Missing links mean a record is not yet available; the page never substitutes the
-latest unrelated run. `uncertain` means the provider attempt may have occurred and
-is not replayed automatically. The actual collection's partial outcome remains
-visible in its evidence record.
+Receipts link to their exact saved **取得記録** once ingestion has registered
+it. Missing links mean a record is not yet available; the page never substitutes
+the latest unrelated run. `uncertain` means the provider attempt may have
+occurred and is not replayed automatically. The actual collection's partial
+outcome remains visible in its evidence record.
 
 New-protocol alarms durably write `dispatched_at` before collector RPC
 ([ADR 0039 amendment](adr/0039-alarm-schedule-management.md#amendment-a-durable-pre-rpc-dispatch-marker-2026-11-08)).
 After one hour, a stopped claim with no marker becomes `not_dispatched`, shown
 as a stop before calling the collector. The next tick's reservation repair or
 job alarm may retry that occurrence once through the normal collection lease,
-while enabled and outside maintenance, and only until the next
-occurrence of the job's current pattern after its claim: from then that occurrence takes its place, so a
-job enabled again after a long disable replays no old stop. While a retry wakeup is earlier than the
-normal next-run reservation, the actual alarm shows that earlier time and the
-normal reservation can briefly read pending. The retry handler reserves the
-normal next run before claiming the retry. The retry keeps the original nominal
-and consumes its single allowance before trying to mark or call. A retry racing
-the next normal alarm cannot overlap provider work. A second pre-call stop is
-still `not_dispatched`, with no further automatic retry. Unknown finish times
-remain unknown. Collection quality and its MCP read distinguish this status
-with `occurrence_not_dispatched`; the schedules MCP read shares the page's
-snapshot.
+while enabled and outside maintenance, and only until the next occurrence of the
+job's current pattern after its claim: from then that occurrence takes its
+place, so a job enabled again after a long disable replays no old stop. While a
+retry wakeup is earlier than the normal next-run reservation, the actual alarm
+shows that earlier time and the normal reservation can briefly read pending. The
+retry handler reserves the normal next run before claiming the retry. The retry
+keeps the original nominal and consumes its single allowance before trying to
+mark or call. A retry racing the next normal alarm cannot overlap provider work.
+A second pre-call stop is still `not_dispatched`, with no further automatic
+retry. Unknown finish times remain unknown. Collection quality and its MCP read
+distinguish this status with `occurrence_not_dispatched`; the schedules MCP read
+shares the page's snapshot.
 
 A present marker always makes abandonment uncertain, even if the call itself
 never started. Historical receipts and claims from older deployed builds have
@@ -166,32 +169,33 @@ A live execution stops itself well before that. Thirteen minutes after its
 claim, or when its heartbeat finds the lease gone or has failed to write for
 three minutes, its provider work is aborted. If it has not stopped 30 s later,
 the call fails anyway; the SBI VC session object also resets itself. Its
-heartbeat continues until its work really ends, so a lease is not freed under
-a live execution that can still write it. (One that ignores its stop and cannot
-write for 10 minutes while the Processor can is the open limit in the ADR.)
-Such a run is recorded `uncertain` (`collection_deadline_exceeded` or
+heartbeat continues until its work really ends, so a lease is not freed under a
+live execution that can still write it. (One that ignores its stop and cannot
+write for 10 minutes while the Processor can is the open limit in the ADR.) Such
+a run is recorded `uncertain` (`collection_deadline_exceeded` or
 `collection_lease_lost`), since the provider may have been contacted, and is
 never replayed. St George instead records a failed run with the stop as its
-reason; its next scheduled run tries again. Only a refused, challenged or unrecognised St
-George login pauses the source, until the credential secret changes or one
-requested collection (at most once per 24 hours) allows a login; a skipped alarm
-records `st_george_paused_<reason>`.
-The ambiguous `http-denied`, `bank-request-error` and `unexpected-route`
-failures do not create a pause when a validated diagnostic records zero login
-POSTs and a stage before the login click. The next alarm may then try again. A missing diagnostic or an existing
-stored pause remains conservative; explicit refusals and challenges still pause.
+reason; its next scheduled run tries again. Only a refused, challenged or
+unrecognised St George login pauses the source, until the credential secret
+changes or one requested collection (at most once per 24 hours) allows a login;
+a skipped alarm records `st_george_paused_<reason>`. The ambiguous
+`http-denied`, `bank-request-error` and `unexpected-route` failures do not
+create a pause when a validated diagnostic records zero login POSTs and a stage
+before the login click. The next alarm may then try again. A missing diagnostic
+or an existing stored pause remains conservative; explicit refusals and
+challenges still pause.
 
 **停止した実行を解除** remains for the operator, for a source that should not
 wait for the tick. Only after confirming the previous execution stopped, use it.
-The release compares the exact lease reference, clears no newer lease, and starts
-no collection. Repeating the confirmed request succeeds while that source's lease
-is already empty; if another execution acquired a different reference, the retry
-conflicts and leaves it intact. A source with no lease row still conflicts. A
-live execution whose lease was released this way aborts within a minute.
-The button blocks repeated confirmation and submission for the same source until
-the release and its state readback finish. The page refreshes after success or
-failure, and keeps the result visible after the released lease disappears. Normal
-executions release their own leases on completion.
+The release compares the exact lease reference, clears no newer lease, and
+starts no collection. Repeating the confirmed request succeeds while that
+source's lease is already empty; if another execution acquired a different
+reference, the retry conflicts and leaves it intact. A source with no lease row
+still conflicts. A live execution whose lease was released this way aborts
+within a minute. The button blocks repeated confirmation and submission for the
+same source until the release and its state readback finish. The page refreshes
+after success or failure, and keeps the result visible after the released lease
+disappears. Normal executions release their own leases on completion.
 
 A live execution does not leave its own lease behind because one D1 statement
 failed (`packages/collection/src/schedule-lease.ts`). A claim whose answer was
@@ -210,13 +214,13 @@ On 2026-11-07 two leases had been held for weeks, one for `vpass` and one for
 occurrence of those sources failed `collection_busy`. The vpass occurrence had
 ended `uncertain` with no `finished_at`, so the Processor alarm waiting on the
 collector had itself stopped; that is the stopped-execution case, which then
-only the operator's release cleared, and which the heartbeat above now covers. The sbi-vc-trade keepalive had finished
-`collection_failed` 0.25 s after its claim. That is consistent with either
-failed-statement case above, and also with the session object stopping between
-claim and release; the records do not say which. With the owner's go-ahead
-(2026-11-07 04:17 UTC), both were cleared minutes later by an
-exact-reference UPDATE on CORE D1, not through the page. These two releases
-therefore have no audit record.
+only the operator's release cleared, and which the heartbeat above now covers.
+The sbi-vc-trade keepalive had finished `collection_failed` 0.25 s after its
+claim. That is consistent with either failed-statement case above, and also with
+the session object stopping between claim and release; the records do not say
+which. With the owner's go-ahead (2026-11-07 04:17 UTC), both were cleared
+minutes later by an exact-reference UPDATE on CORE D1, not through the page.
+These two releases therefore have no audit record.
 
 The next Vpass occurrence also ended `uncertain`
 (`dispatch_uncertain`, no `finished_at`). Times in this paragraph are offsets
@@ -236,7 +240,7 @@ normally, and the reservation for the next occurrence stayed armed. The alarm
 and lease log lines below were added so the next such stop shows where it
 happened.
 
-### A second silent Vpass stop
+## A second silent Vpass stop
 
 A later read-only investigation placed the next silent stop inside the open
 collector call ([issue 1142](https://github.com/risu729/kogane/issues/1142)).
@@ -275,15 +279,16 @@ the session and before collecting each card; absence of those records does
 not establish that either step was never entered. The health invocation's
 resource measurements say nothing about the missing collection invocation.
 
-The deployments overlap the open call, unlike the first stop above.
-Cloudflare's [code-update documentation](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/)
-and [2026-10-30 changelog](https://developers.cloudflare.com/changelog/post/2026-10-30-durable-objects-deferred-code-updates/)
+The deployments overlap the open call, unlike the first stop above. Cloudflare's
+[code-update documentation](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/)
+and
+[2026-10-30 changelog](https://developers.cloudflare.com/changelog/post/2026-10-30-durable-objects-deferred-code-updates/)
 describe a default deferral of up to 300 s for active Durable Objects, with
-best-effort completion and no guarantee that the entire delay is available.
-This makes an update-related interruption a candidate, not a demonstrated
-cause: there is no reset/cancellation outcome linking either deployment to
-this invocation. The last heartbeat at about two minutes and the new-version
-object response at about four and a half minutes also do not match the
+best-effort completion and no guarantee that the entire delay is available. This
+makes an update-related interruption a candidate, not a demonstrated cause:
+there is no reset/cancellation outcome linking either deployment to this
+invocation. The last heartbeat at about two minutes and the new-version object
+response at about four and a half minutes also do not match the
 [15-minute alarm wall-time limit](https://developers.cloudflare.com/durable-objects/platform/limits/)
 as the point where this holder went silent. They do not identify a CPU or
 memory failure either. No execution, lease, replay or deployment behavior was
@@ -302,23 +307,23 @@ before adding storage or RPC behavior. This document does not implement such
 a marker or claim that it would establish a platform cause.
 
 The occurrence between the two stops (deferred by two hours for Monday
-maintenance) was reported completed four minutes after its deferred time in
-an [issue update](https://github.com/risu729/kogane/issues/1142#issuecomment-6738569121).
-The second stop breaks that sequence. A demonstrated cause/fix and
-three consecutive scheduled days completing or failing with closed codes
-after that fix is deployed remain open acceptance work in issue 1142.
+maintenance) was reported completed four minutes after its deferred time in an
+[issue update](https://github.com/risu729/kogane/issues/1142#issuecomment-6738569121).
+The second stop breaks that sequence. A demonstrated cause/fix and three
+consecutive scheduled days completing or failing with closed codes after that
+fix is deployed remain open acceptance work in issue 1142.
 
-### Collection dispatch and recovery
+## Collection dispatch and recovery
 
 An accepted operations-API collection or session refresh runs through the same
 named collector RPC and the same lease
 ([ADR 0048](adr/0048-operation-collector-dispatch.md),
 [operations API](ops-api.md#collector-execution-adr-0048)). While a lease is
 held the request waits (`collection_lease_held`) instead of starting. The
-Processor's dispatch only reads the lease and never releases or replaces it;
-the collector acquires and releases it exactly as for an alarm run, and a
-stopped execution's lease is freed by the `processor-tick` alarm or the
-operator, as above. A collector that finds its lease held reports `collection_busy` (alarm
+Processor's dispatch only reads the lease and never releases or replaces it; the
+collector acquires and releases it exactly as for an alarm run, and a stopped
+execution's lease is freed by the `processor-tick` alarm or the operator, as
+above. A collector that finds its lease held reports `collection_busy` (alarm
 receipts included) rather than `collection_failed`. St George does the same
 since 2026-11-08 UTC; before that its session coordinator recorded a refused
 lease as a failed run and refused later runs until the operator resumed it.
@@ -326,15 +331,15 @@ lease as a failed run and refused later runs until the operator resumed it.
 Deployment applies CORE 0065 and uploads named collector entrypoints before the
 Processor and App. It removes the fourteen configured Cron jobs and reconciles
 future alarms only after healthy release checks. Initial reservations have a
-twenty-minute activation floor to cover Cron propagation; a failed partial release
-requires completing/re-running the same release. Verify the postcheck's actual
-alarm count and read back deployed empty Cron arrays through the Cloudflare API
-before calling the cutover complete.
+twenty-minute activation floor to cover Cron propagation; a failed partial
+release requires completing/re-running the same release. Verify the postcheck's
+actual alarm count and read back deployed empty Cron arrays through the
+Cloudflare API before calling the cutover complete.
 
 Scheduling/storage failures reserve a one-minute bookkeeping wakeup rather than
 exhausting only native alarm retries. Receipts still in `started` after one hour
-are closed as `uncertain`, or as `not_dispatched` when a new-protocol claim never
-marked its dispatch; the scan frees no lease, and only a collection job's
+are closed as `uncertain`, or as `not_dispatched` when a new-protocol claim
+never marked its dispatch; the scan frees no lease, and only a collection job's
 `not_dispatched` occurrence is tried again, once (above).
 
 Claiming an occurrence of a `collection`-kind job also appends one `alarm`
@@ -360,7 +365,7 @@ line below. Only that log line names the revision the retry was fenced on
 (after a settings edit in between, the edit's); no record or row does, so it
 lasts only as long as Workers Logs keep the line.
 
-### Alarm and lease log lines
+## Alarm and lease log lines
 
 Each alarm writes structured lines to Workers Logs for
 `kogane-observation-pipeline` (`services/processor/src/schedule-alarm.ts`).
@@ -411,17 +416,16 @@ its `startedAt` and its `lastHeartbeatAt`, so the gap between them shows how
 long the silent holder lived after its claim.
 
 A collector whose lease claim is refused logs `collection_lease_busy`
-(`packages/collection/src/schedule-lease.ts`) with the holder's lease
-reference (the one the operator's release names), its `started_at` and
-`heartbeat_at`, and both ages measured against D1's `now` (`holderAgeMs`,
-`holderSilentMs`; `started_at` is written on the claiming isolate's clock,
-`heartbeat_at` on D1's).
-The read that describes the holder is best-effort; the refusal never depends
-on it. A claim statement that throws logs `collection_lease_claim_failed` with
-the same closed `errorName`. Vpass also logs the answer it returns to the Processor as
-`vpass-scheduled-result` (`nominalAt`, `status`, `failureCode`, `runCount`,
-`durationMs`).
-Workers Logs keep seven days.
+(`packages/collection/src/schedule-lease.ts`) with the holder's lease reference
+(the one the operator's release names), its `started_at` and `heartbeat_at`, and
+both ages measured against D1's `now` (`holderAgeMs`, `holderSilentMs`;
+`started_at` is written on the claiming isolate's clock, `heartbeat_at` on
+D1's). The read that describes the holder is best-effort; the refusal never
+depends on it. A claim statement that throws logs
+`collection_lease_claim_failed` with the same closed `errorName`. Vpass also
+logs the answer it returns to the Processor as `vpass-scheduled-result`
+(`nominalAt`, `status`, `failureCode`, `runCount`, `durationMs`). Workers Logs
+keep seven days.
 
 The trusted workflow refuses pre-alarm release/rollback targets before checkout
 and before any production mutation. Removing the ScheduleAlarm class requires a
@@ -438,18 +442,19 @@ the same application service as `kogane.ops.collection.request`
 page and one from an MCP client are the same kind of stored operation.
 
 - **What the page reads first.** The snapshot gives each job a
-  `collectionRequest` field: the CORE source the request names (for example
-  job `prestia-globalpass` names `global-pass`, job `vpoint` names `v-point`)
-  and `dispatch`, the closed code the Processor's dispatch lane would act on:
+  `collectionRequest` field: the CORE source the request names (for example job
+  `prestia-globalpass` names `global-pass`, job `vpoint` names `v-point`) and
+  `dispatch`, the closed code the Processor's dispatch lane would act on:
   `enabled`, `lane_disabled` (`OPS_DISPATCH_ENABLED` off) or
-  `connection_disabled` (the job is not in `OPS_COLLECTOR_DISPATCH_CONNECTIONS`).
-  The Processor computes it with the functions the lane decides with
-  (`services/processor/src/operations/collection-targets.ts`). It is `null`
-  for a job no collector serves for a request (`sbi-vc-keepalive`,
-  `processor-tick`, `smbc-direct`, `vpoint-pay`). `kogane.schedules.read`
-  returns the same field. `enabled` is not a promise of a start: a maintenance
-  window or a held lease still makes the request wait, and a missing collector
-  binding still declines it (`collector_binding_missing`).
+  `connection_disabled` (the job is not in
+  `OPS_COLLECTOR_DISPATCH_CONNECTIONS`). The Processor computes it with the
+  functions the lane decides with
+  (`services/processor/src/operations/collection-targets.ts`). It is `null` for
+  a job no collector serves for a request (`sbi-vc-keepalive`, `processor-tick`,
+  `smbc-direct`, `vpoint-pay`). `kogane.schedules.read` returns the same field.
+  `enabled` is not a promise of a start: a maintenance window or a held lease
+  still makes the request wait, and a missing collector binding still declines
+  it (`collector_binding_missing`).
 - **No button when it cannot run.** For `lane_disabled` and
   `connection_disabled` the section says why and offers no button, because
   such a request can only wait and expire after 24 hours.
@@ -483,8 +488,8 @@ page and one from an MCP client are the same kind of stored operation.
   processing run; any other status is the stored operation's current one,
   answered to a re-send (`running`, `completed`, `failed` or `blocked`), and
   the page names it and says no new collection starts.
-- **Following it.** An accepted request links to **依頼の経過** ("request trail")
-  at `/operations/{id}`. That read-only page follows the request through
+- **Following it.** An accepted request links to **依頼の経過** ("request
+  trail") at `/operations/{id}`. That read-only page follows the request through
   `GET /api/ops/v1/operations/{id}`. The link survives schedule-card refreshes;
   opening a new confirmation clears the previous result. A finished run also
   appears in **取得履歴** like an alarm run.
@@ -510,42 +515,45 @@ changed into proposals. It never changes a rule, a schedule or an alarm.
   with no recognisable window or with more than 40 is a failure with its code,
   never "no maintenance", and proposes nothing. A failure retries after 1, 2,
   4 … hours, never later than the cadence.
-- **What is read.** Dated windows (date and time to time, with 翌 or a
-  weekday for the next day) and 毎週X曜日, 毎日 and 毎月第N X曜日(の翌日) followed
-  by a time range. Missing years, weekday or zone mismatches, unmarked
-  next-day ends, exception, change, cancellation or partial-service wording,
-  approximate times (頃, 目途), windows over three days and contradictory
-  times are review reasons.
+- **What is read.** Dated windows (date and time to time, with 翌 or a weekday
+  for the next day) and 毎週X曜日, 毎日 and 毎月第N X曜日(の翌日) followed by a
+  time range. Missing years, weekday or zone mismatches, unmarked next-day ends,
+  exception, change, cancellation or partial-service wording, approximate times
+  (頃, 目途), windows over three days and contradictory times are review
+  reasons.
 - **What is proposed.** A window that equals an enabled rule changes nothing.
   One that overlaps one rule is a revision of it; one that overlaps none is a
   new rule; an enabled rule this page backed but no longer states is proposed
   disabled, for review. The same reading never proposes twice, and a rejected
   proposal returns only after the rule or the page changes.
 - **Decisions.** The **公式サイトの再調査** section shows each page's freshness
-  (`最新`, `古い情報`, `まだ取得できていません`, or not fetched automatically), last
-  success and failure with its reason, and the undecided proposals with their
-  reasons and source page. Only undecided proposals raise a notice. **採用**
-  writes the proposal through the same version-checked maintenance revision
-  as an edit, with the page and its fetch time as reference and verification
-  time and the proposal as its decision reference; it is refused if the rule
-  changed after the proposal was read, and that proposal can then only be
-  rejected. **却下** records the judgement and changes nothing.
-- **Over MCP** ([ADR 0050, 2026-11-07 amendment](adr/0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07)).
+  (`最新`, `古い情報`, `まだ取得できていません`, or not fetched automatically),
+  last success and failure with its reason, and the undecided proposals with
+  their reasons and source page. Only undecided proposals raise a notice.
+  **採用** writes the proposal through the same version-checked maintenance
+  revision as an edit, with the page and its fetch time as reference and
+  verification time and the proposal as its decision reference; it is refused if
+  the rule changed after the proposal was read, and that proposal can then only
+  be rejected. **却下** records the judgement and changes nothing.
+- **Over MCP**
+  ([ADR 0050, 2026-11-07 amendment](adr/0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07)).
   `kogane.schedules.survey.read` (`schedules.read`, optionally one `source`)
   returns this section, with `truncated` when more than 200 of those proposals
   are undecided. `kogane.schedules.survey.decide`, which any MCP client applies
-  as itself ([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)), rejects in one call (R1, idempotency key) and
-  accepts by prepare and confirm against the proposal's `baseRevision` (R2),
-  through the same `decideSurveyProposal` and maintenance writer, under the
-  delegated 31-day ceiling and daily counts. The accepted revision's actor kind
-  is `delegated` and its decision reference is the prepare record
+  as itself ([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)),
+  rejects in one call (R1, idempotency key) and accepts by prepare and confirm
+  against the proposal's `baseRevision` (R2), through the same
+  `decideSurveyProposal` and maintenance writer, under the delegated 31-day
+  ceiling and daily counts. The accepted revision's actor kind is `delegated`
+  and its decision reference is the prepare record
   (`delegated-audit:aud_<uuid>`). A proposal carrying `rule_absent_from_page`,
   `rule_disabled_by_operator`, `ambiguous_rule_match`, `cancellation_stated` or
   `contradictory_windows` is accepted only here, by the operator: over MCP its
-  acceptance is `403 operation_not_delegable` (R3), and its rejection is allowed.
-  The same holds for an acceptance that, against the source's rules at prepare
-  or confirm, would disable a rule, re-enable a disabled one, or equal or
-  overlap another enabled rule. Another source's proposal is `404 proposal_not_found`, as a missing one is.
+  acceptance is `403 operation_not_delegable` (R3), and its rejection is
+  allowed. The same holds for an acceptance that, against the source's rules at
+  prepare or confirm, would disable a rule, re-enable a disabled one, or equal
+  or overlap another enabled rule. Another source's proposal is
+  `404 proposal_not_found`, as a missing one is.
 
 Not verified: no official page has been fetched; which pages to allow and at
 which cadence are the owner's to confirm, and pages that are PDFs, need a
@@ -554,15 +562,15 @@ login or render with JavaScript cannot be read this way.
 ## Settings API
 
 - `GET /api/ops/v1/schedules?detail=full`: settings, maintenance provenance,
-  reservations and receipts, as the Processor's snapshot has them; the page
-  asks for it. Without `detail`, or with `detail=summary`, one line per job
-  with its closed states and newest receipt, each source's maintenance
-  status and rule count, and the held leases
+  reservations and receipts, as the Processor's snapshot has them; the page asks
+  for it. Without `detail`, or with `detail=summary`, one line per job with its
+  closed states and newest receipt, each source's maintenance status and rule
+  count, and the held leases
   ([ADR 0123](adr/0123-summary-detail-for-large-reads.md)). No other query
-  parameter is accepted. `HEAD` is the same read, `detail` included, without
-  the body; another method is `405` with `Allow: GET, HEAD`, except `POST`,
-  which is `404` here. A method other than `POST` on any path below the page
-  is `405` with `Allow: POST`, as it is on `POST /api/ops/v1/schedules/bootstrap`.
+  parameter is accepted. `HEAD` is the same read, `detail` included, without the
+  body; another method is `405` with `Allow: GET, HEAD`, except `POST`, which is
+  `404` here. A method other than `POST` on any path below the page is `405`
+  with `Allow: POST`, as it is on `POST /api/ops/v1/schedules/bootstrap`.
 - `POST /api/ops/v1/schedules/:id`: version-checked job edits.
 - `POST /api/ops/v1/schedules/maintenance`: versioned maintenance edits.
 - `POST /api/ops/v1/schedules/leases/:sourceId`: release the exact stopped
@@ -581,17 +589,19 @@ release are each one batch: a job's settings and its history row in
 decision, exist together or not at all. The page's `GET` is not recorded.
 
 Where these routes answer with the Processor's answer — the snapshot under
-`detail=full`, a Processor refusal under either detail, every write's answer
-and a bootstrap refusal — the App relays its status and its body bytes as
-they are, under its own `Content-Type: application/json`. No header of the
-Processor's crosses back, its `Content-Type` included, so a relayed body never
-chooses how the App's origin serves it; the App's own response headers apply
-as on every answer ([production evidence browser](production-evidence-browser.md#response-headers)).
-A summary is the App's own JSON of the snapshot, and a bootstrap success is
-the App's own JSON of the answer it checked. `services/app/test/schedules-relay.test.ts`
-serves a Processor answer labelled `text/html` on each of these paths, and a
-body with a leading byte-order mark or invalid UTF-8, which crosses unchanged
-because a write's answer is read as bytes, not text.
+`detail=full`, a Processor refusal under either detail, every write's answer and
+a bootstrap refusal — the App relays its status and its body bytes as they are,
+under its own `Content-Type: application/json`. No header of the Processor's
+crosses back, its `Content-Type` included, so a relayed body never chooses how
+the App's origin serves it; the App's own response headers apply as on every
+answer
+([production evidence browser](production-evidence-browser.md#response-headers)).
+A summary is the App's own JSON of the snapshot, and a bootstrap success is the
+App's own JSON of the answer it checked.
+`services/app/test/schedules-relay.test.ts` serves a Processor answer labelled
+`text/html` on each of these paths, and a body with a leading byte-order mark or
+invalid UTF-8, which crosses unchanged because a write's answer is read as
+bytes, not text.
 
 A write that loses its version check — another edit saved the job or the rule
 first, including one by the same operator in the same millisecond — writes
@@ -644,11 +654,12 @@ written and is said as it was.
   the time of the read, with the edit kept for another save, which the
   version check refuses if the earlier attempt lands after all.
 - **Maintenance edit.** A stored save, or a read back showing exactly this
-  change at a later revision, replaces the form with its result (`停止時間を保存しました。`,
-  followed by `実行予約の反映を待っています。` when the answer's `reservation` is
-  `pending`) and a **閉じる** button, and moves focus to the result. Otherwise
-  the form stays open with the read-back result; a stored revision that holds
-  another change is edited by opening the rule again with **変更**.
+  change at a later revision, replaces the form with its result
+  (`停止時間を保存しました。`, followed by `実行予約の反映を待っています。` when
+  the answer's `reservation` is `pending`) and a **閉じる** button, and moves
+  focus to the result. Otherwise the form stays open with the read-back result;
+  a stored revision that holds another change is edited by opening the rule
+  again with **変更**.
 - **Survey decision.** A decided proposal leaves the list, so the section says
   the result (rejected, accepted, or accepted with the reservation pending)
   and moves focus to it. After an unknown answer or a `409`, a proposal the
@@ -694,11 +705,13 @@ re-survey above, which fetches nothing until pages are confirmed. See
 [AI operation path plan](plans/2026-10-ai-operation-path.md#8-implementation-slices-in-dependency-order)).
 Lease release and bootstrap stay operator or deployment only (the MCP tool
 `kogane.schedules.lease.release` exists and refuses every call with
-`operation_not_delegable`, [ADR 0081](adr/0081-ui-parity-through-mcp.md)
-point 3; [agent access](agent-api.md#maintenance-windows)); job times and
+`operation_not_delegable`, [ADR 0081](adr/0081-ui-parity-through-mcp.md) point
+3; [agent access](agent-api.md#maintenance-windows)); job times and
 enable/disable are otherwise reachable only through the delegated
-`kogane.schedules.job.update` tool ([below](#s3-maintenance-execution-and-confirmation-2026-10-10)),
-and the routes above refuse every agent and every MCP-audience caller. The tools' grading is in [agent access](agent-api.md#maintenance-windows).
+`kogane.schedules.job.update` tool
+([below](#s3-maintenance-execution-and-confirmation-2026-10-10)), and the routes
+above refuse every agent and every MCP-audience caller. The tools' grading is in
+[agent access](agent-api.md#maintenance-windows).
 
 - `kogane.schedules.read` (`schedules.read` with `scopes.scheduleSources`
   `"*"`, and `evidence.read` over the whole store because the page's
@@ -710,28 +723,28 @@ and the routes above refuse every agent and every MCP-audience caller. The tools
   ([ADR 0081](adr/0081-ui-parity-through-mcp.md);
   [UI read pages](agent-api.md#ui-read-pages)).
 - `kogane.schedules.maintenance.read` (`schedules.read`, scoped by
-  `scopes.scheduleSources`; on `/mcp` and `POST /api/agent/v1/schedules.maintenance.read`,
-  which answer the same object) returns, for the granted sources (or the one
-  named), the registered reference, each schedule's original next occurrence,
-  saved maintenance-adjusted due time, actual alarm, `armed`/`pending`/`disabled`
-  state and latest receipt outcome, each rule with up to 20 revisions (actor
-  kind, closed reason, whether the reader wrote it as a delegated principal),
-  and the writer's limits on delegated revisions with how many the reader wrote
-  today. That is its `detail: "full"`; by default (`detail: "summary"`,
+  `scopes.scheduleSources`; on `/mcp` and
+  `POST /api/agent/v1/schedules.maintenance.read`, which answer the same object)
+  returns, for the granted sources (or the one named), the registered reference,
+  each schedule's original next occurrence, saved maintenance-adjusted due time,
+  actual alarm, `armed`/`pending`/`disabled` state and latest receipt outcome,
+  each rule with up to 20 revisions (actor kind, closed reason, whether the
+  reader wrote it as a delegated principal), and the writer's limits on
+  delegated revisions with how many the reader wrote today. That is its
+  `detail: "full"`; by default (`detail: "summary"`,
   [ADR 0123](adr/0123-summary-detail-for-large-reads.md), amendment of
   2026-11-19) the App answers `maintenanceReadSummary` of it, 16 lines a page
-  (`offset`): per source the reference status and its job and rule counts;
-  per job its id, kind, enabled, supported, revision, original next
-  occurrence, due time, reservation state and newest receipt's nominal time,
-  status and failure code; per rule its current revision (timezone, pattern,
-  enabled, scope) with how many revisions are listed, their distinct actor
-  kinds and change reasons and how many the reader wrote; and the limits. A
-  source whose lines continue is listed on the next page too. Each page is a
-  fresh read, not a cursor: a rule or job added between two pages moves the
-  lines after it, so a page can repeat or skip one, and `coverage.lines`
-  differs between the pages when it does. It returns no
-  run or evidence ids, no lease and no principal's
-  identity, and nothing about another source. The Processor serves it on
+  (`offset`): per source the reference status and its job and rule counts; per
+  job its id, kind, enabled, supported, revision, original next occurrence, due
+  time, reservation state and newest receipt's nominal time, status and failure
+  code; per rule its current revision (timezone, pattern, enabled, scope) with
+  how many revisions are listed, their distinct actor kinds and change reasons
+  and how many the reader wrote; and the limits. A source whose lines continue
+  is listed on the next page too. Each page is a fresh read, not a cursor: a
+  rule or job added between two pages moves the lines after it, so a page can
+  repeat or skip one, and `coverage.lines` differs between the pages when it
+  does. It returns no run or evidence ids, no lease and no principal's identity,
+  and nothing about another source. The Processor serves it on
   `/internal/schedules/agent/read`, which refuses a request that also carries
   the operator header or a delegation reference; no write is reachable under
   `/internal/schedules/agent/`.
@@ -740,23 +753,23 @@ and the routes above refuse every agent and every MCP-audience caller. The tools
   application admits (ADR 0084). A browser caller is refused on `/mcp` before
   anything reaches the Processor; otherwise it applies or prepares and confirms
   through the private delegated route
-  ([below](#s3-maintenance-execution-and-confirmation-2026-10-10)). Its arguments are one revision: omit `ruleId` with
-  `revision: 0` to create a rule under an id the server chooses, or name a rule
-  of that source with its current revision; a closed `reason`; an https
-  `referenceUrl` on the source's registered maintenance host (stored, never
-  fetched) and `verifiedAt`.
+  ([below](#s3-maintenance-execution-and-confirmation-2026-10-10)). Its
+  arguments are one revision: omit `ruleId` with `revision: 0` to create a rule
+  under an id the server chooses, or name a rule of that source with its current
+  revision; a closed `reason`; an https `referenceUrl` on the source's
+  registered maintenance host (stored, never fetched) and `verifiedAt`.
 
 **The writer.** Every maintenance revision goes through the Processor's single
 writer, `writeMaintenanceRevision(env, write, append, options?)`
 (`services/processor/src/schedule-store.ts`): the operator's edit and an
 accepted re-survey proposal call it, as does the private delegated maintenance
-adapter after current authority and confirmation checks. It sends the revision, its provenance update and what its
-caller appends — the audit record ([audit log](audit-log.md)), an acceptance
-row — as one batch, so they exist together or not at all. Its actors are the
-operator and a delegated principal (`mcp-client:<sub>`); there is no other
-kind. Its reason is a closed code (`MAINTENANCE_CHANGE_REASONS` in
-`packages/collection/src/schedule-model.ts`), and its decision reference is
-closed per actor:
+adapter after current authority and confirmation checks. It sends the revision,
+its provenance update and what its caller appends — the audit record
+([audit log](audit-log.md)), an acceptance row — as one batch, so they exist
+together or not at all. Its actors are the operator and a delegated principal
+(`mcp-client:<sub>`); there is no other kind. Its reason is a closed code
+(`MAINTENANCE_CHANGE_REASONS` in `packages/collection/src/schedule-model.ts`),
+and its decision reference is closed per actor:
 
 | Actor     | Reason                                                                                                                                            | Decision reference                                                         | Otherwise                                                                                                                   |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
@@ -800,17 +813,17 @@ adapter reuses their validation; it does not introduce a second writer.
 
 - `prepareMaintenanceRevision(env, write, options?)` →
   `{ok: true, source, ruleId, expectedRevision, currentRevision, deferralClass, budgetRemaining}`
-  or the closed refusal `{ok: false, code, status}`. It runs exactly the
-  write's validation chain (actor, a delegated principal's budget, reason and
-  reference, fields and reference host, current revision, source match,
-  expected revision, a delegated principal's deferral bound) and answers what
-  the write would, code for code, under the same option. It writes nothing,
-  chooses no id (`ruleId` stays `null` for a create; the id is drawn only when
-  the revision is written) and draws no random value. `deferralClass` is
-  `within-7d` or `within-31d` for a revision the write would accept from a
-  delegated principal, and also `beyond-31d` for the operator, whom no bound
-  limits and whom it only classifies. `budgetRemaining` is what is left of the
-  principal's 30 revisions in the rolling day, `null` for the operator.
+  or the closed refusal `{ok: false, code, status}`. It runs exactly the write's
+  validation chain (actor, a delegated principal's budget, reason and reference,
+  fields and reference host, current revision, source match, expected revision,
+  a delegated principal's deferral bound) and answers what the write would, code
+  for code, under the same option. It writes nothing, chooses no id (`ruleId`
+  stays `null` for a create; the id is drawn only when the revision is written)
+  and draws no random value. `deferralClass` is `within-7d` or `within-31d` for
+  a revision the write would accept from a delegated principal, and also
+  `beyond-31d` for the operator, whom no bound limits and whom it only
+  classifies. `budgetRemaining` is what is left of the principal's 30 revisions
+  in the rolling day, `null` for the operator.
 - `currentMaintenanceRevision(db, ruleId)` → `{revision, source}` or `null`:
   the read the writer makes before it checks the expected revision.
 - `writeMaintenanceRevision(env, write, append, options?)` runs the same chain
@@ -886,13 +899,14 @@ official URL or other provider text.
 
 The tests use synthetic local D1 data and synthetic Access keys. They cover
 signed MCP entry, revocation and scope-before-replay, both hard bounds,
-prepare/effect linkage, shared daily budget, rollback, exact retries,
-concurrent joined windows and losing-provenance writes. Production migration
-state and real-client use were not checked. `MCP_DELEGATIONS` stayed empty
-then, and the committed MCP financial-reader grant received no schedule
-authority; [ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)
-(2026-11-07) removed both, and every MCP client now reads and revises
-maintenance windows over every schedule source, as itself.
-S6 survey acceptance remained unavailable pending the separate owner decision
-(delegated survey decisions since 2026-11-07: [ADR 0050, 2026-11-07 amendment](adr/0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07));
+prepare/effect linkage, shared daily budget, rollback, exact retries, concurrent
+joined windows and losing-provenance writes. Production migration state and
+real-client use were not checked. `MCP_DELEGATIONS` stayed empty then, and the
+committed MCP financial-reader grant received no schedule authority;
+[ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md) (2026-11-07)
+removed both, and every MCP client now reads and revises maintenance windows
+over every schedule source, as itself. S6 survey acceptance remained unavailable
+pending the separate owner decision (delegated survey decisions since
+2026-11-07:
+[ADR 0050, 2026-11-07 amendment](adr/0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07));
 no survey grammar, grants, Access, authentication or deployment is changed.

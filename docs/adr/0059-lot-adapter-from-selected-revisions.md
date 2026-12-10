@@ -2,7 +2,8 @@
 
 - Status: accepted (merged 2026-10-09 in #594)
 - Date: 2026-10-09
-- Issue: #556 (ロット・取得原価・処分配分), the C adapter slice; the issue stays open
+- Issue: #556 (ロット・取得原価・処分配分), the C adapter slice; the issue stays
+  open
 - Builds on: [ADR 0051](0051-provisional-lot-engine.md) (the engine; dated note
   there), [ADR 0058](0058-knowledge-selector-and-reconstruction-adapter.md) (the
   knowledge selector and the B adapter, the pattern mirrored here)
@@ -370,45 +371,44 @@ revision is `instrument_unresolved`: the pin check is the safeguard.
 Synthetic data only; no production data, D1 or Workers.
 
 - `packages/domain/test/lot-adapter.test.ts` (40 tests), on hand-built
-  selections (`packages/domain/test/lot-selection-fixture.ts`, set versions
-  from the selector's `adoptedSetVersion`) and on today's selector through
+  selections (`packages/domain/test/lot-selection-fixture.ts`, set versions from
+  the selector's `adoptedSetVersion`) and on today's selector through
   `selector-fixture.ts`: no security claim is `unsupported` with the manifest
   produced; today's selector's `book_unsupported` and unreadable `trade` kind;
-  the closed kind list; B3 C side (101 = 100 + 1 as one acquisition, 100 in
-  with a 1 fee as one disposal of gross 101 under both disposal-fee modes,
-  stated correspondences, one row claimed by two events with and without the
-  selector's flag, one alias class under two events); no time-role fallback
-  on either basis; B7 (a same-date buy and sale under FIFO is `order_tie`, a
-  missing trade role is `unknown_time`); B8 (4 of 10 takes 400 of 1000 on
-  both bases, the remaining lot keeps 600 and its acquisition time); B9 (a
-  corporate-action revision and a security transfer refused, their books
-  held); B10 (a withdrawn acquisition: the sale is `negative_holding`, no
-  allocation; an unlogged withdrawal with its predecessor selected as
-  `successor_unlogged`, as the selector does, holds the book); B11 (a choice naming a corrected acquisition's old revision is
-  `unknown_lot`; a choice for a disposal no longer in force is unused and the
-  disposal `lot_selection_missing`); B12 and B13 (hand-built and through
-  today's selector); every adapter code with its shapes; dispositions
+  the closed kind list; B3 C side (101 = 100 + 1 as one acquisition, 100 in with
+  a 1 fee as one disposal of gross 101 under both disposal-fee modes, stated
+  correspondences, one row claimed by two events with and without the selector's
+  flag, one alias class under two events); no time-role fallback on either
+  basis; B7 (a same-date buy and sale under FIFO is `order_tie`, a missing trade
+  role is `unknown_time`); B8 (4 of 10 takes 400 of 1000 on both bases, the
+  remaining lot keeps 600 and its acquisition time); B9 (a corporate-action
+  revision and a security transfer refused, their books held); B10 (a withdrawn
+  acquisition: the sale is `negative_holding`, no allocation; an unlogged
+  withdrawal with its predecessor selected as `successor_unlogged`, as the
+  selector does, holds the book); B11 (a choice naming a corrected acquisition's
+  old revision is `unknown_lot`; a choice for a disposal no longer in force is
+  unused and the disposal `lot_selection_missing`); B12 and B13 (hand-built and
+  through today's selector); every adapter code with its shapes; dispositions
   holding only the touched book; the engine's refusals; the manifest pins;
-  invalid requests; the closed reason list covering every code; after
-  review, an active seal-less revision (`instrument_unresolved`), two
-  identifiers of one instrument sharing a book, a provisional cut (`limited`,
-  `cut_provisional`, pinned and echoed), one policy ref with two contents
-  giving two contexts, the unstated fee kept absent with no cash side, a
-  correspondence and a breakdown naming another leg, and a remapped
-  identifier answering `needs_review`.
+  invalid requests; the closed reason list covering every code; after review, an
+  active seal-less revision (`instrument_unresolved`), two identifiers of one
+  instrument sharing a book, a provisional cut (`limited`, `cut_provisional`,
+  pinned and echoed), one policy ref with two contents giving two contexts, the
+  unstated fee kept absent with no cash side, a correspondence and a breakdown
+  naming another leg, and a remapped identifier answering `needs_review`.
 - `packages/application/test/lots-on-selection-query.test.ts` (17 tests) on a
-  CORE store migrated through every migration with an economic history
-  written through 0070's triggers: without 0070 `unavailable`; an empty log
+  CORE store migrated through every migration with an economic history written
+  through 0070's triggers: without 0070 `unavailable`; an empty log
   `unsupported` with `log_empty`, the manifest and the mappings read; 0070
-  refusing a security-quantity claim with nothing written; an instrument leg
-  no writer claims held `writer_unsupported`; a cash event outside the
-  instrument scope; B12 (a later commit, the earlier cut's context unchanged);
-  B13; refused queries and cuts; a null policy; asking for one identifier of
-  an instrument selecting its other current identifier, with the same answer
-  whichever is asked, and naming one remapped away
-  (`instrument_identifier_remapped`; none named when there is none); each
-  identifier bound refused on its own (too many current, too many remapped,
-  a scope widened by asked identifiers the read does not return); both mapping reads' plans on the complete CORE schema without
+  refusing a security-quantity claim with nothing written; an instrument leg no
+  writer claims held `writer_unsupported`; a cash event outside the instrument
+  scope; B12 (a later commit, the earlier cut's context unchanged); B13; refused
+  queries and cuts; a null policy; asking for one identifier of an instrument
+  selecting its other current identifier, with the same answer whichever is
+  asked, and naming one remapped away (`instrument_identifier_remapped`; none
+  named when there is none); each identifier bound refused on its own (too many
+  current, too many remapped, a scope widened by asked identifiers the read does
+  not return); both mapping reads' plans on the complete CORE schema without
   table statistics (the mapping read keyed; the identifier read one pass over
   the mapping table, its currency check keyed).
 - By hand, not in CI: subtracting instead of adding a disposal's fees,

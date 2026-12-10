@@ -6,15 +6,16 @@ What the code records today about who did what, through which path
 The log covers the operations that exist today on three subject paths — the
 operator's routes (`ui`), the agent HTTP routes (`agent-http`) and MCP tool
 calls (`mcp`) — and the Processor's own two: claimed collection alarm
-occurrences (`alarm`) and lane ticks that wrote decisions or proposals
-(`lane`, plan S7, [below](#the-processors-own-records-alarm-and-lane)).
-S3 execution integration adds delegated calls for installed
-adapters (commands, operations requests, job, maintenance and survey
-settings) and common preparation/confirmation primitives. There is no
-delegation configuration: every MCP client is the delegated principal
-([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)). Agent HTTP and MCP can read scoped records under `audit.read`, and
-the operator reads the whole log on the web UI's `監査ログ` page (slice S8).
-The limits are listed at the end.
+occurrences (`alarm`) and lane ticks that wrote decisions or proposals (`lane`,
+plan S7, [below](#the-processors-own-records-alarm-and-lane)). S3 execution
+integration adds delegated calls for installed adapters (commands, operations
+requests, job, maintenance and survey settings) and common
+preparation/confirmation primitives. There is no delegation configuration: every
+MCP client is the delegated principal
+([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)). Agent HTTP
+and MCP can read scoped records under `audit.read`, and the operator reads the
+whole log on the web UI's `監査ログ` page (slice S8). The limits are listed at
+the end.
 
 ## The record
 
@@ -100,48 +101,61 @@ built: the browser session's subject on `/api/agent/v1/*` (`agent-http`), and
 subject. A browser session whose verified subject claims the agent-only
 namespace (`403 actor_not_supported`, before any tool) is recorded on
 `agent-http` under that subject. A read records its row count
-(`financial.query`: the result's rows and whether more exist; `explain`:
-nodes; `purchases.explain`: purchases (`view: cards`: cards listed, truncated
-when `cardsTruncated`; `view: lines`: lines listed, truncated while a next
-page exists or is withheld); `instruments.candidates` and
-`accounts.candidates`: items on the page, truncated when the total is larger; `card-settlements.unmatched`: statements on the page, truncated when a next page follows; `card-settlements.debit-accounts`: cards listed, truncated when more cards exist (`cardsTruncated`); `decisions.pending`: one row per line (kind), truncated when a counted line reached its count bound (`complete: false`); `changes.since`: the sources the answer covers (listed and unchanged), truncated when it continues past the byte bound (`next`), a source's count is cut or the events line is incomplete; `instruments.coverage`: source rows, never truncated; `economic-readiness.read`: the manifest's rows, never truncated; `card-settlements.read`: reviews on the page, truncated when another page follows; `card-settlements.statements`: statements on the grouped page (never their candidates), truncated when another page follows; `card-settlements.ownership`: one candidate, never truncated; `reconstructed-state.read`: one
-when the answer carries a reconstruction, else none; `reported-state.read`:
-the answer's accounts plus payables, never truncated; `instruments.history`
-and `accounts.history`: entries; `audit.search`: records on the page, truncated when a cursor
-follows; `audit.get`: one when a record is shown; `identity.read`,
-`store.read`, `observations.list`, `balances.read`, `rewards.read`,
+(`financial.query`: the result's rows and whether more exist; `explain`: nodes;
+`purchases.explain`: purchases (`view: cards`: cards listed, truncated when
+`cardsTruncated`; `view: lines`: lines listed, truncated while a next page
+exists or is withheld); `instruments.candidates` and `accounts.candidates`:
+items on the page, truncated when the total is larger;
+`card-settlements.unmatched`: statements on the page, truncated when a next page
+follows; `card-settlements.debit-accounts`: cards listed, truncated when more
+cards exist (`cardsTruncated`); `decisions.pending`: one row per line (kind),
+truncated when a counted line reached its count bound (`complete: false`);
+`changes.since`: the sources the answer covers (listed and unchanged), truncated
+when it continues past the byte bound (`next`), a source's count is cut or the
+events line is incomplete; `instruments.coverage`: source rows, never truncated;
+`economic-readiness.read`: the manifest's rows, never truncated;
+`card-settlements.read`: reviews on the page, truncated when another page
+follows; `card-settlements.statements`: statements on the grouped page (never
+their candidates), truncated when another page follows;
+`card-settlements.ownership`: one candidate, never truncated;
+`reconstructed-state.read`: one when the answer carries a reconstruction, else
+none; `reported-state.read`: the answer's accounts plus payables, never
+truncated; `instruments.history` and `accounts.history`: entries;
+`audit.search`: records on the page, truncated when a cursor follows;
+`audit.get`: one when a record is shown; `identity.read`, `store.read`,
+`observations.list`, `balances.read`, `rewards.read`,
 `reported-holdings-change.read`, `events.read`, `collection-quality.read`,
 `evidence.read` and `schedules.read` (its jobs): the page's `items` or `rows`,
-else its first list (connections, transactions, …; one for `meta`, which has none),
-truncated when the page says more follow (`coverage.truncated`,
+else its first list (connections, transactions, …; one for `meta`, which has
+none), truncated when the page says more follow (`coverage.truncated`,
 `page.hasMore` or a `nextCursor`), except that `collection-quality.read`'s
 account view counts the cells it read (its `cells`), never an account, and is
-truncated only on a summary page that more lines follow, and its status view counts its job lines (`sources`), never
-truncated; `reports.read`: the list's items,
-truncated when a cursor follows, and one for a report or its explanation;
-`observations.get` and `evidence.raw.read`: one, never the bytes; the others one).
-Whole-store and multi-source reads carry no scope. A replay names the earlier
-effect by the id the service answered with.
+truncated only on a summary page that more lines follow, and its status view
+counts its job lines (`sources`), never truncated; `reports.read`: the list's
+items, truncated when a cursor follows, and one for a report or its explanation;
+`observations.get` and `evidence.raw.read`: one, never the bytes; the others
+one). Whole-store and multi-source reads carry no scope. A replay names the
+earlier effect by the id the service answered with.
 
-**Maintenance windows (plan slice S4).** A maintenance revision's record
-carries its closed reason as `reason_code`: `operator-edit` for the operator's
-edit, `maintenance-survey-proposal-accepted` for an accepted proposal.
+**Maintenance windows (plan slice S4).** A maintenance revision's record carries
+its closed reason as `reason_code`: `operator-edit` for the operator's edit,
+`maintenance-survey-proposal-accepted` for an accepted proposal.
 `schedules.maintenance.read` (R0) is one `read` record on whichever agent path
 served it. `schedules.maintenance.update` exists on `mcp` as well as on `ui`;
-there it is graded by the caller's resolved MCP authority (any MCP client,
-as itself, [ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)), not its grant. A caller that does not
-resolve one gets one `refused` record (`failed` for
-`503 delegation_misconfigured`) with the delegation's or the schema's code,
-`principal_kind` `agent` and no `delegation_ref`, and nothing is relayed to
-the Processor. Under a delegation (#660) the call is a `delegated` record
-with its `dlg_` reference: R1 for an apply within the seven-day bound, R2 for
-a prepare and its confirm up to 31 days; its catalogue's R3 is never
-executed. A refused argument is not echoed: the record holds the code, never
-the reason text, URL or window the caller sent. The maintenance writer
-requires a delegated revision's decision reference to be
-`delegated-audit:<audit_id>`, naming the audit record that authorizes it, which
-the delegated execution reserves before it calls the writer (the prepare
-record for an R2 confirm, the apply record for an R1 call)
+there it is graded by the caller's resolved MCP authority (any MCP client, as
+itself, [ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)), not
+its grant. A caller that does not resolve one gets one `refused` record
+(`failed` for `503 delegation_misconfigured`) with the delegation's or the
+schema's code, `principal_kind` `agent` and no `delegation_ref`, and nothing is
+relayed to the Processor. Under a delegation (#660) the call is a `delegated`
+record with its `dlg_` reference: R1 for an apply within the seven-day bound, R2
+for a prepare and its confirm up to 31 days; its catalogue's R3 is never
+executed. A refused argument is not echoed: the record holds the code, never the
+reason text, URL or window the caller sent. The maintenance writer requires a
+delegated revision's decision reference to be `delegated-audit:<audit_id>`,
+naming the audit record that authorizes it, which the delegated execution
+reserves before it calls the writer (the prepare record for an R2 confirm, the
+apply record for an R1 call)
 ([schedules](schedules.md#the-writers-contract-for-delegated-execution-plan-slice-s3)).
 
 ### The envelope to the Processor
@@ -163,10 +177,11 @@ authoritative one.
 
 ### The Processor's own records (`alarm` and `lane`)
 
-Plan slice S7 ([ADR 0064, amendment of 2026-11-06](adr/0064-common-audit-log.md#amendment-the-alarm-and-lane-writers-slice-s7-2026-11-06)).
+Plan slice S7
+([ADR 0064, amendment of 2026-11-06](adr/0064-common-audit-log.md#amendment-the-alarm-and-lane-writers-slice-s7-2026-11-06)).
 These records have no subject; the principal is the Processor's own, kind
-`automatic`, and the builder admits only `applied`, `accepted` and `failed`
-on these paths, so none of them is capped.
+`automatic`, and the builder admits only `applied`, `accepted` and `failed` on
+these paths, so none of them is capped.
 
 | Path    | Written when                                                                                                                                                                  | Operation, class                                                                               | Principal                              | What it names                                                                                                                                                                                                                 |
 | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -289,43 +304,41 @@ cursor presented with other filters is `400 cursor_mismatch` with `mustMatch`
 naming the six filter parameters, and a cursor this read did not issue is
 `400 invalid_cursor` ([ADR 0128](adr/0128-one-paging-contract.md)). `next` and
 `paging` carry the paging contract; the result's `cursor` is the same value,
-deprecated for one release. `kogane.audit.search` takes the same six filters
-as top-level arguments, read the same way, and answers the same codes with
-the same `mustMatch`. Its schema publishes the closed values, so a value
-outside them is `400 invalid_request` naming the argument; a day outside the
-calendar or a range that ends before it starts is `400 invalid_query`, as on
-the route. The former nested `filters` argument is refused as
-`400 invalid_request` with `refs: ["filters"]`. Reading the log is
-a page load and is not recorded. Agent routes `POST /api/agent/v1/audit.search` and `/audit.get`, also served as
+deprecated for one release. `kogane.audit.search` takes the same six filters as
+top-level arguments, read the same way, and answers the same codes with the same
+`mustMatch`. Its schema publishes the closed values, so a value outside them is
+`400 invalid_request` naming the argument; a day outside the calendar or a range
+that ends before it starts is `400 invalid_query`, as on the route. The former
+nested `filters` argument is refused as `400 invalid_request` with
+`refs: ["filters"]`. Reading the log is a page load and is not recorded. Agent
+routes `POST /api/agent/v1/audit.search` and `/audit.get`, also served as
 `kogane.audit.search` and `kogane.audit.get`, require `audit.read` and whole
-account scope. Their source predicates precede the page window and cursor,
-with financial and schedule source scopes separate. Null-source records
-require whole scope on both axes. Other subjects are pseudonymized; details
-outside scope and absent details return the same refusal.
+account scope. Their source predicates precede the page window and cursor, with
+financial and schedule source scopes separate. Null-source records require whole
+scope on both axes. Other subjects are pseudonymized; details outside scope and
+absent details return the same refusal.
 
 ### The 監査ログ page (plan slice S8)
 
-`/audit` in the web UI (`apps/web/src/pages/Audit.tsx`) is a read-only view
-of `GET /api/v2/audit`, listed in the navigation of the observation client
-that `services/app` serves (not the evidence-only build). It shows one
-server page at a time, newest first, with each record's stored UTC time,
-operation, risk class and step, result with its closed result and reason
-codes, principal kind, principal and path, target and scope, a summary of
-its diff (rows read, revision from and to with the changed field names,
-decision counts, request status, release, overflow count and cap, and a
-lane tick's decision revisions, commits and proposals per kind), and a
-disclosure of its identifiers (audit id, request id, delegation reference,
-idempotency key, digests, linked audit ids, references, among them an alarm
-record's occurrence and a lane record's ranges). The `alarm` and `lane`
-records appear like any other, under the principal kind 自動処理 and their
-`alarm:<job id>` or `lane:<lane>` principal, and both paths and both
-operations are filter values. The operation is
-named in Japanese next to its code; the result, path, principal kind, step,
-scope namespace, changed field names, decision counts, request status and
-lane proposal kinds are shown by their Japanese names; result and reason codes, and any value
-without a Japanese name, are shown as the code itself. There is nothing else
-to show: the record holds no amount,
-provider text or body.
+`/audit` in the web UI (`apps/web/src/pages/Audit.tsx`) is a read-only view of
+`GET /api/v2/audit`, listed in the navigation of the observation client that
+`services/app` serves (not the evidence-only build). It shows one server page at
+a time, newest first, with each record's stored UTC time, operation, risk class
+and step, result with its closed result and reason codes, principal kind,
+principal and path, target and scope, a summary of its diff (rows read, revision
+from and to with the changed field names, decision counts, request status,
+release, overflow count and cap, and a lane tick's decision revisions, commits
+and proposals per kind), and a disclosure of its identifiers (audit id, request
+id, delegation reference, idempotency key, digests, linked audit ids,
+references, among them an alarm record's occurrence and a lane record's ranges).
+The `alarm` and `lane` records appear like any other, under the principal kind
+自動処理 and their `alarm:<job id>` or `lane:<lane>` principal, and both paths
+and both operations are filter values. The operation is named in Japanese next
+to its code; the result, path, principal kind, step, scope namespace, changed
+field names, decision counts, request status and lane proposal kinds are shown
+by their Japanese names; result and reason codes, and any value without a
+Japanese name, are shown as the code itself. There is nothing else to show: the
+record holds no amount, provider text or body.
 
 - **Filters** are the server's closed values only: operation (the names of
   `OPERATION_CATALOGUE`), result, path, principal kind and an Asia/Tokyo day
@@ -398,7 +411,7 @@ per table it writes after it, each on the table's key, so it reads only what
 was written since its mark. `services/processor/test/lane-audit-plans.test.ts`
 asserts every plan of `src/lane-audit.ts` without table statistics, including
 `resolveLaneRef`'s. The `reconciliation_proposals` reads write `+kind`: as
-#925 shipped them (`GROUP BY kind`, and `kind=?3` in the reference read) the
+\#925 shipped them (`GROUP BY kind`, and `kind=?3` in the reference read) the
 planner walked the whole `reconciliation_proposals_kind_stage` index for the
 grouping order on every tick of `reconciliation_sweep` and
 `purchase_recognition`, and the reference read sought every proposal of its
@@ -417,11 +430,11 @@ occurrence of that job.
 
 - The `processor` tick and `keepalive` alarm occurrences, an alarm dispatch's
   outcome (it stays in the occurrence row), the retry claim of a
-  `not_dispatched` occurrence (its first claim's record stands for it, and
-  no record names the schedule revision the retry was fenced on; only the
+  `not_dispatched` occurrence (its first claim's record stands for it, and no
+  record names the schedule revision the retry was fenced on; only the
   `retry_claimed` log line does, for as long as Workers Logs keep it,
-  [above](#the-processors-own-records-alarm-and-lane)), lane ticks that wrote no decision,
-  commit or proposal, and the lanes that write none of them (parsing,
+  [above](#the-processors-own-records-alarm-and-lane)), lane ticks that wrote no
+  decision, commit or proposal, and the lanes that write none of them (parsing,
   identity, projections, prices, rewards, reports, operations dispatch, the
   decision outbox, the overflow aggregate).
 - A lane record is written after the lane, not in its batches: a lane's
@@ -438,9 +451,9 @@ occurrence of that job.
   without its rowid renumbers it, and earlier lane references would name
   other rows or none. A migration that rebuilds one of them copies the rowid.
 - Page loads and reads of the operator's GET routes (the schedules page, the
-  read pages, `/api/v2/query`, this log), except `GET /api/ops/v1/operations/{id}`
-  and the list `GET /api/ops/v1/operations`, which are operations reads and are
-  recorded.
+  read pages, `/api/v2/query`, this log), except
+  `GET /api/ops/v1/operations/{id}` and the list `GET /api/ops/v1/operations`,
+  which are operations reads and are recorded.
 - A request refused before authentication (401), the deployment's
   service-token bootstrap (no subject), a path or tool this deployment does
   not serve (`404 not_found`, MCP `unknown_tool`; under `/api/ops/v1` that
@@ -483,44 +496,43 @@ occurrence of that job.
 - With one principal on several paths (the owner's subject on `ui` and on the
   browser-audience agent routes), the overflow aggregate is one record per
   path and capped result per day.
-- Delegated execution, bounded preparation/confirmation, exact schedule
-  replay and scoped audit reads use the common record. Command/job reversal
-  references are checked against their original native effect. Maintenance
-  uses its prepared/effect references and does not accept a caller-supplied
-  reversal reference. S6 survey acceptance was unavailable then (since 2026-11-07:
-  [ADR 0050, 2026-11-07 amendment](adr/0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07)). Since
-  ADR 0084 every MCP client the MCP Access application admits writes these
+- Delegated execution, bounded preparation/confirmation, exact schedule replay
+  and scoped audit reads use the common record. Command/job reversal references
+  are checked against their original native effect. Maintenance uses its
+  prepared/effect references and does not accept a caller-supplied reversal
+  reference. S6 survey acceptance was unavailable then (since 2026-11-07:
+  [ADR 0050, 2026-11-07 amendment](adr/0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07)).
+  Since ADR 0084 every MCP client the MCP Access application admits writes these
   delegated effects as itself.
 
 Tests: `packages/storage-d1/test/audit-records-migration.test.ts` (the table's
 guards), `packages/application/test/audit.test.ts` (builder, effect statement,
 caps, overflow, chokepoint, page and plans),
 `services/processor/test/change-lifecycle.test.ts` and
-`services/processor/test/schedule-audit.test.ts` (each Processor writer and
-its envelope), `services/app/test/audit.test.ts` (every path end to end, the
-lost answer, the caps, the operator's read and a deep scan for provider text,
-a token-shaped value and an amount, and that the served page passes the
-page's contract),
-`services/processor/test/schedule-alarm-audit.test.ts` (one record per claimed
-collection occurrence, none for the processor tick and keepalive, a claim
-rolled back with its record), `services/processor/test/schedule-dispatch-marker.test.ts`
-(a retry claim adds no second record; the first claim's revision stays; the
-`retry_claimed` line names the revision the retry was fenced on, and a lost
-fence logs none), `services/processor/test/lane-audit.test.ts`
-(ranges that name exactly the lane's rows with other writers' rows in between,
-idle, off and unaudited lanes, a lane named like a built-in property such as
-`constructor` taken as unaudited, a failed tick, a record that cannot be written),
+`services/processor/test/schedule-audit.test.ts` (each Processor writer and its
+envelope), `services/app/test/audit.test.ts` (every path end to end, the lost
+answer, the caps, the operator's read and a deep scan for provider text, a
+token-shaped value and an amount, and that the served page passes the page's
+contract), `services/processor/test/schedule-alarm-audit.test.ts` (one record
+per claimed collection occurrence, none for the processor tick and keepalive, a
+claim rolled back with its record),
+`services/processor/test/schedule-dispatch-marker.test.ts` (a retry claim adds
+no second record; the first claim's revision stays; the `retry_claimed` line
+names the revision the retry was fenced on, and a lost fence logs none),
+`services/processor/test/lane-audit.test.ts` (ranges that name exactly the
+lane's rows with other writers' rows in between, idle, off and unaudited lanes,
+a lane named like a built-in property such as `constructor` taken as unaudited,
+a failed tick, a record that cannot be written),
 `services/processor/test/lane-audit-plans.test.ts` (every lane audit read is a
 key range without table statistics; the proposal reads equal the shipped text),
 `services/processor/test/card-purchase-lane-audit.test.ts` (the deployed
 purchase recognition lane's decisions, commits and candidates),
-`apps/web/test/audit-contract.test.ts` (the page
-contract against pages `readAuditPage` produces, its restated lists and
-patterns, the Japanese labels and the URL filters) and
-`apps/web/test/audit.browser.test.ts` (the page on a desktop and a phone
-viewport: navigation, title and focus, labels, cursor paging without a
-total, filters, the refused URL, the non-operator, a malformed page and a
-refused cursor).
+`apps/web/test/audit-contract.test.ts` (the page contract against pages
+`readAuditPage` produces, its restated lists and patterns, the Japanese labels
+and the URL filters) and `apps/web/test/audit.browser.test.ts` (the page on a
+desktop and a phone viewport: navigation, title and focus, labels, cursor paging
+without a total, filters, the refused URL, the non-operator, a malformed page
+and a refused cursor).
 
 ## S3 maintenance execution and confirmation (2026-10-10)
 
@@ -570,13 +582,14 @@ official URL or other provider text.
 
 The tests use synthetic local D1 data and synthetic Access keys. They cover
 signed MCP entry, revocation and scope-before-replay, both hard bounds,
-prepare/effect linkage, shared daily budget, rollback, exact retries,
-concurrent joined windows and losing-provenance writes. Production migration
-state and real-client use were not checked. `MCP_DELEGATIONS` stayed empty
-then, and the committed MCP financial-reader grant received no schedule
-authority; [ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)
-(2026-11-07) removed both, and every MCP client now reads and revises
-maintenance windows over every schedule source, as itself.
-S6 survey acceptance remained unavailable pending the separate owner decision
-(delegated survey decisions since 2026-11-07: [ADR 0050, 2026-11-07 amendment](adr/0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07));
+prepare/effect linkage, shared daily budget, rollback, exact retries, concurrent
+joined windows and losing-provenance writes. Production migration state and
+real-client use were not checked. `MCP_DELEGATIONS` stayed empty then, and the
+committed MCP financial-reader grant received no schedule authority;
+[ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md) (2026-11-07)
+removed both, and every MCP client now reads and revises maintenance windows
+over every schedule source, as itself. S6 survey acceptance remained unavailable
+pending the separate owner decision (delegated survey decisions since
+2026-11-07:
+[ADR 0050, 2026-11-07 amendment](adr/0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07));
 no survey grammar, grants, Access, authentication or deployment is changed.

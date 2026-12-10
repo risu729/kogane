@@ -14,9 +14,9 @@ On 2026-11-07 the owner decided:
 - 「画面からできることはすべてagentができるべきです。mcp経由で。」 (everything
   that can be done from the screens should be doable by an agent, through MCP),
   03:59:50 UTC.
-- 「mcpはraw dbを触るべきではなく、mcp, 画面共通のapiを利用するべき」 (MCP should
-  not touch the raw database; MCP and the screens should use one common API),
-  04:00:14 UTC.
+- 「mcpはraw dbを触るべきではなく、mcp, 画面共通のapiを利用するべき」 (MCP
+  should not touch the raw database; MCP and the screens should use one common
+  API), 04:00:14 UTC.
 
 This restates the 2026-10-09 requirement quoted in ADR 0063 (「基本的に人間が
 できることはすべてAIができてほしい」) as a rule that every new screen operation
@@ -58,9 +58,9 @@ What the code does today (main `02a915a`):
    screen operation without its MCP tool is incomplete.
 2. **Parity as a direction.** Add MCP tools when someone asks. This is the
    current state, and it leaves screen-only operations such as the two above.
-3. **MCP over the HTTP routes.** The MCP server would call the App's HTTP routes.
-   This keeps one entry point, but couples MCP to UI response shapes and to the
-   browser's Access session, and adds a network hop inside one Worker.
+3. **MCP over the HTTP routes.** The MCP server would call the App's HTTP
+   routes. This keeps one entry point, but couples MCP to UI response shapes and
+   to the browser's Access session, and adds a network hop inside one Worker.
 
 ## Decision
 
@@ -73,21 +73,23 @@ What the code does today (main `02a915a`):
    over the same function in `packages/application` (or the domain/read-model
    function it wraps). An MCP tool never issues SQL, opens a D1 binding for its
    own queries, or reads R2 directly. It passes the store it was given to the
-   shared service, as most existing tools already do. Results, refusals and error codes
-   are the service's, so the UI and MCP give the same answer for the same input.
+   shared service, as most existing tools already do. Results, refusals and
+   error codes are the service's, so the UI and MCP give the same answer for the
+   same input.
 3. **Authority is unchanged.** Parity is about what exists, not who may use it.
    A write over MCP is applied by the MCP client's own principal under ADR
    0063's confirmation classes and audit record; since
    [ADR 0084](0084-mcp-operator-authority-without-delegation.md) (2026-11-07)
    any MCP client Access verifies holds that authority over the whole store,
-   with no `MCP_DELEGATIONS` declaration and no `AGENT_API_GRANTS` table. Where ADR 0063 makes an R3 operation not
-   delegable now, its MCP tool exists and refuses every call with a recorded
-   refusal until that changes: `schedules.lease.release`, until the server can
-   verify that an execution stopped. R4 is outside this rule: ADR 0063 gives it
-   no tool and no route on any agent path, so the settings it lists (feature
-   flags, session-refresh policy, survey page enablement, schedule bootstrap)
-   stay with the operator even when a screen offers them. Grants, Access,
-   delegations, secrets and deployment are R4 too.
+   with no `MCP_DELEGATIONS` declaration and no `AGENT_API_GRANTS` table. Where
+   ADR 0063 makes an R3 operation not delegable now, its MCP tool exists and
+   refuses every call with a recorded refusal until that changes:
+   `schedules.lease.release`, until the server can verify that an execution
+   stopped. R4 is outside this rule: ADR 0063 gives it no tool and no route on
+   any agent path, so the settings it lists (feature flags, session-refresh
+   policy, survey page enablement, schedule bootstrap) stay with the operator
+   even when a screen offers them. Grants, Access, delegations, secrets and
+   deployment are R4 too.
 4. **The inventory.** For recorded operations, each catalogue entry whose paths
    include `ui` also includes `mcp`, and its tool is published in the MCP tool
    list, refusing only as point 3 allows, unless it is R4. A repository test
@@ -101,9 +103,10 @@ What the code does today (main `02a915a`):
 - Before the guard tests pass: `schedules.survey.decide` and
   `schedules.lease.release` need MCP tools (the second refusing as point 3
   says); read pages such as card settlements and the evidence browser need MCP
-  reads. (The three tools that ran their own SQL now call `packages/application`.)
-  An inventory of screen operations and read pages against MCP tools is the first
-  slice. It goes on the roadmap's parallel track A.
+  reads. (The three tools that ran their own SQL now call
+  `packages/application`.) An inventory of screen operations and read pages
+  against MCP tools is the first slice. It goes on the roadmap's parallel track
+  A.
 - Phase 2's card settlement accept and withdraw, and the ownership review, are
   done only when they also work over MCP under a delegation. (2026-11-07,
   plan unit 2g.2: they do, through the catalogue's existing `command.*`
@@ -117,8 +120,8 @@ What the code does today (main `02a915a`):
   ([agent API](../agent-api.md#change-lifecycle-decisions)). It calls the
   App's, the Processor's and the writer's family gates, which all derive
   from one list, `DECISION_FAMILIES`.)
-- New screens cost one more adapter each. Because both adapters call one service,
-  the service's tests cover both paths. Each adapter tests only its own
+- New screens cost one more adapter each. Because both adapters call one
+  service, the service's tests cover both paths. Each adapter tests only its own
   translation and authorization.
 - MCP read tools return the service's result shape, not the UI's display shape.
   Display formatting stays in the web app.
@@ -164,23 +167,24 @@ What the code does today (main `02a915a`):
   ([agent API: parity guards](../agent-api.md#ui-and-mcp-parity-guards-adr-0081-2026-11-07)).
 - After the first slice: the catalogue test fails when a `ui` entry lacks a
   published `mcp` tool, and the read-route test fails when a UI read route has
-  no MCP read. A test per new tool compares its result with the HTTP route's result
-  for the same synthetic input.
+  no MCP read. A test per new tool compares its result with the HTTP route's
+  result for the same synthetic input.
 - 2026-11-07: `kogane.schedules.lease.release` is listed on `/mcp` while
   `SCHEDULES_ENABLED` is on and refuses every call with
   `403 operation_not_delegable`, recorded at R3 under `schedules.lease.release`
   on `mcp`, whose catalogue paths are now `ui` and `mcp`
   (`services/app/test/schedule-tools.test.ts`;
   [agent access](../agent-api.md#maintenance-windows)).
-- 2026-11-07: `GET /api/v2/reconciliation/card-settlements` and its
-  `/ownership` read call `readCardSettlementsForGrant` and
-  `readCardOwnershipForGrant`, the functions `kogane.card-settlements.read`
-  and `kogane.card-settlements.ownership` call, under the browser's reader
-  grant ([amendment below](#amendment-one-request-rule-and-one-budget-for-the-card-settlement-reads-2026-11-07)).
+- 2026-11-07: `GET /api/v2/reconciliation/card-settlements` and its `/ownership`
+  read call `readCardSettlementsForGrant` and `readCardOwnershipForGrant`, the
+  functions `kogane.card-settlements.read` and
+  `kogane.card-settlements.ownership` call, under the browser's reader grant
+  ([amendment below](#amendment-one-request-rule-and-one-budget-for-the-card-settlement-reads-2026-11-07)).
 - 2026-11-07: its `/statements` read (the list grouped by statement) calls
   `readCardSettlementStatementsForGrant`, the function the new
   `kogane.card-settlements.statements` calls, so the route leaves the read
-  guard's gaps ([amendment below](#amendment-the-grouped-card-settlement-list-over-mcp-2026-11-07)).
+  guard's gaps
+  ([amendment below](#amendment-the-grouped-card-settlement-list-over-mcp-2026-11-07)).
 - 2026-11-07: `schedules.survey.decide` is on `ui` and `mcp`
   (`kogane.schedules.survey.decide`, which an MCP client applies as itself under
   ADR 0084; five review reasons, and any disable, re-enable or overlap, kept
@@ -243,7 +247,8 @@ bound and tampered bytes.
 
 ## Amendment: one request rule and one budget for the card settlement reads (2026-11-07)
 
-- Status: accepted (merged 2026-11-08 in [#1085](https://github.com/risu729/kogane/pull/1085))
+- Status: accepted (merged 2026-11-08 in
+  [#1085](https://github.com/risu729/kogane/pull/1085))
 - Date: 2026-11-07
 
 ### Context
@@ -287,14 +292,13 @@ which has no MCP read yet, keeps its own rules until it gets one.
 
 - The page, the agent HTTP route and MCP give one status and one body for the
   same request.
-- The page does not read the flat list; a statement's
-  candidates and a review's competitors are paged 50 at a time, 36 per
-  statement on average on the scaled store. A statement or competitor list of more than
-  1,000 candidates is readable only to offset 950. Until the 2026-11-08
-  amendment below, the page's next-page link past it was offered and then
-  refused; it is now withheld and said (`nextPage: "budget_exceeded"`).
-  Raising the depth is a change to `GRANT_LIMITS` or to the read's paging,
-  for both paths at once.
+- The page does not read the flat list; a statement's candidates and a review's
+  competitors are paged 50 at a time, 36 per statement on average on the scaled
+  store. A statement or competitor list of more than 1,000 candidates is
+  readable only to offset 950. Until the 2026-11-08 amendment below, the page's
+  next-page link past it was offered and then refused; it is now withheld and
+  said (`nextPage: "budget_exceeded"`). Raising the depth is a change to
+  `GRANT_LIMITS` or to the read's paging, for both paths at once.
 - Other routes keep `invalid_offset` until their own adapters are reviewed.
 
 ### Verification
@@ -309,7 +313,8 @@ two changes; the existing route tests are unchanged.
 
 ## Amendment: the grouped card settlement list over MCP (2026-11-07)
 
-- Status: accepted (merged 2026-11-08 in [#1088](https://github.com/risu729/kogane/pull/1088))
+- Status: accepted (merged 2026-11-08 in
+  [#1088](https://github.com/risu729/kogane/pull/1088))
 - Date: 2026-11-07
 
 ### Context
@@ -367,35 +372,35 @@ statements on the page.
 
 ### Verification
 
-`services/app/test/card-settlements-api-differential.test.ts` compares the
-route with the frozen handler (`card-settlements-api-frozen.ts`) on the
-existing requests, and `card-settlement-statements-differential.test.ts` on
-every tenth grouped offset from 0 to 1,000 over 1,002 statements, and finds
-every page below offset 990 byte-identical and every deeper one, which the
-frozen handler served, refused. `services/app/test/card-settlements-read-tools.test.ts` sends the
-grouped list's offsets 0, 990, 991, 1,000,000, malformed offsets and every
-other key to the route, the agent HTTP route and MCP and gets one status and
-body on all three, and checks the listing, the absence while the route is not
-served, and the R0 audit records. `services/app/test/ui-mcp-parity.test.ts`
-maps the route to the tool. `packages/application/test/card-settlements-read.test.ts`
+`services/app/test/card-settlements-api-differential.test.ts` compares the route
+with the frozen handler (`card-settlements-api-frozen.ts`) on the existing
+requests, and `card-settlement-statements-differential.test.ts` on every tenth
+grouped offset from 0 to 1,000 over 1,002 statements, and finds every page below
+offset 990 byte-identical and every deeper one, which the frozen handler served,
+refused. `services/app/test/card-settlements-read-tools.test.ts` sends the
+grouped list's offsets 0, 990, 991, 1,000,000, malformed offsets and every other
+key to the route, the agent HTTP route and MCP and gets one status and body on
+all three, and checks the listing, the absence while the route is not served,
+and the R0 audit records. `services/app/test/ui-mcp-parity.test.ts` maps the
+route to the tool. `packages/application/test/card-settlements-read.test.ts`
 covers the service's refusals before any read.
 
 ## Amendment: one pre-check for the MCP approve and commit tools (2026-11-08)
 
-- Status: accepted (merged 2026-11-08 in [#1171](https://github.com/risu729/kogane/pull/1171))
+- Status: accepted (merged 2026-11-08 in
+  [#1171](https://github.com/risu729/kogane/pull/1171))
 - Date: 2026-11-08
 
 ### Context
 
-`kogane.command.approve` and `kogane.command.commit` are R2: a `prepare`
-returns a `cfm_` digest and a `confirm` with it forwards to the Processor's
-command route, which runs `approve` or `commit`, as the page's
-`/api/command/v1/approve` and `/commit` do. Before the Processor was called,
-the tools ran a check of their own in `services/app/src/delegated-decision-tools.ts`,
-at `prepare` and again at `confirm`: plan expiry, plan status, digest,
-`simulate` (refusing a failed or stale report), then the caller's own
-approval. Against point 2 it answered differently from `approve` and
-`commit`:
+`kogane.command.approve` and `kogane.command.commit` are R2: a `prepare` returns
+a `cfm_` digest and a `confirm` with it forwards to the Processor's command
+route, which runs `approve` or `commit`, as the page's `/api/command/v1/approve`
+and `/commit` do. Before the Processor was called, the tools ran a check of
+their own in `services/app/src/delegated-decision-tools.ts`, at `prepare` and
+again at `confirm`: plan expiry, plan status, digest, `simulate` (refusing a
+failed or stale report), then the caller's own approval. Against point 2 it
+answered differently from `approve` and `commit`:
 
 - with the code alone, never the `refs` the lifecycle gives (`plan_expired`
   without the plan id, `target_missing` without the subject);
@@ -492,7 +497,8 @@ expired confirmation on an expired plan is `confirmation_expired`.
 
 ## Amendment: no card settlement page offers a next page its budget refuses (2026-11-08)
 
-- Status: accepted (merged 2026-11-10 in [#1274](https://github.com/risu729/kogane/pull/1274))
+- Status: accepted (merged 2026-11-10 in
+  [#1274](https://github.com/risu729/kogane/pull/1274))
 - Date: 2026-11-08
 
 ### Context
@@ -562,27 +568,28 @@ rows follow which the page cannot read, never that the list ends.
 ### Verification
 
 `packages/application/test/card-settlement-paging.test.ts` walks each of the
-five reads from offset 0 along the next page it offers, under `maxRows` from
-one page to 1000 and on stores of 0 to 1,101 rows: every offered page is
-served, the walk reads exactly as deep as the budget allows, and it ends with
-`none` after the last row or with `budget_exceeded`, whose next page is the
-one refused. Before the fix the same test failed on every read: the page
-offered at the bound was refused. `services/app/test/card-settlements-api-differential.test.ts`
-and `card-settlement-statements-differential.test.ts` compare the route with
-the frozen handler and find exactly three pages (offset 950 alone, of one
-statement and of one review's competitors) and two grouped pages (989, 990)
-whose next page is now withheld, every other answer byte-identical.
-`services/app/test/card-settlements-read-tools.test.ts` checks the tools under
-a narrower grant and the route, the agent HTTP route and MCP answering one
-body. `apps/web/test/card-settlement.browser.test.ts` checks the note under
-the grouped and unmatched pagers, the disabled button and the accessibility
-audit, and `apps/web/test/card-settlement-contract.test.ts` and
+five reads from offset 0 along the next page it offers, under `maxRows` from one
+page to 1000 and on stores of 0 to 1,101 rows: every offered page is served, the
+walk reads exactly as deep as the budget allows, and it ends with `none` after
+the last row or with `budget_exceeded`, whose next page is the one refused.
+Before the fix the same test failed on every read: the page offered at the bound
+was refused. `services/app/test/card-settlements-api-differential.test.ts` and
+`card-settlement-statements-differential.test.ts` compare the route with the
+frozen handler and find exactly three pages (offset 950 alone, of one statement
+and of one review's competitors) and two grouped pages (989, 990) whose next
+page is now withheld, every other answer byte-identical.
+`services/app/test/card-settlements-read-tools.test.ts` checks the tools under a
+narrower grant and the route, the agent HTTP route and MCP answering one body.
+`apps/web/test/card-settlement.browser.test.ts` checks the note under the
+grouped and unmatched pagers, the disabled button and the accessibility audit,
+and `apps/web/test/card-settlement-contract.test.ts` and
 `packages/observation-shared/test/card-statements-unmatched-contract.test.ts`
 the validators.
 
 ## Amendment: a read tool's store failure is its route's answer (2026-11-18)
 
-- Status: accepted (merged 2026-11-20 in [#1402](https://github.com/risu729/kogane/pull/1402))
+- Status: accepted (merged 2026-11-20 in
+  [#1402](https://github.com/risu729/kogane/pull/1402))
 - Date: 2026-11-18
 
 ### Context
@@ -674,28 +681,30 @@ run in `catalogue`, so route and tool already agree.
 
 `services/app/test/agent-read-store-failure.test.ts` covers every read tool
 outside the page reads; a guard fails when a tool is added without being
-covered, whether to a tool list of `agent-service.ts` or `read-tools.ts` or
-as any other tool `/mcp` publishes and `callTool` runs. Its store fails every
-statement except the audit record's writes and the table checks; for `kogane.capabilities`, whose only reads are those
-checks, the checks fail too. Each tool must then answer `503
-catalogue_read_failed` on `/api/agent/v1/*` and as an `isError: true` result
-on `/mcp`, and its UI route, where one exists, answers the same code. The
-economic readiness tool must answer its route's own `503` body. Each call
-must be recorded once, `failed` with that code, and the failure's text must
-reach no answer, log line or record. A proposal under the same store must
-stay `500 internal_error`. `catalogueTool` must answer a raised `413
-result_limit_exceeded` with that status and code alone. Before the fix, the
-test of every tool but economic readiness failed (19 of 20); the coverage
-guard and the proposal passed. `test/mcp-client.test.ts` (G3-08) now throws through a proposal in
-both eras and on the HTTP path, and checks a read's tool result in both eras.
-`test/audit.test.ts` records the proposal's exception once and the read's
-`catalogue_read_failed` once.
+covered, whether to a tool list of `agent-service.ts` or `read-tools.ts` or as
+any other tool `/mcp` publishes and `callTool` runs. Its store fails every
+statement except the audit record's writes and the table checks; for
+`kogane.capabilities`, whose only reads are those checks, the checks fail too.
+Each tool must then answer `503 catalogue_read_failed` on `/api/agent/v1/*` and
+as an `isError: true` result on `/mcp`, and its UI route, where one exists,
+answers the same code. The economic readiness tool must answer its route's own
+`503` body. Each call must be recorded once, `failed` with that code, and the
+failure's text must reach no answer, log line or record. A proposal under the
+same store must stay `500 internal_error`. `catalogueTool` must answer a raised
+`413 result_limit_exceeded` with that status and code alone. Before the fix, the
+test of every tool but economic readiness failed (19 of 20); the coverage guard
+and the proposal passed. `test/mcp-client.test.ts` (G3-08) now throws through a
+proposal in both eras and on the HTTP path, and checks a read's tool result in
+both eras. `test/audit.test.ts` records the proposal's exception once and the
+read's `catalogue_read_failed` once.
 
 ## Amendment: activity filters on `kogane.events.read` (2026-11-20)
 
-- Status: accepted (merged 2026-11-21 in [#1493](https://github.com/risu729/kogane/pull/1493)). The tool's input schema, its description and the
-  activity route's answer gain fields: published changes, so the owner's
-  approval was required before merge, as for every published tool change.
+- Status: accepted (merged 2026-11-21 in
+  [#1493](https://github.com/risu729/kogane/pull/1493)). The tool's input
+  schema, its description and the activity route's answer gain fields: published
+  changes, so the owner's approval was required before merge, as for every
+  published tool change.
 - Date: 2026-11-20
 - Tracking: [issue 1414](https://github.com/risu729/kogane/issues/1414), gap
   G3 of the MCP everyday-questions audit; the next slice
@@ -803,8 +812,9 @@ leg by key until `LIMIT` and `OFFSET` are met.
 6. **One reader, one grant.** The route and both agent paths call
    `readEventsRoute`, as before; the tool's grant (`records.read` over the
    whole store) is graded before its arguments are read.
-7. **The digest's handler.** ADR 0127's events handler names `sinceArgument:
-   since` ([its amendment](0127-changes-since-digest.md#amendment-the-events-handler-names-since-2026-11-20)).
+7. **The digest's handler.** ADR 0127's events handler names
+   `sinceArgument: since`
+   ([its amendment](0127-changes-since-digest.md#amendment-the-events-handler-names-since-2026-11-20)).
 
 ### Consequences
 
@@ -878,7 +888,8 @@ leg by key until `LIMIT` and `OFFSET` are met.
 
 ## Amendment: explain reads the detail route's organization (2026-11-21)
 
-- Status: accepted (merged 2026-11-22 in [#1505](https://github.com/risu729/kogane/pull/1505))
+- Status: accepted (merged 2026-11-22 in
+  [#1505](https://github.com/risu729/kogane/pull/1505))
 - Date: 2026-11-21
 
 ### Context

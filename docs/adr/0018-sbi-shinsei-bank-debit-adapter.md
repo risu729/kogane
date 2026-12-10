@@ -2,8 +2,9 @@
 
 - Status: accepted (merged 2026-09-27 in #264)
 - Date: 2026-09-26
-- Implemented by: P1-5 of the [next-milestone plan](../plans/2026-09-next-milestone.md),
-  branch `claude/sbi-shinsei-settlement-adapter-wr8pj4`
+- Implemented by: P1-5 of the
+  [next-milestone plan](../plans/2026-09-next-milestone.md), branch
+  `claude/sbi-shinsei-settlement-adapter-wr8pj4`
 - Carried by: [card settlements](../card-settlements.md#bank-adapters),
   `packages/storage-d1/migrations/core/0052_sbi_shinsei_bank_debits.sql`,
   `packages/read-model/src/card-settlement-readiness.ts`,
@@ -55,6 +56,7 @@ and the provider's civil date.
   `(source, producer, namespace, source account, external id)`, newest capture
   first, exactly as 0044 ranked SMBC. Both output every 0044 column plus
   `debit_date` and `adapter`.
+
 - **SMBC branch:** the 0044 predicate, unchanged. `debit_date` is the date of
   an `as_of` of the form `YYYY-MM-DDT00:00:00+09:00` (the only form the
   sweep's regex matched) and NULL otherwise. D1 refuses a `GLOB` pattern
@@ -66,9 +68,10 @@ and the provider's civil date.
   `bun:sqlite` accepts. `packages/read-model/test/card-bank-debit-facts.test.ts`
   checks the stored expression against the regex over every one-character
   edit of the valid shape.
+
 - **SBI Shinsei branch**, each predicate with its evidence in the parser
-  (`packages/parsers/src/parsers/sbi-shinsei-top-balances-and-activity.ts`)
-  and the synthetic fixture
+  (`packages/parsers/src/parsers/sbi-shinsei-top-balances-and-activity.ts`) and
+  the synthetic fixture
   (`tests/fixtures/observation-pipeline/sbi-shinsei-parser-boundaries/top-accounts-balance-and-activity.json`):
   - before ranking: `source_id='sbi-shinsei-bank'`, parser
     `sbi-shinsei-top-balances-and-activity` (the only SBI Shinsei parser that
@@ -93,11 +96,13 @@ and the provider's civil date.
   `as_of` shape inside the window (a date-only or a timed `as_of`) is no longer
   read and then skipped, so it no longer takes one of the bank read's 1,000
   rows per due date and no longer counts in the sweep's `scanned`.
+
 - `card_settlement_readiness` keeps its 0044 text: it reads the view by id and
   keys reservations by `bank_key`, whose shape is the same for both adapters.
   Its keyed form (`cardSettlementReadinessCtes`, #256) restates the view's
   select, so its `ready_debits` becomes the same two-branch union over the
   candidates' partitions.
+
 - Candidates still come only from an equal amount within ±3 days, and still
   need explicit ownership and a human decision.
 
@@ -141,12 +146,15 @@ and the provider's civil date.
 ## 2026-10-09: release 0.1.3 records the provider-id origin
 
 - Status: accepted (merged 2026-10-09 in #613)
-- Carried by: `packages/parsers/src/parsers/sbi-shinsei-top-balances-and-activity.ts`
+- Carried by:
+  `packages/parsers/src/parsers/sbi-shinsei-top-balances-and-activity.ts`
   (0.1.3), `packages/domain/src/event-families.ts`
   (`transaction-family-registry-v3`)
 - Deployed: by the CD release of the commit that merges this PR (`deploy.yml`
   releases every green CI run on main); the owner's merge is the deploy
-  decision, and with it the repair-lane re-parse. Rows of 0.1.2 runs stay refused; once the repair lane has re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible instead.
+  decision, and with it the repair-lane re-parse. Rows of 0.1.2 runs stay
+  refused; once the repair lane has re-parsed a capture under 0.1.3, its 0.1.3
+  rows are admissible instead.
 
 ### Context
 
@@ -210,13 +218,12 @@ Production was not read for this change; the following is what the code and
 the synthetic tests show.
 
 - **Deploying is the re-parse.** After deploy the repair lane's cyclic scan
-  creates a 0.1.3 job for every stored activity capture without an operator
-  step ([observations](../observations.md#sbi-shinsei-activity-rows-record-the-provider-id-origin-activity-parser-013)).
+  creates a 0.1.3 job for every stored activity capture without an operator step
+  ([observations](../observations.md#sbi-shinsei-activity-rows-record-the-provider-id-origin-activity-parser-013)).
   The lanes take the parsers from the deployed registry; a release pointer
-  naming 0.1.2 falls back to 0.1.3 (`laneParsers`, which skips a pointer
-  naming a version the build does not carry), so the outcome does not depend
-  on it. So the owner's merge, which deploys, is also the decision to
-  re-parse.
+  naming 0.1.2 falls back to 0.1.3 (`laneParsers`, which skips a pointer naming
+  a version the build does not carry), so the outcome does not depend on it. So
+  the owner's merge, which deploys, is also the decision to re-parse.
 - **Gradual.** The repair scan reads 100 artifacts per sweep
   (`REPAIR_SCAN_PAGE`) in artifact-id order and runs jobs at the lane's
   budget; new captures are parsed under 0.1.3 at once by the incremental
@@ -290,11 +297,12 @@ the synthetic tests show.
   `sbi-shinsei-txn-reference-no-v1`) and the frozen 0.1.2 debit refused
   (`identity_origin_unrecorded`), with one alias class for both; the declared
   function is unchanged.
-- `packages/parsers/test/coverage-contract.test.ts`: the frozen files keep
-  their bytes; the declared 0.1.3 delta is applied before the byte
-  comparison. `git diff` of `digests.ts`: one source digest and one release
-  changed; `parser-digests.test.ts` passes. `event-families.test.ts` (parsers and domain): the registry v3
-  entry matches the fixture rows; the economic-events family table follows it.
+- `packages/parsers/test/coverage-contract.test.ts`: the frozen files keep their
+  bytes; the declared 0.1.3 delta is applied before the byte comparison.
+  `git diff` of `digests.ts`: one source digest and one release changed;
+  `parser-digests.test.ts` passes. `event-families.test.ts` (parsers and
+  domain): the registry v3 entry matches the fixture rows; the economic-events
+  family table follows it.
 - `packages/application/test/card-settlement-plan.test.ts`: a 0.1.3-shaped
   SBI Shinsei bank row is planned; the 0.1.2-shaped one is refused.
 - `services/processor/test/card-settlement-sbi-shinsei-origin.test.ts`: a

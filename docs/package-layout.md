@@ -169,15 +169,15 @@ tracked Wrangler `assets.directory` and fails when it resolves inside `poc/` or
 ## Fixtures
 
 `tests/fixtures/observation-pipeline/**` are the synthetic fixtures, moved with
-`git mv` and unchanged byte for byte.
-`tests/fixtures/MANIFEST.sha256` records each file's SHA-256 as
+`git mv` and unchanged byte for byte. `tests/fixtures/MANIFEST.sha256` records
+each file's SHA-256 as
 `git show d096178:poc/observation-pipeline/fixtures/<path>` produced it, and
 `tests/fixture-manifest.test.ts` re-hashes what is on disk, asserts the
 manifest, `git ls-files` and the directory on disk describe the same set (a
 fixture copied in and never pinned fails, tracked or not), and pins the
-`**/fixtures/**` exclusion in hk.pkl, oxfmt, oxlint and typos. A byte guarantee
-is only worth the tools that agree not to rewrite the bytes (acceptance test
-G0-04).
+`**/fixtures/**` exclusion in hk.pkl, oxfmt, oxlint, typos and rumdl. A byte
+guarantee is only worth the tools that agree not to rewrite the bytes
+(acceptance test G0-04).
 
 ## Compatibility re-exports are gone
 
@@ -224,11 +224,11 @@ seventh, `services/processor/wrangler.read-migrations.jsonc`, differs only in
 the comment that quotes the `wrangler d1 migrations apply --config <path>`
 command whose path is the file's own.
 
-`scripts/resource-ledger.test.ts` freezes the identity line of all seven — Worker
-name, cron, queue, bucket, database id, Durable Object class and tag, bindings,
-`var` and secret names, and the configuration's SHA-256 — captured before the
-move, so a later edit that renames a resource under cover of a directory move
-fails there rather than in production.
+`scripts/resource-ledger.test.ts` freezes the identity line of all seven —
+Worker name, cron, queue, bucket, database id, Durable Object class and tag,
+bindings, `var` and secret names, and the configuration's SHA-256 — captured
+before the move, so a later edit that renames a resource under cover of a
+directory move fails there rather than in production.
 
 One reference deliberately keeps an old path:
 `packages/storage-d1/migrations/core/0036_publication_event_guard.sql` names

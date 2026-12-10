@@ -5,8 +5,8 @@
   [amendment of 2026-09-28](#amendment-2026-09-28-a-one-time-identity-value-rewrite-replaces-the-crosswalk),
   accepted for its staging migration 0062
   ([#357](https://github.com/risu729/kogane/pull/357)); its rewrite migration
-  0063 is accepted ([#367](https://github.com/risu729/kogane/pull/367), merged 2026-09-29). The
-  file keeps its name so that links to it stay valid.
+  0063 is accepted ([#367](https://github.com/risu729/kogane/pull/367), merged
+  2026-09-29). The file keeps its name so that links to it stay valid.
 - Date: 2026-09-27; amended 2026-09-28; 0063 recorded 2026-09-29
 - Carried by (amendment):
   `packages/storage-d1/migrations/core/0062_identity_value_rewrite_staging.sql`,
@@ -33,9 +33,9 @@
   that derive their identity values without the lost key),
   [mutation policy](../design.md#mutation-policy)
 
-The sections from Context to Verification are the crosswalk decision as it
-was made on 2026-09-27. The code they name no longer exists; what replaced it
-is the [amendment](#amendment-2026-09-28-a-one-time-identity-value-rewrite-replaces-the-crosswalk).
+The sections from Context to Verification are the crosswalk decision as it was
+made on 2026-09-27. The code they name no longer exists; what replaced it is the
+[amendment](#amendment-2026-09-28-a-one-time-identity-value-rewrite-replaces-the-crosswalk).
 
 ## Context
 
@@ -101,26 +101,26 @@ For how the decision is recorded:
 
 ## Decision
 
-- **Proposal (read-only).** `services/processor/scripts/identity-crosswalk-proposals.ts`
-  runs one SELECT (`CROSSWALK_PROPOSALS_SQL`) through
-  `wrangler.diagnostic.jsonc` and prints one JSON line per (new value, old
-  candidate): `{source, newKeyRef, oldKeyRef, sharedRows, newOnlyRows,
-  oldOnlyRows, months, verdict}`, then `{summary}` with a count per verdict.
-  The rows compared are the current transaction observations
-  (`current_identity_observations`, published parses of successful runs)
-  that the identity layer filed under a value: `["vpass:card", <token>]` or
-  `["moneyforward-me:<identity>"]`, `v1` or `v2`, 64 lowercase hex. A value
-  is importer-era when its source account's producer is
-  `collector-r2-importer`, collector-era otherwise. A row is its external id
-  (Vpass) or the fingerprint inputs other than the identity plus the
-  occurrence (MoneyForward). `months` counts the distinct `as_of` months of
-  the shared rows. The verdict is `unique` when the new value shares rows
-  with exactly one old value and that old value shares rows with no other new
-  value, `ambiguous` for any other shared row, and `none` when nothing is
-  shared (then `oldKeyRef` and `oldOnlyRows` are null: there is no old side
-  to count). A collector-era value the importer also carries (a collector
-  that held the importer's key) is already the importer's entity and is not
-  listed. Only identity values (opaque hashes) and counts leave the SQL.
+- **Proposal (read-only).**
+  `services/processor/scripts/identity-crosswalk-proposals.ts` runs one SELECT
+  (`CROSSWALK_PROPOSALS_SQL`) through `wrangler.diagnostic.jsonc` and prints one
+  JSON line per (new value, old candidate):
+  `{source, newKeyRef, oldKeyRef, sharedRows, newOnlyRows, oldOnlyRows, months, verdict}`,
+  then `{summary}` with a count per verdict. The rows compared are the current
+  transaction observations (`current_identity_observations`, published parses of
+  successful runs) that the identity layer filed under a value:
+  `["vpass:card", <token>]` or `["moneyforward-me:<identity>"]`, `v1` or `v2`,
+  64 lowercase hex. A value is importer-era when its source account's producer
+  is `collector-r2-importer`, collector-era otherwise. A row is its external id
+  (Vpass) or the fingerprint inputs other than the identity plus the occurrence
+  (MoneyForward). `months` counts the distinct `as_of` months of the shared
+  rows. The verdict is `unique` when the new value shares rows with exactly one
+  old value and that old value shares rows with no other new value, `ambiguous`
+  for any other shared row, and `none` when nothing is shared (then `oldKeyRef`
+  and `oldOnlyRows` are null: there is no old side to count). A collector-era
+  value the importer also carries (a collector that held the importer's key) is
+  already the importer's entity and is not listed. Only identity values (opaque
+  hashes) and counts leave the SQL.
 - **Command.** `identity.crosswalk.accept` with payload
   `{source, fromRef, toRef, sharedRows, newOnlyRows, oldOnlyRows, months,
   reason}` (`fromRef` the old value, `toRef` the new; both values of the
@@ -209,11 +209,12 @@ For how the decision is recorded:
   parser dataset (ADR 0023), so no collector-era Vpass row is identified and
   every Vpass proposal is empty until that is released. The MoneyForward
   proposals can be run now.
-- **Card purchases.** The purchase lane revises an event whose account
-  mapping changed ([economic events](../economic-events.md#revisions-retirement-and-idempotency)),
+- **Card purchases.** The purchase lane revises an event whose account mapping
+  changed
+  ([economic events](../economic-events.md#revisions-retirement-and-idempotency)),
   so a Vpass event recognised on the collector-era entity would move to the
-  importer-era one. None exists today (above), and this change adds no test
-  of it.
+  importer-era one. None exists today (above), and this change adds no test of
+  it.
 - **Production.** Nothing here reads production. The owner runs the script
   and decides.
 
@@ -271,11 +272,11 @@ For how the decision is recorded:
 
 ## Amendment (2026-09-28): a one-time identity-value rewrite replaces the crosswalk
 
-- Status: accepted for 0062 ([#357](https://github.com/risu729/kogane/pull/357));
-  accepted for 0063 ([#367](https://github.com/risu729/kogane/pull/367)). It is
-  carried out by two migrations in two changes: 0062 stages the pairs and
-  retires the crosswalk; 0063 performs the rewrite
-  ([as implemented](#0063-as-implemented-2026-09-29)).
+- Status: accepted for 0062
+  ([#357](https://github.com/risu729/kogane/pull/357)); accepted for 0063
+  ([#367](https://github.com/risu729/kogane/pull/367)). It is carried out by two
+  migrations in two changes: 0062 stages the pairs and retires the crosswalk;
+  0063 performs the rewrite ([as implemented](#0063-as-implemented-2026-09-29)).
 - Date: 2026-09-28
 - Supersedes: the crosswalk decision above (options 3 and 5, the Decision,
   and the Consequences that follow from them)
@@ -362,18 +363,19 @@ What the value is inside the store decides how it can be rewritten:
      `v1` old value and a `v2` new value (uniqueness is measured over every
      pair before that shape filter);
   5. drops `account_identity_crosswalk`.
-- **Between the migrations, the owner** runs read-only preflight counts,
-  inserts the Vpass pairs (basis `owner-recomputed`; no collector-era Vpass
-  row is parsed, so the shared-rows rule cannot see them) and confirms the
-  stage. The owner recomputes each Vpass pair on their own machine from the
-  card's tuple: the `v1` token as the importer's HMAC under the importer's
-  key, which the owner still holds outside the platform (no deployed
-  component has it), and the `v2` token as the collectors' unkeyed digest
-  (ADR 0029). The trigger checks only that both values are stored where
-  their era says, not how they were derived ([identity operations](../identity-operations.md#one-time-identity-value-rewrite)).
-  A staged MoneyForward pair is a proposal (INV07): the owner deletes a row
-  that is wrong before the rewrite, and nothing adopted changes until the
-  owner has confirmed the stage and the change carrying 0063 is merged.
+- **Between the migrations, the owner** runs read-only preflight counts, inserts
+  the Vpass pairs (basis `owner-recomputed`; no collector-era Vpass row is
+  parsed, so the shared-rows rule cannot see them) and confirms the stage. The
+  owner recomputes each Vpass pair on their own machine from the card's tuple:
+  the `v1` token as the importer's HMAC under the importer's key, which the
+  owner still holds outside the platform (no deployed component has it), and the
+  `v2` token as the collectors' unkeyed digest (ADR 0029). The trigger checks
+  only that both values are stored where their era says, not how they were
+  derived
+  ([identity operations](../identity-operations.md#one-time-identity-value-rewrite)).
+  A staged MoneyForward pair is a proposal (INV07): the owner deletes a row that
+  is wrong before the rewrite, and nothing adopted changes until the owner has
+  confirmed the stage and the change carrying 0063 is merged.
 - **Migration 0063**, in one atomic migration: checks
   that every staged pair is still valid; drops the `*_no_update` triggers of
   the five tables above; updates the five columns for the importer's rows of
@@ -469,12 +471,13 @@ What the value is inside the store decides how it can be rewritten:
 ### 0063 as implemented (2026-09-29)
 
 - Status: accepted (merged 2026-09-29 in #367).
-- Production preconditions the owner reported before it (counts only, read
-  with the queries of [identity operations](../identity-operations.md#one-time-identity-value-rewrite)):
-  `moneyforward-me` / `shared-rows` 4 pairs (4 distinct old and 4 distinct
-  new values), `vpass` / `owner-recomputed` 6 (6 and 6), 0 held mappings,
-  and 0 MoneyForward `v1` values in balance, position, valuation and
-  scheduled-payment observations. This repository does not verify them.
+- Production preconditions the owner reported before it (counts only, read with
+  the queries of
+  [identity operations](../identity-operations.md#one-time-identity-value-rewrite)):
+  `moneyforward-me` / `shared-rows` 4 pairs (4 distinct old and 4 distinct new
+  values), `vpass` / `owner-recomputed` 6 (6 and 6), 0 held mappings, and 0
+  MoneyForward `v1` values in balance, position, valuation and scheduled-payment
+  observations. This repository does not verify them.
 
 `packages/storage-d1/migrations/core/0063_identity_value_rewrite_apply.sql`
 does what the Decision states, with these choices the Decision left open:
@@ -492,9 +495,11 @@ does what the Decision states, with these choices the Decision left open:
   `-r<revision>`, the form the identity store gives a later automatic
   revision.
 - **Guards** are named CHECK constraints, so an abort names its closed code:
-  `identity_value_rewrite_stage_invalid`, `identity_value_rewrite_entity_ambiguous`,
+  `identity_value_rewrite_stage_invalid`,
+  `identity_value_rewrite_entity_ambiguous`,
   `identity_value_rewrite_mapping_held` before the rewrite;
-  `identity_value_rewrite_old_value_remains`, `identity_value_rewrite_importer_unmoved`,
+  `identity_value_rewrite_old_value_remains`,
+  `identity_value_rewrite_importer_unmoved`,
   `identity_value_rewrite_collector_unjoined` after it. The "no old value
   remains" check covers the five columns in every producer's rows and the
   MoneyForward `source_account` of balance, position, valuation and
@@ -524,30 +529,30 @@ does what the Decision states, with these choices the Decision left open:
 
 Verification:
 
-- `packages/storage-d1/test/identity-value-rewrite-migration.test.ts`
-  (CORE migrations through 0062 over the Layer A stub with 0001's
-  `fetch_units` guard added; a Vpass card through the real trusted binding,
-  pin and identity run, a MoneyForward account of both eras with its
-  connection reviews, an unpaired collector value; synthetic values): with
-  both pairs staged, every table keeps its row count and rowids except
-  `account_mappings` (+2) and the dropped staging table; a changed cell is one
-  of the five columns and equals the old cell with the old value replaced;
-  the importer's references equal `JSON.stringify` of the new keys; the two
-  appended revisions are exactly the expected rows; no old value remains but
-  in `identity_run_policies.dependency_set_json`; every schema object other
-  than the staging table (the recreated guards included) has the same SQL
-  text; `eligible_identity_runs`, `current_identity_observations`, the
-  trusted binding (token aside) and the aggregate identity audit are
-  unchanged; every current observation of a pair resolves to `E_o`, the
-  unpaired value to its own entity; integrity and foreign-key checks pass.
-  An empty stage changes nothing but the staging table. A manual mapping, or
-  an active override under a later rule revision, on a collector source
-  account of a staged new value aborts with `identity_value_rewrite_mapping_held`;
-  a pair invalidated after staging aborts with `identity_value_rewrite_stage_invalid`;
-  a MoneyForward balance row under an old value aborts with
-  `identity_value_rewrite_old_value_remains`; each abort leaves every row and
-  the schema unchanged. On the whole CORE schema, the five guards' SQL equals
-  their defining migrations' text and the committed ledger.
+- `packages/storage-d1/test/identity-value-rewrite-migration.test.ts` (CORE
+  migrations through 0062 over the Layer A stub with 0001's `fetch_units` guard
+  added; a Vpass card through the real trusted binding, pin and identity run, a
+  MoneyForward account of both eras with its connection reviews, an unpaired
+  collector value; synthetic values): with both pairs staged, every table keeps
+  its row count and rowids except `account_mappings` (+2) and the dropped
+  staging table; a changed cell is one of the five columns and equals the old
+  cell with the old value replaced; the importer's references equal
+  `JSON.stringify` of the new keys; the two appended revisions are exactly the
+  expected rows; no old value remains but in
+  `identity_run_policies.dependency_set_json`; every schema object other than
+  the staging table (the recreated guards included) has the same SQL text;
+  `eligible_identity_runs`, `current_identity_observations`, the trusted binding
+  (token aside) and the aggregate identity audit are unchanged; every current
+  observation of a pair resolves to `E_o`, the unpaired value to its own entity;
+  integrity and foreign-key checks pass. An empty stage changes nothing but the
+  staging table. A manual mapping, or an active override under a later rule
+  revision, on a collector source account of a staged new value aborts with
+  `identity_value_rewrite_mapping_held`; a pair invalidated after staging aborts
+  with `identity_value_rewrite_stage_invalid`; a MoneyForward balance row under
+  an old value aborts with `identity_value_rewrite_old_value_remains`; each
+  abort leaves every row and the schema unchanged. On the whole CORE schema, the
+  five guards' SQL equals their defining migrations' text and the committed
+  ledger.
 - `services/processor/test/moneyforward-producer-switch.test.ts` (whole CORE
   schema through 0062, Miniflare, runs registered through the pipeline, the
   pair staged by 0062's own statement, then 0063): the importer's source

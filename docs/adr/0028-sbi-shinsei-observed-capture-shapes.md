@@ -1,14 +1,14 @@
 # ADR 0028: The SBI Shinsei parsers accept the shapes the stored captures carry, with the unknowns kept as reasons
 
-- Status: accepted (merged 2026-09-27 in #277); amended 2026-09-27 (the trailing characters are letters;
-  parser 1.0.2, migration 0059; see
+- Status: accepted (merged 2026-09-27 in #277); amended 2026-09-27 (the trailing
+  characters are letters; parser 1.0.2, migration 0059; see
   [the amendment](#amendment-2026-09-27-the-two-trailing-characters-are-letters-parser-102))
 - Date: 2026-09-27
 - Carried by:
-  `packages/parsers/src/parsers/sbi-shinsei-top-balances-and-activity.ts` (0.1.2),
-  `packages/parsers/src/parsers/sbi-shinsei-exchange-rate.ts` (1.0.1; 1.0.2
-  by the amendment),
-  `packages/domain/src/price-sources.ts` (`FxQuoteBasis.customerCategory`),
+  `packages/parsers/src/parsers/sbi-shinsei-top-balances-and-activity.ts`
+  (0.1.2), `packages/parsers/src/parsers/sbi-shinsei-exchange-rate.ts` (1.0.1;
+  1.0.2 by the amendment), `packages/domain/src/price-sources.ts`
+  (`FxQuoteBasis.customerCategory`),
   `services/processor/src/price-promotion-job.ts`,
   `packages/storage-d1/migrations/core/0056_sbi_shinsei_exchange_rate_policy_version.sql`,
   `packages/storage-d1/migrations/core/0059_sbi_shinsei_exchange_rate_policy_version_1_0_2.sql`,
@@ -68,31 +68,32 @@ or per 100 units.
 ## Decision
 
 - **`sbi-shinsei-top-balances-and-activity` 0.1.2.** A present `fromDate` with
-  `toDate` as an empty string is a window whose end the provider did not
-  state. An absent or null `toDate` beside a present `fromDate` was not
-  observed and stays refused. `fromDate` still bounds every posting date from below; no upper bound
-  is checked and no end date is invented. Every observation of the activity
-  block (its rows and `activity_current_balance`) records
+  `toDate` as an empty string is a window whose end the provider did not state.
+  An absent or null `toDate` beside a present `fromDate` was not observed and
+  stays refused. `fromDate` still bounds every posting date from below; no upper
+  bound is checked and no end date is invented. Every observation of the
+  activity block (its rows and `activity_current_balance`) records
   `_kogane.activityWindowEnd: "not-stated"`. The parser declares no requested
-  range, so there is no range contract to amend; the marker is the whole
-  record. A `toDate` without a `fromDate`, and rows without a `fromDate`, stay
-  refused, and a stated `toDate` still bounds every posting date above.
-  `compactDate` already read `YYYY/MM/DD`; a test now proves it. Every other
-  rule is unchanged.
+  range, so there is no range contract to amend; the marker is the whole record.
+  A `toDate` without a `fromDate`, and rows without a `fromDate`, stay refused,
+  and a stated `toDate` still bounds every posting date above. `compactDate`
+  already read `YYYY/MM/DD`; a test now proves it. Every other rule is
+  unchanged.
 - **`sbi-shinsei-exchange-rate` 1.0.1.**
   - A `transactionTime` of exactly the observed shape, 22 characters
     `NNNN/NN/NN NN:NN:NN NN` with a digit in every `N` place, no longer fails
     the board; it is matched as a shape and never parsed. Any other form
-    `providerTimestamp` does not recognise still fails, as in 1.0.0. The observations carry no provider time (`asOf` is
-    absent), so every reader falls back to the artifact's fetch instant and
-    marks it as the collector's (`priceEffectiveTime`, basis `collector`).
-    Each observation records `_kogane.providerTimeBasis: "unrecognized"`, the
-    text stays verbatim in `_kogane.providerContext`, and one `info` issue
-    (`unknown_fields_preserved`, impact `field`) names the locator without the
-    value. No part of the text is parsed. A recognised form with an impossible
-    calendar value, or a non-string, still fails. (If the trailing characters
-    turn out not to be digits on some board, that board stays refused and
-    shows as `parser_rejected`; nothing is guessed.)
+    `providerTimestamp` does not recognise still fails, as in 1.0.0. The
+    observations carry no provider time (`asOf` is absent), so every reader
+    falls back to the artifact's fetch instant and marks it as the collector's
+    (`priceEffectiveTime`, basis `collector`). Each observation records
+    `_kogane.providerTimeBasis: "unrecognized"`, the text stays verbatim in
+    `_kogane.providerContext`, and one `info` issue (`unknown_fields_preserved`,
+    impact `field`) names the locator without the value. No part of the text is
+    parsed. A recognised form with an impossible calendar value, or a
+    non-string, still fails. (If the trailing characters turn out not to be
+    digits on some board, that board stays refused and shows as
+    `parser_rejected`; nothing is guessed.)
   - A row's identity is `(currency, customerCategory)`, the category compared
     as the provider sent it. Every tier gives its own three observations with
     the category verbatim in `extra`; the duplicate check applies to the pair.
@@ -145,18 +146,19 @@ or per 100 units.
 
 - `packages/parsers`: the observed activity shape (slash `fromDate`, empty
   `toDate`, 10 one-sided rows with slash posting dates) parses to 10
-  transactions, each activity observation marked `activityWindowEnd:
-  "not-stated"`; a posting date before `fromDate`, an unstated or impossible
-  start, an absent or null `toDate` beside a stated start and a two-sided row
-  still refuse; a stated `toDate` still bounds above. The observed board (13 × 5 + CHF + JPY, 22-character time) gives 198
-  observations, complete, `expectedCount` 198, issues exactly the time and
-  the JPY row, no provider time and no timestamp text in any issue or
-  warning; changing the trailing characters changes no value; a recognised
-  time still sets `asOf`; an impossible or non-string time, any unrecognised
-  time of another shape (another length, a non-digit suffix, an ISO form), a
-  JPY-only board and a pair listed twice still refuse. New coverage-contract cases with a
-  frozen expectations file (`sbi-shinsei-observed-shapes-expected.json`) and
-  digests for the two bumped parsers only.
+  transactions, each activity observation marked
+  `activityWindowEnd: "not-stated"`; a posting date before `fromDate`, an
+  unstated or impossible start, an absent or null `toDate` beside a stated start
+  and a two-sided row still refuse; a stated `toDate` still bounds above. The
+  observed board (13 × 5 + CHF + JPY, 22-character time) gives 198 observations,
+  complete, `expectedCount` 198, issues exactly the time and the JPY row, no
+  provider time and no timestamp text in any issue or warning; changing the
+  trailing characters changes no value; a recognised time still sets `asOf`; an
+  impossible or non-string time, any unrecognised time of another shape (another
+  length, a non-digit suffix, an ISO form), a JPY-only board and a pair listed
+  twice still refuse. New coverage-contract cases with a frozen expectations
+  file (`sbi-shinsei-observed-shapes-expected.json`) and digests for the two
+  bumped parsers only.
 - `packages/domain`: every tier is `unsupported_currency` with the production
   table and with an admission of another tier; an admission of one tier
   promotes that tier only; a numeric tier never matches its text.
@@ -181,17 +183,16 @@ after 1.0.1 was deployed and surveyed the provider's screens (report of
 2026-09-27; structure and counts only, no values):
 
 - The stored boards' `transactionTime` is 22 characters,
-  `dddd/dd/dd dd:dd:dd aa`: a date, a time with seconds, a space and **two
-  letters**, not two digits. The survey above wrote the shape as
-  `NNNN/NN/NN NN:NN:NN NN` and 1.0.1 read every `N` as a digit, an assumption
-  no board showed. So 1.0.1 matched no stored board: the replay selected 17
-  boards and refused all 17 with the closed category "provider timestamp format
-  is not recognized" (throw sites in `sbi-shinsei-common.ts`
-  `providerTimestamp` and `sbi-shinsei-exchange-rate.ts`), and the report
-  counted 33 `error` and 0 `ok` parse runs of the parser. All 17 are importer-era
-  captures. The 17 boards the replay selected are not matched here to the 29
-  stored `exchange-rate` artifacts of the 2026-09-26 survey, which carry 17
-  distinct payloads.
+  `dddd/dd/dd dd:dd:dd aa`: a date, a time with seconds, a space and
+  **two letters**, not two digits. The survey above wrote the shape as
+  `NNNN/NN/NN NN:NN:NN NN` and 1.0.1 read every `N` as a digit, an assumption no
+  board showed. So 1.0.1 matched no stored board: the replay selected 17 boards
+  and refused all 17 with the closed category "provider timestamp format is not
+  recognized" (throw sites in `sbi-shinsei-common.ts` `providerTimestamp` and
+  `sbi-shinsei-exchange-rate.ts`), and the report counted 33 `error` and 0 `ok`
+  parse runs of the parser. All 17 are importer-era captures. The 17 boards the
+  replay selected are not matched here to the 29 stored `exchange-rate`
+  artifacts of the 2026-09-26 survey, which carry 17 distinct payloads.
 - The screens explain nothing about the letters. The logged-in top shows 5
   currencies with a mid rate only and a time `yyyy/mm/dd hh:mm更新`; the FX
   savings page shows 13 currencies (USD, EUR, CAD, AUD, GBP, NZD, SGD, HKD,

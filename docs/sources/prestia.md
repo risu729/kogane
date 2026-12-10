@@ -1,9 +1,10 @@
 # SMBC Trust Bank PRESTIA / GLOBAL PASS
 
 > Dated source research and implementation notes. Earlier runtime/schedule
-> claims may be superseded by later changes. See the [research scope](README.md),
-> [current status](../current-status.md) and [schedules](../schedules.md) before
-> using these notes as operational instructions.
+> claims may be superseded by later changes. See the
+> [research scope](README.md), [current status](../current-status.md) and
+> [schedules](../schedules.md) before using these notes as operational
+> instructions.
 
 Research date: 2026-08-27
 
@@ -35,11 +36,12 @@ No transaction-history or empty-account completeness is claimed.
 
 The [decision](../adr/0042-prestia-bank-worker.md) is accepted (merged
 2026-10-05 in [#437](https://github.com/risu729/kogane/pull/437)) and the
-[delivery plan](../plans/2026-10-prestia-bank-worker.md) remains pending production
-verification. The Processor-managed 06:30 JST alarm (`prestia-bank` in
-`config/alarm-jobs.json`) is seeded disabled; Worker Cron triggers are empty.
+[delivery plan](../plans/2026-10-prestia-bank-worker.md) remains pending
+production verification. The Processor-managed 06:30 JST alarm (`prestia-bank`
+in `config/alarm-jobs.json`) is seeded disabled; Worker Cron triggers are empty.
 Exact deployment, first production registration/parse/publication and separate
-schedule activation remain gates. No provider values or identifying captures are recorded here.
+schedule activation remain gates. No provider values or identifying captures are
+recorded here.
 
 ## Scope and decision
 
@@ -115,13 +117,13 @@ vanity host itself serves the application.
 
 ## Live transport validation: 2026-08-27
 
-The checks used the dedicated Kogane Capture profile on Windows Chrome Beta 153. The network exited through Cloudflare WARP/Gateway in Sydney, Australia.
-At the time of this authenticated check, the user's Zero Trust hostname routes
-had no rule matching either service, so this traffic did not use the
-home/TAMIA tunnel. A later pre-login routing probe used an already-existing
-Abema route; it did not add a GLOBAL PASS or PRESTIA route. Exact addresses,
-credentials, tokens, cookies, hidden values, and account data are intentionally
-omitted.
+The checks used the dedicated Kogane Capture profile on Windows Chrome Beta 153.
+The network exited through Cloudflare WARP/Gateway in Sydney, Australia. At the
+time of this authenticated check, the user's Zero Trust hostname routes had no
+rule matching either service, so this traffic did not use the home/TAMIA tunnel.
+A later pre-login routing probe used an already-existing Abema route; it did not
+add a GLOBAL PASS or PRESTIA route. Exact addresses, credentials, tokens,
+cookies, hidden values, and account data are intentionally omitted.
 
 | Check                      | Result                                                                                                                                                       | Consequence                                                                                                          |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
@@ -152,7 +154,8 @@ family-card identity.
 
 ## Account enumeration and balance grain
 
-The official [Balance Summary help](https://www.smbctb.co.jp/ib_help/ai/balance_summary.html)
+The official
+[Balance Summary help](https://www.smbctb.co.jp/ib_help/ai/balance_summary.html)
 lists these balance groups:
 
 - yen savings, yen time deposits;
@@ -173,11 +176,12 @@ For the user's core deposit accounts, the expected identifiers and grain are:
 
 Two independent browser clients corroborate the HTML grain. The current
 [`bank_scrapers` PRESTIA driver](https://github.com/eebette/bank_scrapers/blob/master/bank_scrapers/scrapers/smbc_prestia/driver.py)
-reads visible Balance Summary tables and normalizes account number, currency
-and available amount. [`yokwe-root`](https://github.com/yokwe/yokwe-root/blob/main/yokwe-finance/src/main/java/yokwe/finance/account/prestia/BalancePage.java)
+reads visible Balance Summary tables and normalizes account number, currency and
+available amount.
+[`yokwe-root`](https://github.com/yokwe/yokwe-root/blob/main/yokwe-finance/src/main/java/yokwe/finance/account/prestia/BalancePage.java)
 parses the 7-digit yen row, the 8-digit MultiMoney JPY row, currency-specific
-MultiMoney rows, USD savings, and per-contract foreign time deposits. These
-are third-party observations, not a schema guarantee.
+MultiMoney rows, USD savings, and per-contract foreign time deposits. These are
+third-party observations, not a schema guarantee.
 
 Do not commit raw HTML, screenshots, account numbers, or balances. The live
 validation should retain raw evidence only in the private Kuebiko capture
@@ -187,13 +191,15 @@ store and record sanitized field names in this document later.
 
 ### Deposit-account activity
 
-The official [Account Details and Activities help](https://www.smbctb.co.jp/ib_help/ai/account_details_and_activities.html)
+The official
+[Account Details and Activities help](https://www.smbctb.co.jp/ib_help/ai/account_details_and_activities.html)
 allows Today, last 30 days, last 180 days, or a custom period within 180 days.
 For yen deposits it displays at most 250 rows per query; for foreign-currency
 deposits it displays at most 150. The bank says a narrower date range is needed
 to reach newer rows when a broad query exceeds the cap.
 
-Desktop Online has an official [CSV download](https://www.smbctb.co.jp/ib_help/ai/download_account_activities.html)
+Desktop Online has an official
+[CSV download](https://www.smbctb.co.jp/ib_help/ai/download_account_activities.html)
 with the same 180-day window and per-download limits: 250 for yen savings,
 MultiMoney JPY savings and yen current accounts; 150 for USD savings and
 MultiMoney foreign-currency savings. Oldest rows in the selected range are
@@ -207,12 +213,12 @@ file to OFX; it does not log in or download anything. The live fixture must
 confirm headers, quoting, encoding, decimal scale, and whether the bank has
 added fields.
 
-For older data, the bank's [statement help](https://www.smbctb.co.jp/ib_help/ai/statement.html)
-provides up to six years of transaction statements/balance reports as PDF for
-viewing, saving, and printing. These PDFs are the historical backfill and
-audit source, not the first choice for structured ingestion. Publication can
-be annual rather than monthly when account activity does not require more
-frequent issuance.
+For older data, the bank's
+[statement help](https://www.smbctb.co.jp/ib_help/ai/statement.html) provides up
+to six years of transaction statements/balance reports as PDF for viewing,
+saving, and printing. These PDFs are the historical backfill and audit source,
+not the first choice for structured ingestion. Publication can be annual rather
+than monthly when account activity does not require more frequent issuance.
 
 Practical schedule: collect every active account at least monthly, subdividing
 high-volume ranges before export. This stays well inside 180 days and reduces
@@ -226,10 +232,12 @@ queue.
   credits/debits in the relevant account activity. The official structured
   CSV fields are not documented beyond the download mechanics; payee/payer
   descriptions, rate fields and stable identifiers must be captured live.
-- The dedicated [domestic transfer acceptance history](https://www.smbctb.co.jp/ib_help/transfer/domestic_transfer_history.html)
+- The dedicated
+  [domestic transfer acceptance history](https://www.smbctb.co.jp/ib_help/transfer/domestic_transfer_history.html)
   covers up to 180 days and 300 transfers made through Online/Mobile/app, with
   ten rows per page. As of the cited help, it starts from 2025-11-13.
-- The dedicated [overseas remittance history](https://www.smbctb.co.jp/ib_help/transfer/overseas_remittance_history.html)
+- The dedicated
+  [overseas remittance history](https://www.smbctb.co.jp/ib_help/transfer/overseas_remittance_history.html)
   covers roughly six years or the most recent 300 executed remittances and
   exposes a printable detail view. It is updated the next business-day morning.
   The remittance input screen separately shows only one month / ten recent
@@ -242,7 +250,8 @@ queue.
 
 ### GLOBAL PASS activity
 
-The bank's current [GLOBAL PASS guide](https://www.smbctb.co.jp/product/globalpass/pdf/gpguide.pdf)
+The bank's current
+[GLOBAL PASS guide](https://www.smbctb.co.jp/product/globalpass/pdf/gpguide.pdf)
 states that the member website provides the most recent **15 months** of Visa
 debit shopping and overseas-ATM activity. Documented fields include:
 
@@ -286,15 +295,16 @@ activity API.
 
 ### GLOBAL PASS family cards: attribution and privacy
 
-The current [GLOBAL PASS terms](https://www.smbctb.co.jp/gp/terms/pdf/prestia_ja.pdf)
-make the ownership model explicit. A family member uses the separately issued
-family card as the primary member's agent, every purchase debt created by the
-family card belongs to the primary member, and the bank may disclose family
-usage to the primary member. The official family-card article also says that a
-family purchase immediately debits the primary member's account: JPY from the
-primary member's yen settlement account, or a supported held currency from the
-primary member's MultiMoney foreign-currency savings. Principal and family
-cards share the principal card's aggregate usage limit.
+The current
+[GLOBAL PASS terms](https://www.smbctb.co.jp/gp/terms/pdf/prestia_ja.pdf) make
+the ownership model explicit. A family member uses the separately issued family
+card as the primary member's agent, every purchase debt created by the family
+card belongs to the primary member, and the bank may disclose family usage to
+the primary member. The official family-card article also says that a family
+purchase immediately debits the primary member's account: JPY from the primary
+member's yen settlement account, or a supported held currency from the primary
+member's MultiMoney foreign-currency savings. Principal and family cards share
+the principal card's aggregate usage limit.
 
 Kogane should consequently model the deposit asset and funded card payment as
 belonging to the **primary account owner**. A family member/card is an
@@ -313,17 +323,20 @@ The available routes have different family-card fidelity:
 | PRESTIA Online CSV                           | The posted principal-account debit is within the account export route                                                                          | The bank does not publish a family-card field list; the current third-party parser has only four generic columns. Confirm rather than assume that card identity is absent |
 | PDF statement                                | Principal-account posted activity is retained through the statement route                                                                      | No public example confirms whether a cardholder/card label is printed; verify one sanitized family-card transaction live                                                  |
 
-For rewards, the bank's [benefit page](https://www.smbctb.co.jp/product/globalpass/benefits/)
-says cashback is paid in JPY into the account and miles are posted later. The
-cashback receipt is therefore a principal-account asset. ANA family cards can
-be linked to a family member's separate ANA Mileage Club customer number, but
-the public [application material](https://www.smbctb.co.jp/ib_help/globalpass_apply_for_globalpass.html)
+For rewards, the bank's
+[benefit page](https://www.smbctb.co.jp/product/globalpass/benefits/) says
+cashback is paid in JPY into the account and miles are posted later. The
+cashback receipt is therefore a principal-account asset. ANA family cards can be
+linked to a family member's separate ANA Mileage Club customer number, but the
+public
+[application material](https://www.smbctb.co.jp/ib_help/globalpass_apply_for_globalpass.html)
 does not unambiguously say which mileage account receives miles earned by each
-family-card transaction. An [introductory campaign](https://www.smbctb.co.jp/gpstart2/)
-combines principal and family use for qualification; that campaign-specific
-rule must not be generalized to every benefit. Preserve source-card
-attribution where available, but do not value or assign family miles until the
-live statement/terms path confirms it.
+family-card transaction. An
+[introductory campaign](https://www.smbctb.co.jp/gpstart2/) combines principal
+and family use for qualification; that campaign-specific rule must not be
+generalized to every benefit. Preserve source-card attribution where available,
+but do not value or assign family miles until the live statement/terms path
+confirms it.
 
 Family-card collection has a stricter privacy boundary than ordinary account
 activity:
@@ -383,12 +396,13 @@ registered phone SMS or phone-call authentication (e-mail for an overseas
 address), card information, and a confirmation e-mail. Primary and family
 cards enroll separately.
 
-The current [member-site terms](https://www.smbctb.co.jp/gp/terms/pdf/prestia_ja.pdf)
-also describe an SSO route: after the member credentials are linked once from
-signed-in PRESTIA Online, later visits can enter the member service through
-the Online session while those credentials remain unchanged. Direct member
-login is now the verified collector bootstrap; SSO is optional future work and
-must not couple the PRESTIA and GLOBAL PASS credential/session scopes.
+The current
+[member-site terms](https://www.smbctb.co.jp/gp/terms/pdf/prestia_ja.pdf) also
+describe an SSO route: after the member credentials are linked once from
+signed-in PRESTIA Online, later visits can enter the member service through the
+Online session while those credentials remain unchanged. Direct member login is
+now the verified collector bootstrap; SSO is optional future work and must not
+couple the PRESTIA and GLOBAL PASS credential/session scopes.
 
 No public documentation found in this pass specifies member-site session
 lifetime or recurring-login OTP. The current official short entry and direct
@@ -909,16 +923,16 @@ limit, card-control, registration, or settings screen except to leave it.
 
 ## Shared DATA bucket (U09, 2026-09-11)
 
-The GLOBAL PASS collector does not read `COLLECTION_TARGET`. Persistence is
-the `DATA` binding to `kogane-raw-evidence` only. The switch and the importer
-were retired on 2026-09-13 (`docs/collection.md`). The Worker persists the run
-itself with `packages/collection` — the already-sanitized monthly activity
-pages and the collector manifest, then the `terminal-v1` manifest last. The
-daily `17 18 * * *` schedule was unchanged by this switch; since
+The GLOBAL PASS collector does not read `COLLECTION_TARGET`. Persistence is the
+`DATA` binding to `kogane-raw-evidence` only. The switch and the importer were
+retired on 2026-09-13 (`docs/collection.md`). The Worker persists the run itself
+with `packages/collection` — the already-sanitized monthly activity pages and
+the collector manifest, then the `terminal-v1` manifest last. The daily
+`17 18 * * *` schedule was unchanged by this switch; since
 [#430](https://github.com/risu729/kogane/pull/430) (2026-10-05) it is the
 Processor's alarm job `prestia-globalpass` (03:17 JST in
-`config/alarm-jobs.json`), not a Cron trigger. The Container image, relay, browser
-binding and tunnels are untouched: the Worker writes the run, not the
+`config/alarm-jobs.json`), not a Cron trigger. The Container image, relay,
+browser binding and tunnels are untouched: the Worker writes the run, not the
 container. The run is stored once, in `DATA` (plan 00).
 
 A successful run still declares `coverageStatus: partial`, because the provider
@@ -948,15 +962,15 @@ Observed on the live Account Activities screen by the owner's agent
   with no statement shows no pager. See
   [the pager section](#global-pass-pager-and-page-walk-2026-10-04).)
   Whether a month ever had a second page before is not known to the owner.
-- Stored captures had shown a month stating 16 results with 16 rows and no
-  pager link. That is not reconciled with the above: the collector in this
-  repository then kept `page.content()` once per month and followed no Next link,
-  and nothing here shows what rendered that capture.
+- Stored captures had shown a month stating 16 results with 16 rows and no pager
+  link. That is not reconciled with the above: the collector in this repository
+  then kept `page.content()` once per month and followed no Next link, and
+  nothing here shows what rendered that capture.
 
-Production runs, the seven nights before 2026-09-27: every night both selected months were
-refused by the activity sanitizer, so no page was stored. Which of its checks
-refused them was not recorded then. The Worker now records it as a closed
-code (`globalpass_html_contract_invalid`, `_redaction_failed`,
+Production runs, the seven nights before 2026-09-27: every night both selected
+months were refused by the activity sanitizer, so no page was stored. Which of
+its checks refused them was not recorded then. The Worker now records it as a
+closed code (`globalpass_html_contract_invalid`, `_redaction_failed`,
 `_shape_unreviewed`, `_utf8_invalid`), and logs each month's stated total and
 page numbers as counts. The collector then stored page 1 only, and marked a
 month whose page states more pages `activity_pages_unwalked`
@@ -1005,16 +1019,16 @@ reads). 「ご利用明細」 and 「利用明細」 appear nowhere on them. A l
 (`Change language to Japanese`) is offered; the collector does not use it.
 
 The sanitizer now takes the activity page in either language: its heading
-landmark is 「ご利用明細」, 「利用明細」 or `Account Activities`. Read against the
-reviewed contract, the live English month page differed in two more places,
+landmark is 「ご利用明細」, 「利用明細」 or `Account Activities`. Read against
+the reviewed contract, the live English month page differed in two more places,
 which are admitted exactly and nothing else:
 
 - the download form's action is written relative,
   `/p/statementInquiry/RW1313010301`, instead of the absolute URL of the same
   path on the same host; it still counts as the one static-action form of
   variant A;
-- the `Manage Services` menu link carries one handler outside the reviewed
-  call grammar,
+- the `Manage Services` menu link carries one handler outside the reviewed call
+  grammar,
   `if (window.innerWidth < 640) { $(this.parentNode).toggleClass('closed'); } else { $('#chgAccountSettingMenu')[0].click(); } return false;`,
   admitted with its `<` literal or as `&lt;` (a DOM serializer may write
   either). Like every handler it is stored as `return false;`.
@@ -1053,10 +1067,11 @@ switched back afterwards, in Japanese:
   `button[type=button]` (no name) and an `a.jsToggleHook`.
 - **Pager.** Two identical pagers per page, above and below the list, each a
   `div.nablarch_paging` with four children: `div.resultCountHeader`
-  (`Found N Result`; Japanese 「検索結果 N件」), `div.nablarch_currentPageNumber`
-  (`[p/Ppage]`; 「[p/Pページ]」), `div.nablarch_prevSubmit` (`Back`; 「前へ」)
-  and `div.nablarch_nextSubmit` (`Next`; 「次へ」). Markup, classes, names and
-  behaviour are the same in both languages; only these texts differ.
+  (`Found N Result`; Japanese 「検索結果 N件」),
+  `div.nablarch_currentPageNumber` (`[p/Ppage]`; 「[p/Pページ]」),
+  `div.nablarch_prevSubmit` (`Back`; 「前へ」) and `div.nablarch_nextSubmit`
+  (`Next`; 「次へ」). Markup, classes, names and behaviour are the same in both
+  languages; only these texts differ.
 - **Links.** An enabled Next is `a.nablarch_nextSubmit` inside its div, with
   exactly the attributes `class`, `name`, `href`, `onclick`, `tabindex`:
   `name` is `nextSubmit` on the top pager and `nablarch_form5_2` (Nablarch's
@@ -1071,13 +1086,13 @@ switched back afterwards, in Japanese:
   「YYYY年M月」 in Japanese, no h2) and the same set of table header labels,
   six blocks (×12), Next disabled and Back enabled; 10 + 6 equalled N. Back
   returned to page 1 by the same POST.
-- **Table labels.** English: Transaction Date, Transaction Detail,
-  Transaction Currency and Amount, Transaction Fee, ATM Fee, FX commissions,
-  Status, Approval Number, Remarks, Local Currency and Amount, Local Fee,
-  Applicable Rate; written in two notations that differ only in line breaks.
-  Japanese: お取引日, お取引内容, お取引通貨 金額, お取引手数料, ATM手数料,
-  為替手数料, 確定状態, 承認番号, 備考, ご利用通貨 金額, ご利用手数料, 換算レート.
-  The Japanese month page is titled 「利用明細照会」.
+- **Table labels.** English: Transaction Date, Transaction Detail, Transaction
+  Currency and Amount, Transaction Fee, ATM Fee, FX commissions, Status,
+  Approval Number, Remarks, Local Currency and Amount, Local Fee, Applicable
+  Rate; written in two notations that differ only in line breaks. Japanese:
+  お取引日, お取引内容, お取引通貨 金額, お取引手数料, ATM手数料, 為替手数料,
+  確定状態, 承認番号, 備考, ご利用通貨 金額, ご利用手数料, 換算レート. The
+  Japanese month page is titled 「利用明細照会」.
 - **Small and empty months.** A month of ten or fewer still shows `Found N
   Result [1/1page] Back Next` with both links disabled (the 2026-09-27 note
   above said otherwise). A month with no statement shows no Found line, no
@@ -1147,11 +1162,11 @@ parses after sanitizing
 as the collector sees it (no Found line, no pager, no table) was refused by
 1.1.0's table-cardinality check; 1.2.0 reads it as no rows (below).
 
-Empty months in the parser (2026-10-04, after the above): `global-pass-activity@1.2.0` reads
-page 1 of a month with its month select and no Found line, no pager and no
-table as an `ok` parse with no observation (no warning, no zero amount); 1.1.0
-refused it. A zero-table page with any part of the pager, or a later page,
-stays refused
+Empty months in the parser (2026-10-04, after the above):
+`global-pass-activity@1.2.0` reads page 1 of a month with its month select and
+no Found line, no pager and no table as an `ok` parse with no observation (no
+warning, no zero amount); 1.1.0 refused it. A zero-table page with any part of
+the pager, or a later page, stays refused
 ([ADR 0026 amendment](../adr/0026-collector-unit-coverage.md#amendment-2026-10-04-global-pass-empty-months-are-read-as-no-rows),
 [observations](../observations.md#global-pass-empty-months-are-read-as-no-rows-activity-parser-120)).
 The empty month was observed in English only.
@@ -1232,12 +1247,12 @@ Foreign accounts add 為替レート (`-` on every observed row). 日付 is
 `YYYY/MM/DD`; 取引内容 is bilingual `<Japanese> / <English>` and may carry a
 counter-account reference; exactly one of 出金 / 入金 holds an amount, written
 `9,999 JPY` or `9,999.99 USD` (thousands separators, the ISO code after the
-number, the currency's minor digits). There is no running-balance column and
-no row identifier. `TOTAL_ROW` and `TOTAL_PAGE` carry the query's row and page
-counts (`TOTAL_PAGE` is `TOTAL_ROW` / 20 rounded up), and the page also
-prints `N件`. An empty period shows message code `ACKSDSP13`
-(指定された照会期間の取引履歴が存在しません) with zero rows. How a query over the
-cap reports the cut was not reached: no observed query came near 250 or 150.
+number, the currency's minor digits). There is no running-balance column and no
+row identifier. `TOTAL_ROW` and `TOTAL_PAGE` carry the query's row and page
+counts (`TOTAL_PAGE` is `TOTAL_ROW` / 20 rounded up), and the page also prints
+`N件`. An empty period shows message code `ACKSDSP13`
+(指定された照会期間の取引履歴が存在しません) with zero rows. How a query over
+the cap reports the cut was not reached: no observed query came near 250 or 150.
 
 **Consequences for #1235.** The packaged Android app names the same query and
 paging routes on the mobile host (`ACKSDSPnext2`, `ACKSDSPpages`) with its own

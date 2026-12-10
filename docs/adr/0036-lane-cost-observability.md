@@ -78,8 +78,10 @@ lane tests use the repository's native mise environment.
 
 ## Amendment 2026-11-12: Observe platform-limit rejections before recovery
 
-- Status: accepted (merged 2026-11-13 in [#1334](https://github.com/risu729/kogane/pull/1334))
-- Tracking: [recovered platform-limit observation](https://github.com/risu729/kogane/issues/1333)
+- Status: accepted (merged 2026-11-13 in
+  [#1334](https://github.com/risu729/kogane/pull/1334))
+- Tracking:
+  [recovered platform-limit observation](https://github.com/risu729/kogane/issues/1333)
 
 ### Context and options
 
@@ -116,9 +118,9 @@ two binding calls. Queue acknowledgement failures can contribute only the
 existing lane count because they are outside the metered D1/R2 bindings.
 
 No budget, reserve, query, retry, cursor, publication, authority, flag or
-persistent tick contract changes. Registration's compact budget summary
-retains its existing shape; invocation and lane summaries expose the new
-counts. The [current D1 batch-limit contract](https://developers.cloudflare.com/d1/platform/limits/#batch-limits)
+persistent tick contract changes. Registration's compact budget summary retains
+its existing shape; invocation and lane summaries expose the new counts. The
+[current D1 batch-limit contract](https://developers.cloudflare.com/d1/platform/limits/#batch-limits)
 counts a batch as one invocation query. The retained per-statement threshold
 comparison is conservative accounting, not proof of an enforced query limit
 being exceeded.

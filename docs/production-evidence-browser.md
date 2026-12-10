@@ -1,9 +1,10 @@
 # Production evidence browser
 
-> Historical record: initial production evidence-browser rollout. Scope, counts, resources and rollout
-> instructions below describe that record, not a current production check.
-> Use [current status](current-status.md), [rollout controls](rollout.md) and
-> the [documentation index](README.md) for maintained references.
+> Historical record: initial production evidence-browser rollout. Scope, counts,
+> resources and rollout instructions below describe that record, not a current
+> production check. Use [current status](current-status.md),
+> [rollout controls](rollout.md) and the [documentation index](README.md) for
+> maintained references.
 
 The read-only Worker in `services/app` serves the existing React
 frontend in evidence mode and reads the central raw-evidence D1/R2 store. The
@@ -71,8 +72,8 @@ Every route serves either reads or writes, never both
 
 - A read serves `GET` and `HEAD`. `HEAD` runs the same route as the `GET`,
   behind the same Access and grant checks, and answers its status and headers
-  without the body (`secureResponse` cancels it unread). That holds for every read
-  route, the release postcheck's `GET /api/ops/v1/health`, the operations
+  without the body (`secureResponse` cancels it unread). That holds for every
+  read route, the release postcheck's `GET /api/ops/v1/health`, the operations
   reads `GET /api/ops/v1/operations[/:id]` and the schedules page
   `GET /api/ops/v1/schedules` included, and for the app shell and its assets.
 - A write serves `POST` only: the change lifecycle (`/api/command/v1/*`), the
@@ -119,22 +120,22 @@ the operations `POST`s and every agent path, an `Origin` that is present and
 not the Worker's own is `403 origin_not_allowed` before a grant is graded or
 a body is read ([ADR 0078](adr/0078-own-origin-state-changing-routes.md)).
 
-Who may act on these routes is a separate decision from who is signed in,
-and it is two allow-lists of verified Access subjects: `OPERATOR_SUBJECTS`
-marks the human operator, who may approve and commit, and `AGENT_GRANTS`
-marks subjects that may plan and simulate but never approve or commit. The
-committed configuration names one operator and leaves `AGENT_GRANTS` empty.
-A subject in neither list is refused with `403 subject_not_granted`; naming
-the operator was a deliberate deployment step ([rollout.md](rollout.md)).
-The subject is the Access user id, so it changes whenever the operator signs
-in as a different Access user: when the Access policies moved to the "Owner"
-group on 2026-11-07, the operator's sessions became a new user and every
-operator-only page answered `403 subject_not_granted` until the list named
-that user (2026-11-29). Change the list together with any Access policy or
-identity-provider change. An MCP client does not use these routes: since
+Who may act on these routes is a separate decision from who is signed in, and it
+is two allow-lists of verified Access subjects: `OPERATOR_SUBJECTS` marks the
+human operator, who may approve and commit, and `AGENT_GRANTS` marks subjects
+that may plan and simulate but never approve or commit. The committed
+configuration names one operator and leaves `AGENT_GRANTS` empty. A subject in
+neither list is refused with `403 subject_not_granted`; naming the operator was
+a deliberate deployment step ([rollout.md](rollout.md)). The subject is the
+Access user id, so it changes whenever the operator signs in as a different
+Access user: when the Access policies moved to the "Owner" group on 2026-11-07,
+the operator's sessions became a new user and every operator-only page answered
+`403 subject_not_granted` until the list named that user (2026-11-29). Change
+the list together with any Access policy or identity-provider change. An MCP
+client does not use these routes: since
 [ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md) it applies
-operations on `/mcp` as itself, and no table grants or narrows it. A list
-that is present but unreadable, or the same subject in both, refuses everyone with
+operations on `/mcp` as itself, and no table grants or narrows it. A list that
+is present but unreadable, or the same subject in both, refuses everyone with
 `503 grants_misconfigured`; no configuration mistake widens anybody's
 capabilities.
 
@@ -149,10 +150,10 @@ login workaround.
 
 The application reuses the existing `default` Allow policy: an identity ending
 in `@risunosu.com` and a Gateway connection are both required. Authentication
-with the Cloudflare One Client (WARP) is enabled. The application session is
-24 hours; the existing global WARP authentication session is 8 hours. This uses
-the enrolled client identity, not the Cloudflare management account's email.
-See [Cloudflare client sessions](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/configure/client-sessions/).
+with the Cloudflare One Client (WARP) is enabled. The application session is 24
+hours; the existing global WARP authentication session is 8 hours. This uses the
+enrolled client identity, not the Cloudflare management account's email. See
+[Cloudflare client sessions](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/configure/client-sessions/).
 
 ### Deployment verification status
 
@@ -163,10 +164,10 @@ Worker's production and preview destinations, although preview URLs remain
 disabled. Requests without an authenticated session redirect to Access.
 
 Authenticated browser verification of the screen and production data remains
-pending: the current browser reaches the Access sign-in screen despite a
-healthy WARP connection. The cause has not yet been established.
-The successful deployment and Access redirect do not establish that the live
-data flow has passed verification. After completing Access sign-in, verify the screen,
+pending: the current browser reaches the Access sign-in screen despite a healthy
+WARP connection. The cause has not yet been established. The successful
+deployment and Access redirect do not establish that the live data flow has
+passed verification. After completing Access sign-in, verify the screen,
 `/api/evidence/v1/meta`, and the run/artifact navigation through the protected
 application before declaring live verification complete.
 
@@ -191,8 +192,9 @@ mise run check
 
 The frontend job builds both modes and exercises synthetic browser responses.
 The Worker job builds the production assets and tests local D1/R2 plus signed
-synthetic JWTs. It does not query production or change Access configuration.
-The regular `mise run //apps/web:build && bun src/serve.ts --demo` remains the isolated local synthetic browser.
+synthetic JWTs. It does not query production or change Access configuration. The
+regular `mise run //apps/web:build && bun src/serve.ts --demo` remains the
+isolated local synthetic browser.
 
 Transactions and balances can be connected only when a production observation
 store and its provenance contract exist. Raw artifacts are not substituted for

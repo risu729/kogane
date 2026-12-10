@@ -4,9 +4,9 @@
 
 The internal `queryEconomicRowReadiness` query diagnoses 1–64 explicit
 transaction/parse pairs for bank movements or securities executions. It reads
-publication, current restrictions, mapping/ownership evidence and same-book
-live key/alias holders in one SQL snapshot, returning closed reasons and
-digested pins only. It writes nothing. Agents read it through
+publication, current restrictions, mapping/ownership evidence and same-book live
+key/alias holders in one SQL snapshot, returning closed reasons and digested
+pins only. It writes nothing. Agents read it through
 `kogane.economic-readiness.read` (`/mcp`) or
 `POST /api/agent/v1/economic-readiness.read` (`services/app/src/read-tools.ts`,
 [agent API](agent-api.md#tools)). Transaction detail also offers an on-demand
@@ -15,11 +15,13 @@ through `GET /api/v2/economic-readiness?family=…&observationId=…&parseRunId=
 It diagnoses the exact displayed observation and parse, including an old parse;
 it never substitutes the current parse. The browser and tools call the same
 grant-checked service. A failed diagnostic leaves the observation and original
-evidence readable. See the [browser amendment](adr/0067-economic-row-readiness.md#amendment-2026-11-12-transaction-detail-read-parity).
-Provider-ID identity may be admitted; overall readiness remains blocked by
-the unresolved principal-to-owner contract. Proposal/writer flags stay false
-and history coverage stays unknown. See [ADR 0067](adr/0067-economic-row-readiness.md)
-for exact input, restriction refs, fail-closed behavior and verification limits.
+evidence readable. See the
+[browser amendment](adr/0067-economic-row-readiness.md#amendment-2026-11-12-transaction-detail-read-parity).
+Provider-ID identity may be admitted; overall readiness remains blocked by the
+unresolved principal-to-owner contract. Proposal/writer flags stay false and
+history coverage stays unknown. See
+[ADR 0067](adr/0067-economic-row-readiness.md) for exact input, restriction
+refs, fail-closed behavior and verification limits.
 
 ## Existing event model
 
@@ -88,10 +90,11 @@ it, and no rule proposes one:
   amount (one deferred payment or the rest of it), which is not confirmed
   (ADR 0004).
 
-The one read path is the [reported state on a date](reported-state.md#scheduled-payments),
-which lists the rows of the newest published page before the date beside
-the card statements, with their due dates, never added, matched or counted
-as a liability ([ADR 0019, scheduled payments amendment](adr/0019-dated-reported-state.md#scheduled-payments-amendment--2026-11-21)).
+The one read path is the
+[reported state on a date](reported-state.md#scheduled-payments), which lists
+the rows of the newest published page before the date beside the card
+statements, with their due dates, never added, matched or counted as a liability
+([ADR 0019, scheduled payments amendment](adr/0019-dated-reported-state.md#scheduled-payments-amendment--2026-11-21)).
 Upcoming obligations as adopted state remain a limit, not a design.
 
 ## Non-card families: unsupported today
@@ -99,11 +102,11 @@ Upcoming obligations as adopted state remain a limit, not a design.
 No code writes an economic event for any transaction family other than card
 purchases and card settlement. The only event writers are the
 [purchase recognition lane](#card-purchase-recognition) (Vpass, MyJCB) and the
-card settlement review acceptance ([card settlements](card-settlements.md),
-bank debits from the SMBC and SBI Shinsei adapters). Bank movements,
-stored-value movements, FX, remittances, securities and crypto trades, reward exchanges and stored-value
-funding are observed and shown, but no event, leg, allocation or settlement is
-written from them.
+card settlement review acceptance ([card settlements](card-settlements.md), bank
+debits from the SMBC and SBI Shinsei adapters). Bank movements, stored-value
+movements, FX, remittances, securities and crypto trades, reward exchanges and
+stored-value funding are observed and shown, but no event, leg, allocation or
+settlement is written from them.
 
 `packages/domain/src/event-families.ts`
 ([ADR 0053](adr/0053-transaction-family-registry.md)) states this as closed
@@ -111,16 +114,17 @@ codes. `TRANSACTION_FAMILY_REGISTRY` has one entry per parser whose rows are
 transactions or positions (23 today): the families its rows belong to, the
 observation kinds, what the row's external id is and under which `_kogane` key
 the parser records its origin (and how stage A reads it: `provider`,
-`fingerprint` or `unknown`),
-the status vocabulary, the provider-stated link fields (`execution_sub_number`,
-`value_date`, `settlement_amount`, `commission_stated`,
-`exchange_rate_stated`, or `none`), and per family whether a writer exists, with
-closed reasons when none does. `transactionFamilyEntry(sourceId, parserName)`,
+`fingerprint` or `unknown`), the status vocabulary, the provider-stated link
+fields (`execution_sub_number`, `value_date`, `settlement_amount`,
+`commission_stated`, `exchange_rate_stated`, or `none`), and per family whether
+a writer exists, with closed reasons when none does.
+`transactionFamilyEntry(sourceId, parserName)`,
 `transactionFamilyEntries(family)` and `familyUnsupportedReasons(family)` are
 the lookups. The registry is a statement about the code, not adoption: nothing
 reads it to write an event, and `supported` means a writer exists for those
-rows, not that an event was written. `packages/parsers/test/event-families.test.ts`
-proves every entry against the parser registry and the synthetic fixtures;
+rows, not that an event was written.
+`packages/parsers/test/event-families.test.ts` proves every entry against the
+parser registry and the synthetic fixtures;
 `packages/domain/test/event-families.test.ts` checks the codes and that each
 family maps onto the display kinds `classifyActivity` knows.
 
@@ -167,21 +171,24 @@ The reasons, all closed:
   ([which sources supply a provider link id](#which-sources-supply-a-provider-link-id)).
 - `identity_absent` — the row has no external id (V Point history).
 - `direction_code_unmapped` — the trade direction is a provider code or raw text
-  nobody has mapped (SBI Securities `tradeRecordTypeCode`, domestic `tradeType`);
-  it is never guessed ([ADR 0004](adr/0004-payment-type-shapes-from-evidence.md)).
-- `cash_amount_not_stated` — an SBI VC execution states quantity and price but no
-  cash amount; quantity × price is never used in its place.
+  nobody has mapped (SBI Securities `tradeRecordTypeCode`, domestic
+  `tradeType`); it is never guessed
+  ([ADR 0004](adr/0004-payment-type-shapes-from-evidence.md)).
+- `cash_amount_not_stated` — an SBI VC execution states quantity and price but
+  no cash amount; quantity × price is never used in its place.
 - `counterpart_not_stated` — no provider id links the row to the other side: the
   other own account, the other currency, the funding card, the bank side of an
-  SBI VC Trade fiat remittance, or (MoneyForward) the directly collected row it mirrors.
+  SBI VC Trade fiat remittance, or (MoneyForward) the directly collected row it
+  mirrors.
 - `not_collected` — no collector captures securities orders, or the request and
   destination credit of a point exchange.
-- `semantics_unobserved` — what the rows mean for the family has not been observed
-  or confirmed: which SBI Shinsei, Sony Bank, GLOBAL PASS, Vpass or PayPay rows are exchanges, which
-  PayPay rows move the PayPay balance, which MoneyForward rows are deposit
-  movements, whether a GLOBAL PASS pending row keeps its
-  id when confirmed, what a V Point Pay notification settles, what V Point's point
-  division and type codes mean, and which rows anywhere are overseas remittances.
+- `semantics_unobserved` — what the rows mean for the family has not been
+  observed or confirmed: which SBI Shinsei, Sony Bank, GLOBAL PASS, Vpass or
+  PayPay rows are exchanges, which PayPay rows move the PayPay balance, which
+  MoneyForward rows are deposit movements, whether a GLOBAL PASS pending row
+  keeps its id when confirmed, what a V Point Pay notification settles, what V
+  Point's point division and type codes mean, and which rows anywhere are
+  overseas remittances.
 - `snapshot_only` — position rows are holdings at a point in time, never a
   movement; they belong to the execution families only as evidence to check
   against.
@@ -212,14 +219,15 @@ Limits, as the code stands:
   card-settlement entries are the bank-debit side.
 - The 0032 schema can already hold transfers (`transfer` with states requested →
   credited/returned), fees, settlement-date and trade-date legs, missing or
-  unresolved legs with reasons, and fill/transfer allocations, but the event-kind
-  list has no trade, exchange, income or redemption kind, the one-live-holder
-  sidecar of 0047 is card-only, and the `allocations` live unique index is per
-  (source, target, role), so one bank row can be allocated to two targets: card
-  settlement readiness (`allocation_available`, 0044) refuses a debit that any
-  current allocation already cites, but nothing refuses the reverse order, and
-  only the domain `checkSourceAllocations` checks a source across targets. These
-  are why the families above wait on `writer_guard_pending`.
+  unresolved legs with reasons, and fill/transfer allocations, but the
+  event-kind list has no trade, exchange, income or redemption kind, the
+  one-live-holder sidecar of 0047 is card-only, and the `allocations` live
+  unique index is per (source, target, role), so one bank row can be allocated
+  to two targets: card settlement readiness (`allocation_available`, 0044)
+  refuses a debit that any current allocation already cites, but nothing refuses
+  the reverse order, and only the domain `checkSourceAllocations` checks a
+  source across targets. These are why the families above wait on
+  `writer_guard_pending`.
 
 ## Tables (migration `0032_economic_events.sql`)
 
@@ -320,7 +328,8 @@ row recognition stores as `NULL` never pairs rows there either.
 [ADR 0054](adr/0054-economic-consumption-guard.md). 0070 is additive (nothing
 rewritten, no backfill), and every new trigger on an existing table fires only
 once a seal or an `economic_claims` row exists. Two writers write the guard's
-rows (G1b, [ADR 0054 amendment](adr/0054-economic-consumption-guard.md#amendment-g1b-as-implemented-2026-10-08)):
+rows (G1b,
+[ADR 0054 amendment](adr/0054-economic-consumption-guard.md#amendment-g1b-as-implemented-2026-10-08)):
 
 - the [card purchase lane](#card-purchase-recognition) ends every batch
   (recognize, revise, reanchor, retire, merge, split, rule or reviewed) with a
@@ -355,7 +364,8 @@ The admission reads the origin off each stored row. SBI Shinsei's parser
 records it from release 0.1.3 (2026-10-09,
 [ADR 0018](adr/0018-sbi-shinsei-bank-debit-adapter.md#2026-10-09-release-013-records-the-provider-id-origin));
 a row a 0.1.2 run stored records none and is refused
-(`identity_origin_unrecorded`), and stays refused; once the repair lane has re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible instead.
+(`identity_origin_unrecorded`), and stays refused; once the repair lane has
+re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible instead.
 
 | Object                          | Role                                                                                                                                                                                                                                                                                |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -396,11 +406,12 @@ lane counts it as `failed`.
 The change lifecycle names four economic-event command kinds
 (`economic-event.adopt`, `correct`, `withdraw`, `move`; migration 0071,
 [ADR 0054's G2 amendment](adr/0054-economic-consumption-guard.md#amendment-g2-as-implemented-2026-10-09)).
-They are vocabulary only: no planner or writer exists, every command of them
-is refused with `unsupported_semantics` for every principal, and no writer
-above uses them ([change lifecycle](change-lifecycle.md#economic-event-kinds-migration-0071)).
-The reserved `economic-event.resolve-identity` stays refused by 0070; whether
-it joins the vocabulary is an open owner question.
+They are vocabulary only: no planner or writer exists, every command of them is
+refused with `unsupported_semantics` for every principal, and no writer above
+uses them
+([change lifecycle](change-lifecycle.md#economic-event-kinds-migration-0071)).
+The reserved `economic-event.resolve-identity` stays refused by 0070; whether it
+joins the vocabulary is an open owner question.
 
 Limits:
 
@@ -417,8 +428,9 @@ Limits:
   superseded is refused (`economic_seal_invalid`), never written.
 - 0070 refuses a new seal under a stale identity epoch, but does not refuse
   superseding a holder sealed under an older epoch: routing such holders to
-  needs-review is the planners' job (G3); the knowledge selector reports them
-  as `identity_changed`, holder kept ([ADR 0058](adr/0058-knowledge-selector-and-reconstruction-adapter.md)).
+  needs-review is the planners' job (G3); the knowledge selector reports them as
+  `identity_changed`, holder kept
+  ([ADR 0058](adr/0058-knowledge-selector-and-reconstruction-adapter.md)).
 - Settlement leg subjects stay bare account ids (read through 0044's
   tolerance). The v2 settlement writer records the admitted SBI Shinsei
   top-activity parser's posting date on future acceptances; older seals and
@@ -426,21 +438,22 @@ Limits:
   ([ADR 0058 amendment](adr/0058-knowledge-selector-and-reconstruction-adapter.md#amendment-2026-11-12-sbi-shinsei-settlement-posting-dates)).
 - Trigger behaviour and cost on remote D1 are not verified.
 
-Verified locally (synthetic data only): `packages/storage-d1/test/economic-commit-guard.test.ts`
-(the triggers and builders, ADR 0054), `packages/storage-d1/test/economic-card-purchase-lane.test.ts`
-(every lane batch sealed and logged with its keys as claims and nothing
-released, a replay writing nothing, a dropped key refused, guard-era decision
-ids apart from pre-guard ones and the pre-guard revision left unlogged, a
-pre-guard id replayed after supersession refused, merge and split commits
-listing every member, a failure at any statement of a split writing nothing,
-sealed merged revisions taking no sidecar or leg, a stale epoch refused, the
-`economic-event:` head), `packages/domain/test/row-identity.test.ts` (the
-provider identity functions and every refusal),
-`packages/read-model/test/card-settlement-readiness.test.ts` (`claim_available`),
-`services/processor/test/economic-card-settlement.test.ts` (what an acceptance
-and a withdrawal write, a resend, W1 in both orders with a synthetic
-own-transfer-shaped writer, T1 across two producers, W2, W3, W4, W6, W7, W8 and
-W9 with every table compared) and the last test of
+Verified locally (synthetic data only):
+`packages/storage-d1/test/economic-commit-guard.test.ts` (the triggers and
+builders, ADR 0054),
+`packages/storage-d1/test/economic-card-purchase-lane.test.ts` (every lane batch
+sealed and logged with its keys as claims and nothing released, a replay writing
+nothing, a dropped key refused, guard-era decision ids apart from pre-guard ones
+and the pre-guard revision left unlogged, a pre-guard id replayed after
+supersession refused, merge and split commits listing every member, a failure at
+any statement of a split writing nothing, sealed merged revisions taking no
+sidecar or leg, a stale epoch refused, the `economic-event:` head),
+`packages/domain/test/row-identity.test.ts` (the provider identity functions and
+every refusal), `packages/read-model/test/card-settlement-readiness.test.ts`
+(`claim_available`), `services/processor/test/economic-card-settlement.test.ts`
+(what an acceptance and a withdrawal write, a resend, W1 in both orders with a
+synthetic own-transfer-shaped writer, T1 across two producers, W2, W3, W4, W6,
+W7, W8 and W9 with every table compared) and the last test of
 `services/processor/test/card-purchase.test.ts` (the lane's seals under the
 epoch its tick read).
 
@@ -488,11 +501,12 @@ transfer into lots are owner items (ADR 0057); the planners do not re-read the
 account mapping (only the alias class they recompute) or whether a cited row
 is still published.
 
-Decided on 2026-12-04 ([manual decision lanes, §4](plans/2026-12-manual-decision-lanes.md#4-owner-decisions-2026-12-04)):
+Decided on 2026-12-04
+([manual decision lanes, §4](plans/2026-12-manual-decision-lanes.md#4-owner-decisions-2026-12-04)):
 no collector reads a transfer's destination account for now. The bank rows
-already name the counterpart's account holder, which a person or an MCP
-client can weigh when deciding a proposal; a rule would need the account
-itself, so own-transfer proposals stay decided one by one.
+already name the counterpart's account holder, which a person or an MCP client
+can weigh when deciding a proposal; a rule would need the account itself, so
+own-transfer proposals stay decided one by one.
 
 ### Where the decisions live
 
@@ -501,10 +515,10 @@ Judgements are recorded in `decision_revisions` (migration 0029). Its
 `relation`, and 0029 cannot be edited, so every A10 judgement uses
 `subject_kind='relation'` with a prefixed `subject_ref`: `proposal:`, `event:`,
 `obligation:`, `allocation:` or `settlement:`. The prefixes keep those subject
-namespaces disjoint from the `entity_relations` ids, which use the bare form.
-A proposal is resolved only together with a `proposal:<id>` decision: the
-0032 update trigger refuses a `(status, decision_revision_id)` whose decision
-is about another subject. The [pending-to-posted review](#pending-to-posted-links)
+namespaces disjoint from the `entity_relations` ids, which use the bare form. A
+proposal is resolved only together with a `proposal:<id>` decision: the 0032
+update trigger refuses a `(status, decision_revision_id)` whose decision is
+about another subject. The [pending-to-posted review](#pending-to-posted-links)
 therefore appends that decision and resolves the proposal in the same batch.
 
 `RELATION_STATUSES` in `packages/domain` diverged from the stored
@@ -519,11 +533,11 @@ released`). The DB CHECK is unchanged.
   `ObligationRevision`, `SettlementRelation`, the per-kind state families and
   `eventTransition`, plus the pure checks:
   - `conservationCheck` — `source decrease = destination increase + explicit fee
-    - unresolved difference`, **per unit**. Legs in more than one unit are
-      returned side by side with `cross_unit_requires_fx_model`; signed amounts in
-      different units are never added and never forced to zero (SC05: 1,005 AUD
-      against 95,000 JPY). A single-unit event must balance, and any gap is
-      reported rather than absorbed into a fee.
+    - unresolved
+      difference`, **per unit**. Legs in more than one unit are returned side by side with `cross_unit_requires_fx_model`;
+      signed amounts in different units are never added and never forced to zero
+      (SC05: 1,005 AUD against 95,000 JPY). A single-unit event must balance,
+      and any gap is reported rather than absorbed into a fee.
   - `splitFillCheck` — `sum(fills) ≤ executed quantity`.
   - `settlementCheck` — `sum(allocations) ≤ eligible outstanding`, and the
     resulting obligation state comes from what was actually allocated.
@@ -549,86 +563,87 @@ released`). The DB CHECK is unchanged.
 ## Matching stages
 
 - **Stage A — the same provider row observed twice.** Provider-identifier
-  equality inside one identifier namespace, and **only for identifiers the
-  provider issued** (`identifierOrigin: "provider"` on both sides, which the
-  job reads from the parser's `_kogane.identityOrigin`); such a pair is
-  auto-acceptable. A collector fingerprint, or an origin nobody recorded,
-  pairs nothing: SBI Shinsei's `txnReferenceNo`, the SBI Securities yen
-  detail history's `did`, SBI VC Trade's `cashflowID` and execution id
-  tuple, and PayPay's `transactionNumber` are provider row ids, but their
-  parsers record no origin and none of these sources is in a slice, so they
-  pair nothing yet either ([which sources supply a provider link
-  id](#which-sources-supply-a-provider-link-id)). Vpass and MyJCB derive every external id from the row's
-  content and occurrence, so each daily capture of a displayed row carries the
-  same fingerprint: stage A over them was one more `provider_same` candidate
-  per pair of captures, never auto-acceptable, and nothing for a reviewer to
-  decide (no surface lists or reviews one), because which capture a reader
-  sees is already decided by snapshot currentness
-  ([publication gate](publication-gate.md)), not by a relation. The
-  `provider_same` rows written before this rule (about 26,000 in production,
-  all `proposed`, carrying `collector_fingerprint_identifier`) stay as they
-  are: proposals are append-only and nothing resolves or deletes them. The
-  candidate reads select stage B proposals by the `(kind, stage)` index of
-  CORE `0048`, so those rows are never read by them.
+  equality inside one identifier namespace, and
+  **only for identifiers the provider issued** (`identifierOrigin: "provider"`
+  on both sides, which the job reads from the parser's
+  `_kogane.identityOrigin`); such a pair is auto-acceptable. A collector
+  fingerprint, or an origin nobody recorded, pairs nothing: SBI Shinsei's
+  `txnReferenceNo`, the SBI Securities yen detail history's `did`, SBI VC
+  Trade's `cashflowID` and execution id tuple, and PayPay's `transactionNumber`
+  are provider row ids, but their parsers record no origin and none of these
+  sources is in a slice, so they pair nothing yet either
+  ([which sources supply a provider link id](#which-sources-supply-a-provider-link-id)).
+  Vpass and MyJCB derive every external id from the row's content and
+  occurrence, so each daily capture of a displayed row carries the same
+  fingerprint: stage A over them was one more `provider_same` candidate per pair
+  of captures, never auto-acceptable, and nothing for a reviewer to decide (no
+  surface lists or reviews one), because which capture a reader sees is already
+  decided by snapshot currentness ([publication gate](publication-gate.md)), not
+  by a relation. The `provider_same` rows written before this rule (about 26,000
+  in production, all `proposed`, carrying `collector_fingerprint_identifier`)
+  stay as they are: proposals are append-only and nothing resolves or deletes
+  them. The candidate reads select stage B proposals by the `(kind, stage)`
+  index of CORE `0048`, so those rows are never read by them.
+
 - **Stage B — a revision or a second display inside one provider.** Pending
   against posted. Amount and date closeness alone yields a candidate, never an
   acceptance: two purchases of the same amount on the same day must not be
-  collapsed (UC13, UC23, SC03). Without a provider link id a pair is a
-  candidate only **inside the matching window**: the posted row's day is the
-  pending row's day or at most `DEFAULT_MATCH_OPTIONS.dayWindow` (5) days
-  after it (`postedInWindow`). A posted charge always follows its
-  authorisation, and both Vpass displays and both MyJCB ledgers date a row by
-  the provider's usage day, not by the day it posted, so the posting lag of up
-  to about 60 days does not show between the two days; a later merchant sales
-  day can, by a few days. A posted row dated before its pending row or past
-  the window, or a row without a provider day, is not proposed at all, and a
-  shared statement period alone never pairs two rows: before this rule every
-  pending row of a month was paired with every posted row of it (40 pending ×
-  60 posted rows made 2,400 candidates, nearly all ambiguous). Inside the
-  window the amounts need not agree, because a posted amount can differ from
-  its authorisation (a foreign-currency charge converted at posting, a fuel or
-  hotel hold): `amount_equal` stays a rationale and `amount_differs` a
-  rejection condition for the reviewer, and equal-amount pairs come first. More
-  than one heuristic candidate for one pending row, or for one posted row (two
-  same-amount purchases on one day, one of them posted so far), marks all of
-  them `multiple_candidates`, among the facts one pass pairs (a pair stored
-  before a second candidate appeared keeps its codes; see
+  collapsed (UC13, UC23, SC03). Without a provider link id a pair is a candidate
+  only **inside the matching window**: the posted row's day is the pending row's
+  day or at most `DEFAULT_MATCH_OPTIONS.dayWindow` (5) days after it
+  (`postedInWindow`). A posted charge always follows its authorisation, and both
+  Vpass displays and both MyJCB ledgers date a row by the provider's usage day,
+  not by the day it posted, so the posting lag of up to about 60 days does not
+  show between the two days; a later merchant sales day can, by a few days. A
+  posted row dated before its pending row or past the window, or a row without a
+  provider day, is not proposed at all, and a shared statement period alone
+  never pairs two rows: before this rule every pending row of a month was paired
+  with every posted row of it (40 pending × 60 posted rows made 2,400
+  candidates, nearly all ambiguous). Inside the window the amounts need not
+  agree, because a posted amount can differ from its authorisation (a
+  foreign-currency charge converted at posting, a fuel or hotel hold):
+  `amount_equal` stays a rationale and `amount_differs` a rejection condition
+  for the reviewer, and equal-amount pairs come first. More than one heuristic
+  candidate for one pending row, or for one posted row (two same-amount
+  purchases on one day, one of them posted so far), marks all of them
+  `multiple_candidates`, among the facts one pass pairs (a pair stored before a
+  second candidate appeared keeps its codes; see
   [pending-to-posted links](#pending-to-posted-links)). Every heuristic pair,
-  marked or not, carries `candidate_not_unique` as a rejection condition for
-  the reviewer; a provider-linked pair carries neither. A pair the provider itself
+  marked or not, carries `candidate_not_unique` as a rejection condition for the
+  reviewer; a provider-linked pair carries neither. A pair the provider itself
   linked is proposed whatever its days. The window only removes pairs:
   `proposalIdentity` (kind, stage, method, policy release, targets) is
-  unchanged, so every pair still proposed keeps its stored digest and a
-  decided pair is never proposed again (pinned in `test/reconcile.test.ts`).
+  unchanged, so every pair still proposed keeps its stored digest and a decided
+  pair is never proposed again (pinned in `test/reconcile.test.ts`).
 
   **Where stage B runs.** For Vpass and MyJCB, stage B is the purchase lane's
   [candidate pass](#pending-to-posted-links): it pairs one recognised pending
-  event with one posted event per purchase, a pending event retired to
-  `unknown` after its row left the display included. The reconciliation lane
-  ran stage B over the same sources' rows until 2026-09-26 and now runs stage
-  A only for them (`RECONCILIATION_SLICES[].stages`). It read every published
-  capture, so it proposed each purchase once per pair of captures, and a month
-  captured daily outgrew its 200-row group bound and was skipped. Reading only
-  current rows would not have fixed it: a Vpass card-month is one snapshot
-  whatever its family, and a MyJCB pending capture ends when its position is
-  captured again, the statement confirmed included
+  event with one posted event per purchase, a pending event retired to `unknown`
+  after its row left the display included. The reconciliation lane ran stage B
+  over the same sources' rows until 2026-09-26 and now runs stage A only for
+  them (`RECONCILIATION_SLICES[].stages`). It read every published capture, so
+  it proposed each purchase once per pair of captures, and a month captured
+  daily outgrew its 200-row group bound and was skipped. Reading only current
+  rows would not have fixed it: a Vpass card-month is one snapshot whatever its
+  family, and a MyJCB pending capture ends when its position is captured again,
+  the statement confirmed included
   ([ADR 0016](adr/0016-myjcb-pending-statement-slots.md)), so a pending row and
-  the posted row it became are never current together. `services/processor/test/reconciliation-coverage.test.ts` builds
-  the scaled card store capture by capture, runs both lanes after each capture
-  day, and sorts the 292 stage B proposals the lane made on it: 26 are the
-  candidate pass's own proposals (same digest), 151 are the same purchase
-  pairs in another capture (the candidate pass proposes them once, for the
-  rows the events cite), 21 pair a pending refund with a posted purchase or
-  the reverse, which the candidate pass never pairs because they are never
-  one event, and 94 involve a row the purchase lane does not recognise
-  (`payment_type_unsupported` in that store), which therefore no longer gets
-  a candidate. That last group is the coverage gap: a row the purchase lane
-  skips (an unsupported payment type, an amount that is not exact, an
-  unresolved account) is never paired, and a MyJCB pending and confirmed row
-  whose usage days straddle a month end are in two candidate groups. The
-  proposals the lane stored before stay as history, open or decided: nothing
-  deletes them, and a proposal with the same digest is never sent again by
-  either lane.
+  the posted row it became are never current together.
+  `services/processor/test/reconciliation-coverage.test.ts` builds the scaled
+  card store capture by capture, runs both lanes after each capture day, and
+  sorts the 292 stage B proposals the lane made on it: 26 are the candidate
+  pass's own proposals (same digest), 151 are the same purchase pairs in another
+  capture (the candidate pass proposes them once, for the rows the events cite),
+  21 pair a pending refund with a posted purchase or the reverse, which the
+  candidate pass never pairs because they are never one event, and 94 involve a
+  row the purchase lane does not recognise (`payment_type_unsupported` in that
+  store), which therefore no longer gets a candidate. That last group is the
+  coverage gap: a row the purchase lane skips (an unsupported payment type, an
+  amount that is not exact, an unresolved account) is never paired, and a MyJCB
+  pending and confirmed row whose usage days straddle a month end are in two
+  candidate groups. The proposals the lane stored before stay as history, open
+  or decided: nothing deletes them, and a proposal with the same digest is never
+  sent again by either lane.
 
 - **Stage C — a correspondence across sources.** Equal opposite amounts on
   nearby days never establish ownership; without an established owner on both
@@ -686,11 +701,12 @@ Both deployed parsers' external ids are collector fingerprints, so stage A
 proposes nothing from their rows. Stage-A-only pages start in migration 0064's
 partial index of actual provider-origin ids: a globally fingerprint-only set
 reads no observation page or group. An empty source page can still inspect
-provider-origin index entries from other sources or unsupported statuses;
-its `scanned` count is the returned page size, not D1 rows read. Historical, custom and future provider-issued ids
-still run automatically. Stage B keeps its ordinary page. A touched group's
-count includes every published member as before, so mixed-origin groups still
-obey the same bound ([ADR 0037](adr/0037-reconciliation-purchase-cost.md)).
+provider-origin index entries from other sources or unsupported statuses; its
+`scanned` count is the returned page size, not D1 rows read. Historical, custom
+and future provider-issued ids still run automatically. Stage B keeps its
+ordinary page. A touched group's count includes every published member as
+before, so mixed-origin groups still obey the same bound
+([ADR 0037](adr/0037-reconciliation-purchase-cost.md)).
 
 These are the only pairs in the deployed parser set where both sides of a
 pending/posted revision exist in one identifier namespace, so no cross-source
@@ -704,7 +720,8 @@ source in the slice.
 Auto-acceptance needs an identifier the provider issued **for the pair**,
 surfaced by a parser as `extra_json.$._kogane.providerLinkId`. What each
 deployed parser records as a row's identity, read off the parser source and
-pinned per parser by the [transaction-family registry](#non-card-families-unsupported-today)
+pinned per parser by the
+[transaction-family registry](#non-card-families-unsupported-today)
 (`packages/parsers/test/event-families.test.ts` checks it on the synthetic
 fixtures):
 
@@ -719,30 +736,31 @@ fixtures):
 | V Point history                                                                                                                                                                                                                              | No external id (`_kogane.providerStableId: "unavailable"`)                                                                                                          | Nothing to pair.                                                                                                                                                                                                                                                                                                             |
 
 So **no source currently supplies a pending-to-posted link id**, and every
-proposal this job writes stays `proposed`. The stored Vpass captures and the MyJCB
-credit ledger columns were checked for one on 2026-12-04: neither collected
-display carries an approval or transaction number on the pending and the
-posted row, so none is requested ([manual decision lanes, §4](plans/2026-12-manual-decision-lanes.md#4-owner-decisions-2026-12-04)). The automatic path exists, is
-guarded, and is covered by a test with a synthetic source that does report one.
+proposal this job writes stays `proposed`. The stored Vpass captures and the
+MyJCB credit ledger columns were checked for one on 2026-12-04: neither
+collected display carries an approval or transaction number on the pending and
+the posted row, so none is requested
+([manual decision lanes, §4](plans/2026-12-manual-decision-lanes.md#4-owner-decisions-2026-12-04)).
+The automatic path exists, is guarded, and is covered by a test with a synthetic
+source that does report one.
 
 ### Acceptance
 
-`services/processor/src/reconciliation-commands.ts` exposes
-`decideProposal` / `acceptProposal`, guarded exactly like `identity-commands.ts`:
-a caller-chosen `operationId` makes a resend idempotent, the actor is the
-principal the server verified, and `expectedStatus` is the state the caller saw.
-All writes of one command are one D1 batch guarded on the ledger row, so a
-failed guard writes nothing. Every statement after the ledger insert needs the
-ledger row of that same command (key, payload digest and actor), so a
-conflicting command that took the key first carries none of its decisions,
-relation or resolution, and the command answers `idempotency_conflict`. An
-acceptance appends two decision revisions (one
-for the proposal, one for the relation it creates), inserts the
+`services/processor/src/reconciliation-commands.ts` exposes `decideProposal` /
+`acceptProposal`, guarded exactly like `identity-commands.ts`: a caller-chosen
+`operationId` makes a resend idempotent, the actor is the principal the server
+verified, and `expectedStatus` is the state the caller saw. All writes of one
+command are one D1 batch guarded on the ledger row, so a failed guard writes
+nothing. Every statement after the ledger insert needs the ledger row of that
+same command (key, payload digest and actor), so a conflicting command that took
+the key first carries none of its decisions, relation or resolution, and the
+command answers `idempotency_conflict`. An acceptance appends two decision
+revisions (one for the proposal, one for the relation it creates), inserts the
 `entity_relations` row, and resolves the proposal. The relation's ends are the
-targets' own `SourceFactRef` ids, `transaction:<id>`, which already carry
-their kind, never prefixed a second time; a proposal cites its rows the same
-way in `evidence_refs_json`. There is no public write route to this command: the reviewed path is the
-change lifecycle's `relation.accept` with a proposal marker
+targets' own `SourceFactRef` ids, `transaction:<id>`, which already carry their
+kind, never prefixed a second time; a proposal cites its rows the same way in
+`evidence_refs_json`. There is no public write route to this command: the
+reviewed path is the change lifecycle's `relation.accept` with a proposal marker
 ([pending-to-posted links](#pending-to-posted-links)).
 
 Undoing an acceptance is never a DELETE: a later decision appends a new revision
@@ -800,10 +818,10 @@ external id change, a card statement against a bank debit
 ### Single payment, per source
 
 The rule (`classifyCardUsage` in `packages/domain/src/card-purchase.ts`,
-`myjcbSinglePayment` in `packages/domain/src/myjcb-amounts.ts`) reads the payment type (支払区分)
-where production rows carry it, the read model's `payment_type`
-(`packages/read-model/src/card-usage.ts`), and a shape it does not know is
-`payment_type_unsupported`, never guessed:
+`myjcbSinglePayment` in `packages/domain/src/myjcb-amounts.ts`) reads the
+payment type (支払区分) where production rows carry it, the read model's
+`payment_type` (`packages/read-model/src/card-usage.ts`), and a shape it does
+not know is `payment_type_unsupported`, never guessed:
 
 | Source and family                 | Where the payment type is                                                           | Single payment                                                                                                                                                                               |
 | --------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -915,19 +933,20 @@ re-fetch that shows the same row is not a revision. Per key the lane writes:
 | `merge`     | A pending-to-posted link accepted by review, or linked by the provider ([below](#pending-to-posted-links))                          |
 | `split`     | An accepted link withdrawn: the posted event's restored revision ([below](#pending-to-posted-links))                                |
 
-A different kind for a held key is never a revision; it is counted as a
-conflict and left for review. Every revision is one guarded `db.batch`
+A different kind for a held key is never a revision; it is counted as a conflict
+and left for review. Every revision is one guarded `db.batch`
 (`cardPurchaseRecognitionWrites`), and its decision id is a digest of event,
 revision, content digest, action and writer release
-(`card-purchase-recognition-v1:economic-guard-v1`). A replay, a stale plan or
-a concurrent duplicate writes nothing in any table, and the 0047 trigger lets
-at most one live revision hold a key. Each batch ends with a revision seal per
-member and one commit row of the [common consumption guard](#common-consumption-guard-migration-0070)
-(kind `card-purchase.<action>`, principal the rule's actor or the reviewer,
-the decision digest as payload digest, the keys as `card-usage` claims, nothing
-released), sealed under the identity epoch the tick read; a batch the commit
-row refuses (a key an economic claim holds, an epoch declared during the tick)
-is rolled back and counted as `failed`.
+(`card-purchase-recognition-v1:economic-guard-v1`). A replay, a stale plan or a
+concurrent duplicate writes nothing in any table, and the 0047 trigger lets at
+most one live revision hold a key. Each batch ends with a revision seal per
+member and one commit row of the
+[common consumption guard](#common-consumption-guard-migration-0070) (kind
+`card-purchase.<action>`, principal the rule's actor or the reviewer, the
+decision digest as payload digest, the keys as `card-usage` claims, nothing
+released), sealed under the identity epoch the tick read; a batch the commit row
+refuses (a key an economic claim holds, an epoch declared during the tick) is
+rolled back and counted as `failed`.
 
 A retired event keeps its keys, so no other event can take the row. Typical
 retirements: a pending row the next capture no longer shows (a Vpass month's
@@ -937,15 +956,15 @@ ledger); a card ordinal change under one resolved account (old events retired,
 new ones captured, the captured total unchanged); a parser change of external
 ids (retire and recreate: churn, never a double count). The retire pass runs
 before recognition in every tick, and when it fills its page and retires every
-event on it, recognition waits a tick (bounded: see [Bounds](#bounds)), so the old
-events of a changed key are retired before their replacements are recognised
-and the captured total never counts one purchase twice. An event's deciding
-keys are its posted keys when it holds one, else all its keys, and an event
-that still holds one current deciding key is not stale. A merged event (one
-posted key and its pending key) follows its posted row: it is revised from
-that row when its content changes, keeping its pending key; its pending row
-adds nothing to it; and it is retired, keeping both keys, once its posted row
-is not current, even while its pending row still is
+event on it, recognition waits a tick (bounded: see [Bounds](#bounds)), so the
+old events of a changed key are retired before their replacements are recognised
+and the captured total never counts one purchase twice. An event's deciding keys
+are its posted keys when it holds one, else all its keys, and an event that
+still holds one current deciding key is not stale. A merged event (one posted
+key and its pending key) follows its posted row: it is revised from that row
+when its content changes, keeping its pending key; its pending row adds nothing
+to it; and it is retired, keeping both keys, once its posted row is not current,
+even while its pending row still is
 ([ADR 0002, amendment 2026-11-21](adr/0002-card-purchase-recognition.md#amendment-2026-11-21-a-merged-event-is-retired-by-its-posted-row)).
 A MyJCB pending capture stays current beside the confirmed one until its
 position is captured again, so a reviewed merge can hold a current pending
@@ -968,51 +987,50 @@ purchase is allocated to a statement.
 
 A pending authorisation and the posted charge it became are recognised as two
 events, each holding its own key: an `authorized` event (retired to `unknown`
-once the provider no longer shows its pending row) and a `captured` event. Only a recorded decision makes them one purchase: amount and date
-closeness never does (INV07), and two posted rows of one amount on one day are
-two candidates, never a merge (SC03).
+once the provider no longer shows its pending row) and a `captured` event. Only
+a recorded decision makes them one purchase: amount and date closeness never
+does (INV07), and two posted rows of one amount on one day are two candidates,
+never a merge (SC03).
 
-**Candidates.** After the recognition pass, the lane pairs the recognised
-events of every group its page touched with `stageBProposals`. A Vpass group
-is the resolved account, the source and the statement period, or, when the
-sidecar has no recognised period, the usage month. A MyJCB group is always
-the resolved account, the source and the usage month: a pending row's
-relative label resolves to a payment month from its capture time, but the
-confirmed row of the same purchase can sit at a later position the rule does
-not place (`detailMonth-2` and beyond), so grouping by period would keep the
-two apart. The usage date is the one key both displays of a purchase share.
-Stage B then admits a pair only when the posted usage day falls inside the
-[matching window](#matching-stages) after the pending one, whatever the
-periods (`same_statement_period` is a rationale, claimed only when both sides
-have the same one); the amount is a rationale code, never a filter. A pending
-and posted row whose usage days straddle a month end are in two MyJCB groups
-and are not paired by this pass. Within a
-group it pairs each single-key pending-origin event (`authorized`, or
-`unknown` after it left the display) against each single-key `captured`
-posted event of the same card account namespace and kind, never a purchase
-against a refund. Each candidate is a `reconciliation_proposals` row keyed by
-the matcher's own `proposalIdentity` digest, so a pair is proposed once
-whichever lane saw it first: kind `pending_to_posted`, stage `B`, method
-`rule`, policy release `reconciliation-rules-v1`, targets `[pending, posted]`
-as `transaction:<id>` pinned to `parse_run:<id>`, inserted only
-`WHERE NOT EXISTS` a row with that digest (the 0032 no-replace trigger would
-abort a second insert of an id). A pair already stored, proposed or decided, is
-never written again and never takes the write budget. Its ambiguity mark
-(the rationale `multiple_candidates`) is that of the tick that proposed it:
-ambiguity is judged among the events one tick pairs, and a stored pair is never
-rewritten. An open limit: a pair proposed while it was alone in its window
-stays without `multiple_candidates` once a second candidate for either row is
-recognised in a later tick (it still carries the rejection condition
-`candidate_not_unique`, as every heuristic pair does), and only the later pair
-is marked
-(`card-purchase-merge.test.ts`, "a stored candidate keeps the ambiguity codes
-of the tick that proposed it"). The codes are a rationale for the reviewer;
-neither kind of pair is ever merged without a decision. The recognition cursor cycles through every
-current row, so a pair is reached however many rows a source has. This pass
-is the only producer of Vpass and MyJCB pending-to-posted candidates: the
-reconciliation lane runs stage A only for them
-([where stage B runs](#matching-stages)). The amount
-and counterparty are read from the rows to compare and never stored.
+**Candidates.** After the recognition pass, the lane pairs the recognised events
+of every group its page touched with `stageBProposals`. A Vpass group is the
+resolved account, the source and the statement period, or, when the sidecar has
+no recognised period, the usage month. A MyJCB group is always the resolved
+account, the source and the usage month: a pending row's relative label resolves
+to a payment month from its capture time, but the confirmed row of the same
+purchase can sit at a later position the rule does not place (`detailMonth-2`
+and beyond), so grouping by period would keep the two apart. The usage date is
+the one key both displays of a purchase share. Stage B then admits a pair only
+when the posted usage day falls inside the [matching window](#matching-stages)
+after the pending one, whatever the periods (`same_statement_period` is a
+rationale, claimed only when both sides have the same one); the amount is a
+rationale code, never a filter. A pending and posted row whose usage days
+straddle a month end are in two MyJCB groups and are not paired by this pass.
+Within a group it pairs each single-key pending-origin event (`authorized`, or
+`unknown` after it left the display) against each single-key `captured` posted
+event of the same card account namespace and kind, never a purchase against a
+refund. Each candidate is a `reconciliation_proposals` row keyed by the
+matcher's own `proposalIdentity` digest, so a pair is proposed once whichever
+lane saw it first: kind `pending_to_posted`, stage `B`, method `rule`, policy
+release `reconciliation-rules-v1`, targets `[pending, posted]` as
+`transaction:<id>` pinned to `parse_run:<id>`, inserted only `WHERE NOT EXISTS`
+a row with that digest (the 0032 no-replace trigger would abort a second insert
+of an id). A pair already stored, proposed or decided, is never written again
+and never takes the write budget. Its ambiguity mark (the rationale
+`multiple_candidates`) is that of the tick that proposed it: ambiguity is judged
+among the events one tick pairs, and a stored pair is never rewritten. An open
+limit: a pair proposed while it was alone in its window stays without
+`multiple_candidates` once a second candidate for either row is recognised in a
+later tick (it still carries the rejection condition `candidate_not_unique`, as
+every heuristic pair does), and only the later pair is marked
+(`card-purchase-merge.test.ts`, "a stored candidate keeps the ambiguity codes of
+the tick that proposed it"). The codes are a rationale for the reviewer; neither
+kind of pair is ever merged without a decision. The recognition cursor cycles
+through every current row, so a pair is reached however many rows a source has.
+This pass is the only producer of Vpass and MyJCB pending-to-posted candidates:
+the reconciliation lane runs stage A only for them
+([where stage B runs](#matching-stages)). The amount and counterparty are read
+from the rows to compare and never stored.
 
 **Merge.** A reviewed `relation.accept` of the candidate
 ([change lifecycle](change-lifecycle.md#pending-to-posted-link-review)), or,
@@ -1093,9 +1111,10 @@ the candidate offers no action again. The same two rows can only be linked
 again through a new proposal, which the candidate pass writes when either
 row's event is re-anchored or revised onto a new observation.
 
-What stays proposal-only: every candidate without a provider link id, which
-is every one the deployed parsers produce today (no source supplies a
-pending-to-posted link id; see [above](#which-sources-supply-a-provider-link-id)).
+What stays proposal-only: every candidate without a provider link id, which is
+every one the deployed parsers produce today (no source supplies a
+pending-to-posted link id; see
+[above](#which-sources-supply-a-provider-link-id)).
 
 ### Review commands for purchases (migration 0051)
 
@@ -1264,31 +1283,31 @@ event already retired keeps the period it had.
 - `services/processor`: `test/card-purchase.test.ts`, over the deployed Vpass
   and MyJCB parsers, the publication gate and the identity store on Miniflare
   D1. The flag off runs nothing. A posted Vpass single payment is one captured
-  purchase with its rule decision, and a second sweep writes nothing. A
-  re-fetch is no revision. A customized month (`bunkatsuYaku` `0`) becomes
-  authorized events; its web capture retires them (no legs) and captures the
-  posted rows only. MyJCB pending rows become authorized events, retired with
-  no legs once the next unconfirmed ledger no longer shows them. MyJCB usage
-  equal to payment is captured and the installment slice is skipped. Rows in
-  the payment-type shapes production carries (the Vpass web code `１`, the
-  customized `0`, MyJCB's `1回払` in the combined cell) are recognised, while
-  another Vpass web code, a customized `1`, a blank, the old `1回払い`
-  wording and a MyJCB installment are skipped with their reasons (`test/card-purchase-parser-shapes.test.ts`
-  runs the same shapes through the deployed parsers, and
-  `packages/domain/test/card-purchase.test.ts` the whole code table). An
-  unpublished parse, an unidentified parse and a Vpass identity without the
-  binding recognise nothing. A refund is its own event with no allocation. An
-  account mapping change supersedes revision 1, which stays readable. A
-  published replay re-anchors. The trigger refuses a second live holder and a
-  duplicate batch writes nothing. A card ordinal change keeps the captured
-  total. An accepted card settlement adds no purchase leg, and purchases have
-  no cash leg. The write budget, the cursor wrap and the retire deferral hold;
-  an exactly full last page wraps on the next tick, a row that becomes current
-  below the cursor is reached after the wrap, and an overlapping tick's cursor
-  move is kept. Keys the retire pass cannot retire never defer recognition.
-  External ids and namespaces with slashes, plus signs, full-width, escaped and
-  control characters give the same key in SQLite and in the writer, so every
-  holder is found again. The log line carries counts only.
+  purchase with its rule decision, and a second sweep writes nothing. A re-fetch
+  is no revision. A customized month (`bunkatsuYaku` `0`) becomes authorized
+  events; its web capture retires them (no legs) and captures the posted rows
+  only. MyJCB pending rows become authorized events, retired with no legs once
+  the next unconfirmed ledger no longer shows them. MyJCB usage equal to payment
+  is captured and the installment slice is skipped. Rows in the payment-type
+  shapes production carries (the Vpass web code `１`, the customized `0`,
+  MyJCB's `1回払` in the combined cell) are recognised, while another Vpass web
+  code, a customized `1`, a blank, the old `1回払い` wording and a MyJCB
+  installment are skipped with their reasons
+  (`test/card-purchase-parser-shapes.test.ts` runs the same shapes through the
+  deployed parsers, and `packages/domain/test/card-purchase.test.ts` the whole
+  code table). An unpublished parse, an unidentified parse and a Vpass identity
+  without the binding recognise nothing. A refund is its own event with no
+  allocation. An account mapping change supersedes revision 1, which stays
+  readable. A published replay re-anchors. The trigger refuses a second live
+  holder and a duplicate batch writes nothing. A card ordinal change keeps the
+  captured total. An accepted card settlement adds no purchase leg, and
+  purchases have no cash leg. The write budget, the cursor wrap and the retire
+  deferral hold; an exactly full last page wraps on the next tick, a row that
+  becomes current below the cursor is reached after the wrap, and an overlapping
+  tick's cursor move is kept. Keys the retire pass cannot retire never defer
+  recognition. External ids and namespaces with slashes, plus signs, full-width,
+  escaped and control characters give the same key in SQLite and in the writer,
+  so every holder is found again. The log line carries counts only.
   `test/lanes.test.ts` pins the lane order.
 - `services/processor`: `test/card-purchase-merge.test.ts`, on the same world
   (`test/card-purchase-world.ts`). The candidate pass writes each stage-B pair
@@ -1353,10 +1372,10 @@ event already retired keeps the period it had.
   page over HTTP and MCP, the authorization order, absent while the capability
   is, every table and the source revision unchanged).
 - `packages/read-model`: `test/card-purchase-keys.test.ts` (stale keys and the
-  unrecognised count against current usage; a revision still holding one
-  current deciding key is not stale; a merged revision whose posted row is
-  gone is stale while its pending row is current) and `test/events.test.ts` (a purchase-recognition
-  leg does not move the derived balance).
+  unrecognised count against current usage; a revision still holding one current
+  deciding key is not stale; a merged revision whose posted row is gone is stale
+  while its pending row is current) and `test/events.test.ts` (a
+  purchase-recognition leg does not move the derived balance).
 
 ## Read side
 
@@ -1381,13 +1400,14 @@ event already retired keeps the period it had.
   fee's own status and reason, or a `conflict` with `unit_mismatch`).
 - `reconciliationSignals({ subjectRefs })` — the latest published
   provider-reported balance beside the amount the adopted events'
-  `cash-movement` legs imply, and their `difference` with reason codes (`snapshot_boundary_unknown`,
-  `events_incomplete`, `timing_difference`, `fees_not_modelled`). It is a
-  `difference` observation, never an adjustment entry, and nothing is written to
-  make the two agree (root review 09 §4). Only `cash-movement` legs are read:
-  until card purchase recognition, legs of every basis were summed together,
-  which would have added a recognised purchase's `purchase-recognition` leg on
-  `account:<card>` to that account's cash legs (two bases are never summed).
+  `cash-movement` legs imply, and their `difference` with reason codes
+  (`snapshot_boundary_unknown`, `events_incomplete`, `timing_difference`,
+  `fees_not_modelled`). It is a `difference` observation, never an adjustment
+  entry, and nothing is written to make the two agree (root review 09 §4). Only
+  `cash-movement` legs are read: until card purchase recognition, legs of every
+  basis were summed together, which would have added a recognised purchase's
+  `purchase-recognition` leg on `account:<card>` to that account's cash legs
+  (two bases are never summed).
 
 All arithmetic is done in `@kogane/domain` with exact decimals. No sum is
 computed by casting a coefficient to a SQLite INTEGER.
@@ -1402,14 +1422,15 @@ loader seeds on legs naming an account in either stored subject form
 (`account:<id>` from the card purchase lane, the bare id from the settlement
 writer, tolerated as 0044 tolerates it), closes over supersession and claim
 holders (legacy purchase keys and accepted settlements through
-`economic_revision_claims`), and reads seals, commits, times, effects and
-pinned identity meanings by key. The selector decides supersession from the
-commit log's `supersedes`, never from `superseded_by` or `created_at` alone;
-revisions written before G1b, or by an older build without a commit, are
+`economic_revision_claims`), and reads seals, commits, times, effects and pinned
+identity meanings by key. The selector decides supersession from the commit
+log's `supersedes`, never from `superseded_by` or `created_at` alone; revisions
+written before G1b, or by an older build without a commit, are
 `knowledge_unlogged`, reported and never applied, until a logged revision
-supersedes them (directly or at the end of a pre-log chain). Its only consumer is the
-reconstructed-state query (`packages/application/src/query/reconstructed-state.ts`),
-which `GET /api/v2/reconstructed-state` and the agent tool
+supersedes them (directly or at the end of a pre-log chain). Its only consumer
+is the reconstructed-state query
+(`packages/application/src/query/reconstructed-state.ts`), which
+`GET /api/v2/reconstructed-state` and the agent tool
 `kogane.reconstructed-state.read` reach through `readReconstructedState`
 ([reconstructed state](reconstructed-state.md#http-agent-tool-and-page)).
 `reconciliationSignals` above is unchanged.
@@ -1470,9 +1491,9 @@ only:
   explanation (`queryCardPurchaseCards`,
   [ADR 0125](adr/0125-card-purchases-per-card-view.md),
   [agent API](agent-api.md#per-card-view-adr-0125)). `view=events` is the
-  default; `usageMonth` outside `view=cards` and `view=lines`, an `offset` or `eventId` inside
-  it, or not exactly one month is `400 invalid_query`, and a malformed month
-  `400 invalid_period`;
+  default; `usageMonth` outside `view=cards` and `view=lines`, an `offset` or
+  `eventId` inside it, or not exactly one month is `400 invalid_query`, and a
+  malformed month `400 invalid_period`;
 - `GET /api/v2/card-purchases?view=lines&period=YYYY-MM` or
   `?view=lines&usageMonth=YYYY-MM`, optionally with `account`,
   `sort=date|amount` and the previous page's `cursor`: the same month's events
@@ -1515,66 +1536,65 @@ and the exact `relation` payload a review plans
 definition the page and the plan share).
 
 `summary` covers every live event the filter selects, not only the page:
-captured, authorized, captured refunds and authorized refunds per unit, with
-no combined field, and a count of unresolved events. A filter of more than
-10,000 live events is refused with `413 result_limit_exceeded`, the reader's
-answer for a set too large to return complete ([read model](read-model.md)),
-rather than partly summed; a statement period narrows it. The provider
-statement totals are listed beside the figures and are never subtracted from
-or compared with them, and `settlementAddsPurchaseExpense` is `false`.
-`coverage` says the list is not a complete transaction history, says no
-refund is allocated to a purchase (`refundsAllocated: false`: nothing plans or
-writes `card-refund.allocate`, [above](#review-commands-for-purchases-migration-0051),
-so a refund is summed apart and never subtracted from a purchase, as the page
-says beside each refund), names the excluded shapes, and counts the current
-provider rows no live event holds, across every statement month whatever the
-filter. `unrecognizedReasons` splits
-that count per source and closed reason: each such row is classified when the
-page is read by `classifyCardUsage`, the writer's own rule, through the same
-row-to-fact mapping (`packages/application/src/card-usage-fact.ts`), so the
-page reports the reason the writer skips it. A reason is one of
-`CARD_USAGE_EXCLUSIONS`, or `recognition_pending` for a row the rule accepts
-that no live revision holds yet (the writer has not reached it in its cursor
-cycle, or its write conflicted). Only reasons some row has are listed, Vpass
-before MyJCB, each in the closed order of `CARD_USAGE_UNRECOGNIZED_REASONS`
+captured, authorized, captured refunds and authorized refunds per unit, with no
+combined field, and a count of unresolved events. A filter of more than 10,000
+live events is refused with `413 result_limit_exceeded`, the reader's answer for
+a set too large to return complete ([read model](read-model.md)), rather than
+partly summed; a statement period narrows it. The provider statement totals are
+listed beside the figures and are never subtracted from or compared with them,
+and `settlementAddsPurchaseExpense` is `false`. `coverage` says the list is not
+a complete transaction history, says no refund is allocated to a purchase
+(`refundsAllocated: false`: nothing plans or writes `card-refund.allocate`,
+[above](#review-commands-for-purchases-migration-0051), so a refund is summed
+apart and never subtracted from a purchase, as the page says beside each
+refund), names the excluded shapes, and counts the current provider rows no live
+event holds, across every statement month whatever the filter.
+`unrecognizedReasons` splits that count per source and closed reason: each such
+row is classified when the page is read by `classifyCardUsage`, the writer's own
+rule, through the same row-to-fact mapping
+(`packages/application/src/card-usage-fact.ts`), so the page reports the reason
+the writer skips it. A reason is one of `CARD_USAGE_EXCLUSIONS`, or
+`recognition_pending` for a row the rule accepts that no live revision holds yet
+(the writer has not reached it in its cursor cycle, or its write conflicted).
+Only reasons some row has are listed, Vpass before MyJCB, each in the closed
+order of `CARD_USAGE_UNRECOGNIZED_REASONS`
 (`packages/domain/src/card-purchase.ts`). No reason is stored: there is no
 per-row skip table and no migration, and a reason is always the current rule's.
 At most 1,000 rows (`CARD_PURCHASE_UNRECOGNIZED_LIMIT`, lowest observation id
-first) are classified per request; beyond that the total stays exact,
-`complete` is `false` and the counts add up to less than it (INV05: a partial
-count says so, never scaled or zero). The response carries counts and codes
-only. Installments, revolving and bonus payments stay
-`payment_type_unsupported` ([ADR 0004](adr/0004-payment-type-shapes-from-evidence.md));
-the breakdown changes no recognition ([#547](https://github.com/risu729/kogane/issues/547),
+first) are classified per request; beyond that the total stays exact, `complete`
+is `false` and the counts add up to less than it (INV05: a partial count says
+so, never scaled or zero). The response carries counts and codes only.
+Installments, revolving and bonus payments stay `payment_type_unsupported`
+([ADR 0004](adr/0004-payment-type-shapes-from-evidence.md)); the breakdown
+changes no recognition ([#547](https://github.com/risu729/kogane/issues/547),
 2026-11-07). All figures are exact decimals added in `@kogane/domain`.
 
 Cost per request: one selection of the filter's live events that carries only
 what the figures, the order and the statement links read (a few hundred bytes
-per event; evidence, facts and history are read for the page's 50 events
-only), one statement query and one settlement query over the (account,
-source, period) keys of those events, and one pass of the shared current card
-usage query (`packages/read-model/src/card-usage.ts`) for the `current` flags
-and the unrecognised rows, which come back whole (up to the bound) for their
-reasons. That pass reads every current Vpass/MyJCB capture and dominates the
-cost. Returning the unrecognised rows whole instead of only counting them
-added about 45 ms on the full-scale store of [read model: cost](read-model.md#cost)
-(10,869 current rows, 4,268 unrecognised: 344 → 389 ms median for the pass
-on `bun:sqlite`); production had 298 current rows, 6 of them unrecognised
-(read-only count, 2026-11-07 04:10 UTC). Earlier measurement: on a
-synthetic store of about 34,000 usage
-observations (180 days of daily captures) and 8,200 live events, the
-unfiltered first page took about 0.4 s in `bun:sqlite`, of which the usage
-pass was about 0.3 s and the selection about 0.04 s. The pass is proven
-equal to the one shipped before #1020 (frozen in
-`packages/application/test/card-purchase-current-legacy-sql.ts`) for the
-page's current keys and the unrecognised count: on the random stores of
+per event; evidence, facts and history are read for the page's 50 events only),
+one statement query and one settlement query over the (account, source, period)
+keys of those events, and one pass of the shared current card usage query
+(`packages/read-model/src/card-usage.ts`) for the `current` flags and the
+unrecognised rows, which come back whole (up to the bound) for their reasons.
+That pass reads every current Vpass/MyJCB capture and dominates the cost.
+Returning the unrecognised rows whole instead of only counting them added about
+45 ms on the full-scale store of [read model: cost](read-model.md#cost) (10,869
+current rows, 4,268 unrecognised: 344 → 389 ms median for the pass on
+`bun:sqlite`); production had 298 current rows, 6 of them unrecognised
+(read-only count, 2026-11-07 04:10 UTC). Earlier measurement: on a synthetic
+store of about 34,000 usage observations (180 days of daily captures) and 8,200
+live events, the unfiltered first page took about 0.4 s in `bun:sqlite`, of
+which the usage pass was about 0.3 s and the selection about 0.04 s. The pass is
+proven equal to the one shipped before #1020 (frozen in
+`packages/application/test/card-purchase-current-legacy-sql.ts`) for the page's
+current keys and the unrecognised count: on the random stores of
 `packages/read-model/test/card-usage-random-store.ts`
 (`card-purchase-current.test.ts`, which also checks the returned unrecognised
 rows are exactly the first ones by observation id up to each bound) and on the
-scaled store without table statistics (`card-purchase-scale.test.ts`, with
-the plan check). The candidates add two
-queries: one pass over the stage-B `pending_to_posted` proposals, re-deriving
-each target's recognition key by primary-key lookups
+scaled store without table statistics (`card-purchase-scale.test.ts`, with the
+plan check). The candidates add two queries: one pass over the stage-B
+`pending_to_posted` proposals, re-deriving each target's recognition key by
+primary-key lookups
 (`packages/application/src/query/card-purchase-candidates.ts`), and one lookup
 of the page's relation triples.
 
@@ -1650,17 +1670,18 @@ Per slice, one tick:
 1. reads at most 1,000 published rows after the cursor, by observation id
    (`SCAN_LIMIT`); stage-A-only pages admit provider-origin ids through the
    partial index before paging, while stage B uses the original page;
-2. counts the published rows of every group (source account, statement
-   period; for MyJCB the payment month its label resolves to) those rows
-   belong to, when a row is one the slice's stages can pair (`pairable`: any
-   comparable row under stage B, only a row with a provider-issued id under
-   stage A alone, so none for the deployed Vpass and MyJCB slices), in one pass that also names the rows of each
-   group of at most 200 rows; skips a larger group (`GROUP_LIMIT`, counted in
-   `groupsSkipped`), and reads the others whole by row id, at most 2,000 rows
-   in all (`GROUP_READ_LIMIT`; the page's first group to pair is always read,
-   so a deferred group never keeps the cursor where it is), so a pair is found
-   whichever pages its two rows fall on. A group that does not fit waits for the next tick
-   (`groupsDeferred`) and the cursor stops before its first row;
+2. counts the published rows of every group (source account, statement period;
+   for MyJCB the payment month its label resolves to) those rows belong to, when
+   a row is one the slice's stages can pair (`pairable`: any comparable row
+   under stage B, only a row with a provider-issued id under stage A alone, so
+   none for the deployed Vpass and MyJCB slices), in one pass that also names
+   the rows of each group of at most 200 rows; skips a larger group
+   (`GROUP_LIMIT`, counted in `groupsSkipped`), and reads the others whole by
+   row id, at most 2,000 rows in all (`GROUP_READ_LIMIT`; the page's first group
+   to pair is always read, so a deferred group never keeps the cursor where it
+   is), so a pair is found whichever pages its two rows fall on. A group that
+   does not fit waits for the next tick (`groupsDeferred`) and the cursor stops
+   before its first row;
 3. runs the slice's stages over each group read, looks the candidates'
    digests up 1,000 at a time (`LOOKUP_CHUNK`, about 67 KB of bound JSON) and
    writes only the proposals not stored yet, in batches of 100
@@ -1674,12 +1695,12 @@ Per slice, one tick:
    the page, and the next tick writes the rest. The update is conditional on
    the value this tick read, so an overlapping tick never pulls it back.
 
-A batch D1 rejects writes nothing and is counted in `failed`. While the page
-is held, the next tick sends its pairs again; a tick in which D1 rejected every
+A batch D1 rejects writes nothing and is counted in `failed`. While the page is
+held, the next tick sends its pairs again; a tick in which D1 rejected every
 batch it sent does not hold the page, so a rejection that repeats cannot keep
-the slice on one page, and those pairs are retried on the next cycle, as are
-the rejected pairs of a page the cursor has left. The log line carries counts only, no amount,
-account label, provider text or row id:
+the slice on one page, and those pairs are retried on the next cycle, as are the
+rejected pairs of a page the cursor has left. The log line carries counts only,
+no amount, account label, provider text or row id:
 
 ```json
 {
@@ -1700,33 +1721,33 @@ account label, provider text or row id:
 `proposed` counts the candidates the matcher produced for the groups read,
 `known` those already stored. One API page is 200 rows.
 
-Cost, measured by `services/processor/test/reconciliation-coverage.test.ts`
-on the scaled store of [the read model's measurement](read-model.md#cost)
+Cost, measured by `services/processor/test/reconciliation-coverage.test.ts` on
+the scaled store of [the read model's measurement](read-model.md#cost)
 (`KOGANE_RECONCILIATION_SCALE=full`: 268,573 observations, 220,309 published
 Vpass rows after 180 daily captures; `bun:sqlite`, no table statistics). The
 fixture builds 268,573 observations today (`scaledStore(FULL_SCALE).counts`,
 checked 2026-09-26); the read model's page quotes 268,575 from its own earlier
-run, which was not repeated here. With
-stage B (the slices until 2026-09-26), ten ticks read 2,000 rows each and took
-2.6 s per tick; they paired 34 groups and skipped 146 with more than 200
-published rows, because every capture of a month counts, and proposed 1,380
-candidates (one per pair of captures of a purchase). With the stage-A-only slices as deployed on 2026-09-26, before migration 0064,
-the same ten ticks read the same pages, 2,000 rows each,
-in 0.43 s per tick, and read no group, look up no digest and write nothing:
-no Vpass or MyJCB row carries a provider-issued id. These figures are what
-the test prints in that mode; it asserts none of them. On the CI store (2,070
-published Vpass rows after 21 daily captures, near production's 3,300) a
-one-off local run of the same measurement, which the test neither prints nor
-asserts, gave one cycle of three ticks either way (4,521 rows read): 74 ms
-per tick with stage B (33 groups paired, 17 skipped, 228 candidates) and
-50 ms without (no group, no candidate). Built capture by capture with both lanes after each day, as
-production runs them, that store gave the lane's stage B 292 proposals over
-its history against the candidate pass's 26, one per purchase pair
+run, which was not repeated here. With stage B (the slices until 2026-09-26),
+ten ticks read 2,000 rows each and took 2.6 s per tick; they paired 34 groups
+and skipped 146 with more than 200 published rows, because every capture of a
+month counts, and proposed 1,380 candidates (one per pair of captures of a
+purchase). With the stage-A-only slices as deployed on 2026-09-26, before
+migration 0064, the same ten ticks read the same pages, 2,000 rows each, in 0.43
+s per tick, and read no group, look up no digest and write nothing: no Vpass or
+MyJCB row carries a provider-issued id. These figures are what the test prints
+in that mode; it asserts none of them. On the CI store (2,070 published Vpass
+rows after 21 daily captures, near production's 3,300) a one-off local run of
+the same measurement, which the test neither prints nor asserts, gave one cycle
+of three ticks either way (4,521 rows read): 74 ms per tick with stage B (33
+groups paired, 17 skipped, 228 candidates) and 50 ms without (no group, no
+candidate). Built capture by capture with both lanes after each day, as
+production runs them, that store gave the lane's stage B 292 proposals over its
+history against the candidate pass's 26, one per purchase pair
 ([where stage B runs](#matching-stages)). Those historical measurements predate
-the indexed stage-A page: migration 0064 removes the fingerprint-only page
-walk. `reconciliation-cost.test.ts` measures the new path on a scaled complete
-schema and compares full-cycle proposals with frozen shipped SQL on random
-stores; [ADR 0037](adr/0037-reconciliation-purchase-cost.md) records its local
+the indexed stage-A page: migration 0064 removes the fingerprint-only page walk.
+`reconciliation-cost.test.ts` measures the new path on a scaled complete schema
+and compares full-cycle proposals with frozen shipped SQL on random stores;
+[ADR 0037](adr/0037-reconciliation-purchase-cost.md) records its local
 measurements and their limits.
 
 ## Verified locally (synthetic data only)
@@ -1798,8 +1819,8 @@ migration 0026.
   gate, GET-only, both routes, query validation) plus the pre-existing suites.
 
 Not verified: production data, and the behaviour of concurrent acceptances from
-several Workers (the operation ledger and the proposal-resolution trigger are the
-arbiter; see the tests).
+several Workers (the operation ledger and the proposal-resolution trigger are
+the arbiter; see the tests).
 
 ## Statement settlement review
 
@@ -1823,18 +1844,19 @@ what it says to the candidate, which the review shows
 [ADR 0032](adr/0032-provider-stated-debit-accounts.md)). Vpass has no reader.
 
 The confirmation flow uses `card-settlement.accept`, `card-settlement.reject`
-and `card-settlement.withdraw`. The last withdraws a judgement, not funds.
-All effects, receipt reservation and approval consumption share one guarded
-batch. Original source observations and historical decisions are preserved.
-Since G1b an acceptance and a withdrawal are writers of the
+and `card-settlement.withdraw`. The last withdraws a judgement, not funds. All
+effects, receipt reservation and approval consumption share one guarded batch.
+Original source observations and historical decisions are preserved. Since G1b
+an acceptance and a withdrawal are writers of the
 [common consumption guard](#common-consumption-guard-migration-0070): an
-acceptance claims its bank debit in book `cash-movement` under the debit's
-alias class, after admitting the debit's identity (SMBC debits are admitted;
-an SBI Shinsei debit is admitted when a 0.1.3 run stored it and refused with
-`identity_origin_unrecorded` when a 0.1.2 run did, and stays refused; once the repair lane has re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible instead), and is
-refused while another writer holds the debit's key or alias class
-(`claim_available`); a withdrawal releases the claim. The event revision cites
-its statement and bank rows as `SourceFactRef` objects.
+acceptance claims its bank debit in book `cash-movement` under the debit's alias
+class, after admitting the debit's identity (SMBC debits are admitted; an SBI
+Shinsei debit is admitted when a 0.1.3 run stored it and refused with
+`identity_origin_unrecorded` when a 0.1.2 run did, and stays refused; once the
+repair lane has re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible
+instead), and is refused while another writer holds the debit's key or alias
+class (`claim_available`); a withdrawal releases the claim. The event revision
+cites its statement and bank rows as `SourceFactRef` objects.
 
 A statement is paired with one debit of equal amount only. A statement two
 debits pay together, or one debit pays in part, gets no candidate and no

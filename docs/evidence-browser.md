@@ -90,11 +90,11 @@ The boundary is written as rules, not intentions:
 3. It stores nothing. Every "current" or "latest" view is computed by SQL
    on the request that asks for it. No cache, no materialized view, no
    snapshot table.
-4. Deleting it loses no data. If `src/api.ts`, `src/queries.ts`,
-   `src/serve.ts` and `apps/web` were removed, the pipeline, the store, and
-   every observation would be unchanged. The money module the client
-   re-exports is `packages/parsers/src/money.ts`, which the parsers own. That is the test of whether it
-   has stayed a tool.
+4. Deleting it loses no data. If `src/api.ts`, `src/queries.ts`, `src/serve.ts`
+   and `apps/web` were removed, the pipeline, the store, and every observation
+   would be unchanged. The money module the client re-exports is
+   `packages/parsers/src/money.ts`, which the parsers own. That is the test of
+   whether it has stayed a tool.
 5. It records no interpretation. Identity, links, classification, and
    every derived figure remain out of scope exactly as `docs/roadmap.md`
    says. The positions page does pair valuations with positions in order
@@ -115,33 +115,35 @@ reading `/api/overview`.
 
 ### Metadata — `/api/meta`
 
-The first request of every session. It names the connection
-(`source.kind`, `source.classification`) and advertises explicit, versioned
-`capabilities` (`contractVersion: "observation-api-v1"`, `measureViews`,
-`identityReadModes`, `paginationVersion`, `collectionFilters`,
-`organizedDisplay`, `financialProducts`, `evidenceHistory`, plus
-`readOnly`, `rawEvidence`, `liveCollectors`). The connection name is a label;
-the client switches every behaviour on the capabilities, so the local store,
-the local synthetic snapshot adapter, and the production Worker are told apart by what
-they implement, not by what they are called. The full table is in
+The first request of every session. It names the connection (`source.kind`,
+`source.classification`) and advertises explicit, versioned `capabilities`
+(`contractVersion: "observation-api-v1"`, `measureViews`, `identityReadModes`,
+`paginationVersion`, `collectionFilters`, `organizedDisplay`,
+`financialProducts`, `evidenceHistory`, plus `readOnly`, `rawEvidence`,
+`liveCollectors`). The connection name is a label; the client switches every
+behaviour on the capabilities, so the local store, the local synthetic snapshot
+adapter, and the production Worker are told apart by what they implement, not by
+what they are called. The full table is in
 [frontend.md](frontend.md#api-metadata-and-capabilities).
 
 Beside the capabilities the production Worker reports two advisory fields,
 neither a capability nor a freshness claim: `parsingHealth` (registered parse
-jobs pending, running or failed) and `globalPassEmptyMonths` (GLOBAL PASS
-months whose current empty capture supersedes an older capture with rows;
-identifiers only, see [read model](read-model.md#card-snapshot-currentness-and-current-card-usage)).
+jobs pending, running or failed) and `globalPassEmptyMonths` (GLOBAL PASS months
+whose current empty capture supersedes an older capture with rows; identifiers
+only, see
+[read model](read-model.md#card-snapshot-currentness-and-current-card-usage)).
 The web app shows each as a notice; the local store omits both.
 
-The schema for this object and for the query parameters each capability
-unlocks lives once, in `packages/observation-shared/src/api-schema.ts`. The local server's parameter
-rejection, the production Worker's, the response validator, and the client's
-request builder all derive from it. This local server advertises no list
-capability, so it answers 400 to any query parameter; that is the contract,
-not an omission. `packages/observation-shared/test-support/api-conformance.ts` holds the checks every
-implementation must pass; `test/api-conformance.test.ts` runs them here and
-`services/app/test/conformance.test.ts` runs the same module
-against the demo and the production Worker under workerd.
+The schema for this object and for the query parameters each capability unlocks
+lives once, in `packages/observation-shared/src/api-schema.ts`. The local
+server's parameter rejection, the production Worker's, the response validator,
+and the client's request builder all derive from it. This local server
+advertises no list capability, so it answers 400 to any query parameter; that is
+the contract, not an omission.
+`packages/observation-shared/test-support/api-conformance.ts` holds the checks
+every implementation must pass; `test/api-conformance.test.ts` runs them here
+and `services/app/test/conformance.test.ts` runs the same module against the
+demo and the production Worker under workerd.
 
 `identityReadModes` also unlocks `?identityRead=latest|as-recorded` on the
 organized lists and on `/api/identity/*` (production only): `latest` reads
@@ -362,10 +364,10 @@ fine either way; the trees were not.
 
 The pieces:
 
-- `src/queries.ts` — every read query. The "current" predicate
-  (`CURRENT`: membership in `published_parse_runs` and the dataset's
-  eligibility scope) is a single constant applied by each current-state
-  view rather than a phrase repeated per route. The SQL was carried over verbatim from the module it
+- `src/queries.ts` — every read query. The "current" predicate (`CURRENT`:
+  membership in `published_parse_runs` and the dataset's eligibility scope) is a
+  single constant applied by each current-state view rather than a phrase
+  repeated per route. The SQL was carried over verbatim from the module it
   replaced, including the source-qualified keys described below.
 - `packages/parsers/src/money.ts` — the minor-unit table, `formatAmount` and
   `amountSign`. It imports no runtime API, so the same module runs on Bun, on
@@ -388,11 +390,11 @@ The pieces:
   `apps/web/src/styles/tokens.css`, which declares a light colour scheme only
   ([frontend](frontend.md#design-tokens-and-stylesheet-layout)).
 
-Hono is the choice because the same app object runs on Bun now and on
-Cloudflare Workers later, which is where the rest of Kogane already lives
-(`services/collector-sbi-securities`, `services/collector-vpass`). Only the store binding
-and the way static files are served differ between the two, which is what
-makes the deployment shape below a bounded piece of work rather than a
+Hono is the choice because the same app object runs on Bun now and on Cloudflare
+Workers later, which is where the rest of Kogane already lives
+(`services/collector-sbi-securities`, `services/collector-vpass`). Only the
+store binding and the way static files are served differ between the two, which
+is what makes the deployment shape below a bounded piece of work rather than a
 rewrite.
 
 Dependencies are counted rather than assumed: Hono, React, TanStack Query
@@ -428,12 +430,12 @@ tests in the rebuild, and each says so in place.
 Two different claims get made under this word, and only the narrower one
 is true today.
 
-What holds: the request handler writes nothing. No query in
-`src/queries.ts` is an `INSERT`, `UPDATE` or `DELETE`, and the first
-middleware in `src/api.ts` refuses any method other than `GET` or `HEAD`
-with 405 (and `Allow: GET, HEAD`) before any route runs, so a write could not reach a handler even
-if one were added carelessly later. `test/api.test.ts` asserts that, and the
-`Allow` header, for POST, PUT, PATCH and DELETE.
+What holds: the request handler writes nothing. No query in `src/queries.ts` is
+an `INSERT`, `UPDATE` or `DELETE`, and the first middleware in `src/api.ts`
+refuses any method other than `GET` or `HEAD` with 405 (and `Allow: GET, HEAD`)
+before any route runs, so a write could not reach a handler even if one were
+added carelessly later. `test/api.test.ts` asserts that, and the `Allow` header,
+for POST, PUT, PATCH and DELETE.
 
 What does not: the process is not read-only. The entrypoint calls the same
 `openStore()` as the ingesting and parsing tools, and `openStore()`
@@ -448,14 +450,14 @@ the deployed shape. Neither is done; both are in the open questions.
 
 ### The one explicit POST boundary (A09)
 
-The deployed Worker (`services/app`) gained exactly one
-non-GET path set: `POST /api/command/v1/{plan,simulate,approve,commit,operation}`
+The deployed Worker (`services/app`) gained exactly one non-GET path set:
+`POST /api/command/v1/{plan,simulate,approve,commit,operation}`
 ([change-lifecycle.md](change-lifecycle.md)). It is not a relaxation of the
-boundary above — outside the Worker's POST route families
-(`/api/command/v1/*`, `/api/agent/v1/*` and `/mcp`, and `/api/ops/v1/*`),
-every request that is not `GET` or `HEAD` is still `405`, with
-`Allow: GET, HEAD`
-([production evidence browser](production-evidence-browser.md#methods)), and `test/command-api.test.ts` asserts that for `/api/meta` and
+boundary above — outside the Worker's POST route families (`/api/command/v1/*`,
+`/api/agent/v1/*` and `/mcp`, and `/api/ops/v1/*`), every request that is not
+`GET` or `HEAD` is still `405`, with `Allow: GET, HEAD`
+([production evidence browser](production-evidence-browser.md#methods)), and
+`test/command-api.test.ts` asserts that for `/api/meta` and
 `/api/evidence/v1/meta` while the command flag is on.
 
 Three properties hold on that path set:
@@ -464,17 +466,17 @@ Three properties hold on that path set:
   anything else answers `403 commands_disabled`, and `/api/meta` advertises
   `commands: false`.
 - The Access JWT is verified first and its `sub` is the actor. No request body
-  or client header names the principal. Authentication is not authorization:
-  the subject is then graded against two allow-lists. The human operator
-  (`OPERATOR_SUBJECTS`) holds every command; an agent (`AGENT_GRANTS`) may
-  plan and simulate, and its `approve`/`commit` is `403 approval_required`; a
-  subject in **neither** list holds nothing and gets `403 subject_not_granted`.
-  With both lists empty nothing can be approved or committed until a
-  deployment names its operator; the committed configuration names one in
-  `OPERATOR_SUBJECTS` and leaves `AGENT_GRANTS` empty
-  (`services/app/wrangler.jsonc`). While either list is present but unreadable every command
-  answers `503 grants_misconfigured` rather than falling back to a default
-  role ([change-lifecycle.md](change-lifecycle.md), "Grants").
+  or client header names the principal. Authentication is not authorization: the
+  subject is then graded against two allow-lists. The human operator
+  (`OPERATOR_SUBJECTS`) holds every command; an agent (`AGENT_GRANTS`) may plan
+  and simulate, and its `approve`/`commit` is `403 approval_required`; a subject
+  in **neither** list holds nothing and gets `403 subject_not_granted`. With
+  both lists empty nothing can be approved or committed until a deployment names
+  its operator; the committed configuration names one in `OPERATOR_SUBJECTS` and
+  leaves `AGENT_GRANTS` empty (`services/app/wrangler.jsonc`). While either list
+  is present but unreadable every command answers `503 grants_misconfigured`
+  rather than falling back to a default role
+  ([change-lifecycle.md](change-lifecycle.md), "Grants").
 - **This Worker still writes nothing.** It forwards the verified actor to the
   observation pipeline over the `PIPELINE` service binding, which stays the
   single writer of the decision, approval, receipt and outbox tables. With no
@@ -572,13 +574,13 @@ The client links to that route and never fetches it.
 
 ### Money is formatted without float arithmetic
 
-`formatAmount` lives in `packages/parsers/src/money.ts` and is imported by the parsers, the
-API and the client alike. It widens minor units with `BigInt` and formats
-by string manipulation. A value that is not an integer is printed as
-stored rather than rounded; an instrument with no known minor-unit
-exponent is labelled rather than guessed; a `NULL` `amount_minor` falls
-back to the stored decimal string verbatim. `Intl.NumberFormat` is used
-nowhere, because it takes a Number: the convenient call is the lossy one.
+`formatAmount` lives in `packages/parsers/src/money.ts` and is imported by the
+parsers, the API and the client alike. It widens minor units with `BigInt` and
+formats by string manipulation. A value that is not an integer is printed as
+stored rather than rounded; an instrument with no known minor-unit exponent is
+labelled rather than guessed; a `NULL` `amount_minor` falls back to the stored
+decimal string verbatim. `Intl.NumberFormat` is used nowhere, because it takes a
+Number: the convenient call is the lossy one.
 
 The limit is upstream of the formatter, and worth stating precisely.
 `bun:sqlite` returns an INTEGER column as a JS number, so an `amount_minor`
@@ -623,11 +625,10 @@ is attached to. Loopback is the whole of the local protection: it must
 never be run behind a port forward or on a shared interface, and it is not
 a substitute for the access control a deployed instance needs.
 
-`mise run //apps/web:dev` is a second surface with the same store behind it: Vite
-serves the client on port 5173 and proxies `/api` to the same server.
-Vite binds localhost unless it is passed `--host`, so the default is
-right; passing `--host` would expose the whole dataset on the network and
-must not be done.
+`mise run //apps/web:dev` is a second surface with the same store behind it:
+Vite serves the client on port 5173 and proxies `/api` to the same server. Vite
+binds localhost unless it is passed `--host`, so the default is right; passing
+`--host` would expose the whole dataset on the network and must not be done.
 
 ## Deployment shape
 
@@ -725,14 +726,13 @@ deployment facts are:
 - `POST /api/agent/v1/{capabilities,context.open,financial.query,explain,reconcile.propose}`,
   `POST /api/agent/v1/purchases.explain` while card purchase recognition is
   served, and `POST /mcp` are one of the Worker's non-GET allow-lists (the
-  others are the change lifecycle's `/api/command/v1/*` and the
-  `/api/ops/v1/*` operations and schedules routes). Each is registered
-  explicitly in `src/worker.ts` before the GET-only check, behind the same
-  `auth.ts` gate as every read route, with bounded bodies, `no-store` and the
-  same closed 401/403 answers. Everything outside them is refused with 405
-  and `Allow: GET, HEAD`; a method other than POST on one of their POST
-  routes is 405 with `Allow: POST`, except `GET` and `HEAD` on an operations
-  acceptance route, which are its 404
+  others are the change lifecycle's `/api/command/v1/*` and the `/api/ops/v1/*`
+  operations and schedules routes). Each is registered explicitly in
+  `src/worker.ts` before the GET-only check, behind the same `auth.ts` gate as
+  every read route, with bounded bodies, `no-store` and the same closed 401/403
+  answers. Everything outside them is refused with 405 and `Allow: GET, HEAD`; a
+  method other than POST on one of their POST routes is 405 with `Allow: POST`,
+  except `GET` and `HEAD` on an operations acceptance route, which are its 404
   ([methods](production-evidence-browser.md#methods)).
 - The principal on both is the subject `authenticate` returned; no route reads
   an actor from a request body or a header.
@@ -801,18 +801,18 @@ should ever depend on it.
   local entrypoint should open its own connection read-only instead of
   calling `openStore()`. Either would make read-only a property of the
   process rather than only of the handler.
-- Server-side pagination and filtering. Every endpoint returns everything, and no
-  query in `src/queries.ts` carries a `LIMIT`. The demo store is 49
+- Server-side pagination and filtering. Every endpoint returns everything, and
+  no query in `src/queries.ts` carries a `LIMIT`. The demo store is 49
   observations and a real store is not: the live collectors
   (`services/collector-sbi-securities`, `services/collector-vpass` and the
   others) run on their configured collection schedules through Durable Object
-  alarms ([schedules](schedules.md)); their own `crons` lists are empty.
-  The transaction list sorts and filters in the browser now, which helps a
-  reader and bounds nothing: the whole result set is still serialized,
-  sent, and held in memory. The bound belongs in SQL, with a
-  source/account/date filter beside it. The frontend now has source/account/date
-  filters and renders transactions in bounded pages; it still downloads the full
-  API result, so the server-side bound remains unimplemented.
+  alarms ([schedules](schedules.md)); their own `crons` lists are empty. The
+  transaction list sorts and filters in the browser now, which helps a reader
+  and bounds nothing: the whole result set is still serialized, sent, and held
+  in memory. The bound belongs in SQL, with a source/account/date filter beside
+  it. The frontend now has source/account/date filters and renders transactions
+  in bounded pages; it still downloads the full API result, so the server-side
+  bound remains unimplemented.
 - Whether a deployed instance should serve raw bytes through the Worker at
   all, or hand out a short-lived R2 URL instead. Serving through the
   Worker means the Worker streams financial documents; handing out a URL
@@ -873,63 +873,65 @@ here, which the collection quality page asks for
 ([ADR 0123](adr/0123-summary-detail-for-large-reads.md),
 [agent API](agent-api.md#ui-read-pages)). Each summary pages its lines by
 `offset`: up to 20 a page, fewer when the next would carry the tool's answer
-past 8,192 bytes, with `coverage.nextOffset` where the next page starts; a
-page whose first line alone passes that (on the summary, with its jobs under
-no source) is `413 result_limit_exceeded`, never cut ([ADR 0123, amendment of 2026-11-21](adr/0123-summary-detail-for-large-reads.md#amendment-every-collection-quality-summary-page-is-held-to-8-kb-2026-11-21)).
+past 8,192 bytes, with `coverage.nextOffset` where the next page starts; a page
+whose first line alone passes that (on the summary, with its jobs under no
+source) is `413 result_limit_exceeded`, never cut
+([ADR 0123, amendment of 2026-11-21](adr/0123-summary-detail-for-large-reads.md#amendment-every-collection-quality-summary-page-is-held-to-8-kb-2026-11-21)).
 `offset` with `detail=full` on the summary or the accounts is
 `400 invalid_query`.
 
-- **Summary** (`/api/collection-quality?detail=full`, no other parameter): every configured job
-  (`collection_schedules`) under the CORE sources its collectors register
-  under, and every visible source. Per job: enabled, supported, a held
-  execution lease, and the newest receipt with each run it names as CORE has
-  it (`registered` with its fetch run, `pending`, `blocked` with its code, or
+- **Summary** (`/api/collection-quality?detail=full`, no other parameter): every
+  configured job (`collection_schedules`) under the CORE sources its collectors
+  register under, and every visible source. Per job: enabled, supported, a held
+  execution lease, and the newest receipt with each run it names as CORE has it
+  (`registered` with its fetch run, `pending`, `blocked` with its code, or
   `unrecorded`), the run's own outcome and coverage, and for a failed run the
   terminal's own closed failure code (`failureCode`, migration 0086; see
   [collection](collection.md#failed-terminal-codes-at-registration)). Per
   source: its collectors, its newest visible fetch run, its never-registered
-  terminals by registration code and failure code, and its reasons (`schedule_disabled`, `occurrence_failed`,
-  `user_action_required`, `lease_held`, `dataset_withheld`, ...). Jobs whose
-  source registers under no CORE source (the Processor tick) are listed apart.
-  More than 200 jobs or sources is `413 result_limit_exceeded`, never cut.
-- **Status** (`/api/collection-quality?view=status`, that query exactly, no `detail`;
+  terminals by registration code and failure code, and its reasons
+  (`schedule_disabled`, `occurrence_failed`, `user_action_required`,
+  `lease_held`, `dataset_withheld`, ...). Jobs whose source registers under no
+  CORE source (the Processor tick) are listed apart. More than 200 jobs or
+  sources is `413 result_limit_exceeded`, never cut.
+- **Status** (`/api/collection-quality?view=status`, that query exactly, no
+  `detail`;
   [ADR 0045, amendment of 2026-11-19](adr/0045-collection-quality-read.md#amendment-2026-11-19-a-status-view-one-line-per-configured-job)):
   one line per configured job saying whether it is stuck: `lastRun` (with
   `recovered` when a successful fetch run of its source followed a failed
-  receipt before the next one), `lastSuccessAt`,
-  `failuresSinceSuccess` (from the newest 100 receipts, else `"100+"`),
-  `failureCode`, a closed `state` (`ok`, `degraded`, `failing`,
-  `needs-owner`, `disabled`) and `notPublishing` (datasets whose newest
-  capture has no published parse, with the cells' reasons). The page shows
-  it as a table at its top. It is compact already, so it has no summary
-  detail ([ADR 0123](adr/0123-summary-detail-for-large-reads.md)).
-- **Cells** (`/api/collection-quality/<sourceId>?offset=N&detail=full`): per dataset,
-  parser, fetch unit and period, the newest capture (run success, unit outcome,
-  artifacts, raw objects stored, parse states, failure codes, incomplete
-  coverage claims) and the current capture (its fetch run and capture time),
-  the state `current`, `older-current` or `no-current`, and the reasons
+  receipt before the next one), `lastSuccessAt`, `failuresSinceSuccess` (from
+  the newest 100 receipts, else `"100+"`), `failureCode`, a closed `state`
+  (`ok`, `degraded`, `failing`, `needs-owner`, `disabled`) and `notPublishing`
+  (datasets whose newest capture has no published parse, with the cells'
+  reasons). The page shows it as a table at its top. It is compact already, so
+  it has no summary detail
+  ([ADR 0123](adr/0123-summary-detail-for-large-reads.md)).
+- **Cells** (`/api/collection-quality/<sourceId>?offset=N&detail=full`): per
+  dataset, parser, fetch unit and period, the newest capture (run success, unit
+  outcome, artifacts, raw objects stored, parse states, failure codes,
+  incomplete coverage claims) and the current capture (its fetch run and capture
+  time), the state `current`, `older-current` or `no-current`, and the reasons
   (`parse_pending`, `parser_rejected`, `not_parse_eligible`,
   `coverage_incomplete`, `newer_capture_not_current`, `period_unplaced`,
   `query_rule_not_composed`, `not_in_latest_run`, ...). 500 cells a page with
   `coverage.nextOffset`; an unknown or invisible source is 404.
-- **Accounts** (`/api/collection-quality/<sourceId>/accounts?detail=full`,
-  no other parameter; [ADR 0088](adr/0088-collection-quality-per-account.md);
-  its summary, one line per account and per unit of unattributed cells paged
-  by `offset` within 8 KB a page, is the default:
-  [ADR 0123, amendment of 2026-11-20](adr/0123-summary-detail-for-large-reads.md#amendment-the-collection-quality-account-view-answers-a-paged-summary-by-default-2026-11-20)): every cell of
-  the source, unpaged, regrouped by the accounts the observations of its
-  newest or current capture name (through the newest sealed identity runs and
-  the current account mappings, never through a unit key): per account its
+- **Accounts** (`/api/collection-quality/<sourceId>/accounts?detail=full`, no
+  other parameter; [ADR 0088](adr/0088-collection-quality-per-account.md); its
+  summary, one line per account and per unit of unattributed cells paged by
+  `offset` within 8 KB a page, is the default:
+  [ADR 0123, amendment of 2026-11-20](adr/0123-summary-detail-for-large-reads.md#amendment-the-collection-quality-account-view-answers-a-paged-summary-by-default-2026-11-20)):
+  every cell of the source, unpaged, regrouped by the accounts the observations
+  of its newest or current capture name (through the newest sealed identity runs
+  and the current account mappings, never through a unit key): per account its
   stored label, mapping statuses and data types (dataset, parser, observation
-  kind), each with its periods, the cell's state and reasons, the capture
-  that names the account, its observation count, a standing (`current`,
-  `older-current`, `newest-not-current`) and its freshness; each data type
-  and account also carries the freshness of its newest named capture (see
-  Freshness below). Cells no capture's observation
-  attributes to an account are listed as `unattributed` with their reasons.
-  More than 2,000 cells or 10,000 account periods is
-  `413 result_limit_exceeded`, never cut. A period no capture has is not
-  listed, so nothing here claims a gap or a complete run of periods; an
+  kind), each with its periods, the cell's state and reasons, the capture that
+  names the account, its observation count, a standing (`current`,
+  `older-current`, `newest-not-current`) and its freshness; each data type and
+  account also carries the freshness of its newest named capture (see Freshness
+  below). Cells no capture's observation attributes to an account are listed as
+  `unattributed` with their reasons. More than 2,000 cells or 10,000 account
+  periods is `413 result_limit_exceeded`, never cut. A period no capture has is
+  not listed, so nothing here claims a gap or a complete run of periods; an
   account two sources name is listed under each.
 
 A missing stage is a reason, never a zero or an empty success: a source with
@@ -941,26 +943,25 @@ The summary, the cells and the account view name `freshnessAsOf` (`policy`,
 the instant `at` and its Asia/Tokyo `date`), and each source and cell carries
 `freshness: { state, ageDays }`. In the account view
 ([ADR 0088, amendment of 2026-11-08](adr/0088-collection-quality-per-account.md#amendment-2026-11-08-freshness-per-account-data-type-and-period))
-each period ages its own named capture independently of standing. Each data
-type and account carries its newest named capture's freshness, selected by
-instant across its periods and data types respectively. A stale month beside
-a fresh one leaves the group fresh. The
-age is in Asia/Tokyo civil days from the capture's date to that date: for a
-cell its current capture, for a source its newest visible fetch run whatever
-its outcome. The state is `same-day` (0),
-`recent` (1 to 3 days) or `stale` (more), the thresholds of
-`dated-state-freshness-v1`. Data that is stale or has no capture is explained
-by what its source waits on, when the stored jobs say so: `human-required`
-when a job collects only by hand (`kind: "manual"`, SMBC Direct) or its newest
-attempt (or, for a cell, its unit) stopped on a "a person must act" code
-(`human_required*`, `manual_agreement_required`), else `disabled` when the
-source has supported collecting jobs (`collection`, `manual`, `email`) and
-none is enabled (an unsupported job, like V Point Pay's app job, never is). Otherwise it is `stale`, or `no-capture` with no age. A fresh capture
-is `same-day` or `recent` whatever the source waits on. A capture dated after
-the as-of date (a collector clock ahead) is age 0. The page shows the state
-and age per source in the source list, per cell, and in the account view per
-account, data type and period (当日の取得, N日前の取得, 古い, 本人操作待ち,
-定期実行の停止中, 取得なし).
+each period ages its own named capture independently of standing. Each data type
+and account carries its newest named capture's freshness, selected by instant
+across its periods and data types respectively. A stale month beside a fresh one
+leaves the group fresh. The age is in Asia/Tokyo civil days from the capture's
+date to that date: for a cell its current capture, for a source its newest
+visible fetch run whatever its outcome. The state is `same-day` (0), `recent` (1
+to 3 days) or `stale` (more), the thresholds of `dated-state-freshness-v1`. Data
+that is stale or has no capture is explained by what its source waits on, when
+the stored jobs say so: `human-required` when a job collects only by hand
+(`kind: "manual"`, SMBC Direct) or its newest attempt (or, for a cell, its unit)
+stopped on a "a person must act" code (`human_required*`,
+`manual_agreement_required`), else `disabled` when the source has supported
+collecting jobs (`collection`, `manual`, `email`) and none is enabled (an
+unsupported job, like V Point Pay's app job, never is). Otherwise it is `stale`,
+or `no-capture` with no age. A fresh capture is `same-day` or `recent` whatever
+the source waits on. A capture dated after the as-of date (a collector clock
+ahead) is age 0. The page shows the state and age per source in the source list,
+per cell, and in the account view per account, data type and period (当日の取得,
+N日前の取得, 古い, 本人操作待ち, 定期実行の停止中, 取得なし).
 
 **Data types the provider offers** (`provider-data-types-v1`,
 [ADR 0087](adr/0087-provider-data-type-catalogue.md)).
@@ -971,35 +972,35 @@ source's catalogue, in catalogue order (an unknown parser maps to `[]`).
 The account screen uses these fields for Japanese type labels and the same
 partial/uncollected statuses and tracking links, even with no named accounts.
 
-The summary names `dataTypesVersion`, and each source with a collector carries `dataTypes`: the
-data types its provider offers for the account kinds it collects (`balance`,
-`cash_movement`, `card_usage`, `card_statement`, `position`, `execution`,
-`settlement_cash`, `asset_transfer`, `income`, `valuation_history`,
-`term_deposit`, `document`, `fx_rate`, `reward_balance`, `reward_activity`,
-`reward_expiry`), each `collected` (with the parsers that publish it),
-`partial` (with its parsers and the issue that tracks the rest) or
-`not_collected` (with the issue). A source the catalogue does not describe
-(one with no collector, and `kogane-synthetic`) has `dataTypes: null`. The list is checked in
-(`packages/application/src/collection/provider-data-types.ts`), built from the
-source research and the per-source issues; it describes the provider, not the
-owner's holdings, and it is not checked against production. The page lists
-them per source under 取得元が提供するデータ種別, and the source list counts
-the types not wholly collected.
+The summary names `dataTypesVersion`, and each source with a collector carries
+`dataTypes`: the data types its provider offers for the account kinds it
+collects (`balance`, `cash_movement`, `card_usage`, `card_statement`,
+`position`, `execution`, `settlement_cash`, `asset_transfer`, `income`,
+`valuation_history`, `term_deposit`, `document`, `fx_rate`, `reward_balance`,
+`reward_activity`, `reward_expiry`), each `collected` (with the parsers that
+publish it), `partial` (with its parsers and the issue that tracks the rest) or
+`not_collected` (with the issue). A source the catalogue does not describe (one
+with no collector, and `kogane-synthetic`) has `dataTypes: null`. The list is
+checked in (`packages/application/src/collection/provider-data-types.ts`), built
+from the source research and the per-source issues; it describes the provider,
+not the owner's holdings, and it is not checked against production. The page
+lists them per source under 取得元が提供するデータ種別, and the source list
+counts the types not wholly collected.
 
-Open `/collection-quality` and choose a source. It shows source reasons and
-last attempts alongside the source/unit/dataset/period cells. Actual Alarm
+Open `/collection-quality` and choose a source. It shows source reasons and last
+attempts alongside the source/unit/dataset/period cells. Actual Alarm
 reservation reads distinguish `observed` (a nullable time) from `unavailable`;
 stored enabled settings alone are not an armed reservation. Next nominal and
 maintenance-adjusted due times are shown separately from the actual reservation
 and the last attempt's actual start. Reservation reads never reconcile settings.
 A unit with no original file still appears with `unit_without_artifacts`; the
-absence of a stored unit/period is not inferred as complete acquisition.
-Beside a chosen source's cells, `取得単位ごと` / `口座ごと` switches to the
-account view (`?view=accounts`, `口座 × データ種別 × 期間`): one panel per
-account (label, id, mapping status in words and freshness) with its data
-types and periods, each with its freshness, and a panel `口座に対応付けられない保存記録` with the records no
-account is named in, each with its reasons. The default view never requests
-the account route.
+absence of a stored unit/period is not inferred as complete acquisition. Beside
+a chosen source's cells, `取得単位ごと` / `口座ごと` switches to the account
+view (`?view=accounts`, `口座 × データ種別 × 期間`): one panel per account
+(label, id, mapping status in words and freshness) with its data types and
+periods, each with its freshness, and a panel `口座に対応付けられない保存記録`
+with the records no account is named in, each with its reasons. The default view
+never requests the account route.
 
 Published observation counts distinguish no rows from a missing acquisition.
 No rows never prove zero transactions. Missing sealed identity runs and

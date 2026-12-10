@@ -94,8 +94,9 @@ Every source PR records:
 
 Deployable collectors also place the standardized `Runtime profile` near the top
 of their README and update the central
-[`collector-runtime-profiles.md`](collector-runtime-profiles.md) inventory. Research-time browser capture and production runtime dependency are
-recorded separately.
+[`collector-runtime-profiles.md`](collector-runtime-profiles.md) inventory.
+Research-time browser capture and production runtime dependency are recorded
+separately.
 
 Multiple official routes to the same value are compared explicitly. For
 example, a point balance exposed by a card portal and by the point program may

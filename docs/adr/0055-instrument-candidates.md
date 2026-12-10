@@ -3,19 +3,26 @@
 - Status: accepted (merged 2026-10-08 in #578); the
   [2026-10-09 amendment](#amendment-2026-10-09-route-and-page-as-implemented)
   (route, page, agent read tool and cost) is accepted (#608)
-- The [server anchor and history amendment](#amendment-2026-10-09-server-anchor-and-history) below is accepted (#629).
-- The [pure temporal selector amendment](#amendment-2026-10-09-pure-temporal-selector)
+- The
+  [server anchor and history amendment](#amendment-2026-10-09-server-anchor-and-history)
+  below is accepted (#629).
+- The
+  [pure temporal selector amendment](#amendment-2026-10-09-pure-temporal-selector)
   is accepted (#637), and the two 2026-10-10 amendments,
   [local temporal journal storage primitives](#amendment-2026-10-10-local-temporal-journal-storage-primitives)
-  and [refuse temporal-to-current command fallback](#amendment-2026-10-10-refuse-temporal-to-current-command-fallback),
+  and
+  [refuse temporal-to-current command fallback](#amendment-2026-10-10-refuse-temporal-to-current-command-fallback),
   are accepted (#652).
-- The [2026-11-08 amendment](#amendment-2026-11-08-adopt-sbis-bare-domestic-code-onto-its-listing-by-rule)
+- The
+  [2026-11-08 amendment](#amendment-2026-11-08-adopt-sbis-bare-domestic-code-onto-its-listing-by-rule)
   (rule `instrument-auto-v1`: SBI's bare domestic code adopted onto its listing
   by a recorded rule decision) is accepted (#1123), and the
   [second 2026-11-08 amendment](#amendment-2026-11-08-adoption-and-keeping-apart-pin-the-whole-pair)
   (adoption and keeping apart pin the whole pair) is accepted (#1128).
-- The [2026-11-19 amendment](#amendment-2026-11-19-the-adoption-re-checks-listed_as-when-it-writes)
-  (the rule's write re-checks `listed_as`) is accepted (merged 2026-11-20 in [#1430](https://github.com/risu729/kogane/pull/1430)).
+- The
+  [2026-11-19 amendment](#amendment-2026-11-19-the-adoption-re-checks-listed_as-when-it-writes)
+  (the rule's write re-checks `listed_as`) is accepted (merged 2026-11-20 in
+  [#1430](https://github.com/risu729/kogane/pull/1430)).
 - Date: 2026-10-08
 - Issue: part of #546
 
@@ -195,9 +202,10 @@ tests reuse `packages/storage-d1/test/sqlite.ts`,
 ## Consequences
 
 - Nothing changes adopted state. The report job and price promotion still key
-  holdings and prices by the provider-local `instrument:<source>:<market>:<code>`
-  reference, and no reader uses the candidate set, so no price, quantity or
-  cost crosses identifiers because of it.
+  holdings and prices by the provider-local
+  `instrument:<source>:<market>:<code>` reference, and no reader uses the
+  candidate set, so no price, quantity or cost crosses identifiers because of
+  it.
 - An adoption re-maps one identifier. It does not resolve a third identifier
   transitively: a candidate between the decided instrument and another
   identifier stays open until it is decided, with the decided identifier as
@@ -291,9 +299,9 @@ nothing more:
     every named command is a valid change payload once a reason is added;
   - an agent can plan an adoption but not approve it; a person's
     `identity.assign` adopts as a new manual revision with the rule revision
-    kept, and the decided identifier then anchors the candidate still open
-    with a third identifier; a person's `relation.reject` keeps a pair apart; the history lists
-    both; a history read of more than 100 identifiers is refused;
+    kept, and the decided identifier then anchors the candidate still open with
+    a third identifier; a person's `relation.reject` keeps a pair apart; the
+    history lists both; a history read of more than 100 identifiers is refused;
   - S1 and S2 through the change lifecycle, with the anchor, the adopt and
     keep-apart payloads, and `subject-decided-elsewhere` with no adopt
     command once a person maps the subject elsewhere; a person's
@@ -376,6 +384,7 @@ and [ADR 0064](0064-common-audit-log.md), not here.
    candidates pair identifiers across sources, so a listed grant would be
    shown identifiers or counts outside it. Both refusals, and the paging
    budget, are decided before anything is read.
+
 2. **Request**, a closed object: `view` (`open`: proposed with no hold;
    `held`: proposed with a hold; `decided`: adopted or rejected;
    `separated`; `hints`; default `open`), `offset` (0 to 5,000, the pair
@@ -384,6 +393,7 @@ and [ADR 0064](0064-common-audit-log.md), not here.
    `unsupported_semantics`, a malformed value `invalid_query` naming the key,
    an identifier the read does not hold `evidence_restricted`
    (`identifierId`).
+
 3. **Answer** (`kogane-instrument-candidates-v1`): the resolved query; a
    manifest (policy, the read's bounds, the page size, the observation
    bound, every closed code list and the two command kinds); the summary
@@ -395,6 +405,7 @@ and [ADR 0064](0064-common-audit-log.md), not here.
    name, with their facts, mapping method and revision, sources, currencies,
    provider market wording and state. A proposed candidate keeps the
    `commands` of the decision above.
+
 4. **Bounds.** Before the walk, the number of current identity observations
    is read from the identity run seals (`IDENTITY_OBSERVATION_COUNT_SQL`, one
    row per published parse, no observation read; exact when every sealed
@@ -406,18 +417,20 @@ and [ADR 0064](0064-common-audit-log.md), not here.
    `budget_exceeded`, `budget:instrumentResolution`, never cut). A page is 50
    items, and `offset + 50` above the grant's `maxRows` is `budget_exceeded`
    (`budget:maxRows=<n>`).
-5. **Route.** `GET /api/identity/instrument-candidates?view=&offset=&identifierId=`,
-   registered in its own module ahead of the identity catalogue (GET and
-   HEAD only, as `worker.ts` answers 405 to any other method before a read
-   route), behind the Access gate like every identity route, under the
-   reader grant a signed-in browser already has over every GET route
-   (`readerGrant`: `summary.read`, `records.read`, `evidence.read`, whole
-   store, `maxRows` 1,000). A repeated, unknown, empty or over-long parameter
-   is `400 invalid_query`; a non-numeric offset `400 invalid_offset`; a
-   malformed value `400 invalid_query` with the key as ref. The service's
-   refusals travel as `financial-error-v1` with their status (403, 413). No
-   new capability flag: the page follows the existing `identities`
-   capability.
+
+5. **Route.**
+   `GET /api/identity/instrument-candidates?view=&offset=&identifierId=`,
+   registered in its own module ahead of the identity catalogue (GET and HEAD
+   only, as `worker.ts` answers 405 to any other method before a read route),
+   behind the Access gate like every identity route, under the reader grant a
+   signed-in browser already has over every GET route (`readerGrant`:
+   `summary.read`, `records.read`, `evidence.read`, whole store, `maxRows`
+   1,000). A repeated, unknown, empty or over-long parameter is
+   `400 invalid_query`; a non-numeric offset `400 invalid_offset`; a malformed
+   value `400 invalid_query` with the key as ref. The service's refusals travel
+   as `financial-error-v1` with their status (403, 413). No new capability flag:
+   the page follows the existing `identities` capability.
+
 6. **Agent read tool.** `kogane.instruments.candidates`
    (`POST /api/agent/v1/instruments.candidates` and MCP `tools/call`),
    read-only, always listed with the other agent tools, graded by the
@@ -427,6 +440,7 @@ and [ADR 0064](0064-common-audit-log.md), not here.
    decision plans that payload through the change lifecycle, where the
    existing command grant lists (`OPERATOR_SUBJECTS`, `AGENT_GRANTS`) grade
    it.
+
 7. **Page.** `/identities/instrument-candidates` (`銘柄の同一性の候補`), linked
    from `/identities`: the summary counts, one tab per view, one card per
    item with both identifiers (label, namespace/scope/value, kind, sources,
@@ -750,7 +764,8 @@ Worker tests cover Access, method/query validation, HEAD and the wire contract.
 - Date: 2026-10-09.
 - Issue: remaining effective-time part of #546, after #629.
 - Baseline: `ba775d914b3d3a54c489719a93823ab743db19f4`.
-- Companion: [remaining implementation and verification plan](../plans/2026-10-instrument-resolution-remaining.md).
+- Companion:
+  [remaining implementation and verification plan](../plans/2026-10-instrument-resolution-remaining.md).
 
 ### Context
 
@@ -1045,7 +1060,8 @@ semantics; production was not accessed.
 
 ## Amendment 2026-10-10: local temporal journal storage primitives
 
-- Status: accepted (merged 2026-10-10 in #652); no temporal command or route is enabled.
+- Status: accepted (merged 2026-10-10 in #652); no temporal command or route is
+  enabled.
 - Issue: partial B15/B16/B17/B20 evidence for #546, not product completion.
 
 ### Context, options and decision
@@ -1144,12 +1160,14 @@ a temporal command; #546 remains open.
 
 ## Amendment 2026-11-08: adopt SBI's bare domestic code onto its listing by rule
 
-- Status: accepted (merged 2026-11-08 in [#1123](https://github.com/risu729/kogane/pull/1123))
+- Status: accepted (merged 2026-11-08 in
+  [#1123](https://github.com/risu729/kogane/pull/1123))
 - Date: 2026-11-08
-- Issue: part of #546; Phase 3 unit 3g ([plan](../plans/2026-11-phase3-coverage-identity.md))
-- Owner direction, 2026-11-08 03:16 UTC: matches that are almost certainly
-  right (SBI's, for example) may be adopted automatically; the rest may be
-  decided by an agent over MCP when judgement is needed
+- Issue: part of #546; Phase 3 unit 3g
+  ([plan](../plans/2026-11-phase3-coverage-identity.md))
+- Owner direction, 2026-11-08 03:16 UTC: matches that are almost certainly right
+  (SBI's, for example) may be adopted automatically; the rest may be decided by
+  an agent over MCP when judgement is needed
   (「SBIの照合とか、ほぼ確実に正しくできるものは自動でいいんですけど。LLM必要ならMCPでもいいが」).
 - Carried by: `packages/domain/src/instrument-auto-adoption.ts` (the rule),
   `queryInstrumentAutoAdoptions` in
@@ -1295,9 +1313,9 @@ over MCP (`kogane.instruments.candidates`, then the change lifecycle).
   published observations, that means SBI shows one code for two issues at
   once, which a person corrects as in Decision 6.
 - Cost: the gate walks the listing identifiers on the four MICs by their
-  `(namespace, scope)` key range, with a key seek for the bare code and for
-  each current mapping (the plan without table statistics); the full read is the walk of
-  the Cost section above (about 0.8 to 0.95 s per 100,000 observations on
+  `(namespace, scope)` key range, with a key seek for the bare code and for each
+  current mapping (the plan without table statistics); the full read is the walk
+  of the Cost section above (about 0.8 to 0.95 s per 100,000 observations on
   workerd), at most 24 times a day and only while a pair of the shape waits.
   Remote D1 is still unmeasured.
 - Cross-broker codes, foreign codes, ISIN and RIC pairs, and a code listed on
@@ -1306,12 +1324,12 @@ over MCP (`kogane.instruments.candidates`, then the change lifecycle).
 
 ### Verification
 
-- `packages/domain/test/instrument-auto-adoption.test.ts`: the shape adopted
-  on each Japanese MIC and for an alphanumeric code; a fund-length code,
-  another country, MIC, namespace, source or kind, an ISIN, RIC, share class
-  or product class, a non-JPY, several, missing or unconfirmed currency, a
-  manual mapping on either side or on the anchor's instrument, a `listed_as`
-  relation in any status naming either side, and two listings of one code are all left proposed;
+- `packages/domain/test/instrument-auto-adoption.test.ts`: the shape adopted on
+  each Japanese MIC and for an alphanumeric code; a fund-length code, another
+  country, MIC, namespace, source or kind, an ISIN, RIC, share class or product
+  class, a non-JPY, several, missing or unconfirmed currency, a manual mapping
+  on either side or on the anchor's instrument, a `listed_as` relation in any
+  status naming either side, and two listings of one code are all left proposed;
   an adopted pair is not adopted again and reads `resolved-by-rule`, and a
   manual sharer still reads `resolved-by-decision`.
 - `services/processor/test/instrument-auto-adoption.test.ts`, over CORE
@@ -1332,14 +1350,16 @@ over MCP (`kogane.instruments.candidates`, then the change lifecycle).
 
 ## Amendment 2026-11-08: adoption and keeping apart pin the whole pair
 
-- Status: accepted (merged 2026-11-08 in [#1128](https://github.com/risu729/kogane/pull/1128))
+- Status: accepted (merged 2026-11-08 in
+  [#1128](https://github.com/risu729/kogane/pull/1128))
 - Date: 2026-11-08
 - Carried by: `packages/application/src/operations/pair-references.ts` and its
   calls in `packages/application/src/operations/targets.ts`,
   `packages/application/src/command/approve.ts` and
   `packages/application/src/command/commit.ts`;
   [change lifecycle](../change-lifecycle.md#pair-pins)
-- Related: [ADR 0077's amendment of the same day](0077-account-connection-candidates.md#amendment-2026-11-08-a-pair-plan-pins-every-reference-of-the-pair),
+- Related:
+  [ADR 0077's amendment of the same day](0077-account-connection-candidates.md#amendment-2026-11-08-a-pair-plan-pins-every-reference-of-the-pair),
   which states the mechanism for both families
 
 ### Context
@@ -1416,13 +1436,15 @@ plan's pins).
 
 ## Amendment 2026-11-19: the adoption re-checks `listed_as` when it writes
 
-- Status: accepted (merged 2026-11-20 in [#1430](https://github.com/risu729/kogane/pull/1430))
+- Status: accepted (merged 2026-11-20 in
+  [#1430](https://github.com/risu729/kogane/pull/1430))
 - Date: 2026-11-19
 - Carried by: `INSTRUMENT_AUTO_ADOPTION_SQL.adoptionGuard` and
   `adoptInstrument` in `services/processor/src/instrument-auto-adoption.ts`;
   [identity](../identity.md#automatic-adoption-rule-instrument-auto-v1),
   [processor](../processor.md#6-lanes)
-- Amends: [the 2026-11-08 amendment](#amendment-2026-11-08-adopt-sbis-bare-domestic-code-onto-its-listing-by-rule),
+- Amends:
+  [the 2026-11-08 amendment](#amendment-2026-11-08-adopt-sbis-bare-domestic-code-onto-its-listing-by-rule),
   Decision 2 (the write's guard)
 
 ### Context
@@ -1487,16 +1509,16 @@ adopts changes.
 
 ### Verification
 
-`services/processor/test/instrument-auto-adoption.test.ts`, synthetic SBI
-rows only: the lane, run over a database that records a person's keep-apart
-(through the change lifecycle) after the lane's read and before its first
-write, writes no mapping revision, decision or ledger row and leaves the candidate
-`rejected` and the subject `kept-separate`; the same with an agent's
-`listed_as` proposal in the other orientation; both fail on the guard this
-amendment replaces (the rule adopted the pair). A `listed_as` row from the
-target instrument, from the subject's instrument, to the anchor or to the
-subject, each with an unrelated other end, refuses the write on its own; one
-naming none of them, or another relation kind naming the pair, does not. The
-guard's plan without table statistics is key searches only, of `entity_relations_to`,
-`entity_relations_from` and the mappings' `(identifier_id, revision)` key.
-The anchor-moved test now runs through `adoptInstrument`.
+`services/processor/test/instrument-auto-adoption.test.ts`, synthetic SBI rows
+only: the lane, run over a database that records a person's keep-apart (through
+the change lifecycle) after the lane's read and before its first write, writes
+no mapping revision, decision or ledger row and leaves the candidate `rejected`
+and the subject `kept-separate`; the same with an agent's `listed_as` proposal
+in the other orientation; both fail on the guard this amendment replaces (the
+rule adopted the pair). A `listed_as` row from the target instrument, from the
+subject's instrument, to the anchor or to the subject, each with an unrelated
+other end, refuses the write on its own; one naming none of them, or another
+relation kind naming the pair, does not. The guard's plan without table
+statistics is key searches only, of `entity_relations_to`,
+`entity_relations_from` and the mappings' `(identifier_id, revision)` key. The
+anchor-moved test now runs through `adoptInstrument`.

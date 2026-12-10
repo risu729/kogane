@@ -34,15 +34,16 @@ in [ADR 0047](docs/adr/0047-mcp-client-connection.md).
 
 ## Continuing the work
 
-- [The roadmap](docs/roadmap.md#work-order) is the work order. A merged PR is not a
-  stopping point: continue with the next unit of the current phase until its
-  done-when holds, then the next phase.
+- [The roadmap](docs/roadmap.md#work-order) is the work order. A merged PR is
+  not a stopping point: continue with the next unit of the current phase until
+  its done-when holds, then the next phase.
 - When resuming after a pause, start from the current repository, not from
-  memory: fetch the latest `main`, list the open PRs and the PRs merged since the
-  pause. Drop any planned or in-flight work that someone else has already done,
-  and update your own branches for what others changed. When another PR already
-  makes the same change as yours, keep the better one: close your own with a
-  pointer to it, or raise the pair with the owner if theirs is the weaker one.
+  memory: fetch the latest `main`, list the open PRs and the PRs merged since
+  the pause. Drop any planned or in-flight work that someone else has already
+  done, and update your own branches for what others changed. When another PR
+  already makes the same change as yours, keep the better one: close your own
+  with a pointer to it, or raise the pair with the owner if theirs is the weaker
+  one.
 - Issues track individual items; the roadmap names which issues belong to which
   phase. Update the issue with progress and the roadmap when a phase's scope or
   order changes. Do not keep a second roadmap in an issue.
@@ -51,8 +52,8 @@ in [ADR 0047](docs/adr/0047-mcp-client-connection.md).
 - Past decisions, ADRs and earlier owner instructions are not authoritative by
   themselves; judge them on merit against the code and evidence, and propose a
   better design to the owner when one exists.
-- While a design is under discussion with the owner, write no ADR, code or PR for
-  it until the owner approves. A plan or design proposal gets an independent
+- While a design is under discussion with the owner, write no ADR, code or PR
+  for it until the owner approves. A plan or design proposal gets an independent
   subagent review (facts against the code, security and permission impact)
   before it goes to the owner.
 
@@ -77,8 +78,8 @@ in [ADR 0047](docs/adr/0047-mcp-client-connection.md).
   `mise run ci:root` ([ci](docs/ci.md#local-commands)). The complete local check
   is `mise exec -- hk check --all --no-fail-fast`; run it when a change touches
   more than one workspace's contracts, the task graph or tooling.
-- Run `mise run fix` before committing lint or format changes; `hk check` does not
-  rewrite files.
+- Run `mise run fix` before committing lint or format changes; `hk check` does
+  not rewrite files.
 - State in the PR body which commands ran and their result, and say what was not
   run.
 - Container image checks need a Docker daemon
@@ -92,13 +93,14 @@ in [ADR 0047](docs/adr/0047-mcp-client-connection.md).
 ## CI
 
 - `CI Check` is the required status. It passes only when `Checks` and both
-  `Processor` shards succeed ([ci](docs/ci.md#jobs-and-the-required-merge-guard)).
-  The ruleset also blocks a merge on every new CodeQL alert the PR introduces, of
-  any severity or level, from [codeql.yml](.github/workflows/codeql.yml).
+  `Processor` shards succeed
+  ([ci](docs/ci.md#jobs-and-the-required-merge-guard)). The ruleset also blocks
+  a merge on every new CodeQL alert the PR introduces, of any severity or level,
+  from [codeql.yml](.github/workflows/codeql.yml).
 - CI has no path filters, retries or test selection. Do not add any.
-- Never skip, disable, quarantine, retry or loosen a test or a deadline to make CI
-  pass. Fix the cause, or open a separate PR for the flaky test that explains the
-  cause.
+- Never skip, disable, quarantine, retry or loosen a test or a deadline to make
+  CI pass. Fix the cause, or open a separate PR for the flaky test that explains
+  the cause.
 
 ## Every PR gets an independent review
 
@@ -110,8 +112,9 @@ again.
 
 ## Merging
 
-Every merge to `main` releases every Worker the release ledger marks `deploy` to production through
-[deploy.yml](.github/workflows/deploy.yml) ([CI/CD](docs/ci-cd.md#continuous-deployment)).
+Every merge to `main` releases every Worker the release ledger marks `deploy` to
+production through [deploy.yml](.github/workflows/deploy.yml)
+([CI/CD](docs/ci-cd.md#continuous-deployment)).
 
 Agents act through the owner's GitHub account, which has admin rights and can
 bypass the ruleset. Never use that bypass. An agent's PR is one whose body
@@ -122,8 +125,8 @@ An agent merges its own PR when all of these hold:
 
 1. One scope: the PR does one independently reviewable thing, with its tests and
    owning docs.
-2. The independent review above is done and its findings are fixed or answered in
-   the PR.
+2. The independent review above is done and its findings are fixed or answered
+   in the PR.
 3. `CI Check` is green on the PR's final head commit, and CodeQL reports no
    blocking alert.
 4. `CI Check` ran on a commit that contains a recent `main`, and every commit
@@ -171,7 +174,8 @@ agent merges it earlier.
 After a merge, delete the branch if GitHub did not, and close PRs the merge
 superseded with a comment linking it. An agent never pushes to, closes or
 reopens a PR that is not its own, except to close one its own merged PR
-superseded, or a PR the owner assigned to agents in the roadmap. A branch that is the base of an open PR is still in use.
+superseded, or a PR the owner assigned to agents in the roadmap. A branch that
+is the base of an open PR is still in use.
 
 ## Pull request text
 
@@ -192,23 +196,23 @@ UTC.
 - Heuristics only propose; nothing changes adopted state until a decision
   accepts it (INV07, [ADR 0001](docs/adr/0001-domain-axes.md);
   [economic events](docs/economic-events.md#what-is-automatic-and-what-is-proposal-only)).
-- Heuristics, rule proposal passes and AI proposals only propose (INV07
-  above). Besides the human operator in the browser, an operation is applied
-  only by an MCP client: `mcp-client:<sub>`, verified by Cloudflare Access on
-  the dedicated MCP application. No server-side table grants or narrows it
-  (owner, 2026-11-07): it reads the whole store and acts as itself, never as
-  the operator, under the operation's confirmation class (R1 direct, R2
+- Heuristics, rule proposal passes and AI proposals only propose (INV07 above).
+  Besides the human operator in the browser, an operation is applied only by an
+  MCP client: `mcp-client:<sub>`, verified by Cloudflare Access on the dedicated
+  MCP application. No server-side table grants or narrows it (owner,
+  2026-11-07): it reads the whole store and acts as itself, never as the
+  operator, under the operation's confirmation class (R1 direct, R2
   prepare/confirm; R3 refused), through the common command layer, and with an
   audit record. The MCP Access policy decides who that can be, and the owner
-  limits tools in the MCP client. A rule, heuristic or the HTTP agent route
-  only reads and proposes, except the recorded rule decisions an ADR names
-  (provider-linked reconciliation, purchase recognition, `instrument-auto-v1`
-  in [ADR 0055](docs/adr/0055-instrument-candidates.md#amendment-2026-11-08-adopt-sbis-bare-domestic-code-onto-its-listing-by-rule),
+  limits tools in the MCP client. A rule, heuristic or the HTTP agent route only
+  reads and proposes, except the recorded rule decisions an ADR names
+  (provider-linked reconciliation, purchase recognition, `instrument-auto-v1` in
+  [ADR 0055](docs/adr/0055-instrument-candidates.md#amendment-2026-11-08-adopt-sbis-bare-domestic-code-onto-its-listing-by-rule),
   `account-connection-auto-v1` in
   [ADR 0133](docs/adr/0133-processor-account-connection-reviews.md#amendment-2026-11-29-rule-account-connection-auto-v1-accepts-the-pinned-accounts))
   ([change lifecycle](docs/change-lifecycle.md#grants),
-  [agent API](docs/agent-api.md#card-purchase-explanation)). Grants, Access,
-  the operator list, secrets and deployment (R4) are never operations
+  [agent API](docs/agent-api.md#card-purchase-explanation)). Grants, Access, the
+  operator list, secrets and deployment (R4) are never operations
   ([ADR 0063](docs/adr/0063-delegated-ai-operation-path.md),
   [ADR 0064](docs/adr/0064-common-audit-log.md),
   [ADR 0084](docs/adr/0084-mcp-operator-authority-without-delegation.md)).
@@ -234,8 +238,8 @@ UTC.
 - Provider semantics nobody has observed and the owner has not confirmed stay
   unsupported, never guessed
   ([ADR 0004](docs/adr/0004-payment-type-shapes-from-evidence.md)).
-- Docs state what the code does today, never what it is meant to do; open
-  limits are written down as limits ([roadmap](docs/roadmap.md#current-position)).
+- Docs state what the code does today, never what it is meant to do; open limits
+  are written down as limits ([roadmap](docs/roadmap.md#current-position)).
 - A statement that runs on a schedule (a Processor lane, sweep or capture)
   reads rows in proportion to what changed or what it returns, never to the
   stored history. A scan of a growing table, a ranking over every row, or a
@@ -268,10 +272,11 @@ leases, maintenance windows, earlier requests) as the tool description and
 list.
 
 The same holds for a provider login that a requested collection or session
-refresh makes (owner, 2026-11-08 03:57 UTC, [ADR 0069](docs/adr/0069-collector-admin-retirement.md)):
-agents may request it, within limits the collector applies to every caller. A
-requested St George collection lifts a login pause at most once per 24 h, and
-SBI VC makes at most one forced passkey login per hour.
+refresh makes (owner, 2026-11-08 03:57 UTC,
+[ADR 0069](docs/adr/0069-collector-admin-retirement.md)): agents may request it,
+within limits the collector applies to every caller. A requested St George
+collection lifts a login pause at most once per 24 h, and SBI VC makes at most
+one forced passkey login per hour.
 
 ## Toolchain
 

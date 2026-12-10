@@ -1,16 +1,19 @@
 # ADR 0127: What was recorded since a time, per source, as `kogane.changes.since`
 
-- Status: accepted (merged 2026-11-20 in [#1469](https://github.com/risu729/kogane/pull/1469)). A new published MCP tool (`kogane.changes.since`), a new
-  catalogue operation (`changes.since`) and a new read route: the owner's
-  approval was required before merge, as for every published tool change
-  (AGENTS.md, merging: an agent or MCP operation added to `catalogue.ts`).
-  The owner allowed new tools where needed for issue #1414 (2026-11-19, "you
-  may add new tools if needed"); that allows the proposal, not this tool.
+- Status: accepted (merged 2026-11-20 in
+  [#1469](https://github.com/risu729/kogane/pull/1469)). A new published MCP
+  tool (`kogane.changes.since`), a new catalogue operation (`changes.since`) and
+  a new read route: the owner's approval was required before merge, as for every
+  published tool change (AGENTS.md, merging: an agent or MCP operation added to
+  `catalogue.ts`). The owner allowed new tools where needed for issue #1414
+  (2026-11-19, "you may add new tools if needed"); that allows the proposal, not
+  this tool.
 - Date: 2026-11-19
 - Tracking: [issue 1414](https://github.com/risu729/kogane/issues/1414), gap G3
-  of the MCP everyday-questions audit ([its plan](../plans/2026-11-mcp-everyday-questions.md),
-  merged in [#1449](https://github.com/risu729/kogane/pull/1449); question Q15, "what changed since
-  yesterday?")
+  of the MCP everyday-questions audit
+  ([its plan](../plans/2026-11-mcp-everyday-questions.md), merged in
+  [#1449](https://github.com/risu729/kogane/pull/1449); question Q15, "what
+  changed since yesterday?")
 - Related: [ADR 0081](0081-ui-parity-through-mcp.md) (UI/MCP parity, one
   service), [ADR 0084](0084-mcp-operator-authority-without-delegation.md) (MCP
   clients hold the operator's authority), [ADR 0001](0001-domain-axes.md)
@@ -247,8 +250,10 @@ tool off the parity guard's list of tools without a UI route (done by the
 
 ## Amendment: the events handler names `since` (2026-11-20)
 
-- Status: accepted (merged 2026-11-21 in [#1493](https://github.com/risu729/kogane/pull/1493)). The digest's `handlers` are part of its published answer:
-  the owner's approval was required before merge.
+- Status: accepted (merged 2026-11-21 in
+  [#1493](https://github.com/risu729/kogane/pull/1493)). The digest's `handlers`
+  are part of its published answer: the owner's approval was required before
+  merge.
 - Date: 2026-11-20
 
 ### Context
@@ -299,7 +304,8 @@ equal to `CHANGES_SINCE_HANDLERS`, so the published answer carries the new key.
 
 ## Amendment 2026-11-20: the ホーム panel reads the route
 
-- Status: accepted (merged 2026-11-22 in [#1492](https://github.com/risu729/kogane/pull/1492))
+- Status: accepted (merged 2026-11-22 in
+  [#1492](https://github.com/risu729/kogane/pull/1492))
 - Date: 2026-11-20
 - Revises: decision 1 (no screen reads the route) and the parity consequence
 - Owner approval: required before merge. The ホーム page gains a panel; the
@@ -333,11 +339,12 @@ source, with no time bound and no per-source view. ADR 0126's 判断待ち panel
 
 ### Decision
 
-1. **Panel.** 最近の変化 on the ホーム page, after the summary counts and
-   the 判断待ち panel (ADR 0126) and before the source cards
-   (`apps/web/src/changes-since.tsx`). It reads `GET /api/v2/changes` only, through `useInfiniteQuery` and `getJson`, so
-   every answer is checked by `validChangesSince` before it renders, and a
-   malformed answer is an error, never a partial panel. It writes nothing.
+1. **Panel.** 最近の変化 on the ホーム page, after the summary counts and the
+   判断待ち panel (ADR 0126) and before the source cards
+   (`apps/web/src/changes-since.tsx`). It reads `GET /api/v2/changes` only,
+   through `useInfiniteQuery` and `getJson`, so every answer is checked by
+   `validChangesSince` before it renders, and a malformed answer is an error,
+   never a partial panel. It writes nothing.
 2. **Window.** Three fixed windows, 24時間 (the default), 7日間 and 30日間,
    each sent as `since` = the browser's clock minus the window, in the
    canonical form the digest echoes. 24 hours is the default because it
@@ -445,10 +452,11 @@ source, with no time bound and no per-source view. ADR 0126's 判断待ち panel
 
 ## Amendment: a `since` in the years 0000 to 0099 is too old, not malformed (2026-11-21)
 
-- Status: accepted (merged 2026-11-23 in [#1501](https://github.com/risu729/kogane/pull/1501)).
-  The refusal ref is part of `kogane.changes.since`'s published answer, and
-  it changes from `since:format` to `since:too_old` for a `since` written in
-  the years 0000 to 0099: the owner's approval was required before merge.
+- Status: accepted (merged 2026-11-23 in
+  [#1501](https://github.com/risu729/kogane/pull/1501)). The refusal ref is part
+  of `kogane.changes.since`'s published answer, and it changes from
+  `since:format` to `since:too_old` for a `since` written in the years 0000 to
+  0099: the owner's approval was required before merge.
 - Date: 2026-11-21
 
 ### Context
@@ -493,13 +501,13 @@ within the years 0000 to 9999, `format` when the text is no such time, and
 
 ### Verification
 
-`packages/domain/test/query-instant.test.ts` pins leap years (0000-02-29
-taken, 0100-02-29 refused), 24:00, 23:59:60, offsets to ±23:59 and the edges
-of the years 0000 and 9999. `packages/domain/test/query-instant.differential.test.ts`
-freezes both shipped checks and compares them with the rewrites on 40,000
-seeded random strings, well formed and malformed: the activity answer is equal
-on every one, and `changes.since` differs only where a real time written in
-the years 0 to 99 went from `since:format` to `since:too_old`.
+`packages/domain/test/query-instant.test.ts` pins leap years (0000-02-29 taken,
+0100-02-29 refused), 24:00, 23:59:60, offsets to ±23:59 and the edges of the
+years 0000 and 9999. `packages/domain/test/query-instant.differential.test.ts`
+freezes both shipped checks and compares them with the rewrites on 40,000 seeded
+random strings, well formed and malformed: the activity answer is equal on every
+one, and `changes.since` differs only where a real time written in the years 0
+to 99 went from `since:format` to `since:too_old`.
 `packages/application/test/changes-since.test.ts` holds that refusal.
 
 ## Amendment: the events line is unavailable only as `not_served` (2026-12-01)

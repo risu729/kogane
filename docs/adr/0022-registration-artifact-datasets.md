@@ -14,7 +14,8 @@
   binding for collector-vpass runs; #260),
   [ADR 0024](0024-collection-scan-judged-terminals.md) (the scan moves past
   judged terminals; #267, merged)
-- Merge order: after #259 ([ADR 0014](0014-collector-producer-ids.md), collector producer ids, merged); see Consequences.
+- Merge order: after #259 ([ADR 0014](0014-collector-producer-ids.md), collector
+  producer ids, merged); see Consequences.
 
 ## Context
 

@@ -11,9 +11,13 @@ credentials, cookies, or card identifiers to a third party.
 
 ## Runtime profile
 
-- **Browser: none.** No Cloudflare Browser Run, Container Chrome/Chromium or external browser session is used.
-- Worker `fetch` directly runs the Vpass Android authentication, card/month enumeration and statement-JSON protocol. No existing browser cookie, JavaScript execution or TLS impersonation is needed either.
-- Historical browser use during research/verification is not a current collector-runtime dependency.
+- **Browser: none.** No Cloudflare Browser Run, Container Chrome/Chromium or
+  external browser session is used.
+- Worker `fetch` directly runs the Vpass Android authentication, card/month
+  enumeration and statement-JSON protocol. No existing browser cookie,
+  JavaScript execution or TLS impersonation is needed either.
+- Historical browser use during research/verification is not a current
+  collector-runtime dependency.
 
 Before maintaining a private Vpass client, see the
 [aggregator alternatives](../../docs/vpass-aggregators.md). In particular,
@@ -60,8 +64,8 @@ See [ADR 0105](../../docs/adr/0105-vpass-reported-credit-snapshots.md) and the
 5. Calls `web_meisai_top/v1` with an empty content object. The response's
    `seikyuYMList` / `comSeikyuYMList` is the authoritative list of available
    months; the client does not probe a guessed date range.
-6. Calls `web_meisai_top/v1` with `{ "p01": "YYYYMM", "p03": "1" }` for each returned
-   month and follows either response family:
+6. Calls `web_meisai_top/v1` with `{ "p01": "YYYYMM", "p03": "1" }` for each
+   returned month and follows either response family:
    - `WebMeisaiTopDisplayServiceBean`: `p03`/`nextPageRow` pagination.
    - `CustomizedMeisaiAnsDisplayServiceBean`: `meisai_ans/v1`
      `{ seikyuYM, start, end }` pagination. The indices are encoded as strings,
@@ -101,12 +105,12 @@ the Processor's `ScheduleAlarm` calls `ScheduledCollection.runScheduled`
 [`config/alarm-jobs.json`](../../config/alarm-jobs.json)
 ([schedules.md](../../docs/schedules.md)).
 
-Registration is bounded per invocation by an operation budget, not by the
-number of statement pages (issue #87, [processor.md](../../docs/processor.md)
-§3.3). A card of about twenty pages registers in one invocation; a longer one
-yields with its progress in CORE and is continued on the next Processor tick
-(the five-minute `processor-tick` alarm job), so it is sealed within minutes rather than in one call that could pass a
-documented per-invocation limit.
+Registration is bounded per invocation by an operation budget, not by the number
+of statement pages (issue #87, [processor.md](../../docs/processor.md) §3.3). A
+card of about twenty pages registers in one invocation; a longer one yields with
+its progress in CORE and is continued on the next Processor tick (the
+five-minute `processor-tick` alarm job), so it is sealed within minutes rather
+than in one call that could pass a documented per-invocation limit.
 
 The PoC deliberately does not turn the provider JSON into final ledger rows.
 That parsing belongs to Kogane's deterministic observation layer; keeping the
@@ -135,8 +139,8 @@ browser-shaped `impit` experiment remains available as `bun src/cli.ts`.
 bun src/mobile-cli.ts -- --auth-key /private/auth.pem --config-key /private/config.pem --output "D:\private\kogane-vpass"
 ```
 
-The default is a timestamped directory below `services/collector-vpass/output/`, which is
-gitignored. Output contains full financial data and must be treated as
+The default is a timestamped directory below `services/collector-vpass/output/`,
+which is gitignored. Output contains full financial data and must be treated as
 sensitive.
 
 ```text
@@ -165,7 +169,6 @@ output/<timestamp>/
   which leaves a finalized page's `45` and `4C` header rows out of the count it
   compares with `allCnt`
   ([2026-11-19 amendment](../../docs/adr/0023-vpass-collector-card-binding.md#amendment-2026-11-19-a-finalized-pages-45-and-4c-header-rows-are-not-counted)).
-
 - The Android API authentication, all-card selection, available-month discovery,
   finalized statements, and unsettled statements were live validated with a
   fresh session. Account-specific response data and counts are not committed.

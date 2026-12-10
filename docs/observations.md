@@ -5,17 +5,16 @@ This document is the implementable version of that phase: what a parser
 owes the system, how versioning and supersession work, which tables the
 observations land in, and how a re-parse is run and verified.
 
-The reference implementation is `experiments/observation-pipeline-local`
-(the local store, its read API and the CLI entry points) together with
-`packages/parsers`, `packages/identity` and `apps/web`. It contains
-ingestion of already-collected evidence (layer A), parsers (A -> B), the
-schema for both layers, and a read-only browse layer. It deliberately
-contains no collector: collection is phases 0 and 2, and already runs in
-`services/collector-vpass` and `services/collector-sbi-securities`. Every statement below
-about the PoC describes code on disk. Where the PoC is deliberately
-minimal, or where its behaviour diverges from what the schema comments
-claim, this document says so rather than describing an intention as a
-fact.
+The reference implementation is `experiments/observation-pipeline-local` (the
+local store, its read API and the CLI entry points) together with
+`packages/parsers`, `packages/identity` and `apps/web`. It contains ingestion of
+already-collected evidence (layer A), parsers (A -> B), the schema for both
+layers, and a read-only browse layer. It deliberately contains no collector:
+collection is phases 0 and 2, and already runs in `services/collector-vpass` and
+`services/collector-sbi-securities`. Every statement below about the PoC
+describes code on disk. Where the PoC is deliberately minimal, or where its
+behaviour diverges from what the schema comments claim, this document says so
+rather than describing an intention as a fact.
 
 ## Unobserved provider shapes no longer publish as facts (Sony gross balance 1.1.0, SBI VC position summary 0.3.0, cashflows 0.2.3, executions 0.2.3)
 
@@ -155,12 +154,12 @@ on these ids:
 | Economic events, reconciliation, card purchase | Not read: the parser's families are `unsupported`     | None. `securities-execution` stays unsupported (`identity_fingerprint_only`, `direction_code_unmapped`), and no reconciliation slice reads SBI Securities.                                    |
 | Identity sweep                                 | Source account (`sbi-securities:foreign`), not the id | None.                                                                                                                                                                                         |
 
-**Deploying rewrites nothing**, and needs no migration and no adoption
-decision: the dataset's only snapshot policy row (migration 0100) has
+**Deploying rewrites nothing**, and needs no migration and no adoption decision:
+the dataset's only snapshot policy row (migration 0100) has
 `snapshot_selection = 0` and no `required_parser_version`, and no migration
-creates an `active_releases` row for it. Maintenance registers 1.1.0, the incremental
-lane parses new captures under it, and the repair lane re-parses every stored
-`foreign-trade-records` artifact
+creates an `active_releases` row for it. Maintenance registers 1.1.0, the
+incremental lane parses new captures under it, and the repair lane re-parses
+every stored `foreign-trade-records` artifact
 ([observation lanes](observation-lanes.md#repair-budget-and-drain-rate)); each
 successful 1.1.0 run supersedes the artifact's 1.0.2 run.
 
@@ -195,30 +194,31 @@ id).
 
 ## MoneyForward: the accounts index's link status is read (link-status parser 1.0.0)
 
-2026-11-29. The owner asked to see MoneyForward's own update errors and when
-it last updated each linked institution ([ADR 0132](adr/0132-moneyforward-link-status.md)).
-The stored `accounts.html` already shows both; only the frozen boundary read
-it, with no output. `moneyforward-link-status@1.0.0` reads `accounts-index`
-after that boundary's checks and emits one `aggregator_link_status` row per
-linked institution into `aggregator_link_status_observations` (migration
-0113): `ordinal`, `link_state` (`ok`, `error`, `unrecognized`), `reason`
-(`setting_error_access_expired`, `setting_error_other`, `error_other`, only for
-`error`), `provider_failed_at` (the error's 失敗日時, its year inferred from
-the capture and the registration date) and `provider_last_fetched_at` (the
-`(MM/DD HH:MM)` JST minute, its year bounded by the failure time when there is
-one, else by the capture). No provider text, name, number or amount is copied.
+2026-11-29. The owner asked to see MoneyForward's own update errors and when it
+last updated each linked institution
+([ADR 0132](adr/0132-moneyforward-link-status.md)). The stored `accounts.html`
+already shows both; only the frozen boundary read it, with no output.
+`moneyforward-link-status@1.0.0` reads `accounts-index` after that boundary's
+checks and emits one `aggregator_link_status` row per linked institution into
+`aggregator_link_status_observations` (migration 0113): `ordinal`, `link_state`
+(`ok`, `error`, `unrecognized`), `reason` (`setting_error_access_expired`,
+`setting_error_other`, `error_other`, only for `error`), `provider_failed_at`
+(the error's 失敗日時, its year inferred from the capture and the registration
+date) and `provider_last_fetched_at` (the `(MM/DD HH:MM)` JST minute, its year
+bounded by the failure time when there is one, else by the capture). No provider
+text, name, number or amount is copied.
 
-The page's structure is fail-closed with `moneyforward_link_status_*` codes;
-a status cell of an unobserved shape is one `unrecognized` row with a
+The page's structure is fail-closed with `moneyforward_link_status_*` codes; a
+status cell of an unobserved shape is one `unrecognized` row with a
 `row_unreadable` issue, and a last-fetch line that does not read leaves that
-row's status, a NULL `provider_last_fetched_at` and the same issue. `ordinal` is the collector's numbering of
-`account-detail-NN.html` (`packages/domain/src/moneyforward-account-index.ts`,
-shared with the collector), so a row names its account only through the same
-fetch run's detail artifact. Like `scheduled_payment`, the kind is declared
-outside `types.ts`. The collection status view reads it
-(`providerLinkErrors` on the `moneyforward-me` line, docs/collection.md); the
-frozen cell page does not count its rows, so a published read's cell says
-`published_without_observations`. The shared fixture
+row's status, a NULL `provider_last_fetched_at` and the same issue. `ordinal` is
+the collector's numbering of `account-detail-NN.html`
+(`packages/domain/src/moneyforward-account-index.ts`, shared with the
+collector), so a row names its account only through the same fetch run's detail
+artifact. Like `scheduled_payment`, the kind is declared outside `types.ts`. The
+collection status view reads it (`providerLinkErrors` on the `moneyforward-me`
+line, docs/collection.md); the frozen cell page does not count its rows, so a
+published read's cell says `published_without_observations`. The shared fixture
 `tests/fixtures/observation-pipeline/moneyforward/accounts.html` now has the
 observed structure (headers without `thead`, the two-line date cell and the
 status cell). Tests: `packages/parsers/test/moneyforward-link-status.test.ts`,
@@ -460,24 +460,24 @@ with no operator step. Tests:
 
 ## Sony Bank: only CSV history transactions are current
 
-2026-11-08. Owner decision, 2026-11-08 13:29 UTC, with the completeness
-addition on 2026-11-08 ([issue 1182](https://github.com/risu729/kogane/issues/1182),
+2026-11-08. Owner decision, 2026-11-08 13:29 UTC, with the completeness addition
+on 2026-11-08 ([issue 1182](https://github.com/risu729/kogane/issues/1182),
 [ADR 0092](adr/0092-sony-history-csv-only.md)). Current transaction reads
-exclude every release of `sony-bank-history-json`, even without a CSV.
-The CSV's whole-window occurrence count keeps identical rows on separate
-JSON pages distinct. No parser release or repair is needed; raw JSON and its
-recorded observations stay available as evidence, and JSON after-transaction
-balances keep their existing semantics.
+exclude every release of `sony-bank-history-json`, even without a CSV. The CSV's
+whole-window occurrence count keeps identical rows on separate JSON pages
+distinct. No parser release or repair is needed; raw JSON and its recorded
+observations stay available as evidence, and JSON after-transaction balances
+keep their existing semantics.
 
 For each nonempty currency/window, the collector requires the CSV's logical
-data-row count to equal JSON `countCnt`; missing or unequal CSV is a failed
-run, never filled from JSON. The terminal carries a closed reason documented
-in [collection.md](collection.md#sony-bank-servicescollector-sony-bank-kogane-sony-bank-collector-poc).
-A zero-count currency still succeeds without CSV. JSON exchange
-counter-currency codes remain stored; CSV's reference-information column
-remains separate evidence. Synthetic read-model tests freeze shipped SQL and
-verify the intended delta on scaled/random CORE stores and plans; collector
-tests verify the actual failed and successful terminal paths.
+data-row count to equal JSON `countCnt`; missing or unequal CSV is a failed run,
+never filled from JSON. The terminal carries a closed reason documented in
+[collection.md](collection.md#sony-bank-servicescollector-sony-bank-kogane-sony-bank-collector-poc).
+A zero-count currency still succeeds without CSV. JSON exchange counter-currency
+codes remain stored; CSV's reference-information column remains separate
+evidence. Synthetic read-model tests freeze shipped SQL and verify the intended
+delta on scaled/random CORE stores and plans; collector tests verify the actual
+failed and successful terminal paths.
 
 ## Mizuho: read the empty ordinary history page (ordinary-history 1.1.0)
 
@@ -560,22 +560,22 @@ receive a patch version, even though only PayPay and Sony history CSV call
 `parseCsv`. Other parser outputs remain unchanged. Migration 0084 advances the
 four exact-version snapshot policies: foreign positions to 0.3.1, the SBI
 Shinsei exchange-rate board to 1.0.3, PRESTIA balances to 1.0.1, and St.George
-balances to 1.0.1. It changes
-only rows still pinned to their previous releases, preserving an operator's
-alternative choice. The local experiment applies the same conditional policy
-updates when its store opens. The new pins select the new published parses; the repair
-lane re-parses stored evidence, and earlier raw objects, observations and
-publication history remain recorded. Until a new successful parse publishes,
-an earlier version cannot satisfy the new exact pin. No production read was
-needed. The processor registers releases and the existing repair lane handles
-new parses; old raw objects and observations remain append-only.
-SMBC debit-account matching and settlement readiness diagnostics accept both
-transaction releases 1.1.0 and 1.1.1, whose account context is identical.
-Frozen coverage expectations were not regenerated. The existing SBI Shinsei
-identity-origin delta now names its new release and keeps the same delta.
-Synthetic tests in `packages/parsers/test/csv-recovery.test.ts` cover first,
-middle and last columns, final rows with or without a line ending, following
-quoted rows, trailing text, multiline fields and logical row numbering.
+balances to 1.0.1. It changes only rows still pinned to their previous releases,
+preserving an operator's alternative choice. The local experiment applies the
+same conditional policy updates when its store opens. The new pins select the
+new published parses; the repair lane re-parses stored evidence, and earlier raw
+objects, observations and publication history remain recorded. Until a new
+successful parse publishes, an earlier version cannot satisfy the new exact pin.
+No production read was needed. The processor registers releases and the existing
+repair lane handles new parses; old raw objects and observations remain
+append-only. SMBC debit-account matching and settlement readiness diagnostics
+accept both transaction releases 1.1.0 and 1.1.1, whose account context is
+identical. Frozen coverage expectations were not regenerated. The existing SBI
+Shinsei identity-origin delta now names its new release and keeps the same
+delta. Synthetic tests in `packages/parsers/test/csv-recovery.test.ts` cover
+first, middle and last columns, final rows with or without a line ending,
+following quoted rows, trailing text, multiline fields and logical row
+numbering.
 
 | Parser                                   | Previous | Release |
 | ---------------------------------------- | -------- | ------- |
@@ -640,23 +640,25 @@ documented position gave no position warning either.
 
 0.2.4 places every column whose trimmed label is exactly the label the parser
 expects first, then matches the remaining fields by substring, and only then
-falls back to the documented position, so neither a substring nor a position
-can take a column an expected label names. The expected labels are the ones
-the synthetic fixtures use; [the source notes](sources/paypay.md#csv-granularity-and-omissions)
-list the 13 columns by meaning, and the current export's exact labels are
-unverified. Neither JPY amount field matches a label containing `海外` (the
-overseas amount is a foreign-currency figure, not yen); the position fallback
-does not read labels, so a JPY field no label matches still takes its
-documented column if no other field took it, whatever its label, with the
-fallback warning. A header with all 13 expected labels in the documented
-order is read exactly as in 0.2.3, with the same warnings. A header that reads differently is one whose overseas column
-precedes the yen outflow, whose labels differ from the expected ones, or that
-lacks a column: 0.2.3 let a field with no label take its documented position
-before later fields looked for their labels, so without `入金金額（円）` the
-incoming JPY field took the overseas amount in column 3, every later field
-took the column after its own (the transaction number was lost), and a
-yen outflow row was left without an amount as stating both. In 0.2.4 the yen
-amounts are the yen columns' and each labelled column keeps its field.
+falls back to the documented position, so neither a substring nor a position can
+take a column an expected label names. The expected labels are the ones the
+synthetic fixtures use;
+[the source notes](sources/paypay.md#csv-granularity-and-omissions) list the 13
+columns by meaning, and the current export's exact labels are unverified.
+Neither JPY amount field matches a label containing `海外` (the overseas amount
+is a foreign-currency figure, not yen); the position fallback does not read
+labels, so a JPY field no label matches still takes its documented column if no
+other field took it, whatever its label, with the fallback warning. A header
+with all 13 expected labels in the documented order is read exactly as in 0.2.3,
+with the same warnings. A header that reads differently is one whose overseas
+column precedes the yen outflow, whose labels differ from the expected ones, or
+that lacks a column: 0.2.3 let a field with no label take its documented
+position before later fields looked for their labels, so without
+`入金金額（円）` the incoming JPY field took the overseas amount in column 3,
+every later field took the column after its own (the transaction number was
+lost), and a yen outflow row was left without an amount as stating both. In
+0.2.4 the yen amounts are the yen columns' and each labelled column keeps its
+field.
 
 **Rows of separators only.** The shared CSV reader drops an empty line, but a
 line of separators only (`,,,,,,,,,,,,`, as a spreadsheet saves a trailing
@@ -796,34 +798,39 @@ established. Tests: `packages/parsers/test/sony-bank-refusals.test.ts`,
 
 ## SBI Shinsei activity rows record the provider-id origin (activity parser 0.1.3)
 
-2026-10-09, [ADR 0018](adr/0018-sbi-shinsei-bank-debit-adapter.md#2026-10-09-release-013-records-the-provider-id-origin).
+2026-10-09,
+[ADR 0018](adr/0018-sbi-shinsei-bank-debit-adapter.md#2026-10-09-release-013-records-the-provider-id-origin).
 `sbi-shinsei-top-balances-and-activity` 0.1.3 records
 `_kogane.identityOrigin: "provider-id"` on every activity row, right after
-`amountSignSource`, as `smbc-direct-transactions` does: the row's external id
-is the provider's `txnReferenceNo` exactly as received. Nothing else changed:
-the external id, the source account, the sign, the accepted shapes and every
-other field are 0.1.2's, and the other SBI Shinsei parsers keep their versions
-and digests (`sbi-shinsei-common.ts` is untouched). The coverage-contract
-files keep the frozen 0.1.2 outputs; `coverage-contract.test.ts` applies the
-declared 0.1.3 change (the origin key on transaction rows) before its byte
-comparison. The transaction-family registry (v3) records the origin for this
-parser, and ADR 0054's rule 2 then admits a row a 0.1.3 run stored under the
-already-declared function `sbi-shinsei-txn-reference-no-v1`; a row a 0.1.2 run
-stored records none and stays refused (`identity_origin_unrecorded`).
+`amountSignSource`, as `smbc-direct-transactions` does: the row's external id is
+the provider's `txnReferenceNo` exactly as received. Nothing else changed: the
+external id, the source account, the sign, the accepted shapes and every other
+field are 0.1.2's, and the other SBI Shinsei parsers keep their versions and
+digests (`sbi-shinsei-common.ts` is untouched). The coverage-contract files keep
+the frozen 0.1.2 outputs; `coverage-contract.test.ts` applies the declared 0.1.3
+change (the origin key on transaction rows) before its byte comparison. The
+transaction-family registry (v3) records the origin for this parser, and ADR
+0054's rule 2 then admits a row a 0.1.3 run stored under the already-declared
+function `sbi-shinsei-txn-reference-no-v1`; a row a 0.1.2 run stored records
+none and stays refused (`identity_origin_unrecorded`).
 
-**Deploying is the re-parse.** The release is deployed by the CD release of
-the commit that merges it (`deploy.yml` releases every green CI run on main),
-so the owner's merge is the deploy decision. Rows of 0.1.2 runs stay refused; once the repair lane has re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible instead. The repair lane's cyclic scan creates a 0.1.3 job for every
-stored activity capture, as for 0.1.2 [below](#sbi-shinsei-stored-capture-shapes-activity-parser-012-board-parser-101);
+**Deploying is the re-parse.** The release is deployed by the CD release of the
+commit that merges it (`deploy.yml` releases every green CI run on main), so the
+owner's merge is the deploy decision. Rows of 0.1.2 runs stay refused; once the
+repair lane has re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible
+instead. The repair lane's cyclic scan creates a 0.1.3 job for every stored
+activity capture, as for 0.1.2
+[below](#sbi-shinsei-stored-capture-shapes-activity-parser-012-board-parser-101);
 each `ok` 0.1.3 run is published in place of the 0.1.2 run, which is marked
 superseded while its rows stay stored. No migration: the dataset's snapshot
 policy row pins no parser version, and every reader pins this parser by name.
-What that changes for card settlement review (new candidates citing the
-0.1.3 rows under the same `bank_key`, pre-G1b acceptances still reserving
-them, no adoption by itself, and how a reused reference collides) is in the
-ADR note. Limits: the owner's read-only confirmation covers the captured range
-only; nothing shows the provider never reuses a reference later. Production
-was not read for this release. Tests: `packages/parsers/test/sbi-shinsei-parsers.test.ts`,
+What that changes for card settlement review (new candidates citing the 0.1.3
+rows under the same `bank_key`, pre-G1b acceptances still reserving them, no
+adoption by itself, and how a reused reference collides) is in the ADR note.
+Limits: the owner's read-only confirmation covers the captured range only;
+nothing shows the provider never reuses a reference later. Production was not
+read for this release. Tests:
+`packages/parsers/test/sbi-shinsei-parsers.test.ts`,
 `services/processor/test/card-settlement-sbi-shinsei-origin.test.ts`.
 
 ## MyJCB: the skip-payment empty row inside one more div (schedule parser 0.1.2)
@@ -902,7 +909,8 @@ activity table's 20 rows are not twice 9. The
 [2026-09-08 investigation](#remaining-globalpass-shape-investigation-2026-09-08)
 found that table's header list includes `Transaction Detail`. What the table
 means, and whether it belongs to the tenth record, nobody has observed; no
-accept rule is guessed ([ADR 0004](adr/0004-payment-type-shapes-from-evidence.md)).
+accept rule is guessed
+([ADR 0004](adr/0004-payment-type-shapes-from-evidence.md)).
 
 No parser changed. The replay's GLOBAL PASS `shape` now also prints, as
 indices, booleans, counts and closed classes
@@ -927,11 +935,11 @@ mise exec -- bun services/processor/scripts/replay-diagnostics.ts globalpass-act
 and shares the `shape` and `latestOkCapture` of each refused page; a parser
 change, if any, follows from what they show. The owner's private read-only
 replay ran the structural comparisons on this stored page. Limits: they match
-texts exactly as the parser normalises them, so a value the provider
-reformats between views is not matched. For this page `latestOkCapture`
-found no other capture with the same key and a published parse (an
-unpublished successful parse was not checked), so its row comparison
-(`recordsAlsoPresent`, `unmatchedRecordPresent`) has not run on real data. Tests:
+texts exactly as the parser normalises them, so a value the provider reformats
+between views is not matched. For this page `latestOkCapture` found no other
+capture with the same key and a published parse (an unpublished successful parse
+was not checked), so its row comparison (`recordsAlsoPresent`,
+`unmatchedRecordPresent`) has not run on real data. Tests:
 `services/processor/test/global-pass-rejection.test.ts`,
 `services/processor/test/parser-rejection.test.ts` (the lookup).
 
@@ -945,15 +953,16 @@ refused the page (`table cardinality drift`: it needs one activity table).
 `global-pass-activity@1.2.0`
 ([ADR 0026 amendment](adr/0026-collector-unit-coverage.md#amendment-2026-10-04-global-pass-empty-months-are-read-as-no-rows)):
 
-- **Rule.** Page 1 of the key's month (`activity-YYYY-MM.html`) with the
-  doctype and one month select with one selected month (as before), and no
-  `table`, no element of any tag with a pager class (`nablarch_paging`, `resultCountHeader`,
-  `nablarch_currentPageNumber`, `nablarch_prevSubmit`,
-  `nablarch_nextSubmit`), and no Found or pager text in either language
-  (script, style and template text are not page text).
-- **Result.** No observation and no warning: the carrier 1.1.0 already uses
-  for a month table with no row and the legacy-shape parsers use for a stated
-  empty set ([the skip-payment schedule's empty ledger](#myjcb-the-skip-payment-schedule-page-is-read-as-scheduled-payments-schedule-parser-010),
+- **Rule.** Page 1 of the key's month (`activity-YYYY-MM.html`) with the doctype
+  and one month select with one selected month (as before), and no `table`, no
+  element of any tag with a pager class (`nablarch_paging`, `resultCountHeader`,
+  `nablarch_currentPageNumber`, `nablarch_prevSubmit`, `nablarch_nextSubmit`),
+  and no Found or pager text in either language (script, style and template text
+  are not page text).
+- **Result.** No observation and no warning: the carrier 1.1.0 already uses for
+  a month table with no row and the legacy-shape parsers use for a stated empty
+  set
+  ([the skip-payment schedule's empty ledger](#myjcb-the-skip-payment-schedule-page-is-read-as-scheduled-payments-schedule-parser-010),
   Vpass). No zero amount is written. The parser emits no coverage claim on any
   page; `globalpass-activity`'s currentness is the read model's per-month rule
   over `ok` parse runs, under which the empty reading becomes the month's
@@ -1004,11 +1013,12 @@ importer-era, 2 from fetch_run 989), and all 72 were terminal by 2026-10-05
   two captures the 2026-09-08 investigation found failing 1.0.0's
   unclassified-table guard; production does not show which 1.2.0 check
   refused them.
-- **fetch_run 989** (English display, one page per selected month, both
-  refused by 1.1.0): both pages are `ok` with no warning and no observation,
-  so both were empty months. This is the first empty month a shared run has
-  stored and the first production markup the 1.2.0 rule has met, and the
-  cause of the 1.1.0 refusal [below](#global-pass-the-first-shared-run-pages-were-refused-no-parser-release)
+- **fetch_run 989** (English display, one page per selected month, both refused
+  by 1.1.0): both pages are `ok` with no warning and no observation, so both
+  were empty months. This is the first empty month a shared run has stored and
+  the first production markup the 1.2.0 rule has met, and the cause of the 1.1.0
+  refusal
+  [below](#global-pass-the-first-shared-run-pages-were-refused-no-parser-release)
   is known without the replay.
 
 In all, `global-pass-activity@1.2.0` has 70 `ok` runs (48 with rows, 22 empty
@@ -1084,11 +1094,11 @@ current empty snapshots; shared runs still have no transaction observation
 
 ## GLOBAL PASS walked months and page-qualified external ids (activity parser 1.1.0)
 
-2026-10-04. Production (fetch_run 903, 2026-09-29) stored both selected
-months' pages and ended its account unit `failed` with
-`activity_pages_unwalked`: the collector kept only page 1, so no GLOBAL PASS
-run has been parsed. The owner then observed the pager live in English and
-Japanese ([source note](sources/prestia.md#global-pass-pager-and-page-walk-2026-10-04)),
+2026-10-04. Production (fetch_run 903, 2026-09-29) stored both selected months'
+pages and ended its account unit `failed` with `activity_pages_unwalked`: the
+collector kept only page 1, so no GLOBAL PASS run has been parsed. The owner
+then observed the pager live in English and Japanese
+([source note](sources/prestia.md#global-pass-pager-and-page-walk-2026-10-04)),
 and the collector now walks it
 ([ADR 0026 amendment](adr/0026-collector-unit-coverage.md#amendment-2026-10-04-global-pass-walks-every-page-of-a-month)):
 page 1 of a month keeps `activity-YYYY-MM.html`, page N is
@@ -1113,29 +1123,31 @@ proven whole against the pager's stated total.
   pages are two ids; nothing else changes. The same cost as Vpass: a row that
   moves across a page boundary between captures changes its id.
 - **Currentness.** The Transactions read ranked each activity key on its own,
-  which would have kept a page a newer run no longer shows (a month that
-  shrank to one page) current beside the new page 1 that shows its rows
-  again. `GLOBAL_PASS_ACTIVITY_SNAPSHOT_CTES` (`packages/read-model/src/sql.ts`)
-  now takes per (source, month) the newest run whose every page of the month
-  has an active parse, and all its pages; with one page per month and run,
-  which is every stored run, it selects exactly what the per-key ranking did
+  which would have kept a page a newer run no longer shows (a month that shrank
+  to one page) current beside the new page 1 that shows its rows again.
+  `GLOBAL_PASS_ACTIVITY_SNAPSHOT_CTES` (`packages/read-model/src/sql.ts`) now
+  takes per (source, month) the newest run whose every page of the month has an
+  active parse, and all its pages; with one page per month and run, which is
+  every stored run, it selects exactly what the per-key ranking did
   (`packages/read-model/test/global-pass-snapshots.test.ts` compares a frozen
-  copy on hand-built and random stores). `experiments/observation-pipeline-local`
-  keeps the per-key ranking; it reads no walked month.
+  copy on hand-built and random stores).
+  `experiments/observation-pipeline-local` keeps the per-key ranking; it reads
+  no walked month.
 
 Deploying rewrites nothing. Maintenance registers the 1.1.0 release and job
-creation adds 1.1.0 jobs for every eligible artifact the parser accepts:
-the importer-era artifacts 1.0.0 already read are re-read with the same
-output (all page-1 keys; a page whose pager names another page than 1 would
-now fail), and no shared GLOBAL PASS run is eligible until the first
-`success` run after deploy. No migration is needed: no `active_releases` row
-names this dataset. Limits: no walked page has been stored or parsed; the
-parser reads only the English table labels (the Japanese labels are recorded
-in the source note), so a Japanese page would fail its parse; and whether the
-parser's table model fits the production month page is shown only by the
-first parse (the 2026-09-08 investigation below found stored pages it
-refused). 1.1.0 refused the observed empty month (no table); 1.2.0
-[reads it as no rows](#global-pass-empty-months-are-read-as-no-rows-activity-parser-120). Tests: `packages/parsers/test/global-pass-parser.test.ts`.
+creation adds 1.1.0 jobs for every eligible artifact the parser accepts: the
+importer-era artifacts 1.0.0 already read are re-read with the same output (all
+page-1 keys; a page whose pager names another page than 1 would now fail), and
+no shared GLOBAL PASS run is eligible until the first `success` run after
+deploy. No migration is needed: no `active_releases` row names this dataset.
+Limits: no walked page has been stored or parsed; the parser reads only the
+English table labels (the Japanese labels are recorded in the source note), so a
+Japanese page would fail its parse; and whether the parser's table model fits
+the production month page is shown only by the first parse (the 2026-09-08
+investigation below found stored pages it refused). 1.1.0 refused the observed
+empty month (no table); 1.2.0
+[reads it as no rows](#global-pass-empty-months-are-read-as-no-rows-activity-parser-120).
+Tests: `packages/parsers/test/global-pass-parser.test.ts`.
 
 ## MyJCB: the menu's schedule heading is an h3, and the bonus page is not a statement (statement parser 1.4.0)
 
@@ -1279,21 +1291,20 @@ line-break fix below, stopped at credit position 1 with
 `credit_statement_period`
 ([ADR 0005's amendment (g)](adr/0005-myjcb-statement-state-from-page.md#amendment-2026-09-28-g-the-statement-heading-may-carry-its-payment-day)):
 
-- **The heading carries the payment day.** The owner's round-5 structure
-  survey shows the confirmed page's `h2` as
+- **The heading carries the payment day.** The owner's round-5 structure survey
+  shows the confirmed page's `h2` as
   「YYYY年MM月DD日(曜)お支払い分のカードご利用明細」, and the bonus schedule
-  page's `h2` in the same dated form. The collector and the statement
-  parser read only 「YYYY年M月お支払い分のカードご利用明細」, so the page named no
-  month, and position 1 has no past-months label to fall back on. Earlier
-  pages show the undated form: the 24 `ok` parses of
+  page's `h2` in the same dated form. The collector and the statement parser
+  read only 「YYYY年M月お支払い分のカードご利用明細」, so the page named no
+  month, and position 1 has no past-months label to fall back on. Earlier pages
+  show the undated form: the 24 `ok` parses of
   `myjcb-credit-statement-total@1.2.0` all passed that match.
-- **Both forms are read** by one shared reading,
-  `readMyJcbStatementHeading` (`packages/domain/src/myjcb-statement-heading.ts`):
-  the undated form, and the dated form with one of 月火水木金土日 in ASCII
-  parentheses, as the page's total label writes it. The day must exist in
-  that month. Any other shape, full-width parentheses included, names no
-  month, and a confirmed page stops as before. The collector records the
-  month.
+- **Both forms are read** by one shared reading, `readMyJcbStatementHeading`
+  (`packages/domain/src/myjcb-statement-heading.ts`): the undated form, and the
+  dated form with one of 月火水木金土日 in ASCII parentheses, as the page's
+  total label writes it. The day must exist in that month. Any other shape,
+  full-width parentheses included, names no month, and a confirmed page stops as
+  before. The collector records the month.
 - **`myjcb-credit-statement-total@1.3.0`** also requires a dated heading's
   day to equal the total's payment date, and fails the parse otherwise. A
   page with the undated heading is recorded exactly as in 1.2.0.
@@ -1363,17 +1374,16 @@ Tests: `packages/storage-d1/test/identity-value-rewrite-migration.test.ts`,
   and never contained 「今回のお支払い金額」. The collector now compares
   labels with all whitespace removed, as the shared page reading already
   did. Cell values are read as before.
-- **Correction of the entry below on the usage header.** No stored
-  `(確定分)` page has a 「ご利用金額」 head. The 11 「ご利用金額」 counted on
-  that page are the labels of its rows' expanded `item-more` lists, and the
-  0 「今回のお支払い金額」 is the `br` splitting the head label. The pages
-  really show: h1 「カードご利用代金明細(確定分)」, a three-cell head
-  「ご利用日」 / 「ご利用先など」+「支払区分」 (two `span.row`) / `今回の<br>お支払い金額`,
-  rows of four cells (date, the two-line middle cell, amount, a toggle
-  button), each with an `item-more`. The variant the 1.2.0 releases accept
-  is unobserved; their code is kept (removing it would re-release all four
-  MyJCB parsers for no observation change) and nothing in production took
-  it.
+- **Correction of the entry below on the usage header.** No stored `(確定分)`
+  page has a 「ご利用金額」 head. The 11 「ご利用金額」 counted on that page are
+  the labels of its rows' expanded `item-more` lists, and the 0
+  「今回のお支払い金額」 is the `br` splitting the head label. The pages really
+  show: h1 「カードご利用代金明細(確定分)」, a three-cell head 「ご利用日」 /
+  「ご利用先など」+「支払区分」 (two `span.row`) / `今回の<br>お支払い金額`,
+  rows of four cells (date, the two-line middle cell, amount, a toggle button),
+  each with an `item-more`. The variant the 1.2.0 releases accept is unobserved;
+  their code is kept (removing it would re-release all four MyJCB parsers for no
+  observation change) and nothing in production took it.
 - **Empty schedule pages.** The stored skip-payment page (position 8) and
   ボーナス払い page (position 7) show one `detail-list-01`, a three-cell head
   and one `content` row: one `item-cell` with one `div.cell.w-100per`
@@ -1396,15 +1406,15 @@ and the schedule pages it stopped before. Tests:
 ## No stored object carries the `[redacted:name]` marker
 
 2026-09-28, read-only counts by the owner's agent. No artifact was stored
-between #333's merge (2026-09-27 18:21Z) and #340's (20:06Z): no artifact
-was fetched from 17:00Z to 21:00Z that day. The
-13 SBI Shinsei and SBI Securities objects stored after 21:00Z carry no
-`[redacted:…]` marker, and the SBI Shinsei balance summary keeps its three
-customer-name keys as #340 intends. The recorded transform steps agree:
-`myjcb-sanitizer` and `sbi-shinsei-token-sanitizer` have `redacted` steps
-at v1 and v3 only, none at v2 (the #333 step). So no stored object carries the marker,
-and ADR 0029 amendment 2's rule for objects written under v2 applies to
-none ([ADR 0029](adr/0029-data-classification-and-unkeyed-identity.md#amendment-2-2026-09-27-person-names-are-kept-in-stored-evidence)).
+between #333's merge (2026-09-27 18:21Z) and #340's (20:06Z): no artifact was
+fetched from 17:00Z to 21:00Z that day. The 13 SBI Shinsei and SBI Securities
+objects stored after 21:00Z carry no `[redacted:…]` marker, and the SBI Shinsei
+balance summary keeps its three customer-name keys as #340 intends. The recorded
+transform steps agree: `myjcb-sanitizer` and `sbi-shinsei-token-sanitizer` have
+`redacted` steps at v1 and v3 only, none at v2 (the #333 step). So no stored
+object carries the marker, and ADR 0029 amendment 2's rule for objects written
+under v2 applies to none
+([ADR 0029](adr/0029-data-classification-and-unkeyed-identity.md#amendment-2-2026-09-27-person-names-are-kept-in-stored-evidence)).
 
 ## MyJCB: the skip-payment schedule page is read as scheduled payments (schedule parser 0.1.0)
 
@@ -1450,17 +1460,17 @@ stay unread; release adoption does not compare this table. Tests:
 
 ## MyJCB 「カード情報」 and Vpass debit accounts (no parser release)
 
-Observed on 2026-09-27 (round 4) by the owner's agent, structure and counts
-only ([ADR 0032 amendment](adr/0032-provider-stated-debit-accounts.md#amendment-2026-09-27-the-observed-shapes)):
+Observed on 2026-09-27 (round 4) by the owner's agent, structure and counts only
+([ADR 0032 amendment](adr/0032-provider-stated-debit-accounts.md#amendment-2026-09-27-the-observed-shapes)):
 
 - **MyJCB.** The statement page has no 「カード・お振替情報」 heading. The debit
   account is under `h3.hdg-H3` 「カード情報」, after the ledger, in a
-  `table.table-data` of th/td rows: カード名称, カード発行会社, 金融機関名 (a bank
-  name), 支店名 (a branch name; no branch code), 科目・口座番号 (the account type,
-  a space, the **first** four digits and three `*`), 口座名義 (a partly masked
-  holder name). The same table is on the ショッピングスキップ払い page, and in
-  the stored redacted `credit-detail-NN.html` pages with the same value
-  shapes (three stored captures of one page have identical digests).
+  `table.table-data` of th/td rows: カード名称, カード発行会社, 金融機関名 (a
+  bank name), 支店名 (a branch name; no branch code), 科目・口座番号 (the
+  account type, a space, the **first** four digits and three `*`), 口座名義 (a
+  partly masked holder name). The same table is on the ショッピングスキップ払い
+  page, and in the stored redacted `credit-detail-NN.html` pages with the same
+  value shapes (three stored captures of one page have identical digests).
 - **Vpass.** None of `web_meisai_top/v1`, `dropdownlist_init/v1`,
   `meisai_ans/v1` or `xt_seikyu/v1` carries a bank, branch or debit-account
   field, for any of seven cards across both bean families. The only
@@ -1508,24 +1518,24 @@ is left for a later change, for pages observed with rows. Tests:
 
 ## MyJCB: a confirmed page under the usage header (ledger and statement parsers 1.2.0)
 
-Corrected on 2026-09-28 ([above](#myjcb-confirmed-months-stopped-on-a-line-break-in-the-ledger-header-schedule-parser-011)):
-the observation below was a string-matching artifact. No stored confirmed
-page has the usage header; the code described here is kept, unobserved.
+Corrected on 2026-09-28
+([above](#myjcb-confirmed-months-stopped-on-a-line-break-in-the-ledger-header-schedule-parser-011)):
+the observation below was a string-matching artifact. No stored confirmed page
+has the usage header; the code described here is kept, unobserved.
 
 2026-09-27. A position-1 page an earlier run stored carries the `(確定分)`
-heading over the unconfirmed ledger header
-(「ご利用日 / ご利用先など / 支払区分 / ご利用金額」; 「今回のお支払い金額」 0 times),
-while the live page of the same position showed the confirmed header the
-same day. Until now such a page was a `conflict`: the collector stopped the
-connection at that month and the statement parser failed it. The owner
-chose to accept it only when the page proves it
+heading over the unconfirmed ledger header (「ご利用日 / ご利用先など / 支払区分
+/ ご利用金額」; 「今回のお支払い金額」 0 times), while the live page of the same
+position showed the confirmed header the same day. Until now such a page was a
+`conflict`: the collector stopped the connection at that month and the statement
+parser failed it. The owner chose to accept it only when the page proves it
 ([ADR 0005 amendment (d)](adr/0005-myjcb-statement-state-from-page.md#amendment-2026-09-27-d-a-confirmed-page-under-the-usage-header-proven-by-the-page)).
-The proof has two parts. Every row's combined 「ご利用先など／支払区分」 cell must
-be one single payment by recognition's own grammar (`myjcbSinglePayment`).
+The proof has two parts. Every row's combined 「ご利用先など／支払区分」 cell
+must be one single payment by recognition's own grammar (`myjcbSinglePayment`).
 The exact sum of the row amounts (`sumQuantities`) must equal the page's
 「…お支払い金額合計」. All rows must be in the first `detail-list-01`, the one
-ledger the collector stores. Otherwise the page stays a conflict. The log
-names one closed reason: `usage_header_rows_outside_first_ledger`,
+ledger the collector stores. Otherwise the page stays a conflict. The log names
+one closed reason: `usage_header_rows_outside_first_ledger`,
 `usage_header_payment_type_unproven`, `usage_header_total_missing` or
 `usage_header_total_mismatch`.
 
@@ -1545,13 +1555,13 @@ names one closed reason: `usage_header_rows_outside_first_ledger`,
   MyJCB cell grammars moved to `packages/domain/src/myjcb-amounts.ts`, which
   the shared module now imports.
 
-Deploying rewrites nothing. The repair lane re-parses the stored MyJCB
-artifacts under the new releases. Ledgers and pages under the confirmed
-header publish identical observations. A stored closed page under the usage
-header, in a run eligible for parsing, publishes its total when it proves
-it. How many do was not surveyed. The cause of the 2026-09-25/26 stops is
-likely this page shape, not confirmed. Why the label changes between nights
-is unknown. Tests: `services/collector-myjcb/test/credit-statement-state.test.ts`,
+Deploying rewrites nothing. The repair lane re-parses the stored MyJCB artifacts
+under the new releases. Ledgers and pages under the confirmed header publish
+identical observations. A stored closed page under the usage header, in a run
+eligible for parsing, publishes its total when it proves it. How many do was not
+surveyed. The cause of the 2026-09-25/26 stops is likely this page shape, not
+confirmed. Why the label changes between nights is unknown. Tests:
+`services/collector-myjcb/test/credit-statement-state.test.ts`,
 `packages/parsers/test/myjcb-statement.test.ts`,
 `services/processor/test/card-purchase-parser-shapes.test.ts`.
 
@@ -1630,17 +1640,18 @@ Observed on 2026-09-27 by the owner's agent on the live Account Activities
 screen, structure and counts only
 ([ADR 0026 amendment](adr/0026-collector-unit-coverage.md#amendment-2026-09-27-global-pass-pagination-observed-sanitizer-refusals-get-closed-codes),
 [source note](sources/prestia.md#global-pass-activity-pages-and-refusals-2026-09-27)):
-a month with more than ten statements shows `Found N Result [p/Ppage] Back
-Next` with ten statement blocks per page; five of 15 months had two pages. The
-collector sends one `page.content()` per month and follows no Next link, so
-for such a month it can store page 1 only. It now marks that month
+a month with more than ten statements shows `Found N Result [p/Ppage] Back Next`
+with ten statement blocks per page; five of 15 months had two pages. The
+collector sends one `page.content()` per month and follows no Next link, so for
+such a month it can store page 1 only. It now marks that month
 `activity_pages_unwalked` and the run `partial`. No parser changed:
-`global-pass-activity` reads no pager and would take page 1 as the month, but
-it sees no shared GLOBAL PASS run, whose unit stays `partial`. Separately,
-in each of the seven nightly runs before 2026-09-27 both months were refused by the
+`global-pass-activity` reads no pager and would take page 1 as the month, but it
+sees no shared GLOBAL PASS run, whose unit stays `partial`. Separately, in each
+of the seven nightly runs before 2026-09-27 both months were refused by the
 sanitizer; the refusal is now recorded as one of four closed codes, and which
-one it is has not been observed yet. A stored capture stating 16 results with
-16 rows and no pager is not reconciled with the live behaviour. (Superseded on 2026-10-04: the collector walks every page;
+one it is has not been observed yet. A stored capture stating 16 results with 16
+rows and no pager is not reconciled with the live behaviour. (Superseded on
+2026-10-04: the collector walks every page;
 [above](#global-pass-walked-months-and-page-qualified-external-ids-activity-parser-110).)
 
 ## Vpass stated-total fields on the live site (collector, no parser release)
@@ -1738,12 +1749,12 @@ What the releases do, and what they leave unknown:
   `provider_customer_category`, currency `XXX`).
 
 Deploying the parsers is enough to re-parse: the repair lane's cyclic scan
-creates a job per stored artifact for the new (parser, version) pair and
-drains them at its budget, and a replay plan per dataset does the same at
-once. The board's policy row pins its parser version exactly, so migration
-0056 moves it to 1.0.1; the activity dataset's row pins none. The earlier
-frozen coverage-contract outputs are unchanged, and new cases freeze the
-observed shapes on synthetic fixtures
+creates a job per stored artifact for the new (parser, version) pair and drains
+them at its budget, and a replay plan per dataset does the same at once. The
+board's policy row pins its parser version exactly, so migration 0056 moves it
+to 1.0.1; the activity dataset's row pins none. The earlier frozen
+coverage-contract outputs are unchanged, and new cases freeze the observed
+shapes on synthetic fixtures
 (`sbi-shinsei-parser-boundaries/top-accounts-balance-and-activity-window-end-not-stated.json`,
 `sbi-shinsei-parser-boundaries/exchange-rate-observed-board.json`). Whether
 every stored capture passes the checks after the first one is known only once
@@ -1764,30 +1775,31 @@ different source accounts: a month captured under both is listed under both
 
 ## MoneyForward description-template repair (monthly parser 2.0.2)
 
-Read-only, size/SHA-256-verified inspection of an affected monthly artifact found
-plain text tooltip cells containing the provider's quoted-string concatenation
-template, not script child elements. Earlier parsers recognized that template
-for signed amounts but copied description cells literally. An in-memory replay
-of the affected artifact with 2.0.2 emitted 69 observations, normalized all 69
-descriptions, and recovered the user-reported merchant label without printing
-financial bodies.
+Read-only, size/SHA-256-verified inspection of an affected monthly artifact
+found plain text tooltip cells containing the provider's quoted-string
+concatenation template, not script child elements. Earlier parsers recognized
+that template for signed amounts but copied description cells literally. An
+in-memory replay of the affected artifact with 2.0.2 emitted 69 observations,
+normalized all 69 descriptions, and recovered the user-reported merchant label
+without printing financial bodies.
 
-Version 2.0.2 recognizes only the exact quote/plus envelope and at most 16 quoted
-string literals, with explicitly supported escapes and a 5,000-character field
-bound. It never evaluates JavaScript; calls, variables, interpolation, malformed
-escapes, and dynamic expressions are rejected. Ordinary merchant `+` characters
-remain unchanged. `extra.cells[0]` retains the captured description text, and
-`extra._kogane.descriptionEncoding` records whether static concatenation was
-decoded. Raw evidence is not changed.
+Version 2.0.2 recognizes only the exact quote/plus envelope and at most 16
+quoted string literals, with explicitly supported escapes and a 5,000-character
+field bound. It never evaluates JavaScript; calls, variables, interpolation,
+malformed escapes, and dynamic expressions are rejected. Ordinary merchant `+`
+characters remain unchanged. `extra.cells[0]` retains the captured description
+text, and `extra._kogane.descriptionEncoding` records whether static
+concatenation was decoded. Raw evidence is not changed.
 
-Deploying the parser alone does not repair stored observations. After deployment,
-run bounded private observation sweeps through a complete discovery cycle and
-drain the new `moneyforward-monthly-transactions@2.0.2` jobs. Successful reparses
-supersede the previous version through the existing publication mechanism;
-historical parses and their raw provenance remain accessible. Unsupported legacy
-account metadata still fails closed and must not be treated as repaired merely
-because the new version was deployed. Verify current descriptions and the new
-version's job outcomes after catch-up, without logging provider values.
+Deploying the parser alone does not repair stored observations. After
+deployment, run bounded private observation sweeps through a complete discovery
+cycle and drain the new `moneyforward-monthly-transactions@2.0.2` jobs.
+Successful reparses supersede the previous version through the existing
+publication mechanism; historical parses and their raw provenance remain
+accessible. Unsupported legacy account metadata still fails closed and must not
+be treated as repaired merely because the new version was deployed. Verify
+current descriptions and the new version's job outcomes after catch-up, without
+logging provider values.
 
 ## Vpass page-qualified external ids (statement parser 1.2.0)
 
@@ -1884,8 +1896,8 @@ comparison and activation ([release adoption](release-adoption.md)).
 During the drain a snapshot may mix versions, because currentness needs an
 active parse of every page of any version: a later page still at 1.1.0 keeps its
 old id, and can still share a key with the first page, until its own re-parse
-publishes. A mix adds no collision 1.1.0 did not already have, because a 1.1.0 id
-never carries a page segment and a 1.2.0 later-page id always does. After
+publishes. A mix adds no collision 1.1.0 did not already have, because a 1.1.0
+id never carries a page segment and a 1.2.0 later-page id always does. After
 catch-up, verify with counts only (no provider values): `replay inspect` on the
 plan shows no pending or running 1.2.0 job of the scope in any lane
 (`scopeJobs`), and a new plan for the same scope (cancelled without starting)
@@ -1993,8 +2005,8 @@ Three designs were compared.
 
 The read model completes (c) for captures stored before it. A confirmed
 capture's snapshot slot is now its statement, the payment month
-(`myjcbStatementMonth` in `packages/read-model/src/sql.ts`): an absolute
-period (`YYYY-MM`, `YYYYMM`, `YYYY年M月お支払い分`), or `detailMonth-0` and
+(`myjcbStatementMonth` in `packages/read-model/src/sql.ts`): an absolute period
+(`YYYY-MM`, `YYYYMM`, `YYYY年M月お支払い分`), or `detailMonth-0` and
 `detailMonth-1` resolved from the capture's `fetched_at` by
 `relative-statement-period-v1` (the SQL text is tested against
 `resolveRelativePeriod`). Every capture of one statement is one slot, whatever
@@ -2002,10 +2014,11 @@ its position and label, so only its newest capture is current and no statement
 is counted twice. A confirmed `detailMonth-N` with N ≥ 2 names a position, not a
 statement, and is never current: no rule places it, and letting it be current
 beside the named capture of the same statement is exactly the double count
-above. Only captures from before this collector carry such a label, and in
-the production captures [the relative-label rule](#relative-period-labels-are-resolved-from-the-capture-time)
-was drawn from, menu months 2–8 carried no row. The unconfirmed slot was
-left unchanged here; it is now keyed the same way
+above. Only captures from before this collector carry such a label, and in the
+production captures
+[the relative-label rule](#relative-period-labels-are-resolved-from-the-capture-time)
+was drawn from, menu months 2–8 carried no row. The unconfirmed slot was left
+unchanged here; it is now keyed the same way
 ([pending statements](#myjcb-pending-statements-are-one-slot-each)). The stored
 labels are never rewritten.
 
@@ -2072,49 +2085,47 @@ such a stop ends that connection at that month: the months before it are kept
 as a `partial` unit with the stop code `credit_statement_state`, and the run is
 `partial` and not parsed.)
 
-Older positions do not stop the run because of production evidence (counts
-only, read only). Every run captured positions 7 and 8 with a ledger of zero
-rows and no heading; their manifests say `confirmed`, and
+Older positions do not stop the run because of production evidence (counts only,
+read only). Every run captured positions 7 and 8 with a ledger of zero rows and
+no heading; their manifests say `confirmed`, and
 `myjcb-credit-statement-total@1.0.1` answered `statement_total_not_confirmed`
 for all 12 captures of each. Stopping on them would stop every daily run.
-Recording them as `unconfirmed` would be worse: they are recorded after
-position 0 in the same run, so an empty capture would have become the newest in
-the connection's one unconfirmed snapshot slot (the read model before
+Recording them as `unconfirmed` would be worse: they are recorded after position
+0 in the same run, so an empty capture would have become the newest in the
+connection's one unconfirmed snapshot slot (the read model before
 [the pending statement slots](#myjcb-pending-statements-are-one-slot-each)) and
-position 0's pending rows would have stopped being current. Every closed statement passes through position 1, where
-all 12 production captures show the heading, so position 1 keeps the stop for
-rows that claim a statement the page does not state. The stop log
-(`myjcb-credit-statement-state`) and the `unknown` log
-(`myjcb-credit-statement-unstated`) carry the detail month, the heading,
-ledger and row counts and label codes only. A
-ledger with rows must also display every label of its state's header set, so
-the `headers` a ledger artifact stores are now checked against the page. From
-the first run after the deploy, position 1 is stored as `confirmed`, and its
-ledger keeps the `ご利用金額` that the unconfirmed labels never read.
+position 0's pending rows would have stopped being current. Every closed
+statement passes through position 1, where all 12 production captures show the
+heading, so position 1 keeps the stop for rows that claim a statement the page
+does not state. The stop log (`myjcb-credit-statement-state`) and the `unknown`
+log (`myjcb-credit-statement-unstated`) carry the detail month, the heading,
+ledger and row counts and label codes only. A ledger with rows must also display
+every label of its state's header set, so the `headers` a ledger artifact stores
+are now checked against the page. From the first run after the deploy, position
+1 is stored as `confirmed`, and its ledger keeps the `ご利用金額` that the
+unconfirmed labels never read.
 
 Version 1.1.0 of the statement parser applies the same reading to stored pages.
 Both read the page through one function, `readMyJcbStatementPage` in
 `packages/domain/src/myjcb-statement-page.ts`, so they count headings, ledger
 rows and amount labels the same way; only the collector adds position rules. A
-page without the heading whose ledger has no rows is `unknown` to both,
-whatever its header label.
-The collector manifest's state, which reaches the parser as artifact metadata,
-is no longer an input. It is a cross-check: the total records it as
-`_kogane.manifestStatementState` next to `_kogane.statementState` and
-`_kogane.statementStateBasis: "page-heading"`, and a disagreement on whether
-the page is confirmed adds the warning `statement_state_differs_from_manifest`
-(`unconfirmed` against `unknown` is not one: the collector records an older
-page without the heading as `unknown` whatever its ledger label). The parse fails only when the
-page contradicts itself: more than one heading, a header with both amount
-labels, ledgers that disagree, or the heading over an unconfirmed header. A
-position-0 page still never yields a total. A confirmed header without the
+page without the heading whose ledger has no rows is `unknown` to both, whatever
+its header label. The collector manifest's state, which reaches the parser as
+artifact metadata, is no longer an input. It is a cross-check: the total records
+it as `_kogane.manifestStatementState` next to `_kogane.statementState` and
+`_kogane.statementStateBasis: "page-heading"`, and a disagreement on whether the
+page is confirmed adds the warning `statement_state_differs_from_manifest`
+(`unconfirmed` against `unknown` is not one: the collector records an older page
+without the heading as `unknown` whatever its ledger label). The parse fails
+only when the page contradicts itself: more than one heading, a header with both
+amount labels, ledgers that disagree, or the heading over an unconfirmed header.
+A position-0 page still never yields a total. A confirmed header without the
 heading yields no total, as in 1.0.1, so no page gains a total without the
 heading. A page that 1.0.1 read a total from is read the same way, unless its
 own ledger header contradicts its heading. The values are unchanged, and
-`_kogane` gains the two new keys. `myjcb.ts` holds all four MyJCB
-parsers, so the module digest changed for each of them. The ledger, past-month
-and evidence-boundary parsers are bumped to 1.1.2 without any change in
-behaviour.
+`_kogane` gains the two new keys. `myjcb.ts` holds all four MyJCB parsers, so
+the module digest changed for each of them. The ledger, past-month and
+evidence-boundary parsers are bumped to 1.1.2 without any change in behaviour.
 
 The ledger parser does not re-state the stored position-1 rows, and it cannot.
 There are three reasons:
@@ -2139,42 +2150,44 @@ The stored rows therefore remain `unconfirmed` observations, the record of what
 the collector said at the time. They stop being current on the first successful
 run of the fixed collector. At this release every unconfirmed ledger capture of
 a connection shared one snapshot slot, `(connection, unconfirmed)`, and from
-then on its newest capture was position 0, unless position 1 showed
-unconfirmed rows without the heading, which no production capture has. The
-same statement is captured again at position 1 as `confirmed`, in its own
-slot. Until then, position 0 and position 1 of one run competed for the
-unconfirmed slot, so only one of them was current. After the fix, position 0's
-pending rows are current beside the posted ones. (Pending captures now have a
-slot per statement and end when a newer capture of their position exists:
-[pending statements](#myjcb-pending-statements-are-one-slot-each).) On the next ticks the purchase lane's retire pass moves
-each `authorized` event whose row left the current view to `unknown`
-(`provider_status_absent`), a revision with no leg. The recognition pass then
-recognises the confirmed rows, under their `confirmed` external ids, as
-`captured` purchases. These are new events, for the reason in point 3, and the
-captured total counts each purchase once: the retired event has no leg, and
-`authorized` and `captured` are never added together. The candidate pass may
-propose linking a retired pending event to its captured event for review, as
-for any pending row that left the view. A collector run that stops on
-`credit-statement-state` stores nothing for the connection, so the old captures
-stay current until a run succeeds.
+then on its newest capture was position 0, unless position 1 showed unconfirmed
+rows without the heading, which no production capture has. The same statement is
+captured again at position 1 as `confirmed`, in its own slot. Until then,
+position 0 and position 1 of one run competed for the unconfirmed slot, so only
+one of them was current. After the fix, position 0's pending rows are current
+beside the posted ones. (Pending captures now have a slot per statement and end
+when a newer capture of their position exists:
+[pending statements](#myjcb-pending-statements-are-one-slot-each).) On the next
+ticks the purchase lane's retire pass moves each `authorized` event whose row
+left the current view to `unknown` (`provider_status_absent`), a revision with
+no leg. The recognition pass then recognises the confirmed rows, under their
+`confirmed` external ids, as `captured` purchases. These are new events, for the
+reason in point 3, and the captured total counts each purchase once: the retired
+event has no leg, and `authorized` and `captured` are never added together. The
+candidate pass may propose linking a retired pending event to its captured event
+for review, as for any pending row that left the view. A collector run that
+stops on `credit-statement-state` stores nothing for the connection, so the old
+captures stay current until a run succeeds.
 
 Deploying the parsers rewrites nothing already stored, and no adoption decision
 is needed. On the next sweeps, maintenance registers
 `myjcb-credit-statement-total@1.1.0` and the three 1.1.2 releases. Job creation
 then adds their jobs through the incremental lane and the repair lane's cyclic
-scan, as for [Vpass 1.2.0](#vpass-page-qualified-external-ids-statement-parser-120).
-Where 1.0.1 left a position-1 page with only an `error` run (job error code
+scan, as for
+[Vpass 1.2.0](#vpass-page-qualified-external-ids-statement-parser-120). Where
+1.0.1 left a position-1 page with only an `error` run (job error code
 `parser_rejected`), a successful 1.1.0 parse publishes its total at the exact
 payment date. `card_statement_facts` and card settlement matching read that
-total by the page's own period. The 1.0.1 error runs stay as history. The 1.1.2 re-parses publish identical
-observations, and the purchase lane only re-anchors its events to the new parse
-runs because their content digests do not change. The backlog is small: at the
-time of writing production held 132 credit-detail pages, 72 ledgers, 12
-past-month responses and 24 menu and discovery artifacts for MyJCB, about 240
-jobs, which the repair lane (at most 4 jobs per sweep, shared by every source)
-drains over some 60 sweeps. To drain the statement pages sooner, run a bounded
-replay without `targetRelease`, through the internal helper and not the public
-`POST /api/ops/v1/replays`, for the reason given under Vpass 1.2.0:
+total by the page's own period. The 1.0.1 error runs stay as history. The 1.1.2
+re-parses publish identical observations, and the purchase lane only re-anchors
+its events to the new parse runs because their content digests do not change.
+The backlog is small: at the time of writing production held 132 credit-detail
+pages, 72 ledgers, 12 past-month responses and 24 menu and discovery artifacts
+for MyJCB, about 240 jobs, which the repair lane (at most 4 jobs per sweep,
+shared by every source) drains over some 60 sweeps. To drain the statement pages
+sooner, run a bounded replay without `targetRelease`, through the internal
+helper and not the public `POST /api/ops/v1/replays`, for the reason given under
+Vpass 1.2.0:
 
 ```sh
 mise run //services/processor:ops replay plan '{"source":"myjcb","dataset":"credit-detail","parser":"myjcb-credit-statement-total","version":"1.1.0","reason":"MyJCB statement state from the page"}'
@@ -2256,16 +2269,15 @@ bytes plus artifact metadata to typed observations. Its obligations:
    the current parsers use even that.
 3. Named and versioned. `name` and `version` are fields of the parser
    object, and both are recorded on the parse run that carries its output.
-4. Selects from metadata alone. `accepts(artifact)` sees the artifact row
-   id, source id, owning fetch-run status, dataset, URL, MIME type,
-   fetched-at, and the content
-   hash — never the bytes. Selection is therefore a database query in
-   production, and a parser cannot sniff its way into a payload it was not
-   registered for. In the PoC `accepts` is exact equality on `sourceId`
-   plus `dataset` for the SBI, SBI VC Trade, MyJCB, V Point, and V Point Pay parsers, exact
-   source/dataset/MIME for Mobile Suica, and `sourceId` plus `mime`
-   for `paypay-csv`, whose artifact arrives through the file-export path
-   with no dataset at all.
+4. Selects from metadata alone. `accepts(artifact)` sees the artifact row id,
+   source id, owning fetch-run status, dataset, URL, MIME type, fetched-at, and
+   the content hash — never the bytes. Selection is therefore a database query
+   in production, and a parser cannot sniff its way into a payload it was not
+   registered for. In the PoC `accepts` is exact equality on `sourceId` plus
+   `dataset` for the SBI, SBI VC Trade, MyJCB, V Point, and V Point Pay parsers,
+   exact source/dataset/MIME for Mobile Suica, and `sourceId` plus `mime` for
+   `paypay-csv`, whose artifact arrives through the file-export path with no
+   dataset at all.
 5. Records a raw locator on every observation. `rawLocator` is mandatory
    in the type and `NOT NULL` in the schema.
 6. Never drops an unrecognized provider field. Everything the source said
@@ -2275,10 +2287,10 @@ bytes plus artifact metadata to typed observations. Its obligations:
    artifact when a required field, enum, cardinality, page chain, or envelope
    drifts; its versioned retryable error run is safer than an incomplete
    portfolio that looks valid.
-8. Throws on a wrong-shape artifact or a strict source-contract violation. If the payload is not what this
-   parser is for, `parse` throws; `runParsers` catches it and records a
-   parse run with `status='error'` and the message. A bad artifact never
-   crashes a batch and never leaves a half-written parse run.
+8. Throws on a wrong-shape artifact or a strict source-contract violation. If
+   the payload is not what this parser is for, `parse` throws; `runParsers`
+   catches it and records a parse run with `status='error'` and the message. A
+   bad artifact never crashes a batch and never leaves a half-written parse run.
 9. Holds no cross-artifact state. One artifact in, observations out. A
    truncated window (`hasMore: true`) is reported as a warning, not
    resolved by fetching the next page — fetching is layer A's job.
@@ -2521,9 +2533,10 @@ The row locator remains its exact JSON index. Current transactions select the
 newest successful artifact for each confirmed statement (its payment month,
 whatever position it was captured at) and, for each pending statement, the
 newest successful unconfirmed artifact while its position still shows it
-([pending statements](#myjcb-pending-statements-are-one-slot-each)). This both collapses repeated collection runs and
-removes a pending row that disappears from a later complete snapshot, while
-the append-only observations remain available as evidence.
+([pending statements](#myjcb-pending-statements-are-one-slot-each)). This both
+collapses repeated collection runs and removes a pending row that disappears
+from a later complete snapshot, while the append-only observations remain
+available as evidence.
 
 Available/displayed past-month entries require unique `detailMonth` values and
 retain the JSON-RPC item and period in provenance; unavailable or hidden values
@@ -2686,15 +2699,15 @@ Other relative labels surveyed (`services/collector-*`,
 ### SMBC Direct normalized parsing
 
 SMBC Direct stores a Shift-JIS provider response and a UTF-8 normalized partner
-for both balance and monthly transactions. The retired importer proved each
-pair semantically equal before sealing; the shared collector
-(`buildSharedRunPlan` in `services/collector-smbc-direct/src/shared-collection.ts`)
-records each normalized artifact as `collector_derived` with a transformation
-from its raw parent, and registration maps only the normalized keys to a
-dataset (`ARTIFACT_DATASETS` in
-`packages/application/src/collection/descriptors.ts`). Layer B therefore
-selects only `balance-normalized` and `transactions-normalized`. Registering the raw partner
-would duplicate every financial fact.
+for both balance and monthly transactions. The retired importer proved each pair
+semantically equal before sealing; the shared collector (`buildSharedRunPlan` in
+`services/collector-smbc-direct/src/shared-collection.ts`) records each
+normalized artifact as `collector_derived` with a transformation from its raw
+parent, and registration maps only the normalized keys to a dataset
+(`ARTIFACT_DATASETS` in `packages/application/src/collection/descriptors.ts`).
+Layer B therefore selects only `balance-normalized` and
+`transactions-normalized`. Registering the raw partner would duplicate every
+financial fact.
 
 The balance route emits one exact JPY `account_balance`. The monthly route emits
 posted JPY transactions under `smbc-bank:ordinary-yen`, using the provider ID
@@ -2703,21 +2716,22 @@ The provider's unsigned amount, post-transaction balance, range, two totals and
 row fields remain in `extra`; every observation points to its JSON array index.
 The manifest-relative filename is required to match the payload's exact range.
 
-Parsing fails closed on a non-success or failure-bearing run, media/schema drift,
-invalid calendar dates, dates outside the artifact range, changed provider
-order, duplicate/empty IDs, unsafe integers, or totals that do not equal the
-exact row sums. For each canonical monthly range, the current query selects the
-latest successful artifact by provider fetch time, including an empty artifact,
-then collapses any cross-range overlap by `(source, sourceAccount, externalId)`.
-Stored observations are not removed, so earlier evidence remains available
-through provenance.
+Parsing fails closed on a non-success or failure-bearing run, media/schema
+drift, invalid calendar dates, dates outside the artifact range, changed
+provider order, duplicate/empty IDs, unsafe integers, or totals that do not
+equal the exact row sums. For each canonical monthly range, the current query
+selects the latest successful artifact by provider fetch time, including an
+empty artifact, then collapses any cross-range overlap by
+`(source, sourceAccount, externalId)`. Stored observations are not removed, so
+earlier evidence remains available through provenance.
 
 The local canary, removed with the importer on 2026-09-13, first called the
-importer's Layer-A `validateSmbcDirectRun`, then required exactly one parser for every normalized
-artifact and none for raw artifacts. A 2026-09-07 production read-only run
-scanned 189 objects and one successful manifest; 94 normalized artifacts
-produced 1,069 transactions and one balance, and 94 raw partners were ignored.
-Only aggregate counts were returned, with no R2 write/delete or sensitive value.
+importer's Layer-A `validateSmbcDirectRun`, then required exactly one parser for
+every normalized artifact and none for raw artifacts. A 2026-09-07 production
+read-only run scanned 189 objects and one successful manifest; 94 normalized
+artifacts produced 1,069 transactions and one balance, and 94 raw partners were
+ignored. Only aggregate counts were returned, with no R2 write/delete or
+sensitive value.
 
 ### How a parser becomes live
 
@@ -3150,22 +3164,22 @@ In CORE, each of the five observation tables, `observation_decimal_values`,
 `price_observations` and `price_observation_claims` refuses an `UPDATE` and a
 `DELETE` by trigger. Since migration 0105 each also refuses an insert that
 collides with a stored key (`*_no_replace`), because SQLite's
-`INSERT OR REPLACE` deletes the colliding row without firing `DELETE`
-triggers while `recursive_triggers` is off (as Miniflare's D1 reports it),
-which rewrote a stored observation and its amount past both guards. The keys
-checked are the primary key, each unique key and, for `observation_decimal_values`,
-`price_observations` and `price_observation_claims`, whose primary key is not
-an integer, the hidden `rowid`. That check relies on `NEW.rowid` being -1 in
-a `BEFORE INSERT` trigger when the insert names no rowid: SQLite documents the
+`INSERT OR REPLACE` deletes the colliding row without firing `DELETE` triggers
+while `recursive_triggers` is off (as Miniflare's D1 reports it), which rewrote
+a stored observation and its amount past both guards. The keys checked are the
+primary key, each unique key and, for `observation_decimal_values`,
+`price_observations` and `price_observation_claims`, whose primary key is not an
+integer, the hidden `rowid`. That check relies on `NEW.rowid` being -1 in a
+`BEFORE INSERT` trigger when the insert names no rowid: SQLite documents the
 value there as undefined, bun:sqlite and Miniflare's D1 both give -1, a test
 pins it on bun:sqlite, and no writer names a rowid, so no stored row has -1.
-Acquisition history, identity and the decision log already had the same guard
-on their declared keys. Most acquisition-history tables are keyed by an
-INTEGER PRIMARY KEY, which is the rowid, and their guards name it; `raw_objects`,
+Acquisition history, identity and the decision log already had the same guard on
+their declared keys. Most acquisition-history tables are keyed by an INTEGER
+PRIMARY KEY, which is the rowid, and their guards name it; `raw_objects`,
 identity and the decision log keep a hidden rowid their guards did not check,
 and since migration 0106 each of those tables, like every other table whose
-guard left the rowid unchecked, has a second trigger that refuses a stored
-rowid ([design: mutation policy](design.md#mutation-policy)). No writer depends on a
+guard left the rowid unchecked, has a second trigger that refuses a stored rowid
+([design: mutation policy](design.md#mutation-policy)). No writer depends on a
 collision: the Processor inserts observations, issues and coverage claims
 without an id, and prices behind `WHERE NOT EXISTS`
 (`packages/storage-d1/test/observation-no-replace-migration.test.ts`).
@@ -3405,19 +3419,18 @@ It does not decide whether the provider's valuation is right — that
 comparison is the whole point of keeping provider-reported and derived
 valuations apart.
 
-**`sbi-foreign-cash-balances`** consumes the `foreign-cash-balances`
-dataset, the `data` object of `GetForeignCashBalance`. It walks accounts
--> currency entries -> schedule rows and emits one balance observation per
-provider metric per row — `buy_possible_amount`, `keep_cash`,
-`transfer_possible_amount`, `remaining_buy_possible_amount`,
-`amount_pay_value` — with `instrument` from `currencyCode`, `as_of` from
-`businessDate` when it is a calendar `YYYY-MM-DD` date (any other stated
-value is a membership issue and no `as_of`, 0.2.2), and the three-part
-`{ account, currencyEntry, row }` context in `extra`. It does not decide which of the five is "the" balance.
-All five coexist, which is what `docs/design.md` means by balances being
-measurements rather than columns. It is also the parser whose container
-handling is described above: malformed containers are warned about and
-skipped, not turned into placeholder rows.
+**`sbi-foreign-cash-balances`** consumes the `foreign-cash-balances` dataset,
+the `data` object of `GetForeignCashBalance`. It walks accounts -> currency
+entries -> schedule rows and emits one balance observation per provider metric
+per row — `buy_possible_amount`, `keep_cash`, `transfer_possible_amount`,
+`remaining_buy_possible_amount`, `amount_pay_value` — with `instrument` from
+`currencyCode`, `as_of` from `businessDate` when it is a calendar `YYYY-MM-DD`
+date (any other stated value is a membership issue and no `as_of`, 0.2.2), and
+the three-part `{ account, currencyEntry, row }` context in `extra`. It does not
+decide which of the five is "the" balance. All five coexist, which is what
+`docs/design.md` means by balances being measurements rather than columns. It is
+also the parser whose container handling is described above: malformed
+containers are warned about and skipped, not turned into placeholder rows.
 
 **`paypay-csv`** consumes the official consumer CSV documented in
 `docs/sources/paypay.md`, ingested through the `ingest-file` path. Each
@@ -3427,40 +3440,37 @@ incoming positive, and the overseas amount, currency, conversion rate, and
 country left decomposed in `extra`, never folded into the JPY figure — the
 same rule `smcc-meisai-scraper` already follows for foreign card use.
 
-Its column mapping is load-bearing and is not positional. Columns are
-located in three passes (0.2.4): first every column whose trimmed label is
-exactly the one the parser expects (`取引日`, `出金金額（円）`, `入金金額（円）`,
+Its column mapping is load-bearing and is not positional. Columns are located in
+three passes (0.2.4): first every column whose trimmed label is exactly the one
+the parser expects (`取引日`, `出金金額（円）`, `入金金額（円）`,
 `海外出金金額`, `通貨`, `変換レート（円）`, `利用国`, `取引内容`, `取引先`,
 `取引方法`, `支払い区分`, `利用者`, `取引番号`); then, for a field still
 unplaced, the first free column whose label contains its distinguishing
 substring (`取引日`, `出金`, `入金`, `海外`, `通貨`, `レート`, `利用国`,
 `取引内容`, `取引先`, `取引方法`, `支払い区分`/`支払区分`, `利用者`,
-`取引番号`), where neither JPY amount column matches a label containing
-`海外`; and last the documented position. The expected labels are the ones the
-synthetic fixtures use; `docs/sources/paypay.md` lists the columns by meaning,
-not by exact label.
-Position is used only as a fallback, and every fallback is warned about,
-as is a column found at a position other than the documented one and any
-header column the documentation does not list. The parser throws outright
-if the header does not mention `取引日`. The reason is in
-`docs/sources/paypay.md`, which lists the 13 documented columns and then
-leaves it as an open acceptance gate whether the current export still
-matches them: a purely positional mapping would silently invert an amount
-if PayPay ever reordered the outgoing and incoming columns. The suite pins
-this with a header whose two amount columns are swapped, and asserts the
-payment is still recorded as negative.
+`取引番号`), where neither JPY amount column matches a label containing `海外`;
+and last the documented position. The expected labels are the ones the synthetic
+fixtures use; `docs/sources/paypay.md` lists the columns by meaning, not by
+exact label. Position is used only as a fallback, and every fallback is warned
+about, as is a column found at a position other than the documented one and any
+header column the documentation does not list. The parser throws outright if the
+header does not mention `取引日`. The reason is in `docs/sources/paypay.md`,
+which lists the 13 documented columns and then leaves it as an open acceptance
+gate whether the current export still matches them: a purely positional mapping
+would silently invert an amount if PayPay ever reordered the outgoing and
+incoming columns. The suite pins this with a header whose two amount columns are
+swapped, and asserts the payment is still recorded as negative.
 
-It does not decide what a row with both an outgoing and an incoming amount
-means (warning, amount left empty), does not decide what a row stating
-neither means (warning), does not decide what an amount that carries its
-own sign means in either column (`-`, `+`, `△`, `▲` or parentheses; since
-0.2.2 a closed warning naming the column and no value, amount left empty;
-0.2.0 and 0.2.1 negated a signed outgoing value, so `-100` read as an inflow,
-and transcribed a signed incoming one), and does not decide that two rows sharing a
-transaction number are one event; the fixture deliberately contains a
-refund reusing the original payment's number, and both rows survive
-intact. It also, today, records point grants as yen — see the
-`reward_observations` discussion above.
+It does not decide what a row with both an outgoing and an incoming amount means
+(warning, amount left empty), does not decide what a row stating neither means
+(warning), does not decide what an amount that carries its own sign means in
+either column (`-`, `+`, `△`, `▲` or parentheses; since 0.2.2 a closed warning
+naming the column and no value, amount left empty; 0.2.0 and 0.2.1 negated a
+signed outgoing value, so `-100` read as an inflow, and transcribed a signed
+incoming one), and does not decide that two rows sharing a transaction number
+are one event; the fixture deliberately contains a refund reusing the original
+payment's number, and both rows survive intact. It also, today, records point
+grants as yen — see the `reward_observations` discussion above.
 
 **`mobile-suica-sf-history`** consumes only the Mobile Suica collector's UTF-8
 normalized `sf-history` JSON. The Shift-JIS `sf-history-html` remains the
@@ -3566,14 +3576,15 @@ and rewrite nothing stored.
 
 The provider issues no row id. A transaction's external id is
 `vpass:<card>:<month>:<family>:<fingerprint>:<occurrence>` on the first page
-(`top-000`) and `vpass:<card>:<month>:<family>:<fingerprint>:<page>:<occurrence>`
-on every later page (`top-001`, `answer-001`, ...), where the fingerprint hashes
-the sanitized row with the card, month and family, and the occurrence counts
-byte-identical rows within that one page artifact. The page segment exists since
-1.2.0 and keeps identical rows on different pages apart; `_kogane.identityOrigin`
-states which form a row carries. The id is a collector fingerprint, not a
-provider identifier, and a row the provider moves across a page boundary between
-captures gets a new one. See
+(`top-000`) and
+`vpass:<card>:<month>:<family>:<fingerprint>:<page>:<occurrence>` on every later
+page (`top-001`, `answer-001`, ...), where the fingerprint hashes the sanitized
+row with the card, month and family, and the occurrence counts byte-identical
+rows within that one page artifact. The page segment exists since 1.2.0 and
+keeps identical rows on different pages apart; `_kogane.identityOrigin` states
+which form a row carries. The id is a collector fingerprint, not a provider
+identifier, and a row the provider moves across a page boundary between captures
+gets a new one. See
 [the 1.2.0 release note](#vpass-page-qualified-external-ids-statement-parser-120).
 
 The card label comes from Layer A's `fetch_units.unit_key`, not from redacted
@@ -3633,21 +3644,20 @@ fixtures/sbi-securities/2026-08-20/run-20260820-210000-poc01/
 fixtures/paypay/paypay-transactions-202608.csv
 ```
 
-The SBI fixture is shaped like the collector's output but is not a copy of
-its R2 layout, and the difference is worth stating so nobody writes an
-importer against the fixture. `services/collector-sbi-securities` writes to
-`raw/sbi-securities/YYYY/MM/DD/<runId>/` — three date segments and a UUID
-run id — where the fixture uses one date segment and a readable run name.
-The ingestible demo fixture holds four of the seven datasets the collector emits:
-`yen-detail-history`, `domestic-trade-records`, `foreign-cash-positions`,
-and `foreign-cash-balances`. The other collector datasets are
+The SBI fixture is shaped like the collector's output but is not a copy of its
+R2 layout, and the difference is worth stating so nobody writes an importer
+against the fixture. `services/collector-sbi-securities` writes to
+`raw/sbi-securities/YYYY/MM/DD/<runId>/` — three date segments and a UUID run id
+— where the fixture uses one date segment and a readable run name. The
+ingestible demo fixture holds four of the seven datasets the collector emits:
+`yen-detail-history`, `domestic-trade-records`, `foreign-cash-positions`, and
+`foreign-cash-balances`. The other collector datasets are
 `account-assets-current`, `domestic-cash-positions`, and
-`foreign-trade-records`. What _is_ faithful is
-the manifest: it carries the collector's own `schemaVersion`
-`sbi-worker-poc-v1`, one entry per artifact with `dataset`, `key`,
-`sha256`, `bytes` and an optional `window`, and its `key` values spell out
-the real R2 layout. `ingestRunDirectory` reads `<dataset>.json` beside the
-manifest and verifies every hash before writing anything. The PayPay
+`foreign-trade-records`. What _is_ faithful is the manifest: it carries the
+collector's own `schemaVersion` `sbi-worker-poc-v1`, one entry per artifact with
+`dataset`, `key`, `sha256`, `bytes` and an optional `window`, and its `key`
+values spell out the real R2 layout. `ingestRunDirectory` reads `<dataset>.json`
+beside the manifest and verifies every hash before writing anything. The PayPay
 fixture is a single CSV, ingested through `ingestFile`.
 
 The remaining three dataset shapes have separate anonymous parser-boundary
@@ -3661,39 +3671,40 @@ and financial values were neither printed nor committed.
 payload by Shift-JIS byte widths and rejects count/length, market, account-type,
 and display-trend drift. The record-relative `+118`, `+141`, and `+390` bytes
 are the provider's strict `U` / `D` / `F` display trends; they never supply an
-amount sign. Acquisition unit price (`+119..129`), current price
-(`+130..140`), and the later provider `kaitsukePrice` (`+299..314`) remain
-separate valuation metrics. The observed two-hyphen unit-price placeholder
-is retained as provider context and emits no zero-valued valuation. The
-deposit-type code is part of `sourceAccount`,
-so the same security held in specific, general, and NISA accounts cannot collide
-when positions are joined to valuations. `sbi-account-assets-current` keeps each
-provider summary view/category distinct rather than merging similar totals.
-`sbi-yen-detail-history` uses the provider `did` as its transaction identity and
-refuses truncated or count-inconsistent pages. `sbi-foreign-trade-records` validates the complete
-GraphQL page chain and assigns a deterministic fingerprint of the trade's own
-fields plus an occurrence ordinal because the provider supplies no transaction
-id; identical legitimate trades remain distinct, while rerunning the same parser
-version is still idempotent at parse-run level. Since 1.1.0 the fingerprint
-leaves out the security's name, RIC and listing status
+amount sign. Acquisition unit price (`+119..129`), current price (`+130..140`),
+and the later provider `kaitsukePrice` (`+299..314`) remain separate valuation
+metrics. The observed two-hyphen unit-price placeholder is retained as provider
+context and emits no zero-valued valuation. The deposit-type code is part of
+`sourceAccount`, so the same security held in specific, general, and NISA
+accounts cannot collide when positions are joined to valuations.
+`sbi-account-assets-current` keeps each provider summary view/category distinct
+rather than merging similar totals. `sbi-yen-detail-history` uses the provider
+`did` as its transaction identity and refuses truncated or count-inconsistent
+pages. `sbi-foreign-trade-records` validates the complete GraphQL page chain and
+assigns a deterministic fingerprint of the trade's own fields plus an occurrence
+ordinal because the provider supplies no transaction id; identical legitimate
+trades remain distinct, while rerunning the same parser version is still
+idempotent at parse-run level. Since 1.1.0 the fingerprint leaves out the
+security's name, RIC and listing status
 ([release note](#sbi-securities-a-foreign-trade-keeps-its-external-id-when-its-security-is-renamed-or-delisted-trade-records-110)).
 
-SBI domestic parser `1.0.1` and yen-history parser `1.0.2` also handle the verified production response forms.
-The domestic collector requests MTS offset zero and limit 999 in
-`services/collector-sbi-securities/src/sbi.ts`; its response index can be the end cursor,
-equal to the total record count, rather than zero. The parser accepts either
-endpoint only when the emitted record count equals the total and the exact
-record/trailer byte layout passes. Interior cursors and suffix-only pages still
-fail. Legacy yen-history direct responses are accepted only as a provably
-complete single page: page 1 of 1 (or the documented empty 0/0 form), row count
-equal to total count, and explicit provider-limit flags false. The exact older
-direct-page schema with only `isExceededMaxCount` is also accepted when that
-flag is explicitly false; missing all limit evidence still fails. Its provenance
-records `providerLimitFlag: isExceededMaxCount`. Canonical bundles continue to
-require both agreeing flags. All existing bounds,
-schema, decimal, identity, and date checks still run. These observations point
-to `json:$.depositRecordList[...]` in the original bytes; bundled captures retain
-their `json:$.pages[...].depositRecordList[...]` provenance. A failed legacy parse
+SBI domestic parser `1.0.1` and yen-history parser `1.0.2` also handle the
+verified production response forms. The domestic collector requests MTS offset
+zero and limit 999 in `services/collector-sbi-securities/src/sbi.ts`; its
+response index can be the end cursor, equal to the total record count, rather
+than zero. The parser accepts either endpoint only when the emitted record count
+equals the total and the exact record/trailer byte layout passes. Interior
+cursors and suffix-only pages still fail. Legacy yen-history direct responses
+are accepted only as a provably complete single page: page 1 of 1 (or the
+documented empty 0/0 form), row count equal to total count, and explicit
+provider-limit flags false. The exact older direct-page schema with only
+`isExceededMaxCount` is also accepted when that flag is explicitly false;
+missing all limit evidence still fails. Its provenance records
+`providerLimitFlag: isExceededMaxCount`. Canonical bundles continue to require
+both agreeing flags. All existing bounds, schema, decimal, identity, and date
+checks still run. These observations point to `json:$.depositRecordList[...]` in
+the original bytes; bundled captures retain their
+`json:$.pages[...].depositRecordList[...]` provenance. A failed legacy parse
 alone is not evidence that collection was incomplete; inspect the latest source
 pagination and byte-layout metadata before making that conclusion.
 
@@ -3816,11 +3827,12 @@ artifact, and each run's warnings listed beside its observations.
 
 Phase 3 is done when:
 
-- Every dataset the deployed collectors emit either has a parser or an
-  explicit recorded decision not to parse it yet. All seven SBI securities
-  datasets and Vpass statement pages now have parser routes. The current
-  registry and the source-specific evidence-only decisions are listed in
-  `docs/research/observation-pipeline-poc.md`; MoneyForward remains pending separately.
+- Every dataset the deployed collectors emit either has a parser or an explicit
+  recorded decision not to parse it yet. All seven SBI securities datasets and
+  Vpass statement pages now have parser routes. The current registry and the
+  source-specific evidence-only decisions are listed in
+  `docs/research/observation-pipeline-poc.md`; MoneyForward remains pending
+  separately.
 - Parsers have been run against the real R2 evidence, not only fixtures,
   and the results have been eyeballed against the provider's own screens
   for at least one period per source.
@@ -3899,12 +3911,12 @@ Phase 3 is done when:
 
 A read-only replay of all 22 then-rejected `global-pass-activity@1.0.0`
 artifacts verified each object's checksum and byte count before parsing. Twenty
-have no tables and were rejected by the activity-table cardinality check. All
-22 have one month selector, no password inputs, and no identified Turnstile or
+have no tables and were rejected by the activity-table cardinality check. All 22
+have one month selector, no password inputs, and no identified Turnstile or
 error markup. The zero-table representative has the six-form statement-shell
-template and an empty `informationMsg` element; an explicit, audited empty-result
-marker was not established. It is an unsupported selector-only statement shape,
-not proof of an empty month or a failed collection.
+template and an empty `informationMsg` element; an explicit, audited
+empty-result marker was not established. It is an unsupported selector-only
+statement shape, not proof of an empty month or a failed collection.
 
 The other two captures contain the normal outer activity table plus nine compact
 and nine expanded transaction views, and an additional two-header, one-data-cell
@@ -3923,6 +3935,7 @@ explicit empty state (no Found line, no pager, no table), and
 `global-pass-activity@1.2.0` reads such a page as no rows
 ([above](#global-pass-empty-months-are-read-as-no-rows-activity-parser-120)).
 The zero-table captures above that show no pager and no Found line parse `ok`
-with no row under 1.2.0; the unclassified-table captures stay refused.
-In production (2026-10-05) 1.2.0 read 20 of the 22 `ok` with no row and still
-refuses 2 ([above](#global-pass-empty-months-are-read-as-no-rows-activity-parser-120)).
+with no row under 1.2.0; the unclassified-table captures stay refused. In
+production (2026-10-05) 1.2.0 read 20 of the 22 `ok` with no row and still
+refuses 2
+([above](#global-pass-empty-months-are-read-as-no-rows-activity-parser-120)).

@@ -1,6 +1,8 @@
 # SMBC Direct backfill PoC resource inventory
 
-Validation resources and cleanup boundaries as of 2026-09-01. Actual credentials, cookies, Safety Pass URLs, financial-detail bodies and balances are not recorded.
+Validation resources and cleanup boundaries as of 2026-09-01. Actual
+credentials, cookies, Safety Pass URLs, financial-detail bodies and balances are
+not recorded.
 
 <a id="このpoc専用で終了時に削除するもの"></a>
 
@@ -17,7 +19,10 @@ Validation resources and cleanup boundaries as of 2026-09-01. Actual credentials
 | Local selector metadata      | `/home/risu/.local/state/kogane/smbc-direct-bitwarden-item-id`      | item ID only                                   |
 | Local encryption key         | `/home/risu/.local/state/kogane/smbc-direct-session-encryption-key` | secret; never commit                           |
 
-Delete R2 as a whole bucket only after establishing that the entire bucket is dedicated to this PoC. Check necessary manifests before deleting the Worker, and handle the Access application, Worker, Durable Object storage, R2, secrets and 2 local files within the same cleanup.
+Delete R2 as a whole bucket only after establishing that the entire bucket is
+dedicated to this PoC. Check necessary manifests before deleting the Worker, and
+handle the Access application, Worker, Durable Object storage, R2, secrets and 2
+local files within the same cleanup.
 
 <a id="共有資源で削除しないもの"></a>
 
@@ -40,4 +45,6 @@ Delete R2 as a whole bucket only after establishing that the entire bucket is de
 - Cloudflare Container / Container image / registry artifact
 - New Cloudflare Tunnel, hostname route or device posture check
 
-The Worker's VPC binding is only a reference in the configuration of the Worker being deleted; removing that binding does not require deleting the shared TAMIA Tunnel.
+The Worker's VPC binding is only a reference in the configuration of the Worker
+being deleted; removing that binding does not require deleting the shared TAMIA
+Tunnel.

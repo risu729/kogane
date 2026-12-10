@@ -1,18 +1,19 @@
 # Operations API
 
 The committed App configuration enables `OPS_API_ENABLED` and names a human
-operator; agent grants remain empty. The operations are not served over MCP
-to an agent grant: `/mcp` accepts only agent-only MCP clients
-([ADR 0047](adr/0047-mcp-client-connection.md)), and every such client
-requests an operation as itself ([MCP](#mcp),
-[ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)). These
-six operation-request kinds are distinct from the newer operator-only
+operator; agent grants remain empty. The operations are not served over MCP to
+an agent grant: `/mcp` accepts only agent-only MCP clients
+([ADR 0047](adr/0047-mcp-client-connection.md)), and every such client requests
+an operation as itself ([MCP](#mcp),
+[ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)). These six
+operation-request kinds are distinct from the newer operator-only
 [schedule settings API](schedules.md#settings-api). A collection or unattended
 session-refresh request reaches a collector only through the named collector RPC
 the alarm uses, and only for a connection the Processor's
 `OPS_COLLECTOR_DISPATCH_CONNECTIONS` names; the committed value names
 `sony-bank`, `sbi-securities`, `mobile-suica`, `moneyforward-me`, `myjcb`,
-`st-george`, `sbi-vc-trade`, `sbi-vc-keepalive` and `prestia-bank` ([collector execution](#collector-execution-adr-0048),
+`st-george`, `sbi-vc-trade`, `sbi-vc-keepalive` and `prestia-bank`
+([collector execution](#collector-execution-adr-0048),
 [ADR 0048](adr/0048-operation-collector-dispatch.md)).
 
 The things an operator asks this system to _do_ — collect a source,
@@ -87,13 +88,13 @@ like any other.
 
 An import's `runId` is checked against the bucket key's own run grammar
 (`RUN_ID` in `packages/collection/src/keys.ts`, imported by
-`services/app/src/ops-api.ts` rather than copied): an ASCII letter or digit, then up
-to 199 ASCII letters, digits, `.`, `_` or `-`. The import names the run whose
-terminal is `runs/<source>/<runId>/terminal.json`, so a run id that key cannot
-carry (a `:`, a `/`, a space, a leading separator) could never register; it is
-refused at acceptance with `400 invalid_request` and `refs: ["runId"]`, and no
-request is stored. The MCP tool `kogane.ops.import.request` validates with the
-same schema and publishes the same pattern.
+`services/app/src/ops-api.ts` rather than copied): an ASCII letter or digit,
+then up to 199 ASCII letters, digits, `.`, `_` or `-`. The import names the run
+whose terminal is `runs/<source>/<runId>/terminal.json`, so a run id that key
+cannot carry (a `:`, a `/`, a space, a leading separator) could never register;
+it is refused at acceptance with `400 invalid_request` and `refs: ["runId"]`,
+and no request is stored. The MCP tool `kogane.ops.import.request` validates
+with the same schema and publishes the same pattern.
 
 `status` is the stored operation status, not a promise: `accepted` or
 `waiting_for_human` on acceptance, and later `running`, `completed`, `failed`
@@ -105,10 +106,11 @@ completion (`contracts/stages.json`, 05 §6).
 
 ### `GET /api/ops/v1/health` — the release postcheck's route
 
-One more route lives under the same prefix and is **not** one of the seven. It is
-authenticated like everything else here, but it is _outside_ `OPS_API_ENABLED`:
-a postcheck that only works once an unrelated flag is on is not a postcheck
-(plan 11 §6, `services/app/src/health.ts`, [ci-cd.md](ci-cd.md#postcheck)).
+One more route lives under the same prefix and is **not** one of the seven. It
+is authenticated like everything else here, but it is _outside_
+`OPS_API_ENABLED`: a postcheck that only works once an unrelated flag is on is
+not a postcheck (plan 11 §6, `services/app/src/health.ts`,
+[ci-cd.md](ci-cd.md#postcheck)).
 
 | Field          | What it is                                                                                                                                                                                     |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -142,14 +144,14 @@ Who may read it (`services/app/src/health.ts`):
   `authenticate` still refuses it, and it can reach no other path of this
   Worker.
 
-An empty `HEALTH_PROBE_TOKENS` means _no_ service token, which fails the
-release rather than opening the route. A `HEALTH_PROBE_TOKENS` that is present
-but cannot be read closes the route to everyone with `503 grants_misconfigured`,
-as an unreadable grant list does on the seven routes. Empty subject lists are a
-_usable_ configuration (deny-all when no subjects are configured): `grants.usable` is
-false only for a list that is present but unreadable, or a subject named in
-both lists, and then the deployment is `degraded` — a release does not certify
-a Worker that can grade nobody.
+An empty `HEALTH_PROBE_TOKENS` means _no_ service token, which fails the release
+rather than opening the route. A `HEALTH_PROBE_TOKENS` that is present but
+cannot be read closes the route to everyone with `503 grants_misconfigured`, as
+an unreadable grant list does on the seven routes. Empty subject lists are a
+_usable_ configuration (deny-all when no subjects are configured):
+`grants.usable` is false only for a list that is present but unreadable, or a
+subject named in both lists, and then the deployment is `degraded` — a release
+does not certify a Worker that can grade nobody.
 
 ### The operation record
 
@@ -343,6 +345,7 @@ off the route answers as it did before (a `POST` is `405`, with
 `Origin`. An operator's `curl` sends no `Origin` and is unaffected.
 
 1. the deployment flag `OPS_API_ENABLED`;
+
 2. the change lifecycle's principal grading (`OPERATOR_SUBJECTS` +
    `AGENT_GRANTS`, resolved by the one resolver described in
    [change-lifecycle.md](change-lifecycle.md), "Grants"). Both are allow-lists:
@@ -354,19 +357,18 @@ off the route answers as it did before (a `POST` is `405`, with
    | in neither list                     | `403 subject_not_granted`                    |
    | (a list is unreadable, or overlaps) | `503 grants_misconfigured`, for **everyone** |
 
-   An agent is refused on the read too: requesting a provider session, a
-   replay or a rebuild needs `interpretation.accept`, which an agent does not
-   hold (addendum 10 §5), and it has no operations to read because it cannot
-   create one. A subject in neither list is refused for the same reason, one
-   step earlier — the operator role is granted here, never inferred from being
-   authenticated. **With `OPERATOR_SUBJECTS` empty
-   `OPS_API_ENABLED=true` serves the routes and every one of them answers
-   `subject_not_granted` until a deployment names its operator. That is
-   intended.**
+   An agent is refused on the read too: requesting a provider session, a replay
+   or a rebuild needs `interpretation.accept`, which an agent does not hold
+   (addendum 10 §5), and it has no operations to read because it cannot create
+   one. A subject in neither list is refused for the same reason, one step
+   earlier — the operator role is granted here, never inferred from being
+   authenticated. **With `OPERATOR_SUBJECTS` empty `OPS_API_ENABLED=true` serves
+   the routes and every one of them answers `subject_not_granted` until a
+   deployment names its operator. That is intended.**
 
-   The routes are the only transport that reaches this resolver: `/mcp`
-   never grades its caller by these lists and runs an operations tool as the
-   MCP client itself (`callDelegatedOpsTool`, [MCP](#mcp)).
+   The routes are the only transport that reaches this resolver: `/mcp` never
+   grades its caller by these lists and runs an operations tool as the MCP
+   client itself (`callDelegatedOpsTool`, [MCP](#mcp)).
 
 Reads are whole-store, like every other read since
 [ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md) (owner,
@@ -427,17 +429,17 @@ that came through the MCP Access application, and that identity is the
 agent-only caller `mcp-client:<sub>` — the operator's own identity included.
 Since [ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)
 (2026-11-07) every such caller resolves an operation authority over the whole
-store, whatever the operator lists say; it acts as itself (`principal_kind:
-delegated`, actor `mcp-client:<sub>`), never as the operator. `callOpsTool`,
-the HTTP routes' adapter, refuses an `mcp-client` caller object
+store, whatever the operator lists say; it acts as itself
+(`principal_kind: delegated`, actor `mcp-client:<sub>`), never as the operator.
+`callOpsTool`, the HTTP routes' adapter, refuses an `mcp-client` caller object
 (`403 delegation_not_configured`) before `opsContext` runs, so the operator
-lists still grade only the browser's routes. `delegatedOpsTools` (#660, ADR 0063 slice
-S3) publishes each tool to a resolved principal holding its `operations.*`
+lists still grade only the browser's routes. `delegatedOpsTools` (#660, ADR 0063
+slice S3) publishes each tool to a resolved principal holding its `operations.*`
 capability, and `callDelegatedOpsTool` runs it through the same services; a
-collection request or session refresh needs a prepare and an exact
-confirmation. Every MCP client holds all seven.
-For the same input, a call over MCP and its route give the same receipt and
-store the same request ([ADR 0081](adr/0081-ui-parity-through-mcp.md),
+collection request or session refresh needs a prepare and an exact confirmation.
+Every MCP client holds all seven. For the same input, a call over MCP and its
+route give the same receipt and store the same request
+([ADR 0081](adr/0081-ui-parity-through-mcp.md),
 `services/app/test/delegated-ops-parity.test.ts`).
 
 `kogane.ops.operation.get` and `kogane.ops.operation.list` are defined over
@@ -496,8 +498,8 @@ A human-required refresh is stored with `status: "waiting_for_human"` and
 `dispatch_state: "not_required"`. Nothing retries a login, nothing repeats a
 password, and no policy in this repository automates an MFA or a passkey
 challenge (G3-11). The response carries an id and a state and never a
-credential. Its `execution.state` reads `waiting_for_human` (本人操作待ち) with no
-expiry: nothing dispatches it, so nothing expires it.
+credential. Its `execution.state` reads `waiting_for_human` (本人操作待ち) with
+no expiry: nothing dispatches it, so nothing expires it.
 
 An unattended refresh is executed like a collection (below) through a
 `refresh-session` connection. The only one is SBI VC's keepalive job
@@ -517,10 +519,10 @@ collector's `ScheduledCollection` entrypoint, method `runOperation`. There is no
 URL, no generic executor and no other transport
 ([ADR 0048](adr/0048-operation-collector-dispatch.md)).
 
-**From the schedules page.** The operator's **収集を依頼** on `/schedules`
-posts this route after a confirmation step, and the schedules snapshot says
-for each job which CORE source a request names and whether this lane would
-start it (`collectionRequest`, [schedules](schedules.md#収集を依頼-collection-request);
+**From the schedules page.** The operator's **収集を依頼** on `/schedules` posts
+this route after a confirmation step, and the schedules snapshot says for each
+job which CORE source a request names and whether this lane would start it
+(`collectionRequest`, [schedules](schedules.md#収集を依頼-collection-request);
 owner decision 2026-11-08 03:19 UTC).
 
 **Connection.** The request's CORE source and action select one connection — an
@@ -553,18 +555,18 @@ applied** (`execution.scope: "collector_default"`).
 
 The closed shape a collector answers is `status` (`completed` or `failed`), a
 `failureCode` exactly when it failed (lower-case letters, digits and `_`, at
-most 64; the pattern is checked, not a fixed list), and at most 100 run ids, each one
-a terminal key can carry (`RUN_ID` in `packages/collection/src/keys.ts`, so
-never a `:`): `collectorOperationResult` in
-`packages/collection/src/operation-rpc.ts`. The collector's own result helpers
-(`scheduledResult`, `scheduledCompletion`, `scheduledFailure` in
+most 64; the pattern is checked, not a fixed list), and at most 100 run ids,
+each one a terminal key can carry (`RUN_ID` in
+`packages/collection/src/keys.ts`, so never a `:`): `collectorOperationResult`
+in `packages/collection/src/operation-rpc.ts`. The collector's own result
+helpers (`scheduledResult`, `scheduledCompletion`, `scheduledFailure` in
 `packages/collection/src/schedule-result.ts`) report only such ids, each once,
-and none for a run whose terminal was not written, even when the run is
-listed. Every collector answer that names runs comes from them, except SBI VC's
-blocked-session answer (`blockedScheduleResult`), which names its one run
-only when that run's terminal was persisted. Vpass, the one collector that
-persists several runs per collection (one per card), passes them its runs in
-the order it persisted them.
+and none for a run whose terminal was not written, even when the run is listed.
+Every collector answer that names runs comes from them, except SBI VC's
+blocked-session answer (`blockedScheduleResult`), which names its one run only
+when that run's terminal was persisted. Vpass, the one collector that persists
+several runs per collection (one per card), passes them its runs in the order it
+persisted them.
 
 **More than 100 runs.** A collection that finishes with more than 100
 distinct persisted runs answers `failed` with `run_ids_over_limit` and the
@@ -602,25 +604,26 @@ state is reached; `expiresAt` is acceptance + 24 h.
 | `collection_lease_held`       | another execution (the alarm, a manual trigger) holds the lease   | 5 min                                           |
 | `dispatch_deferred`           | this Processor invocation already started a collector             | 5 min                                           |
 
-Waits never pass the expiry. **The lease is only read**: the operation path never
-takes, releases, replaces or expires `collection_execution_leases`; the collector
-claims it inside `runScheduled` as for the alarm, so the same source never runs
-twice at once. If another execution takes the lease between the lane's read and
-the collector's claim, the collector refuses before contacting anyone and the
-request ends `failed` with `collection_busy`. St George does the same since
-2026-11-08 UTC: its session coordinator answers `busy` for a refused lease and
-records no run ([St George](sources/st-george.md)).
+Waits never pass the expiry. **The lease is only read**: the operation path
+never takes, releases, replaces or expires `collection_execution_leases`; the
+collector claims it inside `runScheduled` as for the alarm, so the same source
+never runs twice at once. If another execution takes the lease between the
+lane's read and the collector's claim, the collector refuses before contacting
+anyone and the request ends `failed` with `collection_busy`. St George does the
+same since 2026-11-08 UTC: its session coordinator answers `busy` for a refused
+lease and records no run ([St George](sources/st-george.md)).
 
-**After a start nothing is retried.** A collector failure, an uncertain call
-and a start that never recorded an outcome are terminal; a provider login is
-never repeated by this path (G3-11, ADR 0039). A St George collection request
-is the one way to lift a login pause without changing the credential: it allows
-one login, at most once per 24 hours whoever sends it, and a request inside that
-spacing ends `failed` with `st_george_paused_<reason>` (ADR 0069). Re-sending the same key returns
-the same operation; a new key is a new request.
+**After a start nothing is retried.** A collector failure, an uncertain call and
+a start that never recorded an outcome are terminal; a provider login is never
+repeated by this path (G3-11, ADR 0039). A St George collection request is the
+one way to lift a login pause without changing the credential: it allows one
+login, at most once per 24 hours whoever sends it, and a request inside that
+spacing ends `failed` with `st_george_paused_<reason>` (ADR 0069). Re-sending
+the same key returns the same operation; a new key is a new request.
 
 **The trail.** For a `collected` execution, each tick reads (at most five
-executions, every five minutes each) and the record shows live, per reported run:
+executions, every five minutes each) and the record shows live, per reported
+run:
 
 | Field                                   | From                                                                                              |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -690,49 +693,47 @@ and follows one on the 依頼の経過 page.
 **The 依頼の一覧 page.** `/operations` in the observation client reads the
 list route above, read-only
 ([ADR 0086, amendment of 2026-11-18](adr/0086-operator-operations-list.md#amendment-2026-11-18-the-依頼の一覧-page-reads-the-list)).
-It is in the navigation for every caller, and the server's operator check is
-the only gate. It sends the closed `kind` and `status` from its own URL and
-the cursor of the page it pages to, and no `limit`, so a page is the route's
-20 rows. A filter outside the closed lists is refused on the page and sends
+It is in the navigation for every caller, and the server's operator check is the
+only gate. It sends the closed `kind` and `status` from its own URL and the
+cursor of the page it pages to, and no `limit`, so a page is the route's 20
+rows. A filter outside the closed lists is refused on the page and sends
 nothing; a new filter, or 最新の依頼から読み直す, starts from the newest
-request. Each row shows the accepted time, kind, status, failure code,
-source, dispatch state and attempts, and last update, and links its
-operation id to its 依頼の経過 page. Neither the principal nor the request
-payload is shown, as the summary carries neither. The status is the one the
-依頼の経過 page shows (a collection whose `projected` stage READ covers is
-完了 on both); where it differs from the stored status, the row also shows
-the stored one (保存された状態). The status filter is labelled 保存された状態
-and matches the stored status, as the route's does, and the page says above
-the list that a 進行中 filter can list 完了 rows and a 完了 filter does not
-list them. The browser
-validates each page first (`validOperationListPage` in
+request. Each row shows the accepted time, kind, status, failure code, source,
+dispatch state and attempts, and last update, and links its operation id to its
+依頼の経過 page. Neither the principal nor the request payload is shown, as the
+summary carries neither. The status is the one the 依頼の経過 page shows (a
+collection whose `projected` stage READ covers is 完了 on both); where it
+differs from the stored status, the row also shows the stored one
+(保存された状態). The status filter is labelled 保存された状態 and matches the
+stored status, as the route's does, and the page says above the list that a
+進行中 filter can list 完了 rows and a 完了 filter does not list them. The
+browser validates each page first (`validOperationListPage` in
 `packages/observation-shared/src/operation-contract.ts`: exact keys, closed
-values, a `status` its `storedStatus` can read as, `statusFilterMatches`
-naming the stored status, at most 50 rows in the list's order, each once, a
-cursor that is the last row's id or null, and rows of the kind and stored
-status asked for); a page outside it is an error. A `403` says the list is
-the operator's; a `404` says this deployment does not provide it, which
-covers `OPS_API_ENABLED` off. Every page read is one audited `ops.operation.list`, and the page reads
-again only when asked.
+values, a `status` its `storedStatus` can read as, `statusFilterMatches` naming
+the stored status, at most 50 rows in the list's order, each once, a cursor that
+is the last row's id or null, and rows of the kind and stored status asked for);
+a page outside it is an error. A `403` says the list is the operator's; a `404`
+says this deployment does not provide it, which covers `OPS_API_ENABLED` off.
+Every page read is one audited `ops.operation.list`, and the page reads again
+only when asked.
 
-**The 依頼の経過 page.** `/operations/op_<id>` in the observation client
-shows this record read-only: status, stages with their evidence (a fetch run
-links to its 取得記録), the execution and every reported run with its counts,
-each closed code by Japanese name beside the code. It reads once per opening
-and again only when asked. The 監査ログ page links each `op_` target to it,
-the 依頼の一覧 page links every request, its breadcrumb leads back to that
-list, and the schedules page links a request it has just sent
-([schedules](schedules.md#収集を依頼-collection-request)). The browser validates the record first
-(`packages/observation-shared/src/operation-contract.ts`); a record outside
-the contract is an error. A `403` says the trail is the operator's; a `404`
-says the operation is not found, which also covers a deployment with
-`OPS_API_ENABLED` off. The read is whole-store
-([ADR 0086](adr/0086-operator-operations-list.md), owner 2026-11-08 04:21
-UTC): the page shows an operation an MCP client (`mcp-client:<sub>`)
-requested, and `kogane.ops.operation.get` reads one the operator requested,
-with the same record. The read-route guard
-(`services/app/test/ui-mcp-parity.test.ts`) maps the page's route to that
-tool
+**The 依頼の経過 page.** `/operations/op_<id>` in the observation client shows
+this record read-only: status, stages with their evidence (a fetch run links to
+its 取得記録), the execution and every reported run with its counts, each closed
+code by Japanese name beside the code. It reads once per opening and again only
+when asked. The 監査ログ page links each `op_` target to it, the 依頼の一覧 page
+links every request, its breadcrumb leads back to that list, and the schedules
+page links a request it has just sent
+([schedules](schedules.md#収集を依頼-collection-request)). The browser validates
+the record first (`packages/observation-shared/src/operation-contract.ts`); a
+record outside the contract is an error. A `403` says the trail is the
+operator's; a `404` says the operation is not found, which also covers a
+deployment with `OPS_API_ENABLED` off. The read is whole-store
+([ADR 0086](adr/0086-operator-operations-list.md), owner 2026-11-08 04:21 UTC):
+the page shows an operation an MCP client (`mcp-client:<sub>`) requested, and
+`kogane.ops.operation.get` reads one the operator requested, with the same
+record. The read-route guard (`services/app/test/ui-mcp-parity.test.ts`) maps
+the page's route to that tool
 ([ADR 0048, amendment of 2026-11-07](adr/0048-operation-collector-dispatch.md#amendment-2026-11-07--the-operators-依頼の経過-page)).
 
 ### Projected (READ)
@@ -754,18 +755,18 @@ whenever it is read, and writes nothing:
 | `pending`, `failureCode: "projection_revision_unrecorded"` | the execution was recorded published before the revision was stored with it                            |
 | `pending`, no `failureCode`                                | `adopted` is not complete                                                                              |
 
-The record's `status` reads `completed` when the stored status is `running`
-and every stage, this one included, is `completed`; a re-send of the request
-answers with that same status, and the list shows it as the request's
-`status` beside its `storedStatus` ([the list](#the-list)). The stored
-request stays `running` and its `projected` row `pending`, so the answer
-follows READ: it falls back to `running` with the reason if READ is lost or
-CORE is restored under a new epoch. Coverage compares revisions over the whole CORE input, so
-a collection whose parses add no balance row is covered once the published
-snapshot was verified at or above its revision. A use restriction that makes
-the snapshot unservable does not reopen the stage. Requests of the other
-kinds never reach `adopted` through an executor, so their `projected` stays a
-plain `pending`; a rebuild request is still not traced.
+The record's `status` reads `completed` when the stored status is `running` and
+every stage, this one included, is `completed`; a re-send of the request answers
+with that same status, and the list shows it as the request's `status` beside
+its `storedStatus` ([the list](#the-list)). The stored request stays `running`
+and its `projected` row `pending`, so the answer follows READ: it falls back to
+`running` with the reason if READ is lost or CORE is restored under a new epoch.
+Coverage compares revisions over the whole CORE input, so a collection whose
+parses add no balance row is covered once the published snapshot was verified at
+or above its revision. A use restriction that makes the snapshot unservable does
+not reopen the stage. Requests of the other kinds never reach `adopted` through
+an executor, so their `projected` stays a plain `pending`; a rebuild request is
+still not traced.
 
 #### Checking `projected` in production (read-only)
 
@@ -782,16 +783,19 @@ operation id beyond its first eight hex characters, and no source data.
    `GET /api/ops/v1/operations` and `GET /api/ops/v1/operations/{id}`, or on
    the 依頼の経過 page. The one-operation read derives `projected` and shows
    it; the list shows the status that derivation gives, beside the stored one.
+
 2. **List.** `kogane.ops.operation.list` with `kind: "collection"` and
    `limit: 50`, following `nextCursor` to the end. Count the summaries by
    (`storedStatus`, `status`). A request that `get` reads `completed` is
    listed with `status: "completed"` and `storedStatus: "running"`, because
    the stored row never turns `completed` for a collection.
+
 3. **Read each candidate.** `kogane.ops.operation.get` for every summary listed
    `running` or `failed`. From each record take `execution.state`, the
    `adopted` stage's `state`, the `projected` stage's `state`, `failureCode`
    and whether `evidenceRef` starts with `read-snapshot:`, and the record's
    `status`. Tally the tuples.
+
 4. **Compare.** The trace is consistent when every rule holds:
    - `projected` `completed` only with `adopted` `completed`, `failureCode`
      null and `evidenceRef` `read-snapshot:<id>`; the record reads
@@ -811,8 +815,9 @@ operation id beyond its first eight hex characters, and no source data.
      the record again later. `read_model_unavailable` or
      `read_model_context_changed` on any record means READ is lost or another
      CORE epoch is current: report it, do not rebuild.
-5. **Optional CORE cross-check.** With Cloudflare access, the owner can run
-   this read-only aggregate in the D1 console of the CORE database or with
+
+5. **Optional CORE cross-check.** With Cloudflare access, the owner can run this
+   read-only aggregate in the D1 console of the CORE database or with
    `wrangler d1 execute kogane-raw-evidence --remote --config services/processor/wrangler.jsonc --command "<sql>"`:
 
    ```sql
@@ -830,12 +835,11 @@ operation id beyond its first eight hex characters, and no source data.
    ```
 
    Expected: every `published` execution has `adopted_row` `completed`,
-   `projected_row` `pending` and `projected_ref` `requirement`, except the
-   one published before this stage shipped, which has no `projected` row
-   (`no_row`, `none`); no other state has a `projected` row; and no
-   `projected` row is `completed`, since nothing stores it so. The number of
-   `published` executions with a requirement is the most `get` can read as
-   `completed`.
+   `projected_row` `pending` and `projected_ref` `requirement`, except the one
+   published before this stage shipped, which has no `projected` row (`no_row`,
+   `none`); no other state has a `projected` row; and no `projected` row is
+   `completed`, since nothing stores it so. The number of `published` executions
+   with a requirement is the most `get` can read as `completed`.
 
 6. **Record** the UTC time of the reads, the counts from steps 2–5 and any
    rule that failed, in the
@@ -969,27 +973,26 @@ READ pointer (`projectionCoverage`); see [projected](#projected-read).
 
 Synthetic data only.
 
-- `services/app/test/ops-api.test.ts` (43 checks over the real
-  Worker, the real migrations and the real store): flag-off behaviour, the
-  closed route and verb set with the flag on, `/api/meta` discovery, one
-  record per request, re-send, idempotency conflict, one operation per
-  principal for one key (either principal reads the other's), schema refusals of SQL / storage keys / external URLs / unknown keys /
-  impossible dates (G3-13), an import run id outside the terminal key's
-  grammar, that the import schema accepts exactly the run ids
+- `services/app/test/ops-api.test.ts` (43 checks over the real Worker, the real
+  migrations and the real store): flag-off behaviour, the closed route and verb
+  set with the flag on, `/api/meta` discovery, one record per request, re-send,
+  idempotency conflict, one operation per principal for one key (either
+  principal reads the other's), schema refusals of SQL / storage keys / external
+  URLs / unknown keys / impossible dates (G3-13), an import run id outside the
+  terminal key's grammar, that the import schema accepts exactly the run ids
   `terminalKey` accepts and that the MCP import tool publishes that grammar,
-  error bodies that carry no rejected value — not
-  the unknown source or release either (G3-08), the four other routes, the
-  replay plan written into the 0035 tables exactly once, `waiting_for_human`
-  (G3-11), stage progress and completion, the read route's `execution` block
-  for an accepted and for a collected request, and that `/mcp` publishes the
-  operations to every MCP client, which applies them as itself and reads the
-  operator's browser receipt exactly as the route answers it, while HTTP
-  still grades the operator lists (G3-05, ADR 0047, ADR 0084, ADR 0086), and
-  a published collection followed to `projected` alike on HTTP and MCP
-  against a synthetic READ pointer. Its
-  list checks (ADR 0086) cover the whole-store page (two operators shown the
-  same page of both's requests), cursor paging, the filters, every refusal,
-  the audit record and the list's query plans on D1 without table statistics.
+  error bodies that carry no rejected value — not the unknown source or release
+  either (G3-08), the four other routes, the replay plan written into the 0035
+  tables exactly once, `waiting_for_human` (G3-11), stage progress and
+  completion, the read route's `execution` block for an accepted and for a
+  collected request, and that `/mcp` publishes the operations to every MCP
+  client, which applies them as itself and reads the operator's browser receipt
+  exactly as the route answers it, while HTTP still grades the operator lists
+  (G3-05, ADR 0047, ADR 0084, ADR 0086), and a published collection followed to
+  `projected` alike on HTTP and MCP against a synthetic READ pointer. Its list
+  checks (ADR 0086) cover the whole-store page (two operators shown the same
+  page of both's requests), cursor paging, the filters, every refusal, the audit
+  record and the list's query plans on D1 without table statistics.
 - `services/app/test/delegated-ops-parity.test.ts`: the list tool and the
   route answer the same page of both principals' requests in the stored
   order, the get tool and the route read the operator's request and the MCP
@@ -1093,19 +1096,20 @@ operation merely to check deployment health.
    actually been demonstrated.
 
 Rollback: set `OPS_API_ENABLED` to `""` (no code deploy needed if it is a
-secret), or deploy a compatible Worker revision under the current rollback floor. Accepted operations stay in
-`ops_requests`; they are inert while nothing dispatches them, and turning the
-flag off does not need to remove them. The migration is not rolled back: its
-tables are unread by the previous revision.
+secret), or deploy a compatible Worker revision under the current rollback
+floor. Accepted operations stay in `ops_requests`; they are inert while nothing
+dispatches them, and turning the flag off does not need to remove them. The
+migration is not rolled back: its tables are unread by the previous revision.
 
 ### Enabling collector execution (ADR 0048)
 
 Order: CORE `0068` is applied, the collectors (with `runOperation`) are
-uploaded, then the Processor, then the App ([rollout](rollout.md#4-deployment-order)).
-With an empty `OPS_COLLECTOR_DISPATCH_CONNECTIONS` (as committed until
-2026-11-08), the first ticks only decline requests no connection serves, expire requests older than 24 hours
-and leave the rest waiting with `collector_dispatch_disabled`; no provider is
-contacted.
+uploaded, then the Processor, then the App
+([rollout](rollout.md#4-deployment-order)). With an empty
+`OPS_COLLECTOR_DISPATCH_CONNECTIONS` (as committed until 2026-11-08), the first
+ticks only decline requests no connection serves, expire requests older than 24
+hours and leave the rest waiting with `collector_dispatch_disabled`; no provider
+is contacted.
 
 To enable one connection, add its id (for example `["sony-bank"]`) to
 `OPS_COLLECTOR_DISPATCH_CONNECTIONS` in both `services/processor/wrangler.jsonc`
@@ -1127,37 +1131,39 @@ following [#1131](https://github.com/risu729/kogane/pull/1131)
 enabled so that its first production collection, which its daily alarm has never
 made, is a request (owner, 2026-11-09 19:52 UTC;
 [ADR 0048, amendment 2026-11-09](adr/0048-operation-collector-dispatch.md#amendment-2026-11-09-prestia-bank-enabled)).
-That first request (accepted the same day) collected with
-provider outcome `success` a minute later, but registration was refused
-`inactive_ingest_route`: production CORE had none of the `collector-prestia-bank`
-rows of `infra/bootstrap/ingest-clients.sql`, which an operator applies by hand
-([#1270](https://github.com/risu729/kogane/issues/1270)). With the owner's approval
-those rows were applied on 2026-11-11 (11:10 UTC). The collection scan registered
-the stored run on 2026-11-12 (07:50 UTC) as fetch run 1673, and its one
-balance-summary artifact was parsed and published. The operation itself reads
-`failed` with `publication_not_observed`, because its 48-hour publication horizon ended first.
-No new login was needed. Enabling the daily alarm is the next, separate step.
-The remaining connections (`prestia-globalpass`, `sbi-shinsei`, `vpass`,
-`mizuho-bank`, `vpoint`) come after their open fixes. `mobile-suica` and
-`myjcb` drive a browser and run far longer than `sony-bank`; the Processor tick
-waits for them; their first requests ended `published`, not `uncertain`.
-The App's committed `SESSION_REFRESH_POLICY` names `sbi-vc-trade` as
-`unattended`, routing its refresh through `sbi-vc-keepalive`. The collector's
+That first request (accepted the same day) collected with provider outcome
+`success` a minute later, but registration was refused `inactive_ingest_route`:
+production CORE had none of the `collector-prestia-bank` rows of
+`infra/bootstrap/ingest-clients.sql`, which an operator applies by hand
+([#1270](https://github.com/risu729/kogane/issues/1270)). With the owner's
+approval those rows were applied on 2026-11-11 (11:10 UTC). The collection scan
+registered the stored run on 2026-11-12 (07:50 UTC) as fetch run 1673, and its
+one balance-summary artifact was parsed and published. The operation itself
+reads `failed` with `publication_not_observed`, because its 48-hour publication
+horizon ended first. No new login was needed. Enabling the daily alarm is the
+next, separate step. The remaining connections (`prestia-globalpass`,
+`sbi-shinsei`, `vpass`, `mizuho-bank`, `vpoint`) come after their open fixes.
+`mobile-suica` and `myjcb` drive a browser and run far longer than `sony-bank`;
+the Processor tick waits for them; their first requests ended `published`, not
+`uncertain`. The App's committed `SESSION_REFRESH_POLICY` names `sbi-vc-trade`
+as `unattended`, routing its refresh through `sbi-vc-keepalive`. The collector's
 existing limit of one forced passkey login per hour still applies. St George
 keeps its limit of one requested pause lift per 24 hours; a request after that
 allowance is spent ends `failed` with `st_george_paused_<code>` and no run.
 Neither collector accepts provider terms: while an SBI VC terms agreement is
 pending, a request ends `failed` with `manual_agreement_required` until the
-owner agrees ([ADR 0048](adr/0048-operation-collector-dispatch.md#amendment-2026-11-08-st-george-and-sbi-vc-enabled)). After deployment,
-check each source's history and follow one request per new connection to a
-terminal execution state, one connection at a time; this configuration change
-does not assert those production results.
+owner agrees
+([ADR 0048](adr/0048-operation-collector-dispatch.md#amendment-2026-11-08-st-george-and-sbi-vc-enabled)).
+After deployment, check each source's history and follow one request per new
+connection to a terminal execution state, one connection at a time; this
+configuration change does not assert those production results.
 
 ### Replay publication target
 
 The replay API pins `parserRelease` as `target_release`. With candidate mode on,
 a registered release that is not the dataset's active release produces candidate
-runs, not immediately adopted observations. Comparison and activation are separate
-operations; a successful parse or completed replay plan is not adoption. For a
-bounded backfill with the normally deployed parser and no candidate target, use
-the authenticated [processor replay helper](observation-lanes.md#bounded-operator-replay).
+runs, not immediately adopted observations. Comparison and activation are
+separate operations; a successful parse or completed replay plan is not
+adoption. For a bounded backfill with the normally deployed parser and no
+candidate target, use the authenticated
+[processor replay helper](observation-lanes.md#bounded-operator-replay).

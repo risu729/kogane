@@ -40,9 +40,10 @@ After an authorized release of the reviewed commit:
    from the returned configuration; read actual reservation states separately.
    Do not substitute historical service or Alarm counts.
 3. Read every page for each selected source until `coverage.nextOffset` is null.
-   Count cells by closed state/reason, including declared units with no artifact,
-   published parses with no observation, unresolved identity and unavailable
-   reservations. A refused page or incomplete traversal leaves verification open.
+   Count cells by closed state/reason, including declared units with no
+   artifact, published parses with no observation, unresolved identity and
+   unavailable reservations. A refused page or incomplete traversal leaves
+   verification open.
 4. For the selected bounded scope, verify the links from attempt to registered
    run, original file metadata, parse and current publication. A stored CORE
    reference alone is not proof of R2 object availability. Inspect authorized

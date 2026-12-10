@@ -36,7 +36,8 @@ result. What exists, read from the code on main at `f33b121`:
   reported balances is therefore implemented already.
 - Positions are never folded (`positions_not_folded`): no writer emits a
   `security-quantity` leg, and the lot adapter answers unsupported until a
-  securities writer exists ([ADR 0059](0059-lot-adapter-from-selected-revisions.md)).
+  securities writer exists
+  ([ADR 0059](0059-lot-adapter-from-selected-revisions.md)).
 - Nothing compares two dates. Neither the reported state nor the valuation
   says how a holding changed between two days.
 
@@ -120,13 +121,13 @@ result. What exists, read from the code on main at `f33b121`:
    `to` after the caller's date is `date_in_future`, and a named source or
    account that does not exist is `unknown_source` or `unknown_account`, each
    decided before the reads it guards.
-8. **Exposure.** An application query (`queryHoldingsChange`), served as
-   the reported state is: a route, a wire contract and a panel of the `/state`
-   page, decided in the [amendment below](#amendment-route-contract-and-page-2026-11-06),
-   which replaces this decision's earlier "no route, agent tool or page yet".
-   No agent tool, since the reported state on a date had none when this was
-   decided; it now has `kogane.reported-state.read`, and a change tool would
-   follow it.
+8. **Exposure.** An application query (`queryHoldingsChange`), served as the
+   reported state is: a route, a wire contract and a panel of the `/state` page,
+   decided in the
+   [amendment below](#amendment-route-contract-and-page-2026-11-06), which
+   replaces this decision's earlier "no route, agent tool or page yet". No agent
+   tool, since the reported state on a date had none when this was decided; it
+   now has `kogane.reported-state.read`, and a change tool would follow it.
 
 ## Consequences
 
@@ -170,22 +171,22 @@ result. What exists, read from the code on main at `f33b121`:
 
 Synthetic data only; no production data, D1 or Workers.
 
-- `packages/domain/test/holdings-change.test.ts`: exact changes (fractional
-  and zero), holdings on one date only, a missing capture, a complete-empty
-  capture, the same capture on both dates, fetch-unit scope (the other unit's
-  capture never states an absence; a run without units is no unit's capture),
-  a key listed in captures of two units, a key listed twice, an inexact
-  quantity, moved account and instrument identities and an unrecorded one,
-  an inverted capture order, the account filter judged on the whole listing,
-  containers compared one by one, the refusals and the bound; 40 seeded
-  random worlds checking that every key appears once in order, a figure
-  exists exactly for `compared` and equals end − start in the key's unit,
-  `listed_at_*_only` faces a `not_listed` side, every `not_listed` and
-  `no_snapshot` side agrees with an independent reading of the inputs (the
-  date's captures of the key's container and fetch unit), the filter keeps only keys
-  naming the account, and a shuffled input gives the same output and context
-  id; a coverage check that the random worlds reach every status and every
-  side's reasons; the context id follows the reported contexts.
+- `packages/domain/test/holdings-change.test.ts`: exact changes (fractional and
+  zero), holdings on one date only, a missing capture, a complete-empty capture,
+  the same capture on both dates, fetch-unit scope (the other unit's capture
+  never states an absence; a run without units is no unit's capture), a key
+  listed in captures of two units, a key listed twice, an inexact quantity,
+  moved account and instrument identities and an unrecorded one, an inverted
+  capture order, the account filter judged on the whole listing, containers
+  compared one by one, the refusals and the bound; 40 seeded random worlds
+  checking that every key appears once in order, a figure exists exactly for
+  `compared` and equals end − start in the key's unit, `listed_at_*_only` faces
+  a `not_listed` side, every `not_listed` and `no_snapshot` side agrees with an
+  independent reading of the inputs (the date's captures of the key's container
+  and fetch unit), the filter keeps only keys naming the account, and a shuffled
+  input gives the same output and context id; a coverage check that the random
+  worlds reach every status and every side's reasons; the context id follows the
+  reported contexts.
 - `packages/read-model/test/dated-state.test.ts`: `DATED_SNAPSHOT_UNITS_SQL`
   equals `observation_fetch_artifacts.fetch_unit_key` and its plan without
   table statistics searches both tables by primary key.
@@ -236,30 +237,30 @@ was added afterwards, with the amendment to ADR 0019.)
 
 ### Decision
 
-- **Route.** `GET /api/v2/reported-holdings-change?from=YYYY-MM-DD&to=YYYY-MM-DD[&source=…][&account=…]`,
-  GET and HEAD only, under the reader authority (the same `summary.read`
-  check of `readerGrant` as the reported state), served exactly where the
-  reported state is (`reportedStateAvailable`), otherwise `404 not_found`.
-  The parameter shapes are the reported state's. Closed answers: `400
-  invalid_query` for any other, repeated or empty parameter and a malformed
-  source or account; `400 invalid_date` for a missing, malformed or
-  impossible `from` or `to`; `400 invalid_range` when `from` is not before
-  `to`; `400 date_in_future` when `to` is after today in Tokyo; `404
-  unknown_source` and `404 unknown_account` (the query's own refusals); `413
-  result_limit_exceeded` with `refs` naming `holding_limit_exceeded` or
-  `dated_state_limit_exceeded`, never a cut answer. The body is
-  `{ apiVersion: 2, …HoldingsChange }`; the request class is
+- **Route.**
+  `GET /api/v2/reported-holdings-change?from=YYYY-MM-DD&to=YYYY-MM-DD[&source=…][&account=…]`,
+  GET and HEAD only, under the reader authority (the same `summary.read` check
+  of `readerGrant` as the reported state), served exactly where the reported
+  state is (`reportedStateAvailable`), otherwise `404 not_found`. The parameter
+  shapes are the reported state's. Closed answers: `400 invalid_query` for any
+  other, repeated or empty parameter and a malformed source or account;
+  `400 invalid_date` for a missing, malformed or impossible `from` or `to`;
+  `400 invalid_range` when `from` is not before `to`; `400 date_in_future` when
+  `to` is after today in Tokyo; `404 unknown_source` and `404 unknown_account`
+  (the query's own refusals); `413 result_limit_exceeded` with `refs` naming
+  `holding_limit_exceeded` or `dated_state_limit_exceeded`, never a cut answer.
+  The body is `{ apiVersion: 2, …HoldingsChange }`; the request class is
   `reported_holdings_change`.
 - **Contract.** `validReportedHoldingsChange`, wired into `validApiResponse`:
   exact keys at every level; closed schema, policy, zone, statuses, reasons
   (each once, in the domain's order) and side states; each side's own reason
   present exactly when its state gives one; a change only for `compared`, an
-  exact decimal-v1 quantity (decimal strings) in the holding's unit, and
-  `null` for `listed_at_*_only` and `not_comparable`, the one-date statuses
-  facing a `not_listed` side; counts equal to the holdings; `total` and
-  `valuation` `"not-computed"`; the manifest's dates, filters and policy
-  matching the body, and its holdings matching the body's one by one (key,
-  each side's reference, status and reasons). The lists are imported from `packages/domain`, which the
+  exact decimal-v1 quantity (decimal strings) in the holding's unit, and `null`
+  for `listed_at_*_only` and `not_comparable`, the one-date statuses facing a
+  `not_listed` side; counts equal to the holdings; `total` and `valuation`
+  `"not-computed"`; the manifest's dates, filters and policy matching the body,
+  and its holdings matching the body's one by one (key, each side's reference,
+  status and reasons). The lists are imported from `packages/domain`, which the
   client already bundles; the client recalculates nothing.
 - **Page.** A panel `保有数量の変化` on the `/state` page (shown while
   `reportedStateOnDate` is; no new capability, since the route is served on
@@ -331,7 +332,8 @@ compares its answer with the route's.
 
 ## Amendment 2026-11-18: the page's source and account filters
 
-- Status: accepted (merged 2026-11-18 in [#1388](https://github.com/risu729/kogane/pull/1388))
+- Status: accepted (merged 2026-11-18 in
+  [#1388](https://github.com/risu729/kogane/pull/1388))
 - Date: 2026-11-18
 - Replaces: the 2026-11-06 amendment's limit that the page "does not offer
   the `source` or `account` filters the route takes"
@@ -389,23 +391,24 @@ checks the shared request rule; the route's refusal tests in
 
 ## Amendment 2026-11-19: a summary that lists changed lines only
 
-- Status: accepted (merged 2026-11-20 in [#1459](https://github.com/risu729/kogane/pull/1459)). Owner approval was required before merge: it changes the
-  published input schema and the default answer of
-  `kogane.reported-holdings-change.read` and of its route.
+- Status: accepted (merged 2026-11-20 in
+  [#1459](https://github.com/risu729/kogane/pull/1459)). Owner approval was
+  required before merge: it changes the published input schema and the default
+  answer of `kogane.reported-holdings-change.read` and of its route.
 - Date: 2026-11-19
 - Tracking: [issue 1414](https://github.com/risu729/kogane/issues/1414) (MCP
   everyday questions: one or two calls, each answer under 8 KB), question Q12
   "How did my holdings change since last month?" and gap G6 of the plan
   [MCP everyday questions](../plans/2026-11-mcp-everyday-questions.md)
 - Follows: the `detail` pattern of
-  [ADR 0123](0123-summary-detail-for-large-reads.md) (the balance,
-  schedule and collection quality reads answer a summary by default; merged
-  2026-11-20 in [#1458](https://github.com/risu729/kogane/pull/1458)), and the
-  cursor conventions of [ADR 0119](0119-cursor-page-size.md) (a cursor
-  continues at another offered page size; merged 2026-11-20 in
-  [#1446](https://github.com/risu729/kogane/pull/1446)). Neither is needed to build this one:
-  the summary is shaped in `packages/domain` and pages with the keyset cursor
-  format already in `packages/domain/src/paging.ts`.
+  [ADR 0123](0123-summary-detail-for-large-reads.md) (the balance, schedule and
+  collection quality reads answer a summary by default; merged 2026-11-20 in
+  [#1458](https://github.com/risu729/kogane/pull/1458)), and the cursor
+  conventions of [ADR 0119](0119-cursor-page-size.md) (a cursor continues at
+  another offered page size; merged 2026-11-20 in
+  [#1446](https://github.com/risu729/kogane/pull/1446)). Neither is needed to
+  build this one: the summary is shaped in `packages/domain` and pages with the
+  keyset cursor format already in `packages/domain/src/paging.ts`.
 - Carried by: `packages/domain/src/holdings-change-summary.ts`,
   `packages/observation-shared/src/reported-holdings-change-contract.ts`,
   `services/app/src/reported-holdings-change-api.ts`,
@@ -457,12 +460,12 @@ The owner's store measured 20–250 KB for this read (issue 1414's audit).
 ### Decision
 
 1. **Input.** The route takes `detail` (`summary` or `full`; absent is
-   `summary`), and, with the summary, `limit` (10, 25, 50 or 100 lines;
-   absent is 10) and `cursor`. `kogane.reported-holdings-change.read` takes
-   the same three. Another `detail` or `limit`, a malformed `cursor` (not
-   base64url, or over 512 characters), or a `limit` or `cursor` with
-   `detail=full` is `400 invalid_query` on the route (`holdingsChangeQueryRefusal`,
-   which the page also applies), and a `detail` outside the closed schema is
+   `summary`), and, with the summary, `limit` (10, 25, 50 or 100 lines; absent
+   is 10) and `cursor`. `kogane.reported-holdings-change.read` takes the same
+   three. Another `detail` or `limit`, a malformed `cursor` (not base64url, or
+   over 512 characters), or a `limit` or `cursor` with `detail=full` is
+   `400 invalid_query` on the route (`holdingsChangeQueryRefusal`, which the
+   page also applies), and a `detail` outside the closed schema is
    `400 invalid_request` on the tool.
 2. **`full`** is the comparison as decisions 1–7 answer it, byte for byte the
    route's answer before this amendment, unpaged, without a `detail` key.
@@ -548,12 +551,11 @@ The owner's store measured 20–250 KB for this read (issue 1414's audit).
 - ADR 0123 merged with its D2 as proposed (`summary` the default on the
   routes too), the same default as this read.
 - [#1445](https://github.com/risu729/kogane/pull/1445) (the reported state's
-  context id v2, merged 2026-11-20) pins more inputs in the reported context ids this
-  comparison's manifest carries (mappings, the account filter, containers
-  without a snapshot). It touches no file of this amendment; since it merged,
-  a summary cursor also expires on a mapping correction that leaves every
-  key's status and reasons as they were, which is the stricter, correct
-  answer.
+  context id v2, merged 2026-11-20) pins more inputs in the reported context ids
+  this comparison's manifest carries (mappings, the account filter, containers
+  without a snapshot). It touches no file of this amendment; since it merged, a
+  summary cursor also expires on a mapping correction that leaves every key's
+  status and reasons as they were, which is the stricter, correct answer.
 
 ### Limits
 

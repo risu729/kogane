@@ -56,9 +56,10 @@ Paid). Registration is bounded below them by an operation budget
 and the deployed Processor measures what it actually does, so the documented
 numbers and the runtime can be compared rather than assumed.
 
-Every scheduled and queue invocation of the Processor runs its bindings through a
-meter and ends with one log line, however the invocation ends. The retained
-base fields look like this (additional cost and lane fields are described below):
+Every scheduled and queue invocation of the Processor runs its bindings through
+a meter and ends with one log line, however the invocation ends. The retained
+base fields look like this (additional cost and lane fields are described
+below):
 
 ```json
 {
@@ -87,14 +88,14 @@ base fields look like this (additional cost and lane fields are described below)
 }
 ```
 
-(The numbers above are illustrative.) The line carries counts, booleans, explicit unknown metadata and
-the documented constants only — never a key, a statement, an identifier or an
-exception message. `d1Statements` counts every statement of a batch, the
-conservative reading of D1's "queries per Worker invocation"; `d1Batches` says
-how many batches there were for the lenient one. `registration` is the share
-spent by terminal registration, which never exceeds its budget.
-`limitErrors` counts lane or message failures whose error text named a
-platform limit ("Too many API requests by single worker invocation", "Too many
+(The numbers above are illustrative.) The line carries counts, booleans,
+explicit unknown metadata and the documented constants only — never a key, a
+statement, an identifier or an exception message. `d1Statements` counts every
+statement of a batch, the conservative reading of D1's "queries per Worker
+invocation"; `d1Batches` says how many batches there were for the lenient one.
+`registration` is the share spent by terminal registration, which never exceeds
+its budget. `limitErrors` counts lane or message failures whose error text named
+a platform limit ("Too many API requests by single worker invocation", "Too many
 subrequests", "Subrequest depth limit"); the failing lane's own line then
 carries `"limit": true` and still only its safe code.
 
@@ -102,8 +103,9 @@ How to read it, in Workers Logs for `kogane-observation-pipeline`, filtered on
 `event = invocation_budget`:
 
 - `overDocumentedD1Queries: true` says the conservative statement count passed
-  the documented numeric query limit. It does not prove the enforced query
-  limit was exceeded: the [D1 batch-limit contract](https://developers.cloudflare.com/d1/platform/limits/#batch-limits)
+  the documented numeric query limit. It does not prove the enforced query limit
+  was exceeded: the
+  [D1 batch-limit contract](https://developers.cloudflare.com/d1/platform/limits/#batch-limits)
   counts one batch as one invocation query, while this metric counts its
   statements separately. The statement metric and registration budget stay
   unchanged.
@@ -274,9 +276,9 @@ cd services/processor
 
 `SELECT lane, outcome, count(*) FROM processor_lane_ticks GROUP BY lane, outcome`
 summarises the day. A row that could not be written is itself logged as
-`lane_tick_record_failed` with a code, and never changes what the lane did.
-The lanes that write decisions or proposals also append a `lane` audit record
-per writing tick; one that could not be written is logged as
+`lane_tick_record_failed` with a code, and never changes what the lane did. The
+lanes that write decisions or proposals also append a `lane` audit record per
+writing tick; one that could not be written is logged as
 `lane_audit_record_failed` with a code, likewise
 ([audit log](audit-log.md#the-processors-own-records-alarm-and-lane)).
 
@@ -290,18 +292,17 @@ artifacts through the current parser registry in memory and print which
 check it was, as a closed category:
 
 - `services/processor/scripts/replay-diagnostics.ts` selects failed parses
-  (`sony-bank`, `sbi-shinsei-bank`, `sbi-securities` and `myjcb` only, or GLOBAL PASS activity
-  pages with the `globalpass-activity` selection) with one D1 `SELECT`
-  and reads each raw object from R2 into memory. For each refused GLOBAL PASS
-  page it also selects the newest other artifact of the same key with a
-  published parse (`globalPassLatestOkSql`) and reads that object, verified
-  the same way. All of it goes through `wrangler`
-  with `services/processor/wrangler.diagnostic.jsonc`; nothing is written.
-  A MyJCB replay hands the parser the statement state and period of the
-  artifact's newest completed (`ok` or `absent`) metadata projection under
-  the extractor release the processor reads (`active_releases`, else
-  `legacy-metadata-v1`); without one, and for every other source, the
-  artifact row's
+  (`sony-bank`, `sbi-shinsei-bank`, `sbi-securities` and `myjcb` only, or GLOBAL
+  PASS activity pages with the `globalpass-activity` selection) with one D1
+  `SELECT` and reads each raw object from R2 into memory. For each refused
+  GLOBAL PASS page it also selects the newest other artifact of the same key
+  with a published parse (`globalPassLatestOkSql`) and reads that object,
+  verified the same way. All of it goes through `wrangler` with
+  `services/processor/wrangler.diagnostic.jsonc`; nothing is written. A MyJCB
+  replay hands the parser the statement state and period of the artifact's
+  newest completed (`ok` or `absent`) metadata projection under the extractor
+  release the processor reads (`active_releases`, else `legacy-metadata-v1`);
+  without one, and for every other source, the artifact row's
   ([ADR 0005's amendment (i)](adr/0005-myjcb-statement-state-from-page.md#amendment-2026-10-02-i-the-first-stored-skip-payment-page-was-refused)).
 - `services/processor/scripts/diagnose.ts` replays the oldest failed job of
   each parser through `getPlatformProxy` remote bindings, with the same
@@ -359,14 +360,14 @@ folded to `[]`, and the metric field when applicable. Issue messages contain
 provider values and are never read by the classifier or printed.
 
 The two SBI Securities foreign parsers use fixed rejection text and exact
-allowlisted schema paths. A trade `schema drift` category drops all missing
-and unknown keys from the message; an inexact-money category drops the
-currency code. The cash wrapper refusal drops the artifact hash. Unknown
-messages or paths are `unclassified`. Invalid JSON is reported only as the
-runtime error class. The diagnostics themselves do not publish observations;
-correcting a parser still requires a versioned re-parse and current-coverage
-verification. The observed SBI precision and missing-metric shapes are
-recorded in [the source notes](sources/sbi-securities.md#2026-11-10-foreign-trade-price-precision-and-empty-cash-metrics).
+allowlisted schema paths. A trade `schema drift` category drops all missing and
+unknown keys from the message; an inexact-money category drops the currency
+code. The cash wrapper refusal drops the artifact hash. Unknown messages or
+paths are `unclassified`. Invalid JSON is reported only as the runtime error
+class. The diagnostics themselves do not publish observations; correcting a
+parser still requires a versioned re-parse and current-coverage verification.
+The observed SBI precision and missing-metric shapes are recorded in
+[the source notes](sources/sbi-securities.md#2026-11-10-foreign-trade-price-precision-and-empty-cash-metrics).
 
 `globalpass-activity` is a selection, not a parser name. It takes the stored
 `globalpass-activity` artifacts of `global-pass` whose latest
@@ -451,9 +452,9 @@ observability: { enabled: true, issues: { enabled: true } },
 
 How the setting reaches Cloudflare: every cf Worker applies it, because they
 publish with `cf deploy`, which applies `cloudflare.config.ts` including
-`observability`; the Action then reads the declared values back. A full
-deploy or rollback from a commit whose config lacks the key turns Issues off
-for that Worker. `tasks/_lib/cf-deploy.test.ts` requires `issues.enabled` in both files
+`observability`; the Action then reads the declared values back. A full deploy
+or rollback from a commit whose config lacks the key turns Issues off for that
+Worker. `tasks/_lib/cf-deploy.test.ts` requires `issues.enabled` in both files
 of every cf-deployed Worker.
 
 What becomes an occurrence: an uncaught exception, a failed invocation, a `5xx`
@@ -473,11 +474,11 @@ an `Error` object or stack trace. Today that covers:
 trace line creates none in production is checked once on the first
 production runs of the adopting collectors and not asserted here.
 
-It does not cover a collector run that catches its failure and only returns
-or `console.log`s a result: Mizuho (`mizuho-collection-result`), PRESTIA,
-SBI Shinsei, Sony Bank, Money Forward, V Point and V Point Pay. Every collector runs from
-the Processor's alarm RPC (`crons: []`), and the Processor logs each result as
-the `console.log` line `schedule_dispatch_result`, so those failures are not
+It does not cover a collector run that catches its failure and only returns or
+`console.log`s a result: Mizuho (`mizuho-collection-result`), PRESTIA, SBI
+Shinsei, Sony Bank, Money Forward, V Point and V Point Pay. Every collector runs
+from the Processor's alarm RPC (`crons: []`), and the Processor logs each result
+as the `console.log` line `schedule_dispatch_result`, so those failures are not
 issues either.
 
 Limits: occurrence details are kept seven days (issues stay listed after
@@ -693,19 +694,19 @@ may no longer be used.
 Two operational rules come with the shared-R2 lanes (plan 15 §2). A budget that
 runs out yields with progress recorded rather than failing or looping: a
 registration that reaches the invocation's operation budget stays unsealed and
-is continued on the next scan tick, and a scan page that spends its
-registration budget leaves its cursor put. Reading `collection_scan_state`
-(or `collectionScan` on the health route): `pages_completed` and
-`cycles_completed` count finished pages and walks, not ticks, and
-`last_scan_at_ms` says when a tick last ran. A `last_scan_at_ms` that keeps
-moving while `pages_completed` does not is a page the scan keeps listing
-again. Before ADR 0024 both counters counted ticks, not pages, and a held tick
-on the first page (cursor null) also counted a cycle, so values read before
-that deploy (the stall of ADR 0024 showed the two equal, in the thousands) are
-not comparable with values after it. And a request the operations API accepted is never completed by having
-been handed over — a queued replay, a projection scheduled for the next tick
-and a collector call that does not exist yet all stay short of `completed`
-(`docs/processor.md` §7, `contracts/stages.json`).
+is continued on the next scan tick, and a scan page that spends its registration
+budget leaves its cursor put. Reading `collection_scan_state` (or
+`collectionScan` on the health route): `pages_completed` and `cycles_completed`
+count finished pages and walks, not ticks, and `last_scan_at_ms` says when a
+tick last ran. A `last_scan_at_ms` that keeps moving while `pages_completed`
+does not is a page the scan keeps listing again. Before ADR 0024 both counters
+counted ticks, not pages, and a held tick on the first page (cursor null) also
+counted a cycle, so values read before that deploy (the stall of ADR 0024 showed
+the two equal, in the thousands) are not comparable with values after it. And a
+request the operations API accepted is never completed by having been handed
+over — a queued replay, a projection scheduled for the next tick and a collector
+call that does not exist yet all stay short of `completed` (`docs/processor.md`
+§7, `contracts/stages.json`).
 
 Migration order for anything in this area stays: additive tables and contracts →
 dual-read comparison → candidate verification → adoption → old path retired.

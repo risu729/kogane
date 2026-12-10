@@ -2,10 +2,12 @@
 
 - Status: accepted (merged 2026-10-09 in #592)
 - Date: 2026-10-09
-- Issue: #550 (指定日状態: 採用イベントから残高・保有数量を再構成する), the selector and B adapter slice
+- Issue: #550 (指定日状態: 採用イベントから残高・保有数量を再構成する), the
+  selector and B adapter slice
 - Amends: [ADR 0052](0052-reconstructed-state-fold.md) (dated note there)
-- Implements: [ADR 0054](0054-economic-consumption-guard.md), "Knowledge selector interface",
-  "Typed movement", "Manifest pins", and acceptance tests B1–B6, B12, B13 (B side) and W11
+- Implements: [ADR 0054](0054-economic-consumption-guard.md), "Knowledge
+  selector interface", "Typed movement", "Manifest pins", and acceptance tests
+  B1–B6, B12, B13 (B side) and W11
 - Carried by: `packages/domain/src/knowledge-selector.ts`,
   `packages/read-model/src/economic-selector.ts`,
   `packages/domain/src/reconstruction-adapter.ts`,
@@ -269,17 +271,17 @@ across accounts.
   (`no_reported_container`), its purchases listed as `other_basis`. A bank
   account is at best `incomplete` (`family_not_evented`,
   `history_coverage_unknown`): no coverage producer exists. At this ADR's
-  original implementation neither writer wrote event times, so every settlement leg was listed as `unknown_effect`
-  with `event_time_unknown` and the bank cell has no figure; a settlement
-  accepted before G1b makes the account `indeterminate`
-  (`knowledge_unlogged`) until a logged revision supersedes it. The
-  settlement writer writing a `posting` time is a writer change of its own
-  (the 2026-11-12 amendment below adds the SBI Shinsei slice), and it fixes only future acceptances: a sealed revision
-  takes no time row after its seal (`economic_revision_sealed`), so a
-  settlement accepted before that change stays `event_time_unknown` until a
-  new revision restates it with a time. The 0032 effective time is not shown
-  on the listed leg either (not done: it would be a value of no declared
-  role).
+  original implementation neither writer wrote event times, so every settlement
+  leg was listed as `unknown_effect` with `event_time_unknown` and the bank cell
+  has no figure; a settlement accepted before G1b makes the account
+  `indeterminate` (`knowledge_unlogged`) until a logged revision supersedes it.
+  The settlement writer writing a `posting` time is a writer change of its own
+  (the 2026-11-12 amendment below adds the SBI Shinsei slice), and it fixes only
+  future acceptances: a sealed revision takes no time row after its seal
+  (`economic_revision_sealed`), so a settlement accepted before that change
+  stays `event_time_unknown` until a new revision restates it with a time. The
+  0032 effective time is not shown on the listed leg either (not done: it would
+  be a value of no declared role).
 - **Route, agent tool and page**: served since the amendment below
   ("Route and page as implemented (2026-10-09)").
 - **Knowledge.** Only cuts of the current core epoch are answered; commits of
@@ -326,49 +328,52 @@ Synthetic data only; no production data, D1 or Workers.
   chain of two revisions ended by a logged correction, within one event and
   merged across events; a committed revision, an older build's unlogged
   successor and a logged correction; W1 and W2 (undeclared pointers to logged
-  revisions stay `chain_inconsistent`, never history); one set version for one sequence asked by number and
-  by instant; `provisional` instants at or after the last `known_at`; two in
-  force, an undeclared pointer, a seal count mismatch, a pointer mismatch;
-  key and alias conflicts; identity epoch and pins; unsupported shapes; an
-  absent value; bounds, unknown keys and orphan rows refused.
-- `packages/domain/test/reconstruction-adapter.test.ts` (18 tests): B3
-  (101 = 100 + 1, a legacy fee, a settlement's obligation leg, trade and
-  settlement legs, one row two events claim), W2 through the fold (needs review, no exact
-  figure), B4 (boundary day, another role
-  only), B5, B6, unlogged revisions, identity and alias flags, unsupported
-  writers, the handed-over shape, the late part, B13 on the fold's manifest,
-  and the writer releases against the writers' constants.
-- `packages/read-model/test/economic-selector.test.ts` (41 tests) over a
-  history written through 0070's triggers: sequence and instant cuts, refused
-  cuts, an empty log, B1, B2 and B12, both subject forms, holders before and
-  after a release, a legacy double holder and an out-of-scope holder found by
-  key, legacy settlements through the view, pre-log and older-build
-  revisions, a pre-log chain ended by a logged correction, a lagging clock's
-  commit resolving an earlier `provisional` instant to a later sequence, identity epochs and pins, a cross-event merge, scope dimensions,
-  the event bound, availability, and every statement's plan on the complete
-  CORE schema without table statistics (keyed, with the named indexes).
+  revisions stay `chain_inconsistent`, never history); one set version for one
+  sequence asked by number and by instant; `provisional` instants at or after
+  the last `known_at`; two in force, an undeclared pointer, a seal count
+  mismatch, a pointer mismatch; key and alias conflicts; identity epoch and
+  pins; unsupported shapes; an absent value; bounds, unknown keys and orphan
+  rows refused.
+- `packages/domain/test/reconstruction-adapter.test.ts` (18 tests): B3 (101 =
+  100 + 1, a legacy fee, a settlement's obligation leg, trade and settlement
+  legs, one row two events claim), W2 through the fold (needs review, no exact
+  figure), B4 (boundary day, another role only), B5, B6, unlogged revisions,
+  identity and alias flags, unsupported writers, the handed-over shape, the late
+  part, B13 on the fold's manifest, and the writer releases against the writers'
+  constants.
+- `packages/read-model/test/economic-selector.test.ts` (41 tests) over a history
+  written through 0070's triggers: sequence and instant cuts, refused cuts, an
+  empty log, B1, B2 and B12, both subject forms, holders before and after a
+  release, a legacy double holder and an out-of-scope holder found by key,
+  legacy settlements through the view, pre-log and older-build revisions, a
+  pre-log chain ended by a logged correction, a lagging clock's commit resolving
+  an earlier `provisional` instant to a later sequence, identity epochs and
+  pins, a cross-event merge, scope dimensions, the event bound, availability,
+  and every statement's plan on the complete CORE schema without table
+  statistics (keyed, with the named indexes).
 - `packages/read-model/test/economic-selector-random.test.ts` (25 tests: 24
   seeds and a coverage check): on random histories written with the triggers
   dropped, including pre-log chains of two or more revisions that a logged
-  revision ends and stored pointers no commit declared, the loaded rows equal an independent closure; every sequence
-  cut, an instant before the log and instants strictly between commits equal
-  a replay oracle that walks stored pointer chains forward through unlogged
-  revisions only and reports a pointer to a committed revision that did not
-  declare it (revisions and
-  statuses, claims, conflicts, identity changes, unlogged entries); each
-  commit's own `known_at` resolves to the last commit sharing it; shuffled rows
-  keep the set version; and W11: at the last commit an active revision is the
-  stored live one and its claims are `live_consumption_claims`. By hand (not
-  in CI), each of these mutations failed seeds (failing of 25): commit-log
-  supersession ignored (25), the cut shifted by one (25), an unlogged
-  successor ignored (13), predecessors not followed (23), the pre-log chain
-  rule dropped (18), the chain rule widened to logged targets (11), an
-  undeclared pointer not reported (12), the pointed-by step skipped (14), the
-  purchase-key holder arm on the wrong book (3), `<` for the instant (25).
+  revision ends and stored pointers no commit declared, the loaded rows equal an
+  independent closure; every sequence cut, an instant before the log and
+  instants strictly between commits equal a replay oracle that walks stored
+  pointer chains forward through unlogged revisions only and reports a pointer
+  to a committed revision that did not declare it (revisions and statuses,
+  claims, conflicts, identity changes, unlogged entries); each commit's own
+  `known_at` resolves to the last commit sharing it; shuffled rows keep the set
+  version; and W11: at the last commit an active revision is the stored live one
+  and its claims are `live_consumption_claims`. By hand (not in CI), each of
+  these mutations failed seeds (failing of 25): commit-log supersession ignored
+  (25), the cut shifted by one (25), an unlogged successor ignored (13),
+  predecessors not followed (23), the pre-log chain rule dropped (18), the chain
+  rule widened to logged targets (11), an undeclared pointer not reported (12),
+  the pointed-by step skipped (14), the purchase-key holder arm on the wrong
+  book (3), `<` for the instant (25).
 - `packages/application/test/reconstructed-state-query.test.ts` (13 tests):
   without 0070, an empty log, a logged settlement, a settlement as written
-  today, a pre-log settlement, a pre-log chain then a logged correction, a card account, a declared identity epoch, B4,
-  B12, B13, and the refused inputs and cuts.
+  today, a pre-log settlement, a pre-log chain then a logged correction, a card
+  account, a declared identity epoch, B4, B12, B13, and the refused inputs and
+  cuts.
 - `mise run //packages/domain:ci`, `//packages/read-model:ci`,
   `//packages/application:ci`, `//packages/parsers:test`, `mise run ci:root`
   and the format, lint and typo checks locally.
@@ -379,8 +384,9 @@ Synthetic data only; no production data, D1 or Workers.
 - Date: 2026-10-09
 - Issue: #550, the route, page and difference-explanation slice
 - Carried by: `packages/application/src/query/reconstructed-state-read.ts`,
-  `services/app/src/reconstructed-state-api.ts`, `services/app/src/agent-service.ts`,
-  `services/app/src/mcp.ts`, `packages/observation-shared/src/reconstructed-state-contract.ts`,
+  `services/app/src/reconstructed-state-api.ts`,
+  `services/app/src/agent-service.ts`, `services/app/src/mcp.ts`,
+  `packages/observation-shared/src/reconstructed-state-contract.ts`,
   `apps/web/src/pages/ReconstructedState.tsx`,
   [reconstructed state](../reconstructed-state.md#http-agent-tool-and-page),
   [agent API](../agent-api.md#reconstructed-state)
@@ -453,15 +459,15 @@ service, with the same bounds and codes.
   a test.
 - **Page.** `残高の再構成` (`/reconstruction`): per currency the start's and
   end's reported figures as the fold compares them (asset-positive; a
-  liability-positive figure is negated and the provider's figure shown beside
-  it with a sign note), the reconstructed value and `reported − reconstructed` with the fold's explanation status and reason,
-  the applied, pending, same-day and late components and the gaps; the
-  status and reasons; the knowledge used (requested and resolved cut,
-  `known_at`, `final` or `provisional`, set version, identity epoch, log
-  coverage, the selector's diagnostics); the late part; every leg's
-  disposition; refusals with their codes. Every code is shown beside its
-  words. No valuation is shown. `ApiError` now carries a server's closed
-  `error` code when the body has one, so a refusal is shown by its code;
+  liability-positive figure is negated and the provider's figure shown beside it
+  with a sign note), the reconstructed value and `reported − reconstructed` with
+  the fold's explanation status and reason, the applied, pending, same-day and
+  late components and the gaps; the status and reasons; the knowledge used
+  (requested and resolved cut, `known_at`, `final` or `provisional`, set
+  version, identity epoch, log coverage, the selector's diagnostics); the late
+  part; every leg's disposition; refusals with their codes. Every code is shown
+  beside its words. No valuation is shown. `ApiError` now carries a server's
+  closed `error` code when the body has one, so a refusal is shown by its code;
   messages stay fixed.
 
 ### Consequences
@@ -520,17 +526,17 @@ differ either way. One answer runs 26 D1 statements at either scale.
 | `STATEMENT_CI_SCALE`      | 199 ms; 226 ms (123 + 103)                 | 127 ms; 173 ms (119 + 54)             | 174 ms; 266 ms (162 + 104)             |
 | `STATEMENT_SCALE`         | 1,721 ms; 1,693 ms (1,082 + 611)           | 1,275 ms; 1,530 ms (1,311 + 219)      | 1,729 ms; 1,872 ms (1,219 + 653)       |
 
-One harness run per scale, each figure a median of three requests, on a
-shared machine (the store's answer is `indeterminate` there, as on `bun`).
-Workers do not count time spent waiting on D1 as CPU time.
-`services/app/wrangler*.jsonc` sets no `limits.cpu_ms`, so the plan's
-default applies: on Workers Paid, which the processor's limits are written
-against ([observation lanes](../observation-lanes.md)), 30 s of CPU per HTTP
-request ([Workers limits](https://developers.cloudflare.com/workers/platform/limits/#cpu-time),
-read 2026-10-09; 10 ms on Workers Free). The full-scale "rest", about 0.6 s,
-is about 2% of that default, and even the whole wall time, about 1.7 s, is
-about 6%. Remote D1 (its network round trips and its own query time) is not
-measured; locally the D1 wait is most of the answer.
+One harness run per scale, each figure a median of three requests, on a shared
+machine (the store's answer is `indeterminate` there, as on `bun`). Workers do
+not count time spent waiting on D1 as CPU time. `services/app/wrangler*.jsonc`
+sets no `limits.cpu_ms`, so the plan's default applies: on Workers Paid, which
+the processor's limits are written against
+([observation lanes](../observation-lanes.md)), 30 s of CPU per HTTP request
+([Workers limits](https://developers.cloudflare.com/workers/platform/limits/#cpu-time),
+read 2026-10-09; 10 ms on Workers Free). The full-scale "rest", about 0.6 s, is
+about 2% of that default, and even the whole wall time, about 1.7 s, is about
+6%. Remote D1 (its network round trips and its own query time) is not measured;
+locally the D1 wait is most of the answer.
 
 The route bounds one answer by the range (366 days), the selector's bounds
 (2,000 events, 5,000 revisions; past them `413 result_limit_exceeded`), the
@@ -594,17 +600,21 @@ Synthetic data only; no production data, remote D1 or deployed Worker.
 
 ## Amendment 2026-11-12: SBI Shinsei settlement posting dates
 
-- Status: accepted (merged 2026-11-13 in [#1328](https://github.com/risu729/kogane/pull/1328))
-- Scope: [state reconstruction issue 550](https://github.com/risu729/kogane/issues/550),
-  future acceptances only; no migration, financial matching policy or activation.
+- Status: accepted (merged 2026-11-13 in
+  [#1328](https://github.com/risu729/kogane/pull/1328))
+- Scope:
+  [state reconstruction issue 550](https://github.com/risu729/kogane/issues/550),
+  future acceptances only; no migration, financial matching policy or
+  activation.
 
 ### Context and options
 
 The cash fold reads typed `posting` times only. The admitted SBI Shinsei
 `sbi-shinsei-top-balances-and-activity` parser already stores the provider's
 `postingDate` as a civil date, and the bank adapter preserves it in the
-candidate's `bankDebit.occurred` ([ADR 0018](0018-sbi-shinsei-bank-debit-adapter.md)).
-Leaving the role unstored makes a known cash movement `event_time_unknown`.
+candidate's `bankDebit.occurred`
+([ADR 0018](0018-sbi-shinsei-bank-debit-adapter.md)). Leaving the role unstored
+makes a known cash movement `event_time_unknown`.
 
 Inferring a role from every old `effective_time_json` is rejected: the old
 field declares no role, and SMBC's midnight-shaped date does not establish
@@ -685,7 +695,8 @@ results are recorded in the implementing PR.
 
 ## Amendment 2026-11-18: a scope of several accounts
 
-- Status: accepted (merged 2026-11-20 in [#1392](https://github.com/risu729/kogane/pull/1392))
+- Status: accepted (merged 2026-11-20 in
+  [#1392](https://github.com/risu729/kogane/pull/1392))
 - Decided in: [ADR 0116](0116-reconstructed-state-account-scope.md)
 
 The query answers a scope of one to 20 accounts, not only one: the request

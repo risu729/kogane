@@ -1,13 +1,16 @@
 # Mobile Suica / JRE ID / JRE POINT source assessment
 
 > Dated source research and implementation notes. Earlier runtime/schedule
-> claims may be superseded by later changes. See the [research scope](README.md),
-> [current status](../current-status.md) and [schedules](../schedules.md) before
-> using these notes as operational instructions.
+> claims may be superseded by later changes. See the
+> [research scope](README.md), [current status](../current-status.md) and
+> [schedules](../schedules.md) before using these notes as operational
+> instructions.
 
-Status: unattended Browser Rendering login, Worker collection, and private R2 storage validated, 2026-08-31
+Status: unattended Browser Rendering login, Worker collection, and private R2
+storage validated, 2026-08-31
 
-Scope: consumer-owned Mobile Suica SF data and the directly related JRE ID / JRE POINT data paths
+Scope: consumer-owned Mobile Suica SF data and the directly related JRE ID / JRE
+POINT data paths
 
 Non-goals: charging, ticket purchase, card/account changes, migration to JRE ID,
 security-control bypass, or retention of secrets, PII, and real account values
@@ -37,9 +40,9 @@ proves completeness.
 
 Treat JRE POINT as a separate reward source, not as a substitute for the SF
 history. Its one-year point history is longer-lived than the SF history but is
-lossy: it contains only point activity, eligible Suica purchase points are posted
-later, and rail points are posted for a week together. It therefore cannot
-reconstruct the underlying rides or all Suica purchases.
+lossy: it contains only point activity, eligible Suica purchase points are
+posted later, and rail points are posted for a week together. It therefore
+cannot reconstruct the underlying rides or all Suica purchases.
 
 Do not use an aggregator for either source. The preferred inputs are JR East's
 own Mobile Suica and JRE POINT websites/apps.
@@ -80,9 +83,9 @@ repeat-run observation rather than an authentication feasibility gate.
   traffic; only paths, field names, cookie names, counts and protocol metadata
   are recorded here.
 - Source-scoped session replay from WSL Node and a deployed Cloudflare Worker,
-  plus unattended Browser Rendering login using a virtual WebAuthn authenticator,
-  with successful private R2 storage and no credential values in the manifest
-  or collection summary.
+  plus unattended Browser Rendering login using a virtual WebAuthn
+  authenticator, with successful private R2 storage and no credential values in
+  the manifest or collection summary.
 
 Account-specific facts in this update were supplied by the account owner: the
 current Mobile Suica login is JRE ID, a passkey is used and stored in Bitwarden,
@@ -187,8 +190,8 @@ Confirmed from public first-party documentation:
   the e-money provider's app/site to manage balance. See
   [add e-money in Japan](https://support.google.com/wallet/answer/13314575?hl=ja).
 - Google's general transit-pass help says the app and supported Wallet website
-  can show station names, dates and times under recent activity. That page is not
-  a Suica-specific completeness guarantee, so the amount, balance-after,
+  can show station names, dates and times under recent activity. That page is
+  not a Suica-specific completeness guarantee, so the amount, balance-after,
   merchant/bus labels and web availability for this particular Suica must be
   captured live. See
   [use Google Wallet for transportation](https://support.google.com/wallet/answer/12059518?hl=en).
@@ -214,9 +217,9 @@ Export/API/device findings:
   Google Play is the public official distribution path; no official standalone
   APK was found. A locally extracted Play-delivered APK can reveal UI, storage,
   content-provider and service boundaries, but sensitive card state may be held
-  by Google Play services, Osaifu-Keitai/Mobile FeliCa or a secure element rather
-  than in ordinary Wallet app storage. This is a hypothesis to test, not a
-  confirmed storage map.
+  by Google Play services, Osaifu-Keitai/Mobile FeliCa or a secure element
+  rather than in ordinary Wallet app storage. This is a hypothesis to test, not
+  a confirmed storage map.
 - Targeted GitHub repository/code searches found no maintained third-party
   client that exports a Google Wallet-hosted Suica history. Public Suica readers
   target physical FeliCa cards, and Mobile Suica exporters target the official
@@ -272,8 +275,8 @@ Code evidence:
 
 Session reuse is implemented, not yet validated for a duration. Upstream `mnie`
 re-opens an imported cookie jar and checks Mobile Suica availability every five
-minutes. JR East does not publish the session lifetime. Test 1 hour, 24 hours and
-7 days instead of assuming the keep-alive succeeds indefinitely.
+minutes. JR East does not publish the session lifetime. Test 1 hour, 24 hours
+and 7 days instead of assuming the keep-alive succeeds indefinitely.
 
 Security change required before reuse: `MobileSuicaSession` currently exports
 the username **and password** with cookies. Imported requests only need the
@@ -309,11 +312,11 @@ already-logged-in services/devices remain active. See
 This supports a browser-issued/session-replay experiment, but not an assumption
 that a headless password bootstrap will be reliable.
 
-After Mobile Suica is migrated, JR East states that the legacy ID/password can no
-longer be used and the login method cannot be reverted. See
+After Mobile Suica is migrated, JR East states that the legacy ID/password can
+no longer be used and the login method cannot be reverted. See
 [Mobile Suica migration FAQ 4766](https://msfaq.mobilesuica.com/faq/show/4766?site_domain=default).
-The existing `mnie` form client will therefore need a new JRE ID bootstrap/session
-path before it can support a migrated account.
+The existing `mnie` form client will therefore need a new JRE ID
+bootstrap/session path before it can support a migrated account.
 
 ### Live JRE ID and Mobile Suica replay, 2026-08-31
 
@@ -337,13 +340,13 @@ The account owner completed the official passkey flow in the dedicated
   The authenticated request carried only `ASP.NET_SessionId`, `sc_auth` and
   `TS0184138d` cookies for this host.
 
-The exact captured history POST was replayed from ordinary WSL Node `fetch` and returned
-the authenticated history page with HTTP 200. A separate deployed Worker then
-patched the search date, fetched the same endpoint from Cloudflare egress, parsed
-15 rows, and stored three private R2 artifacts with failure count zero. This
-rules out a Chrome-process, TLS-fingerprint and source-IP binding for the
-post-login SF-history read. It does not prove that the JRE ID login itself is
-browserless.
+The exact captured history POST was replayed from ordinary WSL Node `fetch` and
+returned the authenticated history page with HTTP 200. A separate deployed
+Worker then patched the search date, fetched the same endpoint from Cloudflare
+egress, parsed 15 rows, and stored three private R2 artifacts with failure count
+zero. This rules out a Chrome-process, TLS-fingerprint and source-IP binding for
+the post-login SF-history read. It does not prove that the JRE ID login itself
+is browserless.
 
 The observed JRE ID `sid`, `sid_fs2` and `sid_risk_fs2` cookies have
 `Max-Age=3600`; Mobile Suica's cookies are session cookies and its UI expires
@@ -501,15 +504,15 @@ The base APK contains two ordinary, extractable DEX files (`classes.dex` and
 `classes2.dex`); no DEX decryption step was required and no hidden/encrypted DEX
 was found. Most first-party logic is instead in the arm64 split's .NET Android
 assembly-store ELF, `libassemblies.arm64-v8a.blob.so`. The reproducible static
-pipeline is: unzip XAPK; verify every APK signature; inspect base and splits with
-`aapt2`; unzip DEX/assets; use the upstream
+pipeline is: unzip XAPK; verify every APK signature; inspect base and splits
+with `aapt2`; unzip DEX/assets; use the upstream
 [dotnet/android](https://github.com/dotnet/android) assembly-store format or
 [`pymauistore`](https://github.com/mwalkowski/pymauistore) to extract managed
 assemblies; and disassemble selected DLLs with `monodis` or ILSpy. Relevant
-assemblies include `MobileSuicaNGAPI.dll`,
-`Suica.Model.dll`, `Suica.ViewModel.dll`, `Suica.Droid.dll`,
-`MFCBindingLibrary.dll`, and `MFCCommonLibrary.dll`. Do not commit APK, DEX,
-native blobs, DLLs, IL, tokens, or account payloads.
+assemblies include `MobileSuicaNGAPI.dll`, `Suica.Model.dll`,
+`Suica.ViewModel.dll`, `Suica.Droid.dll`, `MFCBindingLibrary.dll`, and
+`MFCCommonLibrary.dll`. Do not commit APK, DEX, native blobs, DLLs, IL, tokens,
+or account payloads.
 
 ### Confirmed static transport and schema
 
@@ -536,13 +539,13 @@ than paginating a server-side account ledger. The exact `sfLog` encoding,
 maximum count, and whether the response adds server-only rows remain unconfirmed
 until a consented read-only runtime capture.
 
-Other statically confirmed read candidates are
-`/frna/iq/ci/getSuicaCardInfo`, `/frna/iq/ci/getJrePointAmount`,
-`/frna/ka/en/getJreidUserInfo`, and `/frna/va/sp/getAppStartUpInfo`. Authentication
-uses `User-Agent`, `X-Suica-Header`, `Accept-Language`, and
-`Authorization: Bearer ...` headers. The client stores access and refresh-token
-state, uses `/frna/ka/lg/getAccessToken` for renewal, and retries an authorized
-request once after HTTP 401. Static types show refresh-token input and a rotated
+Other statically confirmed read candidates are `/frna/iq/ci/getSuicaCardInfo`,
+`/frna/iq/ci/getJrePointAmount`, `/frna/ka/en/getJreidUserInfo`, and
+`/frna/va/sp/getAppStartUpInfo`. Authentication uses `User-Agent`,
+`X-Suica-Header`, `Accept-Language`, and `Authorization: Bearer ...` headers.
+The client stores access and refresh-token state, uses
+`/frna/ka/lg/getAccessToken` for renewal, and retries an authorized request once
+after HTTP 401. Static types show refresh-token input and a rotated
 authentication result, but exact live expiry units and renewal policy are not
 proven. Never log or persist token values during validation.
 
@@ -566,10 +569,10 @@ FeliCa, TLS-client, or integrity state.
 The package includes the Xamarin Google Play Services Wallet binding, the deep
 link `suicaapp://startwallet`, and wallet-link status values for API and Wallet
 linkage. It also separately calls the Mobile FeliCa provider (`GetSFLog`,
-`GetAmount`, `GetIdm`, and `GetICCode`). This supports a launch/linkage boundary,
-not a claim that Mobile Suica can read Google Wallet's consumer transaction
-history through a Wallet API. Google Wallet remains a separate device-visible
-cross-check route.
+`GetAmount`, `GetIdm`, and `GetICCode`). This supports a launch/linkage
+boundary, not a claim that Mobile Suica can read Google Wallet's consumer
+transaction history through a Wallet API. Google Wallet remains a separate
+device-visible cross-check route.
 
 ### Version boundary and public Web JavaScript
 
@@ -626,22 +629,23 @@ Gaps for Kogane:
   stable transaction ID.
 
 Required adaptation: obtain a JRE ID-issued Mobile Suica session locally, inject
-that session into a raw-capturing transport, store response bytes before Shift_JIS
-decoding, record parser/version and raw locator, remove credentials from the
-replay envelope, and expose only history reads. Reuse the history parser and
-date-navigation logic, not the legacy login flow.
+that session into a raw-capturing transport, store response bytes before
+Shift_JIS decoding, record parser/version and raw locator, remove credentials
+from the replay envelope, and expose only history reads. Reuse the history
+parser and date-navigation logic, not the legacy login flow.
 
 ### Other references
 
 - [mattyatea/receipt-extractor](https://github.com/mattyatea/receipt-extractor)
-  (MIT, last pushed 2025): Playwright signs in through the JRE ID button, scrapes
-  the same eight history cells, and downloads selected history/receipt PDFs. It
-  is useful evidence for the JRE ID browser route and PDF controls, but it has no
-  session handoff, no Fraud Defense handling, and no JRE POINT support.
-- [shinichy/get_statement](https://github.com/shinichy/get_statement) (2018): old
-  Selenium code performs interactive CAPTCHA entry, selects an as-of date and
-  downloads the printable history. It targets obsolete login selectors and is
-  only historical protocol evidence.
+  (MIT, last pushed 2025): Playwright signs in through the JRE ID button,
+  scrapes the same eight history cells, and downloads selected history/receipt
+  PDFs. It is useful evidence for the JRE ID browser route and PDF controls, but
+  it has no session handoff, no Fraud Defense handling, and no JRE POINT
+  support.
+- [shinichy/get_statement](https://github.com/shinichy/get_statement) (2018):
+  old Selenium code performs interactive CAPTCHA entry, selects an as-of date
+  and downloads the printable history. It targets obsolete login selectors and
+  is only historical protocol evidence.
 - [hikch/SuicaExtract](https://github.com/hikch/SuicaExtract) (MIT, 2022): a
   bookmarklet exports JSON from an already logged-in SF history DOM. It is a
   low-risk manual fallback and parser reference, not a scheduled collector.
@@ -664,7 +668,8 @@ exists.
 
 Cloudflare's current docs describe Workers as V8 isolates with Web APIs and only
 a subset/polyfill set of Node APIs; Containers run a full Linux/container image.
-See [Workers Node compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/)
+See
+[Workers Node compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/)
 and [Containers overview](https://developers.cloudflare.com/containers/).
 
 The deployed sequence is occasional WSL `bw:sync`, then a serverless Worker that
@@ -676,7 +681,8 @@ session, encoding and egress/Fraud Defense issues.
 
 ## Cost and automation estimate
 
-Scale: 1 = nearly direct export; 5 = fragile, device-bound or major protocol work.
+Scale: 1 = nearly direct export; 5 = fragile, device-bound or major protocol
+work.
 
 | Deliverable                                                                     | Cost | Expected automation                                                                                 | Confidence                                                                  |
 | ------------------------------------------------------------------------------- | ---: | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
@@ -712,9 +718,9 @@ longer-lived, lossy rewards path.
    credential, register a dedicated passkey through the official UI and switch
    the local sync selector after explicit owner review. The current credential
    already works, so this is not a production gate.
-4. **Browser cost and failure telemetry.** Record Browser duration and acquisition
-   errors without URLs, credential values or cookies. Alert on a failed manifest;
-   do not automatically retry authentication many times.
+4. **Browser cost and failure telemetry.** Record Browser duration and
+   acquisition errors without URLs, credential values or cookies. Alert on a
+   failed manifest; do not automatically retry authentication many times.
 5. **Pagination boundary.** The latest observed account fits on one 48-row page.
    The inclusive date walk is implemented; a real capped page and high-volume
    scheduled acquisition remain unverified. One capped day fails closed.
@@ -723,29 +729,31 @@ longer-lived, lossy rewards path.
    amounts/balance-after/station/merchant/charge labels are present, and current
    balance. Compare the same recent transactions against Mobile Suica and list
    every omitted or coarsened field. Do not trigger charge, purchase or changes.
-7. **One-time Google Takeout test.** Owner-initiate a Wallet-only export, inspect
-   whether Suica rows and balances are present, and record format/window/fields.
-   Treat absence as route-specific, not proof Google holds no other device data.
+7. **One-time Google Takeout test.** Owner-initiate a Wallet-only export,
+   inspect whether Suica rows and balances are present, and record
+   format/window/fields. Treat absence as route-specific, not proof Google holds
+   no other device data.
 8. **JRE POINT live schema capture.** In the official Web UI, enter the second
    password manually and record field names, filters, row count, oldest date,
-   category labels, pending state, point expiry fields and whether export exists.
-   Compare at least one rail credit and one eligible Suica purchase with the SF
-   history to quantify aggregation/loss.
-9. **JRE ID/JRE POINT replay gate.** Capture a browser-issued JRE ID/JRE POINT session and
-   try one read-only point-history replay from the same machine, then OCI. Stop
-   if Fraud Defense requires repeated interactive/browser state; do not work
-   around account locks or security challenges.
-10. **Provenance and read-only app transport experiment.** Pull Mobile Suica 6.6.0
-    or the then-current version from an owned device with `adb shell pm path` and
-    `adb pull`, verify the JR East signer, and compare split names/hashes with the
-    third-party XAPK. On that same device, perform one already-intended history
-    refresh while recording only host, path, method, status, header names and
-    redacted JSON keys. First allow only `ssl.mobilesuica.com` plus the five
-    static read paths; abort before any unmatched path. If TLS pinning prevents
-    observation, record that barrier and stop rather than disabling or bypassing
-    the control. Determine whether `sfLog` is device input, its item count, and
-    whether 401 causes exactly one token renewal/retry. Never record IDm, Cid,
-    tokens, device identifiers, balances or transaction values.
+   category labels, pending state, point expiry fields and whether export
+   exists. Compare at least one rail credit and one eligible Suica purchase with
+   the SF history to quantify aggregation/loss.
+9. **JRE ID/JRE POINT replay gate.** Capture a browser-issued JRE ID/JRE POINT
+   session and try one read-only point-history replay from the same machine,
+   then OCI. Stop if Fraud Defense requires repeated interactive/browser state;
+   do not work around account locks or security challenges.
+10. **Provenance and read-only app transport experiment.** Pull Mobile Suica
+    6.6.0 or the then-current version from an owned device with
+    `adb shell pm path` and `adb pull`, verify the JR East signer, and compare
+    split names/hashes with the third-party XAPK. On that same device, perform
+    one already-intended history refresh while recording only host, path,
+    method, status, header names and redacted JSON keys. First allow only
+    `ssl.mobilesuica.com` plus the five static read paths; abort before any
+    unmatched path. If TLS pinning prevents observation, record that barrier and
+    stop rather than disabling or bypassing the control. Determine whether
+    `sfLog` is device input, its item count, and whether 401 causes exactly one
+    token renewal/retry. Never record IDm, Cid, tokens, device identifiers,
+    balances or transaction values.
 
 ## Open questions
 
@@ -781,24 +789,26 @@ longer-lived, lossy rewards path.
 
 ## Addendum: switch to shared DATA R2 (U09)
 
-`services/collector-mobile-suica` does not read `COLLECTION_TARGET`. Its only storage
-destination is binding `DATA` (`kogane-raw-evidence`). Switching and the importer
-were retired on 2026-09-13 (`docs/collection.md`). It stores sanitized bytes unchanged
-at `objects/<2hex>/<sha256>`, writing
+`services/collector-mobile-suica` does not read `COLLECTION_TARGET`. Its only
+storage destination is binding `DATA` (`kogane-raw-evidence`). Switching and the
+importer were retired on 2026-09-13 (`docs/collection.md`). It stores sanitized
+bytes unchanged at `objects/<2hex>/<sha256>`, writing
 `runs/mobile-suica/<runId>/terminal.json` last.
 
 Artifacts are `sf-history-page-NNNN.html`, one per fetched page (role
-`sanitized_provider_capture`, CP932 HTML with `baseVariable` replaced by a sentinel), `sf-history.json` (role `collector_derived`),
-and `collection-summary.json` (role `collector_summary`). The terminal records the
-`as-of-selector` range (selector/date/request) and sanitizer/normalizer transformations.
-`coverageStatus` becomes `complete` only on success with a proven history boundary;
-a run that kept pages without proving it is `partial` with `history_boundary_unproven`,
-and a run that kept nothing is `failed` with coverage `unknown`. Cookies, session envelopes,
-and browser bootstrap are not artifacts.
+`sanitized_provider_capture`, CP932 HTML with `baseVariable` replaced by a
+sentinel), `sf-history.json` (role `collector_derived`), and
+`collection-summary.json` (role `collector_summary`). The terminal records the
+`as-of-selector` range (selector/date/request) and sanitizer/normalizer
+transformations. `coverageStatus` becomes `complete` only on success with a
+proven history boundary; a run that kept pages without proving it is `partial`
+with `history_boundary_unproven`, and a run that kept nothing is `failed` with
+coverage `unknown`. Cookies, session envelopes, and browser bootstrap are not
+artifacts.
 
 Worker names, Browser bindings, and secrets do not change. The Processor's
-`SHARED_R2_INGEST_ENABLED` is the registration gate, not a collector storage destination
-switch. See `docs/collection.md` for details.
+`SHARED_R2_INGEST_ENABLED` is the registration gate, not a collector storage
+destination switch. See `docs/collection.md` for details.
 
 The Worker has no Cron trigger since
 [#430](https://github.com/risu729/kogane/pull/430) (2026-10-05): the
@@ -809,49 +819,54 @@ Processor's alarm job `mobile-suica` (06:10 JST, `10 21 * * *` in
 ## 2026-11-10: observed PC history date search
 
 The owner completed JRE ID login in normal local Chrome. The member menu's SF
-history link opened `/iq/ir/SuicaDisp.aspx`. Its form POSTs to the same endpoint,
-with URL-encoded fields `baseVariable` (private session state), `specifyYearMonth`
-(`YYYY/MM`), `specifyDay` (`DD`), and `SEARCH` (`%8C%9F%8D%F5`, Shift_JIS 検索).
-Unchecking print selection proved that `selectAll` and repeated `printCheck` are
-unnecessary. The label explicitly says 以前: the bound includes the selected day.
-A completed response to public test selector `2026/10`, `01` contained 19 rows,
-all included in the initial 48-row response. Counts were checked after complete
-navigation, because intermediate streamed DOM reads undercounted rows.
+history link opened `/iq/ir/SuicaDisp.aspx`. Its form POSTs to the same
+endpoint, with URL-encoded fields `baseVariable` (private session state),
+`specifyYearMonth` (`YYYY/MM`), `specifyDay` (`DD`), and `SEARCH`
+(`%8C%9F%8D%F5`, Shift_JIS 検索). Unchecking print selection proved that
+`selectAll` and repeated `printCheck` are unnecessary. The label explicitly says
+以前: the bound includes the selected day. A completed response to public test
+selector `2026/10`, `01` contained 19 rows, all included in the initial 48-row
+response. Counts were checked after complete navigation, because intermediate
+streamed DOM reads undercounted rows.
 
-History has eight TD columns: checkbox, month/day, type/place, type/place, balance,
-and deposit/use amount. The first cell is not an ordinal. The oldest displayed
-amount is blank by provider design and may become available in an earlier search.
-The UI states 100 rows per search, 26 weeks, no current-day history, and the
-00:50–05:00 JST service stop. A real capped response was unavailable; capped-page
-and one-day saturation tests use invented data matching this observed schema.
+History has eight TD columns: checkbox, month/day, type/place, type/place,
+balance, and deposit/use amount. The first cell is not an ordinal. The oldest
+displayed amount is blank by provider design and may become available in an
+earlier search. The UI states 100 rows per search, 26 weeks, no current-day
+history, and the 00:50–05:00 JST service stop. A real capped response was
+unavailable; capped-page and one-day saturation tests use invented data matching
+this observed schema.
 
 The public test selector `2026/05`, `13` returned HTTP 200 on the same endpoint,
-with title ご案内 and paragraph 利用履歴がありません。, no history table/selects,
-and form action `/cm/lb/Message.aspx`. Hidden fields were `baseVariable`,
-`returnUrlList`, and `checkScreenTransfer`; their values are private and never
-retained. Only this exact empty response is recognized; other messages fail closed.
+with title ご案内 and paragraph 利用履歴がありません。, no history
+table/selects, and form action `/cm/lb/Message.aspx`. Hidden fields were
+`baseVariable`, `returnUrlList`, and `checkScreenTransfer`; their values are
+private and never retained. Only this exact empty response is recognized; other
+messages fail closed.
 
-The daily collector walks inclusive oldest dates until a sub-100 response, verifies
-and replaces complete boundary-day suffixes, and preserves occurrences. It retains
-sanitized pages and per-page provenance, with bounds and failure rules in
-[ADR 0104](../adr/0104-mobile-suica-retained-history.md). No live collector or
-production ingestion was invoked for this observation.
+The daily collector walks inclusive oldest dates until a sub-100 response,
+verifies and replaces complete boundary-day suffixes, and preserves occurrences.
+It retains sanitized pages and per-page provenance, with bounds and failure
+rules in [ADR 0104](../adr/0104-mobile-suica-retained-history.md). No live
+collector or production ingestion was invoked for this observation.
 
 ## 2026-12-01: rows a year old on the one-page and walked paths
 
 `mobile-suica-sf-history` reads two bundle forms, and they treat a row whose
 inferred date is at least 365 days before `asOfDateJst` differently (owner
-decision 2026-11-22, [issue 1601](https://github.com/risu729/kogane/issues/1601):
-no behaviour change, document why).
+decision 2026-11-22,
+[issue 1601](https://github.com/risu729/kogane/issues/1601): no behaviour
+change, document why).
 
 - **One-page bundle** (no `pages`). A row older than the documented 26 weeks
   (182 days), a year old or more included, is kept with the warning `date
   exceeds the documented 26-week history window; preserved`. Nothing refuses it.
 - **Walked bundle** (`pages`, two or more). The parser replays the collector's
-  merge (`mergeHistoryPage` in `packages/parsers/src/parsers/mobile-suica-walk.ts`)
-  page by page, and the merge refuses a row 365 days old or more
-  (`history_date_order_invalid`). A row between 182 and 365 days old keeps the
-  same preserved warning as the one-page path.
+  merge (`mergeHistoryPage` in
+  `packages/parsers/src/parsers/mobile-suica-walk.ts`) page by page, and the
+  merge refuses a row 365 days old or more (`history_date_order_invalid`). A row
+  between 182 and 365 days old keeps the same preserved warning as the one-page
+  path.
 
 Why each path does what it does:
 
@@ -894,8 +909,9 @@ The `login-return` failure line now carries a closed `shape`
   `success-code` (`CO-SC` and four digits, as the challenge answers),
   `other-code`, `missing` or `unavailable`. The code itself is not logged.
 - `pageOrigin` (`jre-id`, `mobilesuica`, `blank`, `other`, `unknown`) and
-  `pagePath` (`login` for `/idcs/contents/login`, `other`, or `unknown` when
-  the URL is blank or unreadable), read from the page URL without running page script.
+  `pagePath` (`login` for `/idcs/contents/login`, `other`, or `unknown` when the
+  URL is blank or unreadable), read from the page URL without running page
+  script.
 - `dialogs`: how many alert/confirm dialogs the page opened, since an open one
   stops the page's scripts.
 - `visibleInputs`, `visibleButtons`, `idInput`, `oneTimeCodeInput`: counts and

@@ -97,8 +97,9 @@ An initiator frame can be mapped to its enclosing AST function only if the
 capture also contains that exact script source. `sourceCoverage` records mapped
 and unmapped frames and lists sanitized missing source URLs. If an OOPIF
 document body was not captured, the report must not claim to have recovered its
-send function; a future capture must save the matching `Debugger.getScriptSource`
-result or the document response body from the correct target session.
+send function; a future capture must save the matching
+`Debugger.getScriptSource` result or the document response body from the correct
+target session.
 
 ## Debugger script-source captures
 
@@ -121,8 +122,9 @@ challenge identifiers are never serialized.
 
 `webcrack` can optionally normalize the local source before the same safe
 allowlist scan. It is deliberately not a project dependency. Point the analyzer
-at an outside-worktree installation with `WEBCRACK_MODULE=/absolute/path/to/index.js`.
-The normalized source remains in memory and is not written to Git or the report.
+at an outside-worktree installation with
+`WEBCRACK_MODULE=/absolute/path/to/index.js`. The normalized source remains in
+memory and is not written to Git or the report.
 
 ## 2026-08-30 successful and failed probe comparison
 
@@ -214,7 +216,8 @@ The capture implementation is
 [`scripts/capture-turnstile-cdp.mjs`](../scripts/capture-turnstile-cdp.mjs).
 It attaches to OOPIF and worker targets, stores response/request bodies and
 compiled script sources only in an explicitly selected mode-0600 file outside
-Git, and limits VM pauses. [`scripts/run-turnstile-capture-chrome.sh`](../scripts/run-turnstile-capture-chrome.sh)
+Git, and limits VM pauses.
+[`scripts/run-turnstile-capture-chrome.sh`](../scripts/run-turnstile-capture-chrome.sh)
 starts the otherwise normal headed Chrome/Xvfb control without Playwright.
 Debugger-heavy runs are diagnostic only.
 
@@ -255,9 +258,10 @@ headed under Xvfb, and try to reduce automation protocol fingerprints:
   helper is an interaction helper, not a guarantee that a production challenge
   will accept the browser.
 - [`rebrowser-patches`](https://github.com/rebrowser/rebrowser-patches) patches
-  Puppeteer/Playwright's `Runtime.enable` automation leak. It is a smaller change
-  to the existing Node container, but the project documents version-specific
-  support and warns that patches are fragile across library updates.
+  Puppeteer/Playwright's `Runtime.enable` automation leak. It is a smaller
+  change to the existing Node container, but the project documents
+  version-specific support and warns that patches are fragile across library
+  updates.
 - [`puppeteer-real-browser`](https://github.com/ZFC-Digital/puppeteer-real-browser)
   combines real Chrome, Xvfb, rebrowser-patched Puppeteer, and realistic cursor
   movement. The repository now says it will no longer receive updates, so it is

@@ -24,10 +24,10 @@ older #684 observation also carried `oauth_token_invalid_grant` and
 response identifies the token failure's cause or proves a Kogane outage.
 
 On 2026-11-04, the portal server-list call and `kogane.context.open` with
-`{"query":{"intent":"coverage","limit":1}}` each returned that host error.
-After the owner reported reconnection, one ordered retry of those same two
-calls still returned it in the active chat. No authenticated financial payload
-was obtained; no delegated write was attempted. It is unknown whether the active chat retained
+`{"query":{"intent":"coverage","limit":1}}` each returned that host error. After
+the owner reported reconnection, one ordered retry of those same two calls still
+returned it in the active chat. No authenticated financial payload was obtained;
+no delegated write was attempted. It is unknown whether the active chat retained
 old connection state, another connection was refreshed, or refresh still failed.
 
 An unauthenticated POST to `https://kogane-mcp.takuk.me/mcp` at 11:20 UTC
@@ -36,14 +36,15 @@ returned HTTP 401 and a `WWW-Authenticate` challenge naming
 That public metadata returned the exact `/mcp` resource and a Cloudflare Access
 authorization server. Its authorization metadata advertised authorization-code
 and refresh grants, dynamic client registration and PKCE `S256`. This proves
-public discovery was reachable at that time; it does not prove the Worker,
-an authenticated client, token refresh or the granted data path worked.
+public discovery was reachable at that time; it does not prove the Worker, an
+authenticated client, token refresh or the granted data path worked.
 
-An earlier [read-only client record](https://github.com/risu729/kogane/issues/560#issuecomment-6092608233)
-reported successful capabilities, context and coverage calls on 2026-10-10.
-That dated success does not establish the current stored connection, refresh
-or any delegated operation. Preserve both records rather than treating the
-current failure as evidence that MCP has never worked.
+An earlier
+[read-only client record](https://github.com/risu729/kogane/issues/560#issuecomment-6092608233)
+reported successful capabilities, context and coverage calls on 2026-10-10. That
+dated success does not establish the current stored connection, refresh or any
+delegated operation. Preserve both records rather than treating the current
+failure as evidence that MCP has never worked.
 
 ## Portal upstream credential and per-user authentication
 
@@ -64,12 +65,13 @@ preemptive cause does not prove that this failed attempt reached the Kogane
 Worker, and the two sync timestamps do not establish when a client last read
 data successfully. No credential value or identity is recorded here.
 
-Cloudflare's [portal guidance](https://developers.cloudflare.com/cloudflare-one/access-controls/ai-controls/mcp-portals/#reauthenticate-the-mcp-server)
+Cloudflare's
+[portal guidance](https://developers.cloudflare.com/cloudflare-one/access-controls/ai-controls/mcp-portals/#reauthenticate-the-mcp-server)
 provides a separate **administrator credential** recovery route: in the
-Cloudflare dashboard, open **Zero Trust > Access controls > MCP Portals**,
-then **MCP servers**, find the existing Kogane server and choose its three-dot
-menu's **Re-authenticate server** action. The owner completes upstream OAuth;
-the account used becomes that server's new admin credential.
+Cloudflare dashboard, open **Zero Trust > Access controls > MCP Portals**, then
+**MCP servers**, find the existing Kogane server and choose its three-dot menu's
+**Re-authenticate server** action. The owner completes upstream OAuth; the
+account used becomes that server's new admin credential.
 
 Admin synchronization and per-user OAuth are distinct. Cloudflare documents
 that a stale admin credential may coexist with working per-user tokens when
@@ -98,11 +100,12 @@ and last-successful-sync timestamps were unchanged from the earlier table.
 
 Read-only configuration checks found the expected self-hosted origin
 application/domain/audience, Managed OAuth and DCR enabled, and the current
-dashboard callback in the allowed redirect list. The origin owner's policy
-still requires the **Gateway** device-posture check. The local One Client was
+dashboard callback in the allowed redirect list. The origin owner's policy still
+requires the **Gateway** device-posture check. The local One Client was
 connected and reported an unstable network. The app's
 `allow_authenticate_via_warp` field was absent and the organization setting was
-true; Cloudflare's [API contract](https://developers.cloudflare.com/api/resources/zero_trust/subresources/access/subresources/applications/methods/update/)
+true; Cloudflare's
+[API contract](https://developers.cloudflare.com/api/resources/zero_trust/subresources/access/subresources/applications/methods/update/)
 distinguishes this authentication setting from a policy's posture requirement.
 These read-only checks changed no policy, posture, redirect, grant or network
 setting.
@@ -115,12 +118,13 @@ the same Access-application error before the OTP step. This trial did not
 complete code verification, token issuance or an authenticated MCP read.
 
 At **12:03:25 UTC**, the original omission of that application property was
-restored with an update. A subsequent readback confirmed the property was
-absent again, the OAuth configuration was identical, and the owner-email and
-Gateway posture requirements were unchanged. The trial's explicit `false` value is no longer configured. The failed trial leaves the proposed WARP/authentication-flow
-cause unproven: setting this flag alone did not recover the observed flow.
-No successful server reauthentication, code verification or client read is
-inferred from completing the configuration rollback.
+restored with an update. A subsequent readback confirmed the property was absent
+again, the OAuth configuration was identical, and the owner-email and Gateway
+posture requirements were unchanged. The trial's explicit `false` value is no
+longer configured. The failed trial leaves the proposed WARP/authentication-flow
+cause unproven: setting this flag alone did not recover the observed flow. No
+successful server reauthentication, code verification or client read is inferred
+from completing the configuration rollback.
 
 A later authorized diagnostic briefly disconnected WARP while starting a
 fresh dashboard authentication flow, with a timed reconnect safeguard. WARP
@@ -158,12 +162,13 @@ to `self_hosted`; readback confirmed the original audience, property omission,
 owner-plus-Gateway policy and OAuth configuration. This experiment supplied
 no successful code verification or authenticated MCP read.
 
-At approximately **12:25 UTC**, the preceding 24 hours of receiving email-routing
-activity showed only two Cloudflare OTP messages, at 11:20 and 11:21, both
-forwarded. No later trial message was found in that routing activity or the
-checked Gmail inbox. Routing was ready, catch-all forwarding was configured,
-and the queried suppression list was empty. These receiving-side observations
-do not identify a sender-side suppression or the precise delivery failure.
+At approximately **12:25 UTC**, the preceding 24 hours of receiving
+email-routing activity showed only two Cloudflare OTP messages, at 11:20 and
+11:21, both forwarded. No later trial message was found in that routing activity
+or the checked Gmail inbox. Routing was ready, catch-all forwarding was
+configured, and the queried suppression list was empty. These receiving-side
+observations do not identify a sender-side suppression or the precise delivery
+failure.
 
 The [Mikoto investigation](https://github.com/risu729/mikoto/issues/123)
 records a similar Managed OAuth/private-flow failure. Its merged
@@ -254,7 +259,8 @@ copy browser cookies or inspect stored credentials as a reconnect shortcut.
 If recovery fails, distinguish host connection state, upstream portal OAuth,
 Access authorization and Kogane grant refusals. Worker refusals such as
 `authentication_required`, `delegation_not_mcp_client`,
-`delegation_not_configured` or `delegation_misconfigured` (and, before
-ADR 0084, `agent_api_not_configured` and `source_not_granted`) require their own evidence; they are not equivalent
-to the host's `UNAUTHORIZED` error. Gather only timestamps, HTTP/closed codes
-and whether discovery or a live tool call succeeded before changing anything.
+`delegation_not_configured` or `delegation_misconfigured` (and, before ADR 0084,
+`agent_api_not_configured` and `source_not_granted`) require their own evidence;
+they are not equivalent to the host's `UNAUTHORIZED` error. Gather only
+timestamps, HTTP/closed codes and whether discovery or a live tool call
+succeeded before changing anything.

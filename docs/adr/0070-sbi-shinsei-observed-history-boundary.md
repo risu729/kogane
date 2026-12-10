@@ -60,11 +60,11 @@ without claiming a deployable history collector. It rejects unobserved shapes
 rather than guessing; additional real shapes require new sanitized evidence
 and tests. Amounts are compared as exact provider text, not coerced or summed.
 
-The [plan](../plans/2026-10-sbi-shinsei-history-first-slice.md) separates further
-owner-controlled UI observation from offline implementation. Append-only
+The [plan](../plans/2026-10-sbi-shinsei-history-first-slice.md) separates
+further owner-controlled UI observation from offline implementation. Append-only
 storage, parser registration, cross-artifact identity/deduplication,
-publication/adoption and production acceptance remain explicit later gates.
-A current snapshot's completeness never means all bank history was collected.
+publication/adoption and production acceptance remain explicit later gates. A
+current snapshot's completeness never means all bank history was collected.
 
 ## Verification
 
@@ -107,9 +107,10 @@ artifact; ADR 0021's registration and append-only evidence rules are unchanged.
 
 Synthetic tests cover valid separate/combined/absent representations, Blob
 construction, bounded byte views, invalid Shift_JIS, normalization and BOM
-mismatches, lossy Unicode, budgets, context checks and zero network calls.
-The source semantics follow the [Encoding Standard](https://encoding.spec.whatwg.org/#interface-textdecoder)
-and [File API Blob processing](https://w3c.github.io/FileAPI/#process-blob-parts).
+mismatches, lossy Unicode, budgets, context checks and zero network calls. The
+source semantics follow the
+[Encoding Standard](https://encoding.spec.whatwg.org/#interface-textdecoder) and
+[File API Blob processing](https://w3c.github.io/FileAPI/#process-blob-parts).
 Real capture provenance, token rotation and completeness require later
 authorized observation; these tests cannot establish them.
 

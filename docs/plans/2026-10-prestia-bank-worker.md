@@ -1,6 +1,7 @@
 # PRESTIA bank Worker integration
 
-- Status: implemented; merged 2026-10-05 in #437. Production deployment/verification pending
+- Status: implemented; merged 2026-10-05 in #437. Production
+  deployment/verification pending
 - Date: 2026-10-05
 - Decision: [ADR 0042](../adr/0042-prestia-bank-worker.md)
 
@@ -17,8 +18,8 @@ details, not silently added to the native balance screen or invented positions.
 
 The shared-R2 route, explicit snapshot policy, source identity/authority,
 deployment ordering and Processor RPC binding are integrated. The 06:30 JST
-alarm is disabled and no Worker Cron is configured. The portable client has local
-authenticated balance-page evidence, not deployed-runtime proof.
+alarm is disabled and no Worker Cron is configured. The portable client has
+local authenticated balance-page evidence, not deployed-runtime proof.
 
 ## Remaining gates
 
@@ -31,7 +32,8 @@ authenticated balance-page evidence, not deployed-runtime proof.
    coverage and published read-model counts/shapes, without copying financial
    values into repository material.
 5. Only after that evidence, separately enable the Processor-managed alarm and
-   verify its schedule reservation. Until then the seeded schedule stays disabled.
+   verify its schedule reservation. Until then the seeded schedule stays
+   disabled.
 
 ## Limits
 

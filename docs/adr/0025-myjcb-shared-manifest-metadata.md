@@ -10,8 +10,9 @@
   `services/processor/test/myjcb-metadata-shapes.test.ts`,
   `services/processor/test/myjcb-shared-r2.test.ts`
 - Related: [ADR 0021](0021-collector-registration-contract.md) (the collector
-  states the ledger's lineage), [ADR 0022](0022-registration-artifact-datasets.md)
-  (registration gives MyJCB artifacts their parser datasets),
+  states the ledger's lineage),
+  [ADR 0022](0022-registration-artifact-datasets.md) (registration gives MyJCB
+  artifacts their parser datasets),
   [ADR 0005](0005-myjcb-statement-state-from-page.md) and
   [ADR 0007](0007-myjcb-statement-identity.md) (what the statement state and
   period are used for)
@@ -176,14 +177,14 @@ unreachable), which is a separate decision and is not taken here.
   migrations, the operator bootstrap):
   - The collector's real `myJcbRunPlan` output registers but is
     `not_eligible` (the open limit above).
-  - The same plan, with only the unit's coverage set to `complete`,
-    registers and parses: four jobs, no error. `observation_fetch_artifacts`
-    carries the manifest's state and period, both ledgers are in
-    `current_myjcb_snapshots` (each in its own statement slot:
-    [ADR 0016](0016-myjcb-pending-statement-slots.md) for the pending
-    ledger, the named payment month for the confirmed one), the statement total is published once, and purchase recognition
-    recognises three rows (one `authorized`, two `captured`). A second pass
-    changes nothing.
+  - The same plan, with only the unit's coverage set to `complete`, registers
+    and parses: four jobs, no error. `observation_fetch_artifacts` carries the
+    manifest's state and period, both ledgers are in `current_myjcb_snapshots`
+    (each in its own statement slot:
+    [ADR 0016](0016-myjcb-pending-statement-slots.md) for the pending ledger,
+    the named payment month for the confirmed one), the statement total is
+    published once, and purchase recognition recognises three rows (one
+    `authorized`, two `captured`). A second pass changes nothing.
   - With the extractor from before this change, the same test ends with four
     parse errors.
   - Since [ADR 0026](0026-collector-unit-coverage.md) the collector's plan

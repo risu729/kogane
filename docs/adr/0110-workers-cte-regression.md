@@ -1,29 +1,37 @@
 # ADR 0110: Keep the coherent Workers stack while the upstream CTE expansion regression is unresolved
 
-- Status: accepted (merged 2026-11-13 in [#1307](https://github.com/risu729/kogane/pull/1307)); retired 2026-11-16: the fixed toolchain is on main and the exclusions and probe are removed (see [Retirement](#retirement-2026-11-16))
+- Status: accepted (merged 2026-11-13 in
+  [#1307](https://github.com/risu729/kogane/pull/1307)); retired 2026-11-16: the
+  fixed toolchain is on main and the exclusions and probe are removed (see
+  [Retirement](#retirement-2026-11-16))
 - Date: 2026-11-11
-- Related: [D1 compatibility investigation](https://github.com/risu729/kogane/issues/1294), [Workers dependency update](https://github.com/risu729/kogane/pull/1213)
+- Related:
+  [D1 compatibility investigation](https://github.com/risu729/kogane/issues/1294),
+  [Workers dependency update](https://github.com/risu729/kogane/pull/1213)
 
 ## Context
 
 The proposed dependency update fails while applying immutable CORE migrations.
 At the time of this investigation, the dependency pull request's current head
-was [71e7e5b](https://github.com/risu729/kogane/commit/71e7e5b1158c53e663f89ea512031e7841a0e1de),
+was
+[71e7e5b](https://github.com/risu729/kogane/commit/71e7e5b1158c53e663f89ea512031e7841a0e1de),
 with Wrangler 4.160.0 and the Vitest plugin 1.7.0; the original issue described
 an earlier Wrangler 4.159.0 head.
 
-The failure is not explained by a lower limit on actual view nesting alone.
-The upstream [CTE expansion regression](https://github.com/cloudflare/workers-sdk/issues/16786)
-describes a cumulative cursor-count check when resolving CTE references.
-Our independent local reproduction accepts a flat list of 90, 98 or 99 references
-to `WITH q AS (SELECT 1 x)` and rejects 100 and 110 references on the affected
+The failure is not explained by a lower limit on actual view nesting alone. The
+upstream
+[CTE expansion regression](https://github.com/cloudflare/workers-sdk/issues/16786)
+describes a cumulative cursor-count check when resolving CTE references. Our
+independent local reproduction accepts a flat list of 90, 98 or 99 references to
+`WITH q AS (SELECT 1 x)` and rejects 100 and 110 references on the affected
 runtime. The flat query has no growing nesting depth. Replacing view boundaries
 with CTEs, including `MATERIALIZED` CTEs, does not remove the failing condition.
 
 ### Reproduced versions
 
 These are local workerd results, not production D1 version claims. Every chain
-uses the unchanged repository migration files, beginning with `0001_initial.sql`.
+uses the unchanged repository migration files, beginning with
+`0001_initial.sql`.
 
 | Wrangler | Bundled Miniflare | workerd      | CORE chain                                             |
 | -------- | ----------------- | ------------ | ------------------------------------------------------ |
@@ -47,9 +55,9 @@ the invalidated view during schema validation; those later migrations are not
 the original trigger.
 
 A disposable diagnostic rewrite that removes the readiness failure allows the
-chain to advance, but statement 8 of
-`0062_identity_value_rewrite_staging.sql` (`INSERT INTO identity_value_rewrites`
-with the `shared_rows` CTE) then fails independently with the same CTE error. On a separate empty latest-schema
+chain to advance, but statement 8 of `0062_identity_value_rewrite_staging.sql`
+(`INSERT INTO identity_value_rewrites` with the `shared_rows` CTE) then fails
+independently with the same CTE error. On a separate empty latest-schema
 fixture, both current application statements `CARD_SETTLEMENT_REVIEW_SQL` and
 `CARD_SETTLEMENT_PAGE_SQL` also fail under Wrangler 4.159.0. Both pass on the
 4.158.0 runtime. A migration-only rewrite therefore cannot establish
@@ -149,13 +157,15 @@ the existing populated settlement, purchases and Worker tests remain required.
 ### Released fix and explicit engine probe, 2026-11-12
 
 [Upstream workerd PR 8347](https://github.com/cloudflare/workerd/pull/8347)
-merged the [SQLite CTE backout](https://github.com/cloudflare/workerd/commit/0d01fe9f6850d038d80e6debb54c683a51a9ac65)
+merged the
+[SQLite CTE backout](https://github.com/cloudflare/workerd/commit/0d01fe9f6850d038d80e6debb54c683a51a9ac65)
 at 2026-11-10 22:04:10 UTC. It removes the cursor-count substitution for nesting
 depth while retaining the actual nesting check. The
 [v1.20261111.1 release notes](https://github.com/cloudflare/workerd/releases/tag/v1.20261111.1)
 include the fix; the distributed
 [v1.20261112.1 engine](https://github.com/cloudflare/workerd/releases/tag/v1.20261112.1)
-retains its [SQLite patch](https://github.com/cloudflare/workerd/blob/v1.20261112.1/patches/sqlite/0006-cte-nesting-depth.patch).
+retains its
+[SQLite patch](https://github.com/cloudflare/workerd/blob/v1.20261112.1/patches/sqlite/0006-cte-nesting-depth.patch).
 
 Registry checks at 2026-11-12 01:39–01:41 UTC found Wrangler 4.160.1, the Vitest
 plugin 1.8.0 and cf 1.0.0-beta.30 still coupled to Miniflare
@@ -172,11 +182,12 @@ Its registry SHA-512 integrity was verified before extraction. No package,
 lockfile or installed dependency was changed. This selection follows the
 [Miniflare release documentation](https://github.com/cloudflare/workers-sdk/blob/wrangler@4.160.1/packages/miniflare/README.md#local-workerd).
 
-The unchanged probe from [the prior implementation head](https://github.com/risu729/kogane/commit/90f73fed33b36d2fe5f81e510d631c031fc80a34)
+The unchanged probe from
+[the prior implementation head](https://github.com/risu729/kogane/commit/90f73fed33b36d2fe5f81e510d631c031fc80a34)
 ran in an isolated validation checkout. All 94 raw CORE migration files from
 `0001_initial.sql` through `0102_vpass_authori_transition_policy.sql`, the
-migration helper and the keyed-read/readiness SQL sources were byte-identical
-to [published source 6232be0a](https://github.com/risu729/kogane/commit/6232be0a0ed6b7a7018a8f6ca052d832019746b2).
+migration helper and the keyed-read/readiness SQL sources were byte-identical to
+[published source 6232be0a](https://github.com/risu729/kogane/commit/6232be0a0ed6b7a7018a8f6ca052d832019746b2).
 All five flat-reference cases (90, 98, 99, 100 and 110), all 94 migration files,
 and the readiness, settlement-review and settlement-page reads passed; exit
 status was zero with no timeout.
@@ -218,10 +229,10 @@ the dependency pull request does not keep proposing a known-failing runtime.
 [ac32043](https://github.com/risu729/kogane/commit/ac320434d78a7ce0357d75965b27e7a9d02a16e5)
 on 2026-11-15 17:56 UTC. It pins Wrangler 4.162.0, the Vitest plugin 1.8.2,
 Miniflare 5.20261113.0-beta and workerd 1.20261113.1, which is newer than the
-fixed engine v1.20261112.1 probed on 2026-11-12. Hosted CI passed on that head and on main,
-including the suites that apply the full CORE chain and run the settlement and
-readiness reads. The `runtime-compatibility` probe passed on ac32043
-(5/5 flat-reference cases, 95/95 CORE migrations, all three reads), and
+fixed engine v1.20261112.1 probed on 2026-11-12. Hosted CI passed on that head
+and on main, including the suites that apply the full CORE chain and run the
+settlement and readiness reads. The `runtime-compatibility` probe passed on
+ac32043 (5/5 flat-reference cases, 95/95 CORE migrations, all three reads), and
 [#1294](https://github.com/risu729/kogane/issues/1294#issuecomment-6904160921)
 was closed with that evidence.
 

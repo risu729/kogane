@@ -55,8 +55,8 @@ where a collector author should look. The findings that originated here:
   storage, permission, automation-artifact, battery, timezone and timing probes.
   The 564 KiB Bot Manager build uses a control-flow VM and runtime string
   decryption and was not fully recovered; in an isolated run it registered
-  capture-phase listeners for autofill/focus/blur/input/paste/keyboard, mouse and
-  pointer, touch, and device motion/orientation, classified password inputs
+  capture-phase listeners for autofill/focus/blur/input/paste/keyboard, mouse
+  and pointer, touch, and device motion/orientation, classified password inputs
   separately, and read input attributes. Dummy values of different lengths did
   not appear verbatim in the payload and did not change its length. Treat
   `sensor_data` as an opaque versioned format, never a stable API.
@@ -114,7 +114,7 @@ git restore --source 5fb143e0f77a492ae9cfdbe0266fe77774b8bd30 --worktree -- poc/
 
 Re-running it means reinstalling Chrome, Xvfb and the CJK fonts on a host, which
 is what `README.md` and `RESOURCE_INVENTORY.md` at that commit describe, cleanup
-commands included. Do not restore it onto `main`, and do not spend a credentialed
-trial on a fresh Linux password login: the experiment's own conclusion is that
-another 403 there cannot be attributed to egress, browser implementation,
-profile history or transient server-side state.
+commands included. Do not restore it onto `main`, and do not spend a
+credentialed trial on a fresh Linux password login: the experiment's own
+conclusion is that another 403 there cannot be attributed to egress, browser
+implementation, profile history or transient server-side state.

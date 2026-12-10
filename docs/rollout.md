@@ -2,18 +2,20 @@
 
 The committed Wrangler configurations are the deployment authority. Production
 features were enabled on 2026-09-12 and the legacy path retired on 2026-09-13;
-card purchase recognition was enabled on 2026-09-24.
-See [the retirement record](legacy-retirement.md) for resource and data verification.
+card purchase recognition was enabled on 2026-09-24. See
+[the retirement record](legacy-retirement.md) for resource and data
+verification.
 
 ## Production enablement — 2026-09-12
 
 The owner requested activation of every feature flag. Production configurations
 enable all remaining boolean App/Processor flags. All twelve collectors always
-write shared DATA. `COLLECTION_TARGET` and `READ_PROJECTION_ENABLED` are removed;
-App reward reads always use READ. Remaining off switches pause features.
-The Access user directory identifies the sole human operator; agent grants stay
-empty and session refresh remains `human` until a source has a demonstrated
-unattended renewal path. These are identity/policy settings, not boolean flags.
+write shared DATA. `COLLECTION_TARGET` and `READ_PROJECTION_ENABLED` are
+removed; App reward reads always use READ. Remaining off switches pause
+features. The Access user directory identifies the sole human operator; agent
+grants stay empty and session refresh remains `human` until a source has a
+demonstrated unattended renewal path. These are identity/policy settings, not
+boolean flags.
 
 Prerequisites verified: CORE through 0041, READ through 0002, both collection
 queues, the R2 terminal notification rule, and all 13 ingest-client routes.
@@ -31,23 +33,25 @@ selects eligible, unpromoted facts before applying its batch limit. Stored
 claims are the completion record, including for facts published out of ID
 order; no migration or claim rewrite is needed.
 
-The table below retains the original **safe default** column for feature suspension; the
-production settings in `services/*/wrangler.jsonc` are the deployment authority.
+The table below retains the original **safe default** column for feature
+suspension; the production settings in `services/*/wrangler.jsonc` are the
+deployment authority.
 
 ## Production enablement — 2026-09-24: card purchase recognition
 
-The owner, the only user of production, turned on
-`PURCHASE_RECOGNITION_ENABLED` (`"true"` in `services/processor/wrangler.jsonc`).
-The `purchase_recognition` lane turns adopted Vpass/MyJCB single-payment usage
-rows into purchase and refund events, each with a recorded `rule` decision. It
-works through the rows already published in bounded five-minute ticks: the
-retire pass retires at most 100 events and the recognition pass commits at most
-200 guarded writes (recognize, revise, reanchor), so one tick makes at most 300
-event mutations ([bounds](economic-events.md#bounds)).
+The owner, the only user of production, turned on `PURCHASE_RECOGNITION_ENABLED`
+(`"true"` in `services/processor/wrangler.jsonc`). The `purchase_recognition`
+lane turns adopted Vpass/MyJCB single-payment usage rows into purchase and
+refund events, each with a recorded `rule` decision. It works through the rows
+already published in bounded five-minute ticks: the retire pass retires at most
+100 events and the recognition pass commits at most 200 guarded writes
+(recognize, revise, reanchor), so one tick makes at most 300 event mutations
+([bounds](economic-events.md#bounds)).
 
 Prerequisites: CORE `0047`, which the release's migration step applies before
 the Workers deploy. The Vpass statement parser 1.2.0 (page-qualified external
-ids, [observations.md](observations.md#vpass-page-qualified-external-ids-statement-parser-120))
+ids,
+[observations.md](observations.md#vpass-page-qualified-external-ids-statement-parser-120))
 is still draining through the repair lane. That drain is not a hard
 prerequisite: when a later re-parse re-keys a row, the lane retires the event
 recognised under the old key and recognises the new key as a new event, so the
@@ -58,9 +62,10 @@ decisions stay, and a fix appends revisions, never a DELETE.
 
 ## Current release boundary — 2026-11-06
 
-The committed configs enable existing boolean App/Processor features and name
-a human operator. `AGENT_GRANTS` is empty. `MCP_DELEGATIONS` and `AGENT_API_GRANTS` were removed
-by [ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md): any MCP
+The committed configs enable existing boolean App/Processor features and name a
+human operator. `AGENT_GRANTS` is empty. `MCP_DELEGATIONS` and
+`AGENT_API_GRANTS` were removed by
+[ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md): any MCP
 client the MCP Access application admits reads and operates over the whole
 store, as itself. CORE reaches 0080; READ reaches 0005. This is repository
 state, not a live readback.
@@ -86,13 +91,13 @@ conventions, both deliberate:
   absent, empty or misspelled value leaves the feature disabled, so a typo never
   half-enables something. Which string that is differs by flag, and the
   difference is in the code, not a convention: `"1"` or `"true"` for
-  `RECONCILIATION_ENABLED`, `PURCHASE_RECOGNITION_ENABLED`, `REWARD_CLAIMS_ENABLED`,
-  `REWARD_READ_PROJECTION_ENABLED`, `SHARED_R2_INGEST_ENABLED` and
-  `OPS_DISPATCH_ENABLED`; exactly `"true"` for `RELEASE_CANDIDATES_ENABLED`,
-  `REPORTS_ENABLED`, `COMMANDS_ENABLED` and `OPS_API_ENABLED`; exactly `"1"` for
-  Processor `BALANCE_PROJECTION_ENABLED`. The App does not read that name.
-  When in doubt use the spelling of that flag's own document; `"1"` on
-  `REPORTS_ENABLED` is silently off.
+  `RECONCILIATION_ENABLED`, `PURCHASE_RECOGNITION_ENABLED`,
+  `REWARD_CLAIMS_ENABLED`, `REWARD_READ_PROJECTION_ENABLED`,
+  `SHARED_R2_INGEST_ENABLED` and `OPS_DISPATCH_ENABLED`; exactly `"true"` for
+  `RELEASE_CANDIDATES_ENABLED`, `REPORTS_ENABLED`, `COMMANDS_ENABLED` and
+  `OPS_API_ENABLED`; exactly `"1"` for Processor `BALANCE_PROJECTION_ENABLED`.
+  The App does not read that name. When in doubt use the spelling of that flag's
+  own document; `"1"` on `REPORTS_ENABLED` is silently off.
 - **Grant and policy variables are off when empty.** `OPERATOR_SUBJECTS`,
   `AGENT_GRANTS`, `SESSION_REFRESH_POLICY` and
   `OPS_COLLECTOR_DISPATCH_CONNECTIONS` carry structured values; the empty
@@ -181,7 +186,8 @@ re-render and re-apply; the Processor then answers `retryable` with
 GitHub Actions applies CORE and READ migrations, uploads collectors with their
 named scheduling entrypoints, then Processor, App and demo, and performs health
 checks. The existing Processor understands the unchanged terminal protocol
-during collector uploads. See the [CI/CD deploy ledger](ci-cd.md#deploy-order-g5-14-g5-15).
+during collector uploads. See the
+[CI/CD deploy ledger](ci-cd.md#deploy-order-g5-14-g5-15).
 
 After health and matching release identities, CD reads deployed empty Cron
 arrays through the Cloudflare API and reconciles future alarm reservations.
@@ -226,14 +232,14 @@ refused when the target's list is not a prefix of the deployed one
 incompatible rollback" step of `_deploy-workers.yml`). A migration that lands
 below an already-applied one therefore puts every commit between the
 higher-numbered release and its own out of rollback's reach. For that reason
-#564's migration took 0078, above main's 0077, and not 0076. 0073 and 0074,
+\#564's migration took 0078, above main's 0077, and not 0076. 0073 and 0074,
 held for UI work, will carry the same limit when they land.
 
 ## 6. One-time GitHub and Cloudflare settings
 
-These settings are maintained in the repository owner's GitHub and Cloudflare accounts.
-Until each is done the corresponding automation degrades safely rather than
-doing something partial. The authoritative text is
+These settings are maintained in the repository owner's GitHub and Cloudflare
+accounts. Until each is done the corresponding automation degrades safely rather
+than doing something partial. The authoritative text is
 [ci-cd.md](ci-cd.md#required-github-settings); this is the checklist form.
 
 ### 6.1 Pull request merging
@@ -277,15 +283,16 @@ rename, because that would make the move unreviewable.
       commit that is not on the default branch. Required reviewers are optional.
 - [ ] Environment **secret** `CLOUDFLARE_API_TOKEN`, with Editor on the 16
       individual deployed Workers, plus account `D1: Edit`, `Queues: Edit`,
-      `Containers: Edit` and `Connectivity Directory: Admin`. D1 applies CORE/READ
-      migrations; Queues updates the existing Processor consumer; Containers
-      publishes GlobalPass/SBI Shinsei/St.George images and applications; direct
-      Tunnel VPC bindings require Connectivity Directory Admin. Existing
-      Worker-bound R2/D1 resources need no extra storage role
+      `Containers: Edit` and `Connectivity Directory: Admin`. D1 applies
+      CORE/READ migrations; Queues updates the existing Processor consumer;
+      Containers publishes GlobalPass/SBI Shinsei/St.George images and
+      applications; direct Tunnel VPC bindings require Connectivity Directory
+      Admin. Existing Worker-bound R2/D1 resources need no extra storage role
       ([binding authorization](https://developers.cloudflare.com/workers/authorization/#bindings)).
       Account Settings Read and R2 Storage Read were removed on 2026-10-05;
       verify through a full changed-commit release, since an already-recorded
-      commit can end as "nothing to do". No Previews, KV, Tail or zone permission.
+      commit can end as "nothing to do". No Previews, KV, Tail or zone
+      permission.
 - [ ] Environment (or repository) **variable** `CLOUDFLARE_ACCOUNT_ID` — the
       account id already recorded in `infra/resources.json`.
 
@@ -337,8 +344,8 @@ evidence reads.
 Dispatch the current main commit through Deploy and check the per-Worker release
 record, migration list and postchecks, including alarm reservations and deployed
 Cron readback. The deploy ledger currently contains sixteen deployed Workers
-(fourteen collectors, Processor and App). The credentials and service token are configured in production; do not
-recreate them as part of routine deployment.
+(fourteen collectors, Processor and App). The credentials and service token are
+configured in production; do not recreate them as part of routine deployment.
 
 ## 7. Verification boundary
 

@@ -2,11 +2,12 @@
 
 Architecture addendum A06 (review findings D06 and D08, root review 04). This
 change makes manual identity decisions durable and corrigible, moves the
-per-source policy selection out of the identity store, and lets readers ask
-for observations as they were recorded rather than as they are interpreted
-today. Nothing here deletes or updates an existing mapping row, and the original migration added no public write route. Current operator
-commands use the [change lifecycle](change-lifecycle.md); agents cannot accept
-or commit decisions.
+per-source policy selection out of the identity store, and lets readers ask for
+observations as they were recorded rather than as they are interpreted today.
+Nothing here deletes or updates an existing mapping row, and the original
+migration added no public write route. Current operator commands use the
+[change lifecycle](change-lifecycle.md); agents cannot accept or commit
+decisions.
 
 ## Tables (migration `0029_decision_log.sql`)
 
@@ -244,19 +245,19 @@ still needs a new numeric version; today evidence changes always come with one
 
 `packages/read-model` gains `IdentityReadMode = "latest" | "as-recorded"`,
 `organizationSql(mode)`, `interpretationContext(...)` and
-`identityReleaseFor(...)`. The read mode chooses which mapping revision a row
-is attributed to; it does not decide which parse run is current. That stays
-the publication projection `published_parse_runs`
+`identityReleaseFor(...)`. The read mode chooses which mapping revision a row is
+attributed to; it does not decide which parse run is current. That stays the
+publication projection `published_parse_runs`
 ([publication-gate.md](publication-gate.md)): `organizationSql` marks a row
-`historical` when the projection does not name its run, the identity
-catalogue and coverage join the projection, and both modes read the same
-published rows. `latest` joins `current_account_mappings` /
-`current_instrument_mappings` (unchanged behaviour; the `latest` query is the
-former query plus the run's policy release column). `as-recorded` joins the
-mapping rows the sealed identity run pinned (`identity_observations.
-account_mapping_id`, `identity_instrument_uses.instrument_mapping_id`) of the
-same run selection, so a correction changes `latest` and not `as-recorded`
-(AT63; `identity-read-modes.test.ts`, `packages/read-model/test/identity.test.ts`).
+`historical` when the projection does not name its run, the identity catalogue
+and coverage join the projection, and both modes read the same published rows.
+`latest` joins `current_account_mappings` / `current_instrument_mappings`
+(unchanged behaviour; the `latest` query is the former query plus the run's
+policy release column). `as-recorded` joins the mapping rows the sealed identity
+run pinned (`identity_observations. account_mapping_id`,
+`identity_instrument_uses.instrument_mapping_id`) of the same run selection, so
+a correction changes `latest` and not `as-recorded` (AT63;
+`identity-read-modes.test.ts`, `packages/read-model/test/identity.test.ts`).
 
 The evidence browser accepts `?identityRead=latest|as-recorded` on
 `/api/transactions`, `/api/balances`, `/api/positions` and

@@ -19,64 +19,69 @@ polling. A new scheduler adds another privileged deployment and identity.
 
 ## Decision
 
-Use the Processor's ScheduleAlarm objects, the existing CORE D1 store and private
-named collector RPC entrypoints. CORE 0065 seeds the existing times, fourteen
-active jobs and two explicitly unsupported sources; migration alone arms nothing.
-Cron arrays are empty. Collector RPC accepts only the job's historical trigger
-shape, with the original nominal occurrence timestamp.
+Use the Processor's ScheduleAlarm objects, the existing CORE D1 store and
+private named collector RPC entrypoints. CORE 0065 seeds the existing times,
+fourteen active jobs and two explicitly unsupported sources; migration alone
+arms nothing. Cron arrays are empty. Collector RPC accepts only the job's
+historical trigger shape, with the original nominal occurrence timestamp.
 
 The operator edits strict, versioned schedule settings and public maintenance
 rules through the App's existing Access and principal resolver. Agents and
-service tokens cannot edit settings. Writes require same-origin JSON and a custom
-header. A separately allowlisted deployment token may only reconcile reservations
-through a bodyless bootstrap route after App/Processor release identities match.
-It cannot request immediate collection or change configuration.
+service tokens cannot edit settings. Writes require same-origin JSON and a
+custom header. A separately allowlisted deployment token may only reconcile
+reservations through a bodyless bootstrap route after App/Processor release
+identities match. It cannot request immediate collection or change
+configuration.
 
 Maintenance revisions include an official URL, verification timestamp, timezone,
-weekly/monthly/date pattern and explicit scope. Partial unrelated feature outages
-do not block collection. Unknown windows are marked unknown. Research is a
-reviewed snapshot, not automatic scraping; the operator updates it from official
-announcements. Overlapping and adjacent windows are joined. A collection delayed
-across several days runs once after the union ends, then resumes its next nominal
-schedule. Times use the configured timezone; UI timestamps use Japan time.
+weekly/monthly/date pattern and explicit scope. Partial unrelated feature
+outages do not block collection. Unknown windows are marked unknown. Research is
+a reviewed snapshot, not automatic scraping; the operator updates it from
+official announcements. Overlapping and adjacent windows are joined. A
+collection delayed across several days runs once after the union ends, then
+resumes its next nominal schedule. Times use the configured timezone; UI
+timestamps use Japan time.
 
-Each occurrence is atomically claimed by (job, original nominal timestamp) before
-provider contact, and the next alarm is reserved first. Provider uncertainty does
-not trigger automatic replay/login. Shared D1 execution leases also guard manual
-collection. A process death leaves a lease blocked; only the operator, after
-verifying that the previous execution stopped, may release that exact lease.
-Abandoned receipts become uncertain without replay. History links use exact
-persisted run IDs, never the most recent unrelated collection.
+Each occurrence is atomically claimed by (job, original nominal timestamp)
+before provider contact, and the next alarm is reserved first. Provider
+uncertainty does not trigger automatic replay/login. Shared D1 execution leases
+also guard manual collection. A process death leaves a lease blocked; only the
+operator, after verifying that the previous execution stopped, may release that
+exact lease. Abandoned receipts become uncertain without replay. History links
+use exact persisted run IDs, never the most recent unrelated collection.
 
 ## Consequences
 
 Collectors' named RPC exports must exist before the Processor binds them. CD
 uploads collectors, Processor and App in explicit dependency order; the existing
-acquisition/terminal format is unchanged and remains compatible with the previous
-Processor during the uploads. All health checks precede alarm bootstrap. First
-activation waits at least twenty minutes, covering the documented fifteen-minute
-Cron propagation interval. This is a deliberate transition gap. A partial release
-may leave some sources without scheduling until recovery; no immediate catch-up
-bank call is issued by deployment. Later bootstrap preserves operator settings
-and nominal identity, and the processor tick repairs pending reservations.
+acquisition/terminal format is unchanged and remains compatible with the
+previous Processor during the uploads. All health checks precede alarm
+bootstrap. First activation waits at least twenty minutes, covering the
+documented fifteen-minute Cron propagation interval. This is a deliberate
+transition gap. A partial release may leave some sources without scheduling
+until recovery; no immediate catch-up bank call is issued by deployment. Later
+bootstrap preserves operator settings and nominal identity, and the processor
+tick repairs pending reservations.
 
-Saved configuration and actual Durable Object reservation are reported separately.
-A failed reservation RPC leaves a visible pending state. A disabled processor
-tick cannot repair other pending objects until deployment/bootstrap or another
-successful setting write reconciles them. Recovery of crashed collection leases
-requires operator inspection; automatic expiry would allow duplicate provider
-sessions. Dates not published in the researched official pages remain unknown.
+Saved configuration and actual Durable Object reservation are reported
+separately. A failed reservation RPC leaves a visible pending state. A disabled
+processor tick cannot repair other pending objects until deployment/bootstrap or
+another successful setting write reconciles them. Recovery of crashed collection
+leases requires operator inspection; automatic expiry would allow duplicate
+provider sessions. Dates not published in the researched official pages remain
+unknown.
 
 ## Verification
 
 Synthetic model tests cover timezone/DST, overnight and nth-weekday maintenance,
 union deferral and nominal occurrence preservation. Runtime tests cover unique
 claiming, reservation ordering, uncertain dispatch, configuration changes and
-lease overlap. App tests cover grants, service-token bootstrap isolation, release
-matching, same-origin writes and body limits. Browser tests cover desktop/mobile
-schedule editing and exact history links. Full repository and hosted CI verify
-all collectors, schema/resource ledgers and deployment order. Production release
-postchecks read back actual reservations without issuing a manual bank request.
+lease overlap. App tests cover grants, service-token bootstrap isolation,
+release matching, same-origin writes and body limits. Browser tests cover
+desktop/mobile schedule editing and exact history links. Full repository and
+hosted CI verify all collectors, schema/resource ledgers and deployment order.
+Production release postchecks read back actual reservations without issuing a
+manual bank request.
 
 Scheduling/storage failures reserve a one-minute bookkeeping wakeup rather than
 exhausting only native alarm retries. Receipts still in `started` after one hour
@@ -140,7 +145,8 @@ principal reaches the same writers through the MCP tools, never these routes.
 
 ## Amendment: a silent lease is freed by the Processor (2026-11-07, ADR 0085)
 
-Status: accepted (merged 2026-11-07 in [#1037](https://github.com/risu729/kogane/pull/1037), with ADR 0085)
+Status: accepted (merged 2026-11-07 in
+[#1037](https://github.com/risu729/kogane/pull/1037), with ADR 0085)
 
 [ADR 0085](0085-collection-lease-heartbeat.md) replaces "a process death leaves
 a lease blocked; only the operator … may release that exact lease": a holder
@@ -151,17 +157,18 @@ the operator's release is unchanged.
 
 ## Amendment: a durable pre-RPC dispatch marker (2026-11-08)
 
-Status: accepted (merged 2026-11-09 in [#1191](https://github.com/risu729/kogane/pull/1191))
-Date: 2026-11-08
+Status: accepted (merged 2026-11-09 in
+[#1191](https://github.com/risu729/kogane/pull/1191)) Date: 2026-11-08
 
 ### Context and options considered
 
 A claimed occurrence advances its next nominal before collector RPC. Previously,
 any stop after that claim became uncertain after one hour, even when the call
 never started. The owner selected option B on 2026-11-08 at 06:59 UTC in
-[issue 1144](https://github.com/risu729/kogane/issues/1144): a durable D1 marker.
-Option A keeps losing a collection day on a pre-call stop. Option C stores a
-marker only in the alarm object, which the tick and shared read side cannot see.
+[issue 1144](https://github.com/risu729/kogane/issues/1144): a durable D1
+marker. Option A keeps losing a collection day on a pre-call stop. Option C
+stores a marker only in the alarm object, which the tick and shared read side
+cannot see.
 
 ### Decision
 
@@ -182,8 +189,8 @@ requires exactly one changed row: status `started`, protocol 1, its own attempt
 reference, and no previous marker. Only after that acknowledgement does it call
 the same collector entrypoint as before. Thus no marker on a protocol 1 attempt
 proves that this attempt made no collector call. A marker can exist without a
-call, including a lost D1 answer or a stop between the marker and RPC; this false
-positive deliberately remains uncertain.
+call, including a lost D1 answer or a stop between the marker and RPC; this
+false positive deliberately remains uncertain.
 
 The one-hour abandonment scan uses the retry's claim time, when present. It
 closes an unmarked protocol 1 attempt as `not_dispatched`; the unknown finish
@@ -213,9 +220,9 @@ attempt without adding provider text.
 
 The schedules page displays `not_dispatched` as a pre-call stop and explains the
 one-retry limit. Collection quality exposes the same status and a distinct
-`occurrence_not_dispatched` reason, through its shared validated UI/MCP contract.
-`kogane.schedules.read` already uses the same snapshot as the page; no new tool,
-authority or operation is added.
+`occurrence_not_dispatched` reason, through its shared validated UI/MCP
+contract. `kogane.schedules.read` already uses the same snapshot as the page; no
+new tool, authority or operation is added.
 
 Operations-API requests remain conservative under ADR 0048: their durable
 `dispatched` claim already precedes RPC, and ambiguous dispatches become
@@ -242,8 +249,8 @@ reason with no fabricated terminal or provider payload.
 
 ## Amendment: a maintenance window is never dropped at a clock change (2026-11-22)
 
-Status: accepted (merged 2026-11-22 in [#1573](https://github.com/risu729/kogane/pull/1573))
-Date: 2026-11-22
+Status: accepted (merged 2026-11-22 in
+[#1573](https://github.com/risu729/kogane/pull/1573)) Date: 2026-11-22
 
 ### Context
 
@@ -343,14 +350,15 @@ The owner decided the first two on 2026-11-22 in issue 1600; the third is
 the issue's optional item, measured from the claim for the reason above.
 
 1. A save that leaves the job enabled with the same pattern and the same zone
-   keeps the stored next occurrence when it is already due and not yet
-   claimed, and recomputes its maintenance-adjusted due time from the later of
-   that occurrence and the save. Any other save (a changed pattern or zone, a
+   keeps the stored next occurrence when it is already due and not yet claimed,
+   and recomputes its maintenance-adjusted due time from the later of that
+   occurrence and the save. Any other save (a changed pattern or zone, a
    disable, an enable) computes the next occurrence from the save's time as
-   before. Patterns are compared as the audit diff compares them: key order
-   is ignored, weekday order is not. Should the alarm claim the occurrence while the save is in flight,
-   the save writes back a nominal already claimed, and the alarm's next claim
-   of it is a `claim_conflict` on the occurrence key: no second run.
+   before. Patterns are compared as the audit diff compares them: key order is
+   ignored, weekday order is not. Should the alarm claim the occurrence while
+   the save is in flight, the save writes back a nominal already claimed, and
+   the alarm's next claim of it is a `claim_conflict` on the occurrence key: no
+   second run.
 2. A weekly or monthly maintenance window's end that the zone shows twice is
    placed at its second (later) instant; its start keeps the first. The
    window then covers both passes of the repeated wall time and the time
@@ -379,13 +387,13 @@ hour. A job enabled again after a long disable makes no retry of a stop from
 before it; a stop on a running job is retried as before until the next
 occurrence after its claim. No stored rule, schedule or occurrence changes.
 
-`services/processor/test/schedule-save-deferral.test.ts` saves the same
-pattern at 07:30 on a Monday inside a 00:00–08:00 window and keeps 07:00 with
-the window's end as its due time, and shows that a changed time, a changed
-zone, a disable and an enable start from the save. The model tests place a
-repeated end at its second pass and a repeated start at its first on Sydney's
-2026-04-05, and `packages/collection/test/schedule-dst-oracle.test.ts` places
-repeated ends the same way in its minute-by-minute oracle; both fail on the
-code before this amendment. `services/processor/test/schedule-dispatch-marker.test.ts`
-shows a stop retryable until the next occurrence after its claim and not at
-it, and an alarm that claims its due occurrence without replaying an old stop.
+`services/processor/test/schedule-save-deferral.test.ts` saves the same pattern
+at 07:30 on a Monday inside a 00:00–08:00 window and keeps 07:00 with the
+window's end as its due time, and shows that a changed time, a changed zone, a
+disable and an enable start from the save. The model tests place a repeated end
+at its second pass and a repeated start at its first on Sydney's 2026-04-05, and
+`packages/collection/test/schedule-dst-oracle.test.ts` places repeated ends the
+same way in its minute-by-minute oracle; both fail on the code before this
+amendment. `services/processor/test/schedule-dispatch-marker.test.ts` shows a
+stop retryable until the next occurrence after its claim and not at it, and an
+alarm that claims its due occurrence without replaying an old stop.

@@ -5,12 +5,13 @@
 
 ## Context
 
-GLOBAL PASS is a debit-card activity source, not the PRESTIA deposit surface.
-A locally authenticated portable HTTP client has reached a structurally recognized
-bank account-summary page. That is local evidence, not proof of a deployed Worker.
-Observed bank labels distinguish native available amounts, term principal, bank
-yen-equivalent group totals and three monthly-average qualification measures.
-Production values are not copied into fixtures or documentation.
+GLOBAL PASS is a debit-card activity source, not the PRESTIA deposit surface. A
+locally authenticated portable HTTP client has reached a structurally recognized
+bank account-summary page. That is local evidence, not proof of a deployed
+Worker. Observed bank labels distinguish native available amounts, term
+principal, bank yen-equivalent group totals and three monthly-average
+qualification measures. Production values are not copied into fixtures or
+documentation.
 
 ## Options considered
 
@@ -22,12 +23,14 @@ Production values are not copied into fixtures or documentation.
 
 ## Decision
 
-- Terminal source `prestia-bank`, producer `collector-prestia-bank`, maps to existing
-  CORE source `prestia`. The sanitized `balance.html` artifact has dataset
-  `prestia-bank-balance-html`, unit `balance-summary`, parser
-  `prestia-bank-balances@1.0.0`. No transaction-history completeness is asserted.
+- Terminal source `prestia-bank`, producer `collector-prestia-bank`, maps to
+  existing CORE source `prestia`. The sanitized `balance.html` artifact has
+  dataset `prestia-bank-balance-html`, unit `balance-summary`, parser
+  `prestia-bank-balances@1.0.0`. No transaction-history completeness is
+  asserted.
 - Migration 0066 pins `coverage-v1` at run scope. Empty results cannot replace a
-  previous snapshot. Partial or failure terminals are not upgraded by registration.
+  previous snapshot. Partial or failure terminals are not upgraded by
+  registration.
 - Native account references retain account/currency and, for terms, deposit
   reference. Product labels are not durable identity. Group and relationship
   references remain aggregate identities; no GLOBAL PASS alias is adopted.
@@ -44,16 +47,17 @@ Production values are not copied into fixtures or documentation.
   in the current balance screen.
 - `source-authority-v3` reviews `prestia` as the institution's direct witness.
   Rank alone does not establish overlap or authorize adoption.
-- Deploy `kogane-prestia-bank-collector` before its Processor RPC consumer through
-  the prebuilt cf backend established by [ADR 0040](0040-compatible-cf-version-deployment.md).
-  Native configuration mirrors canonical Wrangler bindings, required-secret names
-  and variables; `RELEASE_SHA` comes from the stamped canonical config. Both
-  credential-free cf build/version-upload dry runs and canonical Wrangler checks
-  remain. No native routes, Worker Crons or trigger synchronization are added.
-  Processor-managed scheduling uses `SCHEDULE_PRESTIA_BANK` and the shared
-  execution lease. The daily 06:30 Asia/Tokyo job is seeded disabled; Worker
-  Cron triggers stay empty. First production collection and downstream parse
-  verification precede any separate schedule activation.
+- Deploy `kogane-prestia-bank-collector` before its Processor RPC consumer
+  through the prebuilt cf backend established by
+  [ADR 0040](0040-compatible-cf-version-deployment.md). Native configuration
+  mirrors canonical Wrangler bindings, required-secret names and variables;
+  `RELEASE_SHA` comes from the stamped canonical config. Both credential-free cf
+  build/version-upload dry runs and canonical Wrangler checks remain. No native
+  routes, Worker Crons or trigger synchronization are added. Processor-managed
+  scheduling uses `SCHEDULE_PRESTIA_BANK` and the shared execution lease. The
+  daily 06:30 Asia/Tokyo job is seeded disabled; Worker Cron triggers stay
+  empty. First production collection and downstream parse verification precede
+  any separate schedule activation.
 
 ## Consequences and limits
 
@@ -61,9 +65,9 @@ Evidence and observations remain append-only, decimals exact, and operational
 output limited to counts and closed codes. No bank values, credentials or
 provider text belong in operational logs. OTP/challenges remain human-required.
 A local accepted login is not production verification; PR merge, deployment,
-first collection, parsing/publication and schedule activation are separate states.
-No maintenance rule or empty-account meaning is guessed. Per-row yen conversion,
-income inference and transaction history remain unsupported.
+first collection, parsing/publication and schedule activation are separate
+states. No maintenance rule or empty-account meaning is guessed. Per-row yen
+conversion, income inference and transaction history remain unsupported.
 
 ## Verification
 

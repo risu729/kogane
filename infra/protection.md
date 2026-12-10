@@ -1,20 +1,23 @@
 # Retention and protection ledger
 
-Unified plan U01; chapters 04 (CORE/READ placement and retention), 06 §5 (bootstrap tests),
-15 §4 (CORE/R2 protection) and 15 §5 (deletion). Gate G0.
+Unified plan U01; chapters 04 (CORE/READ placement and retention), 06 §5
+(bootstrap tests), 15 §4 (CORE/R2 protection) and 15 §5 (deletion). Gate G0.
 
-This file says what must never be deleted, what may be rebuilt, and how a CORE backup and
-restore is performed. It is a runbook: **nothing in it has been executed**, and no command here
-was run against the live account. Every command is written so it can be reviewed before anyone
-runs it.
+This file says what must never be deleted, what may be rebuilt, and how a CORE
+backup and restore is performed. It is a runbook:
+**nothing in it has been executed**, and no command here was run against the
+live account. Every command is written so it can be reviewed before anyone runs
+it.
 
-The machine-readable halves are `infra/resources.json` (runtime resources and their live status)
-and `infra/schema/core-ledger.json` (every CORE table with its classification and its
-append-only guards). Both are regenerated and asserted by tests; see `docs/infra-ledgers.md`.
+The machine-readable halves are `infra/resources.json` (runtime resources and
+their live status) and `infra/schema/core-ledger.json` (every CORE table with
+its classification and its append-only guards). Both are regenerated and
+asserted by tests; see `docs/infra-ledgers.md`.
 
-The per-resource checklists — what evidence a retirement needs and the exact query or command that
-produces it — are `docs/legacy-retirement.md`. This file says what may not be deleted; that one
-says what has to be true before something on the shorter list is.
+The per-resource checklists — what evidence a retirement needs and the exact
+query or command that produces it — are `docs/legacy-retirement.md`. This file
+says what may not be deleted; that one says what has to be true before something
+on the shorter list is.
 
 ## 1. Must never be deleted
 
@@ -31,10 +34,11 @@ says what has to be true before something on the shorter list is.
 | P9  | Synthetic fixtures, byte for byte                                                                    | repository                                                                                                                                                                                                                                                                                                                                                                                                    | Moved with `git mv` and a SHA-256 parity check; excluded from the formatter (G0-04).                                                                                                                                                                | U04 performs the move and proves the bytes.                                                                                                                                                                                                    |
 
 The common audit record `audit_records` (CORE 0075,
-[ADR 0064](../docs/adr/0064-common-audit-log.md), [audit log](../docs/audit-log.md))
-is one of the P1 `core-keep` tables: append-only and kept without pruning, as
-the history of who did what. Its `audit_overflow_counters` are mutable P3
-bookkeeping that the Processor turns into records once a day has ended.
+[ADR 0064](../docs/adr/0064-common-audit-log.md),
+[audit log](../docs/audit-log.md)) is one of the P1 `core-keep` tables:
+append-only and kept without pruning, as the history of who did what. Its
+`audit_overflow_counters` are mutable P3 bookkeeping that the Processor turns
+into records once a day has ended.
 
 The unconfigured experiment `kogane-globalpass-container-probe-20260827` and
 its Container application were retired on 2026-09-13 after owner authorization
@@ -45,40 +49,48 @@ Container and the shared network were retained. See
 
 ## 2. May be rebuilt, and only inside READ
 
-`balance_read_snapshots`, `current_balance_projection`, `scope_relations` and the second-stage
-candidates `expiry_estimates`, `conversion_simulations` are the `read-candidate` tables. Migration
-0042 dropped those CORE tables. The live projection is the READ database (`kogane-read`,
-`packages/storage-d1/migrations/read`, `infra/schema/read-ledger.md`), written only while Processor
-`BALANCE_PROJECTION_ENABLED` is `"1"`. There is no `READ_PROJECTION_ENABLED` switch and no CORE
-fallback. U16 did the same for the second-stage pair: READ
-migration `0002_reward_read.sql` holds `reward_expiry_estimates` and
-`reward_conversion_simulations`, built from an input that fixes the evaluation instant, under
-`REWARD_READ_PROJECTION_ENABLED`. The CORE tables of migration 0033 keep their rows, and the
-reward reference and provider claims (`reward_programs`, `expiry_rules`, `conversion_offers`,
-`reward_bucket_claims`, `membership_state_claims`) stay in §1's CORE column: losing READ costs
-the estimates and the replays, never a claim or a rule. Losing READ must leave everything in §1 untouched
-(G0-09), and a rebuild is a READ-side operation only:
+`balance_read_snapshots`, `current_balance_projection`, `scope_relations` and
+the second-stage candidates `expiry_estimates`, `conversion_simulations` are the
+`read-candidate` tables. Migration 0042 dropped those CORE tables. The live
+projection is the READ database (`kogane-read`,
+`packages/storage-d1/migrations/read`, `infra/schema/read-ledger.md`), written
+only while Processor `BALANCE_PROJECTION_ENABLED` is `"1"`. There is no
+`READ_PROJECTION_ENABLED` switch and no CORE fallback. U16 did the same for the
+second-stage pair: READ migration `0002_reward_read.sql` holds
+`reward_expiry_estimates` and `reward_conversion_simulations`, built from an
+input that fixes the evaluation instant, under `REWARD_READ_PROJECTION_ENABLED`.
+The CORE tables of migration 0033 keep their rows, and the reward reference and
+provider claims (`reward_programs`, `expiry_rules`, `conversion_offers`,
+`reward_bucket_claims`, `membership_state_claims`) stay in §1's CORE column:
+losing READ costs the estimates and the replays, never a claim or a rule. Losing
+READ must leave everything in §1 untouched (G0-09), and a rebuild is a READ-side
+operation only:
 
-- A READ rebuild never issues a DROP against CORE or against the DATA bucket (15 §3 step 2).
+- A READ rebuild never issues a DROP against CORE or against the DATA bucket (15
+  §3 step 2).
 - No API accepts a database id or a bucket name to delete (15 §5).
-- A rebuilt snapshot that cannot reproduce an old one returns `context_expired`/`unavailable`
-  instead of presenting today's numbers as yesterday's snapshot (04 §4).
+- A rebuilt snapshot that cannot reproduce an old one returns
+  `context_expired`/`unavailable` instead of presenting today's numbers as
+  yesterday's snapshot (04 §4).
 
-The procedure is `docs/read-rebuild-runbook.md`; the contract of the second database is
-`docs/read-model-d1.md`.
+The procedure is `docs/read-rebuild-runbook.md`; the contract of the second
+database is `docs/read-model-d1.md`.
 
-Migration 0042 already dropped the CORE projection tables. G0-09 still holds: losing READ leaves
-the canonical CORE rows untouched, and nothing in this section restores a CORE projection by
-turning a flag off. `docs/legacy-retirement.md` §6 records that supersession.
+Migration 0042 already dropped the CORE projection tables. G0-09 still holds:
+losing READ leaves the canonical CORE rows untouched, and nothing in this
+section restores a CORE projection by turning a flag off.
+`docs/legacy-retirement.md` §6 records that supersession.
 
 ## 3. CORE backup runbook — D1 (not executed)
 
-Two mechanisms, for different failures. Time Travel restores the whole database to a point in
-time inside its retention window; an export is a file that outlives the window and can be loaded
-into a **non-production** database for verification.
+Two mechanisms, for different failures. Time Travel restores the whole database
+to a point in time inside its retention window; an export is a file that
+outlives the window and can be loaded into a **non-production** database for
+verification.
 
-All commands below use the deployed ingest config so the database name and id come from the
-repository rather than from memory. Run them from the repository root.
+All commands below use the deployed ingest config so the database name and id
+come from the repository rather than from memory. Run them from the repository
+root.
 
 ### 3.1 Before applying a migration
 
@@ -123,25 +135,29 @@ wrangler d1 time-travel restore kogane-raw-evidence \
 
 Restore rules (15 §4):
 
-1. Stop the writers first — the Processor cron, the importer cron and the ingest route — so the
-   restore point does not move under the restore.
-2. Confirm the restore point with `time-travel info` before restoring, not after.
-3. Bump `coreEpoch` and invalidate the old READ instance afterwards; a READ built against the
-   pre-restore CORE must not keep serving.
-4. Re-registering terminals that still exist in R2 is a deliberate step, checked against ids,
-   contract version and retention — not an automatic consequence of the restore.
-5. Say plainly that decisions recorded after the restore point are lost. Do not hide it.
+1. Stop the writers first — the Processor cron, the importer cron and the ingest
+   route — so the restore point does not move under the restore.
+2. Confirm the restore point with `time-travel info` before restoring, not
+   after.
+3. Bump `coreEpoch` and invalidate the old READ instance afterwards; a READ
+   built against the pre-restore CORE must not keep serving.
+4. Re-registering terminals that still exist in R2 is a deliberate step, checked
+   against ids, contract version and retention — not an automatic consequence of
+   the restore.
+5. Say plainly that decisions recorded after the restore point are lost. Do not
+   hide it.
 
-The Time Travel window is a property of the D1 plan, not of this repository: read the actual
-window from `time-travel info` rather than assuming one. An export is the only copy that
-survives beyond it, and `wrangler d1 export` is also the only way to get the data off the
-platform for the non-production restore test of G0-08.
+The Time Travel window is a property of the D1 plan, not of this repository:
+read the actual window from `time-travel info` rather than assuming one. An
+export is the only copy that survives beyond it, and `wrangler d1 export` is
+also the only way to get the data off the platform for the non-production
+restore test of G0-08.
 
 ### 3.3 Verifying a restore without touching production (G0-08)
 
-The check is not "the file imported". 06 §5 asks for column, NULL, PK, FK, `STRICT`,
-`WITHOUT ROWID`, partial index, trigger, view and fixed-row equality, plus the decimal, lease
-and seal behaviour. Two comparable inputs exist:
+The check is not "the file imported". 06 §5 asks for column, NULL, PK, FK,
+`STRICT`, `WITHOUT ROWID`, partial index, trigger, view and fixed-row equality,
+plus the decimal, lease and seal behaviour. Two comparable inputs exist:
 
 ```sh
 # a) A fresh database built from the migrations alone.
@@ -154,16 +170,17 @@ wrangler d1 execute kogane-core-restore-check-import \
   --remote --file core-<stamp>.sql
 ```
 
-The local half of that comparison already runs offline and needs no account: `bun run
-scripts/core-schema-ledger.ts` applies the same migrations to `bun:sqlite` and
-`scripts/core-schema-ledger.test.ts` asserts the result equals the committed ledger, so the
-"fresh bootstrap" side of 06 §5 is checked on every CI run. What is **not** checked offline is
-whether a production export re-imports under the current triggers (15 §4 warns against assuming
-it does: original ids, dependency order, writes rejected after a seal, and derived triggers
-firing twice). That needs the live check above.
+The local half of that comparison already runs offline and needs no account:
+`bun run scripts/core-schema-ledger.ts` applies the same migrations to
+`bun:sqlite` and `scripts/core-schema-ledger.test.ts` asserts the result equals
+the committed ledger, so the "fresh bootstrap" side of 06 §5 is checked on every
+CI run. What is **not** checked offline is whether a production export
+re-imports under the current triggers (15 §4 warns against assuming it does:
+original ids, dependency order, writes rejected after a seal, and derived
+triggers firing twice). That needs the live check above.
 
-Never point a restore check at `b335a887-250d-45c9-bd72-af83f35fdc60`, and never give a
-verification job DROP rights on CORE or on the DATA bucket.
+Never point a restore check at `b335a887-250d-45c9-bd72-af83f35fdc60`, and never
+give a verification job DROP rights on CORE or on the DATA bucket.
 
 ## 4. R2 protection (not executed)
 
@@ -175,20 +192,23 @@ wrangler r2 bucket list
 wrangler r2 object get kogane-raw-evidence/<key> --remote --file ./check.bin
 ```
 
-- The DATA bucket has no automatic GC in the first release (15 §5). Objects a collector retry or
-  an in-flight run still references are not removed on age alone.
-- A legacy bucket is retired in its own step, after its Worker is stopped, after the byte-level
-  verification of 13 §3, and after the retention period — never as part of "cleaning up the
-  repository".
-- Ending the second copy (source bucket + central bucket) is not the same as deciding backups are
-  unnecessary (15 §4). If an independent low-frequency backup is wanted, it is a separate
-  operational decision, not a return to double writes in every collector.
+- The DATA bucket has no automatic GC in the first release (15 §5). Objects a
+  collector retry or an in-flight run still references are not removed on age
+  alone.
+- A legacy bucket is retired in its own step, after its Worker is stopped, after
+  the byte-level verification of 13 §3, and after the retention period — never
+  as part of "cleaning up the repository".
+- Ending the second copy (source bucket + central bucket) is not the same as
+  deciding backups are unnecessary (15 §4). If an independent low-frequency
+  backup is wanted, it is a separate operational decision, not a return to
+  double writes in every collector.
 
 ## 5. G0 acceptance-test mapping
 
-`covered` means a test added or already present in this repository fails if the property breaks.
-`runbook` means this file defines the procedure but nothing is asserted automatically.
-`later` means the work item that owns it has not run yet.
+`covered` means a test added or already present in this repository fails if the
+property breaks. `runbook` means this file defines the procedure but nothing is
+asserted automatically. `later` means the work item that owns it has not run
+yet.
 
 | id    | scenario                                                                                           | status                                                    | where                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ----- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -207,10 +227,13 @@ wrangler r2 object get kogane-raw-evidence/<key> --remote --file ./check.bin
 
 ## 6. What was not verified
 
-- No command in this file was run. Nothing was deployed, exported, restored or deleted.
-- Queues, Durable Object namespaces, cron triggers and Email routes could not be listed through
-  the API the live inventory was read with. They are derived from the wrangler configs, so the
-  ledger proves what the repository declares, not what the account currently runs.
-- The Email route that delivers to the `email()` handler of `kogane-vpoint-collector-poc` is
-  configured outside this repository. It is listed as a protected resource (P8) precisely because
-  no file here would show its removal.
+- No command in this file was run. Nothing was deployed, exported, restored or
+  deleted.
+- Queues, Durable Object namespaces, cron triggers and Email routes could not be
+  listed through the API the live inventory was read with. They are derived from
+  the wrangler configs, so the ledger proves what the repository declares, not
+  what the account currently runs.
+- The Email route that delivers to the `email()` handler of
+  `kogane-vpoint-collector-poc` is configured outside this repository. It is
+  listed as a protected resource (P8) precisely because no file here would show
+  its removal.

@@ -1,12 +1,17 @@
 # Isolated synthetic remote D1 conformance
 
-- Status: fixed CORE0071 remote run independently verified and cleaned up; current CORE0072 integration has no remote evidence
+- Status: fixed CORE0071 remote run independently verified and cleaned up;
+  current CORE0072 integration has no remote evidence
 - Date: 2026-10-09
 - Current integration baseline: main 58fa20a8d0d43eb0a4220440f6c8152ee915d65f
-- Historical remote baseline: main a72dfde6fdd9f7c9889f9b832cb106dd0ed52740 (#569)
-- Implements the verification plan of [ADR 0054](../adr/0054-economic-consumption-guard.md)
-- Scope: source, synthetic corpus, local binding tests, independent review and the completed fixed-CORE0071 evidence record
-- Production writer gate: closed; no authorization or adoption capability changes
+- Historical remote baseline: main a72dfde6fdd9f7c9889f9b832cb106dd0ed52740
+  (#569)
+- Implements the verification plan of
+  [ADR 0054](../adr/0054-economic-consumption-guard.md)
+- Scope: source, synthetic corpus, local binding tests, independent review and
+  the completed fixed-CORE0071 evidence record
+- Production writer gate: closed; no authorization or adoption capability
+  changes
 
 ## Completed fixed run and current integration boundary
 
@@ -51,13 +56,14 @@ future separately scoped run, not an instruction to repeat the completed run.
 ## Purpose and evidence boundaries
 
 Exercise the shipped CORE 0070/0071 guards through a real Worker D1 binding's
-`env.DB.batch()`, using synthetic data exclusively. `wrangler d1 execute`
-is one possible setup/report-retrieval tool; control-plane setup or readback
-success is not binding-batch conformance evidence. The completed operator run
-used the existing control-plane API for setup/readback and the Worker binding
-for conformance. Current source integration performs no new Cloudflare writes,
-resources, remote query, credentials read or migration application. Existing main/worktrees and production deployment ownership stay
-with their current operators.
+`env.DB.batch()`, using synthetic data exclusively. `wrangler d1 execute` is one
+possible setup/report-retrieval tool; control-plane setup or readback success is
+not binding-batch conformance evidence. The completed operator run used the
+existing control-plane API for setup/readback and the Worker binding for
+conformance. Current source integration performs no new Cloudflare writes,
+resources, remote query, credentials read or migration application. Existing
+main/worktrees and production deployment ownership stay with their current
+operators.
 
 This experiment tests database invariants, not command authorization. Its
 synthetic principals are strings, including a synthetic owner-delegated
@@ -75,16 +81,17 @@ generic synthetic writer repeats ADR 0054's fixture shape solely to exercise
 claims, times and effects; it is not an own-transfer planner.
 
 The runner first compares count-only baselines, then checks the exact expected
-CORE table names before reading any row snapshot. A wrong/nonempty store
-stops before fixture writes and content snapshots. It compares sorted content
-of every CORE table after every rejected batch and every sequential replay:
-counts, commit log, epoch/source revisions and supersede pointers all count.
-Small bounded queries avoid function-argument, compound-SELECT and SQL-length
-limits. The runner computes and enforces a conservative submitted-statement
-upper bound of 950 including its Worker control writes; the prepared 45-case
-corpus has upper bound 781 at migration 0108 (148 CORE tables, read 24
-per count or snapshot statement), below Paid's 1000. The complete suite is designed for Workers Paid; Free's invocation
-query allowance is insufficient. No limit increase is requested.
+CORE table names before reading any row snapshot. A wrong/nonempty store stops
+before fixture writes and content snapshots. It compares sorted content of every
+CORE table after every rejected batch and every sequential replay: counts,
+commit log, epoch/source revisions and supersede pointers all count. Small
+bounded queries avoid function-argument, compound-SELECT and SQL-length limits.
+The runner computes and enforces a conservative submitted-statement upper bound
+of 950 including its Worker control writes; the prepared 45-case corpus has
+upper bound 781 at migration 0108 (148 CORE tables, read 24 per count or
+snapshot statement), below Paid's 1000. The complete suite is designed for
+Workers Paid; Free's invocation query allowance is insufficient. No limit
+increase is requested.
 
 The Worker has `workers_dev:false`, `preview_urls:false`, no routes, no
 service/DO/queue/R2 bindings, no secrets and no HTTP execution path (404 for
@@ -128,8 +135,9 @@ Local Miniflare proof does not open the production gate.
 ## Approval and fixed identities for a future run
 
 The completed run's database and Worker have been deleted; their identity
-remains in the private immutable evidence. A future run has no database ID yet. Cloudflare assigns the ID at creation; inventing
-one or selecting an existing database is prohibited. Use two explicit stages:
+remains in the private immutable evidence. A future run has no database ID yet.
+Cloudflare assigns the ID at creation; inventing one or selecting an existing
+database is prohibited. Use two explicit stages:
 
 1. Root approves creation only for database **kogane-d1-conformance-20261009**,
    and the proposed Worker of the same name, in the already approved Kogane
@@ -163,17 +171,17 @@ From the isolated approved checkout:
    UUID and obtain stage 2 manifest approval.
 3. Generate a local-only operator config in a git-ignored directory. It keeps
    the committed closed ingress and binds **only** the approved new D1 UUID,
-   with no secrets or other resources. Rebase both `main` and
-   `migrations_dir` to absolute paths within the frozen approved checkout;
-   copying relative paths into a different config directory is invalid.
-   Verify those resolved paths and the bundle entry before proceeding.
-   Use the experiment config's CORE migration directory. Apply CORE migrations
-   through that run's reviewed `lastMigration` to the new UUID and `setup.sql`
-   to that same UUID. The completed run stopped at 0071; current generation
-   includes 0072 and has no matching remote-run evidence. No production migrations run.
-   Read `d1_migrations`, count baselines and `foreign_key_check`; record
-   the final schema pin/digest. Partial migration is failure, never approval
-   to change the shipped migrations.
+   with no secrets or other resources. Rebase both `main` and `migrations_dir`
+   to absolute paths within the frozen approved checkout; copying relative paths
+   into a different config directory is invalid. Verify those resolved paths and
+   the bundle entry before proceeding. Use the experiment config's CORE
+   migration directory. Apply CORE migrations through that run's reviewed
+   `lastMigration` to the new UUID and `setup.sql` to that same UUID. The
+   completed run stopped at 0071; current generation includes 0072 and has no
+   matching remote-run evidence. No production migrations run. Read
+   `d1_migrations`, count baselines and `foreign_key_check`; record the final
+   schema pin/digest. Partial migration is failure, never approval to change the
+   shipped migrations.
 4. Deploy the Worker first with no cron and disabled activation. Read back
    deployment ID, binding UUID, closed workers.dev/preview/routes and absence
    of secrets. Set up exact Worker telemetry capture before activation.

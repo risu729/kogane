@@ -1,6 +1,7 @@
 # Collector coverage and diagnostic audit
 
-Status: local implementation; independent review and production verification pending.
+Status: local implementation; independent review and production verification
+pending.
 
 This source-only audit used main `f761630d`. No provider request, login,
 credential operation, remote database write, deploy or financial adoption was
@@ -58,22 +59,23 @@ diagnostics as a repaired Vpass acquisition or a production verification.
 
 Each collector's native `mise run //services/collector-<name>:ci` passed,
 including generated binding types, TypeScript and cf configuration checks:
-Mizuho 37 Bun + 39 Workers-runtime tests; MyJCB 128 Bun tests; GLOBAL PASS
-112 Bun + 2 Workers-runtime + 4 Node tests; Vpass 49 Bun tests. New synthetic regressions exercise
-the production Mizuho alarm entrypoint for success, visible pagination,
-partial account acquisition, login refusal and persistence failure; unknown
-issue text is redacted. Vpass regression distinguishes short/excess/unverified
-month counts without emitting labels or row fields. Changed-file formatting,
-lint and diff whitespace checks passed. No authenticated hosted run was made.
+Mizuho 37 Bun + 39 Workers-runtime tests; MyJCB 128 Bun tests; GLOBAL PASS 112
+Bun + 2 Workers-runtime + 4 Node tests; Vpass 49 Bun tests. New synthetic
+regressions exercise the production Mizuho alarm entrypoint for success, visible
+pagination, partial account acquisition, login refusal and persistence failure;
+unknown issue text is redacted. Vpass regression distinguishes
+short/excess/unverified month counts without emitting labels or row fields.
+Changed-file formatting, lint and diff whitespace checks passed. No
+authenticated hosted run was made.
 
 ## Independent-review correction
 
 Review of local snapshot `16dfd987` found that the new Mizuho result log could
-throw inside the persistence try block, turning a successfully stored run into
-a reported failure; an earlier phase log could prevent collection entirely.
-All Mizuho phase/result logs now use a nonthrowing sink wrapper. MyJCB's shared
-persist log and Vpass's shared/daily-completion logs receive the same protection.
-GLOBAL PASS already uses a nonthrowing `logEvent` wrapper.
+throw inside the persistence try block, turning a successfully stored run into a
+reported failure; an earlier phase log could prevent collection entirely. All
+Mizuho phase/result logs now use a nonthrowing sink wrapper. MyJCB's shared
+persist log and Vpass's shared/daily-completion logs receive the same
+protection. GLOBAL PASS already uses a nonthrowing `logEvent` wrapper.
 
 Regressions make each Mizuho phase/result sink and every sink throw, on success
 and original acquisition/storage failures, and check unchanged result, terminal

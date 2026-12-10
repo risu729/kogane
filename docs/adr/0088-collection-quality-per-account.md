@@ -1,6 +1,7 @@
 # ADR 0088: Regroup one source's collection quality cells by the accounts their captures' observations name
 
-- Status: accepted (merged 2026-11-08 in [#1112](https://github.com/risu729/kogane/pull/1112))
+- Status: accepted (merged 2026-11-08 in
+  [#1112](https://github.com/risu729/kogane/pull/1112))
 - Date: 2026-11-08
 - Issue: [#542](https://github.com/risu729/kogane/issues/542) (TODO 2: source ×
   account/card × data type × period)
@@ -15,27 +16,29 @@
   client holds the whole-store grant)
 - Amends: `kogane.collection-quality.read` (ADR 0045's 2026-11-07 amendment,
   #1082) with a `view` argument
-- Amended by: [ADR 0123, amendment of 2026-11-20](0123-summary-detail-for-large-reads.md#amendment-the-collection-quality-account-view-answers-a-paged-summary-by-default-2026-11-20)
-  (accepted, merged 2026-11-21 in [#1486](https://github.com/risu729/kogane/pull/1486)): the route and the view take `detail`, the full answer below
-  being `detail: "full"` and the default a paged summary
+- Amended by:
+  [ADR 0123, amendment of 2026-11-20](0123-summary-detail-for-large-reads.md#amendment-the-collection-quality-account-view-answers-a-paged-summary-by-default-2026-11-20)
+  (accepted, merged 2026-11-21 in
+  [#1486](https://github.com/risu729/kogane/pull/1486)): the route and the view
+  take `detail`, the full answer below being `detail: "full"` and the default a
+  paged summary
 
 ## Context
 
 The roadmap's phase 3 is done when "coverage is visible per account and data
 type", and phase 2 needs "coverage of the card's statements and the bank's
-debits". The collection quality cells of ADR 0045 are per source × fetch unit
-× dataset × period. A fetch unit key is a collector's acquisition partition
-(a Vpass card token, a MyJCB connection, a Money Forward account digest, or
-none at all for SMBC, Sony Bank or GLOBAL PASS); it is not an account, and
-ADR 0045 says so on every cell (`取得単位のキーと整理済みの口座は同一とは限りません`).
-Which account a capture covers is known only from the identity layer: each
-published parse's sealed identity run maps each observation to a source
-account, and the current account mapping maps that to an `accounts` target
-with a status (`identified`, `provider-local`, `aggregate`, `unresolved`).
-No read put the cells and those accounts side by side, so "which months of
-this card's statements, and which of this bank account's debits, are
-current" could only be answered by reading two pages and joining them by
-hand.
+debits". The collection quality cells of ADR 0045 are per source × fetch unit ×
+dataset × period. A fetch unit key is a collector's acquisition partition (a
+Vpass card token, a MyJCB connection, a Money Forward account digest, or none at
+all for SMBC, Sony Bank or GLOBAL PASS); it is not an account, and ADR 0045 says
+so on every cell (`取得単位のキーと整理済みの口座は同一とは限りません`). Which
+account a capture covers is known only from the identity layer: each published
+parse's sealed identity run maps each observation to a source account, and the
+current account mapping maps that to an `accounts` target with a status
+(`identified`, `provider-local`, `aggregate`, `unresolved`). No read put the
+cells and those accounts side by side, so "which months of this card's
+statements, and which of this bank account's debits, are current" could only be
+answered by reading two pages and joining them by hand.
 
 Since #1082, the summary and one source's cells are one MCP tool,
 `kogane.collection-quality.read`, which calls `readCollectionQuality` in
@@ -253,10 +256,12 @@ Synthetic data only, no production access:
 
 ## Amendment 2026-11-08: freshness per account, data type and period
 
-- Status: accepted (merged 2026-11-09 in [#1197](https://github.com/risu729/kogane/pull/1197))
+- Status: accepted (merged 2026-11-09 in
+  [#1197](https://github.com/risu729/kogane/pull/1197))
 - Date: 2026-11-08
 - Issue: [#1139](https://github.com/risu729/kogane/issues/1139)
-- Builds on: [ADR 0045's freshness amendment](0045-collection-quality-read.md#amendment-2026-11-08-freshness-per-source-and-cell)
+- Builds on:
+  [ADR 0045's freshness amendment](0045-collection-quality-read.md#amendment-2026-11-08-freshness-per-source-and-cell)
   and [ADR 0087](0087-provider-data-type-catalogue.md).
 - Owner approval: required before merge. The earlier Phase 3 plan approved
   current-capture ages in principle; this amendment follows the later issue's
@@ -285,10 +290,10 @@ statement about current data. This follows the literal acceptance contract of
   Source wait is read through the cells route's `SOURCE_JOBS_SQL`; the
   period's `user_action_required` reason has the same precedence as on cells.
 - Each parser group and account carries the freshness of its newest named
-  capture, selected by instant across its periods (and, for an account,
-  across all groups). Equal instants retain the response's stable group/period order;
-  the strict contract accepts either tied newest period's value. A wait on
-  an older period does not replace the newest period's wait state.
+  capture, selected by instant across its periods (and, for an account, across
+  all groups). Equal instants retain the response's stable group/period order;
+  the strict contract accepts either tied newest period's value. A wait on an
+  older period does not replace the newest period's wait state.
 - `ACCOUNT_COVERAGE_API_VERSION` is 3. The answer owns `dataTypesVersion`
   and source-level `dataTypes`, using the unchanged provider catalogue.
   Each parser group has `providerTypes: ProviderDataType[]`: reverse parser

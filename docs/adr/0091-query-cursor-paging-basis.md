@@ -1,18 +1,23 @@
 # ADR 0091: A query cursor is bound to its context's pinned inputs, not to the request's clock
 
-- Status: accepted (merged 2026-11-08 in [#1172](https://github.com/risu729/kogane/pull/1172));
-  the [2026-11-21 amendment](#amendment-2026-11-21-an-empty-holdings-or-coverage-scope-is-a-gap-not-a-complete-answer)
-  is accepted (merged 2026-11-22 in [#1555](https://github.com/risu729/kogane/pull/1555)), the
+- Status: accepted (merged 2026-11-08 in
+  [#1172](https://github.com/risu729/kogane/pull/1172)); the
+  [2026-11-21 amendment](#amendment-2026-11-21-an-empty-holdings-or-coverage-scope-is-a-gap-not-a-complete-answer)
+  is accepted (merged 2026-11-22 in
+  [#1555](https://github.com/risu729/kogane/pull/1555)), the
   [second 2026-11-21 amendment](#amendment-2026-11-21-rows-a-date-window-cannot-place-are-a-gap)
-  is accepted (merged 2026-11-22 in [#1556](https://github.com/risu729/kogane/pull/1556)), and the
+  is accepted (merged 2026-11-22 in
+  [#1556](https://github.com/risu729/kogane/pull/1556)), and the
   [third 2026-11-21 amendment](#amendment-2026-11-21-a-publication-marker-that-moves-with-every-publication-change)
-  is accepted (merged 2026-11-22 in [#1502](https://github.com/risu729/kogane/pull/1502))
+  is accepted (merged 2026-11-22 in
+  [#1502](https://github.com/risu729/kogane/pull/1502))
 - Date: 2026-11-08; amended 2026-11-21
 - Carried by: `packages/application/src/context/open.ts` (`pagingBasisRef`),
   `packages/application/src/query/cursor.ts`,
   `packages/application/src/query/spec.ts` (`querySpecDigest`),
   `packages/application/src/query/execute.ts`
-- Related: [agent API: contexts, cursors and hand-off](../agent-api.md#contexts-cursors-and-hand-off)
+- Related:
+  [agent API: contexts, cursors and hand-off](../agent-api.md#contexts-cursors-and-hand-off)
 
 ## Context
 
@@ -121,7 +126,8 @@ intent or filter, or a stated knowledge cutoff that differs.
 
 ## Amendment 2026-11-21: an empty `holdings` or `coverage` scope is a gap, not a complete answer
 
-- Status: accepted (merged 2026-11-22 in [#1555](https://github.com/risu729/kogane/pull/1555))
+- Status: accepted (merged 2026-11-22 in
+  [#1555](https://github.com/risu729/kogane/pull/1555))
 - Date: 2026-11-21
 - Carried by: `packages/application/src/query/execute.ts` (`executeQuery`:
   `unheldGranted`, the `holdings` and `coverage` branches),
@@ -157,12 +163,12 @@ store does not hold, is the existing gap `no_artifacts_collected` on
 
 **Consequences.**
 
-- Only values the caller sent or its own grant names are named; a filter
-  outside the grant is still `evidence_restricted` before anything is read, so
-  an existing-but-denied source or account and an unheld one answer the same
-  (SC18). Since [ADR 0084](0084-mcp-operator-authority-without-delegation.md) every caller holds the
-  whole-store grant, so the listed-grant cases are reached only by tests until
-  a narrower grant returns.
+- Only values the caller sent or its own grant names are named; a filter outside
+  the grant is still `evidence_restricted` before anything is read, so an
+  existing-but-denied source or account and an unheld one answer the same
+  (SC18). Since [ADR 0084](0084-mcp-operator-authority-without-delegation.md)
+  every caller holds the whole-store grant, so the listed-grant cases are
+  reached only by tests until a narrower grant returns.
 - Answers for measured scopes are unchanged byte for byte. `contextId` and the
   paging basis do not change: the context pins inputs, not the result, and
   neither intent pages.
@@ -192,7 +198,8 @@ whole-store grant stay `complete`. Seven of these fail against the previous
 
 ## Amendment 2026-11-21: rows a date window cannot place are a gap
 
-- Status: accepted (merged 2026-11-22 in [#1556](https://github.com/risu729/kogane/pull/1556))
+- Status: accepted (merged 2026-11-22 in
+  [#1556](https://github.com/risu729/kogane/pull/1556))
 - Date: 2026-11-21
 - Carried by: `packages/application/src/query/execute.ts` (`executeQuery`,
   `rowResult`), `packages/read-model/src/sql.ts` (`undatedTransactionsSql`),
@@ -275,7 +282,8 @@ text.
 
 ## Amendment 2026-11-21: a publication marker that moves with every publication change
 
-- Status: accepted (merged 2026-11-22 in [#1502](https://github.com/risu729/kogane/pull/1502))
+- Status: accepted (merged 2026-11-22 in
+  [#1502](https://github.com/risu729/kogane/pull/1502))
 - Date: 2026-11-21
 - Carried by: `services/app/src/agent-service.ts` (`contextInputs`),
   `packages/read-model/src/observation-reader.ts` (`publicationMarks`,
@@ -283,13 +291,14 @@ text.
   `PublicationMarks` in `reader.ts`),
   `packages/domain/src/context.ts` (`financial-context-v2`)
 
-**Context.** The Consequences above recorded a limit: `publicationHighWater`
-was the highest visible parse run id of the grant's sources, and "a marker that
+**Context.** The Consequences above recorded a limit: `publicationHighWater` was
+the highest visible parse run id of the grant's sources, and "a marker that
 moves with every publication event is not built". The `activity` and
 `reported-state` rows are read from the published parse runs of visible,
-not-excluded runs, under each dataset's snapshot and eligibility policy.
-Three changes move those rows without recording a newer parse run, so the marker, the paging basis and, at one evaluation clock, the
-`contextId` stayed equal while the answer changed (INV09,
+not-excluded runs, under each dataset's snapshot and eligibility policy. Three
+changes move those rows without recording a newer parse run, so the marker, the
+paging basis and, at one evaluation clock, the `contextId` stayed equal while
+the answer changed (INV09,
 [ADR 0001](0001-domain-axes.md)):
 
 - an activation of an artifact's candidate run, or a rollback, moves its
@@ -339,14 +348,14 @@ onto a build no visible run used moved the parser build digest and hid the gap.
 `published-parse-runs@<id>+publication-events@<id>+exclusions@<n>+snapshot-policies@<digest>`.
 For a whole-store grant the marks are the whole store's
 (`PUBLICATION_MARKS_SQL`); for a listed grant they are read through
-`fetch_artifacts` and `fetch_runs` for the listed visible sources only, and
-the policy rows that name a listed source (`SOURCE_PUBLICATION_MARKS_SQL`). The context schema becomes
-`financial-context-v2`; its keys are unchanged.
+`fetch_artifacts` and `fetch_runs` for the listed visible sources only, and the
+policy rows that name a listed source (`SOURCE_PUBLICATION_MARKS_SQL`). The
+context schema becomes `financial-context-v2`; its keys are unchanged.
 
 **Consequences.**
 
-- An activation, a rollback, an exclusion or a policy update makes an earlier cursor
-  `stale_context`, and two answers at one clock across it carry different
+- An activation, a rollback, an exclusion or a policy update makes an earlier
+  cursor `stale_context`, and two answers at one clock across it carry different
   `contextId`s and `resultRef`s.
 - Every `contextId`, `resultRef` and paging basis changes once at deploy, and a
   cursor issued before it is `stale_context`. Nothing stores them.

@@ -1,12 +1,14 @@
 # ADR 0027: The MoneyForward collector derives the account identity the parser requires
 
-- Status: accepted (merged 2026-09-27 in #276); amended by [ADR 0029](0029-data-classification-and-unkeyed-identity.md)
-  (the identity is derived without a key; see
+- Status: accepted (merged 2026-09-27 in #276); amended by
+  [ADR 0029](0029-data-classification-and-unkeyed-identity.md) (the identity is
+  derived without a key; see
   [Amendment: ADR 0029](#amendment-adr-0029-the-identity-needs-no-key)); the
   [2026-11-04 amendment](#amendment-2026-11-04-captured-month-ranges-preserve-gaps)
   is accepted (merged 2026-11-06 in #915); the
   [2026-11-21 amendment](#amendment-2026-11-21-a-successful-input-without-its-account-count-fails-closed)
-  is accepted (merged 2026-11-22 in [#1540](https://github.com/risu729/kogane/pull/1540))
+  is accepted (merged 2026-11-22 in
+  [#1540](https://github.com/risu729/kogane/pull/1540))
 - Date: 2026-09-27
 - Carried by:
   `services/collector-moneyforward/src/account-identity.ts`,
@@ -37,24 +39,25 @@ nothing else was read).
 
 The cause is in the code. Both parsers
 (`packages/parsers/src/parsers/moneyforward.ts`, `requireAccountIdentity`)
-require the artifact's unit key to match `^moneyforward-account-v1-[0-9a-f]{64}$`.
-That is the identity the retired importer derived
-(`services/collector-r2-importer/src/moneyforward-account-identity.ts`,
-removed in #206): for each account-detail page, the values of its one
+require the artifact's unit key to match
+`^moneyforward-account-v1-[0-9a-f]{64}$`. That is the identity the retired
+importer derived
+(`services/collector-r2-importer/src/moneyforward-account-identity.ts`, removed
+in #206): for each account-detail page, the values of its one
 `<input name="account[id_hash]">` and one `<input name="service[id]">`, each
-1-4096 characters of `[A-Za-z0-9_-]`, turned into
-`moneyforward-account-v1-` + HMAC-SHA-256 of
+1-4096 characters of `[A-Za-z0-9_-]`, turned into `moneyforward-account-v1-` +
+HMAC-SHA-256 of
 `JSON.stringify(["moneyforward-account-v1", account[id_hash], service[id]])`
 under the fingerprint key `ORIGIN_FINGERPRINT_KEY`, key version
 `collector-r2-v1`. The importer also refused a run in which two details shared
 an ordinal or an identity, a detail's `account[id_hash]` was not the `NN`th of
-the index's sorted distinct `/accounts/show/<id>` links, or a successful run
-had fewer identities than details. The collector
+the index's sorted distinct `/accounts/show/<id>` links, or a successful run had
+fewer identities than details. The collector
 (`services/collector-moneyforward/src/shared-collection.ts`) keyed its units
-positionally, `account-NN`, from its own filenames. A position in the
-accounts index is not identity: linking or unlinking a service moves every
-later account ([identity sources](../identity-sources.md): "MoneyForward HMAC
-identity is stable across ordinal changes").
+positionally, `account-NN`, from its own filenames. A position in the accounts
+index is not identity: linking or unlinking a service moves every later account
+([identity sources](../identity-sources.md): "MoneyForward HMAC identity is
+stable across ordinal changes").
 
 The accounts index is not rejected: it names no account, and the evidence
 parser does not ask it for an identity.
@@ -146,15 +149,15 @@ so the importer's and the collector's references for one identity differ):
   `packages/storage-d1/src/core/identity-store.ts` derives the entity of a
   MoneyForward identity (`["moneyforward-me:moneyforward-account-v1-<64 hex>"]`)
   from `identityKey("sa", ["moneyforward-me", "collector-r2-importer", key])`,
-  for every producer. For the importer's own references this is the entity
-  they already had; a collector's reference for the same identity maps to that
-  entity by rule; an identity the importer never registered gets an entity no
-  importer reference names. Every other entity is derived from its own
-  reference as before. The mapping's status and reason
-  (`provider-local`, `verified-hmac-account-service-tuple-not-direct-account-alias`)
-  are unchanged, and no identity policy version changes: no collector
-  MoneyForward row has been identified before this change (every one was
-  `parser_rejected`), so no existing mapping moves.
+  for every producer. For the importer's own references this is the entity they
+  already had; a collector's reference for the same identity maps to that entity
+  by rule; an identity the importer never registered gets an entity no importer
+  reference names. Every other entity is derived from its own reference as
+  before. The mapping's status and reason (`provider-local`,
+  `verified-hmac-account-service-tuple-not-direct-account-alias`) are unchanged,
+  and no identity policy version changes: no collector MoneyForward row has been
+  identified before this change (every one was `parser_rejected`), so no
+  existing mapping moves.
 - **Nothing else changes.** No parser, parser version, identity pattern
   (`packages/identity/src/other.ts`), registration rule, dataset or migration
   changes. MoneyForward's parser datasets are not withheld (ADR 0022), so a
@@ -333,7 +336,8 @@ and scoped production acceptance remain separate work in #452.
 
 ## Amendment 2026-11-21: a successful input without its account count fails closed
 
-Status: accepted (merged 2026-11-22 in [#1540](https://github.com/risu729/kogane/pull/1540)).
+Status: accepted (merged 2026-11-22 in
+[#1540](https://github.com/risu729/kogane/pull/1540)).
 
 ### Context and options
 
@@ -362,11 +366,11 @@ before.
 
 ### Consequences and verification
 
-The worker sets both counts exactly when the collection returns, and only such
-a run is `success`, so no run the worker produces changes. Before this change the
-type required the count, so no typed caller could omit it. A failed run keeps
-no artifact and writes no `manifest.json`; every manifest the worker writes
-still carries both counts. Verified in
-`services/collector-moneyforward/test/diagnostics.test.ts` ("a successful
-input without its account count derives no identity"), which fails on the
-code before this amendment (it derived identities).
+The worker sets both counts exactly when the collection returns, and only such a
+run is `success`, so no run the worker produces changes. Before this change the
+type required the count, so no typed caller could omit it. A failed run keeps no
+artifact and writes no `manifest.json`; every manifest the worker writes still
+carries both counts. Verified in
+`services/collector-moneyforward/test/diagnostics.test.ts` ("a successful input
+without its account count derives no identity"), which fails on the code before
+this amendment (it derived identities).

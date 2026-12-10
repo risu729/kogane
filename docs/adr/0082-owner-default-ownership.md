@@ -7,13 +7,15 @@
 - Carried by: `packages/domain/src/ownership-declaration.ts`
   (`OWNER_DEFAULT_PARTY`, the `owner-default-v1` marker),
   `packages/read-model/src/ownership-declaration.ts`
-  (`declarationAccountScope`), `packages/application/src/operations/ownership-review.ts`,
+  (`declarationAccountScope`),
+  `packages/application/src/operations/ownership-review.ts`,
   `packages/application/src/query/card-ownership.ts` (`ownerDefaultBlockers`),
   `packages/observation-shared/src/card-ownership-contract.ts`,
   `apps/web/src/pages/Confirm.tsx`, `apps/web/src/card-ownership-display.tsx`
 - Related: [ADR 0063](0063-delegated-ai-operation-path.md) (delegated
   operations), [ADR 0084](0084-mcp-operator-authority-without-delegation.md)
-  (MCP clients act with the UI's authority), [card settlements: ownership](../card-settlements.md#candidate-and-decision-lifecycle),
+  (MCP clients act with the UI's authority),
+  [card settlements: ownership](../card-settlements.md#candidate-and-decision-lifecycle),
   [change lifecycle](../change-lifecycle.md)
 
 ## Context
@@ -21,8 +23,8 @@
 A card settlement is accepted only when the card account's `liable_party` and
 the bank account's `beneficial_owner` name the same party through current
 accepted decisions. On 2026-11-06 (read-only counts) no account in production
-had either relation: every one of the current settlement candidates was blocked by
-ownership alone, and no candidate had ever been decided.
+had either relation: every one of the current settlement candidates was blocked
+by ownership alone, and no candidate had ever been decided.
 
 The existing ways to record ownership are an explicit evidence review and the
 `ownership-declaration:sole-personal-v1` self-declaration. Both need a person
@@ -81,10 +83,10 @@ in the history; option 2 needs one plan per account, a few in practice.
    operator through the command API, or any MCP client through the
    `kogane.command.*` tools, which act with the UI's authority
    ([ADR 0084](0084-mcp-operator-authority-without-delegation.md)). This ADR
-   adds no authority of its own. The confirmation page shows and
-   approves an owner-default plan; the card-ownership page does not yet offer
-   to plan one (it plans only the sole-personal self-declaration). Replaced
-   by the [amendment of 2026-11-18](#amendment-2026-11-18-the-card-ownership-page-plans-the-owner-default):
+   adds no authority of its own. The confirmation page shows and approves an
+   owner-default plan; the card-ownership page does not yet offer to plan one
+   (it plans only the sole-personal self-declaration). Replaced by the
+   [amendment of 2026-11-18](#amendment-2026-11-18-the-card-ownership-page-plans-the-owner-default):
    the page plans it too.
 5. **What it is not.** Not provider-name verification, KYC or a statement of
    when ownership began; joint, family-card and third-party liability are not
@@ -109,20 +111,22 @@ default applies.
 
 ## Verification
 
-Synthetic tests only:
-`packages/domain/test/ownership-declaration.test.ts` (the marker, its scope
-and its refusals), `packages/read-model/test/ownership-declaration.test.ts`
-(a card root admitted by the default and refused by the self-declaration, a
-placeholder refused by both, a recorded claim winning), and
+Synthetic tests only: `packages/domain/test/ownership-declaration.test.ts` (the
+marker, its scope and its refusals),
+`packages/read-model/test/ownership-declaration.test.ts` (a card root admitted
+by the default and refused by the self-declaration, a placeholder refused by
+both, a recorded claim winning), and
 `services/processor/test/ownership-review.test.ts` (both sides defaulted on a
 MyJCB root and an SMBC account, the simulation's provenance, another party
-refused, an unresolved root refused, the next sweep proposing the match
-with `established-same`, and a claim or contradiction arriving inside the
-commit refusing an approved default on a MyJCB root atomically). No production decision is made by this change.
+refused, an unresolved root refused, the next sweep proposing the match with
+`established-same`, and a claim or contradiction arriving inside the commit
+refusing an approved default on a MyJCB root atomically). No production decision
+is made by this change.
 
 ## Amendment 2026-11-18: the card-ownership page plans the owner default
 
-- Status: accepted (merged 2026-11-19 in [#1398](https://github.com/risu729/kogane/pull/1398))
+- Status: accepted (merged 2026-11-19 in
+  [#1398](https://github.com/risu729/kogane/pull/1398))
 - Date: 2026-11-18
 - Replaces: decision point 4's "the card-ownership page does not yet offer to
   plan one (it plans only the sole-personal self-declaration)"
