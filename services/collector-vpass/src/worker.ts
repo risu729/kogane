@@ -6,6 +6,7 @@ import {
   type ScheduledResult,
 } from "../../../packages/collection/src/schedule-result";
 import { createDiagnostics } from "../../../packages/collector-diagnostics/src/index";
+import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import {
   AUTH_KEY_SHA256,
   CONFIG_KEY_SHA256,
@@ -84,8 +85,18 @@ interface VpassSession {
 }
 /** The captures a card collected, in the shape the shared plan reads. */
 type SharedMonths = Record<string, VpassMonthCapture>;
+type Trace = ReturnType<typeof createTrace>;
+/**
+ * The session's cookies and the run's traced transport (ADR 0135): every
+ * Vpass request is sent with `send`, and every cookie value it receives is
+ * registered so no trace line can carry it.
+ */
 class CookieBag {
   readonly #values = new Map<string, string>();
+  readonly send: (input: string, init: RequestInit) => Promise<Response>;
+  constructor(readonly trace: Trace) {
+    this.send = trace.fetch((input, init) => fetch(input, init));
+  }
   absorb(headers: Headers): void {
     const extended = headers as Headers & {
       getSetCookie?: () => string[];
@@ -96,6 +107,7 @@ class CookieBag {
       const separator = pair?.indexOf("=") ?? -1;
       if (!pair || separator <= 0) continue;
       this.#values.set(pair.slice(0, separator), pair.slice(separator + 1));
+      this.trace.secret(pair.slice(separator + 1));
     }
   }
   header(): string {
@@ -208,7 +220,8 @@ async function authenticate(env: Env, cookies: CookieBag): Promise<void> {
     "x-app-version": APP_VERSION,
     "x-os-version": "15",
   };
-  const configResponse = await fetch(CONFIG_URL, {
+  for (const value of [deviceId, env.VPASS_ID, env.VPASS_PASSWORD]) cookies.trace.secret(value);
+  const configResponse = await cookies.send(CONFIG_URL, {
     method: "POST",
     redirect: "manual",
     headers: commonHeaders,
@@ -228,7 +241,7 @@ async function authenticate(env: Env, cookies: CookieBag): Promise<void> {
   }
   const loginId = requireSecret(env.VPASS_ID, "VPASS_ID");
   const password = requireSecret(env.VPASS_PASSWORD, "VPASS_PASSWORD");
-  const authResponse = await fetch(AUTH_URL, {
+  const authResponse = await cookies.send(AUTH_URL, {
     method: "POST",
     redirect: "manual",
     headers: {
@@ -249,6 +262,7 @@ async function authenticate(env: Env, cookies: CookieBag): Promise<void> {
   const auth = await jsonResponse(authResponse, "Fauth");
   const authStatus = typeof auth.json["status"] === "number" ? auth.json["status"] : null;
   const loginToken = objectAt(auth.json, "data")?.["login_token"];
+  cookies.trace.secret(loginToken);
   if (authStatus !== 200 || typeof loginToken !== "string" || cookies.size === 0) {
     throw new Error(`Fauth rejected the login (application status ${String(authStatus)})`);
   }
@@ -258,7 +272,7 @@ async function memberPost(
   path: string,
   content: JsonObject,
 ): Promise<RawJsonResponse> {
-  const response = await fetch(MEMBER_BASE_URL + path, {
+  const response = await cookies.send(MEMBER_BASE_URL + path, {
     method: "POST",
     headers: {
       accept: "application/json",
@@ -277,13 +291,14 @@ async function memberPost(
   }
   return result;
 }
-async function openSession(env: Env): Promise<VpassSession> {
-  const cookies = new CookieBag();
-  await authenticate(env, cookies);
+async function openSession(env: Env, trace: Trace): Promise<VpassSession> {
+  const cookies = new CookieBag(trace);
+  await trace.op("login", () => authenticate(env, cookies));
   const cardList = await memberPost(cookies, CARD_LIST_PATH, {
     displayDropdownList: "enable",
   });
   const cards = cardKeys(cardList.json);
+  for (const card of cards) trace.secret(card);
   if (cards.length === 0) throw new Error("Vpass returned no selectable cards");
   return { cookies, cardList, cards };
 }
@@ -298,6 +313,7 @@ async function captureCard(
   const cardLabel = `card-${String(selectedCardZeroBased + 1).padStart(3, "0")}`;
 
   const { cookies, cardList, cards } = session;
+  const { trace } = cookies;
   const diagnostic = createDiagnostics("vpass", runId);
   let stage = "card-selection";
   let creditFailed = false;
@@ -316,27 +332,29 @@ async function captureCard(
     // Capture the independent daily credit snapshot while this card is selected.
     // A snapshot failure does not discard the card's statement evidence.
     try {
-      await memberPost(cookies, "/memapi/jaxrs/authori/xt_authori_shokai/v1", {});
-      await memberPost(cookies, "/memapi/jaxrs/authori/authori_shokai_cvv2_input/v1", {});
-      const authori = await memberPost(cookies, "/memapi/jaxrs/authori/authori_shokai/v1", {});
-      const revo = await memberPost(cookies, "/memapi/jaxrs/revo/xt_revo_shokai/v1", {});
-      const persisted = await persistCreditRun(
-        sharedBucket(env.DATA),
-        {
-          sessionRunId: runId,
-          cardLabel,
-          startedAt: started.toISOString(),
-          completedAt: new Date().toISOString(),
-          cardListRawJson: cardList.rawText,
-          selectCardRawJson: selection.rawText,
-          webMeisaiTopRawJson: top.rawText,
-          months: {},
-        },
-        { authori: authori.rawText, revo: revo.rawText },
-      );
-      if (persisted.outcome !== "persisted" && persisted.outcome !== "already_persisted")
-        throw new Error("credit_persist_incomplete");
-      onPersisted?.(`${runId}-credit-${cardLabel}`, persisted.objects.length);
+      await trace.op("credit-snapshot", async () => {
+        await memberPost(cookies, "/memapi/jaxrs/authori/xt_authori_shokai/v1", {});
+        await memberPost(cookies, "/memapi/jaxrs/authori/authori_shokai_cvv2_input/v1", {});
+        const authori = await memberPost(cookies, "/memapi/jaxrs/authori/authori_shokai/v1", {});
+        const revo = await memberPost(cookies, "/memapi/jaxrs/revo/xt_revo_shokai/v1", {});
+        const persisted = await persistCreditRun(
+          sharedBucket(env.DATA),
+          {
+            sessionRunId: runId,
+            cardLabel,
+            startedAt: started.toISOString(),
+            completedAt: new Date().toISOString(),
+            cardListRawJson: cardList.rawText,
+            selectCardRawJson: selection.rawText,
+            webMeisaiTopRawJson: top.rawText,
+            months: {},
+          },
+          { authori: authori.rawText, revo: revo.rawText },
+        );
+        if (persisted.outcome !== "persisted" && persisted.outcome !== "already_persisted")
+          throw new Error("credit_persist_incomplete");
+        onPersisted?.(`${runId}-credit-${cardLabel}`, persisted.objects.length);
+      });
     } catch (error) {
       creditFailed = true;
       const persisted = await persistFailedCard(env, runId, cardLabel, started, "credit").catch(
@@ -365,10 +383,10 @@ async function captureCard(
     const captures: SharedMonths = {};
     for (const month of months) {
       stage = "statement-collection";
-      const result = await collectMonth(
-        (path, content) => memberPost(cookies, path, content),
-        month,
+      const result = await trace.op("statement-month", () =>
+        collectMonth((path, content) => memberPost(cookies, path, content), month),
       );
+      trace.count("statement-pages", result.pages.length);
       captures[month] = result;
       monthResults[month] = {
         pages: result.pages.length,
@@ -464,10 +482,14 @@ async function collectAllCards(
       onPersisted?.(persistedRunId);
     };
 
-    const diagnostic = createDiagnostics("vpass", runId);
+    // Every Vpass request writes a `collector-trace` line (ADR 0135). Seven
+    // cards of about fifteen months each write about 600 lines, so the cap
+    // is raised.
+    const trace = createTrace("vpass", runId, { maxLines: 2000 });
+    const diagnostic = createDiagnostics("vpass", runId, { onStage: trace.setStage });
     let session: VpassSession;
     try {
-      session = await diagnostic.step("session-open", () => openSession(env));
+      session = await diagnostic.step("session-open", () => openSession(env, trace));
     } catch (error) {
       diagnostic.finish("failed");
       {
@@ -485,7 +507,9 @@ async function collectAllCards(
       try {
         summaries.push(
           await diagnostic.step("card-collection", () =>
-            captureCard(env, session, index, started, runId, recordPersisted),
+            trace.op("card", () =>
+              captureCard(env, session, index, started, runId, recordPersisted),
+            ),
           ),
         );
       } catch {
