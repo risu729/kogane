@@ -1,7 +1,8 @@
 # Mizuho direct collector
 
 This collector reads ordinary JPY deposit balances and the first displayed
-transaction page directly from Mizuho Direct. It authenticates with the customer
+transaction page directly from Mizuho Direct, and keeps that page's statement
+CSV and PDF unchanged. It authenticates with the customer
 number and login password provisioned as Worker secrets on each daily run.
 It uses the shared
 DATA bucket, terminal-last persistence, registered Mizuho parsers, and the
@@ -30,8 +31,9 @@ bank access.
   container or Durable Object binding.
 - Worker `fetch` submits the customer number and login password
   (`src/login.ts`), then reads the account list and history pages over
-  ordinary HTTP and parses their HTML as responses (`src/client.ts`). There is
-  no browser-to-`fetch` handoff.
+  ordinary HTTP and parses their HTML as responses, and downloads each history
+  page's observed statement CSV and PDF without parsing them (`src/client.ts`).
+  There is no browser-to-`fetch` handoff.
 - Execution: entrypoint `src/schedule-entrypoint.ts`, whose
   `ScheduledCollection.runScheduled` accepts only the `mizuho-bank` alarm job's
   cron `25 21 * * *` ([`config/alarm-jobs.json`](../../config/alarm-jobs.json));
@@ -90,8 +92,12 @@ bank access.
   and the expected form's allow-listed name to `mizuho-collection-result`.
   These are structural checks, never provider text, URLs, tokens or form values.
   The result also carries `phaseDurationsMs` for `login`, `account-list`,
-  `history` and `persistence`; repeated phases accumulate, and unvisited phases
-  are zero. Account-list and history starts have their own phase records.
+  `history`, `statement` and `persistence`; repeated phases accumulate, and
+  unvisited phases are zero. Account-list, history and statement starts have
+  their own phase records. `statementFileCount` counts the statement files
+  kept; `statementIssueCount` and the closed `statementIssueCodes` count and
+  name the downloads that yielded none, which are never failed units
+  ([ADR 0136](../../docs/adr/0136-mizuho-statement-files-as-originals.md)).
   Unknown exceptions, including programming errors and unlisted error codes,
   become `internal-error` on the failed unit/run and in the safe log. Known
   client and parser refusals retain their existing closed codes.
@@ -122,13 +128,17 @@ coverage claim is added. See the
 ## Retained evidence and coverage
 
 Passwords stay in Worker secrets; active cookies and form tokens remain in
-invocation memory. Login response bodies are not evidence artifacts. Only
-minimized UTF-8 account/history HTML is retained, using
-`sanitized_provider_capture` and explicit redaction provenance. Form tokens,
-input values, scripts, event handlers, URLs, cookies and authentication headers
-are excluded. The storage boundary verifies that every artifact is already
-sanitized before writing. Private source identifiers and financial fields remain
-in the evidence bucket.
+invocation memory. Login response bodies are not evidence artifacts. Account and
+history pages are retained only as minimized UTF-8 HTML, using
+`sanitized_provider_capture` and explicit redaction provenance. The history
+page's statement CSV and PDF are retained byte for byte as `provider_export`,
+with no step and no parser
+([ADR 0136](../../docs/adr/0136-mizuho-statement-files-as-originals.md)). Form
+tokens, input values, scripts, event handlers, URLs, cookies and authentication
+headers are excluded. The storage boundary verifies that every HTML artifact is
+already sanitized before writing; the client validates each statement file's
+type, size and observed header before keeping it. Private source identifiers and
+financial fields remain in the evidence bucket.
 
 The client refreshes form state after each response, recognizes explicit
 HTTPS port 443 as the same origin, follows at most one checked read redirect,

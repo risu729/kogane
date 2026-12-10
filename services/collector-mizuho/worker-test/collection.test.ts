@@ -61,6 +61,7 @@ function collection(partial = false): MizuhoCollection {
     histories: [parseHistoryPage(historyHtml, accounts[0]!)],
     partial,
     issues: partial ? ["history-pagination-unverified"] : [],
+    statementIssues: [],
     failedUnits: [],
     failedUnitCodes: {},
     artifacts: [
@@ -218,7 +219,7 @@ describe("Mizuho Worker and shared DATA integration", () => {
     }
   });
 
-  it("accumulates each timed phase across repeated account-list and history reads", async () => {
+  it("accumulates each timed phase across repeated account-list, history and statement reads", async () => {
     let clock = 0;
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
@@ -237,6 +238,8 @@ describe("Mizuho Worker and shared DATA integration", () => {
           clock += 5;
           onPhase?.("history");
           clock += 7;
+          onPhase?.("statement");
+          clock += 3;
           return collection();
         },
         persist: async (bucket, input) => {
@@ -252,6 +255,7 @@ describe("Mizuho Worker and shared DATA integration", () => {
         login: 10,
         "account-list": 25,
         history: 37,
+        statement: 3,
         persistence: 40,
       });
     } finally {
@@ -586,10 +590,14 @@ describe("Mizuho Worker and shared DATA integration", () => {
           historyCount: 1,
           failedUnitCount: 0,
           issueCodes: partial ? ["history-pagination-unverified"] : [],
+          statementFileCount: 0,
+          statementIssueCount: 0,
+          statementIssueCodes: [],
           phaseDurationsMs: {
             login: expect.any(Number),
             "account-list": 0,
             history: 0,
+            statement: 0,
             persistence: expect.any(Number),
           },
         });
@@ -636,12 +644,16 @@ describe("Mizuho Worker and shared DATA integration", () => {
         historyCount: 0,
         failedUnitCount: 0,
         issueCodes: [],
+        statementFileCount: 0,
+        statementIssueCount: 0,
+        statementIssueCodes: [],
         errorCode: "internal-error",
         failurePhase: "login",
         phaseDurationsMs: {
           login: expect.any(Number),
           "account-list": 0,
           history: 0,
+          statement: 0,
           persistence: expect.any(Number),
         },
       });
@@ -677,6 +689,83 @@ describe("Mizuho Worker and shared DATA integration", () => {
       expect(text).not.toContain("synthetic-private");
       expect(text).not.toContain("POSTKEY");
       expect(text).not.toContain("<input");
+    }
+  });
+  it("keeps statement files byte for byte as provider exports, with no step (ADR 0136)", async () => {
+    const pdf = new TextEncoder().encode("%PDF-1.4\nsynthetic\n%%EOF\n");
+    const csv = new Uint8Array(iconv.encode("支店名,テスト\r\n明細通番,日付\r\n", "shift_jis"));
+    const base = collection();
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const handler = createCollection({
+        login: async () => session,
+        collect: async () => ({
+          ...base,
+          statementIssues: ["statement-invalid-pdf"],
+          artifacts: [
+            ...base.artifacts,
+            {
+              artifactKey: "ordinary/001-1234567/statement/20260901-20261110.csv",
+              unitKey: "ordinary:001:1234567:statement-csv:20260901:20261110",
+              dataset: "mizuho-ordinary-statement-csv",
+              body: csv,
+              mediaType: "text/csv",
+              partial: false,
+            },
+            {
+              artifactKey: "ordinary/001-1234567/statement/20260901-20261110.pdf",
+              unitKey: "ordinary:001:1234567:statement-pdf:20260901:20261110",
+              dataset: "mizuho-ordinary-statement-pdf",
+              body: pdf,
+              mediaType: "application/pdf",
+              partial: false,
+            },
+          ],
+        }),
+        persist: persistMizuhoRun,
+      });
+      const response = await handler(env);
+      // A statement issue never makes the run partial: balances still publish.
+      expect(response.httpStatus).toBe(200);
+      const manifest = await manifestFor(response);
+      expect(manifest.providerOutcome).toBe("success");
+      expect((await verifyReferencedObjects(env.DATA, manifest)).outcome).toBe("ok");
+      const files = manifest.artifacts.filter((a) => a.role === "provider_export");
+      expect(files.map((a) => [a.mediaType, a.byteSize])).toEqual([
+        ["text/csv", csv.byteLength],
+        ["application/pdf", pdf.byteLength],
+      ]);
+      expect(manifest.transformations.map((t) => t.outputArtifactKey)).toEqual([
+        "account-list.html",
+        "ordinary/001-1234567/history/1-1.html",
+      ]);
+      expect(
+        manifest.units.filter((u) => u.unitKind === "document").map((u) => u.coverageStatus),
+      ).toEqual(["complete", "complete"]);
+      for (const [artifact, bytes] of [
+        [files[0]!, csv],
+        [files[1]!, pdf],
+      ] as const) {
+        const object = await env.DATA.get(artifact.storageRef.key);
+        expect(new Uint8Array(await object!.arrayBuffer())).toEqual(bytes);
+      }
+      const record = log.mock.calls
+        .map(([value]) => {
+          try {
+            return JSON.parse(String(value));
+          } catch {
+            return undefined;
+          }
+        })
+        .find((value) => value?.event === "mizuho-collection-result");
+      expect(record).toMatchObject({
+        status: "success",
+        statementFileCount: 2,
+        statementIssueCount: 1,
+        statementIssueCodes: ["statement-invalid-pdf"],
+      });
+    } finally {
+      log.mockRestore();
     }
   });
   it("keeps successful page acquisition distinct from incomplete history coverage", async () => {
@@ -743,7 +832,9 @@ describe("Mizuho Worker and shared DATA integration", () => {
   it("cannot publish a terminal when sanitization or persistence fails", async () => {
     const before = await listTerminals(env.DATA, { source: "mizuho-bank" });
     const invalid = collection();
-    invalid.artifacts[0]!.body = invalid.artifacts[0]!.body.replace(
+    const first = invalid.artifacts[0]!;
+    if (first.mediaType !== "text/html") throw new Error("expected-html-artifact");
+    first.body = first.body.replace(
       "</form>",
       '<input type="hidden" value="synthetic-private-token"></form>',
     );
