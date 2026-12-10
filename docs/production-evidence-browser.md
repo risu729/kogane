@@ -176,6 +176,27 @@ navigation cannot become the SPA fallback. Access identity via `ctx.access` is
 not available through Cloudflare's Static Assets router. This service verifies
 `Cf-Access-Jwt-Assertion` against the fixed issuer and audience instead. See
 [Cloudflare's Access documentation](https://developers.cloudflare.com/workers/configuration/cloudflare-access/).
+The owner agreed to keep this verification on 2026-12-10 at 05:25 UTC.
+
+Lifting that limit would not be enough on its own. `ctx.access` has only the
+application's `aud` string and `getIdentity()`, and `services/app/src/auth.ts`
+needs more than that:
+
+- the service token's `common_name`, for `HEALTH_PROBE_TOKENS` and
+  `DEPLOYMENT_SCHEDULE_TOKENS`. workerd's comments say `getIdentity()` resolves
+  to `undefined` for a service token
+  ([`global-scope.h`](https://github.com/cloudflare/workerd/blob/5cedc7e287e6b3d0563051714569b76c2b7e3701/src/workerd/api/global-scope.h#L321));
+- every audience the token names, to refuse a token that names both the
+  browser and the MCP application
+  ([ADR 0047](adr/0047-mcp-client-connection.md));
+- the `type` claim, which must be `app`.
+
+Local tests cannot show the production behaviour. With `access.dev` set,
+Miniflare's access header crosses the assets router, so `ctx.access` is
+populated locally although production leaves it `undefined`
+([`entry.worker.ts`](https://github.com/cloudflare/workers-sdk/blob/bdc377106c230d7aa7ecf849304315059203d92e/packages/miniflare/src/workers/core/entry.worker.ts#L709-L714)
+adds it before routing, and workerd parses it again at the user Worker in
+[`worker-factory.c++`](https://github.com/cloudflare/workerd/blob/5cedc7e287e6b3d0563051714569b76c2b7e3701/src/workerd/server/factory/worker-factory.c%2B%2B#L944)).
 
 Structured request logs include a request ID, fixed route name, duration,
 status, and typed error code. Tokens, provider content, full URLs, account
