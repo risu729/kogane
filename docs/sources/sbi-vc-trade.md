@@ -1796,11 +1796,12 @@ Owner decision, 2026-12-10 04:46 UTC: record this and add no code. Not done,
 and why:
 
 - **No publisher of the list's `cashbalance`.** As an event-reported metric it
-  would be invisible to the as-of-date readers, which skip that time basis
-  (`packages/read-model/src/dated-state.ts`), and each run would append the
-  whole history again (`BALANCE_HISTORY_SQL`). Making it readable needs a new
-  dated reader. The ADR 0026 amendment that gives the raw lists no publishing
-  parser stands.
+  would be excluded from the as-of-date readers as `balance_after_transaction`
+  (`packages/application/src/query/dated-state.ts`,
+  `packages/domain/src/reported-state.ts`), and each run would append the whole
+  history again (`BALANCE_HISTORY_SQL` in `packages/read-model/src/sql.ts`).
+  Making it readable needs a new dated reader. The ADR 0026 amendment that gives
+  the raw lists no publishing parser stands.
 - **No `getQuarterCashBalance` over HTTP.** It would be an event never sent over
   HTTP (compare section 20) for data already held.
 - **No Socket.IO client.**
