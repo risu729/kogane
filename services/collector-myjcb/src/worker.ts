@@ -26,12 +26,12 @@ import type { CollectionFailure, CollectionManifest } from "./types";
 type MyJcbEnv = Env & {
   readonly MYJCB_CONNECTIONS_JSON?: string;
   readonly MYJCB_CONNECTION_SECRET_NAMES?: string;
-  /** Which cards each login switches to (ADR 0136); plain config, keys only. */
+  /** Which cards each login switches to (ADR 0137); plain config, keys only. */
   readonly MYJCB_CARD_SWITCH?: string;
 };
 /**
  * No card switch starts later than this after the run started, so the run
- * persists well inside the 13-minute holder (ADR 0085, ADR 0136).
+ * persists well inside the 13-minute holder (ADR 0085, ADR 0137).
  */
 const SWITCH_WINDOW_MS = 9 * 60_000;
 export default {
@@ -170,7 +170,7 @@ export async function runSharedCollection(
           });
           failures.push({ connectionId: credential.connectionId, operation: "collect", code });
           // Every card the login would have switched to is a unit that says
-          // why it was not reached, never a missing one (ADR 0136).
+          // why it was not reached, never a missing one (ADR 0137).
           for (const key of plan?.cards ?? [])
             record(
               failedSwitchedCard(

@@ -1,4 +1,4 @@
-// ADR 0136: one login reaches the other cards it may show by switching its
+// ADR 0137: one login reaches the other cards it may show by switching its
 // display. Synthetic fixtures mirror the observed shapes only
 // (docs/sources/myjcb.md, 2026-12-09); labels carry made-up adornments.
 import { afterEach, describe, expect, spyOn, test } from "bun:test";

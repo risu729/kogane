@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import iconv from "iconv-lite";
 import {
-  collectMizuho,
+  collectMizuho as collectWithStatements,
   extractMizuhoForm,
   parseSession,
   safeMizuhoErrorCode,
@@ -12,6 +12,11 @@ import { MizuhoParseError } from "../../../packages/parsers/src/parsers/mizuho-h
 import { MIZUHO_HTML_ERROR_CODES } from "../src/client";
 
 // Synthetic values and markup only. These tests never contact a bank.
+
+// The read-transport tests below predate statement downloads and script every
+// response; the statement tests at the end turn the downloads on.
+const collectMizuho = (options: Parameters<typeof collectWithStatements>[0]) =>
+  collectWithStatements({ statements: false, ...options });
 const ORIGIN = "https://web1.ib.mizuhobank.co.jp";
 const ACCOUNT = "/servlet/MENSRV0100002B.do";
 const HISTORY = "/servlet/BALINQ0301002B.do";
@@ -546,5 +551,376 @@ describe("private session boundary", () => {
     expect(() =>
       extractMizuhoForm(form("ACCHST_04110B", '<input name="_TOKEN" value="private-secret">')),
     ).toThrow("duplicate-form-control");
+  });
+});
+
+describe("statement files (ADR 0136)", () => {
+  const CSV = "/servlet/ACCHST0411003B.do";
+  const PDF = "/servlet/ACCHST0411004B.do";
+  // Synthetic file shaped like the observed empty-window CSV: the preamble
+  // labels, a blank line, the column header and the no-rows line.
+  const csvText = [
+    "支店名,テスト支店",
+    "支店番号,001",
+    "取引種類,普通",
+    "口座番号,1234567",
+    "現在残高,0",
+    "引出可能残高,0",
+    "照会期間開始日付,2026.09.01",
+    "照会期間終了日付,2026.11.10",
+    "入払区分,全て",
+    "明細件数,0",
+    "ダウンロード日時,2026.11.10 00:00",
+    "",
+    "明細通番,日付,お引出金額,お預入金額,残高,お取引内容",
+    "ご指定された照会期間のお取引明細はありません。",
+    "",
+    "※テスト",
+    "",
+  ].join("\r\n");
+  const csvBytes = () => new Uint8Array(iconv.encode(csvText, "shift_jis"));
+  const pdfBytes = () => new TextEncoder().encode("%PDF-1.4\nsynthetic\n%%EOF\n");
+  const file = (bytes: Uint8Array, name: string, extra: Record<string, string> = {}) =>
+    new Response(new Blob([new Uint8Array(bytes)]), {
+      headers: {
+        "content-type": "application/octet-stream",
+        "content-disposition": `attachment; filename="${name}"`,
+        ...extra,
+      },
+    });
+  const collect = (responses: Response[], options: { timeoutMs?: number } = {}) => {
+    const q = queued(responses);
+    return {
+      q,
+      result: collectWithStatements({ session: session(), fetcher: q.fetcher, ...options }),
+    };
+  };
+
+  test("downloads the observed CSV and PDF with the history page's state and keeps them byte for byte", async () => {
+    const csv = csvBytes();
+    const pdf = pdfBytes();
+    const { q, result: pending } = collect([
+      html(accountHtml()),
+      html(historyHtml()),
+      file(csv, "statement.csv", { "set-cookie": "JSESSIONID=after-csv; Path=/; Secure" }),
+      file(pdf, "statement.pdf"),
+    ]);
+    const result = await pending;
+    expect(result.partial).toBe(false);
+    expect(result.statementIssues).toEqual([]);
+    expect(q.calls.map((call) => [new URL(call.url).pathname, call.init.method])).toEqual([
+      [ACCOUNT, "POST"],
+      [HISTORY, "POST"],
+      [CSV, "POST"],
+      [PDF, "POST"],
+    ]);
+    for (const call of q.calls.slice(2)) {
+      expect(call.init.redirect).toBe("manual");
+      expect(Object.fromEntries(new URLSearchParams(String(call.init.body)))).toMatchObject({
+        _FORMID: "ACCHST_04110B",
+        _TOKEN: "history-token",
+        _TARGETID: "frame",
+        _SUBINDEX: "",
+        rdoPopDate: "4",
+        lstDateFromMonth: "9",
+        lstDateToDay: "10",
+      });
+    }
+    expect(q.calls[3]?.init.headers).toMatchObject({ cookie: "JSESSIONID=after-csv" });
+    expect(result.artifacts.slice(2)).toEqual([
+      {
+        artifactKey: "ordinary/001-1234567/statement/20260901-20261110.csv",
+        unitKey: "ordinary:001:1234567:statement-csv:20260901:20261110",
+        dataset: "mizuho-ordinary-statement-csv",
+        body: csv,
+        mediaType: "text/csv",
+        partial: false,
+      },
+      {
+        artifactKey: "ordinary/001-1234567/statement/20260901-20261110.pdf",
+        unitKey: "ordinary:001:1234567:statement-pdf:20260901:20261110",
+        dataset: "mizuho-ordinary-statement-pdf",
+        body: pdf,
+        mediaType: "application/pdf",
+        partial: false,
+      },
+    ]);
+    // The download does not navigate: the page's form state stays current.
+    expect(result.session.form.fields._TOKEN).toBe("history-token");
+  });
+
+  test("keeps the next account's reads working after an account's downloads", async () => {
+    const { q, result: pending } = collect([
+      html(accountHtml(card("000") + card("001", "002-7654321"))),
+      html(historyHtml()),
+      file(csvBytes(), "a.csv"),
+      file(pdfBytes(), "a.pdf"),
+      html(accountHtml(card("000") + card("001", "002-7654321"), "second-list-token")),
+      html(historyHtml(1, "7654321")),
+      file(csvBytes(), "b.csv"),
+      file(pdfBytes(), "b.pdf"),
+    ]);
+    const result = await pending;
+    expect(result.partial).toBe(false);
+    expect(new URLSearchParams(String(q.calls[4]!.init.body)).get("_TOKEN")).toBe("history-token");
+    expect(result.artifacts.map((a) => a.artifactKey)).toEqual([
+      "account-list.html",
+      "ordinary/001-1234567/history/1-1.html",
+      "ordinary/001-1234567/statement/20260901-20261110.csv",
+      "ordinary/001-1234567/statement/20260901-20261110.pdf",
+      "ordinary/002-7654321/history/1-1.html",
+      "ordinary/002-7654321/statement/20260901-20261110.csv",
+      "ordinary/002-7654321/statement/20260901-20261110.pdf",
+    ]);
+  });
+
+  test.each([
+    ["an HTML page", () => html("<p>error</p>"), "statement-unexpected-response"],
+    [
+      "an inline file",
+      () => file(pdfBytes(), "x.pdf", { "content-disposition": "inline" }),
+      "statement-unexpected-response",
+    ],
+    ["a CSV file name", () => file(pdfBytes(), "x.csv"), "statement-unexpected-response"],
+    ["a redirect", () => redirect(PDF), "statement-http-error"],
+    ["a server error", () => new Response("x", { status: 500 }), "statement-http-error"],
+    [
+      "a non-PDF body",
+      () => file(new TextEncoder().encode("<html>"), "x.pdf"),
+      "statement-invalid-pdf",
+    ],
+    [
+      "an oversized declared length",
+      () => file(pdfBytes(), "x.pdf", { "content-length": String(2 * 1024 * 1024 + 1) }),
+      "statement-too-large",
+    ],
+    [
+      "an oversized body",
+      () => file(new Uint8Array([...pdfBytes(), ...new Uint8Array(2 * 1024 * 1024)]), "x.pdf"),
+      "statement-too-large",
+    ],
+  ])("refuses %s as a PDF without failing the account", async (_name, response, code) => {
+    const { result: pending } = collect([
+      html(accountHtml()),
+      html(historyHtml()),
+      file(csvBytes(), "x.csv"),
+      response(),
+    ]);
+    const result = await pending;
+    expect(result.partial).toBe(false);
+    expect(result.failedUnits).toEqual([]);
+    expect(result.issues).toEqual([]);
+    expect(result.statementIssues).toEqual([code]);
+    expect(result.histories).toHaveLength(1);
+    expect(result.artifacts.map((a) => a.mediaType)).toEqual([
+      "text/html",
+      "text/html",
+      "text/csv",
+    ]);
+  });
+
+  test.each([
+    [
+      "no column header",
+      csvText.replace("明細通番,日付,お引出金額,お預入金額,残高,お取引内容", "x"),
+    ],
+    ["another first label", csvText.replace("支店名,", "x,")],
+  ])("refuses a CSV with %s", async (_name, text) => {
+    const { result: pending } = collect([
+      html(accountHtml()),
+      html(historyHtml()),
+      file(new Uint8Array(iconv.encode(text, "shift_jis")), "x.csv"),
+      file(pdfBytes(), "x.pdf"),
+    ]);
+    const result = await pending;
+    expect(result.statementIssues).toEqual(["statement-invalid-csv"]);
+    expect(result.artifacts.map((a) => a.mediaType)).toEqual([
+      "text/html",
+      "text/html",
+      "application/pdf",
+    ]);
+  });
+
+  test("stops every later download after a transport failure", async () => {
+    const two = card("000") + card("001", "002-7654321");
+    const q = queued([
+      html(accountHtml(two)),
+      html(historyHtml()),
+      html(accountHtml(two, "second-list-token")),
+      html(historyHtml(1, "7654321")),
+    ]);
+    const paths: string[] = [];
+    const result = await collectWithStatements({
+      session: session(),
+      fetcher: async (url, init) => {
+        paths.push(new URL(url).pathname);
+        if (new URL(url).pathname === CSV) throw new Error("synthetic network failure");
+        return q.fetcher(url, init);
+      },
+    });
+    expect(result.partial).toBe(false);
+    expect(result.histories).toHaveLength(2);
+    expect(result.statementIssues).toEqual([
+      "statement-network-error",
+      "statement-skipped-budget",
+      "statement-skipped-budget",
+      "statement-skipped-budget",
+    ]);
+    expect(paths).toEqual([ACCOUNT, HISTORY, CSV, ACCOUNT, HISTORY]);
+  });
+
+  test("keeps the PDF after a CSV with unexpected content", async () => {
+    const { q, result: pending } = collect([
+      html(accountHtml()),
+      html(historyHtml()),
+      file(new TextEncoder().encode("x"), "x.csv"),
+      file(pdfBytes(), "x.pdf"),
+    ]);
+    const result = await pending;
+    expect(q.calls.map((call) => new URL(call.url).pathname)).toEqual([ACCOUNT, HISTORY, CSV, PDF]);
+    expect(result.statementIssues).toEqual(["statement-invalid-csv"]);
+    expect(result.artifacts.map((a) => a.mediaType)).toEqual([
+      "text/html",
+      "text/html",
+      "application/pdf",
+    ]);
+  });
+
+  test("times a hanging download out on its own bound and keeps the next account's reads", async () => {
+    const two = card("000") + card("001", "002-7654321");
+    const q = queued([
+      html(accountHtml(two)),
+      html(historyHtml()),
+      html(accountHtml(two, "second-list-token")),
+      html(historyHtml(1, "7654321")),
+    ]);
+    const hang = (init: RequestInit) =>
+      new Promise<Response>((_, reject) =>
+        init.signal?.addEventListener("abort", () => reject(new Error("aborted"))),
+      );
+    const started = Date.now();
+    const result = await collectWithStatements({
+      session: session(),
+      timeoutMs: 1_000,
+      statementLimits: { timeoutMs: 100, reserveMs: 200 },
+      fetcher: async (url, init) =>
+        new URL(url).pathname === CSV ? hang(init) : q.fetcher(url, init),
+    });
+    expect(Date.now() - started).toBeLessThan(900);
+    expect(result.partial).toBe(false);
+    expect(result.failedUnits).toEqual([]);
+    expect(result.histories).toHaveLength(2);
+    expect(result.statementIssues[0]).toBe("statement-timeout");
+  });
+
+  test("times out a body that stops arriving", async () => {
+    const stalled = new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(pdfBytes());
+        },
+      }),
+      {
+        headers: {
+          "content-type": "application/octet-stream",
+          "content-disposition": 'attachment; filename="x.csv"',
+        },
+      },
+    );
+    const result = await collectWithStatements({
+      session: session(),
+      timeoutMs: 1_000,
+      statementLimits: { timeoutMs: 100, reserveMs: 200 },
+      fetcher: queued([html(accountHtml()), html(historyHtml()), stalled]).fetcher,
+    });
+    expect(result.partial).toBe(false);
+    expect(result.statementIssues).toEqual(["statement-timeout", "statement-skipped-budget"]);
+  });
+
+  test("leaves the later accounts' reserve untouched", async () => {
+    // A 500 ms run with 300 ms reserved per account: the first of two accounts
+    // would need 600 ms to start a download, the last one only 300 ms.
+    const two = card("000") + card("001", "002-7654321");
+    const q = queued([
+      html(accountHtml(two)),
+      html(historyHtml()),
+      html(accountHtml(two, "second-list-token")),
+      html(historyHtml(1, "7654321")),
+      file(csvBytes(), "x.csv"),
+      file(pdfBytes(), "x.pdf"),
+    ]);
+    const result = await collectWithStatements({
+      session: session(),
+      timeoutMs: 500,
+      statementLimits: { timeoutMs: 100, reserveMs: 300 },
+      fetcher: q.fetcher,
+    });
+    expect(result.histories).toHaveLength(2);
+    expect(q.calls.map((call) => new URL(call.url).pathname)).toEqual([
+      ACCOUNT,
+      HISTORY,
+      ACCOUNT,
+      HISTORY,
+      CSV,
+      PDF,
+    ]);
+    expect(result.statementIssues).toEqual([
+      "statement-skipped-budget",
+      "statement-skipped-budget",
+    ]);
+    expect(result.artifacts.map((a) => a.artifactKey).slice(-2)).toEqual([
+      "ordinary/002-7654321/statement/20260901-20261110.csv",
+      "ordinary/002-7654321/statement/20260901-20261110.pdf",
+    ]);
+  });
+
+  test("downloads with the refreshed state after the period read", async () => {
+    const { q, result: pending } = collect([
+      html(accountHtml()),
+      html(historyHtml(1, "1234567", { rdoPopDate: "0" })),
+      html(
+        historyHtml().replace(
+          'name="_TOKEN" type="hidden" value="history-token"',
+          'name="_TOKEN" type="hidden" value="period-token"',
+        ),
+      ),
+      file(csvBytes(), "x.csv"),
+      file(pdfBytes(), "x.pdf"),
+    ]);
+    const result = await pending;
+    expect(result.statementIssues).toEqual([]);
+    expect(q.calls.map((call) => new URL(call.url).pathname)).toEqual([
+      ACCOUNT,
+      HISTORY,
+      PERIOD,
+      CSV,
+      PDF,
+    ]);
+    for (const call of q.calls.slice(3))
+      expect(new URLSearchParams(String(call.init.body)).get("_TOKEN")).toBe("period-token");
+  });
+
+  test("skips downloads when the run budget is low, so HTML reads keep priority", async () => {
+    const { q, result: pending } = collect([html(accountHtml()), html(historyHtml())], {
+      timeoutMs: 15_000,
+    });
+    const result = await pending;
+    expect(q.calls).toHaveLength(2);
+    expect(result.partial).toBe(false);
+    expect(result.statementIssues).toEqual([
+      "statement-skipped-budget",
+      "statement-skipped-budget",
+    ]);
+    expect(result.artifacts).toHaveLength(2);
+  });
+
+  test("downloads nothing for an account whose history failed", async () => {
+    const { q, result: pending } = collect([
+      html(accountHtml()),
+      html('<form name="LOGBNK_00000B"><input name="txbCustNo"></form>'),
+    ]);
+    const result = await pending;
+    expect(q.calls).toHaveLength(2);
+    expect(result.statementIssues).toEqual([]);
   });
 });

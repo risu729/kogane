@@ -46,6 +46,13 @@ const PAGED = [
     route: "/api/v2/activity",
   },
   { tool: "kogane.reports.read", argument: "offset", args: {}, route: "/api/v2/reports" },
+  // Only `full` is paged; the unpaged summary refuses a position.
+  {
+    tool: "kogane.portfolio-valuations.read",
+    argument: "offset",
+    args: { detail: "full" },
+    route: "/api/v2/portfolio-valuations?detail=full",
+  },
   {
     tool: "kogane.collection-quality.read",
     argument: "offset",
@@ -89,9 +96,13 @@ describe("a page read's published offset bound is its route's cap", () => {
       const above = BigInt(maximum) + 1n;
 
       // The route at the published maximum pages; one above it is its cap's refusal.
-      const atMaximum = await page.route(`${route}?${argument}=${maximum}`);
+      const atMaximum = await page.route(
+        `${route}${route.includes("?") ? "&" : "?"}${argument}=${maximum}`,
+      );
       expect((atMaximum.body as { error?: string }).error, route).not.toBe("invalid_offset");
-      const pastMaximum = await page.route(`${route}?${argument}=${above}`);
+      const pastMaximum = await page.route(
+        `${route}${route.includes("?") ? "&" : "?"}${argument}=${above}`,
+      );
       expect(pastMaximum.status, route).toBe(400);
       expect(pastMaximum.body, route).toMatchObject({ error: "invalid_offset" });
 

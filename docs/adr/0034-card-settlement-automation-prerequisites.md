@@ -302,3 +302,15 @@ Verification: `foreign-ordinary.test.ts` covers the padded, unpadded and
 full-width headings, refused superscript and circled digits, and every
 sub-code on both pages, with invented digits. The next owner-approved SMBC
 Direct run either stores the AUD history or names the failing check.
+
+Correction 2026-12-10: the zero-padding guess was not the cause. The first run
+with the sub-codes (2026-12-10 04:58 UTC) refused with
+`foreign_history_entry_title_count`, and an owner-approved read-only look at
+both pages the same day showed why: the account `dl.item` holds its own
+`dt.title` (the account heading) and a `dd.detail` that nests the
+`通貨・現在残高` list, which carries a second `dt.title`. The check counted
+every descendant `dt.title`, so it saw two. It now counts only the item's own
+child `dt.title`, and still refuses a visible nested `dt.title` that contains
+`外貨` as a duplicate account heading; the other checks are unchanged. Both
+pages show the account number with the same six digits as the selector, so the
+zero-padding rule above is kept only as a tolerance, not as the observed shape.

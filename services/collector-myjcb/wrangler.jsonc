@@ -26,7 +26,7 @@
   ],
   "vars": {
     "COLLECTOR_SCHEMA_VERSION": "myjcb-worker-poc-v1",
-    // The cards each login switches to after its own (ADR 0136).
+    // The cards each login switches to after its own (ADR 0137).
     "MYJCB_CARD_SWITCH": "{\"first-card\":{\"root\":\"jcb-card-w\",\"cards\":[\"recruit-card\",\"kyoto-jcb-debit\",\"mufg-jcb-debit\",\"mizuho-jcb-debit\"]}}"
   },
   "triggers": {

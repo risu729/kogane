@@ -25,7 +25,7 @@ type GetOperation = Exclude<
 /**
  * A response that says the session itself is no longer usable: a redirect
  * where a page was expected, or HTTP 401, 403 or 429 (README stop
- * conditions). After one, no further card is read in this run (ADR 0136).
+ * conditions). After one, no further card is read in this run (ADR 0137).
  */
 function sessionStopStatus(status: number): boolean {
   return (status >= 300 && status < 400) || status === 401 || status === 403 || status === 429;
@@ -54,7 +54,7 @@ export class MyJcbReadClient {
    * The HTTP status of the first response that ended the session's
    * usability (a redirect where a page was expected, 401, 403 or 429), or
    * `undefined`. Every reader catches its own errors, so this is how the
-   * run knows not to switch to another card (ADR 0136).
+   * run knows not to switch to another card (ADR 0137).
    */
   get sessionStopStatus(): number | undefined {
     return this.#sessionStopStatus;
@@ -293,7 +293,7 @@ export class MyJcbReadClient {
   }
 
   /**
-   * The list of cards this login may switch to (ADR 0136): the official
+   * The list of cards this login may switch to (ADR 0137): the official
    * page's jQuery POST, with no body. Returns the HTML fragment; the caller
    * validates it.
    */

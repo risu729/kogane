@@ -19,7 +19,7 @@ export default defineConfig({
     },
     env: {
       COLLECTOR_SCHEMA_VERSION: bindings.text("myjcb-worker-poc-v1"),
-      // The cards each login switches to after its own (ADR 0136).
+      // The cards each login switches to after its own (ADR 0137).
       MYJCB_CARD_SWITCH: bindings.text(
         JSON.stringify({
           "first-card": {

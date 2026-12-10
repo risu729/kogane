@@ -65,7 +65,7 @@ const ledger = buildResourceLedger(REPO_ROOT);
  * `sha256=` moved.
  *
  * The MyJCB line gained the plain variable `MYJCB_CARD_SWITCH` on 2026-12-10
- * (ADR 0136), which moves `vars=` and `sha256=`; no resource Cloudflare
+ * (ADR 0137), which moves `vars=` and `sha256=`; no resource Cloudflare
  * addresses changed.
  */
 const COLLECTOR_IDENTITIES_BEFORE_THE_PROMOTIONS = [

@@ -41,7 +41,7 @@ describe("MyJCB read-only allowlist", () => {
     ).toThrow();
   });
 
-  test("admits the observed switch forms only, field by field and in order (ADR 0136)", () => {
+  test("admits the observed switch forms only, field by field and in order (ADR 0137)", () => {
     const select = new URLSearchParams([
       ["smpFlg", "false"],
       ["listNum", "3"],

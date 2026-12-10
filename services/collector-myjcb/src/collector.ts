@@ -41,7 +41,7 @@ export interface ConnectionCollection {
   readonly artifacts: readonly RawArtifact[];
   /**
    * The cards the run reached by switching this connection's login (ADR
-   * 0136), each its own connection; absent when the connection has no
+   * 0137), each its own connection; absent when the connection has no
    * switch plan.
    */
   readonly switched?: readonly ConnectionCollection[];
@@ -58,7 +58,7 @@ export async function collectConnection(options: {
   documentBudget?: DocumentBudget;
   /** The run's `collector-trace` emitter (ADR 0135); without it nothing is traced. */
   trace?: CollectorTrace;
-  /** The cards this login switches to after its own (ADR 0136). */
+  /** The cards this login switches to after its own (ADR 0137). */
   cardSwitch?: CardSwitchPlan;
   /** No switch starts at or after this time (epoch ms), so the run persists in time. */
   switchDeadline?: number;
@@ -80,7 +80,7 @@ export async function collectConnection(options: {
     const plan = options.cardSwitch;
     // The login lands on whichever card the provider shows first; a switch
     // plan names that card, so a different one stops before anything is
-    // stored under the wrong connection (ADR 0136).
+    // stored under the wrong connection (ADR 0137).
     if (plan !== undefined && currentCardKey(login.mypageHtml) !== plan.root)
       throw new StopConditionError(
         "MyJCB login does not show the configured root card",
@@ -285,7 +285,7 @@ async function collectCard(
 
 /**
  * The plan's cards, in order, each reached by switching the login's display
- * and collected as its own connection (ADR 0136). A card the switch could not
+ * and collected as its own connection (ADR 0137). A card the switch could not
  * reach, or one whose collection stopped before anything was kept, is a
  * failed connection with its closed code; the next card is still tried. Once
  * a response says the session is unusable, or the deadline has passed, no

@@ -130,20 +130,20 @@ export interface ConnectionSummary {
   readonly schedulePageCount?: number;
   /**
    * Set on a card the run reached by switching the display of its root
-   * connection's login (ADR 0136): the card's own unit, never the root's.
+   * connection's login (ADR 0137): the card's own unit, never the root's.
    */
   readonly reachedBy?: "switch";
   /** The root connection whose login reached this card; set with `reachedBy`. */
   readonly rootConnectionId?: string;
   /**
-   * Set on a root connection that has cards to switch to (ADR 0136): how many
+   * Set on a root connection that has cards to switch to (ADR 0137): how many
    * were configured and how many the switch reached. Recorded on its own
    * `<root>:card-switch` unit, so it never changes the root's coverage.
    */
   readonly cardSwitch?: CardSwitchSummary;
 }
 
-/** The switch outcome of one root connection (ADR 0136). */
+/** The switch outcome of one root connection (ADR 0137). */
 export interface CardSwitchSummary {
   readonly code: "complete" | "partial";
   readonly cardCount: number;

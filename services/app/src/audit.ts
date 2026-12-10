@@ -325,6 +325,7 @@ function toolRows(operation: OperationName, body: unknown): { rows: number; trun
     operation === "balances.read" ||
     operation === "rewards.read" ||
     operation === "reported-holdings-change.read" ||
+    operation === "portfolio-valuations.read" ||
     operation === "events.read" ||
     operation === "collection-quality.read" ||
     operation === "evidence.read" ||
@@ -348,7 +349,9 @@ function toolRows(operation: OperationName, body: unknown): { rows: number; trun
         coverage["truncated"] === true ||
         dataCoverage["truncated"] === true ||
         page["hasMore"] === true ||
-        typeof data["nextCursor"] === "string",
+        typeof data["nextCursor"] === "string" ||
+        // The one paging contract (ADR 0128): a read with no deprecated field says it here.
+        ((data["paging"] ?? {}) as Record<string, unknown>)["hasMore"] === true,
     };
   }
   // A page of statements; more remain when a next page is offered or withheld

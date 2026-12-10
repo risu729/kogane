@@ -2494,5 +2494,5 @@ changed.
   each; row semantics were not classified and the collector does not fetch these
   files yet ([#1251](https://github.com/risu729/kogane/issues/1251)).
 
-[ADR 0136](../adr/0136-myjcb-in-run-card-switch.md) switches the display in
+[ADR 0137](../adr/0137-myjcb-in-run-card-switch.md) switches the display in
 the run on these shapes and refuses any other.

@@ -252,7 +252,7 @@ The active allowlist contains only these operations.
 | debit detail       | GET           | `/iss-pc/member/debit/details/debitDetail.html?seq=0..14`                            | Ordinary/difference details                                   |
 | debit other menu   | GET           | `/iss-pc/member/debit/od_details/debitOdDetailMenu.html`                             | Separate statement period enumeration                         |
 | debit other detail | GET           | `/iss-pc/member/debit/od_details/debitOdDetail.html?seq=1..14&inquiry=%8F%C6%89%EF`  | Observed Shift_JIS form query; known-empty statements only    |
-| card switch list   | POST          | `/iss-pc/member/common/pluralIdChangeAjaxMypage.html`, no body                       | The other cards this login may show (ADR 0136)                |
+| card switch list   | POST          | `/iss-pc/member/common/pluralIdChangeAjaxMypage.html`, no body                       | The other cards this login may show (ADR 0137)                |
 | card switch select | POST          | `/iss-pc/member/common/pluralIdChangeRedirect.html`, the six observed form fields    | Returns the relay page with its one `transitionId`            |
 | card switch login  | POST          | `/iss-pc/member/user_manage/userSwitchingIdLogin.html`, only `transitionId`          | Must 302 to the forward hop, no query                         |
 | card switch hop    | GET           | `/iss-pc/member/user_manage/userLoginForward.html`                                   | Must 302 to mypage, no query                                  |
@@ -269,7 +269,7 @@ They are not categorically prohibited just because their HTTP method is POST.
 `MYJCB_CARD_SWITCH` (plain Worker variable in `wrangler.jsonc` and
 `cloudflare.config.ts`, keys only) names, per connection, the root card its
 login lands on and the cards to switch to
-([ADR 0136](../../docs/adr/0136-myjcb-in-run-card-switch.md)):
+([ADR 0137](../../docs/adr/0137-myjcb-in-run-card-switch.md)):
 
 ```json
 { "first-card": { "root": "jcb-card-w", "cards": ["recruit-card", "kyoto-jcb-debit", "mufg-jcb-debit", "mizuho-jcb-debit"] } }

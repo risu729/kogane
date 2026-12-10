@@ -1,4 +1,4 @@
-// Switching one login's display to the other cards it may show (ADR 0136,
+// Switching one login's display to the other cards it may show (ADR 0137,
 // docs/sources/myjcb.md "Display switch relay and card labels (2026-12-09)").
 //
 // MyJCB lists, beside the card a login shows, the other cards registered for

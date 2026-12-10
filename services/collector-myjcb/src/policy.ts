@@ -117,7 +117,7 @@ const ACTIVE_ALLOWLIST: readonly RoutePolicy[] = [
     pathname: "/iss-pc/member/debit/details/debitDetail.html",
     query: { seq: /^(?:[0-9]|1[0-4])$/u },
   },
-  // The display switch between the cards one login may show (ADR 0136,
+  // The display switch between the cards one login may show (ADR 0137,
   // docs/sources/myjcb.md 2026-12-09): the list, the selection that returns
   // the relay page, the relay's own POST and the forward hop to mypage.
   {
@@ -143,7 +143,7 @@ const ACTIVE_ALLOWLIST: readonly RoutePolicy[] = [
 ];
 
 /**
- * The form bodies the switch POSTs may carry (ADR 0136), field by field and in
+ * The form bodies the switch POSTs may carry (ADR 0137), field by field and in
  * the order the official page submits them. `smpFlg` is `false` because the
  * page's `idSwitchLogin` sets it so; the four list fields must hold the values
  * a valid list response carries. A body with any other field, a repeated

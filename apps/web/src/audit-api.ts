@@ -119,6 +119,7 @@ export const AUDIT_OPERATION_LABELS: Readonly<Record<string, string>> = {
   "balances.read": "最新残高と残高履歴の照会",
   "rewards.read": "ポイント保有と失効予定の照会",
   "reported-holdings-change.read": "2日間の保有の変化の照会",
+  "portfolio-valuations.read": "週次の資産評価額の推移の照会",
   "events.read": "入出金・購入の経済イベントと債務の照会",
   "reports.read": "評価レポートの照会",
   "collection-quality.read": "取得状況の品質の照会",

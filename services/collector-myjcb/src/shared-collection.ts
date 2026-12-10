@@ -613,7 +613,7 @@ export async function myJcbRunPlan(input: SharedRunInput): Promise<PersistRunPla
     if (cardSwitch !== undefined) {
       const reached = switchOutcome(cardSwitch);
       // The switch's own unit: whether every configured card was reached.
-      // Each card's statements are its own connection unit (ADR 0136).
+      // Each card's statements are its own connection unit (ADR 0137).
       units.push({
         unitKey: `${unitKey}:card-switch`,
         unitKind: "card-switch",

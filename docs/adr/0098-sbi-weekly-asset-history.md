@@ -158,3 +158,41 @@ Superseded observations remain archived; a newer failed parse cannot replace
 the selected evidence. Registration tests freeze v1–v4 behavior. Collector
 tests assert the exact request and retain already fetched evidence on a later
 failure. No production collector run is part of this change.
+
+## Amendment 2026-12-09: an HTTP route and an MCP read for the weekly points
+
+The owner asked on 2026-12-09 at 22:01 UTC for an MCP read of the weekly
+points (`ならMCP追加しなさい`, "then add an MCP [read]") after the production
+check of [#1238](https://github.com/risu729/kogane/issues/1238) found no read
+that lists them: the points are valuation observations, which neither
+`kogane.balances.read` nor `kogane.observations.list` returns, so whether the
+history from the first to the latest Saturday is whole could not be checked.
+
+The decision above made `ObservationReader.listPortfolioValuationHistory` an
+internal read "with no new UI, HTTP route or MCP operation". It now also
+backs `GET /api/v2/portfolio-valuations` and the MCP read
+`kogane.portfolio-valuations.read`, one service for both (ADR 0081), under
+`records.read` over the whole store:
+
+- `detail=summary` (the default, unpaged) answers per metric the number of
+  points, the first and last week and the weeks missing between them, read
+  by walking the reader's pages up to 10,000 rows, 20 pages, each of which
+  ranks the whole stored history again (past that, `413
+  result_limit_exceeded` with `retryWith: {detail: "full"}`, never a partial
+  count).
+- `detail=full` lists the points, 500 a page, with `next.arguments` and
+  `paging` (ADR 0128).
+- Amounts are the observation's exact integer yen text with unit `JPY`;
+  nothing is added, converted or valued. The reader still selects one latest
+  revision per point, so a point is never listed twice.
+
+No screen reads the route; the parity test lists the tool among the reads
+without a UI route. The catalogue keeps `valuation_history` partial: this
+read makes the acceptance checkable, it does not change what is collected.
+
+Verification: `services/app/test/page-read-portfolio-valuations.test.ts`
+seeds 170 of 171 synthetic weeks for three metrics, checks that the route and
+the tool give the same summary (170 points each, the missing week named),
+narrowing by metric, category and week range, a two-page `full` walk that
+lists every point once by following only `next.arguments`, and the closed
+refusal codes.
