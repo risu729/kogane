@@ -1,6 +1,7 @@
 # ADR 0136: Mizuho keeps the recent-statement CSV and PDF unchanged, without parsing
 
-- Status: proposed
+- Status: accepted (merged 2026-12-10 in
+  [#1881](https://github.com/risu729/kogane/pull/1881))
 - Date: 2026-12-10
 - Decided by: the owner, 2026-12-09 22:01 UTC
   (「情報が増えないなら解析はいいけど、原本としては取るべき」: "if they add no
@@ -147,3 +148,7 @@ account per day: the observed empty-window PDF was about 3.8 KB, and the CSV
   `success` and appears in the result record.
 - `services/processor/test/mizuho-registration-budget.test.ts`: the 31-artifact
   run registers within two invocations.
+- Production, 2026-12-10 21:25 UTC (the first run after deploy): the run was a
+  `success` with 4 artifacts; `mizuho-collection-result` had
+  `statementFileCount: 2` and `statementIssueCount: 0`, and both downloads
+  traced HTTP 200 (`statement` phase 1,952 ms). The fetch run registered.
