@@ -25,7 +25,7 @@ timing, page and the provider's own message.
 | 5   | Mobile Suica, MyJCB: `trace.fetch` for their direct requests, browser page events (`requestFailed`, `page`) and named waits | page event callbacks take the stage from the emitter's pointer, not an async context; no `dialog` listener   |
 | 6   | SBI Shinsei container; the bundled emitter copy and `trace.response` for browser page responses                             | a dependency-free copy of the emitter in the `container/`, checked against the package by a test             |
 | 6b  | St.George container; `observePage` shared from the package (SBI Shinsei moves to it) | St.George's `runId` in the POST body (its relay URL refuses a query) |
-| 6c  | GLOBAL PASS container | GLOBAL PASS's own page tracer replaced |
+| 6c  | GLOBAL PASS container | each closed diagnostic step is also a traced operation; the Turnstile probe keeps its own network list |
 | 7   | V Point, V Point Pay                                                                                                        | —                                                                                                            |
 
 Mobile Suica's login currently fails after the passkey assertion; PR 5 may
@@ -49,7 +49,9 @@ Money Forward, SBI VC Trade) instead. PR 1 is
 [#1863](https://github.com/risu729/kogane/pull/1863), PR 3
 [#1865](https://github.com/risu729/kogane/pull/1865), PR 4
 [#1867](https://github.com/risu729/kogane/pull/1867), PR 5
-[#1868](https://github.com/risu729/kogane/pull/1868).
+[#1868](https://github.com/risu729/kogane/pull/1868), PR 6
+[#1869](https://github.com/risu729/kogane/pull/1869), PR 6b
+[#1871](https://github.com/risu729/kogane/pull/1871).
 
 - That a failed trace line (`console.warn`, no `Error` object) creates no
   Workers Issues occurrence.

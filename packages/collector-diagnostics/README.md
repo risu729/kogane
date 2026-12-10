@@ -68,7 +68,7 @@ Every consumer is a collector Worker or, through the bundled copy of
 
 | consumer                                     | uses                                                   |
 | -------------------------------------------- | ------------------------------------------------------ |
-| `services/collector-globalpass`              | `createDiagnostics`, `safeErrorDetails`                |
+| `services/collector-globalpass` (and its container) | `createDiagnostics`, `safeErrorDetails`; the container `createTrace`, `observePage`, `readPageContext` (bundled copy) |
 | `services/collector-mobile-suica`            | `createDiagnostics`, `safeErrorDetails`, `createTrace` |
 | `services/collector-myjcb`                   | `createDiagnostics`, `safeErrorDetails`, `createTrace` |
 | `services/collector-sbi-securities`          | `createDiagnostics`, `safeErrorDetails`, `createTrace` |

@@ -1,5 +1,6 @@
 import { once } from "node:events";
-import { closedErrorType, createBrowserDiagnostics } from "./diagnostics.mjs";
+import { closedErrorType, createBrowserDiagnostics, relayRunId } from "./diagnostics.mjs";
+import { createTrace, observePage, readPageContext } from "./collector-trace.mjs";
 import { obtainChallengeToken } from "./challenge.mjs";
 import { signOut } from "./logout.mjs";
 import { CollectorFailure, failureCode } from "./failure.mjs";
@@ -25,14 +26,23 @@ export async function writeLine(response, value) {
  * URL or provider text.
  */
 export async function collect(payload, response, deps) {
-  const diagnostics = createBrowserDiagnostics(payload.relayUrl);
+  // Each step, page response, failure and navigation also writes a
+  // `collector-trace` line (ADR 0135); a backfill walks many pages.
+  const trace = createTrace("prestia-globalpass", relayRunId(payload.relayUrl) ?? "unknown", {
+    maxLines: 1_500,
+  });
+  for (const value of [payload.user, payload.password, payload.relayToken]) trace.secret(value);
+  const diagnostics = createBrowserDiagnostics(payload.relayUrl, { onStage: trace.setStage });
   const lastHttpError = { status: null, host: null, seen: 0 };
   const challenge = { attempts: 0 };
+  // The error a traced step already wrote; any other failure gets its own line.
+  const traced = { written: false, error: undefined };
   try {
     await diagnostics.step("collection", () =>
-      collectBrowser(payload, response, diagnostics, lastHttpError, challenge, deps),
+      collectBrowser(payload, response, diagnostics, lastHttpError, challenge, deps, trace, traced),
     );
   } catch (error) {
+    if (!(traced.written && traced.error === error)) trace.failure("collection", error);
     const stage = diagnostics.failedStage;
     const attempts =
       error instanceof CollectorFailure && Number.isInteger(error.attempts)
@@ -56,11 +66,39 @@ export async function collect(payload, response, deps) {
   }
 }
 
-async function collectBrowser(payload, response, diagnostics, lastHttpError, challenge, deps) {
+async function collectBrowser(
+  payload,
+  response,
+  diagnostics,
+  lastHttpError,
+  challenge,
+  deps,
+  trace,
+  traced,
+) {
   const { startRelay, launchBrowser, pageSteps, config } = deps;
+  let page;
+  // A step whose failure also writes a trace line with its message and the
+  // page it ended on.
+  const step = (stage, action, options) =>
+    diagnostics.step(
+      stage,
+      () =>
+        trace.op(stage, action, { page: () => readPageContext(page) }).catch((error) => {
+          traced.written = true;
+          traced.error = error;
+          throw error;
+        }),
+      options,
+    );
+  // Only the bank's own host: the Turnstile hosts answer routine 4xx that
+  // the challenge records already count.
+  const tracedHosts = new Set(
+    [...config.allowedHosts].filter((host) => config.httpHostClass(host) === "globalpass"),
+  );
   const { openActivity, findMonthSelect, selectMonth, walkActivityPages, visibleLoginButton } =
     pageSteps;
-  const relay = await diagnostics.step("relay-start", () =>
+  const relay = await step("relay-start", () =>
     startRelay({
       relayToken: payload.relayToken,
       relayUrl: payload.relayUrl,
@@ -69,7 +107,7 @@ async function collectBrowser(payload, response, diagnostics, lastHttpError, cha
   );
   let launched;
   try {
-    launched = await diagnostics.step("browser-launch", () => launchBrowser(relay.port));
+    launched = await step("browser-launch", () => launchBrowser(relay.port));
   } catch (error) {
     // The relay must not outlive a browser that never started.
     diagnostics.relaySummary(relay.stats());
@@ -77,7 +115,6 @@ async function collectBrowser(payload, response, diagnostics, lastHttpError, cha
     throw error;
   }
   const { browser, context } = launched;
-  let page;
   // A flag, not `primaryError !== undefined`: `throw undefined` is still a failure.
   let failed = false;
   let primaryError;
@@ -94,6 +131,7 @@ async function collectBrowser(payload, response, diagnostics, lastHttpError, cha
       }
     });
     page = await context.newPage();
+    observePage(page, trace, { hosts: tracedHosts });
     page.on("response", (pageResponse) => {
       if (pageResponse.status() < 400) return;
       diagnostics.http(pageResponse.status());
@@ -105,10 +143,8 @@ async function collectBrowser(payload, response, diagnostics, lastHttpError, cha
     page.setDefaultTimeout(45_000);
     // The first challenge attempt counts the login page's own HTTP errors.
     const httpSeenAtLoginPage = lastHttpError.seen;
-    await diagnostics.step("login-page", () =>
-      page.goto(config.loginUrl, { waitUntil: "domcontentloaded" }),
-    );
-    const challengeAttempts = await diagnostics.step("challenge", () =>
+    await step("login-page", () => page.goto(config.loginUrl, { waitUntil: "domcontentloaded" }));
+    const challengeAttempts = await step("challenge", () =>
       obtainChallengeToken(page, {
         diagnostics,
         lastHttpError,
@@ -122,7 +158,7 @@ async function collectBrowser(payload, response, diagnostics, lastHttpError, cha
       }),
     );
     challenge.attempts = challengeAttempts;
-    await diagnostics.step("login-submit", async () => {
+    await step("login-submit", async () => {
       await page.locator("#usrId").fill(payload.user);
       await page.locator("#password").fill(payload.password);
       await (await visibleLoginButton(page)).click();
@@ -148,8 +184,8 @@ async function collectBrowser(payload, response, diagnostics, lastHttpError, cha
       }
     });
 
-    await diagnostics.step("activity-open", () => openActivity(page));
-    const selector = await diagnostics.step("month-discovery", () => findMonthSelect(page));
+    await step("activity-open", () => openActivity(page));
+    const selector = await step("month-discovery", () => findMonthSelect(page));
     const byMonth = new Map();
     for (const option of selector.months) {
       if (!byMonth.has(option.month)) byMonth.set(option.month, option.value);
@@ -165,14 +201,14 @@ async function collectBrowser(payload, response, diagnostics, lastHttpError, cha
       browserVersion: browser.version(),
     });
     for (const month of selectedMonths) {
-      await diagnostics.step("statement-read", async () => {
+      await step("statement-read", async () => {
         // Selecting a month renders its page 1 (switching month resets the
         // pager, observed 2026-10-04); the walk sends that page and the rest.
         await selectMonth(page, selector.index, byMonth.get(month));
         await walkActivityPages(page, response, month);
       });
     }
-    await writeLine(response, await signOut(page, diagnostics));
+    await writeLine(response, await signOut(page, { step }));
   } catch (error) {
     failed = true;
     primaryError = error;
@@ -183,14 +219,14 @@ async function collectBrowser(payload, response, diagnostics, lastHttpError, cha
   let teardownFailed = false;
   let teardownError;
   try {
-    await diagnostics.step("browser-close", () => launched.close(), { blame });
+    await step("browser-close", () => launched.close(), { blame });
   } catch (error) {
     if (!teardownFailed) teardownError = error;
     teardownFailed = true;
   }
   diagnostics.relaySummary(relay.stats());
   try {
-    await diagnostics.step("relay-close", () => relay.close(), { blame });
+    await step("relay-close", () => relay.close(), { blame });
   } catch (error) {
     if (!teardownFailed) teardownError = error;
     teardownFailed = true;

@@ -74,8 +74,14 @@ export async function readPageContext(
     url = undefined;
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let read: Promise<string | undefined>;
+  try {
+    read = Promise.resolve(page.title()).catch(() => undefined);
+  } catch {
+    read = Promise.resolve(undefined);
+  }
   const title = await Promise.race([
-    page.title().catch(() => undefined),
+    read,
     new Promise<undefined>((resolve) => {
       timer = setTimeout(() => resolve(undefined), timeoutMs);
     }),

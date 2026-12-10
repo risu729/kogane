@@ -580,7 +580,18 @@ next to its coarse `collector-diagnostic` stage lines. Today:
   page, under the container's stage. A failure no wait wrote is one failed line
   with its code and page, and a run past its deadline one `deadline-exceeded`
   line. The login ID, security number, password and relay token are registered
-  before the first line.
+  before the first line;
+- PRESTIA GLOBAL PASS: in the container, through its bundled copy, with the
+  run's id from the relay URL: each `globalpass-browser-diagnostic` step
+  (`relay-start` … `relay-close`, `logout` included) is also an operation
+  whose failed line carries the error's first line and the page it ended on
+  (reading the page waits at most 2 s more), a failure outside every step one
+  failed `collection` line, plus the page responses, failures and navigations
+  on the GLOBAL PASS host (not the Turnstile hosts) as for SBI Shinsei, under
+  the step's stage. The login ID, password and relay token are registered
+  before the first line. A backfill walks many activity pages, so the cap is
+  1,500 lines. The Turnstile probe (`/probe`) keeps its own bounded network
+  list and is not traced.
 
 A failed transactions request looks like this (synthetic values):
 

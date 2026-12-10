@@ -15,6 +15,7 @@ const repositoryRoot = path.resolve(packageRoot, "../..");
 
 /** The copies, relative to the repository root. */
 export const CONTAINER_TRACE_TARGETS = [
+  "services/collector-globalpass/container/collector-trace.mjs",
   "services/collector-sbi-shinsei/container/collector-trace.mjs",
   "services/collector-st-george/container/collector-trace.mjs",
 ] as const;

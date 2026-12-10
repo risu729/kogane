@@ -495,5 +495,14 @@ describe("readPageContext", () => {
       }),
     ).toEqual({});
     expect(await readPageContext(undefined)).toBeUndefined();
+    // A page object whose title throws at once still answers.
+    expect(
+      await readPageContext({
+        url: () => "https://www.example.test/b",
+        title: () => {
+          throw new Error("detached");
+        },
+      }),
+    ).toEqual({ url: "https://www.example.test/b" });
   });
 });

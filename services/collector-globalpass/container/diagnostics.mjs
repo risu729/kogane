@@ -47,8 +47,8 @@ function httpStatusOrNothing(value) {
   return Number.isInteger(value) && value >= 400 && value <= 599 ? value : undefined;
 }
 
-export function createBrowserDiagnostics(relayUrl) {
-  let runId;
+/** The Worker's run id, from the relay URL's `runId` parameter, or undefined. */
+export function relayRunId(relayUrl) {
   try {
     const candidate = new URL(relayUrl).searchParams.get("runId");
     if (
@@ -56,8 +56,22 @@ export function createBrowserDiagnostics(relayUrl) {
         candidate ?? "",
       )
     )
-      runId = candidate;
+      return candidate;
   } catch {}
+  return undefined;
+}
+
+/**
+ * `onStage` hears each step's stage when it starts and the outer stage when
+ * it ends (the `collector-trace` emitter's `setStage`, ADR 0135).
+ */
+export function createBrowserDiagnostics(relayUrl, { onStage = () => {} } = {}) {
+  const runId = relayRunId(relayUrl);
+  const tellStage = (stage) => {
+    try {
+      onStage(stage);
+    } catch {}
+  };
   let currentStage = "collection";
   // The innermost stage that failed first: the one a run's failure code names.
   let failedStage;
@@ -93,6 +107,7 @@ export function createBrowserDiagnostics(relayUrl) {
     async step(stage, action, { blame = true } = {}) {
       const previous = currentStage;
       currentStage = stage;
+      tellStage(stage);
       const start = Date.now();
       emit(stage, "started", 0);
       try {
@@ -105,6 +120,7 @@ export function createBrowserDiagnostics(relayUrl) {
         throw error;
       } finally {
         currentStage = previous;
+        tellStage(previous);
       }
     },
     http(status) {
