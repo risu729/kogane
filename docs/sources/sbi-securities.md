@@ -1471,6 +1471,22 @@ budget and any account-specific earlier history remain unverified. A different
 retention route or positive iDeCo shape requires observation before
 implementation.
 
+## 2026-12-10: weekly asset history in production
+
+The scheduled run of 2026-12-09 21:00 UTC captured the route above once and
+published every point it returned
+([#1238](https://github.com/risu729/kogane/issues/1238)). Read through
+`kogane.portfolio-valuations.read` (`detail: summary`, category `ALL`), both
+available profiles (`full`, `without-deposit`) answer 48 points for each of
+`valuation`, `acquisition_cost` and `profit_loss`, from the response's
+earliest key to the latest Saturday, with no missing week and no week listed
+twice. The stored source capture has the same 48 keys in both available
+profiles' transition maps, seven days apart, so the earliest published week is
+the earliest week this route returns for this account; no other history route
+has been observed. The iDeCo-related profiles remain unavailable.
+`valuation_history` stays partial only for realised gains
+([#1236](https://github.com/risu729/kogane/issues/1236)).
+
 ## 2026-11-10 retained cash statements
 
 Read-only observations used the owner's ordinary Chrome session and official

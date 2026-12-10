@@ -136,10 +136,14 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
       446,
     ),
     partial("income", ["sbi-income-payments"], 1236),
+    // The weekly My資産 history is whole in production: the 2026-12-09 21:00 UTC
+    // run published every week the provider returns (48 points per metric up
+    // to the latest Saturday, none missing, none twice; #1238). Realised gains
+    // remain incomplete under #1236, so the type stays partial.
     partial(
       "valuation_history",
       ["sbi-account-assets-current", "sbi-account-assets-history", "sbi-realised-gains"],
-      1238,
+      1236,
     ),
     // Scheduled runs archive every row of the current e-delivery mailbox since
     // 2026-12-02 (#1248, ADR 0108). The legacy archive for documents on or

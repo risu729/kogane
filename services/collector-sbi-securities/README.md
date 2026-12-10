@@ -354,11 +354,13 @@ corroborates ALL with native tuples and exact category sums, and preserves
 unlisted residual rows. Null metrics/views never become zero facts. The
 production observation reader selects one latest revision per portfolio point,
 keeps older witnessed weeks absent from a shorter response, and separates
-aggregate/profile alternatives. No new UI, public trigger or read operation is
-added. The catalogue remains partial: the observed 44 points do not establish
-August 2021 coverage, the two iDeCo profiles were unavailable, and a scheduled
-production collection/publication is still required
-([ADR 0098](../../docs/adr/0098-sbi-weekly-asset-history.md)).
+aggregate/profile alternatives. `kogane.portfolio-valuations.read` and
+`GET /api/v2/portfolio-valuations` list the points (ADR 0098 amendment
+2026-12-09). The 2026-12-09 21:00 UTC scheduled run published every week the
+route returns, with no week missing or listed twice (docs/sources, 2026-12-10).
+`valuation_history` stays partial only for realised gains
+([#1236](https://github.com/risu729/kogane/issues/1236);
+[ADR 0098](../../docs/adr/0098-sbi-weekly-asset-history.md)).
 
 ## Financial publication units
 
