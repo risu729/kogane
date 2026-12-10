@@ -2,6 +2,23 @@
 
 lockfile_version = 3
 
+[[tools."aqua:owenlamont/ryl"]]
+version = "0.30.0"
+backend = "aqua:owenlamont/ryl"
+specifiers = ["0.30.0"]
+
+[tools."aqua:owenlamont/ryl"."platforms.linux-x64"]
+checksum = "sha256:37ee3c236005117886949cb413b467a9f4ec06072e2233a1727222b06e54ea3e"
+url = "https://github.com/owenlamont/ryl/releases/download/v0.30.0/ryl-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/owenlamont/ryl/releases/assets/757823693"
+provenance = "github-attestations"
+
+[tools."aqua:owenlamont/ryl"."platforms.windows-x64"]
+checksum = "sha256:4debe78d5945908c2d561230e3b60c2a960ea153e1d9684a4ecec5a8608d96c9"
+url = "https://github.com/owenlamont/ryl/releases/download/v0.30.0/ryl-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/owenlamont/ryl/releases/assets/757823676"
+provenance = "github-attestations"
+
 [[tools.bun]]
 version = "1.4.4"
 backend = "core:bun"
@@ -47,6 +64,23 @@ checksum = "sha256:9119faab7bad322f1fe3895da456846d780e84cc5e98405493b8e86ae03f2
 url = "https://github.com/suzuki-shunsuke/ghalint/releases/download/v1.6.0/ghalint_1.6.0_windows_amd64.zip"
 url_api = "https://api.github.com/repos/suzuki-shunsuke/ghalint/releases/assets/694554169"
 provenance = "cosign"
+
+[[tools.hadolint]]
+version = "2.16.1"
+backend = "aqua:hadolint/hadolint"
+specifiers = ["2.16.1"]
+
+[tools.hadolint."platforms.linux-x64"]
+checksum = "sha256:a61d39d96e6567f80066a978f37374116392ebae7024f1e09130eb1c96402244"
+url = "https://github.com/hadolint/hadolint/releases/download/v2.16.1/hadolint-linux-x86_64"
+url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/845529322"
+provenance = "github-attestations"
+
+[tools.hadolint."platforms.windows-x64"]
+checksum = "sha256:5a6143afe4def7cab2d0f7deb1038171ee16095c2a020df648fdb75d541301da"
+url = "https://github.com/hadolint/hadolint/releases/download/v2.16.1/hadolint-windows-x86_64.exe"
+url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/845529332"
+provenance = "github-attestations"
 
 [[tools.hk]]
 version = "2.16.0"
@@ -200,6 +234,23 @@ checksum_source = "mise-versions"
 url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.zip"
 url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569174"
 
+[[tools.shfmt]]
+version = "3.15.0"
+backend = "aqua:mvdan/sh"
+specifiers = ["3.15.0"]
+
+[tools.shfmt."platforms.linux-x64"]
+checksum = "sha256:f2492d84c0608cccadabf7b1f94f0b669352f17c5d19ecac5f1418b6835f5e41"
+checksum_source = "mise-versions"
+url = "https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_linux_amd64"
+url_api = "https://api.github.com/repos/mvdan/sh/releases/assets/817762022"
+
+[tools.shfmt."platforms.windows-x64"]
+checksum = "sha256:78a8d36b2e43fb791f47e34a8185f0252da0111dba89f86bc66482d0815859a5"
+checksum_source = "mise-versions"
+url = "https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_windows_amd64.exe"
+url_api = "https://api.github.com/repos/mvdan/sh/releases/assets/817761857"
+
 [[tools.tombi]]
 version = "1.11.4"
 backend = "aqua:tombi-toml/tombi"
@@ -233,44 +284,6 @@ checksum = "sha256:275d91f4f695cd26a1f296154e4073ff1efbbe7ebbdd6d041ed5cd5dd96eb
 checksum_source = "mise-versions"
 url = "https://github.com/crate-ci/typos/releases/download/v1.53.0/typos-v1.53.0-x86_64-pc-windows-msvc.zip"
 url_api = "https://api.github.com/repos/crate-ci/typos/releases/assets/815616739"
-
-[[tools.uv]]
-version = "0.13.13"
-backend = "aqua:astral-sh/uv"
-specifiers = ["0.13.13"]
-
-[tools.uv."platforms.linux-x64"]
-checksum = "sha256:f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9"
-url = "https://github.com/astral-sh/uv/releases/download/0.13.13/uv-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/832744071"
-provenance = "github-attestations"
-
-[tools.uv."platforms.windows-x64"]
-checksum = "sha256:b656d0fee47bfac6d2656743c74131b248aaadcfa7359fa0b0c05b07d8ed576a"
-url = "https://github.com/astral-sh/uv/releases/download/0.13.13/uv-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/832744048"
-provenance = "github-attestations"
-
-[[tools.yamlfmt]]
-version = "0.21.0"
-backend = "aqua:google/yamlfmt"
-specifiers = ["0.21.0"]
-
-[tools.yamlfmt."platforms.linux-x64"]
-checksum = "sha256:1f300d9257b232bb3b541d7fb1b0e6b3c121bcbab381c86cd38cb8722be8a566"
-url = "https://github.com/google/yamlfmt/releases/download/v0.21.0/yamlfmt_0.21.0_Linux_x86_64.tar.gz"
-url_api = "https://api.github.com/repos/google/yamlfmt/releases/assets/336650203"
-
-[tools.yamlfmt."platforms.windows-x64"]
-checksum = "sha256:07f80ce5d741eb4b0a9380ac78a19c7cb5bd44e2a9a47a5a04839e3ba54dd463"
-url = "https://github.com/google/yamlfmt/releases/download/v0.21.0/yamlfmt_0.21.0_Windows_x86_64.tar.gz"
-url_api = "https://api.github.com/repos/google/yamlfmt/releases/assets/336650206"
-
-[[tools.yamllint]]
-version = "1.38.0"
-backend = "pypi:yamllint"
-specifiers = ["1.38.0"]
-uv = { path = ".mise/locks/yamllint/1.38.0", digest = "sha256:eefa00bce3ac4f4be0c518a2426414b51ee5c46e79b29d6f5620744b7bc32498" }
 
 [[tools.zizmor]]
 version = "1.33.1"

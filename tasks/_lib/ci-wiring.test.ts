@@ -26,7 +26,7 @@ describe("the required CI status fails closed", () => {
     expect(ci).toContain("mise exec -- hk check --all --skip-step repository --no-fail-fast");
     expect(ci).toContain("mise run --continue-on-error ci:remainder");
     expect(ci).toContain("fail-fast: false");
-    expect(ci).toContain("shard: [1, 2]");
+    expect(ci).toContain("shard:\n          - 1\n          - 2\n");
     expect(ci).toContain(
       "name: CI Check\n    needs:\n      - checks\n      - processor\n    if: ${{ always() }}",
     );
@@ -56,7 +56,7 @@ describe("the required CI status fails closed", () => {
 test("the processor matrix dispatches both distinct native shard tasks", () => {
   const processor = ci.split("\n  processor:\n")[1]?.split(/\n  [\w-]+:\n/u)[0] ?? "";
   expect(processor).toContain(
-    "    strategy:\n      fail-fast: false\n      matrix:\n        shard: [1, 2]\n    steps:",
+    "    strategy:\n      fail-fast: false\n      matrix:\n        shard:\n          - 1\n          - 2\n    steps:",
   );
   expect(processor.split("    steps:")[0]).not.toMatch(
     /^\s*(?:include|exclude|if|continue-on-error):/mu,

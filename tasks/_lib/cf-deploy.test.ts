@@ -79,7 +79,7 @@ describe("cf migration preserves the canonical Wrangler deployment contract", ()
     const opted = targets.filter((target) =>
       steps
         .find((step) => step.body.includes(`id: cf-deploy-${target.name}\n`))
-        ?.body.includes("deploy-triggers: 'true'"),
+        ?.body.includes('deploy-triggers: "true"'),
     );
     expect(opted.map((target) => target.name).sort()).toEqual(
       targets
@@ -237,16 +237,18 @@ describe("cf migration preserves the canonical Wrangler deployment contract", ()
     test(`${target.name} selects exactly one pinned backend for the target checkout`, () => {
       const legacy = steps.find((step) => step.body.includes(`id: deploy-${target.name}\n`));
       const cf = steps.find((step) => step.body.includes(`id: cf-deploy-${target.name}\n`));
-      expect(legacy?.body).toContain(
+      // The `if:` conditions are folded scalars: compare them with line breaks folded.
+      const folded = (body: string | undefined) => body?.replace(/\n\s+/gu, " ");
+      expect(folded(legacy?.body)).toContain(
         `!contains(fromJson(steps.select.outputs.cf-selected), '${target.name}')`,
       );
-      expect(cf?.body).toContain(
+      expect(folded(cf?.body)).toContain(
         `&& contains(fromJson(steps.select.outputs.cf-selected), '${target.name}')`,
       );
       expect(cf?.body).toContain("mode: production");
       expect(cf?.body).toContain(`worker: ${target.worker}`);
       expect(cf?.body).toContain(
-        `deploy-triggers: '${triggerSynchronized(target) ? "true" : "false"}'`,
+        `deploy-triggers: "${triggerSynchronized(target) ? "true" : "false"}"`,
       );
       expect(cf?.body.includes("production-strategy: deploy")).toBe(
         target.productionStrategy === "deploy",

@@ -1,6 +1,6 @@
 name: Processor coverage baseline
-on:
-  workflow_dispatch:
+"on":
+  workflow_dispatch: {}
 concurrency:
   group: coverage-baseline-${{ github.ref }}
   cancel-in-progress: true
@@ -36,7 +36,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-processor-baseline-${{ github.sha }}-attempt-${{ github.run_attempt }}
-          path: |
+          path: |-
             coverage/
             services/processor/coverage/
           if-no-files-found: error
