@@ -556,7 +556,21 @@ next to its coarse `collector-diagnostic` stage lines. Today:
   stored and as sent to the browser) and the stored session's cookies are
   registered before the first line; browser cookies once the login ends;
   every cookie a response sets before its request's line. A run of several
-  connections shares one emitter, capped at 1,500 lines.
+  connections shares one emitter, capped at 1,500 lines;
+- SBI Shinsei: in the container (the `containers` dataset), through its
+  bundled copy of the emitter, from when Playwright attaches to the bank page
+  (its first load, during the start-up wait, is not seen): every document,
+  XHR and fetch response (the in-page authenticated reads included), every
+  failed document, XHR or fetch request (a cancelled document load is left
+  out; a cancelled read is its timeout), every main-frame navigation, and the
+  `final-url`, `cafis-collector` and `authenticated-reads` waits, under the
+  container's stage. Failed assets, such as hosts the relay refuses, are not
+  lines (the relay's summary counts those). An early stop writes the page it
+  was on, and an unexpected error one failed line with its first line and
+  page. The relay token, account number, login ID and password are
+  registered before the first line; the login response's authorization value
+  (and its token alone) and CSRF token when they arrive. The cap is 1,500
+  lines, because a first run reads many monthly reports.
 
 A failed transactions request looks like this (synthetic values):
 

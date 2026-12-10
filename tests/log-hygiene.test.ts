@@ -142,6 +142,11 @@ const MESSAGE_READS: Readonly<Record<string, { count: number; reason: string }>>
     reason:
       "compared only with the exact local myjcb_statement_export_budget_exhausted code; only budget_exhausted or unavailable is retained, and the message is never logged or persisted",
   },
+  "services/collector-sbi-shinsei/container/collector-trace.mjs": {
+    count: 4,
+    reason:
+      "the bundled copy of packages/collector-diagnostics/src/trace.ts: the index.ts, redact.ts and trace.ts reads above, and the bundler's `{ message }` shorthand for a redacted message; its test checks it matches the package",
+  },
   "services/collector-sbi-shinsei/src/diagnostics.ts": {
     count: 1,
     reason: "matched against exact runtime phrases; only the mapped closed reason is kept",

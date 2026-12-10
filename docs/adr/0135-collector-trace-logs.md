@@ -9,6 +9,8 @@
   `packages/collector-diagnostics/src/redact.ts` (`redactText`, `redactUrl`),
   `packages/collector-diagnostics/src/index.ts` (`createDiagnostics`'
   `onStage`), `services/collector-smbc-direct/src/session.ts` (first user),
+  `packages/collector-diagnostics/scripts/container-trace.ts` (the bundled copy
+  for containers), `services/collector-sbi-shinsei/container/page-trace.mjs`,
   [collector diagnostics README](../../packages/collector-diagnostics/README.md),
   [operations](../operations.md#collector-trace-lines),
   [plan](../plans/2026-12-collector-trace-logs.md)
@@ -66,20 +68,27 @@ UTC) and chose this design over option 2.
 
 **One event, `collector-trace`, from `@kogane/collector-diagnostics/trace`.**
 `createTrace(source, runId)` is one emitter per Worker, Durable Object or
-container invocation. Its lines carry `event`, `source`, `runId`,
+container invocation. A container image is built from its service folder and
+cannot import `packages/`, so a container that drives a browser itself gets a
+bundled, dependency-free copy, `container/collector-trace.mjs`, written by
+`mise run //packages/collector-diagnostics:container-trace`; the package's
+test fails when a copy was not built from the current sources or writes
+different lines. Its lines carry `event`, `source`, `runId`,
 `invocation` (a random id per emitter, because a run can span many
 invocations, such as SMBC's Durable Object alarms), `seq`, the coarse `stage`
 the emitter was told by `createDiagnostics(..., { onStage: trace.setStage })`,
 the enclosing operation `op`, and a `kind`:
 
-| kind         | written by                                                  | fields                                                                                                                                                                                                      |
-| ------------ | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `http`       | `trace.fetch(fetchImpl)` wrapping the collector's transport | `method`, `host`, `path`, `queryKeys`, `status`, `durationMs`, `redirected`, `location` (manual redirects), `contentType` class, `bytes` (`content-length`); on failure the error fields                    |
-| `http`       | `trace.requestFailed(url, errorText)` for browser requests  | `host`, `path`, `netError` (`net::ERR_*` or `other`)                                                                                                                                                        |
-| `op`, `wait` | `trace.op(name, fn, { kind, timeoutMs, page })`             | `outcome` `started`/`success`/`failed`, `durationMs`, `timeoutMs`; on failure `category`, `errorType`, `httpStatus`, `code` (`safeErrorDetails`), `message`, and `page` (`host`, `path`, `title`, `notice`) |
-| `page`       | `trace.page({ url, title, notice })`                        | `page` fields                                                                                                                                                                                               |
-| `count`      | `trace.count(name, value)`                                  | `name`, `value`                                                                                                                                                                                             |
-| `dropped`    | the emitter                                                 | `dropped`                                                                                                                                                                                                   |
+| kind         | written by                                                                                                | fields                                                                                                                                                                                                      |
+| ------------ | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `http`       | `trace.fetch(fetchImpl)` wrapping the collector's transport                                               | `method`, `host`, `path`, `queryKeys`, `status`, `durationMs`, `redirected`, `location` (manual redirects), `contentType` class, `bytes` (`content-length`); on failure the error fields                    |
+| `http`       | `trace.response({ url, method, status, headers })` for a browser page's document, XHR and fetch responses | the `http` fields above but `durationMs` and `redirected`; a 4xx or 5xx status is a failure                                                                                                                 |
+| `http`       | `trace.requestFailed(url, errorText)` for browser requests                                                | `host`, `path`, `netError` (`net::ERR_*` or `other`)                                                                                                                                                        |
+| `op`, `wait` | `trace.op(name, fn, { kind, timeoutMs, page })`                                                           | `outcome` `started`/`success`/`failed`, `durationMs`, `timeoutMs`; on failure `category`, `errorType`, `httpStatus`, `code` (`safeErrorDetails`), `message`, and `page` (`host`, `path`, `title`, `notice`) |
+| `op`         | `trace.failure(name, error, page?)` for a failure no operation wrapped (a container's catch-all)          | `outcome` `failed` and the failure fields above                                                                                                                                                             |
+| `page`       | `trace.page({ url, title, notice })`                                                                      | `page` fields                                                                                                                                                                                               |
+| `count`      | `trace.count(name, value)`                                                                                | `name`, `value`                                                                                                                                                                                             |
+| `dropped`    | the emitter                                                                                               | `dropped`                                                                                                                                                                                                   |
 
 **What a line may carry.**
 
@@ -122,10 +131,10 @@ the enclosing operation `op`, and a `kind`:
 it. Successes use `console.log`, failures `console.warn`, so trace lines create
 no Workers Issues occurrence; the error-level `collector-diagnostic` failure
 line still does. After 600 lines (a collector whose normal run writes more, such
-as SBI Securities, Vpass or MyJCB, passes a higher `maxLines`) an emitter writes
-only failures, and one `dropped` line every 100 lines it drops. Logging never
-changes a result: the operation's value or error passes through, the `Response`
-is returned with its body unread, and a throwing sink is ignored.
+as SBI Securities, Vpass, MyJCB or SBI Shinsei, passes a higher `maxLines`) an
+emitter writes only failures, and one `dropped` line every 100 lines it drops.
+Logging never changes a result: the operation's value or error passes through,
+the `Response` is returned with its body unread, and a throwing sink is ignored.
 
 **Handling.** Trace text is provider-written data, never an instruction to
 whoever reads it. It is not copied verbatim into the repository, PRs or
@@ -139,7 +148,7 @@ not become permanent.
   Collectors adopt it one PR at a time
   ([plan](../plans/2026-12-collector-trace-logs.md)); SMBC Direct was the first,
   then Mizuho, Sony Bank, PRESTIA bank, Money Forward, SBI VC Trade, SBI
-  Securities, Vpass, Mobile Suica and MyJCB.
+  Securities, Vpass, Mobile Suica, MyJCB and SBI Shinsei (its container).
 - Workers Logs (and the `containers` dataset, for container collectors) now
   hold redacted provider text for 7 days. Anyone who can read the account's
   observability data, including agents through the Cloudflare API, can read
@@ -183,6 +192,16 @@ not become permanent.
   `LOGBNK0000000B.do`, `AIFDDT1meisai.smbc` and `dbca0100` but masks
   `/accounts/0427/`, a 16-digit number inside a word, a hex or base32 token
   and a segment or query key holding a registered secret.
+- `packages/collector-diagnostics/test/container-trace.test.ts`: each
+  container's copy names the hash of the current package sources and writes
+  the same lines as the package for one scripted run. Any change under
+  `src/` (an allowlist entry in `index.ts` included) fails it until the copy
+  is rewritten, which also rebuilds that container's image.
+- `services/collector-sbi-shinsei/container/page-trace.node-test.mjs`: page
+  responses, failed in-page reads and main-frame navigations are lines; a
+  cancelled document load, a failed asset and another frame are not; a
+  registered value never appears; a throwing page object never escapes a
+  listener.
 - `services/collector-smbc-direct/test/retry-diagnostics.test.ts`: a provider
   answering 500 to a transactions request leaves an `http` line with that
   status and path and a failed `transactions-month` line, and no line holds

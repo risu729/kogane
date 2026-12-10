@@ -188,6 +188,72 @@ describe("redactText", () => {
 });
 
 describe("collector trace", () => {
+  test("a failure no operation wrapped is one failed line with its page", () => {
+    const { lines, target } = sink();
+    const trace = createTrace("sbi-shinsei", runId, { sink: target });
+    trace.secret("fixturePassword1");
+    trace.setStage("ui-click");
+    trace.failure("ui-click", new TypeError("Target closed for fixturePassword1\nstack"), {
+      url: "https://bank.example.test/SFC/index.html?mode=1",
+      title: "Login",
+    });
+    expect(lines).toEqual([
+      {
+        level: "warn",
+        record: expect.objectContaining({
+          stage: "ui-click",
+          op: "ui-click",
+          kind: "op",
+          outcome: "failed",
+          errorType: "TypeError",
+          message: "Target closed for <secret>",
+          page: { host: "bank.example.test", path: "/SFC/index.html", title: "Login" },
+        }),
+      },
+    ]);
+  });
+
+  test("a browser response is an http line; a 4xx or 5xx is a failure", () => {
+    const { lines, target } = sink();
+    const trace = createTrace("sbi-shinsei", runId, { sink: target });
+    trace.secret("fixtureToken123");
+    trace.response({
+      url: "https://bank.example.test/SFC/app/login?mode=1",
+      method: "post",
+      status: 302,
+      headers: {
+        location: "/SFC/next/fixtureToken123?x=1",
+        "content-type": "text/html; charset=utf-8",
+        "content-length": "12",
+        "set-cookie": "a=fixtureCookie",
+      },
+    });
+    trace.response({ url: "https://bank.example.test/api/x", status: 503, method: 7 });
+    expect(lines).toEqual([
+      {
+        level: "log",
+        record: expect.objectContaining({
+          kind: "http",
+          method: "POST",
+          host: "bank.example.test",
+          path: "/SFC/app/login",
+          queryKeys: ["mode"],
+          status: 302,
+          location: { host: "bank.example.test", path: "/SFC/next/*" },
+          contentType: "html",
+          bytes: 12,
+        }),
+      },
+      {
+        level: "warn",
+        record: expect.objectContaining({ kind: "http", method: "OTHER", status: 503 }),
+      },
+    ]);
+    const text = JSON.stringify(lines);
+    expect(text).not.toContain("fixtureToken123");
+    expect(text).not.toContain("fixtureCookie");
+  });
+
   test("writes each request with status, timing and redacted target, and returns the response", async () => {
     const { lines, target } = sink();
     const trace = createTrace("smbc-direct", runId, { sink: target, now: clock(1000, 1250) });

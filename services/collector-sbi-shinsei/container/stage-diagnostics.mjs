@@ -18,15 +18,20 @@ const STAGES = new Set([
   "profile-remove",
 ]);
 
-export function createStageDiagnostics(relayUrl) {
-  let runId;
+/** The Worker's run id, from the relay URL's `runId` parameter, or undefined. */
+export function relayRunId(relayUrl) {
   try {
     const value = new URL(relayUrl).searchParams.get("runId");
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(value ?? ""))
-      runId = value;
+      return value;
   } catch {
     /* Never include the URL in a diagnostic. */
   }
+  return undefined;
+}
+
+export function createStageDiagnostics(relayUrl) {
+  const runId = relayRunId(relayUrl);
   const startedAt = Date.now();
   let active;
   let activeStartedAt = startedAt;

@@ -12,3 +12,7 @@ run = "node ../../tasks/_lib/coverage-run.mjs bun test"
 [tasks."ci"]
 description = "Every check CI runs for packages/collector-diagnostics."
 depends = ["//packages/collector-diagnostics:typecheck", "//packages/collector-diagnostics:test"]
+
+[tasks."container-trace"]
+description = "Write the bundled collector-trace emitter into each container that drives a browser."
+run = "bun scripts/container-trace.ts"

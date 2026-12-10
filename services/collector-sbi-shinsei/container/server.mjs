@@ -1,5 +1,7 @@
 import { XVFB_ARGS, chromeLaunch } from "./browser-launch.mjs";
-import { createStageDiagnostics } from "./stage-diagnostics.mjs";
+import { createStageDiagnostics, relayRunId } from "./stage-diagnostics.mjs";
+import { createTrace, readPageContext } from "./collector-trace.mjs";
+import { observePage } from "./page-trace.mjs";
 import { observeChildProcess } from "./child-lifecycle.mjs";
 import http from "node:http";
 import { spawn } from "node:child_process";
@@ -608,10 +610,38 @@ async function collect({ credential, relayToken, relayUrl, storedReportPeriods }
   const endpoint = `http://127.0.0.1:${debuggingPort}`;
   const startedAt = Date.now();
   const diagnostic = createStageDiagnostics(relayUrl);
+  // Every page response, failed request, navigation and wait writes a
+  // `collector-trace` line (ADR 0135). A first run reads many monthly
+  // reports, so the cap is above the default.
+  const trace = createTrace("sbi-shinsei", relayRunId(relayUrl) ?? "unknown", {
+    maxLines: 1_500,
+  });
+  for (const value of [
+    relayToken,
+    credential.accountNumber,
+    `${credential.branchNumber}${credential.accountNumber}`,
+    credential.powerDirectPassword,
+  ])
+    trace.secret(value);
   let currentStage = "chrome-start";
   const advance = (stage) => {
     currentStage = stage;
     diagnostic.begin(stage);
+    trace.setStage(stage);
+  };
+  let page;
+  // An error a wait already wrote is not written again by the catch-all.
+  const traced = new WeakSet();
+  const wait = (name, action) =>
+    trace.op(name, action, { kind: "wait", page: () => readPageContext(page) }).catch((error) => {
+      if (error !== null && typeof error === "object") traced.add(error);
+      throw error;
+    });
+  // An early stop says where the page was before the terminal line.
+  const stopped = async (code, attempted = false) => {
+    const context = await readPageContext(page);
+    if (context) trace.page(context);
+    return diagnostic.finish(failure(code, attempted));
   };
   let authenticationAttempted = false;
   let relay;
@@ -638,7 +668,7 @@ async function collect({ credential, relayToken, relayUrl, storedReportPeriods }
     advance("chrome-attach");
     browser = await chromium.connectOverCDP(endpoint);
     const pages = browser.contexts().flatMap((context) => context.pages());
-    const page = pages.find((candidate) => {
+    page = pages.find((candidate) => {
       try {
         return new URL(candidate.url()).hostname === "bk.web.sbishinseibank.co.jp";
       } catch {
@@ -646,25 +676,28 @@ async function collect({ credential, relayToken, relayUrl, storedReportPeriods }
       }
     });
     if (!page) return diagnostic.finish(failure("navigation-page-unavailable"));
+    observePage(page, trace);
     advance("navigation-final-url");
-    await page
-      .waitForURL(
+    await wait("final-url", () =>
+      page.waitForURL(
         (url) =>
           url.hostname === "bk.web.sbishinseibank.co.jp" &&
           url.pathname.endsWith("/index.html") &&
           url.searchParams.get("mode") === "1",
         { waitUntil: "domcontentloaded", timeout: 20_000 },
-      )
-      .catch(() => undefined);
+      ),
+    ).catch(() => undefined);
     await page.waitForTimeout(1_500);
     advance("navigation-cafis");
     try {
-      await page.waitForFunction(
-        () =>
-          Boolean(document.getElementById("dtokeninfo")) &&
-          typeof globalThis.CAFISBrainRiskCollector?.getDeviceTokenInfoV3 === "function",
-        null,
-        { timeout: 45_000 },
+      await wait("cafis-collector", () =>
+        page.waitForFunction(
+          () =>
+            Boolean(document.getElementById("dtokeninfo")) &&
+            typeof globalThis.CAFISBrainRiskCollector?.getDeviceTokenInfoV3 === "function",
+          null,
+          { timeout: 45_000 },
+        ),
       );
     } catch {
       return diagnostic.finish(failure("navigation-cafis-unavailable"));
@@ -679,7 +712,7 @@ async function collect({ credential, relayToken, relayUrl, storedReportPeriods }
       !(await passwordInput.isVisible().catch(() => false)) ||
       !(await loginButton.isVisible().catch(() => false))
     ) {
-      return diagnostic.finish(failure("login-form-unavailable"));
+      return await stopped("login-form-unavailable");
     }
     await page.mouse.move(260, 220, { steps: 8 });
     await userIdInput.click();
@@ -694,7 +727,7 @@ async function collect({ credential, relayToken, relayUrl, storedReportPeriods }
       await userIdInput.fill("").catch(() => undefined);
       await passwordInput.fill("").catch(() => undefined);
       credential.powerDirectPassword = "";
-      return diagnostic.finish(failure("login-button-disabled"));
+      return await stopped("login-button-disabled");
     }
     advance("ui-waiters");
     const loginResponse = page
@@ -728,7 +761,7 @@ async function collect({ credential, relayToken, relayUrl, storedReportPeriods }
       await userIdInput.fill("").catch(() => undefined);
       await passwordInput.fill("").catch(() => undefined);
       credential.powerDirectPassword = "";
-      return diagnostic.finish(failure("login-button-click-failed"));
+      return await stopped("login-button-click-failed");
     }
     authenticationAttempted = true;
     advance("ui-login-response");
@@ -736,13 +769,16 @@ async function collect({ credential, relayToken, relayUrl, storedReportPeriods }
     await userIdInput.fill("").catch(() => undefined);
     await passwordInput.fill("").catch(() => undefined);
     credential.powerDirectPassword = "";
-    if (!response) return diagnostic.finish(failure("ui-login-response-timeout", true));
+    if (!response) return await stopped("ui-login-response-timeout", true);
     if (!response.ok()) {
       return diagnostic.finish(failure(`login-http-${response.status()}`, true));
     }
     advance("login-session");
     const loginHeaders = await response.allHeaders();
     let authorization = loginHeaders.authorization;
+    trace.secret(authorization);
+    // The token alone, should a message carry it without its scheme.
+    if (typeof authorization === "string") trace.secret(authorization.replace(/^\S+\s+/u, ""));
     let loginRaw = await response.text();
     let loginData;
     try {
@@ -751,6 +787,7 @@ async function collect({ credential, relayToken, relayUrl, storedReportPeriods }
       return diagnostic.finish(failure("login-json", true));
     }
     let csrfToken = loginData?.responseJSON?.token;
+    trace.secret(csrfToken);
     if (
       loginData?.responseJSON?.authStatus !== "success" ||
       typeof authorization !== "string" ||
@@ -764,21 +801,26 @@ async function collect({ credential, relayToken, relayUrl, storedReportPeriods }
     loginRaw = "";
     loginData = null;
     const security = await securityResponse;
-    if (!security) return diagnostic.finish(failure("security-connect-timeout", true));
+    if (!security) return await stopped("security-connect-timeout", true);
     if (!security.ok()) {
       return diagnostic.finish(failure(`security-connect-http-${security.status()}`, true));
     }
     advance("authenticated-reads");
-    const handoff = await page.evaluate(collectAuthenticatedReadsInPage, {
-      authorization,
-      csrfToken,
-      storedReportPeriods,
-    });
+    const handoff = await wait("authenticated-reads", () =>
+      page.evaluate(collectAuthenticatedReadsInPage, {
+        authorization,
+        csrfToken,
+        storedReportPeriods,
+      }),
+    );
     authorization = "";
     csrfToken = "";
     advance("handoff");
     return diagnostic.finish(validateHandoff(handoff));
-  } catch {
+  } catch (error) {
+    // The error's first line and the page it was on, redacted (ADR 0135).
+    if (!(error !== null && typeof error === "object" && traced.has(error)))
+      trace.failure(currentStage, error, await readPageContext(page));
     return diagnostic.finish(failure(`container-${currentStage}`, authenticationAttempted));
   } finally {
     credential.powerDirectPassword = "";
