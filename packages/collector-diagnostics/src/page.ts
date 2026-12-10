@@ -26,7 +26,6 @@ interface ObservedResponse {
  * argument is checked inside it, not here.
  */
 export interface ObservedPage {
-  // oxlint-disable-next-line typescript/no-explicit-any -- see above
   on(
     event: "response" | "requestfailed" | "framenavigated",
     listener: (value: any) => void,

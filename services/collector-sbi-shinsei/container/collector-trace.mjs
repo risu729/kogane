@@ -1,7 +1,7 @@
 // GENERATED from packages/collector-diagnostics/src/container.ts: do not edit.
 // The collector-trace emitter (ADR 0135) for a container that cannot import
 // packages/. Rewrite with `mise run //packages/collector-diagnostics:container-trace`.
-// source-sha256: 61d7f7b93a0275defa08c17f62fa70b04f3b9649d700166dfbbc3f6a15a97c0c
+// source-sha256: adeca719277ad0fbf48c93ba120d38a0a16e836772a5f1d493720d5d62e62c6e
 // src/index.ts
 var SOURCES = new Set([
   "mobile-suica",
