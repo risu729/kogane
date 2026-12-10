@@ -124,18 +124,19 @@ truncated; `instruments.history` and `accounts.history`: entries;
 `audit.search`: records on the page, truncated when a cursor follows;
 `audit.get`: one when a record is shown; `identity.read`, `store.read`,
 `observations.list`, `balances.read`, `rewards.read`,
-`reported-holdings-change.read`, `portfolio-valuations.read`, `events.read`, `collection-quality.read`,
-`evidence.read` and `schedules.read` (its jobs): the page's `items` or `rows`,
-else its first list (connections, transactions, the summary's metrics, …; one for `meta`, which has
-none), truncated when the page says more follow (`coverage.truncated`,
-`page.hasMore`, a `nextCursor` or `paging.hasMore`), except that `collection-quality.read`'s
-account view counts the cells it read (its `cells`), never an account, and is
-truncated only on a summary page that more lines follow, and its status view
-counts its job lines (`sources`), never truncated; `reports.read`: the list's
-items, truncated when a cursor follows, and one for a report or its explanation;
-`observations.get` and `evidence.raw.read`: one, never the bytes; the others
-one). Whole-store and multi-source reads carry no scope. A replay names the
-earlier effect by the id the service answered with.
+`reported-holdings-change.read`, `portfolio-valuations.read`, `events.read`,
+`collection-quality.read`, `evidence.read` and `schedules.read` (its jobs): the
+page's `items` or `rows`, else its first list (connections, transactions, the
+summary's metrics, …; one for `meta`, which has none), truncated when the page
+says more follow (`coverage.truncated`, `page.hasMore`, a `nextCursor` or
+`paging.hasMore`), except that `collection-quality.read`'s account view counts
+the cells it read (its `cells`), never an account, and is truncated only on a
+summary page that more lines follow, and its status view counts its job lines
+(`sources`), never truncated; `reports.read`: the list's items, truncated when a
+cursor follows, and one for a report or its explanation; `observations.get` and
+`evidence.raw.read`: one, never the bytes; the others one). Whole-store and
+multi-source reads carry no scope. A replay names the earlier effect by the id
+the service answered with.
 
 **Maintenance windows (plan slice S4).** A maintenance revision's record carries
 its closed reason as `reason_code`: `operator-edit` for the operator's edit,
