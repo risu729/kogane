@@ -1,3 +1,4 @@
+import type { Transport } from "./transport";
 export interface SbiCredential {
   rpId: string;
   origin: string;
@@ -40,6 +41,8 @@ export interface DomesticSession {
   accountNumber: string;
   accountHash: string;
   mtsBaseUrl: string;
+  /** The run's transport (`transport.ts`); absent means `DIRECT`. */
+  transport?: Transport;
 }
 
 export interface ForeignSession {
@@ -50,6 +53,8 @@ export interface ForeignSession {
   graphqlIntUrl: string;
   userAgent: string;
   marketPriceHash: string;
+  /** The run's transport (`transport.ts`); absent means `DIRECT`. */
+  transport?: Transport;
 }
 
 export interface Artifact {

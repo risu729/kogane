@@ -20,7 +20,7 @@ timing, page and the provider's own message.
 | --- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | package (`createTrace`, redaction, cap, `onStage`), ADR 0135, docs; SMBC Direct                                             | —                                                                                                                                                                                                                |
 | 2   | Mizuho, Sony Bank, PRESTIA bank, Money Forward, SBI VC Trade                                                                | they already take one injectable fetch (`sbi-vc-trade-client` for SBI VC)                                                                                                                                        |
-| 3   | SBI Securities                                                                                                              | one transport parameter in place of about 17 global `fetch` calls                                                                                                                                                |
+| 3   | SBI Securities                                                                                                              | one transport parameter in place of 21 global `fetch` calls                                                                                                                                                      |
 | 4   | Vpass                                                                                                                       | one transport parameter for the Worker's module-level `fetch` calls                                                                                                                                              |
 | 5   | Mobile Suica, MyJCB: `trace.fetch` for their direct requests, browser page events (`requestFailed`, `page`) and named waits | page event callbacks take the stage from the emitter's pointer, not an async context; no `dialog` listener                                                                                                       |
 | 6   | GLOBAL PASS, SBI Shinsei, St.George containers                                                                              | a dependency-free copy of the emitter in each `container/`, checked equal to the package by a test; St.George's `runId` in the POST body (its relay URL refuses a query); GLOBAL PASS's own page tracer replaced |
@@ -42,7 +42,10 @@ failing fake provider produces the expected lines and no configured secret.
 
 SMBC Direct runs only when the owner approves its login, so these are checked
 on the daily runs of PR 2's collectors (Mizuho, Sony Bank, PRESTIA bank,
-Money Forward, SBI VC Trade) instead.
+Money Forward, SBI VC Trade) instead. PR 1 is
+[#1858](https://github.com/risu729/kogane/pull/1858), PR 2
+[#1863](https://github.com/risu729/kogane/pull/1863), PR 3
+[#1865](https://github.com/risu729/kogane/pull/1865).
 
 - That a failed trace line (`console.warn`, no `Error` object) creates no
   Workers Issues occurrence.
