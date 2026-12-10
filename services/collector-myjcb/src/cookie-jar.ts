@@ -80,6 +80,15 @@ export class CookieJar {
   }
 }
 
+/** The values a response sets, so a trace can keep them out of its lines. */
+export function responseCookieValues(headers: Headers): string[] {
+  return responseSetCookies(headers).map((cookie) => {
+    const pair = cookie.split(";", 1)[0] ?? "";
+    const equals = pair.indexOf("=");
+    return equals < 0 ? "" : pair.slice(equals + 1).trim();
+  });
+}
+
 function responseSetCookies(headers: Headers): string[] {
   const candidate = headers as Headers & { getSetCookie?: () => string[] };
   if (typeof candidate.getSetCookie === "function") return candidate.getSetCookie();

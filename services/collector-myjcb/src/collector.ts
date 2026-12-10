@@ -6,9 +6,14 @@ import { collectJPoint, isObservedJPointProduct } from "./jpoint";
 import { collectJPointHistory } from "./jpoint-history";
 import { collectDebit, collectDebitOther } from "./debit";
 import { safeErrorDetails } from "../../../packages/collector-diagnostics/src/index";
-import { decodeMyJcbHtml, MyJcbReadClient } from "./client";
-import { CookieJar } from "./cookie-jar";
-import { loginWithBitwardenPasskey, loginWithOfficialProtection } from "./login-protection";
+import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
+import { decodeMyJcbHtml, type MyJcbFetch, MyJcbReadClient } from "./client";
+import { CookieJar, responseCookieValues } from "./cookie-jar";
+import {
+  loginWithBitwardenPasskey,
+  loginWithOfficialProtection,
+  type LoginTrace,
+} from "./login-protection";
 import { extractCreditMenuLinkId, parseCardInventory } from "./parsers";
 import { allowedUrl, MYJCB_ORIGIN } from "./policy";
 import type {
@@ -34,19 +39,27 @@ export async function collectConnection(options: {
   browserBinding: BrowserRun;
   credential: MyJcbCredential;
   documentBudget?: DocumentBudget;
+  /** The run's `collector-trace` emitter (ADR 0135); without it nothing is traced. */
+  trace?: CollectorTrace;
 }): Promise<ConnectionCollection> {
-  const login = await loginStage(async () =>
-    options.credential.bootstrapMode === "password"
-      ? await loginWithOfficialProtection(options.browserBinding, options.credential)
-      : options.credential.bootstrapMode === "passkey"
-        ? await loginWithBitwardenPasskey(options.browserBinding, options.credential)
-        : await restoreSession(options.credential),
+  const trace = options.trace;
+  const op = <T>(name: string, action: () => Promise<T>): Promise<T> =>
+    trace ? trace.op(name, action) : action();
+  const fetcher = trace ? tracedFetch(trace) : undefined;
+  const login = await loginStage(() =>
+    op("login", async () =>
+      options.credential.bootstrapMode === "password"
+        ? await loginWithOfficialProtection(options.browserBinding, options.credential, trace)
+        : options.credential.bootstrapMode === "passkey"
+          ? await loginWithBitwardenPasskey(options.browserBinding, options.credential, trace)
+          : await restoreSession(options.credential, fetcher, trace),
+    ),
   );
   try {
     const cards = await collectionStage("collect-discovery", async () =>
       parseCardInventory(login.mypageHtml),
     );
-    const client = new MyJcbReadClient(login.jar, login.userAgent);
+    const client = new MyJcbReadClient(login.jar, login.userAgent, fetcher);
     const artifacts: RawArtifact[] = [];
     let periodCount = 0;
     let unreadMonths: readonly UnreadMonth[] = [];
@@ -59,15 +72,15 @@ export async function collectConnection(options: {
 
     const creditLinkId = extractCreditMenuLinkId(login.mypageHtml);
     if (creditLinkId) {
-      const credit = await collectionStage(
-        "collect-credit",
-        async () =>
-          await collectCredit(client, creditLinkId, {
+      const credit = await collectionStage("collect-credit", () =>
+        op("collect-credit", () =>
+          collectCredit(client, creditLinkId, {
             exports: "fetch",
             ...(options.documentBudget === undefined
               ? {}
               : { documentBudget: options.documentBudget }),
           }),
+        ),
       );
       artifacts.push(...credit.artifacts);
       periodCount += credit.periodCount;
@@ -84,13 +97,15 @@ export async function collectConnection(options: {
       stop === undefined &&
       login.mypageHtml.includes("/iss-pc/member/debit/details/debitDetailMenu.html")
     ) {
-      const debit = await collectionStage("collect-debit", async () => await collectDebit(client));
+      const debit = await collectionStage("collect-debit", () =>
+        op("collect-debit", () => collectDebit(client)),
+      );
       artifacts.push(...debit.artifacts);
       periodCount += debit.periodCount;
       unreadMonths = [...unreadMonths, ...debit.unreadMonths];
       stop = debit.stop;
       if (stop === undefined) {
-        const other = await collectDebitOther(client);
+        const other = await op("collect-debit-other", () => collectDebitOther(client));
         artifacts.push(...other.artifacts);
         debitOtherCode = other.code;
       }
@@ -104,7 +119,7 @@ export async function collectConnection(options: {
 
     const point =
       stop === undefined
-        ? await collectJPoint(client, login.mypageHtml)
+        ? await op("collect-jpoint", () => collectJPoint(client, login.mypageHtml))
         : {
             code: isObservedJPointProduct(login.mypageHtml)
               ? ("stopped" as const)
@@ -114,7 +129,9 @@ export async function collectConnection(options: {
     artifacts.push(...point.artifacts);
     const pointHistory =
       stop === undefined
-        ? await collectJPointHistory(client, login.mypageHtml, point.artifacts)
+        ? await op("collect-jpoint-history", () =>
+            collectJPointHistory(client, login.mypageHtml, point.artifacts),
+          )
         : {
             code: isObservedJPointProduct(login.mypageHtml)
               ? ("stopped" as const)
@@ -357,21 +374,42 @@ function isBase64Url(value: string): boolean {
   }
 }
 
-async function restoreSession(credential: SessionCredential): Promise<{
+async function restoreSession(
+  credential: SessionCredential,
+  fetcher: MyJcbFetch | undefined,
+  trace: Pick<LoginTrace, "secret"> | undefined,
+): Promise<{
   readonly jar: CookieJar;
   readonly userAgent: string;
   readonly mypageHtml: string;
   readonly close: () => Promise<void>;
 }> {
+  for (const cookie of credential.cookies) trace?.secret(cookie.value);
   const jar = new CookieJar();
   jar.importBrowserCookies(credential.cookies, new URL(MYJCB_ORIGIN));
-  const client = new MyJcbReadClient(jar, credential.userAgent);
+  const client = new MyJcbReadClient(jar, credential.userAgent, fetcher);
   const response = await client.get("mypage");
   const html = decodeMyJcbHtml(response.body, response.contentType);
   if (!/(?:ログアウト|toHeaderUserLogout)/u.test(html)) {
     throw new Error(`Restored MyJCB session did not reach ${allowedUrl("mypage").pathname}`);
   }
   return { jar, userAgent: credential.userAgent, mypageHtml: html, close: async () => {} };
+}
+
+type CollectorTrace = ReturnType<typeof createTrace>;
+
+/**
+ * Each read request writes one `http` line. A cookie the response sets is
+ * registered before that line is written, so its value can never appear in
+ * one (ADR 0135).
+ */
+function tracedFetch(trace: CollectorTrace): MyJcbFetch {
+  const send = trace.fetch(async (input, init) => {
+    const response = await fetch(input, init);
+    for (const value of responseCookieValues(response.headers)) trace.secret(value);
+    return response;
+  });
+  return (input, init) => send(input, init);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

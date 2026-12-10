@@ -6,6 +6,7 @@ import {
   type ScheduledResult,
 } from "../../../packages/collection/src/schedule-result";
 import { createDiagnostics } from "../../../packages/collector-diagnostics/src/index";
+import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { collectConnection, connectionStopCode, parseCredentialSecrets } from "./collector";
 import {
   connectionErrorCode,
@@ -77,7 +78,10 @@ export async function runSharedCollection(
   return withCollectionLease(env, "myjcb", async () => {
     const startedAt = new Date().toISOString();
     const runId = crypto.randomUUID();
-    const diagnostic = createDiagnostics("myjcb", runId);
+    // A run reads each connection's credit months, exports, debit and point
+    // pages, so it writes more than the default cap (ADR 0135).
+    const trace = createTrace("myjcb", runId, { maxLines: 1500 });
+    const diagnostic = createDiagnostics("myjcb", runId, { onStage: trace.setStage });
     try {
       const credentials = await diagnostic.step("configuration", () =>
         parseCredentialSecrets(connectionSecretValues(env)),
@@ -94,6 +98,7 @@ export async function runSharedCollection(
               credential,
               diagnostic,
               documentBudget: runDocumentBudget,
+              trace,
             }),
           );
           artifactCount += collected.artifacts.length;
