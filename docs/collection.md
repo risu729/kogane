@@ -1269,10 +1269,12 @@ derivatives as the history dataset; source/inventory are unparsed; v1–v4 stay
 frozen. The parser separates available window coverage from unavailable null
 profiles and emits no extra points for native ALL tuples. The production
 observation reader chooses one latest witnessed revision per point before
-filtering/paging; old raw and superseded observations remain archived. No new
-read route is added. The catalogue is partial pending scheduled publication and
-account-specific retained-period verification
-([ADR 0098](adr/0098-sbi-weekly-asset-history.md)).
+filtering/paging; old raw and superseded observations remain archived.
+`kogane.portfolio-valuations.read` lists the points. The 2026-12-09 scheduled
+run proved the whole returned history in production; `valuation_history` stays
+partial only for realised gains
+([#1236](https://github.com/risu729/kogane/issues/1236);
+[ADR 0098](adr/0098-sbi-weekly-asset-history.md)).
 
 Retained cash statements use the observed two-year yen / five-year foreign
 presets through JST today, without an operation window or cursor. The yen

@@ -1480,11 +1480,11 @@ published every point it returned
 available profiles (`full`, `without-deposit`) answer 48 points for each of
 `valuation`, `acquisition_cost` and `profit_loss`, from the response's
 earliest key to the latest Saturday, with no missing week and no week listed
-twice. The stored source capture has the same 48 keys in every transition
-map, seven days apart, so the earliest published week is the earliest week
-the provider keeps for this account; no earlier history route exists to
-collect. The two iDeCo profiles remain unavailable. `valuation_history`
-stays partial only for realised gains
+twice. The stored source capture has the same 48 keys in both available
+profiles' transition maps, seven days apart, so the earliest published week is
+the earliest week this route returns for this account; no other history route
+has been observed. The iDeCo-related profiles remain unavailable.
+`valuation_history` stays partial only for realised gains
 ([#1236](https://github.com/risu729/kogane/issues/1236)).
 
 ## 2026-11-10 retained cash statements
