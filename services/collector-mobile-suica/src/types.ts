@@ -36,7 +36,11 @@ export interface StoredArtifact {
 export interface CollectionFailure {
   operation: "collect" | "pagination" | "r2";
   errorType: string;
-  errorCode: "collection_failed" | "history_boundary_unproven" | "artifact_store_failed";
+  errorCode:
+    | "collection_failed"
+    | "history_boundary_unproven"
+    | "artifact_store_failed"
+    | "manual_agreement_required";
   artifactKey?: string;
 }
 

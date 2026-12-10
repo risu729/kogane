@@ -8,6 +8,7 @@ import {
   jreIdOrigin,
   loginReturnShape,
   mobileSuicaOrigin,
+  TermsAgreementRequiredError,
 } from "./login-return";
 import type { SessionEnvelope } from "./types";
 import type { StoredJreCredential } from "./webauthn";
@@ -210,18 +211,33 @@ async function performPasskeyLogin(
     assertionResult = assertionResultClass(resultCode);
   });
   await step("login-return", async () => {
+    let landed: unknown;
     try {
-      await page.waitForFunction(
-        (origin) => location.origin === origin,
-        { timeout: 45_000 },
-        mobileSuicaOrigin,
-      );
+      // JRE ID shows its revised terms on the login page after a successful
+      // assertion and waits there until the account agrees (2026-12-10).
+      landed = await (
+        await page.waitForFunction(
+          (origin, termsTitle) =>
+            location.origin === origin
+              ? "returned"
+              : document.title.includes(termsTitle)
+                ? "terms"
+                : false,
+          { timeout: 45_000 },
+          mobileSuicaOrigin,
+          JRE_TERMS_TITLE,
+        )
+      ).jsonValue();
     } catch (error) {
       throw withDiagnosticShape(error, await loginReturnShape(page, assertionResult, dialogs));
     }
+    if (landed === "terms") throw new TermsAgreementRequiredError();
   });
   await page.waitForNetworkIdle({ idleTime: 500, timeout: 10_000 }).catch(() => undefined);
 }
+
+/** The title JRE ID's terms page carries ("サービス利用規約 | JRE ID"). */
+const JRE_TERMS_TITLE = "サービス利用規約";
 
 async function clickButton(page: Page, text: string): Promise<boolean> {
   return page.evaluate((expected) => {

@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { safeShape } from "../../../packages/collector-diagnostics/src/index";
-import { assertionResultClass, loginReturnShape } from "../src/login-return";
+import { safeErrorDetails, safeShape } from "../../../packages/collector-diagnostics/src/index";
+import {
+  assertionResultClass,
+  loginReturnShape,
+  TermsAgreementRequiredError,
+} from "../src/login-return";
 
 describe("the passkey assertion's resultCode becomes a closed class", () => {
   test.each([
@@ -83,5 +87,13 @@ describe("login-return names where the page stopped in closed classes and counts
     const shape = await loginReturnShape(throwing, "success-code", 0);
     expect(shape).toMatchObject({ pageOrigin: "unknown", pagePath: "unknown" });
     expect(safeShape(shape)).toEqual(shape);
+  });
+});
+
+test("the terms wait logs as a closed owner-action code", () => {
+  expect(safeErrorDetails(new TermsAgreementRequiredError())).toEqual({
+    category: "authentication",
+    errorType: "HumanRequiredError",
+    code: "manual_agreement_required",
   });
 });

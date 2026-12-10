@@ -151,6 +151,8 @@ const SAFE_CODES = new Set([
   "challenge_missing",
   "session_missing",
   "approval_not_completed",
+  // Mobile Suica: JRE ID waits for the owner to agree to its revised terms.
+  "manual_agreement_required",
   "unknown-upstream-state",
   "passkey-browser-setup",
   "passkey-cdp-enable",
