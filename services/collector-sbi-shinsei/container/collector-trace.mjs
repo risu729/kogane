@@ -1,7 +1,7 @@
-// GENERATED from packages/collector-diagnostics/src/trace.ts: do not edit.
+// GENERATED from packages/collector-diagnostics/src/container.ts: do not edit.
 // The collector-trace emitter (ADR 0135) for a container that cannot import
 // packages/. Rewrite with `mise run //packages/collector-diagnostics:container-trace`.
-// source-sha256: 30cd1bfa606870af6a9263b54140154c4bd090f8b9200730649f91c3e81fac2d
+// source-sha256: fd274729ee4604aa56b290986cacf98eec7818ea816af10412e8b26e47254c87
 // src/index.ts
 var SOURCES = new Set([
   "mobile-suica",
@@ -735,7 +735,42 @@ function createTrace(source, runId, options = {}) {
     }
   };
 }
+// src/page.ts
+var TRACED_RESOURCES = new Set(["document", "xhr", "fetch"]);
+function observePage(page, trace) {
+  page.on("response", (response) => {
+    try {
+      const request = response.request();
+      if (!TRACED_RESOURCES.has(request.resourceType()))
+        return;
+      trace.response({
+        url: response.url(),
+        method: request.method(),
+        status: response.status(),
+        headers: response.headers()
+      });
+    } catch {}
+  });
+  page.on("requestfailed", (request) => {
+    try {
+      const type = request.resourceType();
+      if (!TRACED_RESOURCES.has(type))
+        return;
+      const errorText = request.failure()?.errorText;
+      if (type === "document" && errorText === "net::ERR_ABORTED")
+        return;
+      trace.requestFailed(request.url(), errorText);
+    } catch {}
+  });
+  page.on("framenavigated", (frame) => {
+    try {
+      if (frame === page.mainFrame())
+        trace.page({ url: frame.url() });
+    } catch {}
+  });
+}
 export {
   createTrace,
+  observePage,
   readPageContext
 };

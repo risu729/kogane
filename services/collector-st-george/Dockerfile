@@ -3,7 +3,7 @@ FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823e
 WORKDIR /app
 COPY container/package.json container/package-lock.json ./
 RUN npm ci --omit=dev
-COPY container/connect-relay.mjs container/child-lifecycle.mjs ./
+COPY container/connect-relay.mjs container/child-lifecycle.mjs container/collector-trace.mjs ./
 COPY container/browser.mjs container/server.mjs container/extract.mjs ./
 EXPOSE 8080
 CMD ["node", "server.mjs"]

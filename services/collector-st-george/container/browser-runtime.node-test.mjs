@@ -11,6 +11,7 @@ import {
   validateRequest,
 } from "./browser.mjs";
 import { createServer } from "./server.mjs";
+import { createTrace } from "./collector-trace.mjs";
 
 const secret = "SYNTHETIC_PRIVATE_CREDENTIAL_729";
 const credential = { userId: secret, securityNumber: secret, password: secret };
@@ -237,6 +238,96 @@ test("normal form handlers run once and only schema projection leaves the browse
     assert.equal("detailsUrl" in result.snapshot.accounts[0], false);
     assert.equal(JSON.stringify(result).includes(secret), false);
     assert.equal(JSON.stringify(result).includes("devicePrint"), false);
+  } finally {
+    await context.close();
+  }
+});
+
+test("a traced run writes its page responses, navigations and waits, never a credential", async () => {
+  const context = await offlineContext();
+  const lines = [];
+  const push = (line) => lines.push(JSON.parse(line));
+  const trace = createTrace("st-george", "11111111-1111-4111-8111-111111111111", {
+    sink: { log: push, warn: push },
+  });
+  for (const value of Object.values(credential)) trace.secret(value);
+  try {
+    await routeFixture(context, (route) => {
+      const request = route.request();
+      const pathname = new URL(request.url()).pathname;
+      if (request.method() === "POST")
+        return route.fulfill({ status: 200, contentType: "text/html", body: portfolio });
+      return route.fulfill({
+        contentType: "text/html",
+        body: pathname === "/ibank/loginPage.action" ? login : portfolio,
+      });
+    });
+    const page = await context.newPage();
+    const result = await collectFromPage(
+      page,
+      credential,
+      extractors,
+      trace.setStage,
+      () => {},
+      () => {},
+      () => {},
+      trace,
+    );
+    assert.equal(result.status, "success");
+    const http = lines.filter((line) => line.kind === "http");
+    assert.ok(
+      http.some(
+        (line) =>
+          line.method === "POST" &&
+          line.path === "/ibank/logonActionSimple.action" &&
+          line.status === 200,
+      ),
+    );
+    assert.ok(http.some((line) => line.path === "/ibank/accountDetails.action"));
+    assert.ok(
+      lines.some((line) => line.kind === "page" && line.path === "/ibank/loginPage.action"),
+    );
+    for (const op of ["login-navigate", "portfolio-ready", "portfolio-extract", "account-extract"])
+      assert.ok(
+        lines.some((line) => line.op === op && line.kind === "wait" && line.outcome === "success"),
+        op,
+      );
+    assert.ok(lines.every((line) => line.runId === "11111111-1111-4111-8111-111111111111"));
+    assert.equal(JSON.stringify(lines).includes(secret), false);
+  } finally {
+    await context.close();
+  }
+});
+
+test("a failed wait writes the page it stopped on", async () => {
+  const context = await offlineContext();
+  const lines = [];
+  const push = (line) => lines.push(JSON.parse(line));
+  const trace = createTrace("st-george", "11111111-1111-4111-8111-111111111111", {
+    sink: { log: push, warn: push },
+  });
+  try {
+    await routeFixture(context, (route) =>
+      route.fulfill({ contentType: "text/html", body: login }),
+    );
+    const page = await context.newPage();
+    const failure = await collectFromPage(
+      page,
+      credential,
+      extractors,
+      trace.setStage,
+      () => {},
+      () => {},
+      () => {},
+      trace,
+    ).catch(publicFailure);
+    assert.equal(failure.status, "failed");
+    // The bank answers the portfolio with its login page again.
+    assert.equal(failure.reason, "login-rejected");
+    const failed = lines.find((line) => line.kind === "wait" && line.outcome === "failed");
+    assert.equal(failed?.op, "portfolio-ready");
+    assert.equal(failed?.message, "login-rejected");
+    assert.equal(failed?.page?.path, "/ibank/viewAccountPortfolio.html");
   } finally {
     await context.close();
   }

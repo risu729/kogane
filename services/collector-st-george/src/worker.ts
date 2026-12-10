@@ -147,7 +147,9 @@ async function collect(env: Env, runId: string): Promise<CollectionOutput> {
         new Request("http://container/collect", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ credential, egress, ...relay }),
+          // The container's `collector-trace` lines carry this run's id
+          // (ADR 0135); its relay URL takes no query.
+          body: JSON.stringify({ credential, egress, ...relay, runId }),
         }),
       ),
     );

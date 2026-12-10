@@ -24,7 +24,8 @@ timing, page and the provider's own message.
 | 4   | Vpass                                                                                                                       | one transport parameter for the Worker's module-level `fetch` calls                                          |
 | 5   | Mobile Suica, MyJCB: `trace.fetch` for their direct requests, browser page events (`requestFailed`, `page`) and named waits | page event callbacks take the stage from the emitter's pointer, not an async context; no `dialog` listener   |
 | 6   | SBI Shinsei container; the bundled emitter copy and `trace.response` for browser page responses                             | a dependency-free copy of the emitter in the `container/`, checked against the package by a test             |
-| 6b  | St.George and GLOBAL PASS containers                                                                                        | St.George's `runId` in the POST body (its relay URL refuses a query); GLOBAL PASS's own page tracer replaced |
+| 6b  | St.George container; `observePage` shared from the package (SBI Shinsei moves to it) | St.George's `runId` in the POST body (its relay URL refuses a query) |
+| 6c  | GLOBAL PASS container | GLOBAL PASS's own page tracer replaced |
 | 7   | V Point, V Point Pay                                                                                                        | —                                                                                                            |
 
 Mobile Suica's login currently fails after the passkey assertion; PR 5 may

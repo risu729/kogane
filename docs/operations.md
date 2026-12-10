@@ -570,7 +570,15 @@ next to its coarse `collector-diagnostic` stage lines. Today:
   page. The relay token, account number, login ID and password are
   registered before the first line; the login response's authorization value
   (and its token alone) and CSRF token when they arrive. The cap is 1,500
-  lines, because a first run reads many monthly reports.
+  lines, because a first run reads many monthly reports;
+- St.George: in the container, through its bundled copy, with the run's id
+  that the Worker now sends in the request body: the same page responses,
+  failures and navigations as SBI Shinsei, and the `login-navigate`,
+  `login-navigation`, `portfolio-ready`, `portfolio-extract`,
+  `account-navigate` and `account-extract` waits with their page, under the
+  container's stage. A failure no wait wrote is one failed line with its
+  code and page. The login ID, security number, password and relay token are
+  registered before the first line.
 
 A failed transactions request looks like this (synthetic values):
 

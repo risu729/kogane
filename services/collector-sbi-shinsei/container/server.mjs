@@ -1,7 +1,6 @@
 import { XVFB_ARGS, chromeLaunch } from "./browser-launch.mjs";
 import { createStageDiagnostics, relayRunId } from "./stage-diagnostics.mjs";
-import { createTrace, readPageContext } from "./collector-trace.mjs";
-import { observePage } from "./page-trace.mjs";
+import { createTrace, observePage, readPageContext } from "./collector-trace.mjs";
 import { observeChildProcess } from "./child-lifecycle.mjs";
 import http from "node:http";
 import { spawn } from "node:child_process";

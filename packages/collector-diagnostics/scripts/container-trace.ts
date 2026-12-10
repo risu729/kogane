@@ -16,6 +16,7 @@ const repositoryRoot = path.resolve(packageRoot, "../..");
 /** The copies, relative to the repository root. */
 export const CONTAINER_TRACE_TARGETS = [
   "services/collector-sbi-shinsei/container/collector-trace.mjs",
+  "services/collector-st-george/container/collector-trace.mjs",
 ] as const;
 
 /** The hash of every package source file, by name, so any change asks for a new copy. */
@@ -32,7 +33,7 @@ export function sourceHash(): string {
 
 export function header(hash: string): string {
   return [
-    "// GENERATED from packages/collector-diagnostics/src/trace.ts: do not edit.",
+    "// GENERATED from packages/collector-diagnostics/src/container.ts: do not edit.",
     "// The collector-trace emitter (ADR 0135) for a container that cannot import",
     "// packages/. Rewrite with `mise run //packages/collector-diagnostics:container-trace`.",
     `// source-sha256: ${hash}`,
@@ -44,7 +45,7 @@ async function main(): Promise<void> {
   // The bundle's module comments are relative to the working directory.
   process.chdir(packageRoot);
   const built = await Bun.build({
-    entrypoints: [path.join(packageRoot, "src/trace.ts")],
+    entrypoints: [path.join(packageRoot, "src/container.ts")],
     target: "node",
     format: "esm",
   });
