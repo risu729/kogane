@@ -4,6 +4,9 @@
 // therefore reuses connections that Miniflare explicitly asks to close. CI
 // observed ECONNRESET when a shared fixture resumed after another runtime's
 // test; the precise socket-close race is not reproducible on demand.
+// Miniflare 5.20261207.0 itself keeps runtime connections alive
+// (reset = false, idempotent = false); the guard still keeps its own
+// dispatcher in charge of them.
 //
 // Restore the implementation Miniflare is locked against in this test process.
 // This preserves its connection close, routing and disposal semantics without
