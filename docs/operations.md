@@ -537,20 +537,25 @@ next to its coarse `collector-diagnostic` stage lines. Today:
 - Mobile Suica: each browser login step (`browser-launch`, `login-page-open`,
   `passkey-form`, `passkey-challenge`, `passkey-assertion`, `login-return`,
   `history-page-open`, …) as a `wait` whose failed line carries the page's
-  host, path and title; every failed browser request and every main-frame
-  navigation; and each history request. The login ID, passkey material and
-  every browser cookie value are registered as secrets. The existing
-  closed-shape `collector-diagnostic` failure line is kept;
-- MyJCB: the password login's `login-page`, `login-form` and `login-submit`
-  waits and each passkey stage (`passkey-browser-setup` …
-  `passkey-session-import`) as a `wait` with its page, failed browser
-  requests and main-frame navigations, then every read request under the
-  `login`, `collect-credit`, `collect-debit`, `collect-debit-other`,
-  `collect-jpoint` and `collect-jpoint-history` operations. The login ID,
-  password, passkey material, the stored session's cookies, browser cookies
-  and every cookie a response sets (registered before its request's line) are
-  secrets. A run of several connections shares one emitter, capped at 1,500
-  lines.
+  host, path and title (the title is dropped when the page does not answer
+  within 2 seconds, as while a dialog is open); every failed browser request
+  except `net::ERR_ABORTED` (a load the next navigation cancelled); every
+  main-frame navigation; and each history request. The login ID and the
+  passkey (as stored and as sent to the browser) are registered before the
+  browser starts; the cookies sent to Mobile Suica and the form state once
+  the login ends; a cookie a history response sets before its line. The
+  existing closed-shape `collector-diagnostic` failure line is kept;
+- MyJCB: `browser-launch`, then the password login's `login-page`,
+  `login-form` and `login-submit` waits or each passkey stage
+  (`passkey-browser-setup` … `passkey-session-import`) as a `wait` with its
+  page, failed browser requests (except `net::ERR_ABORTED`) and main-frame
+  navigations, then every read request under the `login`, `collect-credit`,
+  `collect-debit`, `collect-debit-other`, `collect-jpoint` and
+  `collect-jpoint-history` operations. The login ID, password, passkey (as
+  stored and as sent to the browser) and the stored session's cookies are
+  registered before the first line; browser cookies once the login ends;
+  every cookie a response sets before its request's line. A run of several
+  connections shares one emitter, capped at 1,500 lines.
 
 A failed transactions request looks like this (synthetic values):
 

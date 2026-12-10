@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createDiagnostics } from "../src/index";
 import { MAX_TEXT_LENGTH, redactText, redactUrl } from "../src/redact";
-import { createTrace, type TraceSink } from "../src/trace";
+import { createTrace, readPageContext, type TraceSink } from "../src/trace";
 
 const runId = "00000000-0000-4000-8000-000000000001";
 
@@ -393,4 +393,29 @@ test("unclosed curly and corner quotes stay linear", () => {
     redactText(opener.repeat(100_000), [], { message: true });
     expect(performance.now() - start).toBeLessThan(500);
   }
+});
+
+describe("readPageContext", () => {
+  test("keeps the URL when the title never answers (a dialog is open)", async () => {
+    const context = await readPageContext(
+      { url: () => "https://www.example.test/login", title: () => new Promise<string>(() => {}) },
+      10,
+    );
+    expect(context).toEqual({ url: "https://www.example.test/login" });
+  });
+
+  test("reads both, and never throws", async () => {
+    expect(
+      await readPageContext({ url: () => "https://www.example.test/a", title: async () => "A" }),
+    ).toEqual({ url: "https://www.example.test/a", title: "A" });
+    expect(
+      await readPageContext({
+        url: () => {
+          throw new Error("closed");
+        },
+        title: () => Promise.reject(new Error("closed")),
+      }),
+    ).toEqual({});
+    expect(await readPageContext(undefined)).toBeUndefined();
+  });
 });

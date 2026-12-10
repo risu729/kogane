@@ -20,9 +20,10 @@ Source and stage names, error types and domain error codes use explicit allowlis
 
 `src/trace.ts` (`./trace`):
 
-| export                                 | purpose                                                                                                                                              |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createTrace(source, runId, options?)` | One invocation's `collector-trace` emitter: `fetch(fetchImpl)`, `op(name, fn, opts)`, `secret(value)`, `setStage`, `page`, `requestFailed`, `count`. |
+| export                                 | purpose                                                                                                                                                              |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createTrace(source, runId, options?)` | One invocation's `collector-trace` emitter: `fetch(fetchImpl)`, `op(name, fn, opts)`, `secret(value)`, `setStage`, `page`, `requestFailed`, `count`.                 |
+| `readPageContext(page, timeoutMs?)`    | A browser page's URL and title for a failed wait's `page` option; the title is dropped after `timeoutMs` (2 s), because a page with an open dialog never answers it. |
 
 `src/redact.ts` (internal to the package): `redactText`, `redactUrl`, `MAX_TEXT_LENGTH`.
 

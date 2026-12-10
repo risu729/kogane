@@ -35,6 +35,11 @@ test("failed requests and main-frame navigations become lines; other frames do n
     url: () => "https://cdn.example.test/app.js?v=1",
     failure: () => ({ errorText: "net::ERR_CONNECTION_RESET" }),
   });
+  // A load the next navigation cancelled is not a failure.
+  page.emit("requestfailed", {
+    url: () => "https://cdn.example.test/old.js",
+    failure: () => ({ errorText: "net::ERR_ABORTED" }),
+  });
   page.emit("framenavigated", main);
   page.emit("framenavigated", { url: () => "https://ads.example.test/frame" });
   expect(lines).toEqual([
@@ -57,6 +62,7 @@ test("each read request is a line under its stage, and no cookie value reaches o
   const { lines, trace } = capture();
   const stored = "fixtureStoredCookieValue";
   const issued = "fixtureIssuedCookieValue";
+  const reissued = "fixtureReissuedCookieValue";
   spies.push(
     spyOn(globalThis, "fetch").mockImplementation((async (input: unknown) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
@@ -71,10 +77,14 @@ test("each read request is a line under its stage, and no cookie value reaches o
           },
         );
       }
-      // The menu bounces to a path that carries both cookie values.
+      // The menu sets a new cookie and bounces to a path that carries it and
+      // the stored one, in the same response.
       return new Response(null, {
         status: 302,
-        headers: { location: `/iss-pc/${issued}/${stored}/login.html?next=${stored}` },
+        headers: {
+          "set-cookie": `fixture=${reissued}; Path=/; Secure`,
+          location: `/iss-pc/${reissued}/${stored}/login.html?next=${stored}`,
+        },
       });
     }) as unknown as typeof fetch),
   );
@@ -108,4 +118,5 @@ test("each read request is a line under its stage, and no cookie value reaches o
   const text = JSON.stringify(lines);
   expect(text).not.toContain(stored);
   expect(text).not.toContain(issued);
+  expect(text).not.toContain(reissued);
 });

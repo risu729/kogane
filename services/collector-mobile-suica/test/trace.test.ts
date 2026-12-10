@@ -58,6 +58,11 @@ test("failed requests and main-frame navigations become lines; other frames do n
     url: () => "https://cdn.example.test/app.js?v=1",
     failure: () => ({ errorText: "net::ERR_CONNECTION_RESET" }),
   });
+  // A load the next navigation cancelled is not a failure.
+  page.emit("requestfailed", {
+    url: () => "https://cdn.example.test/old.js",
+    failure: () => ({ errorText: "net::ERR_ABORTED" }),
+  });
   page.emit("framenavigated", main);
   page.emit("framenavigated", { url: () => "https://ads.example.test/frame" });
   expect(lines).toEqual([

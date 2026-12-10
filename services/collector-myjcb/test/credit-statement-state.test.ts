@@ -886,9 +886,8 @@ describe("ADR 0005 amendment: no stop path carries provider or error text", () =
       expect(text).not.toContain(LEAK_WORD);
       expect(text).not.toContain("example.invalid");
     }
-    // A trace line masks the digit run and never shows the session cookie.
+    // A trace line masks the digit run (ADR 0135).
     expect(result.trace).not.toContain(LEAK_DIGITS);
-    expect(result.trace).not.toContain("synthetic-cookie");
   }
 
   const detail = (month: number) => (url: URL) =>

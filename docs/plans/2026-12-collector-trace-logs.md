@@ -46,7 +46,8 @@ Money Forward, SBI VC Trade) instead. PR 1 is
 [#1858](https://github.com/risu729/kogane/pull/1858), PR 2
 [#1863](https://github.com/risu729/kogane/pull/1863), PR 3
 [#1865](https://github.com/risu729/kogane/pull/1865), PR 4
-[#1867](https://github.com/risu729/kogane/pull/1867).
+[#1867](https://github.com/risu729/kogane/pull/1867), PR 5
+[#1868](https://github.com/risu729/kogane/pull/1868).
 
 - That a failed trace line (`console.warn`, no `Error` object) creates no
   Workers Issues occurrence.

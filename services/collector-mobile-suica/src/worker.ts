@@ -105,7 +105,15 @@ async function runCollection(env: Env, asOfDateJst: string): Promise<CollectionO
           collectMobileSuica({
             session,
             asOfDateJst,
-            fetcher: trace.fetch((input, init) => fetch(input, init)),
+            // A cookie a response sets is registered before its line is written.
+            fetcher: trace.fetch(async (input, init) => {
+              const response = await fetch(input, init);
+              for (const cookie of response.headers.getSetCookie()) {
+                const pair = cookie.split(";", 1)[0] ?? "";
+                trace.secret(pair.slice(pair.indexOf("=") + 1).trim());
+              }
+              return response;
+            }),
           }),
         );
         counts = { transactionCount: collection.rows.length, pageCount: collection.pageCount };

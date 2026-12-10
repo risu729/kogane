@@ -1,6 +1,7 @@
 import puppeteer, { type BrowserWorker, type Page } from "@cloudflare/puppeteer";
 import type { Protocol } from "devtools-protocol";
 import { withDiagnosticShape } from "../../../packages/collector-diagnostics/src/index";
+import { readPageContext } from "../../../packages/collector-diagnostics/src/trace";
 import {
   type AssertionResult,
   assertionResultClass,
@@ -57,18 +58,8 @@ export function tracedStep(
 ): BootstrapStep {
   return (stage, operation) =>
     outerStep(stage, () =>
-      trace.op(stage, operation, { kind: "wait", page: () => pageContext(current.page) }),
+      trace.op(stage, operation, { kind: "wait", page: () => readPageContext(current.page) }),
     );
-}
-
-/** Where the page is, read only for a failed wait's line; never throws. */
-async function pageContext(page: Pick<Page, "url" | "title"> | undefined) {
-  if (!page) return undefined;
-  try {
-    return { url: page.url(), title: await page.title() };
-  } catch {
-    return undefined;
-  }
 }
 
 export async function bootstrapMobileSuicaSessionWithBrowser(
@@ -80,6 +71,10 @@ export async function bootstrapMobileSuicaSessionWithBrowser(
   const browserWorker: BrowserWorker = {
     fetch: browserBinding.fetch.bind(browserBinding) as typeof fetch,
   };
+  // The forms the passkey takes on its way to the browser are secrets too.
+  const passkey = virtualCredential(credential);
+  for (const value of [passkey.credentialId, passkey.privateKey, passkey.userHandle])
+    trace.secret(value);
   const current: { page?: Page } = {};
   const step = tracedStep(outerStep, trace, current);
   const browser = await step("browser-launch", () => puppeteer.launch(browserWorker));
@@ -129,7 +124,9 @@ export function observePage(
 ): void {
   page.on("requestfailed", (request) => {
     try {
-      trace.requestFailed(request.url(), request.failure()?.errorText);
+      const errorText = request.failure()?.errorText;
+      // A navigation cancels the old page's pending loads; that is no failure.
+      if (errorText !== "net::ERR_ABORTED") trace.requestFailed(request.url(), errorText);
     } catch {
       /* Observability must not change the login. */
     }
@@ -399,7 +396,14 @@ async function installVirtualAuthenticator(
       defaultBackupState: true,
     },
   });
-  const value: Protocol.WebAuthn.Credential = {
+  await client.send("WebAuthn.addCredential", {
+    authenticatorId: authenticator.authenticatorId,
+    credential: virtualCredential(credential),
+  });
+}
+
+function virtualCredential(credential: StoredJreCredential): Protocol.WebAuthn.Credential {
+  return {
     credentialId: toBase64(credentialIdBytes(credential.credentialId)),
     isResidentCredential: true,
     rpId: credential.rpId,
@@ -409,10 +413,6 @@ async function installVirtualAuthenticator(
     backupEligibility: true,
     backupState: true,
   };
-  await client.send("WebAuthn.addCredential", {
-    authenticatorId: authenticator.authenticatorId,
-    credential: value,
-  });
 }
 
 function credentialIdBytes(value: string): Buffer {

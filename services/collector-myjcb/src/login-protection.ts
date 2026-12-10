@@ -1,4 +1,5 @@
 import puppeteer, { type BrowserWorker, type Page } from "@cloudflare/puppeteer";
+import { readPageContext } from "../../../packages/collector-diagnostics/src/trace";
 import { CookieJar } from "./cookie-jar";
 import { allowedUrl, assertAllowedRequest, MYJCB_ORIGIN } from "./policy";
 import type { PasskeyCredential, PasswordCredential } from "./types";
@@ -33,16 +34,6 @@ const untraced: LoginTrace = {
   secret: () => {},
 };
 
-/** Where the page is, read only for a failed wait's line; never throws. */
-async function pageContext(page: Pick<Page, "url" | "title"> | undefined) {
-  if (!page) return undefined;
-  try {
-    return { url: page.url(), title: await page.title() };
-  } catch {
-    return undefined;
-  }
-}
-
 /** A named wait whose failed line says where the page was. */
 function waitOn<T>(
   trace: LoginTrace,
@@ -50,7 +41,7 @@ function waitOn<T>(
   name: string,
   task: () => Promise<T>,
 ): Promise<T> {
-  return trace.op(name, task, { kind: "wait", page: () => pageContext(page) });
+  return trace.op(name, task, { kind: "wait", page: () => readPageContext(page) });
 }
 
 /**
@@ -63,7 +54,9 @@ export function observePage(
 ): void {
   page.on("requestfailed", (request) => {
     try {
-      trace.requestFailed(request.url(), request.failure()?.errorText);
+      const errorText = request.failure()?.errorText;
+      // A navigation cancels the old page's pending loads; that is no failure.
+      if (errorText !== "net::ERR_ABORTED") trace.requestFailed(request.url(), errorText);
     } catch {
       /* Observability must not change the login. */
     }
@@ -170,6 +163,10 @@ export async function loginWithBitwardenPasskey(
     credential.userHandle,
     credential.userName,
     credential.userDisplayName,
+    // The forms they take on their way to the browser.
+    bitwardenCredentialIdToBase64(credential.credentialId),
+    base64UrlToBase64(credential.privateKey),
+    base64UrlToBase64(credential.userHandle),
   ])
     trace.secret(value);
   const browser = await trace.op("browser-launch", () =>
@@ -178,11 +175,11 @@ export async function loginWithBitwardenPasskey(
     }),
   );
   const open: { page?: Page } = {};
+  // The trace sees the stage's own error; the stop code wraps it after.
   const stage = <T>(code: StopConditionCode, action: () => Promise<T>) =>
-    trace.op(code, () => passkeyStage(code, action), {
-      kind: "wait",
-      page: () => pageContext(open.page),
-    });
+    passkeyStage(code, () =>
+      trace.op(code, action, { kind: "wait", page: () => readPageContext(open.page) }),
+    );
   try {
     const { page, cdp } = await stage("passkey-browser-setup", async () => {
       const pages = await browser.pages();
