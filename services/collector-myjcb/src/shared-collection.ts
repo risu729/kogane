@@ -322,6 +322,7 @@ function manifestBytes(
           }),
       connectionId: connection.connectionId,
       bootstrapMode: connection.bootstrapMode,
+      ...switchFields(connection, connections),
       status: connection.status,
       cardCount: connection.cardCount,
       periodCount: connection.periodCount,
@@ -608,6 +609,21 @@ export async function myJcbRunPlan(input: SharedRunInput): Promise<PersistRunPla
           : { safeErrorCode: failed ? "jpoint_stopped" : `jpoint_${point}` }),
       });
     } else if (pointArtifacts !== 0) throw new Error("jpoint_outcome_missing");
+    const cardSwitch = connection.summary.cardSwitch;
+    if (cardSwitch !== undefined) {
+      const reached = switchOutcome(cardSwitch);
+      // The switch's own unit: whether every configured card was reached.
+      // Each card's statements are its own connection unit (ADR 0136).
+      units.push({
+        unitKey: `${unitKey}:card-switch`,
+        unitKind: "card-switch",
+        artifactCount: 0,
+        coverageStatus: failed ? "unknown" : reached.code === "complete" ? "complete" : "partial",
+        ...(!failed && reached.code === "complete"
+          ? {}
+          : { safeErrorCode: failed ? "card_switch_stopped" : "card_switch_incomplete" }),
+      });
+    }
     const connectionCode = connectionErrorCode(connection.summary);
     units.push({
       unitKey,
@@ -735,6 +751,48 @@ export function sharedRunDiagnostic(
       : {}),
     ...(result.outcome === "conflict" ? { reasonCode: result.reasonCode } : {}),
   };
+}
+
+/**
+ * A switched card's manifest fields, or a root's switch outcome, rebuilt from
+ * closed values: the root must be another connection of the same run that was
+ * not itself switched to, and the card's id is that root's followed by `--`.
+ */
+function switchFields(
+  connection: ConnectionSummary,
+  connections: readonly ConnectionSummary[],
+): Partial<Pick<ConnectionSummary, "reachedBy" | "rootConnectionId" | "cardSwitch">> {
+  if (connection.reachedBy === undefined && connection.rootConnectionId === undefined)
+    return connection.cardSwitch === undefined
+      ? {}
+      : { cardSwitch: switchOutcome(connection.cardSwitch) };
+  const root = connections.find((other) => other.connectionId === connection.rootConnectionId);
+  if (
+    connection.reachedBy !== "switch" ||
+    connection.cardSwitch !== undefined ||
+    root === undefined ||
+    root.reachedBy !== undefined ||
+    root.cardSwitch === undefined ||
+    !connection.connectionId.startsWith(`${root.connectionId}--`)
+  )
+    throw new Error("manifest_card_switch_invalid");
+  return { reachedBy: "switch", rootConnectionId: root.connectionId };
+}
+
+function switchOutcome(
+  value: NonNullable<ConnectionSummary["cardSwitch"]>,
+): NonNullable<ConnectionSummary["cardSwitch"]> {
+  const { code, cardCount, reachedCount } = value;
+  if (
+    !Number.isInteger(cardCount) ||
+    !Number.isInteger(reachedCount) ||
+    cardCount < 1 ||
+    reachedCount < 0 ||
+    reachedCount > cardCount ||
+    code !== (reachedCount === cardCount ? "complete" : "partial")
+  )
+    throw new Error("manifest_card_switch_invalid");
+  return { code, cardCount, reachedCount };
 }
 
 function pointUnitKey(connectionId: string): string {

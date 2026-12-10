@@ -128,6 +128,26 @@ export interface ConnectionSummary {
   readonly schedulePages?: readonly SchedulePage[];
   /** The schedule pages stored (entries coded `scheduled_payments_page`); set with `schedulePages`. */
   readonly schedulePageCount?: number;
+  /**
+   * Set on a card the run reached by switching the display of its root
+   * connection's login (ADR 0136): the card's own unit, never the root's.
+   */
+  readonly reachedBy?: "switch";
+  /** The root connection whose login reached this card; set with `reachedBy`. */
+  readonly rootConnectionId?: string;
+  /**
+   * Set on a root connection that has cards to switch to (ADR 0136): how many
+   * were configured and how many the switch reached. Recorded on its own
+   * `<root>:card-switch` unit, so it never changes the root's coverage.
+   */
+  readonly cardSwitch?: CardSwitchSummary;
+}
+
+/** The switch outcome of one root connection (ADR 0136). */
+export interface CardSwitchSummary {
+  readonly code: "complete" | "partial";
+  readonly cardCount: number;
+  readonly reachedCount: number;
 }
 
 /** An export a credit month's page links to. */
@@ -223,6 +243,14 @@ export const CONNECTION_STOP_CODES = [
   "export_fetch",
   "debit",
   "no_route",
+  "card_switch_root_mismatch",
+  "card_switch_list_invalid",
+  "card_switch_relay_invalid",
+  "card_switch_card_missing",
+  "card_switch_card_ambiguous",
+  "card_switch_card_mismatch",
+  "card_switch_stopped",
+  "card_switch_deadline",
   "unclassified",
 ] as const;
 
@@ -287,6 +315,13 @@ export type StopConditionCode =
   | "credit-page-repeated"
   | "collect-debit"
   | "collect-route"
+  | "card-switch-root"
+  | "card-switch-list"
+  | "card-switch-relay"
+  | "card-switch-missing"
+  | "card-switch-ambiguous"
+  | "card-switch-mismatch"
+  | "card-switch-session"
   | "login";
 
 export class StopConditionError extends Error {

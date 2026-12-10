@@ -108,3 +108,10 @@ ordinary row and one signed difference, even when the approval number matches.
 The collector's HTTP debit module is separate from browser authentication, so
 the processor test checks its real collection boundary without importing a
 browser runtime or browser DOM globals.
+
+## Amendment 2026-12-10: switching is adopted
+
+The 2026-12-09 observation established the relay responses and a stable
+per-card identity, and [ADR 0136](0136-myjcb-in-run-card-switch.md) switches
+one login's display to the cards `MYJCB_CARD_SWITCH` names. The deferral above
+is withdrawn; a separately configured credential per card still works.

@@ -435,7 +435,7 @@ No wrangler config.
 - Service bindings: —
 - Crons: —
 - Assets: —
-- Vars (names only): COLLECTOR_SCHEMA_VERSION
+- Vars (names only): COLLECTOR_SCHEMA_VERSION<br>MYJCB_CARD_SWITCH
 - Required secrets (names only): —
 
 ### `services/collector-prestia-bank`

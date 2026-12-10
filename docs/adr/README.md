@@ -560,3 +560,10 @@ for current behavior.
   (held secrets by exact match, query values, tokens, 4+ digit runs, e-mail,
   names before 様/さん) and never holds a secret; amends ADR 0029's logs rule
   for these lines only; SMBC Direct first
+- [ADR 0136: One MyJCB login collects the other cards it may show by switching its display](0136-myjcb-in-run-card-switch.md)
+  — proposed (owner-chosen 2026-12-10); `MYJCB_CARD_SWITCH` names, per login,
+  the cards to switch to by closed product-hint key; each switched card is its
+  own connection `<root>--<key>`, its failures stay on its own unit, a session
+  stop or the nine-minute deadline fails the cards left, and
+  `<root>:card-switch` records whether every card was reached; amends ADR 0101's
+  deferral

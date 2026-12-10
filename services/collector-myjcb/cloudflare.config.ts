@@ -19,6 +19,15 @@ export default defineConfig({
     },
     env: {
       COLLECTOR_SCHEMA_VERSION: bindings.text("myjcb-worker-poc-v1"),
+      // The cards each login switches to after its own (ADR 0136).
+      MYJCB_CARD_SWITCH: bindings.text(
+        JSON.stringify({
+          "first-card": {
+            root: "jcb-card-w",
+            cards: ["recruit-card", "kyoto-jcb-debit", "mufg-jcb-debit", "mizuho-jcb-debit"],
+          },
+        }),
+      ),
       SCHEDULE_DB: bindings.d1({
         name: "kogane-raw-evidence",
         id: "b335a887-250d-45c9-bd72-af83f35fdc60",
