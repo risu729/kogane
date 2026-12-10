@@ -29,7 +29,9 @@ Observed on both the entry page (`AIFDDTLmeisai`) and the query result
 (`AIFDDT1meisai`) on 2026-12-10: the item's children are that `dt.title` and a
 `dd.detail` holding the `通貨・現在残高` list (which has its own `dt.title`) and
 a `div.btn-wrap`; the shown number has the same digits as the top page and the
-selector. Only the item's own child `dt.title` is the account heading.
+selector. Only the item's own child `dt.title` is the account heading; a
+visible `dt.title` nested in the item that contains `外貨` is refused as a
+duplicate heading.
 The collector requires that unique account heading to be the first `dt.title` in
 the visible `main`. Hidden ancestors and templates cannot supply its evidence; a
 contradictory or duplicate visible account heading is refused.

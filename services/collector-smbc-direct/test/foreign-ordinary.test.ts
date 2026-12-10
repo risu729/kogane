@@ -149,6 +149,14 @@ test("each refused check names its page and check, and only zero padding is tole
       "001234",
       "title_count",
     ],
+    [
+      context().replace(
+        `<div class="btn-wrap">`,
+        `<dl><dt class="title">合成 支店 外貨<br>991234</dt></dl><div class="btn-wrap">`,
+      ),
+      "001234",
+      "title_count",
+    ],
     [`<dl class="other"><dt class="title">合成</dt></dl>${context()}`, "001234", "title_not_first"],
     [heading("合成 支店 普通<br>001234"), "001234", "title_shape"],
     [heading("合成 支店 外貨<br>001234 (AUD)"), "001234", "title_shape"],
