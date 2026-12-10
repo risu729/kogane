@@ -146,7 +146,13 @@ applied in [ADR 0136](0136-mizuho-statement-files-as-originals.md)) applies:
   `debit-csv` or `debit-pdf` with `statementState: debit`.
 - A file that is refused, fails or finds the budget spent is logged as
   `myjcb-debit-document-skipped` with a closed code and never fails the period,
-  the connection or the run: the page already carries its rows.
+  the connection or the run: the page already carries its rows. The one
+  exception is session denial: a file request answered with a redirect, 401,
+  403 or 429 says the session is no longer usable (the collector's stop
+  conditions), so, as for credit files, nothing further is read for the
+  connection. Its debit stage stops at that period with stop code `debit`,
+  keeping that period's page and every earlier one, and no other card is
+  switched to ([ADR 0137](0137-myjcb-in-run-card-switch.md)).
 
 Credit files keep their own per-file units
 ([ADR 0107](0107-myjcb-point-history-and-document-boundary.md)); a missing
@@ -154,5 +160,6 @@ debit file is only logged, as ADR 0136 does for Mizuho, because the period's
 page, which is kept and parsed, already holds what the file repeats.
 
 Verification: `test/debit-documents.test.ts` (offers, envelope, budget, skipped
-files, run-plan checks) and the Processor's `myjcb-shared-r2` debit regression,
-where the files register with no dataset and the parsed count is unchanged.
+files, session denial, run-plan checks) and the Processor's `myjcb-shared-r2`
+debit regression, where the files register with no dataset and the parsed count
+is unchanged.

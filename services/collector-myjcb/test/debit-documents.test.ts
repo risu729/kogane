@@ -26,7 +26,10 @@ const response = (body: Uint8Array | string, contentType = "text/html; charset=u
       .buffer,
   }) satisfies ReadResponse;
 
-function debitClient(file: (operation: string) => ReadResponse | Promise<ReadResponse>) {
+function debitClient(
+  file: (operation: string) => ReadResponse | Promise<ReadResponse>,
+  offered = "14",
+) {
   const calls: string[] = [];
   return {
     calls,
@@ -43,7 +46,7 @@ function debitClient(file: (operation: string) => ReadResponse | Promise<ReadRes
           );
         if (operation === "debit-detail") {
           const sequence = query!.get("seq")!;
-          return response(page(sequence, sequence === "14" ? offers(14) : ""));
+          return response(page(sequence, sequence === offered ? offers(Number(offered)) : ""));
         }
         if (options === undefined) throw new Error("export read without a bound");
         return file(operation);
@@ -139,8 +142,8 @@ test("a debit file that is refused, fails or exceeds the budget is logged and ne
       operation === "debit-csv"
         ? response(PDF, "text/csv;charset=Windows-31j")
         : Promise.reject(
-            Object.assign(new StopConditionError("MyJCB debit-pdf stopped at HTTP 403"), {
-              httpStatus: 403,
+            Object.assign(new StopConditionError("MyJCB debit-pdf returned HTTP 500"), {
+              httpStatus: 500,
             }),
           ),
     );
@@ -185,6 +188,49 @@ test("a debit file that is refused, fails or exceeds the budget is logged and ne
     );
     await collectDebit(kept.client, budget);
     expect(budget.remainingBytes).toBe(1);
+  } finally {
+    warn.mockRestore();
+  }
+});
+
+test("session denial on a debit file stops the debit reads and keeps what was read", async () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    for (const status of [302, 401, 403, 429]) {
+      warn.mockClear();
+      const denied = debitClient(
+        () =>
+          Promise.reject(
+            Object.assign(new StopConditionError(`MyJCB debit-csv stopped at HTTP ${status}`), {
+              httpStatus: status,
+            }),
+          ),
+        "13",
+      );
+      const result = await collectDebit(denied.client);
+      // Neither the sibling PDF nor the next period is requested.
+      expect(denied.calls).toEqual([
+        "debit-menu:",
+        "debit-detail:0",
+        "debit-detail:13",
+        "debit-csv:13",
+      ]);
+      expect(result.stop).toEqual({ code: "debit", position: 13, capturedMonthCount: 2 });
+      expect(result.periodCount).toBe(2);
+      expect(result.artifacts.map((a) => a.filename)).toEqual([
+        "debit-menu.html",
+        "debit-detail-00.html",
+        "debit-detail-13.html",
+      ]);
+      expect(warn.mock.calls.map((call) => JSON.parse(String(call[0])))).toEqual([
+        {
+          event: "myjcb-debit-document-skipped",
+          sequence: 13,
+          kind: "csv",
+          code: "myjcb_statement_export_unavailable",
+        },
+      ]);
+    }
   } finally {
     warn.mockRestore();
   }

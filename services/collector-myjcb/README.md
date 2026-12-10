@@ -367,7 +367,9 @@ are kept byte for byte as `debit-document-NN.{csv,pdf}` on the connection
 unit, unparsed: the page already publishes their rows. A file that is refused,
 fails or exceeds the shared 32 MiB document budget is logged as
 `myjcb-debit-document-skipped` with a closed code and fails nothing (ADR 0101's
-2026-12-10 amendment).
+2026-12-10 amendment). Session denial on a file (a redirect, 401, 403 or 429)
+is a stop condition as for credit files: the connection stops at that period
+with stop code `debit` and keeps the pages read so far.
 
 The initial credit menu is grouped by the last `h2` or `h3` before each link
 (ADR 0005 amendment (j)). Under `h2`, `最新のご利用明細` ("latest usage
@@ -693,7 +695,8 @@ unit and an evidence-only metadata parser; no file publishes financial rows
 again. Malformed files leave the parent partial while valid statement pages,
 sibling files and later months survive. Session denial still stops further
 reads. Registration v12 and migration 0101 admit only these file datasets on
-their successful units. Debit file bytes, durable root-card switching, a
+their successful units. Debit files are kept unparsed on the connection unit
+instead (ADR 0101's 2026-12-10 amendment). Durable root-card switching, a
 complete fifteen-month production archive and live parser validation remain
 unproved. See [the source observation](../../docs/sources/myjcb.md) and
 [ADR 0107](../../docs/adr/0107-myjcb-point-history-and-document-boundary.md).

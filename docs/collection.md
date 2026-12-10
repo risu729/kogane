@@ -791,8 +791,9 @@ pages, sibling files and later months. Session-wide redirect/auth/rate-limit
 denial still stops reads. Registration v12 adds only these file datasets; v1–v11
 mappings stay frozen. The document parser emits evidence-only claims and no
 financial rows, with migration 0101 per-file eligibility and no monetary
-snapshot selection. Debit export bytes, root-card switching and complete
-production archival remain unverified. The document catalogue stays partial.
+snapshot selection. Debit files are kept unparsed with no dataset (ADR 0101's
+2026-12-10 amendment). Root-card switching and complete production archival
+remain unverified. The document catalogue stays partial.
 
 ### Vpass (`services/collector-vpass`, `kogane-vpass-collector-poc`)
 

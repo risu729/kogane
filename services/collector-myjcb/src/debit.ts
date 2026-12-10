@@ -1,4 +1,5 @@
 import { parse, type DefaultTreeAdapterMap } from "parse5";
+import { safeErrorDetails } from "../../../packages/collector-diagnostics/src/index";
 import {
   validateMyJcbDebitExport,
   type MyJcbDebitExportKind,
@@ -87,15 +88,19 @@ export function debitDocumentOffers(
 /**
  * Keeps one period's offered files byte for byte, CSV then PDF. A file that
  * cannot be kept is a logged closed code and never fails the period: its rows
- * are already in the page (ADR 0101's 2026-12-10 amendment).
+ * are already in the page (ADR 0101's 2026-12-10 amendment). A file request
+ * answered with a redirect, 401, 403 or 429 says the session is no longer
+ * usable (README stop conditions), so `stopped` is set and nothing further is
+ * requested, as for credit files.
  */
 async function collectDebitDocuments(
   client: Pick<MyJcbReadClient, "get">,
   html: string,
   sequence: number,
   budget: DocumentBudget,
-): Promise<RawArtifact[]> {
+): Promise<{ readonly kept: RawArtifact[]; readonly stopped: boolean }> {
   const kept: RawArtifact[] = [];
+  let stopped = false;
   for (const kind of debitDocumentOffers(html, sequence)) {
     let code: string;
     if (budget.remainingBytes === 0) {
@@ -123,11 +128,18 @@ async function collectDebitDocuments(
         const message = error instanceof Error ? error.message : "";
         code =
           SKIP_CODES.find((known) => known === message) ?? "myjcb_statement_export_unavailable";
+        const status = safeErrorDetails(error).httpStatus;
+        stopped =
+          status === 401 ||
+          status === 403 ||
+          status === 429 ||
+          (status !== undefined && status >= 300 && status < 400);
       }
     }
     console.warn(JSON.stringify({ event: "myjcb-debit-document-skipped", sequence, kind, code }));
+    if (stopped) break;
   }
-  return kept;
+  return { kept, stopped };
 }
 
 export async function collectDebit(
@@ -196,8 +208,21 @@ export async function collectDebit(
     });
     // The originals are kept even when the page's rows could not be read,
     // but only from a page that is the period it was asked for.
-    if (selected)
-      documents.push(...(await collectDebitDocuments(client, detailHtml, sequence, budget)));
+    if (selected) {
+      const files = await collectDebitDocuments(client, detailHtml, sequence, budget);
+      documents.push(...files.kept);
+      // Session denial on a file stops the debit reads here; this period's
+      // page and every earlier one stay kept and counted.
+      if (files.stopped) {
+        const captured = artifacts.length - 1;
+        return {
+          artifacts: [...artifacts, ...documents],
+          unreadMonths,
+          periodCount: captured,
+          stop: { code: "debit", position: sequence, capturedMonthCount: captured },
+        };
+      }
+    }
   }
   return { periodCount: sequences.length, artifacts: [...artifacts, ...documents], unreadMonths };
 }

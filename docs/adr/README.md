@@ -342,7 +342,8 @@ for current behavior.
 - [ADR 0101: Read observed MyJCB debit statement rows separately from credit payments](0101-myjcb-debit-statements.md)
   — accepted; desktop ordinary/difference rows and separate known-empty other
   statements, all offered periods daily, registration v6 and independent unit
-  eligibility, card switching deferred
+  eligibility, card switching deferred; amended 2026-12-10: a period's
+  original CSV and PDF are kept unparsed with no dataset
 - [ADR 0102: Preserve retained SBI cash history with checked page coverage](0102-sbi-retained-cash-history.md)
   — accepted; observed retained yen paging and USD statement, exact raw pages
   and exhaustive lineage, control totals, occurrence identities, registration
