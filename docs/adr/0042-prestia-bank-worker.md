@@ -146,7 +146,7 @@ the run's 300 s deadline; splitting stops with `activity-cap-reached` once a
 capture would hold more than 64 queries, and a capture over 1 MiB fails its
 account with `activity-capture-invalid`. A transport error or timeout stops the
 remaining accounts (`activity-not-attempted`). Logs carry counts and closed
-codes only. Statements stay uncollected until #1253. The account-connection
+codes only. Statements follow in the next amendment. The account-connection
 review still reads the balance page only from a run that succeeded as a whole
 (`ACCOUNT_CONNECTION_REVIEW_SQL.latest` and the migration 0114 evidence
 trigger), so a run made partial by an activity unit is not used there; it falls
@@ -157,3 +157,81 @@ the observed shapes (token reuse, paging, cap splits, provider messages, label
 mismatch, transport failure), and a Processor test from run plan through
 registration to publication of a partial run. Production: the first requested
 collection, then the schedule is enabled.
+
+## Amendment 2026-12-10: statement PDFs
+
+- Status: proposed
+- Date: 2026-12-10
+- Carried by: `statementWalk` in
+  `services/collector-prestia-bank/src/client.ts`, `readStatementRows` and
+  `statementPlan` in `services/collector-prestia-bank/src/statements.ts`,
+  `prestiaBankRunPlan` in `services/collector-prestia-bank/src/storage.ts`
+- Related: [issue 1253](https://github.com/risu729/kogane/issues/1253),
+  observations in
+  [PRESTIA Mobile deposit-account activity and statements](../sources/prestia.md#prestia-mobile-deposit-account-activity-and-statements-2026-12-10)
+
+The owner approved collecting the statements with the activity design on
+2026-12-10 at 05:21 UTC, and ruled on 2026-12-09 that a provider file is kept
+as the original even when nothing parses it. On 2026-12-10 at 08:57 UTC the
+owner chose the download plan below ("the last two months daily, the whole
+retention once a month") over downloading every statement daily and over
+recording the stored months.
+
+- **Flow.** After the activity walk, in the same login: home `GET` for a fresh
+  form, then the statement menu (`TOMETOPaccountinfoestatement`), which offers
+  the year choices and lists the most recent issue months. A year search
+  (`ACESLSTnext1`, month すべて) lists one year. A statement is
+  `ACESLSTnext2` with the list's `ACESLST` form and the row index as
+  `_SUBINDEX`; it answers `200 application/pdf` and does not spend the form's
+  token, so every statement of one list uses that list's form. A list search
+  does spend it, so each year's search starts again from home and the menu.
+- **Which statements, with no stored state.** On the first day of a JST month
+  the run searches every offered year up to the newest year the menu lists
+  (per year: home, menu and the list, then that year's PDFs; about 20 page
+  requests and 72 PDFs in all). On other
+  days it downloads only the menu's rows for the current and previous issue
+  months (no search; one or two PDFs). A new statement is therefore kept within
+  a day of appearing, and the whole retention is read again once a month. There
+  is no "already stored" read: the collector has no access to earlier runs, and
+  keeping a stored-months list would be new state.
+- **Stored shape.** Each PDF is artifact `statement/<YYYY-MM>.pdf`, role
+  `provider_export`, `application/pdf`, kept byte for byte with no step, in its
+  own unit `statement:<YYYY-MM>` (kind `document`). No parser reads it, so it
+  registers with no dataset and publishes nothing. Two downloads of one
+  statement had identical bytes, so a month read again stores the same content
+  object.
+- **Fail closed.** The list must be exactly one `table.mc_table-normal__1` whose
+  rows each hold `YYYY/MM` (of the searched year) and one 閲覧する link whose
+  `doTransaction` index equals the row position, with distinct months and one to
+  13 rows; any provider message, or a list with no row, fails the list. A
+  statement must be `200`, `application/pdf`, start with `%PDF-`, and stay
+  within 8 MiB (64 MiB per run). A failure stops the statement walk only: the
+  statements already read are kept, unit `statements` carries the closed code,
+  and the run is `partial` with `statement-incomplete`; the balance and activity
+  stay publishable (unit scope, migration 0121). After an activity transport
+  error the walk is not attempted (`statement-not-attempted`). No statement
+  request starts after 240 s of the run (`statement-time-budget`), and the
+  sign-off has its own 30 s deadline, so a slow walk does not leave the session
+  open.
+
+Options considered: downloading every statement every day (rejected: about 80
+more requests and 72 more artifacts per run for content that rarely changes),
+and recording the stored months (rejected: new state the issue asks to avoid
+while a stateless walk fits in one run).
+
+Consequences: a statement reissued under an existing issue month is picked up
+at the next monthly walk, not the next day. What the year search returns for a
+year with no statement was not observed, so an empty list fails the walk with
+`statement-list-unknown` until its shape is recorded. Years newer than the
+newest listed month are not searched for that reason, but the oldest offered
+year (seven are offered against six years kept) or years before the account
+opened can still be empty: the monthly walk then ends there and its run is
+`partial`, which the account-connection review skips. Whether opening a
+statement marks it as viewed on the bank side was not checked. The catalogue
+type `document` stays `not_collected` because no parser reads the PDFs.
+
+Verification: collector tests on a synthetic provider (daily and monthly
+walks, per-list forms, wrong type, size caps, list messages, HTTP errors, a
+stopped activity walk), Worker tests of the stored units, and a Processor test
+from run plan through registration (statements with no dataset, balance still
+published).

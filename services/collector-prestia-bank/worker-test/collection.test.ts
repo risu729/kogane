@@ -7,7 +7,8 @@ import {
   sanitizePrestiaBankPage,
 } from "../../../packages/parsers/src/parsers/prestia-bank-html";
 import { createHandler, createCollection } from "../src/worker";
-import { persistPrestiaBankRun } from "../src/storage";
+import { persistPrestiaBankRun, prestiaBankRunPlan } from "../src/storage";
+import type { PrestiaStatement } from "../src/statements";
 import { PrestiaBankError, type PrestiaActivityResult } from "../src/client";
 import { renderPrestiaBankActivity } from "../../../packages/parsers/src/parsers/prestia-bank-activity";
 const request = (body = "{}", token = "local-test-only") =>
@@ -27,9 +28,15 @@ function collection() {
     monthlyAverageCount: parsed.monthlyAverages.length,
     activity: [] as PrestiaActivityResult[],
     activitySkippedCount: 0,
+    statements: [] as PrestiaStatement[],
+    statementListedCount: 0,
+    statementFullWalk: false,
     signoffFailed: false,
   };
 }
+/** A synthetic PDF: the header the client and the plan require, then filler. */
+const pdf = (marker: string) =>
+  new TextEncoder().encode(`%PDF-1.4\n% synthetic ${marker}\n%%EOF\n`);
 describe("PRESTIA bank Worker shared DATA acquisition", () => {
   it("persists a failed signoff flag while publishing parseable successful balance evidence", async () => {
     const response = await createCollection({
@@ -107,6 +114,73 @@ describe("PRESTIA bank Worker shared DATA acquisition", () => {
     } finally {
       log.mockRestore();
     }
+  });
+  it("keeps each statement PDF byte for byte as its own unit and names a stopped walk", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const response = await createCollection({
+        collect: async () => ({
+          ...collection(),
+          statements: [
+            { issueMonth: "2040-01", bytes: pdf("a") },
+            { issueMonth: "2039-12", bytes: pdf("b") },
+          ],
+          statementListedCount: 13,
+          statementError: "statement-type-unknown",
+        }),
+      })(env);
+      expect(response.body).toMatchObject({
+        status: "partial",
+        artifactCount: 3,
+        statementCount: 2,
+        statementListedCount: 13,
+        statementFullWalk: false,
+        statementError: "statement-type-unknown",
+      });
+      const terminal = await readTerminal(env.DATA, "prestia-bank", response.body.runId!);
+      if (terminal.outcome !== "found") throw Error("missing-terminal");
+      expect(terminal.manifest.providerOutcome).toBe("partial");
+      expect(terminal.manifest.safeErrorCode).toBe("statement-incomplete");
+      expect(
+        terminal.manifest.units.map((unit) => [unit.unitKey, unit.unitKind, unit.coverageStatus]),
+      ).toEqual([
+        ["balance-summary", "container", "complete"],
+        ["statement:2039-12", "document", "complete"],
+        ["statement:2040-01", "document", "complete"],
+        ["statements", "container", "unknown"],
+      ]);
+      const stored = terminal.manifest.artifacts.find(
+        (artifact) => artifact.artifactKey === "statement/2040-01.pdf",
+      );
+      expect(stored).toMatchObject({ mediaType: "application/pdf", role: "provider_export" });
+      const bytes = new Uint8Array(
+        await (await env.DATA.get(stored!.storageRef.key))!.arrayBuffer(),
+      );
+      expect(bytes).toEqual(pdf("a"));
+      // No step: the PDF is the bank's file, unchanged.
+      expect(terminal.manifest.transformations.map((step) => step.outputArtifactKey)).toEqual([
+        "balance.html",
+      ]);
+      expect((await verifyReferencedObjects(env.DATA, terminal.manifest)).outcome).toBe("ok");
+    } finally {
+      log.mockRestore();
+    }
+  });
+  it("refuses a statement that is not a PDF or has an unknown issue month", async () => {
+    for (const statement of [
+      { issueMonth: "2040-01", bytes: new TextEncoder().encode("<html></html>") },
+      { issueMonth: "2040-13", bytes: pdf("c") },
+    ])
+      await expect(
+        prestiaBankRunPlan({
+          runId: "run-statement-refused",
+          startedAt: "2040-01-23T00:00:00.000Z",
+          completedAt: "2040-01-23T00:01:00.000Z",
+          version: "test",
+          body: collection().body,
+          statements: [statement],
+        }),
+      ).rejects.toThrow("unsafe-collection-artifact");
   });
   it("rejects retired triggers before bank access", async () => {
     const collect = vi.fn(async () => collection()),

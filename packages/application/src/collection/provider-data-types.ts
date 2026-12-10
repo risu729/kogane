@@ -111,8 +111,10 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     partial("reward_expiry", ["myjcb-jpoint-balance", "myjcb-jpoint-history"], 1251),
   ],
   // PRESTIA bank: account summary (native balances, term principal) and the
-  // last 180 days of yen and foreign savings activity; product details and the
-  // statement PDFs are not collected (docs/sources/prestia.md, #454, #1253).
+  // last 180 days of yen and foreign savings activity; product details are not
+  // collected (docs/sources/prestia.md, #454). The statement PDFs are kept
+  // unchanged as evidence but not parsed, so `document` names no parser (ADR
+  // 0042 amendment 2026-12-10, statement PDFs).
   prestia: [
     collected("balance", ["prestia-bank-balances"]),
     collected("cash_movement", ["prestia-bank-activity"]),

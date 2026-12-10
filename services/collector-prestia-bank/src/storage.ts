@@ -14,6 +14,7 @@ import {
   prestiaActivityUnitKey,
 } from "../../../packages/parsers/src/parsers/prestia-bank-activity";
 import type { PrestiaActivityResult, PrestiaActivityErrorCode } from "./client";
+import { isPdf, type PrestiaStatement, type PrestiaStatementErrorCode } from "./statements";
 export interface PrestiaBankRun {
   runId: string;
   startedAt: string;
@@ -25,9 +26,16 @@ export interface PrestiaBankRun {
   activity?: readonly PrestiaActivityResult[];
   /** The balance page's account links could not be read. */
   activityError?: PrestiaActivityErrorCode;
+  /** Statement PDFs read this run, kept byte for byte (#1253). */
+  statements?: readonly PrestiaStatement[];
+  /** The statement walk stopped early; the PDFs read before it stay. */
+  statementError?: PrestiaStatementErrorCode;
 }
 /** Unit of a run whose account links could not be read, so no account unit exists. */
 const ACTIVITY_ACCOUNTS_UNIT = "deposit-activity:accounts";
+/** Unit of a statement walk that stopped early; each PDF is its own unit. */
+const STATEMENTS_UNIT = "statements";
+const ISSUE_MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/u;
 export const PRESTIA_BANK_SOURCE = "prestia-bank";
 export const PRESTIA_BANK_PRODUCER = "collector-prestia-bank";
 export async function prestiaBankRunPlan(input: PrestiaBankRun): Promise<PersistRunPlan> {
@@ -92,10 +100,48 @@ export async function prestiaBankRunPlan(input: PrestiaBankRun): Promise<Persist
       safeErrorCode: input.activityError,
     });
   }
-  const artifacts = [...balanceArtifacts, ...activityArtifacts];
-  // Each account's activity is an independent unit: a failed account leaves
-  // the balance and the other accounts publishable (unit scope, CORE 0121).
-  const partial = activityUnits.some((unit) => unit.coverageStatus !== "complete");
+  // Statement PDFs are kept unchanged, with no step and no parser (#1253;
+  // provider files are kept as originals even when nothing parses them).
+  const statements = success ? (input.statements ?? []) : [];
+  const statementUnits = [];
+  const statementArtifacts = [];
+  for (const statement of statements) {
+    const unitKey = `statement:${statement.issueMonth}`;
+    if (!ISSUE_MONTH.test(statement.issueMonth) || !isPdf(statement.bytes))
+      throw new Error("unsafe-collection-artifact");
+    if (unitKeys.has(unitKey)) throw new Error("duplicate-statement-unit");
+    unitKeys.add(unitKey);
+    statementArtifacts.push({
+      artifactKey: `statement/${statement.issueMonth}.pdf`,
+      unitKey,
+      sha256: await sha256Hex(statement.bytes),
+      byteSize: statement.bytes.byteLength,
+      mediaType: "application/pdf",
+      role: "provider_export",
+      body: { kind: "bytes" as const, bytes: statement.bytes },
+    });
+    statementUnits.push({
+      unitKey,
+      unitKind: "document",
+      artifactCount: 1,
+      coverageStatus: "complete" as const,
+    });
+  }
+  if (success && input.statementError) {
+    statementUnits.push({
+      unitKey: STATEMENTS_UNIT,
+      unitKind: "container",
+      artifactCount: 0,
+      coverageStatus: "unknown" as const,
+      safeErrorCode: input.statementError,
+    });
+  }
+  const artifacts = [...balanceArtifacts, ...activityArtifacts, ...statementArtifacts];
+  // Each account's activity and each statement is an independent unit: a
+  // failed one leaves the balance and the rest publishable (unit scope, CORE 0121).
+  const activityPartial = activityUnits.some((unit) => unit.coverageStatus !== "complete");
+  const partial =
+    activityPartial || statementUnits.some((unit) => unit.coverageStatus !== "complete");
   const providerOutcome = !success ? "failed" : partial ? "partial" : "success";
   const units = [
     {
@@ -106,6 +152,7 @@ export async function prestiaBankRunPlan(input: PrestiaBankRun): Promise<Persist
       ...(!success ? { safeErrorCode: "collection-failed" } : {}),
     },
     ...activityUnits,
+    ...statementUnits,
   ];
   return {
     run: {
@@ -128,7 +175,7 @@ export async function prestiaBankRunPlan(input: PrestiaBankRun): Promise<Persist
       ...(!success
         ? { safeErrorCode: "collection-failed" }
         : partial
-          ? { safeErrorCode: "activity-incomplete" }
+          ? { safeErrorCode: activityPartial ? "activity-incomplete" : "statement-incomplete" }
           : {}),
       units,
       ranges: [],
@@ -163,7 +210,7 @@ export async function prestiaBankRunPlan(input: PrestiaBankRun): Promise<Persist
           outcome: providerOutcome,
         },
       ],
-      transformations: artifacts.map((a) => ({
+      transformations: [...balanceArtifacts, ...activityArtifacts].map((a) => ({
         transformationId:
           a.unitKey === "balance-summary" ? "sanitize-balance" : `sanitize-${a.unitKey}`,
         stepKind: "redacted",
