@@ -137,13 +137,45 @@ Every issue carries these rules.
 
 ## 5. Owner decisions (2026-12-09)
 
-- **21:55 UTC: St.George first.** Of the items still open, St.George was to go first ([#1246](https://github.com/risu729/kogane/issues/1246), then [#1244](https://github.com/risu729/kogane/issues/1244) and [#1254](https://github.com/risu729/kogane/issues/1254)).
-- **21:59 UTC: St.George deferred, the rest in parallel.** The owner's sign-in on the St.George logon page did not complete again, so St.George is deferred. The other items that can move are worked in parallel, one per source, instead of one after another.
+- **21:55 UTC: St.George first.** Of the items still open, St.George was to go
+  first ([#1246](https://github.com/risu729/kogane/issues/1246), then
+  [#1244](https://github.com/risu729/kogane/issues/1244) and
+  [#1254](https://github.com/risu729/kogane/issues/1254)).
+- **21:59 UTC: St.George deferred, the rest in parallel.** The owner's sign-in
+  on the St.George logon page did not complete again, so St.George is deferred.
+  The other items that can move are worked in parallel, one per source, instead
+  of one after another.
 - At that time the open items were in three groups:
-  - Waiting for rows that the owner's accounts do not hold yet: [#1227](https://github.com/risu729/kogane/issues/1227), [#1228](https://github.com/risu729/kogane/issues/1228), [#1229](https://github.com/risu729/kogane/issues/1229), [#1236](https://github.com/risu729/kogane/issues/1236), [#1237](https://github.com/risu729/kogane/issues/1237), [#1250](https://github.com/risu729/kogane/issues/1250) page 2, [#1256](https://github.com/risu729/kogane/issues/1256) and item 24.
-  - Needing a read-only observation with the owner's sign-in: [#1235](https://github.com/risu729/kogane/issues/1235) and [#1253](https://github.com/risu729/kogane/issues/1253) (PRESTIA mobile markup), [#1239](https://github.com/risu729/kogane/issues/1239) (MyJCB in-run card switch, [ADR 0101](../adr/0101-myjcb-debit-statements.md)), [#1243](https://github.com/risu729/kogane/issues/1243) (Sony foreign time-deposit list only; the yen and FX-linked lists were observed empty on 2026-11-09), [#1244](https://github.com/risu729/kogane/issues/1244), [#1246](https://github.com/risu729/kogane/issues/1246), [#1254](https://github.com/risu729/kogane/issues/1254) and [#1249](https://github.com/risu729/kogane/issues/1249).
-  - Others: [#1238](https://github.com/risu729/kogane/issues/1238) (production acceptance check) and [#1245](https://github.com/risu729/kogane/issues/1245) and [#1779](https://github.com/risu729/kogane/issues/1779) (SMBC AUD history, manual run).
+  - Waiting for rows that the owner's accounts do not hold yet:
+    [#1227](https://github.com/risu729/kogane/issues/1227),
+    [#1228](https://github.com/risu729/kogane/issues/1228),
+    [#1229](https://github.com/risu729/kogane/issues/1229),
+    [#1236](https://github.com/risu729/kogane/issues/1236),
+    [#1237](https://github.com/risu729/kogane/issues/1237),
+    [#1250](https://github.com/risu729/kogane/issues/1250) page 2,
+    [#1256](https://github.com/risu729/kogane/issues/1256) and item 24.
+  - Needing a read-only observation with the owner's sign-in:
+    [#1235](https://github.com/risu729/kogane/issues/1235) and
+    [#1253](https://github.com/risu729/kogane/issues/1253) (PRESTIA mobile
+    markup), [#1239](https://github.com/risu729/kogane/issues/1239) (MyJCB
+    in-run card switch, [ADR 0101](../adr/0101-myjcb-debit-statements.md)),
+    [#1243](https://github.com/risu729/kogane/issues/1243) (Sony foreign
+    time-deposit list only; the yen and FX-linked lists were observed empty on
+    2026-11-09), [#1244](https://github.com/risu729/kogane/issues/1244),
+    [#1246](https://github.com/risu729/kogane/issues/1246),
+    [#1254](https://github.com/risu729/kogane/issues/1254) and
+    [#1249](https://github.com/risu729/kogane/issues/1249).
+  - Others: [#1238](https://github.com/risu729/kogane/issues/1238) (production
+    acceptance check) and [#1245](https://github.com/risu729/kogane/issues/1245)
+    and [#1779](https://github.com/risu729/kogane/issues/1779) (SMBC AUD
+    history, manual run).
 
 ## 6. Owner decisions (2026-12-10)
 
-- **04:46 UTC: SBI VC balance history recorded, no code.** The balance-history screen's dated quantities are already held in the all-type cash-flow evidence and the daily cash-balance snapshots, as checked against stored evidence. No publisher, HTTP port or Socket.IO client is added. [#1249](https://github.com/risu729/kogane/issues/1249) keeps the report PDFs and the provider's priced history. See [the source note](../sources/sbi-vc-trade.md#2026-12-10-balance-history-is-already-held-no-new-transport).
+- **04:46 UTC: SBI VC balance history recorded, no code.** The balance-history
+  screen's dated quantities are already held in the all-type cash-flow evidence
+  and the daily cash-balance snapshots, as checked against stored evidence. No
+  publisher, HTTP port or Socket.IO client is added.
+  [#1249](https://github.com/risu729/kogane/issues/1249) keeps the report PDFs
+  and the provider's priced history. See
+  [the source note](../sources/sbi-vc-trade.md#2026-12-10-balance-history-is-already-held-no-new-transport).
