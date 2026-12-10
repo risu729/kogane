@@ -95,7 +95,8 @@ for current behavior.
   all three phases shipped (#1371, #1378, #1381)
 - [ADR 0041: Separate maintained documentation from historical records](0041-documentation-scope.md)
 - [ADR 0042: PRESTIA bank snapshots and non-additive provider measures](0042-prestia-bank-worker.md)
-  — accepted; production verification pending
+  — accepted; production verification pending; amendment 2026-12-10 (accepted,
+  #1883): each savings account's last 180 days of activity, one unit per account
 - [ADR 0043: Deploy the remaining Container Workers through cf](0043-cf-container-deployment.md)
   — accepted
 - [ADR 0044: SMBC backfill continuation publication](0044-smbc-resume-publication.md)
