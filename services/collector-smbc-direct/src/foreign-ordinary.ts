@@ -92,7 +92,16 @@ export function assertForeignHistoryContext(
   const main = single(elements(documentOf(html), "main"));
   const headers = elements(main, "dl").filter((element) => classes(element).includes("item"));
   if (headers.length !== 1) fail("heading_count");
-  const titles = elements(headers[0]!, "dt").filter((term) => classes(term).includes("title"));
+  // Only the item's own `dt.title` names the account: the real page nests the
+  // `通貨・現在残高` list, with its own `dt.title`, inside the item's
+  // `dd.detail` (observed 2026-12-10).
+  const titles = children(headers[0]!).filter(
+    (child): child is HtmlElement =>
+      isElement(child) &&
+      !inert(child) &&
+      child.tagName === "dt" &&
+      classes(child).includes("title"),
+  );
   if (titles.length !== 1) fail("title_count");
   const firstTitle = elements(main, "dt").find((term) => classes(term).includes("title"));
   if (titles[0] !== firstTitle) fail("title_not_first");
