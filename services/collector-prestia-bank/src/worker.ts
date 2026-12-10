@@ -38,13 +38,16 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
       } catch (error) {
         errorCode = safePrestiaBankError(error);
       }
-      const activityFailures = collection
+      const unitFailures = collection
         ? collection.activity.filter((entry) => entry.body === undefined).length +
-          (collection.activityError ? 1 : 0)
+          (collection.activityError ? 1 : 0) +
+          (collection.statementError ? 1 : 0)
         : 0;
-      const status = !collection ? "failed" : activityFailures ? "partial" : "success",
+      const status = !collection ? "failed" : unitFailures ? "partial" : "success",
         artifactCount = collection
-          ? 1 + collection.activity.filter((entry) => entry.body !== undefined).length
+          ? 1 +
+            collection.activity.filter((entry) => entry.body !== undefined).length +
+            collection.statements.length
           : 0;
       try {
         const persisted = await deps.persist(env.DATA, {
@@ -58,6 +61,8 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
                 signoffFailed: collection.signoffFailed,
                 activity: collection.activity,
                 ...(collection.activityError ? { activityError: collection.activityError } : {}),
+                statements: collection.statements,
+                ...(collection.statementError ? { statementError: collection.statementError } : {}),
               }
             : {}),
         });
@@ -88,6 +93,12 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
                       entry.errorCode ? [entry.errorCode] : [],
                     ),
                   ],
+                  statementCount: collection.statements.length,
+                  statementListedCount: collection.statementListedCount,
+                  statementFullWalk: collection.statementFullWalk,
+                  ...(collection.statementError
+                    ? { statementError: collection.statementError }
+                    : {}),
                   signoffFailed: collection.signoffFailed,
                 }
               : {}),

@@ -16,6 +16,18 @@ import {
   type PrestiaActivityQuery,
   type PrestiaDetailKey,
 } from "../../../packages/parsers/src/parsers/prestia-bank-activity";
+import {
+  PRESTIA_STATEMENT_ERROR_CODES,
+  PRESTIA_STATEMENT_MAX_BYTES,
+  PRESTIA_STATEMENT_RUN_MAX_BYTES,
+  PrestiaStatementError,
+  isPdf,
+  readStatementRows,
+  readStatementYears,
+  statementPlan,
+  type PrestiaStatement,
+  type PrestiaStatementErrorCode,
+} from "./statements";
 
 type Node = DefaultTreeAdapterMap["node"];
 type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
@@ -32,6 +44,11 @@ const DETAIL = "/ib/accountinfo/ACKZDSPkozashosai.prst";
 const QUERY = "/ib/accountinfo/ACKSDSPnext2.prst";
 const PAGES = "/ib/accountinfo/ACKSDSPpages.prst";
 const ACTIVITY_PATHS = new Set([TOP, DETAIL, QUERY, PAGES]);
+// Statements (#1253), observed on the mobile host 2026-12-10.
+const STATEMENT_MENU = "/ib/top/TOMETOPaccountinfoestatement.prst";
+const STATEMENT_LIST = "/ib/accountinfo/ACESLSTnext1.prst";
+const STATEMENT_PDF = "/ib/accountinfo/ACESLSTnext2.prst";
+const STATEMENT_PATHS = new Set([STATEMENT_MENU, STATEMENT_LIST, STATEMENT_PDF]);
 /** The provider accepts a start date at most 179 days before today (JST); 180 is ACKSDSP07. */
 const ACTIVITY_DAYS = 179;
 const MAX_BYTES = 1024 * 1024;
@@ -41,6 +58,8 @@ const EXTRA_FIELDS: Record<string, readonly string[]> = {
   POSNIN1: ["hashedCIF"],
   POMHTOP: ["hashedCIF"],
   ACKZDSP: ["hashedCIF"],
+  // Carried by the home and detail forms; allowed here too, never required.
+  ACESLST: ["hashedCIF"],
   ACKSDSP: [
     "JUMP_PAGE",
     "TOTAL_PAGE",
@@ -110,8 +129,24 @@ export function safePrestiaActivityError(error: unknown): PrestiaActivityErrorCo
     ? "activity-capture-invalid"
     : "activity-page-unknown";
 }
+type TransportCode =
+  | (typeof PRESTIA_ERROR_CODES)[number]
+  | "activity-http-error"
+  | "statement-http-error";
+export function safePrestiaStatementError(error: unknown): PrestiaStatementErrorCode {
+  const code =
+    error instanceof PrestiaBankError || error instanceof PrestiaStatementError
+      ? error.code
+      : undefined;
+  if (code && (PRESTIA_STATEMENT_ERROR_CODES as readonly string[]).includes(code))
+    return code as PrestiaStatementErrorCode;
+  // The walk's own home-page request.
+  if (code === "activity-http-error" || code === "balance-http-error")
+    return "statement-http-error";
+  return "statement-list-unknown";
+}
 export class PrestiaBankError extends Error {
-  constructor(readonly code: (typeof PRESTIA_ERROR_CODES)[number] | "activity-http-error") {
+  constructor(readonly code: TransportCode) {
     super(code);
     this.name = "PrestiaBankError";
   }
@@ -122,7 +157,7 @@ export function safePrestiaBankError(error: unknown): string {
     ? error.code
     : "balance-parse-error";
 }
-function fail(code: (typeof PRESTIA_ERROR_CODES)[number] | "activity-http-error"): never {
+function fail(code: TransportCode): never {
   throw new PrestiaBankError(code);
 }
 function nodes(node: Node): Node[] {
@@ -136,7 +171,7 @@ function tag(node: Node): string | undefined {
 }
 export function extractPrestiaForm(
   html: string,
-  name: "POSNIN1" | "POMHTOP" | "ACKZDSP" | "ACKSDSP",
+  name: "POSNIN1" | "POMHTOP" | "ACKZDSP" | "ACKSDSP" | "ACESLST",
 ): Record<string, string> {
   if (html.length > MAX_BYTES) return fail("response-too-large");
   const forms = nodes(parse(html)).filter((n) => tag(n) === "form" && attr(n, "name") === name);
@@ -177,9 +212,24 @@ function hasProviderError(html: string): boolean {
   );
 }
 async function boundedHtml(response: Response, signal: AbortSignal): Promise<string> {
-  if (Number(response.headers.get("content-length")) > MAX_BYTES) return fail("response-too-large");
   if (!/^text\/html(?:;|$)/iu.test(response.headers.get("content-type") ?? ""))
     return fail("response-type-unknown");
+  const bytes = await boundedBytes(response, signal, MAX_BYTES);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return fail("response-encoding-unknown");
+  }
+}
+async function boundedBytes(
+  response: Response,
+  signal: AbortSignal,
+  max: number,
+): Promise<Uint8Array> {
+  if (Number(response.headers.get("content-length")) > max) {
+    void response.body?.cancel().catch(() => {});
+    return fail("response-too-large");
+  }
   if (!response.body) return fail("response-type-unknown");
   const reader = response.body.getReader(),
     chunks: Uint8Array[] = [];
@@ -201,7 +251,7 @@ async function boundedHtml(response: Response, signal: AbortSignal): Promise<str
       }
       if (part.done) break;
       size += part.value.byteLength;
-      if (size > MAX_BYTES) return fail("response-too-large");
+      if (size > max) return fail("response-too-large");
       chunks.push(part.value);
     }
   } catch (error) {
@@ -217,11 +267,7 @@ async function boundedHtml(response: Response, signal: AbortSignal): Promise<str
     bytes.set(chunk, offset);
     offset += chunk.length;
   }
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    return fail("response-encoding-unknown");
-  }
+  return bytes;
 }
 export interface PrestiaActivityResult {
   accountNumber: string;
@@ -243,6 +289,14 @@ export interface PrestiaBankCollection {
   activityError?: PrestiaActivityErrorCode;
   /** Linked rows outside the activity scope (foreign time deposits). */
   activitySkippedCount: number;
+  /** Statement PDFs downloaded this run, unchanged (#1253). */
+  statements: PrestiaStatement[];
+  /** Rows the lists read showed, downloaded or not: the menu's on a daily run, every year's on a monthly walk. */
+  statementListedCount: number;
+  /** Whether this run read every listed year (the first JST day of a month). */
+  statementFullWalk: boolean;
+  /** Set when the statement walk stopped early; the PDFs read before stay. */
+  statementError?: PrestiaStatementErrorCode;
   signoffFailed: boolean;
 }
 /** `YYYY/MM/DD` of a JST calendar day `offset` days from `now`'s JST day. */
@@ -276,10 +330,38 @@ export async function collectPrestiaBank(
     cookies = new Map<string, string>();
   // Balance plus every savings account's 180 days (a handful of requests each).
   const runSignal = AbortSignal.timeout(300_000);
+  // No statement request starts after this, so the sign-off keeps its time.
+  const statementBudget = AbortSignal.timeout(240_000);
+  // Sign-off runs on its own deadline, even after the run's has passed.
+  let signingOff = false;
   async function request(origin: string, path: string, fields?: Record<string, string>) {
+    const { response, signal } = await send(origin, path, fields);
+    return boundedHtml(response, signal);
+  }
+  /** One statement PDF: 200, `application/pdf`, bounded, starting `%PDF-`. */
+  async function requestPdf(path: string, fields: Record<string, string>): Promise<Uint8Array> {
+    const { response, signal } = await send(READ_ORIGIN, path, fields);
+    if (!/^application\/pdf(?:;|$)/iu.test(response.headers.get("content-type") ?? "")) {
+      void response.body?.cancel().catch(() => {});
+      throw new PrestiaStatementError("statement-type-unknown");
+    }
+    let bytes: Uint8Array;
+    try {
+      bytes = await boundedBytes(response, signal, PRESTIA_STATEMENT_MAX_BYTES);
+    } catch (error) {
+      if (error instanceof PrestiaBankError && error.code === "response-too-large")
+        throw new PrestiaStatementError("statement-too-large");
+      throw error;
+    }
+    if (!isPdf(bytes)) throw new PrestiaStatementError("statement-type-unknown");
+    return bytes;
+  }
+  async function send(origin: string, path: string, fields?: Record<string, string>) {
     const cookie = `JSESSIONID=${cookies.get("JSESSIONID") ?? ""}; X-FORWARDED-UA=${encodeURIComponent(forwarded)};${cookies.has("co02") ? ` co02=${cookies.get("co02")};` : ""}`;
     let response: Response;
-    const requestSignal = AbortSignal.any([runSignal, AbortSignal.timeout(30_000)]);
+    const requestSignal = signingOff
+      ? AbortSignal.timeout(30_000)
+      : AbortSignal.any([runSignal, AbortSignal.timeout(30_000)]);
     try {
       response = await fetcher(origin + path, {
         method: fields ? "POST" : "GET",
@@ -313,15 +395,19 @@ export async function collectPrestiaBank(
       if (!value) cookies.delete(key);
       else cookies.set(key, value);
     }
-    if (response.status !== 200)
+    if (response.status !== 200) {
+      void response.body?.cancel().catch(() => {});
       return fail(
         path === BALANCE
           ? "balance-http-error"
           : ACTIVITY_PATHS.has(path)
             ? "activity-http-error"
-            : "login-http-error",
+            : STATEMENT_PATHS.has(path)
+              ? "statement-http-error"
+              : "login-http-error",
       );
-    return boundedHtml(response, requestSignal);
+    }
+    return { response, signal: requestSignal };
   }
   const bootstrap = await request(LOGIN_ORIGIN, BOOTSTRAP);
   const hidden = extractPrestiaForm(bootstrap, "POSNIN1");
@@ -363,6 +449,9 @@ export async function collectPrestiaBank(
       monthlyAverageCount: parsed.monthlyAverages.length,
       activity: [],
       activitySkippedCount: 0,
+      statements: [],
+      statementListedCount: 0,
+      statementFullWalk: false,
     };
     let keys: PrestiaDetailKey[] | undefined;
     try {
@@ -411,10 +500,22 @@ export async function collectPrestiaBank(
           stopped = entry.errorCode;
       }
     }
+    // Statements come last: a failure there keeps the balance and activity.
+    if (stopped || runSignal.aborted || statementBudget.aborted)
+      result.statementError = "statement-not-attempted";
+    else {
+      walked = true;
+      try {
+        await statementWalk(result);
+      } catch (error) {
+        result.statementError = safePrestiaStatementError(error);
+      }
+    }
   } catch (error) {
     if (error instanceof PrestiaBankError) throw error;
     return fail("balance-parse-error");
   } finally {
+    signingOff = true;
     try {
       // After the activity walk every earlier form token is spent: sign off
       // with the home page's fresh form, as the app does.
@@ -422,6 +523,68 @@ export async function collectPrestiaBank(
       await request(READ_ORIGIN, SIGNOFF, signoffForm);
     } catch {
       signoffFailed = true;
+    }
+  }
+
+  /**
+   * Statement PDFs (#1253): home → statement menu → the PDF of each wanted
+   * menu row; on a monthly walk, home → menu → one year's list → its PDFs, per
+   * year. A list post spends its form token and a PDF post does not
+   * (observed), so the PDFs of one list use that list's form and every list
+   * starts from a fresh home form.
+   */
+  async function statementWalk(into: Omit<PrestiaBankCollection, "signoffFailed">) {
+    const plan = statementPlan(prestiaJstDate(now()));
+    into.statementFullWalk = plan.full;
+    const statementPage = async (path: string, fields: Record<string, string>) => {
+      if (statementBudget.aborted) throw new PrestiaStatementError("statement-time-budget");
+      return request(READ_ORIGIN, path, fields);
+    };
+    const openMenu = async () => {
+      if (statementBudget.aborted) throw new PrestiaStatementError("statement-time-budget");
+      const top = await request(READ_ORIGIN, TOP);
+      return statementPage(STATEMENT_MENU, extractPrestiaForm(top, "POMHTOP"));
+    };
+    let total = 0;
+    const download = async (
+      rows: readonly { issueMonth: string; index: number }[],
+      form: Record<string, string>,
+    ) => {
+      for (const row of rows) {
+        if (statementBudget.aborted) throw new PrestiaStatementError("statement-time-budget");
+        const bytes = await requestPdf(STATEMENT_PDF, { ...form, _SUBINDEX: String(row.index) });
+        total += bytes.byteLength;
+        if (total > PRESTIA_STATEMENT_RUN_MAX_BYTES)
+          throw new PrestiaStatementError("statement-too-large");
+        into.statements.push({ issueMonth: row.issueMonth, bytes });
+      }
+    };
+    let menu = await openMenu();
+    const offered = readStatementYears(menu);
+    const recent = readStatementRows(menu);
+    if (!plan.full) {
+      into.statementListedCount = recent.length;
+      await download(
+        recent.filter((row) => plan.wanted(row.issueMonth)),
+        extractPrestiaForm(menu, "ACESLST"),
+      );
+      return;
+    }
+    let first = true;
+    for (const year of plan.years(
+      offered,
+      recent.map((row) => row.issueMonth),
+    )) {
+      if (!first) menu = await openMenu();
+      first = false;
+      const page = await statementPage(STATEMENT_LIST, {
+        ...extractPrestiaForm(menu, "ACESLST"),
+        selectOutputYear: String(year),
+        selectOutputMonth: "13",
+      });
+      const rows = readStatementRows(page, year);
+      into.statementListedCount += rows.length;
+      await download(rows, extractPrestiaForm(page, "ACESLST"));
     }
   }
 

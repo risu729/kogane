@@ -1,10 +1,17 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import {
   collectPrestiaBank,
   prestiaJstDate,
   safePrestiaActivityError,
+  safePrestiaStatementError,
   PrestiaBankError,
 } from "../src/client";
+import {
+  PrestiaStatementError,
+  readStatementRows,
+  statementPlan,
+  type PrestiaStatementErrorCode,
+} from "../src/statements";
 import { prestiaBankRunPlan } from "../src/storage";
 import {
   parsePrestiaBankActivityDocument,
@@ -67,6 +74,30 @@ const ACCOUNTS: Record<string, Account> = {
   },
 };
 
+// Statements: one per month from 2034/01 to 2039/12; the year choices are the
+// current year and the six before it.
+const STATEMENT_YEARS = [2040, 2039, 2038, 2037, 2036, 2035, 2034];
+const STATEMENT_MONTHS = STATEMENT_YEARS.flatMap((year) =>
+  Array.from({ length: 12 }, (_, i) => `${year}/${String(12 - i).padStart(2, "0")}`),
+).filter((month) => month <= "2039/12");
+const statementPdf = (month: string) =>
+  new TextEncoder().encode(`%PDF-1.4\n% synthetic statement ${month}\n%%EOF\n`);
+function statementPage(form: string, months: readonly string[]): string {
+  const rows = months
+    .map(
+      (month, i) =>
+        `<tr><td>${month}</td><td><a href="javascript:doTransaction('/accountinfo/ACESLSTnext2','${i}','ACESLST','_blank');">閲覧する</a></td></tr>`,
+    )
+    .join("");
+  const years = STATEMENT_YEARS.map((y) => `<option value="${y}">${y}</option>`).join("");
+  return (
+    `<div id="errorMsgArea"></div><form name="ACESLST" action="/ib/accountinfo/ACESLSTnext1.prst">${form}` +
+    `<select name="selectOutputYear"><option value=""></option>${years}</select>` +
+    `<select name="selectOutputMonth"><option value=""></option><option value="13">すべて</option></select></form>` +
+    `<table class="mc_table-normal__1"><thead><tr><th>発行年月</th><th>取引明細書</th></tr></thead><tbody>${rows}</tbody></table>`
+  );
+}
+
 type Hook = (path: string, fields: URLSearchParams, page: string) => Response | string | undefined;
 interface Call {
   path: string;
@@ -96,6 +127,14 @@ function provider(hook: Hook = () => undefined) {
       `<form name="ACKZDSP" action="/bank">${prestiaHiddenForm("ACKZDSP", token())}`,
     );
   let current: Account | undefined;
+  // Each list page's rows, by the token of its form: a PDF post names a row of
+  // the list it came from, and does not spend the token (observed).
+  const lists = new Map<string, readonly string[]>();
+  const list = (months: readonly string[]) => {
+    const value = token();
+    lists.set(value, months);
+    return statementPage(prestiaHiddenForm("ACESLST", value), months);
+  };
   const result = (fields: URLSearchParams, pageIndex: number) => {
     const from = fields.get("tradingHistoryPeriodFrom")!;
     const to = fields.get("tradingHistoryPeriodTo")!;
@@ -119,6 +158,21 @@ function provider(hook: Hook = () => undefined) {
     const path = new URL(url).pathname;
     const fields = new URLSearchParams((init.body as string | undefined) ?? "");
     calls.push({ path, fields });
+    if (path === "/ib/accountinfo/ACESLSTnext2.prst") {
+      const months = lists.get(fields.get("_TOKEN") ?? "");
+      const month = months?.[Number(fields.get("_SUBINDEX"))];
+      const pdf = month
+        ? new Response(statementPdf(month), {
+            status: 200,
+            headers: {
+              "content-type": "application/pdf",
+              "content-disposition": 'attachment; filename="private-name.pdf"',
+            },
+          })
+        : html(`<h2>エラーが発生しました</h2>`);
+      const replaced = hook(path, fields, month ?? "");
+      return replaced instanceof Response ? replaced : pdf;
+    }
     if (init.method === "POST" && path !== "/ib/portal/POSNIN1next.prst") {
       const used = fields.get("_TOKEN") ?? "";
       // A spent or unknown token is the provider's error page.
@@ -156,6 +210,15 @@ function provider(hook: Hook = () => undefined) {
       case "/ib/accountinfo/ACKSDSPpages.prst":
         page = result(fields, Number(fields.get("JUMP_PAGE")));
         break;
+      case "/ib/top/TOMETOPaccountinfoestatement.prst":
+        page = list(STATEMENT_MONTHS.slice(0, 12));
+        break;
+      case "/ib/accountinfo/ACESLSTnext1.prst":
+        if (fields.get("selectOutputMonth") !== "13") throw new Error("unexpected month choice");
+        page = list(
+          STATEMENT_MONTHS.filter((m) => m.startsWith(`${fields.get("selectOutputYear")}/`)),
+        );
+        break;
       case "/ib/top/TOMETOPportalsignoff.prst":
         page = "<html>signed off</html>";
         break;
@@ -168,13 +231,15 @@ function provider(hook: Hook = () => undefined) {
   };
   return { calls, fetcher };
 }
-const collect = (hook?: Hook) => {
+const collect = (hook?: Hook, now = NOW) => {
   const server = provider(hook);
   return {
     server,
-    run: collectPrestiaBank(credentials, server.fetcher, () => NOW),
+    run: collectPrestiaBank(credentials, server.fetcher, () => now),
   };
 };
+/** 2040-02-01 10:00 JST: the first day of a JST month, a full statement walk. */
+const FIRST_OF_MONTH = Date.parse("2040-02-01T01:00:00.000Z");
 
 describe("PRESTIA deposit-account activity walk", () => {
   test("reads every savings account's last 180 days with fresh tokens, paging and cap splits", async () => {
@@ -437,8 +502,14 @@ describe("PRESTIA deposit-account activity walk", () => {
       "POSNIN1prestiatop.prst",
       "POSNIN1next.prst",
       "TOMETOPaccountinfokozazandaka.prst",
+      // Statements do not depend on the account links.
+      "POSNIN1prestiatop.prst",
+      "TOMETOPaccountinfoestatement.prst",
+      "ACESLSTnext2.prst",
+      "POSNIN1prestiatop.prst",
       "TOMETOPportalsignoff.prst",
     ]);
+    expect(collection.statements.map((statement) => statement.issueMonth)).toEqual(["2039-12"]);
     const plan = await prestiaBankRunPlan({
       runId: "prestia-activity-keys",
       startedAt: "2040-01-23T06:00:00.000Z",
@@ -470,6 +541,304 @@ describe("PRESTIA deposit-account activity walk", () => {
     );
     expect(safePrestiaActivityError(new Error("private provider text"))).toBe(
       "activity-page-unknown",
+    );
+  });
+});
+
+describe("PRESTIA statement PDFs", () => {
+  test("a daily run keeps the current and previous months from the menu, after the activity", async () => {
+    const { server, run } = collect();
+    const collection = await run;
+    expect(collection.statementError).toBeUndefined();
+    expect(collection.statementFullWalk).toBe(false);
+    expect(collection.statementListedCount).toBe(12);
+    // 2040-01-23: the previous issue month is 2039-12 and 2040-01 is not issued yet.
+    expect(collection.statements.map((statement) => statement.issueMonth)).toEqual(["2039-12"]);
+    expect(collection.statements[0]!.bytes).toEqual(statementPdf("2039/12"));
+    const paths = server.calls.map((call) => call.path.split("/").at(-1));
+    expect(paths.slice(-5)).toEqual([
+      "POSNIN1prestiatop.prst",
+      "TOMETOPaccountinfoestatement.prst",
+      "ACESLSTnext2.prst",
+      "POSNIN1prestiatop.prst",
+      "TOMETOPportalsignoff.prst",
+    ]);
+    expect(paths).not.toContain("ACESLSTnext1.prst");
+    const pdf = server.calls.find((call) => call.path.endsWith("ACESLSTnext2.prst"))!;
+    expect(pdf.fields.get("_SUBINDEX")).toBe("0");
+    expect(pdf.fields.get("_FORMID")).toBe("ACESLST");
+    const plan = await prestiaBankRunPlan({
+      runId: "prestia-statements-daily",
+      startedAt: "2040-01-23T06:00:00.000Z",
+      completedAt: "2040-01-23T06:00:30.000Z",
+      version: "prestia-bank-collector-v1",
+      body: collection.body,
+      activity: collection.activity,
+      statements: collection.statements,
+    });
+    expect(plan.run.providerOutcome).toBe("success");
+    expect(plan.artifacts.at(-1)).toMatchObject({
+      artifactKey: "statement/2039-12.pdf",
+      unitKey: "statement:2039-12",
+      mediaType: "application/pdf",
+      role: "provider_export",
+    });
+  });
+
+  test("the first JST day of a month walks every year once, with each list's own form", async () => {
+    const { server, run } = collect(undefined, FIRST_OF_MONTH);
+    const collection = await run;
+    expect(collection.statementError).toBeUndefined();
+    expect(collection.statementFullWalk).toBe(true);
+    // 2040 has no statement yet (the menu's newest is 2039/12), so it is not searched.
+    const searched = server.calls
+      .filter((call) => call.path.endsWith("ACESLSTnext1.prst"))
+      .map((call) => call.fields.get("selectOutputYear"));
+    expect(searched).toEqual(["2039", "2038", "2037", "2036", "2035", "2034"]);
+    expect(collection.statements).toHaveLength(72);
+    expect(collection.statementListedCount).toBe(72);
+    expect(new Set(collection.statements.map((statement) => statement.issueMonth)).size).toBe(72);
+    for (const statement of collection.statements)
+      expect(statement.bytes).toEqual(statementPdf(statement.issueMonth.replace("-", "/")));
+    const plan = await prestiaBankRunPlan({
+      runId: "prestia-statements-full",
+      startedAt: "2040-02-01T01:00:00.000Z",
+      completedAt: "2040-02-01T01:02:00.000Z",
+      version: "prestia-bank-collector-v1",
+      body: collection.body,
+      activity: collection.activity,
+      statements: collection.statements,
+    });
+    expect(plan.run.units.filter((unit) => unit.unitKind === "document")).toHaveLength(72);
+    expect(plan.run.transformations).toHaveLength(1 + collection.activity.length);
+  });
+
+  test("a wrong file, a provider message or an HTTP error stops the walk, keeps what was read and the rest of the run", async () => {
+    let pdfs = 0;
+    const cases: [Hook, PrestiaStatementErrorCode, number][] = [
+      [
+        (path) =>
+          path.endsWith("ACESLSTnext2.prst") && ++pdfs === 3
+            ? new Response("<html></html>", { headers: { "content-type": "application/pdf" } })
+            : undefined,
+        "statement-type-unknown",
+        2,
+      ],
+      [
+        (path, fields, page) =>
+          path.endsWith("ACESLSTnext1.prst") && fields.get("selectOutputYear") === "2035"
+            ? page.replace(
+                '<div id="errorMsgArea"></div>',
+                '<div id="errorMsgArea">合成メッセージ</div>',
+              )
+            : undefined,
+        "statement-list-unknown",
+        48,
+      ],
+      [
+        (path) =>
+          path.endsWith("ACESLSTnext1.prst") ? new Response("private", { status: 500 }) : undefined,
+        "statement-http-error",
+        0,
+      ],
+      [
+        (path) =>
+          path.endsWith("ACESLSTnext2.prst")
+            ? new Response(new Uint8Array(9 * 1024 * 1024), {
+                headers: { "content-type": "application/pdf" },
+              })
+            : undefined,
+        "statement-too-large",
+        0,
+      ],
+      [
+        // A declared length over the cap is refused before reading.
+        (path) =>
+          path.endsWith("ACESLSTnext2.prst")
+            ? new Response("%PDF-1.4", {
+                headers: {
+                  "content-type": "application/pdf",
+                  "content-length": String(9 * 1024 * 1024),
+                },
+              })
+            : undefined,
+        "statement-too-large",
+        0,
+      ],
+      [
+        // A year with no statement: an empty list was never observed.
+        (path, fields, page) =>
+          path.endsWith("ACESLSTnext1.prst") && fields.get("selectOutputYear") === "2036"
+            ? page.replace(/<tbody>.*<\/tbody>/su, "<tbody></tbody>")
+            : undefined,
+        "statement-list-unknown",
+        36,
+      ],
+    ];
+    for (const [hook, code, kept] of cases) {
+      pdfs = 0;
+      const { server, run } = collect(hook, FIRST_OF_MONTH);
+      const collection = await run;
+      expect(collection.statementError).toBe(code);
+      expect(collection.statements).toHaveLength(kept);
+      expect(collection.activity.every((entry) => entry.body !== undefined)).toBe(true);
+      expect(collection.signoffFailed).toBe(false);
+      expect(server.calls.at(-1)!.path).toBe("/ib/top/TOMETOPportalsignoff.prst");
+      const plan = await prestiaBankRunPlan({
+        runId: "prestia-statements-stopped",
+        startedAt: "2040-02-01T01:00:00.000Z",
+        completedAt: "2040-02-01T01:02:00.000Z",
+        version: "prestia-bank-collector-v1",
+        body: collection.body,
+        activity: collection.activity,
+        statements: collection.statements,
+        statementError: collection.statementError!,
+      });
+      expect(plan.run.providerOutcome).toBe("partial");
+      expect(plan.run.safeErrorCode).toBe("statement-incomplete");
+      expect(plan.run.units.at(-1)).toEqual({
+        unitKey: "statements",
+        unitKind: "container",
+        artifactCount: 0,
+        coverageStatus: "unknown",
+        safeErrorCode: code,
+      });
+    }
+  });
+
+  test("statements are not attempted after the activity walk stopped", async () => {
+    const { server, run } = collect((path) => {
+      if (path.endsWith("ACKZDSPkozashosai.prst")) throw new Error("private network failure");
+      return undefined;
+    });
+    const collection = await run;
+    expect(collection.statementError).toBe("statement-not-attempted");
+    expect(server.calls.some((call) => call.path.includes("ACESLST"))).toBe(false);
+    expect(server.calls.some((call) => call.path.includes("estatement"))).toBe(false);
+  });
+
+  test("every year's list starts from a fresh home form", async () => {
+    const { server, run } = collect(undefined, FIRST_OF_MONTH);
+    await run;
+    const paths = server.calls.map((call) => call.path.split("/").at(-1));
+    const firstList = paths.indexOf("ACESLSTnext1.prst");
+    // home, menu, list, twelve PDFs, then home again for the next year.
+    expect(paths.slice(firstList - 2, firstList + 16)).toEqual([
+      "POSNIN1prestiatop.prst",
+      "TOMETOPaccountinfoestatement.prst",
+      "ACESLSTnext1.prst",
+      ...Array.from({ length: 12 }, () => "ACESLSTnext2.prst"),
+      "POSNIN1prestiatop.prst",
+      "TOMETOPaccountinfoestatement.prst",
+      "ACESLSTnext1.prst",
+    ]);
+  });
+
+  test("the run's statement bytes are capped across PDFs", async () => {
+    const big = new Uint8Array(8 * 1024 * 1024 - 1);
+    big.set(new TextEncoder().encode("%PDF-1.4"));
+    const { run } = collect(
+      (path) =>
+        path.endsWith("ACESLSTnext2.prst")
+          ? new Response(big, { headers: { "content-type": "application/pdf" } })
+          : undefined,
+      FIRST_OF_MONTH,
+    );
+    const collection = await run;
+    expect(collection.statementError).toBe("statement-too-large");
+    // Eight PDFs fit in 64 MiB; the ninth is not kept.
+    expect(collection.statements).toHaveLength(8);
+  });
+
+  test("no statement request starts after the statement budget; sign-off still runs", async () => {
+    const budget = new AbortController();
+    const original = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = spyOn(AbortSignal, "timeout").mockImplementation((ms) =>
+      ms === 240_000 ? budget.signal : original(ms),
+    );
+    try {
+      let pdfs = 0;
+      const { server, run } = collect((path) => {
+        if (path.endsWith("ACESLSTnext2.prst") && ++pdfs === 2) budget.abort();
+        return undefined;
+      }, FIRST_OF_MONTH);
+      const collection = await run;
+      expect(collection.statementError).toBe("statement-time-budget");
+      expect(collection.statements).toHaveLength(2);
+      expect(collection.signoffFailed).toBe(false);
+      expect(server.calls.at(-1)!.path).toBe("/ib/top/TOMETOPportalsignoff.prst");
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
+  test("a run whose activity and statements both failed names the activity", async () => {
+    const { run } = collect((path, fields, page) => {
+      if (path.endsWith("ACKZDSPkozashosai.prst") && fields.get("_SUBINDEX") === "yenSaving-1")
+        return page.replace("24682468 JPY", "24682468 USD");
+      if (path.endsWith("ACESLSTnext2.prst")) return new Response("private", { status: 500 });
+      return undefined;
+    });
+    const collection = await run;
+    expect(collection.statementError).toBe("statement-http-error");
+    const plan = await prestiaBankRunPlan({
+      runId: "prestia-both-partial",
+      startedAt: "2040-01-23T06:00:00.000Z",
+      completedAt: "2040-01-23T06:00:30.000Z",
+      version: "prestia-bank-collector-v1",
+      body: collection.body,
+      activity: collection.activity,
+      statements: collection.statements,
+      statementError: collection.statementError!,
+    });
+    expect(plan.run.safeErrorCode).toBe("activity-incomplete");
+    expect(plan.run.units.filter((unit) => unit.coverageStatus !== "complete")).toHaveLength(2);
+  });
+
+  test("the list reader and the plan fail closed on shapes not observed", () => {
+    const page = (months: string[]) =>
+      statementPage(prestiaHiddenForm("ACESLST", "synthetic"), months);
+    expect(readStatementRows(page(["2039/12", "2039/11"]))).toEqual([
+      { issueMonth: "2039-12", index: 0 },
+      { issueMonth: "2039-11", index: 1 },
+    ]);
+    expect(
+      readStatementRows(
+        page(["2039/12"]).replace(
+          `href="javascript:doTransaction`,
+          `href="#" onclick="doTransaction`,
+        ),
+      ),
+    ).toEqual([{ issueMonth: "2039-12", index: 0 }]);
+    for (const bad of [
+      page([]),
+      page(["2039/12"]).replace("閲覧する", "合成"),
+      page(["2039/12", "2039/12"]),
+      page(["2039/13"]),
+      page(["2039-12"]),
+      page(["2039/12"]).replace("'0'", "'1'"),
+      page(["2039/12"]).replace("ACESLSTnext2", "ACESLSTnext3"),
+      page(["2039/12"]) + page(["2039/11"]),
+      page(Array.from({ length: 14 }, (_, i) => `2039/${String((i % 12) + 1).padStart(2, "0")}`)),
+    ])
+      expect(() => readStatementRows(bad)).toThrow("statement-list-unknown");
+    expect(() => readStatementRows(page(["2038/12"]), 2039)).toThrow("statement-list-unknown");
+    expect(statementPlan("2040/01/23").wanted("2039-12")).toBe(true);
+    expect(statementPlan("2040/01/23").wanted("2039-11")).toBe(false);
+    expect(statementPlan("2040/01/23").years([2040, 2039], ["2039-12"])).toEqual([]);
+    expect(statementPlan("2040/02/01").years([2040, 2039, 2038], ["2039-12"])).toEqual([
+      2039, 2038,
+    ]);
+    expect(statementPlan("2040/02/01").years([2040], [])).toEqual([]);
+    expect(safePrestiaStatementError(new PrestiaStatementError("statement-too-large"))).toBe(
+      "statement-too-large",
+    );
+    expect(safePrestiaStatementError(new PrestiaBankError("network-error"))).toBe("network-error");
+    expect(safePrestiaStatementError(new PrestiaBankError("balance-http-error"))).toBe(
+      "statement-http-error",
+    );
+    expect(safePrestiaStatementError(new Error("private provider text"))).toBe(
+      "statement-list-unknown",
     );
   });
 });

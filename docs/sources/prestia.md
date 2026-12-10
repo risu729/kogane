@@ -1358,10 +1358,18 @@ is unobserved.
 **Statements.** Menu 取引明細書 (`TOMETOPaccountinfoestatement`) holds form
 `ACESLST`. `POST /ib/accountinfo/ACESLSTnext1.prst` with
 `selectOutputYear=<YYYY>` and `selectOutputMonth=13` (すべて) lists one year
-(about 12 rows). `POST /ib/accountinfo/ACESLSTnext2.prst` with the `ACESLST`
-fields and `_SUBINDEX=<row>` returns `200 application/pdf` as an attachment;
-it does not spend the form's token, and two downloads of one statement had
-identical bytes.
+(about 12 rows). The menu page holds `selectOutputYear` (an empty choice and
+seven years), `selectOutputMonth` (an empty choice, 1–12 and すべて) and, before
+any search, the 12 most recent issue months in `table.mc_table-normal__1`, one
+row of `<td>YYYY/MM</td><td>閲覧する</td>` each; the link calls
+`doTransaction('/accountinfo/ACESLSTnext2','<row 0-11>',…,ACESLST,'_blank',…)`.
+Not observed: what a year with no statement lists, whether the mobile `ACESLST`
+form carries `hashedCIF` like the home form, and whether a list's token still
+works for a list search after its PDF downloads (the collector starts every list
+from a fresh home form instead). `POST /ib/accountinfo/ACESLSTnext2.prst` with
+the `ACESLST` fields and `_SUBINDEX=<row>` returns `200 application/pdf` as an
+attachment; it does not spend the form's token, and two downloads of one
+statement had identical bytes.
 
 **What the collector does (2026-12-10,
 [ADR 0042 amendment](../adr/0042-prestia-bank-worker.md#amendment-2026-12-10-deposit-account-activity)).**
@@ -1375,4 +1383,9 @@ two whole-day halves, recursively; one day at the cap, or a split past 64
 queries, fails the account (`activity-cap-reached`). Any message other than
 `ACKSDSP13` fails the account (`activity-provider-message`); an unknown cap
 notice therefore fails closed rather than splitting. An empty paging field is
-read as 1, as the app does. Statements are not collected yet (#1253).
+read as 1, as the app does. Statements (2026-12-10,
+[ADR 0042 amendment](../adr/0042-prestia-bank-worker.md#amendment-2026-12-10-statement-pdfs)):
+on the first JST day of a month the run searches every offered year up to the
+newest listed one and keeps every statement; on other days it keeps the menu's
+current and previous issue months only. Each PDF is stored unchanged as
+`statement/<YYYY-MM>.pdf` (unit `statement:<YYYY-MM>`, no parser).

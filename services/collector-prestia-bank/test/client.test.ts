@@ -42,6 +42,16 @@ const readPage = () =>
     '<form name="ACKZDSP" action="/bank">',
     state("ACKZDSP").replace("</form>", ""),
   );
+/**
+ * A statement menu whose only statement is far older than any wanted month:
+ * the walk reads it and downloads nothing, whatever the day.
+ */
+const emptyStatementMenu = () =>
+  `${state("ACESLST")}<select name="selectOutputYear"><option value=""></option><option value="2000">2000</option></select>` +
+  `<table class="mc_table-normal__1"><tr><th>発行年月</th><th>取引明細書</th></tr>` +
+  `<tr><td>2000/01</td><td><a href="javascript:doTransaction('/accountinfo/ACESLSTnext2','0','ACESLST','_blank');">閲覧する</a></td></tr></table>`;
+/** After the balance: home, statement menu, then home again for a fresh sign-off form. */
+const afterBalance = () => [state("POMHTOP"), emptyStatementMenu(), state("POMHTOP")];
 describe("bounded read-only PRESTIA bank app HTTP transport", () => {
   test("stalled response bodies respect the request deadline and cancel without credential retry", async () => {
     const originalTimeout = AbortSignal.timeout.bind(AbortSignal);
@@ -87,7 +97,13 @@ describe("bounded read-only PRESTIA bank app HTTP transport", () => {
     ).rejects.toThrow("network-error");
   });
   test("provider cookie deletion is honored and logout clearing is not reported as failure", async () => {
-    const pages = [state("POSNIN1"), state("POMHTOP"), readPage(), "<html>signed off</html>"];
+    const pages = [
+      state("POSNIN1"),
+      state("POMHTOP"),
+      readPage(),
+      ...afterBalance(),
+      "<html>signed off</html>",
+    ];
     let calls = 0;
     const collection = await collectPrestiaBank(credentials, async (_, init) => {
       calls++;
@@ -98,17 +114,24 @@ describe("bounded read-only PRESTIA bank app HTTP transport", () => {
           ? undefined
           : calls === 2
             ? ["co02=; Max-Age=0; Path=/"]
-            : calls === 4
+            : calls === pages.length
               ? ["JSESSIONID=; Max-Age=0; Path=/ib"]
               : [],
       );
     });
     expect(collection.signoffFailed).toBe(false);
-    expect(calls).toBe(4);
+    expect(collection.statementError).toBeUndefined();
+    expect(calls).toBe(pages.length);
   });
   test("one login, fixed balance route, rotating app cookies, bank-derived sanitized evidence and signoff", async () => {
     const calls: { url: string; init: RequestInit }[] = [];
-    const pages = [state("POSNIN1"), state("POMHTOP"), readPage(), "<html>signed off</html>"];
+    const pages = [
+      state("POSNIN1"),
+      state("POMHTOP"),
+      readPage(),
+      ...afterBalance(),
+      "<html>signed off</html>",
+    ];
     const collection = await collectPrestiaBank(credentials, async (url, init) => {
       calls.push({ url, init });
       return response(
@@ -128,6 +151,9 @@ describe("bounded read-only PRESTIA bank app HTTP transport", () => {
       "/ib/portal/POSNIN1prestiatop.prst",
       "/ib/portal/POSNIN1next.prst",
       "/ib/top/TOMETOPaccountinfokozazandaka.prst",
+      "/ib/portal/POSNIN1prestiatop.prst",
+      "/ib/top/TOMETOPaccountinfoestatement.prst",
+      "/ib/portal/POSNIN1prestiatop.prst",
       "/ib/top/TOMETOPportalsignoff.prst",
     ]);
     expect(new URL(calls[1]!.url).hostname).toBe("mlogin.smbctb.co.jp");
@@ -254,14 +280,14 @@ describe("bounded read-only PRESTIA bank app HTTP transport", () => {
   });
   test("signoff failure is recorded without discarding acquired balance evidence", async () => {
     let calls = 0;
-    const pages = [state("POSNIN1"), state("POMHTOP"), readPage()];
+    const pages = [state("POSNIN1"), state("POMHTOP"), readPage(), ...afterBalance()];
     const collection = await collectPrestiaBank(credentials, async () => {
       calls++;
-      if (calls === 4) throw Error("private-logout-error");
+      if (calls === pages.length + 1) throw Error("private-logout-error");
       return response(pages[calls - 1]!);
     });
     expect(collection.signoffFailed).toBe(true);
     expect(collection.accountCount).toBe(6);
-    expect(calls).toBe(4);
+    expect(calls).toBe(pages.length + 1);
   });
 });

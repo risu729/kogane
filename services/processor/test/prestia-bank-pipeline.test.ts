@@ -520,3 +520,93 @@ test("PRESTIA activity: a failed account leaves the balance and the other accoun
     "1234.50",
   ]);
 });
+
+test("PRESTIA statements: PDFs register as unparsed originals and a stopped walk keeps the balance and activity published", async () => {
+  const runId = "prestia-bank-synthetic-statements-1";
+  const pdf = (marker: string) =>
+    new TextEncoder().encode(`%PDF-1.4\n% synthetic statement ${marker}\n%%EOF\n`);
+  const plan = await prestiaBankRunPlan({
+    runId,
+    startedAt: "2026-10-05T06:00:00.000Z",
+    completedAt: "2026-10-05T06:00:09.000Z",
+    version: "prestia-bank-collector-v1",
+    body: sanitizePrestiaBankPage(prestiaBankHtml()),
+    signoffFailed: false,
+    activity: [
+      {
+        accountNumber: "24682468",
+        currency: "EUR",
+        body: renderPrestiaBankActivity({
+          accountNumber: "24682468",
+          currency: "EUR",
+          queries: [
+            {
+              from: "2026/04/09",
+              to: "2026/10/05",
+              totalRow: 1,
+              totalPage: 1,
+              rows: [["2026/10/01", "合成入金 / SYNTHETIC", "", "2.50 EUR", "-"]],
+            },
+          ],
+        }),
+        rowCount: 1,
+      },
+    ],
+    statements: [
+      { issueMonth: "2026-09", bytes: pdf("a") },
+      { issueMonth: "2026-08", bytes: pdf("b") },
+    ],
+    statementError: "statement-type-unknown",
+  });
+  expect(plan.run).toMatchObject({
+    providerOutcome: "partial",
+    safeErrorCode: "statement-incomplete",
+  });
+  expect((await persistRun(env.EVIDENCE, plan)).outcome).toBe("persisted");
+  expect(await registerCollectionRun(env, { source: "prestia-bank", runId })).toMatchObject({
+    outcome: "registered",
+    artifacts: 4,
+  });
+  const artifacts = (
+    await env.DB.prepare(
+      "SELECT a.dataset,a.artifact_key,a.artifact_role,a.declared_media_type AS media_type FROM fetch_artifacts a WHERE a.fetch_run_id=(SELECT max(id) FROM fetch_runs WHERE source_id='prestia') ORDER BY a.artifact_key",
+    ).all()
+  ).results;
+  // No parser reads a statement: its dataset stays NULL (ADR 0042 amendment).
+  expect(artifacts).toEqual([
+    {
+      dataset: "prestia-bank-activity-html",
+      artifact_key: "activity/24682468-EUR.html",
+      artifact_role: "sanitized_provider_capture",
+      media_type: "text/html",
+    },
+    {
+      dataset: "prestia-bank-balance-html",
+      artifact_key: "balance.html",
+      artifact_role: "sanitized_provider_capture",
+      media_type: "text/html",
+    },
+    {
+      dataset: null,
+      artifact_key: "statement/2026-08.pdf",
+      artifact_role: "provider_export",
+      media_type: "application/pdf",
+    },
+    {
+      dataset: null,
+      artifact_key: "statement/2026-09.pdf",
+      artifact_role: "provider_export",
+      media_type: "application/pdf",
+    },
+  ]);
+  expect(await sweep(env)).toMatchObject({ parsed: 2, error: 0 });
+  const published = (
+    await env.DB.prepare(
+      "SELECT p.parser_name FROM published_parse_runs p JOIN parse_runs pr ON pr.id=p.parse_run_id JOIN fetch_artifacts a ON a.id=pr.fetch_artifact_id WHERE a.fetch_run_id=(SELECT max(id) FROM fetch_runs WHERE source_id='prestia') ORDER BY p.parser_name",
+    ).all()
+  ).results;
+  expect(published).toEqual([
+    { parser_name: "prestia-bank-activity" },
+    { parser_name: "prestia-bank-balances" },
+  ]);
+});
