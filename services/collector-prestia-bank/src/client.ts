@@ -4,9 +4,11 @@ import {
   sanitizePrestiaBankPage,
 } from "../../../packages/parsers/src/parsers/prestia-bank-html";
 import {
+  PRESTIA_ACTIVITY_MAX_QUERIES,
   PRESTIA_ACTIVITY_PAGE_SIZE,
   PRESTIA_ACTIVITY_ROW_CAP,
   PrestiaActivityError,
+  parsePrestiaBankActivityDocument,
   prestiaAccountLabelMatches,
   readPrestiaActivityPage,
   readPrestiaBalanceDetailKeys,
@@ -102,6 +104,8 @@ export function safePrestiaActivityError(error: unknown): PrestiaActivityErrorCo
       : undefined;
   if (code && (PRESTIA_ACTIVITY_ERROR_CODES as readonly string[]).includes(code))
     return code as PrestiaActivityErrorCode;
+  // The walk's own balance request: an HTTP error there is an activity one.
+  if (code === "balance-http-error") return "activity-http-error";
   return error instanceof PrestiaActivityError
     ? "activity-capture-invalid"
     : "activity-page-unknown";
@@ -383,11 +387,18 @@ export async function collectPrestiaBank(
       try {
         const queries = await accountActivity(account);
         try {
-          entry.body = renderPrestiaBankActivity({
+          const body = renderPrestiaBankActivity({
             accountNumber: account.accountNumber,
             currency: account.currency,
             queries,
           });
+          // Only a capture the parser and the run plan will accept is kept: an
+          // oversized or non-round-tripping one fails this account here
+          // instead of failing the whole run's persistence or its parse.
+          if (new TextEncoder().encode(body).byteLength > MAX_BYTES)
+            throw new PrestiaActivityError("activity-capture-invalid");
+          parsePrestiaBankActivityDocument(body);
+          entry.body = body;
         } catch {
           throw new PrestiaActivityError("activity-capture-invalid");
         }
@@ -438,6 +449,9 @@ export async function collectPrestiaBank(
     const today = dayNumber(prestiaJstDate(now()));
     const queries: PrestiaActivityQuery[] = [];
     async function walk(fromDay: number, toDay: number): Promise<void> {
+      // Every call adds at least one query; the capture holds a bounded number.
+      if (queries.length >= PRESTIA_ACTIVITY_MAX_QUERIES)
+        throw new PrestiaActivityError("activity-cap-reached");
       const period = {
         inquiryPeriodDesignate: "3",
         tradingHistoryPeriodFrom: dateOf(fromDay),

@@ -139,10 +139,17 @@ download (rejected: it exists only on the desktop site), and per-currency caps
 of 250 and 150 (rejected: the mobile product of an account is not stated on the
 page, so one lower cap is safe for all).
 
-Consequences: the run makes about six requests per account (more with paging or
-splits) inside the run's 300 s deadline; a transport error or timeout stops the
+Consequences: the run makes four requests per account (home, balance, detail,
+query), one more per further page and two more (one per half) per split, inside
+the run's 300 s deadline; splitting stops with `activity-cap-reached` once a
+capture would hold more than 64 queries, and a capture over 1 MiB fails its
+account with `activity-capture-invalid`. A transport error or timeout stops the
 remaining accounts (`activity-not-attempted`). Logs carry counts and closed
-codes only. Statements stay uncollected until #1253.
+codes only. Statements stay uncollected until #1253. The account-connection
+review still reads the balance page only from a run that succeeded as a whole
+(`ACCOUNT_CONNECTION_REVIEW_SQL.latest` and the migration 0114 evidence
+trigger), so a run made partial by an activity unit is not used there; it falls
+back to the newest fully successful run among the source's last 20.
 
 Verification: parser, collector and Worker tests on synthetic pages mirroring
 the observed shapes (token reuse, paging, cap splits, provider messages, label

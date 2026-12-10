@@ -328,6 +328,65 @@ describe("PRESTIA deposit-account activity walk", () => {
     }
   });
 
+  test("a capture over the parser's size limit fails only that account", async () => {
+    const large = ACCOUNTS["yenSaving-0"]!;
+    const saved = large.rows;
+    // 800 rows of 500-character descriptions: over 1 MiB of UTF-8 once rendered.
+    large.rows = Array.from({ length: 800 }, (_, index) => [
+      prestiaJstDate(NOW, -Math.floor(index / 5)),
+      "合".repeat(500),
+      `${index + 1} JPY`,
+      "",
+    ]);
+    try {
+      const collection = await collect().run;
+      expect(collection.activity.map((entry) => entry.errorCode)).toEqual([
+        "activity-capture-invalid",
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ]);
+      expect(collection.activity[0]!.body).toBeUndefined();
+      const plan = await prestiaBankRunPlan({
+        runId: "prestia-activity-oversized",
+        startedAt: "2040-01-23T06:00:00.000Z",
+        completedAt: "2040-01-23T06:00:30.000Z",
+        version: "prestia-bank-collector-v1",
+        body: collection.body,
+        activity: collection.activity,
+      });
+      expect(plan.run.providerOutcome).toBe("partial");
+      expect(plan.artifacts).toHaveLength(5);
+    } finally {
+      large.rows = saved;
+    }
+  });
+
+  test("splitting stops once the capture would exceed its query bound", async () => {
+    const crowded = ACCOUNTS["yenSaving-0"]!;
+    const saved = crowded.rows;
+    // 75 rows a day: any two days reach the cap, so only single days are read.
+    crowded.rows = Array.from({ length: 180 * 75 }, (_, index) => [
+      prestiaJstDate(NOW, -Math.floor(index / 75)),
+      "合成 / SYNTHETIC",
+      "1 JPY",
+      "",
+    ]);
+    try {
+      const { server, run } = collect();
+      const collection = await run;
+      expect(collection.activity[0]!.errorCode).toBe("activity-cap-reached");
+      expect(collection.activity[1]!.errorCode).toBeUndefined();
+      const queries = server.calls.filter((call) => call.path.endsWith("ACKSDSPnext2.prst"));
+      // At most 64 accepted single-day queries and the splits above them,
+      // plus the other accounts' few queries; never the 359 a full split takes.
+      expect(queries.length).toBeLessThan(140);
+    } finally {
+      crowded.rows = saved;
+    }
+  });
+
   test("a transport failure stops the walk; the balance and sign-off still happen", async () => {
     let failed = false;
     const { server, run } = collect((path, fields) => {
@@ -406,6 +465,9 @@ describe("PRESTIA deposit-account activity walk", () => {
       "activity-provider-message",
     );
     expect(safePrestiaActivityError(new PrestiaBankError("network-error"))).toBe("network-error");
+    expect(safePrestiaActivityError(new PrestiaBankError("balance-http-error"))).toBe(
+      "activity-http-error",
+    );
     expect(safePrestiaActivityError(new Error("private provider text"))).toBe(
       "activity-page-unknown",
     );

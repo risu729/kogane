@@ -647,7 +647,11 @@ describe("named concepts in the final SQL", () => {
         .all(),
     ).toEqual([
       { parser_name: "myjcb-jpoint-history", dataset: "jpoint-history", unit_scope: "unit" },
-      { parser_name: "prestia-bank-balances", dataset: "prestia-bank-balance-html", unit_scope: "unit" },
+      {
+        parser_name: "prestia-bank-balances",
+        dataset: "prestia-bank-balance-html",
+        unit_scope: "unit",
+      },
       ...sbiUnitPolicies
         .filter((row) => row.snapshot_selection === 1)
         .map(({ parser_name, dataset, unit_scope }) => ({ parser_name, dataset, unit_scope })),

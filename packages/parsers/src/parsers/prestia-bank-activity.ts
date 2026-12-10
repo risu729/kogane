@@ -64,6 +64,8 @@ const escape = (value: string): string =>
 export const PRESTIA_ACTIVITY_ROW_CAP = 150;
 /** Rows per page on PRESTIA Mobile, observed 2026-12-10. */
 export const PRESTIA_ACTIVITY_PAGE_SIZE = 20;
+/** Queries one capture may hold; the collector stops splitting at this many. */
+export const PRESTIA_ACTIVITY_MAX_QUERIES = 64;
 const YEN_KEYS = ["date", "transactionContents", "withdrawalSortKey", "depositSortKey"] as const;
 const FOREIGN_KEYS = [...YEN_KEYS, "transactionStandardRateSortKey"] as const;
 const headingsFor = (currency: string): readonly string[] =>
@@ -326,7 +328,8 @@ function activityRow(cellsText: string[], currency: string): ActivityRow {
 function validateCapture(capture: PrestiaActivityCapture): ActivityRow[][] {
   if (!/^\d{7,8}$/u.test(capture.accountNumber) || !/^[A-Z]{3}$/u.test(capture.currency))
     fail("invalid-activity-account");
-  if (!capture.queries.length || capture.queries.length > 64) fail("invalid-activity-queries");
+  if (!capture.queries.length || capture.queries.length > PRESTIA_ACTIVITY_MAX_QUERIES)
+    fail("invalid-activity-queries");
   const columns = headingsFor(capture.currency).length;
   let previousTo: string | null = null;
   return capture.queries.map((query) => {
@@ -504,7 +507,7 @@ export const prestiaBankActivity: Parser = {
           issues: [],
           observedCount: observations.length,
           expectedCount: capture.queries.reduce((sum, q) => sum + q.totalRow, 0),
-          evidenceRefs: ["html:input[name=TOTAL_ROW]", "html:table.mc_cardTbl_origin"],
+          evidenceRefs: ["html:table[data-total-row]", "html:table>tbody>tr"],
         }),
       ],
     };

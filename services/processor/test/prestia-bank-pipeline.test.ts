@@ -478,7 +478,13 @@ test("PRESTIA activity: a failed account leaves the balance and the other accoun
               totalPage: 1,
               rows: [
                 ["2026/10/02", "合成振込 / SYNTHETIC", "10.00 EUR", "", "-"],
-                ["2026/09/20", "合成入金 / SYNTHETIC", "", "1,234.50 EUR", "1 EUR につき 160.12 JPY"],
+                [
+                  "2026/09/20",
+                  "合成入金 / SYNTHETIC",
+                  "",
+                  "1,234.50 EUR",
+                  "1 EUR につき 160.12 JPY",
+                ],
                 ["2026/09/10", "合成手数料 / SYNTHETIC", "0.75 EUR", "", "-"],
                 ["2026/09/10", "合成手数料 / SYNTHETIC", "0.75 EUR", "", "-"],
               ],
@@ -507,5 +513,10 @@ test("PRESTIA activity: a failed account leaves the balance and the other accoun
     source: "prestia",
     offset: 0,
   });
-  expect(current.map((row) => row.amount_text).sort()).toEqual(["-0.75", "-0.75", "-10.00", "1234.50"]);
+  expect(current.map((row) => row.amount_text).sort()).toEqual([
+    "-0.75",
+    "-0.75",
+    "-10.00",
+    "1234.50",
+  ]);
 });

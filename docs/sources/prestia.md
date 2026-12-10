@@ -1371,8 +1371,8 @@ query from today−179 to today (JST) → pages, checks the detail label and eve
 page's period, page index and totals, and stores the rows as
 `activity/<account>-<CCY>.html` (dataset `prestia-bank-activity-html`, unit
 `deposit-activity:<account>:<CCY>`). A query at 150 rows or more is replaced by
-two whole-day halves, recursively; one day at the cap fails the account
-(`activity-cap-reached`). Any message other than `ACKSDSP13` fails the account
-(`activity-provider-message`); an unknown cap notice therefore fails closed
-rather than splitting. An empty paging field is read as 1, as the app does.
-Statements are not collected yet (#1253).
+two whole-day halves, recursively; one day at the cap, or a split past 64
+queries, fails the account (`activity-cap-reached`). Any message other than
+`ACKSDSP13` fails the account (`activity-provider-message`); an unknown cap
+notice therefore fails closed rather than splitting. An empty paging field is
+read as 1, as the app does. Statements are not collected yet (#1253).
