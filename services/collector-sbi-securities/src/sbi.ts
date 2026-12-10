@@ -1,3 +1,4 @@
+import { kebab, transportOf, type Transport } from "./transport";
 import { createHash } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { requestPasskeyAccessToken } from "./auth";
@@ -25,14 +26,22 @@ export async function collectDomesticArtifacts(options: {
   endpoints: SbiEndpoints;
   credential: SbiCredential;
   handshakeKey: SbiHandshakeKey;
+  transport?: Transport;
 }): Promise<{ session: DomesticSession; artifacts: Artifact[] }> {
-  const accessToken = await requestPasskeyAccessToken({
-    authEntryUrl: options.endpoints.authEntryUrl,
-    credential: options.credential,
-    handshakeKey: options.handshakeKey,
-    channel: "kabu-app",
-  });
-  const session = await loginDomestic(accessToken, options.endpoints.mtsBaseUrl);
+  const transport = transportOf(options);
+  const accessToken = await transport.op("passkey-login", () =>
+    requestPasskeyAccessToken({
+      authEntryUrl: options.endpoints.authEntryUrl,
+      credential: options.credential,
+      handshakeKey: options.handshakeKey,
+      channel: "kabu-app",
+      transport,
+    }),
+  );
+  transport.secret(accessToken);
+  const session = await transport.op("mts-login", () =>
+    loginDomestic(accessToken, options.endpoints.mtsBaseUrl, transport),
+  );
   const positions = await callMts(
     session,
     "F2631",
@@ -67,14 +76,22 @@ export async function collectForeignArtifacts(options: {
   from?: string;
   to?: string;
   onHistoryError?: (error: SbiHistoryError) => void;
+  transport?: Transport;
 }): Promise<Artifact[]> {
-  const accessToken = await requestPasskeyAccessToken({
-    authEntryUrl: options.endpoints.authEntryUrl,
-    credential: options.credential,
-    handshakeKey: options.handshakeKey,
-    channel: "foreign-kabu-app",
-  });
-  const session = await loginForeign(accessToken, options.endpoints.foreignStockBaseUrl);
+  const transport = transportOf(options);
+  const accessToken = await transport.op("passkey-login", () =>
+    requestPasskeyAccessToken({
+      authEntryUrl: options.endpoints.authEntryUrl,
+      credential: options.credential,
+      handshakeKey: options.handshakeKey,
+      channel: "foreign-kabu-app",
+      transport,
+    }),
+  );
+  transport.secret(accessToken);
+  const session = await transport.op("foreign-login", () =>
+    loginForeign(accessToken, options.endpoints.foreignStockBaseUrl, transport),
+  );
   const to = options.to ?? jstDate(new Date());
 
   const positions = await foreignGraphql(session, "GetSecuritiesBalanceList", SECURITIES_BALANCES, {
@@ -198,7 +215,22 @@ export async function callMts(
   resultCode: string;
   payload: Buffer;
 }> {
-  const response = await fetch(new URL("/mtsmobile/commgate", session.mtsBaseUrl), {
+  const transport = transportOf(session);
+  return transport.op(`mts-${kebab(trCode)}`, () => callMtsOnce(session, transport, trCode, trin));
+}
+
+async function callMtsOnce(
+  session: DomesticSession,
+  transport: Transport,
+  trCode: string,
+  trin: string,
+): Promise<{
+  httpStatus: number;
+  trCode: string;
+  resultCode: string;
+  payload: Buffer;
+}> {
+  const response = await transport.fetch(new URL("/mtsmobile/commgate", session.mtsBaseUrl), {
     method: "POST",
     headers: {
       "content-type": "application/x-www-form-urlencoded",
@@ -213,7 +245,10 @@ export async function callMts(
   });
   const buffer = Buffer.from(await response.arrayBuffer());
   const header = parseMtsHeader(buffer);
-  if (header.sessionId) session.sessionId = header.sessionId;
+  if (header.sessionId) {
+    transport.secret(header.sessionId);
+    session.sessionId = header.sessionId;
+  }
   if (header.trCode && header.trCode !== trCode) {
     throw new Error("SBI MTS response returned an unexpected TR code");
   }
@@ -233,8 +268,12 @@ export async function callMts(
   };
 }
 
-async function loginDomestic(accessToken: string, mtsBaseUrl: string): Promise<DomesticSession> {
-  const response = await fetch(
+async function loginDomestic(
+  accessToken: string,
+  mtsBaseUrl: string,
+  transport: Transport,
+): Promise<DomesticSession> {
+  const response = await transport.fetch(
     new URL("/mtsmobile/ssologingate", requiredHttpsBase(mtsBaseUrl, "SBI MTS base URL")),
     {
       method: "POST",
@@ -261,6 +300,8 @@ async function loginDomestic(accessToken: string, mtsBaseUrl: string): Promise<D
   if (!header.sessionId || !branchCode || !accountNumber) {
     throw new Error("SBI MTS login response omitted session or account routing fields");
   }
+  transport.secret(header.sessionId);
+  transport.secret(accountNumber);
   return {
     sessionId: header.sessionId,
     branchCode,
@@ -270,15 +311,20 @@ async function loginDomestic(accessToken: string, mtsBaseUrl: string): Promise<D
       .digest("hex")
       .slice(0, 20),
     mtsBaseUrl: requiredHttpsBase(mtsBaseUrl, "SBI MTS base URL"),
+    transport,
   };
 }
 
-async function loginForeign(accessToken: string, baseUrl: string): Promise<ForeignSession> {
+async function loginForeign(
+  accessToken: string,
+  baseUrl: string,
+  transport: Transport,
+): Promise<ForeignSession> {
   const normalizedBase = requiredHttpsBase(baseUrl, "SBI foreign stock base URL");
   const restUrl = new URL("/rest/", normalizedBase).toString();
   const graphqlBffUrl = new URL("/graphql/bff", normalizedBase).toString();
   const graphqlIntUrl = new URL("/graphql/int", normalizedBase).toString();
-  const response = await fetch(new URL("account/authentication:ssoLogin", restUrl), {
+  const response = await transport.fetch(new URL("account/authentication:ssoLogin", restUrl), {
     method: "POST",
     headers: {
       accept: "application/json",
@@ -299,11 +345,14 @@ async function loginForeign(accessToken: string, baseUrl: string): Promise<Forei
   if (!sessionId || !accountId) {
     throw new Error("SBI foreign SSO omitted session headers");
   }
+  transport.secret(sessionId);
+  transport.secret(accountId);
   const marketPriceHash = await fetchForeignHash({
     path: "information/market_price/countries/US/price_hashes",
     restUrl,
     sessionId,
     accountId,
+    transport,
   });
   return {
     sessionId,
@@ -313,6 +362,7 @@ async function loginForeign(accessToken: string, baseUrl: string): Promise<Forei
     graphqlIntUrl,
     userAgent: FOREIGN_USER_AGENT,
     marketPriceHash,
+    transport,
   };
 }
 
@@ -321,8 +371,9 @@ async function fetchForeignHash(options: {
   restUrl: string;
   sessionId: string;
   accountId: string;
+  transport: Transport;
 }): Promise<string> {
-  const response = await fetch(new URL(options.path, options.restUrl), {
+  const response = await options.transport.fetch(new URL(options.path, options.restUrl), {
     headers: foreignHeaders(options),
   });
   const text = await response.text();
@@ -344,15 +395,32 @@ async function foreignGraphql(
   variables: Record<string, unknown>,
   endpoint: "bff" | "int" = "int",
 ): Promise<Record<string, unknown>> {
-  const response = await fetch(endpoint === "bff" ? session.graphqlBffUrl : session.graphqlIntUrl, {
-    method: "POST",
-    headers: {
-      ...foreignHeaders(session),
-      "content-type": "application/json",
-      ...(endpoint === "int" ? { hash_token: session.marketPriceHash } : {}),
+  const transport = transportOf(session);
+  return transport.op(`graphql-${kebab(operationName)}`, () =>
+    foreignGraphqlOnce(session, transport, operationName, query, variables, endpoint),
+  );
+}
+
+async function foreignGraphqlOnce(
+  session: ForeignSession,
+  transport: Transport,
+  operationName: string,
+  query: string,
+  variables: Record<string, unknown>,
+  endpoint: "bff" | "int",
+): Promise<Record<string, unknown>> {
+  const response = await transport.fetch(
+    endpoint === "bff" ? session.graphqlBffUrl : session.graphqlIntUrl,
+    {
+      method: "POST",
+      headers: {
+        ...foreignHeaders(session),
+        "content-type": "application/json",
+        ...(endpoint === "int" ? { hash_token: session.marketPriceHash } : {}),
+      },
+      body: JSON.stringify({ operationName, query, variables }),
     },
-    body: JSON.stringify({ operationName, query, variables }),
-  });
+  );
   const text = await response.text();
   if (!response.ok) {
     throw new Error(`SBI foreign GraphQL ${operationName} failed with HTTP ${response.status}`);

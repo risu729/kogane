@@ -63,20 +63,20 @@ string.
 Every consumer is a collector Worker; nothing in `services/app`,
 `services/processor` or `apps/` uses it.
 
-| consumer                            | uses                                    |
-| ----------------------------------- | --------------------------------------- |
-| `services/collector-globalpass`     | `createDiagnostics`, `safeErrorDetails` |
-| `services/collector-mobile-suica`   | `createDiagnostics`, `safeErrorDetails` |
-| `services/collector-myjcb`          | `createDiagnostics`, `safeErrorDetails` |
-| `services/collector-sbi-securities` | `createDiagnostics`, `safeErrorDetails` |
-| `services/collector-mizuho`         | `createTrace`                           |
-| `services/collector-moneyforward`   | `createTrace`                           |
-| `services/collector-prestia-bank`   | `createTrace`                           |
-| `services/collector-sbi-vc-trade`   | `createDiagnostics`, `createTrace`      |
-| `services/collector-smbc-direct`    | `createDiagnostics`, `createTrace`      |
-| `services/collector-sony-bank`      | `createTrace`                           |
-| `services/collector-st-george`      | `createDiagnostics`                     |
-| `services/collector-vpass`          | `createDiagnostics`, `safeErrorDetails` |
+| consumer                            | uses                                                   |
+| ----------------------------------- | ------------------------------------------------------ |
+| `services/collector-globalpass`     | `createDiagnostics`, `safeErrorDetails`                |
+| `services/collector-mobile-suica`   | `createDiagnostics`, `safeErrorDetails`                |
+| `services/collector-myjcb`          | `createDiagnostics`, `safeErrorDetails`                |
+| `services/collector-sbi-securities` | `createDiagnostics`, `safeErrorDetails`, `createTrace` |
+| `services/collector-mizuho`         | `createTrace`                                          |
+| `services/collector-moneyforward`   | `createTrace`                                          |
+| `services/collector-prestia-bank`   | `createTrace`                                          |
+| `services/collector-sbi-vc-trade`   | `createDiagnostics`, `createTrace`                     |
+| `services/collector-smbc-direct`    | `createDiagnostics`, `createTrace`                     |
+| `services/collector-sony-bank`      | `createTrace`                                          |
+| `services/collector-st-george`      | `createDiagnostics`                                    |
+| `services/collector-vpass`          | `createDiagnostics`, `safeErrorDetails`                |
 
 The API also supports PRESTIA GLOBAL PASS stages that the GLOBAL PASS Worker
 does not emit yet. The GLOBAL PASS activity sanitizer's
