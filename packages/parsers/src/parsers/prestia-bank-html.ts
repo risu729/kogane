@@ -1,7 +1,7 @@
 import { parse } from "parse5";
 import type { ArtifactMeta, Observation, Parser, ParseIssue } from "../types.ts";
 import { containerClaim } from "./coverage.ts";
-import { decimalText, decimalToMinorUnits, minorUnitExponent } from "./util.ts";
+import { decimalText, decimalToMinorUnits, minorUnitExponent, unitScopeAdmitted } from "./util.ts";
 
 interface Node {
   nodeName: string;
@@ -573,7 +573,7 @@ function exactAmount(amount: Money, currency: string) {
 }
 export const prestiaBankBalances: Parser = {
   name: "prestia-bank-balances",
-  version: "1.0.1",
+  version: "1.0.2",
   accepts(artifact: ArtifactMeta): boolean {
     return (
       artifact.sourceId === "prestia" &&
@@ -585,7 +585,12 @@ export const prestiaBankBalances: Parser = {
   },
   parse(bytes, artifact) {
     if (!this.accepts(artifact)) fail("invalid-artifact-metadata");
-    if (artifact.runStatus !== "success" || artifact.runFailureCount !== 0)
+    // A run whose activity walk failed is partial; the balance unit stays
+    // complete and parseable when its policy admits per-unit outcomes.
+    if (
+      (artifact.runStatus !== "success" || artifact.runFailureCount !== 0) &&
+      !unitScopeAdmitted(artifact)
+    )
       fail("unsuccessful-fetch-run");
     if (!bytes.length || bytes.length > 1024 * 1024) fail("invalid-html-size");
     let html: string;

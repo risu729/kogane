@@ -68,6 +68,10 @@ import {
 import { sbiShinseiSavingsActivity } from "../src/parsers/sbi-shinsei-savings-activity.ts";
 import { sbiShinseiBalanceSummaryAndStage } from "../src/parsers/sbi-shinsei-balance-summary-and-stage.ts";
 import { stGeorgeTransactions } from "../src/parsers/st-george.ts";
+import {
+  prestiaBankActivity,
+  renderPrestiaBankActivity,
+} from "../src/parsers/prestia-bank-activity.ts";
 import { vPointBalanceInfo, vPointHistoryPage, vPointSmfgPoint } from "../src/parsers/v-point.ts";
 import { vPointPayNotificationEvent } from "../src/parsers/v-point-pay.ts";
 import { vpassStatementPage } from "../src/parsers/vpass.ts";
@@ -400,6 +404,33 @@ const CASES: Case[] = [
     ),
   ),
   one(
+    prestiaBankActivity,
+    "foreign-savings",
+    meta("prestia", "prestia-bank-activity-html", {
+      artifactKey: "activity/24682468-USD.html",
+      fetchUnitKey: "deposit-activity:24682468:USD",
+      mime: "text/html",
+    }),
+    encode(
+      renderPrestiaBankActivity({
+        accountNumber: "24682468",
+        currency: "USD",
+        queries: [
+          {
+            from: "2026/03/13",
+            to: "2026/09/07",
+            totalRow: 2,
+            totalPage: 1,
+            rows: [
+              ["2026/09/03", "合成入金 / SYNTHETIC", "", "10.00 USD", "1 USD につき 150.25 JPY"],
+              ["2026/09/01", "合成手数料 / SYNTHETIC", "1.00 USD", "", "-"],
+            ],
+          },
+        ],
+      }),
+    ),
+  ),
+  one(
     stGeorgeTransactions,
     "snapshot",
     meta("st-george", "account-snapshot", { artifactKey: "account-snapshot.json" }),
@@ -680,6 +711,7 @@ const LINK_FIELDS: Record<
     value_date: [["valueYmdDate"]],
     commission_stated: [["commissionAmount"], ["commissionCurrency"]],
   },
+  "prestia/prestia-bank-activity": { exchange_rate_stated: [["exchangeRate", "quote"]] },
   "sony-bank/sony-bank-history-csv": { exchange_rate_stated: [["為替レート"]] },
   "sony-bank/sony-bank-history-json": { exchange_rate_stated: [["applicationExchRt"]] },
   "vpass/vpass-statement-page": {

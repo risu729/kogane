@@ -332,10 +332,21 @@ describe("PRESTIA bank observed mobile balance capture", () => {
       }
     }
   });
-  test("requires exactly the registered dataset and failure-free terminal run", () => {
+  test("requires exactly the registered dataset and a successful run or admitted unit", () => {
     expect(PARSERS).toContain(prestiaBankBalances);
+    // A failed activity unit makes the run partial; the balance unit stays
+    // parseable when its policy admits per-unit outcomes (migration 0121).
+    expect(
+      run(prestiaBankHtml(), {
+        ...meta(),
+        runStatus: "partial",
+        runFailureCount: 1,
+        unitScopeEligibility: "unit-independent-v1",
+      }).observations.length,
+    ).toBeGreaterThan(0);
     for (const changed of [
-      { runStatus: "partial" as const, unitScopeEligibility: "unit-independent-v1" as const },
+      { runStatus: "partial" as const },
+      { runStatus: "partial" as const, unitScopeEligibility: null },
       { runFailureCount: 1 },
       { runStatus: "failed" as const },
     ])

@@ -107,12 +107,12 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     collected("reward_activity", ["myjcb-jpoint-history"]),
     partial("reward_expiry", ["myjcb-jpoint-balance", "myjcb-jpoint-history"], 1251),
   ],
-  // PRESTIA bank: account summary (native balances, term principal); deposit
-  // activity, product details and the statement PDFs are not collected
-  // (docs/sources/prestia.md, #454).
+  // PRESTIA bank: account summary (native balances, term principal) and the
+  // last 180 days of yen and foreign savings activity; product details and the
+  // statement PDFs are not collected (docs/sources/prestia.md, #454, #1253).
   prestia: [
     collected("balance", ["prestia-bank-balances"]),
-    missing("cash_movement", 454),
+    collected("cash_movement", ["prestia-bank-activity"]),
     partial("term_deposit", ["prestia-bank-balances"], 454),
     missing("document", 454),
   ],

@@ -76,3 +76,76 @@ closed artifact mappings, metric/legacy-classifier parity, non-additivity,
 durable/aggregate identity, source authority, disabled migration seed and
 deployment order. The owner records independent review, full checks and the
 separate production readback before changing the pending production state.
+
+## Amendment 2026-12-10: deposit-account activity
+
+- Status: proposed
+- Date: 2026-12-10
+- Carried by: `collectPrestiaBank` in
+  `services/collector-prestia-bank/src/client.ts`, `prestiaBankRunPlan` in
+  `services/collector-prestia-bank/src/storage.ts`, parser
+  `prestia-bank-activity` in
+  `packages/parsers/src/parsers/prestia-bank-activity.ts`, migration 0121
+- Related: [issue 1235](https://github.com/risu729/kogane/issues/1235),
+  observations in
+  [PRESTIA Mobile deposit-account activity](../sources/prestia.md#prestia-mobile-deposit-account-activity-and-statements-2026-12-10)
+
+The owner approved this design on 2026-12-10 at 05:21 UTC
+(`両方この設計で進める`, "go ahead with this design for both"); the statement
+PDFs ([issue 1253](https://github.com/risu729/kogane/issues/1253)) follow in a
+separate change.
+
+- **Scope.** Every savings account the balance page links (`yenSaving-<n>`,
+  `foreignCurrencySaving-<n>`) is read for today−179 to today in JST, the
+  longest period the provider accepts. Foreign time deposits
+  (`foreignCurrencyTimeDeposit-<n>`) are counted and not opened. Any other key,
+  or a row without its link, fails the whole activity part with
+  `activity-key-unknown`; the balance is unaffected.
+- **Flow.** The app's own routes, in the same login: home `GET` for a fresh
+  form, balance, detail with the key, query, pages. Every form token is
+  single-use, so each request uses the latest response's form, and sign-off uses
+  a fresh home form after the walk. The detail label must name the account
+  number and currency; each page must repeat the queried period, its page index
+  and the first page's totals.
+- **Fail closed on any message.** An input error page still shows the previous
+  result, so only a page with no message, or with `ACKSDSP13` (no activity)
+  alone, is read. A query with 150 rows or more (the lower of the desktop caps,
+  for every currency) is replaced by two whole-day halves, recursively; one day
+  at the cap fails the account. How the mobile site reports a cap is unobserved,
+  so a cap notice also fails the account instead of starting a split.
+- **Units and admission.** Each account is unit
+  `deposit-activity:<account>:<CCY>` with artifact
+  `activity/<account>-<CCY>.html`; a failed account makes the run `partial` with
+  `activity-incomplete` and carries its closed code. Migration 0121 moves the
+  shipped balance policy to unit scope with reader `prestia-bank-balances@1.0.2`
+  (which admits a complete unit of a partial run) and adds the activity policy
+  (`coverage-v1`, unit scope, no snapshot replacement). This replaces the
+  run-scope rule of the decision above for these two datasets only.
+- **Stored shape.** The artifact holds only the account number, currency, each
+  query's period and totals, and the row cells in provider order; the parser
+  accepts only bytes that re-render identically.
+- **Rows.** One posted transaction per row, signed by the debit or credit
+  column, dated at JST midnight. With no provider row id, the id is a
+  fingerprint of account, date, description, signed amount, currency and stated
+  rate, plus the occurrence index among identical rows of the capture. A rolling
+  window drops a whole day at a time, so the index of a remaining row does not
+  change between runs. The stated JPY rate is kept as `exchangeRate`; no
+  conversion, counterpart or event family is inferred (`bank-movement` and
+  `fx-exchange` stay unsupported).
+
+Options considered: the desktop site (rejected: a second login surface and
+different markup from the mobile one the collector already uses), the CSV
+download (rejected: it exists only on the desktop site), and per-currency caps
+of 250 and 150 (rejected: the mobile product of an account is not stated on the
+page, so one lower cap is safe for all).
+
+Consequences: the run makes about six requests per account (more with paging or
+splits) inside the run's 300 s deadline; a transport error or timeout stops the
+remaining accounts (`activity-not-attempted`). Logs carry counts and closed
+codes only. Statements stay uncollected until #1253.
+
+Verification: parser, collector and Worker tests on synthetic pages mirroring
+the observed shapes (token reuse, paging, cap splits, provider messages, label
+mismatch, transport failure), and a Processor test from run plan through
+registration to publication of a partial run. Production: the first requested
+collection, then the schedule is enabled.
