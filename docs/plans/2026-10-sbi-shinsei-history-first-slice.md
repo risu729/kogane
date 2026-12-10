@@ -1,9 +1,9 @@
 # SBI Shinsei: first history acquisition slice
 
-Status: in progress; offline validation/evidence adapter implemented, acquisition not enabled.
-Date: 2026-10-10.
-Issue: [#447](https://github.com/risu729/kogane/issues/447).
-Decision: [ADR 0070](../adr/0070-sbi-shinsei-observed-history-boundary.md), accepted.
+Status: in progress; offline validation/evidence adapter implemented,
+acquisition not enabled. Date: 2026-10-10. Issue:
+[#447](https://github.com/risu729/kogane/issues/447). Decision:
+[ADR 0070](../adr/0070-sbi-shinsei-observed-history-boundary.md), accepted.
 
 ## Current boundary
 
@@ -85,9 +85,10 @@ This is static client evidence, not a successful acquisition or pagination run:
   guidance below, but does not prove server row limits or period completeness.
 
 One later ordinary UI query attempted a three-month period. It reached error
-`CME0042` with a re-login/inactivity notice and logout; no period-history request
-was emitted. The agent stopped without reauthentication. No three-month rows,
-page continuation, CSV or retention-edge success was obtained from that attempt.
+`CME0042` with a re-login/inactivity notice and logout; no period-history
+request was emitted. The agent stopped without reauthentication. No three-month
+rows, page continuation, CSV or retention-edge success was obtained from that
+attempt.
 
 Official public guidance rechecked on 2026-10-10:
 

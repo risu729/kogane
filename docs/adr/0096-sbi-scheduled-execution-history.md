@@ -1,6 +1,7 @@
 # ADR 0096: Walk SBI's retained execution history in every normal collection
 
-- Status: accepted (merged 2026-11-10 in [#1263](https://github.com/risu729/kogane/pull/1263))
+- Status: accepted (merged 2026-11-10 in
+  [#1263](https://github.com/risu729/kogane/pull/1263))
 - Date: 2026-11-09
 - Issue: [#1225](https://github.com/risu729/kogane/issues/1225)
 
@@ -28,15 +29,16 @@ the walk cannot finish within the existing 13-minute holder limit.
 
 ## Decision
 
-- Domestic execution history starts January 1 of year minus two, matching
-  the successful historical domestic scan. Mobile US history uses the historically observed BFF
-  `GetSearchingDuration` read. The observed `pastYears=2` selects January 1
-  of year minus two, through today, exactly as the successful historical
-  probe planned its eleven windows. At year end this needs thirteen windows.
-  The execution query and its input fields are unchanged. Unsupported duration
-  response shapes or `pastYears` values make the scope incomplete; a fresh
-  live-mobile read has not been performed for this change. Web observations
-  are kept as separate evidence and do not determine the mobile lower bound.
+- Domestic execution history starts January 1 of year minus two, matching the
+  successful historical domestic scan. Mobile US history uses the historically
+  observed BFF `GetSearchingDuration` read. The observed `pastYears=2` selects
+  January 1 of year minus two, through today, exactly as the successful
+  historical probe planned its eleven windows. At year end this needs thirteen
+  windows. The execution query and its input fields are unchanged. Unsupported
+  duration response shapes or `pastYears` values make the scope incomplete; a
+  fresh live-mobile read has not been performed for this change. Web
+  observations are kept as separate evidence and do not determine the mobile
+  lower bound.
 - A domestic response must retain all six requested date-form fields. A
   cleared or clamped date makes the window incomplete with a closed code.
   Historical requests succeeding does not mean every requested earlier date
@@ -69,8 +71,8 @@ This change does not claim a completed production walk. A scheduled run must
 prove every window registered and published, the distinct count matches the
 provider, freshness holds and the walk finishes within its limit. The foreign
 parser precision issue is independently tracked by
-[#1220](https://github.com/risu729/kogane/issues/1220); domestic history does not
-depend on its correction.
+[#1220](https://github.com/risu729/kogane/issues/1220); domestic history does
+not depend on its correction.
 
 ## Verification
 

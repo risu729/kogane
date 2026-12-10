@@ -1,42 +1,50 @@
 # UI review and column design
 
-Reviewed 2026-09-08. Use the existing React / TanStack stack. Review changes with
-the upstream [Vercel web-design-guidelines skill](https://github.com/vercel-labs/agent-skills/blob/main/skills/web-design-guidelines/SKILL.md)
-and its [current rules](https://github.com/vercel-labs/web-interface-guidelines/blob/main/command.md).
+Reviewed 2026-09-08. Use the existing React / TanStack stack. Review changes
+with the upstream
+[Vercel web-design-guidelines skill](https://github.com/vercel-labs/agent-skills/blob/main/skills/web-design-guidelines/SKILL.md)
+and its
+[current rules](https://github.com/vercel-labs/web-interface-guidelines/blob/main/command.md).
 This is a review workflow, not an executable dependency.
 
 Primary design references:
 
 - [GitHub Primer data table](https://github.com/primer/design/blob/main/content/components/data-table.mdx):
-  deliberate column widths, limited columns, wrapping long content, numeric alignment.
+  deliberate column widths, limited columns, wrapping long content, numeric
+  alignment.
 - [IBM Carbon data table usage](https://github.com/carbon-design-system/carbon-website/blob/main/src/pages/components/data-table/usage.mdx):
-  dedicate main-content space to tables and keep supplementary evidence on detail pages.
+  dedicate main-content space to tables and keep supplementary evidence on
+  detail pages.
 - [W3C sortable table](https://github.com/w3c/aria-practices/blob/main/content/patterns/table/examples/sortable-table.html):
-  native table semantics, header buttons, a single active aria-sort, keyboard operation.
+  native table semantics, header buttons, a single active aria-sort, keyboard
+  operation.
 
 ## Column contract
 
-Transactions prioritize date, description, source/account context, amount, provider
-state, and the detail link. Source/account is one identity context, with the source
-primary and the full account identifier underneath; sorting this column uses the
-source, not the account. Other headers retain their own sort key. Amounts are not
-sorted across currencies. The description receives remaining width; identifiers
-wrap within bounded cells. Identity values longer than 48 Unicode code points use
-a 32-point preview and an explicit native disclosure containing the full, selectable
-source/account values. Short values remain fully visible. This keeps unusually long
-technical identifiers from making every row tall; the full values are never limited
-to hover-only tips, and no financial amount is shortened by this rule.
+Transactions prioritize date, description, source/account context, amount,
+provider state, and the detail link. Source/account is one identity context,
+with the source primary and the full account identifier underneath; sorting this
+column uses the source, not the account. Other headers retain their own sort
+key. Amounts are not sorted across currencies. The description receives
+remaining width; identifiers wrap within bounded cells. Identity values longer
+than 48 Unicode code points use a 32-point preview and an explicit native
+disclosure containing the full, selectable source/account values. Short values
+remain fully visible. This keeps unusually long technical identifiers from
+making every row tall; the full values are never limited to hover-only tips, and
+no financial amount is shortened by this rule.
 
-Balances use source/account, balance kind/unit, amount, explicitly labeled dates,
-and the detail link. The history table additionally includes parse lineage. The
-date cell always identifies both the source basis date and source observation
-time, including missing values; one is never substituted for the other. Date
-labels share a column to leave space for comparing balance kinds and amounts.
+Balances use source/account, balance kind/unit, amount, explicitly labeled
+dates, and the detail link. The history table additionally includes parse
+lineage. The date cell always identifies both the source basis date and source
+observation time, including missing values; one is never substituted for the
+other. Date labels share a column to leave space for comparing balance kinds and
+amounts.
 
-Do not narrow columns until words become individual characters. On small screens,
-keep a readable table and scroll only its labeled, keyboard-focusable region.
-Keep numeric values right-aligned with tabular digits. A financial amount must
-remain exact and readable without clipping or overlapping another column.
+Do not narrow columns until words become individual characters. On small
+screens, keep a readable table and scroll only its labeled, keyboard-focusable
+region. Keep numeric values right-aligned with tabular digits. A financial
+amount must remain exact and readable without clipping or overlapping another
+column.
 
 ## Domain-specific choices
 
@@ -71,16 +79,16 @@ page passes when:
 - A link has a destination and a button acts; no generic element plays
   either, and no `tabindex` is positive. Tabbing from the top of the page
   reaches the controls in document order (a radio group is one stop).
-- No two landmarks, regions or named groups of one role share a name, and no
-  two non-empty alerts or status messages share their text. A table's scroll
-  region never repeats its panel's name (panel 取引の記録, region
-  取引の記録の表); a table repeated per account carries the account, and a
-  card repeated per candidate carries what tells the candidates apart (a
-  settlement candidate is named by its billing month and creation time). A pager is
-  `Pagination`: a named group whose status speaks its label before the count,
-  and a page with two pagers gives each its own label. Retry buttons inside
-  alerts are distinct by name: each shows 再試行 and is named for the read it
-  repeats (`取引を再試行`).
+- No two landmarks, regions or named groups of one role share a name, and no two
+  non-empty alerts or status messages share their text. A table's scroll region
+  never repeats its panel's name (panel 取引の記録, region 取引の記録の表); a
+  table repeated per account carries the account, and a card repeated per
+  candidate carries what tells the candidates apart (a settlement candidate is
+  named by its billing month and creation time). A pager is `Pagination`: a
+  named group whose status speaks its label before the count, and a page with
+  two pagers gives each its own label. Retry buttons inside alerts are distinct
+  by name: each shows 再試行 and is named for the read it repeats
+  (`取引を再試行`).
 - Loading and error states carry `role="status"` or `role="alert"`.
 - A button whose request is in flight keeps focus: it is `aria-disabled` and
   ignores activation instead of becoming `disabled`, because a focused button
@@ -132,8 +140,8 @@ page passes when:
 
 ## Review gate
 
-For each small PR: independent subagent review, fix actionable findings, typecheck,
-build both frontend modes, and browser checks for local and central-store modes.
-Exercise long provider text, large exact amounts, missing values, keyboard sorting,
-and 390px/1280px layouts. Enable auto-merge only after the review is addressed;
-required CI remains the merge gate.
+For each small PR: independent subagent review, fix actionable findings,
+typecheck, build both frontend modes, and browser checks for local and
+central-store modes. Exercise long provider text, large exact amounts, missing
+values, keyboard sorting, and 390px/1280px layouts. Enable auto-merge only after
+the review is addressed; required CI remains the merge gate.

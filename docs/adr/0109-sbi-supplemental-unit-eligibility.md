@@ -1,14 +1,16 @@
 # ADR 0109: Isolate SBI supplementary completeness from core publication
 
-- Status: accepted (merged 2026-11-13 in [#1310](https://github.com/risu729/kogane/pull/1310))
+- Status: accepted (merged 2026-11-13 in
+  [#1310](https://github.com/risu729/kogane/pull/1310))
 - Date: 2026-11-11
 
 ## Context
 
 A daily SBI run stores core positions, executions and current cash alongside
 retained statements, reported income/gains and weekly assets. Their unobserved
-shapes correctly refuse publication, but the default run-scoped eligibility
-also withheld complete unrelated core data. See [issue 1296](https://github.com/risu729/kogane/issues/1296).
+shapes correctly refuse publication, but the default run-scoped eligibility also
+withheld complete unrelated core data. See
+[issue 1296](https://github.com/risu729/kogane/issues/1296).
 
 The existing domestic and foreign units deliberately aggregate their dependent
 core captures. An interrupted trade-history chain or main-site acquisition
@@ -74,21 +76,24 @@ migration does not invent successful historical supplementary acquisition.
 
 This does not accept unobserved foreign cash continuation, non-domestic gains,
 fund distributions, larger income pages or iDeCo shapes. Those remain closed
-until separately observed and implemented. No provider login, collection request,
-deployment or production acceptance follows from these synthetic checks.
+until separately observed and implemented. No provider login, collection
+request, deployment or production acceptance follows from these synthetic
+checks.
 
 ## Verification
 
 Synthetic native D1/R2 tests exercise retained capture, terminal persistence,
 registration, the shared dispatch eligibility predicate, real parse/publication
-jobs and the production reader for each refusal trigger. Negative cases retain domestic and foreign
-core refusal. Legacy-to-new income/gains tests cover corrected and empty
-containers, refusal fallback and historical cutoff. Migration tests verify
-exact scope, idempotence and preservation of every nondefault policy field.
+jobs and the production reader for each refusal trigger. Negative cases retain
+domestic and foreign core refusal. Legacy-to-new income/gains tests cover
+corrected and empty containers, refusal fallback and historical cutoff.
+Migration tests verify exact scope, idempotence and preservation of every
+nondefault policy field.
 
 ## Amendment 2026-11-19: SBI Shinsei's importer partition joins the native one
 
-Status: accepted (merged 2026-11-20 in [#1435](https://github.com/risu729/kogane/pull/1435)).
+Status: accepted (merged 2026-11-20 in
+[#1435](https://github.com/risu729/kogane/pull/1435)).
 
 **Context.** SBI Shinsei's three container-snapshot datasets
 (`top-accounts-balance-and-activity`, `yen-deposit-account`, `exchange-rate`)

@@ -28,9 +28,9 @@ The owner, 2026-10-09:
 readable from the AI). The owner asked for append-only records of subject,
 delegated principal, operation path (UI, HTTP agent route, MCP, alarm, lane),
 operation, target, result, time, correlation id, idempotency key and a safe
-change diff; refusals and failures recorded; no credentials, tokens, OTPs or
-raw bank bodies; readable by the AI according to its permissions; and the
-existing logs reused, not duplicated.
+change diff; refusals and failures recorded; no credentials, tokens, OTPs or raw
+bank bodies; readable by the AI according to its permissions; and the existing
+logs reused, not duplicated.
 
 What is recorded today (the plan's section 6.1 has the full table):
 
@@ -92,25 +92,25 @@ finding is a `LIMIT 501` window applied before the scope filter).
 revision. Columns: `audit_id` (`aud_` + UUID), `recorded_at` (canonical UTC
 milliseconds), `path` (`ui` / `agent-http` / `mcp` / `alarm` / `lane`),
 `subject` (the verified Access subject; NULL exactly for `alarm` and `lane`),
-`principal`, `principal_kind` (`human` / `agent` / `delegated` /
-`automatic`, the change lifecycle's `human` for the operator),
-`delegation_ref` (set exactly for `delegated`), `operation` (pattern-checked;
-the closed list is `OPERATION_CATALOGUE` in code),
-`risk_class` (`R0`–`R4`), `step` (`call` / `prepare` / `confirm`),
-`scope_namespace` + `scope_source`, `target_ref`, `result` (`applied` /
-`accepted` / `prepared` / `read` / `replayed` / `refused` / `failed` /
-`overflow`), `result_code` (required for `refused` and `failed`), `reason_code`,
-`correlation_id`, `idempotency_key`, `payload_digest`, `confirmation_digest` +
-`confirm_expires_at` (set exactly on `prepared`), `confirms_audit_id` (set
-exactly on `confirm`), `reverts_audit_id`, `refs_json` (≤ 16 closed refs into
-the existing logs) and `diff_json` (≤ 2,048 bytes, one closed schema per kind:
-`revision`, `decision`, `request`, `read`, `lane`, `release`, `overflow`,
-`none`; the `lane` kind holds only the sizes of the ranges its refs name).
-Every column is an enum, a bounded pattern, a digest, a count or a canonical time;
-there is no free-text column. Indexes: by principal, by scope, by operation
-(each with `recorded_at`), by target and by correlation id; unique partial
-indexes on `confirms_audit_id` and on `(principal, operation,
-idempotency_key)`, each over `applied`/`accepted` records only.
+`principal`, `principal_kind` (`human` / `agent` / `delegated` / `automatic`,
+the change lifecycle's `human` for the operator), `delegation_ref` (set exactly
+for `delegated`), `operation` (pattern-checked; the closed list is
+`OPERATION_CATALOGUE` in code), `risk_class` (`R0`–`R4`), `step` (`call` /
+`prepare` / `confirm`), `scope_namespace` + `scope_source`, `target_ref`,
+`result` (`applied` / `accepted` / `prepared` / `read` / `replayed` / `refused`
+/ `failed` / `overflow`), `result_code` (required for `refused` and `failed`),
+`reason_code`, `correlation_id`, `idempotency_key`, `payload_digest`,
+`confirmation_digest` + `confirm_expires_at` (set exactly on `prepared`),
+`confirms_audit_id` (set exactly on `confirm`), `reverts_audit_id`, `refs_json`
+(≤ 16 closed refs into the existing logs) and `diff_json` (≤ 2,048 bytes, one
+closed schema per kind: `revision`, `decision`, `request`, `read`, `lane`,
+`release`, `overflow`, `none`; the `lane` kind holds only the sizes of the
+ranges its refs name). Every column is an enum, a bounded pattern, a digest, a
+count or a canonical time; there is no free-text column. Indexes: by principal,
+by scope, by operation (each with `recorded_at`), by target and by correlation
+id; unique partial indexes on `confirms_audit_id` and on
+`(principal, operation, idempotency_key)`, each over `applied`/`accepted`
+records only.
 
 **Reuse, not duplication.** The record names what changed by reference —
 decision revision ids, `commit-seq:<epoch>:<n>`, `<rule>@<revision>`, the
@@ -224,13 +224,13 @@ get it from the unique index on `(principal, operation, idempotency_key)`.
 
 ## Verification
 
-This ADR is a design record; its pull request changes documentation only.
-The implementation slice (plan S1) is verified on synthetic data by: the
-migration guards (no update, delete or replace; the CHECK constraints refuse
-free text and mismatched optional columns; both unique partial indexes); the regenerated
+This ADR is a design record; its pull request changes documentation only. The
+implementation slice (plan S1) is verified on synthetic data by: the migration
+guards (no update, delete or replace; the CHECK constraints refuse free text and
+mismatched optional columns; both unique partial indexes); the regenerated
 schema ledger with the table classified `core-keep`; the migration pin in
-`services/processor/test/lanes.test.ts`; per route, a success record in the
-same batch as the effect (a failing guard leaves neither), refusal and replay
+`services/processor/test/lanes.test.ts`; per route, a success record in the same
+batch as the effect (a failing guard leaves neither), refusal and replay
 records, and no echo of a refused value; a deep scan of every stored record
 after seeding provider text with a token-shaped string and an amount; and, for
 the agent read, the plan's leakage tests (section 7). Not verified: anything in
@@ -365,11 +365,12 @@ who may read a record or what a record may hold.
   rebuilds `decision_revisions`, `reconciliation_proposals` or
   `card_settlement_candidates` copies the rowid. `resolveLaneRef` in
   `services/processor/src/lane-audit.ts` reads a reference back.
-- **The `lane` diff** is `{decisionRevisions, commits, proposals: [{kind,
-  count}]}` — the number of the lane's own rows each reference names. The
-  decision listed only decision revisions and proposals; the commit count is
-  the number of the lane's own commit rows its commit-sequence reference
-  names, which the decision already allowed. None of `processor_lane_ticks`' counts is copied.
+- **The `lane` diff** is
+  `{decisionRevisions, commits, proposals: [{kind, count}]}` — the number of the
+  lane's own rows each reference names. The decision listed only decision
+  revisions and proposals; the commit count is the number of the lane's own
+  commit rows its commit-sequence reference names, which the decision already
+  allowed. None of `processor_lane_ticks`' counts is copied.
 - **Correlation.** The lane records of one tick share one correlation id;
   each alarm claim has its own.
 

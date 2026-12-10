@@ -1,9 +1,10 @@
 # SBI新生銀行 source assessment
 
 > Dated source research and implementation notes. Earlier runtime/schedule
-> claims may be superseded by later changes. See the [research scope](README.md),
-> [current status](../current-status.md) and [schedules](../schedules.md) before
-> using these notes as operational instructions.
+> claims may be superseded by later changes. See the
+> [research scope](README.md), [current status](../current-status.md) and
+> [schedules](../schedules.md) before using these notes as operational
+> instructions.
 
 調査日: 2026-08-31（公式資料・公開コード・未認証edge probeを再確認）
 
@@ -32,12 +33,12 @@ for every browser login. This is materially different from SMBC Safety Pass.
 
 Visible, user-controlled live runs have now succeeded in both ordinary Chrome
 and the dedicated Kuebiko profile. The Kuebiko capture confirms the login and
-major read-adapter request/response bodies and HTTP 200 results, but no live value
-is reproduced in this repository. An unauthenticated direct HTTP probe from the
-current Windows and WSL network paths received no response bytes before timeout,
-so a Workers-compatible endpoint has not yet been proved. The current PoC keeps
-CAFIS generation, login and authenticated reads in one Chrome context; a plain
-Worker isolate cannot yet replace that browser boundary.
+major read-adapter request/response bodies and HTTP 200 results, but no live
+value is reproduced in this repository. An unauthenticated direct HTTP probe
+from the current Windows and WSL network paths received no response bytes before
+timeout, so a Workers-compatible endpoint has not yet been proved. The current
+PoC keeps CAFIS generation, login and authenticated reads in one Chrome context;
+a plain Worker isolate cannot yet replace that browser boundary.
 
 This route has the best evidence-to-maintenance ratio:
 
@@ -58,8 +59,8 @@ external-service-provider integration. Becoming such a provider is a separate
 business/compliance project, not a shortcut for a personal collector. The mobile
 app is valuable for discovery and as an operator interface, but its FIDO-bound
 device model makes it a poor first automation target. The public Web surface is
-the preferred implementation route; app analysis is a parallel inventory/fallback
-track, not a prerequisite for the first collector.
+the preferred implementation route; app analysis is a parallel
+inventory/fallback track, not a prerequisite for the first collector.
 
 Overall implementation cost is **2/5** for a reliable, user-assisted
 PowerDirect CSV/PDF collector and **3/5** for an unattended persistent-browser
@@ -92,8 +93,10 @@ currently resolves to
 The bank describes PowerDirect as its PC/smartphone internet banking surface for
 balances, account activity and transfers.
 
-The bank's [service matrix](https://www.sbishinseibank.co.jp/service/newpd/service.html)
-and [operation-guide index](https://www.sbishinseibank.co.jp/service/newpd/guide/)
+The bank's
+[service matrix](https://www.sbishinseibank.co.jp/service/newpd/service.html)
+and
+[operation-guide index](https://www.sbishinseibank.co.jp/service/newpd/guide/)
 establish the following read coverage:
 
 | Data family                                                               | Official read surface                                | Initial collection interpretation                                                                  |
@@ -106,7 +109,8 @@ establish the following read coverage:
 | 2週間満期外貨預金 / 外貨定期 / other held foreign deposits                | 外貨預金保有商品照会                                 | Enumerate holdings from product list/detail; no official per-product CSV was found.                |
 | Legacy/structured deposits still held                                     | 仕組預金保有商品照会                                 | Read held products only; do not assume a currently sold product catalog is the account inventory.  |
 
-The [account-information guide](https://www.sbishinseibank.co.jp/service/newpd/guide/koza.html)
+The
+[account-information guide](https://www.sbishinseibank.co.jp/service/newpd/guide/koza.html)
 says the top page shows balances and the balance list leads to native-currency
 foreign-currency balances. The
 [yen holding guide](https://www.sbishinseibank.co.jp/service/newpd/guide/yenyokin_hoyuu.html)
@@ -187,12 +191,12 @@ the current build, edge policy and runtime-delivered code were not covered and
 therefore are not disproved.
 
 The private workflow has only a hash/signature metadata checkpoint for the
-**current version 3.11.0 / version code 115**. Its binary is not archived because
-the Play acquisition attempt returned HTTP 429. The next authorized acquisition
-path is an owner-device handoff: enumerate the installed base/split paths with
-`adb shell pm path com.shinseibank.powerdirect`, then pull that exact split set
-and verify it privately. Do not substitute the historical archive for that
-current-device capture.
+**current version 3.11.0 / version code 115**. Its binary is not archived
+because the Play acquisition attempt returned HTTP 429. The next authorized
+acquisition path is an owner-device handoff: enumerate the installed base/split
+paths with `adb shell pm path com.shinseibank.powerdirect`, then pull that exact
+split set and verify it privately. Do not substitute the historical archive for
+that current-device capture.
 
 Static analysis is useful **later** to inventory official hostnames, deep links,
 network libraries, certificate-pinning or device-integrity controls, local
@@ -279,8 +283,8 @@ redacted fixtures; reports contain PII even when no transaction parser is run.
 ### Transfer and pending/posted state
 
 Do not use the ordinary account-activity list as proof that every future-dated
-transfer has completed. PowerDirect has a distinct `振込状況の照会・取消` surface.
-The bank's
+transfer has completed. PowerDirect has a distinct `振込状況の照会・取消`
+surface. The bank's
 [transfer-status guide](https://www.sbishinseibank.co.jp/service/newpd/guide/furikomi_jyoukyo.html)
 distinguishes cancellable accepted transfers from bank-processed transfers,
 and the
@@ -392,7 +396,8 @@ authenticated Kuebiko read-only capture, materially narrows the architecture:
 - page assets include an Akamai sensor path under `/akam/13/...`, a CAFIS Brain
   risk collector, `fp-clientlib-v5`, Transmit Security `platform-websdk`, and
   `WLClient.js`;
-- the login form exposes `nationalId`, `password` and hidden `dtokeninfo` fields;
+- the login form exposes `nationalId`, `password` and hidden `dtokeninfo`
+  fields;
 - `LG0001_login.js` invokes ThreatMetrix, a Transmit Security DRS
   `triggerActionEvent` with a claimed user identifier, and
   `CAFISBrainRiskCollector.getDeviceTokenInfoV3`, whose result is placed in
@@ -412,11 +417,11 @@ authenticated Kuebiko read-only capture, materially narrows the architecture:
   session token plus account/date selection.
 
 One successful sample established the token transition: the login JSON token is
-the initial `X-CSRF-Token`; `securityConnect` and `validateToken` reuse the login
-authorization; `validateToken.header.newToken` becomes the CSRF token for the
-next serialized request. Any later known response may carry another `newToken`,
-so the implementation replaces it atomically before continuing. No token value
-is stored in this repository.
+the initial `X-CSRF-Token`; `securityConnect` and `validateToken` reuse the
+login authorization; `validateToken.header.newToken` becomes the CSRF token for
+the next serialized request. Any later known response may carry another
+`newToken`, so the implementation replaces it atomically before continuing. No
+token value is stored in this repository.
 
 The same capture confirms that `securityConnect`, `validateToken`, both top
 reads and `getExchangeRate` have no request body. `getYenDepositAccount` uses
@@ -508,13 +513,13 @@ its output. The public application loads
 index before the bank's
 `/SFC/apps/services/www/SFC/desktopbrowser/default/js/controller/LG0001_login.js`.
 The login view contains a hidden `input#dtokeninfo`, explicitly labelled in the
-bank HTML as JavaScript-collected CAFIS Brain device information.
-The exact public assets observed in this sample had SHA-256
-`1fe49a16ff5a02d7bc9a82340c8bafb021c8b4b7814642186a3e377eb2cc4f3d`
-(vendor collector) and
-`8416c7d16d84c96f34b15aa3c6a0846b9c07e254cecf3292167a2181c957f426`
-(bank login controller), so later drift can be distinguished from analysis
-error without archiving authenticated traffic in this repository.
+bank HTML as JavaScript-collected CAFIS Brain device information. The exact
+public assets observed in this sample had SHA-256
+`1fe49a16ff5a02d7bc9a82340c8bafb021c8b4b7814642186a3e377eb2cc4f3d` (vendor
+collector) and
+`8416c7d16d84c96f34b15aa3c6a0846b9c07e254cecf3292167a2181c957f426` (bank login
+controller), so later drift can be distinguished from analysis error without
+archiving authenticated traffic in this repository.
 
 The bank controller performs this sequence during controller initialization:
 
@@ -615,7 +620,8 @@ probe is used in the `CBRU` version-3 path, but it explains why the opaque
 Cloudflare officially exposes Browser Run as a Chromium browser binding with
 [Puppeteer](https://developers.cloudflare.com/browser-run/puppeteer/) or
 [Playwright](https://developers.cloudflare.com/browser-run/playwright/) and
-supports [reconnectable sessions](https://developers.cloudflare.com/browser-run/features/reuse-sessions/).
+supports
+[reconnectable sessions](https://developers.cloudflare.com/browser-run/features/reuse-sessions/).
 Its Puppeteer documentation also states that changing the user agent does not
 bypass bot protection and Browser Run requests remain bot-identified.
 [Cloudflare Containers](https://developers.cloudflare.com/containers/) run
@@ -638,17 +644,19 @@ The implemented validation path is now:
 6. return only the bounded validated-read envelope to the Worker, then destroy
    the Container; retain scheduling, validation and R2 storage in the Worker.
 
-An optimized hybrid that extracts `jsc` from Browser Run and performs login in
-a plain Worker is not the first implementation: `jsc` is only one of Akamai,
-ThreatMetrix, Transmit and browser-session signals, and moving it across contexts
-breaks the exact accepted topology. Optimize the browser away only after one
-bounded local direct-client test proves which inputs are actually optional.
+An optimized hybrid that extracts `jsc` from Browser Run and performs login in a
+plain Worker is not the first implementation: `jsc` is only one of Akamai,
+ThreatMetrix, Transmit and browser-session signals, and moving it across
+contexts breaks the exact accepted topology. Optimize the browser away only
+after one bounded local direct-client test proves which inputs are actually
+optional.
 
-The PoC's preferred local path now keeps CAFIS generation, credential submission,
-Authorization/CSRF state and all serialized reads inside the same Chrome target.
-Only the four validated read JSON bodies cross the CDP boundary. A separate
-hybrid implementation exists only as a diagnostic; it is not the production
-path because moving `jsc` to another HTTP/TLS context may break risk binding.
+The PoC's preferred local path now keeps CAFIS generation, credential
+submission, Authorization/CSRF state and all serialized reads inside the same
+Chrome target. Only the four validated read JSON bodies cross the CDP boundary.
+A separate hybrid implementation exists only as a diagnostic; it is not the
+production path because moving `jsc` to another HTTP/TLS context may break risk
+binding.
 
 An initial bounded automated login stopped with `authStatus=failed` because the
 client used the guessed language code `JPN`. Sanitized comparison with the
@@ -844,19 +852,18 @@ collector path.
 
 ## Implementation status (2026-08-31)
 
-[`services/collector-sbi-shinsei`](../../services/collector-sbi-shinsei/) now contains an
-isolated local Chrome collector and a Container/R2/Cron collector. It does
-not depend on Mnie. The local CLI accepts credentials through stdin or a
+[`services/collector-sbi-shinsei`](../../services/collector-sbi-shinsei/) now
+contains an isolated local Chrome collector and a Container/R2/Cron collector.
+It does not depend on Mnie. The local CLI accepts credentials through stdin or a
 private mode-0600 file. Both paths keep CAFIS/session material inside one
 browser page and hand off only four validated read JSON bodies. The corrected
-local run completed login, bootstrap and all four core reads. The cloud resources
-have been provisioned for bounded validation, but Browser Run did not reach an
-authentication POST. The real-form Container topology now succeeds in local
-Docker with native Linux Chrome. The deployed APAC Container failed with direct
-egress but completed a live run through the exact-host TAMIA/VPC relay. Captured
-core routes have strict
-synthetic fixtures and response validators; bundle-only and direct-HTTP routes
-remain unreachable. See the PoC's
+local run completed login, bootstrap and all four core reads. The cloud
+resources have been provisioned for bounded validation, but Browser Run did not
+reach an authentication POST. The real-form Container topology now succeeds in
+local Docker with native Linux Chrome. The deployed APAC Container failed with
+direct egress but completed a live run through the exact-host TAMIA/VPC relay.
+Captured core routes have strict synthetic fixtures and response validators;
+bundle-only and direct-HTTP routes remain unreachable. See the PoC's
 [`INVESTIGATION-2026-08-31.md`](../../services/collector-sbi-shinsei/INVESTIGATION-2026-08-31.md)
 for the evidence boundary and enablement checklist.
 
@@ -918,14 +925,14 @@ not stored.
 
 ## Exchange-rate board (parser `sbi-shinsei-exchange-rate`, 2026-09-26)
 
-The collector reads `IFCM_CommonAdapter/getExchangeRate` on every run and
-stores the body as the `exchange-rate` artifact (schema
-`sbi-shinsei-exchange-rate-v1`: an optional `transactionTime` and
-`exchangeRates[]` of `currency`, optional `customerCategory`, `buyRate`,
-`sellRate`, `midRate`). Until this parser nothing read it; the earlier
-no-parser decision (a quote needs numerator/denominator semantics the money
-observation kinds lack) is superseded by `price_observations`, which stores the
-base quantity beside the amount ([ADR 0020](../adr/0020-price-promotion-by-rule.md)).
+The collector reads `IFCM_CommonAdapter/getExchangeRate` on every run and stores
+the body as the `exchange-rate` artifact (schema `sbi-shinsei-exchange-rate-v1`:
+an optional `transactionTime` and `exchangeRates[]` of `currency`, optional
+`customerCategory`, `buyRate`, `sellRate`, `midRate`). Until this parser nothing
+read it; the earlier no-parser decision (a quote needs numerator/denominator
+semantics the money observation kinds lack) is superseded by
+`price_observations`, which stores the base quantity beside the amount
+([ADR 0020](../adr/0020-price-promotion-by-rule.md)).
 
 **Survey of the stored artifacts (read-only aggregates, 2026-09-26).** In CORE,
 source `sbi-shinsei-bank` has 29 `exchange-rate` artifacts, all with
@@ -1067,12 +1074,12 @@ names under `summary.responseParam` in R2, kept as the provider shows them
 
 - Validates the response exactly as the collector does; an unknown field
   fails the artifact.
-- Emits one observation: valuation kind, account `sbi-shinsei:customer`,
-  subject `customerCategory`, metric `provider_customer_category`, currency
-  `XXX` (no currency), no amount, the category verbatim (string or number) in
-  `extra.customerCategory`, and nothing else from the page (the category
-  block's allowance and fee fields are validated only). An absent, null, empty, boolean or structured category fails the
-  artifact.
+- Emits one observation: valuation kind, account `sbi-shinsei:customer`, subject
+  `customerCategory`, metric `provider_customer_category`, currency `XXX` (no
+  currency), no amount, the category verbatim (string or number) in
+  `extra.customerCategory`, and nothing else from the page (the category block's
+  allowance and fee fields are validated only). An absent, null, empty, boolean
+  or structured category fails the artifact.
 - Emits nothing else: the customer's names, the summary balances and the
   branch are validated only (nothing uses the names; the top page already
   reports the balances).
@@ -1092,15 +1099,15 @@ stage, or more than one, counts `stage_unstated`; CHF and JPY stay
 `unsupported_currency`. See
 [calculation and reports §1](../calculation-and-reports.md#price-sources-provider-claims-promoted-by-rule).
 
-**Limits.** If the two notations ever diverged, no row would be promoted
-(every per-1-unit row `tier_unmatched`), and a mapping between two notations
-would be a new decision. The owner can check an admitted tier: its buy and sell
-rates should equal the rates the logged-in FX savings page shows at the same
-time. A board parsed before its run's balance summary is not judged while
-that page's stage job can still run: the lane stops before it
-(`stage_pending`) and judges it once the job publishes or fails. A board
-judged when its run had no stage (no page, a refused page, a failed job) is
-`stage_unstated` and is not re-examined without a cursor reset. A v2 registration made before ADR 0031 deploys keeps its
+**Limits.** If the two notations ever diverged, no row would be promoted (every
+per-1-unit row `tier_unmatched`), and a mapping between two notations would be a
+new decision. The owner can check an admitted tier: its buy and sell rates
+should equal the rates the logged-in FX savings page shows at the same time. A
+board parsed before its run's balance summary is not judged while that page's
+stage job can still run: the lane stops before it (`stage_pending`) and judges
+it once the job publishes or fails. A board judged when its run had no stage (no
+page, a refused page, a failed job) is `stage_unstated` and is not re-examined
+without a cursor reset. A v2 registration made before ADR 0031 deploys keeps its
 balance summary without a dataset, so that run's board finds no stage.
 
 ## Parse status in production (2026-09-26)
@@ -1162,7 +1169,8 @@ not read for this release.
 `sbi-shinsei-top-balances-and-activity` 0.1.3 records
 `_kogane.identityOrigin: "provider-id"` on every activity row; the external id
 stays the provider's `txnReferenceNo` exactly as received, and nothing else
-changes ([ADR 0018 note](../adr/0018-sbi-shinsei-bank-debit-adapter.md#2026-10-09-release-013-records-the-provider-id-origin),
+changes
+([ADR 0018 note](../adr/0018-sbi-shinsei-bank-debit-adapter.md#2026-10-09-release-013-records-the-provider-id-origin),
 [observations](../observations.md#sbi-shinsei-activity-rows-record-the-provider-id-origin-activity-parser-013)).
 It lets ADR 0054's rule 2 admit an SBI Shinsei debit that a 0.1.3 run stored,
 so a person can accept it in card settlement review; debits a 0.1.2 run stored
@@ -1176,11 +1184,12 @@ different provider fields in different captures. Nothing shows the provider
 never reuses a reference later; a reused reference would collide with the
 earlier one's holder rather than count twice (ADR 0018 note).
 
-**Deploying is the re-parse.** The release is deployed by the CD release of
-the commit that merges it (`deploy.yml` releases every green CI run on main);
-the repair lane then re-parses the stored captures, as it did for 0.1.2
-above, and rows of 0.1.2 runs stay refused; once the repair lane has re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible instead. Production was not
-read for this release.
+**Deploying is the re-parse.** The release is deployed by the CD release of the
+commit that merges it (`deploy.yml` releases every green CI run on main); the
+repair lane then re-parses the stored captures, as it did for 0.1.2 above, and
+rows of 0.1.2 runs stay refused; once the repair lane has re-parsed a capture
+under 0.1.3, its 0.1.3 rows are admissible instead. Production was not read for
+this release.
 
 ## Balance-summary parser 0.1.2 (2026-11-09)
 
@@ -1189,26 +1198,27 @@ Authenticated ordinary Top-page navigation observed the optional string fields
 `responseParam.summary.responseParam` of the existing
 `getBalanceSummaryAndStage` response. The collector's validator and the parser's
 independent summary validator both rejected these previously unknown fields
-([issue 1215](https://github.com/risu729/kogane/issues/1215)). The collector README
-records the read-only production-manifest corroboration and its limits.
+([issue 1215](https://github.com/risu729/kogane/issues/1215)). The collector
+README records the read-only production-manifest corroboration and its limits.
 
-Parser `sbi-shinsei-balance-summary-and-stage` 0.1.2 now validates the two fields
-alongside the earlier summary shape. The sole published observation remains the
-amount-free customer stage category. Neither aggregate is interpreted or emitted
-as an additional balance, and unknown fields or structured summary values still
-fail closed. Synthetic regression tests compare the entire parser output with
-and without the new fields and follow a collector handoff through shared DATA,
-registration and publication. Production recovery remains unverified until a
-post-deploy collection and its publication/freshness checks succeed.
+Parser `sbi-shinsei-balance-summary-and-stage` 0.1.2 now validates the two
+fields alongside the earlier summary shape. The sole published observation
+remains the amount-free customer stage category. Neither aggregate is
+interpreted or emitted as an additional balance, and unknown fields or
+structured summary values still fail closed. Synthetic regression tests compare
+the entire parser output with and without the new fields and follow a collector
+handoff through shared DATA, registration and publication. Production recovery
+remains unverified until a post-deploy collection and its publication/freshness
+checks succeed.
 
 ## Deposit-contract holdings observation (2026-11-09 20:47 UTC)
 
-An authenticated ordinary Chrome session inspected the current account's yen
-and foreign-currency deposit holdings through the site's visible navigation.
-This is a dated account observation for
-[issue 1242](https://github.com/risu729/kogane/issues/1242), not a statement that
-these products are unavailable or that other accounts hold none. Only request
-shapes, response keys/types and counts are recorded below.
+An authenticated ordinary Chrome session inspected the current account's yen and
+foreign-currency deposit holdings through the site's visible navigation. This is
+a dated account observation for
+[issue 1242](https://github.com/risu729/kogane/issues/1242), not a statement
+that these products are unavailable or that other accounts hold none. Only
+request shapes, response keys/types and counts are recorded below.
 
 ### Yen deposit holdings
 
@@ -1331,12 +1341,14 @@ Hyper Yokin and foreign savings, including a foreign account whose selected
 period was explicitly empty. No provider account identifiers or values are
 recorded here.
 
-- Read: `POST /SFC/app/IFAI_AccountAdapter/getCasaAccountActivitySpecificPeriod`.
-- Request: `{requestParam:{accountNo:string,type:"1",fromDate:string,toDate:string,eventType:"3"}}`.
-  Dates use `YYYYMMDD`; the selected range was the first day of the same
-  month two years earlier through the current Tokyo day. The visible form
-  accepted that first day and rejected the previous day, explaining that
-  activity is available from today back to the same month two years earlier.
+- Read:
+  `POST /SFC/app/IFAI_AccountAdapter/getCasaAccountActivitySpecificPeriod`.
+- Request:
+  `{requestParam:{accountNo:string,type:"1",fromDate:string,toDate:string,eventType:"3"}}`.
+  Dates use `YYYYMMDD`; the selected range was the first day of the same month
+  two years earlier through the current Tokyo day. The visible form accepted
+  that first day and rejected the previous day, explaining that activity is
+  available from today back to the same month two years earlier.
 - Account selection uses the selected savings account's `accountNo`.
   Yen/Hyper and foreign-account selection produced the same request shape.
   Ordinary yen, Hyper and USD results matched the screen's row counts.
@@ -1346,18 +1358,21 @@ recorded here.
 - Each populated wrapper has `requestParam:{nationalid:string}`,
   `responseParam:object`, `header:{referenceNo,systemCode,langCode}` (strings),
   and `errorInfo:{statusID:"00000",statusMessage:string}`.
-- `activity.responseParam` has strings `type,fromDate,toDate,purgeflag,currentBalance,accountNo,currency`
-  and `activityDetails:array`. The populated selected-period response has
+- `activity.responseParam` has strings
+  `type,fromDate,toDate,purgeflag,currentBalance,accountNo,currency` and
+  `activityDetails:array`. The populated selected-period response has
   `type:"1"`, slash-separated date echoes and `purgeflag:"Y"`; the flag's
   business meaning was not established.
-- Every money row has strings `txnReferenceNo,description,credit,debit,postingDate,balance,tradeTypeCode`.
+- Every money row has strings
+  `txnReferenceNo,description,credit,debit,postingDate,balance,tradeTypeCode`.
   The inactive debit/credit column is an empty string. Native currency is
   retained; no yen conversion is substituted for foreign activity.
-- The initial response includes every money row for the selected range.
-  The UI presents thirty at a time. Initial `memoInquiry.responseParam.memoInquiryDetails`
-  has up to thirty `{txnReferenceNo,memo}` string records; initial
-  `summaryColumnTransformation.responseParam.descriptionTransformDetails`
-  has up to thirty `{txnReferenceNo,descriptionTransform}` string records.
+- The initial response includes every money row for the selected range. The UI
+  presents thirty at a time. Initial
+  `memoInquiry.responseParam.memoInquiryDetails` has up to thirty
+  `{txnReferenceNo,memo}` string records; initial
+  `summaryColumnTransformation.responseParam.descriptionTransformDetails` has up
+  to thirty `{txnReferenceNo,descriptionTransform}` string records.
 - Selecting a subsequent screen page posts to the same route with
   `type:"0",eventType:"1"`, the same selected dates, and
   `accountActivityDetails` containing up to thirty string records

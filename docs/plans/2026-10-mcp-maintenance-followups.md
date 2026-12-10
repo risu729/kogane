@@ -2,26 +2,27 @@
 
 - Status: integration merged 2026-10-10 in #660. Real-client write activation
   remains open; S6 survey acceptance was decided by the owner on 2026-11-07
-  ([ADR 0050, 2026-11-07 amendment](../adr/0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07)). The owner authorized integration,
-  publication, review, required CI, merge and deployment on 2026-10-10; the
-  former local-only publication gate is superseded by that approval.
+  ([ADR 0050, 2026-11-07 amendment](../adr/0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07)).
+  The owner authorized integration, publication, review, required CI, merge and
+  deployment on 2026-10-10; the former local-only publication gate is superseded
+  by that approval.
 - Current integration baseline: main `c0c4088a` (#661, #662 and #653 merged).
 - Earlier local candidate: tree `46d19ada3b2a05c954f4a9d82c44fed34c7006fb`,
   based on `f761630d` and the frozen S3/R2/jobs integration `dc7be256`.
 
 ## Ownership and PR composition
 
-#564 merged the native maintenance writer and CORE 0078. ADR 0046's proposed
+\#564 merged the native maintenance writer and CORE 0078. ADR 0046's proposed
 status and ADR 0050's open-PR reference are corrected. #643's prewrite release
 guard and #652's temporal journal/refusal remain intact.
 
-Former Draft #638 supplied S3/R1 and shared readers; Draft #641 supplied R2 command
-and provider confirmation; the reviewed frozen jobs/origin corrections and
-maintenance follow-up build on those slices. Integration PR #660
-supersedes those runtime drafts and documentation Draft #650; all three
-predecessors are closed with their branches retained. Their historical
-heads remain inspectable. Collection-quality #639, collector changes, #436
-and deployment implementation have separate owners and are not duplicated.
+Former Draft #638 supplied S3/R1 and shared readers; Draft #641 supplied R2
+command and provider confirmation; the reviewed frozen jobs/origin corrections
+and maintenance follow-up build on those slices. Integration PR #660 supersedes
+those runtime drafts and documentation Draft #650; all three predecessors are
+closed with their branches retained. Their historical heads remain inspectable.
+Collection-quality #639, collector changes, #436 and deployment implementation
+have separate owners and are not duplicated.
 
 The coordinator controls merge order. The sole deployment owner handles the
 resulting release; this implementation does not dispatch or manually deploy.
@@ -69,9 +70,11 @@ earlier successful results are not substituted for that run or production proof.
    checks and signing requirements. Hand the exact merged source to the sole
    deployment owner; do not duplicate workflow dispatches or manual deploys.
 5. Keep S6 survey acceptance unavailable until the owner decides its adoption
-   conditions (decided 2026-11-07: [ADR 0050, 2026-11-07 amendment](../adr/0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07)). No heuristic proposal adopts a rule. No grant/delegation
-   expansion, credential/Access/authentication change or financial adoption
-   is authorized by this implementation approval.
+   conditions (decided 2026-11-07:
+   [ADR 0050, 2026-11-07 amendment](../adr/0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07)).
+   No heuristic proposal adopts a rule. No grant/delegation expansion,
+   credential/Access/authentication change or financial adoption is authorized
+   by this implementation approval.
 
 Production migration application, actual MCP delegated writes and final
 deployment success require separate direct evidence. Publishing or merging

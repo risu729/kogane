@@ -1,40 +1,39 @@
 # Plan: AI as a delegated operation path, with a common audit log
 
-- Status: **in progress**. Slices S1 (section 8, #619), S2 (#565), S4 (#564)
-  and S3 (declaration core #628; execution integration #660, merged
-  2026-10-10) are implemented on main. S3 execution covers delegated R1
-  operations, bounded preparation machinery, shared history/audit reads, R2
-  command and provider-request adapters, job prepare/confirm with linked
-  reversal, and maintenance R1/R2 execution, which deliver parts of S5 and
-  S6. Slice S7 (the `alarm` and `lane` audit writers, #925) and slice S8 (the
-  `監査ログ` page, #923, and the delegation status on the schedules and
-  confirm pages, #926) are implemented on main. Survey decisions (S6) follow
-  the owner's 2026-11-07 conditions
+- Status: **in progress**. Slices S1 (section 8, #619), S2 (#565), S4 (#564) and
+  S3 (declaration core #628; execution integration #660, merged 2026-10-10) are
+  implemented on main. S3 execution covers delegated R1 operations, bounded
+  preparation machinery, shared history/audit reads, R2 command and
+  provider-request adapters, job prepare/confirm with linked reversal, and
+  maintenance R1/R2 execution, which deliver parts of S5 and S6. Slice S7 (the
+  `alarm` and `lane` audit writers, #925) and slice S8 (the `監査ログ`
+  page, #923, and the delegation status on the schedules and confirm
+  pages, #926) are implemented on main. Survey decisions (S6) follow the owner's
+  2026-11-07 conditions
   ([ADR 0050 amendment](../adr/0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07));
   real-client activation remains open. On 2026-11-07
   [ADR 0084](../adr/0084-mcp-operator-authority-without-delegation.md) removed
-  the `MCP_DELEGATIONS` declaration, its roles and the delegation status
-  (S3's declaration core and S8's status part), and `AGENT_API_GRANTS` with
-  them: every MCP client the MCP Access application admits now resolves as
-  itself over the whole store, without reading `OPERATOR_SUBJECTS` or a
-  grant table, and the sections below that describe declarations and grants
-  record the earlier design. See the
-  [current resume plan](2026-10-mcp-maintenance-followups.md).
-  The decisions it rests on are [ADR 0063](../adr/0063-delegated-ai-operation-path.md)
-  (delegated AI operation path) and
-  [ADR 0064](../adr/0064-common-audit-log.md) (common append-only audit log),
-  both accepted (merged 2026-10-09 in #601). Each implementation slice
-  (section 8) is its own pull request with its own independent review; merging
-  this plan approves none of them.
+  the `MCP_DELEGATIONS` declaration, its roles and the delegation status (S3's
+  declaration core and S8's status part), and `AGENT_API_GRANTS` with them:
+  every MCP client the MCP Access application admits now resolves as itself over
+  the whole store, without reading `OPERATOR_SUBJECTS` or a grant table, and the
+  sections below that describe declarations and grants record the earlier
+  design. See the [current resume plan](2026-10-mcp-maintenance-followups.md).
+  The decisions it rests on are
+  [ADR 0063](../adr/0063-delegated-ai-operation-path.md) (delegated AI operation
+  path) and [ADR 0064](../adr/0064-common-audit-log.md) (common append-only
+  audit log), both accepted (merged 2026-10-09 in #601). Each implementation
+  slice (section 8) is its own pull request with its own independent review;
+  merging this plan approves none of them.
 - Written: 2026-10-09, from `origin/main` `c4f611d`, by the AI-operation-path
   design agent, after the owner changed the product requirements the same day.
   Open PRs read: #564 (head `3b5c2c3`), #565 (head `9c25877`).
 - Nothing here changes a grant, an Access application, a policy, a secret or a
   Wrangler configuration. No production data was read.
 - The owner answered the R2-stage question on 2026-10-10. Merging code alone
-  settles no authentication/session or concrete delegation choices (section 10), grants nothing and enables nothing: no Access application or policy,
-  grant, `MCP_DELEGATIONS` entry, session length, authentication or
-  production change.
+  settles no authentication/session or concrete delegation choices (section 10),
+  grants nothing and enables nothing: no Access application or policy, grant,
+  `MCP_DELEGATIONS` entry, session length, authentication or production change.
 
 ## 0. Requirement
 
@@ -361,11 +360,11 @@ is the only per-entry override, and it is a later addition, not part of S3.
 
 **Every R2 adapter.** The shared helper is
 `packages/application/src/delegation/execution.ts`. Command approval and commit
-each use prepare/confirm in addition to the existing immutable plan, own approval
-and native receipt. Preparation validates current revisions and eligibility
-without adopting a decision. Approval INSERT and commit receipt reservation
-check pinned revisions inside their existing batches. Settings still need
-#564's shared writer integration.
+each use prepare/confirm in addition to the existing immutable plan, own
+approval and native receipt. Preparation validates current revisions and
+eligibility without adopting a decision. Approval INSERT and commit receipt
+reservation check pinned revisions inside their existing batches. Settings still
+need \#564's shared writer integration.
 
 1. `step: "prepare"` validates the payload with the route's own schema,
    takes the caller's `expectedRevision` (the revision it read), resolves the
@@ -378,7 +377,7 @@ check pinned revisions inside their existing batches. Settings still need
    operation's own idempotency (same key, same `op_` operation). Otherwise the
    prepare answers `{confirmation: {digest, expiresAt}, preview}` where
 
-   ```
+   ```text
    digest = "cfm_" + canonicalDigest({
      v: "kogane-confirm-v1", operation, principal, delegationRef,
      targetRef, scope, expectedRevision, payloadDigest, idempotencyKey,
@@ -404,9 +403,10 @@ check pinned revisions inside their existing batches. Settings still need
 
 Refusals: `confirmation_required` (R2 called without `step`),
 `confirmation_invalid` (no matching prepare, other principal or delegation,
-payload, scope or reversal reference changed), `confirmation_expired`, `confirmation_used`, and the
-writer's own `revision_conflict` / `stale_context`. A client confirmation
-dialog is not relied on ([agent API](../agent-api.md#why-the-application-service-exists)).
+payload, scope or reversal reference changed), `confirmation_expired`,
+`confirmation_used`, and the writer's own `revision_conflict` / `stale_context`.
+A client confirmation dialog is not relied on
+([agent API](../agent-api.md#why-the-application-service-exists)).
 
 No secret is involved: the digest is not a bearer token; it binds a confirm
 to a prepare the server recorded.
@@ -451,14 +451,14 @@ execution is still running permits a second provider session; only a person
 who checked the execution can confirm it stopped
 ([schedules](../schedules.md)). It gets an audit record on the `ui` path.
 
-R4, no tool and no route on any delegated path: changes to
-`OPERATOR_SUBJECTS`, `AGENT_GRANTS`, `AGENT_API_GRANTS`, `MCP_DELEGATIONS`,
-`ACCESS_AUDIENCE`, `ACCESS_MCP_AUDIENCE`, `HEALTH_PROBE_TOKENS`,
-`DEPLOYMENT_SCHEDULE_TOKENS` or any Access application or policy; issuing a
-secret, service token, collector credential or API key; deploying a Worker;
-applying a migration; changing a feature flag, `OPS_COLLECTOR_DISPATCH_CONNECTIONS`,
-`SESSION_REFRESH_POLICY`, `MAINTENANCE_SURVEY_ENABLED` or the page enablement
-of `config/maintenance-survey.json`; the schedule bootstrap route; the reserved
+R4, no tool and no route on any delegated path: changes to `OPERATOR_SUBJECTS`,
+`AGENT_GRANTS`, `AGENT_API_GRANTS`, `MCP_DELEGATIONS`, `ACCESS_AUDIENCE`,
+`ACCESS_MCP_AUDIENCE`, `HEALTH_PROBE_TOKENS`, `DEPLOYMENT_SCHEDULE_TOKENS` or
+any Access application or policy; issuing a secret, service token, collector
+credential or API key; deploying a Worker; applying a migration; changing a
+feature flag, `OPS_COLLECTOR_DISPATCH_CONNECTIONS`, `SESSION_REFRESH_POLICY`,
+`MAINTENANCE_SURVEY_ENABLED` or the page enablement of
+`config/maintenance-survey.json`; the schedule bootstrap route; the reserved
 `economic-event.resolve-identity` kind; any identity-epoch rewrite.
 
 ### 4.6 #564 re-shaped: conditional direct maintenance writes
@@ -478,9 +478,9 @@ its bounds, and changes in four ways:
    `packages/collection/src/schedule-model.ts` — `official-notice-added`,
    `official-notice-changed`, `official-notice-withdrawn`, `outage-observed`,
    `owner-instructed`, `correction`, `operator-edit` (the UI path) and the
-   existing `maintenance-survey-proposal-accepted` — enforced by CORE 0078's CHECK.
-   `decision_ref` of a delegated revision must be `delegated-audit:<audit_id>`;
-   #564's shared validator supplies this contract.
+   existing `maintenance-survey-proposal-accepted` — enforced by CORE 0078's
+   CHECK. `decision_ref` of a delegated revision must be
+   `delegated-audit:<audit_id>`; #564's shared validator supplies this contract.
 3. **Direct inside the envelope; confirmed beyond it.** Direct
    (R1) when all hold: the source is in `scopes.scheduleSources`; the rule is
    the named source's or new; after the revision the source has no joined
@@ -643,9 +643,10 @@ routes, H8 the agents' proposal route) and 20 reads (D1–D20). Operations with
 
 The effect tables those logs describe — `entity_relations`,
 `card_settlement_decisions`, `settlement_relations`, `account_mappings` and
-`instrument_mappings`, `economic_event_revisions`, and `reconciliation_proposals`
-(rule and AI proposals, `method` `rule`/`manual`/`ai`) — are referenced by id
-and revision in the same way and never copied.
+`instrument_mappings`, `economic_event_revisions`, and
+`reconciliation_proposals` (rule and AI proposals, `method`
+`rule`/`manual`/`ai`) — are referenced by id and revision in the same way and
+never copied.
 
 **Conclusion.** Every log above stays the record of _what_ changed and is
 reused by reference; none is copied. What none of them records, and what the
@@ -703,13 +704,13 @@ invalidate the read models).
 | `refs_json`                                 | JSON array, ≤ 16 strings, each a closed ref pattern                                           | ids in the existing logs: decision revision ids, `commit-seq:<epoch>:<n>`, `<rule>@<rev>`, `op_…` |
 | `diff_json`                                 | JSON object, ≤ 2,048 bytes, one closed schema per `kind`                                      | the safe change diff                                                                              |
 
-`diff_json` kinds (strict Zod schemas in `packages/application/src/audit/diff.ts`):
-`revision` `{from, to, fields[]}` with closed field names; `decision`
-`{decisionRevisions, commitSeq, counts}` with the simulation's counts;
-`request` `{status}`; `read` `{rows, truncated}`; `lane` `{decisionRevisions,
-proposals}` — only the sizes of the ranges its refs name (proposals by closed
-proposal kind), never `processor_lane_ticks`' cost or progress counts;
-`release` `{released}`; `overflow` `{of, count, cap}`; `none`.
+`diff_json` kinds (strict Zod schemas in
+`packages/application/src/audit/diff.ts`): `revision` `{from, to, fields[]}`
+with closed field names; `decision` `{decisionRevisions, commitSeq, counts}`
+with the simulation's counts; `request` `{status}`; `read` `{rows, truncated}`;
+`lane` `{decisionRevisions, proposals}` — only the sizes of the ranges its refs
+name (proposals by closed proposal kind), never `processor_lane_ticks`' cost or
+progress counts; `release` `{released}`; `overflow` `{of, count, cap}`; `none`.
 
 Triggers, after 0029 and 0070: `audit_records_no_update`,
 `audit_records_no_delete`, `audit_records_no_replace`. Indexes:
@@ -781,19 +782,18 @@ reconciliation after a settings write stays outside the batch, as today.
 
 After authentication, every refusal is recorded with its closed code:
 authorization (`subject_not_granted`, `approval_required`,
-`agent_api_not_configured`, `delegation_*` (`delegation_capability_denied` included),
-`unauthorized`, `evidence_restricted`, `source_not_granted`), validation
-(`invalid_request`, `invalid_query`), confirmation, stale and idempotency
-codes, writer codes (`revision_conflict`, `maintenance_deferral_too_long`, …),
-and `failed` with `internal_error` / `commit_failed` when the writer's batch
-failed (then no effect and no `applied` record exist). The App adapter writes
-these records (section 6.3). A refused value is
-never echoed: the record holds the field path in `refs_json`
-(`scope.source`), not the value (G3-08). A request refused before
-authentication (401) has no subject and is not recorded; the Worker request
-log keeps its line. Audit writing never changes the answer: if the refusal
-record cannot be written, the refusal is still returned and the request log
-carries `audit_write_failed`.
+`agent_api_not_configured`, `delegation_*` (`delegation_capability_denied`
+included), `unauthorized`, `evidence_restricted`, `source_not_granted`),
+validation (`invalid_request`, `invalid_query`), confirmation, stale and
+idempotency codes, writer codes (`revision_conflict`,
+`maintenance_deferral_too_long`, …), and `failed` with `internal_error` /
+`commit_failed` when the writer's batch failed (then no effect and no `applied`
+record exist). The App adapter writes these records (section 6.3). A refused
+value is never echoed: the record holds the field path in `refs_json`
+(`scope.source`), not the value (G3-08). A request refused before authentication
+(401) has no subject and is not recorded; the Worker request log keeps its line.
+Audit writing never changes the answer: if the refusal record cannot be written,
+the refusal is still returned and the request log carries `audit_write_failed`.
 
 **Daily caps on the records that are not effects.** Per principal and UTC day,
 code constants rather than grant fields: 200 `prepared`, 2,000 `read` and 500
@@ -983,16 +983,16 @@ need S3; S5 needs S2 (and S1 for its read records); S7 and S8 need S1.
 
 **S3 — delegation** (after S1 and S2).
 
-S3 is split into **declaration core** and **execution integration**. The
-core can be reviewed independently of unmerged S1 (#619): strict configuration
-validation, role bundles, owner/read-grant scope attenuation, expiry,
-canonical delegation reference, and a safe MCP capabilities status. It adds
-only the empty `MCP_DELEGATIONS` variable. It connects no writer, adds no tool,
-changes no read grant, and does not complete S3 or owner-equivalent delegation.
-Even a valid declaration reports `available: false`; closed reasons distinguish
-missing audit, operation path, Processor guards and confirmation. Inactive
-reports disclose no other entry, identity, scope, expiry, budget or digest.
-Existing legal read/proposal capabilities and browser/UI authority are unchanged.
+S3 is split into **declaration core** and **execution integration**. The core
+can be reviewed independently of unmerged S1 (#619): strict configuration
+validation, role bundles, owner/read-grant scope attenuation, expiry, canonical
+delegation reference, and a safe MCP capabilities status. It adds only the empty
+`MCP_DELEGATIONS` variable. It connects no writer, adds no tool, changes no read
+grant, and does not complete S3 or owner-equivalent delegation. Even a valid
+declaration reports `available: false`; closed reasons distinguish missing
+audit, operation path, Processor guards and confirmation. Inactive reports
+disclose no other entry, identity, scope, expiry, budget or digest. Existing
+legal read/proposal capabilities and browser/UI authority are unchanged.
 
 **Required follow-up after #619 merges:** connect the resolver to S1's existing
 `OPERATION_CATALOGUE`/`executeOperation` and common audit builders; add the
@@ -1047,8 +1047,8 @@ acceptance and concrete client delegation remain separate owner decisions.
   authority/confirmation validation, atomic shared budget and the executable
   MCP adapter. No request chooses the trusted bound or decision reference.
 - Regression evidence covers hard boundaries, legacy longer-window behavior,
-  current source/capability before replay, exact retries, rollback and concurrent
-  source/rule/provenance writes. Schema and native writer are reused.
+  current source/capability before replay, exact retries, rollback and
+  concurrent source/rule/provenance writes. Schema and native writer are reused.
 - [ADR 0046](../adr/0046-agent-maintenance-windows.md) records the shipped
   contract and its S3 amendment; [schedules](../schedules.md) is the current
   interface description.
@@ -1084,9 +1084,10 @@ acceptance and concrete client delegation remain separate owner decisions.
 - Status (2026-11-06): implemented in its own pull request, pending its
   independent review and merge; the details this plan left open are in
   [ADR 0064's S7 amendment](../adr/0064-common-audit-log.md#amendment-the-alarm-and-lane-writers-slice-s7-2026-11-06)
-  and [the audit log](../audit-log.md#the-processors-own-records-alarm-and-lane).
-  The lane record is written after the lane rather than in its batches, a
-  limit the amendment records.
+  and
+  [the audit log](../audit-log.md#the-processors-own-records-alarm-and-lane).
+  The lane record is written after the lane rather than in its batches, a limit
+  the amendment records.
 - What: one record per claimed `collection`-kind occurrence; one per lane
   tick that wrote decisions, proposals or settings, carrying refs only.
 - ADR: 0064. Migration: none.
@@ -1103,12 +1104,13 @@ acceptance and concrete client delegation remain separate owner decisions.
 - ADR: 0064. Migration: none.
 - Tests: browser tests, desktop and mobile.
 - Status: the audit page is implemented — `/audit` over `GET /api/v2/audit`,
-  closed filters in the URL, server cursor paging without a total, strict
-  page validation, a plain refusal for a non-operator, browser tests on a
-  desktop and a phone viewport ([audit log](../audit-log.md#the-監査ログ-page-plan-slice-s8);
+  closed filters in the URL, server cursor paging without a total, strict page
+  validation, a plain refusal for a non-operator, browser tests on a desktop and
+  a phone viewport
+  ([audit log](../audit-log.md#the-監査ログ-page-plan-slice-s8);
   [ADR 0064 amendment](../adr/0064-common-audit-log.md#amendment-the-operators-page-slice-s8-2026-11-06)).
-  The delegation status is not: no route serves the delegations in force to
-  the browser, and adding one is its own change.
+  The delegation status is not: no route serves the delegations in force to the
+  browser, and adding one is its own change.
 - Review gate: fresh reviewer.
 - Delegation status (2026-11-06, proposed until its pull request merges): the
   operator-only `GET /api/v2/delegations` reads `MCP_DELEGATIONS` through the
@@ -1142,11 +1144,11 @@ acceptance and concrete client delegation remain separate owner decisions.
    forwarded family the App did not grant.
 5. Out-of-scope and nonexistent targets get byte-identical refusals with no
    echo. Write scope: an entry holding a `commands.*` capability or
-   `operations.projection.request` with a listed `sources` or `accounts`
-   axis makes the table `503 delegation_misconfigured`; a collection, import,
-   replay or session-refresh request for a source outside `scopes.sources` is
-   refused like an unknown source and stores no `ops_requests` row; a maintenance,
-   job or survey write outside `scopes.scheduleSources` is refused likewise.
+   `operations.projection.request` with a listed `sources` or `accounts` axis
+   makes the table `503 delegation_misconfigured`; a collection, import, replay
+   or session-refresh request for a source outside `scopes.sources` is refused
+   like an unknown source and stores no `ops_requests` row; a maintenance, job
+   or survey write outside `scopes.scheduleSources` is refused likewise.
 6. R1: stale expected revision writes nothing; same key and payload is
    `replayed`; same key, other payload is `idempotency_conflict`; the write
    after `budget.writesPerDay` applied records is `delegation_budget_exceeded`
@@ -1220,11 +1222,12 @@ production change.
    31 days. This does not bypass provider approvals, human login, revisions
    or audit. Each adapter still needs its independent review.
 2. **Device posture and client identity — connection evidence required.**
-   Cloudflare MCP Portal documentation says Device Posture selectors are enforced;
-   verify refresh and actual client-path semantics in the authorized setup.
-   Forwarded `clientInfo` and User-Agent are diagnostic, not trusted identity.
-   Authority remains the verified `mcp-client:<sub>`, not one AI product.
-   Concrete Access session and delegation settings belong to that setup.
+   Cloudflare MCP Portal documentation says Device Posture selectors are
+   enforced; verify refresh and actual client-path semantics in the authorized
+   setup. Forwarded `clientInfo` and User-Agent are diagnostic, not trusted
+   identity. Authority remains the verified `mcp-client:<sub>`, not one AI
+   product. Concrete Access session and delegation settings belong to that
+   setup.
 3. **The first delegation entry.** After the read-only connection test, which
    role, sources and expiry should the first `MCP_DELEGATIONS` entry carry?
    The proposal is `maintainer` on one schedule source for 30 days.
@@ -1246,7 +1249,7 @@ snapshot before the still-current original effect; historical compatible
 settings alone are insufficient. The reversal writes a new native revision and
 its `revertsAuditId` audit link.
 
-#564's published `prepareMaintenanceRevision`/`writeMaintenanceRevision`
+\#564's published `prepareMaintenanceRevision`/`writeMaintenanceRevision`
 contract is available for the next maintenance/survey adapter slice; this
 job slice neither copies that writer nor claims those adapters are complete.
 Shared origin presentation has its own frozen independently reviewed slice.

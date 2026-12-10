@@ -441,4 +441,5 @@ Two rules this adds to the checklist above:
   signal for the operations API. No collector gained an unattended
   re-authentication and none retries a login (12 §3, G3-10/G3-11).
 
-Per-source detail and deploy order: [`docs/collection.md`](collection.md#shared-data-bucket-per-source-u09).
+Per-source detail and deploy order:
+[`docs/collection.md`](collection.md#shared-data-bucket-per-source-u09).

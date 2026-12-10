@@ -13,15 +13,15 @@ difference between them is shown, never absorbed.
 `packages/domain/src/reconstruction.ts` folds; the knowledge selector
 ([ADR 0058](adr/0058-knowledge-selector-and-reconstruction-adapter.md)) reads
 the stored event rows at a cut of the economic commit log, the B adapter turns
-its selection into the fold's input, and `queryReconstructedState` composes
-them for a scope of one to 20 accounts
+its selection into the fold's input, and `queryReconstructedState` composes them
+for a scope of one to 20 accounts
 ([ADR 0116](adr/0116-reconstructed-state-account-scope.md)), one range, on the
-cash basis, at one cut. Nothing is added across accounts. One application service,
-`readReconstructedState`, serves it as `GET /api/v2/reconstructed-state`, as
-the agent tool `kogane.reconstructed-state.read` and through the
-`残高の再構成` page (`/reconstruction`); see
-[below](#http-agent-tool-and-page). It is computed per request and never
-stored.
+cash basis, at one cut. Nothing is added across accounts. One application
+service, `readReconstructedState`, serves it as
+`GET /api/v2/reconstructed-state`, as the agent tool
+`kogane.reconstructed-state.read` and through the `残高の再構成` page
+(`/reconstruction`); see [below](#http-agent-tool-and-page). It is computed per
+request and never stored.
 
 | Piece             | Where                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -43,17 +43,17 @@ stored.
 ## Inputs
 
 - **Events**: `ProvisionalAdoptedEventSet`, contract
-  `provisional-adopted-events-v1`. It is provisional: an adapter maps the
-  stored rows onto it, and the #549/#550 hand-off contract replaces it. Each
-  revision carries its `commitRef { coreEpoch, commitSeq }` (the history cursor of the
+  `provisional-adopted-events-v1`. It is provisional: an adapter maps the stored
+  rows onto it, and the #549/#550 hand-off contract replaces it. Each revision
+  carries its `commitRef { coreEpoch, commitSeq }` (the history cursor of the
   common guard, ADR 0054 in preparation; null when none records it),
   `supersededBy`, typed times (`trade`, `settlement`, `posting`, `usage`,
   `value`), typed legs, `(book, key)` claims (`card-usage`, `cash-movement`,
   `security-quantity`), cited evidence ids and adapter flags. The set also
-  carries family and history coverage per account and the versions the
-  adapter read with. `resolution` says whether it holds full chains or a set
-  the adapter already resolved at the cut. `recordedAt` (the stored
-  `created_at`) is informational: it never selects or orders anything.
+  carries family and history coverage per account and the versions the adapter
+  read with. `resolution` says whether it holds full chains or a set the adapter
+  already resolved at the cut. `recordedAt` (the stored `created_at`) is
+  informational: it never selects or orders anything.
 - **Start and end**: one reported side each (`StartSnapshot`, `EndReported`):
   balances with their metric id, measurement kind, sign meaning, decimal-v1
   value or its absence, snapshot ref and capture instant; positions with the
@@ -88,13 +88,13 @@ this; the summary:
   `economic_revision_claims`), times, effects, seals and commits; bounded and
   refused past its bounds, every statement by key.
 - **Resolution, before any filter.** A revision is known at the cut when its
-  seal's commit is at or before it, and superseded at the cut when such a
-  commit declares it in `supersedes`, or when its stored pointer names an
-  unlogged revision that is so superseded or replaced (a pre-log chain ends at
-  the logged correction of its last revision; a pointer to a logged revision
-  that never declared it is `chain_inconsistent`, never history). An event is `active` (one revision in
-  force), `knowledge_unlogged` (an in-force revision without a commit, written
-  before the log or by an older build, or pointing at one), or
+  seal's commit is at or before it, and superseded at the cut when such a commit
+  declares it in `supersedes`, or when its stored pointer names an unlogged
+  revision that is so superseded or replaced (a pre-log chain ends at the logged
+  correction of its last revision; a pointer to a logged revision that never
+  declared it is `chain_inconsistent`, never history). An event is `active` (one
+  revision in force), `knowledge_unlogged` (an in-force revision without a
+  commit, written before the log or by an older build, or pointing at one), or
   `chain_inconsistent`. Only then is the scope applied, through every leg a
   revision reaches by its supersessions, so a corrected date or account never
   revives the old revision.
@@ -178,30 +178,29 @@ Refusals, one closed code each (the same codes the agent tool carries as
 | 409    | `cut_epoch_not_current`, `set_version_changed`                                                                                                                                                                                                                                                                                                                              |
 | 413    | `result_limit_exceeded`: a selector, fold or reported-state bound, refused rather than cut                                                                                                                                                                                                                                                                                  |
 
-The page `残高の再構成` (`/reconstruction`, shown while the capability is)
-asks for one account, or several separated by spaces or commas (at most 20,
-none twice; the accounts reported on the end date are offered), a
-range and a cut (latest, a sequence or an instant). The form validates dates and
-UTC instants with the domain calendar parser and refuses commit sequences
-above the largest safe integer before sending; the service validates them again.
-Per currency it shows the start's and end's reported figures as the fold compares them (asset-positive;
-a liability-positive figure is negated and the provider's figure shown beside
-it with a sign note), the reconstructed balance and the difference
-`reported − reconstructed` with the fold's
-explanation status and reason, the applied, pending, same-day and
-late-recorded components and the cell's gaps; then the status and every
-reason, the knowledge used (requested and resolved cut, `known_at`,
-`final` or `provisional`, set version, identity epoch, log coverage, the
-selector's unlogged, inconsistent, identity, conflict and unsupported
-entries), the late part and each leg's disposition. Every code is shown
-beside its words. A difference is shown as a difference, never as an
+The page `残高の再構成` (`/reconstruction`, shown while the capability is) asks
+for one account, or several separated by spaces or commas (at most 20, none
+twice; the accounts reported on the end date are offered), a range and a cut
+(latest, a sequence or an instant). The form validates dates and UTC instants
+with the domain calendar parser and refuses commit sequences above the largest
+safe integer before sending; the service validates them again. Per currency it
+shows the start's and end's reported figures as the fold compares them
+(asset-positive; a liability-positive figure is negated and the provider's
+figure shown beside it with a sign note), the reconstructed balance and the
+difference `reported − reconstructed` with the fold's explanation status and
+reason, the applied, pending, same-day and late-recorded components and the
+cell's gaps; then the status and every reason, the knowledge used (requested and
+resolved cut, `known_at`, `final` or `provisional`, set version, identity epoch,
+log coverage, the selector's unlogged, inconsistent, identity, conflict and
+unsupported entries), the late part and each leg's disposition. Every code is
+shown beside its words. A difference is shown as a difference, never as an
 adjustment or a zero; an absent figure is shown with its reason; a refusal is
 shown with its code. A pin button re-asks the resolved sequence. With several
 accounts, the cell and disposition tables gain an account column, a
-`口座ごとの状況` panel lists each account's reported containers, cell count
-and family coverage, and the page says that the status and reasons are the
-scope's; nothing is totalled across accounts. The page
-writes, adopts and approves nothing, and shows no valuation.
+`口座ごとの状況` panel lists each account's reported containers, cell count and
+family coverage, and the page says that the status and reasons are the scope's;
+nothing is totalled across accounts. The page writes, adopts and approves
+nothing, and shows no valuation.
 
 ## Step 1: knowledge selection
 
@@ -324,10 +323,10 @@ Schema `reconstructed-state-v1`, engine release, input contract, resolution,
 policy ids, zone, basis, range, accounts, `knowledgeAt`, the cut and the
 baseline cut, both reported context ids, event-set version, adapter release,
 writers, identity, evidence-alias and coverage releases, the family and history
-coverage rows in canonical order (so the id changes when coverage does), FX reference and
-policy references. `canonicalReconstructionManifest` gives its canonical text
-synchronously; `contextId = canonicalDigest(manifest)` is the caller's step.
-Any input order gives the same output and the same id.
+coverage rows in canonical order (so the id changes when coverage does), FX
+reference and policy references. `canonicalReconstructionManifest` gives its
+canonical text synchronously; `contextId = canonicalDigest(manifest)` is the
+caller's step. Any input order gives the same output and the same id.
 
 The B adapter's posting-date interpretation is `reconstruction-adapter-b-v2`,
 pinned in both this manifest and the outer query manifest. Stored revisions

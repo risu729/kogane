@@ -13,8 +13,8 @@ HTTP. It exports an `ObservationReader` interface, the named SQL concepts every
 query is built from, typed query inputs, explicit row → API contract mappers,
 and `createD1ObservationReader(db)`. The evidence browser binds it to its D1
 database in `src/observations.ts`; the local PoC keeps its own synchronous
-SQLite queries in `experiments/observation-pipeline-local/src/queries.ts` and shares only the
-snapshot CTE builder.
+SQLite queries in `experiments/observation-pipeline-local/src/queries.ts` and
+shares only the snapshot CTE builder.
 
 ## The rule
 
@@ -320,20 +320,19 @@ per source and month (the month in `activity-YYYY-MM.html` or
 `activity-YYYY-MM-pN.html`), the newest fetch run whose activity pages of that
 month all have an active parse, and every page of that run. A walked month is
 one snapshot, so a page a newer run no longer shows is not current beside the
-newer page 1 that shows its rows again. A run in which any page of the month
-has no active parse (pending, or failed) is passed over for that month as a
-whole: the month shows the newest earlier run whose pages all parsed, and
-nothing at all while no run qualifies; the failed parse shows only in the
-parsing health count and the artifact's parse history. With one page per month
-and run, which every run stored before 2026-10-04 has, it selects exactly what
-the earlier per-artifact-key ranking selected. `test/global-pass-snapshots.test.ts`
-compares a frozen copy of that ranking on hand-built and random stores and on a
-scaled store with the complete CORE schema and no table statistics, checks
-walked months against an independently written model there, and checks the
-Transactions plan: one pass over the artifacts for the eligible snapshots, as
-the per-key ranking made, and the expected-page count and the current pages
-reached by `idx_fetch_artifacts_run_role` (`fetch_run_id=?`), never by a scan
-per month
+newer page 1 that shows its rows again. A run in which any page of the month has
+no active parse (pending, or failed) is passed over for that month as a whole:
+the month shows the newest earlier run whose pages all parsed, and nothing at
+all while no run qualifies; the failed parse shows only in the parsing health
+count and the artifact's parse history. With one page per month and run, which
+every run stored before 2026-10-04 has, it selects exactly what the earlier
+per-artifact-key ranking selected. `test/global-pass-snapshots.test.ts` compares
+a frozen copy of that ranking on hand-built and random stores and on a scaled
+store with the complete CORE schema and no table statistics, checks walked
+months against an independently written model there, and checks the Transactions
+plan: one pass over the artifacts for the eligible snapshots, as the per-key
+ranking made, and the expected-page count and the current pages reached by
+`idx_fetch_artifacts_run_role` (`fetch_run_id=?`), never by a scan per month
 ([ADR 0026's amendment of 2026-10-04](adr/0026-collector-unit-coverage.md#amendment-2026-10-04-global-pass-walks-every-page-of-a-month)).
 The rule does not look at row counts: since `global-pass-activity@1.2.0` an
 empty month is an `ok` parse with no row, so a newer run's empty page is its
@@ -365,12 +364,12 @@ same CTEs for purchase recognition: every current Vpass and MyJCB usage row with
 its recognition key (the `bank_key` shape of migration 0044), resolved account,
 identity policy family, provider state and decimal-v1 amount. On top of the
 snapshot it keeps the newest fetch run per (resolved account, source, slot),
-where the slot is the Vpass statement month or the MyJCB state and statement
-(a pending MyJCB row must also come from the account's newest run of its
-position), and then the latest observation per key. Ranking runs over the whole current set
-before the `observation_id > afterId` cursor and the `limit` (1 to 1,000)
-apply. Two identical Vpass rows on different pages of one capture are two keys
-and two rows: the parser numbers identical rows per page, and since
+where the slot is the Vpass statement month or the MyJCB state and statement (a
+pending MyJCB row must also come from the account's newest run of its position),
+and then the latest observation per key. Ranking runs over the whole current set
+before the `observation_id > afterId` cursor and the `limit` (1 to 1,000) apply.
+Two identical Vpass rows on different pages of one capture are two keys and two
+rows: the parser numbers identical rows per page, and since
 `vpass-statement-page@1.2.0` every page after the first names itself in the
 external id ([observations](observations.md#vpass-json-statement-observations)).
 A later page whose published parse is still 1.1.0 keeps its old id, and so can
@@ -449,19 +448,20 @@ scanned artifact's run, unit reports and parse; the stale-key read reaches the
 same artifacts by walking every terminal run report twice through an automatic
 index on `report_kind`. Its rows read therefore grow linearly with the history
 ([rows read by the latest-state reads](#rows-read-by-the-latest-state-reads)).
-The rest grows with the current rows, ranked whole before the cursor by design. `card-usage-scale.test.ts`
-compares every read with the shipped text (`card-usage-legacy-sql.ts`) on a
-smaller store and fails on a plan that scans observations, parses, runs, reports
-or identity rows whole; `KOGANE_CARD_USAGE_SCALE=full` builds this store and
-prints the timings. `card-usage-differential.test.ts` makes the same comparison
-on small random stores that draw every state the shipped reads handle, and
-every scenario of `card-usage.test.ts` and `card-purchase-keys.test.ts` runs
-both texts. The MyJCB currentness rules changed on purpose after the text was
-frozen ([ADR 0007](adr/0007-myjcb-statement-identity.md),
+The rest grows with the current rows, ranked whole before the cursor by design.
+`card-usage-scale.test.ts` compares every read with the shipped text
+(`card-usage-legacy-sql.ts`) on a smaller store and fails on a plan that scans
+observations, parses, runs, reports or identity rows whole;
+`KOGANE_CARD_USAGE_SCALE=full` builds this store and prints the timings.
+`card-usage-differential.test.ts` makes the same comparison on small random
+stores that draw every state the shipped reads handle, and every scenario of
+`card-usage.test.ts` and `card-purchase-keys.test.ts` runs both texts. The MyJCB
+currentness rules changed on purpose after the text was frozen
+([ADR 0007](adr/0007-myjcb-statement-identity.md),
 [ADR 0016](adr/0016-myjcb-pending-statement-slots.md)), so the row comparisons
 run the shipped text with those rules substituted and its plan untouched
-(`STATEMENT_SLOT_CURRENT_CARD_USAGE_SQL`, the rules restated as NOT EXISTS
-and GROUP BY rather than window functions), and the random stores draw pending and
+(`STATEMENT_SLOT_CURRENT_CARD_USAGE_SQL`, the rules restated as NOT EXISTS and
+GROUP BY rather than window functions), and the random stores draw pending and
 confirmed captures at positions 0 and 1 so that the substituted rules decide
 rows; the plan checks run the unmodified shipped text. This proves the plan
 rewrite and the rule change separately: the rewrite returns what the shipped
@@ -657,7 +657,8 @@ vendored by relative import, so there is no separate artifact to publish.
 
 Verified locally with synthetic data: the CI checks (today
 `mise run //<workspace>:ci`) of `packages/read-model`, `services/app`,
-`experiments/observation-pipeline-local`, and the repository-wide guards (`mise run ci:root`). Not verified: production data.
+`experiments/observation-pipeline-local`, and the repository-wide guards
+(`mise run ci:root`). Not verified: production data.
 
 ## Balance projection reader
 
@@ -685,15 +686,14 @@ holds the SQL behind `GET /api/collection-quality`,
 reads of the status view `GET /api/collection-quality?view=status`
 ([ADR 0045, amendment of 2026-11-19](adr/0045-collection-quality-read.md#amendment-2026-11-19-a-status-view-one-line-per-configured-job)):
 `STATUS_OCCURRENCES_SQL` (the newest 101 receipts per job, by
-`UNIQUE(schedule_id, nominal_at)`) and `STATUS_RUNS_SQL` (the newest 100
-visible fetch runs per source, by `idx_fetch_runs_source`, with whether each
-succeeded), whose plans `test/collection-quality-status.test.ts` checks
-without statistics; `packages/application/src/query/collection-quality-status.ts`
-composes them with `SCHEDULE_QUALITY_SQL` and the cell page;
-`packages/application/src/query/collection-quality.ts`
-maps its rows to the contract and the closed reason codes. It is not an
-`ObservationReader` method: like the dated reads it is composed by an
-application query over an executor.
+`UNIQUE(schedule_id, nominal_at)`) and `STATUS_RUNS_SQL` (the newest 100 visible
+fetch runs per source, by `idx_fetch_runs_source`, with whether each succeeded),
+whose plans `test/collection-quality-status.test.ts` checks without statistics;
+`packages/application/src/query/collection-quality-status.ts` composes them with
+`SCHEDULE_QUALITY_SQL` and the cell page;
+`packages/application/src/query/collection-quality.ts` maps its rows to the
+contract and the closed reason codes. It is not an `ObservationReader` method:
+like the dated reads it is composed by an application query over an executor.
 
 | Text                       | Reads                                                                                                                                                        | Bound                                                                   |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
@@ -707,20 +707,20 @@ application query over an executor.
 
 The summary and cell contract is version 5. Latest receipt terminals and
 unregistered-run groups expose nullable `failureCode` from the validated failed
-terminal code in `collection_runs.provider_failure_code` (migration 0086).
-It is separate from `blockedCode`, which explains registration. `safeCode` maps
+terminal code in `collection_runs.provider_failure_code` (migration 0086). It is
+separate from `blockedCode`, which explains registration. `safeCode` maps
 hyphens to underscores; a code outside the display grammar
 `^[a-z][a-z0-9_]{0,63}$` becomes `unclassified`. Legacy rows remain NULL.
-Unregistered groups distinguish both stored codes, so different provider failures
-are not collapsed into one registration refusal. HTTP, MCP and the quality page
-use the same application result and show the code beside the failed attempt.
-The per-account contract version is independent.
+Unregistered groups distinguish both stored codes, so different provider
+failures are not collapsed into one registration refusal. HTTP, MCP and the
+quality page use the same application result and show the code beside the failed
+attempt. The per-account contract version is independent.
 
 `collection-quality-terminals-legacy-sql.ts` freezes the shipped terminal reads.
-Differential tests on a seeded 180-run store show that aggregating the new groups
-back by collector and registration code preserves counts and newest timestamps,
-and terminal projections differ only by the new field. Plans without statistics
-retain indexed source/run reads.
+Differential tests on a seeded 180-run store show that aggregating the new
+groups back by collector and registration code preserves counts and newest
+timestamps, and terminal projections differ only by the new field. Plans without
+statistics retain indexed source/run reads.
 
 A cell is (dataset, parser, fetch unit, period, MyJCB statement state,
 currentness rule). Its newest capture is its newest fetch run by capture time;
@@ -752,41 +752,43 @@ transactions a snapshot parser also emits
 (`sbi-shinsei-top-balances-and-activity`) stay listed from a capture this read
 calls not current.
 
-**Freshness** (`collection-freshness-v1`, `packages/domain/src/collection-freshness.ts`)
-is computed by the application query, not in SQL: every summary, cells and
-account answer counts ages to one instant, `freshnessAsOf` (the route's request time), in Asia/Tokyo civil
-days. A cell's age is its current capture's; a source's is its newest visible
-fetch run's, whatever that run's outcome. The cells and the account view read
-the source's own jobs (`SOURCE_JOBS_SQL`) to tell what the source waits on;
+**Freshness** (`collection-freshness-v1`,
+`packages/domain/src/collection-freshness.ts`) is computed by the application
+query, not in SQL: every summary, cells and account answer counts ages to one
+instant, `freshnessAsOf` (the route's request time), in Asia/Tokyo civil days. A
+cell's age is its current capture's; a source's is its newest visible fetch
+run's, whatever that run's outcome. The cells and the account view read the
+source's own jobs (`SOURCE_JOBS_SQL`) to tell what the source waits on;
 `ACCOUNT_COVERAGE_SQL` itself is unchanged. In the account view every period
 ages its own named capture independently of standing; a data type and account
-carry their newest named capture's freshness ([ADR 0088, amendment of 2026-11-08](adr/0088-collection-quality-per-account.md#amendment-2026-11-08-freshness-per-account-data-type-and-period)).
+carry their newest named capture's freshness
+([ADR 0088, amendment of 2026-11-08](adr/0088-collection-quality-per-account.md#amendment-2026-11-08-freshness-per-account-data-type-and-period)).
 
 ### Cost
 
 D1 has no table statistics. `test/collection-quality.test.ts` checks every plan
-on a complete-CORE store with none: the summary reads are keyed by job, run
-and source. `UNREGISTERED_QUALITY_SQL` reads every `collection_runs` row of
-each visible collector source on each call through `collection_runs_run
-(source)`, so it grows with the terminal history (measured once in review on a
-loaded machine with every row never registered, the worst case: about 20 ms at
-4,000 rows, 200 ms at 16,000; not asserted). The cell read reaches the source's artifacts by
+on a complete-CORE store with none: the summary reads are keyed by job, run and
+source. `UNREGISTERED_QUALITY_SQL` reads every `collection_runs` row of each
+visible collector source on each call through `collection_runs_run (source)`, so
+it grows with the terminal history (measured once in review on a loaded machine
+with every row never registered, the worst case: about 20 ms at 4,000 rows, 200
+ms at 16,000; not asserted). The cell read reaches the source's artifacts by
 `idx_fetch_artifacts_source_dataset_time (source_id=?)`, its runs by
-`idx_fetch_runs_source` and their units by `idx_fetch_units_run`, and every
-job, parse, publication, claim and unit report by key. Observation tables are
-counted by published parse id; eligible sealed identity runs and current
-mapping revisions are read by key. Unit-only attempts join the newest declared
-units by run id. Its only whole-store passes are inside the composed snapshot CTEs, the
+`idx_fetch_runs_source` and their units by `idx_fetch_units_run`, and every job,
+parse, publication, claim and unit report by key. Observation tables are counted
+by published parse id; eligible sealed identity runs and current mapping
+revisions are read by key. Unit-only attempts join the newest declared units by
+run id. Its only whole-store passes are inside the composed snapshot CTEs, the
 passes the Transactions, Balances and Positions reads already make, and each is
 evaluated once (an `IN` list materialized once, or an automatic index built
 once), never per row. A per-source CTE is reached only from a cell of its
-dataset: measured once on `bun:sqlite`, a Sony Bank page took the same time
-with 0 or 2,000 GLOBAL PASS pages in the store (not asserted). On the test's
-original scaled store (90 daily captures of four sources) one source's cells
-took roughly 10 to 50 ms on `bun:sqlite`. The amendment's fixture also exercises
-SMBC, MoneyForward, V Point and MyJCB past-month captures and checks the same
-indexed plan boundaries; timings are indicative, not asserted. Not measured
-on remote D1; no production scope/completeness proof is claimed.
+dataset: measured once on `bun:sqlite`, a Sony Bank page took the same time with
+0 or 2,000 GLOBAL PASS pages in the store (not asserted). On the test's original
+scaled store (90 daily captures of four sources) one source's cells took roughly
+10 to 50 ms on `bun:sqlite`. The amendment's fixture also exercises SMBC,
+MoneyForward, V Point and MyJCB past-month captures and checks the same indexed
+plan boundaries; timings are indicative, not asserted. Not measured on remote
+D1; no production scope/completeness proof is claimed.
 
 `ACCOUNT_COVERAGE_SQL` ([ADR 0088](adr/0088-collection-quality-per-account.md))
 selects from the cell read's CTEs (`CELL_RESULT_CTES`, everything up to
@@ -809,13 +811,14 @@ the identity observations of the captures it reads, which is not measured.
 
 ## Knowledge selector
 
-`src/economic-selector.ts` ([ADR 0058](adr/0058-knowledge-selector-and-reconstruction-adapter.md))
-is the SQL half of the knowledge selector: it loads, for a scope of accounts,
-every event the scope touches and everything that decides its revision in
-force at a cut, and `selectAdopted` (`packages/domain/src/knowledge-selector.ts`)
-resolves and filters. Like the dated reads it is composed by an application
-query over an executor (`queryReconstructedState`), not an `ObservationReader`
-method; `GET /api/v2/reconstructed-state` and the agent tool
+`src/economic-selector.ts`
+([ADR 0058](adr/0058-knowledge-selector-and-reconstruction-adapter.md)) is the
+SQL half of the knowledge selector: it loads, for a scope of accounts, every
+event the scope touches and everything that decides its revision in force at a
+cut, and `selectAdopted` (`packages/domain/src/knowledge-selector.ts`) resolves
+and filters. Like the dated reads it is composed by an application query over an
+executor (`queryReconstructedState`), not an `ObservationReader` method;
+`GET /api/v2/reconstructed-state` and the agent tool
 `kogane.reconstructed-state.read` reach it through `readReconstructedState`
 ([reconstructed state](reconstructed-state.md#http-agent-tool-and-page)).
 
@@ -847,17 +850,17 @@ CORE schema without table statistics: each reads by primary key or by
 id. The whole reads left are the JSON argument, the schema catalogue, the
 identity epochs read newest first (one row) and, in `ACCOUNTS_SOURCES_SQL`, the
 operator-curated mapping table, once for the whole scope (no index by account;
-ADR 0116). Two reads grow with
-history: the seed reads every leg ever written on the account, and
-`INSTANT_CUT_SQL` walks the commits made after the instant along the primary
-key (no index orders `known_at`). Measured once on `bun:sqlite`, not
-asserted: 1,500 touched events with 4,500 revisions among 64,500 commits
-loaded in 63–76 ms, and an instant near the log's start resolved in 17–20 ms.
-The selector's load alone is not measured on workerd or D1. The route's whole answer, the dated reads and the fold
-included, is measured by `packages/application/test/reconstructed-state-scale.test.ts`,
-which also checks the plan of every statement the route runs, and on
-workerd over a local D1 by `services/app/scripts/reconstructed-state-workerd.ts`
-(ADR 0058, amendment of 2026-10-09).
+ADR 0116). Two reads grow with history: the seed reads every leg ever written on
+the account, and `INSTANT_CUT_SQL` walks the commits made after the instant
+along the primary key (no index orders `known_at`). Measured once on
+`bun:sqlite`, not asserted: 1,500 touched events with 4,500 revisions among
+64,500 commits loaded in 63–76 ms, and an instant near the log's start resolved
+in 17–20 ms. The selector's load alone is not measured on workerd or D1. The
+route's whole answer, the dated reads and the fold included, is measured by
+`packages/application/test/reconstructed-state-scale.test.ts`, which also checks
+the plan of every statement the route runs, and on workerd over a local D1 by
+`services/app/scripts/reconstructed-state-workerd.ts` (ADR 0058, amendment of
+2026-10-09).
 
 `LOT_INSTRUMENT_IDENTIFIERS_SQL`
 (`packages/application/src/query/lots-on-selection.ts`, ADR 0059) is, like
@@ -874,13 +877,13 @@ mapping row on every query.
 ### Sony Bank history transactions
 
 Since 2026-11-08, `transactionsSql` excludes every release of
-`sony-bank-history-json` before identity ranking. Only the official CSV
-supplies current deposit history transactions; missing CSV produces no JSON
-fallback. HTTP, MCP and reported financial queries share this reader. The
-local experiment's separate reader applies the same exclusion. JSON balances
-and recorded evidence remain unchanged ([ADR 0092](adr/0092-sony-history-csv-only.md)).
-`test/sony-csv-history.test.ts` compares literal frozen shipped SQL on
-scaled/random full CORE stores, including paging and source/account/date/text
-scopes; only JSON transactions differ. Without table statistics, the query
-retains the same access paths and their multiplicity; SQLite may reorder
-indexed seeks.
+`sony-bank-history-json` before identity ranking. Only the official CSV supplies
+current deposit history transactions; missing CSV produces no JSON fallback.
+HTTP, MCP and reported financial queries share this reader. The local
+experiment's separate reader applies the same exclusion. JSON balances and
+recorded evidence remain unchanged
+([ADR 0092](adr/0092-sony-history-csv-only.md)). `test/sony-csv-history.test.ts`
+compares literal frozen shipped SQL on scaled/random full CORE stores, including
+paging and source/account/date/text scopes; only JSON transactions differ.
+Without table statistics, the query retains the same access paths and their
+multiplicity; SQLite may reorder indexed seeks.

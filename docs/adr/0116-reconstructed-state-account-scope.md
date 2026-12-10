@@ -1,6 +1,7 @@
 # ADR 0116: Reconstruct a scope of up to 20 accounts in one answer, at one cut, never totalled
 
-- Status: accepted (merged 2026-11-20 in [#1392](https://github.com/risu729/kogane/pull/1392))
+- Status: accepted (merged 2026-11-20 in
+  [#1392](https://github.com/risu729/kogane/pull/1392))
 - Date: 2026-11-18
 - Issue: [#550](https://github.com/risu729/kogane/issues/550) (state at a date:
   reconstruct balances and holdings from adopted events), the "several accounts
@@ -29,10 +30,10 @@ What the code on main does before this ADR:
   whether it has a reported container at either end and how many cells it has,
   and it adds nothing across accounts (`netWorth: "not-computed"`). The
   knowledge selector (`loadSelectorRows`, `selectAdopted`, ADR 0058) also takes
-  a list. Only the query and the service narrow it to one: `queryReconstructedState`
-  takes one `account`, and `readReconstructedState` refuses `accounts`, an
-  array under `account` and a repeated `account` parameter as
-  `scope_unsupported`.
+  a list. Only the query and the service narrow it to one:
+  `queryReconstructedState` takes one `account`, and `readReconstructedState`
+  refuses `accounts`, an array under `account` and a repeated `account`
+  parameter as `scope_unsupported`.
 - A caller who wants several accounts makes several requests. Each one left at
   the default cut resolves "the latest commit" on its own, so a commit landing
   between them gives the accounts different cuts and set versions; nothing ties
@@ -105,25 +106,30 @@ The three deferral reasons, re-read against the code:
    reads every account's mapped sources with one pass over the mapping table;
    and one fold takes every account. Each account's reported balances, its
    container check and its cells are what its one-account answer has.
+
 3. **The dated read's `accounts` filter** is internal (no route or tool takes
    it). It keeps the rows whose resolved account is in the list, and lists a
    provider account once per resolved account its rows map to, so no
    account's rows are listed under another. A one-account list answers what
    `account` answers, context id included.
+
 4. **Status and reasons are the scope's**: the union of every account's
    reasons under the existing precedence. `no_reported_container` is listed
    when any account has no reported container (the scope is `unavailable`, the
    fold is still computed and shown, and `reconstruction.accounts` says which
    account it is); `nothing_to_reconstruct` when any account has no cell. For
    one account both read as before.
+
 5. **Late part.** One baseline, at the end capture's instant, when every end
    balance of the scope comes from captures of one instant; otherwise
    `end_captures_differ`, as for one account whose balances differ. The
    one-account read gives each account's own late part.
+
 6. **Answer.** `reconstructed-state-query-v2`: `accounts` (sorted) replaces
    `account` in the answer and in the outer manifest; nothing else changes
    shape. The wire contract requires the list sorted, unique, 1 to 20 long,
    and the same in the answer, the fold's `accounts` and the manifest.
+
 7. **One service, both transports (ADR 0081).** The route and the existing
    tool `kogane.reconstructed-state.read` call `readReconstructedState`. The
    tool's closed input schema gains `accounts` (array, 1 to 20 unique ids) and
@@ -131,6 +137,7 @@ The three deferral reasons, re-read against the code:
    the two keys, since a root `oneOf` is refused by MCP clients
    (`mcp-input-schema.ts`). No tool, route, catalogue operation or capability
    is added; the parity guard's mapping of the route to the tool is unchanged.
+
 8. **Page.** `残高の再構成` takes several ids in its 口座 ID field, separated by
    spaces or commas (checked before sending: at most 20, none twice). With
    several accounts it adds an account column to the cell and disposition
@@ -215,7 +222,8 @@ Synthetic data only; no production data, D1 or Workers deployment.
 
 ## Amendment: the context id pins each account's mapped sources (2026-11-21)
 
-- Status: accepted (merged 2026-11-22 in [#1498](https://github.com/risu729/kogane/pull/1498))
+- Status: accepted (merged 2026-11-22 in
+  [#1498](https://github.com/risu729/kogane/pull/1498))
 - Date: 2026-11-21
 
 ### Context

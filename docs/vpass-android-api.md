@@ -5,9 +5,9 @@ Android app. It is distinct from replaying the website login form. The app
 creates a session through a native JSON API and then calls the same statement
 JSON endpoints that the website uses.
 
-Application artifacts and full decompiler output are intentionally not
-published in this repository. The secret-free, offline procedure is documented
-in [Reproducing the Vpass Android static analysis](vpass-android-reproduction.md).
+Application artifacts and full decompiler output are intentionally not published
+in this repository. The secret-free, offline procedure is documented in
+[Reproducing the Vpass Android static analysis](vpass-android-reproduction.md).
 
 ## Artifact
 

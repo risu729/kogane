@@ -1,12 +1,14 @@
 # ADR 0123: The balance, schedule and collection quality reads answer a summary by default, and a refused cursor names what must repeat
 
-- Status: accepted (merged 2026-11-20 in [#1458](https://github.com/risu729/kogane/pull/1458)). Owner approval was required before merge: it changes the
-  published input schema and the default answer of three MCP tools and of
-  their HTTP routes (decisions D2 and D3 of the 2026-11-19 proposal for
-  [issue 1414](https://github.com/risu729/kogane/issues/1414)). The owner
-  asked for a compact default on issue 1414; this ADR implements the
-  proposal's recommended D2 (the routes' default is the summary too, and the
-  web UI asks for `full`), which was the owner's decision before merge.
+- Status: accepted (merged 2026-11-20 in
+  [#1458](https://github.com/risu729/kogane/pull/1458)). Owner approval was
+  required before merge: it changes the published input schema and the default
+  answer of three MCP tools and of their HTTP routes (decisions D2 and D3 of the
+  2026-11-19 proposal for
+  [issue 1414](https://github.com/risu729/kogane/issues/1414)). The owner asked
+  for a compact default on issue 1414; this ADR implements the proposal's
+  recommended D2 (the routes' default is the summary too, and the web UI asks
+  for `full`), which was the owner's decision before merge.
 - Date: 2026-11-19
 - Tracking: [issue 1414](https://github.com/risu729/kogane/issues/1414)
   (points 1, "Responses are huge and get truncated", and 2, "Paging is
@@ -123,44 +125,43 @@ offered page size; what remains is that the refusal says nothing.
    occurrence lists, maintenance patterns, provider data type parser lists,
    terminals. The closed states it drops besides are listed with each read
    below.
-   - **Balances.** `{ schemaVersion, detail: "summary", accounts, metrics,
-     items, page, dataCoverage, subtotals }`. An item is `{ observationId,
-     account, metric, amount: { value, unit, status, scale }, asOf,
-     reasons }`, with `freshness` and `adoption` (states) on `latest`, whose
-     reasons are `adoption:<code>` and `freshness:<code>`. History carries
-     superseded and failed parses' rows beside current ones, so a `history`
-     line's reasons are `parse:superseded` when a later parse replaced its
-     row's parse and `parse:<status>` when that parse is not `ok`
-     (`parse:pending`, `parse:error`: the closed statuses of
-     `parse_runs.status`; another status is refused, never passed on as a
-     code, and the validator takes these three codes only); a line with no
-     reason is a current successful parse's row, and two lines of one measurement are never both read as current
-     (INV06). `account` and `metric` are page-local
-     refs (`a1`, `m1`, in order of first appearance) into `accounts`
-     (`source`, `sourceAccount` — the key the `account` filter takes —,
-     account entity id, label, mapping `status` (`identified`,
-     `provider-local`, `aggregate`, `unresolved`) and `lineage` (`current`
-     or `historical`: the mapping the row was organized under), the last
-     four null exactly when the organization is unavailable) and `metrics`
+   - **Balances.**
+     `{ schemaVersion, detail: "summary", accounts, metrics, items, page, dataCoverage, subtotals }`.
+     An item is
+     `{ observationId, account, metric, amount: { value, unit, status, scale }, asOf, reasons }`,
+     with `freshness` and `adoption` (states) on `latest`, whose reasons are
+     `adoption:<code>` and `freshness:<code>`. History carries superseded and
+     failed parses' rows beside current ones, so a `history` line's reasons are
+     `parse:superseded` when a later parse replaced its row's parse and
+     `parse:<status>` when that parse is not `ok` (`parse:pending`,
+     `parse:error`: the closed statuses of `parse_runs.status`; another status
+     is refused, never passed on as a code, and the validator takes these three
+     codes only); a line with no reason is a current successful parse's row, and
+     two lines of one measurement are never both read as current (INV06).
+     `account` and `metric` are page-local refs (`a1`, `m1`, in order of first
+     appearance) into `accounts` (`source`, `sourceAccount` — the key the
+     `account` filter takes —, account entity id, label, mapping `status`
+     (`identified`, `provider-local`, `aggregate`, `unresolved`) and `lineage`
+     (`current` or `historical`: the mapping the row was organized under), the
+     last four null exactly when the organization is unavailable) and `metrics`
      (`source`, registry metric id, provider metric). An `accounts` entry is
-     keyed by all six of its fields, so one provider account organized two
-     ways on a page (a history row recorded under an older mapping, or a row
-     whose organization is unavailable) is two entries, and a line never
-     resolves to an entity, label or mapping state its own row does not
-     carry; the validator refuses a page that lists one entry under two
-     refs. Dropped: the instrument organization, the product claim, the
-     metric's definition release, measurement kind and aggregation rule
-     (the registry's, under its id) and the adoption's evidence count. A
-     64-hex account id, a label and a provider metric are written
-     once per page, not once per row: a line costs about 150 to 200 bytes, an
-     `accounts` entry about 250 and a `metrics` entry about 100. The page
-     sizes become 10, 25, 50, 100, 200 and 500; a summary defaults to 10
-     rows, `full` to 100 as before. Ten, not 25: the owner's store has
-     sources with dozens of provider accounts (SBI Shinsei has 62), so a
-     default page can name a new account on every line, and 25 such lines
-     are 11 to 18 KB; ten are under 8 KB even when every line also names a
-     new metric (below). The page, its cursor, the coverage and the
-     subtotals are the full page's.
+     keyed by all six of its fields, so one provider account organized two ways
+     on a page (a history row recorded under an older mapping, or a row whose
+     organization is unavailable) is two entries, and a line never resolves to
+     an entity, label or mapping state its own row does not carry; the validator
+     refuses a page that lists one entry under two refs. Dropped: the instrument
+     organization, the product claim, the metric's definition release,
+     measurement kind and aggregation rule (the registry's, under its id) and
+     the adoption's evidence count. A 64-hex account id, a label and a provider
+     metric are written once per page, not once per row: a line costs about 150
+     to 200 bytes, an `accounts` entry about 250 and a `metrics` entry about
+     100. The page sizes become 10, 25, 50, 100, 200 and 500; a summary defaults
+     to 10 rows, `full` to 100 as before. Ten, not 25: the owner's store has
+     sources with dozens of provider accounts (SBI Shinsei has 62), so a default
+     page can name a new account on every line, and 25 such lines are 11 to 18
+     KB; ten are under 8 KB even when every line also names a new metric
+     (below). The page, its cursor, the coverage and the subtotals are the full
+     page's.
    - **Schedules.** `{ detail: "summary", schedules, maintenance, leases }`:
      per job its id, source, kind, enabled, supported, next run, reservation,
      `dispatch` (its `collectionRequest`'s dispatch state, null when no
@@ -172,45 +173,45 @@ offered page size; what remains is that the refusal says nothing.
      source's `rules` counts every rule, enabled or not) and the actual
      alarm time (`reservation` is the state read from it).
    - **Collection quality.** Without a source, one line per source (its
-     freshness, newest fetch run, reasons, each job's newest receipt status
-     and failure code with the distinct blocked and failure codes of its
-     terminals (`terminalCodes`), the number of unregistered collectors and
-     their distinct codes (`unregisteredCodes`), the provider data types
-     counted as collected, partial and not collected); sources
-     whose lines would be equal share one line whose `sourceIds` names each.
-     A job line drops its kind, `supported`, next run, alarm, held lease and
-     its terminals' registration, outcome and coverage: under a source they
-     are that source's reasons (`schedule_unsupported`, `lease_held`,
-     `terminal_*`, `acquisition_*`, `coverage_*`), and `kogane.schedules.read`
-     names them per job. A job under no CORE source (`otherSchedules`, today
-     only the Processor tick, which names no terminal) has no source line,
-     so its terminals' stages are in `full` only (an open limit). A source
-     line counts its data types by status without naming them.
-     With a source, every cell is read (the cell read's pages at one instant,
-     refused past 2,000 cells with `413 result_limit_exceeded`, never cut)
-     and answered as one line per dataset, parser and fetch unit, collapsed
-     over periods: how many cells and in which state, the first and last
-     named period, the newest capture, the freshness of the newest current
-     capture, and the union of the cells' reasons, of their newest
-     captures' unit and parse failure codes (`failureCodes`) and of their
-     coverage causes (`coverageCauses`); 20 lines a page, `offset` counting
-     lines, and `coverage` giving the cell and line counts. A line drops a
-     cell's period kind and state (MyJCB's `confirmed`/`unconfirmed`), its
-     current rule and its per-artifact parse counts; its reasons say which
-     of those stages is not complete. The pages are separate reads at one `asOf`,
-     not one transaction: a capture registered between two pages of a
-     source with more than 500 cells can shift a cell across the page
-     boundary, as it can between two pages a client reads (an open limit).
-4. **Cursors.** A cursor is bound to neither `detail` nor `limit` (ADR 0119):
-   a page read in one detail continues in the other at any offered size. A
-   cursor read with another route, filter or read mode stays
-   `400 cursor_mismatch` and now carries `mustMatch`, the argument names that
-   must repeat: `collection`, `source`, `account`, `instrument`, `metric`,
-   `view`, `identityRead` for balances; `collection` and `program` for reward
-   expiry, with `from` and `before` once its deadline window (ADR 0049,
-   amendment of 2026-11-19) binds them (`collection` for simulations). `HttpError` carries such closed
-   hints beside its code (`hints`), and the Worker and the page reads answer
-   them; names only, never a value.
+     freshness, newest fetch run, reasons, each job's newest receipt status and
+     failure code with the distinct blocked and failure codes of its terminals
+     (`terminalCodes`), the number of unregistered collectors and their distinct
+     codes (`unregisteredCodes`), the provider data types counted as collected,
+     partial and not collected); sources whose lines would be equal share one
+     line whose `sourceIds` names each. A job line drops its kind, `supported`,
+     next run, alarm, held lease and its terminals' registration, outcome and
+     coverage: under a source they are that source's reasons
+     (`schedule_unsupported`, `lease_held`, `terminal_*`, `acquisition_*`,
+     `coverage_*`), and `kogane.schedules.read` names them per job. A job under
+     no CORE source (`otherSchedules`, today only the Processor tick, which
+     names no terminal) has no source line, so its terminals' stages are in
+     `full` only (an open limit). A source line counts its data types by status
+     without naming them. With a source, every cell is read (the cell read's
+     pages at one instant, refused past 2,000 cells with
+     `413 result_limit_exceeded`, never cut) and answered as one line per
+     dataset, parser and fetch unit, collapsed over periods: how many cells and
+     in which state, the first and last named period, the newest capture, the
+     freshness of the newest current capture, and the union of the cells'
+     reasons, of their newest captures' unit and parse failure codes
+     (`failureCodes`) and of their coverage causes (`coverageCauses`); 20 lines
+     a page, `offset` counting lines, and `coverage` giving the cell and line
+     counts. A line drops a cell's period kind and state (MyJCB's
+     `confirmed`/`unconfirmed`), its current rule and its per-artifact parse
+     counts; its reasons say which of those stages is not complete. The pages
+     are separate reads at one `asOf`, not one transaction: a capture registered
+     between two pages of a source with more than 500 cells can shift a cell
+     across the page boundary, as it can between two pages a client reads (an
+     open limit).
+4. **Cursors.** A cursor is bound to neither `detail` nor `limit` (ADR 0119): a
+   page read in one detail continues in the other at any offered size. A cursor
+   read with another route, filter or read mode stays `400 cursor_mismatch` and
+   now carries `mustMatch`, the argument names that must repeat: `collection`,
+   `source`, `account`, `instrument`, `metric`, `view`, `identityRead` for
+   balances; `collection` and `program` for reward expiry, with `from` and
+   `before` once its deadline window (ADR 0049, amendment of 2026-11-19) binds
+   them (`collection` for simulations). `HttpError` carries such closed hints
+   beside its code (`hints`), and the Worker and the page reads answer them;
+   names only, never a value.
 5. **Owner approval.** The input schemas of the three tools, their default
    answers, the routes' default answers, the balance page sizes and the
    `cursor_mismatch` body are published changes. They merge only with the
@@ -335,11 +336,12 @@ offered page size; what remains is that the refusal says nothing.
 
 ## Amendment: the store overview and the maintenance read answer a summary by default (2026-11-19)
 
-- Status: accepted (merged 2026-11-20 in [#1471](https://github.com/risu729/kogane/pull/1471)). Owner approval was required before merge, as for the
-  decision above: it changes the published input schema and the default
-  answer of `kogane.store.read` and `kogane.schedules.maintenance.read`, the
-  default answer of `GET /api/overview` and of
-  `POST /api/agent/v1/schedules.maintenance.read`, and the shared request
+- Status: accepted (merged 2026-11-20 in
+  [#1471](https://github.com/risu729/kogane/pull/1471)). Owner approval was
+  required before merge, as for the decision above: it changes the published
+  input schema and the default answer of `kogane.store.read` and
+  `kogane.schedules.maintenance.read`, the default answer of `GET /api/overview`
+  and of `POST /api/agent/v1/schedules.maintenance.read`, and the shared request
   schema (`LIST_REQUEST_SCHEMA` gains `/api/overview` and the capability
   requirement `sharedQuery`).
 - Date: 2026-11-19
@@ -383,9 +385,10 @@ At 30 sources with two jobs and four rules of 20 revisions each it is about
    them would add `offset` to `kogane.store.read`, the route and the shared
    request schema, and repeat the counts and sources (about 3.7 KB at the
    worst) on every page.
-5. **The overview unpaged and uncapped.** At the realistic worst it was
-   7,981 bytes, about 200 under 8 KB with no unit updates in the measure; ten
-   partial-unit lines (about 180 bytes each), one more failing parser (about 200) or a second failure code on a few lines passed 8 KB, and every source
+5. **The overview unpaged and uncapped.** At the realistic worst it was 7,981
+   bytes, about 200 under 8 KB with no unit updates in the measure; ten
+   partial-unit lines (about 180 bytes each), one more failing parser (about
+   200) or a second failure code on a few lines passed 8 KB, and every source
    partial with twenty parsers failing was about 14.4 KB.
 6. **The overview's lists capped, each line's failure codes capped, what is
    left out counted, and every failure code on its status's line (chosen).**
@@ -539,23 +542,22 @@ Measured as the bytes of the MCP result's structured content
   scale, past what a client shows) or, per source, `kogane.evidence.read`;
   no argument pages the summary's lists (an open limit). Every failure code
   stays on its status's line.
-- Open limits. With every list full, the summary still grows with the
-  source registry (each further source with its own artifact count adds a
-  `sources` line, about 55 bytes), with the Processor's closed set of
-  failure codes (about 25 bytes a code on the status's line), and with
-  longer source ids, parser names and datasets than today's longest (17,
-  40 and 37 characters; the schema allows source ids of 100 characters,
-  datasets of 200 and parser names of any length); the bound above leaves
-  about 110 bytes under 8 KB for them, so three more sources with their own
-  artifact counts, five more codes, or three more characters on every
-  source id pass 8 KB (with 100-character source ids the bound is about
-  12 KB). The
+- Open limits. With every list full, the summary still grows with the source
+  registry (each further source with its own artifact count adds a `sources`
+  line, about 55 bytes), with the Processor's closed set of failure codes (about
+  25 bytes a code on the status's line), and with longer source ids, parser
+  names and datasets than today's longest (17, 40 and 37 characters; the schema
+  allows source ids of 100 characters, datasets of 200 and parser names of any
+  length); the bound above leaves about 110 bytes under 8 KB for them, so three
+  more sources with their own artifact counts, five more codes, or three more
+  characters on every source id pass 8 KB (with 100-character source ids the
+  bound is about 12 KB). The
   [amendment of 2026-11-20](#amendment-the-overview-summary-is-held-to-8-kb-by-construction-2026-11-20)
-  closes this limit for the overview. A maintenance page is bounded by its 16 lines: a rule line is
-  about 300 bytes with its 20 revisions' codes, so a page passes 8 KB only
-  when most of its lines are rules whose revisions carry most of the eight
-  change reasons and each sits under its own source; nothing measured comes
-  near it.
+  closes this limit for the overview. A maintenance page is bounded by its 16
+  lines: a rule line is about 300 bytes with its 20 revisions' codes, so a page
+  passes 8 KB only when most of its lines are rules whose revisions carry most
+  of the eight change reasons and each sits under its own source; nothing
+  measured comes near it.
 - The maintenance summary's type (`MaintenanceRead`) mirrors the Processor's
   answer in `packages/collection`; the Processor does not import it, so
   `schedule-tools.test.ts` and `mcp-answer-size.test.ts` check the summary
@@ -634,10 +636,12 @@ Measured as the bytes of the MCP result's structured content
 
 ## Amendment: the overview summary is held to 8 KB by construction (2026-11-20)
 
-- Status: accepted (merged 2026-11-21 in [#1483](https://github.com/risu729/kogane/pull/1483)). Owner approval was required before merge: it changes
-  the default answer of `kogane.store.read` `{page: overview}` and of
-  `GET /api/overview` (two new keys, lists that can hold fewer lines than
-  their cap, and a new refusal), as the amendment above did.
+- Status: accepted (merged 2026-11-21 in
+  [#1483](https://github.com/risu729/kogane/pull/1483)). Owner approval was
+  required before merge: it changes the default answer of `kogane.store.read`
+  `{page: overview}` and of `GET /api/overview` (two new keys, lists that can
+  hold fewer lines than their cap, and a new refusal), as the amendment above
+  did.
 - Date: 2026-11-20
 - Tracking: [issue 1414](https://github.com/risu729/kogane/issues/1414)
   (point 1, "Responses are huge and get truncated"), the open limit the
@@ -802,14 +806,15 @@ Measured as the bytes of the tool's answer
 
 ## Amendment: the collection quality account view answers a paged summary by default (2026-11-20)
 
-- Status: accepted (merged 2026-11-21 in [#1486](https://github.com/risu729/kogane/pull/1486)). Owner approval was required before merge: it changes
-  the published description and the default answer of
-  `kogane.collection-quality.read` with `view: "accounts"`, the default
-  answer of `GET /api/collection-quality/<sourceId>/accounts`, and the
-  queries that route takes (`detail` and `offset`, where it took none).
-  Whether the account view's default becomes the summary, as here and as for
-  the other views, or stays `full` with `summary` opt-in, was the owner's
-  decision (as D2 above).
+- Status: accepted (merged 2026-11-21 in
+  [#1486](https://github.com/risu729/kogane/pull/1486)). Owner approval was
+  required before merge: it changes the published description and the default
+  answer of `kogane.collection-quality.read` with `view: "accounts"`, the
+  default answer of `GET /api/collection-quality/<sourceId>/accounts`, and the
+  queries that route takes (`detail` and `offset`, where it took none). Whether
+  the account view's default becomes the summary, as here and as for the other
+  views, or stays `full` with `summary` opt-in, was the owner's decision (as D2
+  above).
 - Date: 2026-11-20
 - Tracking: [issue 1414](https://github.com/risu729/kogane/issues/1414)
   (point 1, "Responses are huge and get truncated"); the follow-up this
@@ -846,12 +851,12 @@ source names, and whether their data is current, read nothing usable.
    one line per account, then per unit of unattributed cells, paged by
    line, each page held to 8 KB by measuring it (chosen).**
 2. **The same with a fixed number of lines a page and no byte measure.** An
-   account line is about 470 bytes with a 64-hex id and no reason, about
-   780 with eight reasons and a 30-character label, and about 1.8 KB with
-   every reason, status, kind and provider type and a 200-character label
-   (the page's other fields are about 750), so no fixed count is under 8 KB for every source
-   without being far under it for most; a label or period text near the
-   schema's 512 characters passes any count.
+   account line is about 470 bytes with a 64-hex id and no reason, about 780
+   with eight reasons and a 30-character label, and about 1.8 KB with every
+   reason, status, kind and provider type and a 200-character label (the page's
+   other fields are about 750), so no fixed count is under 8 KB for every source
+   without being far under it for most; a label or period text near the schema's
+   512 characters passes any count.
 3. **One unpaged answer: counts per standing and state over the whole
    source, with a pointer to `full`.** Bounded, but it drops which accounts
    the source names; ADR 0088 lists every account a source's observations
@@ -1035,11 +1040,13 @@ result):
 
 ## Amendment: cash per account and per bank in one call (`collection: cash`) (2026-11-20)
 
-- Status: accepted (merged 2026-11-21 in [#1487](https://github.com/risu729/kogane/pull/1487)). Owner approval was required before merge: it changes the
-  published input schema of `kogane.balances.read` (`collection` gains
-  `cash`) and its description, adds `GET /api/v2/balances/cash` to the shared
-  request schema (`LIST_REQUEST_SCHEMA`, `LIST_PATH_CAPABILITY`), and the MCP
-  Portal needs its capabilities synced after the deploy.
+- Status: accepted (merged 2026-11-21 in
+  [#1487](https://github.com/risu729/kogane/pull/1487)). Owner approval was
+  required before merge: it changes the published input schema of
+  `kogane.balances.read` (`collection` gains `cash`) and its description, adds
+  `GET /api/v2/balances/cash` to the shared request schema
+  (`LIST_REQUEST_SCHEMA`, `LIST_PATH_CAPABILITY`), and the MCP Portal needs its
+  capabilities synced after the deploy.
 - Date: 2026-11-20
 - Tracking: [issue 1414](https://github.com/risu729/kogane/issues/1414), gap
   G4 of the everyday-questions audit (question Q2: "How much cash do I have
@@ -1140,29 +1147,28 @@ subject, which is the provider reference, not the account entity.
 5. **Left out.** `leftOut` has one entry per reason present: its row count,
    up to three metric ids with the most rows (`CASH_LEFT_OUT_METRICS`) and
    `moreMetrics`, the overview summary's bound.
-6. **Read and paging.** One read of the snapshot's latest rows of the scope
-   in compact columns (`measureRows`): the subtotal's scope and view
-   predicates, its 5,000-row bound (`413 result_limit_exceeded` past it,
-   never a partial answer; the bound counts every latest row of the scope,
-   of every metric and state, where the subtotal counts its adopted exact
-   rows, so the cash read is refused on a smaller scope than the one where
-   the subtotal reports itself unavailable), and a plan that searches one
-   snapshot through `current_balance_projection_order` without table
-   statistics, on SQLite and on D1. Only the
-   cash rows are organized. A page holds whole lines up to `limit`
-   measurements (10 by default, the offered sizes of the balance read), so
-   a line with more is a page alone, and fewer when the next line would
-   carry the tool's answer past 8,192 bytes as `/mcp` writes it (the
-   overview summary's and the account summary's rule); a page that cannot
-   hold its first line is `413 result_limit_exceeded`. The cursor is the balance cursor
-   (snapshot, READ instance, a digest of the route, `source`, `account`,
-   `instrument` and `identityRead`), continues at any offered `limit` (ADR
-   0119), answers `400 cursor_mismatch` with `mustMatch` otherwise, and
-   carries a digest of the whole grouping (every line's key and label, and
-   its references' observations): when an identity decision between two
-   pages merges, splits, relabels or reorders any line of the scope, the
-   cursor is `410 context_expired` instead of skipping or repeating a line
-   or continuing under other subtotals.
+6. **Read and paging.** One read of the snapshot's latest rows of the scope in
+   compact columns (`measureRows`): the subtotal's scope and view predicates,
+   its 5,000-row bound (`413 result_limit_exceeded` past it, never a partial
+   answer; the bound counts every latest row of the scope, of every metric and
+   state, where the subtotal counts its adopted exact rows, so the cash read is
+   refused on a smaller scope than the one where the subtotal reports itself
+   unavailable), and a plan that searches one snapshot through
+   `current_balance_projection_order` without table statistics, on SQLite and on
+   D1. Only the cash rows are organized. A page holds whole lines up to `limit`
+   measurements (10 by default, the offered sizes of the balance read), so a
+   line with more is a page alone, and fewer when the next line would carry the
+   tool's answer past 8,192 bytes as `/mcp` writes it (the overview summary's
+   and the account summary's rule); a page that cannot hold its first line is
+   `413 result_limit_exceeded`. The cursor is the balance cursor (snapshot, READ
+   instance, a digest of the route, `source`, `account`, `instrument` and
+   `identityRead`), continues at any offered `limit` (ADR 0119), answers
+   `400 cursor_mismatch` with `mustMatch` otherwise, and carries a digest of the
+   whole grouping (every line's key and label, and its references'
+   observations): when an identity decision between two pages merges, splits,
+   relabels or reorders any line of the scope, the cursor is
+   `410 context_expired` instead of skipping or repeating a line or continuing
+   under other subtotals.
 7. **Arguments.** `source`, `account`, `instrument`, `identityRead`,
    `limit`, `cursor`; `metric`, `view` and `detail` are the route's
    `400 invalid_query` (one detail, its own lines). The snapshot, its
@@ -1276,13 +1282,14 @@ data }` serialized, the page's own cursor included):
 
 ## Amendment: the v1 grouped balance list answers a summary by default (2026-11-20)
 
-- Status: accepted (merged 2026-11-21 in [#1488](https://github.com/risu729/kogane/pull/1488)). Owner approval was required before merge, as for the
-  decision above: it changes the published input schema and the default
-  answer of `kogane.observations.list` `{kind: "balances"}`, the default
-  answer of `GET /api/balances` and of
+- Status: accepted (merged 2026-11-21 in
+  [#1488](https://github.com/risu729/kogane/pull/1488)). Owner approval was
+  required before merge, as for the decision above: it changes the published
+  input schema and the default answer of `kogane.observations.list`
+  `{kind: "balances"}`, the default answer of `GET /api/balances` and of
   `POST /api/agent/v1/observations.list`, and the shared request schema
-  (`LIST_REQUEST_SCHEMA` gains `detail` on `/api/balances` under the
-  capability requirement `sharedQuery`).
+  (`LIST_REQUEST_SCHEMA` gains `detail` on `/api/balances` under the capability
+  requirement `sharedQuery`).
 - Date: 2026-11-20
 - Tracking: [issue 1414](https://github.com/risu729/kogane/issues/1414),
   the first follow-up this ADR's consequences list
@@ -1435,21 +1442,20 @@ which `content`'s text serializes):
   and the conformance checks, which read `detail=full` for the rows and check
   that the default is the summary exactly where `detail` is offered. Saved
   reports and the shared query do not read this route.
-- Open limits. A line whose own account and metric names together pass
-  about 7 KB (names of thousands of characters; the schema does not bound
-  them, and nothing seen comes near) cannot be read in `summary`: the page
-  where it comes first is `413 result_limit_exceeded` with
-  `retryWith: { detail: "full" }`, and the caller reads that window in
-  `full` (whose answer is not held to 8 KB). A summary page reads its full window, as
-  `full` does (up to 5,000 candidates grouped and 500 history rows), so
-  paging a 500-row list takes at least 50 such reads (10 of its lines a
-  page), and about 140 when every line names a new account and metric with
-  the long names above; `kogane.balances.read` (one snapshot, keyset paged)
-  stays the cheaper read of balances. A caller that follows one list's own
-  next offset and leaves the other offset out starts that other list again
-  at 0 on every page, as in `full`; `coverage.next` carries both. Offset
-  pages are fresh reads, not one snapshot: a row recorded
-  between two pages can move lines across a page boundary, as in `full`.
+- Open limits. A line whose own account and metric names together pass about 7
+  KB (names of thousands of characters; the schema does not bound them, and
+  nothing seen comes near) cannot be read in `summary`: the page where it comes
+  first is `413 result_limit_exceeded` with `retryWith: { detail: "full" }`, and
+  the caller reads that window in `full` (whose answer is not held to 8 KB). A
+  summary page reads its full window, as `full` does (up to 5,000 candidates
+  grouped and 500 history rows), so paging a 500-row list takes at least 50 such
+  reads (10 of its lines a page), and about 140 when every line names a new
+  account and metric with the long names above; `kogane.balances.read` (one
+  snapshot, keyset paged) stays the cheaper read of balances. A caller that
+  follows one list's own next offset and leaves the other offset out starts that
+  other list again at 0 on every page, as in `full`; `coverage.next` carries
+  both. Offset pages are fresh reads, not one snapshot: a row recorded between
+  two pages can move lines across a page boundary, as in `full`.
 
 ### Verification
 
@@ -1481,16 +1487,15 @@ which `content`'s text serializes):
   disagrees with a list's own next offset fails the validator.
 - `packages/application/test/read-detail.test.ts` passes unchanged: the v2
   summaries' line builder answers as before.
-- `services/app/test/mcp-answer-size.test.ts`: the list's default is under
-  8 KB on the synthetic store and its full answer over ten times that
-  (538,779 bytes, as before this amendment); the summary equals `balanceListSummary` of the full answer
-  at the same offsets on the route, `/api/agent/v1/*` and `/mcp`, with and
-  without offsets and a filter, and `detail: full` on the tool is the
-  route's full body; paging on `/mcp` by `coverage.next` alone reads every
-  row of both lists once with every page's text under 8 KB; every value
-  that is not exact is its
-  status with no value; `compact` is `invalid_detail` on the route and
-  `invalid_request` on the tool, and `detail` on the other lists
+- `services/app/test/mcp-answer-size.test.ts`: the list's default is under 8 KB
+  on the synthetic store and its full answer over ten times that (538,779 bytes,
+  as before this amendment); the summary equals `balanceListSummary` of the full
+  answer at the same offsets on the route, `/api/agent/v1/*` and `/mcp`, with
+  and without offsets and a filter, and `detail: full` on the tool is the
+  route's full body; paging on `/mcp` by `coverage.next` alone reads every row
+  of both lists once with every page's text under 8 KB; every value that is not
+  exact is its status with no value; `compact` is `invalid_detail` on the route
+  and `invalid_request` on the tool, and `detail` on the other lists
   `invalid_query` on both.
 - `services/app/test/observation-list-summary.test.ts`: the 60-account store
   above through `/mcp`: the first page is cut by its byte budget before the
@@ -1525,12 +1530,13 @@ which `content`'s text serializes):
 
 ## Amendment: every collection quality summary page is held to 8 KB (2026-11-21)
 
-- Status: accepted (merged 2026-11-22 in [#1524](https://github.com/risu729/kogane/pull/1524)). Owner approval was required before merge: it changes
-  the published description of `kogane.collection-quality.read`, the
-  default answer of the tool without a source and of
-  `GET /api/collection-quality` (a `coverage` block, and pages), the queries
-  that route takes (`offset`, where it took none), and how many lines a page
-  of a source's cell summary holds.
+- Status: accepted (merged 2026-11-22 in
+  [#1524](https://github.com/risu729/kogane/pull/1524)). Owner approval was
+  required before merge: it changes the published description of
+  `kogane.collection-quality.read`, the default answer of the tool without a
+  source and of `GET /api/collection-quality` (a `coverage` block, and pages),
+  the queries that route takes (`offset`, where it took none), and how many
+  lines a page of a source's cell summary holds.
 - Date: 2026-11-21
 - Tracking: [issue 1414](https://github.com/risu729/kogane/issues/1414)
   (done when: "which sources are failing?" in one or two calls, each answer
@@ -1665,16 +1671,15 @@ Measured as the bytes of the tool's answer (`pageReadAnswerBytes`;
 - A client that read the summary as one answer must follow
   `coverage.nextOffset`. The repository's only client of the route, the
   collection quality page, asks for `detail=full`.
-- Open limits: each page reads the full summary again at its own instant,
-  so a run recorded between two pages can change a line or whether two
-  sources share one, moving lines across a page boundary; `coverage.lines`
-  then shows it, as on the other two summaries. `otherSchedules` is repeated
-  on every page and is not paged: with jobs shaped like a failing Vpass job
-  (a failure code and two terminal codes, about 200 bytes a line), 38 under
-  no source make every page `413`, and a page with a long first line is
-  refused with fewer (today there is one such job). `view: status` is one line per job with
-  no byte bound (about 5 KB on the synthetic store; up to 200 jobs); it is
-  left as it is.
+- Open limits: each page reads the full summary again at its own instant, so a
+  run recorded between two pages can change a line or whether two sources share
+  one, moving lines across a page boundary; `coverage.lines` then shows it, as
+  on the other two summaries. `otherSchedules` is repeated on every page and is
+  not paged: with jobs shaped like a failing Vpass job (a failure code and two
+  terminal codes, about 200 bytes a line), 38 under no source make every page
+  `413`, and a page with a long first line is refused with fewer (today there is
+  one such job). `view: status` is one line per job with no byte bound (about 5
+  KB on the synthetic store; up to 200 jobs); it is left as it is.
 
 ### Verification
 
@@ -1790,7 +1795,8 @@ page's coverage reason. The test fixtures that used invented codes
 
 ## Amendment: a counted zero in the cash read is named by its unit (2026-12-04)
 
-- Status: accepted (merged 2026-12-04 in [#1796](https://github.com/risu729/kogane/pull/1796))
+- Status: accepted (merged 2026-12-04 in
+  [#1796](https://github.com/risu729/kogane/pull/1796))
 - Date: 2026-12-04
 - Carried by: `packages/application/src/query/cash-per-account.ts`,
   `packages/observation-shared/src/api-contract.ts`,

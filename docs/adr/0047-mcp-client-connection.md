@@ -3,11 +3,13 @@
 - Status: accepted (merged 2026-10-09 in #565)
 - Date: 2026-10-08
 - Issue: #559 (part of)
-- Amended 2026-11-07 by [ADR 0084](0084-mcp-operator-authority-without-delegation.md):
+- Amended 2026-11-07 by
+  [ADR 0084](0084-mcp-operator-authority-without-delegation.md):
   `AGENT_API_GRANTS` is removed. The MCP principal `mcp-client:<sub>`, its
   separate Access application and audience, and its refusal on every non-agent
   route stand; it now reads and operates over the whole store with no table.
-- Amended 2026-11-07 ([below](#amendment-clients-connect-through-the-mcp-portal-2026-11-07)):
+- Amended 2026-11-07
+  ([below](#amendment-clients-connect-through-the-mcp-portal-2026-11-07)):
   clients connect through the Cloudflare MCP Portal `https://mcp.takuk.me/mcp`,
   which reaches this application as its one upstream OAuth client.
 
@@ -102,15 +104,15 @@ Authentication and identity:
 1. **An OAuth authorization server in the Worker.** Rejected: the owner's
    constraint, and the whole token lifecycle would become this repository's
    security surface.
-2. **Cloudflare MCP server portals** ([portals][cf-portals]). Rejected: a
-   portal authenticates the client to itself and reaches the upstream server
-   with a portal-held credential or a separate upstream OAuth; the page
-   documents no Access assertion or per-user identity forwarded upstream (only
-   `X-Forwarded-User-Agent`, "not for authentication or authorization"), so
-   the Worker could not grade the caller. It also needs an active Cloudflare
-   zone for the portal and per-user identity propagation must be verified independently. The current
-   portal policy documentation says Device Posture Checks are enforced; it
-   does not prove upstream identity propagation.
+2. **Cloudflare MCP server portals** ([portals][cf-portals]). Rejected: a portal
+   authenticates the client to itself and reaches the upstream server with a
+   portal-held credential or a separate upstream OAuth; the page documents no
+   Access assertion or per-user identity forwarded upstream (only
+   `X-Forwarded-User-Agent`, "not for authentication or authorization"), so the
+   Worker could not grade the caller. It also needs an active Cloudflare zone
+   for the portal and per-user identity propagation must be verified
+   independently. The current portal policy documentation says Device Posture
+   Checks are enforced; it does not prove upstream identity propagation.
 3. **An Access service token in two custom headers.** Rejected as the client
    path: a service token carries no `sub` ([application token][cf-app-token]),
    claude.ai's static headers are a limited beta with an allow-listed set of
@@ -412,27 +414,29 @@ counts as evidence are in
 - Status: accepted (merged 2026-10-10 in #640)
 - Date: 2026-10-10
 
-The owner authorized actual MCP setup and a connection trial in a fresh
-session. The initial deployment configuration now names the dedicated
+The owner authorized actual MCP setup and a connection trial in a fresh session.
+The initial deployment configuration now names the dedicated
 `kogane-mcp.takuk.me` hostname and its distinct Access audience in both
-canonical Wrangler and native cf configuration. Its one `mcp-client:<owner-sub>` grant permits `summary.read` and `records.read` across sources and
-accounts, with a 100-row query budget, three proposal targets and explain
-depth three. The proposal-target budget does not grant proposal permission.
-This explicitly replaces the earlier staged one-source, summary-only first
-grant. Raw evidence, proposals and delegated writes are not granted.
+canonical Wrangler and native cf configuration. Its one `mcp-client:<owner-sub>`
+grant permits `summary.read` and `records.read` across sources and accounts,
+with a 100-row query budget, three proposal targets and explain depth three. The
+proposal-target budget does not grant proposal permission. This explicitly
+replaces the earlier staged one-source, summary-only first grant. Raw evidence,
+proposals and delegated writes are not granted.
 
 Existing browser audience, operator subjects, agent command grants and empty
 MCP delegations remain unchanged. The request-origin rule needs no change:
 it compares an Origin header with the request's own origin.
 
-Options: enable App trigger synchronization in the shared workflow, or keep
-its existing version-publication behavior and attach the approved custom
-domain separately. At this historical checkpoint the latter was selected
-(superseded by the 2026-11-11 amendment below): the App's `deploy-triggers: false` stays unchanged. Its declared hostname does not create DNS or a live
-custom-domain attachment during the normal version deployment. The operator
-must attach the domain once through the Cloudflare API and verify it points
-to this Worker. Cloudflare's [custom-domain configuration][cf-custom-domain]
-creates the DNS record and certificate as part of the attachment.
+Options: enable App trigger synchronization in the shared workflow, or keep its
+existing version-publication behavior and attach the approved custom domain
+separately. At this historical checkpoint the latter was selected (superseded by
+the 2026-11-11 amendment below): the App's `deploy-triggers: false` stays
+unchanged. Its declared hostname does not create DNS or a live custom-domain
+attachment during the normal version deployment. The operator must attach the
+domain once through the Cloudflare API and verify it points to this Worker.
+Cloudflare's [custom-domain configuration][cf-custom-domain] creates the DNS
+record and certificate as part of the attachment.
 
 Verification: configuration parity checks map Wrangler custom-domain routes
 to native `worker.domains`; the shared runtime grant parser accepts exactly
@@ -496,23 +500,25 @@ about 16:40 UTC.
 
 ## Amendment: reconcile the App domain in normal delivery
 
-- Status: accepted by the owner; merged with its implementation 2026-11-12 in [#1305](https://github.com/risu729/kogane/pull/1305)
+- Status: accepted by the owner; merged with its implementation 2026-11-12 in
+  [#1305](https://github.com/risu729/kogane/pull/1305)
 - Date: 2026-11-11 13:40 UTC
 
-The owner selected normal `deploy-triggers: true` delivery for all four maintained
-applications. Kogane's App now synchronizes its existing
-`kogane-mcp.takuk.me` declaration after the exact new version is verified at 100%.
-This replaces separate hostname maintenance. Existing `workersDev: true` and
-`previewUrls: false` values remain declared, and no schedule, route, binding or
-Access policy is added. Other collectors' and Processor's trigger settings remain
-unchanged; their lifecycle and resource permissions are separate.
+The owner selected normal `deploy-triggers: true` delivery for all four
+maintained applications. Kogane's App now synchronizes its existing
+`kogane-mcp.takuk.me` declaration after the exact new version is verified at
+100%. This replaces separate hostname maintenance. Existing `workersDev: true`
+and `previewUrls: false` values remain declared, and no schedule, route, binding
+or Access policy is added. Other collectors' and Processor's trigger settings
+remain unchanged; their lifecycle and resource permissions are separate.
 
 The shared action checks the actual deployment credential against the legacy
-script-scoped domain changeset before publication and before trigger writes, then
-verifies that all declared domains are attached unchanged to the same Worker.
-It refuses conflicting DNS, removals, modified existing attachments and malformed
-or unauthorized responses. These checks are not atomic with cf's write; retain
-one production writer. A post-activation failure fails delivery without rollback.
+script-scoped domain changeset before publication and before trigger writes,
+then verifies that all declared domains are attached unchanged to the same
+Worker. It refuses conflicting DNS, removals, modified existing attachments and
+malformed or unauthorized responses. These checks are not atomic with cf's
+write; retain one production writer. A post-activation failure fails delivery
+without rollback.
 
 Reuse the existing scoped token and add only permissions shown necessary by the
 actual endpoint. Public account-wide domain API permissions do not establish the

@@ -1,9 +1,9 @@
 # Current implementation status
 
-Type: maintained reference. Reviewed: 2026-11-06 against main `46246f3`.
-This is a code/configuration assessment, not a fresh production acceptance run.
-Implementation, configured enablement, deployment and verified real-data coverage
-are separate claims. Historical acceptance records are linked from the
+Type: maintained reference. Reviewed: 2026-11-06 against main `46246f3`. This is
+a code/configuration assessment, not a fresh production acceptance run.
+Implementation, configured enablement, deployment and verified real-data
+coverage are separate claims. Historical acceptance records are linked from the
 [documentation index](README.md#historical-records).
 
 ## Implemented capabilities and limits
@@ -26,21 +26,22 @@ are separate claims. Historical acceptance records are linked from the
 
 ## Source and execution blockers
 
-- The [PRESTIA bank Worker](../services/collector-prestia-bank/) registers sanitized
-  account-summary snapshots separately from GLOBAL PASS. Native-currency available
-  amounts and term principal are balances; bank yen equivalents and three monthly
-  qualification averages are non-additive valuations exposed through existing
-  observation details, not added to native balance rows. Synthetic tests cover the
-  production run plan through registration, parsing, publication and readback.
-  Local authenticated page evidence is not deployed Worker evidence. The Worker is
-  deployed and its connection dispatches collection requests. Its first production
-  collection, requested on 2026-11-09, was published on 2026-11-12 after the
-  missing ingest route was applied ([#1270](https://github.com/risu729/kogane/issues/1270);
-  [ops API](ops-api.md#enabling-collector-execution-adr-0048)). The separate schedule
-  activation remains pending; its daily 06:30 JST alarm is disabled. See [ADR 0042](adr/0042-prestia-bank-worker.md),
-  the [plan](plans/2026-10-prestia-bank-worker.md) and the
+- The [PRESTIA bank Worker](../services/collector-prestia-bank/) registers
+  sanitized account-summary snapshots separately from GLOBAL PASS.
+  Native-currency available amounts and term principal are balances; bank yen
+  equivalents and three monthly qualification averages are non-additive
+  valuations exposed through existing observation details, not added to native
+  balance rows. Synthetic tests cover the production run plan through
+  registration, parsing, publication and readback. Local authenticated page
+  evidence is not deployed Worker evidence. The Worker is deployed and its
+  connection dispatches collection requests. Its first production collection,
+  requested on 2026-11-09, was published on 2026-11-12 after the missing ingest
+  route was applied ([#1270](https://github.com/risu729/kogane/issues/1270);
+  [ops API](ops-api.md#enabling-collector-execution-adr-0048)). The separate
+  schedule activation remains pending; its daily 06:30 JST alarm is disabled.
+  See [ADR 0042](adr/0042-prestia-bank-worker.md), the
+  [plan](plans/2026-10-prestia-bank-worker.md) and the
   [dated source update](sources/prestia.md#prestia-bank-worker-integration-2026-10-05).
-
 - Vpass collector statement pages are parsed only from a successful card run
   ([ADR 0083](adr/0083-release-vpass-collector-statement-pages.md)). On
   2026-11-07 two of seven cards had ever reached `complete` and every card's
@@ -91,26 +92,32 @@ are separate claims. Historical acceptance records are linked from the
   and a trail from the request id to the reported runs, their registration,
   parse and CORE publication or a closed reason
   (`GET /api/ops/v1/operations/{id}`, shown read-only on the operator's
-  依頼の経過 page, opened from the 依頼の一覧 page (`GET /api/ops/v1/operations`, `kogane.ops.operation.list`), the audit log or a request just sent on the schedules page, and `kogane.ops.operation.get`,
+  依頼の経過 page, opened from the 依頼の一覧 page
+  (`GET /api/ops/v1/operations`, `kogane.ops.operation.list`), the audit log or
+  a request just sent on the schedules page, and `kogane.ops.operation.get`,
   whole-store on both; the browser requests no operation). The committed
-  `OPS_COLLECTOR_DISPATCH_CONNECTIONS` names `sony-bank`, `sbi-securities`, `mobile-suica`,
-  `moneyforward-me`, `myjcb`, `st-george`, `sbi-vc-trade`, `sbi-vc-keepalive` and `prestia-bank`; requests for
-  any other connection wait and expire after 24 hours. Production checks followed one
-  request per original connection (`sony-bank`, `sbi-securities`, `mobile-suica`,
-  `moneyforward-me`, `myjcb`) to publication. Of the four additional connections,
-  `prestia-bank`'s first production collection was followed to publication
-  (2026-11-12); the other three still need their post-deployment request checks. The
-  derived `projected` stage was seen `completed` in production: on four of the five first
-  requests (2026-11-08; `sony-bank`'s, published before the stage shipped, reads
-  `projection_revision_unrecorded`) and on one more `sbi-securities` and `mobile-suica`
-  request each (2026-11-09, the [Phase 3 outcome](roadmap.md#phase-3-outcome)), all read
-  through `kogane.ops.operation.get`. No later read is recorded, and `prestia-bank`'s
-  request ended `failed` without `adopted` completing, so it never reached the stage; the read-only
-  re-check is in [ops API](ops-api.md#checking-projected-in-production-read-only). Collectors run their daily
-  scope, not a requested window; READ projection of a run is derived from the READ pointer each time the record is read, not stored; only
+  `OPS_COLLECTOR_DISPATCH_CONNECTIONS` names `sony-bank`, `sbi-securities`,
+  `mobile-suica`, `moneyforward-me`, `myjcb`, `st-george`, `sbi-vc-trade`,
+  `sbi-vc-keepalive` and `prestia-bank`; requests for any other connection wait
+  and expire after 24 hours. Production checks followed one request per original
+  connection (`sony-bank`, `sbi-securities`, `mobile-suica`, `moneyforward-me`,
+  `myjcb`) to publication. Of the four additional connections, `prestia-bank`'s
+  first production collection was followed to publication (2026-11-12); the
+  other three still need their post-deployment request checks. The derived
+  `projected` stage was seen `completed` in production: on four of the five
+  first requests (2026-11-08; `sony-bank`'s, published before the stage shipped,
+  reads `projection_revision_unrecorded`) and on one more `sbi-securities` and
+  `mobile-suica` request each (2026-11-09, the
+  [Phase 3 outcome](roadmap.md#phase-3-outcome)), all read through
+  `kogane.ops.operation.get`. No later read is recorded, and `prestia-bank`'s
+  request ended `failed` without `adopted` completing, so it never reached the
+  stage; the read-only re-check is in
+  [ops API](ops-api.md#checking-projected-in-production-read-only). Collectors
+  run their daily scope, not a requested window; READ projection of a run is
+  derived from the READ pointer each time the record is read, not stored; only
   SBI VC's keepalive is an unattended session refresh. An accepted operation is
-  still not an executed collection. The schedules page's **収集を依頼** sends the
-  same request after a confirmation, and only for the connections the lane
+  still not an executed collection. The schedules page's **収集を依頼** sends
+  the same request after a confirmation, and only for the connections the lane
   would start; the others show why there is no button
   ([schedules](schedules.md#収集を依頼-collection-request)).
 - SMBC Direct unattended login and V Point Pay automatic app login remain
@@ -121,23 +128,25 @@ are separate claims. Historical acceptance records are linked from the
 The committed [App config](../services/app/wrangler.jsonc) and
 [Processor config](../services/processor/wrangler.jsonc) enable their existing
 boolean feature flags, including scheduling, operations, purchase recognition,
-rewards, reports and READ projections. CORE migrations reach 0106 (no
-file uses 0054, 0067, 0073, 0074, 0076, 0081 or 0087); READ reaches 0005. The Processor's
-`OPS_COLLECTOR_DISPATCH_CONNECTIONS` names `sony-bank`, `sbi-securities`, `mobile-suica`,
-`moneyforward-me`, `myjcb`, `st-george`, `sbi-vc-trade`, `sbi-vc-keepalive` and `prestia-bank`, the connections
-the operation dispatch lane calls. The App's `SESSION_REFRESH_POLICY` is
-`{"sbi-vc-trade":"unattended"}`; other sources still require a person for session
-refresh. These are repository facts, not live database/deployment readback.
+rewards, reports and READ projections. CORE migrations reach 0106 (no file uses
+0054, 0067, 0073, 0074, 0076, 0081 or 0087); READ reaches 0005. The Processor's
+`OPS_COLLECTOR_DISPATCH_CONNECTIONS` names `sony-bank`, `sbi-securities`,
+`mobile-suica`, `moneyforward-me`, `myjcb`, `st-george`, `sbi-vc-trade`,
+`sbi-vc-keepalive` and `prestia-bank`, the connections the operation dispatch
+lane calls. The App's `SESSION_REFRESH_POLICY` is
+`{"sbi-vc-trade":"unattended"}`; other sources still require a person for
+session refresh. These are repository facts, not live database/deployment
+readback.
 
 App names a human operator in `OPERATOR_SUBJECTS`. `AGENT_GRANTS` is empty.
 There is no `AGENT_API_GRANTS` or `MCP_DELEGATIONS` (both removed by
-[ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)). `/mcp` accepts only identities from a dedicated MCP
-Access application (Cloudflare Access Managed OAuth), whose audience
-`ACCESS_MCP_AUDIENCE` names, binds each to the agent-only principal
-`mcp-client:<sub>`. Every such principal reads the whole store and applies
-the operations the UI offers, as itself, under ADR 0063's confirmation
-classes; who is admitted is the Access policy's decision, and which tools a
-client uses is set in the client. Configuration is not
+[ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)). `/mcp`
+accepts only identities from a dedicated MCP Access application (Cloudflare
+Access Managed OAuth), whose audience `ACCESS_MCP_AUDIENCE` names, binds each to
+the agent-only principal `mcp-client:<sub>`. Every such principal reads the
+whole store and applies the operations the UI offers, as itself, under ADR
+0063's confirmation classes; who is admitted is the Access policy's decision,
+and which tools a client uses is set in the client. Configuration is not
 evidence that a client connected ([ADR 0047](adr/0047-mcp-client-connection.md),
 [connecting a client](agent-api.md#connecting-an-mcp-client)). See
 [agent API](agent-api.md) and [operations API](ops-api.md).
@@ -150,8 +159,9 @@ windows through the [maintenance tools](schedules.md#agent-maintenance-tools);
 revising one, or a job setting, through MCP is an operation any MCP client
 the MCP Access application admits applies as itself, over every schedule
 ([ADR 0063](adr/0063-delegated-ai-operation-path.md),
-[ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md); implemented in
-#660, [schedules](schedules.md#s3-maintenance-execution-and-confirmation-2026-10-10)).
+[ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md); implemented
+in \#660,
+[schedules](schedules.md#s3-maintenance-execution-and-confirmation-2026-10-10)).
 
 ## Next work
 
@@ -160,10 +170,13 @@ expense was done for the representative cases on 2026-11-08 (roadmap Phase 2).
 Phase 3's done-when (coverage, collection requests and telling resolved from
 unresolved accounts and instruments) held on 2026-11-09; no account is resolved
 across sources yet. The next product milestone is non-card events and dated
-state (Phase 4); then valuation, lots/P&L and tax. Rewards can progress in parallel. See the [roadmap](roadmap.md) for delivery
-order and acceptance criteria. Survey decisions over MCP follow the owner's adoption conditions of
-2026-11-07 ([ADR 0050, 2026-11-07 amendment](adr/0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07)). The official-site maintenance re-survey is
-implemented as a proposal-only Processor lane
+state (Phase 4); then valuation, lots/P&L and tax. Rewards can progress in
+parallel. See the [roadmap](roadmap.md) for delivery order and acceptance
+criteria. Survey decisions over MCP follow the owner's adoption conditions of
+2026-11-07
+([ADR 0050, 2026-11-07 amendment](adr/0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07)).
+The official-site maintenance re-survey is implemented as a proposal-only
+Processor lane
 ([ADR 0050](adr/0050-maintenance-survey-proposals.md),
 [schedules](schedules.md#official-site-re-survey)), but no page is allowed
 and its flag is unset: it has never fetched a provider page, and its reading

@@ -1,9 +1,9 @@
 # ADR 0087: A checked-in catalogue of the data types each provider offers makes uncollected data visible
 
-Status: accepted (owner OK on the pull request, 2026-11-08 04:44 UTC)
-Date: 2026-11-08
-Issue: [#542](https://github.com/risu729/kogane/issues/542) (Phase 3, layers 0–5:
-"Missing data types remain visible"); per-source issues #441–#454 under #440
+Status: accepted (owner OK on the pull request, 2026-11-08 04:44 UTC) Date:
+2026-11-08 Issue: [#542](https://github.com/risu729/kogane/issues/542) (Phase 3,
+layers 0–5: "Missing data types remain visible"); per-source issues #441–#454
+under #440
 
 ## Context
 
@@ -56,13 +56,13 @@ valuation only; #446), `document` not collected (#446).
 
 Only what the research or the issue documents is listed: a provider semantic
 nobody has observed is not added (ADR 0004). A source the catalogue does not
-describe (one with no collector, and `kogane-synthetic`) has
-`dataTypes: null`; for a source with no collector the `no_collector` reason
-already says so. `settlement_cash` is the cash account of a securities or
-crypto broker (SBI証券, SBI VCトレード), kept apart from bank `balance` and
-`cash_movement` because it settles trades. SBI Shinsei's issue #447 was closed on 2026-10-10 with no comment while
-its dated history, monthly reports and product details are still not
-collected (docs/sources/sbi-shinsei-bank.md and #447's body), so its entries
+describe (one with no collector, and `kogane-synthetic`) has `dataTypes: null`;
+for a source with no collector the `no_collector` reason already says so.
+`settlement_cash` is the cash account of a securities or crypto broker (SBI証券,
+SBI VCトレード), kept apart from bank `balance` and `cash_movement` because it
+settles trades. SBI Shinsei's issue #447 was closed on 2026-10-10 with no
+comment while its dated history, monthly reports and product details are still
+not collected (docs/sources/sbi-shinsei-bank.md and #447's body), so its entries
 point to the backlog #440.
 
 The collection-quality summary carries `dataTypesVersion` and, per source,
@@ -96,11 +96,12 @@ word, checked by review, not by the test.
 
 ## Verification
 
-Synthetic and static only. `packages/application/test/provider-data-types.test.ts`
-(the sources described, parser names against the registry, one owner per
-parser, entry order and fields per status, copies);
+Synthetic and static only.
+`packages/application/test/provider-data-types.test.ts` (the sources described,
+parser names against the registry, one owner per parser, entry order and fields
+per status, copies);
 `packages/application/test/collection-quality-query.test.ts` (the summary
 carries the entries, a source with no collector carries none, the contract
 refuses an entry whose fields its status does not allow and a repeated type);
-`apps/web/test/collection-quality.browser.test.ts` (the page lists them).
-The entries were not compared with production holdings, by design.
+`apps/web/test/collection-quality.browser.test.ts` (the page lists them). The
+entries were not compared with production holdings, by design.

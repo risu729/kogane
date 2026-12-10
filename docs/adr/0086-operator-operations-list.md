@@ -1,6 +1,7 @@
 # ADR 0086: Operations requests are read and listed whole-store, newest first, through the indexes of migration 0040, on the route and over MCP
 
-- Status: accepted (merged 2026-11-08 in [#1074](https://github.com/risu729/kogane/pull/1074))
+- Status: accepted (merged 2026-11-08 in
+  [#1074](https://github.com/risu729/kogane/pull/1074))
 - Date: 2026-11-07
 - Builds on: [ADR 0048](0048-operation-collector-dispatch.md) (an operation's
   collector execution trail), [ADR 0064](0064-common-audit-log.md) (one audit
@@ -23,13 +24,14 @@
 
 ## Context
 
-Phase 3 of the [roadmap](../roadmap.md#phase-3--coverage-collection-requests-and-cross-source-identity)
-is done when collection can be requested and followed to published
-observations. Before this ADR, the App served one request's record at
-`GET /api/ops/v1/operations/{id}` ([operations API](../ops-api.md)), but
-nothing listed the requests. A request's id was in the 202 answer that
-accepted it, and later only in the audit log ([audit log](../audit-log.md)):
-an operator who lost the answer had to search the log to follow the request.
+Phase 3 of the
+[roadmap](../roadmap.md#phase-3--coverage-collection-requests-and-cross-source-identity)
+is done when collection can be requested and followed to published observations.
+Before this ADR, the App served one request's record at
+`GET /api/ops/v1/operations/{id}` ([operations API](../ops-api.md)), but nothing
+listed the requests. A request's id was in the 202 answer that accepted it, and
+later only in the audit log ([audit log](../audit-log.md)): an operator who lost
+the answer had to search the log to follow the request.
 
 Since [ADR 0084](0084-mcp-operator-authority-without-delegation.md) every MCP
 client applies operations as `mcp-client:<sub>` and reads the whole store.
@@ -40,7 +42,8 @@ client made, and an MCP client could not follow the operator's. Since #1030,
 `services/app/test/ui-mcp-parity.test.ts` fails when a catalogue entry on `ui`
 has no `mcp` path and published tool.
 
-What the store already has (`packages/storage-d1/migrations/core/0040_operations_api.sql`):
+What the store already has
+(`packages/storage-d1/migrations/core/0040_operations_api.sql`):
 
 - `ops_requests`, one row per accepted request; `created_at` and
   `operation_id` never change (trigger `ops_requests_progress_only`);
@@ -163,9 +166,9 @@ compound SELECT"; seen in the `services/app` workerd tests).
   string, the tool its arguments, and both map the result.
 - The catalogue entry is on `ui` and `mcp` and its tool is published to every
   MCP client, so the catalogue guard of
-  `services/app/test/ui-mcp-parity.test.ts` passes with no new known gap. No
-  web page named the route when this ADR merged; the 依頼の一覧 page does
-  since the [2026-11-18 amendment](#amendment-2026-11-18-the-依頼の一覧-page-reads-the-list),
+  `services/app/test/ui-mcp-parity.test.ts` passes with no new known gap. No web
+  page named the route when this ADR merged; the 依頼の一覧 page does since the
+  [2026-11-18 amendment](#amendment-2026-11-18-the-依頼の一覧-page-reads-the-list),
   and the read-route guard maps it to this tool.
 - A request's id is shown to every caller the transport authenticated. It
   confirms nothing beyond what the audit log already shows those callers,
@@ -216,7 +219,8 @@ compound SELECT"; seen in the `services/app` workerd tests).
 
 ## Amendment 2026-11-18: the 依頼の一覧 page reads the list
 
-- Status: accepted (merged 2026-11-20 in [#1409](https://github.com/risu729/kogane/pull/1409))
+- Status: accepted (merged 2026-11-20 in
+  [#1409](https://github.com/risu729/kogane/pull/1409))
 - Date: 2026-11-18
 
 ### Context
@@ -320,7 +324,8 @@ already answered "which requests exist" over one service, `listOperations`.
 
 ## Amendment 2026-11-18: a listed request's status is the one its record reads
 
-- Status: accepted (merged 2026-11-20 in [#1417](https://github.com/risu729/kogane/pull/1417))
+- Status: accepted (merged 2026-11-20 in
+  [#1417](https://github.com/risu729/kogane/pull/1417))
 - Date: 2026-11-18
 - Revises: decision 5 (`status` is the stored status), and the amendment
   above (decision 3's note, and its consequence that a request the list

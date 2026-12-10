@@ -34,13 +34,13 @@ reads as it did.
 
 **How to reproduce what is recorded below.** Every number here was produced by
 the code as it stood at `d096178` or earlier, against the committed synthetic
-fixtures — which are byte-identical in `tests/fixtures/observation-pipeline`
-and proved so by `tests/fixture-manifest.test.ts`. The parser digests are
-unchanged (`packages/parsers/test/parser-digests.test.ts`), so a re-parse of
-those fixtures still produces the same observations. To run the pipeline
-itself: `mise run //experiments/observation-pipeline-local:ci`, or `mise run //experiments/observation-pipeline-local:preview` for
-the browsable synthetic store. For the code exactly as it was, check out
-`d096178`.
+fixtures — which are byte-identical in `tests/fixtures/observation-pipeline` and
+proved so by `tests/fixture-manifest.test.ts`. The parser digests are unchanged
+(`packages/parsers/test/parser-digests.test.ts`), so a re-parse of those
+fixtures still produces the same observations. To run the pipeline itself:
+`mise run //experiments/observation-pipeline-local:ci`, or
+`mise run //experiments/observation-pipeline-local:preview` for the browsable
+synthetic store. For the code exactly as it was, check out `d096178`.
 
 **What is still live.** `experiments/observation-pipeline-local` keeps the
 local store, its read API and the CLI entry points, with an owner, an expiry
@@ -54,9 +54,9 @@ Worker was retired on 2026-09-13.
 
 ## Results
 
-Recorded 2026-08-28 and extended 2026-09-07. No captured financial data, credentials, cookies,
-account identifiers, or balances were persisted or committed; every fixture
-is synthetic.
+Recorded 2026-08-28 and extended 2026-09-07. No captured financial data,
+credentials, cookies, account identifiers, or balances were persisted or
+committed; every fixture is synthetic.
 
 The PoC ingests 11 synthetic artifacts from 3 sources into 49 observations
 (14 transaction, 24 balance, 3 position, 8 valuation) across 11 parse runs.
@@ -66,11 +66,11 @@ The exact current test count is reported by CI; `tsc --noEmit` is clean.
 
 **The roadmap's phase-2 table sketch survives contact with real collector
 output, with two additions.** `sources` / `fetch_runs` / `raw_objects` /
-`fetch_artifacts` map onto what `services/collector-sbi-securities` already writes
-without distortion. Two columns had to be added: `fetch_runs.external_run_id`,
-so a collector run id is the idempotency key for re-import, and
-`fetch_artifacts.dataset`, because the SBI collector's artifacts are
-identified by dataset name rather than by URL. A Kuebiko-sourced artifact
+`fetch_artifacts` map onto what `services/collector-sbi-securities` already
+writes without distortion. Two columns had to be added:
+`fetch_runs.external_run_id`, so a collector run id is the idempotency key for
+re-import, and `fetch_artifacts.dataset`, because the SBI collector's artifacts
+are identified by dataset name rather than by URL. A Kuebiko-sourced artifact
 uses `url` instead; both coexist without a second table.
 
 **Physically separate observation tables are the right call.** The four
@@ -173,12 +173,11 @@ one means adding a package, not calling something already installed. The
 same holds for a component library, a CSS framework, and an icon pack — the
 client is React, TanStack Query, TanStack Table, and one plain stylesheet.
 
-**It cost a build step and a layer of restatement.** `bun src/serve.ts`
-renders nothing until `mise run //apps/web:build` has run, though the dev server builds
-as it goes. The client restates every response shape in
-`web/src/api.ts` rather than importing it from `src/queries.ts`, because
-that file reaches `bun:sqlite`. A column added to an observation table now
-lands in three places instead of one.
+**It cost a build step and a layer of restatement.** `bun src/serve.ts` renders
+nothing until `mise run //apps/web:build` has run, though the dev server builds
+as it goes. The client restates every response shape in `web/src/api.ts` rather
+than importing it from `src/queries.ts`, because that file reaches `bun:sqlite`.
+A column added to an observation table now lands in three places instead of one.
 
 **Two invariants lost their tests in the rewrite, and got them back.**
 `test/ui.test.ts` built a two-institution store whose account labels collide
@@ -230,18 +229,19 @@ one artifact at a time. The source currently has no holdings artifact, so no
 Sony position is inferred from balances or totals.
 
 Review against the merged Layer A implementation found that the first synthetic
-WALLET fixture had shortened the provider's eight-digit option value and required
-an explicit `selected` marker that Layer A correctly treats as optional. It also
-found that JSON and CSV were both becoming current transactions, unsigned WALLET
-usage amounts were being treated as positive cashflow, malformed row pairings
-could pass, and dataset currency, charset, and query-window relationships were
-not bound. The fixture and parsers now use the actual selector contract, enforce
-adjacent exact rows and occurrence-aware identity, omit ambiguous WALLET signed
-amounts, and prefer the official CSV only in the current view while retaining
-both raw-derived source views. Run windows now survive ingestion and gate every
-history date. A checked-in aggregate-only canary repeats the strict source
-inventory, metadata, native/application checksum, media, parser-route, and parse
-checks without returning source keys, hashes, bodies, identifiers, or values.
+WALLET fixture had shortened the provider's eight-digit option value and
+required an explicit `selected` marker that Layer A correctly treats as
+optional. It also found that JSON and CSV were both becoming current
+transactions, unsigned WALLET usage amounts were being treated as positive
+cashflow, malformed row pairings could pass, and dataset currency, charset, and
+query-window relationships were not bound. The fixture and parsers now use the
+actual selector contract, enforce adjacent exact rows and occurrence-aware
+identity, omit ambiguous WALLET signed amounts, and prefer the official CSV only
+in the current view while retaining both raw-derived source views. Run windows
+now survive ingestion and gate every history date. A checked-in aggregate-only
+canary repeats the strict source inventory, metadata, native/application
+checksum, media, parser-route, and parse checks without returning source keys,
+hashes, bodies, identifiers, or values.
 
 The remaining questions need evidence beyond the shape audit described below;
 none is resolved by assertion here.
@@ -293,19 +293,20 @@ money observation kinds because a quote needs numerator/denominator semantics.
 The central `collector-manifest` is metadata, not financial evidence.
 
 The production canary is aggregate-only and read-only. Its 2026-09-07 run
-scanned 93 objects: 15 manifests passed the current manifest contract and all
-15 recorded failed collection status; 13 other manifest candidates reduced to
-the fixed `contract_validation_failed` result. No successful production
-manifest was available, so the canary exited non-zero and did not use failed
-evidence as parser proof. It validates every raw and derived schema before
-exercising Layer B, requires a complete decision for all five successful
-artifacts, and emits no object name, digest, body, account identifier, or
-financial value. The canary directly reuses the importer Layer A validator for
-object bounds, exact metadata/content types, native and recomputed checksums,
-inventory pagination, and raw/normalized semantic equality. Partial and failed manifests remain validated raw evidence
-but never enter parsers. Anonymous fixtures cover non-empty,
-multi-currency, opaque product-code, debit/credit, duplicate-identity,
-cardinality, and unknown-field boundaries without committing production data.
+scanned 93 objects: 15 manifests passed the current manifest contract and all 15
+recorded failed collection status; 13 other manifest candidates reduced to the
+fixed `contract_validation_failed` result. No successful production manifest was
+available, so the canary exited non-zero and did not use failed evidence as
+parser proof. It validates every raw and derived schema before exercising Layer
+B, requires a complete decision for all five successful artifacts, and emits no
+object name, digest, body, account identifier, or financial value. The canary
+directly reuses the importer Layer A validator for object bounds, exact
+metadata/content types, native and recomputed checksums, inventory pagination,
+and raw/normalized semantic equality. Partial and failed manifests remain
+validated raw evidence but never enter parsers. Anonymous fixtures cover
+non-empty, multi-currency, opaque product-code, debit/credit,
+duplicate-identity, cardinality, and unknown-field boundaries without committing
+production data.
 
 The source activity request exposes `fromDate` and `toDate`, but the current
 contract contains no server pagination token or total count. Layer B therefore
@@ -478,13 +479,13 @@ amounts, but no manifest had multiple connections. CSV, PDF, OFX, debit, and
 cross-connection behavior therefore remain deliberately unregistered or
 synthetic-only until their raw shapes are observed and contracted.
 
-The anonymous fixture mirrors the observed envelope, metadata, date-spacing,
-and amount-cell variation without copying production identifiers, hashes,
-merchant text, dates, or financial values. It also pins failed-run exclusion,
-metadata drift, ambiguous/missing amount cells, duplicate months, and repeated
-dataset ingestion. Schema v4 adds artifact key, statement state, and period;
-schema v5 adds the provider query window needed by Sony history validation.
-v2, v3, and v4 stores migrate in place rather than weakening the strict importer.
+The anonymous fixture mirrors the observed envelope, metadata, date-spacing, and
+amount-cell variation without copying production identifiers, hashes, merchant
+text, dates, or financial values. It also pins failed-run exclusion, metadata
+drift, ambiguous/missing amount cells, duplicate months, and repeated dataset
+ingestion. Schema v4 adds artifact key, statement state, and period; schema v5
+adds the provider query window needed by Sony history validation. v2, v3, and v4
+stores migrate in place rather than weakening the strict importer.
 
 **Are SBI's `evaluationAmount` fields really JPY?** The foreign-positions
 parser assumes the unprefixed fields are JPY and the `frn*` variants are in
@@ -493,12 +494,12 @@ wrong, bumping the parser version and re-parsing corrects every historical
 observation — which is precisely the operation this PoC exists to prove, so
 the assumption is cheap to hold and cheap to withdraw.
 
-**What do the Vpass `meisaiList` rows mean?** `services/collector-vpass` deliberately
-stores the positional `rowType`/`data` arrays losslessly rather than
-guessing, so no Vpass parser is included here. The card statement is the
-repository's most mature collector and its most valuable unparsed evidence;
-this is the most useful next parser, and it needs one real payload read by a
-human before a line of it is written.
+**What do the Vpass `meisaiList` rows mean?** `services/collector-vpass`
+deliberately stores the positional `rowType`/`data` arrays losslessly rather
+than guessing, so no Vpass parser is included here. The card statement is the
+repository's most mature collector and its most valuable unparsed evidence; this
+is the most useful next parser, and it needs one real payload read by a human
+before a line of it is written.
 
 **Artifact encoding is not recorded.** Parsers decode UTF-8 strictly, so a
 Shift-JIS (CP932) artifact becomes an error parse run rather than silent
@@ -536,17 +537,18 @@ underlying institution identity is deliberately not inferred.
 The adversarial review found and fixed incomplete fragments clearing complete
 snapshots, whitespace joining amount digits, and unstable ordinal identity.
 Layer A now supplies a domain-separated HMAC of a JSON account/service tuple via
-account fetch units; index/detail agreement and within-run uniqueness are required.
-The 64-account continuation is bounded below 8 KB. Regression coverage includes
-unit topology, partial units, legacy cursor rejection, ordinal moves, twelve-month
-overlap/refetch, duplicate row occurrences, and invalid-newer snapshot retention.
-Production structural review counted 407 nonempty and 73 empty fragments. All
-480 had exactly one calendar marker, no script element, and no non-tooltip table;
-all 73 empty fragments shared the same audited tag/attribute-name sequence.
-The final read-only reparse with HMAC/index binding and stricter empty/amount
-validation accepted all 480 monthly artifacts and emitted the same 6,880
-observations, with zero parser rejections. Template syntax may contain whitespace;
-the signed integer itself cannot contain whitespace between digits.
+account fetch units; index/detail agreement and within-run uniqueness are
+required. The 64-account continuation is bounded below 8 KB. Regression coverage
+includes unit topology, partial units, legacy cursor rejection, ordinal moves,
+twelve-month overlap/refetch, duplicate row occurrences, and invalid-newer
+snapshot retention. Production structural review counted 407 nonempty and 73
+empty fragments. All 480 had exactly one calendar marker, no script element, and
+no non-tooltip table; all 73 empty fragments shared the same audited
+tag/attribute-name sequence. The final read-only reparse with HMAC/index binding
+and stricter empty/amount validation accepted all 480 monthly artifacts and
+emitted the same 6,880 observations, with zero parser rejections. Template
+syntax may contain whitespace; the signed integer itself cannot contain
+whitespace between digits.
 
 The production read-only full canary scanned 540 objects across 10 successful
 manifests and 530 data artifacts. It validated all 480 monthly fragments and

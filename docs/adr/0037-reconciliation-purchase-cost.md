@@ -63,14 +63,14 @@ guards still apply.
 
 ## Consequences
 
-A globally empty provider-origin index reads no observation page. A source
-with no eligible provider ids can still walk provider-origin index entries
-from other sources or unsupported statuses before returning its empty page;
-this index is ordered by observation id, not partitioned by source. The
-`scanned` result counts returned fact rows, not SQLite/D1 rows read. Provider-id
-history, custom sources and future capability transitions continue automatically.
-Per-tick page composition and scanned counts change; a complete cycle's
-proposals and stored history remain the same. Group bounds remain conservative.
+A globally empty provider-origin index reads no observation page. A source with
+no eligible provider ids can still walk provider-origin index entries from other
+sources or unsupported statuses before returning its empty page; this index is
+ordered by observation id, not partitioned by source. The `scanned` result
+counts returned fact rows, not SQLite/D1 rows read. Provider-id history, custom
+sources and future capability transitions continue automatically. Per-tick page
+composition and scanned counts change; a complete cycle's proposals and stored
+history remain the same. Group bounds remain conservative.
 
 An unchanged clean purchase tick uses one singleton primary-key read for its
 retirement check. Changed ticks add the marker reads/writes and execute the

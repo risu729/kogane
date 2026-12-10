@@ -154,15 +154,15 @@ No migration, writer, table or flag is added.
 - Cost: the summary reads are keyed by job, run id and source.
   `UNREGISTERED_QUALITY_SQL` reads every `collection_runs` row of each visible
   collector source on each call, through the `(source, run_id)` index, so it
-  grows with the terminal history (measured once in review on a loaded
-  machine with every row never registered, the worst case: about 20 ms at
-  4,000 rows and 200 ms at 16,000; not asserted). The cell read
-  reaches the source's artifacts through `idx_fetch_artifacts_source_dataset_time`
-  and everything else by key; its only whole-store passes are the composed
-  snapshot CTEs', which the Transactions, Balances and Positions reads already
-  make. A per-source CTE is reached only from a cell of its dataset; measured
-  once on `bun:sqlite`, a Sony Bank page took the same time with 0 or 2,000
-  GLOBAL PASS pages in the store (not asserted by a test).
+  grows with the terminal history (measured once in review on a loaded machine
+  with every row never registered, the worst case: about 20 ms at 4,000 rows and
+  200 ms at 16,000; not asserted). The cell read reaches the source's artifacts
+  through `idx_fetch_artifacts_source_dataset_time` and everything else by key;
+  its only whole-store passes are the composed snapshot CTEs', which the
+  Transactions, Balances and Positions reads already make. A per-source CTE is
+  reached only from a cell of its dataset; measured once on `bun:sqlite`, a Sony
+  Bank page took the same time with 0 or 2,000 GLOBAL PASS pages in the store
+  (not asserted by a test).
 - `zod/mini` joins the web bundle through the shared validator: the production
   client's main chunk grows by about 24.7 kB (8.7 kB gzip), this contract
   included (Vite production build, measured locally: 624.53 kB, 180.38 kB
@@ -174,17 +174,18 @@ No migration, writer, table or flag is added.
 ## Verification
 
 Synthetic only. `packages/read-model/test/collection-quality.test.ts` builds
-complete-CORE stores for each distinguished state (current, older-current
-behind a pending or refused page, an incomplete coverage claim, unpublished,
-not queued, not eligible, a failed unit with its code, an unplaced MyJCB slot,
-the Mizuho artifact container, paging), enumerates the jobs from the table, and
+complete-CORE stores for each distinguished state (current, older-current behind
+a pending or refused page, an incomplete coverage claim, unpublished, not
+queued, not eligible, a failed unit with its code, an unplaced MyJCB slot, the
+Mizuho artifact container, paging), enumerates the jobs from the table, and
 checks the plans of every read on a scaled store with no table statistics,
-including a negative control. `packages/application/test/collection-quality-query.test.ts`
-checks the jobs and aliases against `config/alarm-jobs.json`, every reason and
-the contract. `services/app/test/collection-quality-api.test.ts` checks
-Access, GET-only, absence without CORE 0065, refusals and that nothing is
-written. Production read-only verification of #542 is a separate, later step
-and is not claimed here.
+including a negative control.
+`packages/application/test/collection-quality-query.test.ts` checks the jobs and
+aliases against `config/alarm-jobs.json`, every reason and the contract.
+`services/app/test/collection-quality-api.test.ts` checks Access, GET-only,
+absence without CORE 0065, refusals and that nothing is written. Production
+read-only verification of #542 is a separate, later step and is not claimed
+here.
 
 ## Amendment 2026-10-09: compose the remaining shipped capture selections
 
@@ -280,7 +281,8 @@ messages. Refresh only re-reads stored state. UTC instants are displayed as
 stored, including actual attempt start separately from its nominal schedule.
 
 The expanded strict wire shape has `apiVersion: 2` (3 since the amendment of
-2026-11-08); version-1 replies are not rendered by this page. The quality version is separate from metadata's version.
+2026-11-08); version-1 replies are not rendered by this page. The quality
+version is separate from metadata's version.
 
 The summary adds stored future nominal/due times and `alarm` with `observed`
 or `unavailable` plus a nullable actual time. The App reads a bounded internal
@@ -341,9 +343,10 @@ routes (not the `summary.read` that row D17 of the
 [AI operation path plan](../plans/2026-10-ai-operation-path.md#53-reads-searches-and-details)
 named), and is published only while the five scheduling and run tables exist.
 Every MCP client holds the whole-store grant, `evidence.read` included
-([ADR 0084](0084-mcp-operator-authority-without-delegation.md)), so it is
-listed to every client the MCP Access application admits. The answer travels under `data`, as untrusted provider
-content, and each call is an R0 read in the audit log.
+([ADR 0084](0084-mcp-operator-authority-without-delegation.md)), so it is listed
+to every client the MCP Access application admits. The answer travels under
+`data`, as untrusted provider content, and each call is an R0 read in the audit
+log.
 
 [ADR 0088](0088-collection-quality-per-account.md) adds the per-account view
 of one source's cells to this tool as `view: "accounts"`, over the same
@@ -351,12 +354,13 @@ reader, capability and store feature.
 
 ## Amendment 2026-11-08: freshness per source and cell
 
-- Status: accepted (merged in #1127). The owner accepted these states, provisionally, on
-  2026-11-08 at 03:19 UTC, answering the Phase 3 plan's question "Freshness
-  states: `same-day` / `recent` (1–3 days) / `stale`, plus `human_required`,
-  `disabled` and `no_capture`?" in [the Phase 3 plan](../plans/2026-11-phase3-coverage-identity.md)
-  (3d, recorded under its decisions; spelled with
-  hyphens here, like `dated-state-freshness-v1`'s states)
+- Status: accepted (merged in #1127). The owner accepted these states,
+  provisionally, on 2026-11-08 at 03:19 UTC, answering the Phase 3 plan's
+  question "Freshness states: `same-day` / `recent` (1–3 days) / `stale`, plus
+  `human_required`, `disabled` and `no_capture`?" in
+  [the Phase 3 plan](../plans/2026-11-phase3-coverage-identity.md) (3d, recorded
+  under its decisions; spelled with hyphens here, like
+  `dated-state-freshness-v1`'s states)
 - Issue: #542 (Phase 3, layers 0–5: "coverage is visible per account and data
   type")
 
@@ -459,7 +463,8 @@ triggered run completes).
 
 ## Amendment 2026-11-08: retain failed terminal reasons
 
-Status: accepted (merged 2026-11-09 in [#1201](https://github.com/risu729/kogane/pull/1201), with migration 0086).
+Status: accepted (merged 2026-11-09 in
+[#1201](https://github.com/risu729/kogane/pull/1201), with migration 0086).
 
 A registration refusal such as `provider_run_failed` explains why CORE did not
 seal a run, but loses the validated terminal's reason for the provider failure.
@@ -484,7 +489,9 @@ the browser renders both views with the existing accessibility checks.
 
 ## Amendment: V Point recovery is current state, while failed receipts remain history (2026-11-11)
 
-Status: accepted (merged 2026-11-13 in [#1312](https://github.com/risu729/kogane/pull/1312)). Related: [#1301](https://github.com/risu729/kogane/issues/1301).
+Status: accepted (merged 2026-11-13 in
+[#1312](https://github.com/risu729/kogane/pull/1312)). Related:
+[#1301](https://github.com/risu729/kogane/issues/1301).
 
 Context. Both observed daily expired-session reads completed automatic email
 login and a separate successful post-auth collection. The original scheduled
@@ -525,12 +532,14 @@ ordering, equal and missing/invalid anchors, failed/partial later runs, a newer
 failure after yesterday's success, source isolation, summary/cell/account
 agreement and the shared job bound. Native collector tests exercise expired
 read, challenge, email and successful separate persistence while retaining the
-original failed terminal. The [dated source note](../sources/v-point.md#2026-11-11-scheduled-session-refusal-and-automatic-email-recovery)
+original failed terminal. The
+[dated source note](../sources/v-point.md#2026-11-11-scheduled-session-refusal-and-automatic-email-recovery)
 records production evidence and the unproven scheduled-success acceptance.
 
 ## Amendment 2026-11-19: a status view, one line per configured job
 
-- Status: accepted (merged 2026-11-20 in [#1451](https://github.com/risu729/kogane/pull/1451))
+- Status: accepted (merged 2026-11-20 in
+  [#1451](https://github.com/risu729/kogane/pull/1451))
 - Date: 2026-11-19
 - Issue: [#1414](https://github.com/risu729/kogane/issues/1414) ("which sources
   are failing, and is anything stuck?" in one or two calls, each under 8 KB),
@@ -578,6 +587,7 @@ recovers about 20 seconds later, read as a failure.
    Access gate, reader grant, `evidence.read` over the whole store, store
    feature and audit label as the summary; the audit record counts the job
    lines.
+
 2. **Reads**, all in CORE, never the Processor:
    - every configured job through the unchanged `SCHEDULE_QUALITY_SQL`;
    - `STATUS_OCCURRENCES_SQL`: the newest 101 receipts of each job
@@ -644,6 +654,7 @@ recovers about 20 seconds later, read as a failure.
      reasons). No new reason code. A disabled job, a keepalive and the
      Processor tick list none, because nothing of theirs is read; the page
      says so for a disabled job.
+
 4. **Recovered rule** (the owner's, #1414): a failed receipt is recovered when
    a visible successful fetch run (`successfulFetchRuns`: `success` with no
    failure) of the job's CORE source completed strictly after the receipt

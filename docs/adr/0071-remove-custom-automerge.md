@@ -20,10 +20,10 @@ Renovate already manages dependency auto-merge through the shared preset.
 
 ## Decision
 
-Choose option 3. Remove the workflow, executable entrypoint, merge implementation
-and eligibility policy. Retain shared GitHub API helpers and their pagination
-tests because release automation also uses them. Keep Renovate configuration
-contracts, including the stable-version fixture fix from #719.
+Choose option 3. Remove the workflow, executable entrypoint, merge
+implementation and eligibility policy. Retain shared GitHub API helpers and
+their pagination tests because release automation also uses them. Keep Renovate
+configuration contracts, including the stable-version fixture fix from #719.
 
 ## Consequences
 

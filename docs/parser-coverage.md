@@ -107,20 +107,20 @@ migration 0056 and 1.0.2 from migration 0059,
 [ADR 0028](adr/0028-sbi-shinsei-observed-capture-shapes.md))
 reads SBI Shinsei's `exchange-rate` artifact as one complete container: every
 quote row, one per `(currency, customerCategory)`, gives three rate cells, so
-its claim states `expectedCount = quote rows × 3`; an unreadable rate cell is
-a `row_unreadable` issue with impact `membership` and leaves the board
-partial; a JPY row is not a quote and is skipped with an `info`
-`row_unreadable` issue of impact `none`; a `transactionTime` of the observed
-22-character shape (a time with seconds, a space and two ASCII letters; 1.0.2)
-is an `info` `unknown_fields_preserved` issue of impact `field` (any other
-unrecognised form, the two-digit suffix 1.0.1 assumed included, still fails); an empty board
-(or one with no quote row), an unknown field or a pair listed twice fails the
-artifact. Its policy row sets `replaces_previous_on_complete_empty = 0` and
-pins `required_parser_version`, which the selection matches exactly, so each
-release of this parser moves the row in a migration (0056: 1.0.1; 0059:
-1.0.2; 0084: 1.0.3, with the shared CSV reader release). Its frozen
-expectations live in `coverage-contract/sbi-shinsei-exchange-rate-expected.json`
-and, for the observed shapes of 2026-09-27,
+its claim states `expectedCount = quote rows × 3`; an unreadable rate cell is a
+`row_unreadable` issue with impact `membership` and leaves the board partial; a
+JPY row is not a quote and is skipped with an `info` `row_unreadable` issue of
+impact `none`; a `transactionTime` of the observed 22-character shape (a time
+with seconds, a space and two ASCII letters; 1.0.2) is an `info`
+`unknown_fields_preserved` issue of impact `field` (any other unrecognised form,
+the two-digit suffix 1.0.1 assumed included, still fails); an empty board (or
+one with no quote row), an unknown field or a pair listed twice fails the
+artifact. Its policy row sets `replaces_previous_on_complete_empty = 0` and pins
+`required_parser_version`, which the selection matches exactly, so each release
+of this parser moves the row in a migration (0056: 1.0.1; 0059: 1.0.2; 0084:
+1.0.3, with the shared CSV reader release). Its frozen expectations live in
+`coverage-contract/sbi-shinsei-exchange-rate-expected.json` and, for the
+observed shapes of 2026-09-27,
 `coverage-contract/sbi-shinsei-observed-shapes-expected.json`, beside the
 historical `expected.json`.
 
@@ -132,13 +132,13 @@ selects its observation as a container snapshot; the price promotion lane
 reads it by fetch run.
 
 **Parser versions are unchanged.** The output contract gained fields, but
-`tests/fixtures/observation-pipeline/coverage-contract/expected.json` freezes the observations and
-warning strings every synthetic case produced before the change, and
-`test/coverage-contract.test.ts` asserts the converted parsers produce them
-byte for byte (`JSON.stringify` equality) plus the expected issues and claim.
-No warning text was changed. `sbi-vc-cashflows` and `sbi-vc-executions` share
-the SBI VC helpers and now collect issues internally, but they are event
-feeds, not snapshot datasets, and still return the v1 shape.
+`tests/fixtures/observation-pipeline/coverage-contract/expected.json` freezes
+the observations and warning strings every synthetic case produced before the
+change, and `test/coverage-contract.test.ts` asserts the converted parsers
+produce them byte for byte (`JSON.stringify` equality) plus the expected issues
+and claim. No warning text was changed. `sbi-vc-cashflows` and
+`sbi-vc-executions` share the SBI VC helpers and now collect issues internally,
+but they are event feeds, not snapshot datasets, and still return the v1 shape.
 
 ## What absence means
 
@@ -197,23 +197,23 @@ has no contract cases.
 | `coverage-v1`              | `coverageV1Membership`: the parse has a `complete-container` claim whose `scope_key` equals the artifact's container scope, `completeness = 'complete'`, `membership_complete = 1`, no `failure_cause`; a zero-row claim participates unless the row sets `replaces_previous_on_complete_empty = 0`. |
 
 Both variants require a successful parent run with `failure_count = 0`, or an
-explicitly opted-in dataset's complete independent unit. The parse must be named by the publication projection
-`published_parse_runs` (migration 0026, `docs/publication-gate.md`; before that
-gate the rule was `ok` and not superseded), every artifact
-of the run's dataset/unit must have such a parse, `required_parser_version`
-applies (`0.3.0` for foreign positions), and the newest complete run wins by
-`fetched_at`, then artifact id. Snapshot-selection membership remains unchanged.
-The original snapshot policies default to `unit_scope=run`, except the three
-SBI VC classic snapshots whose exact shipped defaults CORE 0095 advances to
-`unit_scope=unit` and the SMBC yen balance default advanced by CORE 0096.
-CORE 0096 also adds an independent AUD balance snapshot with `unit_scope=unit`.
-Nondefault operator policy fields are preserved. CORE 0080's
-J-POINT policy, CORE 0088's monthly-report metadata policy and CORE 0095's
-201 exact classic SBI VC transaction paths, CORE 0096's SMBC yen
-transactions and AUD history, and CORE 0097's two SBI VC document metadata
-datasets are eligibility-only rows with
-`unit_scope=unit`, `snapshot_selection=0`; they add no container snapshot.
-`unit` names `unit-independent-v1`, described below.
+explicitly opted-in dataset's complete independent unit. The parse must be named
+by the publication projection `published_parse_runs` (migration 0026,
+`docs/publication-gate.md`; before that gate the rule was `ok` and not
+superseded), every artifact of the run's dataset/unit must have such a parse,
+`required_parser_version` applies (`0.3.0` for foreign positions), and the
+newest complete run wins by `fetched_at`, then artifact id. Snapshot-selection
+membership remains unchanged. The original snapshot policies default to
+`unit_scope=run`, except the three SBI VC classic snapshots whose exact shipped
+defaults CORE 0095 advances to `unit_scope=unit` and the SMBC yen balance
+default advanced by CORE 0096. CORE 0096 also adds an independent AUD balance
+snapshot with `unit_scope=unit`. Nondefault operator policy fields are
+preserved. CORE 0080's J-POINT policy, CORE 0088's monthly-report metadata
+policy and CORE 0095's 201 exact classic SBI VC transaction paths, CORE 0096's
+SMBC yen transactions and AUD history, and CORE 0097's two SBI VC document
+metadata datasets are eligibility-only rows with `unit_scope=unit`,
+`snapshot_selection=0`; they add no container snapshot. `unit` names
+`unit-independent-v1`, described below.
 
 ### D13 predicates (`packages/read-model/src/concepts.ts`)
 
@@ -326,14 +326,14 @@ One definition, `unitScopedEligibilitySql` in
 
 The local experiment mirrors snapshot membership policies, not all production
 eligibility defaults (scope decision recorded 2026-11-10, 16:53 UTC). Its AUD
-balance subset of CORE 0096 uses `coverage-v1`, exact version `0.2.0` (CORE 0112),
-`snapshot_selection=1` and no empty replacement, while retaining `unit_scope=run`.
-Reopening uses `INSERT OR IGNORE` and preserves every existing operator field.
-It does not import 0096's transaction/history eligibility rows or the production
-unit-default changes. Local `runParsers` still refuses every partial parent;
-its manual unit-policy test controls do not constitute production partial
-publication support. CORE 0080/0088/0095 eligibility opt-ins are likewise not
-bootstrapped by this local snapshot mirror.
+balance subset of CORE 0096 uses `coverage-v1`, exact version `0.2.0` (CORE
+0112), `snapshot_selection=1` and no empty replacement, while retaining
+`unit_scope=run`. Reopening uses `INSERT OR IGNORE` and preserves every existing
+operator field. It does not import 0096's transaction/history eligibility rows
+or the production unit-default changes. Local `runParsers` still refuses every
+partial parent; its manual unit-policy test controls do not constitute
+production partial publication support. CORE 0080/0088/0095 eligibility opt-ins
+are likewise not bootstrapped by this local snapshot mirror.
 
 ```sql
 f.status = 'success' AND f.failure_count = 0            -- run scope, unchanged
@@ -394,13 +394,13 @@ in one run:
   resolves it to that unit's `fetchUnitId`. Only the run-level
   `manifest.json` (role `collector_manifest`) has no unit, and no parser turns
   it into observations.
-- (c) Each unit's terminal report declares `declaredArtifactCount` as the
-  unit's `artifactCount` with `artifactCountScope: "direct"`. Layer A's seal trigger (migration
-  `0001_initial.sql`, `run_inventory_*`) refuses to seal a run whose unit owns
-  a different number of artifacts than its terminal report declared, so on a
-  sealed run a unit's artifact set is exactly what the collector said it was —
-  and the snapshot CTE's per-unit `HAVING` then requires a published complete
-  parse for every one of them.
+- (c) Each unit's terminal report declares `declaredArtifactCount` as the unit's
+  `artifactCount` with `artifactCountScope: "direct"`. Layer A's seal trigger
+  (migration `0001_initial.sql`, `run_inventory_*`) refuses to seal a run whose
+  unit owns a different number of artifacts than its terminal report declared,
+  so on a sealed run a unit's artifact set is exactly what the collector said it
+  was — and the snapshot CTE's per-unit `HAVING` then requires a published
+  complete parse for every one of them.
 
 By contrast Vpass creates exactly one `card` unit per run (the run _is_ the
 card) and V Point one `collection` unit, so for them the unit scope and the run
@@ -411,11 +411,12 @@ not change statement snapshot coverage.
 
 MyJCB's credit datasets are not container-snapshot datasets: their
 current-statement selection is the per-source multi-page contract in
-`experiments/observation-pipeline-local/src/queries.ts` (`ranked_myjcb_snapshots`), not
-`SNAPSHOT_DATASETS`. That is why `dataset_snapshot_policies` gained
-`snapshot_selection`: a row with `snapshot_selection = 0` carries the
-eligibility policy for a dataset without enrolling it into container-snapshot
-selection (`snapshot-policies.test.ts`, "eligibility-only policy rows").
+`experiments/observation-pipeline-local/src/queries.ts`
+(`ranked_myjcb_snapshots`), not `SNAPSHOT_DATASETS`. That is why
+`dataset_snapshot_policies` gained `snapshot_selection`: a row with
+`snapshot_selection = 0` carries the eligibility policy for a dataset without
+enrolling it into container-snapshot selection (`snapshot-policies.test.ts`,
+"eligibility-only policy rows").
 
 MyJCB's current-statement selection already partitions by connection: the
 `ranked_myjcb_snapshots` CTE partitions on the connection id it takes from the
@@ -449,6 +450,7 @@ was partial and which unit report allowed it.
    `observation_fetch_artifact_units` and
    `dataset_snapshot_policies.snapshot_selection`, so the migration must exist
    before either. Nothing changes at any of the three steps.
+
 2. Verify the dataset against (a)–(c) above in the collector's code, and check
    on the deployed data that every unit of the candidate source has a terminal
    unit report and that its artifacts carry `fetch_unit_id`:
@@ -481,16 +483,15 @@ was partial and which unit report allowed it.
            'legacy-warning-compat-v1', 'unit', 0, ?);
    ```
 
-4. Read `/api/overview?detail=full` (the default summary collapses
-   `unitUpdates` to the newest run per source and dataset, and lists only
-   the five with the newest runs,
-   [ADR 0123](adr/0123-summary-detail-for-large-reads.md)). A partial run that rescued units appears in
-   `unitUpdates` with `updated_units` and `stale_units`; that key is the
-   reader's statement that the dataset was refreshed in part. It is absent
-   while no dataset is on the `unit` scope. `GET /snapshot-policy/compare` on
-   the observation-pipeline Worker lists `unit_scope` and `snapshot_selection`
-   for every policy row, so the active scope of each dataset is inspectable
-   without reading the table directly.
+4. Read `/api/overview?detail=full` (the default summary collapses `unitUpdates`
+   to the newest run per source and dataset, and lists only the five with the
+   newest runs, [ADR 0123](adr/0123-summary-detail-for-large-reads.md)). A
+   partial run that rescued units appears in `unitUpdates` with `updated_units`
+   and `stale_units`; that key is the reader's statement that the dataset was
+   refreshed in part. It is absent while no dataset is on the `unit` scope.
+   `GET /snapshot-policy/compare` on the observation-pipeline Worker lists
+   `unit_scope` and `snapshot_selection` for every policy row, so the active
+   scope of each dataset is inspectable without reading the table directly.
 
 **Rollback**: set `unit_scope` back to `'run'` (or delete an
 eligibility-only row). Selection returns to the strict rule immediately and
@@ -511,11 +512,11 @@ also works, because both then apply the run scope unconditionally.
   paths, SMBC yen transactions, SMBC AUD history and two SBI VC document
   metadata datasets (`read-model.test.ts`,
   `coverage.test.ts`, `unit-scope.test.ts`).
-- INV: with every existing container snapshot policy on the `run` scope,
-  the Worker creates the same jobs, parses the same artifacts and the reader
-  serves the same rows in that existing dataset domain as before unit-scoped eligibility
-  (`read-model-parity.test.ts`, `unit-scope.test.ts` "restores the strict
-  rule", `unit-scope-api.test.ts`).
+- INV: with every existing container snapshot policy on the `run` scope, the
+  Worker creates the same jobs, parses the same artifacts and the reader serves
+  the same rows in that existing dataset domain as before unit-scoped
+  eligibility (`read-model-parity.test.ts`, `unit-scope.test.ts` "restores the
+  strict rule", `unit-scope-api.test.ts`).
 - INV: a rescued unit replaces only its own `fetch_unit_key` partition; a
   failed sibling keeps its previous snapshot (`unit-scope.test.ts`,
   `current-snapshots.test.ts`).
@@ -567,11 +568,11 @@ dataset to `coverage-v1` (no dataset is switched by this change).
 
 Vpass finalized Web statement headers and MyJCB confirmed detail HTML now emit
 `credit_statement_payment_amount` observations with an explicit provider payment
-date. Vpass reads `payTotal`/`shiharaiDate`/`seikyuYm` on the first finalized page;
-MyJCB reads the dated `お支払い金額合計` definition and paired amount, verifying
-the statement month. Missing totals remain absent; contradictory or ambiguous
-fields fail parsing. Customized Vpass amounts, MyJCB unconfirmed pages and
-purchase-row sums do not establish a final bill.
+date. Vpass reads `payTotal`/`shiharaiDate`/`seikyuYm` on the first finalized
+page; MyJCB reads the dated `お支払い金額合計` definition and paired amount,
+verifying the statement month. Missing totals remain absent; contradictory or
+ambiguous fields fail parsing. Customized Vpass amounts, MyJCB unconfirmed pages
+and purchase-row sums do not establish a final bill.
 
 These are statement measurements, excluded from net-asset summation. They do
 not establish outstanding principal, payment completion or fee decomposition.
@@ -590,18 +591,19 @@ read-only without copying private values into fixtures.
 `myjcb-skip-payment-schedule` (0.1.2,
 [ADR 0005 amendments (e)](adr/0005-myjcb-statement-state-from-page.md#amendment-2026-09-27-e-the-skip-payment-schedule-page-is-read-as-scheduled-payments),
 [(f)](adr/0005-myjcb-statement-state-from-page.md#amendment-2026-09-28-f-ledger-labels-match-across-line-breaks)
-and [(k)](adr/0005-myjcb-statement-state-from-page.md#amendment-2026-10-08-k-the-skip-payment-empty-row-inside-one-more-div))
+and
+[(k)](adr/0005-myjcb-statement-state-from-page.md#amendment-2026-10-08-k-the-skip-payment-empty-row-inside-one-more-div))
 reads the MyJCB `credit-schedule` page that the collector stores as
 `credit-skip-payment-NN.html`. It is a legacy-shape parser (no issues, no
 coverage claim) and has no snapshot policy row: nothing selects its rows as a
-container snapshot. It proves nothing about completeness beyond its own
-rule: a page is read whole or refused with one closed code
+container snapshot. It proves nothing about completeness beyond its own rule: a
+page is read whole or refused with one closed code
 (`SKIP_PAYMENT_SCHEDULE_PARSER_CODES`), and an empty ledger (its one row the
-provider's empty row, directly or inside exactly one `div` that carries none
-of the reader's classes) is zero rows, not a failure. Its rows are the fifth observation kind, `scheduled_payment`
-(`scheduled_payment_observations`, migration 0061), declared outside
-`types.ts` so that no other parser's digest changes. They are future
-payments, not purchases, statement rows or balances; only the reported state
-on a date reads them, listing them and adding nothing
-([ADR 0019](adr/0019-dated-reported-state.md#scheduled-payments-amendment--2026-11-21)). The ボーナス払い schedule page is not read until it is observed with
-rows.
+provider's empty row, directly or inside exactly one `div` that carries none of
+the reader's classes) is zero rows, not a failure. Its rows are the fifth
+observation kind, `scheduled_payment` (`scheduled_payment_observations`,
+migration 0061), declared outside `types.ts` so that no other parser's digest
+changes. They are future payments, not purchases, statement rows or balances;
+only the reported state on a date reads them, listing them and adding nothing
+([ADR 0019](adr/0019-dated-reported-state.md#scheduled-payments-amendment--2026-11-21)).
+The ボーナス払い schedule page is not read until it is observed with rows.

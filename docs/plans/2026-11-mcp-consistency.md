@@ -1,43 +1,53 @@
 # Plan: one paging contract and consistent arguments across the MCP tools
 
-- Status: **proposed** (2026-11-20). The owner asked on 2026-11-20 to "unify the paging method, and fix
-  the other places that are needlessly inconsistent" across the MCP tools and their routes. The design
-  is [ADR 0128](../adr/0128-one-paging-contract.md) (accepted 2026-11-22). Until 2026-12-05 every
-  change to a published tool's arguments, results or refusals needed the owner's approval before
-  merge; since then it merges like any other PR ([merging](../../AGENTS.md#merging)). Slice S1 (the shared contract
-  and the tools no in-flight branch touches) is implemented on the same branch as this plan. Slice S6
-  and the part of S7 that needs no decision are implemented on the branch stacked on it,
-  `claude/adoring-faraday-co4por-mcp-consistency-s6-s7` (2026-11-21, with main merged in for #1457);
-  the `financial-error-v1` half of S7 waits for owner decision 5. The other slices are proposals,
-  ordered below.
+- Status: **proposed** (2026-11-20). The owner asked on 2026-11-20 to "unify the
+  paging method, and fix the other places that are needlessly inconsistent"
+  across the MCP tools and their routes. The design is
+  [ADR 0128](../adr/0128-one-paging-contract.md) (accepted 2026-11-22). Until
+  2026-12-05 every change to a published tool's arguments, results or refusals
+  needed the owner's approval before merge; since then it merges like any other
+  PR ([merging](../../AGENTS.md#merging)). Slice S1 (the shared contract and the
+  tools no in-flight branch touches) is implemented on the same branch as this
+  plan. Slice S6 and the part of S7 that needs no decision are implemented on
+  the branch stacked on it,
+  `claude/adoring-faraday-co4por-mcp-consistency-s6-s7` (2026-11-21, with main
+  merged in for #1457); the `financial-error-v1` half of S7 waits for owner
+  decision 5. The other slices are proposals, ordered below.
 - Baseline: main at `40553eedb` (#1400), 53 published tools.
-- Duplicate check for S6 and S7 (2026-11-21): no remote branch, open pull request or merge since
-  the baseline converts the candidate reads or the agent query path; #1457 (merged as `b9f53571a`)
-  only reads the candidate views for `kogane.decisions.pending`.
-- Duplicate check (2026-11-20): no ADR, plan or branch unifies paging. ADR 0119 (a snapshot cursor
-  continues at another page size), ADR 0123 (`mustMatch` on `cursor_mismatch`), ADR 0081's 2026-11-07
-  amendment (`nextPage`) and ADR 0127 (`next.after`) each settle one read; this plan builds on all four
-  and replaces none of their bindings. The highest ADR number on main or on any remote branch is 0127
-  (0121 and 0122 are unused, 0124 and 0126 are on branches), so this design takes 0128.
+- Duplicate check for S6 and S7 (2026-11-21): no remote branch, open pull
+  request or merge since the baseline converts the candidate reads or the agent
+  query path; #1457 (merged as `b9f53571a`) only reads the candidate views for
+  `kogane.decisions.pending`.
+- Duplicate check (2026-11-20): no ADR, plan or branch unifies paging. ADR 0119
+  (a snapshot cursor continues at another page size), ADR 0123 (`mustMatch` on
+  `cursor_mismatch`), ADR 0081's 2026-11-07 amendment (`nextPage`) and ADR 0127
+  (`next.after`) each settle one read; this plan builds on all four and replaces
+  none of their bindings. The highest ADR number on main or on any remote branch
+  is 0127 (0121 and 0122 are unused, 0124 and 0126 are on branches), so this
+  design takes 0128.
 
 ## Why
 
-The MCP protocol pages only its list methods (`tools/list`, `resources/list`, ...). A `tools/call`
-result has no protocol paging, so each kogane read pages through its own arguments and its own result
-fields, and today each does it its own way: an agent has to learn, per tool, which argument continues
-(`cursor`, `offset`, `latestOffset`, `after`), which field names the next page (`nextCursor`,
-`nextOffset`, `latestNextOffset`, `coverage.nextOffset`, `page.nextCursor`, `data.nextCursor`,
-`next.after`, a `cursor` result field), how it says rows follow (`truncated`, `hasMore`, `nextPage`,
-`complete`, `cut`, a non-null token) and which refusal a stale token gets (`400 cursor_mismatch`,
-`409 stale_context`, `400 invalid_query`, `404 receipt_not_found`, `410 context_expired`). A client
-that guesses wrong does not fail loudly: it stops early and reads a partial list as the whole one.
+The MCP protocol pages only its list methods (`tools/list`,
+`resources/list`, ...). A `tools/call` result has no protocol paging, so each
+kogane read pages through its own arguments and its own result fields, and today
+each does it its own way: an agent has to learn, per tool, which argument
+continues (`cursor`, `offset`, `latestOffset`, `after`), which field names the
+next page (`nextCursor`, `nextOffset`, `latestNextOffset`,
+`coverage.nextOffset`, `page.nextCursor`, `data.nextCursor`, `next.after`, a
+`cursor` result field), how it says rows follow (`truncated`, `hasMore`,
+`nextPage`, `complete`, `cut`, a non-null token) and which refusal a stale token
+gets (`400 cursor_mismatch`, `409 stale_context`, `400 invalid_query`,
+`404 receipt_not_found`, `410 context_expired`). A client that guesses wrong
+does not fail loudly: it stops early and reads a partial list as the whole one.
 
 ## 1. Inventory: how each published tool pages today (main `40553eedb`)
 
-Abbreviations: **K** keyset (position = last row's sort key), **O** offset (position = row count),
-**I** id (position = last row's id, not bound to anything). "Bound" is what a token is checked against;
-"digest" means a hash of the bound inputs carried in the token and compared, never a signature. No
-token anywhere is signed: each is base64url of a JSON shape the server re-checks
+Abbreviations: **K** keyset (position = last row's sort key), **O** offset
+(position = row count), **I** id (position = last row's id, not bound to
+anything). "Bound" is what a token is checked against; "digest" means a hash of
+the bound inputs carried in the token and compared, never a signature. No token
+anywhere is signed: each is base64url of a JSON shape the server re-checks
 (`packages/domain/src/paging.ts:170-175`), or plain text.
 
 ### 1.1 Paged reads
@@ -119,15 +129,16 @@ token anywhere is signed: each is base64url of a JSON shape the server re-checks
 
 ## 2. Decisions
 
-[ADR 0128](../adr/0128-one-paging-contract.md) decides each row of §1.3 (fix now, keep with a reason,
-or fix later) and the contract: `next: {arguments} | null`, `paging: {limit, returned, hasMore,
-stoppedBy}`, `cursor` as the one token argument, one refusal family with fixed status codes, and
-`retryWith: {arguments}`.
+[ADR 0128](../adr/0128-one-paging-contract.md) decides each row of §1.3 (fix
+now, keep with a reason, or fix later) and the contract:
+`next: {arguments} | null`, `paging: {limit, returned, hasMore, stoppedBy}`,
+`cursor` as the one token argument, one refusal family with fixed status codes,
+and `retryWith: {arguments}`.
 
 ## 3. Slices
 
-Each slice is its own pull request with an independent review and merges without owner approval
-([merging](../../AGENTS.md#merging), 2026-12-05).
+Each slice is its own pull request with an independent review and merges without
+owner approval ([merging](../../AGENTS.md#merging), 2026-12-05).
 
 | Slice | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Waits for                                       | Status                                                    |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------- |
@@ -144,55 +155,65 @@ Each slice is its own pull request with an independent review and merges without
 
 ### Ordering with events-filters
 
-S1 converts `events.read` on main's unfiltered offset pages; the events-filters branch adds a
-filtered activity list paged by a keyset `cursor`, where `walk.bound` can end a page early. The two
-conflict in `services/app/src/events-api.ts` and in the `events.read` description in
-`page-read-tools.ts`. Whichever merges second resolves it: if events-filters merges first, S1 is
-rebased so a filtered page answers `next: {arguments: {cursor}}`, and a page the walk bound ended
-early says `stoppedBy: "walk"` (added to the contract for this, ADR 0128 §2; a full page says
-`limit`); if S1 merges first, events-filters builds its filtered page's `next` and `paging` with the
-shared `pagedFields`. Since its commit `6ffd4d5a4` (2026-11-20) the events-filters branch already
-answers `next` and `paging` on the filtered page with its own builder (`filteredPaging`), which says
-`walk` only for a page shorter than `limit`, as §2 requires. Moving `events.read` out of S1 into its
-own slice after events-filters avoids the conflict entirely.
+S1 converts `events.read` on main's unfiltered offset pages; the events-filters
+branch adds a filtered activity list paged by a keyset `cursor`, where
+`walk.bound` can end a page early. The two conflict in
+`services/app/src/events-api.ts` and in the `events.read` description in
+`page-read-tools.ts`. Whichever merges second resolves it: if events-filters
+merges first, S1 is rebased so a filtered page answers
+`next: {arguments: {cursor}}`, and a page the walk bound ended early says
+`stoppedBy: "walk"` (added to the contract for this, ADR 0128 §2; a full page
+says `limit`); if S1 merges first, events-filters builds its filtered page's
+`next` and `paging` with the shared `pagedFields`. Since its commit `6ffd4d5a4`
+(2026-11-20) the events-filters branch already answers `next` and `paging` on
+the filtered page with its own builder (`filteredPaging`), which says `walk`
+only for a page shorter than `limit`, as §2 requires. Moving `events.read` out
+of S1 into its own slice after events-filters avoids the conflict entirely.
 
 ### What S1 leaves for later
 
-- The old continuation fields stay beside `next` and `paging` until S9; each converted tool's
-  description says so.
-- The shared validators accept an answer without `next` and `paging` until S9 (`PagedWireFields`),
-  and check them, with their agreement with the old fields, when present.
+- The old continuation fields stay beside `next` and `paging` until S9; each
+  converted tool's description says so.
+- The shared validators accept an answer without `next` and `paging` until S9
+  (`PagedWireFields`), and check them, with their agreement with the old fields,
+  when present.
 - `audit.search` keeps `filters: {...}` and UTC days (ADR 0128, "fix later").
-- The operations list's cursor stays unbound to `kind` and `status` until S8 (documented in
-  `docs/ops-api.md`).
-- The web UI keeps reading the old fields until S9; the 監査ログ and 依頼の一覧 pages read the new
-  refusal codes from S1 on.
-- The audit record's row counter (`services/app/src/audit.ts:189-381`) keeps its per-tool rules until
-  S9, because two in-flight branches edit it.
-- `retryWith` is not yet a route hint (`services/app/src/http.ts` is edited by #1483); the shared
-  builder exists, and S2 wires it.
+- The operations list's cursor stays unbound to `kind` and `status` until S8
+  (documented in `docs/ops-api.md`).
+- The web UI keeps reading the old fields until S9; the 監査ログ and 依頼の一覧
+  pages read the new refusal codes from S1 on.
+- The audit record's row counter (`services/app/src/audit.ts:189-381`) keeps its
+  per-tool rules until S9, because two in-flight branches edit it.
+- `retryWith` is not yet a route hint (`services/app/src/http.ts` is edited
+  by #1483); the shared builder exists, and S2 wires it.
 
 ### Owner decisions (decided 2026-11-22, [ADR 0128 amendment](../adr/0128-one-paging-contract.md#amendment-owner-decisions-2026-11-22))
 
-1. Approve the published changes of S1 (new result fields on 12 tools and their routes, the refusal
-   changes of `audit.search` and `ops.operation.list`) before merge. **Approved; merged in #1494.**
-2. Whether `audit.search` days move from UTC to Asia/Tokyo when its filters become top-level
-   arguments (ADR 0128 §3). **Asia/Tokyo days, top-level filters.**
-3. Whether the selector arguments (`collection`, `kind`, `page`, `view`) and the two meanings of
-   `view` are renamed after S3. **Selectors become `view`, the measure view becomes `measure`;
-   `kind` stays as a record-type filter.**
-4. The page unit of `rewards.read` holdings (bucket rows or holdings) before S1b. **Holdings.**
-5. Whether `financial-error-v1` grows the paging codes in place or moves to a v2 (S7). The stacked
-   S6/S7 branch implements nothing that depends on it ([ADR 0128, S7: open
-   decision](../adr/0128-one-paging-contract.md#s7-open-decision)): the agent query path keeps
-   `409 stale_context` for a bad cursor, `context_expired` at 409 and `413 budget_exceeded`, and
-   `next`/`paging` sit beside `result` in `kogane-query-response-v1`, not inside
-   `financial-result-v1`. The same decision settles two follow-ups: whether `next`/`paging` move
-   into a `financial-result-v2` (and `result.nextCursor` goes in S9), and whether the query withholds
-   a page past `maxRows` (`stoppedBy: "budget"`, today it offers the cursor and refuses the
-   continued call `413 budget_exceeded`). **In place, no v2; the query withholds past `maxRows`
-   (`stoppedBy: "budget"`).**
-6. Approve the published changes of S6 and the decision-free part of S7 (new result fields on
-   `kogane.accounts.candidates`, `kogane.instruments.candidates` and `kogane.financial.query` and
-   their routes; the candidate reads' new `budget` stop) before the stacked branch merges.
-   **Approved; merged in #1496.**
+1. Approve the published changes of S1 (new result fields on 12 tools and their
+   routes, the refusal changes of `audit.search` and `ops.operation.list`)
+   before merge. **Approved; merged in #1494.**
+2. Whether `audit.search` days move from UTC to Asia/Tokyo when its filters
+   become top-level arguments (ADR 0128 §3).
+   **Asia/Tokyo days, top-level filters.**
+3. Whether the selector arguments (`collection`, `kind`, `page`, `view`) and the
+   two meanings of `view` are renamed after S3. **Selectors become `view`, the
+   measure view becomes `measure`; `kind` stays as a record-type filter.**
+4. The page unit of `rewards.read` holdings (bucket rows or holdings) before
+   S1b. **Holdings.**
+5. Whether `financial-error-v1` grows the paging codes in place or moves to a v2
+   (S7). The stacked S6/S7 branch implements nothing that depends on it
+   ([ADR 0128, S7: open decision](../adr/0128-one-paging-contract.md#s7-open-decision)):
+   the agent query path keeps `409 stale_context` for a bad cursor,
+   `context_expired` at 409 and `413 budget_exceeded`, and `next`/`paging` sit
+   beside `result` in `kogane-query-response-v1`, not inside
+   `financial-result-v1`. The same decision settles two follow-ups: whether
+   `next`/`paging` move into a `financial-result-v2` (and `result.nextCursor`
+   goes in S9), and whether the query withholds a page past `maxRows`
+   (`stoppedBy: "budget"`, today it offers the cursor and refuses the continued
+   call `413 budget_exceeded`). **In place, no v2; the query withholds past
+   `maxRows` (`stoppedBy: "budget"`).**
+6. Approve the published changes of S6 and the decision-free part of S7 (new
+   result fields on `kogane.accounts.candidates`,
+   `kogane.instruments.candidates` and `kogane.financial.query` and their
+   routes; the candidate reads' new `budget` stop) before the stacked branch
+   merges. **Approved; merged in #1496.**

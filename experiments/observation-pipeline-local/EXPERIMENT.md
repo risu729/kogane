@@ -35,10 +35,11 @@ imports them like everything else does. The client is `apps/web`.
 Two things in this repository depend on it today, and both are named so that
 the dependency is a decision rather than an accident:
 
-1. **Local API conformance fixtures.** `//experiments/observation-pipeline-local:export-demo`
-   ingests committed fixtures into a throwaway store and captures the API
-   responses in `services/app/demo-snapshot.json`. The test adapter consumes
-   that generated snapshot; it has no deployed Worker or production UI use.
+1. **Local API conformance fixtures.**
+   `//experiments/observation-pipeline-local:export-demo` ingests committed
+   fixtures into a throwaway store and captures the API responses in
+   `services/app/demo-snapshot.json`. The test adapter consumes that generated
+   snapshot; it has no deployed Worker or production UI use.
 2. **A second implementation of the read rules.** The snapshot-selection and
    publication-gate tests compare the D1 reader against this store's
    independent SQLite implementation of the same rule. That comparison is the

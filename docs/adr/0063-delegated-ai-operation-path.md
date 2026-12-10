@@ -7,7 +7,8 @@
   prepare/confirm with audit-linked reversal, and maintenance R1 apply and R2
   prepare/confirm through #564's sole writer; survey rejection (R1) and
   acceptance (R2) followed on 2026-11-07 under the owner's adoption conditions
-  ([ADR 0050, 2026-11-07 amendment](0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07)). The slices are in the
+  ([ADR 0050, 2026-11-07 amendment](0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07)).
+  The slices are in the
   [plan](../plans/2026-10-ai-operation-path.md#8-implementation-slices-in-dependency-order).
 - Superseded in part (2026-11-07) by
   [ADR 0084](0084-mcp-operator-authority-without-delegation.md): items 2 and 4
@@ -18,13 +19,13 @@
   stand. Text below that says `MCP_DELEGATIONS` is empty or names
   `AGENT_API_GRANTS` describes the state before ADR 0084.
 - Date: 2026-10-09
-- Amends: [ADR 0013](0013-agent-card-purchase-read.md) (the read-only
-  premise), [ADR 0039](0039-alarm-schedule-management.md) ("agents and service
-  tokens cannot edit settings"), ADR 0046 (#564, merged: its framing of the agent
+- Amends: [ADR 0013](0013-agent-card-purchase-read.md) (the read-only premise),
+  [ADR 0039](0039-alarm-schedule-management.md) ("agents and service tokens
+  cannot edit settings"), ADR 0046 (#564, merged: its framing of the agent
   maintenance write), [ADR 0050](0050-maintenance-survey-proposals.md) ("no
-  agent decides", by its 2026-11-07 amendment), ADR 0047 (#565, open: the agent-only attenuation where it
-  makes MCP read and propose only), and the AGENTS.md rule "Agents never
-  approve or commit a change".
+  agent decides", by its 2026-11-07 amendment), ADR 0047 (#565, open: the
+  agent-only attenuation where it makes MCP read and propose only), and the
+  AGENTS.md rule "Agents never approve or commit a change".
 - Depends on: ADR 0047 (#565) for authentication and the `mcp-client:<sub>`
   principal; [ADR 0064](0064-common-audit-log.md) for the audit record.
 
@@ -34,14 +35,13 @@ On 2026-10-09 the owner changed the requirements:
 「条件を限定してAIが直接反映できるようにする」 (let the AI apply changes
 directly, under limited conditions) and
 「基本的に人間ができることはすべてAIができてほしい。AI経由で使うのがメインになる予定なので」
-(the AI should be able to do basically everything a human can, because using
-the system through the AI will be the main way). The owner added that #564's
-maintenance tools are no longer "proposal required", that an authenticated
-owner can explicitly delegate the web UI's permissions to the AI as an
-operation path, that excluding confirm, reject, accept, commit and settings
-operations merely because the path is AI is to be re-examined, and that this
-is neither full power for an anonymous agent nor permission to change grants
-or Access now.
+(the AI should be able to do basically everything a human can, because using the
+system through the AI will be the main way). The owner added that #564's
+maintenance tools are no longer "proposal required", that an authenticated owner
+can explicitly delegate the web UI's permissions to the AI as an operation path,
+that excluding confirm, reject, accept, commit and settings operations merely
+because the path is AI is to be re-examined, and that this is neither full power
+for an anonymous agent nor permission to change grants or Access now.
 
 What the code does today (`origin/main` `c4f611d`, and the two open PRs):
 
@@ -198,29 +198,32 @@ proposals, imports, replays, projection rebuilds, survey rejections and
 maintenance revisions inside the direct envelope are R1; job edits, survey
 acceptances, card-settlement, relation and identity decisions, collection
 requests and session refreshes are R2, the target class the owner's direction
-sets (「基本的に人間ができることはすべてAIができてほしい。AI経由で使うのがメインになる予定なので」); the
-owner approved these R2 classes from the first delegated stage on
+sets
+(「基本的に人間ができることはすべてAIができてほしい。AI経由で使うのがメインになる予定なので」);
+the owner approved these R2 classes from the first delegated stage on
 2026-10-10. Only installed, reviewed adapters are available. Stopped-execution
-lease release and maintenance deferrals beyond 31 days are R3; grants, Access, delegations, secrets, service tokens,
-deployment, migrations, feature flags, collector dispatch connections, session
-refresh policy, maintenance-survey page enablement, schedule bootstrap,
-`economic-event.resolve-identity` and identity-epoch rewrites are R4.
+lease release and maintenance deferrals beyond 31 days are R3; grants, Access,
+delegations, secrets, service tokens, deployment, migrations, feature flags,
+collector dispatch connections, session refresh policy, maintenance-survey page
+enablement, schedule bootstrap, `economic-event.resolve-identity` and
+identity-epoch rewrites are R4.
 
-**6. Two-step confirmation.** Both command approval and commit require the generic
-prepare/confirm in addition to their unchanged native plan/approval/receipt
-lifecycle. Approval INSERT and commit receipt reservation check the pinned
-revisions inside their batches. For every R2 adapter, `step: "prepare"` takes the caller's expected revision,
-refuses `revision_conflict` when the target has moved, and answers a preview
-and `cfm_` + `canonicalDigest({v: "kogane-confirm-v1", operation, principal,
-delegationRef, targetRef, scope, expectedRevision, payloadDigest, idempotencyKey,
-revertsAuditId?, expiresAt})`, valid at most 10 minutes, and records it (ADR 0064, `prepared`);
+**6. Two-step confirmation.** Both command approval and commit require the
+generic prepare/confirm in addition to their unchanged native
+plan/approval/receipt lifecycle. Approval INSERT and commit receipt reservation
+check the pinned revisions inside their batches. For every R2 adapter,
+`step: "prepare"` takes the caller's expected revision, refuses
+`revision_conflict` when the target has moved, and answers a preview and
+`cfm_` +
+`canonicalDigest({v: "kogane-confirm-v1", operation, principal, delegationRef, targetRef, scope, expectedRevision, payloadDigest, idempotencyKey, revertsAuditId?, expiresAt})`,
+valid at most 10 minutes, and records it (ADR 0064, `prepared`);
 `step: "confirm"` resends the identical payload, key and digest, and the
 `applied` record that cites the prepare is the last statement of the writer's
-batch under a unique index, so a confirm applies at most once. The digest is
-not a bearer credential: it only binds a confirm to a prepare the server
-recorded. A collection or session-refresh request targets a source, which has
-no revision: its prepare checks scope, policy and connection, and a repeat
-under the same key is the same operation.
+batch under a unique index, so a confirm applies at most once. The digest is not
+a bearer credential: it only binds a confirm to a prepare the server recorded. A
+collection or session-refresh request targets a source, which has no revision:
+its prepare checks scope, policy and connection, and a repeat under the same key
+is the same operation.
 
 **7. Stale checks, idempotency, rollback.** Every versioned write carries the
 expected revision, and the writer's compare-and-set inside its batch decides.
@@ -235,16 +238,16 @@ Provider contact cannot be rolled back, which is why it is R2.
 **8. #564 is re-shaped, not replaced.** Its one writer and bounds stay. The
 write capability moves to `MCP_DELEGATIONS`; the actor kinds become `operator`
 and `delegated`; the free-text reason becomes a closed code
-(`MAINTENANCE_CHANGE_REASONS`, enforced by #564's merged CORE 0078
-CHECK, following #575's closed-reason pattern); a revision is R1 inside the
-direct envelope (granted source, rule of that source or new, no new joined
-deferral over 7 days, budget unspent, closed reason, registered https host,
-expected revision). Beyond the 7-day bound the target is R2 up to a hard
-ceiling of a 31-day joined deferral; the owner approved this from the first delegated stage on 2026-10-10.
-The trusted Processor adapter validates the prepare/confirm envelope and
-passes the 31-day bound only for that flow. Newly caused, moved or extended
-unions beyond the bound are refused; existing longer operator windows may
-remain unchanged or shorten. A spent budget, an unregistered host or an
+(`MAINTENANCE_CHANGE_REASONS`, enforced by #564's merged CORE 0078 CHECK,
+following #575's closed-reason pattern); a revision is R1 inside the direct
+envelope (granted source, rule of that source or new, no new joined deferral
+over 7 days, budget unspent, closed reason, registered https host, expected
+revision). Beyond the 7-day bound the target is R2 up to a hard ceiling of a
+31-day joined deferral; the owner approved this from the first delegated stage
+on 2026-10-10. The trusted Processor adapter validates the prepare/confirm
+envelope and passes the 31-day bound only for that flow. Newly caused, moved or
+extended unions beyond the bound are refused; existing longer operator windows
+may remain unchanged or shorten. A spent budget, an unregistered host or an
 out-of-scope source never escalates. CORE 0078's partial index
 `maintenance_agent_writes` counts `actor_kind='delegated'`.
 
@@ -350,18 +353,19 @@ not wire the common audit/operation path, Processor guards, prepare/confirm,
 budgets, or any write tool. A valid declaration is not execution authority.
 [The plan's S3 follow-up](../plans/2026-10-ai-operation-path.md#8-implementation-slices-in-dependency-order)
 tracks mandatory integration after S1 (#619) merges and reconciliation with
-#564. The declaration-core synthetic tests cover malformed/empty settings,
+\#564. The declaration-core synthetic tests cover malformed/empty settings,
 identity boundaries, role/scope/time bounds, revocation, canonical references,
-closed unavailable reasons, no configuration leakage, and unchanged read/UI paths.
+closed unavailable reasons, no configuration leakage, and unchanged read/UI
+paths.
 
-Slice S4 (#564; [ADR 0046's amendment](0046-agent-maintenance-windows.md#amendment-a-delegated-operation-not-an-agent-grant-2026-10-09))
+Slice S4 (#564;
+[ADR 0046's amendment](0046-agent-maintenance-windows.md#amendment-a-delegated-operation-not-an-agent-grant-2026-10-09))
 puts item 8 behind these gates without executing anything: the maintenance
-revision tool resolves the MCP caller's delegation with the declaration
-core, checks the capability, its closed arguments and the delegation's
-schedule scope, and is then refused by `delegationExecutionReadiness`, which
-answers `available: false`; nothing is relayed and every call is one recorded
-refusal. Its writer, CORE 0078 and closed reasons are in place for S3 to
-connect.
+revision tool resolves the MCP caller's delegation with the declaration core,
+checks the capability, its closed arguments and the delegation's schedule scope,
+and is then refused by `delegationExecutionReadiness`, which answers
+`available: false`; nothing is relayed and every call is one recorded refusal.
+Its writer, CORE 0078 and closed reasons are in place for S3 to connect.
 
 This ADR is a design record; its pull request changes documentation only.
 The slices are verified by the tests the plan lists (section 8, the delegation
@@ -371,7 +375,8 @@ setting exists.
 
 ## S3 execution amendment — 2026-10-10
 
-Status: accepted (merged 2026-10-10 in [#660](https://github.com/risu729/kogane/pull/660)).
+Status: accepted (merged 2026-10-10 in
+[#660](https://github.com/risu729/kogane/pull/660)).
 
 This amendment replaces the pre-execution count's concurrent overshoot with a
 strict rolling-day limit. Only `principal_kind = delegated` records with
@@ -401,8 +406,9 @@ requires the confirmed effect's audit record to cite it. The existing unique
 confirmation index supplies single use in the effect batch. A schedule writer
 must still enforce its native expected revision in that same batch. A tested
 helper alone is not an exposed settings operation. The later settings and
-maintenance amendments install those adapters through the existing writers;
-S6 survey acceptance was still unavailable then (since 2026-11-07: [ADR 0050, 2026-11-07 amendment](0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07)).
+maintenance amendments install those adapters through the existing writers; S6
+survey acceptance was still unavailable then (since 2026-11-07:
+[ADR 0050, 2026-11-07 amendment](0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07)).
 
 Only installed adapters are advertised: persisted-run import, replay,
 whole-store projection, own operation reads (whole-store since
@@ -426,51 +432,54 @@ prove a real MCP client's authentication, a production grant, or deployment.
 
 ## R2 adapter amendment — 2026-10-10
 
-Status: accepted (merged 2026-10-10 in [#660](https://github.com/risu729/kogane/pull/660)).
+Status: accepted (merged 2026-10-10 in
+[#660](https://github.com/risu729/kogane/pull/660)).
 
 A separate slice exposes command approve/commit for the three closed delegated
 families and collection/session-refresh requests. Every adapter uses the common
 preparation/confirmation helper and existing application service/native writer.
-Processor routes independently verify family, canonical payload, key and prepare.
-Approval INSERT now checks pinned revisions atomically for human and delegated
-calls, closing the pre-read race. An exactly matching completed-confirm retry
-reads the native own receipt without another effect or budget charge, while
-still resolving the current delegation.
+Processor routes independently verify family, canonical payload, key and
+prepare. Approval INSERT now checks pinned revisions atomically for human and
+delegated calls, closing the pre-read race. An exactly matching
+completed-confirm retry reads the native own receipt without another effect or
+budget charge, while still resolving the current delegation.
 
 Optional `revertsAuditId` on command commit is bound to the confirmation and
 immutable audit record. The shared validator requires an applied prior commit
-for the same verified subject, owned by that subject or the current MCP principal,
-its immutable stored plan/native commit receipt and the still-current original
-effect, not merely a compatible historical intent. The original produced revision,
-matching decision, target and verified actor are checked in the native receipt
-reservation as well as during preparation. A later reassignment, later relation
-judgement, changed settlement head or already released override cannot be cited
-as the original still-current effect. Completed exact retries read their prior
-receipt before this current-effect check. Identity release
-names the same subject/reference, relation rejection the same kind/endpoints/
-validity interval, and settlement withdrawal the same proposal. The native
-inverse writer still checks current eligibility/revisions. The original audit
-and decision remain; the new applied record links them.
+for the same verified subject, owned by that subject or the current MCP
+principal, its immutable stored plan/native commit receipt and the still-current
+original effect, not merely a compatible historical intent. The original
+produced revision, matching decision, target and verified actor are checked in
+the native receipt reservation as well as during preparation. A later
+reassignment, later relation judgement, changed settlement head or already
+released override cannot be cited as the original still-current effect.
+Completed exact retries read their prior receipt before this current-effect
+check. Identity release names the same subject/reference, relation rejection the
+same kind/endpoints/ validity interval, and settlement withdrawal the same
+proposal. The native inverse writer still checks current eligibility/revisions.
+The original audit and decision remain; the new applied record links them.
 
 Provider preparations bind the current server session-refresh policy and preview
 `externalEffect: true`, `revertAvailable: false`. Confirmation only enqueues
 the existing request; acceptance is not completed contact. Human session policy,
 credentials and provider financial approvals are not bypassed.
 
-The owner approved first-stage R2 and separately authorized concrete client setup.
-This code activates no credentials, grant or delegation. Cloudflare MCP Portal
-documentation says Device Posture selectors are enforced; refresh and actual
-client-path semantics need connection tests. Forwarded `clientInfo` and
-User-Agent are diagnostics, not trusted client identity. Authority remains
-keyed to the verified Access subject, not inferred from those headers.
+The owner approved first-stage R2 and separately authorized concrete client
+setup. This code activates no credentials, grant or delegation. Cloudflare MCP
+Portal documentation says Device Posture selectors are enforced; refresh and
+actual client-path semantics need connection tests. Forwarded `clientInfo` and
+User-Agent are diagnostics, not trusted client identity. Authority remains keyed
+to the verified Access subject, not inferred from those headers.
 
 Remaining implementation: maintenance/job/survey adapters through #564's sole
 shared writer, including audit-linked provenance and bounded long-deferral
-confirmation. No settings write is advertised before that integration is reviewed.
+confirmation. No settings write is advertised before that integration is
+reviewed.
 
 ## Amendment 2026-10-10 — persisted decision origin presentation
 
-Status: accepted (merged 2026-10-10 in [#660](https://github.com/risu729/kogane/pull/660)).
+Status: accepted (merged 2026-10-10 in
+[#660](https://github.com/risu729/kogane/pull/660)).
 
 The instrument history and observation organization readers now return a closed
 `decisionOrigin`: delegated, operator, automatic, legacy, or unknown. A manual
@@ -510,7 +519,8 @@ plan checks. No raw actor is returned.
 
 ## Cross-boundary replay amendment — 2026-10-10
 
-Status: accepted (merged 2026-10-10 in [#660](https://github.com/risu729/kogane/pull/660)).
+Status: accepted (merged 2026-10-10 in
+[#660](https://github.com/risu729/kogane/pull/660)).
 
 Completed provider confirmations reuse their own stored receipt before current
 source activation or session-policy checks. Current delegated capability and

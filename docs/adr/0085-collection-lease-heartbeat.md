@@ -1,6 +1,7 @@
 # ADR 0085: A collection execution lease proves its holder alive; the Processor frees a lease whose holder went silent
 
-- Status: accepted (merged 2026-11-07 in [#1037](https://github.com/risu729/kogane/pull/1037))
+- Status: accepted (merged 2026-11-07 in
+  [#1037](https://github.com/risu729/kogane/pull/1037))
 - Date: 2026-11-07
 - Decided by: the owner, 2026-11-07 06:01 UTC (option C of the proposal in the
   "Fix stuck collection leases" thread)
@@ -16,8 +17,9 @@
   `services/processor/src/schedule-alarm.ts` and
   `services/processor/src/operations/dispatch.ts` (the uncertain outcome)
 - Amends: [ADR 0039](0039-alarm-schedule-management.md) (a stopped execution's
-  lease is released only by the operator), [ADR 0063](0063-delegated-ai-operation-path.md)
-  ("until the server can verify that an execution stopped")
+  lease is released only by the operator),
+  [ADR 0063](0063-delegated-ai-operation-path.md) ("until the server can verify
+  that an execution stopped")
 - Related: [ADR 0064](0064-common-audit-log.md) (audit record),
   [ADR 0048](0048-operation-collector-dispatch.md) (operations-API dispatch
   under the same lease), [schedules](../schedules.md)
@@ -63,6 +65,7 @@ stopped, because the server has no way to know that it stopped.
    not decide when its lease turns stale (item 4 compares the heartbeat with the
    isolate-written `started_at` only to tell an older build's claim apart).
    Every release clears it.
+
 2. **The holder stops itself.** The action receives an `AbortSignal`. It is
    aborted:
    - 13 minutes after the claim (`collection_deadline_exceeded`), below the
@@ -96,13 +99,14 @@ stopped, because the server has no way to know that it stopped.
    been contacted. The alarm records the occurrence `uncertain` with that code,
    and an operations-API execution ends `uncertain` with it, exactly like a lost
    dispatch answer. Nothing replays it. St George is the exception: its
-   coordinator turns every error of a collection into a failed run and keeps
-   the stop as that run's reason (`deadline-exceeded`,
-   `collection-interrupted`), so its occurrence ends `failed` with
-   `st_george_deadline_exceeded` or `st_george_collection_interrupted`. The
-   next scheduled run tries again (amended 2026-11-08: such a run no longer
-   blocks the source; only a refused, challenged or unrecognised login does, see the
+   coordinator turns every error of a collection into a failed run and keeps the
+   stop as that run's reason (`deadline-exceeded`, `collection-interrupted`), so
+   its occurrence ends `failed` with `st_george_deadline_exceeded` or
+   `st_george_collection_interrupted`. The next scheduled run tries again
+   (amended 2026-11-08: such a run no longer blocks the source; only a refused,
+   challenged or unrecognised login does, see the
    [St George README](../../services/collector-st-george/README.md#configuration-and-operations)).
+
 4. **The Processor frees a silent lease.** On every `processor-tick` (every
    5 minutes), next to the abandon sweep, `expireStaleLeases` frees each held
    lease whose `heartbeat_at` is older than 10 minutes. A lease claimed by a
@@ -117,6 +121,7 @@ stopped, because the server has no way to know that it stopped.
    lease. The release names the exact reference it
    read and re-checks staleness in the same statement, so a heartbeat or an
    operator release that lands in between wins.
+
 5. **Each release is recorded.** In the same batch, right after the UPDATE, an
    `applied` audit record: path `alarm`, principal `alarm:processor-tick` (kind
    `automatic`), operation `alarm.lease.expire`, risk class R2 (freeing a lease
@@ -129,9 +134,11 @@ stopped, because the server has no way to know that it stopped.
    `alarm.occurrence.claim` and `lane.tick`: on the `alarm` path only, never a
    tool, and labelled on the audit page. No other audit vocabulary and no table
    changes.
+
 6. **Collectors still claim only a free lease** (`lease_ref IS NULL`), and the
    operations API's lease check is unchanged: a silent lease blocks for at most
    one tick after it turns stale.
+
 7. **The operator's release stays** as it is (R3, UI only); it now also clears
    `heartbeat_at`, and a live holder whose lease was released aborts within one
    heartbeat. Over MCP it stays refused as R3 (`operation_not_delegable`, ADR
@@ -208,7 +215,8 @@ runs and its heartbeat is written.
 
 ## Amendment: only the `processor-tick` alarm frees a lease (2026-11-07)
 
-Status: accepted (merged 2026-11-08 in [#1083](https://github.com/risu729/kogane/pull/1083)).
+Status: accepted (merged 2026-11-08 in
+[#1083](https://github.com/risu729/kogane/pull/1083)).
 
 As merged, `expireStaleLeases` ran inside `bootstrapSchedules`, which the
 release workflow's `POST /internal/schedules/bootstrap` also calls. A deployment

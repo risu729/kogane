@@ -207,19 +207,23 @@ Rules that hold for every collector below:
   The flag remains readable from `readTerminal` after the run; the Processor
   currently derives only terminal run/unit reports for CORE, so collection
   quality screens do not yet display the auxiliary flag.
+
 - The stored bytes are the collector's own sanitizer output, the same bytes
   the retired importer used to receive. A provider response that carries
   credentials, cookies or session material is never stored as it is.
+
 - `providerOutcome` is the run's own outcome (`success`/`partial`/`failed`)
   and is never widened; a `partial` run keeps its coverage gap (G1-08) and a
   `failed` run persists no artifact, so it cannot read downstream like an
   observation of zero (G1-09).
+
 - A failed put returns `incomplete` with a checkpoint and no terminal: the
   run is not reported as complete, and only codes and counts are logged
   (G1-01, G3-08).
-- **The registration contract** ([ADR 0021](adr/0021-collector-registration-contract.md)).
-  A terminal states what the Processor needs to register and seal it, and
-  nothing more:
+
+- **The registration contract**
+  ([ADR 0021](adr/0021-collector-registration-contract.md)). A terminal states
+  what the Processor needs to register and seal it, and nothing more:
   - every `collector_derived` artifact has a transformation whose output it
     is: `extracted` or `reencoded` by the collector (named `collector-<id>`
     or by its own transformer id) at the producer version, whose
@@ -251,6 +255,7 @@ Rules that hold for every collector below:
   `OPS_COLLECTOR_DISPATCH_CONNECTIONS` names, and it collects the job's daily
   scope, not the requested window. See [current status](current-status.md) and
   [schedules](schedules.md).
+
 - **One copy** (plan 00: the original is stored once; no standing
   collector-side → central double copy). A run is written only into `DATA`.
   sbi-shinsei, globalpass and sbi-vc-trade hold every artifact of a run in
@@ -259,6 +264,7 @@ Rules that hold for every collector below:
   staging puts. The one bounded exception is smbc-direct, whose chunks span
   Durable Object alarms and are staged under its run prefix inside `DATA`
   until the terminal is written (see its section).
+
 - Current deployment order: collectors, then Processor, then App; health
   verification precedes future alarm bootstrap
   ([rollout.md §4](rollout.md#4-deployment-order)). There is no collector
@@ -320,14 +326,15 @@ constants against the routes in `config/ingest-clients.json`.
 
 ### Failed terminal codes at registration
 
-Migration 0086 adds nullable `collection_runs.provider_failure_code`. Registration
-copies the validated run-level `safeErrorCode` only for `providerOutcome: failed`,
-including both a refusal with `provider_run_failed` when no provider bytes exist
-and a failed run whose captured bytes register. The code must match the manifest
-vocabulary (`^[a-z0-9][a-z0-9_-]{0,99}$`); absent or invalid codes stay NULL.
-Unvalidated terminals, success and partial outcomes never supply this column.
-The value is immutable with the sighting; duplicate delivery cannot replace it.
-Existing rows stay NULL and no historical R2 terminals are backfilled.
+Migration 0086 adds nullable `collection_runs.provider_failure_code`.
+Registration copies the validated run-level `safeErrorCode` only for
+`providerOutcome: failed`, including both a refusal with `provider_run_failed`
+when no provider bytes exist and a failed run whose captured bytes register. The
+code must match the manifest vocabulary (`^[a-z0-9][a-z0-9_-]{0,99}$`); absent
+or invalid codes stay NULL. Unvalidated terminals, success and partial outcomes
+never supply this column. The value is immutable with the sighting; duplicate
+delivery cannot replace it. Existing rows stay NULL and no historical R2
+terminals are backfilled.
 
 Collection quality exposes the reason as `failureCode` beside the registration
 reason, through the existing closed-code normalization: hyphens become
@@ -446,28 +453,27 @@ amounts. Transport failures likewise stop the run. See
 
 The core steps run in order: `login`, `gross-balance`, `monthly-history`,
 `retained-history`, `wallet` (`CORE_STEPS`, `src/sony-bank.ts`). Each step is
-all-or-nothing across the eleven currencies. When one throws, the run keeps
-the artifacts of the steps that finished, under the names a complete run gives
-them (the month window stays `monthly-*`; a canonical history name appears only
-once the retained step finished), and keeps nothing of the step that threw. It
-is then `partial` (`failed` with no artifact when nothing finished that stores
-one, which is a stop at `login` or `gross-balance`). A stopped run writes no
+all-or-nothing across the eleven currencies. When one throws, the run keeps the
+artifacts of the steps that finished, under the names a complete run gives them
+(the month window stays `monthly-*`; a canonical history name appears only once
+the retained step finished), and keeps nothing of the step that threw. It is
+then `partial` (`failed` with no artifact when nothing finished that stores one,
+which is a stop at `login` or `gross-balance`). A stopped run writes no
 `collection-summary.json` and, WALLET being last, no WALLET page or
 `wallet-months` range. Its `manifest.json` adds `coreSteps` (`completed`,
-`failed`, `notAttempted`), names the stopped step as the failure's
-`operation`, and has a null `transactionCount` unless the retained step
-finished. The terminal's code is the allowlisted history reason above when
-there is one, else `core_monthly_history_failed`,
-`core_retained_history_failed` or `core_wallet_failed`; the account unit's
-`coverageStatus` is `partial` and it carries that code (so its registered unit
-report is `failed`). `sonyBankRunPlan` refuses a stopped run carrying an
-artifact no finished step produced, or one stored under any name other than
-the one its dataset is stored under (`core_partial_scope_invalid`); a refused
-plan writes no terminal, the Worker logs
-`sony-bank-shared-persistence-refused` with the closed code, and the
-occurrence fails with `collection_failed`. A partial core run is never parsed: every Sony core dataset has run-scoped eligibility,
-so it is evidence only, and the scheduler records it `completed` like any
-persisted `partial` run
+`failed`, `notAttempted`), names the stopped step as the failure's `operation`,
+and has a null `transactionCount` unless the retained step finished. The
+terminal's code is the allowlisted history reason above when there is one, else
+`core_monthly_history_failed`, `core_retained_history_failed` or
+`core_wallet_failed`; the account unit's `coverageStatus` is `partial` and it
+carries that code (so its registered unit report is `failed`). `sonyBankRunPlan`
+refuses a stopped run carrying an artifact no finished step produced, or one
+stored under any name other than the one its dataset is stored under
+(`core_partial_scope_invalid`); a refused plan writes no terminal, the Worker
+logs `sony-bank-shared-persistence-refused` with the closed code, and the
+occurrence fails with `collection_failed`. A partial core run is never parsed:
+every Sony core dataset has run-scoped eligibility, so it is evidence only, and
+the scheduler records it `completed` like any persisted `partial` run
 ([ADR 0099, amendment 2026-11-18](adr/0099-sony-retained-history.md#amendment-2026-11-18-a-mid-core-failure-keeps-the-finished-steps-as-a-partial-run)).
 The realised-gains and documents runs are read only after a complete core.
 
@@ -551,55 +557,59 @@ Terminal fields: `producer: collector-moneyforward-me`; one unit per account
 run-wide `accounts.html` index belongs to no unit; `declared_coverage` month
 ranges cover only consecutive monthly fragments actually captured for each
 account. One contiguous interval retains `months-<unit>`; gaps split it into
-`months-<unit>-<start-month>` intervals. A missing month inside the outer
-bounds is not declared captured. These manifest-based ranges do not prove the
+`months-<unit>-<start-month>` intervals. A missing month inside the outer bounds
+is not declared captured. These manifest-based ranges do not prove the
 aggregator's underlying provider data is fresh or its full history is retained;
 one `terminal` report carries the outcome;
 `requestedScope.scopeKind = full_snapshot` (the run asks for whatever the
-aggregator currently shows) listing the accounts as `unitKeys`. Every account
-is asked for the same 12 JST calendar months, computed once from the run's
-`startedAt` ([source notes](sources/moneyforward.md#collection-surfaces-and-run-boundaries)).
+aggregator currently shows) listing the accounts as `unitKeys`. Every account is
+asked for the same 12 JST calendar months, computed once from the run's
+`startedAt`
+([source notes](sources/moneyforward.md#collection-surfaces-and-run-boundaries)).
 
 The unit key is the account identity the parser requires,
 `moneyforward-account-v2-<64 hex>`
 ([ADR 0027](adr/0027-moneyforward-collector-account-identity.md),
-[ADR 0029](adr/0029-data-classification-and-unkeyed-identity.md)): the
-unkeyed, domain-separated SHA-256 of `["moneyforward-account-v2",
-account[id_hash], service[id]]`, read from each account-detail page with the
-retired importer's checks (`src/account-identity.ts`). No secret is involved.
-The artifact keys stay positional. When any account's tuple is absent or fails
-a check, the whole run keeps positional units (`account-NN`, from the filename
-grammar), which the parsers reject (`parser_rejected`); the persist diagnostic
-carries `identity: derived` or one closed code (`identity_tuple_absent`,
+[ADR 0029](adr/0029-data-classification-and-unkeyed-identity.md)): the unkeyed,
+domain-separated SHA-256 of
+`["moneyforward-account-v2", account[id_hash], service[id]]`, read from each
+account-detail page with the retired importer's checks
+(`src/account-identity.ts`). No secret is involved. The artifact keys stay
+positional. When any account's tuple is absent or fails a check, the whole run
+keeps positional units (`account-NN`, from the filename grammar), which the
+parsers reject (`parser_rejected`); the persist diagnostic carries
+`identity: derived` or one closed code (`identity_tuple_absent`,
 `identity_tuple_invalid`, `identity_duplicate`, `identity_index_mismatch`,
 `identity_incomplete`). No identifier is logged or written outside the pages
 themselves. The parsers also accept the importer's `moneyforward-account-v1-`
 identities, which are a different account from the v2 identity of the same
-service ([identity operations](identity-operations.md#moneyforward-collector-runs-carry-the-account-identity)).
+service
+([identity operations](identity-operations.md#moneyforward-collector-runs-carry-the-account-identity)).
 
 Run result: `runSharedCollection` returns the run's id, status, artifact and
 failure counts, persistence outcome and terminal key. `accountDetailCount` and
-`monthlyFragmentCount` are in that result and in the collector's
-`manifest.json` only when the collection finished; a finished run with no
-account reports a known 0 for both. A run that stopped earlier (no credential,
-a refused sign-in, a refused account or month page) never learned them, so
-they are absent, not 0 (INV05); its failure code is the reason. Such a run is
-`failed` and keeps no artifact, so it writes no `manifest.json` at all. A
-`success` input that carries no `accountDetailCount` cannot be checked against
-its identities, so its units stay positional (`identity_incomplete`;
-[ADR 0027, amendment 2026-11-21](adr/0027-moneyforward-collector-account-identity.md#amendment-2026-11-21-a-successful-input-without-its-account-count-fails-closed)). Until
-2026-11-21 a stopped run reported both counts as 0 in its result. Verified
+`monthlyFragmentCount` are in that result and in the collector's `manifest.json`
+only when the collection finished; a finished run with no account reports a
+known 0 for both. A run that stopped earlier (no credential, a refused sign-in,
+a refused account or month page) never learned them, so they are absent, not 0
+(INV05); its failure code is the reason. Such a run is `failed` and keeps no
+artifact, so it writes no `manifest.json` at all. A `success` input that carries
+no `accountDetailCount` cannot be checked against its identities, so its units
+stay positional (`identity_incomplete`;
+[ADR 0027, amendment 2026-11-21](adr/0027-moneyforward-collector-account-identity.md#amendment-2026-11-21-a-successful-input-without-its-account-count-fails-closed)).
+Until 2026-11-21 a stopped run reported both counts as 0 in its result. Verified
 with a synthetic passkey provider behind a mocked `fetch` in
 `services/collector-moneyforward/test/diagnostics.test.ts`.
 
 Verified with synthetic fixtures in
-`services/collector-moneyforward/test/shared-collection.test.ts` (G1-01,
-G1-02, G1-08, G1-09, G1-15, G3-07, G3-08) and
-`services/collector-moneyforward/test/account-identity.test.ts` (ADR 0027);
-end to end, registration and parsing in
-`services/processor/test/moneyforward-shared-r2.test.ts`. The importer-side parity suite was
-removed with the importer ([legacy-retirement.md](legacy-retirement.md)). No
-provider was contacted and no production bucket was read or written.
+`services/collector-moneyforward/test/shared-collection.test.ts` (G1-01, G1-02,
+G1-08, G1-09, G1-15, G3-07, G3-08) and
+`services/collector-moneyforward/test/account-identity.test.ts` (ADR 0027); end
+to end, registration and parsing in
+`services/processor/test/moneyforward-shared-r2.test.ts`. The importer-side
+parity suite was removed with the importer
+([legacy-retirement.md](legacy-retirement.md)). No provider was contacted and no
+production bucket was read or written.
 
 ### MyJCB (`services/collector-myjcb`, `kogane-myjcb-collector-poc`)
 
@@ -625,139 +635,136 @@ neither stated a step, and the Processor refused the run
 Sanitizer: the collector's own `redactedStatementHtml` (parse5 tree: scripts,
 styles, textareas, embedding elements and every URL-bearing attribute removed,
 every `value=` replaced by `[redacted]`, card numbers in text replaced; body
-text, the 口座名義 cell included, is kept as displayed). `myjcb-sanitizer` v3
-is the same sanitizing as v1, which is what the retired legacy path stored;
-v2 runs also replaced the 口座名義 cell with `[redacted:name]`, which
-[ADR 0029's amendment 2](adr/0029-data-classification-and-unkeyed-identity.md#amendment-2-2026-09-27-person-names-are-kept-in-stored-evidence) withdrew. The collector adds
-`assertRedactedHtml` (`src/redaction.ts`), the invariants the importer
-enforced, checked on the bytes about to leave the Worker: a redaction
-regression throws `artifact_html_redaction_invalid` and the run writes no
-terminal rather than publishing the page. With the importer's second sanitizer
-pass retired, this is the last check before `DATA`. The retired importer refused unobserved datasets. Current debit HTML and
-credit original exports instead use the observed contracts in ADRs 0101 and
-0107; invalid document metadata or envelopes refuse persistence.
-The collector manifest rebuilds each connection and each failure
-from closed fields: a status, counts, and for a connection that stopped, a
-stop code from `CONNECTION_STOP_CODES`, the month position it stopped at and
-the number of months it kept (failure entries are
-`{ connectionId, operation: "collect", code, position }`), plus the months it
-kept unread (a position and a code from `UNREAD_MONTH_CODES`) and the export
-kinds each month offered (`csv`, `pdf`, `ofx`). A code or kind outside its
-list or a position that is not a `detailMonth` refuses the plan, so upstream
-free text never reaches the shared bucket either. (As for Money Forward, the
-importer's central bytes also carried its parsed `connectionId`, `filename`
-and `ordinal` per artifact; the collector's manifest keeps its own artifact
-shape.) The Processor's metadata extractor reads that shape. It finds an entry
-by the artifact's digest, size and content-addressed key, and takes the
+text, the 口座名義 cell included, is kept as displayed). `myjcb-sanitizer` v3 is
+the same sanitizing as v1, which is what the retired legacy path stored; v2 runs
+also replaced the 口座名義 cell with `[redacted:name]`, which
+[ADR 0029's amendment 2](adr/0029-data-classification-and-unkeyed-identity.md#amendment-2-2026-09-27-person-names-are-kept-in-stored-evidence)
+withdrew. The collector adds `assertRedactedHtml` (`src/redaction.ts`), the
+invariants the importer enforced, checked on the bytes about to leave the
+Worker: a redaction regression throws `artifact_html_redaction_invalid` and the
+run writes no terminal rather than publishing the page. With the importer's
+second sanitizer pass retired, this is the last check before `DATA`. The retired
+importer refused unobserved datasets. Current debit HTML and credit original
+exports instead use the observed contracts in ADRs 0101 and 0107; invalid
+document metadata or envelopes refuse persistence. The collector manifest
+rebuilds each connection and each failure from closed fields: a status, counts,
+and for a connection that stopped, a stop code from `CONNECTION_STOP_CODES`, the
+month position it stopped at and the number of months it kept (failure entries
+are `{ connectionId, operation: "collect", code, position }`), plus the months
+it kept unread (a position and a code from `UNREAD_MONTH_CODES`) and the export
+kinds each month offered (`csv`, `pdf`, `ofx`). A code or kind outside its list
+or a position that is not a `detailMonth` refuses the plan, so upstream free
+text never reaches the shared bucket either. (As for Money Forward, the
+importer's central bytes also carried its parsed `connectionId`, `filename` and
+`ordinal` per artifact; the collector's manifest keeps its own artifact shape.)
+The Processor's metadata extractor reads that shape. It finds an entry by the
+artifact's digest, size and content-addressed key, and takes the
 `statementState` and `period` the collector recorded. The connection and
 position come from the artifact key, as before
 ([ADR 0025](adr/0025-myjcb-shared-manifest-metadata.md)).
 
 Terminal fields: `producer: collector-myjcb`; one unit per connection
-(`<connectionId>`, `unitKind: connection`), so several cards in one run stay distinguishable and
-are never merged into one (G1-16); beside it, when the connection reports
-them, `<connectionId>:j-point` (`reward-balance`),
+(`<connectionId>`, `unitKind: connection`), so several cards in one run stay
+distinguishable and are never merged into one (G1-16); beside it, when the
+connection reports them, `<connectionId>:j-point` (`reward-balance`),
 `<connectionId>:j-point-history` (`reward-history`, holding
 `jpoint-inquiry.html`, `jpoint-history.html` and `jpoint-history.json`),
 `<connectionId>:debit-other` (`debit-other-statements`), one
 `<connectionId>:document:credit:YYYY-MM:<kind>` unit per credit file
 (`statement-document`) and `<connectionId>:document-discovery`
 (`statement-document-discovery`), each with its own coverage and closed code,
-and none of their artifacts counted in the connection unit; no ranges, because the statement periods are
-provider labels rather than machine ranges and stay in the manifest artifact;
-one `terminal` report carrying the outcome; `requestedScope.scopeKind =
-full_snapshot` over the connections. The run's `coverageStatus` is `partial`
-even for a successful run — a MyJCB card exposes a rolling set of statement
-periods, so a finished run is not a claim about the card's whole history —
-and registration only records it. Each unit states its own coverage
-([ADR 0026](adr/0026-collector-unit-coverage.md)): `complete` for a
-successful connection, which enumerated its credit months from the menu and
-the past-months response and kept every month's page and the ledger of every
-page that states its state. Export links a page offers for its own month are
-recorded in the manifest (`exportOffers: [{ position, kinds }]`). Exact observed
+and none of their artifacts counted in the connection unit; no ranges, because
+the statement periods are provider labels rather than machine ranges and stay in
+the manifest artifact; one `terminal` report carrying the outcome;
+`requestedScope.scopeKind = full_snapshot` over the connections. The run's
+`coverageStatus` is `partial` even for a successful run — a MyJCB card exposes a
+rolling set of statement periods, so a finished run is not a claim about the
+card's whole history — and registration only records it. Each unit states its
+own coverage ([ADR 0026](adr/0026-collector-unit-coverage.md)): `complete` for a
+successful connection, which enumerated its credit months from the menu and the
+past-months response and kept every month's page and the ledger of every page
+that states its state. Export links a page offers for its own month are recorded
+in the manifest (`exportOffers: [{ position, kinds }]`). Exact observed
 same-month credit links also authorize original file capture under ADR 0107's
-2026-11-12 amendment; each file has an independent unit and closed result.
-A menu link belongs to the last `h2` or `h3` before it. The months are the
-credit menu's links under the `h2` headings 「最新のご利用明細」 and
-「過去の明細」 and the past-months response's available positions; the links
-under the `h3` 「ボーナス#回払い・ショッピングスキップ払い」 are payment
-schedule pages
+2026-11-12 amendment; each file has an independent unit and closed result. A
+menu link belongs to the last `h2` or `h3` before it. The months are the credit
+menu's links under the `h2` headings 「最新のご利用明細」 and 「過去の明細」 and
+the past-months response's available positions; the links under the `h3`
+「ボーナス#回払い・ショッピングスキップ払い」 are payment schedule pages
 ([ADR 0005's amendment (c)](adr/0005-myjcb-statement-state-from-page.md#amendment-2026-09-27-c-the-menus-schedule-pages-are-not-months);
 the heading levels are
 [amendment (j)](adr/0005-myjcb-statement-state-from-page.md#amendment-2026-10-04-j-the-menus-schedule-heading-is-an-h3-and-the-bonus-page-is-known-by-its-h1)'s).
-A link under any other `h2` or `h3`, or before any, stops the connection
-before its first month (`credit_menu_group_unrecognized`). After the last
-month each schedule page is fetched and stored whole, redacted (state
-`unknown`, period `detailMonth-N`). The page whose one h1 is
+A link under any other `h2` or `h3`, or before any, stops the connection before
+its first month (`credit_menu_group_unrecognized`). After the last month each
+schedule page is fetched and stored whole, redacted (state `unknown`, period
+`detailMonth-N`). The page whose one h1 is
 「ショッピングスキップ払いご利用明細(未確定分)」 is stored as
 `credit-skip-payment-NN.html`, which registration gives the dataset
 `credit-schedule` and `myjcb-skip-payment-schedule` reads
 ([amendment (e)](adr/0005-myjcb-statement-state-from-page.md#amendment-2026-09-27-e-the-skip-payment-schedule-page-is-read-as-scheduled-payments));
 every other schedule page, the ボーナス払い page (one h1
 「ボーナス#回払いご利用代金明細(未確定分)」) included, is stored as
-`credit-schedule-NN.html`, which no registration rule gives a parser
-dataset, so it is catalogued and sealed but never parsed. The manifest records each one as
+`credit-schedule-NN.html`, which no registration rule gives a parser dataset, so
+it is catalogued and sealed but never parsed. The manifest records each one as
 `schedulePages: [{ position, code }]` (`scheduled_payments_page` when stored,
 `schedule_page_fetch` when its fetch failed, which is not a stop) and
 `schedulePageCount`; schedule pages never count in `periodCount` or
-`capturedMonthCount` and never change the unit's coverage. A month
-position whose page has the skip-payment h1 (amendment (h)) or the
-ボーナス払い h1 (amendment (j)) is stored and listed the same way, and is not
-a month; a `credit-detail` page read as `unknown` carries no period
-in the manifest, and one page's bytes at two positions must state one state
-and period
+`capturedMonthCount` and never change the unit's coverage. A month position
+whose page has the skip-payment h1 (amendment (h)) or the ボーナス払い h1
+(amendment (j)) is stored and listed the same way, and is not a month; a
+`credit-detail` page read as `unknown` carries no period in the manifest, and
+one page's bytes at two positions must state one state and period
 ([amendment (h)](adr/0005-myjcb-statement-state-from-page.md#amendment-2026-09-29-h-a-stored-page-states-only-what-the-page-states)).
-A month can be kept unread: a page kept as `unknown` that shows ledger rows
-(no heading, position 2 or later; `rows_unstated`), or a month page whose
-ledger shows rows under the observed third header
-`ご利用日 / ご利用先など お支払日 / 今後のお支払い金額`, seen so far only on
-the ショッピングスキップ払い schedule page (`scheduled_payments_page`). Such a page gets no ledger, so
-its rows reach no parser, and the connection goes on to the next month. The
-manifest lists these months (`unreadMonths: [{ position, code }]`), the
-connection is `partial`, its unit `partial` with `scheduled_payments_page`
-when every unread month is under the third header and `collector_partial`
-otherwise, and the run `partial` although no failure was recorded. The credit
-menu (`detailMenu.html`) is read once, before any detail page, in the same
-session. The credit months are read one at a time in ascending
-`detailMonth` order, and a month is kept whole or not at all. When a month's
-fetch, statement state, period, ledger parse or export fails, the connection
-stops at that month ([ADR 0005's amendment](adr/0005-myjcb-statement-state-from-page.md#amendment-2026-09-27-a-stop-ends-the-connection-and-keeps-its-captured-months)):
+A month can be kept unread: a page kept as `unknown` that shows ledger rows (no
+heading, position 2 or later; `rows_unstated`), or a month page whose ledger
+shows rows under the observed third header
+`ご利用日 / ご利用先など お支払日 / 今後のお支払い金額`, seen so far only on the
+ショッピングスキップ払い schedule page (`scheduled_payments_page`). Such a page
+gets no ledger, so its rows reach no parser, and the connection goes on to the
+next month. The manifest lists these months
+(`unreadMonths: [{ position, code }]`), the connection is `partial`, its unit
+`partial` with `scheduled_payments_page` when every unread month is under the
+third header and `collector_partial` otherwise, and the run `partial` although
+no failure was recorded. The credit menu (`detailMenu.html`) is read once,
+before any detail page, in the same session. The credit months are read one at a
+time in ascending `detailMonth` order, and a month is kept whole or not at all.
+When a month's fetch, statement state, period, ledger parse or export fails, the
+connection stops at that month
+([ADR 0005's amendment](adr/0005-myjcb-statement-state-from-page.md#amendment-2026-09-27-a-stop-ends-the-connection-and-keeps-its-captured-months)):
 it keeps the credit menu, the past-months response, the months before it and
-`discovery.json`, reads nothing further, and is `partial`. Its unit is
-`partial` with the stage's stop code (`month_fetch`, `month_parse`,
-`credit_statement_state`, `credit_statement_period`, `credit_page_repeated`
-(the same page bytes as an earlier position's page read as another state or
-period, [ADR 0005's amendment (h)](adr/0005-myjcb-statement-state-from-page.md#amendment-2026-09-29-h-a-stored-page-states-only-what-the-page-states)),
+`discovery.json`, reads nothing further, and is `partial`. Its unit is `partial`
+with the stage's stop code (`month_fetch`, `month_parse`,
+`credit_statement_state`, `credit_statement_period`, `credit_page_repeated` (the
+same page bytes as an earlier position's page read as another state or period,
+[ADR 0005's amendment (h)](adr/0005-myjcb-statement-state-from-page.md#amendment-2026-09-29-h-a-stored-page-states-only-what-the-page-states)),
 `ledger_parse`, and `export_fetch` for session-wide export denial), and its
-manifest entry records the code, the position and the count of months kept.
-On `credit_statement_state`, `credit_statement_period` and `ledger_parse` the
-page it stopped on is also kept, redacted, as an `unknown` `credit-detail`
-with no ledger, so the stop can be diagnosed; it is not counted as a kept
-month. A connection that stops before its first month (`login`,
-`human_required`, `discovery`, `credit_menu`,
-`credit_menu_group_unrecognized`, `credit_first_detail`,
-`credit_past_months`, `no_route`, or `unclassified` for an error that names no
-stage) keeps nothing and has an `unknown` unit with that code, and so does a
-failed debit read (`debit`; a debit capture is refused in shared mode in any
-case, above). A run in which
-every connection kept nothing is `failed` and stores only its terminal, whose
-units still carry each connection's code; registration records such a run
-as blocked (`provider_run_failed`) and seals nothing, as before. The run's own code is the stop code
-when every connection that is not whole stopped at the same stage. A stopped
-connection's unit registers as `failed`, so the run is `partial` and
-`not_eligible`: its captured months are catalogued and sealed but not parsed.
-The eligibility rule is not loosened; what is kept is the evidence and the
-cause. `complete` assumes one detail page holds its whole month, which
-has not been observed or confirmed (an open limit,
-[ADR 0026](adr/0026-collector-unit-coverage.md#consequences)). A `complete` unit registers as the unit outcome
-`success`, as the importer's did, so a successful run is `success` in
-`observation_fetch_runs` and is parsed. Terminals written before ADR 0026
-declared every unit `partial`; they stay `partial` and `not_eligible`, and the
-next successful run captures their confirmed statements again. A connection that
-needs a human is a `human-required` state on its own unit with
-`safeErrorCode: human_required`, and the run-level code is `human_required`
-when every blocked connection is waiting for a person: nothing here retries a
-login (G3-10, G3-11).
+manifest entry records the code, the position and the count of months kept. On
+`credit_statement_state`, `credit_statement_period` and `ledger_parse` the page
+it stopped on is also kept, redacted, as an `unknown` `credit-detail` with no
+ledger, so the stop can be diagnosed; it is not counted as a kept month. A
+connection that stops before its first month (`login`, `human_required`,
+`discovery`, `credit_menu`, `credit_menu_group_unrecognized`,
+`credit_first_detail`, `credit_past_months`, `no_route`, or `unclassified` for
+an error that names no stage) keeps nothing and has an `unknown` unit with that
+code, and so does a failed debit read (`debit`; a debit capture is refused in
+shared mode in any case, above). A run in which every connection kept nothing is
+`failed` and stores only its terminal, whose units still carry each connection's
+code; registration records such a run as blocked (`provider_run_failed`) and
+seals nothing, as before. The run's own code is the stop code when every
+connection that is not whole stopped at the same stage. A stopped connection's
+unit registers as `failed`, so the run is `partial` and `not_eligible`: its
+captured months are catalogued and sealed but not parsed. The eligibility rule
+is not loosened; what is kept is the evidence and the cause. `complete` assumes
+one detail page holds its whole month, which has not been observed or confirmed
+(an open limit, [ADR 0026](adr/0026-collector-unit-coverage.md#consequences)). A
+`complete` unit registers as the unit outcome `success`, as the importer's did,
+so a successful run is `success` in `observation_fetch_runs` and is parsed.
+Terminals written before ADR 0026 declared every unit `partial`; they stay
+`partial` and `not_eligible`, and the next successful run captures their
+confirmed statements again. A connection that needs a human is a
+`human-required` state on its own unit with `safeErrorCode: human_required`, and
+the run-level code is `human_required` when every blocked connection is waiting
+for a person: nothing here retries a login (G3-10, G3-11).
 
 Verified with synthetic fixtures in
 `services/collector-myjcb/test/shared-collection.test.ts` (G1-01, G1-02,
@@ -766,39 +773,39 @@ G1-08, G1-09, G1-15, G1-16, G3-08, G3-11) and
 the collector's redacted pages unchanged and keeps the manifest facts). No
 provider was contacted and no production bucket was read or written.
 
-The 2026-11-12 amendment to [ADR 0107](adr/0107-myjcb-point-history-and-document-boundary.md)
-supersedes the earlier credit export failure boundary above. Production now
-fetches exact same-month confirmed CSV/PDF/OFX offers and validates the observed
-attachment headers and byte envelopes, with an 8 MiB file limit and a shared
-32 MiB run export budget enforced while streaming. Budget exhaustion is an
-explicit incomplete file result and skips later exports while financial
-pages continue. Original bytes remain private and
-content-addressed; stable artifact keys name connection, page payment month
-and format. A malformed file has an independent failed unit and makes the
-parent partial while preserving healthy financial pages, sibling files and
-later months. Session-wide redirect/auth/rate-limit denial still stops reads.
-Registration v12 adds only these file datasets; v1–v11 mappings stay frozen.
-The document parser emits evidence-only claims and no financial rows, with
-migration 0101 per-file eligibility and no monetary snapshot selection.
-Debit export bytes, root-card switching and complete production archival remain
-unverified. The document catalogue stays partial.
+The 2026-11-12 amendment to
+[ADR 0107](adr/0107-myjcb-point-history-and-document-boundary.md) supersedes the
+earlier credit export failure boundary above. Production now fetches exact
+same-month confirmed CSV/PDF/OFX offers and validates the observed attachment
+headers and byte envelopes, with an 8 MiB file limit and a shared 32 MiB run
+export budget enforced while streaming. Budget exhaustion is an explicit
+incomplete file result and skips later exports while financial pages continue.
+Original bytes remain private and content-addressed; stable artifact keys name
+connection, page payment month and format. A malformed file has an independent
+failed unit and makes the parent partial while preserving healthy financial
+pages, sibling files and later months. Session-wide redirect/auth/rate-limit
+denial still stops reads. Registration v12 adds only these file datasets; v1–v11
+mappings stay frozen. The document parser emits evidence-only claims and no
+financial rows, with migration 0101 per-file eligibility and no monetary
+snapshot selection. Debit export bytes, root-card switching and complete
+production archival remain unverified. The document catalogue stays partial.
 
 ### Vpass (`services/collector-vpass`, `kogane-vpass-collector-poc`)
 
 Daily reported credit snapshots (ADR 0105) are independent
-`<session>-credit-card-NNN` runs. They reuse the existing authenticated
-card selection and durable binding. Alongside sanitized card inventory,
-selection and statement discovery, they store `credit/authori.json` and
-`credit/revo.json` in the existing `card-NNN` unit, plus the existing
-binding unit when derivable. A card whose credit snapshot fails persists a
-`failed` terminal with no artifact under the same run id; like the success, it
-names the session run id as `acquisitionSessionRef` and `attemptId`. Failed
-credit runs stored before this was fixed name `<session>-credit` there, a
-session no other run of the collection carries, and stay as stored. The new
-credit sanitizer explicitly keeps observed Authori financial keys while removing authentication/card references;
-statement sanitizer v1 output remains unchanged. Registration v8 maps only
-these two new JSON keys to `credit-snapshot`; versions v1-v7 keep their
-old meaning.
+`<session>-credit-card-NNN` runs. They reuse the existing authenticated card
+selection and durable binding. Alongside sanitized card inventory, selection and
+statement discovery, they store `credit/authori.json` and `credit/revo.json` in
+the existing `card-NNN` unit, plus the existing binding unit when derivable. A
+card whose credit snapshot fails persists a `failed` terminal with no artifact
+under the same run id; like the success, it names the session run id as
+`acquisitionSessionRef` and `attemptId`. Failed credit runs stored before this
+was fixed name `<session>-credit` there, a session no other run of the
+collection carries, and stay as stored. The new credit sanitizer explicitly
+keeps observed Authori financial keys while removing authentication/card
+references; statement sanitizer v1 output remains unchanged. Registration v8
+maps only these two new JSON keys to `credit-snapshot`; versions v1-v7 keep
+their old meaning.
 
 The `vpass-credit-snapshot` 1.0.2 reader accepts only the observed normal
 `vp.member.pages.info` module or an empty transition for Authori; Revo remains
@@ -853,26 +860,26 @@ then re-checked, so output that still holds a sensitive value fails the run
 instead of being stored. The artifact keys are the ones central storage already
 uses, so the same run registers the same way.
 
-Terminal fields: `producer: collector-vpass`; one run **per card**, `runId = <session run id>-card-NNN`,
-all cards of one session carrying that session id as `acquisitionSessionRef`,
-so several cards stay distinguishable instead of collapsing into one run
-(G1-16). The alarm's answer lists each persisted card run once; a session with
-more than 100 card runs persists every one and answers `failed` with
-`run_ids_over_limit` and the first 100
-([operations API](ops-api.md#collector-execution-adr-0048)). One unit per card (`unitKind: card`), plus the binding unit below
-when there is a binding, a `statement-months` declared-coverage range over the
-months that were captured, one `terminal` report,
-`requestedScope.scopeKind = full_snapshot`. The run's `coverageStatus` is
-`partial` even on success: a card exposes a rolling window of statement months,
-so a finished run is not a claim about the card's whole history. The card unit
-is `complete` only when every month's counted rows equal the total the
-provider states for it (`webMeisaiTopK3Vo.allCnt` on a finalized statement
-page, a string on the live site, `total` on a customized one, a number; both
-read by `providerCount` as a non-negative safe integer or a string of ASCII
-digits only). The counted rows are the pages' `meisaiList` entries, except
-that on a finalized page the two header kinds `45` (5 data cells) and `4C`
-(4 data cells, empty `data[1]`) are left out, because `allCnt` does not count
-them (the owner's counts-only read of 30 finalized months, decision D1;
+Terminal fields: `producer: collector-vpass`; one run **per card**,
+`runId = <session run id>-card-NNN`, all cards of one session carrying that
+session id as `acquisitionSessionRef`, so several cards stay distinguishable
+instead of collapsing into one run (G1-16). The alarm's answer lists each
+persisted card run once; a session with more than 100 card runs persists every
+one and answers `failed` with `run_ids_over_limit` and the first 100
+([operations API](ops-api.md#collector-execution-adr-0048)). One unit per card
+(`unitKind: card`), plus the binding unit below when there is a binding, a
+`statement-months` declared-coverage range over the months that were captured,
+one `terminal` report, `requestedScope.scopeKind = full_snapshot`. The run's
+`coverageStatus` is `partial` even on success: a card exposes a rolling window
+of statement months, so a finished run is not a claim about the card's whole
+history. The card unit is `complete` only when every month's counted rows equal
+the total the provider states for it (`webMeisaiTopK3Vo.allCnt` on a finalized
+statement page, a string on the live site, `total` on a customized one, a
+number; both read by `providerCount` as a non-negative safe integer or a string
+of ASCII digits only). The counted rows are the pages' `meisaiList` entries,
+except that on a finalized page the two header kinds `45` (5 data cells) and
+`4C` (4 data cells, empty `data[1]`) are left out, because `allCnt` does not
+count them (the owner's counts-only read of 30 finalized months, decision D1;
 [ADR 0023's 2026-11-19 amendment](adr/0023-vpass-collector-card-binding.md#amendment-2026-11-19-a-finalized-pages-45-and-4c-header-rows-are-not-counted)).
 The classifier is `src/statement-rows.ts`, shared with the counts-only
 diagnostic; every other entry is counted, a row of an unknown shape included,
@@ -931,24 +938,26 @@ under a key that is lost, so a card's collector token is never equal to its
 importer token: the two are different account entities unless the one-time
 identity-value rewrite
 ([identity operations](identity-operations.md#one-time-identity-value-rewrite))
-replaced the importer's token (migration 0063). Without the tuple or when a check fails, the card run is
-stored exactly as before with no binding, and the persist diagnostic carries a
-closed `binding` code (`bound`, `binding_tuple_absent`,
-`binding_tuple_invalid`, `binding_selection_mismatch`,
-`binding_inventory_invalid`, `binding_envelope_invalid`), never a value. Whether the current provider
-responses still carry the session bean has not been observed; if they do not,
-every run logs `binding_tuple_absent` and nothing binds
+replaced the importer's token (migration 0063). Without the tuple or when a
+check fails, the card run is stored exactly as before with no binding, and the
+persist diagnostic carries a closed `binding` code (`bound`,
+`binding_tuple_absent`, `binding_tuple_invalid`, `binding_selection_mismatch`,
+`binding_inventory_invalid`, `binding_envelope_invalid`), never a value. Whether
+the current provider responses still carry the session bean has not been
+observed; if they do not, every run logs `binding_tuple_absent` and nothing
+binds
 ([identity operations](identity-operations.md#collector-vpass-runs-bind-in-their-own-run)).
-`services/collector-vpass/test/shared-collection.test.ts` ("ADR 0023 and ADR 0029") pins
-the derivation, the fail-closed codes and that no tuple value and no token
-outside the binding unit and artifact reaches a stored byte.
+`services/collector-vpass/test/shared-collection.test.ts` ("ADR 0023 and ADR
+0029") pins the derivation, the fail-closed codes and that no tuple value and no
+token outside the binding unit and artifact reaches a stored byte.
 
 Registration of a card run: one unit (two with a binding), one range and one
-artifact per page plus the four fixed artifacts (five with a binding), registered by the Processor in process with no
-Service Binding call. Each page costs about 20 operations (D1 statements and
-R2 calls) against a per-invocation budget of 500, so a card of about twenty
-pages registers in one invocation and a longer card is continued on the next
-cron tick with its progress in CORE (issue #87,
+artifact per page plus the four fixed artifacts (five with a binding),
+registered by the Processor in process with no Service Binding call. Each page
+costs about 20 operations (D1 statements and R2 calls) against a per-invocation
+budget of 500, so a card of about twenty pages registers in one invocation and a
+longer card is continued on the next cron tick with its progress in CORE
+(issue #87,
 [processor.md §3.3](processor.md#33-operation-budget-and-staged-registration-issue-87)).
 
 Every stored object except the binding carries a `redacted` transformation
@@ -1043,16 +1052,17 @@ which reads terminals (03 §4).
 | `notification.eml`      | `user_capture`      | the notification message exactly as it arrived |
 | `normalized-event.json` | `collector_derived` | the parsed event with its source provenance    |
 
-Sanitizer: the envelope recipient must match `VPOINT_PAY_EMAIL_RECIPIENT`
-(this is the only recipient check; the parser records the recipient but does
-not compare it, [ADR 0115](adr/0115-v-point-pay-email-sender-and-recipient-checks.md)),
-the stored message's RFC 5322 From must be the V Point Pay sender in both
-delivery forms, a directly delivered message must also carry that sender on
-the SMTP envelope, and the stored event records
-`sourceVerification: source_unverified` because the Email event exposes no
-trusted SPF/DKIM result. Provenance `vpoint-pay-email-source-provenance-v2`
-records the stored message's From as `messageFrom`. The V Point _login code_
-mail is never stored: it is parsed for the code and dropped.
+Sanitizer: the envelope recipient must match `VPOINT_PAY_EMAIL_RECIPIENT` (this
+is the only recipient check; the parser records the recipient but does not
+compare it,
+[ADR 0115](adr/0115-v-point-pay-email-sender-and-recipient-checks.md)), the
+stored message's RFC 5322 From must be the V Point Pay sender in both delivery
+forms, a directly delivered message must also carry that sender on the SMTP
+envelope, and the stored event records `sourceVerification: source_unverified`
+because the Email event exposes no trusted SPF/DKIM result. Provenance
+`vpoint-pay-email-source-provenance-v2` records the stored message's From as
+`messageFrom`. The V Point _login code_ mail is never stored: it is parsed for
+the code and dropped.
 
 Terminal: `source: v-point-pay-email`, `producer: collector-v-point-pay-email`
 (one Worker, but a producer per source), `runId` the SHA-256 of the stored
@@ -1147,8 +1157,8 @@ unchanged (G3-14), and nothing here adds a scheduler.
 Sanitizer: `src/sanitize.ts` (`sanitizeHistoryHtml`) replaces the hidden
 `baseVariable` session field with the redaction sentinel and proves the CP932
 round trip before anything is stored — the same bytes the retired importer
-verified and forwarded centrally. The session envelope, the cookie header and the
-browser bootstrap never become artifacts.
+verified and forwarded centrally. The session envelope, the cookie header and
+the browser bootstrap never become artifacts.
 
 Terminal: `source: mobile-suica`, `producer: collector-mobile-suica`,
 `producerVersion: COLLECTOR_SCHEMA_VERSION` (`mobile-suica-worker-poc-v2`),
@@ -1193,27 +1203,28 @@ Delivered reports additionally use the exact new-mailbox handoff observed on
 remaining shared eleven-minute budget to corroborate the current list and
 archive supported single-file PDFs. A list of more than 999 rows (listed,
 declared or issued) is refused with `sbi_mailbox_rows_over_bound` on
-`mailbox-index`: the mailbox terminal has one unit per row plus the index, and
-a terminal holds at most 1,000 units. That terminal then fails with the same
-code, the cursor stays where it was, and nothing in the mailbox is archived
-until it shrinks below the bound (an open limit). The private inventory and per-document
+`mailbox-index`: the mailbox terminal has one unit per row plus the index, and a
+terminal holds at most 1,000 units. That terminal then fails with the same code,
+the cursor stays where it was, and nothing in the mailbox is archived until it
+shrinks below the bound (an open limit). The private inventory and per-document
 metadata retain provider fields; no handoff material is persisted. Each original
 PDF has its own `provider_document` artifact/unit and kind/date/identity/hash
-locator, while identical bytes reuse one content-addressed DATA object.
-The financial terminal is stored before this archive starts; a separate
-`<financial-run-id>-mailbox` terminal shares its acquisition reference/start
-but carries only mailbox artifacts, failures and units. Its failure cannot
-alter the existing financial terminal's publication eligibility.
-Registration v11 maps `delivered-document-pdf` only, freezing v1–v10 mappings;
-the metadata parser emits evidence-only coverage with independent unit
-eligibility on partial runs. A bounded round-robin hash cursor commits only
-after durable terminal persistence. The 2026-12-02 21:00 UTC scheduled run was
-the first to archive the whole current list (75 documents, 75 `delivered-document-pdf` units
-current under the metadata parser, no failures). The legacy archive for documents on or before 2022-04-22 (a
-separate link beside the mailbox) is out of scope by the owner's decision
-(2026-12-04 15:26 UTC), so the catalogue lists `document` as collected.
-Multi-file, non-PDF, unknown-kind and multi-group details are still refused
-per document (that unit stays partial), and lists over 999 rows are refused
+locator, while identical bytes reuse one content-addressed DATA object. The
+financial terminal is stored before this archive starts; a separate
+`<financial-run-id>-mailbox` terminal shares its acquisition reference/start but
+carries only mailbox artifacts, failures and units. Its failure cannot alter the
+existing financial terminal's publication eligibility. Registration v11 maps
+`delivered-document-pdf` only, freezing v1–v10 mappings; the metadata parser
+emits evidence-only coverage with independent unit eligibility on partial runs.
+A bounded round-robin hash cursor commits only after durable terminal
+persistence. The 2026-12-02 21:00 UTC scheduled run was the first to archive the
+whole current list (75 documents, 75 `delivered-document-pdf` units current
+under the metadata parser, no failures). The legacy archive for documents on or
+before 2022-04-22 (a separate link beside the mailbox) is out of scope by the
+owner's decision (2026-12-04 15:26 UTC), so the catalogue lists `document` as
+collected. Multi-file, non-PDF, unknown-kind and multi-group details are still
+refused per document (that unit stays partial), and lists over 999 rows are
+refused
 ([ADR 0108](adr/0108-sbi-delivered-documents.md)).
 
 | Artifact key                                 | Role                | Unit                    |
@@ -1243,21 +1254,21 @@ per document (that unit stays partial), and lists over 999 rows are refused
 
 Weekly asset history comes from the observed no-query/no-body GET
 `/account/api/assets/valuations` in the existing main-site session. The
-collector audits its closed shape and preserves the exact full response bytes.
-A derived inventory records every expected calendar-year shard
+collector audits its closed shape and preserves the exact full response bytes. A
+derived inventory records every expected calendar-year shard
 (`account-assets-history-<year>.json`), hash and point count, and the source
-hash/request/capture time. Yearly shards retain all profiles, native tuples
-and residual rows while keeping at most 53 weeks under the unchanged parser
-output budget. Their transformation inputs name both the source and inventory.
-Missing or changed shards make the `weekly-assets` unit and the run partial
-(`sbi_asset_history_shard_inventory`). Registration v5
-names only yearly derivatives as the history dataset; source/inventory are unparsed;
-v1–v4 stay frozen. The parser separates available window coverage from
-unavailable null profiles and emits no extra points for native ALL tuples.
-The production observation reader chooses one latest witnessed revision per
-point before filtering/paging; old raw and superseded observations remain
-archived. No new read route is added. The catalogue is partial pending
-scheduled publication and account-specific retained-period verification
+hash/request/capture time. Yearly shards retain all profiles, native tuples and
+residual rows while keeping at most 53 weeks under the unchanged parser output
+budget. Their transformation inputs name both the source and inventory. Missing
+or changed shards make the `weekly-assets` unit and the run partial
+(`sbi_asset_history_shard_inventory`). Registration v5 names only yearly
+derivatives as the history dataset; source/inventory are unparsed; v1–v4 stay
+frozen. The parser separates available window coverage from unavailable null
+profiles and emits no extra points for native ALL tuples. The production
+observation reader chooses one latest witnessed revision per point before
+filtering/paging; old raw and superseded observations remain archived. No new
+read route is added. The catalogue is partial pending scheduled publication and
+account-specific retained-period verification
 ([ADR 0098](adr/0098-sbi-weekly-asset-history.md)).
 
 Retained cash statements use the observed two-year yen / five-year foreign
@@ -1288,18 +1299,18 @@ inputs belong to their own units instead (table above), so the main-site
 foreign cash statement is never in `foreign`.
 
 Each normal collection walks the historically exercised execution-history
-interval in at most thirteen non-overlapping windows per scope, each at most 90 days,
-newest first. The
-newest window retains its original key; older windows use the dated keys.
-Domestic history begins January 1 of year minus two, matching the historical
-successful requests. Returned date controls must retain that requested
-window; a cleared or clamped date is incomplete. Foreign history
+interval in at most thirteen non-overlapping windows per scope, each at most 90
+days, newest first. The newest window retains its original key; older windows
+use the dated keys. Domestic history begins January 1 of year minus two,
+matching the historical successful requests. Returned date controls must retain
+that requested window; a cleared or clamped date is incomplete. Foreign history
 uses the historically observed mobile BFF `GetSearchingDuration` query with
 `pastYears=2` and begins January 1 of year minus two, through today. This
 reproduces the successful historical eleven-window scan and can need thirteen
-windows at year end. Web retention is a different surface and is not used as
-the mobile boundary. The mobile execution query fields stay unchanged. No progress cursor or operations window
-parameter is added ([ADR 0096](adr/0096-sbi-scheduled-execution-history.md)).
+windows at year end. Web retention is a different surface and is not used as the
+mobile boundary. The mobile execution query fields stay unchanged. No progress
+cursor or operations window parameter is added
+([ADR 0096](adr/0096-sbi-scheduled-execution-history.md)).
 
 Other datasets state one `extracted` step by `collector-sbi-securities` at the
 producer version with no input (ADR 0021): each is the collector's own
@@ -1324,14 +1335,14 @@ requested scope (`domestic`, `foreign`, kind `scope`) carrying that scope's own
 artifact count, coverage and error code — a scope that failed does not make the
 other scope's data look incomplete, and a scope that produced nothing is
 `unknown` rather than an observation of zero. Each supplementary unit that has
-an artifact or a failure in the run is added the same way, also kind `scope`. `requestedScope` is a
-`date_range` with a matching `requested-window` range when an internal caller
-named a window, and otherwise `full_snapshot`. Every artifact with a window
-also states `<artifactKey>:requested`, attributed to its scope. Registration
-v4 maps dated execution keys and copies each matching requested range into
-that artifact's descriptor; earlier registration versions retain their prior
-meaning. Empty windows keep separate captures even when their bytes share an
-object. Per-window failures retain other windows but mark their scope
+an artifact or a failure in the run is added the same way, also kind `scope`.
+`requestedScope` is a `date_range` with a matching `requested-window` range when
+an internal caller named a window, and otherwise `full_snapshot`. Every artifact
+with a window also states `<artifactKey>:requested`, attributed to its scope.
+Registration v4 maps dated execution keys and copies each matching requested
+range into that artifact's descriptor; earlier registration versions retain
+their prior meaning. Empty windows keep separate captures even when their bytes
+share an object. Per-window failures retain other windows but mark their scope
 incomplete using fixed `sbi_*_history_*` codes. If foreign retention cannot be
 read, the old 90-day request remains partial evidence, with
 `sbi_foreign_history_retention_unavailable` rather than a completeness claim.
@@ -1347,17 +1358,18 @@ read, the old 90-day request remains partial evidence, with
 
 One daily cron (`25 21 * * *` UTC, 06:25 JST) signs in once with the Worker
 secrets and reads the account list, then the first displayed history page of
-each ordinary JPY account, at most ten accounts: a run holds up to 11
-artifacts. The client verifies the bank query day's full current-and-two-prior-
-month period, both directions and an empty keyword; a narrower initial page
-is replaced by the observed period-selection read. Invalid or clipped echoed
+each ordinary JPY account, at most ten accounts: a run holds up to 11 artifacts.
+The client verifies the bank query day's full current-and-two-prior- month
+period, both directions and an empty keyword; a narrower initial page is
+replaced by the observed period-selection read. Invalid or clipped echoed
 controls fail the account as `invalid-history-period`. Page traversal remains
-unobserved, so this does not assert complete all-page coverage. Accounts past the limit, and accounts whose read failed, are
-units with no artifact, `coverageStatus: unknown` and the closed code that
-stopped them as `safeErrorCode` (`account-limit`, a client code such as
-`read-http-error`, or the HTML parser's check as `parse-<code>`; anything else
-stays `collection-unit-failed`), which make the run `partial`. A history page
-with no transaction block at all (the observed empty state,
+unobserved, so this does not assert complete all-page coverage. Accounts past
+the limit, and accounts whose read failed, are units with no artifact,
+`coverageStatus: unknown` and the closed code that stopped them as
+`safeErrorCode` (`account-limit`, a client code such as `read-http-error`, or
+the HTML parser's check as `parse-<code>`; anything else stays
+`collection-unit-failed`), which make the run `partial`. A history page with no
+transaction block at all (the observed empty state,
 [docs/sources/mizuho-bank.md](sources/mizuho-bank.md#empty-history-page-2026-11-09))
 is one complete page with no rows, stored under the `empty` key above and
 parsed into no transaction and a complete empty page claim; it does not make
@@ -1432,24 +1444,23 @@ the collector's own record, so it is `collector_manifest` now.
   artifact, in collection order, written by `buildSharedRunPlan` from the bytes
   it plans for `DATA`: `sha256` and `bytes` are the digest and size of the
   token-stripped capture (or of `normalized.json` as derived), and `key` is the
-  content-addressed object (`objects/<2 hex>/<sha256>`) those bytes are
-  written at, the same object the terminal's `storageRef` names. This matches
-  Sony Bank's manifest. The terminal's `artifacts[]` stays authoritative.
-  Until 2026-11-08 the entries were the Worker's admission records
+  content-addressed object (`objects/<2 hex>/<sha256>`) those bytes are written
+  at, the same object the terminal's `storageRef` names. This matches Sony
+  Bank's manifest. The terminal's `artifacts[]` stays authoritative. Until
+  2026-11-08 the entries were the Worker's admission records
   (`describeArtifact`): the digest and size of each capture _before_ the token
   was stripped, under a staging-prefix key (`raw/sbi-shinsei/<date>/<runId>/…`)
-  that shared mode never writes, so for `raw-top-accounts-balance-and-activity.json`
-  (the capture that carries `header.newToken`) the entry described bytes that
-  were never stored. Manifests written before then keep those entries
-  (append-only; corrections are new runs). No reader depends on them: the
-  Processor's collector-manifest metadata extractors exist only for Sony Bank
-  and MyJCB (Sony Bank matches an entry by dataset, digest and size; MyJCB's
-  shared-bucket manifests by digest, size and content-addressed key), and
-  neither the App nor the web evidence browser reads a collector manifest's
-  entries. `test/shared-collection.test.ts` ("the collector
-  manifest describes the bytes DATA holds") checks every entry against the
-  object at its digest in a fake `DATA` bucket.
-
+  that shared mode never writes, so for
+  `raw-top-accounts-balance-and-activity.json` (the capture that carries
+  `header.newToken`) the entry described bytes that were never stored. Manifests
+  written before then keep those entries (append-only; corrections are new
+  runs). No reader depends on them: the Processor's collector-manifest metadata
+  extractors exist only for Sony Bank and MyJCB (Sony Bank matches an entry by
+  dataset, digest and size; MyJCB's shared-bucket manifests by digest, size and
+  content-addressed key), and neither the App nor the web evidence browser reads
+  a collector manifest's entries. `test/shared-collection.test.ts` ("the
+  collector manifest describes the bytes DATA holds") checks every entry against
+  the object at its digest in a fake `DATA` bucket.
 - `requestedScope`: `full_snapshot` with null bounds and no unit keys — the
   core captures are a current snapshot and the trigger accepts no date range.
   The four core captures, `normalized.json` and `manifest.json` name no unit.
@@ -1474,13 +1485,13 @@ the collector's own record, so it is `collector_manifest` now.
   (`sbi-shinsei-token-sanitizer` v3: the rotating CSRF token stripped, the
   balance summary's name fields kept as sent; v2 runs replaced those with
   `[redacted:name]`, which
-  [ADR 0029's amendment 2](adr/0029-data-classification-and-unkeyed-identity.md#amendment-2-2026-09-27-person-names-are-kept-in-stored-evidence) withdrew),
-  one `extracted` step for `normalized.json`
-  (`sbi-shinsei-normalizer`), matching the central descriptors; one
-  `extracted` step per `savings-activity-NNNN.json`
-  (`sbi-shinsei-period-scope` v1) naming its raw period capture and the
-  top-balances capture as inputs; one `extracted` step per report PDF
-  (`sbi-shinsei-report-pdf-extractor` v1) with no retained input.
+  [ADR 0029's amendment 2](adr/0029-data-classification-and-unkeyed-identity.md#amendment-2-2026-09-27-person-names-are-kept-in-stored-evidence)
+  withdrew), one `extracted` step for `normalized.json`
+  (`sbi-shinsei-normalizer`), matching the central descriptors; one `extracted`
+  step per `savings-activity-NNNN.json` (`sbi-shinsei-period-scope` v1) naming
+  its raw period capture and the top-balances capture as inputs; one `extracted`
+  step per report PDF (`sbi-shinsei-report-pdf-extractor` v1) with no retained
+  input.
 - `acquisitionSessionRef`: none. The container authenticates once per run and no
   session survives it, so there is no generation to reference (12 §4).
 - Human-required: a rejected credential or refused login (`credential-shape`,
@@ -1607,8 +1618,8 @@ Processor maps it to the CORE source `global-pass`), producer
   `lastHttpStatus` (400-599) when the container sent them; any other value
   is `container_contract_invalid`. Being in the manifest, they outlive the
   seven days Workers Logs keep.
-- **The challenge.** The container waits up to 45 s for the Turnstile token
-  and, when none comes, loads the login page afresh, at most three attempts
+- **The challenge.** The container waits up to 45 s for the Turnstile token and,
+  when none comes, loads the login page afresh, at most three attempts
   (`CHALLENGE_ATTEMPTS`). No credential is sent before a token exists, so a
   retried challenge is not a retried login. An edge refusal or a closed page
   ends the wait at once. Each attempt logs `attempt`, `elapsedMs`, a closed
@@ -1616,9 +1627,9 @@ Processor maps it to the CORE source `global-pass`), producer
   `page-unreadable`), the number of Turnstile frames and the last HTTP error
   status of that attempt with its host class (`globalpass`, `turnstile`,
   `turnstile-helper`, `other`). The error record's `challengeAttempts` counts
-  every attempt started, and a teardown failure after another failure is
-  logged but never replaces that failure's code or stage. Observed 2026-11-05..07: one token after 25 s, two
-  waits that ran out at 45 s.
+  every attempt started, and a teardown failure after another failure is logged
+  but never replaces that failure's code or stage. Observed 2026-11-05..07: one
+  token after 25 s, two waits that ran out at 45 s.
 - **Observed after `timezone-collector-v8` (#1121, Deploy #802 2026-11-08
   05:38 UTC), #1134.** The first three scheduled runs (2026-11-08, 11-09 and
   11-10 at 18:17 UTC) all completed with no failure code, against 2 of 4
@@ -1694,7 +1705,8 @@ keep-alive and the daily collection — both unchanged. Terminal source id
   20 and the same total/cardinality checks; no parser publishes these evidence
   datasets. Crypto transfer and reward observations remain unsupported, and the
   trader-mode observation has not yet been validated through a scheduled HTTP
-  run ([source observation](sources/sbi-vc-trade.md#17-unfiltered-cash-flow-observation-2026-11-10)).
+  run
+  ([source observation](sources/sbi-vc-trade.md#17-unfiltered-cash-flow-observation-2026-11-10)).
 - A failed full-list request makes its own unit and the overall run partial.
   A completed classic `account` unit stays complete and is admitted by the
   explicit classic-dataset `unit-independent-v1` policies. A classic failure
@@ -1727,16 +1739,17 @@ keep-alive and the daily collection — both unchanged. Terminal source id
   (`sbi-vc-trade-worker`); the unredacted envelope carried the session key and
   is not retained. Each PDF/ZIP document states an `extracted` step instead.
 - Report evidence adds independent year-index, annual-index, per-document and
-  CSV-check units. Monthly and P&L indices cover 2018 through the capture's Tokyo
-  year; annual zero is explicit complete-empty index evidence. Unknown annual
-  downloads, daily reports and valuation history remain partial/uncollected.
-  `report-month-list-YYYY-page-NNNN`, `report-pnl-list-YYYY`,
-  `report-annual-list-page-0001` and the P&L comparison JSON stay raw evidence.
-  The document datasets are `monthly-report-pdf` and `pnl-data-zip`, with
-  eight-digit period and hash keys. Native bytes are an `extracted`
-  transformation, never a JSON object mislabeled as PDF/ZIP. Shared CAS objects
-  have MIME-neutral physical storage; terminal and CORE references retain the
-  document MIME. Reacquiring identical period/hash bytes adds no physical object.
+  CSV-check units. Monthly and P&L indices cover 2018 through the capture's
+  Tokyo year; annual zero is explicit complete-empty index evidence. Unknown
+  annual downloads, daily reports and valuation history remain
+  partial/uncollected. `report-month-list-YYYY-page-NNNN`,
+  `report-pnl-list-YYYY`, `report-annual-list-page-0001` and the P&L comparison
+  JSON stay raw evidence. The document datasets are `monthly-report-pdf` and
+  `pnl-data-zip`, with eight-digit period and hash keys. Native bytes are an
+  `extracted` transformation, never a JSON object mislabeled as PDF/ZIP. Shared
+  CAS objects have MIME-neutral physical storage; terminal and CORE references
+  retain the document MIME. Reacquiring identical period/hash bytes adds no
+  physical object.
 - Raw artifact listing/retrieval works without parsing policy. CORE 0097's two
   exact `unit_scope=unit`, `snapshot_selection=0` policies additionally admit
   successful document metadata in partial runs. They add evidence-only coverage,
@@ -1882,16 +1895,17 @@ already there), keep only the manifest entries in Durable Object state as
 today, and delete `readStagedArtifacts` and the staging round trip. No terminal
 format change is needed for that step.
 
-- **Immutable terminals per published segment** ([ADR 0044](adr/0044-smbc-resume-publication.md)).
-  The initial stopped session keeps the backfill ID. Resumed sessions publish
-  additional partial evidence or a full success snapshot in digest-addressed
-  continuation terminals. Partial SMBC account units are not parseable, so
-  final success includes their earlier chunks; only artifacts from clean
-  successful complete terminals are excluded. Previously catalogued normalized
-  bytes must remain unchanged. Each continuation attaches its segment manifest plus the
-  exact cumulative staging manifest as a non-unit collector artifact.
-  A changed failure with no new provider bytes publishes only manifests and
-  reports failed; an exact snapshot retry is a no-op.
+- **Immutable terminals per published segment**
+  ([ADR 0044](adr/0044-smbc-resume-publication.md)). The initial stopped session
+  keeps the backfill ID. Resumed sessions publish additional partial evidence or
+  a full success snapshot in digest-addressed continuation terminals. Partial
+  SMBC account units are not parseable, so final success includes their earlier
+  chunks; only artifacts from clean successful complete terminals are excluded.
+  Previously catalogued normalized bytes must remain unchanged. Each
+  continuation attaches its segment manifest plus the exact cumulative staging
+  manifest as a non-unit collector artifact. A changed failure with no new
+  provider bytes publishes only manifests and reports failed; an exact snapshot
+  retry is a no-op.
 - The run's bytes are re-read from the staging prefix at that point (the
   bounded exception above) and **verified against the manifest** (size and
   digest) before anything is planned; a byte that changed or vanished stops the
@@ -1909,33 +1923,34 @@ format change is needed for that step.
   unit's requested range and a separate `declared_coverage` range per captured
   month (the raw and normalized yen artifacts of a month share it).
 - **Closed days and resumable windows** (owner decision, 2026-11-08 13:26 UTC;
-  [issue 1178](https://github.com/risu729/kogane/issues/1178)). Fresh runs exclude
-  the current JST day entirely. A stopped run retains its stored `from`, `to`,
-  run identity, completed chunks and artifacts across later approvals, including
-  a changed `DEFAULT_BACKFILL_FROM`; it finishes that frozen window. The next
-  fresh backfill advances the end to the last finished JST day at its approval.
-  Legacy runs whose stored end was their approval day also resume. An alarm
-  defers an unfinished last chunk to the next JST midnight while its end day is
-  still open, rather than replacing the run or shrinking its recorded range.
-  The session can expire while waiting; recovery still needs a fresh approval.
-  Transaction artifacts record their request-start `collectedAt`. Publication
-  declares complete coverage only when every artifact's end day had already
-  finished at acquisition and the requested end had finished at completion.
-  Legacy artifacts without that timestamp use the run start as a conservative
-  lower bound. An old saved success that captured an open day keeps its bytes
-  and provider outcome but publishes `coverageStatus: partial` with
+  [issue 1178](https://github.com/risu729/kogane/issues/1178)). Fresh runs
+  exclude the current JST day entirely. A stopped run retains its stored `from`,
+  `to`, run identity, completed chunks and artifacts across later approvals,
+  including a changed `DEFAULT_BACKFILL_FROM`; it finishes that frozen window.
+  The next fresh backfill advances the end to the last finished JST day at its
+  approval. Legacy runs whose stored end was their approval day also resume. An
+  alarm defers an unfinished last chunk to the next JST midnight while its end
+  day is still open, rather than replacing the run or shrinking its recorded
+  range. The session can expire while waiting; recovery still needs a fresh
+  approval. Transaction artifacts record their request-start `collectedAt`.
+  Publication declares complete coverage only when every artifact's end day had
+  already finished at acquisition and the requested end had finished at
+  completion. Legacy artifacts without that timestamp use the run start as a
+  conservative lower bound. An old saved success that captured an open day keeps
+  its bytes and provider outcome but publishes `coverageStatus: partial` with
   `coverage_day_not_finished` on its account unit (the run itself carries no
   code: the terminal contract refuses one on a `success`; registration records
-  that unit `failed`), even if publication is retried after midnight;
-  stored progress and `/api/status` retain this coverage reason and report
+  that unit `failed`), even if publication is retried after midnight; stored
+  progress and `/api/status` retain this coverage reason and report
   `waitingForHuman: true`. The UI explains that a fresh QR approval and backfill
-  are needed, and that retrying shared publication cannot repair coverage. A
-  new run clears this recovery reason. Existing immutable terminals
-  are never rewritten. See [ADR 0044](adr/0044-smbc-resume-publication.md).
-- Media types lose their `charset` parameter in the terminal (`application/json`);
-  the Shift_JIS bytes themselves are stored unchanged.
+  are needed, and that retrying shared publication cannot repair coverage. A new
+  run clears this recovery reason. Existing immutable terminals are never
+  rewritten. See [ADR 0044](adr/0044-smbc-resume-publication.md).
+- Media types lose their `charset` parameter in the terminal
+  (`application/json`); the Shift_JIS bytes themselves are stored unchanged.
 - `transformations`: one `extracted` step per normalized artifact
-  (`smbc-direct-normalizer`) naming its raw parent when that parent is in the run.
+  (`smbc-direct-normalizer`) naming its raw parent when that parent is in the
+  run.
 - `acquisitionSessionRef`: **yes.** The Durable Object keeps `sessionRef` (the
   live generation, rotated on every approved sign-in) and `runSessionRef` (the
   generation that opened the current run, kept across a resume). The terminal
@@ -1950,11 +1965,10 @@ format change is needed for that step.
   `waitingForHuman`, and a run that lost its session carries
   `human_required_approval` (G3-10, G3-11). `/api/status` reports
   `waitingForHuman` while the person still has to act.
-
 - Verified with synthetic data only: `test/shared-collection.test.ts` and
-  `worker-test/shared-data-bucket.test.ts` and `worker-test/continuation.test.ts`,
-  which stage initial and resumed runs into a real
-  Miniflare R2 `DATA` bucket, re-reads it and writes the objects and the
+  `worker-test/shared-data-bucket.test.ts` and
+  `worker-test/continuation.test.ts`, which stage initial and resumed runs into
+  a real Miniflare R2 `DATA` bucket, re-reads it and writes the objects and the
   terminal into the same bucket.
 - A bare `bun test` also discovers `worker-test/shared-data-bucket.test.ts`,
   whose `cloudflare:test` import resolves only under Vitest. The test task runs
@@ -1962,9 +1976,20 @@ format change is needed for that step.
 
 ### Sony realised results and delivered documents
 
-The scheduled Sony session also captures the provider-stated current/previous-year annual FX gains and after-tax interest, with the complete detail CSV retained privately. These are bounded annual valuation observations, never recomputed gains or additional cash income. Year-scoped snapshot units preserve older collected years and replace repeated annual revisions. Core history, realised evidence and foreign-document evidence have separate terminal runs with one acquisition-session reference; every persisted run ID is returned.
+The scheduled Sony session also captures the provider-stated
+current/previous-year annual FX gains and after-tax interest, with the complete
+detail CSV retained privately. These are bounded annual valuation observations,
+never recomputed gains or additional cash income. Year-scoped snapshot units
+preserve older collected years and replace repeated annual revisions. Core
+history, realised evidence and foreign-document evidence have separate terminal
+runs with one acquisition-session reference; every persisted run ID is returned.
 
-The observed five-year foreign-document query archives its offered PDFs by content hash in private DATA. Full retention and pagination beyond ten documents remain unconfirmed, and fund document access is unavailable for the observed account. The document run remains partial; no unsupported list is treated as empty. See [Sony source evidence](sources/sony-bank.md) and [ADR 0100](adr/0100-sony-realised-gains-documents.md).
+The observed five-year foreign-document query archives its offered PDFs by
+content hash in private DATA. Full retention and pagination beyond ten documents
+remain unconfirmed, and fund document access is unavailable for the observed
+account. The document run remains partial; no unsupported list is treated as
+empty. See [Sony source evidence](sources/sony-bank.md) and
+[ADR 0100](adr/0100-sony-realised-gains-documents.md).
 
 ### SBI supplementary publication boundaries
 

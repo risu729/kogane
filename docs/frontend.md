@@ -19,39 +19,40 @@ Continue the existing, lockfile-pinned stack:
 | Verification                               | Bun tests + Playwright in Chromium            |
 | Presentation                               | Shared React components and CSS design tokens |
 
-Evidence code previews use Shiki 4 with a lazy, fine-grained JSON/XML highlighter
-and its JavaScript regex engine. Tokens become escaped React text with fixed CSS
-classes; the content security policy does not need inline styles, script execution,
-or WebAssembly permissions. No additional component, state, or chart library is required.
-Navigation keeps the existing small History API router. Monetary values stay
-as decimal strings and use the shared exact formatters in `apps/web/src/money.ts`:
-`formatAmount` for integer minor units, and `formatDecimal` (or
-`formatDecimalText` for a compact wire quantity) for an exact decimal such as
-a settlement, reward, report or subtotal quantity. Both group integer digits
-in threes and keep the sign and every fraction digit, never through floating point;
-`test/money.test.ts` holds them to the same text for each known currency.
-Counts are printed as plain digits, without separators, and nothing in the
-client calls `toLocaleString` or `Intl.NumberFormat`. Provider text remains
-escaped React text. The frontend never reads SQLite or R2 directly.
+Evidence code previews use Shiki 4 with a lazy, fine-grained JSON/XML
+highlighter and its JavaScript regex engine. Tokens become escaped React text
+with fixed CSS classes; the content security policy does not need inline styles,
+script execution, or WebAssembly permissions. No additional component, state, or
+chart library is required. Navigation keeps the existing small History API
+router. Monetary values stay as decimal strings and use the shared exact
+formatters in `apps/web/src/money.ts`: `formatAmount` for integer minor units,
+and `formatDecimal` (or `formatDecimalText` for a compact wire quantity) for an
+exact decimal such as a settlement, reward, report or subtotal quantity. Both
+group integer digits in threes and keep the sign and every fraction digit, never
+through floating point; `test/money.test.ts` holds them to the same text for
+each known currency. Counts are printed as plain digits, without separators, and
+nothing in the client calls `toLocaleString` or `Intl.NumberFormat`. Provider
+text remains escaped React text. The frontend never reads SQLite or R2 directly.
 
 Where the server filters the lists (`collectionFilters`, below), their filters
 are part of the page URL: `source`, `account`, `from`, `to` and `q` on 取引;
-`source`, `account`, `instrument` and `metric` on 残高 and 期間実績・請求; `source` and
-`account` on 保有資産; `source` on 原本・証跡; and the `offset`, `latestOffset` or
-`cursor` of the 500-row server window that 次の500件 opens. They survive a reload
-and back and forward as the URL does, and a list read sends only those the
-advertised capabilities allow (`listRequestSearch`). Without `collectionFilters`
-(the local store), client record controls take their place: transaction filters
-and search, balance source/account, currency/unit and kind filters, and position
-filters. Those controls, the zero-row toggle on 残高 and 期間実績・請求 (残高0を除外,
-0の実績・請求を除外; shown with either store), the transaction sort (offered while a
-response is the complete set rather than one server page) and the 50-row page
-selection on 取引 and 保有資産 are in-memory state that survives visits to detail
-pages within the current tab. A page selection belongs to the server window it
-was chosen in: the next 500 rows or a changed server filter open at their first
-page. In-memory state resets on reload and is never written to URL parameters,
-browser history state, localStorage, or sessionStorage. Route changes update the document title
-and focus the new heading; typing and API refreshes do not move focus.
+`source`, `account`, `instrument` and `metric` on 残高 and 期間実績・請求;
+`source` and `account` on 保有資産; `source` on 原本・証跡; and the `offset`,
+`latestOffset` or `cursor` of the 500-row server window that 次の500件 opens.
+They survive a reload and back and forward as the URL does, and a list read
+sends only those the advertised capabilities allow (`listRequestSearch`).
+Without `collectionFilters` (the local store), client record controls take their
+place: transaction filters and search, balance source/account, currency/unit and
+kind filters, and position filters. Those controls, the zero-row toggle on 残高
+and 期間実績・請求 (残高0を除外, 0の実績・請求を除外; shown with either store),
+the transaction sort (offered while a response is the complete set rather than
+one server page) and the 50-row page selection on 取引 and 保有資産 are
+in-memory state that survives visits to detail pages within the current tab. A
+page selection belongs to the server window it was chosen in: the next 500 rows
+or a changed server filter open at their first page. In-memory state resets on
+reload and is never written to URL parameters, browser history state,
+localStorage, or sessionStorage. Route changes update the document title and
+focus the new heading; typing and API refreshes do not move focus.
 
 Response validation requires decimal-integer minor units, safe nonnegative
 numeric identifiers, matching requested/detail identifiers, and lowercase
@@ -65,29 +66,32 @@ financial-institution coverage. These controls are available in the local
 observation preview; the deployed evidence mode still shows raw records only.
 
 Authentication failures (401/403) clear the rejected response from the in-memory
-query cache and hide its records. A failed retry cannot restore them; a successful
-response is required. Connection metadata gates observation pages as well. Other
-refresh failures retain previously authorized records with an explicit warning:
-`QueryBoundary` shows them under `更新できませんでした。前回読み込んだ{label}を表示しています。`
-("could not refresh; showing the {label} loaded earlier") with a retry, or under its
-offline 前回読み込んだ notice while a read is paused. A retry button, in that warning or in
-the alert of a load that has no answer yet, waits while its read is in flight: it says
-再試行中…, is `aria-disabled` and ignores a press rather than `disabled` (`BusyButton`), so
-the focus stays on it, and a failed first load keeps its alert through the retry instead of
-turning back into the loading state (`test/query-boundary.browser.test.ts`). `収集スケジュール`
-("collection schedules") renders through it, and so do the two correction
-histories (`訂正履歴を見る` on an instrument candidate, `取得元の口座の訂正履歴を見る`
-on an account candidate), which are read again when reopened. While the schedules page shows an earlier
-answer it also holds 依頼を送信 and the re-survey 採用/却下, which decide from what
-it shows ([schedules](schedules.md#schedule-administration)).
-The ホーム page's `判断待ち` panel does not go through `QueryBoundary`: a failed read
-there shows no total and no earlier lines (INV05). It uses the shared states directly: `Loading`
-(a status) while the first read waits, and `ErrorState` (an alert with
-`判断待ちの件数を再試行`) once a read fails. The alert stays, its button saying 再試行中…,
-while that retry or a refresh after an earlier answer is in flight; a refresh that starts
-on its own after a failed first read shows `Loading` again. The panel and `QueryBoundary`
-keep the failure a pressed retry repeats through one hook, `useRepeatedFailure`
-(`apps/web/src/repeated-failure.ts`).
+query cache and hide its records. A failed retry cannot restore them; a
+successful response is required. Connection metadata gates observation pages as
+well. Other refresh failures retain previously authorized records with an
+explicit warning: `QueryBoundary` shows them under
+`更新できませんでした。前回読み込んだ{label}を表示しています。` ("could not
+refresh; showing the {label} loaded earlier") with a retry, or under its offline
+前回読み込んだ notice while a read is paused. A retry button, in that warning or
+in the alert of a load that has no answer yet, waits while its read is in
+flight: it says 再試行中…, is `aria-disabled` and ignores a press rather than
+`disabled` (`BusyButton`), so the focus stays on it, and a failed first load
+keeps its alert through the retry instead of turning back into the loading state
+(`test/query-boundary.browser.test.ts`). `収集スケジュール` ("collection
+schedules") renders through it, and so do the two correction histories
+(`訂正履歴を見る` on an instrument candidate, `取得元の口座の訂正履歴を見る` on
+an account candidate), which are read again when reopened. While the schedules
+page shows an earlier answer it also holds 依頼を送信 and the re-survey
+採用/却下, which decide from what it shows
+([schedules](schedules.md#schedule-administration)). The ホーム page's
+`判断待ち` panel does not go through `QueryBoundary`: a failed read there shows
+no total and no earlier lines (INV05). It uses the shared states directly:
+`Loading` (a status) while the first read waits, and `ErrorState` (an alert with
+`判断待ちの件数を再試行`) once a read fails. The alert stays, its button saying
+再試行中…, while that retry or a refresh after an earlier answer is in flight; a
+refresh that starts on its own after a failed first read shows `Loading` again.
+The panel and `QueryBoundary` keep the failure a pressed retry repeats through
+one hook, `useRepeatedFailure` (`apps/web/src/repeated-failure.ts`).
 
 ## Design tokens and stylesheet layout
 
@@ -105,8 +109,9 @@ keep the failure a pressed retry repeats through one hook, `useRepeatedFailure`
 
 `styles/schedules.css` is not in the index: `pages/Schedules.tsx` imports it
 directly, and it still carries raw pixel sizes and fallback colours beside its
-token references. `balance-display.css` stays beside its component. Responsive rules sit next to
-the rule they modify, not in one media block, so page work touches one file.
+token references. `balance-display.css` stays beside its component. Responsive
+rules sit next to the rule they modify, not in one media block, so page work
+touches one file.
 
 The scales in `tokens.css`:
 
@@ -157,22 +162,23 @@ buttons, its read-again action included, wait while a read of the list is in
 flight. Waiting is `aria-disabled` and ignores a press rather than `disabled`
 (`BusyButton`, as for the plan buttons and the retries), so a button the owner
 pressed, or sits on during a background read, keeps the focus; a button with
-nowhere to go (no earlier page, no more rows) is `disabled`. The 監査ログ, 依頼の一覧, latest balance and evidence browser lists
-use it.
+nowhere to go (no earlier page, no more rows) is `disabled`. The 監査ログ,
+依頼の一覧, latest balance and evidence browser lists use it.
 
 The 口座・銘柄 lists the server pages by offset name the rows a page shows
 (1–2件); these reads count no total. A page with no rows says 表示なし, and only
 an empty first page says the list is empty: a later page that comes back empty,
 because the list shrank, says that this page lists nothing and keeps its pager.
 
-A review candidate (a card settlement on `カード照合` ("card reconciliation"), a pending-to-posted link on
-`カード利用` ("card usage")) is one panel. Its `.settlement-head` holds the title, a status
-`Badge` and the identifying `.settlement-facts`. The review sits under a
-`.settlement-disclosure` that starts open only while a decision is due, and
-always on a card settlement's own page (`/reconciliation/<proposalId>`). The
-decision is a `.settlement-decision`: a required `.settlement-reason`, a button
-per action the candidate allows, and a footnote that planning decides nothing.
-The pending-to-posted review also states each action's effect in words.
+A review candidate (a card settlement on `カード照合` ("card reconciliation"), a
+pending-to-posted link on `カード利用` ("card usage")) is one panel. Its
+`.settlement-head` holds the title, a status `Badge` and the identifying
+`.settlement-facts`. The review sits under a `.settlement-disclosure` that
+starts open only while a decision is due, and always on a card settlement's own
+page (`/reconciliation/<proposalId>`). The decision is a `.settlement-decision`:
+a required `.settlement-reason`, a button per action the candidate allows, and a
+footnote that planning decides nothing. The pending-to-posted review also states
+each action's effect in words.
 
 An unknown value says why (INV05). When the answer carries a closed reason
 for it, the page shows that reason: `不明（<code>）` (`SettlementQuantity`,
@@ -233,17 +239,17 @@ where the refusal and focus end up.
 ## API metadata and capabilities
 
 `/api/meta` describes the connection. Its `source.kind` (`local-store`,
-`central-store`, or a future name) and `source.classification` are labels
-only; every UI decision reads `capabilities`, so renaming a connection cannot
-change what the client sends or shows. The capability object, the query
-parameters each capability unlocks, and the client argument builder are one
-definition in `packages/observation-shared/src/api-schema.ts`. The response
-validator (`validApiResponse`) checks the object against that schema, both
-servers derive their accepted parameters from it, and the same
-conformance checks (`packages/observation-shared/test-support/api-conformance.ts`) run against the local store,
-the local synthetic snapshot adapter, and the production Worker. Capabilities are never
-an authorization switch: Access JWT verification, closed responses on auth
-failure, and `no-store` apply before any capability is read.
+`central-store`, or a future name) and `source.classification` are labels only;
+every UI decision reads `capabilities`, so renaming a connection cannot change
+what the client sends or shows. The capability object, the query parameters each
+capability unlocks, and the client argument builder are one definition in
+`packages/observation-shared/src/api-schema.ts`. The response validator
+(`validApiResponse`) checks the object against that schema, both servers derive
+their accepted parameters from it, and the same conformance checks
+(`packages/observation-shared/test-support/api-conformance.ts`) run against the
+local store, the local synthetic snapshot adapter, and the production Worker.
+Capabilities are never an authorization switch: Access JWT verification, closed
+responses on auth failure, and `no-store` apply before any capability is read.
 
 | Capability             | Values                  | Local / demo | Production                    | Effect in the client                                                                                                                                                                                                                                                                                                                                        |
 | ---------------------- | ----------------------- | ------------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -319,22 +325,21 @@ The ホーム page's 最近の変化 panel (`apps/web/src/changes-since.tsx`) re
 `GET /api/v2/changes`, the service of `kogane.changes.since`
 ([ADR 0127, amendment of 2026-11-20](adr/0127-changes-since-digest.md#amendment-2026-11-20-the-ホーム-panel-reads-the-route)).
 It sends `since` as the browser's clock minus the chosen window (24時間 by
-default, 7日間, 30日間), taken again on each first read (a refetch on focus or
-a retry included), and a continuation sends its first answer's `since`; the
-retry of a continuation the route refused (`400`) reads the answer again.
-While a window whose continuation failed is read again (that retry, a
-refocus, a return to the window), its answer read and the continuation's
-error stay on screen until the read settles; a continuation refused for
-authentication (`401`) withdraws the answer read, and the panel shows its
-error state. It
-checks every answer with `validChangesSince`, and
-shows the digest's counts per source by closed state, with labels typed by the
-domain's closed lists. A count the digest cut, and every count of an
-incomplete events line, reads 以上, and the states or kinds such a section or
-line does not list read そのほか 0件以上; unchanged sources and what the digest does
-not cover sit in closed disclosures; 続きを読み込む follows `next.after`. A
-`403` or `404` from the route hides the panel; any other failure, a malformed
-answer included, is the error state with no count.
+default, 7日間, 30日間), taken again on each first read (a refetch on focus or a
+retry included), and a continuation sends its first answer's `since`; the retry
+of a continuation the route refused (`400`) reads the answer again. While a
+window whose continuation failed is read again (that retry, a refocus, a return
+to the window), its answer read and the continuation's error stay on screen
+until the read settles; a continuation refused for authentication (`401`)
+withdraws the answer read, and the panel shows its error state. It checks every
+answer with `validChangesSince`, and shows the digest's counts per source by
+closed state, with labels typed by the domain's closed lists. A count the digest
+cut, and every count of an incomplete events line, reads 以上, and the states or
+kinds such a section or line does not list read そのほか 0件以上; unchanged
+sources and what the digest does not cover sit in closed disclosures;
+続きを読み込む follows `next.after`. A `403` or `404` from the route hides the
+panel; any other failure, a malformed answer included, is the error state with
+no count.
 
 ## Safe preview
 
@@ -354,25 +359,28 @@ directory; it contains only synthetic data.
 
 Because `/api/meta` reports `source.classification: synthetic`, the client
 mounts no financial or evidence view, and no command view other than the
-schedules page below. Every such route (`取引` ("transactions"), `残高` ("balances"), `保有資産` ("holdings"), `原本・証跡` ("originals and evidence") and the
-others) shows only `表示対象の記録がありません` ("there are no records to display") and `接続先を確認してください。` ("check the connection"),
-even though the preview API still serves the fixtures
+schedules page below. Every such route (`取引` ("transactions"), `残高`
+("balances"), `保有資産` ("holdings"), `原本・証跡` ("originals and evidence")
+and the others) shows only `表示対象の記録がありません` ("there are no records
+to display") and `接続先を確認してください。` ("check the connection"), even
+though the preview API still serves the fixtures
 ([synthetic display test](../apps/web/test/synthetic-display.browser.test.ts)).
 The preview is therefore a check of the shell and that guard, not of the
-financial pages. `収集スケジュール` ("collection schedules") (`/schedules`), `監査ログ` ("audit log") (`/audit`),
-`依頼の一覧` ("request list") (`/operations`) and
-`依頼の経過` ("request progress") (`/operations/op_<id>`) are drawn outside that guard, but the
-preview serves none of `/api/ops/v1/schedules`, `/api/v2/audit`,
-`/api/ops/v1/operations` and `/api/ops/v1/operations/{id}`: the schedules page shows its load-error
-messages, the audit page says that this source provides no audit log, the
-request list says that this source does not provide it, and the
-operation page says the operation is not found.
+financial pages. `収集スケジュール` ("collection schedules") (`/schedules`),
+`監査ログ` ("audit log") (`/audit`), `依頼の一覧` ("request list")
+(`/operations`) and `依頼の経過` ("request progress") (`/operations/op_<id>`)
+are drawn outside that guard, but the preview serves none of
+`/api/ops/v1/schedules`, `/api/v2/audit`, `/api/ops/v1/operations` and
+`/api/ops/v1/operations/{id}`: the schedules page shows its load-error messages,
+the audit page says that this source provides no audit log, the request list
+says that this source does not provide it, and the operation page says the
+operation is not found.
 
-`mise run //experiments/observation-pipeline-local:serve` continues to read the regular local store. Its metadata
-reports the data classification as unknown: an operator may have ingested
-real evidence, synthetic evidence, or both. An existing store must never be
-labelled synthetic merely because it is local. Neither mode is a connection
-to the production collector database.
+`mise run //experiments/observation-pipeline-local:serve` continues to read the
+regular local store. Its metadata reports the data classification as unknown: an
+operator may have ingested real evidence, synthetic evidence, or both. An
+existing store must never be labelled synthetic merely because it is local.
+Neither mode is a connection to the production collector database.
 
 ## Production API handoff
 

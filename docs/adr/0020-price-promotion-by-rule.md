@@ -3,7 +3,8 @@
 - Status: accepted (merged 2026-09-27 in #268)
 - Date: 2026-09-26
 - Implemented by: #268
-- Carried by: [calculation and reports §1](../calculation-and-reports.md#price-sources-provider-claims-promoted-by-rule),
+- Carried by:
+  [calculation and reports §1](../calculation-and-reports.md#price-sources-provider-claims-promoted-by-rule),
   [SBI Shinsei exchange-rate board](../sources/sbi-shinsei-bank.md#exchange-rate-board-parser-sbi-shinsei-exchange-rate-2026-09-26),
   [processor §6](../processor.md#6-lanes),
   `packages/domain/src/price-sources.ts`,

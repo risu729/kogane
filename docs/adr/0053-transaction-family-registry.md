@@ -8,7 +8,8 @@
 
 ## Context
 
-Phases 6–7 of the [roadmap](../roadmap.md#layers-67--reconciliation-and-economic-event-generation)
+Phases 6–7 of the
+[roadmap](../roadmap.md#layers-67--reconciliation-and-economic-event-generation)
 ask for events generated continuously from adopted observations for bank
 transfers, FX, remittances, securities, reward exchanges and stored-value
 funding. Today only two writers exist: card purchase recognition (Vpass and
@@ -130,7 +131,8 @@ Every value was read off the parser source; the registry holds codes only — no
 provider value, amount, account identifier or merchant text.
 
 Correct the documentation to match the parsers: the provider-id table and the
-stage A paragraph of [economic events](../economic-events.md#which-sources-supply-a-provider-link-id),
+stage A paragraph of
+[economic events](../economic-events.md#which-sources-supply-a-provider-link-id),
 a new "Non-card families: unsupported today" section there, a limit line in the
 roadmap's phases 6–7, and a [domain contracts](../domain-contracts.md) entry.
 
@@ -144,15 +146,15 @@ roadmap's phases 6–7, and a [domain contracts](../domain-contracts.md) entry.
   test), a registry parser emits a row kind, records an origin key, is read by
   stage A, carries an external id or a status value, or carries a link-like
   field that its entry does not state, or when a declared status value or link
-  field is never seen with a value; and when a parser outside the registry
-  emits a transaction or position row on its fixtures, or a parser name is
-  added to or removed from PARSERS without a registry decision. It proves what
-  the fixtures exercise, not every shape a provider can send: a link field
-  whose key does not look like one (a name outside the test's pattern), a
-  value inside an array (the scan walks object keys only, so the SBI domestic
-  trade `rawCells` and the GLOBAL PASS `sourceViews` cell arrays are never
-  checked), or a row shape no fixture carries is not caught. A new family or reason is a
-  reviewed contract change.
+  field is never seen with a value; and when a parser outside the registry emits
+  a transaction or position row on its fixtures, or a parser name is added to or
+  removed from PARSERS without a registry decision. It proves what the fixtures
+  exercise, not every shape a provider can send: a link field whose key does not
+  look like one (a name outside the test's pattern), a value inside an array
+  (the scan walks object keys only, so the SBI domestic trade `rawCells` and the
+  GLOBAL PASS `sourceViews` cell arrays are never checked), or a row shape no
+  fixture carries is not caught. A new family or reason is a reviewed contract
+  change.
 - The writer/guard contract shared with #550 and #556 — where own-transfer
   candidates live, what adopts a transfer, the cross-family holder (INV06),
   release and withdrawal, and which view of a duplicated movement is the
@@ -207,12 +209,14 @@ Locally with synthetic data only:
 `_kogane.identityOrigin: "provider-id"`, the first of the provider-id parsers
 listed under Consequences to do so
 ([ADR 0018 note](0018-sbi-shinsei-bank-debit-adapter.md#2026-10-09-release-013-records-the-provider-id-origin)).
-The registry becomes `transaction-family-registry-v3`: the entry's origin key
-is `identityOrigin` (stage A reads `provider`), `identity_origin_unrecorded`
-leaves its bank-movement and fx-exchange memberships, which stay unsupported
-for `counterpart_not_stated` (and `semantics_unobserved` for fx-exchange), and
-its card-settlement membership is `supported` (ADR 0054). The registry states
-the code: rows 0.1.2 runs stored carry no origin, and the human-adopted
-writer reads the origin per row, so those rows stay refused; once the repair lane has re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible instead. The other provider-id
-parsers (yen detail, SBI VC cash flows and executions, PayPay) are unchanged.
-Verified by both `event-families.test.ts` files on the synthetic fixtures.
+The registry becomes `transaction-family-registry-v3`: the entry's origin key is
+`identityOrigin` (stage A reads `provider`), `identity_origin_unrecorded` leaves
+its bank-movement and fx-exchange memberships, which stay unsupported for
+`counterpart_not_stated` (and `semantics_unobserved` for fx-exchange), and its
+card-settlement membership is `supported` (ADR 0054). The registry states the
+code: rows 0.1.2 runs stored carry no origin, and the human-adopted writer reads
+the origin per row, so those rows stay refused; once the repair lane has
+re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible instead. The
+other provider-id parsers (yen detail, SBI VC cash flows and executions, PayPay)
+are unchanged. Verified by both `event-families.test.ts` files on the synthetic
+fixtures.

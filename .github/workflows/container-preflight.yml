@@ -1,7 +1,7 @@
 name: Container account readback
 # GET-only by default. The explicit probe mints one five-minute pull credential.
 # Neither mode deploys a Worker/Container or invokes a bank.
-on:
+"on":
   workflow_dispatch:
     inputs:
       registry-credential-probe:

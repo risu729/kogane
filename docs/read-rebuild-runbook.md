@@ -6,8 +6,8 @@ database itself is [read-model-d1.md](read-model-d1.md).
 
 **What losing READ costs:** a rebuild, the time it takes, and every open cursor.
 **What it does not cost:** any evidence, parse, observation, identity, decision,
-receipt or saved report. Those are in CORE and in the DATA bucket, and nothing in
-this runbook touches either.
+receipt or saved report. Those are in CORE and in the DATA bucket, and nothing
+in this runbook touches either.
 
 "READ can be dropped" does not mean "restored instantly with the same cursors".
 Measure the recovery time when you run this; do not assume it.
@@ -160,13 +160,13 @@ A generation switch is a configuration change deployed like any other.
 
 ## What is tested, and what is not
 
-`services/processor/test/read-projection.test.ts` runs section 2 and
-section 3 against real D1 under Miniflare: it drops every READ table, applies the
+`services/processor/test/read-projection.test.ts` runs section 2 and section 3
+against real D1 under Miniflare: it drops every READ table, applies the
 migrations again, rebuilds, and asserts that the CORE rows and digests and the
 DATA objects are exactly what they were, that the new instance differs, and that
 a cursor from the lost instance is `context_expired` (G0-09, G3-12).
-`services/app/test/balances-v2-read.test.ts` asserts that a saved
-report answers with every READ table dropped (G0-11).
+`services/app/test/balances-v2-read.test.ts` asserts that a saved report answers
+with every READ table dropped (G0-11).
 
 Not tested here: the platform commands themselves, the recovery time on
 production volumes, and a partial loss that leaves a corrupt database answering

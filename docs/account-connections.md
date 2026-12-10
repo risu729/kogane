@@ -10,9 +10,10 @@ monthly-calendar transaction.
 ## Saved-evidence audit, 2026-09-08
 
 The audit read the latest complete MF inventory and its four account-detail
-artifacts, plus retained direct-collector responses. R2 bytes were checked against
-the central SHA-256 and byte-size descriptors. Original account numbers, request
-identifiers, amounts and bodies were not copied into this report or review rows.
+artifacts, plus retained direct-collector responses. R2 bytes were checked
+against the central SHA-256 and byte-size descriptors. Original account numbers,
+request identifiers, amounts and bodies were not copied into this report or
+review rows.
 
 | Connection  | Evidence and result                                                                                                                                                                                                                                                                                                                 | Remaining boundary                                                                                                                                                                              |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -71,19 +72,20 @@ compares account numbers in memory:
 | Vpass       | None with a number                                                | Unresolved (`no-direct-number`).                                                                      |
 
 New revisions go into `account_connection_reviews_v2`, continuing each
-`(producer, connection key)` chain of the 0023 table; the current view reads
-the newest revision across both. A revision is appended only when the claim
-(label, status, related source, direct producer, reason, pinned references)
-changes, or when the current review's evidence is no longer eligible. A number
-that differs unconfirms a review; evidence that is missing or of an unknown
-shape keeps it. The SMBC AUD capture is read under the parse gate's
-unit-scoped eligibility (its run is partial whenever the AUD history unit
-fails), recorded as `foreign_artifact_id` (migration 0120) when it pins the
-AUD account, and an AUD capture that is missing or carries no account
-selection never drops an AUD account a review already pins
-([ADR 0133 amendment of 2026-12-07](adr/0133-processor-account-connection-reviews.md#amendment-2026-12-07-smbcs-aud-account)). The read helpers must only run after the browser's existing
-Access gate. `listAccountConnections` also includes connections with no parsed
-observations, so absence of transactions does not hide their evidence.
+`(producer, connection key)` chain of the 0023 table; the current view reads the
+newest revision across both. A revision is appended only when the claim (label,
+status, related source, direct producer, reason, pinned references) changes, or
+when the current review's evidence is no longer eligible. A number that differs
+unconfirms a review; evidence that is missing or of an unknown shape keeps it.
+The SMBC AUD capture is read under the parse gate's unit-scoped eligibility (its
+run is partial whenever the AUD history unit fails), recorded as
+`foreign_artifact_id` (migration 0120) when it pins the AUD account, and an AUD
+capture that is missing or carries no account selection never drops an AUD
+account a review already pins
+([ADR 0133 amendment of 2026-12-07](adr/0133-processor-account-connection-reviews.md#amendment-2026-12-07-smbcs-aud-account)).
+The read helpers must only run after the browser's existing Access gate.
+`listAccountConnections` also includes connections with no parsed observations,
+so absence of transactions does not hide their evidence.
 
 Reviews appended after migration 0029 write no relation. The account
 candidate read ([identity](identity.md#aggregator-to-direct-account-candidates),
@@ -136,14 +138,14 @@ Missing attribution remains visible; this change does not implement a combined
 ledger or a combined balance.
 
 Collection filters use the same reviewed MF connection labels as lists and the
-account catalogue. Their values remain the original source/account pair. Multiple
-organized targets or conflicting labels in one raw filter scope remain explicitly
-ambiguous, even if a provider connection name is the same. Manual names win, and
-excluded proof cannot supply a current display name. The display lookup is bounded
-to 5,000 distinct mapping-reference rows as well as 5,000 raw filter options; the
-reference cap can be stricter when many references share one raw scope. An excess
-fails explicitly instead of naming a partial subset. This does not alter the
-underlying observation query or persist renamed accounts.
+account catalogue. Their values remain the original source/account pair.
+Multiple organized targets or conflicting labels in one raw filter scope remain
+explicitly ambiguous, even if a provider connection name is the same. Manual
+names win, and excluded proof cannot supply a current display name. The display
+lookup is bounded to 5,000 distinct mapping-reference rows as well as 5,000 raw
+filter options; the reference cap can be stricter when many references share one
+raw scope. An excess fails explicitly instead of naming a partial subset. This
+does not alter the underlying observation query or persist renamed accounts.
 
 Since 2026-11-20 the connection label names the account entity, not only the
 references the review covers: a reference of another producer that a mapping
@@ -156,5 +158,5 @@ is a leaf account ([ADR 0120](adr/0120-readable-account-labels.md)).
 
 The first production dry-run found four reviewed connections, one confirmed
 connection correspondence covering 16 exact direct references, three unresolved
-connections, and zero proven leaf-account equivalences. Publication and protected
-UI acceptance are tracked separately by the parent rollout.
+connections, and zero proven leaf-account equivalences. Publication and
+protected UI acceptance are tracked separately by the parent rollout.

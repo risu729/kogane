@@ -53,11 +53,12 @@ interface DescriptorContract {
   inventory item or seal is only ever compared against the stored value; it is
   never taken on trust (`inventory_artifact_conflict`, `inventory_mismatch`).
 - **Registration** (`packages/application/src/collection/register-terminal.ts`
-  `descriptorDigest`): the same `digest(encode(normalize(parseRequest(request))))`,
-  so the Processor's expected digest and the catalogue's agree by construction;
-  registration still compares them. The retired importer's client path
-  (`central.ts` `centralDescriptorSha256`) was `digest(encode(normalize(request)))`
-  without `parseRequest`, and failed closed if the server's digest differed.
+  `descriptorDigest`): the same
+  `digest(encode(normalize(parseRequest(request))))`, so the Processor's
+  expected digest and the catalogue's agree by construction; registration still
+  compares them. The retired importer's client path (`central.ts`
+  `centralDescriptorSha256`) was `digest(encode(normalize(request)))` without
+  `parseRequest`, and failed closed if the server's digest differed.
 
 ## Request schemas
 

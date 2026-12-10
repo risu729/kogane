@@ -1,15 +1,17 @@
 # ADR 0113: Map an SBI Securities code with no RIC, MIC or country as unresolved under identity policy 2, for foreign positions captures only
 
-- Status: accepted (merged 2026-11-18 in [#1385](https://github.com/risu729/kogane/pull/1385))
+- Status: accepted (merged 2026-11-18 in
+  [#1385](https://github.com/risu729/kogane/pull/1385))
 - Date: 2026-11-18
 - Amended by: [ADR 0117](0117-sbi-foreign-account-discriminator-identity.md)
-  (accepted, merged 2026-11-20 in [#1416](https://github.com/risu729/kogane/pull/1416)): the SBI Securities module now requires policy 3
-  for foreign trade, positions and cash balances captures, evidence
-  `sbiForeignDiscriminatedArtifact`, fallback
-  `not-a-discriminated-foreign-capture`. This ADR's security rule applies
-  from version 2 (`SBI_SCOPELESS_SECURITY_POLICY_VERSION`) and so holds at 3;
-  positions parses go to policy 3, and trades are re-identified too. The
-  text below records the decision as it was made.
+  (accepted, merged 2026-11-20 in
+  [#1416](https://github.com/risu729/kogane/pull/1416)): the SBI Securities
+  module now requires policy 3 for foreign trade, positions and cash balances
+  captures, evidence `sbiForeignDiscriminatedArtifact`, fallback
+  `not-a-discriminated-foreign-capture`. This ADR's security rule applies from
+  version 2 (`SBI_SCOPELESS_SECURITY_POLICY_VERSION`) and so holds at 3;
+  positions parses go to policy 3, and trades are re-identified too. The text
+  below records the decision as it was made.
 - Carried by:
   `packages/identity/src/sbi.ts` (`SBI_SECURITIES_POLICY_VERSION`),
   `packages/storage-d1/src/core/identity-policies/sbi-securities.ts`,
@@ -144,10 +146,10 @@ policy_version)`).
   `unresolved`: the identity read's instrument list shows that status, the
   audit's `instrument_status` counts it and its `issues` count
   `missing-security-scope`, and a person or an agent maps it with
-  `identity.assign`. Collection quality's `unresolved_identities` counts
-  account mappings only, so it does not change. Within one capture, every row of that code shares
-  one identifier: the position and its valuations, and the same code held in
-  several custody accounts.
+  `identity.assign`. Collection quality's `unresolved_identities` counts account
+  mappings only, so it does not change. Within one capture, every row of that
+  code shares one identifier: the position and its valuations, and the same code
+  held in several custody accounts.
 - What happens to identities stored under policy 1: each sealed policy-1
   foreign positions parse gains a policy-2 run, and the current views select
   it. If such a parse used an `unknown-country` identifier, its current

@@ -38,9 +38,9 @@ the native checksum, the metadata and `application/octet-stream`.
 ## Options considered
 
 1. **The collector gives the object its digest when it reaches one (chosen).**
-   The collector hashes the stored bytes. When they are this run's bytes, it puts
-   the same bytes again with the digest, conditional on the etag. The object
-   changes once, and from then on every reader proves it from metadata.
+   The collector hashes the stored bytes. When they are this run's bytes, it
+   puts the same bytes again with the digest, conditional on the etag. The
+   object changes once, and from then on every reader proves it from metadata.
 2. **Prove the object by hashing it every time.** Nothing is rewritten. The
    writer, Processor registration and `adoptStoredObject` all accept a streamed
    proof. This would weaken the adoption gate for every source and read the
@@ -86,6 +86,7 @@ next stop names the artifact it stopped at.
 
 - The bytes do not change. They are hashed before the put, and the put's
   `sha256` option makes R2 reject any other body.
+
 - The object does change:
   - the etag and the upload time are new, and the copies' ETags recorded in the
     retirement inventory no longer match for repaired objects;
@@ -97,13 +98,16 @@ next stop names the artifact it stopped at.
 
 - R2 has no versioning, so a wrong re-put could not be undone. The conditions
   above and the tests below are the safeguard.
+
 - Repair is lazy: only the copies a collector actually reaches are repaired.
   Copies nothing reaches stay as they are, and a Processor that reads them
   directly still refuses them.
+
 - Only an object with neither digest is repaired. A copy that kept the
   `sha256` metadata without R2's native checksum is still reused as before,
   and the Processor's `adoptStoredObject` refuses it (`r2_object_conflict`).
   This is an open limit; the copy SBI Securities reached had neither.
+
 - Collectors already have write access to the whole bucket, so no permission
   changes. This is the first conditional overwrite in collector code. Its
   reach is limited to metadata of bytes that have been proven identical.

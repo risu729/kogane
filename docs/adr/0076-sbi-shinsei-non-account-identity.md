@@ -16,8 +16,9 @@
 - Related: [ADR 0029](0029-data-classification-and-unkeyed-identity.md) (SBI
   Shinsei `accountNo` is a class (c) provider-local identifier held raw),
   [ADR 0030](0030-identity-crosswalk.md) (identity values are not rewritten
-  outside its one-time migration), [ADR 0031](0031-sbi-shinsei-stage-category-fx-tier.md)
-  (the stage observation), [ADR 0004](0004-payment-type-shapes-from-evidence.md)
+  outside its one-time migration),
+  [ADR 0031](0031-sbi-shinsei-stage-category-fx-tier.md) (the stage
+  observation), [ADR 0004](0004-payment-type-shapes-from-evidence.md)
   (unobserved semantics stay unsupported)
 
 ## Context
@@ -67,12 +68,13 @@ status column is a closed set (`identified`, `provider-local`, `aggregate`,
    release `identity-default-v1` would record a different meaning than the
    sealed policy-1 runs of the same release, and nothing would re-identify the
    sealed parses (they already satisfy policy 1).
-3. **Narrow the rule so the two references fall to `unrecognized-source-account`.**
-   Rejected: they are recognised parser constants, not unknown shapes; the
-   default plan drops the `unit` discriminator, so every observation would
-   move to a new source account and the policy-1 `deposit` mapping of the old
-   subject would stay its current mapping; and the audit would count a known
-   statement as an unrecognised-account issue.
+3. **Narrow the rule so the two references fall to
+   `unrecognized-source-account`.** Rejected: they are recognised parser
+   constants, not unknown shapes; the default plan drops the `unit`
+   discriminator, so every observation would move to a new source account and
+   the policy-1 `deposit` mapping of the old subject would stay its current
+   mapping; and the audit would count a known statement as an
+   unrecognised-account issue.
 4. **A new `not-an-account` status or a new role.** Rejected for now: the
    status is a CHECK-constrained closed set on `accounts` and
    `account_mappings`, so it needs a table rebuild and every status reader to

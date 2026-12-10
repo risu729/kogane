@@ -16,10 +16,10 @@ Its `table#account-table` has one `<tr id="{account[id_hash]}">` per linked
 institution. The `登録日（最終取得日）` cell holds the registration date
 `YYYY/MM/DD` and MoneyForward's last successful fetch `(MM/DD HH:MM)`, in
 Asia/Tokyo and without a year. The `更新状態` cell is either
-`td.normal.account-status` with a visible `正常` sentence (and a hidden
-`更新中` span MoneyForward's script swaps in), or a plain cell with
-`div[data-popover-title][data-popover-content]` whose title is the visible
-text, such as `設定エラー` with the sentence
+`td.normal.account-status` with a visible `正常` sentence (and a hidden `更新中`
+span MoneyForward's script swaps in), or a plain cell with
+`div[data-popover-title][data-popover-content]` whose title is the visible text,
+such as `設定エラー` with the sentence
 `アクセス許可が失効したため連携を再設定していただく必要があります。 失敗日時：MM/DD HH:MM`.
 Account-detail pages carry neither a status nor a last-fetch time.
 

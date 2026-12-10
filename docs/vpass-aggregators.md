@@ -87,7 +87,8 @@ are stopped.
 4. Compare date, description, amount, and available history with the known
    Vpass row, and exercise at least one token rotation.
 
-Sources: [Vpass synchronization and 15-month range](https://support.freee.co.jp/hc/ja/articles/11800453778457-%E4%B8%89%E4%BA%95%E4%BD%8F%E5%8F%8BVISA%E3%82%AB%E3%83%BC%E3%83%89%E3%82%92%E9%80%A3%E6%90%BA-%E5%90%8C%E6%9C%9F-%E3%81%99%E3%82%8B),
+Sources:
+[Vpass synchronization and 15-month range](https://support.freee.co.jp/hc/ja/articles/11800453778457-%E4%B8%89%E4%BA%95%E4%BD%8F%E5%8F%8BVISA%E3%82%AB%E3%83%BC%E3%83%89%E3%82%92%E9%80%A3%E6%90%BA-%E5%90%8C%E6%9C%9F-%E3%81%99%E3%82%8B),
 [official Accounting OpenAPI schema](https://github.com/freee/freee-api-schema/blob/master/v2020_06_15/open-api-3/api-schema.json),
 [app types and approval policy](https://developer.freee.co.jp/reference/application-types),
 [token lifetime and rotation](https://developer.freee.co.jp/reference/faq/token_lifetime),
@@ -140,7 +141,8 @@ establish that it is protected by Akamai, so that should not be assumed.
    compare the known row.
 4. Exercise refresh-token rotation and a background-only provider refresh.
 
-Sources: [Vpass/Olive connection method](https://help.getmoneytree.com/ja/articles/7240985-olive%E3%83%95%E3%82%AD%E3%82%B7%E3%83%96%E3%83%AB%E3%83%9A%E3%82%A4%E3%81%AE%E7%99%BB%E9%8C%B2%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6),
+Sources:
+[Vpass/Olive connection method](https://help.getmoneytree.com/ja/articles/7240985-olive%E3%83%95%E3%82%AD%E3%82%B7%E3%83%96%E3%83%AB%E3%83%9A%E3%82%A4%E3%81%AE%E7%99%BB%E9%8C%B2%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6),
 [consumer plans and prices](https://getmoneytree.com/jp/app/plans-and-pricing),
 [export limits](https://help.getmoneytree.com/ja/articles/3701938-%E9%8A%80%E8%A1%8C%E3%82%84%E3%82%AB%E3%83%BC%E3%83%89%E3%81%AE%E6%98%8E%E7%B4%B0%E3%82%92%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89%E3%81%A7%E3%81%8D%E3%81%BE%E3%81%99%E3%81%8B),
 [LINK overview](https://docs.link.getmoneytree.com/docs/getting-started),
@@ -216,10 +218,10 @@ transaction API that SMCC exposes to ordinary ME users. Treat the exact first-
 hop connector as vendor-managed rather than assuming either scraping or a
 direct SMCC API.
 
-Premium users can export CSV rather than JSON: one year at a time from the mobile app,
-or one month at a time per household book or financial institution from the
-web app. These are interactive exports. The free plan is limited to four
-connections and one year of visible history; Standard removes those limits.
+Premium users can export CSV rather than JSON: one year at a time from the
+mobile app, or one month at a time per household book or financial institution
+from the web app. These are interactive exports. The free plan is limited to
+four connections and one year of visible history; Standard removes those limits.
 
 There is no documented self-service API for Money Forward **ME**. The public
 developer portal and OAuth/API-key documentation are explicitly for Money
@@ -277,7 +279,8 @@ unknown.
 3. Compare both routes with official SMBC/Vpass statements before treating any
    field as complete; the documented official integration path remains CSV.
 
-Sources: [current supported-service list](https://moneyforward.com/active_services),
+Sources:
+[current supported-service list](https://moneyforward.com/active_services),
 [CSV export capabilities](https://support.me.moneyforward.com/hc/ja/articles/49505374073497-%E5%AE%B6%E8%A8%88%E7%B0%BF%E3%83%87%E3%83%BC%E3%82%BF%E3%81%AF%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89%E3%81%A7%E3%81%8D%E3%81%BE%E3%81%99%E3%81%8B),
 [plans and limits](https://support.me.moneyforward.com/hc/ja/articles/900004382283-%E3%83%97%E3%83%AC%E3%83%9F%E3%82%A2%E3%83%A0%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9-%E3%82%B3%E3%83%BC%E3%82%B9%E5%88%A5%E5%AF%BE%E5%BF%9C%E6%A9%9F%E8%83%BD%E4%B8%80%E8%A6%A7),
 [current pricing](https://support.me.moneyforward.com/hc/ja/articles/4409828451993-%E3%83%97%E3%83%AC%E3%83%9F%E3%82%A2%E3%83%A0%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9%E3%81%AE%E6%96%99%E9%87%91%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6%E6%95%99%E3%81%88%E3%81%A6%E3%81%8F%E3%81%A0%E3%81%95%E3%81%84),

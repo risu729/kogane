@@ -4,7 +4,8 @@
 - Written: 2026-10-09, baseline `ba775d914b3d3a54c489719a93823ab743db19f4`.
 - Issue: #546 remains open; #629 delivers only candidate anchor protection
   and grant-graded UI history.
-- Design: [ADR 0055 effective-identity proposal](../adr/0055-instrument-candidates.md#design-proposal-2026-10-09-evidence-backed-effective-identity).
+- Design:
+  [ADR 0055 effective-identity proposal](../adr/0055-instrument-candidates.md#design-proposal-2026-10-09-evidence-backed-effective-identity).
 - No new login, collection, provider registration, production query,
   grant, secret, schema, deployment or financial policy is made by this
   document. Repository metadata was read; raw/provider bodies were not.
@@ -14,8 +15,8 @@
 The additive `selectInstrumentTemporal` domain module now implements the
 supplied-snapshot selector/manifest with synthetic tests. The scenarios below
 remain the full acceptance matrix. The original selector slice supplied only
-pure malformed-member and input-preservation checks for B14/B15/B16/B20;
-the local journal and refusal slices below add their bounded coverage. B21 checks
+pure malformed-member and input-preservation checks for B14/B15/B16/B20; the
+local journal and refusal slices below add their bounded coverage. B21 checks
 only unsupported reference/basis refusal; listing, quote units, currency and
 exact quantity adapters remain pending. The additive journal leaves all
 current-view SQL unchanged. Real second-source evidence, a registered temporal
@@ -94,7 +95,7 @@ or authorized by these local implementation steps.
 
 ## 1. Shipped and remaining are distinct
 
-#629 verifies candidate provenance in the shared planner, pins anchor and
+\#629 verifies candidate provenance in the shared planner, pins anchor and
 subject mappings, refuses legacy subject-only candidate plans and exposes
 the existing append-only history through a grant-graded service, UI route
 and page. It does not pin the entire candidate evidence graph. It does not

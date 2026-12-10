@@ -1,13 +1,15 @@
 # ADR 0115: V Point Pay notification provenance: the parser checks the sender, the collector checks the recipient
 
-- Status: accepted (merged 2026-11-18 in [#1391](https://github.com/risu729/kogane/pull/1391))
+- Status: accepted (merged 2026-11-18 in
+  [#1391](https://github.com/risu729/kogane/pull/1391))
 - Date: 2026-11-18
 - Decided by: owner, 2026-11-18 04:42 UTC (the recipient check moves out of
   the parser; the collector checks at receipt) and owner, 2026-11-18 04:47 UTC
   (what is checked is the sender, not the recipient)
 - Stacked on: [PR 1384](https://github.com/risu729/kogane/pull/1384)
   (synthetic routing addresses in the collector tests)
-- Carried by: `validateProvenance` in `packages/parsers/src/parsers/v-point-pay.ts`
+- Carried by: `validateProvenance` in
+  `packages/parsers/src/parsers/v-point-pay.ts`
   (`v-point-pay-notification-event@1.1.0`), `prepareVPointPayEmail` and the
   `email` handler in `services/collector-vpoint/src`,
   [V Point Pay source notes](../sources/v-point-pay.md#layer-b-financial-observations-from-notification-events),

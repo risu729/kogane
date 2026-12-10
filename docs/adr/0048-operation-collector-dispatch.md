@@ -1,7 +1,8 @@
 # ADR 0048: Run an accepted collection or session refresh once through the named collector RPC
 
 - Status: accepted (merged 2026-10-08 in #576; production dispatch verified
-  2026-11-08, [below](#amendment-2026-11-08-five-connections-enabled-and-verified-in-production))
+  2026-11-08,
+  [below](#amendment-2026-11-08-five-connections-enabled-and-verified-in-production))
 - Date: 2026-10-08
 - Issue: #544
 - Amended: 2026-11-07, the `projected` stage is derived from the READ pointer
@@ -109,9 +110,9 @@ would mix acceptance (a core-keep fact) with execution (operational state).
 4. The connection is not listed in the new Processor variable
    `OPS_COLLECTOR_DISPATCH_CONNECTIONS` (a JSON array; empty, absent or
    malformed means none; the committed value was empty until the
-   [2026-11-08 amendment](#amendment-2026-11-08-five-connections-enabled-and-verified-in-production)) → waits
-   (`collector_dispatch_disabled`, re-checked hourly) and so expires unless the
-   owner enables the connection.
+   [2026-11-08 amendment](#amendment-2026-11-08-five-connections-enabled-and-verified-in-production))
+   → waits (`collector_dispatch_disabled`, re-checked hourly) and so expires
+   unless the owner enables the connection.
 5. An enabled connection without a binding in this deployment →
    `unsupported` (`collector_binding_missing`).
 6. An open provider maintenance window (the alarm's own
@@ -125,8 +126,8 @@ would mix acceptance (a core-keep fact) with execution (operational state).
    tick (`dispatch_deferred`).
 
 A human-required session refresh (`SESSION_REFRESH_POLICY`) is still stored
-`waiting_for_human` with `dispatch_state='not_required'`; the dispatch lane never
-sees it and nothing expires it (本人操作待ち).
+`waiting_for_human` with `dispatch_state='not_required'`; the dispatch lane
+never sees it and nothing expires it (本人操作待ち).
 
 ### Start, outcome and tracking
 
@@ -144,16 +145,17 @@ sees it and nothing expires it (本人操作待ち).
   the row calls the collector.
 - The answer is re-validated (`collectorOperationResult`). `completed` →
   `collected` with the `persisted` stage (or `refreshed`, completing a refresh,
-  which has no stages). A collector failure → `failed` with its closed code
-  and any run it still persisted (`collection_busy` included: the lease was
-  taken between the lane's read and the collector's claim; St George's
-  coordinator originally persisted a failed run (`container-failed`) for a
-  refused lease and refused later runs until the operator resumed it, and since
-  2026-11-08 UTC answers `collection_busy` like the others and records no run;
-  see [St George](../sources/st-george.md)). An exception, or an answer outside the closed shape →
-  `uncertain` (`dispatch_uncertain`, `collector_result_invalid`). A start with
-  no recorded outcome after one hour → `uncertain`. **Nothing after a start is
-  retried automatically**; a new idempotency key is how an operator asks again.
+  which has no stages). A collector failure → `failed` with its closed code and
+  any run it still persisted (`collection_busy` included: the lease was taken
+  between the lane's read and the collector's claim; St George's coordinator
+  originally persisted a failed run (`container-failed`) for a refused lease and
+  refused later runs until the operator resumed it, and since 2026-11-08 UTC
+  answers `collection_busy` like the others and records no run; see
+  [St George](../sources/st-george.md)). An exception, or an answer outside the
+  closed shape → `uncertain` (`dispatch_uncertain`, `collector_result_invalid`).
+  A start with no recorded outcome after one hour → `uncertain`.
+  **Nothing after a start is retried automatically**; a new idempotency key is
+  how an operator asks again.
 - Each tick, collected executions due for a look have their trail read from
   CORE: run → `collection_runs` (registered fetch run, `r_<id>`, the 取得記録
   link) → its sealed run's parse scheduling (`observation_work_items`) →
@@ -205,9 +207,9 @@ retry/backoff library, because the policy after a start is "never retry".
 - The trail read is bounded by the reported runs (≤ 100) and their artifacts,
   every lookup keyed (checked without table statistics).
 - The alarm receipts now say `collection_busy` where a lease refusal used to be
-  `collection_failed` (St George excepted, see above); Mizuho's alarm path now awaits its handler, so a lease
-  refusal there is `collection_busy` instead of an RPC rejection recorded as
-  `uncertain`.
+  `collection_failed` (St George excepted, see above); Mizuho's alarm path now
+  awaits its handler, so a lease refusal there is `collection_busy` instead of
+  an RPC rejection recorded as `uncertain`.
 - `awaiting_collector_dispatch` is no longer written.
 
 Open limits, written down rather than guessed:
@@ -265,7 +267,8 @@ production trail to publication are unverified.
 
 ## Amendment 2026-11-07: the `projected` stage is derived from the READ pointer
 
-- Status: accepted (merged 2026-11-08 in [#1097](https://github.com/risu729/kogane/pull/1097))
+- Status: accepted (merged 2026-11-08 in
+  [#1097](https://github.com/risu729/kogane/pull/1097))
 - Date: 2026-11-07
 - Carried by: `packages/application/src/operations/projection-trace.ts`,
   `trackCollectorPublication` (`collector-dispatch.ts`) and `readOperation`
@@ -407,13 +410,14 @@ followed four to `completed`.
 
 ## Amendment 2026-11-07 — the operator's 依頼の経過 page
 
-Status: accepted (merged 2026-11-08 in [#1075](https://github.com/risu729/kogane/pull/1075)).
+Status: accepted (merged 2026-11-08 in
+[#1075](https://github.com/risu729/kogane/pull/1075)).
 
-**Context.** Phase 3 of the [roadmap](../roadmap.md#phase-3--coverage-collection-requests-and-cross-source-identity)
-asks that a collection can be requested and followed to published
-observations. The trail existed only as JSON over
-`GET /api/ops/v1/operations/{id}`, and the UI footer states that collection is
-not run from the screen.
+**Context.** Phase 3 of the
+[roadmap](../roadmap.md#phase-3--coverage-collection-requests-and-cross-source-identity)
+asks that a collection can be requested and followed to published observations.
+The trail existed only as JSON over `GET /api/ops/v1/operations/{id}`, and the
+UI footer states that collection is not run from the screen.
 
 **Options considered.** (1) Keep the trail HTTP-only. (2) A page that reads
 one operation and also requests collections from the browser. (3) A read-only
@@ -454,26 +458,26 @@ artifact counts (`published + pending + notPublished = parseSelected ≤ total`,
 URL. A record outside it is an error, never a partial trail.
 
 **Consequences.** No route, migration, flag, MCP tool or capability changes.
-Each opening and each re-read is an audited `ops.operation.get` read, as an
-HTTP read already was. The page derives nothing itself: the `projected` stage
-and `status` it shows are the record `readOperation` answers, derived from
-READ
-([amendment above](#amendment-2026-11-07-the-projected-stage-is-derived-from-the-read-pointer)). It
-does not apply a requested window or show operations the operator cannot find
+Each opening and each re-read is an audited `ops.operation.get` read, as an HTTP
+read already was. The page derives nothing itself: the `projected` stage and
+`status` it shows are the record `readOperation` answers, derived from READ
+([amendment above](#amendment-2026-11-07-the-projected-stage-is-derived-from-the-read-pointer)).
+It does not apply a requested window or show operations the operator cannot find
 in the audit log.
 
 The page makes this read a screen read, so
 [ADR 0081](0081-ui-parity-through-mcp.md) requires it over MCP too. What main
-does today (after #1027 and #1034): `kogane.ops.operation.get` is published
-to every MCP client Access verifies, which acts as its own principal
-`mcp-client:<sub>` ([ADR 0084](0084-mcp-operator-authority-without-delegation.md);
+does today (after #1027 and #1034): `kogane.ops.operation.get` is published to
+every MCP client Access verifies, which acts as its own principal
+`mcp-client:<sub>`
+([ADR 0084](0084-mcp-operator-authority-without-delegation.md);
 `delegatedOpsTools` and `callDelegatedOpsTool` in
 `services/app/src/ops-tools.ts`). The trail itself is one function: the HTTP
 route and the tool both call `opsServices.operation`, which calls
-`readOperation` in `packages/application` and returns the same record this
-page validates. The tool's lookup of the request's source is
-`operationSource` in `packages/application` (#1027, renamed by ADR 0086), so
-the tool issues no SQL of its own.
+`readOperation` in `packages/application` and returns the same record this page
+validates. The tool's lookup of the request's source is `operationSource` in
+`packages/application` (#1027, renamed by ADR 0086), so the tool issues no SQL
+of its own.
 
 An earlier draft of this amendment listed one limit: `readOperation` read
 only an operation the same principal requested, so a request made over MCP
@@ -503,7 +507,8 @@ for the MCP client's).
 
 ## Amendment: a collection with more than 100 runs (2026-11-08)
 
-- Status: accepted (merged 2026-11-08 in [#1111](https://github.com/risu729/kogane/pull/1111))
+- Status: accepted (merged 2026-11-08 in
+  [#1111](https://github.com/risu729/kogane/pull/1111))
 - Date: 2026-11-08
 - Carried by: `MAX_RUN_IDS`, `RUN_IDS_OVER_LIMIT`, `scheduledCompletion`,
   `scheduledResult` and `scheduledFailure` in
@@ -588,7 +593,8 @@ first 100 runs. `collectorOperationResult` checks the same `MAX_RUN_IDS`.
 
 ## Amendment 2026-11-08: five connections enabled and verified in production
 
-Status: accepted (merged 2026-11-08 in [#1179](https://github.com/risu729/kogane/pull/1179)).
+Status: accepted (merged 2026-11-08 in
+[#1179](https://github.com/risu729/kogane/pull/1179)).
 
 ### Context
 
@@ -602,15 +608,16 @@ tool tell its caller to read the source's history first
 ### Decision
 
 `OPS_COLLECTOR_DISPATCH_CONNECTIONS` names `sony-bank`, `sbi-securities`,
-`mobile-suica`, `moneyforward-me` and `myjcb` in both Processor
-configurations (sony-bank in #1119, the other four in #1149). The first
-request per connection was sent one at a time through
-`kogane.ops.collection.request`, after reading the source's collection
-quality, schedule, leases, maintenance windows and earlier requests ([ops-api.md](../ops-api.md#requesting-a-collection-as-an-agent)).
-The gates, the one start per tick and the never-retry policy are unchanged.
-The remaining connections wait for their own fixes
-([ops-api.md](../ops-api.md#enabling-collector-execution-adr-0048); St
-George and SBI VC in #1140).
+`mobile-suica`, `moneyforward-me` and `myjcb` in both Processor configurations
+(sony-bank in #1119, the other four in #1149). The first request per connection
+was sent one at a time through `kogane.ops.collection.request`, after reading
+the source's collection quality, schedule, leases, maintenance windows and
+earlier requests
+([ops-api.md](../ops-api.md#requesting-a-collection-as-an-agent)). The gates,
+the one start per tick and the never-retry policy are unchanged. The remaining
+connections wait for their own fixes
+([ops-api.md](../ops-api.md#enabling-collector-execution-adr-0048); St George
+and SBI VC in #1140).
 
 ### Consequences
 
@@ -639,7 +646,8 @@ George and SBI VC in #1140).
 
 ## Amendment 2026-11-08: St George and SBI VC enabled
 
-Status: accepted (merged 2026-11-09 in [#1189](https://github.com/risu729/kogane/pull/1189)).
+Status: accepted (merged 2026-11-09 in
+[#1189](https://github.com/risu729/kogane/pull/1189)).
 
 ### Context
 
@@ -682,15 +690,18 @@ refresh still waits for a person.
   `services/processor/cloudflare.config.ts`, `services/app/wrangler.jsonc`,
   `services/app/cloudflare.config.ts`, and their digests in
   `scripts/resource-ledger.test.ts`.
-- The collectors' limits: `services/collector-st-george/test/worker-policy.test.ts`
-  (the requested lift once per 24 hours) and
+- The collectors' limits:
+  `services/collector-st-george/test/worker-policy.test.ts` (the requested lift
+  once per 24 hours) and
   `services/collector-sbi-vc-trade/worker-test/schedule-result.test.ts` (the
   forced login once per hour, and the login retried while an agreement is
   pending).
 
 ## Amendment 2026-11-09: PRESTIA bank enabled
 
-Status: accepted ([#1232](https://github.com/risu729/kogane/pull/1232)). The first request's result is recorded in [ops-api.md](../ops-api.md#enabling-collector-execution-adr-0048).
+Status: accepted ([#1232](https://github.com/risu729/kogane/pull/1232)). The
+first request's result is recorded in
+[ops-api.md](../ops-api.md#enabling-collector-execution-adr-0048).
 
 ### Context
 
@@ -708,12 +719,13 @@ existing collectors' sites offer before any new collector
 Both Processor configurations add `prestia-bank` to
 `OPS_COLLECTOR_DISPATCH_CONNECTIONS` (nine in all). The first production
 collection is one `kogane.ops.collection.request` for source `prestia`, after
-the reads the tool description lists. The alarm stays disabled; enabling it is
-a separate step after that request is followed to publication. The connection
-stays listed after the first request, like the other eight, so agents may request
-it again within AGENTS.md's request rules (every healthy connection, owner,
-2026-11-08 03:19 UTC); if the first request does not reach publication, the
-change that records its result removes `prestia-bank` until the cause is fixed.
+the reads the tool description lists. The alarm stays disabled; enabling it is a
+separate step after that request is followed to publication. The connection
+stays listed after the first request, like the other eight, so agents may
+request it again within AGENTS.md's request rules (every healthy connection,
+owner, 2026-11-08 03:19 UTC); if the first request does not reach publication,
+the change that records its result removes `prestia-bank` until the cause is
+fixed.
 
 ### Consequences
 
@@ -733,7 +745,8 @@ change that records its result removes `prestia-bank` until the cause is fixed.
 
 ## Amendment 2026-11-12: Retryable registration visibility
 
-Status: accepted (merged 2026-11-12 in [#1314](https://github.com/risu729/kogane/pull/1314)).
+Status: accepted (merged 2026-11-12 in
+[#1314](https://github.com/risu729/kogane/pull/1314)).
 
 ### Context
 
@@ -775,7 +788,8 @@ outranks historical retryable refusals. Malformed legacy failure text becomes
 
 ## Amendment 2026-11-12: Current publication after the tracking horizon
 
-Status: accepted (merged 2026-11-13 in [#1324](https://github.com/risu729/kogane/pull/1324)).
+Status: accepted (merged 2026-11-13 in
+[#1324](https://github.com/risu729/kogane/pull/1324)).
 
 ### Context
 
@@ -826,9 +840,9 @@ publication. A newer unrelated run is not evidence for this operation.
 - Current pointers are re-read, so the result can become unobserved again.
   There is no durable late-publication fact, migration, GET write, historical
   scan, new capability, grant, resource or provider action.
-- The detail page explicitly distinguishes the original deadline failure
-  from current publication. The operations list remains a stored summary.
-  (Since [ADR 0086's second 2026-11-18 amendment](0086-operator-operations-list.md#amendment-2026-11-18-a-listed-requests-status-is-the-one-its-record-reads)
+- The detail page explicitly distinguishes the original deadline failure from
+  current publication. The operations list remains a stored summary. (Since
+  [ADR 0086's second 2026-11-18 amendment](0086-operator-operations-list.md#amendment-2026-11-18-a-listed-requests-status-is-the-one-its-record-reads)
   the list shows the status the record reads, `projected` included; it still
   carries no current result.)
 - This implementation supplies the same-operation reporting contract; it

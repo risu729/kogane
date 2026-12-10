@@ -12,16 +12,16 @@ The Processor's `ScheduleAlarm` calls `ScheduledCollection.runScheduled`
 (`src/schedule-entrypoint.ts`) for the `mizuho-bank` job in
 [`config/alarm-jobs.json`](../../config/alarm-jobs.json): daily at 06:25 JST
 (`25 21 * * *` UTC), staggered after the other daily bank collectors. Each
-invocation signs in once, collects and persists sanitized evidence, and
-discards its session. Additional authentication or an unrecognized login page
-stops the run; the Worker neither answers challenges nor retries password
-submissions. The alarm records the occurrence's outcome and does not retry it
-(`services/processor/src/schedule-alarm.ts`).
-`infra/deploy-order.json` includes the Worker in the normal production release,
-with a public health postcheck. Local WSL session-based reads have been verified,
-and the daily scheduled runs (password login and authenticated cloud collection) have
-registered in production since 2026-09-24. Health success alone does not
-establish successful bank access.
+invocation signs in once, collects and persists sanitized evidence, and discards
+its session. Additional authentication or an unrecognized login page stops the
+run; the Worker neither answers challenges nor retries password submissions. The
+alarm records the occurrence's outcome and does not retry it
+(`services/processor/src/schedule-alarm.ts`). `infra/deploy-order.json` includes
+the Worker in the normal production release, with a public health postcheck.
+Local WSL session-based reads have been verified, and the daily scheduled runs
+(password login and authenticated cloud collection) have registered in
+production since 2026-09-24. Health success alone does not establish successful
+bank access.
 
 ## Runtime profile
 
@@ -33,8 +33,8 @@ establish successful bank access.
   ordinary HTTP and parses their HTML as responses (`src/client.ts`). There is
   no browser-to-`fetch` handoff.
 - Execution: entrypoint `src/schedule-entrypoint.ts`, whose
-  `ScheduledCollection.runScheduled` accepts only the `mizuho-bank` alarm
-  job's cron `25 21 * * *` ([`config/alarm-jobs.json`](../../config/alarm-jobs.json));
+  `ScheduledCollection.runScheduled` accepts only the `mizuho-bank` alarm job's
+  cron `25 21 * * *` ([`config/alarm-jobs.json`](../../config/alarm-jobs.json));
   `runOperation` runs an accepted operations request the same way. Each run
   holds the `mizuho-bank` execution lease (`withCollectionLease` in
   `src/worker.ts`, D1 `SCHEDULE_DB`) and writes shared DATA
@@ -50,20 +50,22 @@ establish successful bank access.
 - `GET /health` returns source and schema version, without account information.
 - Public `POST /trigger` is retired (404), including supplied-session injection.
   Normal collection uses the fixed-action private Service Binding
-  (`ScheduledCollection`) with configured credentials; no replacement HTTP credential
-  transport is added. Provision `MIZUHO_CUSTOMER_NUMBER` and
-  `MIZUHO_LOGIN_PASSWORD` out of band. CI/CD does not synchronize bank credentials.
+  (`ScheduledCollection`) with configured credentials; no replacement HTTP
+  credential transport is added. Provision `MIZUHO_CUSTOMER_NUMBER` and
+  `MIZUHO_LOGIN_PASSWORD` out of band. CI/CD does not synchronize bank
+  credentials.
 - A login challenge remains human-required; this slice does not invent a new
   authentication recovery path or bypass it.
-- Every entrypoint (including the production service-binding alarm) logs
-  closed configuration/login/collection/persistence phases and one result.
-  The result distinguishes provider outcome, run coverage and persistence,
-  with account/history/failed-unit counts and deduplicated allowlisted issue
-  codes. Unknown issue text becomes `unclassified-collection-issue`; neither
-  exception text nor private identifiers are logged. Logging is best effort:
-  a failed log sink cannot prevent collection, retry a storage write, or turn
-  an already-persisted run into a failure. A login or storage failure returns a `failed` scheduled result after
-  recording safe acquisition failure evidence where storage is available.
+- Every entrypoint (including the production service-binding alarm) logs closed
+  configuration/login/collection/persistence phases and one result. The result
+  distinguishes provider outcome, run coverage and persistence, with
+  account/history/failed-unit counts and deduplicated allowlisted issue codes.
+  Unknown issue text becomes `unclassified-collection-issue`; neither exception
+  text nor private identifiers are logged. Logging is best effort: a failed log
+  sink cannot prevent collection, retry a storage write, or turn an
+  already-persisted run into a failure. A login or storage failure returns a
+  `failed` scheduled result after recording safe acquisition failure evidence
+  where storage is available.
 - The terminal names the same closed code: each failed unit carries the code
   that stopped it (for example `read-http-error` for a history page, or
   `account-limit`), and a failed run carries the code that failed it (for
@@ -73,13 +75,15 @@ establish successful bank access.
   registered unit's code with hyphens read as `_` (`read_http_error`), so a
   partial run's cause is readable without the Worker logs.
 - A page the shared HTML parser refuses is named by the parser's own check,
-  `parse-<code>` (for example `parse-unrecognized-empty-state`), in the log
-  and on the failed unit, instead of one `read-parse-error`. A refused history
-  page is still stored, sanitized, as `ordinary/<branch>-<account>/history/unparsed.html`
-  (unit `…:page:unparsed`, partial). No parser accepts that key, so nothing is
-  published from it; it is kept for inspection and as a fixture for a
-  parser fix. A page that does not sanitize to itself again is not kept. From 2026-11-01 to 11-06 every daily run's history page
-  was refused this way (`read-parse-error` in the Worker log).
+  `parse-<code>` (for example `parse-unrecognized-empty-state`), in the log and
+  on the failed unit, instead of one `read-parse-error`. A refused history page
+  is still stored, sanitized, as
+  `ordinary/<branch>-<account>/history/unparsed.html` (unit `…:page:unparsed`,
+  partial). No parser accepts that key, so nothing is published from it; it is
+  kept for inspection and as a fixture for a parser fix. A page that does not
+  sanitize to itself again is not kept. From 2026-11-01 to 11-06 every daily
+  run's history page was refused this way (`read-parse-error` in the Worker
+  log).
 - A refused login page keeps `login-unrecognized-page` and adds closed
   `loginCheck` (`form-count`, `field-value`, `missing-token`,
   `credential-controls`, `entry-base`, or `post-login-form`), `httpStatusClass`
@@ -107,22 +111,24 @@ initial page does not already echo those controls, the client posts the observed
 clipped periods as `invalid-history-period` and does not publish the refused
 history. The account-list evidence is retained in the partial run.
 
-The owner-session check for [#1229](https://github.com/risu729/kogane/issues/1229)
-was empty even for the whole available window. Next-page transport therefore
-remains unobserved and is not guessed: a multi-page result still carries
-`history-pagination-unverified`. No request window parameter, persistent cursor,
-parser version change or broader coverage claim is added. See the
+The owner-session check for
+[#1229](https://github.com/risu729/kogane/issues/1229) was empty even for the
+whole available window. Next-page transport therefore remains unobserved and is
+not guessed: a multi-page result still carries `history-pagination-unverified`.
+No request window parameter, persistent cursor, parser version change or broader
+coverage claim is added. See the
 [dated source observation](../../docs/sources/mizuho-bank.md#retained-period-selection-checked-on-2026-11-09-utc).
 
 ## Retained evidence and coverage
 
 Passwords stay in Worker secrets; active cookies and form tokens remain in
-invocation memory. Login response bodies are not evidence artifacts.
-Only minimized UTF-8 account/history HTML is retained, using `sanitized_provider_capture` and
-explicit redaction provenance. Form tokens, input values, scripts, event
-handlers, URLs, cookies and authentication headers are excluded. The storage
-boundary verifies that every artifact is already sanitized before writing.
-Private source identifiers and financial fields remain in the evidence bucket.
+invocation memory. Login response bodies are not evidence artifacts. Only
+minimized UTF-8 account/history HTML is retained, using
+`sanitized_provider_capture` and explicit redaction provenance. Form tokens,
+input values, scripts, event handlers, URLs, cookies and authentication headers
+are excluded. The storage boundary verifies that every artifact is already
+sanitized before writing. Private source identifiers and financial fields remain
+in the evidence bucket.
 
 The client refreshes form state after each response, recognizes explicit
 HTTPS port 443 as the same origin, follows at most one checked read redirect,
@@ -137,19 +143,19 @@ coverage is inferred. Unobserved pagination, empty-state layouts, other account
 types and refresh challenges fail explicitly. Account numbers are validated
 against discovery; repeated responsive balances are deduplicated within rows.
 Page-local indices are not transaction identities. Repeated identical rows
-remain separate; identity across unobserved pagination is not established.
-The latest published complete account list replaces current balance membership;
-accounts absent from that list retain their transaction history without retaining
-their old balances as current.
+remain separate; identity across unobserved pagination is not established. The
+latest published complete account list replaces current balance membership;
+accounts absent from that list retain their transaction history without
+retaining their old balances as current.
 
-A successful first-page read with no visible further page still has run
-coverage `unknown` (`first-page-scope-unverified` in the operational log): the
-page unit is complete, but the run has not established an all-history or date
-range boundary. This is not an acquisition failure. `history-pagination-unverified`
+A successful first-page read with no visible further page still has run coverage
+`unknown` (`first-page-scope-unverified` in the operational log): the page unit
+is complete, but the run has not established an all-history or date range
+boundary. This is not an acquisition failure. `history-pagination-unverified`
 means visible additional history was not traversed. `collection-incomplete`
-instead means at least one requested account failed; the allowlisted issue
-codes identify the failure class. None of these diagnostics changes stored
-coverage, retries a login, or widens the observed read protocol.
+instead means at least one requested account failed; the allowlisted issue codes
+identify the failure class. None of these diagnostics changes stored coverage,
+retries a login, or widens the observed read protocol.
 
 ## Verification
 

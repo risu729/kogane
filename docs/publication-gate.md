@@ -101,11 +101,12 @@ SELECT count(*) FROM parse_runs WHERE status='ok' AND superseded_by_parse_run_id
 `publicationStatements` in `packages/storage-d1/src/atomic/publication.ts`
 (re-exported by `services/processor/src/publication-gate.ts`, the historical
 import path) supplies two statements that `publishBatch` in the same module
-appends to the publish transaction the Worker sends, after the run is marked `ok` and older runs are superseded:
-append the event (naming the run it replaces), then upsert the pointer. Each
-carries three guards — the run was left `ok` and unsuperseded by this batch,
-the lease is still live (the same predicate as the batch's first statement),
-and the run is not already the pointer of its key — so:
+appends to the publish transaction the Worker sends, after the run is marked
+`ok` and older runs are superseded: append the event (naming the run it
+replaces), then upsert the pointer. Each carries three guards — the run was left
+`ok` and unsuperseded by this batch, the lease is still live (the same predicate
+as the batch's first statement), and the run is not already the pointer of its
+key — so:
 
 - a run born superseded (a numerically older version completing late) is
   recorded and its rows are queryable as history, but the pointer stays on
@@ -165,9 +166,9 @@ the UI shows.
 
 `tasks/_lib/publication-gate-predicates.test.ts` fails CI when the legacy rule
 or a bare success read appears where it should not. It runs in the standalone
-offline step — `mise run ci:root`, which the shared hk verification graph invokes; `root:test` in `mise.toml`
-runs every test under `tasks/_lib/` and `scripts/` by directory, so a new
-guard joins CI by existing.
+offline step — `mise run ci:root`, which the shared hk verification graph
+invokes; `root:test` in `mise.toml` runs every test under `tasks/_lib/` and
+`scripts/` by directory, so a new guard joins CI by existing.
 
 The allow-list is per occurrence, not per file, because exempting a whole
 file lets a new query inside it inherit the exemption silently — which is how
@@ -214,11 +215,11 @@ Migration 0028 adds that state (`parse_run_candidates`) and, with it,
 `publication_gate_gaps`, defined over this view: the same comparison minus
 candidate results and minus runs an adoption replaced, which are expected `ok`
 unsuperseded runs rather than gaps. Defining it over the view rather than
-restating the rule is what keeps the two from drifting. `/publication/consistency` and `/publication/repair` read the gaps
-view, so the repair route can never publish a candidate; the mismatch view
-keeps its original meaning as the audit path. `release-candidates.test.ts` in
-the evidence browser proves both halves with the rows the candidate lane
-actually writes.
+restating the rule is what keeps the two from drifting.
+`/publication/consistency` and `/publication/repair` read the gaps view, so the
+repair route can never publish a candidate; the mismatch view keeps its original
+meaning as the audit path. `release-candidates.test.ts` in the evidence browser
+proves both halves with the rows the candidate lane actually writes.
 
 ## Operations
 
@@ -255,11 +256,12 @@ production Worker rollback.
 ## Rollback
 
 - Before candidates were enabled (`services/processor/wrangler.jsonc` now
-  declares `RELEASE_CANDIDATES_ENABLED: "true"`, so this case is historical): the previous evidence-browser and
-  observation-pipeline builds still read and write the legacy rule, and the
-  projection is kept consistent by the writer or by repair, so rolling either
-  Worker back is safe. Rolling back the migration is not needed and not
-  supported: the tables are additive and nothing depends on their absence.
+  declares `RELEASE_CANDIDATES_ENABLED: "true"`, so this case is historical):
+  the previous evidence-browser and observation-pipeline builds still read and
+  write the legacy rule, and the projection is kept consistent by the writer or
+  by repair, so rolling either Worker back is safe. Rolling back the migration
+  is not needed and not supported: the tables are additive and nothing depends
+  on their absence.
 - **Forbidden once candidates are enabled** (A04,
   `RELEASE_CANDIDATES_ENABLED = "true"`): rolling back to a build that does not
   know the gate, because its readers would show every `ok` unsuperseded run,

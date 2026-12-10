@@ -1,6 +1,7 @@
 # ADR 0083: Release the Vpass collector's statement pages under `terminal-registration-v3`; only a successful card run is parsed
 
-- Status: accepted (merged 2026-11-07 in [#1025](https://github.com/risu729/kogane/pull/1025))
+- Status: accepted (merged 2026-11-07 in
+  [#1025](https://github.com/risu729/kogane/pull/1025))
 - Date: 2026-11-07
 - Issue: part of [#445](https://github.com/risu729/kogane/issues/445) (Phase 2
   of the [roadmap](../roadmap.md#phase-2--card-usage--statement--bank-debit))
@@ -55,17 +56,18 @@ What a released page would do, read from the code:
   `partial` (option 8) is `partial` in `observation_fetch_runs`, so its pages
   get no parse job and are never an eligible snapshot. The importer's three
   `partial` runs are excluded the same way today.
-- **A successful run with a binding binds.** When the collector derived a
-  token, the run's binding unit and card unit both succeeded, so
-  `trusted_vpass_card_bindings` admits its pages, identity policy 2 resolves
-  its rows to the token, and the token's account entity is the importer-era
-  one for a rewritten card
+- **A successful run with a binding binds.** When the collector derived a token,
+  the run's binding unit and card unit both succeeded, so
+  `trusted_vpass_card_bindings` admits its pages, identity policy 2 resolves its
+  rows to the token, and the token's account entity is the importer-era one for
+  a rewritten card
   ([ADR 0023's amendment](0023-vpass-collector-card-binding.md#amendment-option-3-implemented)).
   The binding is not part of run success: when the derivation fails closed
-  (`binding_tuple_absent`, `binding_selection_mismatch`, ...) the run holds
-  only its card unit, can still be `success`, and its pages are parsed with
-  run-scoped, unresolved rows (`services/processor/test/vpass-collector-binding.test.ts`,
-  "without the collector's binding").
+  (`binding_tuple_absent`, `binding_selection_mismatch`, ...) the run holds only
+  its card unit, can still be `success`, and its pages are parsed with
+  run-scoped, unresolved rows
+  (`services/processor/test/vpass-collector-binding.test.ts`, "without the
+  collector's binding").
 - **Registered pages keep their descriptors.** Fetch artifacts are
   append-only, so a run already registered under `terminal-registration-v2`
   keeps its pages without a dataset unless it registers again.
@@ -152,16 +154,17 @@ What a released page would do, read from the code:
   new purchases on it. Its ownership is the owner's decision.
 - **Stale data where runs stay `partial`.** A card whose newer runs are
   `partial` shows its newest successful capture, which can be weeks old, and
-  five cards show only importer-era data. Nothing marks a snapshot as older
-  than the card's last collection; the collection-quality read shows the
-  `partial` coverage per run. Fixing `stated_total_mismatch` is separate work
-  (the counts-only shape diagnostic of ADR 0023's 2026-10-10 amendment gives
-  its evidence once runs resume). (2026-11-19: that evidence showed every
-  finalized month one `45` and one `4C` row above `allCnt`, so every card's
-  runs stayed `partial` and no new statement page was parsed; on 2026-11-19
-  the newest parsed capture of one card was 69 days old. [ADR 0023's 2026-11-19 amendment](0023-vpass-collector-card-binding.md#amendment-2026-11-19-a-finalized-pages-45-and-4c-header-rows-are-not-counted),
-  proposed on the owner's decision D1, leaves those two header kinds out of
-  the count; its Consequences list what switches after deploy.)
+  five cards show only importer-era data. Nothing marks a snapshot as older than
+  the card's last collection; the collection-quality read shows the `partial`
+  coverage per run. Fixing `stated_total_mismatch` is separate work (the
+  counts-only shape diagnostic of ADR 0023's 2026-10-10 amendment gives its
+  evidence once runs resume). (2026-11-19: that evidence showed every finalized
+  month one `45` and one `4C` row above `allCnt`, so every card's runs stayed
+  `partial` and no new statement page was parsed; on 2026-11-19 the newest
+  parsed capture of one card was 69 days old.
+  [ADR 0023's 2026-11-19 amendment](0023-vpass-collector-card-binding.md#amendment-2026-11-19-a-finalized-pages-45-and-4c-header-rows-are-not-counted),
+  proposed on the owner's decision D1, leaves those two header kinds out of the
+  count; its Consequences list what switches after deploy.)
 - **Settlements.** A collector statement observation is a different statement
   key (it carries the producer) for the same account and period. Once it has
   an owner, a settlement candidate built on the importer's statement for that

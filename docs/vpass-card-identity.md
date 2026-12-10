@@ -7,9 +7,10 @@ must never be treated as durable identity. Names are only consistency checks.
 
 The binding importer validates the full original acquisition with the existing
 Vpass validator, verifies native checksums when present, and compares source
-manifest and snapshot SHA-256 before and after validation. It checks the declared
-card index, unique dropdown descriptors/selectors, successful responses, and
-matching selected card name and card code in selection and discovery.
+manifest and snapshot SHA-256 before and after validation. It checks the
+declared card index, unique dropdown descriptors/selectors, successful
+responses, and matching selected card name and card code in selection and
+discovery.
 
 The importer let only a domain-separated HMAC of the exact JSON tuple
 `["vpass-card-binding-v1", externalId, globalid, cardCode]` leave the derivation
@@ -19,51 +20,52 @@ lost, so nothing derives a v1 token any more; the stored v1 tokens remain valid
 historical evidence.
 
 What central storage may hold is decided by
-[ADR 0029](adr/0029-data-classification-and-unkeyed-identity.md). The card
-tuple is a provider-local opaque identifier (class c): it names a card inside
-Vpass, it is not a credential, and in this single-owner store it cannot be
-confused with anyone else's, so CORE may hold it raw or hashed when identity
-needs it. Card holder names (class d) are compared in memory as consistency
-checks and are not part of the binding (class d as redefined by ADR 0029's
-amendment 2 permits names in stored evidence; the binding does not need them); credentials and keys (class a) are never stored or
-logged; logs and operational records carry counts and closed codes only
-(collector `collector-trace` lines excepted, [ADR 0135](adr/0135-collector-trace-logs.md)). The
-collector therefore derives the token without a secret, as the unkeyed,
-domain-separated SHA-256 `vpass-card-v2-` +
+[ADR 0029](adr/0029-data-classification-and-unkeyed-identity.md). The card tuple
+is a provider-local opaque identifier (class c): it names a card inside Vpass,
+it is not a credential, and in this single-owner store it cannot be confused
+with anyone else's, so CORE may hold it raw or hashed when identity needs it.
+Card holder names (class d) are compared in memory as consistency checks and are
+not part of the binding (class d as redefined by ADR 0029's amendment 2 permits
+names in stored evidence; the binding does not need them); credentials and keys
+(class a) are never stored or logged; logs and operational records carry counts
+and closed codes only (collector `collector-trace` lines excepted,
+[ADR 0135](adr/0135-collector-trace-logs.md)). The collector therefore derives
+the token without a secret, as the unkeyed, domain-separated SHA-256
+`vpass-card-v2-` +
 SHA-256(`JSON(["vpass-card-binding-v2", externalId, globalid, cardCode])`). The
-binding payload still carries only the token and closed fields, never the
-tuple: storing the tuple itself is permitted by ADR 0029 and is a later change,
-once the field shapes are confirmed. The original private source remains
-untouched.
+binding payload still carries only the token and closed fields, never the tuple:
+storing the tuple itself is permitted by ADR 0029 and is a later change, once
+the field shapes are confirmed. The original private source remains untouched.
 
 Each binding is a separate Layer A fetch run, using the original acquisition
 namespace and session with source `vpass`, producer `collector-r2-importer`, and
 `source_run_key = card-NNN-vpass-card-binding-v1`. It contains one
-`collector_derived` artifact with dataset `card-identity-binding`,
-format ID `vpass-card-identity-binding-json`, version `1`, artifact key
+`collector_derived` artifact with dataset `card-identity-binding`, format ID
+`vpass-card-identity-binding-json`, version `1`, artifact key
 `card-identity-binding.json`, and a card unit whose key matches
 `^vpass-card-v1-[0-9a-f]{64}$` (since migration 0057 the trusted lookup also
 admits the collector's `^vpass-card-v2-[0-9a-f]{64}$`, and nothing else). Its
-payload records the HMAC, source ordinal/session,
-source SHA-256 hashes, storage-key fingerprint, and verified consistency checks.
-Existing financial runs and statement artifacts are never duplicated or edited.
-The storage-origin template/policy is the existing Vpass v1 policy from migration
-0013; the separate transformation is recorded as `vpass-card-binding@v1`.
+payload records the HMAC, source ordinal/session, source SHA-256 hashes,
+storage-key fingerprint, and verified consistency checks. Existing financial
+runs and statement artifacts are never duplicated or edited. The storage-origin
+template/policy is the existing Vpass v1 policy from migration 0013; the
+separate transformation is recorded as `vpass-card-binding@v1`.
 
 ## Trusted Layer C lookup contract
 
 Join the financial `fetch_runs` row to the binding run by the **same**
-`acquisition_session_id`, `source_id`, and `producer_id`. Require financial source
-`vpass` and producer `collector-r2-importer`, and the expected card ordinal from
-the financial `fetch_units.unit_key` (not a display-name or current-order match).
-Match binding `fetch_runs.source_run_key` exactly to
-`financialUnitKey || '-vpass-card-binding-v1'`. Require its `fetch_run_seals` row,
-successful terminal `fetch_run_reports` and `fetch_unit_reports`, the exact
+`acquisition_session_id`, `source_id`, and `producer_id`. Require financial
+source `vpass` and producer `collector-r2-importer`, and the expected card
+ordinal from the financial `fetch_units.unit_key` (not a display-name or
+current-order match). Match binding `fetch_runs.source_run_key` exactly to
+`financialUnitKey || '-vpass-card-binding-v1'`. Require its `fetch_run_seals`
+row, successful terminal `fetch_run_reports` and `fetch_unit_reports`, the exact
 artifact dataset/format/version above, artifact-to-unit ownership in the same
-run, and the strict token pattern (v1 or, since migration 0057, v2). Resolve only when the number of distinct
-candidate HMAC values is exactly one. Pin the binding `fetch_artifacts.id`
-alongside the C decision; a missing or ambiguous binding stays unresolved.
-The identity evidence is provider-local, not a global physical-card claim.
+run, and the strict token pattern (v1 or, since migration 0057, v2). Resolve
+only when the number of distinct candidate HMAC values is exactly one. Pin the
+binding `fetch_artifacts.id` alongside the C decision; a missing or ambiguous
+binding stays unresolved. The identity evidence is provider-local, not a global
+physical-card claim.
 
 Existing observations retain their original Layer B source account, amounts and
 provenance. Re-identification attaches the HMAC account key in Layer C. There is
@@ -114,9 +116,10 @@ idempotently; unsupported legacy layouts remain explicitly unavailable.
 For historical snapshots, first deploy the reviewed importer, then run
 `node --experimental-strip-types scripts/backfill-vpass-identities.ts` from the
 importer service for read-only inventory. The same command with `--execute`
-invokes only `/v1/vpass/import-card-binding` through the private Service Binding.
-It is bounded, emits counts only, and can safely restart after interruption.
-Afterward, verify sealed binding counts and run Layer C identification.
+invokes only `/v1/vpass/import-card-binding` through the private Service
+Binding. It is bounded, emits counts only, and can safely restart after
+interruption. Afterward, verify sealed binding counts and run Layer C
+identification.
 
 The sidecar uses seven sequential central calls. Current Workers Paid limits
 allow 10,000 subrequests by default; it does not introduce a legacy 32-call cap
@@ -127,11 +130,11 @@ or change existing financial chunking. See the
 
 Only `kogane-collector-r2-importer` was deployed, from clean main `34e697a`
 (including implementation PR #119). Cloudflare version:
-`3d3e54e0-6d56-419b-891c-0210d755ccf7`. Existing required secrets,
-private bindings, queue and schedule were retained; no other Worker was deployed.
+`3d3e54e0-6d56-419b-891c-0210d755ccf7`. Existing required secrets, private
+bindings, queue and schedule were retained; no other Worker was deployed.
 
-Historical binding-only execution scanned 391 original objects and completed
-all 96 eligible manifests: 96 sealed, zero unavailable. Read-only D1 verification
+Historical binding-only execution scanned 391 original objects and completed all
+96 eligible manifests: 96 sealed, zero unavailable. Read-only D1 verification
 found 96 binding runs, 96 binding artifacts and six distinct provider-local card
 identities. All 96 had successful run/unit reports and exact original
 acquisition-session, source, producer and ordinal matches.
@@ -141,6 +144,6 @@ runs before and after the operation. No financial artifacts were duplicated.
 Layer C consumption is a separate deployment and verification step.
 
 The first CLI attempt stopped locally before sending a Service Binding request:
-Node 26's native Request is not compatible with Miniflare's Request realm.
-The script now passes `fetch(url, init)` instead; the successful 96-item execution
+Node 26's native Request is not compatible with Miniflare's Request realm. The
+script now passes `fetch(url, init)` instead; the successful 96-item execution
 verified that path. No Worker redeployment was needed for this local CLI fix.

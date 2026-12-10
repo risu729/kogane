@@ -6,15 +6,16 @@ and what stops it when it should.
 covers the automation around them and the deployment that follows.
 
 Automation implementations live in `tasks/_lib/ci/`; executable mise entrypoints
-live in `tasks/automation/`. Workflows call `mise run --no-deps automation:release-ledger`,
-`automation:release-manifest` and `automation:release-sha`, passing their
-arguments and existing environment values unchanged. The dependency-free ledger
-stages select only the pinned Node tool with `MISE_ENABLE_TOOLS`.
-`--no-deps` prevents a package install before a release decision or while a
-release token is in scope. These production/account-changing tasks never join
-`hk check`; that command covers only the validation graph described in [CI](ci.md).
-For rollback commits that predate these tasks, the release workflow selects the
-legacy `.github/scripts/release-*.mjs` entrypoint from the same verified commit.
+live in `tasks/automation/`. Workflows call
+`mise run --no-deps automation:release-ledger`, `automation:release-manifest`
+and `automation:release-sha`, passing their arguments and existing environment
+values unchanged. The dependency-free ledger stages select only the pinned Node
+tool with `MISE_ENABLE_TOOLS`. `--no-deps` prevents a package install before a
+release decision or while a release token is in scope. These
+production/account-changing tasks never join `hk check`; that command covers
+only the validation graph described in [CI](ci.md). For rollback commits that
+predate these tasks, the release workflow selects the legacy
+`.github/scripts/release-*.mjs` entrypoint from the same verified commit.
 Selection is by file layout, never a fallback after a failed command; no release
 or rollback decision is skipped. The adapter remains until every supported
 rollback target contains the new tasks.
@@ -34,8 +35,9 @@ its Client ID/private key, and an approval label are not required. See
 ## Required GitHub settings
 
 Keep `CI Check` and the existing CodeQL requirements enforced. Preserve squash
-merging, signed commits, linear history, native auto-merge, automatic head-branch
-deletion and branch updates. Remove any obsolete `Risk Gate` required-check entry.
+merging, signed commits, linear history, native auto-merge, automatic
+head-branch deletion and branch updates. Remove any obsolete `Risk Gate`
+required-check entry.
 
 The `production` environment, Cloudflare token and account id are documented in
 [Required GitHub and Cloudflare settings](#required-github-and-cloudflare-settings).
@@ -91,18 +93,18 @@ dispatch is checked against `main` through the compare API, not against a CI
 result.
 
 The called release job holds the concurrency group `production-deploy` with
-`cancel-in-progress: false` and `queue: max`, so one production change runs
-at a time and queued requests wait instead of interrupting a migration or
-replacing an earlier pending request (G5-13). The manual rollback caller has a
-separate `rollback-<sha>-<targets>-caller` group with the same queue policy;
-using a different key avoids deadlocking its called job. GitHub allows up to
-100 pending runs per concurrency group; further requests are canceled at that
-limit. Queue order follows when a run starts waiting, not dispatch order, so the
-existing release/rollback eligibility guards still run under the inner lock.
-The group is held by the called release job for the entire serial attempt, including a
-selected-job rerun. This is also why
-`environment: production` is declared inside `_deploy-workers.yml`: a job that
-calls a reusable workflow cannot declare an environment itself.
+`cancel-in-progress: false` and `queue: max`, so one production change runs at a
+time and queued requests wait instead of interrupting a migration or replacing
+an earlier pending request (G5-13). The manual rollback caller has a separate
+`rollback-<sha>-<targets>-caller` group with the same queue policy; using a
+different key avoids deadlocking its called job. GitHub allows up to 100 pending
+runs per concurrency group; further requests are canceled at that limit. Queue
+order follows when a run starts waiting, not dispatch order, so the existing
+release/rollback eligibility guards still run under the inner lock. The group is
+held by the called release job for the entire serial attempt, including a
+selected-job rerun. This is also why `environment: production` is declared
+inside `_deploy-workers.yml`: a job that calls a reusable workflow cannot
+declare an environment itself.
 
 Both callers pass `secrets: inherit`, and that is not optional. The Cloudflare
 credentials are scoped to the `production` Environment; only the _called_
@@ -122,29 +124,30 @@ caller ever drops it again.
 
 ### cf version deployment and compatible rollbacks
 
-[ADR 0040](adr/0040-compatible-cf-version-deployment.md) established prebuilt deployment
-for thirteen compatible Workers; [ADR 0042](adr/0042-prestia-bank-worker.md) adds the
-PRESTIA bank Worker, bringing the compatible fleet to fourteen Workers using
-the `cf` pin in `package.json` and the pinned
-`wrangler-deploy-action` v4, which reads cf's Build Output v1 (no step uses `worker-preview`).
-The trusted adapters read only v1 too, so the release workflow refuses, before any
-production write, a target that pins a cf beta, which writes v0. The owner chose on
-2026-11-18 not to support rollback to those targets. ADR 0040's
-2026-11-13 amendment moves them to `cf deploy` in three phases,
-because `cf workers versions create` never applies declared `observability`.
-Phases 1 (PRESTIA), 2 (the other Workers on cf's versions-API path, including
-Processor and the App) and 3 (V Point and V Point Pay) all use
-`production-strategy: deploy`; no cf Worker uses the versions strategy. Their native
-`cloudflare.config.ts` and
-`wrangler.config.ts` retain the canonical Wrangler settings; parity guards
-cover bindings, variables, observability, assets and the two already-declared
-V Point exports. Existing Wrangler tests, bundles and dry runs remain, with
-credential-free cf builds and prebuilt `cf deploy` dry runs added.
+[ADR 0040](adr/0040-compatible-cf-version-deployment.md) established prebuilt
+deployment for thirteen compatible Workers;
+[ADR 0042](adr/0042-prestia-bank-worker.md) adds the PRESTIA bank Worker,
+bringing the compatible fleet to fourteen Workers using the `cf` pin in
+`package.json` and the pinned `wrangler-deploy-action` v4, which reads cf's
+Build Output v1 (no step uses `worker-preview`). The trusted adapters read only
+v1 too, so the release workflow refuses, before any production write, a target
+that pins a cf beta, which writes v0. The owner chose on 2026-11-18 not to
+support rollback to those targets. ADR 0040's 2026-11-13 amendment moves them to
+`cf deploy` in three phases, because `cf workers versions create` never applies
+declared `observability`. Phases 1 (PRESTIA), 2 (the other Workers on cf's
+versions-API path, including Processor and the App) and 3 (V Point and V Point
+Pay) all use `production-strategy: deploy`; no cf Worker uses the versions
+strategy. Their native `cloudflare.config.ts` and `wrangler.config.ts` retain
+the canonical Wrangler settings; parity guards cover bindings, variables,
+observability, assets and the two already-declared V Point exports. Existing
+Wrangler tests, bundles and dry runs remain, with credential-free cf builds and
+prebuilt `cf deploy` dry runs added.
 
 The three Container deployments (GlobalPass, SBI Shinsei, St.George) use the
-pinned Action's full-deploy strategy under [ADR 0043](adr/0043-cf-container-deployment.md),
-because `cf workers versions create` does not update Container applications.
-Since Action v3.1.0 that strategy identifies the active deployment through the
+pinned Action's full-deploy strategy under
+[ADR 0043](adr/0043-cf-container-deployment.md), because
+`cf workers versions create` does not update Container applications. Since
+Action v3.1.0 that strategy identifies the active deployment through the
 Cloudflare API, retrying a lagging deployment list within 30 seconds
 ([risu729/wrangler-deploy-action#326](https://github.com/risu729/wrangler-deploy-action/pull/326)).
 Since v3.2.0 it also reads the script settings back, so the declared
@@ -153,8 +156,8 @@ Since v3.2.0 it also reads the script settings back, so the declared
 These Container Workers, and V Point and V Point Pay (whose Durable Object
 exports also take the script upload), send `observability` with the script
 upload, where a failure fails `cf deploy`; for the other Workers, `cf deploy`
-writes it in a separate settings request whose failure is only a warning.
-They retain the default scheduling policy, existing app/namespaces and
+writes it in a separate settings request whose failure is only a warning. They
+retain the default scheduling policy, existing app/namespaces and
 APAC/basic/max-instance settings. Their image manifest binds the Docker image,
 daemon and source measurement; identity, immutable registry digest and complete
 control-plane allocation readback are required after publication. An unverified
@@ -174,58 +177,61 @@ migrations for the exports owners); before publication the live migration tag
 must match the latest canonical tag (empty for the exports owners), and after
 publication all active namespace IDs must match the captured baseline. A
 rollback whose target ledger predates the exports lifecycle is refused before
-any production write if it selects V Point or V Point Pay; the other Workers
-can still be rolled back with a `targets` subset. A refused check prints only its closed `cf_do_…`
-code, and an unexpected error prints `cf_do_internal_error`. Pending DO
-lifecycle work requires a separate Wrangler rollout. Every full-deploy step
-explicitly consents to trigger synchronization, which `cf deploy` performs
-itself: Processor keeps its Queue consumer settings and its declared
-workersDev:false, the App its declared workersDev:true and Custom Domain under
-the Action's domain guard, and the collectors workers.dev (on by default without
-routes or domains) with their checked-in previewUrls:false.
-All 17 deployed Workers keep ADR 0039's order and the authenticated
-App/Processor release and schema postcheck.
+any production write if it selects V Point or V Point Pay; the other Workers can
+still be rolled back with a `targets` subset. A refused check prints only its
+closed `cf_do_…` code, and an unexpected error prints `cf_do_internal_error`.
+Pending DO lifecycle work requires a separate Wrangler rollout. Every
+full-deploy step explicitly consents to trigger synchronization, which
+`cf deploy` performs itself: Processor keeps its Queue consumer settings and its
+declared workersDev:false, the App its declared workersDev:true and Custom
+Domain under the Action's domain guard, and the collectors workers.dev (on by
+default without routes or domains) with their checked-in previewUrls:false. All
+17 deployed Workers keep ADR 0039's order and the authenticated App/Processor
+release and schema postcheck.
 
-The manual **Container account readback** workflow defaults to a read-only diagnostic for
-these three Container owners. Dispatch it from `main` after the production
-release has finished. It checks out that exact workflow SHA and uses the existing
-production token only for fixed Cloudflare GET requests; its output contains
-aggregate identity, configuration, version-allocation and namespace-match counts.
-It reports each policy/resource comparison independently and classifies a referenced
-rollout through its validated identifier, so an aggregate mismatch can be diagnosed
-without logging provider text. Its separate concurrency group cannot replace a
-pending production release.
-A successful run means the reads completed, not that every count matched or that
-a rollout is ready: API shapes and concurrent state changes can produce lower
-counts. Interpret them before any Container migration; the reads are not an
-atomic rollout proof and make no deployment or bank request.
+The manual **Container account readback** workflow defaults to a read-only
+diagnostic for these three Container owners. Dispatch it from `main` after the
+production release has finished. It checks out that exact workflow SHA and uses
+the existing production token only for fixed Cloudflare GET requests; its output
+contains aggregate identity, configuration, version-allocation and
+namespace-match counts. It reports each policy/resource comparison independently
+and classifies a referenced rollout through its validated identifier, so an
+aggregate mismatch can be diagnosed without logging provider text. Its separate
+concurrency group cannot replace a pending production release. A successful run
+means the reads completed, not that every count matched or that a rollout is
+ready: API shapes and concurrent state changes can produce lower counts.
+Interpret them before any Container migration; the reads are not an atomic
+rollout proof and make no deployment or bank request.
 
-Its optional `registry-credential-probe` boolean defaults to false. Explicit true
-adds exactly one fixed managed-registry credentials POST after the GET checks,
-requesting five minutes of pull permission. This mode creates a short-lived
-credential, validates its required response fields and registry host, then discards
-it without logging, storing or exporting it. Only the fixed operation, method,
-HTTP status and shape-validation result are printed. It does not deploy, download
-an image, invoke a collector or contact a bank. The
+Its optional `registry-credential-probe` boolean defaults to false. Explicit
+true adds exactly one fixed managed-registry credentials POST after the GET
+checks, requesting five minutes of pull permission. This mode creates a
+short-lived credential, validates its required response fields and registry
+host, then discards it without logging, storing or exporting it. Only the fixed
+operation, method, HTTP status and shape-validation result are printed. It does
+not deploy, download an image, invoke a collector or contact a bank. The
 [credential API](https://developers.cloudflare.com/api/resources/containers/subresources/registries/subresources/credentials/methods/generate/)
 shows a 200 example. Explicit probe
-[37240919803](https://github.com/risu729/kogane/actions/runs/37240919803) reproduced
-HTTP 201 from the fixed credentials POST at 2026-10-04 22:40:56 UTC. The shared
-API now accepts only 200/201 for that fixed five-minute, pull-only POST, requires a
-successful envelope and nonempty documented account/username/password fields plus
-the exact registry host before use, and reports the actual status. All GET requests
-still require 200. Other statuses remain failures, with no retry.
+[37240919803](https://github.com/risu729/kogane/actions/runs/37240919803)
+reproduced HTTP 201 from the fixed credentials POST at 2026-10-04 22:40:56 UTC.
+The shared API now accepts only 200/201 for that fixed five-minute, pull-only
+POST, requires a successful envelope and nonempty documented
+account/username/password fields plus the exact registry host before use, and
+reports the actual status. All GET requests still require 200. Other statuses
+remain failures, with no retry.
 
-Production run [37235079565](https://github.com/risu729/kogane/actions/runs/37235079565)
+Production run
+[37235079565](https://github.com/risu729/kogane/actions/runs/37235079565)
 published GlobalPass but failed its after-deploy guard with
-`cf_container_api_http`. The original log did not identify the operation or status;
-its historical cause remains unknown. Quiet GET-only run
-[37237772405](https://github.com/risu729/kogane/actions/runs/37237772405) later read
-all three current application identities, resource settings, namespaces and desired
-100% allocations successfully. That current snapshot does not prove the failed
-run's image verification. Shared release API failures now report only an allowlisted
-operation, GET/POST, a bounded HTTP status (or null for transport failure), and a
-closed error code. Existing deployment, image, rollout and ledger gates remain.
+`cf_container_api_http`. The original log did not identify the operation or
+status; its historical cause remains unknown. Quiet GET-only run
+[37237772405](https://github.com/risu729/kogane/actions/runs/37237772405) later
+read all three current application identities, resource settings, namespaces and
+desired 100% allocations successfully. That current snapshot does not prove the
+failed run's image verification. Shared release API failures now report only an
+allowlisted operation, GET/POST, a bounded HTTP status (or null for transport
+failure), and a closed error code. Existing deployment, image, rollout and
+ledger gates remain.
 
 `deployBackend` belongs to the target commit's deployment ledger. A target that
 has no `cf` marker uses the existing v1 path, including commits predating this
@@ -271,9 +277,9 @@ is introduced.
    `mise run bundle` and `mise run dry-run`. Everything is built and validated
    before any credential exists in the job (G5-09). `mise run dry-run` covers
    every configuration, not only the deployed ones, and `mise run bundle` covers
-   every deployed one, collectors included; several of those configurations build
-   a container image, so the runner needs Docker — the same requirement CI's
-   `Worker` jobs already have. The tool cache is off in every step of this
+   every deployed one, collectors included; several of those configurations
+   build a container image, so the runner needs Docker — the same requirement
+   CI's `Worker` jobs already have. The tool cache is off in every step of this
    job: its cache scope is shared with pull request CI, which runs pull request
    code, and `node` decides the guards.
 6. **Confirms the production credentials reached this job.** The first step in
@@ -342,9 +348,10 @@ deployments succeeded". Roll back only to a commit that contains it.
 Concurrency alone would not be enough. GitHub states that ordering is not
 guaranteed, a manual dispatch or re-run of an older commit can start after a
 newer release, and a pending main CI run can be replaced, so a run for an older
-commit can still reach the deploy steps after a newer one finished. The
-decision is therefore made against the ledger, by `git merge-base --is-ancestor` — and it is made **per
-Worker**, because the environment is not one thing that is at one commit:
+commit can still reach the deploy steps after a newer one finished. The decision
+is therefore made against the ledger, by `git merge-base --is-ancestor` — and it
+is made **per Worker**, because the environment is not one thing that is at one
+commit:
 
 | The commit the ledger records for a Worker | What the run does with that Worker           |
 | ------------------------------------------ | -------------------------------------------- |
@@ -369,20 +376,20 @@ nothing to do"_ and the Workers it had never deployed stayed behind for good.
 
 A run that is cancelled or fails leaves its deployment without a `success`
 status, so the next run keeps reading the one before it — a failed deployment is
-never the environment's state. A new normal release of that commit therefore deploys every
-Worker the last _successful_ record does not place at it, including any the
-failed run had already uploaded: that re-upload is harmless (above), whereas
-believing a failed run's account of itself would not be — a Worker whose upload
-succeeded but whose postcheck failed still requires complete verification.
-Same-run Container recovery below rechecks the immutable published target
-without starting another rollout. The failed deployment is not ignored either: the next run reads its
-payload and prints it as _"it is not the environment's state, and it may have
-applied…"_, with the migrations and the Workers that run was working through,
-because a half-finished release is exactly the situation where the log has to
-say what might already be out there. The ledger is read from the newest page of
-deployments; if that whole page failed and the list goes on, the read is an
-error rather than an empty ledger, because an empty ledger means "deploy
-anything".
+never the environment's state. A new normal release of that commit therefore
+deploys every Worker the last _successful_ record does not place at it,
+including any the failed run had already uploaded: that re-upload is harmless
+(above), whereas believing a failed run's account of itself would not be — a
+Worker whose upload succeeded but whose postcheck failed still requires complete
+verification. Same-run Container recovery below rechecks the immutable published
+target without starting another rollout. The failed deployment is not ignored
+either: the next run reads its payload and prints it as
+_"it is not the environment's state, and it may have applied…"_, with the
+migrations and the Workers that run was working through, because a half-finished
+release is exactly the situation where the log has to say what might already be
+out there. The ledger is read from the newest page of deployments; if that whole
+page failed and the list goes on, the read is an error rather than an empty
+ledger, because an empty ledger means "deploy anything".
 
 Only a deployment whose payload is a release record counts. Not every
 `production` deployment is one: a job that declares `environment: production`
@@ -392,8 +399,8 @@ to do leaves behind a **successful** production deployment that names no Worker
 and no migration. The repository's ledger already holds a pile of those from the
 failed first attempts. Reading one as the state would be the same mistake as
 reading a partial release as a complete one, so the read skips any payload
-without a `manifestVersion`. Nothing is rolled back automatically, and CORE is never restored
-from a backup by a workflow (G5-16).
+without a `manifestVersion`. Nothing is rolled back automatically, and CORE is
+never restored from a backup by a workflow (G5-16).
 
 The record's migration lists say what the database holds once the deployment is
 done, not what the commit knows. For a release the two are the same. For a
@@ -473,16 +480,17 @@ That is what the pipeline can honestly assert: **nothing changed between the
 build that was validated and the upload that was performed**.
 
 The cf Workers upload their validated prebuilt artifacts. The manifest also
-hashes each native source and build configuration and every cf build-output file,
-including Worker metadata, modules, maps and App assets. Missing metadata or an
-empty entry module fails before upload. Full-deploy Workers run `cf deploy` and
-the pinned Action reads the exact active deployment and the declared
-observability settings back.
+hashes each native source and build configuration and every cf build-output
+file, including Worker metadata, modules, maps and App assets. Missing metadata
+or an empty entry module fails before upload. Full-deploy Workers run
+`cf deploy` and the pinned Action reads the exact active deployment and the
+declared observability settings back.
 
 The Workers API does not expose the uploaded script's content digest, so the
-recorded digests prove the validated build identity and unchanged inputs. The existing
-`<short>:bundle` tasks retain reproducible Wrangler bundles for all Workers, and
-the manifest's deterministic hashes and tamper checks remain covered offline.
+recorded digests prove the validated build identity and unchanged inputs. The
+existing `<short>:bundle` tasks retain reproducible Wrangler bundles for all
+Workers, and the manifest's deterministic hashes and tamper checks remain
+covered offline.
 
 ### Deploy order (G5-14, G5-15)
 
@@ -493,13 +501,14 @@ and a health route. `tasks/_lib/deploy-order.test.ts` keeps it in step with
 `_deploy-workers.yml` — same configurations, same order — so the workflow
 cannot drift into a second, different order.
 
-ADR 0039 changes the upload dependency order to collectors, Processor, App.
-The collectors must export the named scheduling RPC entrypoint before the
-Processor binds it. The acquisition/terminal protocol is unchanged, so the
-previous Processor continues to understand new collector evidence during the
-upload. Explicit dependencies in `infra/deploy-order.json` are validated against
-the actual workflow order. All health postchecks precede future alarm bootstrap;
-the initial twenty-minute floor covers Cron propagation. See [schedules](schedules.md).
+ADR 0039 changes the upload dependency order to collectors, Processor, App. The
+collectors must export the named scheduling RPC entrypoint before the Processor
+binds it. The acquisition/terminal protocol is unchanged, so the previous
+Processor continues to understand new collector evidence during the upload.
+Explicit dependencies in `infra/deploy-order.json` are validated against the
+actual workflow order. All health postchecks precede future alarm bootstrap; the
+initial twenty-minute floor covers Cron propagation. See
+[schedules](schedules.md).
 
 ### Same-run Container verification recovery
 
@@ -528,27 +537,30 @@ legacy UUID, stays exact. The final readback must retain the
 same candidate before any receipt is written.
 
 Rerunning the failed release job reacquires its own `production-deploy` lock,
-refuses any newer release record (including failed/pending releases), and verifies
-artifact metadata and incrementally computed whole-ZIP checksums before restoring original
-stamped configs, bundles, cf output and Docker images. It skips only receipt-bound
-Container publication; their complete 600-second postchecks run again against
-the exact original target. One absolute deadline begins at postcheck entry and covers every
-allocation/identity read, registry credentials and manifest proof, and the final
-complete live readback. Late results cannot pass. A final pending state may poll
-again only within that same budget; identity drift fails immediately. Each
-postcheck step has an 11-minute fail-safe timeout and the release job retains its
-60-minute cap. Three full postcheck budgets consume at most 30 minutes; the
-separate 30-second capture budgets and all other release work must fit in the
-remaining time. No prewaiting, deadline resets or automatic reruns are added.
-Ordinary Workers and idempotent migrations follow the original ordered path, and every health/lifecycle/schedule postcheck remains required.
+refuses any newer release record (including failed/pending releases), and
+verifies artifact metadata and incrementally computed whole-ZIP checksums before
+restoring original stamped configs, bundles, cf output and Docker images. It
+skips only receipt-bound Container publication; their complete 600-second
+postchecks run again against the exact original target. One absolute deadline
+begins at postcheck entry and covers every allocation/identity read, registry
+credentials and manifest proof, and the final complete live readback. Late
+results cannot pass. A final pending state may poll again only within that same
+budget; identity drift fails immediately. Each postcheck step has an 11-minute
+fail-safe timeout and the release job retains its 60-minute cap. Three full
+postcheck budgets consume at most 30 minutes; the separate 30-second capture
+budgets and all other release work must fit in the remaining time. No
+prewaiting, deadline resets or automatic reruns are added. Ordinary Workers and
+idempotent migrations follow the original ordered path, and every
+health/lifecycle/schedule postcheck remains required.
 
-Downloads write unverified bytes only into a unique private quarantine. The helper
-promotes the closed ZIP only after its bound checksum matches, then extracts it.
-ZIP and tar files are removed after successful extraction. The Docker archive
-moves within runner temporary storage instead of being copied again, and is
-removed after the original image ID/input proof. Unexpected failures report closed
-stage codes. Required CI streams more than 2 GiB through this path with peak RSS
-below 256 MiB; it does not substitute for live recovery verification.
+Downloads write unverified bytes only into a unique private quarantine. The
+helper promotes the closed ZIP only after its bound checksum matches, then
+extracts it. ZIP and tar files are removed after successful extraction. The
+Docker archive moves within runner temporary storage instead of being copied
+again, and is removed after the original image ID/input proof. Unexpected
+failures report closed stage codes. Required CI streams more than 2 GiB through
+this path with peak RSS below 256 MiB; it does not substitute for live recovery
+verification.
 
 No receipt means no safe adoption. Historical runs, publication failure before
 checkpoint binding, ordinary-only rollback runs, expired artifacts, ambiguous
@@ -563,11 +575,11 @@ the route, `healthAuth` is how CD authenticates it (`access` or `none`), and
 with an empty `healthPath` is not requested at all, and the ledger says so
 rather than pretending to check something.
 
-**The public half.** Each declared collector public health route is
-requested over its `workers.dev` hostname, unauthenticated, and must answer
-200 **with** the identity field the ledger names (`schemaVersion` for most,
-`service` for Vpass). SBI VC Trade uses `/healthz`, a static liveness answer;
-it has no other public route (its admin routes were retired on 2026-11-08). 200 alone is not a
+**The public half.** Each declared collector public health route is requested
+over its `workers.dev` hostname, unauthenticated, and must answer 200 **with**
+the identity field the ledger names (`schemaVersion` for most, `service` for
+Vpass). SBI VC Trade uses `/healthz`, a static liveness answer; it has no other
+public route (its admin routes were retired on 2026-11-08). 200 alone is not a
 pass: an edge error page and an empty body are both 200-shaped.
 
 **The authenticated half.** The App authenticates every request through
@@ -613,14 +625,14 @@ synthetic is written to a financial view.
 **How the sha gets in.** A Worker cannot know its own commit: the value comes
 from the variable `RELEASE_SHA`, which is empty in the repository and stamped
 into the App's and the Processor's configuration by
-`tasks/_lib/ci/release-sha.mjs` in the runner's checkout. The App's native cf configuration reads that canonical
-variable when building. The stamp runs **before** every bundle and the manifest
-are computed, so the manifest
-digests the configuration that is actually uploaded and the re-verification
-before the first upload still holds. A configuration that already carries a
-sha is an error, not a second rewrite, and a declaration whose value is
-neither empty nor a full lowercase sha (uppercase, non-hex, not a string) is
-refused as `release_sha_invalid_declaration` rather than skipped as undeclared.
+`tasks/_lib/ci/release-sha.mjs` in the runner's checkout. The App's native cf
+configuration reads that canonical variable when building. The stamp runs
+**before** every bundle and the manifest are computed, so the manifest digests
+the configuration that is actually uploaded and the re-verification before the
+first upload still holds. A configuration that already carries a sha is an
+error, not a second rewrite, and a declaration whose value is neither empty nor
+a full lowercase sha (uppercase, non-hex, not a string) is refused as
+`release_sha_invalid_declaration` rather than skipped as undeclared.
 
 **When the service token is missing** the step fails with a message naming the
 two secrets and this page's setup section. That is deliberate: skipping the
@@ -644,10 +656,11 @@ already at it is left alone, and one recorded behind it or never recorded at
 all refuses the run, because that would be a roll forward and a roll forward
 goes through `deploy.yml`.
 
-Before any target code is checked out, the current trusted workflow also requires
-that the target equal or descend from `87da571c7aa35dd76f9b00737a886ac41e6d3491`
-([#207](https://github.com/risu729/kogane/pull/207)). This is the oldest supported
-production code, including for a one-Worker rollback:
+Before any target code is checked out, the current trusted workflow also
+requires that the target equal or descend from
+`87da571c7aa35dd76f9b00737a886ac41e6d3491`
+([#207](https://github.com/risu729/kogane/pull/207)). This is the oldest
+supported production code, including for a one-Worker rollback:
 
 - [#206](https://github.com/risu729/kogane/pull/206), commit
   `49d5d65e511101923127e874dcb16129237bfd9d`, removed the legacy ingestion
@@ -669,9 +682,9 @@ in `sha`. The floor is embedded in the trusted workflow rather than read from
 the old checkout, which may not know the retirement exists. Compatible commits
 that predate the mise automation layout still use the legacy adapter. Historical
 workflow reruns do not acquire new workflow protections and are not a supported
-rollback procedure. Future retirements must establish an immutable compatible commit boundary and
-activate its workflow floor before irreversible production cleanup. Never lower
-the floor to make an old release pass.
+rollback procedure. Future retirements must establish an immutable compatible
+commit boundary and activate its workflow floor before irreversible production
+cleanup. Never lower the floor to make an old release pass.
 
 Its record is per target: the Workers it rolled back are recorded at the older
 commit and the others keep the commit the previous record gave them. So the next
@@ -702,13 +715,17 @@ The integrator cannot create any of these. The repository owner must, once:
    commit that is not on the default branch. Required reviewers are optional;
    with them, an overtaken run waits for an approval before reporting that it
    has nothing to do.
+
 2. **Environment secret** `CLOUDFLARE_API_TOKEN` — a token with **Editor on
    the 16 individual deployed Workers** named by `infra/deploy-order.json`, plus
    these account permissions:
    - `D1: Edit` — apply CORE and READ migrations;
-   - `Queues: Edit` — update the Processor's existing queue consumer configuration;
-   - `Containers: Edit` — publish the GlobalPass, SBI Shinsei and St.George images and applications;
-   - `Connectivity Directory: Admin` — deploy existing direct Tunnel VPC bindings.
+   - `Queues: Edit` — update the Processor's existing queue consumer
+     configuration;
+   - `Containers: Edit` — publish the GlobalPass, SBI Shinsei and St.George
+     images and applications;
+   - `Connectivity Directory: Admin` — deploy existing direct Tunnel VPC
+     bindings.
 
    Existing R2 and D1 bindings are authorized by the individual Worker Editor
    role; they do not require independent storage permissions merely to bind
@@ -786,10 +803,10 @@ and the existing branch rules.
    ledger test requires the two to agree), release, then revert that change.
 3. Check the run summary: the recorded release, what the ledger could and could
    not account for per Worker, the migration listings before and after the
-   apply, both postcheck results, and the `N/N deployed` line. Check the Deployments
-   tab shows one `production` deployment whose payload names every Worker with
-   the commit it is at, and download the `release-progress-<sha>` artifact once
-   to see what the run recorded about itself.
+   apply, both postcheck results, and the `N/N deployed` line. Check the
+   Deployments tab shows one `production` deployment whose payload names every
+   Worker with the commit it is at, and download the `release-progress-<sha>`
+   artifact once to see what the run recorded about itself.
 4. Re-run the same dispatch. It must report _"every deployable Worker is already
    recorded at …; nothing to do"_ and deploy nothing.
 5. Dispatch `Deploy` with the previous `main` sha. It must report _"a newer
@@ -831,9 +848,11 @@ Verified in CI on every commit, with synthetic data only:
   synthetic store: refused without an Access assertion, refused for an unlisted
   service token, refused for an agent subject, degraded with 503 when the
   Processor cannot be reached, and refused on the Processor for a caller that
-  did not arrive through the service binding (`services/app/test/health.test.ts`,
+  did not arrive through the service binding
+  (`services/app/test/health.test.ts`,
   `services/processor/test/internal-health.test.ts`);
-- `jactionlint --profile correctness`, `ghalint` and `zizmor --pedantic` on every workflow.
+- `jactionlint --profile correctness`, `ghalint` and `zizmor --pedantic` on
+  every workflow.
 
 Not verifiable without a live deployment, and therefore listed as such: that
 the Cloudflare token's scopes are sufficient, that `wrangler d1 migrations
@@ -865,14 +884,14 @@ contracts remain in the release and workflow tests.
 ## Renovate
 
 `.github/renovate.json5` pins a stable release of the shared
-`risu729/renovate-config` preset, which
-already pins versions, automerges minor and digest updates, and keeps
-`compatibility_date` in `wrangler.jsonc` in step with Miniflare. The shared preset
-also excludes independent updates to mise-generated dependency graphs, whose
-digests belong to `mise.lock`. Kogane adds
-only a Cloudflare Workers group (wrangler, Miniflare, `@cloudflare/*`) and keeps
-the type packages in the shared `typescript` group. Renovate pull requests use
-`CI Check` and native auto-merge, subject to the same configured branch rules.
+`risu729/renovate-config` preset, which already pins versions, automerges minor
+and digest updates, and keeps `compatibility_date` in `wrangler.jsonc` in step
+with Miniflare. The shared preset also excludes independent updates to
+mise-generated dependency graphs, whose digests belong to `mise.lock`. Kogane
+adds only a Cloudflare Workers group (wrangler, Miniflare, `@cloudflare/*`) and
+keeps the type packages in the shared `typescript` group. Renovate pull requests
+use `CI Check` and native auto-merge, subject to the same configured branch
+rules.
 
 The trusted workflow refuses pre-alarm release/rollback targets before checkout
 and before any production mutation. Removing the ScheduleAlarm class requires a
@@ -882,8 +901,8 @@ separate retirement migration; it is not an ordinary old-commit rollback.
 
 The owner selected routine App trigger synchronization on 2026-11-11 13:40 UTC.
 The cf App deployment now reconciles its existing Custom Domain and declared URL
-settings after version readback. The shared action rejects known domain conflicts
-before publication and verifies the resulting attachment. Other Workers retain
-their existing trigger settings. See the
+settings after version readback. The shared action rejects known domain
+conflicts before publication and verifies the resulting attachment. Other
+Workers retain their existing trigger settings. See the
 [ADR amendment](adr/0047-mcp-client-connection.md#amendment-reconcile-the-app-domain-in-normal-delivery)
 for the permission and non-atomic concurrency boundaries.

@@ -3,7 +3,8 @@
 - Status: accepted (risk open until production cron metrics are read)
 - Date: 2026-09-25
 - Implemented by: #247
-- Carried by: [observation lanes](../observation-lanes.md#repair-budget-and-drain-rate),
+- Carried by:
+  [observation lanes](../observation-lanes.md#repair-budget-and-drain-rate),
   `services/processor/src/lane-budgets.ts`,
   `services/processor/test/repair-budget.test.ts`
 

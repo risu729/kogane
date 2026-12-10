@@ -1,9 +1,11 @@
 # ADR 0094: Keep observed SBI foreign unit-price precision as an exact decimal
 
-- Status: accepted (merged 2026-11-09 in [#1259](https://github.com/risu729/kogane/pull/1259))
+- Status: accepted (merged 2026-11-09 in
+  [#1259](https://github.com/risu729/kogane/pull/1259))
 - Date: 2026-11-10
 - Issue: [#1220](https://github.com/risu729/kogane/issues/1220)
-- Amended: 2026-12-01, [the external id is built from the trade's own fields](#amendment-2026-12-01-the-external-id-is-built-from-the-trades-own-fields)
+- Amended: 2026-12-01,
+  [the external id is built from the trade's own fields](#amendment-2026-12-01-the-external-id-is-built-from-the-trades-own-fields)
 
 ## Context
 

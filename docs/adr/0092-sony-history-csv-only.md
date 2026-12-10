@@ -1,8 +1,10 @@
 # ADR 0092: Sony Bank deposit history uses only the official CSV in current transactions
 
-- Status: accepted (merged 2026-11-08 in [#1188](https://github.com/risu729/kogane/pull/1188))
+- Status: accepted (merged 2026-11-08 in
+  [#1188](https://github.com/risu729/kogane/pull/1188))
 - Date: 2026-11-08
-- Owner decision: 2026-11-08 13:29 UTC, with the completeness addition on 2026-11-08
+- Owner decision: 2026-11-08 13:29 UTC, with the completeness addition on
+  2026-11-08
 - Issue: [1182](https://github.com/risu729/kogane/issues/1182)
 
 ## Context
@@ -97,9 +99,11 @@ requests are used.
 
 ## Amendment 2026-11-18: a refused window stops a partial core run
 
-- Status: accepted (merged 2026-11-20 in [#1425](https://github.com/risu729/kogane/pull/1425))
+- Status: accepted (merged 2026-11-20 in
+  [#1425](https://github.com/risu729/kogane/pull/1425))
 - Date: 2026-11-18
-- Decided in: [ADR 0099, amendment 2026-11-18](0099-sony-retained-history.md#amendment-2026-11-18-a-mid-core-failure-keeps-the-finished-steps-as-a-partial-run)
+- Decided in:
+  [ADR 0099, amendment 2026-11-18](0099-sony-retained-history.md#amendment-2026-11-18-a-mid-core-failure-keeps-the-finished-steps-as-a-partial-run)
 - Amends: the decision's "A missing body or failed CSV request, invalid CSV
   framing/header, or unequal row count fails the run" and the consequence
   "New incomplete currency/windows fail before artifacts are returned, as

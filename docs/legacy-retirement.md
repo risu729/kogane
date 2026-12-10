@@ -1,9 +1,9 @@
 # Legacy retirement — 2026-09-13
 
-> Historical record: 2026-09-13 legacy retirement. Scope, counts, resources and rollout
-> instructions below describe that record, not a current production check.
-> Use [current status](current-status.md), [rollout controls](rollout.md) and
-> the [documentation index](README.md) for maintained references.
+> Historical record: 2026-09-13 legacy retirement. Scope, counts, resources and
+> rollout instructions below describe that record, not a current production
+> check. Use [current status](current-status.md), [rollout controls](rollout.md)
+> and the [documentation index](README.md) for maintained references.
 
 The owner authorized removal of the legacy ingestion path, its Cloudflare
 resources, and the CORE projection fallback. Original evidence was copied to
@@ -22,13 +22,14 @@ central DATA and verified before the old buckets were emptied.
 The account now has 15 Kogane Workers, the central `kogane-raw-evidence` R2
 bucket, and `kogane-collection-terminals` plus its DLQ. The central notification
 rule (`runs/` + `/terminal.json`) and the two production Container applications
-remain active. Resource identities are recorded in [the ledger](../infra/resources.md).
+remain active. Resource identities are recorded in
+[the ledger](../infra/resources.md).
 
 ## Original evidence and historical repair
 
-Every old object is mapped to `objects/<first two hex>/<sha256>` in central DATA.
-The mapping is stored at `retirement/2026-09-13/legacy-object-map.jsonl`, with
-SHA-256 `56b9ed5ad9199d90ae19c4f65ef7106be722fe5f3dce91243db1b1e888060e97`.
+Every old object is mapped to `objects/<first two hex>/<sha256>` in central
+DATA. The mapping is stored at `retirement/2026-09-13/legacy-object-map.jsonl`,
+with SHA-256 `56b9ed5ad9199d90ae19c4f65ef7106be722fe5f3dce91243db1b1e888060e97`.
 Fresh inventories after the shared-only release matched the frozen source keys,
 sizes and ETags before deletion. SMBC Direct's 189 staged objects were also
 preserved at their original `raw/smbc-direct/` keys so existing Durable Object
@@ -71,15 +72,16 @@ taken before retirement. Applied historical migrations are unchanged.
 CD applies this migration before uploading scripts, which is why the earlier
 READ-only production release is a prerequisite. After retirement, releases that
 require the old Workers, buckets or CORE projections are not valid rollback
-targets. Repair READ with [the rebuild runbook](read-rebuild-runbook.md); turning
-features off pauses them and never restores a CORE projection fallback.
+targets. Repair READ with [the rebuild runbook](read-rebuild-runbook.md);
+turning features off pauses them and never restores a CORE projection fallback.
 
 ## Removed source
 
 `services/raw-evidence`, `services/collector-r2-importer`, the Processor's
 `legacy-import` tree and `packages/collection` legacy adapters are removed.
 Tests register synthetic evidence through the same in-process application
-operations as the Processor. The CD and CI ledgers contain only current services.
+operations as the Processor. The CD and CI ledgers contain only current
+services.
 
 <a id="7-retired-globalpass-experiment--2026-09-13"></a>
 
@@ -100,11 +102,12 @@ Pre-deletion account and deployed-code checks established:
 - The Container application had no running instances. The probe's only Durable
   Object binding was its Container lifecycle class, alongside the existing
   `TAMIA` network binding. The shared network binding was retained.
-- The September 6–12 invocation aggregate was two requests, zero errors and
-  zero subrequests; this was not treated as zero traffic. The disabled handler,
-  absence of instances and lack of callers established that collection was inactive.
+- The September 6–12 invocation aggregate was two requests, zero errors and zero
+  subrequests; this was not treated as zero traffic. The disabled handler,
+  absence of instances and lack of callers established that collection was
+  inactive.
 
 A fresh account listing verified 17 remaining Kogane Workers and no live Worker
-without repository configuration. Both production Container applications remain. The probe namespace was absent
-from a fresh Durable Object namespace listing, and deleting its 15 dedicated
-image tags left no probe image in the registry.
+without repository configuration. Both production Container applications remain.
+The probe namespace was absent from a fresh Durable Object namespace listing,
+and deleting its 15 dedicated image tags left no probe image in the registry.

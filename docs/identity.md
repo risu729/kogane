@@ -100,15 +100,15 @@ names the interpretation it was computed under.
 
 ## Cross-identifier instrument candidates
 
-One instrument can be stored under several identifiers: a listing identifier
-at one source and a provider code at another, or a listing and a code inside
-SBI when a trade names a venue the SBI rule does not map. Every such
-identifier keeps its own rule mapping until a person re-maps it, or, for one
-shape inside SBI, rule `instrument-auto-v1` does (below).
-`queryInstrumentResolution` (`packages/application/src/query/instrument-resolution.ts`,
+One instrument can be stored under several identifiers: a listing identifier at
+one source and a provider code at another, or a listing and a code inside SBI
+when a trade names a venue the SBI rule does not map. Every such identifier
+keeps its own rule mapping until a person re-maps it, or, for one shape inside
+SBI, rule `instrument-auto-v1` does (below). `queryInstrumentResolution`
+(`packages/application/src/query/instrument-resolution.ts`,
 [ADR 0055](adr/0055-instrument-candidates.md)) reads the security, crypto and
-product identifiers that current published observations use and answers,
-under policy `instrument-candidates-v1`:
+product identifiers that current published observations use and answers, under
+policy `instrument-candidates-v1`:
 
 - **candidates**: pairs that share an equal ISIN, an equal RIC, or an equal
   country and security code as the identity rule recorded them, and state no
@@ -148,25 +148,27 @@ trading-currency ones make its currencies several and the comparison
 
 The read adopts nothing. A candidate is `adopted` only when its two identifiers
 map to one instrument, which a manual `identity.assign` or rule
-`instrument-auto-v1` (below) does, and
-`rejected` only when the current `listed_as` relation from one identifier's
-current instrument to the other identifier is rejected: the pair's newest
-decision, which a proposal recorded after it does not replace
-([ADR 0017's amendment](adr/0017-card-purchase-review-commands.md#amendment-2026-11-06-a-later-proposal-never-replaces-a-relation-decision)). A proposed candidate
-names those two commands (assign the subject identifier to the anchor's
-instrument; reject `listed_as` from the anchor's instrument to the subject),
-to be planned with a reason through the [change lifecycle](change-lifecycle.md);
-an agent on the browser's command routes can plan them and cannot approve or
-commit, while an MCP client approves and commits as itself through
-`kogane.command.approve` and `kogane.command.commit`
-([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)). A manually mapped
-identifier, or one sharing its instrument, is always the anchor over one that
-is not; when both identifiers are settled that way the candidate names no
+`instrument-auto-v1` (below) does, and `rejected` only when the current
+`listed_as` relation from one identifier's current instrument to the other
+identifier is rejected: the pair's newest decision, which a proposal recorded
+after it does not replace
+([ADR 0017's amendment](adr/0017-card-purchase-review-commands.md#amendment-2026-11-06-a-later-proposal-never-replaces-a-relation-decision)).
+A proposed candidate names those two commands (assign the subject identifier to
+the anchor's instrument; reject `listed_as` from the anchor's instrument to the
+subject), to be planned with a reason through the
+[change lifecycle](change-lifecycle.md); an agent on the browser's command
+routes can plan them and cannot approve or commit, while an MCP client approves
+and commits as itself through `kogane.command.approve` and
+`kogane.command.commit`
+([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)). A manually
+mapped identifier, or one sharing its instrument, is always the anchor over one
+that is not; when both identifiers are settled that way the candidate names no
 adopt command and a `hold` code (`subject-decided-elsewhere`,
-`subject-shares-instrument`) says why. It still names the keep-apart
-rejection, which moves no mapping, so a person can close it as `rejected`. `queryInstrumentHistory`
-lists an identifier's mapping revisions, mapping decisions and `listed_as`
-relations, oldest first; a correction is always a later entry.
+`subject-shares-instrument`) says why. It still names the keep-apart rejection,
+which moves no mapping, so a person can close it as `rejected`.
+`queryInstrumentHistory` lists an identifier's mapping revisions, mapping
+decisions and `listed_as` relations, oldest first; a correction is always a
+later entry.
 
 ### Automatic adoption: rule `instrument-auto-v1`
 
@@ -203,7 +205,8 @@ the shape waits ([processor](processor.md#6-lanes)).
 
 ### Review page, route and agent tool
 
-`reviewInstrumentCandidates` (`packages/application/src/query/instrument-candidates-review.ts`,
+`reviewInstrumentCandidates`
+(`packages/application/src/query/instrument-candidates-review.ts`,
 [ADR 0055 amendment 2026-10-09](adr/0055-instrument-candidates.md#amendment-2026-10-09-route-and-page-as-implemented))
 serves one page of that read to whoever its grant allows: `records.read` over
 the whole store. Views `open` (proposed, no hold), `held`, `decided`,
@@ -214,8 +217,9 @@ policy, bounds and closed codes; the summary counts of the whole read.
 - `GET /api/identity/instrument-candidates?view=&offset=&identifierId=`
   (`services/app/src/instrument-candidates-api.ts`): read-only, behind the
   Access gate, under the reader grant a signed-in browser has.
-- `kogane.instruments.candidates` ([agent API](agent-api.md#instrument-candidates)):
-  the same answer to an agent under its own grant, read-only.
+- `kogane.instruments.candidates`
+  ([agent API](agent-api.md#instrument-candidates)): the same answer to an agent
+  under its own grant, read-only.
 - `/identities/instrument-candidates` (`銘柄の同一性の候補`): the page. A
   proposed candidate's buttons plan its own `identity.assign` or
   `relation.reject` payload with the reason a person writes, and open the
@@ -226,31 +230,31 @@ policy, bounds and closed codes; the summary counts of the whole read.
   keeps 先頭に戻る, and says the view is empty only when its total is zero.
 
 Each request walks every current identity observation once, so its cost is
-linear in captured history (about 0.8 to 0.95 s per 100,000 on workerd and
-0.65 to 0.7 s on `bun:sqlite` on the synthetic scaled store; the amendment has
-the figures). Before the walk the service counts them from the identity run
-seals, in milliseconds, and refuses above 500,000 (`budget_exceeded`,
+linear in captured history (about 0.8 to 0.95 s per 100,000 on workerd and 0.65
+to 0.7 s on `bun:sqlite` on the synthetic scaled store; the amendment has the
+figures). Before the walk the service counts them from the identity run seals,
+in milliseconds, and refuses above 500,000 (`budget_exceeded`,
 `budget:identityObservations=500000`). That is acceptable today for one owner
 reading the page behind Access; routine agent polling needs a written bound
-first. A reader pages to offset 950 of a view (no `nextOffset` past it; the
-950 page's `paging` says `stoppedBy: "budget"` when items follow, ADR 0128,
-and the page says under its pager that items follow which it cannot show);
+first. A reader pages to offset 950 of a view (no `nextOffset` past it; the 950
+page's `paging` says `stoppedBy: "budget"` when items follow, ADR 0128, and the
+page says under its pager that items follow which it cannot show);
 `identifierId` narrows a larger one. The page re-reads a candidate before it
-plans and plans nothing if the candidate, its commands or either
-identifier's mapping revision changed. Candidate adoption payloads carry the
-candidate id, anchor identifier, anchor revision and subject revision; the
-server verifies the current open candidate and pins both mappings. An
-adoption, and a keep-apart rejection whose evidence names the two identifiers,
-also pin `listed_as` in both orientations, so a decision recorded under any
-reference of the pair between plan and commit makes the plan stale
+plans and plans nothing if the candidate, its commands or either identifier's
+mapping revision changed. Candidate adoption payloads carry the candidate id,
+anchor identifier, anchor revision and subject revision; the server verifies the
+current open candidate and pins both mappings. An adoption, and a keep-apart
+rejection whose evidence names the two identifiers, also pin `listed_as` in both
+orientations, so a decision recorded under any reference of the pair between
+plan and commit makes the plan stale
 ([change lifecycle: pair pins](change-lifecycle.md#pair-pins)). The pins are
-checked at approval and atomically in the commit batch. A `listed_as`
-decision whose evidence does not name exactly the subject and one other
-identifier names no pair and pins only its own triple: the read applies it to every identifier mapped
-to its instrument when the read runs, a set that follows later mappings, and
-its plan shows only the triple.
-A direct manual assignment carries no candidate provenance and cannot use
-an `instrument-candidate:` base context without that bundle.
+checked at approval and atomically in the commit batch. A `listed_as` decision
+whose evidence does not name exactly the subject and one other identifier names
+no pair and pins only its own triple: the read applies it to every identifier
+mapped to its instrument when the read runs, a set that follows later mappings,
+and its plan shows only the triple. A direct manual assignment carries no
+candidate provenance and cannot use an `instrument-candidate:` base context
+without that bundle.
 
 `GET /api/identity/instrument-history?identifierId=` serves the complete
 stored mapping/decision/relation history for one identifier under
@@ -264,26 +268,26 @@ mapping. An agent reads the same history through `kogane.instruments.history`
 or `POST /api/agent/v1/instruments.history` (`services/app/src/read-tools.ts`,
 [agent API](agent-api.md#delegated-execution-integration-and-shared-history-reads-s3-2026-10-10)).
 
-Limits today: only SBI
-Securities and SBI VC Trade store security, crypto or product identifiers, so
-cross-broker candidates need a second source whose identity rule records a
-code and country, an ISIN or a RIC. No rule records ISIN, share class or
-product class. Valuation and the report job still key holdings by the
-provider-local `instrument:<source>:<market>:<code>`, so no candidate moves a
-price, quantity or cost. The facts read walks every current identity
-observation once, like the instrument catalogue. Its D1 cost had to be
-measured before a route served it; as amended on 2026-10-09 that is replaced
-by the plan check without statistics, `bun:sqlite` and workerd measurements
-and the observation bound above, and remote D1 remains unmeasured. An equal country and code is
-proposed with no period comparison, so a code reassigned after a delisting
-still pairs, and nothing names that as a gap. The status read ignores a
-`listed_as` relation's `valid_from` and `valid_to`, so a rejection limited to
+Limits today: only SBI Securities and SBI VC Trade store security, crypto or
+product identifiers, so cross-broker candidates need a second source whose
+identity rule records a code and country, an ISIN or a RIC. No rule records
+ISIN, share class or product class. Valuation and the report job still key
+holdings by the provider-local `instrument:<source>:<market>:<code>`, so no
+candidate moves a price, quantity or cost. The facts read walks every current
+identity observation once, like the instrument catalogue. Its D1 cost had to be
+measured before a route served it; as amended on 2026-10-09 that is replaced by
+the plan check without statistics, `bun:sqlite` and workerd measurements and the
+observation bound above, and remote D1 remains unmeasured. An equal country and
+code is proposed with no period comparison, so a code reassigned after a
+delisting still pairs, and nothing names that as a gap. The status read ignores
+a `listed_as` relation's `valid_from` and `valid_to`, so a rejection limited to
 a period reads as permanent. A rejection from `instrument:<id>` keeps the
 identifier apart from every identifier currently mapped to that instrument.
 
 ### Per-source counts
 
-`readInstrumentCoverage` (`packages/application/src/query/instrument-coverage.ts`,
+`readInstrumentCoverage`
+(`packages/application/src/query/instrument-coverage.ts`,
 [ADR 0073](adr/0073-instrument-coverage-per-source.md)) runs the same read and
 counts, for each source that uses at least one security, crypto or product
 identifier in its current organized records, its distinct identifiers and how
@@ -291,54 +295,54 @@ many are in each state above. `GET /api/identity/instrument-coverage?source=`
 serves it under the reader grant (`summary.read`, whole store), with the same
 observation bound and read bounds, refused whole past either; `/identities`
 shows it as `銘柄の整理状況` beside the account coverage. An identifier two
-sources use is counted under each, so no total across sources is given; a
-source with no row uses no such identifier, which is not a count of zero
-resolved instruments. Counts are of identifiers, not instruments or holdings,
-and are not a match rate. Only current mapping revisions and the newest
-`listed_as` relation count: an adoption a person later corrected no longer
-counts as resolved. An agent reads the same answer under its own grant
-through `kogane.instruments.coverage` (`/mcp`) or
-`POST /api/agent/v1/instruments.coverage`, which require `summary.read` over
-the whole store ([agent API](agent-api.md#instrument-coverage)).
+sources use is counted under each, so no total across sources is given; a source
+with no row uses no such identifier, which is not a count of zero resolved
+instruments. Counts are of identifiers, not instruments or holdings, and are not
+a match rate. Only current mapping revisions and the newest `listed_as` relation
+count: an adoption a person later corrected no longer counts as resolved. An
+agent reads the same answer under its own grant through
+`kogane.instruments.coverage` (`/mcp`) or
+`POST /api/agent/v1/instruments.coverage`, which require `summary.read` over the
+whole store ([agent API](agent-api.md#instrument-coverage)).
 
 ## Aggregator-to-direct account candidates
 
 A MoneyForward account identity names one provider connection registered at
 MoneyForward, which can list several products; its observations are
 connection-scoped and no parser records a branch, an account number or a leaf
-reference for them. The only stored evidence tying such a connection to a
-direct collector's accounts is a current confirmed connection review
-([account connections](account-connections.md)), which the Processor writes
-for SBI Shinsei, SMBC and PRESTIA by account number
-([ADR 0133](adr/0133-processor-account-connection-reviews.md)). `reviewAccountCandidates`
+reference for them. The only stored evidence tying such a connection to a direct
+collector's accounts is a current confirmed connection review
+([account connections](account-connections.md)), which the Processor writes for
+SBI Shinsei, SMBC and PRESTIA by account number
+([ADR 0133](adr/0133-processor-account-connection-reviews.md)).
+`reviewAccountCandidates`
 (`packages/application/src/query/account-candidates.ts`,
 [ADR 0077](adr/0077-account-connection-candidates.md), policy
 `account-candidates-v1`) reads those reviews and answers:
 
 - **candidates**: one per (current confirmed review, direct source account it
-  pinned), proposing `connection_contains` from `connection:<producer>/<key>`
-  to `source_account:<id>`, with evidence `connection-review-confirmed` and
-  the review's artifact refs. Status comes from the newest stored relation of
-  the pair (`accepted`, `rejected`, else `proposed`) under any reference it
-  may have been recorded under, where each reference's relation is its newest
-  decision and a later proposal never replaces one (ADR 0077's amendment of
-  2026-11-08), listed as `recordedContainment`: the
-  candidate's own (`this-connection`), another producer's current review of
-  the same identity value (`same-identity-value`), or a reference migration
-  0029 backfilled under a key the identity-value rewrite (migration 0063)
-  later replaced (`legacy-connection-key`, mapped through the review row the
-  backfilled relation's id names). A pair already accepted under any of them
-  is not offered for acceptance again; new decisions are planned under the
-  candidate's own reference. Acceptance is
-  withheld by a `hold`: `evidence-ineligible`, or
+  pinned), proposing `connection_contains` from `connection:<producer>/<key>` to
+  `source_account:<id>`, with evidence `connection-review-confirmed` and the
+  review's artifact refs. Status comes from the newest stored relation of the
+  pair (`accepted`, `rejected`, else `proposed`) under any reference it may have
+  been recorded under, where each reference's relation is its newest decision
+  and a later proposal never replaces one (ADR 0077's amendment of 2026-11-08),
+  listed as `recordedContainment`: the candidate's own (`this-connection`),
+  another producer's current review of the same identity value
+  (`same-identity-value`), or a reference migration 0029 backfilled under a key
+  the identity-value rewrite (migration 0063) later replaced
+  (`legacy-connection-key`, mapped through the review row the backfilled
+  relation's id names). A pair already accepted under any of them is not offered
+  for acceptance again; new decisions are planned under the candidate's own
+  reference. Acceptance is withheld by a `hold`: `evidence-ineligible`, or
   `direct-account-in-several-connections` when current eligible reviews of two
-  identity values pin the same direct account (none is chosen). Each names
-  the `relation.accept` and `relation.reject` payloads that would decide it,
-  to be planned with a reason through the [change lifecycle](change-lifecycle.md);
-  rejecting an accepted pair withdraws it as a later row. A plan pins the
-  triple under every reference of the pair, so a decision recorded under any
-  of them, or a reference that appears, between planning and commit makes it
-  stale ([pair pins](change-lifecycle.md#pair-pins));
+  identity values pin the same direct account (none is chosen). Each names the
+  `relation.accept` and `relation.reject` payloads that would decide it, to be
+  planned with a reason through the [change lifecycle](change-lifecycle.md);
+  rejecting an accepted pair withdraws it as a later row. A plan pins the triple
+  under every reference of the pair, so a decision recorded under any of them,
+  or a reference that appears, between planning and commit makes it stale
+  ([pair pins](change-lifecycle.md#pair-pins));
 - **never `same_account`**: every candidate says why
   (`aggregator-account-connection-scoped`, and `several-direct-accounts` when
   one connection pins several direct accounts) and reports a `same_account`
@@ -419,9 +423,9 @@ longer lists neither holds nor withdraws an acceptance, though this page
 still shows its hold. Anything a person (or anyone) recorded is left to
 them: the rule never accepts that account again.
 
-Limits today: only SBI Shinsei, SMBC and PRESTIA pairs exist; candidates are listed per
-producer's review (two producers' reviews of one identity value are two
-candidates sharing one status); the history is per source account, not per
+Limits today: only SBI Shinsei, SMBC and PRESTIA pairs exist; candidates are
+listed per producer's review (two producers' reviews of one identity value are
+two candidates sharing one status); the history is per source account, not per
 pair, and records knowledge order, not effective dates; no validity period; no
 leaf-account equivalence and no dedup of aggregator against direct rows.
 

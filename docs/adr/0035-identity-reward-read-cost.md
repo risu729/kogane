@@ -23,9 +23,9 @@ published snapshot still represented the same inputs and evaluation day.
 Join each raw artifact through one acquisition eligibility view, removing
 redundant view joins that restate the same run. Read the highest sealed identity
 policy for each parse. A policy at or above the highest version the current
-build can require is already complete, without consulting trusted Vpass
-binding evidence again. Lower sealed versions still compare against the
-source's current required policy. Parses without a sealed identity remain eligible.
+build can require is already complete, without consulting trusted Vpass binding
+evidence again. Lower sealed versions still compare against the source's current
+required policy. Parses without a sealed identity remain eligible.
 
 Retain every acquisition eligibility check, published-first priority, source
 filter and page limit. Materialize the bounded page, then check its four
@@ -50,7 +50,8 @@ rules change.
 
 Identity selection still examines parse history, including identities requiring
 new policy evidence, but sealed current-policy history avoids trusted-binding
-lookups and eligible candidates avoid redundant acquisition-view expansion. This is a query cost reduction, not a claim of constant-time sweeps.
+lookups and eligible candidates avoid redundant acquisition-view expansion. This
+is a query cost reduction, not a claim of constant-time sweeps.
 
 Quiet reward ticks read only metadata in CORE. A new UTC day, input revision,
 release, build or READ instance requires capture. The source revision ledger

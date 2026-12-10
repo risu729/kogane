@@ -1,6 +1,7 @@
 # Third-party notices
 
-Parts of the SBI Securities protocol and passkey implementation are derived from:
+Parts of the SBI Securities protocol and passkey implementation are derived
+from:
 
 - Project: `pnsk-lab/mnie`
 - Source revision: `c87e65c0a04c03c560962f8ead6e77415fb841f4`

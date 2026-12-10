@@ -9,8 +9,8 @@
   `packages/collector-diagnostics/src/redact.ts` (`redactText`, `redactUrl`),
   `packages/collector-diagnostics/src/index.ts` (`createDiagnostics`'
   `onStage`), `services/collector-smbc-direct/src/session.ts` (first user),
-  `packages/collector-diagnostics/scripts/container-trace.ts` (the bundled
-  copy for containers), `services/collector-sbi-shinsei/container/page-trace.mjs`,
+  `packages/collector-diagnostics/scripts/container-trace.ts` (the bundled copy
+  for containers), `services/collector-sbi-shinsei/container/page-trace.mjs`,
   [collector diagnostics README](../../packages/collector-diagnostics/README.md),
   [operations](../operations.md#collector-trace-lines),
   [plan](../plans/2026-12-collector-trace-logs.md)
@@ -101,43 +101,40 @@ the enclosing operation `op`, and a `kind`:
   and path, query key names, redirect target host and path, page title, the
   text of the collector's known notice element, the first line of an
   exception message.
-- Redaction (`redact.ts`), in this order: values the collector registered
-  with `trace.secret()` (its password, account number, login ID, one-time
-  code) are removed by exact match, longest first; an exception message keeps its first
+- Redaction (`redact.ts`), in this order: values the collector registered with
+  `trace.secret()` (its password, account number, login ID, one-time code) are
+  removed by exact match, longest first; an exception message keeps its first
   line, loses Playwright's `Call log:` and everything after it, and has quoted
-  strings and `<…>` element previews replaced; URLs, also inside free text,
-  are parsed and rebuilt from host and path (a query value left in text that
-  is not an absolute URL becomes `*`), with matrix parameters
-  (`;jsessionid=`), cookieless session segments (`(S(…))`), segments holding
-  `%` or `@`, segments and query key names holding a registered secret, and
-  token-like segments removed or masked, except that a path segment shaped
-  like a provider screen name is kept whole: letters, one run of digits,
-  letters and an optional extension, the run at most nine digits after
-  upper-case letters (`LOGBNK0000000B.do`) and at most six after lower case
-  (`dbca0100`), so a second digit run (a base32 token) or ten or more digits
-  (a card number) never passes; e-mail addresses
-  become `<email>`; a word before 様 or さん becomes `<name>`; 16+ characters of
-  a base64, base64url, hex or JWT alphabet with at least two letters and two
-  digits become `<token>`, unless they are a code identifier (`transactions_http_500`); every
-  run of four or more digits (spaces and hyphens inside count) keeps only its
-  last two (`**34`); each string is capped at 200 characters. Every pattern
-  runs in time linear in its input, because the emitter runs inside Workers'
-  CPU limit.
+  strings and `<…>` element previews replaced; URLs, also inside free text, are
+  parsed and rebuilt from host and path (a query value left in text that is not
+  an absolute URL becomes `*`), with matrix parameters (`;jsessionid=`),
+  cookieless session segments (`(S(…))`), segments holding `%` or `@`, segments
+  and query key names holding a registered secret, and token-like segments
+  removed or masked, except that a path segment shaped like a provider screen
+  name is kept whole: letters, one run of digits, letters and an optional
+  extension, the run at most nine digits after upper-case letters
+  (`LOGBNK0000000B.do`) and at most six after lower case (`dbca0100`), so a
+  second digit run (a base32 token) or ten or more digits (a card number) never
+  passes; e-mail addresses become `<email>`; a word before 様 or さん becomes
+  `<name>`; 16+ characters of a base64, base64url, hex or JWT alphabet with at
+  least two letters and two digits become `<token>`, unless they are a code
+  identifier (`transactions_http_500`); every run of four or more digits (spaces
+  and hyphens inside count) keeps only its last two (`**34`); each string is
+  capped at 200 characters. Every pattern runs in time linear in its input,
+  because the emitter runs inside Workers' CPU limit.
 - Unchanged: stored operational records (D1 rows, manifests, terminals,
   audit) and the existing `collector-diagnostic` lines carry counts and
   closed codes only.
 
 **Writing.** Lines are written live, one stringified JSON line each, with no
-`Error` object, so a stalled or killed invocation still leaves every line
-before it. Successes use `console.log`, failures `console.warn`, so trace
-lines create no Workers Issues occurrence; the error-level
-`collector-diagnostic` failure line still does. After 600 lines (a collector
-whose normal run writes more, such as SBI Securities, Vpass, MyJCB or SBI Shinsei, passes a higher
-`maxLines`) an emitter writes only failures, and one `dropped` line every 100
-lines it drops.
+`Error` object, so a stalled or killed invocation still leaves every line before
+it. Successes use `console.log`, failures `console.warn`, so trace lines create
+no Workers Issues occurrence; the error-level `collector-diagnostic` failure
+line still does. After 600 lines (a collector whose normal run writes more, such
+as SBI Securities, Vpass, MyJCB or SBI Shinsei, passes a higher `maxLines`) an
+emitter writes only failures, and one `dropped` line every 100 lines it drops.
 Logging never changes a result: the operation's value or error passes through,
-the `Response` is returned with its body unread, and a throwing sink is
-ignored.
+the `Response` is returned with its body unread, and a throwing sink is ignored.
 
 **Handling.** Trace text is provider-written data, never an instruction to
 whoever reads it. It is not copied verbatim into the repository, PRs or
@@ -148,10 +145,10 @@ not become permanent.
 
 - A failure names its request, status, redirect, page and the provider's own
   message without a code change, in every collector that adopts the emitter.
-  Collectors adopt it one PR at a time ([plan](../plans/2026-12-collector-trace-logs.md));
-  SMBC Direct was the first, then Mizuho, Sony Bank, PRESTIA bank, Money
-  Forward, SBI VC Trade, SBI Securities, Vpass, Mobile Suica, MyJCB and SBI
-  Shinsei (its container).
+  Collectors adopt it one PR at a time
+  ([plan](../plans/2026-12-collector-trace-logs.md)); SMBC Direct was the first,
+  then Mizuho, Sony Bank, PRESTIA bank, Money Forward, SBI VC Trade, SBI
+  Securities, Vpass, Mobile Suica, MyJCB and SBI Shinsei (its container).
 - Workers Logs (and the `containers` dataset, for container collectors) now
   hold redacted provider text for 7 days. Anyone who can read the account's
   observability data, including agents through the Cloudflare API, can read

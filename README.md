@@ -18,8 +18,9 @@ interpreted again under versioned rules without rewriting the original.
   versioned parsing, adoption and replay. The protected Japanese UI displays
   transactions, balances, positions, reported state and their evidence.
 - **Card review:** Vpass/MyJCB single-payment purchase/refund recognition,
-  pending-to-posted review, and statement/debit matching with SMBC and SBI Shinsei
-  adapters. Decisions retain their history and do not create a second expense.
+  pending-to-posted review, and statement/debit matching with SMBC and SBI
+  Shinsei adapters. Decisions retain their history and do not create a second
+  expense.
 - **Scheduling:** fourteen Processor-owned alarm jobs cover twelve daily
   collectors, SBI VC session keepalive and the Processor tick. The management
   screen connects schedule/maintenance revisions to execution history.
@@ -35,25 +36,24 @@ basis, P&L and tax outputs are incomplete.
 
 The operator HTTP API can edit schedules and maintenance. Research is not
 automatically refreshed. MCP query/explanation/proposal tools,
-maintenance-window, instrument-history and audit reads, and delegated
-operations exist; no table grants them: every MCP client the MCP Access
-application admits reads the whole store and plans, decides, requests
-operations and revises job and maintenance settings as itself, never as the
-operator ([ADR 0084](docs/adr/0084-mcp-operator-authority-without-delegation.md)).
-Accepted collection and session-refresh
-requests run through the alarm's private named collector RPC
-([ADR 0048](docs/adr/0048-operation-collector-dispatch.md)), but no connection
-is enabled for that dispatch.
+maintenance-window, instrument-history and audit reads, and delegated operations
+exist; no table grants them: every MCP client the MCP Access application admits
+reads the whole store and plans, decides, requests operations and revises job
+and maintenance settings as itself, never as the operator
+([ADR 0084](docs/adr/0084-mcp-operator-authority-without-delegation.md)).
+Accepted collection and session-refresh requests run through the alarm's private
+named collector RPC ([ADR 0048](docs/adr/0048-operation-collector-dispatch.md)),
+but no connection is enabled for that dispatch.
 
 Card usage → statement → bank debit, with an explainable trail and no double
 expense, works for the representative cases (done 2026-11-08). Phase 3's
 done-when (coverage, collection requests and telling resolved from unresolved
 accounts and instruments) held on 2026-11-09; no account is resolved across
 sources yet. The next milestone is **non-card events and dated state**.
-Valuation, lots/P&L and tax follow; rewards can
-progress in parallel. See
-[current status](docs/current-status.md) for the bounded implementation assessment
-and [roadmap](docs/roadmap.md) for the delivery order and acceptance criteria.
+Valuation, lots/P&L and tax follow; rewards can progress in parallel. See
+[current status](docs/current-status.md) for the bounded implementation
+assessment and [roadmap](docs/roadmap.md) for the delivery order and acceptance
+criteria.
 
 ## Repository map
 
@@ -88,8 +88,9 @@ CI uses the same `hk check` entry point, and what to do when adding a workspace.
 
 Each source implementation lives under `services/collector-<source>`. Twelve
 have daily automatic jobs; SMBC Direct and V Point Pay automatic login remain
-unsupported, and the PRESTIA bank job is seeded disabled. Their presence below does not claim unattended collection. The runtime
-each of them needs, and why, is in the
+unsupported, and the PRESTIA bank job is seeded disabled. Their presence below
+does not claim unattended collection. The runtime each of them needs, and why,
+is in the
 [collector runtime inventory](docs/collector-runtime-profiles.md).
 
 - [SMCC Vpass](services/collector-vpass/README.md)

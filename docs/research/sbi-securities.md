@@ -10,12 +10,13 @@
 
 ## What it was
 
-An overlay on `pnsk-lab/mnie` at commit `c87e65c0a04c03c560962f8ead6e77415fb841f4`
-that connected Bitwarden CLI's decrypted login item to `mnie`'s existing SBI
-provider and its Bitwarden signing implementation, plus the minimum provider
-patch needed for domestic trade history. Four files went into the checkout's
-`scripts/`, and a 512-line patch extended `orders.inquiry.tradeRecords` beyond
-US markets and exposed `account.positions.foreignCash()`.
+An overlay on `pnsk-lab/mnie` at commit
+`c87e65c0a04c03c560962f8ead6e77415fb841f4` that connected Bitwarden CLI's
+decrypted login item to `mnie`'s existing SBI provider and its Bitwarden signing
+implementation, plus the minimum provider patch needed for domestic trade
+history. Four files went into the checkout's `scripts/`, and a 512-line patch
+extended `orders.inquiry.tradeRecords` beyond US markets and exposed
+`account.positions.foreignCash()`.
 
 It was a feasibility overlay, not a collector: no credential, session, account
 number or financial value lived in the directory, and it had to run on a WSL
@@ -99,8 +100,8 @@ code and GraphQL operation for read-only use.
 ## The credential-extraction rules, for the record
 
 The overlay's `prepare-sbi-bitwarden-cli-secret.ts` reduced a Bitwarden CLI item
-list to the minimum SBI credential. Its rules are the part worth keeping, because
-they are what stops a vault export from turning into a cloud secret:
+list to the minimum SBI credential. Its rules are the part worth keeping,
+because they are what stops a vault export from turning into a cloud secret:
 
 - exactly one item in the list may carry a FIDO2 credential, and it must carry
   exactly one; zero or several is an error, never a guess;

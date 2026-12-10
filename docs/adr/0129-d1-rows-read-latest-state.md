@@ -6,9 +6,11 @@
   deployed and measured.
 - Date: 2026-11-21 (draft), 2026-11-23 (accepted)
 - Tracking: [issue 1491](https://github.com/risu729/kogane/issues/1491);
-  follow-up of [issue 1464](https://github.com/risu729/kogane/issues/1464)
-  (the tick paused for its D1 rows read; the cadence-only fix was dropped, because a slower tick only divides a cost that keeps growing)
-- Related: [read model: rows read by the latest-state reads](../read-model.md#rows-read-by-the-latest-state-reads),
+  follow-up of [issue 1464](https://github.com/risu729/kogane/issues/1464) (the
+  tick paused for its D1 rows read; the cadence-only fix was dropped, because a
+  slower tick only divides a cost that keeps growing)
+- Related:
+  [read model: rows read by the latest-state reads](../read-model.md#rows-read-by-the-latest-state-reads),
   [projection input](../projection-input.md) (the CORE revision and the fixed
   input), [ADR 0037](0037-reconciliation-purchase-cost.md) (the latched
   retirement proof), [ADR 0023](0023-vpass-collector-card-binding.md) and
@@ -448,9 +450,9 @@ The draft's open questions, as the accepted design answers them:
   no key for the current revision fails ("malformed JSON") rather than reading
   an empty set, and the Processor stores the memo again and retries, then falls
   back to the shipped selection inline. A failure to store the memo fails the
-  lane instead of falling back, so it is seen. Only the Processor reads the memo; the
-  app and MCP keep the inline selection, so they never depend on a lane having
-  run.
+  lane instead of falling back, so it is seen. Only the Processor reads the
+  memo; the app and MCP keep the inline selection, so they never depend on a
+  lane having run.
 - Readers: the balance and position reads start from the candidate parses
   (members' parses, the current V Point runs' parses, and every published parse
   of a parser that no snapshot rule governs) and keep the shipped predicates,
@@ -483,6 +485,7 @@ The draft's open questions, as the accepted design answers them:
   recognition pass: both page through their whole input every tick (52
   current statements, about 86k rows of `card_statement_facts`; the current
   card usage rows) because one pass fits in one tick and the cursor wraps.
+
 - Gate, not high-water mark: `processor_sweep_passes` (migration 0109) holds
   one row per sweep. A pass from the first row records the CORE revision
   (source revision, visibility revision, core epoch), the sweep's policy and a
@@ -506,17 +509,17 @@ The draft's open questions, as the accepted design answers them:
 
   A pass whose own writes moved the revision (purchase events) is followed by
   one more, which writes nothing and closes the gate. A tick reads its cursor
-  and the recorded pass in one statement. The purchase cursor leaves a page
-  only after its candidates and merges, so a tick cut off before then reads
-  the page again. A purchase pass in which a tick left work for later (the
-  candidate budget full, more linked events than one merge takes, any failed
-  write, or a candidate or merge step that threw, counted as a failure so one
-  failing page never holds the cursor) marks nothing clean; a failure that repeats keeps that pass
-  reading everything each tick. The settlement sweep's write budget stops the
-  cursor on its statement, so a pass that reaches the end has written
-  everything. A code change that no version string carries (a statement's
-  text written in TypeScript, a domain rule) runs no pass by itself: the pass
-  after the next CORE write applies it, or a bump of the sweep's version.
+  and the recorded pass in one statement. The purchase cursor leaves a page only
+  after its candidates and merges, so a tick cut off before then reads the page
+  again. A purchase pass in which a tick left work for later (the candidate
+  budget full, more linked events than one merge takes, any failed write, or a
+  candidate or merge step that threw, counted as a failure so one failing page
+  never holds the cursor) marks nothing clean; a failure that repeats keeps that
+  pass reading everything each tick. The settlement sweep's write budget stops
+  the cursor on its statement, so a pass that reaches the end has written
+  everything. A code change that no version string carries (a statement's text
+  written in TypeScript, a domain rule) runs no pass by itself: the pass after
+  the next CORE write applies it, or a bump of the sweep's version.
 
 - Decision 7's "proportional to new rows" is not reached: a tick in which the
   revision moved still runs a whole pass. Quiet ticks cost the gate read; the
@@ -526,10 +529,12 @@ The draft's open questions, as the accepted design answers them:
   Reading only what changed would need the statement and usage readings keyed
   by what moved, which the sweeps' rankings do not offer; it stays open under
   issue #1491 with slice 4.
-- Measured on the harness: a quiet settlement tick prepares two statements
-  (the card information mark, then the cursor and the gate together), and a quiet purchase
-  tick reads the gate instead of the usage page, checked by
+
+- Measured on the harness: a quiet settlement tick prepares two statements (the
+  card information mark, then the cursor and the gate together), and a quiet
+  purchase tick reads the gate instead of the usage page, checked by
   `services/processor/test/sweep-pass.test.ts`.
+
 - Not changed here: the stale-key read of the retirement pass, which already
   skips while its own revision check holds.
 
@@ -544,15 +549,15 @@ The draft's open questions, as the accepted design answers them:
   guarded rate about $0.33 a day.
 - `VPASS_BINDING_INSERT_SQL` is the shipped text with its three joins as
   `CROSS JOIN`s; the view is unchanged and there is no migration. Its plan's
-  only scan is the batch's candidates (checked by `tick-rows-read.test.ts`).
-  On the harness, for a batch of every policy-2 identity run (260 and 510),
-  its select reads 37 and 38 rows per candidate at 30 and 60 days, against
-  1,766 and 3,500 before. The insert adds a constant per candidate on top
-  (the observation and pin probes, and per pinned row the provenance and
-  revision triggers), so a pinned Vpass candidate costs an estimated twice
-  that (read from the plans, not measured), still flat in history. The table's call, which reaches no Vpass run, reads
-  3 rows against 75,890 and 283,740. The frozen text selects the same rows on
-  both scaled stores, for every policy-2 identity run whether or not its
+  only scan is the batch's candidates (checked by `tick-rows-read.test.ts`). On
+  the harness, for a batch of every policy-2 identity run (260 and 510), its
+  select reads 37 and 38 rows per candidate at 30 and 60 days, against 1,766 and
+  3,500 before. The insert adds a constant per candidate on top (the observation
+  and pin probes, and per pinned row the provenance and revision triggers), so a
+  pinned Vpass candidate costs an estimated twice that (read from the plans, not
+  measured), still flat in history. The table's call, which reaches no Vpass
+  run, reads 3 rows against 75,890 and 283,740. The frozen text selects the same
+  rows on both scaled stores, for every policy-2 identity run whether or not its
   parse is empty or already pinned. Option 2a named
   `vpass-binding-view.test.ts`'s random stores too; they hold only the view's
   own tables, not identity runs or parses, and a `CROSS JOIN` with an `ON`

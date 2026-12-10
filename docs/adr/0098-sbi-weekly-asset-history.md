@@ -1,13 +1,15 @@
 # ADR 0098: Preserve SBI weekly asset history and select one revision per point
 
-- Status: accepted (merged 2026-11-11 in [#1272](https://github.com/risu729/kogane/pull/1272))
+- Status: accepted (merged 2026-11-11 in
+  [#1272](https://github.com/risu729/kogane/pull/1272))
 - Date: 2026-11-09
 - Issue: [#1238](https://github.com/risu729/kogane/issues/1238)
 
 ## Context
 
 The collector saves current My Assets valuations but not the weekly chart's
-history. The [2026-11-09 observation](../sources/sbi-securities.md#2026-11-09-weekly-asset-history)
+history. The
+[2026-11-09 observation](../sources/sbi-securities.md#2026-11-09-weekly-asset-history)
 found one request with 44 weekly points. Choosing all periods only filters the
 response in the browser; no extra request or historical-window parameter was
 observed. These points do not establish account history back to August 2021.

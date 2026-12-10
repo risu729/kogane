@@ -56,12 +56,13 @@ every position-1 page, and recognition treated its posted charges as
 - Only the `(確定分)` heading states that a page is closed. The ledger amount
   labels (`今回のお支払い金額` for confirmed, `ご利用金額` for unconfirmed)
   must agree with it.
-- Position 0 is always `unconfirmed`. A page without the heading whose ledger
-  is missing or has no rows is `unknown` and gets no ledger artifact. A page
-  that contradicts itself stops the run with `credit-statement-state` at any
-  position. (Amended 2026-09-27, [below](#amendment-2026-09-27-a-stop-ends-the-connection-and-keeps-its-captured-months):
-  it stops the connection, not the run, and the months captured before it
-  are kept.)
+- Position 0 is always `unconfirmed`. A page without the heading whose ledger is
+  missing or has no rows is `unknown` and gets no ledger artifact. A page that
+  contradicts itself stops the run with `credit-statement-state` at any
+  position. (Amended 2026-09-27,
+  [below](#amendment-2026-09-27-a-stop-ends-the-connection-and-keeps-its-captured-months):
+  it stops the connection, not the run, and the months captured before it are
+  kept.)
 - Older positions do not stop the run: every production run captured
   positions 7 and 8 with empty ledgers and no heading.
 - `readMyJcbStatementPage` is the one reader of headings, rows and labels.
@@ -261,39 +262,39 @@ shapes, no values). Four findings bear on this ADR.
    and 2 show `ご利用日 / ご利用先など / 支払区分 / 今回のお支払い金額`
    (confirmed), and position 8 shows a third header,
    `ご利用日 / ご利用先など お支払日 / 今後のお支払い金額`, over an empty
-   ledger. Positions 3 to 6 have no ledger element. A second structure-only
-   look the same day (round 4) found what positions 7 and 8 are: the menu's
-   nine 「明細を見る」 links (DOM order 0, 1, 7, 8, 2, 3, 4, 5, 6) put
-   positions 0 and 1 under 「最新のご利用明細」 and 2 to 6 under 「過去の明細」
-   (the months), and 7 and 8 under 「ボーナス#回払い・ショッピングスキップ払い」:
+   ledger. Positions 3 to 6 have no ledger element. A second structure-only look
+   the same day (round 4) found what positions 7 and 8 are: the menu's nine
+   「明細を見る」 links (DOM order 0, 1, 7, 8, 2, 3, 4, 5, 6) put positions 0
+   and 1 under 「最新のご利用明細」 and 2 to 6 under 「過去の明細」 (the
+   months), and 7 and 8 under 「ボーナス#回払い・ショッピングスキップ払い」:
    position 7 is the ボーナス払い schedule and position 8 the
    ショッピングスキップ払い schedule (h1 「ショッピングスキップ払いご利用明細
    (未確定分)」, no payment month named). They are payment schedules, not
    statement months. The third header's live `div.head` (a `div` grid, not a
-   `<table>`) has three cells: 「ご利用日」, 「ご利用先など」 and 「お支払日」 on
-   two lines of one cell, and 「今後のお支払い金額」; the first survey wrote
-   it as four labels. The third header carries neither read amount label:
-   with rows at position 0 or 1, or under the confirmed heading, the page
-   stops the connection (`ledger_parse` at position 0 or under the heading,
+   `<table>`) has three cells: 「ご利用日」, 「ご利用先など」 and 「お支払日」
+   on two lines of one cell, and 「今後のお支払い金額」; the first survey wrote
+   it as four labels. The third header carries neither read amount label: with
+   rows at position 0 or 1, or under the confirmed heading, the page stops the
+   connection (`ledger_parse` at position 0 or under the heading,
    `credit_statement_state` at position 1 without it); at position 2 or later
    without the heading its rows were already withheld as an unstated page.
    Empty, it is `unknown` and withholds nothing, as today.
 3. **A variable page at position 1.** The runs of 2026-09-25 and 2026-09-26
-   stopped with `credit-ledger-headers` at position 1 and kept no artifact
-   (they ran before the first amendment). On 2026-09-27 the live position 1
-   was the confirmed form, which passes. What position 1 showed on those
-   nights was not stored and cannot be recovered. A position-1 page stored
-   by an earlier run (counted by label only, round 4) carries the
-   `(確定分)` heading but no `今回のお支払い金額` label anywhere, only
-   `ご利用金額`; the rule of this ADR stops on such a page with rows (a
-   confirmed ledger must show the confirmed header set, `ledger_parse`), so
-   a page of that shape is the likely cause, not a confirmed one.
-   (Reinterpreted by [amendment (f)](#amendment-2026-09-28-f-ledger-labels-match-across-line-breaks):
-   the count was a string-matching artifact, and the stops were the
-   collector's own header match.) Also observed: a detail
-   page fetched without visiting `detailMenu.html` first in the session is a
-   different page (h1 `カードご利用明細一覧`, no ledger), and after many
-   consecutive fetches the site served a 「通信エラーが発生しました」 page.
+   stopped with `credit-ledger-headers` at position 1 and kept no artifact (they
+   ran before the first amendment). On 2026-09-27 the live position 1 was the
+   confirmed form, which passes. What position 1 showed on those nights was not
+   stored and cannot be recovered. A position-1 page stored by an earlier run
+   (counted by label only, round 4) carries the `(確定分)` heading but no
+   `今回のお支払い金額` label anywhere, only `ご利用金額`; the rule of this ADR
+   stops on such a page with rows (a confirmed ledger must show the confirmed
+   header set, `ledger_parse`), so a page of that shape is the likely cause, not
+   a confirmed one. (Reinterpreted by
+   [amendment (f)](#amendment-2026-09-28-f-ledger-labels-match-across-line-breaks):
+   the count was a string-matching artifact, and the stops were the collector's
+   own header match.) Also observed: a detail page fetched without visiting
+   `detailMenu.html` first in the session is a different page (h1
+   `カードご利用明細一覧`, no ledger), and after many consecutive fetches the
+   site served a 「通信エラーが発生しました」 page.
 4. **The shared bucket refuses export datasets.** `myJcbRunPlan` throws
    `artifact_dataset_unobserved` for `credit-csv`, `credit-pdf` and
    `credit-ofx`, a decision carried over from the importer (no validator
@@ -369,17 +370,16 @@ For the undiagnosable stops (finding 3):
   logged as `myjcb-credit-month-unread` with the position and the code only.
   A page that carries the third header beside another ledger is unread
   whole. An empty third-header ledger withholds nothing and is read as before.
-- **Positions, not months.** The collector enumerates `detailMonth`
-  positions from the menu and the past-months response and does not tell a
-  statement month from a schedule page: positions 7 and 8 are fetched,
-  kept, counted in `periodCount` and `capturedMonthCount`, and, when
-  unread, named in `unreadMonths` like any month, with the relative period
-  labels
-  `detailMonth-7` and `detailMonth-8`, which no reader resolves to a
-  calendar month (only `detailMonth-0` and `-1` are). A schedule page with
-  rows keeps the connection `partial`: the rows are unread, and whether
-  they appear in any statement month has not been observed (INV05).
-  (Amended by [amendment (c)](#amendment-2026-09-27-c-the-menus-schedule-pages-are-not-months):
+- **Positions, not months.** The collector enumerates `detailMonth` positions
+  from the menu and the past-months response and does not tell a statement month
+  from a schedule page: positions 7 and 8 are fetched, kept, counted in
+  `periodCount` and `capturedMonthCount`, and, when unread, named in
+  `unreadMonths` like any month, with the relative period labels `detailMonth-7`
+  and `detailMonth-8`, which no reader resolves to a calendar month (only
+  `detailMonth-0` and `-1` are). A schedule page with rows keeps the connection
+  `partial`: the rows are unread, and whether they appear in any statement month
+  has not been observed (INV05). (Amended by
+  [amendment (c)](#amendment-2026-09-27-c-the-menus-schedule-pages-are-not-months):
   the menu's headings now tell the two apart.)
 - **Unread months are one closed list** (`UNREAD_MONTH_CODES`):
   `scheduled_payments_page`, and `rows_unstated` for the months ADR 0026
@@ -432,23 +432,22 @@ and sealed, and no parser reads it.
   header can be read from the stored run. A stop page is a `credit-detail`
   artifact at `stopPosition`; a later eligibility decision about stopped
   connections must not read it as a captured month.
-- Limits: the export contents on this connection were last checked
-  2026-08-31 and are not stored. What the third header's rows mean is
-  unconfirmed. The cause of the 2026-09-25/26 stops is not confirmed
-  (finding 3 names the likely one). While the ショッピングスキップ払い
-  page shows rows, every run is `partial` and nothing of it is parsed; a
-  rule that treats a schedule page apart from the months needs the menu's
-  grouping read and a decision of its own (made in
-  [amendment (c)](#amendment-2026-09-27-c-the-menus-schedule-pages-are-not-months)). A stored page keeps its body
-  text, so a stop page carries the page's 「カード情報」 table as every
-  stored credit detail page does. The
-  「通信エラーが発生しました」 page is not detected: served for the first
-  detail page it stops the connection before any month
-  (`credit_first_detail`, no discriminator), and served for any later month
-  it would be kept as an `unknown` month with nothing withheld, which reads
-  as whole. The collector reads the menu once per connection; whether a
-  month needs the menu again after the past-months response has not been
-  observed.
+- Limits: the export contents on this connection were last checked 2026-08-31
+  and are not stored. What the third header's rows mean is unconfirmed. The
+  cause of the 2026-09-25/26 stops is not confirmed (finding 3 names the likely
+  one). While the ショッピングスキップ払い page shows rows, every run is
+  `partial` and nothing of it is parsed; a rule that treats a schedule page
+  apart from the months needs the menu's grouping read and a decision of its own
+  (made in
+  [amendment (c)](#amendment-2026-09-27-c-the-menus-schedule-pages-are-not-months)).
+  A stored page keeps its body text, so a stop page carries the page's
+  「カード情報」 table as every stored credit detail page does. The
+  「通信エラーが発生しました」 page is not detected: served for the first detail
+  page it stops the connection before any month (`credit_first_detail`, no
+  discriminator), and served for any later month it would be kept as an
+  `unknown` month with nothing withheld, which reads as whole. The collector
+  reads the menu once per connection; whether a month needs the menu again after
+  the past-months response has not been observed.
 
 ### Verification
 
@@ -613,14 +612,14 @@ months that were read whole.
 
 ### Verification
 
-- `services/collector-myjcb/test/parsers.test.ts`: the synthetic menu
-  fixture has the nine links in the observed DOM order under the three
-  headings and reads as months 0–6 and schedule pages 7 and 8; headings
-  match across whitespace and markup and with any half- or full-width
-  digits (a kanji numeral or other character in the count stops); an `h3`
-  inside a card box leaves its link under the section's `h2`; an
-  unrecognised heading, an unobserved `h2` inside a card box, near misses of the observed texts, a link before any heading
-  and a position in both groups stop with `credit-menu-group`, and the
+- `services/collector-myjcb/test/parsers.test.ts`: the synthetic menu fixture
+  has the nine links in the observed DOM order under the three headings and
+  reads as months 0–6 and schedule pages 7 and 8; headings match across
+  whitespace and markup and with any half- or full-width digits (a kanji numeral
+  or other character in the count stops); an `h3` inside a card box leaves its
+  link under the section's `h2`; an unrecognised heading, an unobserved `h2`
+  inside a card box, near misses of the observed texts, a link before any
+  heading and a position in both groups stop with `credit-menu-group`, and the
   log carries counts only.
 - `services/collector-myjcb/test/credit-statement-state.test.ts`: schedule
   pages are read after the months, stored as `credit-schedule-NN.html`
@@ -683,9 +682,9 @@ no values) found that such pages exist:
 - The position-1 page an earlier run stored (the same bytes on three nights)
   has the `(確定分)` heading and the unconfirmed header set. Counted by label,
   「今回のお支払い金額」 occurs 0 times and 「ご利用金額」 11 times.
-- The live page of the same position on 2026-09-27 showed 「今回のお支払い金額」.
-  So the label a closed month shows varies between nights or sessions. Why it
-  varies is not known.
+- The live page of the same position on 2026-09-27 showed
+  「今回のお支払い金額」. So the label a closed month shows varies between
+  nights or sessions. Why it varies is not known.
 - The page states its own total: `div.detail-box-price-01 dl`, with the `dt`
   「YYYY年M月D日(曜)お支払い金額合計」 and the `dd` 「#,###円」. The statement
   parser already reads this total.
@@ -749,10 +748,10 @@ beside the existing counts and label codes. No amount is logged.
 
 When the page is proven:
 
-- **Collector.** `creditStatementState` returns `confirmed`, and the
-  position rules are unchanged. Position 0 still stops on any closed page.
-  `parseCreditLedger` stores the header set the page shows, the unconfirmed
-  one. The expanded labels are a confirmed page's (「ご利用金額」, 摘要, 今回回数,
+- **Collector.** `creditStatementState` returns `confirmed`, and the position
+  rules are unchanged. Position 0 still stops on any closed page.
+  `parseCreditLedger` stores the header set the page shows, the unconfirmed one.
+  The expanded labels are a confirmed page's (「ご利用金額」, 摘要, 今回回数,
   備考, 訂正サイン): the stored page shows 「ご利用金額」 and no
   「今回のお支払い金額」 anywhere. Called on an unproven page, it still refuses
   it (`credit-ledger-headers`).
@@ -797,14 +796,15 @@ payment total. It does not establish, row by row, that this statement pays
 each row's usage amount, and the repository does not accept that inference
 anywhere today:
 
-- Recognition already reads the same 1回払 grammar on confirmed rows under
-  the confirmed header, and still requires the row's own usage text
-  (expanded 「ご利用金額」) and payment text (「今回のお支払い金額」) to agree
-  (`myjcbAgreedAmount`; [economic events](../economic-events.md#single-payment-per-source):
-  "the amount rules still follow the payment type"). ADR 0004 trusts the
-  observed 1回払 wording for the payment type only; that a 1回払 row's
-  payment always equals its usage has not been observed as a rule or
-  confirmed by the owner, so it stays unsupported.
+- Recognition already reads the same 1回払 grammar on confirmed rows under the
+  confirmed header, and still requires the row's own usage text (expanded
+  「ご利用金額」) and payment text (「今回のお支払い金額」) to agree
+  (`myjcbAgreedAmount`;
+  [economic events](../economic-events.md#single-payment-per-source): "the
+  amount rules still follow the payment type"). ADR 0004 trusts the observed
+  1回払 wording for the payment type only; that a 1回払 row's payment always
+  equals its usage has not been observed as a rule or confirmed by the owner, so
+  it stays unsupported.
 - An equal sum does not imply equal parts. It would only if the page's total
   were exactly the sum of its rows' payments (no fee, adjustment or carried
   amount outside the rows, and no rows outside the stored ledger) and no
@@ -830,19 +830,19 @@ amount check and be recognised with one live holder per recognition key
   installment, revolving or bonus row under that header still stops, as
   before.
 - The rows of such a month are recorded but not recognised as purchases
-  (`payment_split_unknown`). The pending rows of the same purchases,
-  captured earlier at position 0, follow the existing rules for pending
-  rows ([ADR 0016](0016-myjcb-pending-statement-slots.md)); no captured
-  event from this month replaces them. The captured total therefore
-  undercounts such a month's purchases; it never double-counts them. A
-  month already recognised from an earlier night's confirmed-header
-  capture is superseded by a later usage-header capture of the same period
-  (`superseded_representation`). When a row's cells and expanded values
-  are the same under both headers, its external id is the same, and its
-  event keeps its last revision (a current row that can no longer be
-  recognised); when they differ, the event is retired to `unknown` with no
-  leg. Either way it is churn, never a double count. Recognising them would need a
-  per-row payment the page does not state, and that is a separate decision.
+  (`payment_split_unknown`). The pending rows of the same purchases, captured
+  earlier at position 0, follow the existing rules for pending rows
+  ([ADR 0016](0016-myjcb-pending-statement-slots.md)); no captured event from
+  this month replaces them. The captured total therefore undercounts such a
+  month's purchases; it never double-counts them. A month already recognised
+  from an earlier night's confirmed-header capture is superseded by a later
+  usage-header capture of the same period (`superseded_representation`). When a
+  row's cells and expanded values are the same under both headers, its external
+  id is the same, and its event keeps its last revision (a current row that can
+  no longer be recognised); when they differ, the event is retired to `unknown`
+  with no leg. Either way it is churn, never a double count. Recognising them
+  would need a per-row payment the page does not state, and that is a separate
+  decision.
 - In the activity view the rows fall under the MyJCB ledger's catch-all
   metric (`card.statement-line`) and the label 「明細の記録額（内訳未判定）」,
   because no metric names `confirmed-usage`.
@@ -885,13 +885,13 @@ amount check and be recognised with one live holder per recognition key
   the connection at that month.
 - `packages/parsers/test/myjcb-statement.test.ts`: statement parser 1.2.0
   publishes the total of a proven page with the new basis and label. A
-  confirmed-header page has neither key. An installment row, a missing
-  payment type, a mismatched or missing total, an empty ledger and rows in a
-  second ledger all fail as conflicts. A confirmed-header page's whole
-  result, key order included, is the 1.1.0 result. Ledger parser 1.2.0 reads a confirmed ledger under the usage
-  header as `confirmed-usage` with no `paymentAmountText`. The other pairs
-  are read as in 1.1.2, and the confirmed state with the unconfirmed
-  expanded label is refused.
+  confirmed-header page has neither key. An installment row, a missing payment
+  type, a mismatched or missing total, an empty ledger and rows in a second
+  ledger all fail as conflicts. A confirmed-header page's whole result, key
+  order included, is the 1.1.0 result. Ledger parser 1.2.0 reads a confirmed
+  ledger under the usage header as `confirmed-usage` with no
+  `paymentAmountText`. The other pairs are read as in 1.1.2, and the confirmed
+  state with the unconfirmed expanded label is refused.
 - `services/processor/test/card-purchase-parser-shapes.test.ts`: such a row,
   parsed by the deployed ledger parser, carries the observed usage amount
   and no payment amount. Recognition excludes it `payment_split_unknown`,
@@ -986,10 +986,12 @@ statement months), not rows of a confirmed statement, and not a balance.
   name `credit-schedule-NN.html`. Nothing else on the page is read for the
   name, and the manifest, the codes and the coverage are unchanged: the unit
   is `complete` whatever the schedule pages show (amendment (c)).
+
 - **Registration.** `credit-skip-payment-NN.html`
   (`sanitized_provider_capture`, `text/html`) gets the dataset
   `credit-schedule`; `credit-schedule-NN.html` still gets none and no parse
   job.
+
 - **Parser `myjcb-skip-payment-schedule@0.1.0`.** It accepts MyJCB
   `credit-schedule` HTML, requires a failure-free run (or a unit-scope
   admission), the key `<connection>/credit-skip-payment-NN.html`, state
@@ -1039,6 +1041,7 @@ statement months), not rows of a confirmed statement, and not a balance.
   `as_of` the page's as-of date, and in `extra_json` the displayed cells and
   `_kogane.paymentFromMonth` (the 「YYYY年M月以降のお支払い分」 month),
   `detailMonth` and `amountBasis` `future-payment-amount`.
+
 - **Storage.** Migration 0061 adds `scheduled_payment_observations`,
   append-only (`*_no_update`, `*_no_delete`), with an index on
   `parse_run_id`, closed checks on the kind, the date shapes, a canonical
@@ -1046,6 +1049,7 @@ statement months), not rows of a confirmed statement, and not a balance.
   column (INV03). It is classified `core-keep` with the other observation
   tables. The processor writes it in the same pending parse run as the other
   kinds, so it is visible only once the parse run is published.
+
 - **The boundary check.** Because the kind is declared outside the parser
   contract's `Observation` union and reaches it through a cast
   (`scheduledPaymentsAsObservations`), the type system does not check what
@@ -1061,6 +1065,7 @@ statement months), not rows of a confirmed statement, and not a balance.
   a deliberate trade: the four older kinds are checked by the type system
   and the tables only, this one by a runtime check and the table, until a
   parser contract release widens the union.
+
 - **Nothing downstream reads it.** No read path, purchase recognition,
   settlement candidate, identity run, release comparison, decimal
   projection or explanation reads the table.
@@ -1081,16 +1086,16 @@ statement months), not rows of a confirmed statement, and not a balance.
 - Skip pages stored before this amendment are named `credit-schedule-NN.html`
   and stay unread: the key does not say which kind they are, and stored
   runs are not rewritten.
-- Limits: what a row's amount covers (one deferred payment, or the rest of
-  it) and whether a row's payment later appears in a statement month is not
+- Limits: what a row's amount covers (one deferred payment, or the rest of it)
+  and whether a row's payment later appears in a statement month is not
   confirmed, so rows are not matched against statements, settlements or
-  purchases. No read model, API or UI shows scheduled payments yet
-  (_pointer, 2026-11-21: the reported state on a date lists them, never added
-  or matched, [ADR 0019's scheduled payments amendment](0019-dated-reported-state.md#scheduled-payments-amendment--2026-11-21)). A
-  candidate release of this parser is not compared by release adoption,
-  whose comparison reads the four older tables only. The kind has no identity
-  run or account mapping. Whether the headings use half-width parentheses
-  was recorded as half-width and is matched exactly.
+  purchases. No read model, API or UI shows scheduled payments yet (_pointer,
+  2026-11-21: the reported state on a date lists them, never added or matched,
+  [ADR 0019's scheduled payments amendment](0019-dated-reported-state.md#scheduled-payments-amendment--2026-11-21)).
+  A candidate release of this parser is not compared by release adoption, whose
+  comparison reads the four older tables only. The kind has no identity run or
+  account mapping. Whether the headings use half-width parentheses was recorded
+  as half-width and is matched exactly.
 
 ### Verification
 
@@ -1137,7 +1142,8 @@ statement months), not rows of a confirmed statement, and not a balance.
 
 ## Amendment 2026-09-28 (f): ledger labels match across line breaks
 
-- Status: accepted (#358); the MyJCB statement parser releases are amended by (g)
+- Status: accepted (#358); the MyJCB statement parser releases are amended by
+  (g)
 - Date: 2026-09-28
 - Carried by: `compactText` and `parseCreditLedger` in
   `services/collector-myjcb/src/parsers.ts`; `ledgerRows`,
@@ -1278,16 +1284,16 @@ kept, and recorded as unobserved.
 
 ### Verification
 
-- `services/collector-myjcb/test/credit-statement-state.test.ts`
-  (「ADR 0005 amendment (f)」): a confirmed page whose head is the observed
-  three cells with `今回の<br class="pc-none">お支払い金額` is `confirmed`,
-  its ledger is read under the confirmed header set with cell values
-  space-joined as before, and `collectCredit` stores it at position 1 with
-  no stop; a `br` inside 「ご利用先など」, 「支払区分」 or 「ご利用日」 is matched
-  the same way; a different word, or a missing character, still stops with
+- `services/collector-myjcb/test/credit-statement-state.test.ts` (「ADR 0005
+  amendment (f)」): a confirmed page whose head is the observed three cells with
+  `今回の<br class="pc-none">お支払い金額` is `confirmed`, its ledger is read
+  under the confirmed header set with cell values space-joined as before, and
+  `collectCredit` stores it at position 1 with no stop; a `br` inside
+  「ご利用先など」, 「支払区分」 or 「ご利用日」 is matched the same way; a
+  different word, or a missing character, still stops with
   `credit-ledger-headers`; the observed empty schedule ledger counts zero
-  scheduled rows and the empty row beside a real row counts one. Without
-  the collector change, three of these fail with the production stop.
+  scheduled rows and the empty row beside a real row counts one. Without the
+  collector change, three of these fail with the production stop.
 - `packages/parsers/test/myjcb-statement.test.ts`: the statement parser
   (1.2.0, unchanged) reads the observed head as confirmed.
 - `packages/parsers/test/myjcb-skip-payment-schedule.test.ts`: the stored
@@ -1396,16 +1402,19 @@ kept, and recorded as unobserved.
   and an undated heading together count as two), still stops with
   `credit-statement-period`. The past-months label must still agree with
   the page's month.
+
 - `myjcb-credit-statement-total@1.3.0` requires exactly one statement
   heading, as before. When the heading is dated, its date must equal the
   total label's payment date, or the parse fails ("myjcb statement heading
   date and payment date conflict"). A page with the undated heading is
   recorded exactly as by 1.2.0.
+
 - Because the module is shared, the other three MyJCB parsers are released
   with a patch bump and no behaviour change: `myjcb-credit-ledger@1.2.1`,
   `myjcb-credit-past-month-balances@1.1.4`,
   `myjcb-canonical-evidence-boundary@1.1.4`. `myjcb-skip-payment-schedule`
   and every other parser keep their digests.
+
 - Amendment (d)'s unobserved acceptance path is not removed in this
   release. Amendment (f) planned to remove it at the next MyJCB release;
   doing so here would widen a stop fix into a behaviour change of the
@@ -1491,21 +1500,20 @@ five ledgers parsed. Production was read only with aggregate queries
    anything the page states. The same bytes therefore carried four periods.
    The extractor refuses rather than choose, as ADR 0025 decided.
 3. **The provider shows this page at several positions; the collector's
-   navigation did not repeat it.** In the 12 earlier runs that stored
-   positions 0–8, 10 and 13 (fetch runs 215–719, with importer-era manifests that
-   name each entry by file, so nothing was ambiguous), positions 2–6 were
-   one object in every run (60 artifacts, one digest across all 12 runs,
-   state `unknown`, each period its own position's label). In run 908
-   position 2 is a distinct confirmed statement and the group is positions
-   3–6: it lost exactly the position a closed statement moved into. The
-   collector requests each position with its own `detailMonth`, after the
-   menu, in one session, and positions read after the group in the same
-   run (7, 8, 11 and 14) returned distinct pages, 11 and 14 confirmed
-   statements with ledgers. The round-4 survey recorded positions 3–6 with
-   no ledger and the menu's 「過去の明細」 boxes as 「… お支払い分 #円」 or
-   「ご請求はありません」. The page is what the provider shows for a past
-   position with no bill, and it names no month. Its text was not read for
-   this amendment (limits below).
+   navigation did not repeat it.** In the 12 earlier runs that stored positions
+   0–8, 10 and 13 (fetch runs 215–719, with importer-era manifests that name
+   each entry by file, so nothing was ambiguous), positions 2–6 were one object
+   in every run (60 artifacts, one digest across all 12 runs, state `unknown`,
+   each period its own position's label). In run 908 position 2 is a distinct
+   confirmed statement and the group is positions 3–6: it lost exactly the
+   position a closed statement moved into. The collector requests each position
+   with its own `detailMonth`, after the menu, in one session, and positions
+   read after the group in the same run (7, 8, 11 and 14) returned distinct
+   pages, 11 and 14 confirmed statements with ledgers. The round-4 survey
+   recorded positions 3–6 with no ledger and the menu's 「過去の明細」 boxes as
+   「… お支払い分 #円」 or 「ご請求はありません」. The page is what the provider
+   shows for a past position with no bill, and it names no month. Its text was
+   not read for this amendment (limits below).
 4. **The ショッピングスキップ払い page was read as a month.** No
    `credit-schedule-NN.html` or `credit-skip-payment-NN.html` artifact has
    ever been registered for MyJCB (0 rows). In run 908 positions 7 and 8
@@ -1810,7 +1818,8 @@ differ.
 
 ## Amendment 2026-10-04 (j): the menu's schedule heading is an h3, and the bonus page is known by its h1
 
-- Status: accepted (#407); the MyJCB statement parser releases are amended by (k)
+- Status: accepted (#407); the MyJCB statement parser releases are amended by
+  (k)
 - Date: 2026-10-04
 - Carried by: `readCreditMenuGroups` and `schedulePageKind` in
   `services/collector-myjcb/src/parsers.ts`; `collectCredit` and
@@ -1842,29 +1851,29 @@ questions of amendment (h).
    between: fetch run 908 (2026-09-29) stored `credit-detail-07.html` and
    `credit-detail-08.html` and no schedule page, and
    `myjcb-credit-statement-total@1.3.0` parsed both `ok`.
-2. **The bonus page's `h2` has the dated statement heading's form.** Position
-   7 shows `h1.hdg-H1` 「ボーナス#回払いご利用代金明細(未確定分)」 (# a digit),
+2. **The bonus page's `h2` has the dated statement heading's form.** Position 7
+   shows `h1.hdg-H1` 「ボーナス#回払いご利用代金明細(未確定分)」 (# a digit),
    three `h2`s, one of which (`hdg-H2`) matches
-   「YYYY年M月D日(曜)お支払い分のカードご利用明細」 exactly, the form
-   amendment (g) reads; one `detail-list-01`, three tables, the phrase
+   「YYYY年M月D日(曜)お支払い分のカードご利用明細」 exactly, the form amendment
+   (g) reads; one `detail-list-01`, three tables, the phrase
    「ご利用明細はございません」, and one `form` (method `get`, action path
    `/iss-pc/member/details_inquiry/detail.html`, no hidden input). So by its
-   `h2` alone a statement reader cannot tell it from a month. Position 8
-   shows 「ショッピングスキップ払いご利用明細(未確定分)」 and an `h2` of the form
+   `h2` alone a statement reader cannot tell it from a month. Position 8 shows
+   「ショッピングスキップ払いご利用明細(未確定分)」 and an `h2` of the form
    「YYYY年M月D日(曜)時点のショッピングスキップ払いご利用明細(YYYY年M月以降のお支払い分)」,
    which does not match the dated heading. Amendment (h) recognises the skip
    page by its h1 at a month position; the bonus page was left a month.
-3. **Positions 3–6 are one empty-month page.** Their responses are byte for
-   byte the same (one SHA-256) and name no month anywhere: `h1.hdg-H1`
+3. **Positions 3–6 are one empty-month page.** Their responses are byte for byte
+   the same (one SHA-256) and name no month anywhere: `h1.hdg-H1`
    「カードご利用代金明細」 (without 「(確定分)」, and not
-   「カードご利用明細一覧」), the phrase 「当該月の請求はございません」, no `h2`,
-   no `detail-list-01`, no table, no form. 「ご請求はありません」,
-   「通信エラーが発生しました」 and 「ご利用明細はございません」 are all absent, so
-   it is not the error page amendment (b) does not recognise. This is the page
-   amendment (h) inferred; its identical bytes caused
-   `manifest_artifact_ambiguous` on 03–06 in fetch runs 908, 921 and 940
-   (60 `error` parse runs in all), and the run of 2026-10-02 (956), the first
-   after amendment (h), parsed all ten statement pages `done`.
+   「カードご利用明細一覧」), the phrase 「当該月の請求はございません」, no
+   `h2`, no `detail-list-01`, no table, no form. 「ご請求はありません」,
+   「通信エラーが発生しました」 and 「ご利用明細はございません」 are all absent,
+   so it is not the error page amendment (b) does not recognise. This is the
+   page amendment (h) inferred; its identical bytes caused
+   `manifest_artifact_ambiguous` on 03–06 in fetch runs 908, 921 and 940 (60
+   `error` parse runs in all), and the run of 2026-10-02 (956), the first after
+   amendment (h), parsed all ten statement pages `done`.
 4. **What 1.3.0 made of the bonus page.** The bonus page has no
    「カードご利用代金明細(確定分)」 h1, so `readMyJcbStatementPage` reads it
    `unknown` (its one ledger shows only the provider's empty row), and 1.3.0
@@ -2166,9 +2175,10 @@ provider class name was shared, and none is recorded here.
 ### Consequences
 
 - Once deployed, the repair lane, which re-parses stored artifacts after a
-  version bump ([observation lanes](../observation-lanes.md#repair-budget-and-drain-rate)),
-  can read a stored skip page of this shape as an empty schedule: an `ok`
-  run with no observation, where 0.1.1 wrote an `error`. There is still no
+  version bump
+  ([observation lanes](../observation-lanes.md#repair-budget-and-drain-rate)),
+  can read a stored skip page of this shape as an empty schedule: an `ok` run
+  with no observation, where 0.1.1 wrote an `error`. There is still no
   `scheduled_payment` observation, because the page has no rows.
 - The same lane re-parses every stored MyJCB statement artifact under the
   four new statement releases. Their observations are the same as their
@@ -2188,24 +2198,24 @@ provider class name was shared, and none is recorded here.
 
 ### Verification
 
-- `packages/parsers/test/myjcb-skip-payment-schedule.test.ts`
-  (「the wrapped empty row (ADR 0005 amendment k)」): the lone wrapped empty
-  row is zero rows under either head, with or without the as-of heading,
-  with an invented non-reader class on the wrapper, and with whitespace
-  between the levels; the amendment (f) row still is; on ten pages (the row
-  alone, alone without the as-of heading, before and after data rows,
-  beside one data row without the as-of heading, twice, in a ledger beside a
-  ledger with rows, in each of two ledgers, under a four-cell head, on the
-  bonus page) the wrapped row gives exactly the outcome of the amendment (f)
-  row, covering zero rows, rows read and four refusal codes; a wrapper carrying each of the six
-  reader classes, two wrapper levels, a second element child, two
-  `item-cell`s, text in the row, the wrapper or the `item-cell`, another
-  label, an element inside the cell, a `span` wrapper and a wrapped data row
-  are each refused with `schedule_row_shape_unobserved`; the wrapped row
-  beside a data row (before or after), twice, beside the amendment (f) row
-  (either order), and a wrapped data row beside data rows are refused. The
-  positive tests fail without the reader change. Every input is synthetic
-  and mirrors the reported structure; no stored text is copied.
+- `packages/parsers/test/myjcb-skip-payment-schedule.test.ts` (「the wrapped
+  empty row (ADR 0005 amendment k)」): the lone wrapped empty row is zero rows
+  under either head, with or without the as-of heading, with an invented
+  non-reader class on the wrapper, and with whitespace between the levels; the
+  amendment (f) row still is; on ten pages (the row alone, alone without the
+  as-of heading, before and after data rows, beside one data row without the
+  as-of heading, twice, in a ledger beside a ledger with rows, in each of two
+  ledgers, under a four-cell head, on the bonus page) the wrapped row gives
+  exactly the outcome of the amendment (f) row, covering zero rows, rows read
+  and four refusal codes; a wrapper carrying each of the six reader classes, two
+  wrapper levels, a second element child, two `item-cell`s, text in the row, the
+  wrapper or the `item-cell`, another label, an element inside the cell, a
+  `span` wrapper and a wrapped data row are each refused with
+  `schedule_row_shape_unobserved`; the wrapped row beside a data row (before or
+  after), twice, beside the amendment (f) row (either order), and a wrapped data
+  row beside data rows are refused. The positive tests fail without the reader
+  change. Every input is synthetic and mirrors the reported structure; no stored
+  text is copied.
 - The same file, the element cases: a `span.content` row, a `span.item-cell`
   and a `span.cell.w-100per`, each wrapped and unwrapped, and a `span`,
   `section` or `p` wrapper are refused with `schedule_row_shape_unobserved`;

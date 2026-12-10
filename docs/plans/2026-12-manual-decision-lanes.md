@@ -2,17 +2,17 @@
 
 - Status: **decided** (2026-12-04; proposed 2026-12-01). A survey, not shipped
   behavior: it changes no code, rule, grant or schema, and adopts nothing. The
-  three questions of §4 were decided on 2026-12-04 under the owner's
-  delegation (12:25 UTC: "approve if appropriate"); the outcomes are in §4. Written for the owner's
-  request (2026-12-01, in Japanese: "work on refactors, including removing
-  manual works by automating the matches").
+  three questions of §4 were decided on 2026-12-04 under the owner's delegation
+  (12:25 UTC: "approve if appropriate"); the outcomes are in §4. Written for the
+  owner's request (2026-12-01, in Japanese: "work on refactors, including
+  removing manual works by automating the matches").
 - Baseline: `main` at `37dfacd`. Read from the repository only: the
   pending-decisions summary's kinds and SQL, the candidate reads, the ADRs
   named below and the production counts the docs already record. No production
   read was made for this plan; §4 (2026-12-04) also read stored Vpass
   captures and SMBC and SBI Shinsei statement rows.
-- Out of scope: card statement ↔ bank debit settlement (`card-settlement.statement`),
-  automated in separate work.
+- Out of scope: card statement ↔ bank debit settlement
+  (`card-settlement.statement`), automated in separate work.
 
 ## 1. The test a lane has to pass
 
@@ -255,31 +255,30 @@ appropriate"); each was decided on its merits and checked against stored
 production evidence where it asks about evidence.
 
 1. **Ownership defaults: no rule actor now.** A settlement is accepted today
-   only by a person or an MCP client, who plans the per-account default
-   (ADR 0082) in the same session, so a rule would remove no manual step. Nor
-   can a settlement rule apply it inside its acceptance: a candidate's
-   ownership is fixed when it is proposed, so an account defaulted later only
-   helps the candidate the next sweep proposes. When ADR 0034's auto-acceptance
-   lane is designed, the owner default is applied for the card and debit
-   account of each authorized scope when the owner configures that scope,
-   before the sweep, and never inside the acceptance write. The ADR for that
-   lane records it ([card settlements: automation prerequisites](../card-settlements.md#automation-prerequisites-adr-0034)).
-   Own transfers (ADR 0057) need bank-account ownership too, including
-   accounts no card debits; that is decided with Phase 4's own-transfer
-   policy, not here.
-2. **No observation request for a pending-to-posted link field: the
-   collected displays have none.** Checked on
-   2026-12-04: the stored Vpass captures, and the MyJCB credit ledger columns
-   its source note records. A Vpass unconfirmed (`customized`) row carries `kmName`,
-   `riyouDate`, `riyouKin`, `shiharaiDate`, `bunkatsuPay`, `bunkatsuYaku`,
-   `uketsukeKbn`, `uriageKbn`, `zokugara` and amount, fee and
-   currency-conversion fields; a
-   posted (`web`) row's `data` array carries the row type, a sequence, a
-   marker, the usage date, the merchant, and payment-count and amount cells. Neither has an approval or
+   only by a person or an MCP client, who plans the per-account default (ADR
+   0082) in the same session, so a rule would remove no manual step. Nor can a
+   settlement rule apply it inside its acceptance: a candidate's ownership is
+   fixed when it is proposed, so an account defaulted later only helps the
+   candidate the next sweep proposes. When ADR 0034's auto-acceptance lane is
+   designed, the owner default is applied for the card and debit account of each
+   authorized scope when the owner configures that scope, before the sweep, and
+   never inside the acceptance write. The ADR for that lane records it
+   ([card settlements: automation prerequisites](../card-settlements.md#automation-prerequisites-adr-0034)).
+   Own transfers (ADR 0057) need bank-account ownership too, including accounts
+   no card debits; that is decided with Phase 4's own-transfer policy, not here.
+2. **No observation request for a pending-to-posted link field: the collected
+   displays have none.** Checked on 2026-12-04: the stored Vpass captures, and
+   the MyJCB credit ledger columns its source note records. A Vpass unconfirmed
+   (`customized`) row carries `kmName`, `riyouDate`, `riyouKin`, `shiharaiDate`,
+   `bunkatsuPay`, `bunkatsuYaku`, `uketsukeKbn`, `uriageKbn`, `zokugara` and
+   amount, fee and currency-conversion fields; a posted (`web`) row's `data`
+   array carries the row type, a sequence, a marker, the usage date, the
+   merchant, and payment-count and amount cells. Neither has an approval or
    transaction number, and the MyJCB credit ledgers' columns have none
    ([MyJCB](../sources/myjcb.md)). Pending-to-posted links stay decisions of a
    person or an MCP client. Revisit only if a provider starts showing such a
-   number ([which sources supply a provider link id](../economic-events.md#which-sources-supply-a-provider-link-id)).
+   number
+   ([which sources supply a provider link id](../economic-events.md#which-sources-supply-a-provider-link-id)).
 3. **No observation request for a transfer's destination account now.** The
    SMBC source note's safety boundary keeps the collector off transfer
    screens ([SMBC](../sources/smbc-bank.md)), and SBI Shinsei's transfer-status

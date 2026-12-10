@@ -49,10 +49,11 @@ these becomes true:
 
 - Nothing in `services/` or `packages/` imports it; the import boundary test
   forbids it.
-- No live Worker, secret or Browser Run session: `kogane-vpass-browser-run-20260825`
-  was deleted on 2026-08-26 and the API reports code `10007`
-  (`RESOURCE_INVENTORY.md`). The Worker name is kept in `wrangler.jsonc` and
-  `wrangler.bootstrap.jsonc` so a redeploy reuses the same identity.
+- No live Worker, secret or Browser Run session:
+  `kogane-vpass-browser-run-20260825` was deleted on 2026-08-26 and the API
+  reports code `10007` (`RESOURCE_INVENTORY.md`). The Worker name is kept in
+  `wrangler.jsonc` and `wrangler.bootstrap.jsonc` so a redeploy reuses the same
+  identity.
 - CI runs `mise run //experiments/cloudflare-browser-run:ci` (type-check) and a
   `wrangler deploy --dry-run` of `wrangler.jsonc`.
 

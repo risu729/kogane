@@ -1,15 +1,17 @@
 # ADR 0126: One compact list of what waits for the owner's decision, as `kogane.decisions.pending` and on ホーム
 
-- Status: accepted (merged 2026-11-20 in [#1457](https://github.com/risu729/kogane/pull/1457)). A new published MCP tool (`kogane.decisions.pending`) and
-  a new operator route: the owner's approval was required before merge, as for
-  every published tool change. The owner allowed new tools where needed for
-  issue #1414 (2026-11-19, "you may add new tools if needed"); that allows the
-  proposal, not this tool.
+- Status: accepted (merged 2026-11-20 in
+  [#1457](https://github.com/risu729/kogane/pull/1457)). A new published MCP
+  tool (`kogane.decisions.pending`) and a new operator route: the owner's
+  approval was required before merge, as for every published tool change. The
+  owner allowed new tools where needed for issue #1414 (2026-11-19, "you may add
+  new tools if needed"); that allows the proposal, not this tool.
 - Date: 2026-11-19
 - Tracking: [issue 1414](https://github.com/risu729/kogane/issues/1414), gap G9
-  of the MCP everyday-questions audit ([its plan](../plans/2026-11-mcp-everyday-questions.md),
-  merged in [#1449](https://github.com/risu729/kogane/pull/1449); question Q20, "what is waiting for my
-  decision?")
+  of the MCP everyday-questions audit
+  ([its plan](../plans/2026-11-mcp-everyday-questions.md), merged in
+  [#1449](https://github.com/risu729/kogane/pull/1449); question Q20, "what is
+  waiting for my decision?")
 - Related: [ADR 0081](0081-ui-parity-through-mcp.md) (UI/MCP parity, one
   service), [ADR 0084](0084-mcp-operator-authority-without-delegation.md) (MCP
   clients hold the operator's authority), [ADR 0001](0001-domain-axes.md)
@@ -81,26 +83,26 @@ recorded with `kogane.reconcile.propose` (no page or tool lists them, and
    it never reads as complete when it is not (INV05). A read that fails
    after an earlier answer shows the failure and no total, never the
    earlier answer's total beside it.
-2. **A line.** `count`, `complete` (false when the count reached
-   `countBound`, 1,000: at least that many), the first `ids` (at most 5 and
-   640 bytes), `oldestAt` with `timeBasis` (`created`, or `not_recorded` for
-   the derived account and instrument candidates, which carry no proposal
-   time), and the `handler`: the existing page and read tool, the argument an
-   id goes in, fixed arguments, and the path that decides it
-   (`kogane.command.plan`, `kogane.command.approve` or
-   `kogane.schedules.survey.decide`). A line the deployment does not serve,
-   the grant cannot read or whose own read refuses past its bounds is `unavailable` with `not_served`,
-   `unauthorized` or `budget_exceeded`; the other lines still answer. Closed
-   codes only; no amount, label or provider text. A line needs the capability
-   the catalogue gives its handler's read tool
-   (`PENDING_DECISION_CAPABILITIES`): `records.read` for the card settlement,
-   ownership, candidate and pending-to-posted lines, `schedules.read` for the
-   survey line (`kogane.schedules.survey.read`) and `interpretation.propose`
-   for the plans line (`kogane.command.simulate`). Without it the line is
-   `unauthorized` and its table is not read, so the summary shows no id the
-   grant could not read through the line's own tool: the HTTP agent route's
-   reader grant (a browser subject in neither `OPERATOR_SUBJECTS` nor
-   `AGENT_GRANTS`) sees no plan id, as the command routes refuse it.
+2. **A line.** `count`, `complete` (false when the count reached `countBound`,
+   1,000: at least that many), the first `ids` (at most 5 and 640 bytes),
+   `oldestAt` with `timeBasis` (`created`, or `not_recorded` for the derived
+   account and instrument candidates, which carry no proposal time), and the
+   `handler`: the existing page and read tool, the argument an id goes in, fixed
+   arguments, and the path that decides it (`kogane.command.plan`,
+   `kogane.command.approve` or `kogane.schedules.survey.decide`). A line the
+   deployment does not serve, the grant cannot read or whose own read refuses
+   past its bounds is `unavailable` with `not_served`, `unauthorized` or
+   `budget_exceeded`; the other lines still answer. Closed codes only; no
+   amount, label or provider text. A line needs the capability the catalogue
+   gives its handler's read tool (`PENDING_DECISION_CAPABILITIES`):
+   `records.read` for the card settlement, ownership, candidate and
+   pending-to-posted lines, `schedules.read` for the survey line
+   (`kogane.schedules.survey.read`) and `interpretation.propose` for the plans
+   line (`kogane.command.simulate`). Without it the line is `unauthorized` and
+   its table is not read, so the summary shows no id the grant could not read
+   through the line's own tool: the HTTP agent route's reader grant (a browser
+   subject in neither `OPERATOR_SUBJECTS` nor `AGENT_GRANTS`) sees no plan id,
+   as the command routes refuse it.
 3. **Each line counts its own list.** The account and instrument lines run
    their reviews' own bounded reads and view filters
    (`accountCandidateView`, `instrumentCandidateView`, exported for this). The

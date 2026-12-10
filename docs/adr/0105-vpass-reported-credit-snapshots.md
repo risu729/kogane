@@ -1,12 +1,14 @@
 # ADR 0105: Preserve Vpass credit snapshots as overlapping provider reports
 
-- Status: accepted (merged 2026-11-11 in [#1280](https://github.com/risu729/kogane/pull/1280))
+- Status: accepted (merged 2026-11-11 in
+  [#1280](https://github.com/risu729/kogane/pull/1280))
 - Date: 2026-11-10
 - Issue: [#1256](https://github.com/risu729/kogane/issues/1256)
 
 ## Context
 
-The [dated normal-browser observation](../sources/vpass.md#2026-11-10-daily-per-card-credit-and-revolving-snapshots)
+The
+[dated normal-browser observation](../sources/vpass.md#2026-11-10-daily-per-card-credit-and-revolving-snapshots)
 established available credit and outstanding amounts separately from statement
 pages. Authori reports 1,000 JPY precision; the separate revolving response
 reports two exact-yen fields. Overall, card and payment-component amounts
@@ -85,16 +87,18 @@ review are recorded in the PR after they run.
 
 The container registry includes the new policy. The local pipeline applies
 migration 0092 once, preserves operator overrides on reopen, and admits a
-partial parent only when existing policy/unit metadata proves independence.
-The 1.0.1 reader records the display-container evidence even when all rows
-are hidden; it emits no balance of zero and cannot replace an earlier
-container with an empty claim. Real-parser local tests keep the failed card on its prior snapshot and reject
-a newer paired response set with one unreadable artifact. Production policy
-seed, comparison-route and registration-version assertions remain explicit.
+partial parent only when existing policy/unit metadata proves independence. The
+1.0.1 reader records the display-container evidence even when all rows are
+hidden; it emits no balance of zero and cannot replace an earlier container with
+an empty claim. Real-parser local tests keep the failed card on its prior
+snapshot and reject a newer paired response set with one unreadable artifact.
+Production policy seed, comparison-route and registration-version assertions
+remain explicit.
 
 ## Amendment 2026-11-12: Preserve the normal Authori view transition
 
-The [normal-browser observation](../sources/vpass.md#2026-11-12-the-normal-authori-module-transition)
+The
+[normal-browser observation](../sources/vpass.md#2026-11-12-the-normal-authori-module-transition)
 establishes `vp.member.pages.info` as the public module returned by the final
 successful Authori response. One failed stored Authori artifact independently
 matched that module in a bounded remote projection; the reader's empty-only

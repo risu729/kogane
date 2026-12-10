@@ -1,42 +1,56 @@
 # Amazon.co.jp card / gift card / Points source assessment
 
 > Dated source research and implementation notes. Earlier runtime/schedule
-> claims may be superseded by later changes. See the [research scope](README.md),
-> [current status](../current-status.md) and [schedules](../schedules.md) before
-> using these notes as operational instructions.
+> claims may be superseded by later changes. See the
+> [research scope](README.md), [current status](../current-status.md) and
+> [schedules](../schedules.md) before using these notes as operational
+> instructions.
 
 Research date: 2026-08-26
 
 ## 1. Scope and boundaries
 
-This source covers only the following read-only information from Amazon.co.jp consumer accounts.
+This source covers only the following read-only information from Amazon.co.jp
+consumer accounts.
 
-- Displays of orders, item rows, delivery/cancellation/return/refund states, order totals, receipts, etc.
-- Amazon ギフトカード (Amazon gift cards) balance, expiry dates, and balance change history
-- Amazon ポイント (Amazon Points) available/pending/limited-time balances, expiry dates, and change history
-- Amazon account authentication/sessions and the official shopping app needed for those displays
+- Displays of orders, item rows, delivery/cancellation/return/refund states,
+  order totals, receipts, etc.
+- Amazon ギフトカード (Amazon gift cards) balance, expiry dates, and balance
+  change history
+- Amazon ポイント (Amazon Points) available/pending/limited-time balances,
+  expiry dates, and change history
+- Amazon account authentication/sessions and the official shopping app needed
+  for those displays
 
-**Amazon Mastercard card usage statements are out of scope.** Amazon order screens are commerce records
-of what was ordered, the specified payment methods, and how Amazon refunded it; they are not the issuer ledger
-of card usage dates, merchants, pending/confirmed states, closing dates, billed amounts, payment dates,
-installments, etc. Amazon Mastercard is issued by 三井住友カード (Sumitomo Mitsui Card); its authoritative
-statements are a separate source on [Vpass](https://www.smbc-card.com/mem/oshiharai/index.jsp).
-Do not automatically identify Amazon orders with Vpass entries such as `AMAZON.CO.JP` by amount alone.
-Limit this to reconciliation considering multiple items, split shipments, authorization, refund delays,
-and combined points/gift card payments.
+**Amazon Mastercard card usage statements are out of scope.** Amazon order
+screens are commerce records of what was ordered, the specified payment methods,
+and how Amazon refunded it; they are not the issuer ledger of card usage dates,
+merchants, pending/confirmed states, closing dates, billed amounts, payment
+dates, installments, etc. Amazon Mastercard is issued by 三井住友カード
+(Sumitomo Mitsui Card); its authoritative statements are a separate source on
+[Vpass](https://www.smbc-card.com/mem/oshiharai/index.jsp). Do not automatically
+identify Amazon orders with Vpass entries such as `AMAZON.CO.JP` by amount
+alone. Limit this to reconciliation considering multiple items, split shipments,
+authorization, refund delays, and combined points/gift card payments.
 
-Purchases, order confirmation, reordering, cancellation, return requests, reviews, gift card registration/purchase/use,
-points use, and payment method/address/authentication/profile changes are prohibited. Do not store secrets,
-cookies, OTPs, passkey material, order numbers, addresses, product names, or actual balances/amounts.
-Do not aim to bypass security controls.
+Purchases, order confirmation, reordering, cancellation, return requests,
+reviews, gift card registration/purchase/use, points use, and payment
+method/address/authentication/profile changes are prohibited. Do not store
+secrets, cookies, OTPs, passkey material, order numbers, addresses, product
+names, or actual balances/amounts. Do not aim to bypass security controls.
 
 ## 2. Research method
 
-- Prioritized official public pages from Amazon, Sumitomo Mitsui Card, and Google Play.
-- Made Chrome-like GETs to order history, gift balance, and Privacy Central entry points while logged out,
-  observing only redirects, headers, script hosts, and OpenID parameter names. Cookie values were neither adopted nor saved.
-- Inspected public GitHub implementations as secondary evidence supplementing the official UI's concrete transport/pagination.
-- Did not log in, access account pages, retrieve/decompile APKs, or capture the owner's data live.
+- Prioritized official public pages from Amazon, Sumitomo Mitsui Card, and
+  Google Play.
+- Made Chrome-like GETs to order history, gift balance, and Privacy Central
+  entry points while logged out, observing only redirects, headers, script
+  hosts, and OpenID parameter names. Cookie values were neither adopted nor
+  saved.
+- Inspected public GitHub implementations as secondary evidence supplementing
+  the official UI's concrete transport/pagination.
+- Did not log in, access account pages, retrieve/decompile APKs, or capture the
+  owner's data live.
 
 Public entry points:
 
@@ -64,85 +78,111 @@ Public entry points:
 
 ### Relationship between orders/refunds and balances
 
-As established fact, Amazon separates order history, gift balance, and points into different screens.
-Reconciliation keys, including hypotheses, are datetime ranges, signs, generalized payment types, and
-order/shipment units; do not permanently store order numbers or product names. Return acceptance is not
-settled refund. Treat whether the destination is a card, gift balance, or points, whether it is a partial
-refund, and when it appears in Vpass as separate states. Pending/posted is not one common Amazon axis:
-order states, pending → available points, refund processing → reflection in each balance, and pending →
+As established fact, Amazon separates order history, gift balance, and points
+into different screens. Reconciliation keys, including hypotheses, are datetime
+ranges, signs, generalized payment types, and order/shipment units; do not
+permanently store order numbers or product names. Return acceptance is not
+settled refund. Treat whether the destination is a card, gift balance, or
+points, whether it is a partial refund, and when it appears in Vpass as separate
+states. Pending/posted is not one common Amazon axis: order states, pending →
+available points, refund processing → reflection in each balance, and pending →
 confirmed card entries are separate state machines.
 
 ## 4. Authentication, MFA, passkeys, and Bitwarden
 
-Logged-out GETs redirected order history to Amazon sign-in via OpenID 2.0 `checkid_setup`, using
-`openid.return_to`, `openid.assoc_handle`, and `openid.identity`/`claimed_id`. Order history, gift balance,
-and Privacy Central had separate `assoc_handle` and different `max_auth_age` values, so reauthentication
-strength may differ even in the same session. This is an observed public redirect fact, not an internal
-authorization API specification.
+Logged-out GETs redirected order history to Amazon sign-in via OpenID 2.0
+`checkid_setup`, using `openid.return_to`, `openid.assoc_handle`, and
+`openid.identity`/`claimed_id`. Order history, gift balance, and Privacy Central
+had separate `assoc_handle` and different `max_auth_age` values, so
+reauthentication strength may differ even in the same session. This is an
+observed public redirect fact, not an internal authorization API specification.
 
-Amazon officially offers passkeys and two-step verification in addition to passwords. No live capture
-was made of concrete challenges, RP IDs, extensions, OTP re-request conditions, or trusted-device lifetimes.
-Bitwarden can generally store/present passkeys, but whether this Amazon account's credential is in Bitwarden,
-whether it matches Amazon.co.jp's actual RP ID, and whether headless assertions are possible are unverified;
-do not infer them.
+Amazon officially offers passkeys and two-step verification in addition to
+passwords. No live capture was made of concrete challenges, RP IDs, extensions,
+OTP re-request conditions, or trusted-device lifetimes. Bitwarden can generally
+store/present passkeys, but whether this Amazon account's credential is in
+Bitwarden, whether it matches Amazon.co.jp's actual RP ID, and whether headless
+assertions are possible are unverified; do not infer them.
 
-The recommended boundary is initial/renewed authentication in the owner's ordinary browser, then read replay
-using an encrypted source-scoped session. Do not move vaults, passwords, OTP seeds, or passkey private keys
-to the cloud. Stop automation and hand off to the owner on challenges, OTP, account recovery, CAPTCHA,
-or suspicious login confirmation. Do not change authentication settings or register new passkeys.
+The recommended boundary is initial/renewed authentication in the owner's
+ordinary browser, then read replay using an encrypted source-scoped session. Do
+not move vaults, passwords, OTP seeds, or passkey private keys to the cloud.
+Stop automation and hand off to the owner on challenges, OTP, account recovery,
+CAPTCHA, or suspicious login confirmation. Do not change authentication settings
+or register new passkeys.
 
 ## 5. WAF / anti-bot and public JS
 
-In this observation from WSL, official account entry points reached sign-in HTML rather than bot blocks.
-Observed `x-amz-rid`, Amazon-specific session cookies, AUI bundles from `m.media-amazon.com`, and telemetry
-at `unagi.amazon.co.jp`. `server: Server` alone cannot identify CloudFront/Akamai or another vendor.
-A region cookie indicated Australia, so displays/challenges may vary by region/egress.
+In this observation from WSL, official account entry points reached sign-in HTML
+rather than bot blocks. Observed `x-amz-rid`, Amazon-specific session cookies,
+AUI bundles from `m.media-amazon.com`, and telemetry at `unagi.amazon.co.jp`.
+`server: Server` alone cannot identify CloudFront/Akamai or another vendor. A
+region cookie indicated Australia, so displays/challenges may vary by
+region/egress.
 
-Unauthenticated HTML/JS established OpenID redirects and generic AUI runtime, but did not yield order/gift/points
-read endpoints or schemas. Static analysis of public bundles, redacted network observation in the owner's browser,
-and static analysis of official APKs obtained from an owned device are legitimate next research stages.
-However, do not adopt automated CAPTCHA solving, fingerprint spoofing, rate-limit bypass, parameters disabling
+Unauthenticated HTML/JS established OpenID redirects and generic AUI runtime,
+but did not yield order/gift/points read endpoints or schemas. Static analysis
+of public bundles, redacted network observation in the owner's browser, and
+static analysis of official APKs obtained from an owned device are legitimate
+next research stages. However, do not adopt automated CAPTCHA solving,
+fingerprint spoofing, rate-limit bypass, parameters disabling
 encryption/obfuscation, or TLS pinning/attestation bypass.
 
-The official Android package is `com.amazon.mShop.android.shopping`. Obtaining APKs including splits from
-an owned device and examining signatures, manifests, deep links, network security config, hosts/paths/schemas,
-and WebView/native boundaries is worthwhile. Classify discovered write endpoints by name only; do not generate
-or send payloads. Cloud emulation of the entire Amazon app is expensive given device trust, large bundles,
-and frequent updates.
+The official Android package is `com.amazon.mShop.android.shopping`. Obtaining
+APKs including splits from an owned device and examining signatures, manifests,
+deep links, network security config, hosts/paths/schemas, and WebView/native
+boundaries is worthwhile. Classify discovered write endpoints by name only; do
+not generate or send payloads. Cloud emulation of the entire Amazon app is
+expensive given device trust, large bundles, and frequent updates.
 
 ## 6. Concrete third-party client transport/auth
 
 ### `furyutei/amzOrderHistoryFilter`
 
-The [repository](https://github.com/furyutei/amzOrderHistoryFilter) is a userscript running on amazon.co.jp
-order history. It uses existing browser cookies as ambient authority, `fetch`es same-origin HTML,
-iterates `/your-orders/orders` with `startIndex` 0,10,20..., and parses/prints DOM order cards and receipt
-screens. This is concrete implementation evidence of 10 orders per page, not an official API or token auth.
-No clear repository license was found; do not import the code. Its `disableCsd=missing-library` proposal also
-appears intended to weaken display protection, so Kogane does not use it under the prohibition on security-control bypass.
+The [repository](https://github.com/furyutei/amzOrderHistoryFilter) is a
+userscript running on amazon.co.jp order history. It uses existing browser
+cookies as ambient authority, `fetch`es same-origin HTML, iterates
+`/your-orders/orders` with `startIndex` 0,10,20..., and parses/prints DOM order
+cards and receipt screens. This is concrete implementation evidence of 10 orders
+per page, not an official API or token auth. No clear repository license was
+found; do not import the code. Its `disableCsd=missing-library` proposal also
+appears intended to weaken display protection, so Kogane does not use it under
+the prohibition on security-control bypass.
 
 ### `yossyl3oy/amazon2mfcloud`
 
-The [repository](https://github.com/yossyl3oy/amazon2mfcloud) is a browser extension reading logged-in order
-history DOM. It `fetch(...,{credentials:'include'})`s
-`GET /your-orders/orders?timeFilter=year-YYYY&startIndex=N` and parses HTML with `DOMParser`.
-It implements neither a dedicated API token nor password login, relying on the browser session. Its design
-of forwarding order numbers, product names, and amounts to external accounting conflicts with Kogane's
-minimal retention policy, and its license is unverified; adopt only the transport evidence.
+The [repository](https://github.com/yossyl3oy/amazon2mfcloud) is a browser
+extension reading logged-in order history DOM. It
+`fetch(...,{credentials:'include'})`s
+`GET /your-orders/orders?timeFilter=year-YYYY&startIndex=N` and parses HTML with
+`DOMParser`. It implements neither a dedicated API token nor password login,
+relying on the browser session. Its design of forwarding order numbers, product
+names, and amounts to external accounting conflicts with Kogane's minimal
+retention policy, and its license is unverified; adopt only the transport
+evidence.
 
-Amazon Selling Partner API, Product Advertising API, and Amazon Pay API target sellers/advertising/Amazon Pay
-merchants; do not repurpose them as consumer APIs for personal buyers' order/gift/points history. No maintained
-consumer client reliably retrieving gift balances/points was found among public third-party implementations either.
+Amazon Selling Partner API, Product Advertising API, and Amazon Pay API target
+sellers/advertising/Amazon Pay merchants; do not repurpose them as consumer APIs
+for personal buyers' order/gift/points history. No maintained consumer client
+reliably retrieving gift balances/points was found among public third-party
+implementations either.
 
 ## 7. Read/write isolation
 
-- The allowlist is generally `GET www.amazon.co.jp/your-orders/orders` and read-only details/exports established after observation.
-- Sign-in POSTs during browser bootstrap are an owner-operated authentication boundary, outside collector transport.
-- Deny cancel, return, buy-again, checkout, gift-card redeem/reload, point use, address/payment/profile/security
-  regardless of method, and do not click the corresponding controls.
-- Do not save/send CSRF tokens: they are confidential session material indicating potential writes. Give the read client no generic POST capability.
-- Rate: one connection, sequential requests, ample intervals, conditional/incremental reads. Stop on 403/429, CAPTCHA, challenges, or schema mismatches.
-- If raw evidence is needed, keep it only in an encrypted temporary area on the owner's device, retaining only schemas/hashes/counts after PII redaction.
+- The allowlist is generally `GET www.amazon.co.jp/your-orders/orders` and
+  read-only details/exports established after observation.
+- Sign-in POSTs during browser bootstrap are an owner-operated authentication
+  boundary, outside collector transport.
+- Deny cancel, return, buy-again, checkout, gift-card redeem/reload, point use,
+  address/payment/profile/security regardless of method, and do not click the
+  corresponding controls.
+- Do not save/send CSRF tokens: they are confidential session material
+  indicating potential writes. Give the read client no generic POST capability.
+- Rate: one connection, sequential requests, ample intervals,
+  conditional/incremental reads. Stop on 403/429, CAPTCHA, challenges, or schema
+  mismatches.
+- If raw evidence is needed, keep it only in an encrypted temporary area on the
+  owner's device, retaining only schemas/hashes/counts after PII redaction.
 
 ## 8. Runtime suitability
 
@@ -173,39 +213,54 @@ consumer client reliably retrieving gift balances/points was found among public 
 | Amazon Shopping app UI/device automation                              |           D |    5 | Device trust, screen changes, write paths, broad permissions                          |
 | Official scheduled API for buyers                                     |  No A route |    5 | No consumer order/gift/points API established                                         |
 
-Overall **C candidate/cost 4**; safe initial route **E/cost 1-2**. Public implementations make the path to C
-concrete for order history alone, but gift/points remain closer to D.
+Overall **C candidate/cost 4**; safe initial route **E/cost 1-2**. Public
+implementations make the path to C concrete for order history alone, but
+gift/points remain closer to D.
 
 ## 10. Read-only live verification and stop conditions
 
-1. Check only Amazon.co.jp domain, TLS, and login method in an ordinary browser. The owner handles passkeys/OTPs; do not record values.
-2. In order history, record only filter options, earliest year, rows per page, pagination, and order/item/delivery/refund field names.
-3. Check receipt/purchase statement controls and formats for one existing order, without saving file contents, order numbers, or actual amounts.
-4. On the gift balance page, check only history column names, period filters, counts, pagination, expiry fields, and export availability.
-5. On the points page, check only available/pending/limited-time categories, history columns, individual expiry dates, and pagination/export availability.
-6. Retain only hosts/paths/methods/statuses, header names, and redacted JSON keys/DOM selectors from DevTools. Initially GET only.
-7. Reread one order GET in the same browser, then replay once from the same host with an encrypted session. Try OCI only after success.
-8. Only if the app offers granularity absent on Web, verify signatures of official splits from an owned device,
-   analyze them statically, and observe read-only refresh during owner operation. If pinning/attestation hides it,
+1. Check only Amazon.co.jp domain, TLS, and login method in an ordinary browser.
+   The owner handles passkeys/OTPs; do not record values.
+2. In order history, record only filter options, earliest year, rows per page,
+   pagination, and order/item/delivery/refund field names.
+3. Check receipt/purchase statement controls and formats for one existing order,
+   without saving file contents, order numbers, or actual amounts.
+4. On the gift balance page, check only history column names, period filters,
+   counts, pagination, expiry fields, and export availability.
+5. On the points page, check only available/pending/limited-time categories,
+   history columns, individual expiry dates, and pagination/export availability.
+6. Retain only hosts/paths/methods/statuses, header names, and redacted JSON
+   keys/DOM selectors from DevTools. Initially GET only.
+7. Reread one order GET in the same browser, then replay once from the same host
+   with an encrypted session. Try OCI only after success.
+8. Only if the app offers granularity absent on Web, verify signatures of
+   official splits from an owned device, analyze them statically, and observe
+   read-only refresh during owner operation. If pinning/attestation hides it,
    record the barrier without bypassing it.
 
-Immediate stop: possible purchase/order confirmation/reordering/gift use/point use/settings changes,
-POST/PUT/PATCH/DELETE, unknown hosts, OTP/CAPTCHA/recovery, 403/429, account lock warnings, schema drift,
-PII redaction failure, device/egress-bound sessions, or terms/technical controls explicitly rejecting automated
-retrieval. Return to manual export after stopping.
+Immediate stop: possible purchase/order confirmation/reordering/gift use/point
+use/settings changes, POST/PUT/PATCH/DELETE, unknown hosts,
+OTP/CAPTCHA/recovery, 403/429, account lock warnings, schema drift, PII
+redaction failure, device/egress-bound sessions, or terms/technical controls
+explicitly rejecting automated retrieval. Return to manual export after
+stopping.
 
 ## 11. Established facts, hypotheses, and unverified items
 
-**Established facts:** Amazon order history/gift balance/Privacy Central redirect unauthenticated requests
-to Amazon sign-in through OpenID. Public order history implementations use ambient browser cookies,
-same-origin HTML, and `timeFilter`/`startIndex`. Amazon Mastercard statements belong to the SMBC/Vpass
+**Established facts:** Amazon order history/gift balance/Privacy Central
+redirect unauthenticated requests to Amazon sign-in through OpenID. Public order
+history implementations use ambient browser cookies, same-origin HTML, and
+`timeFilter`/`startIndex`. Amazon Mastercard statements belong to the SMBC/Vpass
 boundary. No official scheduled buyer API established.
 
-**Hypotheses:** Order GET session replay is likely feasible after local bootstrap. Gift/points may share
-the same account session, but require individual verification because `assoc_handle`/reauthentication strength
-differ. Reconciliation of orders and card statements is candidate matching rather than a deterministic join.
+**Hypotheses:** Order GET session replay is likely feasible after local
+bootstrap. Gift/points may share the same account session, but require
+individual verification because `assoc_handle`/reauthentication strength differ.
+Reconciliation of orders and card statements is candidate matching rather than a
+deterministic join.
 
-**Unverified:** Earliest year/total rows in the current UI; gift/points retention, pagination, exports;
-Privacy Central schemas; passkey RP ID/Bitwarden compatibility; 2SV/trusted-device/session lifetimes;
-internal read endpoints; WAF vendor; app pinning/attestation; precise refund transitions in each balance;
+**Unverified:** Earliest year/total rows in the current UI; gift/points
+retention, pagination, exports; Privacy Central schemas; passkey RP ID/Bitwarden
+compatibility; 2SV/trusted-device/session lifetimes; internal read endpoints;
+WAF vendor; app pinning/attestation; precise refund transitions in each balance;
 and the scope of Amazon Mastercard/Amazon account linkage displays.

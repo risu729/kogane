@@ -2,7 +2,8 @@
 
 - Status: accepted (merged 2026-10-08 in #579)
 - Date: 2026-10-08
-- Issue: #550 (指定日状態: 採用イベントから残高・保有数量を再構成する), first PR (engine only)
+- Issue: #550 (指定日状態: 採用イベントから残高・保有数量を再構成する), first PR
+  (engine only)
 - Carried by: [reconstructed state](../reconstructed-state.md),
   `packages/domain/src/reconstruction.ts`,
   `packages/domain/test/reconstruction.test.ts`
@@ -10,7 +11,8 @@
 ## Context
 
 Phase 11 asks what adopted events imply from a starting snapshot, beside what
-the provider reported ([roadmap](../roadmap.md#layers-8--11--dated-reported-and-reconstructed-state)).
+the provider reported
+([roadmap](../roadmap.md#layers-8--11--dated-reported-and-reconstructed-state)).
 The reported side exists: [reported state on a date](../reported-state.md)
 ([ADR 0019](0019-dated-reported-state.md)) lists, per account, the latest
 complete capture before the end of a date, with each balance's registry metric
@@ -78,25 +80,25 @@ review shaped the provisional input this PR uses.
    `knowledgeCut { coreEpoch, commitSeq }` the adapter resolved it to) and the
    `FoldPolicy` `reconstruction-fold-v1`, passed explicitly; no parameter has a
    default, and any other content under that id is refused.
-2. **Knowledge.** `{ coreEpoch, commitSeq }` is a history cursor the common guard supplies
-   (ADR 0054, in preparation). It is not a D1 bookmark, and `created_at` is
-   never evidence of adoption: `recordedAt` is carried for information only.
-   `selectKnowledge(set, cut)` first selects the revisions committed at or
-   before the cut, then resolves every event's active revision over the whole
-   chains (cross-event supersession included): active means committed by the
-   cut with no successor committed by it. Only then does the fold filter by
-   range, account, instrument, kind or leg, so a correction of a date, an
-   account or an instrument and a dateless withdrawal always take part.
+2. **Knowledge.** `{ coreEpoch, commitSeq }` is a history cursor the common
+   guard supplies (ADR 0054, in preparation). It is not a D1 bookmark, and
+   `created_at` is never evidence of adoption: `recordedAt` is carried for
+   information only. `selectKnowledge(set, cut)` first selects the revisions
+   committed at or before the cut, then resolves every event's active revision
+   over the whole chains (cross-event supersession included): active means
+   committed by the cut with no successor committed by it. Only then does the
+   fold filter by range, account, instrument, kind or leg, so a correction of a
+   date, an account or an instrument and a dateless withdrawal always take part.
    Holders of a claim at the cut come only from those active revisions. A
-   successor committed before its predecessor, a pointer to a revision the
-   input lacks, a cycle, or two active revisions of one event make the chain
-   `revision_chain_inconsistent`; a revision without a commit, or with a
-   commit of another epoch (a restored backup starts a new history), is
+   successor committed before its predecessor, a pointer to a revision the input
+   lacks, a cycle, or two active revisions of one event make the chain
+   `revision_chain_inconsistent`; a revision without a commit, or with a commit
+   of another epoch (a restored backup starts a new history), is
    `knowledge_unlogged`, and so is every revision of its event. The exported
    provisional names (`ProvisionalCommitRef`, `ProvisionalKnowledgeCut`,
-   `PROVISIONAL_CLAIM_BOOKS`, `PROVISIONAL_LEG_EFFECTS`, …) are prefixed so
-   that the common contract's own names can be exported beside them. That no
-   name collides was verified by a merged typecheck against the guard's
+   `PROVISIONAL_CLAIM_BOOKS`, `PROVISIONAL_LEG_EFFECTS`, …) are prefixed so that
+   the common contract's own names can be exported beside them. That no name
+   collides was verified by a merged typecheck against the guard's
    `economic-contract.ts` on 549-g1 at `61e4e8b`; it must be repeated whenever
    either branch moves. An input the adapter already resolved
    (`resolved-at-cut`) is only checked for one revision per event.
@@ -124,22 +126,22 @@ review shaped the provisional input this PR uses.
    transfer, an inexact or negative value hold a leg only inside the window,
    on its boundary or without a time; knowledge, chain and adapter-flag
    blocks do not depend on the date.
-5. **Fold and output.** Per (account, unit) and (account, instrument): the
-   start (one stock balance with `asset-positive` or `liability-positive`
-   sign, negated when liability-positive; or one identified position), the
+5. **Fold and output.** Per (account, unit) and (account, instrument): the start
+   (one stock balance with `asset-positive` or `liability-positive` sign,
+   negated when liability-positive; or one identified position), the
    reconstructed figure in exact decimals, applied / pending / boundary counts
    and totals kept apart, ignored counts by disposition, unknown references,
    closed gap codes, the partition (`complete`, `partial-verified-scope`,
    `not-computable`) and `needsReview`. The figure is absent with a reason
-   whenever the start, a movement's value, its effect, its time, the chain,
-   the knowledge, an adapter flag, a duplicate claim or an own transfer
-   blocks it; it is never zero by default. Two active events holding one
-   `(book, key)` are both marked and never resolved. An active revision's
-   adapter flag reaches every requested cell its chain touched (its own legs
-   and those of every revision it superseded), so a flagged withdrawal
-   without legs still blocks the cell of the movement it withdrew. A revision with
-   movements on two own accounts is held (`own_transfer_held`). Nothing is
-   totalled across accounts; `netWorth` is `"not-computed"`.
+   whenever the start, a movement's value, its effect, its time, the chain, the
+   knowledge, an adapter flag, a duplicate claim or an own transfer blocks it;
+   it is never zero by default. Two active events holding one `(book, key)` are
+   both marked and never resolved. An active revision's adapter flag reaches
+   every requested cell its chain touched (its own legs and those of every
+   revision it superseded), so a flagged withdrawal without legs still blocks
+   the cell of the movement it withdrew. A revision with movements on two own
+   accounts is held (`own_transfer_held`). Nothing is totalled across accounts;
+   `netWorth` is `"not-computed"`.
 6. **Explanation.** Against the end figure in the same orientation: the
    remainder `reported − reconstructed` (exact whenever both are, never
    absorbed or written), late-recorded movements as `explainLate(baseline,
@@ -323,7 +325,8 @@ Status: accepted (merged 2026-10-09 in #592).
 
 ## Amendment: compose the validated fold and late explanation (2026-11-12)
 
-- Status: accepted (merged 2026-11-13 in [#1329](https://github.com/risu729/kogane/pull/1329))
+- Status: accepted (merged 2026-11-13 in
+  [#1329](https://github.com/risu729/kogane/pull/1329))
 
 ### Context
 

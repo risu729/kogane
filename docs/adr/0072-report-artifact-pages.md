@@ -2,7 +2,8 @@
 
 - Status: accepted (merged 2026-11-06 in #928)
 - Date: 2026-11-06
-- Related: [calculation policies and reports](../calculation-and-reports.md#4-reports-are-not-projections),
+- Related:
+  [calculation policies and reports](../calculation-and-reports.md#4-reports-are-not-projections),
   [frontend](../frontend.md), [current status](../current-status.md)
 
 ## Context
@@ -168,7 +169,8 @@ neither listed nor served without the table.
 
 ## Amendment: a report cut at its row bound is not complete (2026-11-18)
 
-- Status: accepted (merged 2026-11-20 in [#1422](https://github.com/risu729/kogane/pull/1422))
+- Status: accepted (merged 2026-11-20 in
+  [#1422](https://github.com/risu729/kogane/pull/1422))
 - Date: 2026-11-18
 - Owner approval: required before merge, for the `partition` field added to
   the published `kogane.reports.read` answer (see Consequences)
@@ -192,11 +194,12 @@ out was presented as the whole (INV05, [ADR 0001](0001-domain-axes.md)).
 2. Refuse a `complete` body with `truncated: true` in `validReportBody`.
    Rejected: report bodies are append-only, so a body already stored that way
    would become unreadable instead of being shown as what it is.
-3. Write `partial-verified-scope` for a truncated report whose kept rows are
-   all valued, and have only the web page read a stored `complete` body with
-   `truncated: true` as `partial-verified-scope`. Rejected: the page would
-   say partial while `kogane.reports.read` hands an agent `complete` for the
-   same stored body, two answers for one read ([ADR 0081](0081-ui-parity-through-mcp.md)).
+3. Write `partial-verified-scope` for a truncated report whose kept rows are all
+   valued, and have only the web page read a stored `complete` body with
+   `truncated: true` as `partial-verified-scope`. Rejected: the page would say
+   partial while `kogane.reports.read` hands an agent `complete` for the same
+   stored body, two answers for one read
+   ([ADR 0081](0081-ui-parity-through-mcp.md)).
 4. As option 3, but the report reader states the partition beside the
    stored body, so the page and the MCP read show the same one.
 
@@ -204,18 +207,18 @@ out was presented as the whole (INV05, [ADR 0001](0001-domain-axes.md)).
 
 Option 4. One domain function, `reportPartition(partition, truncated)` in
 `packages/domain/src/reports.ts`, gives `partial-verified-scope` for a
-`complete` partition with `truncated: true` and every other partition as
-it is. The report job stores `reportPartition(summarizeValuation(...).partition, truncated)`;
-the subtotal is unchanged and is the subtotal of the rows the report holds.
-The report reader `readReportRoute` (`services/app/src/reports-api.ts`),
-which answers both `GET /api/v2/reports/{id}` (and `/export`) and
-`kogane.reports.read`, adds `partition`, the same function over the stored
-body, beside `body`. The wire contract
-(`packages/observation-shared/src/report-artifact-contract.ts`) requires
-that field and refuses a detail whose `partition` is not the one its body
-implies. The page shows that `partition` for the badge, the note and the
-subtotal's label. The stored body and its digest are unchanged, and `body`
-is still answered exactly as stored.
+`complete` partition with `truncated: true` and every other partition as it is.
+The report job stores
+`reportPartition(summarizeValuation(...).partition, truncated)`; the subtotal is
+unchanged and is the subtotal of the rows the report holds. The report reader
+`readReportRoute` (`services/app/src/reports-api.ts`), which answers both
+`GET /api/v2/reports/{id}` (and `/export`) and `kogane.reports.read`, adds
+`partition`, the same function over the stored body, beside `body`. The wire
+contract (`packages/observation-shared/src/report-artifact-contract.ts`)
+requires that field and refuses a detail whose `partition` is not the one its
+body implies. The page shows that `partition` for the badge, the note and the
+subtotal's label. The stored body and its digest are unchanged, and `body` is
+still answered exactly as stored.
 
 ### Consequences
 
@@ -261,7 +264,8 @@ refuses a detail whose `partition` is not its body's, and
 
 ## Amendment: a report id names the code that computed its body (2026-11-19)
 
-- Status: accepted (merged 2026-11-20 in [#1453](https://github.com/risu729/kogane/pull/1453))
+- Status: accepted (merged 2026-11-20 in
+  [#1453](https://github.com/risu729/kogane/pull/1453))
 - Date: 2026-11-19
 - Owner approval: required before merge. The report ids, context ids and run
   ids the published `kogane.reports.read` answer names are minted from a
@@ -287,18 +291,17 @@ code that turns those inputs into the body:
   `quantityFromNormalizedDecimal`, the row and unvalued-reason mapping, the
   coverage, `reportPartition` and the body schema.
 
-A change to any of these that gives another body for the same stored inputs
-left the id unchanged, so the job kept serving the body the old code
-computed unless someone bumped `report-inputs-v1` by hand. Nobody did when
-the amendment of 2026-11-18 changed `reportPartition`: the job reuses a
-truncated report already stored as `complete` instead of writing the body
-the new rule gives (the reader states the new partition beside it). The chosen price
-ids do cover a selection change that picks another set of prices, but not
-one that keeps the set (a rule added to the list that matches no stored
-claim, or the same prices given to other holdings). The rebuildable
-projections already fold their code into their ids: `projectionBuildDigest`
-and `rewardProjectionBuildDigest` digest their release constants into
-`snapshotIdentity` (INV09).
+A change to any of these that gives another body for the same stored inputs left
+the id unchanged, so the job kept serving the body the old code computed unless
+someone bumped `report-inputs-v1` by hand. Nobody did when the amendment of
+2026-11-18 changed `reportPartition`: the job reuses a truncated report already
+stored as `complete` instead of writing the body the new rule gives (the reader
+states the new partition beside it). The chosen price ids do cover a selection
+change that picks another set of prices, but not one that keeps the set (a rule
+added to the list that matches no stored claim, or the same prices given to
+other holdings). The rebuildable projections already fold their code into their
+ids: `projectionBuildDigest` and `rewardProjectionBuildDigest` digest their
+release constants into `snapshotIdentity` (INV09).
 
 One input the body depends on was missing too: whether positions were cut at
 the row bound. The manifest lists the kept positions only, so the same first
@@ -404,7 +407,8 @@ an extra field, a v1 manifest with the v2 fields, and an unknown version.
 
 ## Amendment: a decimal with more places than its unit holds is grouped, not verbatim (2026-11-21)
 
-- Status: accepted (merged 2026-11-22 in [#1519](https://github.com/risu729/kogane/pull/1519))
+- Status: accepted (merged 2026-11-22 in
+  [#1519](https://github.com/risu729/kogane/pull/1519))
 - Date: 2026-11-21
 
 ### Context
@@ -446,7 +450,8 @@ text.
 
 ## Amendment: the report job reads its positions from one cut (2026-11-21)
 
-- Status: accepted (merged 2026-11-22 in [#1541](https://github.com/risu729/kogane/pull/1541))
+- Status: accepted (merged 2026-11-22 in
+  [#1541](https://github.com/risu729/kogane/pull/1541))
 - Date: 2026-11-21
 
 ### Context
@@ -532,35 +537,35 @@ truncated report keeps the cut's first rows.
 
 ### Verification
 
-`services/processor/test/report-job-page.test.ts` re-parses the second
-artifact between the first and second page read with one more holding that
-sorts first: before this amendment the report held 502 rows for 501
-holdings, one of them twice; now the job reads again and stores the report a
-read of the republished store alone gives (502 holdings, each once). A store
-republished between every two reads is refused as `snapshot_changed` and no
-report is stored. Rows published before the second read and re-parsed away
-before the check bring an in-scope row onto the second page behind rows that
-sort after it; with a bound of 485 the report is the one a read of the
-settled store gives, and with the read kept in arrival order that test
-fails. `services/processor/test/report-job-order.test.ts` checks that sort
-against SQLite's `ORDER BY` on 1000 seeded random sets of text (ASCII,
-Japanese, combining marks, characters above U+FFFF) and ids (small and
-52-bit), shuffled and already in order; with UTF-16 string comparison or
-text comparison of ids it fails. `packages/read-model/test/position-cut.test.ts` checks
-`POSITION_CUT_SQL` against an oracle (the final cut read with nothing moving)
-on 40 seeded random stores where a re-parse, a newer complete capture, a new
-parse or nothing lands between two page reads: the check passes exactly when
-the ids read are a prefix of the final cut (and all of it when the pages
-reached the end), and whenever it passes no holding was read twice. With
-either the read-ids or the prefix comparison dropped from the pass rule, that
-test fails. Its plan check on the complete CORE schema without table statistics
-finds no scan the page read does not make besides the JSON argument, the
-bound row searched by key, and the id lists and the bound each evaluated
-once.
+`services/processor/test/report-job-page.test.ts` re-parses the second artifact
+between the first and second page read with one more holding that sorts first:
+before this amendment the report held 502 rows for 501 holdings, one of them
+twice; now the job reads again and stores the report a read of the republished
+store alone gives (502 holdings, each once). A store republished between every
+two reads is refused as `snapshot_changed` and no report is stored. Rows
+published before the second read and re-parsed away before the check bring an
+in-scope row onto the second page behind rows that sort after it; with a bound
+of 485 the report is the one a read of the settled store gives, and with the
+read kept in arrival order that test fails.
+`services/processor/test/report-job-order.test.ts` checks that sort against
+SQLite's `ORDER BY` on 1000 seeded random sets of text (ASCII, Japanese,
+combining marks, characters above U+FFFF) and ids (small and 52-bit), shuffled
+and already in order; with UTF-16 string comparison or text comparison of ids it
+fails. `packages/read-model/test/position-cut.test.ts` checks `POSITION_CUT_SQL`
+against an oracle (the final cut read with nothing moving) on 40 seeded random
+stores where a re-parse, a newer complete capture, a new parse or nothing lands
+between two page reads: the check passes exactly when the ids read are a prefix
+of the final cut (and all of it when the pages reached the end), and whenever it
+passes no holding was read twice. With either the read-ids or the prefix
+comparison dropped from the pass rule, that test fails. Its plan check on the
+complete CORE schema without table statistics finds no scan the page read does
+not make besides the JSON argument, the bound row searched by key, and the id
+lists and the bound each evaluated once.
 
 ## Amendment: a cached explanation that is not JSON is refused as such (2026-11-21)
 
-- Status: accepted (merged 2026-11-23 in [#1513](https://github.com/risu729/kogane/pull/1513))
+- Status: accepted (merged 2026-11-23 in
+  [#1513](https://github.com/risu729/kogane/pull/1513))
 - Date: 2026-11-21
 
 ### Context

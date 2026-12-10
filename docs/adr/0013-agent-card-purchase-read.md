@@ -63,10 +63,10 @@ that refusals read no store row and that the tool is absent with the flag off.
 
 ## Amendment: a delegated principal may receive the review affordances (2026-10-09, ADR 0063)
 
-Status: accepted (ADR 0063 merged 2026-10-09 in #601).
-Not implemented: `kogane.purchases.explain` still strips `actions` and
-`relation` for every caller (`packages/application/src/query/purchases-explain.ts`),
-so this ADR's decision holds for every caller.
+Status: accepted (ADR 0063 merged 2026-10-09 in #601). Not implemented:
+`kogane.purchases.explain` still strips `actions` and `relation` for every
+caller (`packages/application/src/query/purchases-explain.ts`), so this ADR's
+decision holds for every caller.
 
 [ADR 0063](0063-delegated-ai-operation-path.md) lets the owner delegate
 decisions to their own MCP principal (`mcp-client:<sub>`) through
@@ -81,7 +81,8 @@ unchanged.
 
 ## Amendment: no next page the grant cannot read (2026-11-08)
 
-Status: accepted (merged 2026-11-08 in [#1173](https://github.com/risu729/kogane/pull/1173)).
+Status: accepted (merged 2026-11-08 in
+[#1173](https://github.com/risu729/kogane/pull/1173)).
 
 **Context.** The decision above lets the grant's `maxRows` bound paging:
 `offset + 50` above it is `413 budget_exceeded`. The answer still carried
@@ -103,11 +104,11 @@ because a null offset then means two things (the last page, or the bound).
 page's offset plus 50 would exceed the grant's `maxRows`; `data.nextOffset`
 is then `null`). Everything else in `data` is the operator page's.
 
-**Consequences.** With the whole-store grant every MCP client holds
-(`maxRows` 1000) the deepest page offered starts at 950; a deeper filter is
-read by statement `period`. The operator route is unchanged. The card
-settlement reads and the unmatched statements still offer a page past
-`maxRows`, an open limit recorded in the [agent API](../agent-api.md#card-purchase-explanation).
+**Consequences.** With the whole-store grant every MCP client holds (`maxRows`
+1000) the deepest page offered starts at 950; a deeper filter is read by
+statement `period`. The operator route is unchanged. The card settlement reads
+and the unmatched statements still offer a page past `maxRows`, an open limit
+recorded in the [agent API](../agent-api.md#card-purchase-explanation).
 
 Note (2026-11-18): that limit is closed.
 [#1274](https://github.com/risu729/kogane/pull/1274) (merged 2026-11-10,
@@ -123,9 +124,11 @@ on 101 synthetic events.
 
 ## Amendment: a per-card view (2026-11-19, ADR 0125)
 
-Status: accepted (merged 2026-11-20 in [#1449](https://github.com/risu729/kogane/pull/1449)). [ADR 0125](0125-card-purchases-per-card-view.md) adds
-`view: cards` (with `usageMonth`) to this tool and to the operator route: the
-same whole-filter figures grouped by card, without the per-event explanation.
-Its amendment adds `view: lines` (with `account`, `sort` and `cursor`): one
-month's events as compact lines, keyset-paged. `view: events` (the default) is
-the page this ADR decided, unchanged.
+Status: accepted (merged 2026-11-20 in
+[#1449](https://github.com/risu729/kogane/pull/1449)).
+[ADR 0125](0125-card-purchases-per-card-view.md) adds `view: cards` (with
+`usageMonth`) to this tool and to the operator route: the same whole-filter
+figures grouped by card, without the per-event explanation. Its amendment adds
+`view: lines` (with `account`, `sort` and `cursor`): one month's events as
+compact lines, keyset-paged. `view: events` (the default) is the page this ADR
+decided, unchanged.

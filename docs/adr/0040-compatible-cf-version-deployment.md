@@ -22,8 +22,9 @@ declare exports and retain them unchanged.
 
 1. Replace every Action invocation: insufficient because Container applications
    would remain unchanged and legacy DO lifecycle changes need separate rollout.
-2. Add `cf deploy` to the shared Action: supports additional application changes,
-   but broadens its current exact-version and trigger permission contract.
+2. Add `cf deploy` to the shared Action: supports additional application
+   changes, but broadens its current exact-version and trigger permission
+   contract.
 3. Migrate compatible Workers, including three code-only legacy DO owners, and
    preserve the Container deployment path: achieves prebuilt publication with
    explicit namespace guards and no DO lifecycle conversion.
@@ -32,18 +33,19 @@ declare exports and retain them unchanged.
 
 Use option 3. Thirteen ledger entries declare `deployBackend: "cf"`, pin
 `cf@1.0.0-beta.12` and Action v2.1.1, and add native configuration and
-credential-free prebuilt version dry runs. The three Container owners retain v1.2.0.
-Canonical Wrangler configurations and their tests and dry runs remain; native
-configuration parity is checked against them. No Workers Previews are added.
+credential-free prebuilt version dry runs. The three Container owners retain
+v1.2.0. Canonical Wrangler configurations and their tests and dry runs remain;
+native configuration parity is checked against them. No Workers Previews are
+added.
 
 The exact target checkout selects the backend. Older commits with no cf marker
-use v1. Action maintenance keeps that fallback on the Wrangler-compatible v1
-API and updates only the current cf steps within v2. The local Renovate rule
-limits v1 references to versions below v2 until those older rollback targets
-are no longer supported; v2 references remain eligible for normal updates.
-Workflow contract checks require immutable SHA pins, the respective API major,
-a shared cf pin, and the existing Worker/strategy/trigger inputs. Pinact verifies
-that each SHA matches its annotated release tag.
+use v1. Action maintenance keeps that fallback on the Wrangler-compatible v1 API
+and updates only the current cf steps within v2. The local Renovate rule limits
+v1 references to versions below v2 until those older rollback targets are no
+longer supported; v2 references remain eligible for normal updates. Workflow
+contract checks require immutable SHA pins, the respective API major, a shared
+cf pin, and the existing Worker/strategy/trigger inputs. Pinact verifies that
+each SHA matches its annotated release tag.
 
 A trusted workflow adapter maps actual cf-step outcomes onto the legacy
 release helper's per-Worker identifiers, including failure and skipped steps.
@@ -81,7 +83,8 @@ and old rollback commits continue to use their original v1 path.
   authenticated SHA/schema postcheck, using the reduced production token.
   A same-commit ledger skip is not evidence of token or cf deployment success.
 
-Sources: [cf Build Output](https://developers.cloudflare.com/workers/build-output/),
+Sources:
+[cf Build Output](https://developers.cloudflare.com/workers/build-output/),
 [cf migration](https://developers.cloudflare.com/cf/wrangler/migrate/),
 [cf deployment](https://developers.cloudflare.com/cf/projects/),
 [existing DO namespace considerations](https://developers.cloudflare.com/workers/platform/infrastructure-as-code/#considerations-with-durable-objects).
@@ -145,21 +148,21 @@ Readiness on one request does not prove identity on a later request.
 
 The authenticated App now captures its release SHA, checks an optional
 `x-kogane-release-sha` target header after service-token authorization, keeps
-its existing App/Processor health equality guard, and forwards the captured
-SHA to the internal bootstrap. After existing binding/caller authorization,
-the Processor checks that target against its captured valid SHA before any
-bookkeeping or reservation writes. Only valid differing release identities in those prewrite guards use HTTP 503
-with the closed error `{ "error": "release_mismatch" }`. The App's existing
-error writer may add exactly one `requestId` field containing a canonical
-lowercase UUIDv4 (`crypto.randomUUID`); that existing envelope is accepted too.
-Any other key, refs, malformed UUID or other error is refused. The metadata is
-never logged or returned by the client; the existing error/audit writer stays
-unchanged.
-The actual Processor POST response returns that captured SHA; the App wraps
-it with its captured App SHA. It never substitutes a prior health GET's SHA.
-Invalid own identities, unhealthy/non-200 or malformed internal health, and
-malformed or wrong-identity postwrite answers remain `scheduling_unavailable`,
-which is never eligible for automatic replay.
+its existing App/Processor health equality guard, and forwards the captured SHA
+to the internal bootstrap. After existing binding/caller authorization, the
+Processor checks that target against its captured valid SHA before any
+bookkeeping or reservation writes. Only valid differing release identities in
+those prewrite guards use HTTP 503 with the closed error
+`{ "error": "release_mismatch" }`. The App's existing error writer may add
+exactly one `requestId` field containing a canonical lowercase UUIDv4
+(`crypto.randomUUID`); that existing envelope is accepted too. Any other key,
+refs, malformed UUID or other error is refused. The metadata is never logged or
+returned by the client; the existing error/audit writer stays unchanged. The
+actual Processor POST response returns that captured SHA; the App wraps it with
+its captured App SHA. It never substitutes a prior health GET's SHA. Invalid own
+identities, unhealthy/non-200 or malformed internal health, and malformed or
+wrong-identity postwrite answers remain `scheduling_unavailable`, which is never
+eligible for automatic replay.
 
 The trusted bootstrap client sends the immutable workflow target and accepts
 only complete armed reservations with both exact target identities. It may
@@ -200,14 +203,15 @@ survives asynchronous writes, and operational failures keep a generic code.
 - Date: 2026-11-13
 
 Workers Issues is declared as `observability.issues.enabled` for every Worker
-(#1261). Only the three Container Workers received it. From the first cf
-pin, 1.0.0-beta.12, through at least 1.0.0-beta.32, `cf workers versions
-create` never sends `observability` or `logpush`, and `cf workers deployments
-create` takes no configuration. So no observability change has reached the
-fourteen versions-strategy Workers since they moved to cf. cf has no other command for non-versioned script settings.
-The owner rejected adding a settings write outside cf. The shared infrastructure
-policy makes this repository the single `cf` writer of each Worker's code, runtime
-settings and logging, custom domains, routes and triggers.
+(#1261). Only the three Container Workers received it. From the first cf pin,
+1.0.0-beta.12, through at least 1.0.0-beta.32, `cf workers versions create`
+never sends `observability` or `logpush`, and `cf workers deployments create`
+takes no configuration. So no observability change has reached the fourteen
+versions-strategy Workers since they moved to cf. cf has no other command for
+non-versioned script settings. The owner rejected adding a settings write
+outside cf. The shared infrastructure policy makes this repository the single
+`cf` writer of each Worker's code, runtime settings and logging, custom domains,
+routes and triggers.
 
 Options considered:
 

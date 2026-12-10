@@ -8,9 +8,11 @@
   [amendment of 2026-11-08](#amendment-2026-11-08-a-pending-run-whose-terminal-is-missing-spends-no-continuation)
   is accepted (#1155); the
   [visibility amendment of 2026-11-12](#amendment-2026-11-12-the-backlog-reports-retryable-registrations)
-  is accepted (merged 2026-11-12 in [#1314](https://github.com/risu729/kogane/pull/1314)); the
+  is accepted (merged 2026-11-12 in
+  [#1314](https://github.com/risu729/kogane/pull/1314)); the
   [amendment of 2026-11-19](#amendment-2026-11-19-a-continuation-answered-from-its-row-spends-no-continuation)
-  is accepted (merged 2026-11-20 in [#1443](https://github.com/risu729/kogane/pull/1443))
+  is accepted (merged 2026-11-20 in
+  [#1443](https://github.com/risu729/kogane/pull/1443))
 - Date: 2026-09-26
 - Amends: [ADR 0010](0010-terminal-registration-budget.md) (how the scan's
   per-tick registration count is spent; the operation budget is unchanged)
@@ -32,18 +34,17 @@ answer counted against those five exactly like a registration, and the cursor
 advanced only when the whole page had been dealt with.
 
 Since the collectors changed their producer ids, most sources' terminals are
-refused: a terminal whose
-producer has no route is `retryable` `inactive_ingest_route`
-([ADR 0014](0014-collector-producer-ids.md) records why), and others are
-blocked (`artifact_lineage_unstated`, `provider_run_failed`). A block is
-write-once, and a retryable run is refused again on every attempt. With more
-than five such terminals on one page, every tick spent its five attempts on
-them and listed the same page again next time. Production aggregates on
-the date of this ADR showed `pages_completed` = `cycles_completed` (4,371), cursor null,
-`last_seen` 25: the scan had never left its first page, and only the R2
-notification path registered new terminals. The two counters were equal
-because every tick counted a page, and a held tick on the first page, whose
-cursor is null, also counted a cycle.
+refused: a terminal whose producer has no route is `retryable`
+`inactive_ingest_route` ([ADR 0014](0014-collector-producer-ids.md) records
+why), and others are blocked (`artifact_lineage_unstated`,
+`provider_run_failed`). A block is write-once, and a retryable run is refused
+again on every attempt. With more than five such terminals on one page, every
+tick spent its five attempts on them and listed the same page again next time.
+Production aggregates on the date of this ADR showed `pages_completed` =
+`cycles_completed` (4,371), cursor null, `last_seen` 25: the scan had never left
+its first page, and only the R2 notification path registered new terminals. The
+two counters were equal because every tick counted a page, and a held tick on
+the first page, whose cursor is null, also counted a cycle.
 
 The same stall reproduces on synthetic data with the code before this ADR:
 30 terminals, the first three blocked and the next three retryable, 40 ticks
@@ -84,14 +85,16 @@ and none of the 24 routable runs sealed.
     `RETRYABLE_RETRY_INTERVAL_MS` (24 hours) ago,
 
   is answered from CORE: `registerTerminal` returns the recorded verdict with
-  `recorded: true`, attempts nothing and appends nothing. The scan counts it
-  in `alreadyJudged` (a subset of its `blocked` and `retryable` counts) and
-  it spends none of the tick's five registrations. Answering it costs the
-  terminal read, the conditional insert, the row read and one or two stage
-  reads (none for a blocked run): 81 operations for a page of 25 judged terminals in the test.
+  `recorded: true`, attempts nothing and appends nothing. The scan counts it in
+  `alreadyJudged` (a subset of its `blocked` and `retryable` counts) and it
+  spends none of the tick's five registrations. Answering it costs the terminal
+  read, the conditional insert, the row read and one or two stage reads (none
+  for a blocked run): 81 operations for a page of 25 judged terminals in the
+  test.
 
 - **A terminal with no row is never skipped.** It is attempted, and its first
   verdict spends one of the five.
+
 - **Retry schedule.** A retryable run is attempted again when the walk reaches
   it and its last attempt is 24 hours old or more. An attempt refused again
   appends one `registered` `retryable` row (before this ADR only a change of
@@ -100,19 +103,24 @@ and none of the 24 routable runs sealed.
   five, like any real attempt. So the scan attempts a retryable run at most once
   a day and at most once per walk, and appends at most one stage row a day
   for it.
+
 - **Blocked runs are never attempted again** under the same registration
   contract version. The block is write-once; a new contract version is a new
   identity, so a new row, and the terminal is judged again then.
+
 - **The queue consumer is unchanged.** It passes no interval, so every
   delivery is a real attempt; the queue's `max_retries` bounds it.
+
 - **The cursor advances past a page that is wholly judged**, even when nothing
   on it registered, because nothing on it spent the budget.
+
 - **Counters count what they say.** `advanceCollectionScan` takes
   `pageFinished`: a tick held by its budget leaves the cursor,
   `pages_completed` and `cycles_completed` as they were, and records only
   `last_scan_at_ms` and its `last_*` counts. A cycle is counted only when a
   finished page ends the walk. No column changes, so no migration:
   `collection_scan_state` stays `operational-mutable`.
+
 - **Bounds kept.** 25 keys per list, at most five continuations and five
   attempts per tick, the invocation's 500 operations (ADR 0010). The log line
   gains one count, `alreadyJudged`; `collection_scan` keeps no
@@ -192,18 +200,19 @@ The existing collection and registration-budget suites pass unchanged.
 
 ### Context
 
-`registerTerminal` turns what it knows to be a verdict about a terminal into
-a `blocked` or `retryable` row: a `TerminalRegistrationError`, a
-`ContractError`, an `IngestError`. A refusal by CORE's own seal trigger was not
-one of them. When `fetch_run_seal_requires_complete_inventory` refused the
-seal (`RAISE(ABORT, 'run_inventory_incomplete')`, which workerd's D1 in
-Miniflare reports as `D1_ERROR: run_inventory_incomplete: SQLITE_CONSTRAINT
-(extended: SQLITE_CONSTRAINT_TRIGGER)`), the error was rethrown. The run's structure,
-catalogue and reports were in CORE, unsealed; no `registered` stage and no
-`blocked_code` were written; the scan counted the terminal in `failed`; and,
-because its row was neither registered nor blocked, the next walk attempted
-it again. The decision above ("a terminal CORE has already judged is
-answered from its row") could not apply: nothing was judged.
+`registerTerminal` turns what it knows to be a verdict about a terminal into a
+`blocked` or `retryable` row: a `TerminalRegistrationError`, a `ContractError`,
+an `IngestError`. A refusal by CORE's own seal trigger was not one of them. When
+`fetch_run_seal_requires_complete_inventory` refused the seal
+(`RAISE(ABORT, 'run_inventory_incomplete')`, which workerd's D1 in Miniflare
+reports as
+`D1_ERROR: run_inventory_incomplete: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_TRIGGER)`),
+the error was rethrown. The run's structure, catalogue and reports were in CORE,
+unsealed; no `registered` stage and no `blocked_code` were written; the scan
+counted the terminal in `failed`; and, because its row was neither registered
+nor blocked, the next walk attempted it again. The decision above ("a terminal
+CORE has already judged is answered from its row") could not apply: nothing was
+judged.
 
 The terminal is immutable and the derivation is fixed for a contract
 version, so every later attempt is refused in the same way. Production on
@@ -321,26 +330,28 @@ terminals the [roadmap](../roadmap.md) lists, hit this on every walk.
 
 ## Amendment 2026-11-06: a registration that throws spends none of the five
 
-- Status: accepted (merged 2026-11-07 in [#981](https://github.com/risu729/kogane/pull/981))
+- Status: accepted (merged 2026-11-07 in
+  [#981](https://github.com/risu729/kogane/pull/981))
 - Date: 2026-11-06
 
 ### Context
 
-The decision above leaves a registration that throws where it was: the
-scan (`collectionScan`) and [processor §2](../processor.md#2-two-ways-in-one-use-case)
-counted "a failure" among the new work that spends one of the tick's five
-registrations. A registration that throws records nothing, so it is attempted again on every tick that lists its page. A page
-holding five or more terminals that throw on every attempt, with any terminal
-listed after the fifth, therefore spent all five on them on every tick: the
-budget was exhausted, the cursor stayed, and the next tick listed the same
-page again. That is the stall this ADR was written to end, reached through
-throws instead of verdicts, and it contradicted
+The decision above leaves a registration that throws where it was: the scan
+(`collectionScan`) and
+[processor §2](../processor.md#2-two-ways-in-one-use-case) counted "a failure"
+among the new work that spends one of the tick's five registrations. A
+registration that throws records nothing, so it is attempted again on every tick
+that lists its page. A page holding five or more terminals that throw on every
+attempt, with any terminal listed after the fifth, therefore spent all five on
+them on every tick: the budget was exhausted, the cursor stayed, and the next
+tick listed the same page again. That is the stall this ADR was written to end,
+reached through throws instead of verdicts, and it contradicted
 [processor §2](../processor.md#2-two-ways-in-one-use-case) ("one failing run
 never stops the page and never pins the cursor", G1-13), which held for one
 failing run only. The amendment of 2026-09-26 leaves exactly such terminals
-behind as an open limit: a seal refusal in a message shape nobody has
-observed is rethrown on every walk, and the production rows that motivated
-it were more than five terminals.
+behind as an open limit: a seal refusal in a message shape nobody has observed
+is rethrown on every walk, and the production rows that motivated it were more
+than five terminals.
 
 On synthetic data with the code before this amendment: 30 two-artifact
 terminals, the first five or six refused at the seal by an unlisted trigger
@@ -405,18 +416,19 @@ still on the first page; with four such terminals the walk completes.
 
 ### Verification
 
-`services/processor/test/collection-scan-convergence.test.ts` ("a page
-holding five or more terminals that always throw still finishes"): 30
-synthetic terminals, the first six refused at the seal by an unlisted
-trigger code. Before the change the walk does not complete in 20 ticks (the
-test fails); after it, the walk completes, the 24 others seal, the six have no verdict and are
+`services/processor/test/collection-scan-convergence.test.ts` ("a page holding
+five or more terminals that always throw still finishes"): 30 synthetic
+terminals, the first six refused at the seal by an unlisted trigger code. Before
+the change the walk does not complete in 20 ticks (the test fails); after it,
+the walk completes, the 24 others seal, the six have no verdict and are
 attempted again by the next walk (`failed: 6`) without holding the page, and
-once the trigger is dropped they register. The existing collection scan
-suites pass unchanged.
+once the trigger is dropped they register. The existing collection scan suites
+pass unchanged.
 
 ## Amendment 2026-11-08: a pending run whose terminal is missing spends no continuation
 
-- Status: accepted (merged 2026-11-08 in [#1155](https://github.com/risu729/kogane/pull/1155))
+- Status: accepted (merged 2026-11-08 in
+  [#1155](https://github.com/risu729/kogane/pull/1155))
 - Date: 2026-11-08
 
 ### Context
@@ -546,7 +558,8 @@ The existing collection scan suites pass unchanged.
 
 ## Amendment 2026-11-12: The backlog reports retryable registrations
 
-Status: accepted (merged 2026-11-12 in [#1314](https://github.com/risu729/kogane/pull/1314)).
+Status: accepted (merged 2026-11-12 in
+[#1314](https://github.com/risu729/kogane/pull/1314)).
 
 ### Context
 
@@ -574,7 +587,8 @@ CORE migrations.
 
 ## Amendment 2026-11-19: a continuation answered from its row spends no continuation
 
-- Status: accepted (merged 2026-11-20 in [#1443](https://github.com/risu729/kogane/pull/1443))
+- Status: accepted (merged 2026-11-20 in
+  [#1443](https://github.com/risu729/kogane/pull/1443))
 - Date: 2026-11-19
 
 ### Context

@@ -12,16 +12,19 @@
   [domain contracts](../domain-contracts.md#market-datats--as-of-price-and-fx-selection)
 - Amends: [ADR 0020](0020-price-promotion-by-rule.md) (its Selection
   decision; a dated note there points here)
-- Amended: 2026-10-09, [valuation on a date as implemented](#amendment-2026-10-09-valuation-on-a-date-as-implemented)
+- Amended: 2026-10-09,
+  [valuation on a date as implemented](#amendment-2026-10-09-valuation-on-a-date-as-implemented)
   (`packages/domain/src/valuation-on-date.ts`,
   `packages/application/src/query/valuation-on-date.ts`; accepted, merged
-  2026-10-09 in #590); 2026-11-22, [a known-at offset no zone uses is refused](#amendment-2026-11-22-a-known-at-offset-no-zone-uses-is-refused)
+  2026-10-09 in #590); 2026-11-22,
+  [a known-at offset no zone uses is refused](#amendment-2026-11-22-a-known-at-offset-no-zone-uses-is-refused)
   (`packages/domain/src/zone-offset.ts`; accepted, merged 2026-11-22 in
   [#1578](https://github.com/risu729/kogane/pull/1578))
 - Related: [ADR 0019](0019-dated-reported-state.md) (the exclusive bound of a
   date), [ADR 0004](0004-payment-type-shapes-from-evidence.md) (unobserved
-  semantics stay unsupported), [ADR 0031](0031-sbi-shinsei-stage-category-fx-tier.md)
-  (which FX board rows are promoted at all)
+  semantics stay unsupported),
+  [ADR 0031](0031-sbi-shinsei-stage-category-fx-tier.md) (which FX board rows
+  are promoted at all)
 
 ## Context
 
@@ -232,9 +235,9 @@ What existed before this change:
 
 With synthetic data only:
 
-- `packages/domain/test/civil-date.test.ts`: `civilDateOfInstant` equals the dated
-  state's capture date in Asia/Tokyo across midnight, applies offsets and DST,
-  and is null for an unknown zone, a non-instant and an era-rendered year;
+- `packages/domain/test/civil-date.test.ts`: `civilDateOfInstant` equals the
+  dated state's capture date in Asia/Tokyo across midnight, applies offsets and
+  DST, and is null for an unknown zone, a non-instant and an era-rendered year;
   `canonicalZone`.
 - `packages/domain/test/market-data.test.ts`: every exclusion code counted,
   including a recorded time after K (exactly) and a zero or negative price;
@@ -407,16 +410,17 @@ across sources.
   the shape `costBasis()` has; a policy whose id starts with `proposal:`
   answers `policy_proposal`. No function has a default policy.
 - **Manifest.** `valuation-on-date-v1`: the engine version
-  (`valuation-on-date-engine-v1`), the as-of (date, `effectiveBefore`,
-  knowledge mode), the base unit, the three policies by id and digest, the
-  reported state's date, cutoff, filters, quantity policy (`decimal-v1`),
-  context id and position containers without a snapshot, every snapshot with its parse run, every holding by ref with its outcome,
-  reason, price id and FX price ids, and the selection manifest with its
-  digest, recomputed from the selections handed in. It holds ids and codes,
-  never an amount. Its `canonicalDigest` is the context id: equal inputs give
-  one id in any order, and a corrected price, a changed policy, a changed
-  outcome or a different reported-state answer on D (its context id moves
-  with any statement or settlement it lists, too) gives another.
+  (`valuation-on-date-engine-v1`), the as-of (date, `effectiveBefore`, knowledge
+  mode), the base unit, the three policies by id and digest, the reported
+  state's date, cutoff, filters, quantity policy (`decimal-v1`), context id and
+  position containers without a snapshot, every snapshot with its parse run,
+  every holding by ref with its outcome, reason, price id and FX price ids, and
+  the selection manifest with its digest, recomputed from the selections handed
+  in. It holds ids and codes, never an amount. Its `canonicalDigest` is the
+  context id: equal inputs give one id in any order, and a corrected price, a
+  changed policy, a changed outcome or a different reported-state answer on D
+  (its context id moves with any statement or settlement it lists, too) gives
+  another.
 - **Application.** `queryValuationOnDate`
   (`packages/application/src/query/valuation-on-date.ts`) refuses
   `policy_missing` before any read, then `invalid_policy` (invalid parts, two
@@ -454,18 +458,18 @@ across sources.
   tests calls `queryValuationOnDate`. The route, the page and external price
   and FX acquisition stay open in #552.
 - **Limits.** The knowledge mode bounds prices and rates only: positions,
-  identities and account mappings are read as they are now (the reported
-  state's own limits), so a `known-at` answer is not the holdings as known at
-  K. The total covers the holdings the reported state lists: a position
-  container without a snapshot makes it `partial-verified-scope`, and cash
-  balances are not valued. A holding of a `recent` snapshot (1–3 days old)
-  is valued at prices for D; only `stale` snapshots are refused. A holding is valued at
-  its position's currency only; another source's price for the same
-  instrument is not used. Values rounded out of the pivot are rounded per
-  holding before the total adds them. The query as a whole was not measured
-  at scale: its parts are the reported-state reads (about 400 ms on the
-  statement-scale store, [reported state: cost](../reported-state.md#cost)),
-  the keyed quantity read and the candidate read (above).
+  identities and account mappings are read as they are now (the reported state's
+  own limits), so a `known-at` answer is not the holdings as known at K. The
+  total covers the holdings the reported state lists: a position container
+  without a snapshot makes it `partial-verified-scope`, and cash balances are
+  not valued. A holding of a `recent` snapshot (1–3 days old) is valued at
+  prices for D; only `stale` snapshots are refused. A holding is valued at its
+  position's currency only; another source's price for the same instrument is
+  not used. Values rounded out of the pivot are rounded per holding before the
+  total adds them. The query as a whole was not measured at scale: its parts are
+  the reported-state reads (about 400 ms on the statement-scale store,
+  [reported state: cost](../reported-state.md#cost)), the keyed quantity read
+  and the candidate read (above).
 
 ### Open items for the owner
 
@@ -496,35 +500,36 @@ With synthetic data only:
   `policy_proposal`), caller errors, a context id equal across permuted equal
   inputs with no amount in the manifest, and a new one for a corrected price
   or a changed policy.
-- `packages/read-model/test/dated-state.test.ts`: `DATED_POSITION_QUANTITIES_SQL`
-  returns each position's parse run and decimal-v1 quantity (an unreadable one
-  `unparsed`) and, without table statistics, searches positions and decimals
-  by primary key only; `DATED_POSITION_CONTAINER_PARSERS` equals the parsers
-  that emit a position observation, found through the parser registry, each
-  parser's defining module and its local import closure.
-- `packages/application/test/valuation-on-date-query.test.ts`: on migrated
-  CORE with synthetic snapshots, identities, snapshot prices and an
-  exchange-rate board: two holdings valued (one in two exact hops) with an
-  exact total; the same context on the same store, a new one after a
-  corrected rate, and the first rate under `known-at` before the correction
-  was recorded; a 40-day-old snapshot's holding `snapshot_stale` under a
-  `latest-in-window` policy with a fresh price available, and the total
-  absent; a recent snapshot's own price older than the policy allows
-  `unpriced` `stale`; the same holdings `partial-verified-scope` when the
-  VC position container has no snapshot, and when its only snapshot is a
-  complete-empty capture 40 days old; unresolved instruments and unreadable quantities select no
-  price; no holdings, no total; the source and account filters,
-  `unknown_source` and `unknown_account`; a card statement changing the
-  reported state's context and so the valuation's;
+- `packages/read-model/test/dated-state.test.ts`:
+  `DATED_POSITION_QUANTITIES_SQL` returns each position's parse run and
+  decimal-v1 quantity (an unreadable one `unparsed`) and, without table
+  statistics, searches positions and decimals by primary key only;
+  `DATED_POSITION_CONTAINER_PARSERS` equals the parsers that emit a position
+  observation, found through the parser registry, each parser's defining module
+  and its local import closure.
+- `packages/application/test/valuation-on-date-query.test.ts`: on migrated CORE
+  with synthetic snapshots, identities, snapshot prices and an exchange-rate
+  board: two holdings valued (one in two exact hops) with an exact total; the
+  same context on the same store, a new one after a corrected rate, and the
+  first rate under `known-at` before the correction was recorded; a 40-day-old
+  snapshot's holding `snapshot_stale` under a `latest-in-window` policy with a
+  fresh price available, and the total absent; a recent snapshot's own price
+  older than the policy allows `unpriced` `stale`; the same holdings
+  `partial-verified-scope` when the VC position container has no snapshot, and
+  when its only snapshot is a complete-empty capture 40 days old; unresolved
+  instruments and unreadable quantities select no price; no holdings, no total;
+  the source and account filters, `unknown_source` and `unknown_account`; a card
+  statement changing the reported state's context and so the valuation's;
   `policy_missing` with no read; invalid policies and requests;
-  `date_in_future`; 501 holdings and 501 selections refused, 500 answered;
-  the account and source checks' plans without statistics.
+  `date_in_future`; 501 holdings and 501 selections refused, 500 answered; the
+  account and source checks' plans without statistics.
 - `mise run //packages/domain:ci`, `//packages/read-model:ci`,
   `//packages/application:ci`, `//packages/parsers:test` and `mise run ci:root`.
 
 ## Amendment (2026-11-22): a known-at offset no zone uses is refused
 
-- Status: accepted (merged 2026-11-22 in [#1578](https://github.com/risu729/kogane/pull/1578))
+- Status: accepted (merged 2026-11-22 in
+  [#1578](https://github.com/risu729/kogane/pull/1578))
 - Date: 2026-11-22
 
 ### Context
@@ -565,17 +570,17 @@ western Pacific zones until 1844 (-13:08:04 to -15:56:08). `Etc/GMT+12` and
 
 ### Decision
 
-A known-at K must also carry an offset a time zone uses, from -12:00 to
-+14:00 (`validZoneOffsetInstantText` in `packages/domain/src/zone-offset.ts`, kept
-out of `time.ts` so no parser's code digest moves; the span of the IANA fixed-offset zones
-`Etc/GMT+12` to `Etc/GMT-14`, inside what SQLite reads), and must not be after
-9999-12-31T23:59:59.999Z in UTC. `validKnownAtInstant` refuses any other K,
-so `validSelectionBound` refuses the bound,
-`selectMarketData` and the valuation on a date answer `invalid_request`, and
-`priceCandidateArgs` throws `knowledge_invalid`. The balance projection reads
-the same span before naming a stored instant's fixed-offset zone: past it a
-stored `as_of` or `observed_at` is `unknown` with `offset_zone_unsupported`,
-never a zone name such as `Etc/GMT-15` that does not exist
+A known-at K must also carry an offset a time zone uses, from -12:00 to +14:00
+(`validZoneOffsetInstantText` in `packages/domain/src/zone-offset.ts`, kept out
+of `time.ts` so no parser's code digest moves; the span of the IANA fixed-offset
+zones `Etc/GMT+12` to `Etc/GMT-14`, inside what SQLite reads), and must not be
+after 9999-12-31T23:59:59.999Z in UTC. `validKnownAtInstant` refuses any other
+K, so `validSelectionBound` refuses the bound, `selectMarketData` and the
+valuation on a date answer `invalid_request`, and `priceCandidateArgs` throws
+`knowledge_invalid`. The balance projection reads the same span before naming a
+stored instant's fixed-offset zone: past it a stored `as_of` or `observed_at` is
+`unknown` with `offset_zone_unsupported`, never a zone name such as `Etc/GMT-15`
+that does not exist
 ([balance read model](../balance-read-model.md#the-api)).
 
 ### Consequences

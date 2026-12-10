@@ -118,43 +118,43 @@ instance; the id alone cannot say which physical database answered.
 
 The identity rule is the baseline's with one addition that is the whole point:
 **the evaluation instant is part of the content.** A reward capture reads the
-rules, the current claims, the provider-stated expiry sections, the
-membership and the offers _and_ fixes the instant the deadlines are computed against, all inside the
-content that is hashed. Consequences:
+rules, the current claims, the provider-stated expiry sections, the membership
+and the offers _and_ fixes the instant the deadlines are computed against, all
+inside the content that is hashed. Consequences:
 
 - the instant is the start of the captured Asia/Tokyo day
   (`YYYY-MM-DDT15:00:00.000Z` of the previous UTC date, calendar
-  `Asia/Tokyo:start-of-day:assumed`), because the rules consume a calendar
-  day and nothing reads a time of day; each rule reads it on its own deadline
-  calendar (ADR 0049, amendment of 2026-12-01). Two ticks of one day are therefore one
-  input, and re-evaluating the same claims on a later day is a different input
-  digest, a different content key and a new snapshot. The trigger refuses to
-  change the published one, so "what did this say yesterday?" stays answerable
-  (G2-19);
+  `Asia/Tokyo:start-of-day:assumed`), because the rules consume a calendar day
+  and nothing reads a time of day; each rule reads it on its own deadline
+  calendar (ADR 0049, amendment of 2026-12-01). Two ticks of one day are
+  therefore one input, and re-evaluating the same claims on a later day is a
+  different input digest, a different content key and a new snapshot. The
+  trigger refuses to change the published one, so "what did this say yesterday?"
+  stays answerable (G2-19);
 - a resumed build keeps the instant of its own stored input. An invocation that
   read the clock again would produce rows from two different "nows";
 - the pointer is forward-only in two ways: never to an older source revision
   under one epoch, and — at the same revision — never to an older evaluation
   instant.
 
-A fresh capture carries no saved simulations: no runtime path persists one,
-and `captureRewardInput` (`services/processor/src/reward-read-projection.ts`)
+A fresh capture carries no saved simulations: no runtime path persists one, and
+`captureRewardInput` (`services/processor/src/reward-read-projection.ts`)
 captures an empty set. An archived input that does carry one replays it only
-when the stored row retained its request;
-a row that kept nothing but a digest is written as `not_reproducible` with
-`simulation_input_not_retained`, and one naming an offer version the input does
-not carry as `offer_not_in_fixed_input` (as `offer_terms_unreadable` when the
-input carries that version with terms that cannot be read). Nothing recomputes a digest-only
-simulation against today's offers (G2-20).
+when the stored row retained its request; a row that kept nothing but a digest
+is written as `not_reproducible` with `simulation_input_not_retained`, and one
+naming an offer version the input does not carry as `offer_not_in_fixed_input`
+(as `offer_terms_unreadable` when the input carries that version with terms that
+cannot be read). Nothing recomputes a digest-only simulation against today's
+offers (G2-20).
 
-The CORE reference tables introduced in migration 0033 and the corrected
-claim table introduced in 0077 are read, never written by this lane, and
+The CORE reference tables introduced in migration 0033 and the corrected claim
+table introduced in 0077 are read, never written by this lane, and
 `reward_programs`, `expiry_rules`, `conversion_offers`,
 `reward_bucket_claims_v2` and `membership_state_claims` stay in CORE as 04 §2
 requires — they are versioned reference claims and provider claims, not a
 projection. CORE migration 0041 adds the original tables to the dependency
-ledger of 0038; migration 0077 adds the corrected claim table and its triggers so
-the r0/r1 capture can see a rule or claim change. Migration 0042 removes the
+ledger of 0038; migration 0077 adds the corrected claim table and its triggers
+so the r0/r1 capture can see a rule or claim change. Migration 0042 removes the
 two obsolete CORE projection tables. New reward inputs contain no legacy
 simulation cache; archived inputs retain their captured replay semantics.
 

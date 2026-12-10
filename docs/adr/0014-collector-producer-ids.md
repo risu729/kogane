@@ -96,20 +96,20 @@ retried at all:
   terminal's notification is redelivered until `max_retries` and then goes
   to the DLQ;
 - the `collection_scan` cron lane (every five minutes) lists one page of 25
-  terminals from its stored cursor and attempts at most five registrations
-  per tick. A `blocked` or `retryable` answer, or a registration that
-  throws, counts against those five, and
-  the cursor advances only when the whole page was dealt with. A page that
-  holds more than five terminals that never register is therefore listed
-  again on every tick and the walk never passes it. CORE's scan state shows
-  that pattern: the cursor is still at the start, and because a cursor that
-  stays empty is counted as a finished walk (`advanceCollectionScan`), every
-  tick is counted as a completed cycle. The scan lane therefore does not revisit these runs.
-  That walk defect is the Processor's, not this decision's, and a separate
-  PR fixes it. [ADR 0024](0024-collection-scan-judged-terminals.md)
-  does: a terminal already judged no longer spends one of the five, a
-  retryable run is retried at most once a day when the walk reaches it, and
-  the counters count finished pages and walks.
+  terminals from its stored cursor and attempts at most five registrations per
+  tick. A `blocked` or `retryable` answer, or a registration that throws, counts
+  against those five, and the cursor advances only when the whole page was dealt
+  with. A page that holds more than five terminals that never register is
+  therefore listed again on every tick and the walk never passes it. CORE's scan
+  state shows that pattern: the cursor is still at the start, and because a
+  cursor that stays empty is counted as a finished walk
+  (`advanceCollectionScan`), every tick is counted as a completed cycle. The
+  scan lane therefore does not revisit these runs. That walk defect is the
+  Processor's, not this decision's, and a separate PR fixes it.
+  [ADR 0024](0024-collection-scan-judged-terminals.md) does: a terminal already
+  judged no longer spends one of the five, a retryable run is retried at most
+  once a day when the walk reaches it, and the counters count finished pages and
+  walks.
 
 New terminals pass the route check and reach the rest of registration
 through the R2 notification as they are written, within the
@@ -225,10 +225,10 @@ Miniflare, then running the parse sweep:
   through registration.
 
 (Amended by [ADR 0021](0021-collector-registration-contract.md): the Vpass,
-MyJCB and V Point shapes above are fixed in the collectors for terminals
-written after their redeploy, and `services/processor/test/collector-plans.test.ts`
-now registers every collector's run plan, the four named here included.
-Terminals written before stay as described.)
+MyJCB and V Point shapes above are fixed in the collectors for terminals written
+after their redeploy, and `services/processor/test/collector-plans.test.ts` now
+registers every collector's run plan, the four named here included. Terminals
+written before stay as described.)
 
 Whatever the registration outcome, nothing is parsed: `artifactRequest`
 (`descriptors.ts`) gives a collector artifact a `dataset` only for

@@ -3,10 +3,10 @@
 - Status: accepted (merged 2026-09-28 in #334)
 - Date: 2026-09-27
 - Carried by:
-  `packages/parsers/src/parsers/sbi-shinsei-balance-summary-and-stage.ts` (0.1.0),
-  `packages/domain/src/price-sources.ts` (`SBI_SHINSEI_FX_PER_UNIT_CURRENCIES`,
-  `FxStageCategory`, `stageMatches`, `fxBoardPrice`),
-  `services/processor/src/price-promotion-job.ts` (`STAGE_SQL`,
+  `packages/parsers/src/parsers/sbi-shinsei-balance-summary-and-stage.ts`
+  (0.1.0), `packages/domain/src/price-sources.ts`
+  (`SBI_SHINSEI_FX_PER_UNIT_CURRENCIES`, `FxStageCategory`, `stageMatches`,
+  `fxBoardPrice`), `services/processor/src/price-promotion-job.ts` (`STAGE_SQL`,
   `tier_unmatched`, `stage_unstated`, `stage_pending`),
   `packages/application/src/collection/descriptors.ts` (the
   `balance-summary-and-stage` dataset),
@@ -17,12 +17,14 @@
 - Amends: [ADR 0020](0020-price-promotion-by-rule.md) (a second admission path
   for `fx-sbi-shinsei-board-v1`; a dated note there points here)
 - Related: [ADR 0004](0004-payment-type-shapes-from-evidence.md) (unobserved
-  semantics stay unsupported), [ADR 0022](0022-registration-artifact-datasets.md)
-  (the dataset table for shared-R2 registration; amended with a note),
+  semantics stay unsupported),
+  [ADR 0022](0022-registration-artifact-datasets.md) (the dataset table for
+  shared-R2 registration; amended with a note),
   [ADR 0028](0028-sbi-shinsei-observed-capture-shapes.md) (the board is tiered
-  by `customerCategory`), [ADR 0029](0029-data-classification-and-unkeyed-identity.md)
-  (names were avoided in CORE; its amendment 2 permits them, and this parser
-  still does not copy them)
+  by `customerCategory`),
+  [ADR 0029](0029-data-classification-and-unkeyed-identity.md) (names were
+  avoided in CORE; its amendment 2 permits them, and this parser still does not
+  copy them)
 
 ## Context
 
@@ -103,14 +105,15 @@ provider states both, in one session.
   `balance-summary-and-stage` dataset. It validates the whole response exactly
   as the collector does (an unknown field fails the artifact) and emits one
   valuation-kind observation: account `sbi-shinsei:customer`, subject
-  `customerCategory`, metric `provider_customer_category`, currency `XXX`
-  (ISO 4217: no currency involved), no amount, the category verbatim in
+  `customerCategory`, metric `provider_customer_category`, currency `XXX` (ISO
+  4217: no currency involved), no amount, the category verbatim in
   `extra.customerCategory` with `_kogane.valueType` and
   `_kogane.amountDisposition: "not-an-amount"`; the category block's other
-  fields (transfer and ATM allowances, the ATM fee) are validated only. A category that is absent, null, empty, boolean
-  or structured fails the artifact. Nothing else leaves the artifact: the
-  summary block's names (class d) and balances (already reported by the top
-  page, INV06) and the branch block are validated only.
+  fields (transfer and ATM allowances, the ATM fee) are validated only. A
+  category that is absent, null, empty, boolean or structured fails the
+  artifact. Nothing else leaves the artifact: the summary block's names (class
+  d) and balances (already reported by the top page, INV06) and the branch block
+  are validated only.
 - **Dataset.** Shared-R2 registration maps `raw-balance-summary-and-stage.json`
   to `balance-summary-and-stage`, the dataset name the retired importer used.
   No snapshot policy row is added: nothing selects these observations as a
@@ -222,10 +225,10 @@ provider states both, in one session.
 - `packages/parsers/test/sbi-shinsei-parsers.test.ts`: routing to the new
   parser; the synthetic fixture
   (`tests/fixtures/observation-pipeline/sbi-shinsei-parser-boundaries/balance-summary-and-stage.json`)
-  gives exactly one observation with the category verbatim; names, balances
-  and the branch appear nowhere in the result; a number stays a number and a
-  string a string; an absent, empty, null, boolean or structured category and
-  an unknown field anywhere fail the artifact.
+  gives exactly one observation with the category verbatim; names, balances and
+  the branch appear nowhere in the result; a number stays a number and a string
+  a string; an absent, empty, null, boolean or structured category and an
+  unknown field anywhere fail the artifact.
 - `packages/domain/test/price-sources.test.ts`: the per-1-unit list is the 13
   currencies, never CHF or JPY; of five tiers only the stated one promotes;
   a currency listed once in another tier is `tier_unmatched` and promotes

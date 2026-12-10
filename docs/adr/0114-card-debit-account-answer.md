@@ -1,6 +1,7 @@
 # ADR 0114: Answer each card's debit account from stated evidence first, then accepted settlements
 
-- Status: accepted (merged 2026-11-18 in [#1387](https://github.com/risu729/kogane/pull/1387))
+- Status: accepted (merged 2026-11-18 in
+  [#1387](https://github.com/risu729/kogane/pull/1387))
 - Date: 2026-11-18
 - Tracking: [issue 1357](https://github.com/risu729/kogane/issues/1357)
 - Related: [ADR 0032](0032-provider-stated-debit-accounts.md) (provider-stated
@@ -46,10 +47,11 @@ tracked by the collector issues the issue lists.
 
 ## Decision
 
-`reviewCardDebitAccounts` (`packages/application/src/query/card-debit-accounts.ts`)
-answers, for every card with a current statement total, a stated reading with
-evidence or a settlement candidate (at most 100, `cardsTruncated` beyond), under
-rule `card-debit-account-answer-v1`
+`reviewCardDebitAccounts`
+(`packages/application/src/query/card-debit-accounts.ts`) answers, for every
+card with a current statement total, a stated reading with evidence or a
+settlement candidate (at most 100, `cardsTruncated` beyond), under rule
+`card-debit-account-answer-v1`
 (`packages/domain/src/card-debit-account-answer.ts`):
 
 1. **Stated side.** The readings are the `card_debit_account_statement` rows
@@ -139,7 +141,8 @@ writer or command is added, and no candidate's eligibility changes.
 
 ## Amendment 2026-11-18: a statement total that is not exact keeps its reason
 
-- Status: accepted (merged 2026-11-20 in [#1424](https://github.com/risu729/kogane/pull/1424))
+- Status: accepted (merged 2026-11-20 in
+  [#1424](https://github.com/risu729/kogane/pull/1424))
 - Date: 2026-11-18
 - Owner approval: required before merge. The published answer of
   `kogane.card-settlements.debit-accounts` changes for a non-exact total, and
@@ -222,7 +225,8 @@ the page renders the total through `SettlementQuantity` only.
 
 ## Amendment 2026-11-21: a null due or debit date carries its reason
 
-- Status: accepted (merged 2026-11-22 in [#1534](https://github.com/risu729/kogane/pull/1534))
+- Status: accepted (merged 2026-11-22 in
+  [#1534](https://github.com/risu729/kogane/pull/1534))
 - Date: 2026-11-21
 - Owner approval: required before merge. The published answers of
   `kogane.card-settlements.debit-accounts` and
@@ -255,8 +259,9 @@ What the stored data can say:
   candidate writer (`cardSettlementCandidate`, through the settlement sweep)
   makes a candidate only when both dates are civil local dates, so no stored
   candidate has an `unknown` time or a `reasonCode` to carry. The candidates
-  read takes the date only from a `local-date` (`CARD_DEBIT_ACCOUNT_CANDIDATES_SQL`),
-  so a row the writer did not make reads null whatever it holds.
+  read takes the date only from a `local-date`
+  (`CARD_DEBIT_ACCOUNT_CANDIDATES_SQL`), so a row the writer did not make reads
+  null whatever it holds.
 
 ### Options considered
 
@@ -358,15 +363,18 @@ or the parser left the date so (ADR 0004).
 
 ## Amendment 2026-11-19: the `upcoming` view answers each card's next bill and whether its account covers it
 
-- Status: accepted (merged 2026-11-20 in [#1456](https://github.com/risu729/kogane/pull/1456)). It changes the published input schema and answers of
+- Status: accepted (merged 2026-11-20 in
+  [#1456](https://github.com/risu729/kogane/pull/1456)). It changes the
+  published input schema and answers of
   `kogane.card-settlements.debit-accounts`, so it needed the owner's approval
   before merge (decision D3 of the 2026-11-19 MCP proposal v2). No catalogue
   operation is added.
 - Date: 2026-11-19
 - Tracking: [issue 1414](https://github.com/risu729/kogane/issues/1414)
   (task-level answers in one or two MCP calls),
-  [issue 1415](https://github.com/risu729/kogane/issues/1415) (next debit
-  date, amount and account), [issue 1357](https://github.com/risu729/kogane/issues/1357)
+  [issue 1415](https://github.com/risu729/kogane/issues/1415) (next debit date,
+  amount and account),
+  [issue 1357](https://github.com/risu729/kogane/issues/1357)
 - Related: [ADR 0019](0019-dated-reported-state.md) (reported state on a
   date), [ADR 0081](0081-ui-parity-through-mcp.md) (UI/MCP parity),
   [ADR 0004](0004-payment-type-shapes-from-evidence.md), INV03, INV05,
@@ -417,8 +425,9 @@ What the stored data proves, and what it does not:
 
 ### Decision
 
-`reviewUpcomingCardBills` (`packages/application/src/query/card-upcoming-bills.ts`)
-answers for today's date in Asia/Tokyo, under rule `card-upcoming-bills-v1`
+`reviewUpcomingCardBills`
+(`packages/application/src/query/card-upcoming-bills.ts`) answers for today's
+date in Asia/Tokyo, under rule `card-upcoming-bills-v1`
 (`packages/domain/src/card-upcoming-bills.ts`, pure):
 
 1. **Bills.** A bill is a card's newest current statement (this ADR's
@@ -547,27 +556,27 @@ command or catalogue operation is added.
 ### Verification
 
 - `packages/domain/test/card-upcoming-bills.test.ts`: which statements are
-  bills, and each `notListed` reason; a refund beside a bill on one account
-  (the bill alone is summed and the line reads `no`, the refund is in
-  `notListed`), a zero total that is not a bill beside a positive one that
-  is, a total that is not exact staying a bill beside a refund that does
-  not, and a refund with no known debit account leaving no line `unknown`
-  while an undated one keeps `cards_with_unknown_due_date`; `yes` and `no` on exact figures, with an equal balance covering; a
-  later line counting the earlier bills; each `unknown` reason and their
-  order; the unknown-account line; a statement with no due date that no
-  settlement pays, on its own account and on an unknown one.
-- `packages/application/test/card-upcoming-bills.test.ts`: on a synthetic
-  store with the CORE migrations, an exact bill its account covers, one it
-  does not, one with no known account, one not exact, a provider that
-  published no due date (paid by a settlement, and not), a card with no
-  statement due, a refund statement beside another card's bill to an account
-  that does not cover the bill, a balance captured before the previous debit
-  and one not reported, and an entity with two references: the newest
-  capture is taken, never the sum, and two disagreeing captures at once are
-  a conflict. The answer passes the wire contract through the route's
-  dispatch, and a contradicting `covers`, a silent `unknown` or a bill with
-  an exact total of zero or below is refused; ten cards stay under 8 KB; the read writes nothing, issues only the reads it composes, is
-  refused before reading under a narrowed grant, and reaches labels by key
+  bills, and each `notListed` reason; a refund beside a bill on one account (the
+  bill alone is summed and the line reads `no`, the refund is in `notListed`), a
+  zero total that is not a bill beside a positive one that is, a total that is
+  not exact staying a bill beside a refund that does not, and a refund with no
+  known debit account leaving no line `unknown` while an undated one keeps
+  `cards_with_unknown_due_date`; `yes` and `no` on exact figures, with an equal
+  balance covering; a later line counting the earlier bills; each `unknown`
+  reason and their order; the unknown-account line; a statement with no due date
+  that no settlement pays, on its own account and on an unknown one.
+- `packages/application/test/card-upcoming-bills.test.ts`: on a synthetic store
+  with the CORE migrations, an exact bill its account covers, one it does not,
+  one with no known account, one not exact, a provider that published no due
+  date (paid by a settlement, and not), a card with no statement due, a refund
+  statement beside another card's bill to an account that does not cover the
+  bill, a balance captured before the previous debit and one not reported, and
+  an entity with two references: the newest capture is taken, never the sum, and
+  two disagreeing captures at once are a conflict. The answer passes the wire
+  contract through the route's dispatch, and a contradicting `covers`, a silent
+  `unknown` or a bill with an exact total of zero or below is refused; ten cards
+  stay under 8 KB; the read writes nothing, issues only the reads it composes,
+  is refused before reading under a narrowed grant, and reaches labels by key
   without table statistics.
 - `services/app/test/card-debit-accounts-api.test.ts`: the route, the agent
   route and the MCP tool give the same answer; other views and parameters
@@ -584,7 +593,8 @@ command or catalogue operation is added.
 This amendment changes the 2026-11-19 `upcoming` amendment directly above, so
 it sits next to it rather than at the end of the file.
 
-- Status: accepted (merged 2026-11-22 in [#1526](https://github.com/risu729/kogane/pull/1526))
+- Status: accepted (merged 2026-11-22 in
+  [#1526](https://github.com/risu729/kogane/pull/1526))
 - Date: 2026-11-21
 - Owner approval: required before merge. It adds a code to the closed
   `covers` reasons that `kogane.card-settlements.debit-accounts` with
@@ -646,12 +656,13 @@ it.
   change: `bill_not_exact`), the earlier yen-only line still compares, and a
   line with two units and a bill that is not exact lists both reasons.
 - `services/app/test/ui-mcp-parity.test.ts`: the published description names
-  every code of `COVERS_UNKNOWN_REASONS`; `services/app/test/mcp-client.test.ts`:
-  it stays within 2,048 characters.
+  every code of `COVERS_UNKNOWN_REASONS`;
+  `services/app/test/mcp-client.test.ts`: it stays within 2,048 characters.
 
 ## Amendment 2026-11-19: a statement is settled by the acceptance guard's identity
 
-- Status: accepted (merged 2026-11-20 in [#1438](https://github.com/risu729/kogane/pull/1438))
+- Status: accepted (merged 2026-11-20 in
+  [#1438](https://github.com/risu729/kogane/pull/1438))
 - Date: 2026-11-19
 - Owner approval: required before merge. No field or type changes, but for
   the cards it affects the published answer of
@@ -664,20 +675,20 @@ it.
 ### Context
 
 Decision 2 lists as `proposed` the undecided candidates "of statements no
-accepted candidate covers". The read took "covers" to mean an accepted
-candidate with the same `statement_key`. That key is
-`[source, producer, namespace, source account, period]`, so one card month
-read through two producers or namespaces, or under a new card ordinal
+accepted candidate covers". The read took "covers" to mean an accepted candidate
+with the same `statement_key`. That key is
+`[source, producer, namespace, source account, period]`, so one card month read
+through two producers or namespaces, or under a new card ordinal
 (`vpass:card-00N`) that resolves to the same account, has two keys. The
-acceptance guard reads it differently: `card_settlement_readiness.allocation_available`
-(migration 0044) reserves a statement for every other candidate when an
-accepted one has the same `statement_key` or the same
-`statement.sourceId`, `statement.accountId` and `statement.period` in its
-facts. A candidate on the second key of an accepted card month was listed
-as `proposed`, although the guard refuses it (`allocation_already_used`)
-and no decision can ever accept it; a card entry with only such candidates
-read `unknown` / `only_unreviewed_candidates`. A reviewer's synthetic probe
-showed it; nothing was written and no amount moved.
+acceptance guard reads it differently:
+`card_settlement_readiness.allocation_available` (migration 0044) reserves a
+statement for every other candidate when an accepted one has the same
+`statement_key` or the same `statement.sourceId`, `statement.accountId` and
+`statement.period` in its facts. A candidate on the second key of an accepted
+card month was listed as `proposed`, although the guard refuses it
+(`allocation_already_used`) and no decision can ever accept it; a card entry
+with only such candidates read `unknown` / `only_unreviewed_candidates`. A
+reviewer's synthetic probe showed it; nothing was written and no amount moved.
 
 ### Options considered
 
@@ -718,19 +729,20 @@ before; only the `proposed` filter changes.
 
 - `services/processor/test/card-debit-accounts.test.ts`: on the complete CORE
   schema with the real sweep, a Vpass month accepted under one ordinal and
-  re-read under a new one resolving to the same account: the guard refuses
-  the new candidate for the month alone (every other readiness flag holds,
-  and the command layer's plan answers `stale_context`), the read writes
-  nothing, and the new ordinal's entry lists no proposal and reads `no_debit_account_evidence` (it listed the
-  proposal and read `only_unreviewed_candidates` before the change); the
-  plan reaches the months by key without table statistics on D1.
+  re-read under a new one resolving to the same account: the guard refuses the
+  new candidate for the month alone (every other readiness flag holds, and the
+  command layer's plan answers `stale_context`), the read writes nothing, and
+  the new ordinal's entry lists no proposal and reads
+  `no_debit_account_evidence` (it listed the proposal and read
+  `only_unreviewed_candidates` before the change); the plan reaches the months
+  by key without table statistics on D1.
 - `packages/application/test/card-debit-account-candidates-differential.test.ts`:
   on random stores, the read returns the frozen shipped text's rows
-  (`card-debit-account-candidates-legacy-sql.ts`) less exactly the
-  proposals the guard's month term reserves, which equals the shipped rows
-  on seeds without such a proposal; every proposal it drops has
-  `allocation_available` 0 in the real view; dropping any of the three month
-  terms fails some seed. The expected rows use the guard's month term, which
+  (`card-debit-account-candidates-legacy-sql.ts`) less exactly the proposals the
+  guard's month term reserves, which equals the shipped rows on seeds without
+  such a proposal; every proposal it drops has `allocation_available` 0 in the
+  real view; dropping any of the three month terms fails some seed. The expected
+  rows use the guard's month term, which
   `card-debit-account-candidates-guard.ts` checks is byte for byte the one in
   migration 0044 and in the keyed readiness CTEs the acceptance plans with.
 - `packages/application/test/card-settlement-review-scale.test.ts`: on the
@@ -740,7 +752,8 @@ before; only the `proposed` filter changes.
 
 ## Amendment 2026-11-21: a balance captured on a bill's own due date is not compared with it
 
-- Status: accepted (merged 2026-11-22 in [#1522](https://github.com/risu729/kogane/pull/1522))
+- Status: accepted (merged 2026-11-22 in
+  [#1522](https://github.com/risu729/kogane/pull/1522))
 - Date: 2026-11-21
 - Owner approval: given 2026-11-24. No field, code or type changes, but
   on a bill's due date the published answer of
@@ -800,7 +813,8 @@ a card debit's day, so whether it shows the debit is unknown.
 
 ## Amendment 2026-11-23: a card's earlier statement is a previous debit
 
-- Status: accepted (merged 2026-11-24 in [#1652](https://github.com/risu729/kogane/pull/1652))
+- Status: accepted (merged 2026-11-24 in
+  [#1652](https://github.com/risu729/kogane/pull/1652))
 - Date: 2026-11-23
 - Owner approval: required before merge. No field, code or type changes, but
   the published answer of `kogane.card-settlements.debit-accounts` with
@@ -869,10 +883,11 @@ order and the wire contract stay.
 
 - Status: accepted
 - Date: 2026-12-01
-- Owner approval: given in [#1648](https://github.com/risu729/kogane/issues/1648)
-  (2026-11-23 06:35 UTC). No field, code or type changes, but the published
-  answer of `kogane.card-settlements.debit-accounts` with `view: "upcoming"`
-  changes in the two cases below.
+- Owner approval: given in
+  [#1648](https://github.com/risu729/kogane/issues/1648) (2026-11-23 06:35 UTC).
+  No field, code or type changes, but the published answer of
+  `kogane.card-settlements.debit-accounts` with `view: "upcoming"` changes in
+  the two cases below.
 
 ### Context
 

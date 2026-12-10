@@ -1,6 +1,7 @@
 # ADR 0102: Preserve retained SBI cash history with checked page coverage
 
-- Status: accepted (merged 2026-11-11 in [#1277](https://github.com/risu729/kogane/pull/1277))
+- Status: accepted (merged 2026-11-11 in
+  [#1277](https://github.com/risu729/kogane/pull/1277))
 - Date: 2026-11-10
 - Issue: [#1226](https://github.com/risu729/kogane/issues/1226)
 
@@ -62,8 +63,8 @@ dividend-labelled receipts, without authorizing a second income publication.
 - `sbi-yen-detail-history@1.1.2` and `sbi-foreign-cash-history@0.1.2` publish
   transaction observations with complete-container claims only after these
   checks. Transaction-family registry v5 records the latter as securities
-  settlement cash with fingerprint identity; it enables no economic-event writer.
-  The provider-data-type catalogue stays partial under #1226 pending the
+  settlement cash with fingerprint identity; it enables no economic-event
+  writer. The provider-data-type catalogue stays partial under #1226 pending the
   unobserved continuation/transfer semantics and scheduled publication proof.
 
 ## Consequences

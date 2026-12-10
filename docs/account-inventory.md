@@ -4,9 +4,10 @@ This inventory is the source-selection input for Kogane. It is derived from
 the private Google Sheet `資産・残高チェックリスト` and is intentionally not
 a balance report.
 
-The machine-readable snapshot is [`data/account-inventory.csv`](../data/account-inventory.csv).
-It retains provider, asset/reward type, unit, official surface, ownership,
-holding evidence, and research priority. It deliberately omits:
+The machine-readable snapshot is
+[`data/account-inventory.csv`](../data/account-inventory.csv). It retains
+provider, asset/reward type, unit, official surface, ownership, holding
+evidence, and research priority. It deliberately omits:
 
 - balances and valuations;
 - account, member, and card numbers;
@@ -37,9 +38,9 @@ copy private mail bodies, balances, account labels or identifiers into this
 inventory.
 
 Work and acceptance progress live in the
-[collector backlog #440](https://github.com/risu729/kogane/issues/440). Keep this
-section limited to selected/excluded scope; update actual collector limits in
-the relevant maintained documentation when implementation lands.
+[collector backlog #440](https://github.com/risu729/kogane/issues/440). Keep
+this section limited to selected/excluded scope; update actual collector limits
+in the relevant maintained documentation when implementation lands.
 
 ## Research units
 

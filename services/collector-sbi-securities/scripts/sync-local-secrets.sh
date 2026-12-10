@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if (( $# != 1 )); then
-  echo "usage: $0 BITWARDEN_ITEM_JSON" >&2
-  exit 2
+if (($# != 1)); then
+	echo "usage: $0 BITWARDEN_ITEM_JSON" >&2
+	exit 2
 fi
 
 credential_file=$1
@@ -11,19 +11,19 @@ handshake_key_file="${credential_file%/*}/sbi-worker-handshake-key.json"
 worker_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 
 if [[ ! -f $credential_file ]]; then
-  echo "credential file does not exist" >&2
-  exit 2
+	echo "credential file does not exist" >&2
+	exit 2
 fi
 
 credential_count=$(jq -r '.login.fido2Credentials | length' "$credential_file")
 if [[ $credential_count != 1 ]]; then
-  echo "expected exactly one SBI passkey credential" >&2
-  exit 2
+	echo "expected exactly one SBI passkey credential" >&2
+	exit 2
 fi
 
 if [[ ! -s $handshake_key_file ]]; then
-  umask 077
-  bun "$worker_dir/scripts/generate-handshake-key.ts" > "$handshake_key_file"
+	umask 077
+	bun "$worker_dir/scripts/generate-handshake-key.ts" >"$handshake_key_file"
 fi
 
 cd "$worker_dir"
@@ -37,8 +37,7 @@ jq -ce '{
   counter: (.login.fido2Credentials[0].counter | tonumber)
 }' "$credential_file" | bunx wrangler secret put SBI_CREDENTIAL_JSON
 
-jq -ce '{publicKeyParam, privateKeyPem}' "$handshake_key_file" | \
-  bunx wrangler secret put SBI_HANDSHAKE_KEY_JSON
-
+jq -ce '{publicKeyParam, privateKeyPem}' "$handshake_key_file" |
+	bunx wrangler secret put SBI_HANDSHAKE_KEY_JSON
 
 echo "Worker secrets updated without printing secret values"

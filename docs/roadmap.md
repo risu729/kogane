@@ -5,22 +5,23 @@ not.** The next objective is to turn collected provider displays into connected
 transactions, explainable assets and liabilities, valuations, and eventually
 cost basis, P&L and tax outputs.
 
-The code status was reviewed on 2026-11-06 against main `46246f3`. It distinguishes implemented
-contracts and calculation components from a feature that works with real inputs
-through its user interface. This is a repository assessment, not a new production
-acceptance run. Dated production observations in the linked history describe those observations,
-not a fresh measurement of the deployed system. Historical infrastructure
-completion evidence belongs in [legacy retirement](legacy-retirement.md) and
-the relevant rollout records.
+The code status was reviewed on 2026-11-06 against main `46246f3`. It
+distinguishes implemented contracts and calculation components from a feature
+that works with real inputs through its user interface. This is a repository
+assessment, not a new production acceptance run. Dated production observations
+in the linked history describe those observations, not a fresh measurement of
+the deployed system. Historical infrastructure completion evidence belongs in
+[legacy retirement](legacy-retirement.md) and the relevant rollout records.
 
 ## Work order
 
-The owner-requested [V Point mail owner adapter](adr/0111-fumi-vpoint-owner-offers.md)
-is implemented with synthetic validation, separately from financial interpretation.
-It lets Fumi adopt Kogane's pinned rules and durably offer requested OTPs through
-private RPC; unrelated messages retain normal fallback. Production binding/adoption,
-Email Routing cutover and real OTP acceptance remain pending. No live collection or
-provider login is established by these tests.
+The owner-requested
+[V Point mail owner adapter](adr/0111-fumi-vpoint-owner-offers.md) is
+implemented with synthetic validation, separately from financial interpretation.
+It lets Fumi adopt Kogane's pinned rules and durably offer requested OTPs
+through private RPC; unrelated messages retain normal fallback. Production
+binding/adoption, Email Routing cutover and real OTP acceptance remain pending.
+No live collection or provider login is established by these tests.
 
 This section is the work order. Agents continue with the next unit of the
 current phase after each merged PR, until the phase's done-when holds; then the
@@ -30,14 +31,17 @@ next phase. Issues track the individual items
 children); this section names which issues belong to which phase, and the issue
 holds the progress. Plans in [plans/](plans/README.md) hold proposed slices.
 
-The owner adopted these phases on 2026-11-06 (13:25 UTC) and said their order matters little: a thread may take a unit from a later phase when it does not depend on unfinished work.
+The owner adopted these phases on 2026-11-06 (13:25 UTC) and said their order
+matters little: a thread may take a unit from a later phase when it does not
+depend on unfinished work.
 
 ### Phase 1 — Land or close the open work and re-baseline
 
-On 2026-11-06 at 12:45 UTC, 45 pull requests were open: 32 agent PRs opened
-that day (#922–#957), all with a green `CI Check`; 9 older PRs from other agent sessions from
-2026-10-04 to 2026-11-04 (8 of them drafts); and 4 Renovate PRs. 74 branches
-existed. The [status page](current-status.md) was last reviewed on 2026-10-05.
+On 2026-11-06 at 12:45 UTC, 45 pull requests were open: 32 agent PRs opened that
+day (#922–#957), all with a green `CI Check`; 9 older PRs from other agent
+sessions from 2026-10-04 to 2026-11-04 (8 of them drafts); and 4 Renovate PRs.
+74 branches existed. The [status page](current-status.md) was last reviewed on
+2026-10-05.
 
 Every merge to `main` releases to production through
 [deploy.yml](../.github/workflows/deploy.yml), so landing this backlog is a
@@ -49,18 +53,20 @@ on a named owner decision; branches without an open PR (counting stacked base
 branches as in use) are deleted; and [current status](current-status.md) and
 this roadmap are re-reviewed against a stated `main` SHA.
 
-The owner decided on 2026-11-06 (12:49 UTC) that this project's threads fix
-and merge the `claude/adoring-faraday-…` PRs. That session keeps working on
-other accounts but does not merge, and marks the PRs it is still changing as
-drafts. A unit skips a PR while it is a draft. The owner also assigned the older PRs in unit 1i to this project's threads.
+The owner decided on 2026-11-06 (12:49 UTC) that this project's threads fix and
+merge the `claude/adoring-faraday-…` PRs. That session keeps working on other
+accounts but does not merge, and marks the PRs it is still changing as drafts. A
+unit skips a PR while it is a draft. The owner also assigned the older PRs in
+unit 1i to this project's threads.
 
-The units run in five threads: 1a with 1c; 1b with 1d; 1e with 1g; 1f; and 1h with 1i. Unit 1j follows them. Reviews run in parallel, but merges go through one
-queue: 16 of these PRs touch `docs/current-status.md` and 14 touch
-`docs/adr/README.md`, so after each merge the next PR is checked against the
-new `main` by [merging rule 4](../AGENTS.md#merging): when `main` no longer
-merges into it cleanly or the latest `main`'s `CI Check` is red, `main` is
-merged into the branch and `CI Check` runs again (owner, 2026-11-08 04:21
-UTC; before that every PR was brought up to the latest `main` and re-run).
+The units run in five threads: 1a with 1c; 1b with 1d; 1e with 1g; 1f; and 1h
+with 1i. Unit 1j follows them. Reviews run in parallel, but merges go through
+one queue: 16 of these PRs touch `docs/current-status.md` and 14 touch
+`docs/adr/README.md`, so after each merge the next PR is checked against the new
+`main` by [merging rule 4](../AGENTS.md#merging): when `main` no longer merges
+into it cleanly or the latest `main`'s `CI Check` is red, `main` is merged into
+the branch and `CI Check` runs again (owner, 2026-11-08 04:21 UTC; before that
+every PR was brought up to the latest `main` and re-run).
 
 | Unit                           | PRs                                                                     | Stacks and notes                                                                                                                         |
 | ------------------------------ | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -76,33 +82,41 @@ UTC; before that every PR was brought up to the latest `main` and re-run).
 | 1j Status re-baseline          | #922, #955, then a fresh review of `current-status.md` and this roadmap | Runs last, after the other units                                                                                                         |
 
 **Outcome (2026-11-06, 23:10 UTC, main `46246f3`):** of the 45 PRs, 37 were
-merged after an independent review and a green `CI Check`, and 8 were closed with
-a comment giving the reason:
+merged after an independent review and a green `CI Check`, and 8 were closed
+with a comment giving the reason:
 
-- [#639](https://github.com/risu729/kogane/pull/639), [#729](https://github.com/risu729/kogane/pull/729),
-  [#856](https://github.com/risu729/kogane/pull/856) and [#914](https://github.com/risu729/kogane/pull/914)
-  were superseded by [#968](https://github.com/risu729/kogane/pull/968),
-  [#966](https://github.com/risu729/kogane/pull/966), [#976](https://github.com/risu729/kogane/pull/976)
-  and [#995](https://github.com/risu729/kogane/pull/995), which re-landed them on the current `main`.
-- [#580](https://github.com/risu729/kogane/pull/580), [#648](https://github.com/risu729/kogane/pull/648)
-  and [#887](https://github.com/risu729/kogane/pull/887) were stale snapshots. Most of their still-true content is in
-  [#922](https://github.com/risu729/kogane/pull/922). The three items still missing from `main`
-  landed after this outcome, on 2026-11-06 and 2026-11-07: the MCP recovery runbook from #887 in
-  [#998](https://github.com/risu729/kogane/pull/998); and, from #580, the synthetic
-  preview's empty state (表示対象の記録がありません) on financial routes in
-  [#999](https://github.com/risu729/kogane/pull/999) and the Docker daemon that Container
-  identity checks need as an AGENTS.md rule in
+- [#639](https://github.com/risu729/kogane/pull/639),
+  [#729](https://github.com/risu729/kogane/pull/729),
+  [#856](https://github.com/risu729/kogane/pull/856) and
+  [#914](https://github.com/risu729/kogane/pull/914) were superseded by
+  [#968](https://github.com/risu729/kogane/pull/968),
+  [#966](https://github.com/risu729/kogane/pull/966),
+  [#976](https://github.com/risu729/kogane/pull/976) and
+  [#995](https://github.com/risu729/kogane/pull/995), which re-landed them on
+  the current `main`.
+- [#580](https://github.com/risu729/kogane/pull/580),
+  [#648](https://github.com/risu729/kogane/pull/648) and
+  [#887](https://github.com/risu729/kogane/pull/887) were stale snapshots. Most
+  of their still-true content is in
+  [#922](https://github.com/risu729/kogane/pull/922). The three items still
+  missing from `main` landed after this outcome, on 2026-11-06 and 2026-11-07:
+  the MCP recovery runbook from #887 in
+  [#998](https://github.com/risu729/kogane/pull/998); and, from #580, the
+  synthetic preview's empty state (表示対象の記録がありません) on financial
+  routes in [#999](https://github.com/risu729/kogane/pull/999) and the Docker
+  daemon that Container identity checks need as an AGENTS.md rule in
   [#1000](https://github.com/risu729/kogane/pull/1000).
-- [#436](https://github.com/risu729/kogane/pull/436) (Container runtime) is closed at the
-  owner's request and tracked in [#988](https://github.com/risu729/kogane/issues/988); the
-  owner decides near 2026-12-31 whether to resume it.
+- [#436](https://github.com/risu729/kogane/pull/436) (Container runtime) is
+  closed at the owner's request and tracked in
+  [#988](https://github.com/risu729/kogane/issues/988); the owner decides near
+  2026-12-31 whether to resume it.
 
-[Current status](current-status.md) was re-reviewed against `main` in #922 and in this
-re-baseline. Phase 1 is done except branch cleanup: cloud sessions cannot delete
-branches, so 28 branches without an open PR remain for the daily cleanup or the owner. The
-29th, `refactor/container-direct-api` (#436), is kept on purpose.
-PRs opened after 12:45 UTC, including the re-landed ones above, are ordinary work in the phase they belong
-to, not Phase 1.
+[Current status](current-status.md) was re-reviewed against `main` in #922 and
+in this re-baseline. Phase 1 is done except branch cleanup: cloud sessions
+cannot delete branches, so 28 branches without an open PR remain for the daily
+cleanup or the owner. The 29th, `refactor/container-direct-api` (#436), is kept
+on purpose. PRs opened after 12:45 UTC, including the re-landed ones above, are
+ordinary work in the phase they belong to, not Phase 1.
 
 ### Phase 2 — Card usage → statement → bank debit
 
@@ -131,77 +145,89 @@ payments, partial payments and refund allocation are either supported or shown
 as unsupported with a closed reason
 ([acceptance criteria, layers 6–7](#layers-67--reconciliation-and-economic-event-generation)).
 
-The [Phase 2 plan](plans/2026-11-phase2-card-flow.md) (accepted 2026-11-07, 03:58 UTC) holds
-the units and the production baseline of 2026-11-06: candidates exist for Vpass → SMBC,
-Vpass → SBI Shinsei and MyJCB → SMBC statements, none was ever decided, and recorded
-ownership was the only blocker. On 2026-11-07 the owner decided that an account with no
-recorded owner is assumed to be the owner's, and that settlement decisions are delegated
-to agents through MCP over the same API as the screens
+The [Phase 2 plan](plans/2026-11-phase2-card-flow.md) (accepted 2026-11-07,
+03:58 UTC) holds the units and the production baseline of 2026-11-06: candidates
+exist for Vpass → SMBC, Vpass → SBI Shinsei and MyJCB → SMBC statements, none
+was ever decided, and recorded ownership was the only blocker. On 2026-11-07 the
+owner decided that an account with no recorded owner is assumed to be the
+owner's, and that settlement decisions are delegated to agents through MCP over
+the same API as the screens
 ([plan, section 4](plans/2026-11-phase2-card-flow.md#4-owner-decisions-2026-11-07)).
 The ownership default is recorded per account as an ownership decision
-([ADR 0082](adr/0082-owner-default-ownership.md)). Settlement accept, withdraw and reject
-and the ownership review work over MCP through the change lifecycle's `kogane.command.*`
-tools, the catalogue's `command.*` operations the confirmation page also uses (plan unit 2g.2,
+([ADR 0082](adr/0082-owner-default-ownership.md)). Settlement accept, withdraw
+and reject and the ownership review work over MCP through the change lifecycle's
+`kogane.command.*` tools, the catalogue's `command.*` operations the
+confirmation page also uses (plan unit 2g.2,
 [card settlements](card-settlements.md#candidate-and-decision-lifecycle)).
 Since [ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)
-(2026-11-07) no delegation entry or grant is needed: an MCP client the MCP Access
-application admits acts with the UI's authority, as itself. Both decisions were first exercised
-in production on 2026-11-07: an MCP client recorded the owner default on the
-ten accounts the candidates name and accepted one MyJCB and one Vpass settlement (both SMBC
-debits), withdrawing one Vpass acceptance on the way; purchase totals did not change and only
-the accepted debits hold a cash-movement claim
-([verification](card-settlements.md#first-production-decisions-2026-11-07)). On 2026-11-08
-the cash-movement view itself was read through `kogane.events.read` (#1094): it lists each
-accepted settlement's debit once and the withdrawn one not at all.
+(2026-11-07) no delegation entry or grant is needed: an MCP client the MCP
+Access application admits acts with the UI's authority, as itself. Both
+decisions were first exercised in production on 2026-11-07: an MCP client
+recorded the owner default on the ten accounts the candidates name and accepted
+one MyJCB and one Vpass settlement (both SMBC debits), withdrawing one Vpass
+acceptance on the way; purchase totals did not change and only the accepted
+debits hold a cash-movement claim
+([verification](card-settlements.md#first-production-decisions-2026-11-07)). On
+2026-11-08 the cash-movement view itself was read through `kogane.events.read`
+(#1094): it lists each accepted settlement's debit once and the withdrawn one
+not at all.
 
-<a id="phase-2-outcome"></a>**Outcome (2026-11-08, main `76a01e1`):** the done-when holds, so Phase 3 is the
-current milestone. The settlement half is the production run above. For the second sentence,
-none of the five shapes is supported, and none is detected by name: each is kept out of the
-figures under a closed reason for the condition the code cannot handle, on the screens and over
+<a id="phase-2-outcome"></a>**Outcome (2026-11-08, main `76a01e1`):** the
+done-when holds, so Phase 3 is the current milestone. The settlement half is the
+production run above. For the second sentence, none of the five shapes is
+supported, and none is detected by name: each is kept out of the figures under a
+closed reason for the condition the code cannot handle, on the screens and over
 MCP. [#547](https://github.com/risu729/kogane/issues/547) and
-[#548](https://github.com/risu729/kogane/issues/548) stay open for supporting them.
+[#548](https://github.com/risu729/kogane/issues/548) stay open for supporting
+them.
 
-- **Installments, revolving and bonus payments** (purchase side): `/purchases` and
-  `kogane.purchases.explain` count the current rows no event holds per source and closed
-  reason (`unrecognizedReasons`, [#1020](https://github.com/risu729/kogane/pull/1020)). A row
-  whose payment type is not the observed single payment is `payment_type_unsupported`: on
-  Vpass any code other than the single-payment one (blank and unknown codes included), on
-  MyJCB a cell such as 分割, リボ, ボーナス or N回払 with N≠1
-  ([ADR 0004](adr/0004-payment-type-shapes-from-evidence.md)). A MyJCB row that reads as
-  1回払 but whose usage and payment amounts differ or do not parse is
-  `installment_amount_differs` or `payment_split_unknown`. A row reports the first check it
-  fails, so an earlier reason (for example `amount_not_exact`) can hide its payment type.
-- **Partial payments** (statement side): a statement no single equal debit pays is listed
-  under `照合候補のない請求` on `カード照合` and by `kogane.card-settlements.unmatched`, as
-  `no_equal_amount_debit` with the ADR 0074 planner's `unsupported` / `no_exact_allocation`
-  (with `in_window_debits_below_total` or `debit_above_total` when the window's sum is below
-  the total or one debit exceeds it), or as `no_debit_in_window` when no debit falls within
-  three days of the due date. A multi-debit allocation is listed but not acceptable.
+- **Installments, revolving and bonus payments** (purchase side): `/purchases`
+  and `kogane.purchases.explain` count the current rows no event holds per
+  source and closed reason (`unrecognizedReasons`,
+  [#1020](https://github.com/risu729/kogane/pull/1020)). A row whose payment
+  type is not the observed single payment is `payment_type_unsupported`: on
+  Vpass any code other than the single-payment one (blank and unknown codes
+  included), on MyJCB a cell such as 分割, リボ, ボーナス or N回払 with N≠1
+  ([ADR 0004](adr/0004-payment-type-shapes-from-evidence.md)). A MyJCB row that
+  reads as 1回払 but whose usage and payment amounts differ or do not parse is
+  `installment_amount_differs` or `payment_split_unknown`. A row reports the
+  first check it fails, so an earlier reason (for example `amount_not_exact`)
+  can hide its payment type.
+- **Partial payments** (statement side): a statement no single equal debit pays
+  is listed under `照合候補のない請求` on `カード照合` and by
+  `kogane.card-settlements.unmatched`, as `no_equal_amount_debit` with the ADR
+  0074 planner's `unsupported` / `no_exact_allocation` (with
+  `in_window_debits_below_total` or `debit_above_total` when the window's sum is
+  below the total or one debit exceeds it), or as `no_debit_in_window` when no
+  debit falls within three days of the due date. A multi-debit allocation is
+  listed but not acceptable.
 - **Refund allocation**: a statement with a zero or negative total is
-  `statement_total_refund_or_zero` on the same list; on `/purchases` a refund is summed apart
-  with `refundsAllocated: false`, and planning `card-refund.allocate` is refused
-  `unsupported_semantics`.
+  `statement_total_refund_or_zero` on the same list; on `/purchases` a refund is
+  summed apart with `refundsAllocated: false`, and planning
+  `card-refund.allocate` is refused `unsupported_semantics`.
 
 Production on 2026-11-08 (01:50 UTC), read through the MCP Portal:
-`kogane.card-settlements.unmatched` lists eight statements without a candidate: five Vpass
-statements with a zero total (`statement_total_refund_or_zero`), one Vpass statement whose
-four window debits have no exact combination of up to three (`no_equal_amount_debit`, planner
-`unsupported` / `no_exact_allocation` alone) and two MyJCB statements whose due-date window
-holds no bank debit (`no_debit_in_window`). `kogane.purchases.explain` reports 6 current
-provider rows no event holds, all Vpass `amount_not_exact`, with `complete: true`; no current
-row's first failing check is the payment type, so the installment, revolving and bonus codes
-are exercised by the synthetic tests only.
+`kogane.card-settlements.unmatched` lists eight statements without a candidate:
+five Vpass statements with a zero total (`statement_total_refund_or_zero`), one
+Vpass statement whose four window debits have no exact combination of up to
+three (`no_equal_amount_debit`, planner `unsupported` / `no_exact_allocation`
+alone) and two MyJCB statements whose due-date window holds no bank debit
+(`no_debit_in_window`). `kogane.purchases.explain` reports 6 current provider
+rows no event holds, all Vpass `amount_not_exact`, with `complete: true`; no
+current row's first failing check is the payment type, so the installment,
+revolving and bonus codes are exercised by the synthetic tests only.
 
 The `カード照合` page's grouped read
-(`/api/v2/reconciliation/card-settlements/statements`), outside the done-when, has its MCP
-read since [#1088](https://github.com/risu729/kogane/pull/1088):
+(`/api/v2/reconciliation/card-settlements/statements`), outside the done-when,
+has its MCP read since [#1088](https://github.com/risu729/kogane/pull/1088):
 `kogane.card-settlements.statements` and the route call one service,
 `readCardSettlementStatementsForGrant`, so the route left the parity guard's
-`READ_ROUTE_GAPS` ([ADR 0081 amendment](adr/0081-ui-parity-through-mcp.md#amendment-the-grouped-card-settlement-list-over-mcp-2026-11-07)).
+`READ_ROUTE_GAPS`
+([ADR 0081 amendment](adr/0081-ui-parity-through-mcp.md#amendment-the-grouped-card-settlement-list-over-mcp-2026-11-07)).
 
 Left open, outside the done-when: the production run corrected a wrong match by
-withdrawing it and accepting another statement's candidate; the withdrawn statement's next
-candidate is still undecided.
+withdrawing it and accepting another statement's candidate; the withdrawn
+statement's next candidate is still undecided.
 
 ### Phase 3 — Coverage, collection requests and cross-source identity
 
@@ -218,76 +244,93 @@ production, coverage is visible per account and data type, and resolved and
 unresolved accounts and instruments are distinguished. New collectors
 (#455–#510) are not part of this phase.
 
-The [Phase 3 plan](plans/2026-11-phase3-coverage-identity.md) (accepted 2026-11-08, 03:19 UTC)
-holds the units 3a–3i and the production baseline of 2026-11-08. The owner decided on
-2026-11-08 that the done-when needs every source visible and request → published verified on
-the healthy connections, not every failing collector fixed; that agents may request collections
-without a limit after reading the source's history; that an almost certain match (such as an
-SBI listing and SBI's own code for the same Japanese securities code) is adopted automatically
-and the rest decided by an agent over MCP; and that requested windows and replay tracing stay
-out of this phase ([plan, section 6](plans/2026-11-phase3-coverage-identity.md#6-owner-decisions-2026-11-08)).
+The [Phase 3 plan](plans/2026-11-phase3-coverage-identity.md) (accepted
+2026-11-08, 03:19 UTC) holds the units 3a–3i and the production baseline of
+2026-11-08. The owner decided on 2026-11-08 that the done-when needs every
+source visible and request → published verified on the healthy connections, not
+every failing collector fixed; that agents may request collections without a
+limit after reading the source's history; that an almost certain match (such as
+an SBI listing and SBI's own code for the same Japanese securities code) is
+adopted automatically and the rest decided by an agent over MCP; and that
+requested windows and replay tracing stay out of this phase
+([plan, section 6](plans/2026-11-phase3-coverage-identity.md#6-owner-decisions-2026-11-08)).
 
-<a id="phase-3-outcome"></a>**Outcome (2026-11-09, main `d3c7514`):** the done-when holds, so Phase 4 is the
-current milestone. Production was read through the MCP Portal between 11:18 and 11:40 UTC
-(plan unit 3i, [#1148](https://github.com/risu729/kogane/issues/1148)); counts and closed codes only.
+<a id="phase-3-outcome"></a>**Outcome (2026-11-09, main `d3c7514`):** the
+done-when holds, so Phase 4 is the current milestone. Production was read
+through the MCP Portal between 11:18 and 11:40 UTC (plan unit 3i,
+[#1148](https://github.com/risu729/kogane/issues/1148)); counts and closed codes
+only.
 
-- **Request → published.** Two collections were requested with `kogane.ops.collection.request`
-  after reading each source's collection quality, schedule, held leases, maintenance windows
-  and earlier requests: `sbi-securities` and `mobile-suica`, both healthy, dispatch `enabled`,
-  no alarm due and no window on. Both reached `published` with every stage `completed`
-  through `projected` against a READ snapshot (`kogane.ops.operation.get`). The owner chose on
-  2026-11-09 (11:27 UTC) to make the second request over MCP instead of from the
-  `スケジュール` page, so the page path was not exercised for this close-out; its
-  **収集を依頼** posts to the same service (3b, [schedules](schedules.md#収集を依頼-collection-request)).
-  Seven connections dispatch (`enabled`); the rest stay `connection_disabled` until their
+- **Request → published.** Two collections were requested with
+  `kogane.ops.collection.request` after reading each source's collection
+  quality, schedule, held leases, maintenance windows and earlier requests:
+  `sbi-securities` and `mobile-suica`, both healthy, dispatch `enabled`, no
+  alarm due and no window on. Both reached `published` with every stage
+  `completed` through `projected` against a READ snapshot
+  (`kogane.ops.operation.get`). The owner chose on 2026-11-09 (11:27 UTC) to
+  make the second request over MCP instead of from the `スケジュール` page, so
+  the page path was not exercised for this close-out; its **収集を依頼** posts
+  to the same service (3b,
+  [schedules](schedules.md#収集を依頼-collection-request)). Seven connections
+  dispatch (`enabled`); the rest stay `connection_disabled` until their
   collectors' fixes land.
-- **Coverage per account and data type** (`kogane.collection-quality.read`, `view: accounts`,
-  `collection-freshness-v1`) for the Phase 2 accounts: the MyJCB root reads `aggregate`,
-  `same-day`, with card statements and card usage, and its J-POINT reward account
-  `provider-local`, `same-day`; a second, older MyJCB `aggregate` account reads `stale`. SMBC's two deposit accounts read `human-required` (the manual
-  path, [#442](https://github.com/risu729/kogane/issues/442)). The seven Vpass card accounts
-  and SBI Shinsei's 62 accounts read `stale`: their newest captures are not parse-eligible
-  (Vpass `run_not_successful` / `unit_failed`: only a successful card run is parsed,
+- **Coverage per account and data type** (`kogane.collection-quality.read`,
+  `view: accounts`, `collection-freshness-v1`) for the Phase 2 accounts: the
+  MyJCB root reads `aggregate`, `same-day`, with card statements and card usage,
+  and its J-POINT reward account `provider-local`, `same-day`; a second, older
+  MyJCB `aggregate` account reads `stale`. SMBC's two deposit accounts read
+  `human-required` (the manual path,
+  [#442](https://github.com/risu729/kogane/issues/442)). The seven Vpass card
+  accounts and SBI Shinsei's 62 accounts read `stale`: their newest captures are
+  not parse-eligible (Vpass `run_not_successful` / `unit_failed`: only a
+  successful card run is parsed,
   [ADR 0083](adr/0083-release-vpass-collector-statement-pages.md),
   [#445](https://github.com/risu729/kogane/issues/445),
-  [#1142](https://github.com/risu729/kogane/issues/1142); SBI Shinsei's daily runs end
-  `partial`, so its `container-snapshot` cells keep an older capture,
+  [#1142](https://github.com/risu729/kogane/issues/1142); SBI Shinsei's daily
+  runs end `partial`, so its `container-snapshot` cells keep an older capture,
   [#1215](https://github.com/risu729/kogane/issues/1215)). Every collected
-  source's summary lists its provider data types as `collected`, `partial` or `not_collected`
-  with the issue that tracks the rest.
-  A later read-only follow-up placed Vpass's second silent stop
-  inside its open scheduled RPC: lease heartbeats continued for 120.606 s,
-  and deployments overlapped, but the terminating outcome was not retained.
+  source's summary lists its provider data types as `collected`, `partial` or
+  `not_collected` with the issue that tracks the rest. A later read-only
+  follow-up placed Vpass's second silent stop inside its open scheduled RPC:
+  lease heartbeats continued for 120.606 s, and deployments overlapped, but the
+  terminating outcome was not retained.
   [The log evidence and remaining discriminator](schedules.md#a-second-silent-vpass-stop)
   keep [issue 1142](https://github.com/risu729/kogane/issues/1142) open for a
-  demonstrated fix and three consecutive post-fix scheduled days; this does
-  not remeasure the account-coverage baseline above.
-- **Accounts** (`kogane.identity.read`, `kogane.accounts.candidates`): `unresolved` is 0 on
-  every source (the baseline's one MyJCB J-POINT reference is now a `provider-local` reward
-  account, [ADR 0089](adr/0089-myjcb-jpoint-identity.md)) and `identified` is 0 everywhere. The
-  MoneyForward connections are unchanged: one `confirmed` with 16 accepted `connection_contains`
-  relations, three `unresolved` with their stored reasons, no `same_account` proposed or
-  recorded. Unlike the baseline, where every eligible observation but five Sony Bank ones was
-  organized, nine sources show observations not yet organized (about 21,000 in all, 未処理 on
-  `/identities`); the identity projection's per-tick budget was draining them during the read.
-- **Instruments** (`kogane.instruments.coverage`): `sbi-securities` 40 identifiers, 32
-  `resolved-by-rule` (`instrument-auto-v1`, 3g) and 8 `no-candidate`; `sbi-vc-trade` 46
-  `no-candidate`. The baseline had 32 in 16 proposed candidates and none decided.
+  demonstrated fix and three consecutive post-fix scheduled days; this does not
+  remeasure the account-coverage baseline above.
+- **Accounts** (`kogane.identity.read`, `kogane.accounts.candidates`):
+  `unresolved` is 0 on every source (the baseline's one MyJCB J-POINT reference
+  is now a `provider-local` reward account,
+  [ADR 0089](adr/0089-myjcb-jpoint-identity.md)) and `identified` is 0
+  everywhere. The MoneyForward connections are unchanged: one `confirmed` with
+  16 accepted `connection_contains` relations, three `unresolved` with their
+  stored reasons, no `same_account` proposed or recorded. Unlike the baseline,
+  where every eligible observation but five Sony Bank ones was organized, nine
+  sources show observations not yet organized (about 21,000 in all, 未処理 on
+  `/identities`); the identity projection's per-tick budget was draining them
+  during the read.
+- **Instruments** (`kogane.instruments.coverage`): `sbi-securities` 40
+  identifiers, 32 `resolved-by-rule` (`instrument-auto-v1`, 3g) and 8
+  `no-candidate`; `sbi-vc-trade` 46 `no-candidate`. The baseline had 32 in 16
+  proposed candidates and none decided.
 
-[#542](https://github.com/risu729/kogane/issues/542) (collection quality for every source) is
-closed with this outcome; [#545](https://github.com/risu729/kogane/issues/545) stays open for
-resolving accounts across direct providers and MoneyForward.
+[#542](https://github.com/risu729/kogane/issues/542) (collection quality for
+every source) is closed with this outcome;
+[#545](https://github.com/risu729/kogane/issues/545) stays open for resolving
+accounts across direct providers and MoneyForward.
 
-Limits carried forward: the done-when asks that resolved and unresolved accounts are told
-apart, not that accounts are resolved across sources, and none is: `identified` is 0, three
-MoneyForward connections stay `unresolved` and no `same_account` exists
+Limits carried forward: the done-when asks that resolved and unresolved accounts
+are told apart, not that accounts are resolved across sources, and none is:
+`identified` is 0, three MoneyForward connections stay `unresolved` and no
+`same_account` exists
 ([#545](https://github.com/risu729/kogane/issues/545),
-[#1150](https://github.com/risu729/kogane/issues/1150)). `unresolved` 0 covers the organized
-observations only, so it is read again once the organizing backlog is drained. Vpass and SBI
-Shinsei need parse-eligible captures before their accounts read fresh; SMBC stays manual; the
-page path of a collection request was not exercised in this run; failing collectors stay under
-[#440](https://github.com/risu729/kogane/issues/440) and do not gate the phase; requested
-windows and replay tracing stay out of scope.
+[#1150](https://github.com/risu729/kogane/issues/1150)). `unresolved` 0 covers
+the organized observations only, so it is read again once the organizing backlog
+is drained. Vpass and SBI Shinsei need parse-eligible captures before their
+accounts read fresh; SMBC stays manual; the page path of a collection request
+was not exercised in this run; failing collectors stay under
+[#440](https://github.com/risu729/kogane/issues/440) and do not gate the phase;
+requested windows and replay tracing stay out of scope.
 
 ### Phase 4 — Non-card events and dated state
 
@@ -296,12 +339,13 @@ windows and replay tracing stay out of scope.
 The settlement writer preserves the admitted SBI Shinsei top-activity parser's
 provider posting date on future acceptances, so the existing cash reconstruction
 can apply that movement between snapshots; capture-day dates remain boundary
-candidates ([ADR 0058 amendment](adr/0058-knowledge-selector-and-reconstruction-adapter.md#amendment-2026-11-12-sbi-shinsei-settlement-posting-dates)).
-This is an implemented input slice of [#550](https://github.com/risu729/kogane/issues/550),
-with synthetic validation, not production acceptance or Phase 4 completion.
-Old sealed correct matches stay unchanged, SMBC dates are not assigned an
-unobserved posting role, no non-card writer is enabled, and family/history
-coverage remains unknown.
+candidates
+([ADR 0058 amendment](adr/0058-knowledge-selector-and-reconstruction-adapter.md#amendment-2026-11-12-sbi-shinsei-settlement-posting-dates)).
+This is an implemented input slice of
+[#550](https://github.com/risu729/kogane/issues/550), with synthetic validation,
+not production acceptance or Phase 4 completion. Old sealed correct matches stay
+unchanged, SMBC dates are not assigned an unobserved posting role, no non-card
+writer is enabled, and family/history coverage remains unknown.
 
 The reported state on a date lists the payments MyJCB's skip-payment page
 still scheduled as of the date, per captured page, beside the card statements
@@ -355,14 +399,15 @@ layer 10 criteria hold.
 Issues: [#559](https://github.com/risu729/kogane/issues/559),
 [#560](https://github.com/risu729/kogane/issues/560),
 [#561](https://github.com/risu729/kogane/issues/561). Each phase's feature is
-done only when it also works from the UI and MCP (layer 16 criteria).
-Grants (`AGENT_GRANTS`, `OPERATOR_SUBJECTS`), Access policies and secrets are owner
-decisions and never part of an agent PR; there is no delegation table and no agent read
-grant table since [ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md).
-Every screen operation also exists as an MCP operation over the same
-application service ([ADR 0081](adr/0081-ui-parity-through-mcp.md)). The
-inventory and its guard tests landed on 2026-11-07 with allow-lists of the
-known gaps ([agent API: parity guards](agent-api.md#ui-and-mcp-parity-guards-adr-0081-2026-11-07));
+done only when it also works from the UI and MCP (layer 16 criteria). Grants
+(`AGENT_GRANTS`, `OPERATOR_SUBJECTS`), Access policies and secrets are owner
+decisions and never part of an agent PR; there is no delegation table and no
+agent read grant table since
+[ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md). Every screen
+operation also exists as an MCP operation over the same application service
+([ADR 0081](adr/0081-ui-parity-through-mcp.md)). The inventory and its guard
+tests landed on 2026-11-07 with allow-lists of the known gaps
+([agent API: parity guards](agent-api.md#ui-and-mcp-parity-guards-adr-0081-2026-11-07));
 each later unit of this track closes gaps and shrinks those lists.
 
 ### New sources
@@ -371,28 +416,32 @@ SBI VC's 2026-11-10 document/API comparison confirms that its existing spot
 execution filter covers both retail and exchange venues: five CSV rows joined
 one-to-one by the composite execution ID, including one retail and four exchange
 rows. Leverage opening/closing filters remain unobserved under
-[#1228](https://github.com/risu729/kogane/issues/1228); a duplicate venue endpoint
-is unnecessary. [#1249](https://github.com/risu729/kogane/issues/1249) adds monthly
-PDF/P&L ZIP evidence and explicit empty annual-index capture, with no second
-financial publication. Annual downloads, daily reports and valuation history
-remain gaps. This records implementation/observation scope, not deployed
-acceptance; see [the dated source evidence](sources/sbi-vc-trade.md#18-simple-mode-documents-and-spot-execution-correspondence-2026-11-10).
+[#1228](https://github.com/risu729/kogane/issues/1228); a duplicate venue
+endpoint is unnecessary. [#1249](https://github.com/risu729/kogane/issues/1249)
+adds monthly PDF/P&L ZIP evidence and explicit empty annual-index capture, with
+no second financial publication. Annual downloads, daily reports and valuation
+history remain gaps. This records implementation/observation scope, not deployed
+acceptance; see
+[the dated source evidence](sources/sbi-vc-trade.md#18-simple-mode-documents-and-spot-execution-correspondence-2026-11-10).
 
-New collectors ([#455](https://github.com/risu729/kogane/issues/455)–[#510](https://github.com/risu729/kogane/issues/510)
-under [#440](https://github.com/risu729/kogane/issues/440)) start only when the owner
-asks (owner, 2026-11-09 19:06 UTC). Before any
-of them, the data that existing collectors' sites already offer but Kogane does not
-collect comes first (owner, 2026-11-09 19:06 UTC): the `partial` and `not_collected`
-entries of the provider data-type catalogue
-([ADR 0087](adr/0087-provider-data-type-catalogue.md)), tracked under the per-source
-issues [#441](https://github.com/risu729/kogane/issues/441)–[#454](https://github.com/risu729/kogane/issues/454).
-The [existing-collector gaps plan](plans/2026-11-existing-collector-gaps.md) (accepted
-2026-11-09, 20:21 UTC) orders that work P0 → P3 and names one issue per item.
-Each new-source issue holds its target data, the questions to answer with the owner
-before any code, and its acceptance criteria; [adding a new collector](new-collectors.md)
-holds the order of work, the files a new source touches and the checks common to all
-of them. Until 2026-11-09 the rule read "when the owner asks, or after Phase 3";
-Phase 3 is done, and this order replaces the second condition.
+New collectors
+([#455](https://github.com/risu729/kogane/issues/455)–[#510](https://github.com/risu729/kogane/issues/510)
+under [#440](https://github.com/risu729/kogane/issues/440)) start only when the
+owner asks (owner, 2026-11-09 19:06 UTC). Before any of them, the data that
+existing collectors' sites already offer but Kogane does not collect comes first
+(owner, 2026-11-09 19:06 UTC): the `partial` and `not_collected` entries of the
+provider data-type catalogue
+([ADR 0087](adr/0087-provider-data-type-catalogue.md)), tracked under the
+per-source issues
+[#441](https://github.com/risu729/kogane/issues/441)–[#454](https://github.com/risu729/kogane/issues/454).
+The [existing-collector gaps plan](plans/2026-11-existing-collector-gaps.md)
+(accepted 2026-11-09, 20:21 UTC) orders that work P0 → P3 and names one issue
+per item. Each new-source issue holds its target data, the questions to answer
+with the owner before any code, and its acceptance criteria;
+[adding a new collector](new-collectors.md) holds the order of work, the files a
+new source touches and the checks common to all of them. Until 2026-11-09 the
+rule read "when the owner asks, or after Phase 3"; Phase 3 is done, and this
+order replaces the second condition.
 
 ## Current position
 
@@ -409,9 +458,10 @@ Phase 3 is done, and this order replaces the second condition.
 | 15: tax                                 | Refusal when required policy or inputs are missing                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Verified rules and tested outputs for a named jurisdiction, period and asset/account class                                                                                                                                                                   |
 | 16: AI / MCP                            | Shared query/explanation/proposal service and transports; scoped audit, instrument-history, instrument-coverage, account-candidate, economic-readiness and dated reported-state reads; MCP operations applied by any MCP client Access admits, as itself ([ADR 0063](adr/0063-delegated-ai-operation-path.md), [ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md))                                                                                                                                | Complete analysis and correction flows using the same services as the UI                                                                                                                                                                                     |
 
-Current implementation and limits are maintained in [current status](current-status.md).
-The detailed source-by-source fixes and dated rollout observations previously
-listed here are preserved in [implementation notes through 2026-10-04](history/2026-10-04-implementation-notes.md).
+Current implementation and limits are maintained in
+[current status](current-status.md). The detailed source-by-source fixes and
+dated rollout observations previously listed here are preserved in
+[implementation notes through 2026-10-04](history/2026-10-04-implementation-notes.md).
 Do not use those historical counts as a current production measurement.
 
 ## Delivery order and the next milestone
@@ -433,42 +483,46 @@ history has been reconstructed. Adding every source is not a prerequisite for
 finishing a representative bank, card, broker or rewards flow.
 
 **The current milestone is [Phase 4](#phase-4--non-card-events-and-dated-state):
-non-card events and dated state.** [Phase 3](#phase-3--coverage-collection-requests-and-cross-source-identity),
+non-card events and dated state.**
+[Phase 3](#phase-3--coverage-collection-requests-and-cross-source-identity),
 coverage, collection requests and cross-source identity, was done on 2026-11-09
-([outcome](#phase-3-outcome)). [Phase 2](#phase-2--card-usage--statement--bank-debit),
-card usage → statement → bank debit without counting an expense twice, was
-done on 2026-11-08 for the representative cases. The first statement/debit review
-slice is implemented, and so is the first purchase-event writer for supported
-single-payment card usage (on in production since 2026-09-24), and so is the
-pending-to-posted link review: the purchases page lists the open candidates
-and reviews each purchase's link (accept, reject, withdraw) through the change
-lifecycle. Statements without a settlement candidate are listed on
-`カード照合` (and to agents through `kogane.card-settlements.unmatched`) with
-a closed reason, refund and zero totals under their own code, and the ADR 0074
-planner's read-only answer for statements whose window holds no equal debit
+([outcome](#phase-3-outcome)).
+[Phase 2](#phase-2--card-usage--statement--bank-debit), card usage → statement →
+bank debit without counting an expense twice, was done on 2026-11-08 for the
+representative cases. The first statement/debit review slice is implemented, and
+so is the first purchase-event writer for supported single-payment card usage
+(on in production since 2026-09-24), and so is the pending-to-posted link
+review: the purchases page lists the open candidates and reviews each purchase's
+link (accept, reject, withdraw) through the change lifecycle. Statements without
+a settlement candidate are listed on `カード照合` (and to agents through
+`kogane.card-settlements.unmatched`) with a closed reason, refund and zero
+totals under their own code, and the ADR 0074 planner's read-only answer for
+statements whose window holds no equal debit
 ([card settlements](card-settlements.md#statements-without-a-candidate)); a
 multi-debit allocation is shown but cannot be accepted. Each statement/debit
 candidate has its own page listing the candidates it competes with, which the
 purchase chain links, so a wrong match is corrected there by a withdrawal and
 another candidate's acceptance
-([correcting a match](card-settlements.md#correcting-a-match)); agents read
-the same list through `kogane.card-settlements.read` (`relatedTo`). Each card's debit account is answered on `カード照合` (and to agents through
+([correcting a match](card-settlements.md#correcting-a-match)); agents read the
+same list through `kogane.card-settlements.read` (`relatedTo`). Each card's
+debit account is answered on `カード照合` (and to agents through
 `kogane.card-settlements.debit-accounts`): the provider-stated account first,
 else an accepted settlement's, never an undecided candidate's
 ([ADR 0114](adr/0114-card-debit-account-answer.md)). Source ownership is
 recorded by the owner default (ADR 0082) for the accounts the candidates name.
 Installments, revolving and bonus payments, partial payments and refund
 allocation are shown as unsupported with closed reasons and still need support
-([#547](https://github.com/risu729/kogane/issues/547), [#548](https://github.com/risu729/kogane/issues/548));
-bank coverage beyond the current adapters still needs completion.
-Securities executions, settlement, holdings and valuation follow that flow.
+([#547](https://github.com/risu729/kogane/issues/547),
+[#548](https://github.com/risu729/kogane/issues/548)); bank coverage beyond the
+current adapters still needs completion. Securities executions, settlement,
+holdings and valuation follow that flow.
 
 The [2026-09 next-milestone plan](plans/2026-09-next-milestone.md) is a
-partially superseded proposal. Its remaining suggestions require a decision;
-its migration numbers and in-flight PR list are historical, not current work
-instructions. This roadmap records the current delivery order. The design decisions of 2026-09-24..26 behind
-the card slice and the processor and identity work around it are recorded as
-architecture decision records,
+partially superseded proposal. Its remaining suggestions require a decision; its
+migration numbers and in-flight PR list are historical, not current work
+instructions. This roadmap records the current delivery order. The design
+decisions of 2026-09-24..26 behind the card slice and the processor and identity
+work around it are recorded as architecture decision records,
 [ADR 0002](adr/0002-card-purchase-recognition.md) to
 [ADR 0013](adr/0013-agent-card-purchase-read.md).
 
@@ -526,14 +580,15 @@ collection quality cells by the accounts their newest or current capture's
 observations map to: per account and data type (dataset, parser, observation
 kind) the periods that are current, held back by a newer capture that is not
 current, or only in a capture that is not current, each with the cell's closed
-reasons, and apart from them the cells no observation attributes to an
-account ([ADR 0088](adr/0088-collection-quality-per-account.md); the tool's
-default is a summary of one line per account, paged within 8 KB, and
-`detail: "full"` lists the periods,
-[ADR 0123, amendment of 2026-11-20](adr/0123-summary-detail-for-large-reads.md#amendment-the-collection-quality-account-view-answers-a-paged-summary-by-default-2026-11-20)). A period no
-capture has is not listed and not claimed missing; an account two sources name
-is shown under each; whether an account is the owner's is not decided there.
-It was read in production on 2026-11-09 ([Phase 3 outcome](#phase-3-outcome)).
+reasons, and apart from them the cells no observation attributes to an account
+([ADR 0088](adr/0088-collection-quality-per-account.md); the tool's default is a
+summary of one line per account, paged within 8 KB, and `detail: "full"` lists
+the periods,
+[ADR 0123, amendment of 2026-11-20](adr/0123-summary-detail-for-large-reads.md#amendment-the-collection-quality-account-view-answers-a-paged-summary-by-default-2026-11-20)).
+A period no capture has is not listed and not claimed missing; an account two
+sources name is shown under each; whether an account is the owner's is not
+decided there. It was read in production on 2026-11-09
+([Phase 3 outcome](#phase-3-outcome)).
 
 The review flows show the existing correction history on request: an
 instrument candidate its identifier's (`kogane.instruments.history`,
@@ -548,10 +603,10 @@ Contracts: [collection](collection.md), [observations](observations.md),
 
 ### Layers 6–7 — Reconciliation and economic event generation
 
-Build on Vpass and MyJCB pending/posted matching, then add card statement/payment
-matching, bank transfers and securities transactions. Continuously generate
-corrigible events from adopted source observations; event tables and matching
-functions alone do not complete this stage.
+Build on Vpass and MyJCB pending/posted matching, then add card
+statement/payment matching, bank transfers and securities transactions.
+Continuously generate corrigible events from adopted source observations; event
+tables and matching functions alone do not complete this stage.
 
 | Transaction family                                 | Meaning to establish                                                    |
 | -------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -563,8 +618,8 @@ functions alone do not complete this stage.
 | Reward exchanges and stored-value funding          | Request, deduction, arrival, cancellation and return as separate stages |
 
 Limit: only the card purchase and card settlement rows have an event writer
-today. No event is written for bank or stored-value movements, transfers, FX, remittances,
-securities, crypto, reward exchanges or stored-value funding; the
+today. No event is written for bank or stored-value movements, transfers, FX,
+remittances, securities, crypto, reward exchanges or stored-value funding; the
 transaction-family registry states, per parser, which family its rows belong to
 and the closed reasons no event is written
 ([economic events](economic-events.md#non-card-families-unsupported-today),
@@ -608,26 +663,28 @@ unbilled usage, installments and loans, and reconstruction from events.
 
 **Since then:** [reconstructed state](reconstructed-state.md)
 ([ADR 0052](adr/0052-reconstructed-state-fold.md),
-[ADR 0058](adr/0058-knowledge-selector-and-reconstruction-adapter.md)) folds
-the adopted events of one account, or of a scope of up to 20 accounts at one
-cut ([ADR 0116](adr/0116-reconstructed-state-account-scope.md)), from a start
+[ADR 0058](adr/0058-knowledge-selector-and-reconstruction-adapter.md)) folds the
+adopted events of one account, or of a scope of up to 20 accounts at one cut
+([ADR 0116](adr/0116-reconstructed-state-account-scope.md)), from a start
 snapshot on the cash basis and sets each account's difference against its
-provider's end balance beside it, explained or `difference_unexplained`,
-never an adjustment and never totalled; it is served by a route, an agent
-read and a page. [Holdings changes between two dates](reported-state.md#holdings-changes-between-two-dates)
+provider's end balance beside it, explained or `difference_unexplained`, never
+an adjustment and never totalled; it is served by a route, an agent read and a
+page.
+[Holdings changes between two dates](reported-state.md#holdings-changes-between-two-dates)
 ([ADR 0075](adr/0075-reported-holdings-change-between-dates.md)) compare the
-reported holdings of two dates per provider holding key, with the exact
-change where both dates list a holding and a reason where a capture is
-missing or ambiguous; nothing is totalled, and it is served by a route, the
-agent read `kogane.reported-holdings-change.read` and a panel of the `/state`
-page, each optionally narrowed to one source and one account. Still open: positions folded from events (no
-securities writer) and the scoped net worth of #551.
+reported holdings of two dates per provider holding key, with the exact change
+where both dates list a holding and a reason where a capture is missing or
+ambiguous; nothing is totalled, and it is served by a route, the agent read
+`kogane.reported-holdings-change.read` and a panel of the `/state` page, each
+optionally narrowed to one source and one account. Still open: positions folded
+from events (no securities writer) and the scoped net worth of #551.
 
 **Done when:** for a requested date, quantities and liabilities in the supported
 scope are available, with discrepancies traced to transactions, timing or
 missing evidence. Unknown causes remain explicitly unresolved.
 
-Contracts: [balance READ](balance-read-model.md), [economic events](economic-events.md),
+Contracts: [balance READ](balance-read-model.md),
+[economic events](economic-events.md),
 [fixed projection inputs](projection-input.md).
 
 ### Layers 9 + 13 — Market data and portfolio valuation
@@ -636,11 +693,11 @@ Acquire and retain price/FX history, link it to instruments, and choose prices
 under explicit as-of, freshness, holiday and missing-data policies. Distinguish
 provider-reported valuations from Kogane calculations.
 
-Start with supported cash, deposits, equities, funds and crypto. Product-specific
-valuation needs must not be forced through quantity × price. Fix the holdings,
-prices, FX, policies and calculation version used by each retained result.
-Reported holding snapshots allow this stage to progress even where complete
-transaction history is unavailable.
+Start with supported cash, deposits, equities, funds and crypto.
+Product-specific valuation needs must not be forced through quantity × price.
+Fix the holdings, prices, FX, policies and calculation version used by each
+retained result. Reported holding snapshots allow this stage to progress even
+where complete transaction history is unavailable.
 
 **Done when:** a user can value the supported holdings on a specified date in a
 chosen base currency, inspect the prices/FX used, reproduce the result, and see
@@ -724,12 +781,12 @@ Contracts: [agent API](agent-api.md), [operations API](ops-api.md),
 ## Completed infrastructure guard — Rollback compatibility
 
 The trusted [deployment workflow](../.github/workflows/_deploy-workers.yml)
-checks the production compatibility floor introduced by #207 before target
-code is checked out, production credentials are used or a Worker is uploaded. It applies
-both to releases and to every rollback subset. An ancestor predating the
-CORE/ingestion and public-demo retirements cannot pass by carrying its own
-older workflow; [guard tests](../tasks/_lib/rollback-floor.test.ts) cover the
-floor, compatible descendants and incompatible targets.
+checks the production compatibility floor introduced by #207 before target code
+is checked out, production credentials are used or a Worker is uploaded. It
+applies both to releases and to every rollback subset. An ancestor predating the
+CORE/ingestion and public-demo retirements cannot pass by carrying its own older
+workflow; [guard tests](../tasks/_lib/rollback-floor.test.ts) cover the floor,
+compatible descendants and incompatible targets.
 
 This guard is implemented. Future incompatible resource retirements must
 advance the floor and its tests. A code rollback still does not undo database
