@@ -168,14 +168,14 @@ test("each Vpass request is traced under its stage and operation without credent
             { status: 200 },
             {
               headers: {
-                "x-vappsessiontime": "synthetic-time",
+                "x-vappsessiontime": "SyntheticSessionTime",
                 "set-cookie": `sid=${secrets.cookie}; Path=/`,
               },
             },
           );
         // A transport error quoting every held value must lose them all.
         throw new Error(
-          `refused ${secrets.id} ${secrets.password} ${secrets.deviceId} ${secrets.cookie}`,
+          `refused ${secrets.id} ${secrets.password} ${secrets.deviceId} ${secrets.cookie} SyntheticSessionTime`,
         );
       },
       { preconnect: () => {} },
@@ -210,9 +210,77 @@ test("each Vpass request is traced under its stage and operation without credent
       op: "login",
       kind: "http",
       path: "/api/v3/Fauth",
-      message: "refused <secret> <secret> <secret> <secret>",
+      message: "refused <secret> <secret> <secret> <secret> <secret>",
     }),
   );
   const text = JSON.stringify(trace);
   for (const value of Object.values(secrets)) expect(text).not.toContain(value);
+});
+
+test("the login token and card keys Vpass returns are registered before the next request", async () => {
+  const lines: Array<Record<string, unknown>> = [];
+  for (const method of ["log", "warn", "error"] as const) {
+    const spy = spyOn(console, method).mockImplementation((value) => {
+      lines.push(JSON.parse(String(value)) as Record<string, unknown>);
+    });
+    restores.push(() => spy.mockRestore());
+  }
+  const authSpies = [
+    spyOn(mobileAuth, "assertPublicKeyHash").mockImplementation(() => {}),
+    spyOn(mobileAuth, "buildConfigAuth").mockReturnValue("synthetic-config-auth"),
+    spyOn(mobileAuth, "buildFirstLoginAuth").mockReturnValue("synthetic-login-auth"),
+  ];
+  restores.push(() => authSpies.forEach((spy) => spy.mockRestore()));
+  const token = "SyntheticLoginToken";
+  const cardKey = "SyntheticCardKey";
+  const responses: Array<() => Response> = [
+    () =>
+      Response.json(
+        { status: 200 },
+        { headers: { "x-vappsessiontime": "time", "set-cookie": "sid=cookie-value; Path=/" } },
+      ),
+    () => Response.json({ status: 200, data: { login_token: token } }),
+    () =>
+      Response.json({
+        header: { resultCode: 0 },
+        body: {
+          content: {
+            DropdownListInitDisplayServiceBean: {
+              multiCardInfoList: [{ name: "Synthetic card", value: cardKey }],
+            },
+          },
+        },
+      }),
+  ];
+  const fetcher = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      async () => {
+        const next = responses.shift();
+        if (next) return next();
+        throw new Error(`refused ${token} ${cardKey}`);
+      },
+      { preconnect: () => {} },
+    ),
+  );
+  restores.push(() => fetcher.mockRestore());
+  const env = {
+    DATA: new FakeR2Bucket(),
+    VPASS_AUTH_PUBLIC_KEY_B64: "c3ludGhldGlj",
+    VPASS_CONFIG_PUBLIC_KEY_B64: "c3ludGhldGlj",
+    VPASS_DEVICE_ID: "00000000-0000-4000-8000-000000000000",
+    VPASS_ID: "synthetic-user",
+    VPASS_PASSWORD: "synthetic-password",
+  } as unknown as Parameters<typeof worker.scheduled>[1];
+  await alarmCollection(env, "0 21 * * *", Date.parse("2026-09-05T00:00:00Z"));
+  const trace = lines.filter((line) => line.event === "collector-trace");
+  expect(trace).toContainEqual(
+    expect.objectContaining({
+      stage: "card-collection",
+      op: "card",
+      kind: "http",
+      message: "refused <secret> <secret>",
+    }),
+  );
+  const text = JSON.stringify(trace);
+  for (const value of [token, cardKey]) expect(text).not.toContain(value);
 });

@@ -95,7 +95,20 @@ class CookieBag {
   readonly #values = new Map<string, string>();
   readonly send: (input: string, init: RequestInit) => Promise<Response>;
   constructor(readonly trace: Trace) {
-    this.send = trace.fetch((input, init) => fetch(input, init));
+    // Cookies are absorbed inside the traced transport, so a value is
+    // registered before the line for the response that set it is written
+    // (its redirect target may echo it). Call sites absorb again; a second
+    // absorb of the same headers changes nothing.
+    this.send = trace.fetch(async (input, init) => {
+      const response = await fetch(input, init);
+      this.absorb(response.headers);
+      return response;
+    });
+  }
+  /** Registers a held value, skipping ones too common to be secret (`001`, `true`). */
+  secret(value: unknown): void {
+    if (typeof value !== "string" || /^(?:[0-9]{1,3}|true|false)$/u.test(value)) return;
+    this.trace.secret(value);
   }
   absorb(headers: Headers): void {
     const extended = headers as Headers & {
@@ -107,7 +120,7 @@ class CookieBag {
       const separator = pair?.indexOf("=") ?? -1;
       if (!pair || separator <= 0) continue;
       this.#values.set(pair.slice(0, separator), pair.slice(separator + 1));
-      this.trace.secret(pair.slice(separator + 1));
+      this.secret(pair.slice(separator + 1));
     }
   }
   header(): string {
@@ -220,7 +233,7 @@ async function authenticate(env: Env, cookies: CookieBag): Promise<void> {
     "x-app-version": APP_VERSION,
     "x-os-version": "15",
   };
-  for (const value of [deviceId, env.VPASS_ID, env.VPASS_PASSWORD]) cookies.trace.secret(value);
+  for (const value of [deviceId, env.VPASS_ID, env.VPASS_PASSWORD]) cookies.secret(value);
   const configResponse = await cookies.send(CONFIG_URL, {
     method: "POST",
     redirect: "manual",
@@ -236,6 +249,7 @@ async function authenticate(env: Env, cookies: CookieBag): Promise<void> {
   const config = await jsonResponse(configResponse, "Config");
   const configStatus = typeof config.json["status"] === "number" ? config.json["status"] : null;
   const sessionTime = configResponse.headers.get("x-vappsessiontime");
+  cookies.secret(sessionTime);
   if (configStatus !== 200 || !sessionTime) {
     throw new Error(`Config rejected the session (application status ${String(configStatus)})`);
   }
@@ -262,7 +276,7 @@ async function authenticate(env: Env, cookies: CookieBag): Promise<void> {
   const auth = await jsonResponse(authResponse, "Fauth");
   const authStatus = typeof auth.json["status"] === "number" ? auth.json["status"] : null;
   const loginToken = objectAt(auth.json, "data")?.["login_token"];
-  cookies.trace.secret(loginToken);
+  cookies.secret(loginToken);
   if (authStatus !== 200 || typeof loginToken !== "string" || cookies.size === 0) {
     throw new Error(`Fauth rejected the login (application status ${String(authStatus)})`);
   }
@@ -298,7 +312,7 @@ async function openSession(env: Env, trace: Trace): Promise<VpassSession> {
     displayDropdownList: "enable",
   });
   const cards = cardKeys(cardList.json);
-  for (const card of cards) trace.secret(card);
+  for (const card of cards) cookies.secret(card);
   if (cards.length === 0) throw new Error("Vpass returned no selectable cards");
   return { cookies, cardList, cards };
 }
