@@ -24,7 +24,7 @@ depends = ["//services/collector-sbi-shinsei:types"]
 run = [
 	"node ../../tasks/_lib/coverage-run.mjs bun test ./test/*.test.ts",
 	"node ../../tasks/_lib/coverage-run.mjs vitest run",
-	"node --test container/relay-lifecycle.node-test.mjs container/child-lifecycle.node-test.mjs",
+	"node --test container/relay-lifecycle.node-test.mjs container/child-lifecycle.node-test.mjs container/page-trace.node-test.mjs",
 ]
 
 [tasks."container"]

@@ -20,10 +20,10 @@ Source and stage names, error types and domain error codes use explicit allowlis
 
 `src/trace.ts` (`./trace`):
 
-| export                                 | purpose                                                                                                                                                              |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createTrace(source, runId, options?)` | One invocation's `collector-trace` emitter: `fetch(fetchImpl)`, `op(name, fn, opts)`, `secret(value)`, `setStage`, `page`, `requestFailed`, `count`.                 |
-| `readPageContext(page, timeoutMs?)`    | A browser page's URL and title for a failed wait's `page` option; the title is dropped after `timeoutMs` (2 s), because a page with an open dialog never answers it. |
+| export                                 | purpose                                                                                                                                                                                      |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createTrace(source, runId, options?)` | One invocation's `collector-trace` emitter: `fetch(fetchImpl)`, `op(name, fn, opts)`, `secret(value)`, `setStage`, `page`, `response` (a browser page's response), `requestFailed`, `count`. |
+| `readPageContext(page, timeoutMs?)`    | A browser page's URL and title for a failed wait's `page` option; the title is dropped after `timeoutMs` (2 s), because a page with an open dialog never answers it.                         |
 
 `src/redact.ts` (internal to the package): `redactText`, `redactUrl`, `MAX_TEXT_LENGTH`.
 
@@ -33,20 +33,23 @@ Source and stage names, error types and domain error codes use explicit allowlis
 
 Every consumer is a collector Worker; nothing in `services/app`, `services/processor` or `apps/` uses it.
 
-| consumer                            | uses                                                   |
-| ----------------------------------- | ------------------------------------------------------ |
-| `services/collector-globalpass`     | `createDiagnostics`, `safeErrorDetails`                |
-| `services/collector-mobile-suica`   | `createDiagnostics`, `safeErrorDetails`, `createTrace` |
-| `services/collector-myjcb`          | `createDiagnostics`, `safeErrorDetails`, `createTrace` |
-| `services/collector-sbi-securities` | `createDiagnostics`, `safeErrorDetails`, `createTrace` |
-| `services/collector-mizuho`         | `createTrace`                                          |
-| `services/collector-moneyforward`   | `createTrace`                                          |
-| `services/collector-prestia-bank`   | `createTrace`                                          |
-| `services/collector-sbi-vc-trade`   | `createDiagnostics`, `createTrace`                     |
-| `services/collector-smbc-direct`    | `createDiagnostics`, `createTrace`                     |
-| `services/collector-sony-bank`      | `createTrace`                                          |
-| `services/collector-st-george`      | `createDiagnostics`                                    |
-| `services/collector-vpass`          | `createDiagnostics`, `safeErrorDetails`, `createTrace` |
+| consumer                                     | uses                                                   |
+| -------------------------------------------- | ------------------------------------------------------ |
+| `services/collector-globalpass`              | `createDiagnostics`, `safeErrorDetails`                |
+| `services/collector-mobile-suica`            | `createDiagnostics`, `safeErrorDetails`, `createTrace` |
+| `services/collector-myjcb`                   | `createDiagnostics`, `safeErrorDetails`, `createTrace` |
+| `services/collector-sbi-securities`          | `createDiagnostics`, `safeErrorDetails`, `createTrace` |
+| `services/collector-mizuho`                  | `createTrace`                                          |
+| `services/collector-moneyforward`            | `createTrace`                                          |
+| `services/collector-prestia-bank`            | `createTrace`                                          |
+| `services/collector-sbi-shinsei` (container) | `createTrace`, `readPageContext` (bundled copy)        |
+| `services/collector-sbi-vc-trade`            | `createDiagnostics`, `createTrace`                     |
+| `services/collector-smbc-direct`             | `createDiagnostics`, `createTrace`                     |
+| `services/collector-sony-bank`               | `createTrace`                                          |
+| `services/collector-st-george`               | `createDiagnostics`                                    |
+| `services/collector-vpass`                   | `createDiagnostics`, `safeErrorDetails`, `createTrace` |
+
+A container that drives a browser itself cannot import this package: `mise run //packages/collector-diagnostics:container-trace` bundles `src/trace.ts` into each container listed in `scripts/container-trace.ts`, and `test/container-trace.test.ts` fails when a copy is older than the sources or writes different lines.
 
 The API also supports PRESTIA GLOBAL PASS stages that the GLOBAL PASS Worker does not emit yet. The GLOBAL PASS activity sanitizer's `GlobalPassSanitizerError` and its four refusal codes (`globalpass_html_*`) are on the error-type and code allowlists, so its `artifact-write` failure line names which check refused a page (ADR 0026, 2026-09-27 amendment). Collectors outside this repository are not covered.
 

@@ -23,5 +23,10 @@
       "rules": { "typescript/no-extraneous-class": "allow" }
     }
   ],
-  "ignorePatterns": ["data/**", "**/fixtures/**", "**/worker-configuration.d.ts"]
+  "ignorePatterns": [
+    "data/**",
+    "**/fixtures/**",
+    "**/worker-configuration.d.ts",
+    "**/container/collector-trace.mjs"
+  ]
 }

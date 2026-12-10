@@ -42,6 +42,15 @@ export interface OpOptions {
   page?: () => PageContext | undefined | Promise<PageContext | undefined>;
 }
 
+/** A response a browser page received, as Playwright and Puppeteer report it. */
+export interface BrowserResponse {
+  url: unknown;
+  method?: unknown;
+  status: unknown;
+  /** The response headers, names in lower case. */
+  headers?: Record<string, string>;
+}
+
 export interface PageContext {
   url?: string;
   title?: string;
@@ -101,6 +110,11 @@ function errorMessage(error: unknown): unknown {
   } catch {
     return undefined;
   }
+}
+
+function httpMethod(value: unknown): string {
+  const method = typeof value === "string" ? value.toUpperCase() : "";
+  return /^[A-Z]{3,7}$/u.test(method) ? method : "OTHER";
 }
 
 function randomInvocation(): string {
@@ -174,6 +188,26 @@ export function createTrace(source: string, runId: string, options: TraceOptions
   function failureFields(error: unknown): Record<string, unknown> {
     const message = text(errorMessage(error), true);
     return { ...safeErrorDetails(error), ...(message === undefined ? {} : { message }) };
+  }
+
+  /** The redirect target, content type class and length of a response. */
+  function responseFields(
+    url: ReturnType<typeof redactUrl>,
+    header: (name: string) => string | null,
+  ): Record<string, unknown> {
+    const location = header("location");
+    const redirect =
+      location && url ? redactUrl(location, `https://${url.host}/`, secrets) : undefined;
+    const lengthHeader = header("content-length");
+    const length = Number(lengthHeader);
+    const contentType = contentTypeClass(header("content-type"));
+    return {
+      ...(redirect ? { location: { host: redirect.host, path: redirect.path } } : {}),
+      ...(contentType ? { contentType } : {}),
+      ...(lengthHeader !== null && Number.isSafeInteger(length) && length >= 0
+        ? { bytes: length }
+        : {}),
+    };
   }
 
   function pageFields(context: PageContext | undefined): Record<string, unknown> | undefined {
@@ -267,12 +301,10 @@ export function createTrace(source: string, runId: string, options: TraceOptions
         let method = "GET";
         let url: ReturnType<typeof redactUrl>;
         try {
-          const requestMethod =
+          method = httpMethod(
             init?.method ??
-            (typeof Request !== "undefined" && input instanceof Request ? input.method : "GET");
-          method = /^[A-Z]{3,7}$/u.test(requestMethod.toUpperCase())
-            ? requestMethod.toUpperCase()
-            : "OTHER";
+              (typeof Request !== "undefined" && input instanceof Request ? input.method : "GET"),
+          );
           url = redactUrl(input, undefined, secrets);
         } catch {
           url = undefined;
@@ -295,11 +327,6 @@ export function createTrace(source: string, runId: string, options: TraceOptions
           throw error;
         }
         try {
-          const location = response.headers.get("location");
-          const redirect =
-            location && url ? redactUrl(location, `https://${url.host}/`, secrets) : undefined;
-          const length = Number(response.headers.get("content-length"));
-          const contentType = contentTypeClass(response.headers.get("content-type"));
           write(
             {
               kind: "http",
@@ -308,13 +335,7 @@ export function createTrace(source: string, runId: string, options: TraceOptions
               status: response.status,
               durationMs: Math.max(0, now() - start),
               ...(response.redirected ? { redirected: true } : {}),
-              ...(redirect ? { location: { host: redirect.host, path: redirect.path } } : {}),
-              ...(contentType ? { contentType } : {}),
-              ...(Number.isSafeInteger(length) &&
-              length >= 0 &&
-              response.headers.has("content-length")
-                ? { bytes: length }
-                : {}),
+              ...responseFields(url, (name) => response.headers.get(name)),
             },
             response.status >= 400,
           );
@@ -323,6 +344,35 @@ export function createTrace(source: string, runId: string, options: TraceOptions
         }
         return response;
       };
+    },
+
+    /**
+     * A response a browser page received (a document, XHR or fetch request):
+     * one `http` line, as `fetch` writes for the collector's own requests,
+     * without a duration. Of the headers only `location`, `content-type` and
+     * `content-length` are read.
+     */
+    response(details: BrowserResponse): void {
+      try {
+        const url = redactUrl(details.url, undefined, secrets);
+        const status = Number.isSafeInteger(details.status) ? (details.status as number) : 0;
+        const headers = details.headers ?? {};
+        write(
+          {
+            kind: "http",
+            method: httpMethod(details.method ?? "GET"),
+            ...(url ? { host: url.host, path: url.path, queryKeys: url.queryKeys } : {}),
+            status,
+            ...responseFields(url, (name) => {
+              const value = headers[name];
+              return typeof value === "string" ? value : null;
+            }),
+          },
+          status >= 400,
+        );
+      } catch {
+        /* Logging never changes the page. */
+      }
     },
 
     /** A browser request that failed: Chrome's `net::ERR_*` code only. */

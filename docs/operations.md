@@ -555,7 +555,18 @@ next to its coarse `collector-diagnostic` stage lines. Today:
   stored and as sent to the browser) and the stored session's cookies are
   registered before the first line; browser cookies once the login ends;
   every cookie a response sets before its request's line. A run of several
-  connections shares one emitter, capped at 1,500 lines.
+  connections shares one emitter, capped at 1,500 lines;
+- SBI Shinsei: in the container (the `containers` dataset), through its
+  bundled copy of the emitter: every document, XHR and fetch response of the
+  bank page (the in-page authenticated reads included), every failed request
+  except `net::ERR_ABORTED`, every main-frame navigation, the `final-url` and
+  `cafis-collector` waits and the `authenticated-reads` operation, under the
+  container's stage. An early stop writes the page it was on, and an
+  unexpected error a failed line with its first line and page. The relay
+  token, account number, login ID and password are registered before the
+  first line; the login response's authorization value and CSRF token when
+  they arrive. The cap is 1,500 lines, because a first run reads many monthly
+  reports.
 
 A failed transactions request looks like this (synthetic values):
 

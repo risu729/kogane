@@ -19,6 +19,9 @@
     "infra/schema/core-ledger.md",
     "infra/schema/read-ledger.json",
     "infra/schema/read-ledger.md",
+    // The bundled collector-trace emitter: `packages/collector-diagnostics`
+    // writes it, and its test checks it was built from the current sources.
+    "**/container/collector-trace.mjs",
     "data/**",
     "**/fixtures/**",
     "**/worker-configuration.d.ts",

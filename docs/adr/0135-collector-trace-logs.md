@@ -66,20 +66,26 @@ UTC) and chose this design over option 2.
 
 **One event, `collector-trace`, from `@kogane/collector-diagnostics/trace`.**
 `createTrace(source, runId)` is one emitter per Worker, Durable Object or
-container invocation. Its lines carry `event`, `source`, `runId`,
+container invocation. A container image is built from its service folder and
+cannot import `packages/`, so a container that drives a browser itself gets a
+bundled, dependency-free copy, `container/collector-trace.mjs`, written by
+`mise run //packages/collector-diagnostics:container-trace`; the package's
+test fails when a copy was not built from the current sources or writes
+different lines. Its lines carry `event`, `source`, `runId`,
 `invocation` (a random id per emitter, because a run can span many
 invocations, such as SMBC's Durable Object alarms), `seq`, the coarse `stage`
 the emitter was told by `createDiagnostics(..., { onStage: trace.setStage })`,
 the enclosing operation `op`, and a `kind`:
 
-| kind         | written by                                                  | fields                                                                                                                                                                                                      |
-| ------------ | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `http`       | `trace.fetch(fetchImpl)` wrapping the collector's transport | `method`, `host`, `path`, `queryKeys`, `status`, `durationMs`, `redirected`, `location` (manual redirects), `contentType` class, `bytes` (`content-length`); on failure the error fields                    |
-| `http`       | `trace.requestFailed(url, errorText)` for browser requests  | `host`, `path`, `netError` (`net::ERR_*` or `other`)                                                                                                                                                        |
-| `op`, `wait` | `trace.op(name, fn, { kind, timeoutMs, page })`             | `outcome` `started`/`success`/`failed`, `durationMs`, `timeoutMs`; on failure `category`, `errorType`, `httpStatus`, `code` (`safeErrorDetails`), `message`, and `page` (`host`, `path`, `title`, `notice`) |
-| `page`       | `trace.page({ url, title, notice })`                        | `page` fields                                                                                                                                                                                               |
-| `count`      | `trace.count(name, value)`                                  | `name`, `value`                                                                                                                                                                                             |
-| `dropped`    | the emitter                                                 | `dropped`                                                                                                                                                                                                   |
+| kind         | written by                                                                                                | fields                                                                                                                                                                                                      |
+| ------------ | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `http`       | `trace.fetch(fetchImpl)` wrapping the collector's transport                                               | `method`, `host`, `path`, `queryKeys`, `status`, `durationMs`, `redirected`, `location` (manual redirects), `contentType` class, `bytes` (`content-length`); on failure the error fields                    |
+| `http`       | `trace.response({ url, method, status, headers })` for a browser page's document, XHR and fetch responses | the `http` fields above but `durationMs` and `redirected`; a 4xx or 5xx status is a failure                                                                                                                 |
+| `http`       | `trace.requestFailed(url, errorText)` for browser requests                                                | `host`, `path`, `netError` (`net::ERR_*` or `other`)                                                                                                                                                        |
+| `op`, `wait` | `trace.op(name, fn, { kind, timeoutMs, page })`                                                           | `outcome` `started`/`success`/`failed`, `durationMs`, `timeoutMs`; on failure `category`, `errorType`, `httpStatus`, `code` (`safeErrorDetails`), `message`, and `page` (`host`, `path`, `title`, `notice`) |
+| `page`       | `trace.page({ url, title, notice })`                                                                      | `page` fields                                                                                                                                                                                               |
+| `count`      | `trace.count(name, value)`                                                                                | `name`, `value`                                                                                                                                                                                             |
+| `dropped`    | the emitter                                                                                               | `dropped`                                                                                                                                                                                                   |
 
 **What a line may carry.**
 
