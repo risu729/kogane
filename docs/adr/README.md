@@ -563,10 +563,10 @@ for current behavior.
   names before 様/さん) and never holds a secret; amends ADR 0029's logs rule
   for these lines only; SMBC Direct first
 - [ADR 0136: Mizuho keeps the recent-statement CSV and PDF unchanged, without parsing](0136-mizuho-statement-files-as-originals.md)
-  — proposed (owner decision 2026-12-09); each daily run downloads the history
-  page's observed CSV and PDF and stores them byte for byte as `provider_export`
-  with no parser, dataset or migration; a failed download is a logged closed
-  code, never a failed unit
+  — accepted (owner decision 2026-12-09; merged in #1881); each daily run
+  downloads the history page's observed CSV and PDF and stores them byte for
+  byte as `provider_export` with no parser, dataset or migration; a failed
+  download is a logged closed code, never a failed unit
 - [ADR 0137: One MyJCB login collects the other cards it may show by switching its display](0137-myjcb-in-run-card-switch.md)
   — proposed (owner-chosen 2026-12-10); `MYJCB_CARD_SWITCH` names, per login,
   the cards to switch to by closed product-hint key; each switched card is its
