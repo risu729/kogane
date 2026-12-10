@@ -12,6 +12,7 @@ import {
 import { persistRun } from "../../../packages/collection/src/writer.ts";
 import { sanitizePrestiaBankPage } from "../../../packages/parsers/src/parsers/prestia-bank-html.ts";
 import { prestiaBankHtml } from "../../../packages/parsers/test/prestia-bank-fixture.ts";
+import { renderPrestiaBankActivity } from "../../../packages/parsers/src/parsers/prestia-bank-activity.ts";
 import { resolveMetric } from "../../../packages/domain/src/metrics.ts";
 import { createD1ObservationReader, PAGE_LIMIT } from "../../../packages/read-model/src/index.ts";
 import { registerCollectionRun } from "../src/collection/index.ts";
@@ -125,7 +126,7 @@ test("PRESTIA snapshot with failed signoff registers and publishes native, bank-
   expect(
     (await env.DB.prepare("SELECT parser_name,parser_version FROM published_parse_runs").all())
       .results,
-  ).toEqual([{ parser_name: "prestia-bank-balances", parser_version: "1.0.1" }]);
+  ).toEqual([{ parser_name: "prestia-bank-balances", parser_version: "1.0.2" }]);
   expect(
     (
       await env.DB.prepare(
@@ -322,4 +323,200 @@ test("GLOBAL PASS failed logout keeps complete activity evidence eligible for pu
       "SELECT COUNT(*) AS n FROM transaction_observations o JOIN parse_runs p ON p.id=o.parse_run_id JOIN fetch_artifacts a ON a.id=p.fetch_artifact_id WHERE a.source_id='global-pass'",
     ).first<number>("n"),
   ).toBe(1);
+});
+
+test("PRESTIA activity: a failed account leaves the balance and the other accounts published", async () => {
+  const runId = "prestia-bank-synthetic-activity-1";
+  const eur = renderPrestiaBankActivity({
+    accountNumber: "24682468",
+    currency: "EUR",
+    queries: [
+      {
+        from: "2026/04/05",
+        to: "2026/10/01",
+        totalRow: 3,
+        totalPage: 1,
+        rows: [
+          ["2026/09/20", "合成入金 / SYNTHETIC", "", "1,234.50 EUR", "1 EUR につき 160.12 JPY"],
+          ["2026/09/10", "合成手数料 / SYNTHETIC", "0.75 EUR", "", "-"],
+          ["2026/09/10", "合成手数料 / SYNTHETIC", "0.75 EUR", "", "-"],
+        ],
+      },
+    ],
+  });
+  const plan = await prestiaBankRunPlan({
+    runId,
+    startedAt: "2026-10-01T06:00:00.000Z",
+    completedAt: "2026-10-01T06:00:09.000Z",
+    version: "prestia-bank-collector-v1",
+    body: sanitizePrestiaBankPage(prestiaBankHtml()),
+    signoffFailed: false,
+    activity: [
+      { accountNumber: "24682468", currency: "EUR", body: eur, rowCount: 3 },
+      { accountNumber: "13571357", currency: "CHF", errorCode: "activity-provider-message" },
+    ],
+  });
+  expect(plan.run).toMatchObject({
+    providerOutcome: "partial",
+    coverageStatus: "partial",
+    safeErrorCode: "activity-incomplete",
+  });
+  expect(plan.run.units).toEqual([
+    {
+      unitKey: "balance-summary",
+      unitKind: "container",
+      artifactCount: 1,
+      coverageStatus: "complete",
+    },
+    {
+      unitKey: "deposit-activity:24682468:EUR",
+      unitKind: "account",
+      artifactCount: 1,
+      coverageStatus: "complete",
+    },
+    {
+      unitKey: "deposit-activity:13571357:CHF",
+      unitKind: "account",
+      artifactCount: 0,
+      coverageStatus: "unknown",
+      safeErrorCode: "activity-provider-message",
+    },
+  ]);
+  expect(plan.artifacts.map((artifact) => artifact.artifactKey)).toEqual([
+    "balance.html",
+    "activity/24682468-EUR.html",
+  ]);
+  expect((await persistRun(env.EVIDENCE, plan)).outcome).toBe("persisted");
+  expect(await registerCollectionRun(env, { source: "prestia-bank", runId })).toMatchObject({
+    outcome: "registered",
+    artifacts: 2,
+  });
+  const artifacts = (
+    await env.DB.prepare(
+      "SELECT a.dataset,a.artifact_key,a.artifact_role FROM fetch_artifacts a WHERE a.fetch_run_id=(SELECT max(id) FROM fetch_runs WHERE source_id='prestia') ORDER BY a.artifact_key",
+    ).all()
+  ).results;
+  expect(artifacts).toEqual([
+    {
+      dataset: "prestia-bank-activity-html",
+      artifact_key: "activity/24682468-EUR.html",
+      artifact_role: "sanitized_provider_capture",
+    },
+    {
+      dataset: "prestia-bank-balance-html",
+      artifact_key: "balance.html",
+      artifact_role: "sanitized_provider_capture",
+    },
+  ]);
+  expect(await sweep(env)).toMatchObject({ parsed: 2, error: 0 });
+  const published = (
+    await env.DB.prepare(
+      "SELECT p.parser_name,p.parser_version FROM published_parse_runs p JOIN parse_runs pr ON pr.id=p.parse_run_id JOIN fetch_artifacts a ON a.id=pr.fetch_artifact_id WHERE a.fetch_run_id=(SELECT max(id) FROM fetch_runs WHERE source_id='prestia') ORDER BY p.parser_name",
+    ).all()
+  ).results;
+  expect(published).toEqual([
+    { parser_name: "prestia-bank-activity", parser_version: "1.0.0" },
+    { parser_name: "prestia-bank-balances", parser_version: "1.0.2" },
+  ]);
+  const transactions = (
+    await env.DB.prepare(
+      "SELECT o.source_account,o.amount_text,o.currency,o.status,o.external_id FROM transaction_observations o JOIN parse_runs pr ON pr.id=o.parse_run_id JOIN fetch_artifacts a ON a.id=pr.fetch_artifact_id WHERE a.source_id='prestia' ORDER BY o.id",
+    ).all<{
+      source_account: string;
+      amount_text: string;
+      currency: string;
+      status: string;
+      external_id: string;
+    }>()
+  ).results;
+  expect(transactions.map((row) => [row.source_account, row.amount_text, row.status])).toEqual([
+    ["prestia-bank:account:24682468:EUR", "1234.50", "posted"],
+    ["prestia-bank:account:24682468:EUR", "-0.75", "posted"],
+    ["prestia-bank:account:24682468:EUR", "-0.75", "posted"],
+  ]);
+  expect(new Set(transactions.map((row) => row.external_id)).size).toBe(3);
+  for (const row of transactions) {
+    const definition = resolveMetric({
+      family: "transaction",
+      sourceId: "prestia",
+      parserName: "prestia-bank-activity",
+      metric: null,
+      sourceAccount: row.source_account,
+      amountBasis: null,
+    });
+    expect(definition.metricId).toBe("account.cash-movement");
+  }
+  expect(
+    (
+      await env.DB.prepare(
+        "SELECT c.completeness,c.observed_count,c.parent_run_status FROM parse_coverage_claims c JOIN parse_runs pr ON pr.id=c.parse_run_id WHERE pr.parser_name='prestia-bank-activity'",
+      ).all()
+    ).results,
+  ).toEqual([{ completeness: "complete", observed_count: 3, parent_run_status: "partial" }]);
+
+  // The next day's run reads an overlapping window: the same rows keep their
+  // identities, so current transactions list each row once (ADR 0042
+  // amendment 2026-12-10), while both captures stay as evidence.
+  const next = await prestiaBankRunPlan({
+    runId: "prestia-bank-synthetic-activity-2",
+    startedAt: "2026-10-02T06:00:00.000Z",
+    completedAt: "2026-10-02T06:00:09.000Z",
+    version: "prestia-bank-collector-v1",
+    body: sanitizePrestiaBankPage(prestiaBankHtml()),
+    activity: [
+      {
+        accountNumber: "24682468",
+        currency: "EUR",
+        body: renderPrestiaBankActivity({
+          accountNumber: "24682468",
+          currency: "EUR",
+          queries: [
+            {
+              from: "2026/04/06",
+              to: "2026/10/02",
+              totalRow: 4,
+              totalPage: 1,
+              rows: [
+                ["2026/10/02", "合成振込 / SYNTHETIC", "10.00 EUR", "", "-"],
+                [
+                  "2026/09/20",
+                  "合成入金 / SYNTHETIC",
+                  "",
+                  "1,234.50 EUR",
+                  "1 EUR につき 160.12 JPY",
+                ],
+                ["2026/09/10", "合成手数料 / SYNTHETIC", "0.75 EUR", "", "-"],
+                ["2026/09/10", "合成手数料 / SYNTHETIC", "0.75 EUR", "", "-"],
+              ],
+            },
+          ],
+        }),
+        rowCount: 4,
+      },
+    ],
+  });
+  expect(next.run.providerOutcome).toBe("success");
+  expect((await persistRun(env.EVIDENCE, next)).outcome).toBe("persisted");
+  expect(
+    await registerCollectionRun(env, {
+      source: "prestia-bank",
+      runId: "prestia-bank-synthetic-activity-2",
+    }),
+  ).toMatchObject({ outcome: "registered", artifacts: 2 });
+  expect(await sweep(env)).toMatchObject({ error: 0 });
+  expect(
+    await env.DB.prepare(
+      "SELECT count(*) AS n FROM transaction_observations o JOIN parse_runs pr ON pr.id=o.parse_run_id JOIN fetch_artifacts a ON a.id=pr.fetch_artifact_id WHERE a.source_id='prestia'",
+    ).first<number>("n"),
+  ).toBe(7);
+  const current = await createD1ObservationReader(env.DB).listTransactions({
+    source: "prestia",
+    offset: 0,
+  });
+  expect(current.map((row) => row.amount_text).sort()).toEqual([
+    "-0.75",
+    "-0.75",
+    "-10.00",
+    "1234.50",
+  ]);
 });

@@ -8,7 +8,8 @@ import {
 } from "../../../packages/parsers/src/parsers/prestia-bank-html";
 import { createHandler, createCollection } from "../src/worker";
 import { persistPrestiaBankRun } from "../src/storage";
-import { PrestiaBankError } from "../src/client";
+import { PrestiaBankError, type PrestiaActivityResult } from "../src/client";
+import { renderPrestiaBankActivity } from "../../../packages/parsers/src/parsers/prestia-bank-activity";
 const request = (body = "{}", token = "local-test-only") =>
   new Request("https://collector.test/trigger", {
     method: "POST",
@@ -24,6 +25,8 @@ function collection() {
     foreignCurrencyCount: 3,
     aggregateCount: parsed.aggregates.length,
     monthlyAverageCount: parsed.monthlyAverages.length,
+    activity: [] as PrestiaActivityResult[],
+    activitySkippedCount: 0,
     signoffFailed: false,
   };
 }
@@ -51,6 +54,59 @@ describe("PRESTIA bank Worker shared DATA acquisition", () => {
     expect(parsePrestiaBankBalancePage(await stored!.text())).toEqual(
       parsePrestiaBankBalancePage(collection().body),
     );
+  });
+  it("stores each complete account's activity and marks the run partial for a failed one", async () => {
+    const body = renderPrestiaBankActivity({
+      accountNumber: "24682468",
+      currency: "EUR",
+      queries: [
+        {
+          from: "2039/07/28",
+          to: "2040/01/23",
+          totalRow: 1,
+          totalPage: 1,
+          rows: [["2040/01/20", "合成入金 / SYNTHETIC", "", "1.25 EUR", "-"]],
+        },
+      ],
+    });
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const response = await createCollection({
+        collect: async () => ({
+          ...collection(),
+          activity: [
+            { accountNumber: "24682468", currency: "EUR", body, rowCount: 1 },
+            { accountNumber: "13571357", currency: "CHF", errorCode: "activity-paging-mismatch" },
+          ],
+          activitySkippedCount: 1,
+        }),
+      })(env);
+      expect(response.body).toMatchObject({
+        status: "partial",
+        artifactCount: 2,
+        activityAccountCount: 2,
+        activityRowCount: 1,
+        activitySkippedCount: 1,
+        activityErrors: ["activity-paging-mismatch"],
+      });
+      expect(JSON.stringify(response.body)).not.toContain("13571357");
+      const terminal = await readTerminal(env.DATA, "prestia-bank", response.body.runId!);
+      if (terminal.outcome !== "found") throw Error("missing-terminal");
+      expect(terminal.manifest.providerOutcome).toBe("partial");
+      // The manifest orders units by key.
+      expect(terminal.manifest.units.map((unit) => [unit.unitKey, unit.coverageStatus])).toEqual([
+        ["balance-summary", "complete"],
+        ["deposit-activity:13571357:CHF", "unknown"],
+        ["deposit-activity:24682468:EUR", "complete"],
+      ]);
+      expect((await verifyReferencedObjects(env.DATA, terminal.manifest)).outcome).toBe("ok");
+      const stored = terminal.manifest.artifacts.find(
+        (artifact) => artifact.artifactKey === "activity/24682468-EUR.html",
+      );
+      expect(await (await env.DATA.get(stored!.storageRef.key))!.text()).toBe(body);
+    } finally {
+      log.mockRestore();
+    }
   });
   it("rejects retired triggers before bank access", async () => {
     const collect = vi.fn(async () => collection()),

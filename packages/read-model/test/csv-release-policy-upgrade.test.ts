@@ -151,22 +151,29 @@ test("migration admits each equivalent current snapshot and preserves every old 
     await db.prepare("SELECT * FROM dataset_snapshot_policies ORDER BY parser_name,dataset").all()
   ).results;
   await applyMigration();
-  // Every exact pin must name a reader this build deploys, including policies
-  // outside the examples above. A later shared release must satisfy this too.
-  for (const row of (
-    await db
-      .prepare(
-        "SELECT parser_name,required_parser_version FROM dataset_snapshot_policies WHERE required_parser_version IS NOT NULL",
-      )
-      .all<{ parser_name: string; required_parser_version: string }>()
-  ).results)
-    expect(
-      PARSERS.some(
-        (parser) =>
-          parser.name === row.parser_name && parser.version === row.required_parser_version,
-      ),
-      `${row.parser_name}@${row.required_parser_version}`,
-    ).toBe(true);
+  // Every exact pin must name a reader this build deploys once every CORE
+  // migration has run, including policies outside the examples above. A later
+  // release may move a pin set here (0121 moves PRESTIA's to 1.0.2), so the
+  // check reads the fully migrated schema, not this migration's state.
+  const latest = coreDatabase("0017");
+  try {
+    for (const row of (
+      await sqliteD1(latest)
+        .prepare(
+          "SELECT parser_name,required_parser_version FROM dataset_snapshot_policies WHERE required_parser_version IS NOT NULL",
+        )
+        .all<{ parser_name: string; required_parser_version: string }>()
+    ).results)
+      expect(
+        PARSERS.some(
+          (parser) =>
+            parser.name === row.parser_name && parser.version === row.required_parser_version,
+        ),
+        `${row.parser_name}@${row.required_parser_version}`,
+      ).toBe(true);
+  } finally {
+    latest.close();
+  }
   expect(await snapshots()).toEqual(
     POLICIES.map((p) => ({ parser_name: p.parser, required_version: p.current })).sort((a, b) =>
       a.parser_name.localeCompare(b.parser_name),

@@ -131,6 +131,14 @@ const SAMPLES: readonly Sample[] = [
     dataset: "prestia-bank-balance-html",
     unitKey: "balance-summary",
   },
+  {
+    source: "prestia-bank",
+    artifactKey: "activity/24682468-EUR.html",
+    role: "sanitized_provider_capture",
+    mediaType: html,
+    dataset: "prestia-bank-activity-html",
+    unitKey: "deposit-activity:24682468:EUR",
+  },
   // services/collector-moneyforward/src/shared-collection.ts
   {
     source: "moneyforward-me",
