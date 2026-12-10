@@ -14,7 +14,8 @@ local picked =
     "yaml"
     "typos"
     "hygiene"
-    "shellcheck"
+    "shell"
+    "hadolint"
     "ruff"
   })
 
