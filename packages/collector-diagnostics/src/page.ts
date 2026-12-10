@@ -20,12 +20,35 @@ interface ObservedResponse {
   headers(): Record<string, string>;
 }
 
-/** The structural slice of a Playwright or Puppeteer page this reads. */
+/**
+ * The structural slice of a Playwright or Puppeteer page this reads. Their
+ * `on` signatures differ (overloads, a generic event map), so the listener's
+ * argument is checked inside it, not here.
+ */
 export interface ObservedPage {
-  on(event: "response", listener: (response: ObservedResponse) => void): unknown;
-  on(event: "requestfailed", listener: (request: ObservedRequest) => void): unknown;
-  on(event: "framenavigated", listener: (frame: { url(): string }) => void): unknown;
+  // oxlint-disable-next-line typescript/no-explicit-any -- see above
+  on(
+    event: "response" | "requestfailed" | "framenavigated",
+    listener: (value: any) => void,
+  ): unknown;
   mainFrame(): unknown;
+}
+
+export interface ObserveOptions {
+  /**
+   * The hosts whose requests are lines. Others (third-party telemetry a
+   * relay refuses) would write a failed line each, past the line cap; a
+   * main-frame navigation is a line on any host.
+   */
+  hosts?: ReadonlySet<string>;
+}
+
+function hostOf(url: string): string | undefined {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Resource types whose responses are lines: the page's own requests, not its assets. */
@@ -38,11 +61,15 @@ const TRACED_RESOURCES = new Set(["document", "xhr", "fetch"]);
  * main-frame navigation. Assets, and the hosts a relay refuses for them, are
  * left out. A listener never throws into the page.
  */
-export function observePage(page: ObservedPage, trace: Trace): void {
-  page.on("response", (response) => {
+export function observePage(page: ObservedPage, trace: Trace, options: ObserveOptions = {}): void {
+  const counted = (url: string) => {
+    const host = hostOf(url);
+    return options.hosts === undefined || (host !== undefined && options.hosts.has(host));
+  };
+  page.on("response", (response: ObservedResponse) => {
     try {
       const request = response.request();
-      if (!TRACED_RESOURCES.has(request.resourceType())) return;
+      if (!TRACED_RESOURCES.has(request.resourceType()) || !counted(response.url())) return;
       trace.response({
         url: response.url(),
         method: request.method(),
@@ -53,10 +80,10 @@ export function observePage(page: ObservedPage, trace: Trace): void {
       /* Observability must not change the page. */
     }
   });
-  page.on("requestfailed", (request) => {
+  page.on("requestfailed", (request: ObservedRequest) => {
     try {
       const type = request.resourceType();
-      if (!TRACED_RESOURCES.has(type)) return;
+      if (!TRACED_RESOURCES.has(type) || !counted(request.url())) return;
       const errorText = request.failure()?.errorText;
       if (type === "document" && errorText === "net::ERR_ABORTED") return;
       trace.requestFailed(request.url(), errorText);
@@ -64,7 +91,7 @@ export function observePage(page: ObservedPage, trace: Trace): void {
       /* Observability must not change the page. */
     }
   });
-  page.on("framenavigated", (frame) => {
+  page.on("framenavigated", (frame: { url(): string }) => {
     try {
       if (frame === page.mainFrame()) trace.page({ url: frame.url() });
     } catch {

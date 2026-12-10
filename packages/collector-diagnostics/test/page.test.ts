@@ -114,3 +114,33 @@ test("a listener never throws into the page", () => {
   page.emit("requestfailed", { resourceType: broken, url: broken, failure: broken });
   page.emit("framenavigated", {});
 });
+
+test("with hosts, another host's requests are not lines but its navigation is", () => {
+  const { lines, trace } = capture();
+  const page = new EventEmitter() as EventEmitter & { mainFrame(): unknown };
+  const main = { url: () => "https://elsewhere.example.test/landing" };
+  page.mainFrame = () => main;
+  observePage(page as never, trace, { hosts: new Set(["bank.example.test"]) });
+  page.emit("requestfailed", {
+    resourceType: () => "xhr",
+    url: () => "https://telemetry.example.test/wup",
+    failure: () => ({ errorText: "net::ERR_TUNNEL_CONNECTION_FAILED" }),
+  });
+  page.emit("response", {
+    request: () => request("fetch"),
+    url: () => "https://telemetry.example.test/collect",
+    status: () => 200,
+    headers: () => ({}),
+  });
+  page.emit("response", {
+    request: () => request("xhr"),
+    url: () => "https://bank.example.test/api/balance",
+    status: () => 200,
+    headers: () => ({}),
+  });
+  page.emit("framenavigated", main);
+  expect(lines.map(({ kind, host }) => ({ kind, host }))).toEqual([
+    { kind: "http", host: "bank.example.test" },
+    { kind: "page", host: "elsewhere.example.test" },
+  ]);
+});

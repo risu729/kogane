@@ -220,12 +220,9 @@ const exactKeys = (value, keys) =>
   Object.keys(value).every((key) => keys.includes(key));
 export function validateRequest(value) {
   if (
+    // `runId` only labels trace lines: a malformed one is "unknown" there
+    // (createTrace checks it) and never fails the run.
     !exactKeys(value, ["credential", "egress", "relayUrl", "relayToken", "runId"]) ||
-    (value.runId !== undefined &&
-      (typeof value.runId !== "string" ||
-        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(
-          value.runId,
-        ))) ||
     !exactKeys(value.credential, ["userId", "securityNumber", "password"]) ||
     !["direct", "tamia"].includes(value.egress)
   )
@@ -422,7 +419,9 @@ export async function collectFromPage(
             throw error;
           })
       : action();
-  if (trace) observePage(page, trace);
+  // Only the bank's own hosts: a relay refuses any other, and each refusal
+  // would be a failed line.
+  if (trace) observePage(page, trace, { hosts: PROXY_HOSTS });
   let stopReason = null;
   let loginSubmitted = false;
   const rejectRoute = (refusal) => {
@@ -635,6 +634,27 @@ async function stopChild(child, lifecycle) {
   if (!lifecycle.isStopped()) child.kill("SIGKILL");
 }
 
+/**
+ * The run's `collector-trace` emitter (ADR 0135): labelled with the run id the
+ * Worker sent ("unknown" when missing or malformed), with every credential and
+ * the relay token registered before its first line.
+ */
+export function createRunTrace(options, traceOptions = {}) {
+  const trace = createTrace(
+    "st-george",
+    typeof options.runId === "string" ? options.runId : "unknown",
+    traceOptions,
+  );
+  for (const value of [
+    options.credential.userId,
+    options.credential.securityNumber,
+    options.credential.password,
+    options.relayToken,
+  ])
+    trace.secret(value);
+  return trace;
+}
+
 export async function runBrowserCollection(input) {
   const diagnostic = createRuntimeDiagnostics();
   // `collector-trace` lines (ADR 0135), once the request names its run.
@@ -655,14 +675,7 @@ export async function runBrowserCollection(input) {
   try {
     stage("request-validation");
     const options = validateRequest(input);
-    trace = createTrace("st-george", options.runId ?? "unknown");
-    for (const value of [
-      options.credential.userId,
-      options.credential.securityNumber,
-      options.credential.password,
-      options.relayToken,
-    ])
-      trace.secret(value);
+    trace = createRunTrace(options);
     trace.setStage(stageName);
     if (process.env.DEBUG || process.env.PWDEBUG) fail("runtime-unavailable");
     stage("profile-create");
@@ -736,7 +749,14 @@ export async function runBrowserCollection(input) {
     return result;
   } catch (error) {
     // The error's code or first line and the page it was on, redacted.
-    if (!(error !== null && typeof error === "object" && tracedErrors.has(error)))
+    // A run the deadline stopped says so, whatever the error it left.
+    if (expired)
+      trace?.failure(
+        stageName,
+        new CollectionError("deadline-exceeded"),
+        await readPageContext(page),
+      );
+    else if (!(error !== null && typeof error === "object" && tracedErrors.has(error)))
       trace?.failure(stageName, error, await readPageContext(page));
     const summary = diagnostic.failure(error);
     return expired

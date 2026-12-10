@@ -1,7 +1,7 @@
 // GENERATED from packages/collector-diagnostics/src/container.ts: do not edit.
 // The collector-trace emitter (ADR 0135) for a container that cannot import
 // packages/. Rewrite with `mise run //packages/collector-diagnostics:container-trace`.
-// source-sha256: fd274729ee4604aa56b290986cacf98eec7818ea816af10412e8b26e47254c87
+// source-sha256: 61d7f7b93a0275defa08c17f62fa70b04f3b9649d700166dfbbc3f6a15a97c0c
 // src/index.ts
 var SOURCES = new Set([
   "mobile-suica",
@@ -388,11 +388,29 @@ function isTokenLike(candidate) {
 function maskTokens(text) {
   return text.replace(TOKEN_CANDIDATE, (candidate) => isTokenLike(candidate) ? TOKEN_MARK : candidate);
 }
+function standsAt(text, secret, index) {
+  if (!/^[0-9]+$/u.test(secret))
+    return true;
+  const before = text[index - 1] ?? "";
+  const after = text[index + secret.length] ?? "";
+  return !/[0-9]/u.test(before) && !/[0-9]/u.test(after);
+}
+function replaceSecret(text, secret) {
+  let result = "";
+  let from = 0;
+  for (let index = text.indexOf(secret);index >= 0; index = text.indexOf(secret, index + 1)) {
+    if (index < from || !standsAt(text, secret, index))
+      continue;
+    result += text.slice(from, index) + SECRET_SENTINEL;
+    from = index + secret.length;
+  }
+  return result + text.slice(from);
+}
 function scrubSecrets(text, secrets) {
   let result = text;
   const ordered = [...secrets].filter((secret) => secret.length >= 3).sort((a, b) => b.length - a.length);
   for (const secret of ordered)
-    result = result.split(secret).join(SECRET_SENTINEL);
+    result = replaceSecret(result, secret);
   return result;
 }
 function cap(text) {
@@ -401,7 +419,7 @@ function cap(text) {
 }
 var SCREEN_NAME = /^(?:[A-Z]{2,}[0-9]{1,9}|[A-Za-z]{2,}[0-9]{1,6})[A-Za-z]*(?:\.[A-Za-z]{1,8})?$/u;
 function containsSecret(text, secrets) {
-  return secrets.some((secret) => secret.length >= 3 && text.includes(secret));
+  return secrets.some((secret) => secret.length >= 3 && replaceSecret(text, secret) !== text);
 }
 function redactSegment(raw, secrets) {
   let segment = raw.split(";", 1)[0] ?? "";
@@ -736,12 +754,23 @@ function createTrace(source, runId, options = {}) {
   };
 }
 // src/page.ts
+function hostOf(url) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return;
+  }
+}
 var TRACED_RESOURCES = new Set(["document", "xhr", "fetch"]);
-function observePage(page, trace) {
+function observePage(page, trace, options = {}) {
+  const counted = (url) => {
+    const host = hostOf(url);
+    return options.hosts === undefined || host !== undefined && options.hosts.has(host);
+  };
   page.on("response", (response) => {
     try {
       const request = response.request();
-      if (!TRACED_RESOURCES.has(request.resourceType()))
+      if (!TRACED_RESOURCES.has(request.resourceType()) || !counted(response.url()))
         return;
       trace.response({
         url: response.url(),
@@ -754,7 +783,7 @@ function observePage(page, trace) {
   page.on("requestfailed", (request) => {
     try {
       const type = request.resourceType();
-      if (!TRACED_RESOURCES.has(type))
+      if (!TRACED_RESOURCES.has(type) || !counted(request.url()))
         return;
       const errorText = request.failure()?.errorText;
       if (type === "document" && errorText === "net::ERR_ABORTED")

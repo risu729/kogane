@@ -5,13 +5,13 @@ import http from "node:http";
 import { chromium } from "playwright";
 import {
   collectFromPage,
+  createRunTrace,
   createRuntimeDiagnostics,
   publicFailure,
   readNotices,
   validateRequest,
 } from "./browser.mjs";
 import { createServer } from "./server.mjs";
-import { createTrace } from "./collector-trace.mjs";
 
 const secret = "SYNTHETIC_PRIVATE_CREDENTIAL_729";
 const credential = { userId: secret, securityNumber: secret, password: secret };
@@ -247,10 +247,10 @@ test("a traced run writes its page responses, navigations and waits, never a cre
   const context = await offlineContext();
   const lines = [];
   const push = (line) => lines.push(JSON.parse(line));
-  const trace = createTrace("st-george", "11111111-1111-4111-8111-111111111111", {
-    sink: { log: push, warn: push },
-  });
-  for (const value of Object.values(credential)) trace.secret(value);
+  const trace = createRunTrace(
+    { credential, relayToken: secret, runId: "11111111-1111-4111-8111-111111111111" },
+    { sink: { log: push, warn: push } },
+  );
   try {
     await routeFixture(context, (route) => {
       const request = route.request();
@@ -303,17 +303,24 @@ test("a failed wait writes the page it stopped on", async () => {
   const context = await offlineContext();
   const lines = [];
   const push = (line) => lines.push(JSON.parse(line));
-  const trace = createTrace("st-george", "11111111-1111-4111-8111-111111111111", {
-    sink: { log: push, warn: push },
-  });
+  // A short numeric security number must be masked as a whole digit run
+  // wherever it shows, here in the page title the failed wait reads.
+  const shortCredential = { ...credential, securityNumber: "4821" };
+  const trace = createRunTrace(
+    { credential: shortCredential, runId: "11111111-1111-4111-8111-111111111111" },
+    { sink: { log: push, warn: push } },
+  );
   try {
     await routeFixture(context, (route) =>
-      route.fulfill({ contentType: "text/html", body: login }),
+      route.fulfill({
+        contentType: "text/html",
+        body: `<title>Log on 4821</title>${login}`,
+      }),
     );
     const page = await context.newPage();
     const failure = await collectFromPage(
       page,
-      credential,
+      shortCredential,
       extractors,
       trace.setStage,
       () => {},
@@ -328,6 +335,9 @@ test("a failed wait writes the page it stopped on", async () => {
     assert.equal(failed?.op, "portfolio-ready");
     assert.equal(failed?.message, "login-rejected");
     assert.equal(failed?.page?.path, "/ibank/viewAccountPortfolio.html");
+    assert.equal(failed?.page?.title, "Log on <secret>");
+    assert.equal(JSON.stringify(lines).includes("4821"), false);
+    assert.equal(JSON.stringify(lines).includes(secret), false);
   } finally {
     await context.close();
   }

@@ -161,7 +161,9 @@ not become permanent.
   URL path or a message; values that only travel in headers, bodies or query
   values are never written. A screen-name-shaped path segment keeps a short
   digit run (`/pin123456/`), so a one-time code in a path relies on its
-  registration.
+  registration. A registered secret of digits only is removed only where it
+  stands as a whole digit run, so a short security number does not cut into
+  other numbers (`45000ms`).
 - A name written without 様 or さん, or an amount, can appear in a title or a
   notice. That is accepted for 7-day logs; names are permitted even in stored
   evidence (ADR 0029, amendment 2).

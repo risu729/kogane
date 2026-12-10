@@ -675,7 +675,8 @@ async function collect({ credential, relayToken, relayUrl, storedReportPeriods }
       }
     });
     if (!page) return diagnostic.finish(failure("navigation-page-unavailable"));
-    observePage(page, trace);
+    // Only the hosts the relay carries: each refused request would be a line.
+    observePage(page, trace, { hosts: PROXY_HOSTS });
     advance("navigation-final-url");
     await wait("final-url", () =>
       page.waitForURL(
