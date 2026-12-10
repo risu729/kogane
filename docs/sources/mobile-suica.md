@@ -930,7 +930,8 @@ passkey login and waits there until the account agrees.
 
 Kogane never agrees to provider terms for the owner (as for SBI VC Trade,
 owner 2026-11-07 06:28 UTC). `login-return` now also ends when that title
-appears and stops the run with `manual_agreement_required` (`HumanRequiredError`):
-the terminal's failure code and the scheduled result's `failureCode`, so
+appears and stops the run with `manual_agreement_required`
+(`HumanRequiredError`): the terminal's failure code and the scheduled result's
+`failureCode`, so
 collection status reads `needs-owner`. The first run after the owner agrees
 logs in as before.
