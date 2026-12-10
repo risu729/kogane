@@ -102,8 +102,9 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
       ],
       444,
     ),
-    // Observed credit CSV/PDF/OFX originals are retained as evidence only.
-    // Debit files, durable root-card switching and full live archival remain unverified.
+    // Observed credit CSV/PDF/OFX and debit CSV/PDF originals are retained as
+    // evidence only (ADR 0107, ADR 0101's 2026-12-10 amendment); full live
+    // archival remains unverified.
     partial("document", ["myjcb-statement-document-metadata"], 1251),
     collected("reward_balance", ["myjcb-jpoint-balance", "myjcb-jpoint-history"]),
     collected("reward_activity", ["myjcb-jpoint-history"]),

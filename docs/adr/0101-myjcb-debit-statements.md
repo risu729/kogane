@@ -115,3 +115,51 @@ The 2026-12-09 observation established the relay responses and a stable
 per-card identity, and [ADR 0137](0137-myjcb-in-run-card-switch.md) switches
 one login's display to the cards `MYJCB_CARD_SWITCH` names. The deferral above
 is withdrawn; a separately configured credential per card still works.
+
+## Amendment 2026-12-10: a period's original files are kept, unparsed
+
+The 2026-12-09 observation
+([source notes](../sources/myjcb.md#display-switch-relay-and-card-labels-2026-12-09))
+saw a nonempty ordinary period offer `debitDetailCsv.html?seq=N` and
+`debitDetailPdf.html?seq=N`, and empty periods offer neither. Both files repeat
+the period's page, whose rows this ADR's parser already publishes. The owner's
+rule for such files (2026-12-09 22:01 UTC,
+「情報が増えないなら解析はいいけど、原本としては取るべき」: "if they add no
+information, no parsing is needed, but they should be kept as originals", first
+applied in [ADR 0136](0136-mizuho-statement-files-as-originals.md)) applies:
+
+- After a period's page is read and is the period it asked for (its selected
+  `seq`), the collector requests each file that page offers by an anchor whose
+  href is exactly the observed path with only `seq` equal to the page's own,
+  CSV then PDF (`debit-csv`, `debit-pdf` in `src/policy.ts`, GET only).
+- A file is kept only as the observed typed attachment
+  (`text/csv;charset=Windows-31j` or `application/pdf`), at most 8 MiB and
+  within the run's 32 MiB document budget that credit files share; a CSV must
+  decode as CP932 and hold exactly one `◆ご利用明細内訳（お振替済分）` line
+  directly followed by its observed header, a PDF must start `%PDF-1.4` and end
+  `%%EOF` (`validateMyJcbDebitExport`). The run plan checks the bytes again.
+- It is stored byte for byte as `provider_export` at
+  `<connectionId>/debit-document-NN.{csv,pdf}` on the connection unit, beside
+  the page. The registration table names no dataset for that key, so no parser,
+  dataset policy, migration or registration version is involved and its rows
+  are never published twice. The collector's manifest records it as
+  `debit-csv` or `debit-pdf` with `statementState: debit`.
+- A file that is refused, fails or finds the budget spent is logged as
+  `myjcb-debit-document-skipped` with a closed code and never fails the period,
+  the connection or the run: the page already carries its rows. The one
+  exception is session denial: a file request answered with a redirect, 401,
+  403 or 429 says the session is no longer usable (the collector's stop
+  conditions), so, as for credit files, nothing further is read for the
+  connection. Its debit stage stops at that period with stop code `debit`,
+  keeping that period's page and every earlier one, and no other card is
+  switched to ([ADR 0137](0137-myjcb-in-run-card-switch.md)).
+
+Credit files keep their own per-file units
+([ADR 0107](0107-myjcb-point-history-and-document-boundary.md)); a missing
+debit file is only logged, as ADR 0136 does for Mizuho, because the period's
+page, which is kept and parsed, already holds what the file repeats.
+
+Verification: `test/debit-documents.test.ts` (offers, envelope, budget, skipped
+files, session denial, run-plan checks) and the Processor's `myjcb-shared-r2`
+debit regression, where the files register with no dataset and the parsed count
+is unchanged.

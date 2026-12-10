@@ -618,6 +618,7 @@ production bucket was read or written.
 | `<connectionId>/credit-menu.html`, `…/credit-detail-NN.html`, `…/credit-schedule-NN.html`, `…/credit-skip-payment-NN.html`, `…/debit-*.html`, `…/jpoint-inquiry.html`, `…/jpoint-history.html` | `sanitized_provider_capture` | `redacted` by `myjcb-sanitizer`, no input  |
 | `<connectionId>/credit-past-months.json`, `…/jpoint-balance.json`                                                                                                                              | `provider_response`          | none                                       |
 | `<connectionId>/credit-document-YYYY-MM.{csv,pdf,ofx}`                                                                                                                                         | `provider_export`            | none                                       |
+| `<connectionId>/debit-document-NN.{csv,pdf}` (no dataset, read by no parser; ADR 0101's 2026-12-10 amendment)                                                                                  | `provider_export`            | none                                       |
 | `<connectionId>/credit-ledger-NN.json`                                                                                                                                                         | `collector_derived`          | `extracted` by `collector-myjcb`, no input |
 | `<connectionId>/discovery.json`, `…/jpoint-history.json`                                                                                                                                       | `collector_derived`          | `extracted` by `collector-myjcb`, no input |
 | `manifest.json`                                                                                                                                                                                | `collector_manifest`         | none; names no unit                        |
@@ -790,8 +791,9 @@ pages, sibling files and later months. Session-wide redirect/auth/rate-limit
 denial still stops reads. Registration v12 adds only these file datasets; v1–v11
 mappings stay frozen. The document parser emits evidence-only claims and no
 financial rows, with migration 0101 per-file eligibility and no monetary
-snapshot selection. Debit export bytes, root-card switching and complete
-production archival remain unverified. The document catalogue stays partial.
+snapshot selection. Debit files are kept unparsed with no dataset (ADR 0101's
+2026-12-10 amendment). Root-card switching and complete production archival
+remain unverified. The document catalogue stays partial.
 
 ### Vpass (`services/collector-vpass`, `kogane-vpass-collector-poc`)
 

@@ -2491,8 +2491,9 @@ changed.
   its rows, then the section line `"◆ご利用明細内訳（差額分・お振替未済分）"`
   (the HTML heading reads `差額・お振替未済分`) and that section. PDF: 200
   `application/pdf`, attachment, `%PDF-1.4` prefix and `%%EOF` end. One sample
-  each; row semantics were not classified and the collector does not fetch these
-  files yet ([#1251](https://github.com/risu729/kogane/issues/1251)).
+  each; row semantics were not classified. Since 2026-12-10 the collector keeps
+  both files byte for byte, unparsed
+  ([ADR 0101's amendment](../adr/0101-myjcb-debit-statements.md#amendment-2026-12-10-a-periods-original-files-are-kept-unparsed)).
 
 [ADR 0137](../adr/0137-myjcb-in-run-card-switch.md) switches the display in
 the run on these shapes and refuses any other.

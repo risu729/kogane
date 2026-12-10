@@ -137,6 +137,11 @@ const MESSAGE_READS: Readonly<Record<string, { count: number; reason: string }>>
     count: 1,
     reason: "a failure's message field, which the collector already sets to its failure code",
   },
+  "services/collector-myjcb/src/debit.ts": {
+    count: 1,
+    reason:
+      "compared only with the closed SKIP_CODES list of local myjcb_statement_export_* codes; only a listed code or unavailable is logged, never the message itself",
+  },
   "services/collector-myjcb/src/credit.ts": {
     count: 1,
     reason:

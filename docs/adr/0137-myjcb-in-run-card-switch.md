@@ -121,9 +121,9 @@ each switch.
 - J-POINT stays `unsupported` on the four cards: the observed product check
   (`isObservedJPointProduct`) admits only the root's product. Whether the
   debit card that earns J-POINT shares the root's pool is unobserved.
-- Debit statement files (CSV and PDF) were downloaded in the observation but
-  are not fetched yet; they need their own datasets and units
-  ([#1251](https://github.com/risu729/kogane/issues/1251)).
+- Debit statement files (CSV and PDF) were downloaded in the observation; since
+  [ADR 0101's 2026-12-10 amendment](0101-myjcb-debit-statements.md#amendment-2026-12-10-a-periods-original-files-are-kept-unparsed)
+  they are kept unparsed on the card's connection unit, with no dataset.
 - New accounts appear, one per card (`myjcb:<root>--<key>:root`).
 - A provider product rename shows as `card_switch_card_missing` on that card
   and a `partial` switch unit, never as silent loss.

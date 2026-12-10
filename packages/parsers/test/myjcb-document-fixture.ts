@@ -24,3 +24,15 @@ export function creditExportBytes(kind: MyJcbExportKind): Uint8Array {
     ].join("\n") + "\n",
   );
 }
+
+/** Entirely synthetic CP932 bytes; only the public section line and header mirror the provider. */
+export function debitExportBytes(kind: "csv" | "pdf"): Uint8Array {
+  if (kind === "csv")
+    return new Uint8Array(
+      Buffer.from(
+        "IlN5bnRoZXRpYyBkZWJpdCBzdGF0ZW1lbnQgcHJlYW1ibGUiDQoigZ+CspeYl3CWvo3Xk+CW84FpgqiQVZHWjc+VqoFqIg0KIoKyl5iXcI7SIiwigqiQVZHWk/oiLCKCspeYl3CQ5oLIgsciLCKCqJBVkdaL4Ip6gWmBj4FqIiwik0WXdiIsIo+zlEaU1I2GIg0KIpZ7kGwiLCIyMDk4LzAxLzA0IiwiU3ludGhldGljIHNob3AiLCIxLDIwMCIsIiIsIjAwMDAwMSINCiKBn4Kyl5iXcJa+jdeT4JbzgWmNt4p6laqBRYKokFWR1paijc+VqoFqIg0KIoKyl5iXcI7SIiwijbeKepStkLaT+iIsIoKyl5iXcJDmgsiCxyIsIo23inoiLCKTRZd2IiwigqiO5oj4jIuJyiIsIo+zlEaU1I2GIg0KIpZ7kGwiLCIyMDk4LzAxLzA1IiwiU3ludGhldGljIHNob3AiLCItMjAwIiwiIiwii+KNc5BVkdaNzyIsIjAwMDAwMSINCg==",
+        "base64",
+      ),
+    );
+  return new TextEncoder().encode("%PDF-1.4\n% synthetic debit envelope\n%%EOF\n");
+}
