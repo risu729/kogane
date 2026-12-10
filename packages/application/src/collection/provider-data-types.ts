@@ -173,9 +173,12 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   // executions under one filter, and the yen account (balances, margin,
   // deposits and withdrawals). The unfiltered recent/historical cash-flow
   // lists are captured as evidence only; crypto transfer and staking/lending
-  // row semantics remain unobserved (#1227). Crypto transfers and rewards,
-  // the balance history and annual/daily reports remain uncollected. Monthly
-  // PDFs and P&L ZIPs are archived as evidence only (#1249).
+  // row semantics remain unobserved (#1227). The balance-history screen's
+  // dated quantities are already held in those lists (checked 2026-12-09) and
+  // in the daily cash-balance snapshots; the provider's own valuation history
+  // exists only in report PDFs and the P&L CSV, so `valuation_history` stays
+  // open. Crypto transfers and rewards and annual/daily reports remain
+  // uncollected. Monthly PDFs and P&L ZIPs are archived as evidence only (#1249).
   "sbi-vc-trade": [
     collected("position", ["sbi-vc-cash-balances", "sbi-vc-position-summary"]),
     partial("execution", ["sbi-vc-executions"], 1228),
