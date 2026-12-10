@@ -669,7 +669,10 @@ distinguishable and are never merged into one (G1-16); beside it, when the
 connection reports them, `<connectionId>:j-point` (`reward-balance`),
 `<connectionId>:j-point-history` (`reward-history`, holding
 `jpoint-inquiry.html`, `jpoint-history.html` and `jpoint-history.json`),
-`<connectionId>:debit-other` (`debit-other-statements`), one
+`<connectionId>:debit-other` (`debit-other-statements`),
+`<connectionId>:card-switch` (`card-switch`, no artifacts, for a connection
+whose login switches to other cards; each switched card is its own connection
+`<connectionId>--<key>`, [ADR 0137](adr/0137-myjcb-in-run-card-switch.md)), one
 `<connectionId>:document:credit:YYYY-MM:<kind>` unit per credit file
 (`statement-document`) and `<connectionId>:document-discovery`
 (`statement-document-discovery`), each with its own coverage and closed code,

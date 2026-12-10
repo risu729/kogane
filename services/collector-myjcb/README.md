@@ -252,20 +252,45 @@ The active allowlist contains only these operations.
 | debit detail       | GET           | `/iss-pc/member/debit/details/debitDetail.html?seq=0..14`                            | Ordinary/difference details                                   |
 | debit other menu   | GET           | `/iss-pc/member/debit/od_details/debitOdDetailMenu.html`                             | Separate statement period enumeration                         |
 | debit other detail | GET           | `/iss-pc/member/debit/od_details/debitOdDetail.html?seq=1..14&inquiry=%8F%C6%89%EF`  | Observed Shift_JIS form query; known-empty statements only    |
+| card switch list   | POST          | `/iss-pc/member/common/pluralIdChangeAjaxMypage.html`, no body                       | The other cards this login may show (ADR 0137)                |
+| card switch select | POST          | `/iss-pc/member/common/pluralIdChangeRedirect.html`, the six observed form fields    | Returns the relay page with its one `transitionId`            |
+| card switch login  | POST          | `/iss-pc/member/user_manage/userSwitchingIdLogin.html`, only `transitionId`          | Must 302 to the forward hop, no query                         |
+| card switch hop    | GET           | `/iss-pc/member/user_manage/userLoginForward.html`                                   | Must 302 to mypage, no query                                  |
 
 These read candidates remain **disabled**.
 
-- Display-switching POSTs for existing consolidated IDs.
 - `detailReplaceJson` (read-like, but unnecessary for ledger capture).
 - Notice `detailNewspdf.html` (not a statement PDF).
 
 They are not categorically prohibited just because their HTTP method is POST.
-The 2026-11-10 observation established the display-switch paths and field
-names, but relay response validation and stable cross-run card identity remain
-unproved. Add a fixed operation only after its complete response/identity
-contract is verified, and stop on unknown fields or redirects. Until then,
-each reachable card requires its own owner-configured credential connection;
-this change does not establish daily collection for all five visible cards.
+
+## Switching to the other cards of one login
+
+`MYJCB_CARD_SWITCH` (plain Worker variable in `wrangler.jsonc` and
+`cloudflare.config.ts`, keys only) names, per connection, the root card its
+login lands on and the cards to switch to
+([ADR 0137](../../docs/adr/0137-myjcb-in-run-card-switch.md)):
+
+```json
+{ "first-card": { "root": "jcb-card-w", "cards": ["recruit-card", "kyoto-jcb-debit", "mufg-jcb-debit", "mizuho-jcb-debit"] } }
+```
+
+A key names a card by the generic product hint its label must contain
+(`CARD_HINTS` in `src/card-switch.ts`). The login's mypage must show the root
+key, or the connection stops with `card_switch_root_mismatch`. After the root
+card is collected as before, each card is reached by re-reading the list (its
+positions are relative to the card shown now), selecting the one label for the
+key, posting the relay's `transitionId`, following the two fixed redirects and
+checking mypage now shows that key. The card is then collected by the same
+credit/debit/J-POINT body as its own connection `<root>--<key>`, marked
+`reachedBy: "switch"` in the manifest. A card that cannot be reached, or stops
+before keeping anything, is its own failed unit (`card_switch_*` codes); after a
+response that ends the session (a redirect where a page was expected, 401, 403
+or 429) or nine minutes into the run, every card left is failed with
+`card_switch_stopped` or `card_switch_deadline`. `<root>:card-switch`
+(`card-switch`) is `complete` when every card was reached. The display is
+switched back to the root at the end. The transition id is never logged or
+stored. A separately configured credential per card still works.
 
 The collector does not add/remove consolidated-account settings, change initial
 display or payment methods, perform revolving/installment payments, early
@@ -314,10 +339,10 @@ run starts with a fresh browser/login.
 
 `parseCardInventory` normalizes existing card candidates in each independent
 connection's mypage to local indices such as `card-001` and an allowlist of
-generic product names, rather than card numbers or names. This PoC does not
-switch cards, so candidates outside the current root remain discovery
-candidates. It does not infer identity or consolidated relationships across
-connections.
+generic product names, rather than card numbers or names. Only the cards
+`MYJCB_CARD_SWITCH` names are switched to (see the switching section above);
+other candidates remain discovery candidates. It does not infer identity or
+consolidated relationships across connections.
 
 Debit enumerates every `seq=0..14` actually offered by the menu on each daily
 run. It keeps sanitized ordinary detail HTML, read by

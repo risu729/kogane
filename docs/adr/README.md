@@ -565,3 +565,10 @@ for current behavior.
   page's observed CSV and PDF and stores them byte for byte as `provider_export`
   with no parser, dataset or migration; a failed download is a logged closed
   code, never a failed unit
+- [ADR 0137: One MyJCB login collects the other cards it may show by switching its display](0137-myjcb-in-run-card-switch.md)
+  — proposed (owner-chosen 2026-12-10); `MYJCB_CARD_SWITCH` names, per login,
+  the cards to switch to by closed product-hint key; each switched card is its
+  own connection `<root>--<key>`, its failures stay on its own unit, a session
+  stop or the nine-minute deadline fails the cards left, and
+  `<root>:card-switch` records whether every card was reached; amends ADR 0101's
+  deferral

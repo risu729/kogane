@@ -18,7 +18,11 @@ export type ReadOperation =
   | "debit-menu"
   | "debit-detail"
   | "debit-other-menu"
-  | "debit-other-detail";
+  | "debit-other-detail"
+  | "card-switch-list"
+  | "card-switch-select"
+  | "card-switch-login"
+  | "card-switch-forward";
 
 interface RoutePolicy {
   readonly operation: ReadOperation;
@@ -113,22 +117,68 @@ const ACTIVE_ALLOWLIST: readonly RoutePolicy[] = [
     pathname: "/iss-pc/member/debit/details/debitDetail.html",
     query: { seq: /^(?:[0-9]|1[0-4])$/u },
   },
-];
-
-export interface DeferredRoute {
-  readonly capability: "root-card-switch";
-  readonly enabled: false;
-  readonly reason: string;
-}
-
-export const DEFERRED_READ_ROUTES: readonly DeferredRoute[] = [
+  // The display switch between the cards one login may show (ADR 0137,
+  // docs/sources/myjcb.md 2026-12-09): the list, the selection that returns
+  // the relay page, the relay's own POST and the forward hop to mypage.
   {
-    capability: "root-card-switch",
-    enabled: false,
-    reason:
-      "Selection paths and field names are observed, but relay response validation and stable per-card identity remain unproved.",
+    operation: "card-switch-list",
+    method: "POST",
+    pathname: "/iss-pc/member/common/pluralIdChangeAjaxMypage.html",
+  },
+  {
+    operation: "card-switch-select",
+    method: "POST",
+    pathname: "/iss-pc/member/common/pluralIdChangeRedirect.html",
+  },
+  {
+    operation: "card-switch-login",
+    method: "POST",
+    pathname: "/iss-pc/member/user_manage/userSwitchingIdLogin.html",
+  },
+  {
+    operation: "card-switch-forward",
+    method: "GET",
+    pathname: "/iss-pc/member/user_manage/userLoginForward.html",
   },
 ];
+
+/**
+ * The form bodies the switch POSTs may carry (ADR 0137), field by field and in
+ * the order the official page submits them. `smpFlg` is `false` because the
+ * page's `idSwitchLogin` sets it so; the four list fields must hold the values
+ * a valid list response carries. A body with any other field, a repeated
+ * field or another value is refused before it is sent.
+ */
+const FORM_ALLOWLIST: Readonly<
+  Partial<Record<ReadOperation, readonly (readonly [string, RegExp])[]>>
+> = {
+  "card-switch-list": [],
+  "card-switch-select": [
+    ["smpFlg", /^false$/u],
+    ["listNum", /^(?:[0-9]|1[0-4])$/u],
+    ["ajaxResult", /^OK$/u],
+    ["isListEmpty", /^false$/u],
+    ["errorMessage", /^$/u],
+    ["sosalogId", /^$/u],
+  ],
+  "card-switch-login": [["transitionId", /^[\x21-\x7e]{1,256}$/u]],
+};
+
+/** Refuses a switch POST body that is not exactly the allowlisted form. */
+export function assertAllowedForm(operation: ReadOperation, body: URLSearchParams): void {
+  const fields = FORM_ALLOWLIST[operation];
+  if (fields === undefined) throw new StopConditionError(`MyJCB ${operation} takes no form body`);
+  const entries = [...body.entries()];
+  if (
+    entries.length !== fields.length ||
+    entries.some(([name, value], index) => {
+      const field = fields[index]!;
+      return name !== field[0] || !field[1].test(value);
+    })
+  ) {
+    throw new StopConditionError(`Rejected an unexpected MyJCB ${operation} form body`);
+  }
+}
 
 export function assertAllowedRequest(
   operation: ReadOperation,
