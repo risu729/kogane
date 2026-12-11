@@ -1507,6 +1507,12 @@
       "statementCount": 7,
       "insertStatements": [],
       "sha256": "d9ca861c8331ecd95708c82c98bab679e2e3611086aa6faec76bed83e3c33de0"
+    },
+    {
+      "file": "0124_card_bank_debit_producer_blind.sql",
+      "statementCount": 2,
+      "insertStatements": [],
+      "sha256": "971491af8045e7ee301acbb5d7dc5a37b6bb38eff5a18917a21742dfaba5067a"
     }
   ],
   "tables": [
@@ -18178,7 +18184,7 @@
         "debit_date",
         "adapter"
       ],
-      "sqlSha256": "65753a00c433855b"
+      "sqlSha256": "6ba6d7dae721d85a"
     },
     {
       "name": "card_settlement_fact_ownership",
@@ -24176,6 +24182,6 @@
       "0110_processor_sweep_passes_one_page.sql",
       "0121_prestia_bank_activity.sql"
     ],
-    "schemaSha256": "843eec0bcdcdc8b2fce72bc0afdb634d7747178433f4bd3efd2c573050a12f19"
+    "schemaSha256": "7686197e8d9e210b8f612041189b7a06da3e266c53c18012bc492e999edd2dba"
   }
 }

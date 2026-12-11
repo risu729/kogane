@@ -72,6 +72,11 @@ const MUTATIONS: [string, string, string][] = [
     " WHERE t.id IN (SELECT bank_observation_id FROM ready_candidates) AND a.source_id='smbc-bank' AND t.external_id IS NOT NULL",
   ],
   [
+    "each producer's capture of one SMBC row is its own debit, as before migration 0124",
+    "row_number() OVER(PARTITION BY a.source_id,t.source_account,t.external_id",
+    "row_number() OVER(PARTITION BY a.source_id,fr.producer_id,ses.external_id_namespace,t.source_account,t.external_id",
+  ],
+  [
     "the oldest debit capture wins",
     "  ORDER BY a.fetched_at DESC,t.id DESC) AS position",
     "  ORDER BY a.fetched_at,t.id DESC) AS position",

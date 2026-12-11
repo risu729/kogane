@@ -37,6 +37,14 @@ import { declaredAliasClass } from "../../domain/src/row-identity";
 import { fullCoreSchema } from "./card-usage-scale-fixture";
 
 const PRODUCER = "collector-r2-importer";
+/**
+ * The producer of some SMBC captures: another producer's copy of the same
+ * provider rows, as the direct collector's backfill restated the importer's
+ * (migration 0124).
+ */
+const OTHER_PRODUCER = "collector-smbc-direct";
+/** The other producer's source account for an SMBC source account `ref`. */
+const direct = (ref: string): string => `${ref}-direct`;
 const CLIENT = "random-client";
 const SHA = "a".repeat(64);
 const RANDOM_PERIODS = ["2026-06", "2026-07", "2026-08"] as const;
@@ -160,9 +168,23 @@ class Builder {
       CLIENT,
     );
     this.run(
-      "INSERT INTO ingest_client_producers(ingest_client_id,producer_id) VALUES(?,?)",
+      "INSERT INTO producers(id,kind,display_name) VALUES(?,'collector','Synthetic direct collector')",
+      OTHER_PRODUCER,
+    );
+    this.run(
+      "INSERT INTO producer_sources(producer_id,source_id) VALUES(?,'smbc-bank')",
+      OTHER_PRODUCER,
+    );
+    for (const producer of [PRODUCER, OTHER_PRODUCER])
+      this.run(
+        "INSERT INTO ingest_client_producers(ingest_client_id,producer_id) VALUES(?,?)",
+        CLIENT,
+        producer,
+      );
+    this.run(
+      "INSERT INTO ingest_client_routes(ingest_client_id,producer_id,source_id) VALUES(?,?,'smbc-bank')",
       CLIENT,
-      PRODUCER,
+      OTHER_PRODUCER,
     );
     for (const source of ["vpass", "myjcb", "smbc-bank", "sbi-shinsei-bank"])
       this.run(
@@ -190,6 +212,18 @@ class Builder {
       this.mapping(source.ref, 1, first);
       if (this.chance(0.25, "remapped source account"))
         this.mapping(source.ref, 2, this.pick(RANDOM_ACCOUNTS));
+    }
+    // The other producer's own source account for each SMBC reference (a
+    // source account is per producer), mapped without a draw.
+    for (const source of SOURCE_ACCOUNTS.filter((entry) => entry.source === "smbc-bank")) {
+      this.run(
+        "INSERT INTO source_accounts VALUES(?,?,?,?)",
+        direct(source.ref),
+        source.source,
+        OTHER_PRODUCER,
+        JSON.stringify([source.raw]),
+      );
+      this.mapping(direct(source.ref), 1, source.accounts[0]!);
     }
   }
 
@@ -317,6 +351,8 @@ class Builder {
    */
   private capture(input: {
     source: Source;
+    /** Defaults to the importer producer. */
+    producer?: string;
     namespace: string;
     key: string;
     dataset: string;
@@ -327,11 +363,12 @@ class Builder {
     insert: (parse: number) => { kind: "balance" | "transaction"; id: number }[];
   }): { parse: number; observations: { kind: "balance" | "transaction"; id: number }[] } {
     const id = this.id();
+    const producer = input.producer ?? PRODUCER;
     this.run(
       `INSERT INTO acquisition_sessions(id,producer_id,first_recorded_by_client_id,external_id_namespace,external_session_id,first_recorded_at_ms)
        VALUES(?,?,?,?,?,?)`,
       id,
-      PRODUCER,
+      producer,
       CLIENT,
       input.namespace,
       `random-session-${id}`,
@@ -342,7 +379,7 @@ class Builder {
        VALUES(?,?,?,?,?,?,?)`,
       id,
       id,
-      PRODUCER,
+      producer,
       input.source,
       CLIENT,
       `run-${id}`,
@@ -359,7 +396,7 @@ class Builder {
       id,
       id,
       input.source,
-      PRODUCER,
+      producer,
       CLIENT,
       unit,
       input.key,
@@ -591,12 +628,18 @@ class Builder {
     parse: number,
     observations: readonly { kind: "balance" | "transaction"; id: number }[],
     binding?: VpassBinding,
+    /** The parse is the other producer's: name its source accounts. */
+    other = false,
   ): void {
     if (this.chance(0.08, "no identity")) return;
-    const peers = SOURCE_ACCOUNTS.filter((entry) => entry.source === source.source);
+    const peers = SOURCE_ACCOUNTS.filter((entry) => entry.source === source.source).map((entry) =>
+      other ? { ...entry, ref: direct(entry.ref) } : entry,
+    );
     const ref = this.chance(0.15, "identity names another source account")
       ? this.pick(peers).ref
-      : source.ref;
+      : other
+        ? direct(source.ref)
+        : source.ref;
     this.identityRun(parse, 1, ref, observations, !this.chance(0.1, "unsealed identity"));
     if (source.source === "vpass") {
       // The pin needs the binding to be trusted now: a failed capture has none.
@@ -708,9 +751,14 @@ class Builder {
   private debits(due: string, total: number, fetchedAtMs: number): void {
     const source = this.pick(SOURCE_ACCOUNTS.filter((entry) => entry.source === "smbc-bank"));
     const count = 1 + Math.floor(this.next() * 3);
+    // About one bank capture in four is the other producer's, in its own namespace,
+    // decided by the id sequence rather than by a draw.
+    const other = this.sequence % 4 === 0;
+    if (other) this.drawn.add("other producer's bank capture");
     const { parse, observations } = this.capture({
       source: "smbc-bank",
-      namespace: "smbc-direct-v1",
+      producer: other ? OTHER_PRODUCER : PRODUCER,
+      namespace: other ? "smbc-direct-collector-v1" : "smbc-direct-v1",
       key: `transactions/${due.replaceAll("-", "")}.normalized.json`,
       dataset: "transactions-normalized",
       parser: "smbc-direct-transactions",
@@ -761,7 +809,7 @@ class Builder {
           return { kind: "transaction" as const, id };
         }),
     });
-    this.identity(source, parse, observations);
+    this.identity(source, parse, observations, undefined, other);
     this.maybeExclude(parse);
   }
 
@@ -1493,6 +1541,7 @@ export const RANDOM_STATES = [
   "date-only bank time",
   "other sign source",
   "restated bank row",
+  "other producer's bank capture",
   "SBI Shinsei capture",
   "SBI Shinsei credit row",
   "SBI Shinsei zero debit",
