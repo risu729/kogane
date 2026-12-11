@@ -119,8 +119,8 @@ before its external attempt begins.
 
 ## Private Fumi owner adapter
 
-Status: in production since 2026-12-11; Fumi's `ROUTING_DISPATCH_RPC` binds
-this entrypoint and receives every authentication email.
+Status: in production since 2026-12-11. Fumi receives every authentication
+email and offers it to this entrypoint through its Service Binding.
 [ADR 0111](../../docs/adr/0111-fumi-vpoint-owner-offers.md) records the
 owner-approved boundary and recovery behavior.
 
@@ -250,13 +250,15 @@ artifacts and failure 0.
 
 Treat the following as a unit when removing the verification environment.
 
-1. Email Routing rules `kogane-vpoint-auth`, `kogane-vpoint-pay`.
-2. Worker `kogane-vpoint-collector-poc` (including secrets and the
+1. Email Routing rule `kogane-vpoint-pay`.
+2. Fumi's Service Binding to the `FumiOffer` entrypoint (owned by Fumi; the
+   `kogane-vpoint-auth` rule that delivers to Fumi is Fumi's too).
+3. Worker `kogane-vpoint-collector-poc` (including secrets and the
    `VPointSession` namespace).
 
-Remove/disable Email Routing rules first, then remove the Worker. The catch-all
-rule and shared DATA used by other collectors and the Processor are excluded
-from removal.
+Remove/disable the rule and the binding first, then remove the Worker. The
+catch-all rule and shared DATA used by other collectors and the Processor are
+excluded from removal.
 
 <a id="vポイントpayとapp-archive"></a>
 

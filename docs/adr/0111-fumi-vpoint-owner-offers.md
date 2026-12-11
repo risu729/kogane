@@ -166,9 +166,10 @@ seconds later.
 
 The Worker's `email()` handler therefore no longer parses authentication codes,
 claims challenges or runs a synchronous post-authentication collection. The
-legacy claim mode, its two-minute watchdog alarm and its forwarding of code mail
-to Gmail are gone; a claimed job is always processed by the owner alarm. Mail
-that still reaches `email()` at the authentication address (for example after a
-rollback of the routing rule) is forwarded unread, so a rollback delivers no
-codes to Kogane until this change is reverted. V Point Pay notification storage
-(ADR 0115) is unchanged.
+legacy claim mode and its two-minute watchdog alarm are gone; a claimed job is
+always processed by the owner alarm, and the owner-path tests cover a job whose
+collection writes no terminal. The handler still forwards mail it does not
+store to `VPOINT_EMAIL_FORWARD_TO` without reading it. If the routing rule is
+pointed back at this Worker, the code therefore still reaches Kogane through
+Fumi's copy from Gmail, as it did before the cutover, only later. V Point Pay
+notification storage (ADR 0115) is unchanged.

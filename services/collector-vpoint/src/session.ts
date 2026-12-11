@@ -96,12 +96,6 @@ export class VPointSession extends DurableObject<Env> {
   async invalidateSession(): Promise<void> {
     await this.state.storage.delete(SESSION_KEY);
   }
-  async hasPendingChallenge(): Promise<boolean> {
-    const pending = await this.state.storage.get<VPointEmailChallengeState>(PENDING_KEY);
-    return Boolean(
-      pending && fresh(pending.requestedAt) && !(await this.state.storage.get(JOB_KEY)),
-    );
-  }
   async ensureEmailChallenge(runId = crypto.randomUUID()): Promise<EmailChallengeResult> {
     const job = await this.state.storage.get<Job>(JOB_KEY);
     if (job) return { status: "pending", requestedAt: job.requestedAt };

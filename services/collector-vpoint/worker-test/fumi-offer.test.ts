@@ -194,6 +194,40 @@ describe("private durable owner offers", () => {
     expect((await stub.fumiOffer(request)).result).toBe("handled");
     expect(calls).toHaveBeenCalledTimes(count);
   });
+  it("aliases a second operation for the same message while the job stays exclusive", async () => {
+    const { stub, request } = await fixture();
+    expect((await stub.fumiOffer(request)).result).toBe("handled");
+    await pauseAlarm(stub);
+    const again = { ...request, operationId: "d".repeat(64) };
+    again.requestSha256 = await fumiRequestSha256(again);
+    expect((await stub.fumiOffer(again)).result).toBe("handled");
+    expect(
+      await runInDurableObject(stub, async (_instance, state) =>
+        state.storage.get(`fumi:receipt:${again.operationId}`),
+      ),
+    ).toMatchObject({ state: "accepted_alias", value: { result: "handled" } });
+    // A queued job keeps a later run from requesting another code.
+    expect((await stub.ensureEmailChallenge("synthetic-another-run")).status).toBe("pending");
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+  it("fails the receipt when the owner's collection writes no terminal", async () => {
+    provider();
+    const { stub, request } = await fixture();
+    expect((await stub.fumiOffer(request)).result).toBe("handled");
+    await pauseAlarm(stub);
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    await pauseAlarm(stub);
+    vi.spyOn(env.DATA, "put").mockRejectedValue(new Error("synthetic_storage_refusal"));
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect(
+      await runInDurableObject(stub, async (_instance, state) =>
+        state.storage.get(`fumi:receipt:${request.operationId}`),
+      ),
+    ).toMatchObject({ state: "failed", value: { result: "handled" } });
+    expect(
+      await runInDurableObject(stub, async (_instance, state) => state.storage.get("fumi:job")),
+    ).toBeUndefined();
+  });
   function traceLines() {
     const lines: Array<Record<string, unknown>> = [];
     for (const level of ["log", "warn", "error"] as const)
