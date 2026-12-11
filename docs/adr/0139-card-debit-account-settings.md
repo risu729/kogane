@@ -264,22 +264,26 @@ This completes slice 1.
   the same list to find a `bankAccountId` for `kogane.command.plan`.
 - **Forms.** Under each listed card whose CORE account is known, the page plans
   `card-debit-account.record` (bank account, first and last due date, the last
-  optional, and a reason), and under each live setting `.end` (a new last due
-  date) and `.withdraw`. A plan opens the confirmation screen, as every
-  decision does. The page compares the plan's pinned card revision with the
-  setting rows it shows (the sum of each setting's newest revision) and refuses
-  one made on another; it reads the list again then. No form is offered past
-  the settings or bank bound, or without the command feature.
+  optional, and a reason), and under each of its live settings `.end` (a new
+  last due date) and `.withdraw`; a setting in `otherSettings` offers no form. A
+  plan opens the confirmation screen, as every decision does. The page compares
+  the plan's pinned card revision with the setting rows it shows (the sum of
+  each setting's newest revision) and refuses one made on another; it reads the
+  list again then. No form is offered past the settings bound or without the
+  command feature; past the bank bound only the record form is not. The
+  upcoming-bills view skips the bank choices it does not use.
 - **The MyJCB suggestion.** When the provider's last naming reading names one
   account and no setting answers the card, the record form shows that account
   with a button that selects it. It never records anything by itself: the
   visible digits are unique only among the accounts Kogane collects. The first
   due date starts at the newest statement's due date.
-- Limits: the confirmation screen names the change kind and the card it pins,
-  not the bank account or period; the owner confirms those on the form.
+- Limits: the confirmation screen names the change kind, the card it pins and,
+  for a record or an end, the bank account's entity id (`account:<id>`), not
+  the account's label or the period; the owner confirms those on the form.
 
 Verification: `apps/web/test/card-settlement.browser.test.ts` (record with the
 suggestion and the currency filter, end refused on another revision, withdraw,
-no form past a bound); `services/processor/test/card-debit-accounts.test.ts`
+no form past a bound or without commands, distinct form ids for two cards of one
+account); `services/processor/test/card-debit-accounts.test.ts`
 (the choices are the deposit accounts only);
 `packages/observation-shared/test/card-debit-accounts-contract.test.ts`.

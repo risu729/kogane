@@ -1986,8 +1986,9 @@ and source references, at most 500 references (`bankAccountsTruncated` lists
 none past that). Under each listed card whose account is known, the page plans
 a record (bank account, first and last due date, reason; only accounts whose
 references state no currency other than the card's issuing currency are
-offered), and under each live setting an end or a withdrawal; each plan opens
-the confirmation screen
+offered), and under each of that card's live settings an end or a withdrawal
+(a setting in `otherSettings` offers none); each plan opens the confirmation
+screen
 ([ADR 0139, amendment](adr/0139-card-debit-account-settings.md#amendment-2026-12-11-the-page-plans-a-setting)).
 A plan pinned at another card revision than the settings the page shows is
 refused there and the list is read again. When MyJCB's last naming reading

@@ -257,17 +257,19 @@ function Matched({ entries, empty }: { entries: MatchedDebitAccount[]; empty: st
 function CardRow({
   item,
   settingsTruncated,
+  formsEnabled,
   banks,
 }: {
   item: CardDebitAccountCard;
   settingsTruncated: boolean;
-  /** The bank choices, or null when a setting cannot be planned from here. */
+  formsEnabled: boolean;
+  /** The bank choices, or null past their bound: then only a new record is not planned. */
   banks: readonly CardDebitBankAccount[] | null;
 }): ReactNode {
   const { card, latestStatement: statement, stated } = item;
   // A setting names the card's CORE account; one the page has not read in
   // full (past the settings bound) is not planned from it.
-  const plannable = banks !== null && !settingsTruncated && card.accountId !== null;
+  const plannable = formsEnabled && !settingsTruncated && card.accountId !== null;
   return (
     <li className="debit-account-card">
       <p>
@@ -293,7 +295,7 @@ function CardRow({
             truncated={settingsTruncated}
             changeFor={plannable ? card.accountId : null}
           />
-          {plannable && card.accountId !== null ? (
+          {plannable && banks !== null && card.accountId !== null ? (
             <RecordSettingForm
               item={{ ...item, card: { ...card, accountId: card.accountId } }}
               banks={banks}
@@ -354,7 +356,8 @@ export function CardDebitAccounts(): ReactNode {
                     key={item.card.sourceId + "\n" + item.card.sourceAccount}
                     item={item}
                     settingsTruncated={data.settingsTruncated}
-                    banks={formsEnabled && !data.bankAccountsTruncated ? data.bankAccounts : null}
+                    formsEnabled={formsEnabled}
+                    banks={data.bankAccountsTruncated ? null : data.bankAccounts}
                   />
                 ))}
               </ul>

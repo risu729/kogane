@@ -359,6 +359,7 @@ describe.if(runnable)("card settlement review", () => {
   let origin: string;
   let review = settlementReview();
   let advertised = true;
+  let commandsAdvertised = true;
   let detailRevision = 0;
   let planRevision = 0;
   /** Holds the plan's answer until it resolves, when a test sets it. */
@@ -397,6 +398,7 @@ describe.if(runnable)("card settlement review", () => {
   beforeEach(() => {
     review = settlementReview();
     advertised = true;
+    commandsAdvertised = true;
     detailRevision = 0;
     planRevision = 0;
     planGate = null;
@@ -430,7 +432,7 @@ describe.if(runnable)("card settlement review", () => {
             source: { kind: "central-store", classification: "financial" },
             capabilities: {
               ...CENTRAL_STORE_CAPABILITIES,
-              commands: true,
+              commands: commandsAdvertised,
               cardSettlementReconciliation: advertised,
             },
           });
@@ -1082,6 +1084,52 @@ describe.if(runnable)("card settlement review", () => {
     expect(banks.count).toBe(0);
     expect(banks.text).toContain("口座が多いため、引落口座の設定をこの画面から記録できません。");
     expect((await page$({ settingsTruncated: true })).count).toBe(0);
+    commandsAdvertised = false;
+    expect((await page$({})).count).toBe(0);
+  });
+
+  test("two cards resolving to one account each get their own form ids", async () => {
+    const first = debitAccounts.items[0]!;
+    const live = {
+      settingId: "cdas_" + "b".repeat(64),
+      revision: 1,
+      status: "live",
+      bankAccountId: "acct-bank",
+      accounts: [SMBC_ACCOUNT],
+      validFrom: "2098-01-01",
+      validTo: null,
+      decisionRevisionId: "dr-1",
+      recordedAt: "2098-01-01T00:00:00.000Z",
+      changedAt: "2098-01-01T00:00:00.000Z",
+    };
+    const item = (sourceAccount: string) => ({
+      ...first,
+      card: { ...first.card, sourceAccount, accountId: "acct-jcb" },
+      settings: [live],
+      answer: {
+        basis: "owner-setting",
+        account: SMBC_ACCOUNT,
+        bankAccountId: "acct-bank",
+        settingId: live.settingId,
+        validFrom: "2098-01-01",
+        validTo: null,
+        codes: [],
+      },
+    });
+    // Two references whose characters an id would otherwise fold together.
+    debitAccountsPage = {
+      ...debitAccounts,
+      items: [item("myjcb:synthetic.root"), item("myjcb:synthetic:root")],
+    };
+    const page = await open();
+    const section = page.getByRole("region", { name: "カードの引落口座" });
+    await section.getByText("myjcb:synthetic.root").waitFor();
+    const ids = await section.locator("[id]").evaluateAll((nodes) => nodes.map((node) => node.id));
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size).toBe(ids.length);
+    // Every label names exactly one control.
+    expect(await section.getByLabel("最後の引落予定日", { exact: true }).count()).toBe(2);
+    await page.close();
   });
 
   test("a statement total that is not exact shows its reason, and a bare null is refused (INV05)", async () => {

@@ -10,7 +10,7 @@
 // 「カード情報」), the record form offers it as a choice to make, never as a
 // setting: four visible digits are unique only among the accounts Kogane
 // collects.
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type {
   CardDebitAccountCard,
@@ -100,7 +100,9 @@ export function RecordSettingForm({
   banks: readonly CardDebitBankAccount[];
 }): ReactNode {
   const { card, stated, latestStatement } = item;
-  const id = card.sourceId + "-" + card.sourceAccount.replace(/[^A-Za-z0-9-]/gu, "-");
+  // Unique per form: two listed cards can resolve to one account, and a
+  // reference's characters are not all valid in an id.
+  const id = useId();
   const choices = bankChoices(card.sourceId, banks);
   const dueDate =
     latestStatement?.paymentDate?.kind === "local-date" ? latestStatement.paymentDate.value : "";
@@ -227,7 +229,8 @@ export function ChangeSettingForm({
   const [validTo, setValidTo] = useState(setting.validTo ?? "");
   const [reason, setReason] = useState("");
   const plan = useSettingPlan(cardAccountId, settings);
-  const id = setting.settingId.slice(5, 17);
+  // Unique per form: a setting is listed under every card resolving to its account.
+  const id = useId();
   const ends = DATE.test(validTo) && setting.validFrom <= validTo && validTo !== setting.validTo;
   const explained = reason.trim().length > 0;
   return (

@@ -217,7 +217,7 @@ export async function reviewUpcomingCardBillsWith(
   const { grant, sql, date } = input;
   if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/u.test(date) || parseLocalDate(date) === null)
     throw new Error("invalid_date");
-  const outcome = await reviewCardDebitAccounts({ grant, sql });
+  const outcome = await reviewCardDebitAccounts({ grant, sql, bankChoices: false });
   if (!outcome.ok) return outcome;
   const { items, cardsTruncated } = outcome.review;
 

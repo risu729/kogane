@@ -513,8 +513,13 @@ interface CardEntry {
 export async function reviewCardDebitAccounts(input: {
   grant: Grant;
   sql: SqlExecutor;
+  /**
+   * False skips the bank choices (`bankAccounts` empty, not truncated), for
+   * a caller that only uses the answers (the upcoming-bills view).
+   */
+  bankChoices?: boolean;
 }): Promise<CardDebitAccountsOutcome> {
-  const { grant, sql } = input;
+  const { grant, sql, bankChoices = true } = input;
   const refused = wholeStoreReadRefusal(grant, "records.read", REQUEST_ID);
   if (refused) return { ok: false, error: refused };
   if (pageBeyondBudget(0, CARD_DEBIT_ACCOUNTS_CARDS_MAX, grant))
@@ -642,12 +647,14 @@ export async function reviewCardDebitAccounts(input: {
   const answered = new Set(
     items.flatMap((item) => (item.card.accountId === null ? [] : [item.card.accountId])),
   );
-  const bankRows = await sql.all<{
-    account_id: unknown;
-    label: unknown;
-    source_id: unknown;
-    reference: unknown;
-  }>(CARD_DEBIT_BANK_ACCOUNTS_SQL, [CARD_DEBIT_BANK_REFERENCES_MAX + 1]);
+  const bankRows = bankChoices
+    ? await sql.all<{
+        account_id: unknown;
+        label: unknown;
+        source_id: unknown;
+        reference: unknown;
+      }>(CARD_DEBIT_BANK_ACCOUNTS_SQL, [CARD_DEBIT_BANK_REFERENCES_MAX + 1])
+    : [];
   const bankAccountsTruncated = bankRows.length > CARD_DEBIT_BANK_REFERENCES_MAX;
   const bankAccounts: CardDebitBankAccount[] = [];
   if (!bankAccountsTruncated)

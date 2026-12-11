@@ -37,7 +37,6 @@ import {
   CARD_DEBIT_ACCOUNT_READINGS_SQL,
   CARD_DEBIT_ACCOUNT_SETTING_BANKS_SQL,
   CARD_DEBIT_ACCOUNT_SETTINGS_SQL,
-  CARD_DEBIT_BANK_ACCOUNTS_SQL,
 } from "../src/query/card-debit-accounts.ts";
 import { SETTLEMENT_SQL } from "../src/query/card-purchases.ts";
 import {
@@ -1155,7 +1154,6 @@ describe("cost and authority", () => {
         CARD_DEBIT_ACCOUNT_READINGS_SQL,
         CARD_DEBIT_ACCOUNT_CANDIDATES_SQL,
         CARD_DEBIT_ACCOUNT_SETTINGS_SQL,
-        CARD_DEBIT_BANK_ACCOUNTS_SQL,
         DATED_POSITIONS_SQL,
         DATED_BALANCES_SQL,
         DATED_SNAPSHOTS_SQL,
