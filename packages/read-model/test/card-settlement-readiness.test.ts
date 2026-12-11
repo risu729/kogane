@@ -27,6 +27,7 @@ import {
   LEGACY_CARD_SETTLEMENT_READINESS_CTES_SHA256,
 } from "./card-settlement-readiness-ctes-legacy-sql";
 import { explain } from "./card-usage-plan";
+import { withRecaptureReadiness } from "./card-settlement-readiness-recapture";
 import { fullCoreSchema } from "./card-usage-scale-fixture";
 import {
   ECONOMIC_CLAIM_STATES,
@@ -101,6 +102,41 @@ const MUTATIONS: [string, string, string][] = [
     "a tie goes to the lower id",
     "AND newer_statement.id>current_statement.id",
     "AND newer_statement.id<current_statement.id",
+  ],
+  [
+    "a re-capture with another total keeps the statement current",
+    "current_statement.coefficient,",
+    "own_statement.coefficient,",
+  ],
+  [
+    "a re-capture with another due date keeps the statement current",
+    "current_statement.payment_date)",
+    "own_statement.payment_date)",
+  ],
+  [
+    "a newer statement of the account with another total keeps it current",
+    "newer_statement.coefficient,",
+    "own_statement.coefficient,",
+  ],
+  [
+    "only the newest capture is current, as before ADR 0138",
+    "  AND (current_statement.unit_ref,",
+    "  AND current_statement.id=own_statement.id AND (current_statement.unit_ref,",
+  ],
+  [
+    "only the newest debit capture is current, as before ADR 0138",
+    "  AND (current_debit.unit_ref,",
+    "  AND current_debit.id=own_debit.id AND (current_debit.unit_ref,",
+  ],
+  [
+    "a re-captured debit with another amount keeps it current",
+    "current_debit.coefficient,",
+    "own_debit.coefficient,",
+  ],
+  [
+    "a re-captured debit with another date keeps it current",
+    "current_debit.as_of,",
+    "own_debit.as_of,",
   ],
   [
     "the statement owner's evidence is not checked",
@@ -343,15 +379,25 @@ describe("claim_available on random stores (ADR 0054, G1b)", () => {
     // 2026-11-06 and migration 0118's identity eligibility (both proved in
     // card-settlement-ownership.test.ts).
     // ADR 0095 additionally admits the period parser under the same debit guards.
-    const current = cardSettlementReadinessCtes().replace(
-      "p.parser_name IN ('sbi-shinsei-top-balances-and-activity','sbi-shinsei-savings-activity')",
-      "p.parser_name='sbi-shinsei-top-balances-and-activity'",
-    );
-    const head = withUnitScopedIdentity(
-      withProposalRule(
-        LEGACY_CARD_SETTLEMENT_READINESS_CTES.slice(
-          0,
-          LEGACY_CARD_SETTLEMENT_READINESS_CTES.lastIndexOf(" AS allocation_available"),
+    const sbiParsers = (text: string): string =>
+      text.replace(
+        "p.parser_name IN ('sbi-shinsei-top-balances-and-activity','sbi-shinsei-savings-activity')",
+        "p.parser_name='sbi-shinsei-top-balances-and-activity'",
+      );
+    const current = sbiParsers(cardSettlementReadinessCtes());
+    // ADR 0138 then rewrote the statement and debit CTEs and the
+    // `statement_current` and `bank_current` expressions
+    // (card-settlement-readiness-recapture.ts; the flags are compared with
+    // migration 0122's view above).
+    const head = sbiParsers(
+      withRecaptureReadiness(
+        withUnitScopedIdentity(
+          withProposalRule(
+            LEGACY_CARD_SETTLEMENT_READINESS_CTES.slice(
+              0,
+              LEGACY_CARD_SETTLEMENT_READINESS_CTES.lastIndexOf(" AS allocation_available"),
+            ),
+          ),
         ),
       ),
     );
@@ -375,11 +421,11 @@ describe("claim_available on random stores (ADR 0054, G1b)", () => {
         [],
       ];
       const text = keyed(cardSettlementReadinessCtes(), WITH_CLAIM);
-      const legacy = keyed(LEGACY_CARD_SETTLEMENT_READINESS_CTES);
+      const legacy = keyed(withRecaptureReadiness(LEGACY_CARD_SETTLEMENT_READINESS_CTES));
       for (const set of sets) {
         const args = [JSON.stringify(set)];
         const found = all(db, text, args) as Record<string, number | string>[];
-        // The four flags the frozen text had, row for row.
+        // The four flags the frozen text had (with ADR 0138's two), row for row.
         const old: unknown[] = found.map((row) =>
           Object.fromEntries(Object.entries(row).filter(([name]) => name !== "claim_available")),
         );

@@ -122,6 +122,13 @@ class Builder {
   readonly balances: number[] = [];
   readonly transactions: number[] = [];
   readonly dueDates = new Set<string>();
+  /**
+   * The facts of each statement's and each provider debit's latest capture,
+   * so a later capture can state them again (ADR 0138). Whether it does is
+   * read from a value already drawn, so the draws stay the same in number and
+   * order.
+   */
+  private readonly stated = new Map<string, unknown>();
 
   constructor(
     private readonly next: () => number,
@@ -622,22 +629,33 @@ class Builder {
         ? "vpass-worker-card-v1"
         : "myjcb-connection-v1";
     const month = period.replace("-", "");
-    const due = shift(`${period}-${vpass ? "26" : "10"}`, Math.floor(this.next() * 3) - 1);
+    let due = shift(`${period}-${vpass ? "26" : "10"}`, Math.floor(this.next() * 3) - 1);
     const facts: Record<string, string> = {
       statementMonth: month,
       snapshotSemantics: "provider-reported-monthly-payment-amount",
     };
     if (!(vpass && this.chance(0.2, "statementMonth only"))) facts["period"] = period;
-    if (!this.chance(0.12, "no payment date")) {
-      facts["paymentDate"] = due;
-      this.dueDates.add(due);
-    }
+    const dated = !this.chance(0.12, "no payment date");
     if (this.chance(0.05, "other snapshot semantics")) facts["snapshotSemantics"] = "other";
-    const extra = this.chance(0.03, "malformed extra") ? "{" : JSON.stringify({ _kogane: facts });
+    const malformed = this.chance(0.03, "malformed extra");
     const metric = this.chance(0.05, "other metric")
       ? "credit_statement_balance"
       : "credit_statement_payment_amount";
-    const total = 1_000 + Math.floor(this.next() * 20) * 1_000;
+    const drawnTotal = Math.floor(this.next() * 20);
+    let total = 1_000 + drawnTotal * 1_000;
+    // Half the later captures of a statement state its total and due date again.
+    const statedKey = `statement:${source.raw}:${period}`;
+    const earlier = this.stated.get(statedKey) as { total: number; due: string } | undefined;
+    if (earlier !== undefined && drawnTotal % 2 === 0) {
+      this.drawn.add("restated statement");
+      ({ total, due } = earlier);
+    }
+    this.stated.set(statedKey, { total, due });
+    if (dated) {
+      facts["paymentDate"] = due;
+      this.dueDates.add(due);
+    }
+    const extra = malformed ? "{" : JSON.stringify({ _kogane: facts });
     // A Vpass capture belongs to its card's unit, as the importer's does.
     const card = vpass ? source.raw.slice("vpass:".length) : undefined;
     const { parse, observations } = this.capture({
@@ -699,13 +717,29 @@ class Builder {
       fetchedAtMs: fetchedAtMs + 3_600_000,
       insert: (parseRun) =>
         Array.from({ length: count }, () => {
-          const date = shift(due, Math.floor(this.next() * 11) - 5);
+          const offset = Math.floor(this.next() * 11) - 5;
+          const date = shift(due, offset);
           const credit = this.chance(0.1, "credit row");
           const amount = this.chance(0.7) ? total : 1_000 + Math.floor(this.next() * 20) * 1_000;
           const externalId = this.chance(0.08, "row without provider id")
             ? this.pick([null, ""])
             : // A small id space, so later captures restate earlier rows.
               `debit-${due.slice(0, 7)}-${Math.floor(this.next() * 3)}`;
+          let row = {
+            status: this.chance(0.1, "pending bank row") ? "pending" : "posted",
+            amount: credit ? amount : -amount,
+            asOf: this.chance(0.1, "date-only bank time") ? date : `${date}T00:00:00+09:00`,
+            direction: credit ? "inflow" : "outflow",
+            amountSignSource: this.chance(0.05, "other sign source") ? "text" : "direction",
+          };
+          // Half the later captures of a provider id state its row again.
+          const statedKey = `smbc:${source.raw}:${externalId}`;
+          const earlier = this.stated.get(statedKey) as typeof row | undefined;
+          if (externalId && earlier !== undefined && offset % 2 === 0) {
+            this.drawn.add("restated bank row");
+            row = earlier;
+          }
+          if (externalId) this.stated.set(statedKey, row);
           const id = this.run(
             `INSERT INTO transaction_observations(parse_run_id,source_account,external_id,status,amount_minor,amount_text,amount_scale,
               currency,description,as_of,raw_locator,extra_json)
@@ -713,17 +747,14 @@ class Builder {
             parseRun,
             source.raw,
             externalId,
-            this.chance(0.1, "pending bank row") ? "pending" : "posted",
-            credit ? amount : -amount,
-            String(credit ? amount : -amount),
-            this.chance(0.1, "date-only bank time") ? date : `${date}T00:00:00+09:00`,
+            row.status,
+            row.amount,
+            String(row.amount),
+            row.asOf,
             JSON.stringify({
               // The provider id the parser keeps beside its external id.
               id: externalId,
-              _kogane: {
-                direction: credit ? "inflow" : "outflow",
-                amountSignSource: this.chance(0.05, "other sign source") ? "text" : "direction",
-              },
+              _kogane: { direction: row.direction, amountSignSource: row.amountSignSource },
             }),
           );
           this.transactions.push(id);
@@ -755,7 +786,8 @@ class Builder {
       fetchedAtMs: fetchedAtMs + 1_800_000,
       insert: (parseRun) =>
         Array.from({ length: count }, () => {
-          const date = shift(due, Math.floor(this.next() * 11) - 5);
+          const offset = Math.floor(this.next() * 11) - 5;
+          const date = shift(due, offset);
           const side = this.chance(0.15, "SBI Shinsei credit row") ? "credit" : "debit";
           const zero = this.chance(0.08, "SBI Shinsei zero debit");
           const foreign = this.chance(0.1, "SBI Shinsei foreign currency");
@@ -765,11 +797,28 @@ class Builder {
               ? total
               : 1_000 + Math.floor(this.next() * 20) * 1_000;
           const sign = side === "debit" && !zero ? "-" : "";
-          const text = `${sign}${foreign ? (magnitude / 100).toFixed(2) : String(magnitude)}`;
           const externalId = this.chance(0.05, "SBI Shinsei row without provider id")
             ? this.pick([null, ""])
             : // A small id space, so later captures restate earlier rows.
               `sbi-${due.slice(0, 7)}-${Math.floor(this.next() * 3)}`;
+          let row = {
+            status: this.chance(0.06, "SBI Shinsei row with a status") ? "posted" : null,
+            amount: sign === "-" ? -magnitude : magnitude,
+            text: `${sign}${foreign ? (magnitude / 100).toFixed(2) : String(magnitude)}`,
+            scale: foreign ? 2 : 0,
+            currency: foreign ? "USD" : "JPY",
+            asOf: this.chance(0.06, "SBI Shinsei timed date") ? `${date}T00:00:00+09:00` : date,
+            // A negative row whose side is not the provider's own column.
+            amountSignSource: this.chance(0.06, "SBI Shinsei other sign source") ? "text" : side,
+          };
+          // Half the later captures of a provider id state its row again.
+          const statedKey = `sbi:${source.raw}:${externalId}`;
+          const earlier = this.stated.get(statedKey) as typeof row | undefined;
+          if (externalId && earlier !== undefined && offset % 2 === 0) {
+            this.drawn.add("restated SBI Shinsei row");
+            row = earlier;
+          }
+          if (externalId) this.stated.set(statedKey, row);
           const id = this.run(
             `INSERT INTO transaction_observations(parse_run_id,source_account,external_id,status,amount_minor,amount_text,amount_scale,
               currency,description,as_of,raw_locator,extra_json)
@@ -777,21 +826,15 @@ class Builder {
             parseRun,
             source.raw,
             externalId,
-            this.chance(0.06, "SBI Shinsei row with a status") ? "posted" : null,
-            sign === "-" ? -magnitude : magnitude,
-            text,
-            foreign ? 2 : 0,
-            foreign ? "USD" : "JPY",
-            this.chance(0.06, "SBI Shinsei timed date") ? `${date}T00:00:00+09:00` : date,
+            row.status,
+            row.amount,
+            row.text,
+            row.scale,
+            row.currency,
+            row.asOf,
             JSON.stringify({
               txnReferenceNo: externalId,
-              _kogane: {
-                sourceView: "top_activity",
-                // A negative row whose side is not the provider's own column.
-                amountSignSource: this.chance(0.06, "SBI Shinsei other sign source")
-                  ? "text"
-                  : side,
-              },
+              _kogane: { sourceView: "top_activity", amountSignSource: row.amountSignSource },
             }),
           );
           this.transactions.push(id);
@@ -1442,12 +1485,14 @@ export const RANDOM_STATES = [
   "malformed extra",
   "other metric",
   "recaptured statement",
+  "restated statement",
   "tied capture time",
   "credit row",
   "row without provider id",
   "pending bank row",
   "date-only bank time",
   "other sign source",
+  "restated bank row",
   "SBI Shinsei capture",
   "SBI Shinsei credit row",
   "SBI Shinsei zero debit",
@@ -1456,6 +1501,7 @@ export const RANDOM_STATES = [
   "SBI Shinsei row with a status",
   "SBI Shinsei timed date",
   "SBI Shinsei other sign source",
+  "restated SBI Shinsei row",
   "candidate: keyed",
   "candidate: numeric account",
   "candidate: no account",
