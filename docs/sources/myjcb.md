@@ -2497,3 +2497,10 @@ changed.
 
 [ADR 0137](../adr/0137-myjcb-in-run-card-switch.md) switches the display in
 the run on these shapes and refuses any other.
+
+The first production run through the switch (2026-12-10 21:00 UTC) kept 28
+other-statement (`od_details`) pages from two debit cards. They were all one
+byte-identical empty page: the exact marker at
+`div.main > div.main-header > h1.heading01-01`, no table, and the site header's
+`h1.logo`
+([ADR 0101's 2026-12-11 amendment](../adr/0101-myjcb-debit-statements.md#amendment-2026-12-11-the-empty-other-statement-page-carries-the-site-logo-heading)).

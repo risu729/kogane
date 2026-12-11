@@ -1124,7 +1124,7 @@ test("ADR 0101: the production reader deduplicates overlapping debit months and 
           : operation === "debit-other-menu"
             ? '<select name="seq"><option value="1">past</option></select>'
             : operation === "debit-other-detail"
-              ? '<h1 class="heading01-01">選択された月のご請求はございません。</h1>'
+              ? '<div class="header"><h1 class="logo"><span>MyJCB</span></h1></div><div class="main"><div class="main-header"><h1 class="heading01-01">選択された月のご請求はございません。</h1></div></div>'
               : query?.get("seq") !== "2"
                 ? rowPage.replace('value="0"', `value="${query?.get("seq")}"`) +
                   (!followingRun && query?.get("seq") === "1" ? offers : "")

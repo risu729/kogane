@@ -11,7 +11,7 @@ const KEY = /^([a-z0-9][a-z0-9-]{0,63})\/debit-detail-(0[0-9]|1[0-4])\.html$/u;
 
 export const myJcbDebitLedger: Parser = {
   name: "myjcb-debit-ledger",
-  version: "1.0.0",
+  version: "1.0.1",
   accepts: (a) => a.sourceId === "myjcb" && a.dataset === "debit-detail" && a.mime === "text/html",
   parse(bytes, artifact) {
     const connection = KEY.exec(artifact.artifactKey ?? "")?.[1];
@@ -66,7 +66,7 @@ export const myJcbDebitLedger: Parser = {
 
 export const myJcbDebitOtherStatement: Parser = {
   name: "myjcb-debit-other-statement",
-  version: "1.0.0",
+  version: "1.0.1",
   accepts: (a) =>
     a.sourceId === "myjcb" && a.dataset === "debit-other-detail" && a.mime === "text/html",
   parse(bytes, artifact) {

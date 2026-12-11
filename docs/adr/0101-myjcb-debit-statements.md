@@ -163,3 +163,24 @@ Verification: `test/debit-documents.test.ts` (offers, envelope, budget, skipped
 files, session denial, run-plan checks) and the Processor's `myjcb-shared-r2`
 debit regression, where the files register with no dataset and the parsed count
 is unchanged.
+
+## Amendment 2026-12-11: the empty other-statement page carries the site logo heading
+
+The first production run that reached debit cards (2026-12-10 21:00 UTC,
+through [ADR 0137](0137-myjcb-in-run-card-switch.md)) kept 28 other-statement
+pages from two cards. They were byte-identical and carried the exact marker at
+`div.main > div.main-header > h1.heading01-01`, with no table. They also carried
+the site header's `h1.logo`, which the synthetic page behind the rule above did
+not have. The check required the marker to be the page's only `h1`, so every
+page read as unobserved (`debit_other_unobserved`) and the unit stayed partial.
+
+`myJcbDebitOtherIsEmpty` now requires the following, and nothing else:
+
+- exactly one `div.main`;
+- exactly one `h1` directly under its `div.main-header`, and that `h1` is the
+  exact marker;
+- every other `h1` on the page has the class `logo` alone;
+- no table anywhere on the page.
+
+Because the module changed, both debit parsers are now version `1.0.1`; the
+ledger's behaviour is unchanged.

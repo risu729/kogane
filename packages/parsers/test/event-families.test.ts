@@ -537,7 +537,9 @@ const OUTSIDE_CASES: Case[] = [
       artifactKey: "connection-a/debit-other-detail-01.html",
       mime: "text/html",
     }),
-    encode('<h1 class="heading01-01">選択された月のご請求はございません。</h1>'),
+    encode(
+      '<div class="header"><h1 class="logo"><span>MyJCB</span></h1></div><div class="main"><div class="main-header"><h1 class="heading01-01">選択された月のご請求はございません。</h1></div></div>',
+    ),
   ),
   one(
     sbiAccountAssetsHistory,

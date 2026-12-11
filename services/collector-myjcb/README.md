@@ -348,7 +348,7 @@ consolidated relationships across connections.
 
 Debit enumerates every `seq=0..14` actually offered by the menu on each daily
 run. It keeps sanitized ordinary detail HTML, read by
-`myjcb-debit-ledger@1.0.0`. The shared structural reader accepts only the
+`myjcb-debit-ledger@1.0.1`. The shared structural reader accepts only the
 observed desktop ordinary and difference column schemas, skips duplicate mobile
 markup, and admits the observed difference status `銀行振替済`. It retains
 signed differences separately from ordinary rows even when approval numbers
@@ -358,7 +358,7 @@ to establish zero rows; unknown pages are retained unread and make the
 connection partial. No debit row creates an adopted payment or automatic cash
 reconciliation. The separate `od_details` menu and every offered past month are
 collected daily into an independent `:debit-other` unit.
-`myjcb-debit-other-statement@1.0.0` admits only the observed explicit no-charges
+`myjcb-debit-other-statement@1.0.1` admits only the observed explicit no-charges
 heading. Unknown nonempty pages are retained, the unit is partial, and the
 parser refuses them. Its outcome does not relabel ordinary-page differences as
 absent. Nonempty `od_details` schemas remain unsupported (ADR 0101).

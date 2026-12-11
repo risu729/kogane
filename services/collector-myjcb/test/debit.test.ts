@@ -7,7 +7,10 @@ import {
 } from "../../../packages/parsers/src/parsers/myjcb-debit";
 import { allowedUrl, assertAllowedRequest } from "../src/policy";
 import { MYJCB_DEBIT_HEADERS } from "../../../packages/domain/src/myjcb-debit-page";
-import { readMyJcbDebitMenu } from "../../../packages/domain/src/myjcb-debit-page";
+import {
+  myJcbDebitOtherIsEmpty,
+  readMyJcbDebitMenu,
+} from "../../../packages/domain/src/myjcb-debit-page";
 import { parse } from "parse5";
 
 const ordinary = ["本人", "2030/02/04", "架空店舗", "1,200", "", "000001"];
@@ -140,8 +143,20 @@ test("zero rows require the observed empty marker naming the selected period", (
 
 test("separate other statements walk every offered month with the observed Shift_JIS query and explicit empty unit", async () => {
   const calls: string[] = [];
-  const empty =
-    '<div class="main"><div class="main-header"><h1 class="heading01-01">選択された月のご請求はございません。</h1></div></div>';
+  // The production page's layout, with synthetic link text.
+  const empty = `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>MyJCB</title><script>var x = 1;</script></head><body><div class="wrapper">
+<div class="header"><h1 class="logo"><span>MyJCB</span></h1><div class="global-nav"><ul><li class="contact"><a href="/contact">お問い合わせ</a></li></ul></div></div>
+<div class="content group"><div class="main">
+<div class="main-header">
+  <h1 class="heading01-01">
+    選択された月のご請求はございません。
+  </h1>
+</div>
+<div class="btn-list pc-left sp-left"><ul class="link-list"><li><a href="/back">戻る</a></li></ul></div>
+</div></div>
+<p class="pagetop"><a href="#top">ページの先頭へ</a></p>
+<div class="footer"><p>footer</p></div>
+</div></body></html>`;
   const result = await collectDebitOther({
     async get(operation, query) {
       const url = allowedUrl(operation, query);
@@ -266,4 +281,27 @@ test("unknown/duplicate menu sequence codes fail closed and HTTP failures keep e
   expect(result.periodCount).toBe(1);
   expect(result.artifacts).toHaveLength(2);
   expect(calls).toEqual(["debit-menu:", "debit-detail:0", "debit-detail:1"]);
+});
+
+test("the other-statement empty page is admitted with the site header's logo heading and nothing else", async () => {
+  const page = (body: string) =>
+    myJcbDebitOtherIsEmpty(parse(`<!doctype html><html><head></head><body>${body}</body></html>`));
+  const header = '<div class="header"><h1 class="logo"><span>MyJCB</span></h1></div>';
+  const marker =
+    '<div class="main"><div class="main-header"><h1 class="heading01-01">選択された月のご請求はございません。</h1></div></div>';
+  // The shape every page of the 2026-12-10 production run had.
+  expect(page(header + marker)).toBe(true);
+  expect(page(marker)).toBe(true);
+  for (const changed of [
+    // Another content heading, a table, a second main or a marker outside its header.
+    header + marker.replace("</div></div>", "</div><h1>ご利用明細</h1></div>"),
+    header + marker + "<table><tr><td>1</td></tr></table>",
+    header + marker + marker,
+    header +
+      '<div class="main"><h1 class="heading01-01">選択された月のご請求はございません。</h1></div>',
+    header.replace('class="logo"', 'class="logo extra"') + marker,
+    header + marker.replace("ございません。", "ございます。"),
+    header,
+  ])
+    expect(page(changed)).toBe(false);
 });
