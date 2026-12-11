@@ -10,9 +10,12 @@ import { emptyPage, historyResponse, syntheticSession, walkPages } from "./histo
 import { TermsAgreementRequiredError } from "../src/login-return";
 import type { ScheduledResult } from "../../../packages/collection/src/schedule-result";
 
-let bootstrap: () => Promise<typeof syntheticSession> = async () => syntheticSession;
+let bootstrap: (beforeLogin: () => Promise<void>) => Promise<typeof syntheticSession> = async () =>
+  syntheticSession;
 mock.module("../src/browser-bootstrap", () => ({
-  bootstrapMobileSuicaSessionWithBrowser: () => bootstrap(),
+  bootstrapMobileSuicaSessionWithBrowser: (
+    ...args: [unknown, unknown, unknown, unknown, () => Promise<void>]
+  ) => bootstrap(args[4]),
 }));
 const { alarmCollection } = await import("../src/worker");
 
@@ -136,5 +139,35 @@ describe("a login that waits on JRE ID's terms reads as the owner's action", () 
     };
     const { result } = await run([]);
     expect(result).toMatchObject({ status: "failed", failureCode: "collection_failed" });
+  });
+});
+
+// ADR 0140: the bootstrap's login hook records the JRE ID login through the
+// core D1 before the passkey login is submitted. This Worker has no
+// SCHEDULE_DB here, so the hook's line names what it would have written.
+describe("the JRE ID login is recorded", () => {
+  test("the bootstrap's login hook records a mobile-suica jre-passkey login", async () => {
+    const warned: unknown[] = [];
+    const spy = spyOn(console, "warn").mockImplementation((value) => {
+      warned.push(JSON.parse(String(value)));
+    });
+    restores.push(() => spy.mockRestore());
+    let hooked = false;
+    bootstrap = async (beforeLogin) => {
+      await beforeLogin();
+      hooked = true;
+      return syntheticSession;
+    };
+    const { line } = await run([historyResponse(emptyPage)]);
+    expect(hooked).toBe(true);
+    expect(line).toMatchObject({ status: "success" });
+    expect(warned).toEqual([
+      {
+        event: "provider-login-unrecorded",
+        source: "mobile-suica",
+        channel: "jre-passkey",
+        reason: "no_database",
+      },
+    ]);
   });
 });

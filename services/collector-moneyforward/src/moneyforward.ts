@@ -35,6 +35,8 @@ export async function collectMoneyForward(options: {
    * JST month boundary. Without it, the clock is read once here.
    */
   startedAt?: Date;
+  /** Records the login just before the passkey assertion is submitted (ADR 0140); never throws. */
+  beforeLogin?: () => Promise<void>;
 }): Promise<MoneyForwardCollection> {
   const months = recentMonths(options.startedAt ?? new Date(), MONTH_WINDOW);
   const fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
@@ -89,6 +91,7 @@ export async function collectMoneyForward(options: {
     ...(rpId ? { rpId } : {}),
   });
   onStage("passkey-assert");
+  await options.beforeLogin?.();
   const assertionResponse = await fetchWithCookies(
     new URL("/webauthn/assertion", ID_ORIGIN),
     {

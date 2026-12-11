@@ -10,6 +10,7 @@ import {
   safeErrorDetails,
 } from "../../../packages/collector-diagnostics/src/index";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
+import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
 import { parseCredential } from "./auth";
 import type { Transport } from "./transport";
 import { parseHandshakeKey } from "./crypto";
@@ -111,6 +112,8 @@ async function runCollection(
         handshakeKey.privateKeyPem,
       ])
         trace.secret(value);
+      const recordLogin = (channel: "kabu-app" | "foreign-kabu-app") =>
+        recordProviderLogin(env.SCHEDULE_DB, "sbi-securities", channel);
       const artifacts: Artifact[] = [];
       const failures: CollectionFailure[] = [];
       const safeFailures: SharedFailure[] = [];
@@ -136,6 +139,7 @@ async function runCollection(
               credential,
               handshakeKey,
               transport,
+              recordLogin,
             }),
           );
           artifacts.push(...domestic.artifacts);
@@ -226,6 +230,7 @@ async function runCollection(
                 credential,
                 handshakeKey,
                 transport,
+                recordLogin,
                 ...(window ?? {}),
                 onHistoryError: (error) => historyFailure("foreign", error),
               }),

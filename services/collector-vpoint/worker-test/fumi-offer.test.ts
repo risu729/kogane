@@ -277,6 +277,36 @@ describe("private durable owner offers", () => {
     for (const value of ["123456", "synthetic-challenge-cookie", "synthetic-token"])
       expect(text).not.toContain(value);
   });
+  it("records the code submission as a provider login before it is sent (ADR 0140)", async () => {
+    // Only the columns the collector writes; the full table is CORE 0127.
+    await env.SCHEDULE_DB.exec(
+      "CREATE TABLE IF NOT EXISTS provider_logins (id TEXT PRIMARY KEY,source TEXT NOT NULL,channel TEXT NOT NULL,attempted_at TEXT NOT NULL,claimed_by TEXT)",
+    );
+    await env.SCHEDULE_DB.exec("DELETE FROM provider_logins");
+    const calls = provider();
+    let recordedBeforeSubmit: number | undefined;
+    const fallback = calls.getMockImplementation()!;
+    calls.mockImplementation(async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.pathname.endsWith("STKIp0002045.do") && recordedBeforeSubmit === undefined)
+        recordedBeforeSubmit = (
+          await env.SCHEDULE_DB.prepare("SELECT COUNT(*) AS n FROM provider_logins").first<{
+            n: number;
+          }>()
+        )?.n;
+      return fallback(input, init);
+    });
+    const { stub, request } = await fixture();
+    expect((await stub.fumiOffer(request)).result).toBe("handled");
+    await pauseAlarm(stub);
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    await pauseAlarm(stub);
+    expect(recordedBeforeSubmit).toBe(1);
+    const rows = await env.SCHEDULE_DB.prepare(
+      "SELECT source, channel, claimed_by FROM provider_logins",
+    ).all();
+    expect(rows.results).toEqual([{ source: "vpoint", channel: "email-code", claimed_by: null }]);
+  });
   it("a rejected code is a failed email-auth-complete line with the reason", async () => {
     const calls = provider();
     const fallback = calls.getMockImplementation()!;

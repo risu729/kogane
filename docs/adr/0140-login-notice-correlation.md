@@ -81,9 +81,7 @@ non-urgent owner failure.
    - Mobile Suica: each JRE ID passkey assertion;
    - MoneyForward: each passkey login;
    - V Point: each code submission of the session object, which runs after the
-     scheduled run has returned. Not wired yet: the V Point collector writes no
-     record today, so every V Point notice is `not_applicable`
-     (`no_recorded_login`) until it does.
+     scheduled run has returned.
 
 2. **The owner.** The Processor Worker (`kogane-observation-pipeline`) exposes a
    named entrypoint `FumiLoginNotice` with `manifest()`, `offer()` and
@@ -127,7 +125,7 @@ non-urgent owner failure.
    here could at worst take a Kogane record, which turns Kogane's own notice
    into a review.
 
-5. **The claim.** Migration (next free core number) adds `provider_logins`
+5. **The claim.** CORE migration 0127 adds `provider_logins`
    (with a `claimed_by` column) and `login_notice_offers`. An offer row holds
    the operation ID, the request digest, the provider, the login time used, the
    result, the claimed login, the reason code of a decline and the decision

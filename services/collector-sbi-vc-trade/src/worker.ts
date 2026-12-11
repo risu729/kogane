@@ -12,6 +12,7 @@ import { DurableObject } from "cloudflare:workers";
 import { createDiagnostics } from "../../../packages/collector-diagnostics/src/index";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { objectKey } from "../../../packages/collection/src/index";
+import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
 import { collectSbiVcTrade, isLocalSbiVcCashflowFailure } from "./collector";
 import { collectSbiVcDocuments, isLocalSbiVcReportFailure } from "./documents";
 import { collectSbiVcLeverageExecutions } from "./leverage-executions";
@@ -442,7 +443,9 @@ export class SbiVcSessionState extends DurableObject<Env> {
         throw new Error("missing_passkey_credential");
       }
       const credential = parsePasskeyCredential(JSON.parse(this.env.PASSKEY_CREDENTIAL) as unknown);
-      const session = await createPasskeySession(credential);
+      const session = await createPasskeySession(credential, fetch, () =>
+        recordProviderLogin(this.env.SCHEDULE_DB, "sbi-vc-trade", "passkey"),
+      );
       const encrypted = await encryptSession(session, this.env.SESSION_ENCRYPTION_KEY);
       const health: HealthState = {
         ...previous,

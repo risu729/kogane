@@ -10,6 +10,7 @@ import { persistSharedRun, sharedBucket, sharedRunDiagnostic } from "./shared-co
 import type { CollectionFailure, CollectionManifest, RawArtifact } from "./types";
 import { parseCredential } from "./webauthn";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
+import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
@@ -97,6 +98,7 @@ export async function runSharedCollection(env: Env): Promise<SharedResult> {
           startedAt: started,
           credential,
           fetcher: trace.fetch((input, init) => fetch(input, init)),
+          beforeLogin: () => recordProviderLogin(env.SCHEDULE_DB, "moneyforward-me", "passkey"),
         }),
       );
       trace.count("account-details", collection.accountDetailCount);

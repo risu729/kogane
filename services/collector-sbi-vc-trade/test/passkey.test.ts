@@ -84,10 +84,15 @@ describe("Bitwarden passkey assertion", () => {
       );
     }) as typeof fetch;
 
-    const session = await createPasskeySession(credential, fetcher);
+    let callsWhenRecorded: number | undefined;
+    const session = await createPasskeySession(credential, fetcher, async () => {
+      callsWhenRecorded = calls.length;
+    });
     expect(session.secureKey).toBe("secure");
     expect(session.cookies.awsAlbApp).toEqual(["app0", "app1", "app2", "app3"]);
     expect(calls).toHaveLength(2);
+    // The login record is written after the challenge and before the assertion is posted.
+    expect(callsWhenRecorded).toBe(1);
   });
 
   test("rejects non-zero counters instead of risking vault divergence", async () => {

@@ -611,8 +611,8 @@ for current behavior.
   covering the latest due date first (rule v2); the form, shadow counts and
   the acceptance rule are later slices
 - [ADR 0140: Claim a provider's login notice only when Kogane's own login explains it](0140-login-notice-correlation.md)
-  — proposed (owner approved the direction 2026-12-11; agent design);
-  collectors (V Point not yet) record each provider login before submitting
-  it, and a Fumi owner `kogane-login-notice` on the Processor claims a login
-  notice only when its DKIM domain, its stated or received time and its body
-  fit one unclaimed record; every other notice goes on to Fumi's rules
+  — proposed (owner approved the direction 2026-12-11; agent design); collectors
+  record each provider login before submitting it, and a Fumi owner
+  `kogane-login-notice` on the Processor claims a login notice only when its
+  DKIM domain, its stated or received time and its body fit one unclaimed
+  record; every other notice goes on to Fumi's rules

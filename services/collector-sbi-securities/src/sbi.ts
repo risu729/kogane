@@ -27,8 +27,11 @@ export async function collectDomesticArtifacts(options: {
   credential: SbiCredential;
   handshakeKey: SbiHandshakeKey;
   transport?: Transport;
+  /** Records the login before it is submitted (ADR 0140); never throws. */
+  recordLogin?: (channel: "kabu-app" | "foreign-kabu-app") => Promise<void>;
 }): Promise<{ session: DomesticSession; artifacts: Artifact[] }> {
   const transport = transportOf(options);
+  await options.recordLogin?.("kabu-app");
   const accessToken = await transport.op("passkey-login", () =>
     requestPasskeyAccessToken({
       authEntryUrl: options.endpoints.authEntryUrl,
@@ -77,8 +80,11 @@ export async function collectForeignArtifacts(options: {
   to?: string;
   onHistoryError?: (error: SbiHistoryError) => void;
   transport?: Transport;
+  /** Records the login before it is submitted (ADR 0140); never throws. */
+  recordLogin?: (channel: "kabu-app" | "foreign-kabu-app") => Promise<void>;
 }): Promise<Artifact[]> {
   const transport = transportOf(options);
+  await options.recordLogin?.("foreign-kabu-app");
   const accessToken = await transport.op("passkey-login", () =>
     requestPasskeyAccessToken({
       authEntryUrl: options.endpoints.authEntryUrl,
