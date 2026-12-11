@@ -821,8 +821,9 @@ one. Statements captured before ADR 0138 kept one candidate per capture; those
 whose facts equal the newest ones are current again, so a statement can have
 several ready candidates, and accepting one reserves the month for the rest.
 Migration 0123 deleted the undecided ones another candidate of the same pair
-stands for (newer, or accepted or rejected), keeping every decided or cited
-candidate
+stands for (a newer undecided one, or an equal accepted or rejected one),
+keeping every decided or cited candidate and every debit-account reading its
+evidence named
 ([ADR 0138, amendment 2026-12-11](adr/0138-recapture-keeps-settlement-current.md#amendment-2026-12-11-the-owner-retires-the-duplicates)),
 so most pairs have one candidate again. A
 statement is a candidate's stored `statement_key` (source, producer, acquisition

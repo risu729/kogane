@@ -233,23 +233,44 @@ it (2026-12-11 15:17 UTC, in Japanese: "これは重複が間違いなら消し�
 ### Decision
 
 Migration `0123_card_settlement_duplicate_candidates.sql` deletes a candidate
-when nobody decided it (no `card_settlement_decisions` row), nothing cites it
-(no decision revision or relation lists `card-settlement:<id>` among its
-evidence refs, as an ownership declaration does for the candidate it reviewed;
-no change plan's payload names it; no audit record targets it), and another
-candidate of the same statement key, bank key and policy release states the
-same facts except the two observation refs and what ownership resolved at
-proposal time (account ids, owner refs, `ownership`, ownership evidence,
-rationale and rejection codes), and that candidate is newer or is decided
-`accepted` or `rejected` by its newest decision. The table's newest row is
-never deleted. Its debit-account evidence rows (migration 0060) go with it.
+when all of these hold:
 
-So every pair keeps its newest candidate, or its accepted or rejected one, and
+- Nobody decided it (no `card_settlement_decisions` row).
+- Nothing cites it: no decision revision or relation lists
+  `card-settlement:<id>` among its evidence refs (as an ownership declaration
+  does for the candidate it reviewed), no change plan's payload names it, and
+  no audit record targets it.
+- Another candidate of the same statement key, bank key and policy release
+  stands for it, in one of two ways:
+  - A newer undecided candidate states the same facts except the two
+    observation refs and what ownership resolved at proposal time (account
+    ids, owner refs, `ownership`, ownership evidence, rationale and rejection
+    codes). The newer capture resolved the owners as they stand now. A newer
+    decided candidate does not stand for it this way: a withdrawn one can
+    never be accepted again, and a rejected one may have been rejected for
+    the owner the older one resolved.
+  - A candidate decided `accepted` or `rejected` by its newest decision states
+    the same facts except the two observation refs, the comparison the sweep
+    itself makes before it proposes (`CARD_SETTLEMENT_EQUIVALENT_SQL`). A
+    candidate that resolved another owner is not the same candidate here.
+- Every debit-account reading it carries evidence for (its newest evidence
+  row per reading and policy, with the bank account that row names) is also
+  carried by a candidate that stays, so `kogane.card-settlements.debit-accounts`
+  reads the same accounts for every reading.
+- It is not the table's newest row.
+
+Its debit-account evidence rows (migration 0060) go with it. The same
+migration reopens the card settlement sweep's pass gate (migration 0109): the
+deletions change what the sweep reads without moving the CORE revision the
+gate watches, so the next tick runs a full pass and proposes whatever the
+sweep still finds missing.
+
+So every pair keeps its newest undecided candidate, and its decided ones, and
 an older proposal proposed before an owner was recorded no longer stands beside
 the one proposed after. Nothing decided, cited or of another pair (another
-total, due date, debit or key) is touched. Both tables stay append-only: the
-migration drops each delete trigger for its one statement and recreates it as
-it was.
+total, due date, debit, key or policy release) is touched. Both tables stay
+append-only: the migration drops each delete trigger for its one statement and
+recreates it as it was.
 
 ### Consequences
 
@@ -260,18 +281,32 @@ it was.
   `card_settlement_candidates` rowids; after the deletion, an earlier range
   names fewer rows ([audit log](../audit-log.md), limits). No rowid is reused:
   the table's newest row stays, and SQLite gives a new row the largest rowid
-  plus one.
+  plus one. The evidence table's id has no AUTOINCREMENT, so a later evidence
+  row may take a deleted row's id; every reader compares those ids only within
+  one candidate, and no lane audit range names that table.
 - A deleted candidate's history is gone; it had none (undecided, uncited).
 
 ### Verification
 
 `packages/read-model/test/card-settlement-duplicates-migration.test.ts` runs
 the migration again on random settlement stores after copying candidates the
-way the sweep proposed re-captures before this ADR: an older equal candidate
-goes and the newest stays; an older proposal with no owner goes when a newer
-one states an owner; another due date stays; an accepted or rejected candidate
-stands for its undecided copies and every decided candidate stays; a candidate
-an ownership decision or a change plan cites stays; the table's newest row
-stays even when an accepted candidate stands for it, and both delete triggers
-stand again; a deleted candidate's debit-account evidence goes and the kept
-one's stays. Dropping any one condition from the migration fails a test.
+way the sweep proposed re-captures before this ADR. It checks that:
+
+- an older equal candidate goes and the newest stays;
+- an older proposal with no owner goes when a newer one states an owner;
+- another due date, and another policy release, stays;
+- an accepted or rejected candidate stands for its equal undecided copies, and
+  every decided candidate stays;
+- a rejected candidate does not stand for a newer one that resolved another
+  owner, and a withdrawn one does not stand for an older undecided copy;
+- a candidate an ownership decision, a relation or a change plan cites stays;
+- the table's newest row stays even when an accepted candidate stands for it,
+  and both delete triggers stand again;
+- a deleted candidate's debit-account evidence goes and the kept one's stays,
+  and a candidate whose evidence names an account no kept candidate names
+  stays;
+- the card settlement sweep's pass gate is reopened, and no other sweep's.
+
+Dropping any of these conditions from the migration fails one of the tests;
+the audit-record citation is checked by no test, since the audit vocabulary
+admits no `card-settlement:` reference today.

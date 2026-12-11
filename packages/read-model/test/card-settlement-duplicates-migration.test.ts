@@ -62,21 +62,27 @@ function decided(db: Database, status: string): Row[] {
 }
 
 let sequence = 0;
-/** Inserts a copy of `row` with its own id and digest, and `facts` changed by `change`. */
+/**
+ * Inserts a copy of `row` with its own id and digest, and `facts` changed by
+ * `change`; `rowid` places it (a negative one comes before every stored row),
+ * `policy` gives it another policy release.
+ */
 function copy(
   db: Database,
   row: Row,
   change: (facts: Record<string, unknown>) => void = () => {},
+  options: { rowid?: number; policy?: string } = {},
 ): string {
   sequence += 1;
   const id = `cs_copy_${sequence}`;
   const facts = JSON.parse(row.facts_json) as Record<string, unknown>;
   change(facts);
   db.query(
-    `INSERT INTO card_settlement_candidates(id,statement_key,bank_key,statement_observation_id,statement_parse_run_id,
+    `INSERT INTO card_settlement_candidates(rowid,id,statement_key,bank_key,statement_observation_id,statement_parse_run_id,
       bank_observation_id,bank_parse_run_id,policy_release,facts_json,proposal_digest,created_at)
-     VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
   ).run(
+    options.rowid ?? null,
     id,
     row.statement_key,
     row.bank_key,
@@ -84,7 +90,7 @@ function copy(
     row.statement_parse_run_id,
     row.bank_observation_id,
     row.bank_parse_run_id,
-    row.policy_release,
+    options.policy ?? row.policy_release,
     JSON.stringify(facts),
     sequence.toString(16).padStart(64, "e"),
     "2026-12-01T00:00:00Z",
@@ -257,46 +263,189 @@ describe("migration 0123 deletes repeated undecided settlement candidates", () =
     const store = storeWith(SEEDS[0]!);
     expect(store).not.toBeNull();
     const { db, first } = store!;
-    const card = "myjcb:conn-a:root";
-    const onCard = (facts: Record<string, unknown>) => {
-      (facts["statement"] as Record<string, unknown>)["sourceAccount"] = card;
-    };
     const older = copy(db, first, onCard);
     const kept = copy(db, first, onCard);
-    copy(db, first, (facts) => {
-      (facts["statement"] as Record<string, unknown>)["period"] = "2099-01";
-    });
-    const artifact = db
-      .query<{ id: number }, [number]>("SELECT fetch_artifact_id AS id FROM parse_runs WHERE id=?")
-      .get(first.statement_parse_run_id)!.id;
-    db.query(
-      `INSERT INTO card_debit_account_statement(id,source_id,card_source_account,fetch_artifact_id,statement_parse_run_id,
-        raw_sha256,source_object_key,observed_at,reader_version,outcome,refusal_code,bank_name,branch_name,account_type,
-        leading_digits,masked_digit_count,created_at)
-       VALUES(1,'myjcb',?,?,?,?,'synthetic/object','2026-12-01T00:00:00Z','myjcb-card-information-v1','read',NULL,
-        '合成銀行','合成支店','普通','1234',3,'2026-12-01T00:00:00Z')`,
-    ).run(card, artifact, first.statement_parse_run_id, "a".repeat(64));
-    for (const [id, digest] of [
-      [older, "b"],
-      [kept, "c"],
-    ] as const)
-      db.query(
-        `INSERT INTO card_settlement_debit_account_evidence(candidate_id,statement_id,policy,outcome,reason,proposal_json,evidence_digest,created_at)
-         VALUES(?,1,'card-debit-account-statement-v3','not_proposed','uncomparable_account_at_bank',NULL,?,'2026-12-01T00:00:00Z')`,
-      ).run(id, digest.repeat(64));
+    copy(db, first, laterPeriod);
+    reading(db, first);
+    evidence(db, older, "b");
+    evidence(db, kept, "c");
     migrate(db);
     expect(ids(db)).not.toContain(older);
     expect(ids(db)).toContain(kept);
-    const count = (id: string) =>
-      (
-        db
-          .query(
-            "SELECT count(*) AS n FROM card_settlement_debit_account_evidence WHERE candidate_id=?",
-          )
-          .get(id) as { n: number }
-      ).n;
-    expect(count(older)).toBe(0);
-    expect(count(kept)).toBe(1);
+    expect(evidenceCount(db, older)).toBe(0);
+    expect(evidenceCount(db, kept)).toBe(1);
+    db.close();
+  });
+
+  test("a candidate whose evidence names an account no kept candidate names stays", () => {
+    const store = storeWith(SEEDS[0]!);
+    expect(store).not.toBeNull();
+    const { db, first } = store!;
+    const older = copy(db, first, onCard);
+    const kept = copy(db, first, onCard);
+    copy(db, first, laterPeriod);
+    reading(db, first);
+    evidence(db, older, "b", { bankSourceId: "smbc-bank", bankSourceAccount: "synthetic-account" });
+    evidence(db, kept, "c");
+    migrate(db);
+    expect(ids(db)).toContain(older);
+    expect(ids(db)).toContain(kept);
+    expect(evidenceCount(db, older)).toBe(1);
+    db.close();
+  });
+
+  test("a rejected candidate does not stand for a newer one that resolved another owner", () => {
+    let checked = 0;
+    for (const seed of SEEDS) {
+      const { db } = randomSettlementStore(seed, new Set());
+      const rejected = decided(db, "rejected").find(
+        (row) => JSON.parse(row.facts_json)?.statement !== undefined,
+      );
+      if (rejected === undefined) {
+        db.close();
+        continue;
+      }
+      const owned = copy(db, rejected, (facts) => {
+        facts["ownership"] = "established-same";
+        facts["ownershipEvidenceRefs"] = ["account_mapping:synthetic"];
+      });
+      copy(db, rejected, laterPeriod);
+      migrate(db);
+      expect(ids(db)).toContain(owned);
+      checked += 1;
+      db.close();
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  test("an undecided candidate older than a withdrawn copy stays", () => {
+    let checked = 0;
+    for (const seed of SEEDS) {
+      const { db } = randomSettlementStore(seed, new Set());
+      // A pair whose other candidates are all decided, so only the withdrawn one is newer.
+      const open = undecided(db);
+      const withdrawn = decided(db, "withdrawn").find(
+        (row) =>
+          JSON.parse(row.facts_json)?.statement !== undefined &&
+          !open.some(
+            (other) => other.statement_key === row.statement_key && other.bank_key === row.bank_key,
+          ),
+      );
+      if (withdrawn === undefined) {
+        db.close();
+        continue;
+      }
+      const older = copy(db, withdrawn, () => {}, { rowid: -1 });
+      migrate(db);
+      expect(ids(db)).toContain(older);
+      checked += 1;
+      db.close();
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  test("a candidate a relation cites stays", () => {
+    const store = storeWith(SEEDS[0]!);
+    expect(store).not.toBeNull();
+    const { db, first } = store!;
+    copy(db, first);
+    copy(db, first, laterPeriod);
+    db.query(
+      `INSERT INTO decision_revisions(id,subject_kind,subject_ref,revision,decision_kind,method,actor_id,operation_id,reason,evidence_refs_json,previous_revision,superseded_by,created_at)
+       VALUES('dr-relation','relation','rel-cites',1,'accept','manual','synthetic-operator',NULL,'synthetic','[]',NULL,NULL,'2026-12-01')`,
+    ).run();
+    db.query(
+      `INSERT INTO entity_relations(id,kind,from_ref,to_ref,valid_from,valid_to,status,decision_revision_id,evidence_refs_json,created_at)
+       VALUES('rel-cites','liable_party','account:synthetic','party:synthetic',NULL,NULL,'accepted','dr-relation',?,'2026-12-01')`,
+    ).run(JSON.stringify([`card-settlement:${first.id}`]));
+    migrate(db);
+    expect(ids(db)).toContain(first.id);
+    db.close();
+  });
+
+  test("a candidate of another policy release stays", () => {
+    const store = storeWith(SEEDS[0]!);
+    expect(store).not.toBeNull();
+    const { db, first } = store!;
+    const other = copy(db, first, () => {}, { policy: "synthetic-release" });
+    copy(db, first, laterPeriod);
+    migrate(db);
+    expect(ids(db)).toContain(first.id);
+    expect(ids(db)).toContain(other);
+    db.close();
+  });
+
+  test("the card settlement sweep's pass gate is reopened", () => {
+    const store = storeWith(SEEDS[0]!);
+    expect(store).not.toBeNull();
+    const { db } = store!;
+    db.run(
+      `UPDATE processor_sweep_passes SET clean_source_revision=1,clean_visibility_revision=1,clean_core_epoch='epoch',
+        clean_policy='policy' WHERE sweep IN ('card_settlement','reward_claims')`,
+    );
+    migrate(db);
+    const clean = (sweep: string) =>
+      db
+        .query<{ clean_source_revision: number | null }, [string]>(
+          "SELECT clean_source_revision FROM processor_sweep_passes WHERE sweep=?",
+        )
+        .get(sweep)!.clean_source_revision;
+    expect(clean("card_settlement")).toBeNull();
+    expect(clean("reward_claims")).toBe(1);
     db.close();
   });
 });
+
+const CARD = "myjcb:conn-a:root";
+
+function onCard(facts: Record<string, unknown>): void {
+  (facts["statement"] as Record<string, unknown>)["sourceAccount"] = CARD;
+}
+
+/** Another pair, so the table's newest row is not one a test watches. */
+function laterPeriod(facts: Record<string, unknown>): void {
+  (facts["statement"] as Record<string, unknown>)["period"] = "2099-01";
+}
+
+/** Debit-account reading 1 of the card, from `row`'s statement capture. */
+function reading(db: Database, row: Row): void {
+  const artifact = db
+    .query<{ id: number }, [number]>("SELECT fetch_artifact_id AS id FROM parse_runs WHERE id=?")
+    .get(row.statement_parse_run_id)!.id;
+  db.query(
+    `INSERT INTO card_debit_account_statement(id,source_id,card_source_account,fetch_artifact_id,statement_parse_run_id,
+      raw_sha256,source_object_key,observed_at,reader_version,outcome,refusal_code,bank_name,branch_name,account_type,
+      leading_digits,masked_digit_count,created_at)
+     VALUES(1,'myjcb',?,?,?,?,'synthetic/object','2026-12-01T00:00:00Z','myjcb-card-information-v1','read',NULL,
+      '合成銀行','合成支店','普通','1234',3,'2026-12-01T00:00:00Z')`,
+  ).run(CARD, artifact, row.statement_parse_run_id, "a".repeat(64));
+}
+
+/** Evidence of reading 1 on `candidate`: naming `named` when given, else not proposed. */
+function evidence(
+  db: Database,
+  candidate: string,
+  digest: string,
+  named?: { bankSourceId: string; bankSourceAccount: string },
+): void {
+  db.query(
+    `INSERT INTO card_settlement_debit_account_evidence(candidate_id,statement_id,policy,outcome,reason,proposal_json,evidence_digest,created_at)
+     VALUES(?,1,'card-debit-account-statement-v3',?,?,?,?,'2026-12-01T00:00:00Z')`,
+  ).run(
+    candidate,
+    named === undefined ? "not_proposed" : "supports",
+    named === undefined ? "uncomparable_account_at_bank" : null,
+    named === undefined ? null : JSON.stringify(named),
+    digest.repeat(64),
+  );
+}
+
+function evidenceCount(db: Database, id: string): number {
+  return (
+    db
+      .query<{ n: number }, [string]>(
+        "SELECT count(*) AS n FROM card_settlement_debit_account_evidence WHERE candidate_id=?",
+      )
+      .get(id) as { n: number }
+  ).n;
+}
