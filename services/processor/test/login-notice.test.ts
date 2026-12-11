@@ -1,0 +1,433 @@
+// Fumi's login-notice owner (ADR 0140) on the real CORE tables of 0127, in
+// Miniflare D1: which notices are claimed, which are left to Fumi's rules, and
+// that one recorded login explains one notice. Every notice is synthetic,
+// shaped like the 2026-12 samples; no value is copied from a real mail.
+import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { applyMigration } from "./harness.ts";
+import {
+  LOGIN_NOTICE_MANIFEST_JSON,
+  LOGIN_NOTICE_MANIFEST_VERSION,
+  LOGIN_NOTICE_PLUGIN_ID,
+  loginNoticeOffer,
+  loginNoticeReceipt,
+  ownerRequestSha256,
+  sha256Hex,
+} from "../src/login-notice";
+
+const mf = new Miniflare(
+  convertV4MiniflareOptions({
+    modules: true,
+    script: "export default {}",
+    compatibilityDate: "2026-09-07",
+    d1Databases: ["DB"],
+  }),
+);
+afterAll(() => mf.dispose());
+
+let db: D1Database;
+let logged: string[];
+beforeEach(async () => {
+  db = (await mf.getD1Database("DB")) as unknown as D1Database;
+  await db.exec("DROP TABLE IF EXISTS login_notice_offers");
+  await db.exec("DROP TABLE IF EXISTS provider_logins");
+  await applyMigration(db, "0127_provider_logins.sql");
+  logged = [];
+  spyOn(console, "log").mockImplementation((line: string) => {
+    logged.push(line);
+  });
+});
+afterEach(() => {
+  (console.log as unknown as { mockRestore(): void }).mockRestore();
+});
+
+const NOW = Date.parse("2026-12-10T21:01:00.000Z");
+const clock = () => NOW;
+let sequence = 0;
+async function digest(label: string): Promise<string> {
+  return sha256Hex(label);
+}
+
+async function offer(
+  input: Record<string, unknown>,
+  options: { receivedAt?: string; operation?: string; manifestSha256?: string } = {},
+) {
+  sequence += 1;
+  const body = {
+    schemaVersion: 1,
+    kind: "owner",
+    operationId: options.operation ?? (await digest(`operation-${sequence}`)),
+    attempt: { generation: 0, expiresAt: NOW + 5_000 },
+    source: {
+      eventId: await digest(`event-${sequence}`),
+      rawSha256: await digest(`raw-${sequence}`),
+      receivedAt: options.receivedAt ?? "2026-12-10T21:00:53.000Z",
+    },
+    pluginId: LOGIN_NOTICE_PLUGIN_ID,
+    manifestVersion: LOGIN_NOTICE_MANIFEST_VERSION,
+    manifestSha256: options.manifestSha256 ?? (await sha256Hex(LOGIN_NOTICE_MANIFEST_JSON)),
+    input,
+  };
+  return { ...body, requestSha256: await ownerRequestSha256(body) };
+}
+
+async function login(source: string, channel: string, at: string, id = crypto.randomUUID()) {
+  await db
+    .prepare("INSERT INTO provider_logins(id,source,channel,attempted_at) VALUES (?,?,?,?)")
+    .bind(id, source, channel, at)
+    .run();
+  return id;
+}
+
+function sbiText(time: string, channel = "米国株アプリ", service = "-"): string {
+  return [
+    "以下の日時・チャネルで、お客さまの口座へのログインを検知しました。",
+    "",
+    "■ログイン日時",
+    time,
+    "■ログインチャネル",
+    channel,
+    "■他社提供の資産管理サービス",
+    service,
+    "",
+    "※synthetic footer",
+  ].join("\r\n");
+}
+const sbi = (text: string) => ({
+  from: "info@sbisec.co.jp",
+  subject: "ログイン通知",
+  text,
+  authenticatedDomain: "sbisec.co.jp",
+});
+
+describe("the manifest", () => {
+  test("matches the five senders on from and subject and is offered four fields", () => {
+    const manifest = JSON.parse(LOGIN_NOTICE_MANIFEST_JSON) as Record<string, unknown>;
+    expect(manifest["mode"]).toBe("exclusive");
+    expect(manifest["inputFields"]).toEqual(["subject", "from"]);
+    expect(manifest["offerInputFields"]).toEqual([
+      "from",
+      "subject",
+      "text",
+      "authenticatedDomain",
+    ]);
+    const match = manifest["match"] as string;
+    for (const from of [
+      "info@sbisec.co.jp",
+      "no-reply@sbivc.co.jp",
+      "noreply@id.jreast.co.jp",
+      "do_not_reply@moneyforward.com",
+      "mytc@tsite.jp",
+    ])
+      expect(match).toContain(`from == "${from}"`);
+    expect(match).toContain('subject.startsWith("Vポイントサイトログインのお知らせ")');
+    expect(new TextEncoder().encode(LOGIN_NOTICE_MANIFEST_JSON).byteLength).toBeLessThan(8192);
+  });
+});
+
+describe("SBI証券", () => {
+  test("claims the foreign app login recorded in the stated minute", async () => {
+    const id = await login("sbi-securities", "foreign-kabu-app", "2026-12-10T21:00:49.000Z");
+    await login("sbi-securities", "kabu-app", "2026-12-10T21:00:30.000Z");
+    const result = await loginNoticeOffer(db, await offer(sbi(sbiText("2026/12/11 6:00"))), clock);
+    expect(result.result).toBe("handled");
+    const claimed = await db
+      .prepare("SELECT id FROM provider_logins WHERE claimed_by IS NOT NULL")
+      .all<{ id: string }>();
+    expect(claimed.results).toEqual([{ id }]);
+    expect(logged.map((line) => JSON.parse(line) as unknown)).toEqual([
+      { event: "login-notice-offer", source: "sbi-securities", result: "handled", reason: null },
+    ]);
+  });
+
+  test("a login up to two minutes before the stated minute still explains it", async () => {
+    await login("sbi-securities", "foreign-kabu-app", "2026-12-10T20:58:10.000Z");
+    const result = await loginNoticeOffer(db, await offer(sbi(sbiText("2026/12/11 6:00"))), clock);
+    expect(result.result).toBe("handled");
+  });
+
+  test("a login in the stated minute is preferred to an earlier one in the window", async () => {
+    const early = await login("sbi-securities", "foreign-kabu-app", "2026-12-10T20:58:30.000Z");
+    const inMinute = await login("sbi-securities", "foreign-kabu-app", "2026-12-10T21:00:49.000Z");
+    expect(
+      (await loginNoticeOffer(db, await offer(sbi(sbiText("2026/12/11 6:00"))), clock)).result,
+    ).toBe("handled");
+    // The earlier login's own notice, arriving late, still finds its record.
+    expect(
+      (await loginNoticeOffer(db, await offer(sbi(sbiText("2026/12/11 5:58"))), clock)).result,
+    ).toBe("handled");
+    const claims = await db
+      .prepare("SELECT login_id, login_at FROM login_notice_offers ORDER BY rowid")
+      .all<{ login_id: string; login_at: string }>();
+    expect(claims.results).toEqual([
+      { login_id: inMinute, login_at: "2026-12-10T21:00:00.000Z" },
+      { login_id: early, login_at: "2026-12-10T20:58:00.000Z" },
+    ]);
+  });
+
+  test("another channel, a linked asset service or no login is left to Fumi", async () => {
+    await login("sbi-securities", "foreign-kabu-app", "2026-12-10T21:00:49.000Z");
+    for (const text of [
+      sbiText("2026/12/11 6:00", "株アプリ"),
+      sbiText("2026/12/11 6:00", "米国株アプリ", "マネーフォワード"),
+      sbiText("2026/12/11 6:10"),
+      sbiText("2026/12/11 6:00").replace("■ログイン日時", "■日時"),
+    ])
+      expect((await loginNoticeOffer(db, await offer(sbi(text)), clock)).result).toBe(
+        "not_applicable",
+      );
+    const reasons = await db
+      .prepare("SELECT reason_code FROM login_notice_offers ORDER BY rowid")
+      .all<{ reason_code: string }>();
+    expect(reasons.results.map((row) => row.reason_code)).toEqual([
+      "body_unsupported",
+      "body_unsupported",
+      "no_recorded_login",
+      "body_unsupported",
+    ]);
+  });
+
+  test("the domestic app login never explains a 米国株アプリ notice", async () => {
+    await login("sbi-securities", "kabu-app", "2026-12-10T21:00:30.000Z");
+    const result = await loginNoticeOffer(db, await offer(sbi(sbiText("2026/12/11 6:00"))), clock);
+    expect(result.result).toBe("not_applicable");
+  });
+});
+
+describe("DKIM", () => {
+  test("a null or foreign authenticated domain never claims", async () => {
+    await login("sbi-securities", "foreign-kabu-app", "2026-12-10T21:00:49.000Z");
+    for (const authenticatedDomain of [null, "example.com", undefined]) {
+      const input: Record<string, unknown> = sbi(sbiText("2026/12/11 6:00"));
+      if (authenticatedDomain === undefined) delete input["authenticatedDomain"];
+      else input["authenticatedDomain"] = authenticatedDomain;
+      expect((await loginNoticeOffer(db, await offer(input), clock)).result).toBe("not_applicable");
+    }
+    const unclaimed = await db
+      .prepare("SELECT COUNT(*) AS n FROM provider_logins WHERE claimed_by IS NULL")
+      .first<{ n: number }>();
+    expect(unclaimed?.n).toBe(1);
+  });
+});
+
+describe("notices without a stated time", () => {
+  const vc = {
+    from: "no-reply@sbivc.co.jp",
+    subject: "【SBI VCトレード】ログインのお知らせ",
+    text: "synthetic",
+    authenticatedDomain: "sbivc.co.jp",
+  };
+  test("SBI VC matches a login up to five minutes before Fumi received it", async () => {
+    await login("sbi-vc-trade", "passkey", "2026-12-10T20:56:00.000Z");
+    const result = await loginNoticeOffer(
+      db,
+      await offer(vc, { receivedAt: "2026-12-10T21:00:53.000Z" }),
+      clock,
+    );
+    expect(result.result).toBe("handled");
+  });
+  test("an older login does not", async () => {
+    await login("sbi-vc-trade", "passkey", "2026-12-10T20:55:00.000Z");
+    const result = await loginNoticeOffer(
+      db,
+      await offer(vc, { receivedAt: "2026-12-10T21:00:53.000Z" }),
+      clock,
+    );
+    expect(result.result).toBe("not_applicable");
+  });
+  test("JRE ID matches the Mobile Suica login", async () => {
+    await login("mobile-suica", "jre-passkey", "2026-12-10T21:00:50.000Z");
+    const result = await loginNoticeOffer(
+      db,
+      await offer({
+        from: "NoReply@id.jreast.co.jp",
+        subject: "[JRE ID]ログイン通知",
+        text: "synthetic",
+        authenticatedDomain: "ID.JREAST.CO.JP",
+      }),
+      clock,
+    );
+    expect(result.result).toBe("handled");
+  });
+});
+
+describe("stated seconds", () => {
+  const mf = (time: string, method = "パスキー") => ({
+    from: "do_not_reply@moneyforward.com",
+    subject: "マネーフォワード ID 新しい環境からログインがありました",
+    text: `◆詳細情報\nログイン日時： ${time}\n利用サービス： synthetic\n認証方式：${method}\n`,
+    authenticatedDomain: "moneyforward.com",
+  });
+  test("MoneyForward's passkey login is matched on its stated JST instant", async () => {
+    await login("moneyforward-me", "passkey", "2026-12-10T21:00:40.000Z");
+    expect(
+      (await loginNoticeOffer(db, await offer(mf("2026年12月11日 06時00分42秒")), clock)).result,
+    ).toBe("handled");
+  });
+  test("a password login is not Kogane's", async () => {
+    await login("moneyforward-me", "passkey", "2026-12-10T21:00:40.000Z");
+    expect(
+      (
+        await loginNoticeOffer(
+          db,
+          await offer(mf("2026年12月11日 06時00分42秒", "パスワード")),
+          clock,
+        )
+      ).result,
+    ).toBe("not_applicable");
+  });
+  test("V Point reads its subject, and the code mail is not its notice", async () => {
+    await login("vpoint", "email-code", "2026-12-10T21:00:41.000Z");
+    const notice = {
+      from: "mytc@tsite.jp",
+      subject: "Vポイントサイトログインのお知らせ  2026/12/11 06:00:43",
+      authenticatedDomain: "tsite.jp",
+    };
+    expect((await loginNoticeOffer(db, await offer(notice), clock)).result).toBe("handled");
+    expect(
+      (
+        await loginNoticeOffer(
+          db,
+          await offer({ ...notice, subject: "Vポイントサイト認証コードのお知らせ" }),
+          clock,
+        )
+      ).result,
+    ).toBe("not_applicable");
+  });
+});
+
+describe("one login explains one notice", () => {
+  test("a second notice for the same login is left to Fumi", async () => {
+    await login("sbi-securities", "foreign-kabu-app", "2026-12-10T21:00:49.000Z");
+    const first = await loginNoticeOffer(db, await offer(sbi(sbiText("2026/12/11 6:00"))), clock);
+    const second = await loginNoticeOffer(db, await offer(sbi(sbiText("2026/12/11 6:00"))), clock);
+    expect([first.result, second.result]).toEqual(["handled", "not_applicable"]);
+  });
+
+  test("of two logins in the window, the latest not after the notice is claimed", async () => {
+    const early = await login("moneyforward-me", "passkey", "2026-12-10T20:59:30.000Z");
+    const late = await login("moneyforward-me", "passkey", "2026-12-10T21:00:40.000Z");
+    await login("moneyforward-me", "passkey", "2026-12-10T21:00:50.000Z");
+    const notice = {
+      from: "do_not_reply@moneyforward.com",
+      subject: "マネーフォワード ID 新しい環境からログインがありました",
+      text: "ログイン日時： 2026年12月11日 06時00分45秒\n認証方式：パスキー",
+      authenticatedDomain: "moneyforward.com",
+    };
+    expect((await loginNoticeOffer(db, await offer(notice), clock)).result).toBe("handled");
+    const claimed = await db
+      .prepare("SELECT id FROM provider_logins WHERE claimed_by IS NOT NULL")
+      .all<{ id: string }>();
+    expect(claimed.results).toEqual([{ id: late }]);
+    expect(early).not.toBe(late);
+  });
+
+  test("a claim lost to a concurrent notice is stored as claimed_elsewhere", async () => {
+    const id = await login("sbi-securities", "foreign-kabu-app", "2026-12-10T21:00:49.000Z");
+    // Another operation claims the row between this offer's read and its batch.
+    const raced = new Proxy(db, {
+      get(target, property) {
+        if (property === "batch")
+          return async (statements: D1PreparedStatement[]) => {
+            await target
+              .prepare("UPDATE provider_logins SET claimed_by = 'other' WHERE id = ?")
+              .bind(id)
+              .run();
+            return target.batch(statements);
+          };
+        const value = Reflect.get(target, property) as unknown;
+        return typeof value === "function"
+          ? (value as (...args: unknown[]) => unknown).bind(target)
+          : value;
+      },
+    });
+    const result = await loginNoticeOffer(
+      raced,
+      await offer(sbi(sbiText("2026/12/11 6:00"))),
+      clock,
+    );
+    expect(result.result).toBe("not_applicable");
+    const row = await db
+      .prepare("SELECT result, login_id, reason_code FROM login_notice_offers")
+      .first();
+    expect(row).toEqual({
+      result: "not_applicable",
+      login_id: null,
+      reason_code: "claimed_elsewhere",
+    });
+  });
+});
+
+describe("the protocol", () => {
+  test("a replay returns the stored answer; another digest is rejected; receipt reads it", async () => {
+    await login("sbi-securities", "foreign-kabu-app", "2026-12-10T21:00:49.000Z");
+    const request = await offer(sbi(sbiText("2026/12/11 6:00")));
+    expect((await loginNoticeOffer(db, request, clock)).result).toBe("handled");
+    expect((await loginNoticeOffer(db, request, clock)).result).toBe("handled");
+    const changed = await offer(sbi(sbiText("2026/12/11 6:01")), {
+      operation: request.operationId,
+    });
+    expect((await loginNoticeOffer(db, changed, clock)).result).toBe("rejected");
+    const receipt = {
+      schemaVersion: 1,
+      operationId: request.operationId,
+      requestSha256: request.requestSha256,
+    };
+    expect((await loginNoticeReceipt(db, receipt)).result).toBe("handled");
+    expect(
+      (await loginNoticeReceipt(db, { ...receipt, operationId: await digest("unknown") })).result,
+    ).toBe("not_found");
+  });
+
+  test("an expired attempt writes nothing and may be retried", async () => {
+    const id = await login("sbi-securities", "foreign-kabu-app", "2026-12-10T21:00:49.000Z");
+    const request = await offer(sbi(sbiText("2026/12/11 6:00")));
+    const late = () => NOW + 6_000;
+    expect((await loginNoticeOffer(db, request, late)).result).toBe("retryable_error");
+    const offers = await db
+      .prepare("SELECT COUNT(*) AS n FROM login_notice_offers")
+      .first<{ n: number }>();
+    expect(offers?.n).toBe(0);
+    expect((await loginNoticeOffer(db, request, clock)).result).toBe("handled");
+    const row = await db
+      .prepare("SELECT claimed_by FROM provider_logins WHERE id = ?")
+      .bind(id)
+      .first();
+    expect(row).toEqual({ claimed_by: request.operationId });
+  });
+
+  test("an unknown input key is accepted; an unknown envelope key or a bad digest is not", async () => {
+    await login("sbi-securities", "foreign-kabu-app", "2026-12-10T21:00:49.000Z");
+    const extra = await offer({ ...sbi(sbiText("2026/12/11 6:00")), newField: true });
+    expect((await loginNoticeOffer(db, extra, clock)).result).toBe("handled");
+    const tampered = {
+      ...(await offer(sbi(sbiText("2026/12/11 6:00")))),
+      requestSha256: await digest("x"),
+    };
+    await expect(loginNoticeOffer(db, tampered, clock)).rejects.toThrow();
+    const envelope = { ...(await offer(sbi(sbiText("2026/12/11 6:00")))), extra: 1 };
+    await expect(loginNoticeOffer(db, envelope, clock)).rejects.toThrow();
+  });
+
+  test("another manifest digest is rejected without a record", async () => {
+    const request = await offer(sbi(sbiText("2026/12/11 6:00")), {
+      manifestSha256: await digest("old manifest"),
+    });
+    expect((await loginNoticeOffer(db, request, clock)).result).toBe("rejected");
+    const offers = await db
+      .prepare("SELECT COUNT(*) AS n FROM login_notice_offers")
+      .first<{ n: number }>();
+    expect(offers?.n).toBe(0);
+  });
+
+  test("a store that cannot be read is a retryable error", async () => {
+    const broken = {
+      prepare: () => {
+        throw new Error("D1_ERROR: synthetic");
+      },
+    } as unknown as D1Database;
+    expect(
+      (await loginNoticeOffer(broken, await offer(sbi(sbiText("2026/12/11 6:00"))), clock)).result,
+    ).toBe("retryable_error");
+  });
+});

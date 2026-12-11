@@ -1185,3 +1185,18 @@ not turn the answer into a 503, and before migration 0049 the list is empty.
 
 Scheduling is managed by [alarm schedules](schedules.md), with the private
 `ScheduledPipeline` loopback preserving the existing tick implementation.
+
+## 15. Login notice owner (ADR 0140)
+
+The Worker also exports `FumiLoginNotice`, Fumi's exclusive owner
+`kogane-login-notice` for provider login notices
+([ADR 0140](adr/0140-login-notice-correlation.md)). Only Fumi's service binding
+reaches it; no HTTP route delegates to it. `manifest()` returns the manifest
+built in `src/login-notice.ts`, `offer()` decides one notice and `receipt()`
+reads the stored answer. An offer reads `login_notice_offers` by operation ID,
+one indexed range of `provider_logins` by source and time, and writes one row
+(a decline) or one batch (the claim and its row). It writes one
+`login-notice-offer` log line with the provider, the result and a closed reason
+code (`unknown_notice`, `domain_unverified`, `body_unsupported`,
+`no_recorded_login`, `claimed_elsewhere`, `attempt_expired`,
+`store_unavailable`, `manifest_mismatch`), never the mail text.
