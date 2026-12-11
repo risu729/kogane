@@ -380,7 +380,10 @@ for current behavior.
   are removed
 - [ADR 0111: Accept requested V Point OTPs through a private durable owner offer](0111-fumi-vpoint-owner-offers.md)
   — accepted; private owner manifest/RPC, atomic challenge claims, durable
-  receipts and legacy exclusion; production adoption remains separate
+  receipts and legacy exclusion; production adoption remains separate;
+  amendment 2026-12-11 (accepted, #1900): OTP mail reaches Kogane only through
+  Fumi's offer, the legacy `email()` path is removed after the first verified
+  run, and the acceptance window is four minutes (the email states five)
 - [ADR 0112: Pin the branded Stable Chrome payload in collector images](0112-pinned-chrome-collector-builds.md)
   — accepted; signed official package provenance, bounded extraction, retained
   wrapper/channel paths and offline image validation without APT

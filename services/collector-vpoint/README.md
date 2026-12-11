@@ -88,14 +88,16 @@ POST https://mypage.tsite.jp/api/user_info
 ```
 
 Consecutive live emails had 4-, 5- and 6-digit authentication codes, so no fixed
-length is assumed. Emails state a 1-minute validity period. Final
+length is assumed. Every archived email states a 5-minute validity period
+(`有効時間は5分間です`, "valid for 5 minutes"). Final
 `POST /api/user_info` cannot be omitted: it issues My Page `SESSIONID`. Going
 directly to `/api/balance_info` without it returns `0010`.
 
 In the production PoC, a single SQLite Durable Object instance retains:
 
 - A valid My Page session cookie.
-- Serializable challenge state usable for one minute, only while awaiting email.
+- Serializable challenge state usable for four minutes, only while awaiting
+  email.
 
 A run without a session, or receiving `0010`, requests a new authentication
 email. A Cloudflare Email Routing rule scoped to the target address delivers to

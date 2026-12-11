@@ -112,3 +112,43 @@ on one challenge, legacy/owner exclusion, unrelated/expired mail, creation
 races, interrupted phases, secret removal, and authenticated collection through
 a durable terminal. Existing legacy terminal-failure assertions remain. No live
 login or collection is a test.
+
+## Amendment 2026-12-11: deliver V Point OTPs through Fumi, with a four-minute window
+
+- Status: accepted
+- Date: 2026-12-11 UTC
+
+The owner decided that V Point authentication mail reaches Kogane only through
+Fumi's adopted offer. Until now the `kogane-vpoint-auth` Email Routing rule
+delivered `vpoint@` mail to this Worker's `email()` handler first. The legacy
+path consumed the code and forwarded the message to Gmail, and Fumi received
+that copy later. All 19 Fumi offers in the 30 days to 2026-12-11 therefore
+answered `not_applicable`. Receipt to offer then took 16–21 s. Fumi ADR 0012
+([Fumi PR #322](https://github.com/risu729/fumi/pull/322)) now offers from its
+email handler, with retries at 0, 1, 3 and 7 seconds and a fifth attempt after
+60 seconds.
+
+The cutover points `kogane-vpoint-auth` at Fumi instead of this Worker. Fumi
+owns that change and its rollback (pointing the rule back at
+`kogane-vpoint-collector-poc`). The legacy `email()` OTP path stays deployed
+until the first scheduled run after the cutover records a `handled` offer and a
+successful V Point fetch. It is then removed in a separate change, together with
+its Gmail forwarding; `kogane-vpoint-pay` delivery is unaffected.
+
+The one-minute acceptance interval and "observed one-minute OTP validity"
+above rested on a wrong reading of the provider email. A body search of the
+mail archive on 2026-12-11 found no authentication email that states one
+minute; every one read, the latest from 2026-12-10, states
+`有効時間は5分間です` ("valid for 5 minutes"). `CHALLENGE_TTL_MS` is now four
+minutes. A pending challenge, the received-time check and a queued job's
+submission all use that window. The
+remaining minute covers the provider submission after acceptance. Fumi's
+60-second retry can now still claim a code. Expired mail keeps the same durable
+`not_applicable` result, and a stuck challenge blocks a new request for at most
+four minutes.
+
+A legacy claim whose isolate stops before the synchronous submission leaves a
+queued job; its watchdog alarm fires two minutes later. With the one-minute
+window that alarm always failed the job. Within the four-minute window the alarm
+now submits the code and collects through the owner path instead; the job stage
+still prevents a second submission.

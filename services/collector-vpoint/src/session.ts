@@ -31,8 +31,9 @@ const SESSION_KEY = "session-cookie";
 const PENDING_KEY = "email-challenge";
 const REQUESTING_KEY = "email-requesting";
 const JOB_KEY = "fumi:job";
-// The observed provider email states one minute, not the old two-minute cache TTL.
-const CHALLENGE_TTL_MS = 60_000;
+// Every archived provider email states a five-minute code validity. Four minutes
+// leaves a margin for the submission that follows the accepted email.
+const CHALLENGE_TTL_MS = 4 * 60_000;
 const WATCHDOG_MS = 2 * 60_000;
 const COLLECTION_WATCHDOG_MS = 15 * 60_000;
 const receiptKey = (operationId: string) => `fumi:receipt:${operationId}`;
