@@ -376,16 +376,33 @@ the same way. So:
 
 ### Consequences
 
-- One SMBC yen debit is one current debit whichever producer read it, so a
-  statement has one candidate per debit again.
+- One SMBC yen debit is one current debit whichever producer read it, so the
+  sweep proposes a statement's candidates on one copy of each debit.
+- A settlement accepted on an older producer's copy reads
+  `bank_debit_changed` (and `source_changed` on the ownership review), its
+  statement is no longer covered by a current twin in the pending-decisions
+  count, and the sweep proposes the statement again on the newest copy, held
+  back by `allocation_already_used`. On 2026-12-11 production's two accepted
+  settlements cite the direct collector's copies (one checked through
+  `kogane.card-settlements.read`, the other debited after the importer's last
+  capture), so none reads this way.
+- Until the importer's source account is mapped to the collector's entity
+  (option 1), the newest copy's alias class differs from an older copy's, so a
+  settlement accepted on an older copy does not stop the newest copy paying
+  another statement of the same amount. The automatic lane must not rely on
+  this ranking alone; the identity mapping comes first.
 - The importer's source account stays its own entity; the account list still
   shows two SMBC yen accounts until an identity revision maps them (a
   follow-up, option 1).
 - A provider row id that two producers used for different rows would hide the
-  older one. SMBC's is the provider's own transaction id, which the source
-  already collapses to the latest entry on recollection
-  ([SMBC](../sources/smbc-bank.md)), and SBI Shinsei's is the bank's reference
-  number (ADR 0018); an adapter added later must have the same property.
+  older one. Provider ids are claimed unique only per source account (ADR 0054
+  lists that as not verified), and SMBC's source account is the per-login scope
+  `smbc-bank:ordinary-yen`, so two SMBC logins read by different producers could
+  collide; today one login is collected. Within one source account, SMBC's id is
+  the provider's own transaction id, which the source already collapses to the
+  latest entry on recollection ([SMBC](../sources/smbc-bank.md)), and SBI
+  Shinsei's is the bank's reference number (ADR 0018); an adapter added later
+  must have the same property.
 
 ### Verification
 

@@ -39,7 +39,8 @@
 //                        accepted event.
 //
 // They are exact, not an approximation. Each fact view ranks captures within a
-// partition (source, producer, namespace, source account and period or provider
+// partition (statements: source, producer, namespace, source account and
+// period; debits since migration 0124: source, source account and provider
 // id), and both restrictions keep whole partitions: every row of a given
 // source and period, and every row of a given source account and provider id.
 // `statement_current` compares a candidate's own capture with the newest of its

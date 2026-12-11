@@ -133,8 +133,12 @@ async function ownership(parse: number, kind: "liable_party" | "beneficial_owner
 }
 
 /** seedArtifact's capture under another producer and namespace (a second collection path). */
-async function seedArtifactAs(id: number, producer: string, namespace: string): Promise<void> {
-  const nowMs = Date.parse("2026-09-12T00:00:00Z");
+async function seedArtifactAs(
+  id: number,
+  producer: string,
+  namespace: string,
+  nowMs = Date.parse("2026-09-12T00:00:00Z"),
+): Promise<void> {
   const sha = id.toString(16).padStart(64, "0");
   await env.DB.batch([
     env.DB.prepare("INSERT OR IGNORE INTO sources VALUES('smbc-bank','smbc-bank')"),
@@ -215,13 +219,13 @@ async function debit(
   sourceAccount: string,
   providerId: string,
   period: string,
-  path: { producer: string; namespace: string } | null = null,
+  path: { producer: string; namespace: string; fetchedAtMs?: number } | null = null,
   shinsei = false,
 ) {
   const source = shinsei ? "sbi-shinsei-bank" : "smbc-bank";
   if (path === null)
     await seedArtifact(env, id, source, "transactions-normalized", `g1b-debit-${id}`, {});
-  else await seedArtifactAs(id, path.producer, path.namespace);
+  else await seedArtifactAs(id, path.producer, path.namespace, path.fetchedAtMs);
   await parseRun(
     id,
     shinsei ? "sbi-shinsei-top-balances-and-activity" : "smbc-direct-transactions",
@@ -1035,17 +1039,46 @@ describe("W1: an own-transfer-shaped claim and a settlement on one bank_key", ()
 describe("T1: one SMBC debit collected under two producers and namespaces", () => {
   test("settled on path A, the same fact on path B is an alias conflict, and nothing is written", async () => {
     // Two statements of one owner due on the same day, and one SMBC debit
-    // collected twice: path A (the importer) and path B (a collector with
-    // its own namespace). B's source account is resolved to A's account, as
-    // an operator assigns a producer switch's accounts.
+    // collected twice: path A (the importer) and, later, path B (a collector
+    // with its own namespace) capturing the same provider row. B's source
+    // account is resolved to A's account, as an operator assigns a producer
+    // switch's accounts. Since migration 0124 only the newest capture of a
+    // provider row is a current debit: A is swept while it is the only
+    // capture, and reads `bank_current` 0 once B exists.
     await statement(2300, "myjcb", "myjcb:g1b-t1:root", "2026-12");
     await statement(2301, "vpass", "vpass:g1b-t1", "2026-12");
     await debit(2302, "smbc-bank:g1b-t1", "g1b-t1-debit", "2026-12");
+    const a = await bankRow(2302);
+    await ownership(2300, "liable_party");
+    await ownership(2301, "liable_party");
+    await ownership(2302, "beneficial_owner");
+    await cardSettlementSweep(db);
+    const onA = await candidateOf(2300, 2302);
+    const ready = async (id: string) =>
+      db
+        .prepare(
+          "SELECT statement_current,bank_current,ownership_current,allocation_available FROM card_settlement_readiness WHERE id=?",
+        )
+        .bind(id)
+        .first<Record<string, unknown>>();
+    const flags = {
+      statement_current: 1,
+      bank_current: 1,
+      ownership_current: 1,
+      allocation_available: 1,
+    };
+    expect(await ready(onA)).toEqual(flags);
+    // A's acceptance is planned while A is current; it commits later.
+    const acceptA = await preparedCommand(
+      "card-settlement.accept",
+      { proposalId: onA, reason: "A" },
+      withoutPrecondition(),
+    );
     await debit(2303, "smbc-bank:g1b-t1", "g1b-t1-debit", "2026-12", {
       producer: "collector-smbc-g1b",
       namespace: "smbc-g1b-b",
+      fetchedAtMs: Date.now() + 3_600_000,
     });
-    const a = await bankRow(2302);
     const b0 = await bankRow(2303);
     const reference = (await db
       .prepare(
@@ -1064,27 +1097,10 @@ describe("T1: one SMBC debit collected under two producers and namespaces", () =
     expect(b.account_id).toBe(a.account_id);
     expect(b.key).not.toBe(a.key);
     expect(aliasClassText(aliasOf(b))).toBe(aliasClassText(aliasOf(a)));
-    await ownership(2300, "liable_party");
-    await ownership(2301, "liable_party");
-    await ownership(2302, "beneficial_owner");
     await cardSettlementSweep(db);
-    const onA = await candidateOf(2300, 2302);
     const onB = await candidateOf(2301, 2303);
-    // Before G1b's alias class, both were ready: another statement, another bank_key.
-    const ready = async (id: string) =>
-      db
-        .prepare(
-          "SELECT statement_current,bank_current,ownership_current,allocation_available FROM card_settlement_readiness WHERE id=?",
-        )
-        .bind(id)
-        .first<Record<string, unknown>>();
-    const flags = {
-      statement_current: 1,
-      bank_current: 1,
-      ownership_current: 1,
-      allocation_available: 1,
-    };
-    expect(await ready(onA)).toEqual(flags);
+    // A's copy is no longer the newest capture of the provider row; B's is.
+    expect((await ready(onA))?.["bank_current"]).toBe(0);
     expect(await ready(onB)).toEqual(flags);
     const planned = await preparedCommand("card-settlement.accept", {
       proposalId: onB,
@@ -1095,9 +1111,10 @@ describe("T1: one SMBC debit collected under two producers and namespaces", () =
       { proposalId: onB, reason: "B by an older guard" },
       withoutPrecondition(),
     );
-    expect((await command("card-settlement.accept", { proposalId: onA, reason: "A" })).ok).toBe(
-      true,
-    );
+    // A's plan, approved before B existed and planned without the readiness
+    // precondition (an older guard), still commits: the commit row checks only
+    // the claims. It claims the alias class B shares.
+    expect((await acceptA()).ok).toBe(true);
     // The 0044 readiness still calls B ready: it compares the full 5-tuple.
     expect(await ready(onB)).toEqual(flags);
     const before = await snapshot();
