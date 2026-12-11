@@ -81,6 +81,8 @@ for current behavior.
 - [ADR 0030: A one-time identity-value rewrite from importer-era to collector-era account identities (first decided as a crosswalk)](0030-identity-crosswalk.md)
 - [ADR 0031: The owner's SBI Shinsei stage category, as the same run states it, selects the FX board tier](0031-sbi-shinsei-stage-category-fx-tier.md)
 - [ADR 0032: The card provider's stated debit account is settlement evidence, proposed and never accepted by rule](0032-provider-stated-debit-accounts.md)
+  — amendment 2026-12-11 (proposed, owner): only accounts in the card's
+  issuing currency are compared (policy v4)
 - [ADR 0033: Avoid repeated historical reads in processor maintenance](0033-processor-unchanged-read-cost.md)
 - [ADR 0034: Account evidence before automatic card settlement](0034-card-settlement-automation-prerequisites.md)
 - [ADR 0035: Bound identity view expansion and skip unchanged reward capture](0035-identity-reward-read-cost.md)

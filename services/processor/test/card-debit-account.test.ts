@@ -394,7 +394,7 @@ test("the sweep attaches the statement's debit account as evidence and changes n
   // provider states another account, recorded as evidence against the pair.
   expect(row).toMatchObject({
     candidate_id: candidate.id,
-    policy: "card-debit-account-statement-v3",
+    policy: "card-debit-account-statement-v4",
     outcome: "names_other_account",
     reason: null,
   });
@@ -503,7 +503,7 @@ test("evidence must cite a reading of the candidate's own card", async () => {
     db
       .prepare(
         `INSERT INTO card_settlement_debit_account_evidence(candidate_id,statement_id,policy,outcome,reason,proposal_json,evidence_digest,created_at)
-         VALUES(?,?,'card-debit-account-statement-v3','not_proposed','bank_not_resolved',NULL,?,'t')`,
+         VALUES(?,?,'card-debit-account-statement-v4','not_proposed','bank_not_resolved',NULL,?,'t')`,
       )
       .bind(candidate, otherCard, "b".repeat(64))
       .run(),
@@ -640,6 +640,34 @@ test("automation prerequisite diagnostics return only counts and do not adopt de
   expect(
     await db.prepare("SELECT count(*) n FROM card_settlement_decisions").first<number>("n"),
   ).toBe(before);
+}, 60000);
+
+test("a foreign-currency account at the bank leaves the yen match supported", async () => {
+  // The owner (2026-12-11): a card is debited only from an account in its
+  // issuing country's currency, so SMBC's AUD deposit is not a candidate
+  // debit account of a MyJCB card and does not make the yen match uncomparable.
+  const supported = async () =>
+    (await evidence()).filter(
+      (row) =>
+        row.outcome === "supports" && JSON.parse(row.proposal_json!).bankSourceId === "smbc-bank",
+    ).length;
+  const before = await supported();
+  expect(before).toBeGreaterThan(0);
+  await db
+    .prepare(
+      `INSERT INTO source_accounts VALUES('sa-synthetic-smbc-aud','smbc-bank','collector-r2-importer','["smbc-bank:ordinary-foreign-aud"]')`,
+    )
+    .run();
+  expect(await knownBankAccounts(db, "smbc-bank")).toContainEqual(
+    expect.objectContaining({ sourceAccount: "smbc-bank:ordinary-foreign-aud", currency: "AUD" }),
+  );
+  await db.prepare("UPDATE card_settlement_scan_cursor SET last_statement_id=0").run();
+  await cardSettlementSweep(db);
+  // No candidate's evidence turned to another outcome: nothing was appended for SMBC.
+  expect((await evidence()).filter((row) => row.reason === "uncomparable_account_at_bank")).toEqual(
+    [],
+  );
+  expect(await supported()).toBe(before);
 }, 60000);
 
 test("the review's refusal codes are exactly the lane's stored ones", () => {

@@ -13,7 +13,19 @@ import { validSmbcAccountContext } from "./smbc-account-context.ts";
 import { validSourceFactRef, type SourceFactRef } from "./events.ts";
 import type { CardSettlementFacts } from "./card-settlement.ts";
 
-export const CARD_DEBIT_ACCOUNT_POLICY = "card-debit-account-statement-v3";
+export const CARD_DEBIT_ACCOUNT_POLICY = "card-debit-account-statement-v4";
+
+/**
+ * The currency of the country that issued the card: a card is debited from an
+ * account in it (the owner, 2026-12-11; ADR 0032 amendment 2026-12-11). A card
+ * that pays from foreign-currency accounts (as GLOBAL PASS) has no debit-account
+ * statement here and would be listed with its own rule.
+ */
+export const CARD_ISSUING_CURRENCY: Readonly<
+  Record<CardDebitAccountStatement["sourceId"], string>
+> = {
+  myjcb: "JPY",
+};
 
 /** Account types the reader resolves from the provider's 科目 text. */
 export type DebitAccountType = "ordinary" | "current";
@@ -87,6 +99,8 @@ export type BankAccountReference =
       comparable: true;
       sourceId: string;
       sourceAccount: string;
+      /** The account's currency when its reference states it; null when it does not. */
+      currency: string | null;
       accountType: DebitAccountType;
       branchCode: string | null;
       accountNumber: string;
@@ -97,6 +111,8 @@ export type BankAccountReference =
       comparable: false;
       sourceId: string;
       sourceAccount: string;
+      /** The account's currency when its reference states it; null when it does not. */
+      currency: string | null;
       reason: BankReferenceReason;
     };
 type BankReferenceReason =
@@ -108,6 +124,27 @@ type BankReferenceReason =
   | "reference_unrecognised";
 
 const MIZUHO_REFERENCE = /^mizuho-bank:ordinary:(\d{3}):(\d{7})$/u;
+/** SMBC's foreign-currency ordinary deposits (`smbc-bank:ordinary-foreign-aud`). */
+const SMBC_FOREIGN_REFERENCE = /^smbc-bank:ordinary-foreign-([a-z]{3})$/u;
+/** Sony Bank's deposits, one per currency (`sony-bank:deposit:JPY`). */
+const SONY_DEPOSIT_REFERENCE = /^sony-bank:deposit:([A-Z]{3})$/u;
+
+/**
+ * The currency a bank reference states: SMBC's yen and foreign-currency
+ * ordinary deposits, Mizuho's ordinary deposit (yen) and Sony Bank's
+ * per-currency deposits. Any other reference states none (SBI Shinsei's
+ * provider account id does not), and null is never read as a currency.
+ */
+function referenceCurrency(sourceId: string, sourceAccount: string): string | null {
+  if (sourceId === "smbc-bank") {
+    if (sourceAccount === "smbc-bank:ordinary-yen") return "JPY";
+    const foreign = SMBC_FOREIGN_REFERENCE.exec(sourceAccount);
+    return foreign ? foreign[1]!.toUpperCase() : null;
+  }
+  if (sourceId === "mizuho-bank" && MIZUHO_REFERENCE.test(sourceAccount)) return "JPY";
+  if (sourceId === "sony-bank") return SONY_DEPOSIT_REFERENCE.exec(sourceAccount)?.[1] ?? null;
+  return null;
+}
 const SBI_SHINSEI_REFERENCE = /^sbi-shinsei:.+$/u;
 
 /**
@@ -121,10 +158,12 @@ export function bankAccountReference(
   sourceId: string,
   sourceAccount: string,
 ): BankAccountReference {
+  const currency = referenceCurrency(sourceId, sourceAccount);
   const unusable = (reason: BankReferenceReason): BankAccountReference => ({
     comparable: false,
     sourceId,
     sourceAccount,
+    currency,
     reason,
   });
   switch (sourceId) {
@@ -135,6 +174,7 @@ export function bankAccountReference(
             comparable: true,
             sourceId,
             sourceAccount,
+            currency,
             accountType: "ordinary",
             branchCode: match[1]!,
             accountNumber: match[2]!,
@@ -178,6 +218,7 @@ export function observedBankAccountReference(input: {
     comparable: true,
     sourceId: input.sourceId,
     sourceAccount: input.sourceAccount,
+    currency: legacy.currency,
     accountType: input.context.accountType,
     branchCode: input.context.branchCode,
     accountNumber: input.context.accountNumber,
@@ -225,7 +266,11 @@ const ASCII_DIGITS = /^[0-9]+$/u;
 /**
  * Proposes the one known bank account the card provider's statement names:
  * same bank, same account type, and an account number that starts with the
- * visible leading digits. Every other case is a closed reason, never a guess:
+ * visible leading digits. Only accounts that can pay the card are compared:
+ * an account whose reference states another currency than the card's issuing
+ * currency (`CARD_ISSUING_CURRENCY`) is left out, so a foreign-currency
+ * deposit at the same bank neither matches nor makes the yen match
+ * uncomparable. Every other case is a closed reason, never a guess:
  * no match, more than one match, or another account at that bank whose number
  * Kogane cannot compare (it could be the real one). The branch name is carried
  * as displayed and never compared: no bank reference carries one.
@@ -245,7 +290,12 @@ export function proposeCardDebitAccount(
   if (statement.accountType === null) return none("account_type_not_resolved");
   const digits = statement.displayed.leadingDigits;
   if (digits === null || !ASCII_DIGITS.test(digits)) return none("account_digits_not_shown");
-  const atBank = bankAccounts.filter((account) => account.sourceId === statement.bankSourceId);
+  const issuing = CARD_ISSUING_CURRENCY[statement.sourceId];
+  const atBank = bankAccounts.filter(
+    (account) =>
+      account.sourceId === statement.bankSourceId &&
+      (account.currency === null || account.currency === issuing),
+  );
   const comparable = atBank.filter((account) => account.comparable);
   if (comparable.length === 0) return none("no_comparable_bank_account");
   const matches = comparable.filter(

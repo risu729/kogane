@@ -184,8 +184,8 @@ ambiguity. That needs an observation of a bank's transfer detail first
 name, account type and the **first four** digits with the rest masked; Vpass
 shows no debit account
 ([ADR 0032 amendment](../adr/0032-provider-stated-debit-accounts.md#amendment-2026-09-27-the-observed-shapes)).
-Under policy `card-debit-account-statement-v3` an SMBC debit parsed by a
-release that keeps the request's account context
+Under policy `card-debit-account-statement-v3` (before 2026-12-11) an SMBC debit
+parsed by a release that keeps the request's account context
 (`SMBC_DEBIT_CONTEXT_PARSER_VERSIONS` in
 `services/processor/src/card-debit-account-job.ts`) is comparable
 ([card settlements](../card-settlements.md#provider-stated-debit-accounts)).
@@ -201,12 +201,18 @@ then not match a 普通 statement), or leave accounts of another type out of the
 comparison. Historical SMBC debits stay uncomparable, and SBI Shinsei's
 `accountNo` layout is unverified.
 
+**Update 2026-12-11.** The owner decided that a card is debited only from an
+account in its issuing country's currency. Policy
+`card-debit-account-statement-v4` leaves accounts of another currency out of
+the comparison
+([ADR 0032 amendment](../adr/0032-provider-stated-debit-accounts.md#amendment-2026-12-11-only-accounts-in-the-cards-issuing-currency)),
+so the AUD account no longer blocks a unique yen match.
+
 **Why not.** Even a unique prefix match is unique only among the accounts
 Kogane collects: an account at the same bank that Kogane does not collect can
 share the four leading digits, which is why ADR 0032 keeps acceptance with a
 person. It is also evidence for the settlement lane, which is out of scope
-here; that work should know that `supports` is one code change away for
-SMBC.
+here; since policy v4 (update above) `supports` is reachable for SMBC.
 
 **What evidence would allow it.** An owner statement that the collected
 accounts at the stated bank are all the owner's accounts there, so uniqueness
@@ -240,8 +246,8 @@ evidence and is not already automated:
 - the two identifier lanes (accounts, instruments) are already automated for
   the shapes the evidence supports, and nothing waits on them in the recorded
   baselines; SMBC's foreign-currency account needs a verifier after one real
-  capture, not a new rule, and the same account's reference blocks the
-  debit-account evidence from saying `supports` (§2.5);
+  capture, not a new rule; its reference no longer blocks the debit-account
+  evidence from saying `supports` (§2.5, policy v4);
 - pending-to-posted links and own transfers would need amount and date
   closeness, which INV07 forbids adopting;
 - the debit-account statement is unique only among collected accounts, and

@@ -63,7 +63,7 @@ export function settlementReview(unknownOwner = false): CardSettlementReview {
     debitAccount: {
       outcome: "absent",
       reason: "evidence_not_recorded",
-      policy: "card-debit-account-statement-v3",
+      policy: "card-debit-account-statement-v4",
       statementRef: null,
       bankSourceId: null,
       bankSourceAccount: null,
