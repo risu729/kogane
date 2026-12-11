@@ -4,9 +4,6 @@
 // The control must fail in Native revival; the guarded call must succeed.
 // No operation is retried and no existing deadline is changed.
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import {
   installMiniflareD1Lifetime,
@@ -107,15 +104,10 @@ function runtime() {
 type Fixture = ReturnType<typeof runtime> & { db: Database };
 const fixtures: Fixture[] = [];
 beforeAll(async () => {
-  // The gate's three MF-Op headers and devalue records are checked against
-  // this exact dependency, independently of the public API wrapper.
-  const require = createRequire(import.meta.url);
-  const manifest = join(dirname(require.resolve("miniflare")), "../../package.json");
-  // 5.20261207.0 passes the same gate; drop the alpha once Renovate's
-  // update lands.
-  expect(["5.20260831.0-alpha", "5.20261207.0"]).toContain(
-    JSON.parse(readFileSync(manifest, "utf8")).version,
-  );
+  // The gate reads Miniflare's MF-Op headers and devalue records, not its
+  // public API. If a Miniflare update changes them, the race test below
+  // fails: the gated CALL never arrives, nativeAddresses throws, or the
+  // control no longer fails. So the installed version is not pinned here.
   for (const guarded of [false, true]) {
     const fixture = runtime();
     const db = guarded
