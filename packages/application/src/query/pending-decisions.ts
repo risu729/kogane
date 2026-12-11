@@ -167,28 +167,28 @@ export const PENDING_CARD_SETTLEMENTS_SQL = `WITH ${waitingStatementsCtes("NULL"
   FROM undecided u JOIN waiting_statements w ON w.statement_key=u.statement_key
  ) WHERE position=1
 ), described AS MATERIALIZED (
- SELECT l.id,l.statement_key,l.created_at,w.oldest,${debitOf("c")} AS debit,
+ SELECT lead_row.id,lead_row.statement_key,lead_row.created_at,w.oldest,${debitOf("c")} AS debit,
   json_extract(c.facts_json,'$.statement.sourceId') AS source_id,
   json_extract(c.facts_json,'$.statement.accountId') AS account_id,
   json_extract(c.facts_json,'$.statement.period') AS period,
   json_extract(c.facts_json,'$.statement.amount') AS amount,
   json_extract(c.facts_json,'$.statement.paymentDate') AS payment_date
- FROM leads l JOIN waiting_statements w ON w.statement_key=l.statement_key
- JOIN card_settlement_candidates c ON c.id=l.id
+ FROM leads lead_row JOIN waiting_statements w ON w.statement_key=lead_row.statement_key
+ JOIN card_settlement_candidates c ON c.id=lead_row.id
 )
-SELECT d.id,d.statement_key,d.created_at,d.oldest,
- CASE WHEN typeof(d.source_id)='text' AND typeof(d.account_id)='text' AND typeof(d.period)='text'
-  THEN json_array(d.source_id,d.account_id,d.period) END AS month,
+SELECT described_row.id,described_row.statement_key,described_row.created_at,described_row.oldest,
+ CASE WHEN typeof(described_row.source_id)='text' AND typeof(described_row.account_id)='text' AND typeof(described_row.period)='text'
+  THEN json_array(described_row.source_id,described_row.account_id,described_row.period) END AS month,
  (SELECT a.id FROM card_settlement_candidates a
-  WHERE a.statement_key<>d.statement_key AND ${debitOf("a")}=d.debit
-  AND json_extract(a.facts_json,'$.statement.sourceId')=d.source_id
-  AND json_extract(a.facts_json,'$.statement.accountId')=d.account_id
-  AND json_extract(a.facts_json,'$.statement.period')=d.period
-  AND json_extract(a.facts_json,'$.statement.amount')=d.amount
-  AND json_extract(a.facts_json,'$.statement.paymentDate')=d.payment_date
+  WHERE a.statement_key<>described_row.statement_key AND ${debitOf("a")}=described_row.debit
+  AND json_extract(a.facts_json,'$.statement.sourceId')=described_row.source_id
+  AND json_extract(a.facts_json,'$.statement.accountId')=described_row.account_id
+  AND json_extract(a.facts_json,'$.statement.period')=described_row.period
+  AND json_extract(a.facts_json,'$.statement.amount')=described_row.amount
+  AND json_extract(a.facts_json,'$.statement.paymentDate')=described_row.payment_date
   AND (SELECT x.status FROM card_settlement_decisions x WHERE x.proposal_id=a.id ORDER BY x.revision DESC LIMIT 1)='accepted'
   ORDER BY a.created_at DESC,a.id DESC LIMIT 1) AS twin
-FROM described d ORDER BY d.created_at DESC,d.id DESC`;
+FROM described described_row ORDER BY described_row.created_at DESC,described_row.id DESC`;
 
 /**
  * `card-ownership.account`: each account an undecided candidate of a
