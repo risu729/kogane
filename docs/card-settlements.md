@@ -23,8 +23,10 @@ from a statement, or calculate net assets.
 - Bank debits come from `card_bank_debit_facts`, a union of per-bank adapters
   (migration 0052, [ADR 0018](adr/0018-sbi-shinsei-bank-debit-adapter.md)). Each
   admits only rows with a provider row id and a debit direction the provider
-  itself states, ranks each provider id's captures so the newest one is the only
-  payment, and states the provider's civil date as `debit_date`. Other banks and
+  itself states, ranks each provider id's captures, whichever producer or
+  namespace made them, so the newest one is the only payment (migration 0125,
+  [ADR 0138 amendment](adr/0138-recapture-keeps-settlement-current.md#amendment-2026-12-11-another-producers-capture-is-a-re-capture)),
+  and states the provider's civil date as `debit_date`. Other banks and
   aggregator copies are not implicitly interchangeable with these adapters; see
   [Bank adapters](#bank-adapters).
 
@@ -1226,7 +1228,9 @@ Limits:
 
 - A candidate that shares only the debit's alias class (the same provider row
   under another producer or namespace, so another `bank_key`) is not listed;
-  the commit's claim guard still refuses its acceptance.
+  the commit's claim guard still refuses its acceptance. Since migration 0125
+  only the newest capture of a provider row is current, so such a candidate is
+  also `bank_debit_changed` unless its copy is the newest.
 - The list shows no `claim_available`, as on the `カード照合` list, so a
   competitor shown without a blocker can still be refused at plan time.
 
