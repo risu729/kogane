@@ -23,7 +23,9 @@ describe("the required CI status fails closed", () => {
   const command = /^        run: (.+)$/mu.exec(gate?.body ?? "")?.[1] ?? "";
 
   test("the gate always waits on the complete hk check", () => {
-    expect(ci).toContain("mise exec -- hk check --all --skip-step repository --no-fail-fast");
+    expect(ci).toContain(
+      "mise exec -- hk check --all --skip-step repository --no-fail-fast --github-annotations",
+    );
     expect(ci).toContain("mise run --continue-on-error ci:remainder");
     expect(ci).toContain("fail-fast: false");
     expect(ci).toContain("shard:\n          - 1\n          - 2\n");
