@@ -1,6 +1,7 @@
 # ADR 0140: Claim a provider's login notice only when Kogane's own login explains it
 
-- Status: proposed
+- Status: accepted (merged 2026-12-11 in
+  [#1944](https://github.com/risu729/kogane/pull/1944))
 - Date: 2026-12-11 UTC
 - Decided by: the owner approved the direction on 2026-12-11 16:49 UTC (claim
   the login notices Kogane causes through Fumi; leave every other one as a
