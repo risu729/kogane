@@ -152,3 +152,23 @@ queued job; its watchdog alarm fires two minutes later. With the one-minute
 window that alarm always failed the job. Within the four-minute window the alarm
 now submits the code and collects through the owner path instead; the job stage
 still prevents a second submission.
+
+## Amendment 2026-12-11: remove the legacy `email()` OTP path
+
+- Status: accepted
+- Date: 2026-12-11 UTC
+
+The cutover above was verified. `kogane-vpoint-auth` points at Fumi since
+06:36 UTC. A manual collection at 12:10 UTC found the session expired and
+requested a code; Fumi received the mail directly from Email Routing within
+three seconds of sending, offered it, and fetch run 2517 succeeded eleven
+seconds later.
+
+The Worker's `email()` handler therefore no longer parses authentication codes,
+claims challenges or runs a synchronous post-authentication collection. The
+legacy claim mode, its two-minute watchdog alarm and its forwarding of code mail
+to Gmail are gone; a claimed job is always processed by the owner alarm. Mail
+that still reaches `email()` at the authentication address (for example after a
+rollback of the routing rule) is forwarded unread, so a rollback delivers no
+codes to Kogane until this change is reverted. V Point Pay notification storage
+(ADR 0115) is unchanged.

@@ -100,11 +100,12 @@ In the production PoC, a single SQLite Durable Object instance retains:
   email.
 
 A run without a session, or receiving `0010`, requests a new authentication
-email. A Cloudflare Email Routing rule scoped to the target address delivers to
-this Worker's `email()` handler, which forwards the original message to the
-existing Gmail destination and extracts the code. Once the Durable Object
-completes login, collection runs again within the email event. The ordinary
-catch-all forwarding rule is unchanged.
+email. The `kogane-vpoint-auth` Email Routing rule delivers the target address
+to Fumi, which offers the code to this Worker's `FumiOffer` entrypoint (see
+below). Once the Durable Object completes login, its alarm collects again. This
+Worker's `email()` handler no longer reads authentication codes
+([ADR 0111](../../docs/adr/0111-fumi-vpoint-owner-offers.md), amendments
+2026-12-11).
 
 Cookies, member numbers, authentication codes, email bodies and challenge state
 are stored in neither source, logs, R2 nor manifests. Every provider request,
@@ -118,8 +119,8 @@ before its external attempt begins.
 
 ## Private Fumi owner adapter
 
-Status: implemented with synthetic tests; Service Binding adoption, Email
-Routing cutover and real OTP acceptance remain separate.
+Status: in production since 2026-12-11; Fumi's `ROUTING_DISPATCH_RPC` binds
+this entrypoint and receives every authentication email.
 [ADR 0111](../../docs/adr/0111-fumi-vpoint-owner-offers.md) records the
 owner-approved boundary and recovery behavior.
 
@@ -143,18 +144,13 @@ cannot satisfy OTP validity.
 `handled` acknowledges durable responsibility. The existing session object
 stores an immutable operation/hash receipt and a queued job before
 acknowledging; an alarm then authenticates and runs the shared terminal-last
-collection. Replays return the same receipt, changed request hashes reject, and
-legacy delivery uses the same exclusive claim gate. A lost external response is
-held internally as `uncertain` and is never automatically replayed or turned
-into normal fallback. Small receipts and source-deduplication markers are
-retained indefinitely. `not_found` is used only by status lookup; the host must
-first wait out the sending lease/attempt.
+collection. Replays return the same receipt and changed request hashes reject. A
+lost external response is held internally as `uncertain` and is never
+automatically replayed or turned into normal fallback. Small receipts and
+source-deduplication markers are retained indefinitely. `not_found` is used only
+by status lookup; the host must first wait out the sending lease/attempt.
 
-Legacy mail still forwards according to its existing rules and fails if its
-synchronous post-authentication collection writes no terminal. Adopted offers
-never forward. Select exactly one forwarding owner during cutover; this
-implementation does not alter production Email Routing, secrets, schedules or
-forwarding rules.
+Adopted offers never forward; Fumi keeps the message in its own mailbox.
 
 The Web screen kept the V member number masked even after login, but collection
 APIs do not require it as a request field. The member number is a Worker secret
@@ -205,7 +201,7 @@ Required Cloudflare resources/secrets:
   dedicated source bucket was deleted on 2026-09-13)
 - SQLite Durable Object: `VPointSession`
 - Email Routing rule: `kogane-vpoint-auth` (delivers only the
-  `VPOINT_EMAIL_RECIPIENT` address to the Worker)
+  `VPOINT_EMAIL_RECIPIENT` address to Fumi, which offers it to `FumiOffer`)
 - Email Routing rule: `kogane-vpoint-pay` (delivers only the
   `VPOINT_PAY_EMAIL_RECIPIENT` address to the same Worker)
 - secret: `VPOINT_MEMBER_NUMBER`
@@ -219,9 +215,9 @@ Required Cloudflare resources/secrets:
   `15 21 * * *` UTC (daily 06:15 JST). The Worker has no Cron Trigger
   (`triggers.crons` is empty).
 
-Public manual triggers are retired (404). Existing private RPC,
-authentication-email receipt, V Point Pay notification-email storage and
-forwarding remain. `GET /health` returns neither secrets nor account data.
+Public manual triggers are retired (404). Private RPC, the Fumi owner offer, V
+Point Pay notification-email storage and forwarding remain. `GET /health`
+returns neither secrets nor account data.
 
 The historical outbox in the old source bucket (V Point manifests and V Point
 Pay notification-email pairs) was copied to central DATA, verified and then
@@ -376,9 +372,8 @@ cannot be saved.
 
 `vpoint-auth-step` distinguishes reauthentication email requests, code
 submission and session checks. Notification emails have independent runIds for
-parsing, storage, forwarding and code-processing traces. Post-authentication
-collection links to email processing through `vpoint-post-auth-collection`
-parentRunId.
+parsing, storage and forwarding traces. Post-authentication collection links to
+the accepted offer's job through `vpoint-post-auth-collection` parentRunId.
 
 Exception messages/stacks, response bodies, URLs, cookies, tokens,
 authentication codes, email addresses and email bodies do not enter logs.

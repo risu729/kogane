@@ -310,48 +310,6 @@ describe("private durable owner offers", () => {
     ).toMatchObject({ state: "uncertain" });
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
-  it("deduplicates legacy delivery against a queued Fumi offer of the same source", async () => {
-    const { stub, request } = await fixture();
-    await stub.fumiOffer(request);
-    await pauseAlarm(stub);
-    expect(
-      await stub.completeEmailCode("123456", "synthetic-run", {
-        sourceSha256: request.source.rawSha256,
-        receivedAt: request.source.receivedAt,
-        recipient: "synthetic-otp@example.invalid",
-      }),
-    ).toEqual({ status: "already_handled" });
-    expect(globalThis.fetch).not.toHaveBeenCalled();
-  });
-  it("keeps a legacy authentication claim exclusive and does not let an offer repeat it", async () => {
-    const calls = provider();
-    const { stub, request } = await fixture();
-    const authenticated = await stub.completeEmailCode("123456", "synthetic-run", {
-      sourceSha256: request.source.rawSha256,
-      receivedAt: request.source.receivedAt,
-      recipient: "synthetic-otp@example.invalid",
-    });
-    expect(authenticated.status).toBe("authenticated");
-    const count = calls.mock.calls.length;
-    expect((await stub.fumiOffer(request)).result).toBe("handled");
-    expect((await stub.ensureEmailChallenge("synthetic-another-run")).status).toBe("pending");
-    expect(calls).toHaveBeenCalledTimes(count);
-    if (authenticated.status !== "authenticated")
-      throw new Error("Synthetic authentication missing");
-    const claim = {
-      schemaVersion: authenticated.schemaVersion,
-      operationId: authenticated.operationId,
-      requestSha256: authenticated.requestSha256,
-    };
-    expect(await stub.beginLegacyCollection(claim)).toBe(true);
-    expect(await stub.beginLegacyCollection(claim)).toBe(false);
-    await stub.finishLegacyCollection(claim, false);
-    expect(
-      await runInDurableObject(stub, async (_instance, state) =>
-        state.storage.get(`fumi:receipt:${claim.operationId}`),
-      ),
-    ).toMatchObject({ state: "failed", value: { result: "handled" } });
-  });
   it("retries a challenge being created without consuming mail or advancing its receipt", async () => {
     const { stub, request } = await fixture();
     await runInDurableObject(stub, async (_instance, state) =>
