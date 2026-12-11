@@ -204,7 +204,9 @@ replacement is never counted beside it.
 
 ## Amendment 2026-12-11: the lane links a retired pending purchase to its one posted twin
 
-- Status: proposed
+- Status: accepted (owner, merged 2026-12-11 in
+  [#1929](https://github.com/risu729/kogane/pull/1929); CORE 0124 applied in
+  production the same day)
 - Date: 2026-12-11
 - Decided by: the owner, 2026-12-11 15:17 UTC, choosing
   "自動確定する(R1)+件数整理" ("decide automatically (R1) and tidy the counts")
@@ -343,6 +345,11 @@ matched in neither).
   does not reach because it takes only stored pairs). Groups the rule refuses:
   n identical pending against n identical posted (10 events), and two
   captures of one pending row for one posted row (19).
+- Observed after deployment (2026-12-11, audit `lane.tick` of
+  `lane:purchase-recognition`): the first links at 19:03 UTC, the second
+  complete pass after deployment as expected, at 20 pairs (`PENDING_LINK_LIMIT`)
+  per recognition cycle of about an hour, so the rest follow over the next
+  cycles.
 
 ### Verification
 
