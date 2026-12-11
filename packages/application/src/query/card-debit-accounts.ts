@@ -1,10 +1,12 @@
 // Which bank account each credit card is debited from (#1357, ADR 0114,
 // docs/card-settlements.md, Debit account per card). One answer per card
 // that has a current statement total, a stated debit-account reading or a
-// settlement candidate: the provider-stated account when the card provider
-// names one, else the account of the newest accepted settlement, else
-// unknown with a closed reason; beside it, the evidence on each side and the
-// accounts undecided candidates name, which never answer (INV07).
+// settlement candidate: the owner's live setting covering the latest
+// statement's due date (ADR 0139), else the provider-stated account when the
+// card provider names one, else the account of the newest accepted
+// settlement, else unknown with a closed reason; beside it, the card's
+// settings, the evidence on each side and the accounts undecided candidates
+// name, which never answer (INV07).
 //
 // The `カード照合` page (`GET /api/v2/reconciliation/card-debit-accounts`)
 // and an agent (`kogane.card-settlements.debit-accounts`) both call
@@ -24,6 +26,8 @@
 //   state; cards past the bound are dropped after reading. Those two reads
 //   grow with the cards the store holds, not with `maxRows`. The grant's
 //   `maxRows` below the card bound is `budget_exceeded`, before any read.
+//   At most `CARD_DEBIT_ACCOUNT_SETTINGS_MAX` settings are read; past that
+//   none is listed or answers (`settingsTruncated`).
 import {
   CARD_DEBIT_ACCOUNT_POLICY,
   CARD_DEBIT_ACCOUNT_REASONS,
@@ -37,6 +41,7 @@ import {
   compareMatchedDebitAccounts,
   statedDebitAccount,
   type CardDebitAccountAnswer,
+  type CardDebitAccountSetting,
   type DebitBankAccount,
   type MatchedDebitAccount,
   type StatedDebitAccount,
@@ -63,7 +68,14 @@ const REQUEST_ID = "card-settlements.debit-accounts";
 /** The most cards one answer lists. */
 export const CARD_DEBIT_ACCOUNTS_CARDS_MAX = 100;
 
-export { type DebitBankAccount, type MatchedDebitAccount, type StatedReading };
+export {
+  type CardDebitAccountSetting,
+  type DebitBankAccount,
+  type MatchedDebitAccount,
+  type StatedReading,
+};
+/** The most setting revisions (live and withdrawn settings) one answer lists. */
+export const CARD_DEBIT_ACCOUNT_SETTINGS_MAX = 500;
 
 /** The card sources whose statements the settlement review reads. */
 type CardDebitAccountSource = "vpass" | "myjcb";
@@ -105,11 +117,17 @@ export interface CardDebitAccountCard {
    * answer.
    */
   proposed: MatchedDebitAccount[];
+  /**
+   * The owner's settings for the card's account (ADR 0139), live and
+   * withdrawn, by first due date; empty when the card's account is unknown
+   * or has none.
+   */
+  settings: CardDebitAccountSetting[];
   answer: CardDebitAccountAnswer;
 }
 
 export interface CardDebitAccountsReview {
-  schemaVersion: "kogane-card-debit-accounts-v1";
+  schemaVersion: "kogane-card-debit-accounts-v2";
   manifest: {
     rule: typeof CARD_DEBIT_ACCOUNT_ANSWER_RULE;
     /** The stated side: the rule policy and reader version its evidence was made under. */
@@ -118,11 +136,20 @@ export interface CardDebitAccountsReview {
     /** The bases an answer rests on, strongest first; undecided candidates are none. */
     bases: typeof CARD_DEBIT_ACCOUNT_BASES;
     cardsMax: number;
+    settingsMax: number;
   };
   /** Cards by source, then source account. */
   items: CardDebitAccountCard[];
   /** True when more cards exist than `cardsMax`. */
   cardsTruncated: boolean;
+  /**
+   * Settings whose card account no listed card resolves to (a card with no
+   * current statement, or one past `cardsMax`), with that account's id, so
+   * a setting is never hidden.
+   */
+  otherSettings: (CardDebitAccountSetting & { cardAccountId: string })[];
+  /** True when more settings exist than `settingsMax`; none of them is then listed. */
+  settingsTruncated: boolean;
 }
 
 export type CardDebitAccountsOutcome =
@@ -253,6 +280,41 @@ FROM live WHERE status='accepted' OR (statement_key NOT IN (SELECT statement_key
 GROUP BY status,card_source_id,card_source_account,bank_source_id,bank_source_account
 ORDER BY card_source_id,card_source_account,status,bank_source_id,bank_source_account`;
 
+interface SettingRow {
+  setting_id: string;
+  revision: number;
+  action: string;
+  card_account_id: string;
+  bank_account_id: string;
+  valid_from: string;
+  valid_to: string | null;
+  decision_revision_id: string;
+  recorded_at: string;
+  changed_at: string;
+}
+
+/**
+ * Every setting's newest revision (ADR 0139, CORE 0126), `?1` the bound plus
+ * one. On demand only, bounded: a setting is written by hand, a few per card.
+ */
+export const CARD_DEBIT_ACCOUNT_SETTINGS_SQL = `SELECT h.setting_id,h.revision,h.action,h.card_account_id,
+ h.bank_account_id,h.valid_from,h.valid_to,h.decision_revision_id,h.created_at AS changed_at,
+ (SELECT r.created_at FROM card_debit_account_settings r WHERE r.setting_id=h.setting_id AND r.revision=1) AS recorded_at
+FROM card_debit_account_settings h
+WHERE NOT EXISTS(SELECT 1 FROM card_debit_account_settings n WHERE n.setting_id=h.setting_id AND n.revision>h.revision)
+ORDER BY h.card_account_id,h.valid_from,h.setting_id LIMIT ?1`;
+
+/**
+ * The CORE source references of the bank accounts (`?1`, a JSON array of
+ * account ids): one row per account, source and reference, through each
+ * reference's current mapping.
+ */
+export const CARD_DEBIT_ACCOUNT_SETTING_BANKS_SQL = `SELECT DISTINCT m.account_id,sa.source_id,
+ json_extract(sa.reference_json,'$[0]') AS reference
+FROM current_account_mappings m JOIN source_accounts sa ON sa.id=m.source_account_id
+WHERE m.account_id IN (SELECT value FROM json_each(?1)) AND json_array_length(sa.reference_json)=1
+ORDER BY m.account_id,sa.source_id,reference`;
+
 const invalid = () => new Error("card_debit_accounts_row_invalid");
 const text = (value: unknown): value is string => typeof value === "string" && value.length > 0;
 const cardSource = (value: unknown): value is CardDebitAccountSource =>
@@ -369,6 +431,39 @@ function matchedOf(row: CandidateRow): MatchedDebitAccount {
   };
 }
 
+/** One setting's newest revision as the domain reads it. A malformed row fails the read. */
+function settingOf(
+  row: SettingRow,
+  accounts: readonly DebitBankAccount[],
+): CardDebitAccountSetting {
+  if (
+    !text(row.setting_id) ||
+    !text(row.card_account_id) ||
+    !Number.isSafeInteger(row.revision) ||
+    row.revision < 1 ||
+    !["record", "end", "withdraw"].includes(row.action) ||
+    !text(row.bank_account_id) ||
+    !text(row.valid_from) ||
+    !(row.valid_to === null || text(row.valid_to)) ||
+    !text(row.decision_revision_id) ||
+    !text(row.recorded_at) ||
+    !text(row.changed_at)
+  )
+    throw invalid();
+  return {
+    settingId: row.setting_id,
+    revision: row.revision,
+    status: row.action === "withdraw" ? "withdrawn" : "live",
+    bankAccountId: row.bank_account_id,
+    accounts: [...accounts].sort(compareDebitBankAccounts),
+    validFrom: row.valid_from,
+    validTo: row.valid_to,
+    decisionRevisionId: row.decision_revision_id,
+    recordedAt: row.recorded_at,
+    changedAt: row.changed_at,
+  };
+}
+
 interface CardEntry {
   sourceId: CardDebitAccountSource;
   sourceAccount: string;
@@ -427,6 +522,29 @@ export async function reviewCardDebitAccounts(input: {
     else if (row.status === "proposed") card.proposed.push(matchedOf(row));
     else throw invalid();
   }
+  const settingRows = await sql.all<SettingRow>(CARD_DEBIT_ACCOUNT_SETTINGS_SQL, [
+    CARD_DEBIT_ACCOUNT_SETTINGS_MAX + 1,
+  ]);
+  const settingsTruncated = settingRows.length > CARD_DEBIT_ACCOUNT_SETTINGS_MAX;
+  const settingsByCard = new Map<string, CardDebitAccountSetting[]>();
+  if (!settingsTruncated && settingRows.length > 0) {
+    const banks = new Map<string, DebitBankAccount[]>();
+    for (const row of await sql.all<{ account_id: string; source_id: string; reference: unknown }>(
+      CARD_DEBIT_ACCOUNT_SETTING_BANKS_SQL,
+      [JSON.stringify([...new Set(settingRows.map((row) => row.bank_account_id))].sort())],
+    )) {
+      if (!text(row.account_id) || !text(row.source_id) || !text(row.reference)) throw invalid();
+      const list = banks.get(row.account_id) ?? [];
+      list.push({ bankSourceId: row.source_id, bankSourceAccount: row.reference });
+      banks.set(row.account_id, list);
+    }
+    for (const row of settingRows) {
+      const setting = settingOf(row, banks.get(row.bank_account_id) ?? []);
+      const list = settingsByCard.get(row.card_account_id) ?? [];
+      list.push(setting);
+      settingsByCard.set(row.card_account_id, list);
+    }
+  }
   // The statement read is complete only up to its last card when it was cut,
   // so a card after that one is not listed: its newest statement is unknown.
   const cut =
@@ -451,6 +569,8 @@ export async function reviewCardDebitAccounts(input: {
     );
     const row = card.statement;
     const due = row === null ? null : statementDueDate(row.payment_date);
+    const accountId = row?.account_id ?? null;
+    const settings = accountId === null ? [] : (settingsByCard.get(accountId) ?? []);
     return {
       card: {
         sourceId: card.sourceId,
@@ -482,22 +602,34 @@ export async function reviewCardDebitAccounts(input: {
       stated,
       settled,
       proposed,
-      answer: answerCardDebitAccount(stated, settled, proposed),
+      settings,
+      answer: answerCardDebitAccount(stated, settled, proposed, settings, due?.paymentDate ?? null),
     } satisfies CardDebitAccountCard;
   });
+  const answered = new Set(
+    items.flatMap((item) => (item.card.accountId === null ? [] : [item.card.accountId])),
+  );
+  const otherSettings = [...settingsByCard.entries()]
+    .filter(([cardAccountId]) => !answered.has(cardAccountId))
+    .flatMap(([cardAccountId, settings]) =>
+      settings.map((setting) => ({ ...setting, cardAccountId })),
+    );
   return {
     ok: true,
     review: {
-      schemaVersion: "kogane-card-debit-accounts-v1",
+      schemaVersion: "kogane-card-debit-accounts-v2",
       manifest: {
         rule: CARD_DEBIT_ACCOUNT_ANSWER_RULE,
         statedPolicy: CARD_DEBIT_ACCOUNT_POLICY,
         readerVersion: CARD_INFORMATION_READER_VERSION,
         bases: CARD_DEBIT_ACCOUNT_BASES,
         cardsMax: CARD_DEBIT_ACCOUNTS_CARDS_MAX,
+        settingsMax: CARD_DEBIT_ACCOUNT_SETTINGS_MAX,
       },
       items,
       cardsTruncated: listed.length < sorted.length,
+      otherSettings,
+      settingsTruncated,
     },
   };
 }

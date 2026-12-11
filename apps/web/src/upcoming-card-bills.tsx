@@ -59,6 +59,7 @@ const NOT_LISTED_REASONS: Record<NotListedReason, string> = {
     "最新の請求総額が0円以下（返金など）のため、引落額に含めず、他の請求とも相殺しません",
 };
 const ANSWERS: Record<UpcomingDebitAnswer, string> = {
+  "owner-setting": "設定した口座",
   "provider-stated": "カード会社の表示",
   "accepted-settlement": "採用済みの照合から",
   unknown: "引落口座は不明",
@@ -199,7 +200,12 @@ export function UpcomingCardBills(): ReactNode {
                           </td>
                           <td>
                             <Badge
-                              tone={bill.debitAccount.answer === "provider-stated" ? "ok" : "warn"}
+                              tone={
+                                bill.debitAccount.answer === "provider-stated" ||
+                                bill.debitAccount.answer === "owner-setting"
+                                  ? "ok"
+                                  : "warn"
+                              }
                             >
                               {label(ANSWERS, bill.debitAccount.answer)}
                             </Badge>{" "}

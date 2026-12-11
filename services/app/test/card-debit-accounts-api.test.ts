@@ -193,13 +193,16 @@ describe("GET /api/v2/reconciliation/card-debit-accounts", () => {
     expect(validCardDebitAccountsReview(page)).toBe(true);
     expect(page).toMatchObject({
       apiVersion: 2,
-      schemaVersion: "kogane-card-debit-accounts-v1",
+      schemaVersion: "kogane-card-debit-accounts-v2",
       manifest: {
-        rule: "card-debit-account-answer-v1",
-        bases: ["provider-stated", "accepted-settlement"],
+        rule: "card-debit-account-answer-v2",
+        bases: ["owner-setting", "provider-stated", "accepted-settlement"],
         cardsMax: 100,
+        settingsMax: 500,
       },
       cardsTruncated: false,
+      otherSettings: [],
+      settingsTruncated: false,
       items: [
         {
           card: { sourceId: "myjcb", sourceAccount: "myjcb:synthetic:root" },
@@ -207,6 +210,7 @@ describe("GET /api/v2/reconciliation/card-debit-accounts", () => {
           stated: { status: "absent", reason: "evidence_not_recorded" },
           settled: [],
           proposed: [],
+          settings: [],
           answer: { basis: "unknown", reason: "no_debit_account_evidence" },
         },
         {

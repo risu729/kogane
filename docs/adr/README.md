@@ -597,8 +597,11 @@ for current behavior.
   whichever producer or namespace made them, so the importer's copy of an SMBC
   row is no longer a second current debit
 - [ADR 0139: The owner records each card's debit account, with a due-date period, and the record authorizes automatic settlement](0139-card-debit-account-settings.md)
-  — proposed until its PR merges (owner-chosen design, 2026-12-11 16:39 and
-  16:40 UTC); CORE 0126 stores append-only settings per card (record, end,
+  — accepted (owner-chosen design, 2026-12-11 16:39 and 16:40 UTC; merged in
+  #1939); CORE 0126 stores append-only settings per card (record, end,
   withdraw; due-date periods that never overlap), written through three
-  `card-debit-account.*` change kinds and a fourth decision family; the read,
-  screen, shadow counts and the acceptance rule that use them are later slices
+  `card-debit-account.*` change kinds and a fourth decision family;
+  amendment 2026-12-11 (proposed until its PR merges, agent on merit): the
+  debit account read lists each card's settings and answers from the live one
+  covering the latest due date first (rule v2); the form, shadow counts and
+  the acceptance rule are later slices

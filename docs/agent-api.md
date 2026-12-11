@@ -907,31 +907,42 @@ while the route does, as for `kogane.card-settlements.read`.
 
 Input: an empty object, or `{ "view": "upcoming" }` ([below](#next-card-bills));
 any other key or value is `400 invalid_request`. Output without a view:
-`kogane-card-debit-accounts-v1` with the manifest (`rule`
-`card-debit-account-answer-v1`, the stated side's `statedPolicy` and
-`readerVersion`, `bases` `["provider-stated", "accepted-settlement"]` and
-`cardsMax` 100), at most 100 `items` by source and source account, and
-`cardsTruncated`. Each item has the `card` (source, source account, resolved
-account), its `latestStatement` (ref, period, due date, total; null when the
-card has no current statement; a total that is not exact is a quantity with its
-status and reason, `stored:<status>` or `decimal_not_projected`, never null; a
-null due date has `paymentDateReason`, `payment_date_absent` or
-`payment_date_invalid`), `stated` (status `named`, `conflicting`, `not_named` or
-`absent` with its reason, the newest reading and the newest one naming exactly
-one account), `settled` and `proposed` (per bank account: distinct statements
-and the candidate with the latest debit date), and the `answer`:
-`provider-stated` (account, reading ref and capture time), `accepted-settlement`
-(account, proposal id and debit date) or `unknown` with a closed reason, with
-closed `codes` on the first two. An `accepted-settlement` answer is an amount
-match a person accepted, weaker than a stated account. A `provider-stated`
-answer with any code is not confirmed, and the page shows it as a warning, so an
-agent reads the same `codes` the page does: with `newer_reading_unresolved` it
-is the last account the provider was seen to state, which a newer reading does
-not confirm, so the account may have changed. Undecided candidates are listed,
-never used as the answer (INV07). A debit date that is null, in `settled`,
-`proposed` or an `accepted-settlement` answer, has `debitDateReason`
-`debit_date_invalid`: the candidate's stored bank debit date is not a civil
-local date, which the only candidate writer never stores
+`kogane-card-debit-accounts-v2` with the manifest (`rule`
+`card-debit-account-answer-v2`, the stated side's `statedPolicy` and
+`readerVersion`, `bases`
+`["owner-setting", "provider-stated", "accepted-settlement"]`, `cardsMax` 100
+and `settingsMax` 500), at most 100 `items` by source and source account,
+`cardsTruncated`, `otherSettings` (the owner's settings of card accounts no item
+resolves to, each with its `cardAccountId`) and `settingsTruncated` (more than
+500 settings exist, so none is listed or answers). Each item has the `card`
+(source, source account, resolved account), its `latestStatement` (ref, period,
+due date, total; null when the card has no current statement; a total that is
+not exact is a quantity with its status and reason, `stored:<status>` or
+`decimal_not_projected`, never null; a null due date has `paymentDateReason`,
+`payment_date_absent` or `payment_date_invalid`), `stated` (status `named`,
+`conflicting`, `not_named` or `absent` with its reason, the newest reading and
+the newest one naming exactly one account), `settled` and `proposed` (per bank
+account: distinct statements and the candidate with the latest debit date),
+`settings` (the owner's settings of the card's resolved account,
+[ADR 0139](adr/0139-card-debit-account-settings.md): each setting's newest
+revision, `live` or `withdrawn`, its bank account and that account's source
+references, and its period of covered due dates), and the `answer`:
+`owner-setting` (the live setting covering the latest statement's due date: its
+first reference, bank account, setting id and period), `provider-stated`
+(account, reading ref and capture time), `accepted-settlement` (account,
+proposal id and debit date) or `unknown` with a closed reason, with closed
+`codes` on the first three (`setting_differs_from_provider`,
+`setting_differs_from_settled` on a setting answer). An `accepted-settlement`
+answer is an amount match a person accepted, weaker than a stated account. An
+`owner-setting` or `provider-stated` answer with any code is not confirmed, and
+the page shows it as a warning, so an agent reads the same `codes` the page
+does: with `newer_reading_unresolved` it is the last account the provider was
+seen to state, which a newer reading does not confirm, so the account may have
+changed. Undecided candidates are listed, never used as the answer (INV07). A
+debit date that is null, in `settled`, `proposed` or an `accepted-settlement`
+answer, has `debitDateReason` `debit_date_invalid`: the candidate's stored bank
+debit date is not a civil local date, which the only candidate writer never
+stores
 ([ADR 0114, 2026-11-21](adr/0114-card-debit-account-answer.md#amendment-2026-11-21-a-null-due-or-debit-date-carries-its-reason)).
 Each reason is a key only beside a null date.
 
@@ -960,8 +971,10 @@ Output `kogane-card-upcoming-bills-v1` for `date` (today, Asia/Tokyo):
   date, by debit date: `card` (source, source account, label),
   `statementPeriod`, `debitDate`, `amount` (`{value, unit, status: "exact"}`
   or `{unit, status, reason}`, never zero) and `debitAccount` (`answer`: the
-  ADR 0114 basis or `unknown`; the account entity, the bank `sourceAccount`,
-  `label`, `since`, and `codes`: the answer's notes or its unknown reason).
+  ADR 0114 or ADR 0139 basis or `unknown`; the account entity, the bank
+  `sourceAccount`, `label`, `since` (the setting's first covered due date, the
+  stated page's capture date or the accepted debit date), and `codes`: the
+  answer's notes or its unknown reason).
 - `byDebitAccount`: one line per debit account and debit date. `bills` and
   `cardBills` count every bill to that account due on or before the line's date
   (summed with `sumQuantities`; `missing` with `unit_mismatch` when they are in

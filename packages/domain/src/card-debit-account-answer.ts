@@ -3,6 +3,10 @@
 // decided only from evidence Kogane already holds, and saying which kind of
 // evidence it rests on:
 //
+// - `owner-setting`: the owner's recorded setting for the card whose period
+//   covers the latest statement's due date (ADR 0139). The owner keeps it
+//   from their own notes, so it answers first; where the provider or an
+//   accepted settlement names another account, the answer says so;
 // - `provider-stated`: the card provider's own statement of the debit
 //   account, as the settlement sweep compared it with the bank accounts Kogane
 //   knows (`card_settlement_debit_account_evidence`, ADR 0032). Today only
@@ -20,10 +24,14 @@ import type { CardDebitAccountReason } from "./card-debit-account.ts";
 import type { SettlementDebitDate } from "./card-settlement.ts";
 import type { SourceFactRef } from "./events.ts";
 
-export const CARD_DEBIT_ACCOUNT_ANSWER_RULE = "card-debit-account-answer-v1";
+export const CARD_DEBIT_ACCOUNT_ANSWER_RULE = "card-debit-account-answer-v2";
 
 /** The bases an answer can rest on, strongest first. */
-export const CARD_DEBIT_ACCOUNT_BASES = ["provider-stated", "accepted-settlement"] as const;
+export const CARD_DEBIT_ACCOUNT_BASES = [
+  "owner-setting",
+  "provider-stated",
+  "accepted-settlement",
+] as const;
 
 /** A bank account as CORE names it: the bank adapter's source and source account. */
 export interface DebitBankAccount {
@@ -102,13 +110,21 @@ export interface MatchedDebitAccount extends DebitBankAccount {
  * - `settled_accounts_differ`: an accepted-settlement answer, and accepted
  *   settlements of the card were debited from more than one account;
  * - `stated_reading_conflicting`: an accepted-settlement answer, and the
- *   newest stated reading names more than one account.
+ *   newest stated reading names more than one account;
+ * - `setting_differs_from_provider`: an owner-setting answer, and the last
+ *   stated reading that names one account names one the setting's bank
+ *   account does not hold;
+ * - `setting_differs_from_settled`: an owner-setting answer, and an accepted
+ *   settlement debited on or after the setting's first due date was debited
+ *   from an account the setting's bank account does not hold.
  */
 export const CARD_DEBIT_ACCOUNT_ANSWER_CODES = [
   "settled_account_differs",
   "newer_reading_unresolved",
   "settled_accounts_differ",
   "stated_reading_conflicting",
+  "setting_differs_from_provider",
+  "setting_differs_from_settled",
 ] as const;
 type CardDebitAccountAnswerCode = (typeof CARD_DEBIT_ACCOUNT_ANSWER_CODES)[number];
 
@@ -128,7 +144,40 @@ export const CARD_DEBIT_ACCOUNT_UNKNOWN_REASONS = [
 ] as const;
 type CardDebitAccountUnknownReason = (typeof CARD_DEBIT_ACCOUNT_UNKNOWN_REASONS)[number];
 
+/**
+ * One owner setting of a card (ADR 0139) as the read lists it: its newest
+ * revision, live or withdrawn. `accounts` are the bank account's CORE source
+ * references (one bank account can be read through two producers under one
+ * reference, which is listed once).
+ */
+export interface CardDebitAccountSetting {
+  settingId: string;
+  revision: number;
+  status: "live" | "withdrawn";
+  bankAccountId: string;
+  accounts: DebitBankAccount[];
+  /** The first and last covered payment due date, inclusive; null is open. */
+  validFrom: string;
+  validTo: string | null;
+  decisionRevisionId: string;
+  recordedAt: string;
+  changedAt: string;
+}
+
 export type CardDebitAccountAnswer =
+  | {
+      basis: "owner-setting";
+      /**
+       * The setting's first bank reference, the form every other basis
+       * names an account in; `bankAccountId` and the setting hold the rest.
+       */
+      account: DebitBankAccount;
+      bankAccountId: string;
+      settingId: string;
+      validFrom: string;
+      validTo: string | null;
+      codes: CardDebitAccountAnswerCode[];
+    }
   | {
       basis: "provider-stated";
       account: DebitBankAccount;
@@ -215,8 +264,27 @@ export function compareMatchedDebitAccounts(
   return compareText(b.latest.proposalId, a.latest.proposalId) || compareDebitBankAccounts(a, b);
 }
 
+/** The live setting whose period covers the due date, if any (periods never overlap). */
+export function settingCovering(
+  settings: readonly CardDebitAccountSetting[],
+  dueDate: string | null,
+): CardDebitAccountSetting | null {
+  if (dueDate === null) return null;
+  return (
+    settings.find(
+      (setting) =>
+        setting.status === "live" &&
+        setting.accounts.length > 0 &&
+        setting.validFrom <= dueDate &&
+        (setting.validTo === null || dueDate <= setting.validTo),
+    ) ?? null
+  );
+}
+
 /**
- * The answer for one card: the provider's stated account when a reading names
+ * The answer for one card: the owner's live setting covering the latest
+ * statement's due date (`dueDate`, a civil date, or null when there is none)
+ * when there is one, else the provider's stated account when a reading names
  * one, else the account of the newest accepted settlement, else unknown.
  * `settled` and `proposed` are the card's accepted and undecided candidates
  * per bank account, in any order.
@@ -225,9 +293,41 @@ export function answerCardDebitAccount(
   stated: StatedDebitAccount,
   settled: readonly MatchedDebitAccount[],
   proposed: readonly MatchedDebitAccount[],
+  settings: readonly CardDebitAccountSetting[] = [],
+  dueDate: string | null = null,
 ): CardDebitAccountAnswer {
   const newestSettled = [...settled].sort(compareMatchedDebitAccounts)[0] ?? null;
   const lastNamed = stated.lastNamed;
+  const setting = settingCovering(settings, dueDate);
+  if (setting !== null) {
+    const holds = (account: DebitBankAccount) =>
+      setting.accounts.some((held) => sameAccount(held, account));
+    const codes: CardDebitAccountAnswerCode[] = [];
+    if (lastNamed !== null && !holds(lastNamed.accounts[0]!))
+      codes.push("setting_differs_from_provider");
+    // Only a debit on or after the setting's first due date can pay a bill it
+    // covers: an earlier one paid a due date another setting may name, so a
+    // change of bank is not a disagreement.
+    if (
+      settled.some(
+        (match) =>
+          match.latest.debitDate !== null &&
+          match.latest.debitDate >= setting.validFrom &&
+          !holds(match),
+      )
+    )
+      codes.push("setting_differs_from_settled");
+    const account = setting.accounts[0]!;
+    return {
+      basis: "owner-setting",
+      account: { bankSourceId: account.bankSourceId, bankSourceAccount: account.bankSourceAccount },
+      bankAccountId: setting.bankAccountId,
+      settingId: setting.settingId,
+      validFrom: setting.validFrom,
+      validTo: setting.validTo,
+      codes,
+    };
+  }
   if (lastNamed !== null) {
     const account = lastNamed.accounts[0]!;
     const codes: CardDebitAccountAnswerCode[] = [];

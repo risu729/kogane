@@ -60,7 +60,7 @@ const upcomingBills = {
   view: "upcoming",
   date: "2098-03-20",
   zone: "Asia/Tokyo",
-  rules: ["card-upcoming-bills-v1", "card-debit-account-answer-v1"],
+  rules: ["card-upcoming-bills-v1", "card-debit-account-answer-v2"],
   cardsMax: 100,
   bills: [
     {
@@ -133,13 +133,14 @@ const upcomingBills = {
 };
 const debitAccounts = {
   apiVersion: 2,
-  schemaVersion: "kogane-card-debit-accounts-v1",
+  schemaVersion: "kogane-card-debit-accounts-v2",
   manifest: {
-    rule: "card-debit-account-answer-v1",
+    rule: "card-debit-account-answer-v2",
     statedPolicy: "card-debit-account-statement-v4",
     readerVersion: "myjcb-card-information-1.0.0",
-    bases: ["provider-stated", "accepted-settlement"],
+    bases: ["owner-setting", "provider-stated", "accepted-settlement"],
     cardsMax: 100,
+    settingsMax: 500,
   },
   items: [
     {
@@ -158,6 +159,7 @@ const debitAccounts = {
       stated: { status: "named", reason: null, latest: namedReading, lastNamed: namedReading },
       settled: [],
       proposed: [],
+      settings: [] as unknown[],
       answer: {
         basis: "provider-stated",
         account: SMBC_ACCOUNT,
@@ -178,6 +180,7 @@ const debitAccounts = {
         },
       ],
       proposed: [],
+      settings: [] as unknown[],
       answer: {
         basis: "accepted-settlement",
         account: SHINSEI_ACCOUNT,
@@ -198,10 +201,13 @@ const debitAccounts = {
           latest: { proposalId: "cs_open-1", debitDate: "2098-01-26", period: "2098-01" },
         },
       ],
+      settings: [] as unknown[],
       answer: { basis: "unknown", reason: "only_unreviewed_candidates" },
     },
   ],
   cardsTruncated: false,
+  otherSettings: [] as unknown[],
+  settingsTruncated: false,
 };
 /** A page of statements without a candidate, as the service answers it; every value invented. */
 const unmatched = {
@@ -800,6 +806,86 @@ describe.if(runnable)("card settlement review", () => {
     await section.getByRole("alert").waitFor();
     expect(await section.innerText()).not.toContain("sbi-shinsei:synthetic-b");
     await page.close();
+  });
+
+  test("an owner setting answers first and is listed with its period; other cards' settings are listed apart", async () => {
+    const first = debitAccounts.items[0]!;
+    const setting = (overrides: Record<string, unknown>) => ({
+      settingId: "cdas_" + "a".repeat(64),
+      revision: 1,
+      status: "live",
+      bankAccountId: "acct-bank",
+      accounts: [SMBC_ACCOUNT],
+      validFrom: "2098-01-01",
+      validTo: null,
+      decisionRevisionId: "dr-1",
+      recordedAt: "2098-01-01T00:00:00.000Z",
+      changedAt: "2098-01-01T00:00:00.000Z",
+      ...overrides,
+    });
+    debitAccountsPage = {
+      ...debitAccounts,
+      items: [
+        {
+          ...first,
+          card: { ...first.card, accountId: "acct-jcb" },
+          settings: [
+            setting({
+              settingId: "cdas_" + "0".repeat(64),
+              revision: 2,
+              status: "withdrawn",
+              validFrom: "2097-01-01",
+              validTo: "2097-12-31",
+              recordedAt: "2096-12-01T00:00:00.000Z",
+              changedAt: "2097-06-01T00:00:00.000Z",
+            }),
+            setting({}),
+          ],
+          answer: {
+            basis: "owner-setting",
+            account: SMBC_ACCOUNT,
+            bankAccountId: "acct-bank",
+            settingId: "cdas_" + "a".repeat(64),
+            validFrom: "2098-01-01",
+            validTo: null,
+            codes: [],
+          },
+        },
+      ],
+      otherSettings: [
+        {
+          ...setting({ settingId: "cdas_" + "c".repeat(64), validTo: "2098-06-30" }),
+          cardAccountId: "acct-other-card",
+        },
+      ],
+    };
+    const page = await open();
+    const section = page.getByRole("region", { name: "カードの引落口座" });
+    await section.getByText("myjcb:synthetic:root").waitFor();
+    const text = await section.innerText();
+    const badge = section.locator(".badge", { hasText: "設定した口座" });
+    expect(await badge.getAttribute("class")).toContain("badge-ok");
+    expect(text).toContain("引落予定日 2098-01-01 から");
+    expect(text).toContain("取り消し済み");
+    expect(text).toContain("引落予定日 2097-01-01 から 2097-12-31 まで");
+    expect(text).toContain("請求が表示されていないカードの設定");
+    expect(text).toContain("カード acct-other-card");
+    expect(text).toContain("引落予定日 2098-01-01 から 2098-06-30 まで");
+    // When it was recorded, and for a later revision when it last changed.
+    expect(text).toContain("2096-12-01T00:00:00.000Z に記録 · 2097-06-01T00:00:00.000Z に変更");
+    expect(await auditView(page)).toEqual([]);
+    await page.close();
+    // Past the bound no setting was read: a card says so rather than "none".
+    debitAccountsPage = { ...debitAccounts, settingsTruncated: true };
+    const truncated = await open();
+    const bounded = truncated.getByRole("region", { name: "カードの引落口座" });
+    await bounded.getByText("myjcb:synthetic:root").waitFor();
+    const boundedText = await bounded.innerText();
+    expect(boundedText).toContain("設定が多いため表示していません");
+    expect(boundedText).toContain(
+      "引落口座の設定が多いため、設定を表示せず、回答にも使っていません。",
+    );
+    await truncated.close();
   });
 
   test("a statement total that is not exact shows its reason, and a bare null is refused (INV05)", async () => {
