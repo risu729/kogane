@@ -128,6 +128,12 @@ describe("private durable owner offers", () => {
     expect((await stub.fumiOffer(changed)).result).toBe("rejected");
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
+  it("accepts mail for a challenge requested three minutes earlier", async () => {
+    const { stub, request } = await fixture(180_000);
+    expect((await stub.fumiOffer(request)).result).toBe("handled");
+    await pauseAlarm(stub);
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
   it("serializes two operations against one challenge without two external attempts", async () => {
     const { stub, request } = await fixture();
     const second = {
@@ -143,7 +149,7 @@ describe("private durable owner offers", () => {
   });
   it("returns no-claim fallback for unrelated, ambiguous, pre-request and expired mail", async () => {
     for (const change of ["subject", "recipient", "ambiguous", "pre-request", "expired"]) {
-      const { stub, request } = await fixture(change === "expired" ? 61_000 : 1000);
+      const { stub, request } = await fixture(change === "expired" ? 241_000 : 1000);
       if (change === "subject") request.input.subject = "Unrelated OTP";
       if (change === "recipient") request.input.envelope!.to = "other@example.invalid";
       if (change === "ambiguous") request.input.text = "1234 and 5678";
