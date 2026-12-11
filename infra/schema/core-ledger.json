@@ -1501,6 +1501,12 @@
       "statementCount": 2,
       "insertStatements": [],
       "sha256": "0e0d92d6ea78f9a54d9249ccd011ea3b80e6c550d0b2aafbb9efb2385b9af1c9"
+    },
+    {
+      "file": "0123_card_settlement_duplicate_candidates.sql",
+      "statementCount": 7,
+      "insertStatements": [],
+      "sha256": "d9ca861c8331ecd95708c82c98bab679e2e3611086aa6faec76bed83e3c33de0"
     }
   ],
   "tables": [
