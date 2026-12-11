@@ -664,7 +664,7 @@ jobs:
           !contains(fromJson(steps.resume.outputs.published || '[]'), 'globalpass-worker') &&
           contains(fromJson(steps.select.outputs.selected), 'globalpass-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'globalpass-worker') }}
-        uses: risu729/wrangler-deploy-action@52b0bb0f6c0969897cb84b47f4d5ebc3650f2d0c # v4.0.1
+        uses: risu729/wrangler-deploy-action@377b1ef6f89a76f11ef536d7d3333d913be14860 # v4.0.2
         with:
           mode: production
           working-directory: services/collector-globalpass
@@ -738,7 +738,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'mobile-suica-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'mobile-suica-worker') }}
-        uses: risu729/wrangler-deploy-action@52b0bb0f6c0969897cb84b47f4d5ebc3650f2d0c # v4.0.1
+        uses: risu729/wrangler-deploy-action@377b1ef6f89a76f11ef536d7d3333d913be14860 # v4.0.2
         with:
           mode: production
           working-directory: services/collector-mobile-suica
@@ -767,7 +767,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'moneyforward-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'moneyforward-worker') }}
-        uses: risu729/wrangler-deploy-action@52b0bb0f6c0969897cb84b47f4d5ebc3650f2d0c # v4.0.1
+        uses: risu729/wrangler-deploy-action@377b1ef6f89a76f11ef536d7d3333d913be14860 # v4.0.2
         with:
           mode: production
           working-directory: services/collector-moneyforward
@@ -796,7 +796,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'myjcb-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'myjcb-worker') }}
-        uses: risu729/wrangler-deploy-action@52b0bb0f6c0969897cb84b47f4d5ebc3650f2d0c # v4.0.1
+        uses: risu729/wrangler-deploy-action@377b1ef6f89a76f11ef536d7d3333d913be14860 # v4.0.2
         with:
           mode: production
           working-directory: services/collector-myjcb
@@ -825,7 +825,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'sbi-securities-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'sbi-securities-worker') }}
-        uses: risu729/wrangler-deploy-action@52b0bb0f6c0969897cb84b47f4d5ebc3650f2d0c # v4.0.1
+        uses: risu729/wrangler-deploy-action@377b1ef6f89a76f11ef536d7d3333d913be14860 # v4.0.2
         with:
           mode: production
           working-directory: services/collector-sbi-securities
@@ -866,7 +866,7 @@ jobs:
           !contains(fromJson(steps.resume.outputs.published || '[]'), 'sbi-shinsei-worker') &&
           contains(fromJson(steps.select.outputs.selected), 'sbi-shinsei-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'sbi-shinsei-worker') }}
-        uses: risu729/wrangler-deploy-action@52b0bb0f6c0969897cb84b47f4d5ebc3650f2d0c # v4.0.1
+        uses: risu729/wrangler-deploy-action@377b1ef6f89a76f11ef536d7d3333d913be14860 # v4.0.2
         with:
           mode: production
           working-directory: services/collector-sbi-shinsei
@@ -940,7 +940,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'sbi-vc-trade-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'sbi-vc-trade-worker') }}
-        uses: risu729/wrangler-deploy-action@52b0bb0f6c0969897cb84b47f4d5ebc3650f2d0c # v4.0.1
+        uses: risu729/wrangler-deploy-action@377b1ef6f89a76f11ef536d7d3333d913be14860 # v4.0.2
         with:
           mode: production
           working-directory: services/collector-sbi-vc-trade
@@ -969,7 +969,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'smbc-direct-backfill-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'smbc-direct-backfill-worker') }}
-        uses: risu729/wrangler-deploy-action@52b0bb0f6c0969897cb84b47f4d5ebc3650f2d0c # v4.0.1
+        uses: risu729/wrangler-deploy-action@377b1ef6f89a76f11ef536d7d3333d913be14860 # v4.0.2
         with:
           mode: production
           working-directory: services/collector-smbc-direct
@@ -998,7 +998,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'mizuho-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'mizuho-worker') }}
-        uses: risu729/wrangler-deploy-action@52b0bb0f6c0969897cb84b47f4d5ebc3650f2d0c # v4.0.1
+        uses: risu729/wrangler-deploy-action@377b1ef6f89a76f11ef536d7d3333d913be14860 # v4.0.2
         with:
           mode: production
           working-directory: services/collector-mizuho
@@ -1027,7 +1027,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'sony-bank-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'sony-bank-worker') }}
-        uses: risu729/wrangler-deploy-action@52b0bb0f6c0969897cb84b47f4d5ebc3650f2d0c # v4.0.1
+        uses: risu729/wrangler-deploy-action@377b1ef6f89a76f11ef536d7d3333d913be14860 # v4.0.2
         with:
           mode: production
           working-directory: services/collector-sony-bank
@@ -1068,7 +1068,7 @@ jobs:
           !contains(fromJson(steps.resume.outputs.published || '[]'), 'st-george-worker') &&
           contains(fromJson(steps.select.outputs.selected), 'st-george-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'st-george-worker') }}
-        uses: risu729/wrangler-deploy-action@52b0bb0f6c0969897cb84b47f4d5ebc3650f2d0c # v4.0.1
+        uses: risu729/wrangler-deploy-action@377b1ef6f89a76f11ef536d7d3333d913be14860 # v4.0.2
         with:
           mode: production
           working-directory: services/collector-st-george
@@ -1142,7 +1142,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'prestia-bank-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'prestia-bank-worker') }}
-        uses: risu729/wrangler-deploy-action@52b0bb0f6c0969897cb84b47f4d5ebc3650f2d0c # v4.0.1
+        uses: risu729/wrangler-deploy-action@377b1ef6f89a76f11ef536d7d3333d913be14860 # v4.0.2
         with:
           mode: production
           working-directory: services/collector-prestia-bank
@@ -1171,7 +1171,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'vpass-json') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'vpass-json') }}
-        uses: risu729/wrangler-deploy-action@52b0bb0f6c0969897cb84b47f4d5ebc3650f2d0c # v4.0.1
+        uses: risu729/wrangler-deploy-action@377b1ef6f89a76f11ef536d7d3333d913be14860 # v4.0.2
         with:
           mode: production
           working-directory: services/collector-vpass
@@ -1200,7 +1200,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'vpoint-pay-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'vpoint-pay-worker') }}
-        uses: risu729/wrangler-deploy-action@52b0bb0f6c0969897cb84b47f4d5ebc3650f2d0c # v4.0.1
+        uses: risu729/wrangler-deploy-action@377b1ef6f89a76f11ef536d7d3333d913be14860 # v4.0.2
         with:
           mode: production
           working-directory: services/collector-vpoint-pay
@@ -1229,7 +1229,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'vpoint-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'vpoint-worker') }}
-        uses: risu729/wrangler-deploy-action@52b0bb0f6c0969897cb84b47f4d5ebc3650f2d0c # v4.0.1
+        uses: risu729/wrangler-deploy-action@377b1ef6f89a76f11ef536d7d3333d913be14860 # v4.0.2
         with:
           mode: production
           working-directory: services/collector-vpoint
@@ -1260,7 +1260,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'processor') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'processor') }}
-        uses: risu729/wrangler-deploy-action@52b0bb0f6c0969897cb84b47f4d5ebc3650f2d0c # v4.0.1
+        uses: risu729/wrangler-deploy-action@377b1ef6f89a76f11ef536d7d3333d913be14860 # v4.0.2
         with:
           mode: production
           working-directory: services/processor
@@ -1293,7 +1293,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'app') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'app') }}
-        uses: risu729/wrangler-deploy-action@52b0bb0f6c0969897cb84b47f4d5ebc3650f2d0c # v4.0.1
+        uses: risu729/wrangler-deploy-action@377b1ef6f89a76f11ef536d7d3333d913be14860 # v4.0.2
         with:
           mode: production
           working-directory: services/app
