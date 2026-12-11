@@ -38,8 +38,8 @@ newest capture (`fetched_at`); among captures with the same `fetched_at`, one
 with a `_kogane.paymentDate` before one without; then the highest observation
 id. The dated state's statement facts (`DATED_STATEMENT_FACTS_CTE`,
 `packages/read-model/src/dated-state.ts`) and the readiness check's
-`ready_statements` (`packages/read-model/src/card-settlement-readiness.ts`)
-rank the same way.
+`ready_statement_captures`
+(`packages/read-model/src/card-settlement-readiness.ts`) rank the same way.
 
 A candidate need not cite that newest capture to stay current
 ([ADR 0138](adr/0138-recapture-keeps-settlement-current.md), #1715):
@@ -710,7 +710,12 @@ else. The route is `GET /api/v2/reconciliation/card-statements-unmatched`
 the settlement views do (otherwise `404`, and `unknown_tool` over MCP).
 
 A statement is listed when no candidate cites its observation and parse run
-(found through the candidates' `statement_key` index). Its `code` is the one
+(found through the candidates' `statement_key` index) and no `proposed`,
+`accepted` or `rejected` candidate of its statement key is current on its
+statement and its debit
+([ADR 0138](adr/0138-recapture-keeps-settlement-current.md)): such a candidate
+already stands for a re-capture that states its total and due date, and the
+sweep writes none for it. Its `code` is the one
 the sweep counts it under (table above), decided the same way from the
 sweep's own window read (`CARD_SETTLEMENT_BANK_DEBITS_SQL`, at most 1,000
 rows, each due date read once per page), or
@@ -1447,9 +1452,24 @@ those two statements only. In production on 2026-11-24 a pass over 52 current
 statements read about 86,000 rows of `card_statement_facts` on every 5-minute
 tick before the gate.
 
+Each pair a pass proposes adds one read for an earlier candidate that already
+stands for it (`CARD_SETTLEMENT_EQUIVALENT_SQL`, ADR 0138): the candidates of
+its statement and bank keys through `card_settlement_candidates_bank`, and,
+when one has the same facts, the keyed readiness CTEs over those, which read
+every balance observation once to rank the statement's period (the same read
+as the page's `card_statement_facts`). A pass therefore reads the balance
+observations once more for each re-captured pair it judges; a pair with no
+candidate of equal facts stops at the key lookup. Limit: this grows with the
+stored balance history like the page's own ranking, and is not in
+`services/processor/test/tick-rows-read.test.ts`.
+
 The list of statements without a candidate costs one ranking of
 `card_statement_facts` (as the sweep's page does, the candidate check keyed
-on `card_settlement_candidates_statement`), one `card_bank_debit_facts`
+on `card_settlement_candidates_statement`), the keyed readiness CTEs over the
+`proposed`, `accepted` and `rejected` candidates of the statements no
+candidate cites (their statement and debit currency only: one more read of
+every balance observation for the statement ranking, and the debits of those
+candidates' provider ids; ADR 0138), one `card_bank_debit_facts`
 window read per distinct due date of the page's statements that reach a
 window, and, per planner run, four lookups keyed on the run's ids, keys and
 alias classes (`economic_claims_key`, `economic_claims_alias`,
@@ -1576,7 +1596,7 @@ scaled store.
 
 What still grows with history: each judged set of candidates ranks the
 statement totals of its periods after reading every balance observation once
-(the `b` scan the plan checks allow in `ready_statements`, as in
+(the `b` scan the plan checks allow in `ready_statement_captures`, as in
 `card_statement_facts`). The allocation check walks the debit account's bank
 rows through `idx_txn_obs_account` for each candidate. The list orders every
 candidate to choose its page (4 ms for 3,763 candidates here; no index). The

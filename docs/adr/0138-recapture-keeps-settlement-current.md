@@ -12,6 +12,8 @@
   (the `card_settlement_readiness` view),
   `services/processor/src/card-settlement-job.ts`
   (`CARD_SETTLEMENT_EQUIVALENT_SQL`),
+  `packages/application/src/query/card-statements-unmatched.ts`
+  (`UNMATCHED_STATEMENTS_SQL`),
   [card settlements](../card-settlements.md#a-statements-capture)
 - Amends: [ADR 0023](0023-vpass-collector-card-binding.md) (the 2026-11-19
   amendment's settlement consequence)
@@ -102,6 +104,15 @@ release is compared so that a re-parse whose rows are refused for their origin
 (SBI Shinsei 0.1.2, [ADR 0018](0018-sbi-shinsei-bank-debit-adapter.md)) still
 gets a candidate on the new rows.
 
+**Statements without a candidate.** The list of current statements no
+candidate cites (`UNMATCHED_STATEMENTS_SQL`,
+`packages/application/src/query/card-statements-unmatched.ts`) leaves out a
+statement when a `proposed`, `accepted` or `rejected` candidate of its
+statement key is `statement_current` and `bank_current`: that candidate stands
+for the re-capture, which the sweep writes no candidate for. Without this,
+every re-captured month would stay listed as
+`equal_amount_debit_awaiting_sweep`, a sweep that never comes.
+
 **Existing duplicates** stay as they are: readable, and current again where
 their facts are the newest ones. A statement can now have several ready
 candidates; the review page leads with the newest ready one as before, and an
@@ -121,9 +132,20 @@ acceptance of any of them reserves the month for the rest.
   checked in production after deploy.
 - `card_settlement_readiness` (migration 0122) and the keyed CTEs read every
   capture of the candidates' statement partitions and debit partitions, which
-  the ranking already read; no new whole-store read.
-- The sweep runs one keyed readiness read per proposed pair; on a daily run that
-  is one per statement and matching debit.
+  the ranking already read; the readiness reads themselves add no whole-store
+  read.
+- The sweep runs one equivalence read per proposed pair; on a daily run that is
+  one per statement and matching debit. When a candidate of equal facts exists
+  (every unchanged re-capture), that read runs the keyed readiness CTEs, which
+  rank the statement's period after reading every balance observation once, as
+  the sweep's page already does through `card_statement_facts`. So a pass reads
+  the balance observations once more per re-captured pair: this grows with the
+  stored history (a limit, written in
+  [card settlements: cost](../card-settlements.md#cost)), and the sweep is not
+  in the growth test of `services/processor/test/tick-rows-read.test.ts`.
+- The list of statements without a candidate runs the keyed readiness CTEs
+  over the candidates of the statements no candidate cites, one more read of
+  the balance observations per page.
 
 ## Verification
 
@@ -144,6 +166,11 @@ acceptance of any of them reserves the month for the rest.
   `restated bank row`, `restated SBI Shinsei row`), and the comparison catches
   mutations that drop each compared fact, compare only the newest capture, or
   let a newer statement of the same facts make a candidate stale.
+- `services/processor/test/card-statements-unmatched.test.ts` ("a re-capture
+  an earlier current candidate stands for stays off the list; a changed total
+  returns to it"): an equal re-capture of a paired month is not listed, before
+  or after the sweep counts it `unchanged`; a re-capture with another total is
+  listed again under its window's code.
 - Frozen-text differential tests swap in the new statement and debit CTEs and
   flag expressions (`card-settlement-readiness-recapture.ts`) and keep every
   other byte; the scaled store's review tests make their synthetic newer

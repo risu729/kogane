@@ -68,6 +68,7 @@ import {
   type CardSettlementSweepRow,
 } from "../../../read-model/src/card-settlement-bank-debits.ts";
 import { cardSettlementOwnershipCtes } from "../../../read-model/src/card-settlement-ownership.ts";
+import { cardSettlementReadinessCtes } from "../../../read-model/src/card-settlement-readiness.ts";
 import type { SqlExecutor } from "../../../read-model/src/reader.ts";
 import { financialError } from "../errors.ts";
 import { type Grant, wholeStoreReadRefusal } from "../grants.ts";
@@ -207,13 +208,30 @@ type BankRow = CardSettlementSweepRow & {
  * A page of the current statement totals no candidate cites (`?1` the page
  * size plus one, `?2` the offset), by id, with their owners. A candidate cites
  * a statement by its observation and parse run; it is found through the
- * candidates' `statement_key` index.
+ * candidates' `statement_key` index. A statement no candidate cites is still
+ * left out when a `proposed`, `accepted` or `rejected` candidate of its
+ * statement key is current on its statement and its debit (ADR 0138): the
+ * newest capture then states that candidate's total and due date, and the
+ * sweep writes no candidate for such a re-capture. Only the candidates of the
+ * uncited statements are judged, through the keyed readiness CTEs.
  */
-export const UNMATCHED_STATEMENTS_SQL = `WITH page AS MATERIALIZED (
+export const UNMATCHED_STATEMENTS_SQL = `WITH uncited AS MATERIALIZED (
  SELECT f.* FROM card_statement_facts f
  WHERE NOT EXISTS(SELECT 1 FROM card_settlement_candidates c
   WHERE c.statement_key=f.statement_key AND c.statement_observation_id=f.id AND c.statement_parse_run_id=f.parse_run_id)
- ORDER BY f.id LIMIT ?1 OFFSET ?2
+), chosen AS MATERIALIZED (
+ SELECT review.id FROM uncited
+ JOIN card_settlement_reviews review ON review.statement_key=uncited.statement_key
+ WHERE review.status IN ('proposed','accepted','rejected')
+), ${cardSettlementReadinessCtes()},
+represented AS MATERIALIZED (
+ SELECT DISTINCT ready_candidate.statement_key FROM readiness
+ JOIN ready_candidates ready_candidate ON ready_candidate.id=readiness.id
+ WHERE readiness.statement_current=1 AND readiness.bank_current=1
+), page AS MATERIALIZED (
+ SELECT uncited.* FROM uncited
+ WHERE NOT EXISTS(SELECT 1 FROM represented WHERE represented.statement_key=uncited.statement_key)
+ ORDER BY uncited.id LIMIT ?1 OFFSET ?2
 ), observed AS (SELECT id AS observation_id FROM page),
 ${cardSettlementOwnershipCtes("balance")}
 SELECT page.*,ownership.account_id,ownership.owner_ref,ownership.evidence_refs_json FROM page
