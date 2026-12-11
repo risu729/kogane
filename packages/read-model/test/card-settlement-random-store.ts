@@ -40,7 +40,7 @@ const PRODUCER = "collector-r2-importer";
 /**
  * The producer of some SMBC captures: another producer's copy of the same
  * provider rows, as the direct collector's backfill restated the importer's
- * (migration 0124).
+ * (migration 0125).
  */
 const OTHER_PRODUCER = "collector-smbc-direct";
 /** The other producer's source account for an SMBC source account `ref`. */

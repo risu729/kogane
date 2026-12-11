@@ -593,6 +593,6 @@ for current behavior.
   re-capture out; amendment 2026-12-11 (accepted, owner, #1928): migration 0123
   deletes the undecided candidates another candidate of the same pair stands
   for, keeping every decided or cited one; amendment 2026-12-11 (proposed,
-  agent on merit): migration 0124 ranks a provider debit row's captures
+  agent on merit): migration 0125 ranks a provider debit row's captures
   whichever producer or namespace made them, so the importer's copy of an SMBC
   row is no longer a second current debit

@@ -357,7 +357,7 @@ parser and provider id, without the producer (`packages/read-model/src/sql.ts`,
 
 ### Decision
 
-Migration `0124_card_bank_debit_producer_blind.sql` recreates
+Migration `0125_card_bank_debit_producer_blind.sql` recreates
 `card_bank_debit_facts` with each adapter branch ranked per (source, source
 account, provider id), newest `fetched_at` first, then the highest observation
 id. The newest capture's own `bank_key` (still the 5-tuple, producer and

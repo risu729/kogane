@@ -1042,7 +1042,7 @@ describe("T1: one SMBC debit collected under two producers and namespaces", () =
     // collected twice: path A (the importer) and, later, path B (a collector
     // with its own namespace) capturing the same provider row. B's source
     // account is resolved to A's account, as an operator assigns a producer
-    // switch's accounts. Since migration 0124 only the newest capture of a
+    // switch's accounts. Since migration 0125 only the newest capture of a
     // provider row is a current debit: A is swept while it is the only
     // capture, and reads `bank_current` 0 once B exists.
     await statement(2300, "myjcb", "myjcb:g1b-t1:root", "2026-12");

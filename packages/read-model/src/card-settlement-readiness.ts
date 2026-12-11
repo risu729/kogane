@@ -40,7 +40,7 @@
 //
 // They are exact, not an approximation. Each fact view ranks captures within a
 // partition (statements: source, producer, namespace, source account and
-// period; debits since migration 0124: source, source account and provider
+// period; debits since migration 0125: source, source account and provider
 // id), and both restrictions keep whole partitions: every row of a given
 // source and period, and every row of a given source account and provider id.
 // `statement_current` compares a candidate's own capture with the newest of its
@@ -159,7 +159,7 @@ const PERIOD = `coalesce(json_extract(b.extra_json,'$._kogane.period'),
 /**
  * One adapter branch of `card_bank_debit_facts` (migration 0052), ranked on
  * the provider row (source, source account, provider id) whichever producer or
- * namespace captured it (migration 0124), over the rows of the candidates'
+ * namespace captured it (migration 0125), over the rows of the candidates'
  * debit partitions only. The newest capture's own `bank_key` is the current
  * one.
  * `admits` is the branch's own source (and parser) predicate, applied before

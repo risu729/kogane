@@ -172,6 +172,9 @@ test("a posted single-payment Vpass row is one captured purchase with a rule dec
     deferred: false,
     proposed: 0,
     merged: 0,
+    linked: 0,
+    linkRefused: {},
+    linkUnchecked: 0,
     groupsSkipped: 0,
   });
   const [observation] = capture.observations;
@@ -1124,6 +1127,9 @@ test("log lines carry counts only: no amount, merchant, account or identifier", 
     deferred: false,
     proposed: 0,
     merged: 0,
+    linked: 0,
+    linkRefused: {},
+    linkUnchecked: 0,
     groupsSkipped: 0,
   });
   // The tick is recorded (migration 0049) with exactly the counts of that

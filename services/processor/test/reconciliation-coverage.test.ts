@@ -279,19 +279,18 @@ describe("the purchase lane's candidate pass covers the reconciliation lane's st
       const counts = Object.fromEntries(categorise());
       // The numbers docs/economic-events.md ("Matching stages") quotes for this store.
       expect(counts).toEqual({
-        covered: 26,
-        "another capture": 151,
-        "refund against purchase": 21,
-        "not recognised: payment_type_unsupported": 94,
+        covered: 8,
+        "another capture": 52,
+        "not recognised: payment_type_unsupported": 59,
       });
-      expect(stageB.size).toBe(292);
+      expect(stageB.size).toBe(119);
       // One candidate per purchase pair instead of one per capture pair.
       const candidates = db
         .query(
           "SELECT count(*) AS n FROM reconciliation_proposals WHERE kind='pending_to_posted' AND stage='B'",
         )
         .get() as { n: number };
-      expect(candidates.n).toBe(26);
+      expect(candidates.n).toBe(10);
     },
     TIMEOUT,
   );

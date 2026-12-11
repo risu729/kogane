@@ -1,8 +1,8 @@
-// `card_bank_debit_facts` as migrations 0052 and 0124 shape it: a union of the
+// `card_bank_debit_facts` as migrations 0052 and 0125 shape it: a union of the
 // SMBC and SBI Shinsei adapter branches. The SMBC branch must return exactly
 // the rows the migration 0044 view returns (its text, frozen below) once that
 // view ranks a provider row whichever producer or namespace captured it
-// (migration 0124), on the small random stores and on the scaled store with
+// (migration 0125), on the small random stores and on the scaled store with
 // statement history; each branch ranks its own provider row, so no provider id
 // is a payment twice, even when two producers captured it; and
 // `debit_date` is the civil date the sweep matched before (SMBC) or the
@@ -36,7 +36,7 @@ SELECT * FROM ranked WHERE position=1 AND status='posted' AND json_valid(extra_j
  AND json_extract(extra_json,'$._kogane.amountSignSource')='direction'
  AND coefficient LIKE '-%'`;
 
-/** The 0044 ranking per producer and namespace, and 0124's per provider row. */
+/** The 0044 ranking per producer and namespace, and 0125's per provider row. */
 const PER_PRODUCER =
   "row_number() OVER(PARTITION BY a.source_id,fr.producer_id,ses.external_id_namespace,t.source_account,t.external_id";
 const PER_ROW = "row_number() OVER(PARTITION BY a.source_id,t.source_account,t.external_id";

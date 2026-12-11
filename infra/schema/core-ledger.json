@@ -1509,7 +1509,22 @@
       "sha256": "d9ca861c8331ecd95708c82c98bab679e2e3611086aa6faec76bed83e3c33de0"
     },
     {
-      "file": "0124_card_bank_debit_producer_blind.sql",
+      "file": "0124_card_purchase_pending_link.sql",
+      "statementCount": 12,
+      "insertStatements": [
+        {
+          "table": "pending_posted_reviewed_rows",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "pending_posted_reviewed_rows",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "3f730ca255bceff915d5a5fdd19cc822ee808bc8395b7ff0cc046249c698d992"
+    },
+    {
+      "file": "0125_card_bank_debit_producer_blind.sql",
       "statementCount": 2,
       "insertStatements": [],
       "sha256": "971491af8045e7ee301acbb5d7dc5a37b6bb38eff5a18917a21742dfaba5067a"
@@ -4657,6 +4672,15 @@
             "source_id",
             "statement_period"
           ]
+        },
+        {
+          "name": "card_purchase_recognitions_usage_day",
+          "unique": false,
+          "partial": false,
+          "columns": [
+            "account_id",
+            "(expression)"
+          ]
         }
       ],
       "triggers": [
@@ -4754,6 +4778,20 @@
           "notNull": true,
           "default": null,
           "pk": 0
+        },
+        {
+          "name": "cycle_started_at",
+          "type": "TEXT",
+          "notNull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "completed_cycle_started_at",
+          "type": "TEXT",
+          "notNull": false,
+          "default": null,
+          "pk": 0
         }
       ],
       "primaryKey": [
@@ -4765,7 +4803,7 @@
       "noUpdateTriggers": [],
       "noDeleteTriggers": [],
       "appendOnly": false,
-      "sqlSha256": "97b3a82741dc691f"
+      "sqlSha256": "f65db105ce6ef4da"
     },
     {
       "name": "card_settlement_allocation_withdrawals",
@@ -8017,7 +8055,8 @@
         "entity_relations_no_replace",
         "entity_relations_no_replace_rowid",
         "entity_relations_no_update",
-        "entity_relations_provenance"
+        "entity_relations_provenance",
+        "pending_posted_reviewed_rows_relation"
       ],
       "noUpdateTriggers": [
         "entity_relations_no_update"
@@ -14187,6 +14226,73 @@
       "sqlSha256": "810c7221a8eb89e4"
     },
     {
+      "name": "pending_posted_reviewed_rows",
+      "classification": "core-keep",
+      "planRow": "decisions and relations",
+      "strict": true,
+      "withoutRowid": true,
+      "columns": [
+        {
+          "name": "decision_revision_id",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "pending_row",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 2
+        },
+        {
+          "name": "posted_row",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 3
+        }
+      ],
+      "primaryKey": [
+        "decision_revision_id",
+        "pending_row",
+        "posted_row"
+      ],
+      "foreignKeys": [
+        {
+          "column": "decision_revision_id",
+          "references": "decision_revisions(id)",
+          "onDelete": "NO ACTION",
+          "onUpdate": "NO ACTION"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "pending_posted_reviewed_rows_pair",
+          "unique": false,
+          "partial": false,
+          "columns": [
+            "pending_row",
+            "posted_row"
+          ]
+        }
+      ],
+      "triggers": [
+        "pending_posted_reviewed_rows_no_delete",
+        "pending_posted_reviewed_rows_no_replace",
+        "pending_posted_reviewed_rows_no_update"
+      ],
+      "noUpdateTriggers": [
+        "pending_posted_reviewed_rows_no_update"
+      ],
+      "noDeleteTriggers": [
+        "pending_posted_reviewed_rows_no_delete"
+      ],
+      "appendOnly": true,
+      "sqlSha256": "ad167b9fb68ff322"
+    },
+    {
       "name": "position_observations",
       "classification": "core-keep",
       "planRow": "parse runs and observations",
@@ -15785,6 +15891,7 @@
         }
       ],
       "triggers": [
+        "pending_posted_reviewed_rows_proposal",
         "reconciliation_proposals_insert_proposed",
         "reconciliation_proposals_no_delete",
         "reconciliation_proposals_no_replace",
@@ -22033,6 +22140,41 @@
       "sqlSha256": "d948836f699aac9e"
     },
     {
+      "name": "pending_posted_reviewed_rows_no_delete",
+      "table": "pending_posted_reviewed_rows",
+      "timing": "BEFORE",
+      "event": "DELETE",
+      "sqlSha256": "67d6409bd331e080"
+    },
+    {
+      "name": "pending_posted_reviewed_rows_no_replace",
+      "table": "pending_posted_reviewed_rows",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "sqlSha256": "a5971ff7863256a1"
+    },
+    {
+      "name": "pending_posted_reviewed_rows_no_update",
+      "table": "pending_posted_reviewed_rows",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "sqlSha256": "bf19db11df808300"
+    },
+    {
+      "name": "pending_posted_reviewed_rows_proposal",
+      "table": "reconciliation_proposals",
+      "timing": "AFTER",
+      "event": "UPDATE OF STATUS",
+      "sqlSha256": "426bff478652390a"
+    },
+    {
+      "name": "pending_posted_reviewed_rows_relation",
+      "table": "entity_relations",
+      "timing": "AFTER",
+      "event": "INSERT",
+      "sqlSha256": "aca6f57df01ff70c"
+    },
+    {
       "name": "position_decimals_v1",
       "table": "position_observations",
       "timing": "AFTER",
@@ -23208,6 +23350,11 @@
       "sqlSha256": "dfc2e06f2ad808f8"
     },
     {
+      "name": "card_purchase_recognitions_usage_day",
+      "table": "card_purchase_recognitions",
+      "sqlSha256": "753dd116821bd311"
+    },
+    {
       "name": "card_settlement_candidates_bank",
       "table": "card_settlement_candidates",
       "sqlSha256": "b481b789f02d61ad"
@@ -23728,6 +23875,11 @@
       "sqlSha256": "d111be8c3e7aa5c8"
     },
     {
+      "name": "pending_posted_reviewed_rows_pair",
+      "table": "pending_posted_reviewed_rows",
+      "sqlSha256": "d53a50a19bb67fdf"
+    },
+    {
       "name": "price_observation_claims_claim",
       "table": "price_observation_claims",
       "sqlSha256": "732a041cff9f9d2c"
@@ -23879,10 +24031,10 @@
     }
   ],
   "summary": {
-    "tableCount": 153,
+    "tableCount": 154,
     "viewCount": 45,
-    "triggerCount": 622,
-    "explicitIndexCount": 153,
+    "triggerCount": 627,
+    "explicitIndexCount": 155,
     "byClassification": {
       "core-keep": [
         "account_connection_reviews",
@@ -23977,6 +24129,7 @@
         "parse_run_candidates",
         "parse_runs",
         "parser_releases",
+        "pending_posted_reviewed_rows",
         "position_observations",
         "price_observation_claims",
         "price_observations",
@@ -24113,6 +24266,7 @@
       "ingest_client_producers",
       "ingest_client_routes",
       "origin_template_policies",
+      "pending_posted_reviewed_rows",
       "producer_sources",
       "run_inventory_items",
       "snapshot_selection_containers",
@@ -24180,8 +24334,9 @@
       "0108_snapshot_selection_memo.sql",
       "0109_processor_sweep_passes.sql",
       "0110_processor_sweep_passes_one_page.sql",
-      "0121_prestia_bank_activity.sql"
+      "0121_prestia_bank_activity.sql",
+      "0124_card_purchase_pending_link.sql"
     ],
-    "schemaSha256": "7686197e8d9e210b8f612041189b7a06da3e266c53c18012bc492e999edd2dba"
+    "schemaSha256": "8498bf24d3f7a6d6fc294d5595e1da690453e12ff97594e0c9b949da7ab9263f"
   }
 }
