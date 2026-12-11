@@ -261,6 +261,7 @@ export async function discoverResumeDeployment(
   }
   fail(next ? "deployment_window" : "deployment_missing");
 }
+
 export function verifyArtifactMetadata(metadata, binding, runId) {
   if (
     metadata.id !== binding.artifactId ||
