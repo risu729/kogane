@@ -33,6 +33,7 @@ import {
   CANDIDATE_WRITE_LIMIT,
   cardPurchaseSweep,
   REVIEWED_PAIR_SQL,
+  REVIEWED_ROWS_SQL,
   type CardPurchaseSweepResult,
 } from "../src/card-purchase-job.ts";
 import { changeMutationPlanners } from "../src/change-commands.ts";
@@ -928,13 +929,17 @@ test("a rejection the merge's first read missed still holds the merge batch back
   const w = await world();
   const capture = await rejectedLinkedPair(w, "provider-auth-9");
   await w.publish(await capture.replay({ publish: false }));
-  // The guard read before the merge answers as if the rejection had not been
-  // committed yet; the same guard inside the batch sees it and writes nothing.
+  // The guard reads before the merge (the observation walk and the reviewed
+  // rows) answer as if the rejection had not been committed yet; the same guard inside the batch sees it and writes nothing.
   const staleRead = new Proxy(w.db, {
     get(target, property) {
       if (property === "prepare")
         return (sql: string) =>
-          target.prepare(sql === REVIEWED_PAIR_SQL ? "SELECT ?1 AS id WHERE ?2 IS NULL" : sql);
+          target.prepare(
+            sql === REVIEWED_PAIR_SQL || sql === REVIEWED_ROWS_SQL
+              ? "SELECT ?1 AS id WHERE ?2 IS NULL"
+              : sql,
+          );
       const value = Reflect.get(target, property) as unknown;
       return typeof value === "function" ? value.bind(target) : value;
     },

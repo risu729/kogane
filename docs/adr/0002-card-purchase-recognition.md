@@ -201,3 +201,170 @@ replacement is never counted beside it.
   page size; the random seeds draw such a revision (a new drawn state), the
   scaled store holds none and its plan checks still pass without table
   statistics.
+
+## Amendment 2026-12-11: the lane links a retired pending purchase to its one posted twin
+
+- Status: proposed
+- Date: 2026-12-11
+- Decided by: the owner, 2026-12-11 15:17 UTC, choosing
+  "自動確定する(R1)+件数整理" ("decide automatically (R1) and tidy the counts")
+  on the proposal that followed their request of 14:56 UTC
+  (`未判断の候補多すぎる。そもそも自動でマッチするのがもっと多くなるようにできないのか`,
+  "there are too many undecided candidates; can't more of them be matched
+  automatically in the first place?"). It reverses the 2026-12-04 decision that
+  pending-to-posted links stay decisions of a person or an MCP client
+  ([manual decision lanes, §4.2](../plans/2026-12-manual-decision-lanes.md#4-owner-decisions-2026-12-04)),
+  and amends INV07
+  ([ADR 0001, amendment 2026-12-11](0001-domain-axes.md#amendment-2026-12-11-a-recorded-rule-may-link-a-pending-purchase-on-equal-facts)).
+- Carried by: `packages/domain/src/card-purchase-pending-link.ts`,
+  `stageBProposals` in `packages/domain/src/reconcile.ts`,
+  `services/processor/src/card-purchase-job.ts`,
+  `packages/storage-d1/migrations/core/0124_card_purchase_pending_link.sql`,
+  [economic events](../economic-events.md#pending-to-posted-links)
+
+### Context
+
+On 2026-12-11 production held 121 retired pending purchases (`unknown`,
+`provider_status_absent`) waiting for a pending-to-posted review, behind 985
+stored proposals. No collected display carries a provider link id
+(§4.2 above), so the `autoAcceptable` path never fires, and every link was a
+person's or an MCP client's decision. Read from production the same day:
+for most of the 121, exactly one pending and one posted event of the card
+state the same usage date, the same exact amount and the same merchant once
+the merchant's width and spacing are folded (Vpass shows a merchant with two
+half-width spaces on its pending display and one full-width space on its
+posted one). Stage B also proposed every posted event of the card inside the
+5-day window, whatever the amount and merchant (640 of the 914 readable rows
+matched in neither).
+
+### Options considered
+
+1. **Keep every link a review.** The backlog grows with every month of card
+   use. Rejected by the owner.
+2. **Link on equal amount and day alone.** Two purchases of one amount on
+   one day at two shops would be merged into the wrong pairs. Rejected.
+3. **Link a retired pending purchase to the one posted purchase with the
+   same usage date, exact amount and folded merchant, unique on both sides
+   among every live event of the card account that day (chosen).** The
+   pending row has left the display, so the provider no longer shows it as
+   an authorisation; the posted row is the only purchase that day that could
+   be it, and the pending row the only one that could have become it.
+
+### Decision
+
+- **Rule `card-purchase-pending-link-v1`** (`pendingLinkVerdict`) takes a
+  stored, open stage-B pair only when all of these hold:
+  - the pending-origin event is retired: `unknown` with
+    `provider_status_absent`, holding its one pending key. An `authorized`
+    event may still post with another amount, and `conflicting_evidence` is a
+    reviewer's split;
+  - the posted event is `captured`, holding its one posted key;
+  - same kind, same usage date, exactly equal amounts, and merchants equal
+    after NFKC and whitespace folding (`foldCounterparty`), neither missing;
+  - two-sided unique: of every live event of the card account on that usage
+    date, of any state and any number of keys (an earlier merged purchase, a
+    posted purchase whose row left), exactly these two state that kind,
+    amount and merchant. Two real purchases of one amount at one shop on one
+    day (SC03) leave at least one side with two events, so the rule takes
+    neither; a day of more than 200 key rows is not read whole and is left to
+    review;
+  - a complete recognition pass started after the pending event was retired
+    (CORE 0124, `card_purchase_scan_cursor.completed_cycle_started_at`). A
+    pass is complete only when the tick that ends it finds the cursor and the
+    pass's start where it read them (one conditional update, so an
+    overlapping tick cannot end another's pass), and a recognition batch that
+    fails clears the start. A recognition batch that keeps failing therefore
+    keeps the rule waiting; the lane's `failed` count shows it. A
+    pending row the provider still shows under a new key (a MyJCB row that
+    moved position, a Vpass row across a page boundary) is then already its
+    own event, and the pair is not unique;
+  - nobody other than a rule decided about either event or about a link of
+    the same two provider rows, through any capture of them. The second check
+    reads `pending_posted_reviewed_rows` (CORE 0124), which triggers fill from
+    every non-rule decision on a `pending_to_posted` triple and every
+    non-rule resolution of a `pending_to_posted` proposal, keyed by each end's
+    source account and external id. It closes the two limits the observation
+    walk (`REVIEWED_PAIR_SQL`) had: a review of a capture no event's key ever
+    cited, and a rejection `decideProposal` records only on `proposal:`. Both
+    the rule and the provider-link merge read it, before the merge and again
+    in its batch.
+- **The write** is the provider-link merge's batch: the merge as a revision of
+  the purchase lane under `rule:card-purchase-recognition-v1` (so the lane's
+  audit record counts it), then the `proposal:` and relation `rule` decisions
+  with reason `card-purchase-pending-link-v1:equal-usage-amount-merchant`, the
+  accepted triple row and the proposal's resolution. The batch's first statement
+  also requires that the proposal is still open, that the review checks above
+  still find nothing, and that the live events of the card account that day are
+  exactly the ones the verdict read.
+- **Bounds**: only pairs whose proposal is still open are read, at most 100
+  a tick (`PENDING_LINK_CHECK_LIMIT`, by proposal id), and at most 20 merged
+  (`PENDING_LINK_LIMIT`); a closed or refused pair never takes a merge's
+  place. A pair waiting for a complete pass, a pair past the merge limit, or
+  open pairs past the check limit on a tick that linked one keep the
+  recognition pass from ending clean, so the gate does not close before they
+  are taken. Open pairs behind 100 refused ones on one page are counted
+  (`linkUnchecked`) and wait while those stay refused. Every
+  read is bounded by one card account's day (index
+  `card_purchase_recognitions_usage_day`) or by the reviews of the pair's rows
+  (index `pending_posted_reviewed_rows_pair`).
+- **Fewer implausible candidates (stage B)**: once a pending event has a
+  candidate with an equal amount and an equal folded merchant, stage B no
+  longer proposes its pairs that share neither; a pair that shares one of the
+  two (a converted foreign-currency amount, a hold) stays. `counterparty_equal`
+  compares folded merchants. Proposals already stored stay as they are.
+- What stays a review: an `authorized` pending event, a pending or posted
+  event with a twin that day, different amounts (foreign currency, holds),
+  merchants that differ after folding, a pair whose usage days differ, and
+  every pair a person or an MCP client has decided about. A wrong link is
+  withdrawn as before (`relation.reject` of the accepted link splits it).
+
+### Consequences
+
+- A link moves the posted leg onto the pending-origin event, as a reviewed
+  merge does: the captured total is unchanged, and the retired pending event
+  leaves the unresolved count. A wrong link cannot count money twice or drop
+  it; at worst one purchase's history names the wrong authorisation until a
+  person withdraws it.
+- The tick record of `purchase_recognition` gains `linked`, `linkRefused`
+  (per closed reason: `pending_not_retired`, `posted_not_captured`,
+  `facts_differ`, `not_unique`, `recognition_pass_pending`, `reviewed`) and
+  `linkUnchecked`.
+- Every tick's clock (`at.now`) stamps both a retirement and a pass's start,
+  so the order the rule compares assumes no tick's retire pass runs across
+  another tick's whole recognition pass. Only overlapping ticks could break
+  it, and the pass a pending row needs reads every current row, so this is an
+  accepted limit, not a guarded one.
+- The sweep's gate policy names `stage-b-v2` and the rule, so the first tick
+  after deployment reads every current row again. A pair is taken on the
+  second complete pass after deployment at the earliest: the columns that
+  record a pass's start are new, so the first pass only records one.
+- Expected on 2026-12-11's production data: about 88 of the 121 retired
+  pending events linked (100 counting twins never proposed, which the rule
+  does not reach because it takes only stored pairs). Groups the rule refuses:
+  n identical pending against n identical posted (10 events), and two
+  captures of one pending row for one posted row (19).
+
+### Verification
+
+- `packages/domain/test/card-purchase-pending-link.test.ts`: the verdict for
+  the linked shape and for each refusal (authorized or reviewer-split
+  pending, a non-captured or merged posted side, every differing fact, twins
+  of every state on either side, an unread day, a pass that started before or
+  at the retirement).
+- `packages/domain/test/reconcile.test.ts`: stage B drops a pending row's
+  candidates that share neither amount nor merchant once it has an exact one,
+  keeps the rest, and judges ambiguity among the pairs it proposes; merchant
+  folding.
+- `services/processor/test/card-purchase-pending-link.test.ts`, on the
+  deployed Vpass parser and Miniflare D1: a retired pending purchase whose
+  merchant differs from its posted twin only in spacing and width is linked on
+  the second complete pass after its retirement, as rule decisions with the
+  rule's reason and no reviewed row; two identical posted purchases, and two
+  identical pending purchases, are never linked (`not_unique`); a differing
+  amount or merchant never reaches the rule; a reviewer's rejection recorded
+  through another capture of the pending row (which `REVIEWED_PAIR_SQL` does
+  not see) and a `decideProposal` rejection keep the pair a review; the day
+  and review reads use their indexes.
+- `services/processor/test/card-purchase-merge.test.ts`: the provider-link
+  merge's batch still refuses a rejection its first reads missed, now through
+  both review reads.

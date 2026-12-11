@@ -220,7 +220,27 @@ export function postedInWindow(
   return days !== null && days >= 0 && days <= dayWindow;
 }
 
-function amountsEqual(a: Quantity, b: Quantity): boolean {
+/**
+ * A merchant as stage B and the pending-link rule compare it: NFKC, every run
+ * of whitespace folded to one space, trimmed; null when nothing is left. Vpass
+ * shows one merchant with two half-width spaces on its pending display and
+ * with one full-width space on its posted one, and full-width Latin letters on
+ * both; folding makes the two one text and leaves two different merchants
+ * apart. It is a comparison key only and is never stored.
+ */
+export function foldCounterparty(text: string | null): string | null {
+  if (text === null) return null;
+  const folded = text.normalize("NFKC").replace(/\s+/gu, " ").trim();
+  return folded === "" ? null : folded;
+}
+
+/** True when both merchants are known and fold to the same text (`foldCounterparty`). */
+export function counterpartiesEqual(a: string | null, b: string | null): boolean {
+  const left = foldCounterparty(a);
+  return left !== null && left === foldCounterparty(b);
+}
+
+export function amountsEqual(a: Quantity, b: Quantity): boolean {
   const order = compareQuantities(a, b);
   return order.ok && order.order === 0;
 }
@@ -320,7 +340,9 @@ export function stageAProposals(
  * Stage B — a pending row and the posted row that replaced it inside one
  * provider. Amount and date closeness alone can only produce a candidate: two
  * purchases of the same amount on the same day must not be collapsed (SC03,
- * UC13). Only an explicit provider link id makes the pair auto-acceptable.
+ * UC13). Only an explicit provider link id makes the pair auto-acceptable;
+ * the purchase lane's pending-link rule (`card-purchase-pending-link.ts`)
+ * decides a narrower set of equal-fact pairs itself, after its own checks.
  *
  * Without a provider link, a pair is a candidate only inside the matching
  * window (`postedInWindow`): a posted row dated before its pending row or more
@@ -329,9 +351,14 @@ export function stageAProposals(
  * the amounts need not agree: a posted amount can legitimately differ from
  * its authorisation (a foreign-currency charge converted at posting, a fuel or
  * hotel hold), so `amount_equal` stays a rationale and `amount_differs` a
- * rejection condition for the reviewer, and equal-amount pairs come first. A
- * pair the provider itself linked is proposed whatever its days: the link is
- * the provider's own statement, not a heuristic.
+ * rejection condition for the reviewer, and equal-amount pairs come first.
+ * But once a pending row has a candidate with an equal amount and an equal
+ * merchant (`counterpartiesEqual`), its candidates that share neither are not
+ * proposed: such a pair is another purchase of the same card in the same
+ * days, not a converted or held amount. A candidate that shares one of the
+ * two stays. Ambiguity is judged among the pairs proposed. A pair the
+ * provider itself linked is proposed whatever its days: the link is the
+ * provider's own statement, not a heuristic.
  */
 export function stageBProposals(
   facts: readonly MatchFact[],
@@ -342,7 +369,7 @@ export function stageBProposals(
   const out: ReconciliationProposal[] = [];
   const candidatesPerPending = new Map<string, number>();
   const candidatesPerPosted = new Map<string, number>();
-  const drafts: {
+  const found: {
     left: MatchFact;
     right: MatchFact;
     rationale: RationaleCode[];
@@ -368,11 +395,7 @@ export function stageBProposals(
       if (samePeriod) rationale.push("same_statement_period");
       if (inWindow) rationale.push("date_within_window");
       if (amountsEqual(left.quantity, right.quantity)) rationale.push("amount_equal");
-      if (
-        left.counterparty !== null &&
-        right.counterparty !== null &&
-        left.counterparty === right.counterparty
-      )
+      if (counterpartiesEqual(left.counterparty, right.counterparty))
         rationale.push("counterparty_equal");
       const rejections: RejectionConditionCode[] = linked
         ? ["identifier_namespace_differs", "credential_epoch_differs"]
@@ -382,18 +405,38 @@ export function stageBProposals(
             "amount_differs",
             "candidate_not_unique",
           ];
-      drafts.push({ left, right, rationale, rejections, linked });
-      // Ambiguity is counted among heuristic candidates only, from both
-      // ends: a pending row with more than one posted candidate, and a posted
-      // row more than one pending row could have become (two same-amount
-      // purchases on one day, one of them posted so far: SC03). A pair the
-      // provider itself linked is not weakened by a look-alike row.
-      if (!linked) {
-        candidatesPerPending.set(left.ref.id, (candidatesPerPending.get(left.ref.id) ?? 0) + 1);
-        candidatesPerPosted.set(right.ref.id, (candidatesPerPosted.get(right.ref.id) ?? 0) + 1);
-      }
+      found.push({ left, right, rationale, rejections, linked });
     }
   }
+  // A pending row with an equal-amount, equal-merchant candidate keeps only
+  // the candidates that share at least one of the two with it.
+  const exact = new Set(
+    found
+      .filter(
+        (draft) =>
+          !draft.linked &&
+          draft.rationale.includes("amount_equal") &&
+          draft.rationale.includes("counterparty_equal"),
+      )
+      .map((draft) => draft.left.ref.id),
+  );
+  const drafts = found.filter(
+    (draft) =>
+      draft.linked ||
+      !exact.has(draft.left.ref.id) ||
+      draft.rationale.includes("amount_equal") ||
+      draft.rationale.includes("counterparty_equal"),
+  );
+  // Ambiguity is counted among heuristic candidates only, from both ends: a
+  // pending row with more than one posted candidate, and a posted row more
+  // than one pending row could have become (two same-amount purchases on one
+  // day, one of them posted so far: SC03). A pair the provider itself linked
+  // is not weakened by a look-alike row.
+  for (const { left, right, linked } of drafts)
+    if (!linked) {
+      candidatesPerPending.set(left.ref.id, (candidatesPerPending.get(left.ref.id) ?? 0) + 1);
+      candidatesPerPosted.set(right.ref.id, (candidatesPerPosted.get(right.ref.id) ?? 0) + 1);
+    }
   // Equal amounts first, each part in pending-then-posted order, so a bounded
   // writer spends its budget on the likeliest pairs first.
   const equalFirst = [
@@ -415,8 +458,8 @@ export function stageBProposals(
         rejectionConditions: ambiguous
           ? [...new Set<RejectionConditionCode>([...draft.rejections, "candidate_not_unique"])]
           : draft.rejections,
-        // Only a provider-stated link is ever automatic; a look-alike row is
-        // its own candidate and never becomes one.
+        // Only a provider-stated link is ever automatic here; a look-alike row
+        // is its own candidate and never becomes one.
         autoAcceptable: draft.linked,
         policyRelease: options.policyRelease,
       }),

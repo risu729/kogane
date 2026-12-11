@@ -990,3 +990,70 @@ by its month" pins `statementMonthKey`. The existing projection tests pass
 without fixture edits. The per-fetch-unit freshness rule is pinned by the case
 [#1575](https://github.com/risu729/kogane/pull/1575) added to
 `services/processor/test/balance-projection.test.ts`.
+
+## Amendment 2026-12-11: a recorded rule may link a pending purchase on equal facts
+
+- Status: proposed
+- Date: 2026-12-11
+- Decided by: the owner, 2026-12-11 15:17 UTC (option
+  "自動確定する(R1)+件数整理", "decide automatically (R1) and tidy the counts")
+- Carried by:
+  [ADR 0002, amendment 2026-12-11](0002-card-purchase-recognition.md#amendment-2026-12-11-the-lane-links-a-retired-pending-purchase-to-its-one-posted-twin),
+  `packages/domain/src/card-purchase-pending-link.ts`,
+  [economic events](../economic-events.md#pending-to-posted-links)
+
+### Context
+
+INV07 says automatic proposals do not change adopted state until accepted.
+The repository read it, for pending-to-posted purchase links, as "only a
+provider link id or a person accepts": amount and date closeness never
+merges anything ([ADR 0002](0002-card-purchase-recognition.md)), and the
+2026-12-04 survey kept every such link a person's or an MCP client's decision
+because no collected display carries a link id
+([manual decision lanes, §4.2](../plans/2026-12-manual-decision-lanes.md#4-owner-decisions-2026-12-04)).
+With no link id anywhere, that left 121 retired pending purchases waiting on
+2026-12-11, most of them the only pending and the only posted purchase of
+their card that day at that shop for that amount. The owner asked for more of
+them to be matched automatically.
+
+### Options considered
+
+1. **Keep INV07's reading.** Rejected by the owner: the backlog grows with
+   every month of card use.
+2. **Let any heuristic accept.** Rejected: two purchases of one amount on one
+   day (SC03) and converted or held amounts would be merged wrongly.
+3. **A recorded rule an ADR names may accept a pair whose facts are equal and
+   unique on both sides (chosen).** Its acceptance is a `rule` decision under
+   the lane's actor, with the rule named in its reason, re-checked inside the
+   write, never taken against a decision of a person or an MCP client, and
+   withdrawable like any reviewed link.
+
+### Decision
+
+INV07 holds as: automatic proposals do not change adopted state until a
+decision accepts them; that decision is a person's, an MCP client's, or a
+recorded rule an ADR names, whose conditions are stated there and re-checked
+in its write. For pending-to-posted purchase links the rules are the
+provider-link rule and `card-purchase-pending-link-v1`
+([ADR 0002, amendment 2026-12-11](0002-card-purchase-recognition.md#amendment-2026-12-11-the-lane-links-a-retired-pending-purchase-to-its-one-posted-twin)):
+a retired pending purchase and the one captured purchase of the same card
+with the same usage date, exact amount and folded merchant, unique among
+every live event of the card account that day, after a complete recognition
+pass. Closeness alone (an amount within a window, a day within a window)
+still never accepts anything, and SC03 holds unchanged.
+
+### Consequences
+
+- The table above keeps INV07's words; this amendment says which deciders it
+  admits. A rule that accepts something must be named by an ADR with its
+  conditions, as `instrument-auto-v1`
+  ([ADR 0055](0055-instrument-candidates.md)) and
+  `account-connection-auto-v1`
+  ([ADR 0133](0133-processor-account-connection-reviews.md)) already are.
+- Every stored proposal stays readable; a rule's acceptance supersedes
+  nothing a person decided.
+
+### Verification
+
+See
+[ADR 0002, amendment 2026-12-11](0002-card-purchase-recognition.md#verification-2).
