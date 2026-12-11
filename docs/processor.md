@@ -957,14 +957,13 @@ The collector branch ([ADR 0048](adr/0048-operation-collector-dispatch.md),
 [ops-api.md](ops-api.md#collector-execution-adr-0048)) resolves the one
 connection (alarm job) that serves the request's CORE source and action, and
 before any call declines a request no connection serves (`unsupported`) or one
-older than 24 hours (`expired`), and waits — contacting nobody — while the
-connection is not listed in `OPS_COLLECTOR_DISPATCH_CONNECTIONS`, a maintenance
-window is open, the source's execution lease is held (read only; never taken,
-released or replaced here) or this invocation already started one collector.
-The start is one guarded batch (one per operation); the collector's answer is
-recorded as `collected`/`refreshed`, `failed` or `uncertain` and never retried.
-Each tick then marks starts older than an hour `uncertain` and reads the trail
-of up to five collected executions until they are `published` or
+older than 24 hours (`expired`), and waits — contacting nobody — while a
+maintenance window is open, the source's execution lease is held (read only;
+never taken, released or replaced here) or this invocation already started one
+collector. The start is one guarded batch (one per operation); the collector's
+answer is recorded as `collected`/`refreshed`, `failed` or `uncertain` and never
+retried. Each tick then marks starts older than an hour `uncertain` and reads
+the trail of up to five collected executions until they are `published` or
 `unpublished` with a closed reason; the `published` batch also stores the CORE
 revision the `projected` stage needs. The collector call is awaited inside the
 tick, as the alarm awaits its own.
@@ -1038,7 +1037,6 @@ or old-bucket binding in the Processor.
 | ------------------------------------ | --------- | --------------------------------------------------------------------------------------------------------- |
 | `SHARED_R2_INGEST_ENABLED`           | `"false"` | the Queue consumer **and** the `collection_scan` lane                                                     |
 | `OPS_DISPATCH_ENABLED`               | `"false"` | the `operation_dispatch` lane                                                                             |
-| `OPS_COLLECTOR_DISPATCH_CONNECTIONS` | `""`      | the connections (alarm job ids, JSON array) whose collector that lane may call; empty or malformed = none |
 
 Only `"1"` and `"true"` enable. An absent, empty or misspelled value leaves
 the Processor doing what it does today. `MAINTENANCE_SURVEY_ENABLED` gates

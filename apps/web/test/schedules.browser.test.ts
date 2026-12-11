@@ -85,7 +85,7 @@ describe.if(runnable)("operator schedule administration", () => {
           job.id === "sony-bank"
             ? { source: "sony-bank", dispatch: "enabled" }
             : job.id === "prestia-globalpass"
-              ? { source: "global-pass", dispatch: "connection_disabled" }
+              ? { source: "global-pass", dispatch: "lane_disabled" }
               : job.id === "sbi-vc-keepalive"
                 ? null
                 : undefined,
@@ -1545,12 +1545,12 @@ describe.if(runnable)("operator schedule administration", () => {
     }
   }, 30000);
 
-  test("a connection the Processor would not start offers no request", async () => {
+  test("a request the Processor would not start offers no button", async () => {
     const page = await browser.newPage();
     try {
       await page.goto(`${origin}/schedules`);
       const disabled = page.locator(".schedule-card").filter({ hasText: "GLOBAL PASS" });
-      await disabled.getByText("24時間後に期限切れ", { exact: false }).waitFor();
+      await disabled.getByText("依頼の処理が停止している", { exact: false }).waitFor();
       expect(await disabled.getByRole("button", { name: "収集を依頼" }).count()).toBe(0);
       // No target at all (absent, or null): no section.
       const vpass = page.locator(".schedule-card").filter({ hasText: "Vpass" });

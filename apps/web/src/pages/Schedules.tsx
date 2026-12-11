@@ -148,11 +148,7 @@ interface CardMessage {
  */
 const describes = (message: CardMessage | undefined, revision: number): message is CardMessage =>
   message !== undefined && (message.revision === revision || message.from === revision);
-const DISPATCH_OFF = {
-  lane_disabled: "依頼の処理が停止しているため、送った依頼は実行されません。",
-  connection_disabled:
-    "この接続は依頼による収集がまだ有効ではありません。送った依頼は実行されず24時間後に期限切れになるため、送信できません。",
-};
+const DISPATCH_OFF = "依頼の処理が停止しているため、送った依頼は実行されません。";
 /**
  * A refusal the server answers before it looks the key up (every 4xx but 408
  * and 429: sign-in, grant, origin, schema and declared-source refusals): this
@@ -269,7 +265,7 @@ function CollectionRequest({
     <div className="schedule-request">
       <h3>収集を依頼</h3>
       {target.dispatch !== "enabled" ? (
-        <p>{DISPATCH_OFF[target.dispatch]}</p>
+        <p>{DISPATCH_OFF}</p>
       ) : pending === null ? (
         <button
           type="button"
@@ -675,6 +671,7 @@ function ScheduleCard({
                 公式案内
               </a>{" "}
               · 確認 {timeOrUnset(value.maintenance.verifiedAt || null)}
+              {/* oxlint-disable-next-line react/purity -- the notice reflects the time of this render */}
               {Date.now() - Date.parse(value.maintenance.verifiedAt) > 30 * 86400000
                 ? " · 再確認が必要です"
                 : ""}
@@ -968,7 +965,7 @@ function MaintenanceEditor({
   const [from, setFrom] = useState(rule?.pattern.kind === "once" ? local(rule.pattern.from) : ""),
     [to, setTo] = useState(rule?.pattern.kind === "once" ? local(rule.pattern.to) : "");
   const [url, setUrl] = useState(rule?.referenceUrl ?? ""),
-    [verified, setVerified] = useState(local(rule?.verifiedAt ?? new Date().toISOString())),
+    [verified, setVerified] = useState(() => local(rule?.verifiedAt ?? new Date().toISOString())),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
     // A stored save's result: the editor then shows only it, since the form
@@ -1032,6 +1029,7 @@ function MaintenanceEditor({
     return maintenanceProblems(draft, {
       reference: references[source] ?? "",
       taken: rules.filter((r) => ruleChange(r) !== change).map((r) => r.id),
+      // oxlint-disable-next-line react/purity -- the check compares with the time of this render
       now: Date.now(),
     });
   };

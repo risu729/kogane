@@ -38,12 +38,11 @@ repository and the issue alone.
 4. **Collector and wiring.** Land the collector and every wiring file in
    [section 3](#3-files-a-new-source-touches) in one PR, with the schedule
    seeded disabled.
-5. **Production check.** The owner sets the Worker's secrets (whether a
-   deploy needs them to exist first is not documented; if the deploy refuses
-   the Worker, the owner sets them before it), the
-   connection is added to the Processor's dispatch list
-   ([section 3.3](#33-collection-schedule-and-dispatch)), one collection is
-   requested, and the result is read back over MCP
+5. **Production check.** The owner sets the Worker's secrets (whether a deploy
+   needs them to exist first is not documented; if the deploy refuses the
+   Worker, the owner sets them before it), one collection is requested (every
+   connection dispatches, [section 3.3](#33-collection-schedule-and-dispatch)),
+   and the result is read back over MCP
    ([section 4](#4-done-when-common-to-every-new-source)). Then the schedule is
    enabled and the issue is closed with a comment that links the PRs and states
    what the read showed (counts and closed codes only).
@@ -76,11 +75,10 @@ and give its README the `Runtime profile` section that page asks for.
 ## 3. Files a new source touches
 
 The PRESTIA bank collector (`services/collector-prestia-bank`,
-[ADR 0042](adr/0042-prestia-bank-worker.md)) is the smallest complete example
-of a balance source; its README is short. Its alarm job is seeded disabled,
-but operations requests may dispatch it
-(`OPS_COLLECTOR_DISPATCH_CONNECTIONS` in `services/processor/wrangler.jsonc`),
-and its first production collection was such a request
+[ADR 0042](adr/0042-prestia-bank-worker.md)) is the smallest complete example of
+a balance source; its README is short. Its alarm job is seeded disabled, but
+operations requests may dispatch it, and its first production collection was
+such a request
 ([operations API](ops-api.md#enabling-collector-execution-adr-0048)). V Point
 (`services/collector-vpoint`) is the example of a reward source. Search the
 repository for `prestia-bank` and `prestia` (its CORE id), or `vpoint` and
@@ -204,14 +202,12 @@ fail until a step is done.
   only on the source's registered host, the source's
   `provider_maintenance_references` row; a migration adds that row when the
   official notice page is known. `not-found` means unknown, not "never".
-- Request dispatch: a requested collection reaches the collector only when its
-  connection id is in `OPS_COLLECTOR_DISPATCH_CONNECTIONS`, in both
-  `services/processor/wrangler.jsonc` and
-  `services/processor/cloudflare.config.ts`; otherwise it waits and expires.
-  Add it in a reviewed change once the collector is deployed and its secrets
-  are set, refresh the resource ledger, and follow the first request as
+- Request dispatch: the Processor dispatches a requested collection to every
+  connection that has a `SCHEDULE_<WORKSPACE>` service binding; there is no
+  per-connection list (owner, 2026-12-11). Once the collector is deployed and
+  its secrets are set, follow its first request as
   [ops API: enabling collector execution](ops-api.md#enabling-collector-execution-adr-0048)
-  says (owner, 2026-11-08 03:19 UTC: every healthy connection may be added).
+  describes.
 
 ### 3.4 Build, deploy and ledgers
 

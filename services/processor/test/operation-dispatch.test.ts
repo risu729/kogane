@@ -394,12 +394,15 @@ test("a projection rebuild is handed over, never completed on the handover", asy
   expect(record.receipt.status).toBe("accepted");
 });
 
-test("a collection request whose connection is not enabled waits instead of completing", async () => {
-  // No connection is named in OPS_COLLECTOR_DISPATCH_CONNECTIONS (absent
-  // here), so nothing is called: the request stays pending with
-  // a code that says why (ADR 0048; the full collector path is
-  // collector-dispatch.test.ts).
+test("a collection request whose source is busy waits instead of completing", async () => {
+  // Another execution holds the source's lease, so nothing is called: the
+  // request stays pending with a code that says why (ADR 0048; the full
+  // collector path is collector-dispatch.test.ts).
   const harness = withDispatch();
+  harness.db.run(
+    "INSERT INTO collection_execution_leases(source,lease_ref,started_at) VALUES(?,?,'2026-09-11T00:00:30.000Z')",
+    [SOURCE, "11111111-2222-4333-8444-555555555555"],
+  );
   const accepted = await requestCollection({
     store: harness.store,
     principal: PRINCIPAL,
@@ -418,25 +421,30 @@ test("a collection request whose connection is not enabled waits instead of comp
     },
   ];
   const at = () => new Date("2026-09-11T00:01:00Z");
-  expect(await dispatchOperations(harness.env, { now: at, connections })).toMatchObject({
-    claimed: 1,
-    awaiting: 1,
-    started: 0,
-  });
+  const collectors = () => ({ runOperation: async () => ({}) });
+  expect(await dispatchOperations(harness.env, { now: at, connections, collectors })).toMatchObject(
+    {
+      claimed: 1,
+      awaiting: 1,
+      started: 0,
+    },
+  );
   const record = await receipt(harness, accepted.receipt.operationId);
   if (!record.ok) throw new Error("receipt missing");
   // Still pending, with a code that says why. Not completed, not dropped.
   expect(record.receipt.dispatch.state).toBe("dispatch_pending");
-  expect(record.receipt.failureCode).toBe("collector_dispatch_disabled");
+  expect(record.receipt.failureCode).toBe("collection_lease_held");
   expect(record.receipt.status).toBe("accepted");
   expect(record.receipt.execution).toMatchObject({ state: "waiting", startedAt: null });
   expect(stageStates(record.receipt.stages).every((entry) => entry.endsWith(":pending"))).toBe(
     true,
   );
   // It backs off rather than retrying every tick.
-  expect(await dispatchOperations(harness.env, { now: at, connections })).toMatchObject({
-    claimed: 0,
-  });
+  expect(await dispatchOperations(harness.env, { now: at, connections, collectors })).toMatchObject(
+    {
+      claimed: 0,
+    },
+  );
 });
 
 test("an import whose registration throws moves behind the queue and never fails the lane", async () => {

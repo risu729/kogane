@@ -197,7 +197,6 @@ export const EXECUTION_REASON_LABELS: Readonly<Record<string, string>> = {
   session_refresh_unsupported: "この取得元には無人のセッション更新がありません",
   collector_binding_missing: "この環境に収集処理への接続がありません",
   operation_expired: "受付から24時間以内に開始されませんでした",
-  collector_dispatch_disabled: "この接続からの実行は有効になっていません",
   provider_maintenance: "取得元の定例停止中です",
   collection_lease_held: "別の実行（定期実行など）が進行中です",
   dispatch_deferred: "この回の処理では別の収集を開始済みです",

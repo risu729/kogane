@@ -53,6 +53,7 @@ export default function CodeHighlight({
             return text;
           if (token.offset > cursor) output.push(text.slice(cursor, token.offset));
           output.push(
+            // oxlint-disable-next-line react/error-boundaries -- the try guards the highlighter; it builds elements, it renders none
             <span
               key={output.length}
               className={ownEntry(TOKEN_CLASSES, token.color?.toLowerCase() ?? "") ?? "code-text"}
