@@ -95,8 +95,9 @@ export const COVERS = ["yes", "no", "unknown"] as const;
 type Covers = (typeof COVERS)[number];
 /** Always on a debit-account line: other debits from the account are not known. */
 export const UPCOMING_BILL_NOTES = ["other_debits_not_modelled"] as const;
-/** The answer bases of ADR 0114, and `unknown`. */
+/** The answer bases of ADR 0114 and ADR 0139, and `unknown`. */
 export const UPCOMING_DEBIT_ANSWERS = [
+  "owner-setting",
   "provider-stated",
   "accepted-settlement",
   "unknown",
@@ -128,7 +129,7 @@ export interface UpcomingDebitAccount {
   /** The bank source account the answer names. */
   sourceAccount: string | null;
   label: string | null;
-  /** The answer's own date: the stated page's capture date, or the accepted debit date. */
+  /** The answer's own date: the setting's first due date, the stated page's capture date, or the accepted debit date. */
   since: string | null;
   /** ADR 0114's notes on a known answer, or its unknown reason. */
   codes: string[];

@@ -144,7 +144,7 @@ export function validUpcomingCardBills(value: unknown): boolean {
     date(value.date) &&
     value.zone === "Asia/Tokyo" &&
     Array.isArray(value.rules) &&
-    value.rules.join() === "card-upcoming-bills-v1,card-debit-account-answer-v1" &&
+    value.rules.join() === "card-upcoming-bills-v1,card-debit-account-answer-v2" &&
     value.cardsMax === CARDS_LIMIT &&
     typeof value.cardsTruncated === "boolean" &&
     Array.isArray(value.bills) &&

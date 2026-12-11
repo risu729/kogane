@@ -3,13 +3,15 @@
 // (`GET /api/v2/reconciliation/card-debit-accounts`, the same service as
 // `kogane.card-settlements.debit-accounts`); `getJson` checks its shape before
 // it renders, and the page shows the server's answer, which kind of evidence it
-// rests on and the evidence on each side. It decides nothing and offers no
-// action: an undecided candidate is listed, never used as the answer.
+// rests on and the evidence on each side, and the owner's own settings (ADR
+// 0139), which answer first. It decides nothing and offers no action yet: an
+// undecided candidate is listed, never used as the answer.
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getJson, useFeatures } from "./api.ts";
 import type {
   CardDebitAccountCard,
+  CardDebitAccountSetting,
   CardDebitAccountsReview,
   DebitBankAccount,
   MatchedDebitAccount,
@@ -49,6 +51,8 @@ const ANSWER_CODES: Record<string, string> = {
     "より新しいカード情報ではこの口座を確認できませんでした。表示しているのはそれ以前に取得した明細の口座で、引落口座が変わった可能性があります。",
   settled_accounts_differ: "採用済みの照合に、別の口座からの引落もあります。",
   stated_reading_conflicting: "カード会社の最新の表示に合う口座が複数あります。",
+  setting_differs_from_provider: "カード会社の表示は設定とは別の口座です。",
+  setting_differs_from_settled: "最新の採用済み照合は設定とは別の口座から引き落とされています。",
 };
 const STATED_STATUS: Record<string, string> = {
   named: "口座を特定",
@@ -76,6 +80,26 @@ function Answer({ item }: { item: CardDebitAccountCard }): ReactNode {
       <p>
         <Badge tone="neutral">引落口座は不明</Badge> {debitAccountUnknownReason(answer.reason)}
       </p>
+    );
+  if (answer.basis === "owner-setting")
+    return (
+      <>
+        <p>
+          <Badge tone={answer.codes.length === 0 ? "ok" : "warn"}>設定した口座</Badge>{" "}
+          <Account account={answer.account} />
+          <span className="dim">
+            {" "}
+            · <Period validFrom={answer.validFrom} validTo={answer.validTo} />
+          </span>
+        </p>
+        {answer.codes.length > 0 ? (
+          <ul>
+            {answer.codes.map((code) => (
+              <li key={code}>{label(ANSWER_CODES, code)}</li>
+            ))}
+          </ul>
+        ) : null}
+      </>
     );
   return (
     <>
@@ -115,6 +139,49 @@ function Answer({ item }: { item: CardDebitAccountCard }): ReactNode {
         </ul>
       ) : null}
     </>
+  );
+}
+
+function Period({ validFrom, validTo }: { validFrom: string; validTo: string | null }): ReactNode {
+  return (
+    <span>
+      引落予定日 {validFrom} から{validTo === null ? "" : ` ${validTo} まで`}
+    </span>
+  );
+}
+
+/** A card's settings; `cardAccountId` is shown for a card the page does not list. */
+function Settings({
+  settings,
+}: {
+  settings: (CardDebitAccountSetting & { cardAccountId?: string })[];
+}): ReactNode {
+  if (settings.length === 0) return <span className="dim">ありません</span>;
+  return (
+    <ul>
+      {settings.map((setting) => (
+        <li key={setting.settingId}>
+          {setting.cardAccountId === undefined ? null : (
+            <>
+              カード <code>{setting.cardAccountId}</code> ·{" "}
+            </>
+          )}
+          {setting.status === "withdrawn" ? <Badge tone="neutral">取り消し済み</Badge> : null}{" "}
+          {setting.accounts.length === 0 ? (
+            <code>{setting.bankAccountId}</code>
+          ) : (
+            setting.accounts.map((account, index) => (
+              <span key={account.bankSourceId + "\n" + account.bankSourceAccount}>
+                {index > 0 ? "、" : null}
+                <Account account={account} />
+              </span>
+            ))
+          )}{" "}
+          · <Period validFrom={setting.validFrom} validTo={setting.validTo} />
+          <span className="dim"> · {setting.changedAt} に記録</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -181,6 +248,10 @@ function CardRow({ item }: { item: CardDebitAccountCard }): ReactNode {
       </p>
       <Answer item={item} />
       <dl className="debit-account-evidence">
+        <dt>設定した引落口座</dt>
+        <dd>
+          <Settings settings={item.settings} />
+        </dd>
         <dt>カード会社が示す引落口座</dt>
         <dd>
           <Badge tone="neutral">{label(STATED_STATUS, stated.status)}</Badge>{" "}
@@ -221,7 +292,7 @@ export function CardDebitAccounts(): ReactNode {
         <QueryBoundary
           query={query}
           label="カードの引落口座"
-          isEmpty={(data) => data.items.length === 0}
+          isEmpty={(data) => data.items.length === 0 && data.otherSettings.length === 0}
           empty="請求のあるカードはありません。"
         >
           {(data) => (
@@ -231,6 +302,17 @@ export function CardDebitAccounts(): ReactNode {
                   <CardRow key={item.card.sourceId + "\n" + item.card.sourceAccount} item={item} />
                 ))}
               </ul>
+              {data.otherSettings.length > 0 ? (
+                <>
+                  <h3>請求が表示されていないカードの設定</h3>
+                  <Settings settings={data.otherSettings} />
+                </>
+              ) : null}
+              {data.settingsTruncated ? (
+                <p className="footnote" role="note">
+                  引落口座の設定が多いため、設定を表示せず、回答にも使っていません。
+                </p>
+              ) : null}
               {data.cardsTruncated ? (
                 <p className="footnote" role="note">
                   {`カードが多いため、先頭の${data.items.length}枚だけを表示しています。`}

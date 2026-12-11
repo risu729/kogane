@@ -35,6 +35,8 @@ import {
   CARD_DEBIT_ACCOUNT_CANDIDATES_SQL,
   CARD_DEBIT_ACCOUNT_CARDS_SQL,
   CARD_DEBIT_ACCOUNT_READINGS_SQL,
+  CARD_DEBIT_ACCOUNT_SETTING_BANKS_SQL,
+  CARD_DEBIT_ACCOUNT_SETTINGS_SQL,
 } from "../src/query/card-debit-accounts.ts";
 import { SETTLEMENT_SQL } from "../src/query/card-purchases.ts";
 import {
@@ -307,7 +309,7 @@ describe("each card's next bill", () => {
       view: "upcoming",
       date: DATE,
       zone: "Asia/Tokyo",
-      rules: ["card-upcoming-bills-v1", "card-debit-account-answer-v1"],
+      rules: ["card-upcoming-bills-v1", "card-debit-account-answer-v2"],
       cardsMax: 100,
       cardsTruncated: false,
     });
@@ -368,6 +370,54 @@ describe("each card's next bill", () => {
       codes: ["no_debit_account_evidence"],
     });
     expect(answer.bills[0]!.card.label).toBe("Synthetic");
+  });
+
+  test("an owner setting names the debit account of a card without other evidence", async () => {
+    // ADR 0139: card-003's account has a setting naming bank B from 10-01;
+    // its September bill is due 10-05. The settings reads are stubbed: their
+    // writes go through the command lifecycle, tested in the processor.
+    const store = scenario();
+    const base = executor(store);
+    const outcome = await reviewUpcomingCardBills({
+      grant: WHOLE,
+      sql: {
+        ...base,
+        all: async <T>(sql: string, args: readonly unknown[]) => {
+          if (sql === CARD_DEBIT_ACCOUNT_SETTINGS_SQL)
+            return [
+              {
+                setting_id: "cdas_" + "b".repeat(64),
+                revision: 1,
+                action: "record",
+                card_account_id: "acct-card-003",
+                bank_account_id: "acct-bank-b",
+                valid_from: "2026-10-01",
+                valid_to: null,
+                decision_revision_id: "dr-synthetic",
+                recorded_at: "2026-09-01T00:00:00.000Z",
+                changed_at: "2026-09-01T00:00:00.000Z",
+              },
+            ] as T[];
+          if (sql === CARD_DEBIT_ACCOUNT_SETTING_BANKS_SQL)
+            return [
+              { account_id: "acct-bank-b", source_id: "smbc-bank", reference: BANK_B },
+            ] as T[];
+          return base.all<T>(sql, args);
+        },
+      },
+      date: DATE,
+    });
+    if (!outcome.ok) throw new Error(JSON.stringify(outcome.error));
+    expect(validUpcomingCardBills(JSON.parse(JSON.stringify(outcome.review)))).toBe(true);
+    const bill = outcome.review.bills.find((line) => line.card.sourceAccount === "vpass:card-003");
+    expect(bill?.debitAccount).toEqual({
+      answer: "owner-setting",
+      account: "acct-bank-b",
+      sourceAccount: BANK_B,
+      label: "Synthetic bank acct-bank-b",
+      since: "2026-10-01",
+      codes: [],
+    });
   });
 
   test("a provider that published no due date, and a card with nothing due, are listed with their reason", async () => {
@@ -1100,6 +1150,7 @@ describe("cost and authority", () => {
         CARD_DEBIT_ACCOUNT_CARDS_SQL,
         CARD_DEBIT_ACCOUNT_READINGS_SQL,
         CARD_DEBIT_ACCOUNT_CANDIDATES_SQL,
+        CARD_DEBIT_ACCOUNT_SETTINGS_SQL,
         DATED_POSITIONS_SQL,
         DATED_BALANCES_SQL,
         DATED_SNAPSHOTS_SQL,

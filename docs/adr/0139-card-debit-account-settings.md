@@ -1,7 +1,10 @@
 # ADR 0139: The owner records each card's debit account, with a due-date period, and the record authorizes automatic settlement
 
-- Status: proposed until its PR merges; the design was chosen by the owner
-  (2026-12-11 16:39 UTC)
+- Status: accepted (merged 2026-12-11 in
+  [#1939](https://github.com/risu729/kogane/pull/1939)); the design was chosen
+  by the owner (2026-12-11 16:39 UTC); the
+  [read amendment](#amendment-2026-12-11-the-read-answers-from-the-owners-setting-first)
+  is proposed until its PR merges
 - Date: 2026-12-11
 - Decided by: the owner, 2026-12-11 15:19 UTC (asked for it), 16:39 UTC (chose
   the recommended design: a setting authorizes automatic settlement and stands
@@ -173,3 +176,57 @@ then a setting changes no candidate.
   revision stops the second; and the table's triggers.
 - The decision-family gate tests (`packages/application`, `services/app`,
   `services/processor`) list the fourth family.
+
+## Amendment 2026-12-11: the read answers from the owner's setting first
+
+- Status: proposed until its PR merges
+- Decided by: the owner chose the slice (2026-12-11 15:19 UTC: settings the
+  owner records through MCP and a screen, which the answer uses); the shapes
+  below were decided by an agent on merit
+- Carried by: `packages/domain/src/card-debit-account-answer.ts`,
+  `packages/application/src/query/card-debit-accounts.ts`,
+  `packages/observation-shared/src/card-debit-accounts-contract.ts`,
+  `apps/web/src/card-debit-accounts.tsx`,
+  [card settlements](../card-settlements.md#debit-account-per-card),
+  [agent API](../agent-api.md#each-cards-debit-account)
+
+This is slice 1's read half; the form that plans `record`, `end` and
+`withdraw` from the page, and the MyJCB suggestion beside it, are the next PR.
+
+- **Rule `card-debit-account-answer-v2`.** The answer's bases are
+  `owner-setting`, `provider-stated`, `accepted-settlement`, in that order. A
+  live setting whose period covers the latest statement's due date answers,
+  naming its bank account and that account's first CORE source reference (the
+  form every other basis names an account in). The owner keeps the setting
+  from their own notes, so it outranks what Kogane infers; where the provider's
+  last named account or the newest accepted settlement is an account the
+  setting's bank account does not hold, the answer says so
+  (`setting_differs_from_provider`, `setting_differs_from_settled`) and the
+  page shows it as a warning. A card whose latest statement has no readable due
+  date, or a setting whose bank account has no current mapping, is answered by
+  the next basis.
+- **Per card.** Settings name a CORE card account, so they are listed under
+  every card entry whose latest statement resolves to that account (a new
+  Vpass ordinal resolved to the same card shares them). Each setting's newest
+  revision is listed, withdrawn ones too, so the page shows the history the
+  owner wrote. Settings of card accounts no listed entry resolves to are
+  listed apart (`otherSettings`), so a setting is never invisible.
+- **Bound.** At most 500 settings are read (`settingsMax`). Past that the read
+  says so (`settingsTruncated`) and lists and uses none: an answer from part of
+  the settings could miss the one that covers a card. Settings are written by
+  hand, a few per card, so the bound is far away.
+- **Upcoming bills.** `owner-setting` is a known answer (`since` is the
+  setting's first covered due date), shown like a stated one.
+- The schema version is `kogane-card-debit-accounts-v2`; MCP clients take the
+  new shape as is (the owner's 2026-11-22 rule: MCP shapes may change without
+  compatibility).
+
+Verification: `packages/domain/test/card-debit-account-answer.test.ts` (the
+covering setting, inclusive bounds, the next basis outside it, both codes);
+`packages/application/test/card-debit-accounts-contract.test.ts` (random
+settings, live and withdrawn, through the service and the wire contract);
+`packages/observation-shared/test/card-debit-accounts-contract.test.ts`;
+`services/processor/test/card-debit-accounts.test.ts` (a setting recorded and
+withdrawn through the command lifecycle answers and stops answering);
+`packages/application/test/card-upcoming-bills.test.ts`; and the page's
+browser test.

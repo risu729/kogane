@@ -1,10 +1,11 @@
-// The per-card debit account answer (ADR 0114). Every source account,
+// The per-card debit account answer (ADR 0114, owner settings ADR 0139). Every source account,
 // reading and proposal id is made up.
 import { expect, test } from "bun:test";
 import {
   answerCardDebitAccount,
   compareMatchedDebitAccounts,
   statedDebitAccount,
+  type CardDebitAccountSetting,
   type MatchedDebitAccount,
   type StatedReading,
 } from "../src/card-debit-account-answer.ts";
@@ -179,4 +180,78 @@ test("matched accounts are ordered newest debit first, a missing date last", () 
     matched(SHINSEI, "p-4", "2098-02-10"),
   ].sort(compareMatchedDebitAccounts);
   expect(sorted.map((entry) => entry.latest.proposalId)).toEqual(["p-4", "p-3", "p-2", "p-1"]);
+});
+
+function setting(
+  over: Partial<CardDebitAccountSetting> = {},
+  accounts: CardDebitAccountSetting["accounts"] = [SMBC],
+): CardDebitAccountSetting {
+  return {
+    settingId: "cdas_" + "a".repeat(64),
+    revision: 1,
+    status: "live",
+    bankAccountId: "account-synthetic-bank",
+    accounts,
+    validFrom: "2098-01-01",
+    validTo: null,
+    decisionRevisionId: "decision-revision-synthetic",
+    recordedAt: "2098-01-01T00:00:00.000Z",
+    changedAt: "2098-01-01T00:00:00.000Z",
+    ...over,
+  };
+}
+
+test("a live setting whose period covers the due date answers first, inclusive at both ends", () => {
+  const stated = statedDebitAccount(true, [reading(1, "2098-01-01T00:00:00Z", [SMBC])]);
+  const settled = [matched(SMBC, "proposal-1", "2098-01-27")];
+  const live = setting({ validTo: "2098-02-27" });
+  for (const due of ["2098-01-01", "2098-02-27"])
+    expect(answerCardDebitAccount(stated, settled, [], [live], due)).toEqual({
+      basis: "owner-setting",
+      account: SMBC,
+      bankAccountId: "account-synthetic-bank",
+      settingId: live.settingId,
+      validFrom: "2098-01-01",
+      validTo: "2098-02-27",
+      codes: [],
+    });
+  // Outside the period, without a due date, withdrawn, or naming no
+  // reference: the next basis answers.
+  for (const [settings, due] of [
+    [[live], "2097-12-31"],
+    [[live], "2098-02-28"],
+    [[live], null],
+    [[setting({ status: "withdrawn", revision: 2 })], "2098-01-27"],
+    [[setting({}, [])], "2098-01-27"],
+  ] as const)
+    expect(answerCardDebitAccount(stated, settled, [], settings, due)).toMatchObject({
+      basis: "provider-stated",
+    });
+});
+
+test("a setting says where the provider or the newest settlement names another account", () => {
+  const stated = statedDebitAccount(true, [reading(1, "2098-01-01T00:00:00Z", [SHINSEI])]);
+  const settled = [
+    matched(SMBC, "proposal-1", "2098-01-27"),
+    matched(SHINSEI, "proposal-2", "2098-02-27"),
+  ];
+  expect(answerCardDebitAccount(stated, settled, [], [setting()], "2098-03-27")).toMatchObject({
+    basis: "owner-setting",
+    account: SMBC,
+    codes: ["setting_differs_from_provider", "setting_differs_from_settled"],
+  });
+  // Any reference of the setting's bank account counts as the same account.
+  expect(
+    answerCardDebitAccount(stated, settled, [], [setting({}, [SMBC, SHINSEI])], "2098-03-27"),
+  ).toMatchObject({ basis: "owner-setting", account: SMBC, codes: [] });
+  // An undecided candidate never makes a code.
+  expect(
+    answerCardDebitAccount(
+      statedDebitAccount(true, []),
+      [],
+      [matched(SHINSEI, "proposal-3", "2098-03-27")],
+      [setting()],
+      "2098-03-27",
+    ),
+  ).toMatchObject({ basis: "owner-setting", codes: [] });
 });

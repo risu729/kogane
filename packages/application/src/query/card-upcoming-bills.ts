@@ -326,9 +326,11 @@ export async function reviewUpcomingCardBillsWith(
             sourceAccount: account!.sourceAccount,
             label: account!.account === null ? null : (labels.get(account!.account) ?? null),
             since:
-              answer.basis === "provider-stated"
-                ? captureDate(answer.observedAt)
-                : localDate(answer.debitDate),
+              answer.basis === "owner-setting"
+                ? localDate(answer.validFrom)
+                : answer.basis === "provider-stated"
+                  ? captureDate(answer.observedAt)
+                  : localDate(answer.debitDate),
             codes: [...answer.codes],
           };
     const statement = item.latestStatement;
