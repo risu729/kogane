@@ -445,9 +445,8 @@ page and one from an MCP client are the same kind of stored operation.
   `collectionRequest` field: the CORE source the request names (for example job
   `prestia-globalpass` names `global-pass`, job `vpoint` names `v-point`) and
   `dispatch`, the closed code the Processor's dispatch lane would act on:
-  `enabled`, `lane_disabled` (`OPS_DISPATCH_ENABLED` off) or
-  `connection_disabled` (the job is not in
-  `OPS_COLLECTOR_DISPATCH_CONNECTIONS`). The Processor computes it with the
+  `enabled` or `lane_disabled` (`OPS_DISPATCH_ENABLED` off); every connection
+  dispatches while the lane runs. The Processor computes it with the
   functions the lane decides with
   (`services/processor/src/operations/collection-targets.ts`). It is `null` for
   a job no collector serves for a request (`sbi-vc-keepalive`, `processor-tick`,
@@ -455,8 +454,8 @@ page and one from an MCP client are the same kind of stored operation.
   `enabled` is not a promise of a start: a maintenance window or a held lease
   still makes the request wait, and a missing collector binding still declines
   it (`collector_binding_missing`).
-- **No button when it cannot run.** For `lane_disabled` and
-  `connection_disabled` the section says why and offers no button, because
+- **No button when it cannot run.** For `lane_disabled` the section says why
+  and offers no button, because
   such a request can only wait and expire after 24 hours.
 - **Confirmation.** **収集を依頼** opens a confirmation, not a request. It shows
   the job's last run, whether an execution holds the source's lease (the

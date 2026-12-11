@@ -95,11 +95,9 @@ coverage are separate claims. Historical acceptance records are linked from the
   依頼の経過 page, opened from the 依頼の一覧 page
   (`GET /api/ops/v1/operations`, `kogane.ops.operation.list`), the audit log or
   a request just sent on the schedules page, and `kogane.ops.operation.get`,
-  whole-store on both; the browser requests no operation). The committed
-  `OPS_COLLECTOR_DISPATCH_CONNECTIONS` names `sony-bank`, `sbi-securities`,
-  `mobile-suica`, `moneyforward-me`, `myjcb`, `st-george`, `sbi-vc-trade`,
-  `sbi-vc-keepalive` and `prestia-bank`; requests for any other connection wait
-  and expire after 24 hours. Production checks followed one request per original
+  whole-store on both; the browser requests no operation). The Processor
+  dispatches requests to every connection (no per-connection list since
+  2026-12-11). Production checks followed one request per original
   connection (`sony-bank`, `sbi-securities`, `mobile-suica`, `moneyforward-me`,
   `myjcb`) to publication. Of the four additional connections, `prestia-bank`'s
   first production collection was followed to publication (2026-11-12); the
@@ -130,13 +128,10 @@ The committed [App config](../services/app/wrangler.jsonc) and
 boolean feature flags, including scheduling, operations, purchase recognition,
 rewards, reports and READ projections. CORE migrations reach 0106 (no file uses
 0054, 0067, 0073, 0074, 0076, 0081 or 0087); READ reaches 0005. The Processor's
-`OPS_COLLECTOR_DISPATCH_CONNECTIONS` names `sony-bank`, `sbi-securities`,
-`mobile-suica`, `moneyforward-me`, `myjcb`, `st-george`, `sbi-vc-trade`,
-`sbi-vc-keepalive` and `prestia-bank`, the connections the operation dispatch
-lane calls. The App's `SESSION_REFRESH_POLICY` is
-`{"sbi-vc-trade":"unattended"}`; other sources still require a person for
-session refresh. These are repository facts, not live database/deployment
-readback.
+operation dispatch lane calls every connection. The App's
+`SESSION_REFRESH_POLICY` is `{"sbi-vc-trade":"unattended"}`; other sources still
+require a person for session refresh. These are repository facts, not live
+database/deployment readback.
 
 App names a human operator in `OPERATOR_SUBJECTS`. `AGENT_GRANTS` is empty.
 There is no `AGENT_API_GRANTS` or `MCP_DELEGATIONS` (both removed by

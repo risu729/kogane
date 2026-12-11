@@ -85,7 +85,7 @@ describe.if(runnable)("operator schedule administration", () => {
           job.id === "sony-bank"
             ? { source: "sony-bank", dispatch: "enabled" }
             : job.id === "prestia-globalpass"
-              ? { source: "global-pass", dispatch: "connection_disabled" }
+              ? { source: "global-pass", dispatch: "lane_disabled" }
               : job.id === "sbi-vc-keepalive"
                 ? null
                 : undefined,

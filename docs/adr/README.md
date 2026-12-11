@@ -120,7 +120,8 @@ for current behavior.
   (依頼の経過 page) accepted; amended 2026-11-08 (a collection past 100 runs
   answers `run_ids_over_limit`, accepted); amended 2026-11-08 (five connections
   enabled and verified in production, accepted); amended 2026-11-08 (St George
-  and SBI VC enabled, accepted)
+  and SBI VC enabled, accepted); amendment 2026-12-11 (accepted): the
+  per-connection list is removed and every connection dispatches
 - [ADR 0049: Keep the displayed and the computed reward expiry apart, each with its basis](0049-reward-expiry-basis.md)
   — accepted; offer simulation amended 2026-11-06 (#937): offer-set bound,
   caller-named version, reported search stops; goal-search clock on the
