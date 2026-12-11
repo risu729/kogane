@@ -23,10 +23,14 @@ for current behavior.
   (`distinct-identified-accounts-v3`); 2026-12-01 (accepted, #1599): a
   release-override removes the manual decision and writes no mapping; the next
   identity run that plans the subject applies the rule, and no UI or MCP text
-  says the release re-applies it
+  says the release re-applies it; 2026-12-11 (accepted, owner, #1929): a
+  recorded rule may link a pending purchase to its posted twin on equal facts
+  (INV07)
 - [ADR 0002: Recognise card purchases per provider row, one live holder per key](0002-card-purchase-recognition.md)
   — accepted; amendment 2026-11-21 (accepted, #1559): a merged event is retired
-  by its posted row
+  by its posted row; amendment 2026-12-11 (accepted, owner, #1929): rule
+  `card-purchase-pending-link-v1` links a retired pending purchase to its one
+  posted twin (same card, usage date, exact amount and folded merchant)
 - [ADR 0003: Relative period labels are evidence; the month is derived afterwards](0003-relative-period-labels.md)
 - [ADR 0004: Accept only the payment-type shapes production evidence shows](0004-payment-type-shapes-from-evidence.md)
   — accepted; amendment 2026-11-07 (accepted): closed reasons for unrecognised
@@ -385,8 +389,9 @@ for current behavior.
   — accepted; private owner manifest/RPC, atomic challenge claims, durable
   receipts and legacy exclusion; production adoption remains separate;
   amendment 2026-12-11 (accepted, #1900): OTP mail reaches Kogane only through
-  Fumi's offer, the legacy `email()` path is removed after the first verified
-  run, and the acceptance window is four minutes (the email states five)
+  Fumi's offer and the acceptance window is four minutes (the email states
+  five); amendment 2026-12-11 (accepted, #1922): the legacy `email()` OTP
+  path is removed after the verified cutover
 - [ADR 0112: Pin the branded Stable Chrome payload in collector images](0112-pinned-chrome-collector-builds.md)
   — accepted; signed official package provenance, bounded extraction, retained
   wrapper/channel paths and offline image validation without APT
@@ -607,3 +612,9 @@ for current behavior.
   with the deposit accounts as choices and MyJCB's stated account as a
   suggestion (proposed until its PR merges); shadow counts and the acceptance
   rule are later slices
+- [ADR 0140: Claim a provider's login notice only when Kogane's own login explains it](0140-login-notice-correlation.md)
+  — proposed (owner approved the direction 2026-12-11; agent design); collectors
+  record each provider login before submitting it, and a Fumi owner
+  `kogane-login-notice` on the Processor claims a login notice only when its
+  DKIM domain, its stated or received time and its body fit one unclaimed
+  record; every other notice goes on to Fumi's rules

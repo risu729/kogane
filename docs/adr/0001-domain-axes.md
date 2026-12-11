@@ -993,7 +993,8 @@ without fixture edits. The per-fetch-unit freshness rule is pinned by the case
 
 ## Amendment 2026-12-11: a recorded rule may link a pending purchase on equal facts
 
-- Status: proposed
+- Status: accepted (owner, merged 2026-12-11 in
+  [#1929](https://github.com/risu729/kogane/pull/1929))
 - Date: 2026-12-11
 - Decided by: the owner, 2026-12-11 15:17 UTC (option
   "自動確定する(R1)+件数整理", "decide automatically (R1) and tidy the counts")

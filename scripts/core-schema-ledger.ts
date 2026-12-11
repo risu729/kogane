@@ -100,6 +100,16 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
     classification: "operational-mutable",
     planRow: "provider execution exclusion",
   },
+  // Provider logins and the login notices they explain (0127, ADR 0140):
+  // claim bookkeeping for the Fumi owner, never evidence.
+  provider_logins: {
+    classification: "operational-mutable",
+    planRow: "provider login records for notice correlation",
+  },
+  login_notice_offers: {
+    classification: "operational-mutable",
+    planRow: "login notice owner receipts",
+  },
   // The official-site maintenance re-survey (0069, ADR 0050): what was
   // fetched, what it would change and the operator's decision are append-only
   // evidence; the per-page cursor is the lane's bookkeeping.

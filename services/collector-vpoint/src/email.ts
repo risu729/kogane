@@ -1,5 +1,3 @@
-import PostalMime from "postal-mime";
-
 export const VPOINT_EMAIL_SUBJECT = "Vポイントサイト認証コードのお知らせ";
 
 export function isCollectorRecipient(recipient: string, configuredRecipients: string[]): boolean {
@@ -7,14 +5,6 @@ export function isCollectorRecipient(recipient: string, configuredRecipients: st
   return configuredRecipients.some(
     (configured) => normalizedRecipient === configured.trim().toLowerCase(),
   );
-}
-
-export async function extractVPointEmailCode(
-  raw: ArrayBuffer | Uint8Array,
-): Promise<string | null> {
-  const email = await PostalMime.parse(raw);
-  if (email.subject !== VPOINT_EMAIL_SUBJECT || !email.text) return null;
-  return extractVPointTextCode(email.subject, email.text);
 }
 
 export function extractVPointTextCode(subject: string, text: string): string | null {

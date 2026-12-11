@@ -126,6 +126,27 @@ describe("the month window is one per run", () => {
   });
 });
 
+// The collector records its login before the assertion is posted (ADR 0140),
+// so the Processor finds the row when Money Forward's notice arrives.
+describe("login record", () => {
+  test("is written after the challenge and before the assertion is submitted", async () => {
+    const flow = await syntheticProvider();
+    const steps: string[] = [];
+    await collectMoneyForward({
+      credential: flow.credential,
+      fetcher: async (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : String(input));
+        if (url.pathname.startsWith("/webauthn/")) steps.push(url.pathname);
+        return flow.fetcher(input, init);
+      },
+      beforeLogin: async () => {
+        steps.push("record");
+      },
+    });
+    expect(steps).toEqual(["/webauthn/assertion/options", "record", "/webauthn/assertion"]);
+  });
+});
+
 /**
  * A synthetic Money Forward that signs in with a generated passkey and lists
  * two accounts; it records the `from` month of every monthly request by

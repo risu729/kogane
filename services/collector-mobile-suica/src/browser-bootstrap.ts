@@ -68,6 +68,8 @@ export async function bootstrapMobileSuicaSessionWithBrowser(
   credential: StoredJreCredential,
   outerStep: BootstrapStep = unobserved,
   trace: BootstrapTrace = untraced,
+  /** Records the login just before the passkey login is submitted (ADR 0140); never throws. */
+  beforeLogin: () => Promise<void> = async () => {},
 ): Promise<SessionEnvelope> {
   const browserWorker: BrowserWorker = {
     fetch: browserBinding.fetch.bind(browserBinding) as typeof fetch,
@@ -86,7 +88,7 @@ export async function bootstrapMobileSuicaSessionWithBrowser(
         observePage(opened, trace);
       }),
     );
-    await performPasskeyLogin(page, credential, step);
+    await performPasskeyLogin(page, credential, step, beforeLogin);
     await step("history-page-open", async () => {
       await clickMobileSuicaHistoryApplication(page);
       await submitMobileSuicaForm(page, "/iq/ir/SuicaDisp.aspx");
@@ -145,6 +147,7 @@ async function performPasskeyLogin(
   page: Page,
   credential: StoredJreCredential,
   step: BootstrapStep,
+  beforeLogin: () => Promise<void>,
 ): Promise<void> {
   const challengeResponsePromise = page.waitForResponse(
     (response) =>
@@ -187,6 +190,8 @@ async function performPasskeyLogin(
     });
     await page.waitForSelector('input[name="id"]', { visible: true, timeout: 10_000 });
     await page.type('input[name="id"]', credential.username, { delay: 20 });
+    // This click starts the challenge and the assertion the page posts itself.
+    await beforeLogin();
     if (!(await clickButton(page, "パスキーでログインする"))) {
       throw new Error("JRE ID passkey submit button was not available");
     }

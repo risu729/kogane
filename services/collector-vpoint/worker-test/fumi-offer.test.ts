@@ -194,6 +194,40 @@ describe("private durable owner offers", () => {
     expect((await stub.fumiOffer(request)).result).toBe("handled");
     expect(calls).toHaveBeenCalledTimes(count);
   });
+  it("aliases a second operation for the same message while the job stays exclusive", async () => {
+    const { stub, request } = await fixture();
+    expect((await stub.fumiOffer(request)).result).toBe("handled");
+    await pauseAlarm(stub);
+    const again = { ...request, operationId: "d".repeat(64) };
+    again.requestSha256 = await fumiRequestSha256(again);
+    expect((await stub.fumiOffer(again)).result).toBe("handled");
+    expect(
+      await runInDurableObject(stub, async (_instance, state) =>
+        state.storage.get(`fumi:receipt:${again.operationId}`),
+      ),
+    ).toMatchObject({ state: "accepted_alias", value: { result: "handled" } });
+    // A queued job keeps a later run from requesting another code.
+    expect((await stub.ensureEmailChallenge("synthetic-another-run")).status).toBe("pending");
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+  it("fails the receipt when the owner's collection writes no terminal", async () => {
+    provider();
+    const { stub, request } = await fixture();
+    expect((await stub.fumiOffer(request)).result).toBe("handled");
+    await pauseAlarm(stub);
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    await pauseAlarm(stub);
+    vi.spyOn(env.DATA, "put").mockRejectedValue(new Error("synthetic_storage_refusal"));
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect(
+      await runInDurableObject(stub, async (_instance, state) =>
+        state.storage.get(`fumi:receipt:${request.operationId}`),
+      ),
+    ).toMatchObject({ state: "failed", value: { result: "handled" } });
+    expect(
+      await runInDurableObject(stub, async (_instance, state) => state.storage.get("fumi:job")),
+    ).toBeUndefined();
+  });
   function traceLines() {
     const lines: Array<Record<string, unknown>> = [];
     for (const level of ["log", "warn", "error"] as const)
@@ -242,6 +276,36 @@ describe("private durable owner offers", () => {
     const text = JSON.stringify(lines);
     for (const value of ["123456", "synthetic-challenge-cookie", "synthetic-token"])
       expect(text).not.toContain(value);
+  });
+  it("records the code submission as a provider login before it is sent (ADR 0140)", async () => {
+    // Only the columns the collector writes; the full table is CORE 0127.
+    await env.SCHEDULE_DB.exec(
+      "CREATE TABLE IF NOT EXISTS provider_logins (id TEXT PRIMARY KEY,source TEXT NOT NULL,channel TEXT NOT NULL,attempted_at TEXT NOT NULL,claimed_by TEXT)",
+    );
+    await env.SCHEDULE_DB.exec("DELETE FROM provider_logins");
+    const calls = provider();
+    let recordedBeforeSubmit: number | undefined;
+    const fallback = calls.getMockImplementation()!;
+    calls.mockImplementation(async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.pathname.endsWith("STKIp0002045.do") && recordedBeforeSubmit === undefined)
+        recordedBeforeSubmit = (
+          await env.SCHEDULE_DB.prepare("SELECT COUNT(*) AS n FROM provider_logins").first<{
+            n: number;
+          }>()
+        )?.n;
+      return fallback(input, init);
+    });
+    const { stub, request } = await fixture();
+    expect((await stub.fumiOffer(request)).result).toBe("handled");
+    await pauseAlarm(stub);
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    await pauseAlarm(stub);
+    expect(recordedBeforeSubmit).toBe(1);
+    const rows = await env.SCHEDULE_DB.prepare(
+      "SELECT source, channel, claimed_by FROM provider_logins",
+    ).all();
+    expect(rows.results).toEqual([{ source: "vpoint", channel: "email-code", claimed_by: null }]);
   });
   it("a rejected code is a failed email-auth-complete line with the reason", async () => {
     const calls = provider();
@@ -309,48 +373,6 @@ describe("private durable owner offers", () => {
       ),
     ).toMatchObject({ state: "uncertain" });
     expect(globalThis.fetch).not.toHaveBeenCalled();
-  });
-  it("deduplicates legacy delivery against a queued Fumi offer of the same source", async () => {
-    const { stub, request } = await fixture();
-    await stub.fumiOffer(request);
-    await pauseAlarm(stub);
-    expect(
-      await stub.completeEmailCode("123456", "synthetic-run", {
-        sourceSha256: request.source.rawSha256,
-        receivedAt: request.source.receivedAt,
-        recipient: "synthetic-otp@example.invalid",
-      }),
-    ).toEqual({ status: "already_handled" });
-    expect(globalThis.fetch).not.toHaveBeenCalled();
-  });
-  it("keeps a legacy authentication claim exclusive and does not let an offer repeat it", async () => {
-    const calls = provider();
-    const { stub, request } = await fixture();
-    const authenticated = await stub.completeEmailCode("123456", "synthetic-run", {
-      sourceSha256: request.source.rawSha256,
-      receivedAt: request.source.receivedAt,
-      recipient: "synthetic-otp@example.invalid",
-    });
-    expect(authenticated.status).toBe("authenticated");
-    const count = calls.mock.calls.length;
-    expect((await stub.fumiOffer(request)).result).toBe("handled");
-    expect((await stub.ensureEmailChallenge("synthetic-another-run")).status).toBe("pending");
-    expect(calls).toHaveBeenCalledTimes(count);
-    if (authenticated.status !== "authenticated")
-      throw new Error("Synthetic authentication missing");
-    const claim = {
-      schemaVersion: authenticated.schemaVersion,
-      operationId: authenticated.operationId,
-      requestSha256: authenticated.requestSha256,
-    };
-    expect(await stub.beginLegacyCollection(claim)).toBe(true);
-    expect(await stub.beginLegacyCollection(claim)).toBe(false);
-    await stub.finishLegacyCollection(claim, false);
-    expect(
-      await runInDurableObject(stub, async (_instance, state) =>
-        state.storage.get(`fumi:receipt:${claim.operationId}`),
-      ),
-    ).toMatchObject({ state: "failed", value: { result: "handled" } });
   });
   it("retries a challenge being created without consuming mail or advancing its receipt", async () => {
     const { stub, request } = await fixture();
