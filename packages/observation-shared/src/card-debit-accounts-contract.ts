@@ -22,6 +22,7 @@ import { validQuantity } from "../../domain/src/values.ts";
 export const CARD_DEBIT_ACCOUNTS_PATH = "/api/v2/reconciliation/card-debit-accounts";
 const CARDS_LIMIT = 100;
 const SETTINGS_LIMIT = 500;
+const BANK_REFERENCES_LIMIT = 500;
 const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 
 const record = (value: unknown): value is Record<string, any> =>
@@ -228,7 +229,26 @@ export function validCardDebitAccountsReview(value: unknown): boolean {
     value.otherSettings.length > SETTINGS_LIMIT ||
     !value.otherSettings.every(
       (setting: unknown) => validSetting(setting) && text(setting.cardAccountId),
-    )
+    ) ||
+    typeof value.bankAccountsTruncated !== "boolean" ||
+    !Array.isArray(value.bankAccounts) ||
+    // Past the bound no choice is listed, rather than some of them.
+    (value.bankAccountsTruncated && value.bankAccounts.length > 0) ||
+    !value.bankAccounts.every(
+      (bank: unknown) =>
+        record(bank) &&
+        text(bank.accountId) &&
+        typeof bank.label === "string" &&
+        Array.isArray(bank.references) &&
+        bank.references.length > 0 &&
+        bank.references.every(validAccount),
+    ) ||
+    new Set(value.bankAccounts.map((bank: Record<string, any>) => bank.accountId)).size !==
+      value.bankAccounts.length ||
+    value.bankAccounts.reduce(
+      (count: number, bank: Record<string, any>) => count + bank.references.length,
+      0,
+    ) > BANK_REFERENCES_LIMIT
   )
     return false;
   const listedAccounts = new Set(

@@ -27,6 +27,8 @@ export const CARD_SETTLEMENT_REVIEW_READS = [
   ["card-settlements", "statement"],
   ["card-settlements", "detail"],
   ["card-settlements", "related"],
+  // The per-card debit account settings a plan pins (ADR 0139).
+  ["card-settlements", "debit-accounts"],
 ] as const;
 
 /** The review list grouped by statement, lead candidate first. */

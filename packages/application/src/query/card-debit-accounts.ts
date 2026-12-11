@@ -76,6 +76,8 @@ export {
 };
 /** The most setting revisions (live and withdrawn settings) one answer lists. */
 export const CARD_DEBIT_ACCOUNT_SETTINGS_MAX = 500;
+/** At most this many bank account references are listed as a setting's choices. */
+export const CARD_DEBIT_BANK_REFERENCES_MAX = 500;
 
 /** The card sources whose statements the settlement review reads. */
 type CardDebitAccountSource = "vpass" | "myjcb";
@@ -137,6 +139,7 @@ export interface CardDebitAccountsReview {
     bases: typeof CARD_DEBIT_ACCOUNT_BASES;
     cardsMax: number;
     settingsMax: number;
+    bankReferencesMax: number;
   };
   /** Cards by source, then source account. */
   items: CardDebitAccountCard[];
@@ -150,6 +153,22 @@ export interface CardDebitAccountsReview {
   otherSettings: (CardDebitAccountSetting & { cardAccountId: string })[];
   /** True when more settings exist than `settingsMax`; none of them is then listed. */
   settingsTruncated: boolean;
+  /**
+   * The deposit accounts a setting can name (ADR 0139): resolved deposit
+   * entities with their label and CORE source references, by id. A choice
+   * list only: the record plan checks the account again, its currency
+   * included.
+   */
+  bankAccounts: CardDebitBankAccount[];
+  /** True when more references exist than `bankReferencesMax`; none is then listed. */
+  bankAccountsTruncated: boolean;
+}
+
+/** A deposit account a setting can name. */
+export interface CardDebitBankAccount {
+  accountId: string;
+  label: string;
+  references: DebitBankAccount[];
 }
 
 export type CardDebitAccountsOutcome =
@@ -314,6 +333,20 @@ export const CARD_DEBIT_ACCOUNT_SETTING_BANKS_SQL = `SELECT DISTINCT m.account_i
 FROM current_account_mappings m JOIN source_accounts sa ON sa.id=m.source_account_id
 WHERE m.account_id IN (SELECT value FROM json_each(?1)) AND json_array_length(sa.reference_json)=1
 ORDER BY m.account_id,sa.source_id,reference`;
+
+/**
+ * The references of every resolved deposit account (`?1` the bound plus
+ * one), through each reference's current mapping: the choices of a setting's
+ * bank account. On demand only; `accounts` holds a few hundred entities.
+ */
+export const CARD_DEBIT_BANK_ACCOUNTS_SQL = `SELECT a.id AS account_id,a.label,sa.source_id,
+ json_extract(sa.reference_json,'$[0]') AS reference
+FROM accounts a JOIN current_account_mappings m ON m.account_id=a.id
+JOIN source_accounts sa ON sa.id=m.source_account_id
+WHERE a.role='deposit' AND a.status IN ('identified','provider-local')
+ AND json_array_length(sa.reference_json)=1
+GROUP BY a.id,sa.source_id,reference
+ORDER BY a.id,sa.source_id,reference LIMIT ?1`;
 
 const invalid = () => new Error("card_debit_accounts_row_invalid");
 const text = (value: unknown): value is string => typeof value === "string" && value.length > 0;
@@ -480,8 +513,13 @@ interface CardEntry {
 export async function reviewCardDebitAccounts(input: {
   grant: Grant;
   sql: SqlExecutor;
+  /**
+   * False skips the bank choices (`bankAccounts` empty, not truncated), for
+   * a caller that only uses the answers (the upcoming-bills view).
+   */
+  bankChoices?: boolean;
 }): Promise<CardDebitAccountsOutcome> {
-  const { grant, sql } = input;
+  const { grant, sql, bankChoices = true } = input;
   const refused = wholeStoreReadRefusal(grant, "records.read", REQUEST_ID);
   if (refused) return { ok: false, error: refused };
   if (pageBeyondBudget(0, CARD_DEBIT_ACCOUNTS_CARDS_MAX, grant))
@@ -609,6 +647,31 @@ export async function reviewCardDebitAccounts(input: {
   const answered = new Set(
     items.flatMap((item) => (item.card.accountId === null ? [] : [item.card.accountId])),
   );
+  const bankRows = bankChoices
+    ? await sql.all<{
+        account_id: unknown;
+        label: unknown;
+        source_id: unknown;
+        reference: unknown;
+      }>(CARD_DEBIT_BANK_ACCOUNTS_SQL, [CARD_DEBIT_BANK_REFERENCES_MAX + 1])
+    : [];
+  const bankAccountsTruncated = bankRows.length > CARD_DEBIT_BANK_REFERENCES_MAX;
+  const bankAccounts: CardDebitBankAccount[] = [];
+  if (!bankAccountsTruncated)
+    for (const row of bankRows) {
+      if (
+        !text(row.account_id) ||
+        typeof row.label !== "string" ||
+        !text(row.source_id) ||
+        !text(row.reference)
+      )
+        throw invalid();
+      const reference = { bankSourceId: row.source_id, bankSourceAccount: row.reference };
+      const last = bankAccounts.at(-1);
+      if (last?.accountId === row.account_id) last.references.push(reference);
+      else
+        bankAccounts.push({ accountId: row.account_id, label: row.label, references: [reference] });
+    }
   const otherSettings = [...settingsByCard.entries()]
     .filter(([cardAccountId]) => !answered.has(cardAccountId))
     .flatMap(([cardAccountId, settings]) =>
@@ -625,11 +688,14 @@ export async function reviewCardDebitAccounts(input: {
         bases: CARD_DEBIT_ACCOUNT_BASES,
         cardsMax: CARD_DEBIT_ACCOUNTS_CARDS_MAX,
         settingsMax: CARD_DEBIT_ACCOUNT_SETTINGS_MAX,
+        bankReferencesMax: CARD_DEBIT_BANK_REFERENCES_MAX,
       },
       items,
       cardsTruncated: listed.length < sorted.length,
       otherSettings,
       settingsTruncated,
+      bankAccounts,
+      bankAccountsTruncated,
     },
   };
 }

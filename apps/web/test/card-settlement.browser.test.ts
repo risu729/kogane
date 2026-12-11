@@ -208,6 +208,19 @@ const debitAccounts = {
   cardsTruncated: false,
   otherSettings: [] as unknown[],
   settingsTruncated: false,
+  bankAccounts: [
+    { accountId: "acct-bank", label: "架空銀行 普通", references: [SMBC_ACCOUNT] },
+    { accountId: "acct-shinsei", label: "架空信託", references: [SHINSEI_ACCOUNT] },
+    // A foreign-currency account: never a choice for a yen card.
+    {
+      accountId: "acct-aud",
+      label: "架空外貨",
+      references: [
+        { bankSourceId: "smbc-bank", bankSourceAccount: "smbc-bank:ordinary-foreign-aud" },
+      ],
+    },
+  ],
+  bankAccountsTruncated: false,
 };
 /** A page of statements without a candidate, as the service answers it; every value invented. */
 const unmatched = {
@@ -346,6 +359,7 @@ describe.if(runnable)("card settlement review", () => {
   let origin: string;
   let review = settlementReview();
   let advertised = true;
+  let commandsAdvertised = true;
   let detailRevision = 0;
   let planRevision = 0;
   /** Holds the plan's answer until it resolves, when a test sets it. */
@@ -384,6 +398,7 @@ describe.if(runnable)("card settlement review", () => {
   beforeEach(() => {
     review = settlementReview();
     advertised = true;
+    commandsAdvertised = true;
     detailRevision = 0;
     planRevision = 0;
     planGate = null;
@@ -417,7 +432,7 @@ describe.if(runnable)("card settlement review", () => {
             source: { kind: "central-store", classification: "financial" },
             capabilities: {
               ...CENTRAL_STORE_CAPABILITIES,
-              commands: true,
+              commands: commandsAdvertised,
               cardSettlementReconciliation: advertised,
             },
           });
@@ -886,6 +901,235 @@ describe.if(runnable)("card settlement review", () => {
       "引落口座の設定が多いため、設定を表示せず、回答にも使っていません。",
     );
     await truncated.close();
+  });
+
+  /** Answers the next plan with `kind` pinning the card at `revision`, and records its body. */
+  async function settingPlan(page: Page, revision: number): Promise<Record<string, unknown>[]> {
+    const bodies: Record<string, unknown>[] = [];
+    await page.route("**/api/command/v1/plan", async (route) => {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      bodies.push(body);
+      const subject = "card-debit-account:acct-jcb";
+      await route.fulfill({
+        json: {
+          plan: {
+            planId: PLAN,
+            planDigest: PLAN,
+            kind: body.kind,
+            baseContextId: body.baseContextId,
+            expectedRevisions: { [subject]: revision },
+            simulation: {
+              kind: body.kind,
+              targets: [
+                {
+                  subjectRef: subject,
+                  currentRevision: revision,
+                  currentTargetRef: null,
+                  proposedTargetRef: null,
+                },
+              ],
+              before: { attributedObservations: 0, relations: 0 },
+              after: { attributedObservations: 0, relations: 0 },
+              invalidations: ["read-model:card-debit-accounts"],
+              affectedScopes: ["myjcb", "smbc-bank"],
+              affectedParseRuns: 0,
+              outboxTargets: ["agent-notify"],
+            },
+            createdBy: "human:synthetic",
+            createdAt: "2098-03-01T00:00:00Z",
+            expiresAt: "2099-01-01",
+            status: "planned",
+          },
+        },
+      });
+    });
+    return bodies;
+  }
+
+  test("a card's debit account is recorded from the page: the provider's account is a choice, foreign accounts are not", async () => {
+    const first = debitAccounts.items[0]!;
+    debitAccountsPage = {
+      ...debitAccounts,
+      items: [{ ...first, card: { ...first.card, accountId: "acct-jcb" } }],
+    };
+    const page = await open();
+    const section = page.getByRole("region", { name: "カードの引落口座" });
+    await section.getByText("myjcb:synthetic:root").waitFor();
+    await section.getByText("引落口座を設定する").click();
+    const bank = section.getByLabel("引落口座", { exact: true });
+    const options = await bank
+      .locator("option")
+      .evaluateAll((nodes) => nodes.map((node) => (node as HTMLOptionElement).value));
+    expect(options).toEqual(["", "acct-bank", "acct-shinsei"]);
+    // The provider's account is offered, never chosen for the owner.
+    expect(await bank.inputValue()).toBe("");
+    const hint = section.getByRole("note").filter({ hasText: "カード会社の表示" });
+    expect(await hint.innerText()).toContain("架空銀行 普通");
+    await hint.getByRole("button", { name: "この口座を選ぶ" }).click();
+    expect(await bank.inputValue()).toBe("acct-bank");
+    // The first due date starts at the newest statement's.
+    expect(await section.getByLabel("最初の引落予定日").inputValue()).toBe("2098-02-10");
+    const confirm = section.getByRole("button", { name: "この設定の内容を確認" });
+    expect(await confirm.isDisabled()).toBe(true);
+    await section.getByLabel("根拠（手元の記録など）").fill("synthetic notes");
+    const bodies = await settingPlan(page, 0);
+    await confirm.click();
+    await page.waitForURL(`**/confirm/${PLAN}`);
+    expect(bodies).toEqual([
+      {
+        kind: "card-debit-account.record",
+        payload: {
+          cardAccountId: "acct-jcb",
+          bankAccountId: "acct-bank",
+          validFrom: "2098-02-10",
+          validTo: null,
+          reason: "synthetic notes",
+        },
+        baseContextId: "card-debit-accounts:acct-jcb",
+      },
+    ]);
+    await page.close();
+  });
+
+  test("a live setting is ended or withdrawn from the page, and a plan on another revision is refused", async () => {
+    const first = debitAccounts.items[0]!;
+    const live = {
+      settingId: "cdas_" + "a".repeat(64),
+      revision: 1,
+      status: "live",
+      bankAccountId: "acct-bank",
+      accounts: [SMBC_ACCOUNT],
+      validFrom: "2098-01-01",
+      validTo: null,
+      decisionRevisionId: "dr-1",
+      recordedAt: "2098-01-01T00:00:00.000Z",
+      changedAt: "2098-01-01T00:00:00.000Z",
+    };
+    debitAccountsPage = {
+      ...debitAccounts,
+      items: [
+        {
+          ...first,
+          card: { ...first.card, accountId: "acct-jcb" },
+          settings: [live],
+          answer: {
+            basis: "owner-setting",
+            account: SMBC_ACCOUNT,
+            bankAccountId: "acct-bank",
+            settingId: live.settingId,
+            validFrom: "2098-01-01",
+            validTo: null,
+            codes: [],
+          },
+        },
+      ],
+    };
+    let page = await open();
+    let section = page.getByRole("region", { name: "カードの引落口座" });
+    await section.getByText("myjcb:synthetic:root").waitFor();
+    // A setting already answers: the provider's account is not offered again.
+    await section.getByText("引落口座を設定する").click();
+    expect(await section.getByRole("button", { name: "この口座を選ぶ" }).count()).toBe(0);
+    await section.getByText("この設定を終了・取り消す").click();
+    await section.getByLabel("最後の引落予定日", { exact: true }).fill("2098-02-10");
+    await section.getByLabel("理由", { exact: true }).fill("synthetic change of bank");
+    // Another setting row was written meanwhile: the plan pins revision 2.
+    let bodies = await settingPlan(page, 2);
+    await section.getByRole("button", { name: "この日で終了する内容を確認" }).click();
+    await section.getByRole("alert").filter({ hasText: "設定が更新されています" }).waitFor();
+    expect(new URL(page.url()).pathname).toBe("/reconciliation");
+    expect(bodies[0]).toMatchObject({
+      kind: "card-debit-account.end",
+      payload: {
+        settingId: live.settingId,
+        validTo: "2098-02-10",
+        reason: "synthetic change of bank",
+      },
+    });
+    await page.close();
+    page = await open();
+    section = page.getByRole("region", { name: "カードの引落口座" });
+    await section.getByText("myjcb:synthetic:root").waitFor();
+    await section.getByText("この設定を終了・取り消す").click();
+    await section.getByLabel("理由", { exact: true }).fill("synthetic mistake");
+    bodies = await settingPlan(page, 1);
+    await section.getByRole("button", { name: "間違いとして取り消す内容を確認" }).click();
+    await page.waitForURL(`**/confirm/${PLAN}`);
+    expect(bodies[0]).toEqual({
+      kind: "card-debit-account.withdraw",
+      payload: { settingId: live.settingId, reason: "synthetic mistake" },
+      baseContextId: "card-debit-accounts:acct-jcb",
+    });
+    await page.close();
+  });
+
+  test("without commands, or past the bank or settings bound, the page offers no setting form", async () => {
+    const first = debitAccounts.items[0]!;
+    const page$ = async (overrides: Record<string, unknown>) => {
+      debitAccountsPage = {
+        ...debitAccounts,
+        items: [{ ...first, card: { ...first.card, accountId: "acct-jcb" } }],
+        ...overrides,
+      };
+      const page = await open();
+      const section = page.getByRole("region", { name: "カードの引落口座" });
+      await section.getByText("myjcb:synthetic:root").waitFor();
+      const count = await section.getByText("引落口座を設定する").count();
+      const text = await section.innerText();
+      await page.close();
+      return { count, text };
+    };
+    expect((await page$({})).count).toBe(1);
+    const banks = await page$({ bankAccounts: [], bankAccountsTruncated: true });
+    expect(banks.count).toBe(0);
+    expect(banks.text).toContain("口座が多いため、引落口座の設定をこの画面から記録できません。");
+    expect((await page$({ settingsTruncated: true })).count).toBe(0);
+    commandsAdvertised = false;
+    expect((await page$({})).count).toBe(0);
+  });
+
+  test("two cards resolving to one account each get their own form ids", async () => {
+    const first = debitAccounts.items[0]!;
+    const live = {
+      settingId: "cdas_" + "b".repeat(64),
+      revision: 1,
+      status: "live",
+      bankAccountId: "acct-bank",
+      accounts: [SMBC_ACCOUNT],
+      validFrom: "2098-01-01",
+      validTo: null,
+      decisionRevisionId: "dr-1",
+      recordedAt: "2098-01-01T00:00:00.000Z",
+      changedAt: "2098-01-01T00:00:00.000Z",
+    };
+    const item = (sourceAccount: string) => ({
+      ...first,
+      card: { ...first.card, sourceAccount, accountId: "acct-jcb" },
+      settings: [live],
+      answer: {
+        basis: "owner-setting",
+        account: SMBC_ACCOUNT,
+        bankAccountId: "acct-bank",
+        settingId: live.settingId,
+        validFrom: "2098-01-01",
+        validTo: null,
+        codes: [],
+      },
+    });
+    // Two references whose characters an id would otherwise fold together.
+    debitAccountsPage = {
+      ...debitAccounts,
+      items: [item("myjcb:synthetic.root"), item("myjcb:synthetic:root")],
+    };
+    const page = await open();
+    const section = page.getByRole("region", { name: "カードの引落口座" });
+    await section.getByText("myjcb:synthetic.root").waitFor();
+    const ids = await section.locator("[id]").evaluateAll((nodes) => nodes.map((node) => node.id));
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size).toBe(ids.length);
+    // Every label names exactly one control.
+    expect(await section.getByLabel("最後の引落予定日", { exact: true }).count()).toBe(2);
+    await page.close();
   });
 
   test("a statement total that is not exact shows its reason, and a bare null is refused (INV05)", async () => {

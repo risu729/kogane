@@ -18,6 +18,7 @@ import {
   CARD_DEBIT_ACCOUNT_CANDIDATES_SQL,
   CARD_DEBIT_ACCOUNT_READINGS_SQL,
   CARD_DEBIT_ACCOUNT_SETTINGS_SQL,
+  CARD_DEBIT_BANK_ACCOUNTS_SQL,
   reviewCardDebitAccounts,
   type CardDebitAccountCard,
 } from "../../../packages/application/src/query/card-debit-accounts.ts";
@@ -671,6 +672,15 @@ test("an owner setting covering the newest due date answers first; one that does
   const read = await review();
   expect(await rowCounts()).toEqual(before);
   expect(read.otherSettings).toEqual([]);
+  // The choices of a setting's bank account: the deposit accounts only.
+  expect(read.bankAccounts).toEqual([
+    {
+      accountId: bank,
+      label: "synthetic",
+      references: [{ bankSourceId: "smbc-bank", bankSourceAccount: BANK }],
+    },
+  ]);
+  expect(read.bankAccountsTruncated).toBe(false);
   expect(read.settingsTruncated).toBe(false);
   const cards = byCard(read.items);
   const item = cards.get("vpass:card-002")!;
@@ -774,7 +784,8 @@ test("more cards than the bound are said, never listed as a complete answer", as
           if (sql === CARD_DEBIT_ACCOUNT_READINGS_SQL) return [] as T[];
           if (sql === CARD_DEBIT_ACCOUNT_CANDIDATES_SQL)
             return candidates.map(candidate) as unknown as T[];
-          if (sql === CARD_DEBIT_ACCOUNT_SETTINGS_SQL) return [] as T[];
+          if (sql === CARD_DEBIT_ACCOUNT_SETTINGS_SQL || sql === CARD_DEBIT_BANK_ACCOUNTS_SQL)
+            return [] as T[];
           limits.push(binds[0]);
           // The statement read honours its bound, as the SQL's LIMIT does.
           return Array.from({ length: Math.min(statements, Number(binds[0])) }, (_, n) =>

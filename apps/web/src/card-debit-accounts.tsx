@@ -4,8 +4,9 @@
 // `kogane.card-settlements.debit-accounts`); `getJson` checks its shape before
 // it renders, and the page shows the server's answer, which kind of evidence it
 // rests on and the evidence on each side, and the owner's own settings (ADR
-// 0139), which answer first. It decides nothing and offers no action yet: an
-// undecided candidate is listed, never used as the answer.
+// 0139), which answer first. Its only actions plan a setting's record, end or
+// withdrawal (./card-debit-account-forms.tsx); an undecided candidate is
+// listed, never used as the answer.
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getJson, useFeatures } from "./api.ts";
@@ -13,6 +14,7 @@ import type {
   CardDebitAccountCard,
   CardDebitAccountSetting,
   CardDebitAccountsReview,
+  CardDebitBankAccount,
   DebitBankAccount,
   MatchedDebitAccount,
   StatedReading,
@@ -24,6 +26,11 @@ import {
   NullableDate,
   SettlementQuantity,
 } from "./reconciliation-display.tsx";
+import {
+  ChangeSettingForm,
+  RecordSettingForm,
+  useSettingFormsEnabled,
+} from "./card-debit-account-forms.tsx";
 import { Link } from "./router.tsx";
 import { Badge, Nullable, QueryBoundary } from "./ui.tsx";
 
@@ -158,9 +165,12 @@ function Period({ validFrom, validTo }: { validFrom: string; validTo: string | n
 function Settings({
   settings,
   truncated = false,
+  changeFor = null,
 }: {
   settings: (CardDebitAccountSetting & { cardAccountId?: string })[];
   truncated?: boolean;
+  /** A listed card's account: each of its live settings offers its end and withdrawal. */
+  changeFor?: string | null;
 }): ReactNode {
   if (settings.length === 0)
     return (
@@ -192,6 +202,9 @@ function Settings({
             · {setting.recordedAt} に記録
             {setting.revision > 1 ? ` · ${setting.changedAt} に変更` : null}
           </span>
+          {changeFor !== null && setting.status === "live" ? (
+            <ChangeSettingForm cardAccountId={changeFor} setting={setting} settings={settings} />
+          ) : null}
         </li>
       ))}
     </ul>
@@ -244,11 +257,19 @@ function Matched({ entries, empty }: { entries: MatchedDebitAccount[]; empty: st
 function CardRow({
   item,
   settingsTruncated,
+  formsEnabled,
+  banks,
 }: {
   item: CardDebitAccountCard;
   settingsTruncated: boolean;
+  formsEnabled: boolean;
+  /** The bank choices, or null past their bound: then only a new record is not planned. */
+  banks: readonly CardDebitBankAccount[] | null;
 }): ReactNode {
   const { card, latestStatement: statement, stated } = item;
+  // A setting names the card's CORE account; one the page has not read in
+  // full (past the settings bound) is not planned from it.
+  const plannable = formsEnabled && !settingsTruncated && card.accountId !== null;
   return (
     <li className="debit-account-card">
       <p>
@@ -269,7 +290,17 @@ function CardRow({
       <dl className="debit-account-evidence">
         <dt>設定した引落口座</dt>
         <dd>
-          <Settings settings={item.settings} truncated={settingsTruncated} />
+          <Settings
+            settings={item.settings}
+            truncated={settingsTruncated}
+            changeFor={plannable ? card.accountId : null}
+          />
+          {plannable && banks !== null && card.accountId !== null ? (
+            <RecordSettingForm
+              item={{ ...item, card: { ...card, accountId: card.accountId } }}
+              banks={banks}
+            />
+          ) : null}
         </dd>
         <dt>カード会社が示す引落口座</dt>
         <dd>
@@ -302,6 +333,7 @@ function CardRow({
 /** The section above the statements without a candidate. */
 export function CardDebitAccounts(): ReactNode {
   const query = useCardDebitAccounts();
+  const formsEnabled = useSettingFormsEnabled();
   return (
     <section className="panel" aria-labelledby="card-debit-accounts">
       <div className="panel-head">
@@ -324,6 +356,8 @@ export function CardDebitAccounts(): ReactNode {
                     key={item.card.sourceId + "\n" + item.card.sourceAccount}
                     item={item}
                     settingsTruncated={data.settingsTruncated}
+                    formsEnabled={formsEnabled}
+                    banks={data.bankAccountsTruncated ? null : data.bankAccounts}
                   />
                 ))}
               </ul>
@@ -332,6 +366,11 @@ export function CardDebitAccounts(): ReactNode {
                   <h3>請求が表示されていないカードの設定</h3>
                   <Settings settings={data.otherSettings} />
                 </>
+              ) : null}
+              {data.bankAccountsTruncated ? (
+                <p className="footnote" role="note">
+                  口座が多いため、引落口座の設定をこの画面から記録できません。
+                </p>
               ) : null}
               {data.settingsTruncated ? (
                 <p className="footnote" role="note">

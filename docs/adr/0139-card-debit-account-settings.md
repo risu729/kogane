@@ -4,6 +4,9 @@
   [#1939](https://github.com/risu729/kogane/pull/1939)); the design was chosen
   by the owner (2026-12-11 16:39 UTC); the
   [read amendment](#amendment-2026-12-11-the-read-answers-from-the-owners-setting-first)
+  is accepted (merged 2026-12-11 in
+  [#1940](https://github.com/risu729/kogane/pull/1940)); the
+  [form amendment](#amendment-2026-12-11-the-page-plans-a-setting)
   is proposed until its PR merges
 - Date: 2026-12-11
 - Decided by: the owner, 2026-12-11 15:19 UTC (asked for it), 16:39 UTC (chose
@@ -179,7 +182,8 @@ then a setting changes no candidate.
 
 ## Amendment 2026-12-11: the read answers from the owner's setting first
 
-- Status: proposed until its PR merges
+- Status: accepted (merged 2026-12-11 in
+  [#1940](https://github.com/risu729/kogane/pull/1940))
 - Decided by: the owner chose the slice (2026-12-11 15:19 UTC: settings the
   owner records through MCP and a screen, which the answer uses); the shapes
   below were decided by an agent on merit
@@ -236,3 +240,50 @@ settings, live and withdrawn, through the service and the wire contract);
 withdrawn through the command lifecycle answers and stops answering);
 `packages/application/test/card-upcoming-bills.test.ts`; and the page's
 browser test.
+
+## Amendment 2026-12-11: the page plans a setting
+
+- Status: proposed until its PR merges
+- Decided by: the owner asked for a screen (2026-12-11 15:19 UTC:
+  「設定できるmcp/画面を追加して」, "add an MCP tool and a screen to set it");
+  the form below was decided by an agent on merit
+- Carried by: `apps/web/src/card-debit-account-forms.tsx`,
+  `apps/web/src/card-debit-accounts.tsx`,
+  `packages/application/src/query/card-debit-accounts.ts`
+  (`CARD_DEBIT_BANK_ACCOUNTS_SQL`),
+  [card settlements](../card-settlements.md#per-card-debit-account-settings)
+
+This completes slice 1.
+
+- **Choices.** The debit account read lists `bankAccounts`: every resolved
+  deposit entity (`identified` or `provider-local`) with its label and CORE
+  source references, at most 500 references (`bankAccountsTruncated` lists
+  none past that). The page offers those whose references state no currency
+  other than the card's issuing currency, as the planner checks it; the planner
+  checks the account again, its mapping roles included. An MCP client reads
+  the same list to find a `bankAccountId` for `kogane.command.plan`.
+- **Forms.** Under each listed card whose CORE account is known, the page plans
+  `card-debit-account.record` (bank account, first and last due date, the last
+  optional, and a reason), and under each of its live settings `.end` (a new
+  last due date) and `.withdraw`; a setting in `otherSettings` offers no form. A
+  plan opens the confirmation screen, as every decision does. The page compares
+  the plan's pinned card revision with the setting rows it shows (the sum of
+  each setting's newest revision) and refuses one made on another; it reads the
+  list again then. No form is offered past the settings bound or without the
+  command feature; past the bank bound only the record form is not. The
+  upcoming-bills view skips the bank choices it does not use.
+- **The MyJCB suggestion.** When the provider's last naming reading names one
+  account and no setting answers the card, the record form shows that account
+  with a button that selects it. It never records anything by itself: the
+  visible digits are unique only among the accounts Kogane collects. The first
+  due date starts at the newest statement's due date.
+- Limits: the confirmation screen names the change kind, the card it pins and,
+  for a record or an end, the bank account's entity id (`account:<id>`), not
+  the account's label or the period; the owner confirms those on the form.
+
+Verification: `apps/web/test/card-settlement.browser.test.ts` (record with the
+suggestion and the currency filter, end refused on another revision, withdraw,
+no form past a bound or without commands, distinct form ids for two cards of one
+account); `services/processor/test/card-debit-accounts.test.ts`
+(the choices are the deposit accounts only);
+`packages/observation-shared/test/card-debit-accounts-contract.test.ts`.
