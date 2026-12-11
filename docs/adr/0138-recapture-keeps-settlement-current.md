@@ -123,12 +123,14 @@ refused for their origin (SBI Shinsei 0.1.2,
 [ADR 0018](0018-sbi-shinsei-bank-debit-adapter.md)) still gets a candidate on
 the new rows.
 
-**Statements without a candidate.** The list of current statements no
-candidate cites (`UNMATCHED_STATEMENTS_SQL`,
+**Statements without a candidate.** The list of current statements no candidate
+cites (`UNMATCHED_STATEMENTS_SQL`,
 `packages/application/src/query/card-statements-unmatched.ts`) leaves out a
-statement when a `proposed`, `accepted` or `rejected` candidate of its
-statement key is `statement_current` and `bank_current`: that candidate stands
-for the re-capture, which the sweep writes no candidate for. Without this,
+statement when a `proposed`, `accepted` or `rejected` candidate of its statement
+key states the statement's total and due date on its own capture and is
+`bank_current`: that candidate stands for the re-capture, which the sweep writes
+no candidate for. A newer statement of another key of the card account does not
+bring the statement back, as it does not make the sweep write one. Without this,
 every re-captured month would stay listed as
 `equal_amount_debit_awaiting_sweep`, a sweep that never comes.
 
@@ -156,9 +158,10 @@ acceptance of any of them reserves the month for the rest.
   read.
 - The sweep runs one equivalence read per proposed pair; on a daily run that is
   one per statement and matching debit. It reads the candidates of the pair's
-  statement key through their index and the candidates' and swept rows by
-  primary key, so it grows with the candidates of that key, not with the
-  stored history ([card settlements: cost](../card-settlements.md#cost)).
+  bank key through `card_settlement_candidates_bank` and the candidates' and
+  swept rows by primary key, so it grows with the candidates of that key, not
+  with the stored history
+  ([card settlements: cost](../card-settlements.md#cost)).
 - The list of statements without a candidate runs the keyed readiness CTEs
   over the candidates of the statements no candidate cites, one more read of
   the balance observations per page.

@@ -114,6 +114,11 @@ const MUTATIONS: [string, string, string][] = [
     "own_statement.payment_date)",
   ],
   [
+    "a newer statement of the account with another total keeps it current",
+    "newer_statement.coefficient,",
+    "own_statement.coefficient,",
+  ],
+  [
     "only the newest capture is current, as before ADR 0138",
     "  AND (current_statement.unit_ref,",
     "  AND current_statement.id=own_statement.id AND (current_statement.unit_ref,",

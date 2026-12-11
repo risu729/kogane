@@ -581,7 +581,7 @@ for current behavior.
   — proposed (agent on merit at the owner's request to fix #1715, 2026-12-11);
   `statement_current` and `bank_current` hold while the newest capture states
   the candidate's facts (unit, value, due date; for a debit also status and
-  `as_of` and identity origin), not only while the candidate cites it
-  (migration 0122); the sweep writes no candidate an earlier current one
-  already states, and the list of statements without a candidate leaves such a
+  `as_of` and identity origin), not only while the candidate cites it (migration
+  0122); the sweep writes no candidate an earlier one already states on equal
+  newest rows, and the list of statements without a candidate leaves such a
   re-capture out; duplicates stay readable

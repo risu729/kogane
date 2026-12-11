@@ -14,6 +14,7 @@ import {
 } from "../../../packages/application/src/index.ts";
 import { PENDING_CARD_SETTLEMENTS_SQL } from "../../../packages/application/src/query/pending-decisions.ts";
 import { cardSettlementReadinessCtes } from "../../../packages/read-model/src/card-settlement-readiness.ts";
+import { UNMATCHED_STATEMENTS_SQL } from "../../../packages/application/src/query/card-statements-unmatched.ts";
 import { changeMutationPlanners } from "../src/change-commands.ts";
 import { settledTest } from "./support/settle.ts";
 
@@ -1186,7 +1187,9 @@ test("a newer statement of another card ordinal counts from the newest capture a
   // and the sweep adds no candidate for the re-capture.
   await capture(1124, "vpass", 2000, statement("reissue-card-001", 5000));
   expect(await flags()).toEqual({ statement_current: 1, bank_current: 1 });
-  expect((await cardSettlementSweep(db)).unchanged).toBeGreaterThanOrEqual(1);
+  const swept = await cardSettlementSweep(db);
+  expect(swept.unchanged).toBeGreaterThanOrEqual(1);
+  expect(swept.written).toBe(0);
   expect(
     (await db
       .prepare(
@@ -1198,6 +1201,17 @@ test("a newer statement of another card ordinal counts from the newest capture a
   // statement of the same facts leaves the candidate current.
   await capture(1125, "vpass", 3000, statement("reissue-card-002", 5000));
   expect(await flags()).toEqual({ statement_current: 1, bank_current: 1 });
+  // A still newer one with another total makes it stale again; the sweep
+  // still writes nothing for the first ordinal's re-capture, so the list of
+  // statements without a candidate does not show that re-capture either.
+  await capture(1126, "vpass", 4000, statement("reissue-card-002", 7000));
+  expect(await flags()).toEqual({ statement_current: 0, bank_current: 1 });
+  await cardSettlementSweep(db);
+  const recaptured = await db
+    .prepare("SELECT id FROM balance_observations WHERE parse_run_id=1124")
+    .first<{ id: number }>();
+  const unmatched = await db.prepare(UNMATCHED_STATEMENTS_SQL).bind(1000, 0).all<{ id: number }>();
+  expect(unmatched.results.map((row) => row.id)).not.toContain(recaptured!.id);
 }, 60000);
 
 test("a changed due date makes an accepted settlement stale and lets the sweep propose the new pair (ADR 0138)", async () => {

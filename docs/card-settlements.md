@@ -713,11 +713,11 @@ the settlement views do (otherwise `404`, and `unknown_tool` over MCP).
 
 A statement is listed when no candidate cites its observation and parse run
 (found through the candidates' `statement_key` index) and no `proposed`,
-`accepted` or `rejected` candidate of its statement key is current on its
-statement and its debit
+`accepted` or `rejected` candidate of its statement key states its total and
+due date on its own capture and is current on its debit
 ([ADR 0138](adr/0138-recapture-keeps-settlement-current.md)): such a candidate
-already stands for a re-capture that states its total and due date, and the
-sweep writes none for it. Its `code` is the one
+already stands for the re-capture, and the sweep writes none for it, even after
+a newer statement of another key of the card account. Its `code` is the one
 the sweep counts it under (table above), decided the same way from the
 sweep's own window read (`CARD_SETTLEMENT_BANK_DEBITS_SQL`, at most 1,000
 rows, each due date read once per page), or
