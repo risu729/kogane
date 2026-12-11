@@ -1001,26 +1001,27 @@ one answer. It is listed on `/mcp` only to a grant holding `records.read` over
 the whole store.
 
 Input: an empty object; any key is `400 invalid_request`. Output:
-`kogane-pending-decisions-v1` with `asOf`, the `bounds` (`idsShown` 5,
-`idBytes` 640, `countBound` 1,000, `maxBytes` 8,192), one line per kind in a
-fixed order, `notCovered` and `decisions: "elsewhere"`. Each line has its
-`kind`, `state` (`counted` or `unavailable` with `reason` `not_served`,
-`unauthorized` or `budget_exceeded`), `count`, `complete` (false when the
-count reached `countBound`: at least that many), the first `ids` (at most 5
-and 640 bytes, in the line's order), `oldestAt` and `timeBasis` (`created`,
-or `not_recorded` for the derived candidates, which carry no proposal time),
-and its `handler`: the existing `page` and read `tool`, the `idArgument` an id
-goes in (or null), the tool's fixed `arguments`, and `decidedBy`
+`kogane-pending-decisions-v1` with `asOf`, the `bounds` (`idsShown` 5, `idBytes`
+640, `countBound` 1,000, `maxBytes` 8,192), one line per kind in a fixed order,
+`notCovered` and `decisions: "elsewhere"`. Each line has its `kind`, `state`
+(`counted` or `unavailable` with `reason` `not_served`, `unauthorized` or
+`budget_exceeded`), `count`, `complete` (false when the line's read reached
+`countBound` rows: the count is then a lower bound, the bound itself or, for
+`pending-posted.link`, the purchases among those rows), the first `ids` (at most
+5 and 640 bytes, in the line's order), `oldestAt` and `timeBasis` (`created`, or
+`not_recorded` for the derived candidates, which carry no proposal time), and
+its `handler`: the existing `page` and read `tool`, the `idArgument` an id goes
+in (or null), the tool's fixed `arguments`, and `decidedBy`
 (`kogane.command.plan`, `kogane.command.approve` or
 `kogane.schedules.survey.decide`).
 
 | Kind                                 | Counts                                                                                                                                      | Ids                                                       | Handler                                                                                             |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `card-settlement.statement`          | statements with an undecided candidate and no live acceptance; readiness is not judged (the statements page judges it, ten at a time)       | each statement's newest undecided candidate, newest first | `kogane.card-settlements.read` with `proposalId`, page `/reconciliation/{id}`                       |
+| `card-settlement.statement` | card months with a waiting statement: an undecided candidate, no live acceptance, and no current accepted twin (another key of the month with the same total, due date and debit); readiness is not judged otherwise | each month's newest lead, newest first | `kogane.card-settlements.read` with `proposalId`, page `/reconciliation/{id}` |
 | `card-ownership.account`             | accounts (per role) an undecided candidate of such a statement resolved, with no current accepted `liable_party` / `beneficial_owner` claim | the newest undecided candidate naming each                | `kogane.card-settlements.ownership` with `proposalId`                                               |
 | `account-candidate.open`, `.held`    | the account candidate review's `open` and `held` views (`total`)                                                                            | candidate ids in the review's order                       | `kogane.accounts.candidates` with `view`                                                            |
 | `instrument-candidate.open`, `.held` | the instrument candidate review's `open` and `held` views (`total`)                                                                         | candidate ids in the review's order                       | `kogane.instruments.candidates` with `view`                                                         |
-| `pending-posted.link`                | stage-B `pending_to_posted` proposals not yet decided                                                                                       | proposal ids, oldest first                                | `kogane.purchases.explain` (no id argument: a candidate shows under its purchase)                   |
+| `pending-posted.link` | purchases (pending rows by recognition key) with a stage-B `pending_to_posted` proposal not yet decided | each purchase's oldest proposal id, oldest first | `kogane.purchases.explain` (no id argument: a candidate shows under its purchase) |
 | `maintenance-survey.proposal`        | re-survey proposals no decision names, of the grant's `scheduleSources` (the survey read's `attention`)                                     | proposal ids in id order                                  | `kogane.schedules.survey.read`; decided by `kogane.schedules.survey.decide`                         |
 | `change-plan.open`                   | plans `planned` or `approved` whose `expires_at` is after now                                                                               | plan ids, oldest first                                    | `kogane.command.simulate` with `planId`, page `/confirm/{id}`; approved by `kogane.command.approve` |
 

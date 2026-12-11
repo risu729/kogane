@@ -20,6 +20,7 @@ import type { Grant } from "../src/grants.ts";
 import { OPERATION_CATALOGUE } from "../src/operation-path/catalogue.ts";
 import { reviewAccountCandidates } from "../src/query/account-candidates.ts";
 import { loadPendingPostedCandidates } from "../src/query/card-purchase-candidates.ts";
+import { CARD_SETTLEMENT_REVIEWS_OF_SQL } from "../src/query/card-settlements.ts";
 import {
   CARD_SETTLEMENT_STATEMENT_PAGE_SQL,
   CARD_SETTLEMENT_STATEMENT_REVIEWS_SQL,
@@ -52,6 +53,7 @@ import {
 import { explain } from "../../read-model/test/card-usage-plan.ts";
 import { validPendingDecisions } from "../../observation-shared/src/pending-decisions-contract.ts";
 import { migratedDatabase } from "./sqlite-store.ts";
+import { PurchaseWorld } from "./card-purchase-world.ts";
 
 /** The authority every MCP client and the operator's page hold (ADR 0084). */
 const FULL: Grant = {
@@ -140,6 +142,13 @@ interface Listed {
   createdAt: string;
   statementAccount: string | null;
   bankAccount: string | null;
+  /** The card month its statement states (source, account, period), when all three are stated. */
+  month: string | null;
+  /** Its statement total and due date, as stored; null when either is absent (never equal). */
+  statement: string | null;
+  bankKey: string;
+  /** Its statement total, bank debit and owners are as when it was proposed. */
+  current: boolean;
 }
 
 /**
@@ -161,13 +170,32 @@ function listedCandidates(db: Database): Map<string, Listed[]> {
           status: string;
           created_at: string;
           facts_json: string;
+          statement_current: number | null;
+          bank_current: number | null;
+          ownership_current: number | null;
         }[];
         for (const row of rows.slice(0, 50)) {
           const facts = JSON.parse(row.facts_json) as {
-            statement?: { accountId?: unknown };
+            statement?: {
+              accountId?: unknown;
+              sourceId?: unknown;
+              period?: unknown;
+              amount?: unknown;
+              paymentDate?: unknown;
+            };
             bankDebit?: { accountId?: unknown };
           };
           const account = (value: unknown) => (typeof value === "string" ? value : null);
+          const stated = facts.statement;
+          const month =
+            typeof stated?.sourceId === "string" &&
+            typeof stated.accountId === "string" &&
+            typeof stated.period === "string"
+              ? JSON.stringify([stated.sourceId, stated.accountId, stated.period])
+              : null;
+          const { bank_key: bankKey } = db
+            .query("SELECT bank_key FROM card_settlement_candidates WHERE id=?")
+            .get(row.id) as { bank_key: string };
           found.set(key, [
             ...(found.get(key) ?? []),
             {
@@ -176,6 +204,19 @@ function listedCandidates(db: Database): Map<string, Listed[]> {
               createdAt: row.created_at,
               statementAccount: account(facts.statement?.accountId),
               bankAccount: account(facts.bankDebit?.accountId),
+              month,
+              statement:
+                stated?.amount === undefined ||
+                stated.amount === null ||
+                stated.paymentDate === undefined ||
+                stated.paymentDate === null
+                  ? null
+                  : JSON.stringify([stated.amount, stated.paymentDate]),
+              bankKey,
+              current:
+                row.statement_current === 1 &&
+                row.bank_current === 1 &&
+                row.ownership_current === 1,
             },
           ]);
         }
@@ -220,6 +261,66 @@ function owned(rows: readonly RelationRow[], role: string, account: string): boo
   );
 }
 
+/** A bank key by its provider identity (source, account, provider row id), as the line compares debits. */
+function debitIdentity(key: string): string {
+  if (!key.startsWith("[")) return key;
+  const parts = JSON.parse(key) as unknown[];
+  return JSON.stringify([parts[0], parts[3], parts[4]]);
+}
+
+const leadOf = (reviews: readonly Listed[]): Listed =>
+  reviews.filter((review) => review.status === "proposed").sort(newestFirst)[0]!;
+
+/**
+ * The statements the settlement line counts, as the カード照合 list shows
+ * them: an undecided candidate, no acceptance of their own, and no current
+ * accepted twin (another statement key of the lead's month, with the lead's
+ * statement total, due date and bank debit).
+ */
+function waitingStatements(byStatement: Map<string, Listed[]>): [string, Listed[]][] {
+  const all = [...byStatement.entries()];
+  return all.filter(([key, reviews]) => {
+    if (!reviews.some((review) => review.status === "proposed")) return false;
+    if (reviews.some((review) => review.status === "accepted")) return false;
+    const lead = leadOf(reviews);
+    if (lead.month === null) return true;
+    const twins = all
+      .filter(([other]) => other !== key)
+      .flatMap(([, others]) => others)
+      .filter(
+        (other) =>
+          other.status === "accepted" &&
+          other.month === lead.month &&
+          lead.statement !== null &&
+          other.statement === lead.statement &&
+          debitIdentity(other.bankKey) === debitIdentity(lead.bankKey),
+      )
+      .sort(newestFirst);
+    return !(twins[0]?.current ?? false);
+  });
+}
+
+/** Whether the settlement line counts the waiting statements per card month, as the list shows them. */
+function settlementLines(byStatement: Map<string, Listed[]>, answer: PendingDecisions): boolean {
+  const months = new Map<string, Listed[]>();
+  for (const [key, reviews] of waitingStatements(byStatement)) {
+    const lead = leadOf(reviews);
+    const month = lead.month ?? `statement:${key}`;
+    months.set(month, [...(months.get(month) ?? []), ...reviews]);
+  }
+  const leads = [...months.values()].map(leadOf).sort(newestFirst);
+  const proposed = [...months.values()].flat().filter((review) => review.status === "proposed");
+  expect(line(answer, "card-settlement.statement")).toMatchObject({
+    state: "counted",
+    count: months.size,
+    complete: true,
+    timeBasis: "created",
+    ids: shownIds(leads.map((review) => review.proposalId)),
+    oldestAt: proposed.length === 0 ? null : proposed.map((review) => review.createdAt).sort()[0]!,
+  });
+  return true;
+}
+
 describe("card settlement statements and ownership, on random stores", () => {
   const drawn = new Set<string>();
   for (const seed of [1, 2, 3, 4])
@@ -231,32 +332,12 @@ describe("card settlement statements and ownership, on random stores", () => {
       expect(changes(db)).toBe(before);
 
       const byStatement = listedCandidates(db);
-      const waiting = [...byStatement.entries()].filter(
-        ([, reviews]) =>
-          reviews.some((review) => review.status === "proposed") &&
-          !reviews.some((review) => review.status === "accepted"),
-      );
+      expect(settlementLines(byStatement, answer)).toBe(true);
+      const waiting = waitingStatements(byStatement);
       if (waiting.length > 0) drawn.add("statement waiting");
       if (waiting.length < byStatement.size) drawn.add("statement decided");
       const proposed = waiting.flatMap(([, reviews]) =>
         reviews.filter((review) => review.status === "proposed"),
-      );
-      const leads = waiting
-        .map(
-          ([, reviews]) =>
-            reviews.filter((review) => review.status === "proposed").sort(newestFirst)[0]!,
-        )
-        .sort(newestFirst);
-      const statements = line(answer, "card-settlement.statement");
-      expect(statements).toMatchObject({
-        state: "counted",
-        count: waiting.length,
-        complete: true,
-        timeBasis: "created",
-      });
-      expect(statements.ids).toEqual(shownIds(leads.map((review) => review.proposalId)));
-      expect(statements.oldestAt).toBe(
-        proposed.length === 0 ? null : proposed.map((review) => review.createdAt).sort()[0]!,
       );
 
       // Ownership: each (role, account) an undecided candidate of a waiting
@@ -308,6 +389,201 @@ describe("card settlement statements and ownership, on random stores", () => {
       "account without owner",
       "statement decided",
       "statement waiting",
+    ]);
+  });
+});
+
+/**
+ * Two statement keys of one card month for one undecided candidate of the
+ * store: an accepted candidate on one, a waiting candidate on the other with
+ * the same statement total, due date and bank debit, as the importer-era and
+ * collector-era captures of one month are. Returns the waiting key.
+ */
+function twinMonth(db: Database, seed: number): string | null {
+  // Even seeds copy a candidate the readiness flags call current, odd seeds one they do not.
+  const flagged = db.query(CARD_SETTLEMENT_REVIEWS_OF_SQL).all(
+    JSON.stringify(
+      (
+        db
+          .query(
+            `SELECT c.id FROM card_settlement_candidates c
+               WHERE NOT EXISTS(SELECT 1 FROM card_settlement_decisions d WHERE d.proposal_id=c.id)
+               AND json_type(c.facts_json,'$.statement.sourceId')='text'
+               AND json_type(c.facts_json,'$.statement.accountId')='text'`,
+          )
+          .all() as { id: string }[]
+      ).map((candidate) => candidate.id),
+    ),
+  ) as {
+    id: string;
+    statement_current: number | null;
+    bank_current: number | null;
+    ownership_current: number | null;
+  }[];
+  const wanted = flagged.filter(
+    (review) =>
+      (review.statement_current === 1 &&
+        review.bank_current === 1 &&
+        review.ownership_current === 1) ===
+      (seed % 2 === 0),
+  );
+  // A bank row another settlement or claim already holds refuses the
+  // acceptance (economic_claim_held); the next candidate is tried.
+  for (const chosen of wanted)
+    try {
+      db.transaction(() => twinOf(db, chosen.id))();
+      return "statement-twin-waiting";
+    } catch (error) {
+      if (!String(error).includes("economic_claim_held")) throw error;
+    }
+  return null;
+}
+
+function twinOf(db: Database, id: string): void {
+  const row = db.query("SELECT * FROM card_settlement_candidates WHERE id=?").get(id) as Record<
+    string,
+    string | number
+  >;
+  const facts = JSON.parse(String(row["facts_json"])) as Record<string, Record<string, unknown>>;
+  facts["statement"] = {
+    ...facts["statement"],
+    period: "2099-01",
+    amount: { unit: "JPY", value: { status: "exact", value: { coefficient: "1000", scale: 0 } } },
+    paymentDate: { kind: "local-date", value: "2099-02-10", zone: "Asia/Tokyo", basis: "provider" },
+  };
+  const otherDebit = db
+    .query("SELECT * FROM card_settlement_candidates WHERE bank_key<>? ORDER BY rowid LIMIT 1")
+    .get(row["bank_key"]!) as Record<string, string | number> | null;
+  const insert = (
+    id: string,
+    key: string,
+    stated = facts,
+    debit: Record<string, string | number> = row,
+  ) =>
+    db.run(
+      `INSERT INTO card_settlement_candidates(id,statement_key,bank_key,statement_observation_id,statement_parse_run_id,
+        bank_observation_id,bank_parse_run_id,policy_release,facts_json,proposal_digest,created_at)
+       VALUES(?,?,?,?,?,?,?,?,?,?,'2026-12-01T00:00:00Z')`,
+      [
+        id,
+        key,
+        debit["bank_key"]!,
+        row["statement_observation_id"]!,
+        row["statement_parse_run_id"]!,
+        debit["bank_observation_id"]!,
+        debit["bank_parse_run_id"]!,
+        row["policy_release"]!,
+        JSON.stringify(stated),
+        createHash("sha256").update(id).digest("hex"),
+      ],
+    );
+  // The accepted one keeps the real statement key, so its readiness can be current.
+  insert("cs_twin_accepted", String(row["statement_key"]));
+  insert("cs_twin_waiting", "statement-twin-waiting");
+  // Not twins: another total, or another bank debit, of the same month.
+  insert("cs_twin_other_total", "statement-twin-other-total", {
+    ...facts,
+    statement: {
+      ...facts["statement"],
+      amount: { unit: "JPY", value: { status: "exact", value: { coefficient: "2000", scale: 0 } } },
+    },
+  });
+  insert("cs_twin_other_date", "statement-twin-other-date", {
+    ...facts,
+    statement: {
+      ...facts["statement"],
+      paymentDate: {
+        kind: "local-date",
+        value: "2099-02-11",
+        zone: "Asia/Tokyo",
+        basis: "provider",
+      },
+    },
+  });
+  if (otherDebit !== null)
+    insert("cs_twin_other_debit", "statement-twin-other-debit", facts, otherDebit);
+  // The same debit captured through another producer and namespace: still its twin.
+  const debitKey = String(row["bank_key"]).startsWith("[")
+    ? (JSON.parse(String(row["bank_key"])) as unknown[])
+    : null;
+  if (debitKey !== null)
+    insert("cs_twin_other_producer", "statement-twin-other-producer", facts, {
+      ...row,
+      bank_key: JSON.stringify([
+        debitKey[0],
+        "other-producer",
+        "other-namespace",
+        debitKey[3],
+        debitKey[4],
+      ]),
+    });
+  const decision = (id: string, subject: string) =>
+    db.run(
+      `INSERT INTO decision_revisions(id,subject_kind,subject_ref,revision,decision_kind,method,actor_id,operation_id,reason,evidence_refs_json,previous_revision,superseded_by,created_at)
+       VALUES(?,'relation',?,1,'accept','manual','synthetic-operator',NULL,'synthetic','[]',NULL,NULL,'2026-12-01')`,
+      [id, subject],
+    );
+  decision("dr-twin-allocation", "allocation:alloc-twin");
+  db.run(
+    `INSERT INTO allocations(id,source_component_ref,target_effect_ref,role,unit_ref,coefficient,scale,decision_revision_id,superseded_by,created_at)
+     VALUES('alloc-twin',?,'event:event-twin','settlement','JPY','1000',0,'dr-twin-allocation',NULL,'2026-12-01')`,
+    [`transaction:${String(row["bank_observation_id"])}`],
+  );
+  decision("dr-twin", "card-settlement:cs_twin_accepted");
+  db.run(
+    `INSERT INTO card_settlement_decisions(proposal_id,revision,status,decision_revision_id,event_id,obligation_id,settlement_id,created_at)
+     VALUES('cs_twin_accepted',1,'accepted','dr-twin','event-twin',NULL,'alloc-twin','2026-12-01')`,
+  );
+}
+
+describe("card settlement statements of one month", () => {
+  const drawn = new Set<string>();
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8])
+    test(`seed ${String(seed)}: a statement whose accepted twin is current is left out`, async () => {
+      const { db } = randomSettlementStore(seed, new Set());
+      const key = twinMonth(db, seed);
+      if (key === null) {
+        db.close();
+        return;
+      }
+      const answer = await pending(executor(db));
+      const byStatement = listedCandidates(db);
+      expect(settlementLines(byStatement, answer)).toBe(true);
+      const twin = [...byStatement.values()]
+        .flat()
+        .find((review) => review.proposalId === "cs_twin_accepted")!;
+      const waiting = waitingStatements(byStatement).some(([statement]) => statement === key);
+      expect(waiting).toBe(!twin.current);
+      const keys = waitingStatements(byStatement).map(([statement]) => statement);
+      // The line's own read names the twin of the waiting statement only.
+      const twins = new Map(
+        (
+          db.query(PENDING_CARD_SETTLEMENTS_SQL).all() as {
+            statement_key: string;
+            twin: string | null;
+          }[]
+        ).map((row) => [row.statement_key, row.twin]),
+      );
+      expect(twins.get(key)).toBe("cs_twin_accepted");
+      if (byStatement.has("statement-twin-other-producer")) {
+        drawn.add("twin through another producer");
+        expect(twins.get("statement-twin-other-producer")).toBe("cs_twin_accepted");
+        expect(keys.includes("statement-twin-other-producer")).toBe(!twin.current);
+      }
+      for (const other of ["total", "date", "debit"]) {
+        const statement = `statement-twin-other-${other}`;
+        if (!byStatement.has(statement)) continue;
+        expect(keys).toContain(statement);
+        expect(twins.get(statement)).toBeNull();
+      }
+      drawn.add(twin.current ? "twin current" : "twin changed");
+      db.close();
+    }, 30_000);
+  test("the seeds draw a current twin and a changed one", () => {
+    expect([...drawn].sort()).toEqual([
+      "twin changed",
+      "twin current",
+      "twin through another producer",
     ]);
   });
 });
@@ -384,23 +660,36 @@ describe("account and instrument candidates", () => {
   });
 });
 
-/** The proposal row the purchase lane writes, between two canonical rows. */
-function proposal(db: Database, id: string, at: string, kind = "pending_to_posted", stage = "B") {
+/** A pending row id of its own for proposal `id`, of the shape a canonical ref has. */
+const pendingRefId = (id: string): string =>
+  `transaction:${String(Number.parseInt(createHash("sha256").update(id).digest("hex").slice(0, 8), 16))}`;
+
+interface Ref {
+  kind: string;
+  id: string;
+  revision: string;
+}
+
+/**
+ * The proposal row the purchase lane writes, between two canonical rows: by
+ * default a pending row of its own and a posted row.
+ */
+function proposal(
+  db: Database,
+  id: string,
+  at: string,
+  kind = "pending_to_posted",
+  stage = "B",
+  refs: [Ref, Ref] = [
+    { kind: "transaction", id: pendingRefId(id), revision: "parse_run:1" },
+    { kind: "transaction", id: `transaction:${String(id.length)}2`, revision: "parse_run:2" },
+  ],
+) {
   db.run(
     `INSERT INTO reconciliation_proposals(id,kind,stage,target_refs_json,method,policy_release,rationale_codes_json,
       rejection_conditions_json,evidence_refs_json,status,decision_revision_id,proposal_digest,created_at)
      VALUES(?,?,?,?,'rule','synthetic-v1','[]','[]','[]','proposed',NULL,?,?)`,
-    [
-      id,
-      kind,
-      stage,
-      JSON.stringify([
-        { kind: "transaction", id: `transaction:${String(id.length)}1`, revision: "parse_run:1" },
-        { kind: "transaction", id: `transaction:${String(id.length)}2`, revision: "parse_run:2" },
-      ]),
-      createHash("sha256").update(id).digest("hex"),
-      at,
-    ],
+    [id, kind, stage, JSON.stringify(refs), createHash("sha256").update(id).digest("hex"), at],
   );
 }
 
@@ -518,6 +807,93 @@ describe("pending-to-posted links, survey proposals and open plans", () => {
       count: PENDING_DECISIONS_COUNT_BOUND,
       complete: false,
       ids: ["rp_00000", "rp_00001", "rp_00002", "rp_00003", "rp_00004"],
+    });
+  });
+});
+
+describe("pending-to-posted links count purchases", () => {
+  const ref = (fact: { observationId: number; parseRunId: number }): Ref => ({
+    kind: "transaction",
+    id: `transaction:${String(fact.observationId)}`,
+    revision: `parse_run:${String(fact.parseRunId)}`,
+  });
+
+  test("a purchase waiting on several posted rows, in any capture, is one question", async () => {
+    const world = new PurchaseWorld();
+    const first = world.usage({ externalId: "pending-1", status: "unconfirmed" });
+    // The same provider row captured again: another observation, the same purchase.
+    const again = world.usage({ externalId: "pending-1", status: "unconfirmed" });
+    const other = world.usage({ externalId: "pending-2", status: "unconfirmed" });
+    const posted = [1, 2, 3].map((n) => world.usage({ externalId: `posted-${String(n)}` }));
+    const db = world.db;
+    proposal(db, "rp_1", "2099-02-02T00:00:00Z", "pending_to_posted", "B", [
+      ref(first),
+      ref(posted[0]!),
+    ]);
+    proposal(db, "rp_2", "2099-02-01T00:00:00Z", "pending_to_posted", "B", [
+      ref(first),
+      ref(posted[1]!),
+    ]);
+    proposal(db, "rp_3", "2099-02-03T00:00:00Z", "pending_to_posted", "B", [
+      ref(again),
+      ref(posted[2]!),
+    ]);
+    proposal(db, "rp_4", "2099-02-04T00:00:00Z", "pending_to_posted", "B", [
+      ref(other),
+      ref(posted[0]!),
+    ]);
+    proposal(db, "rp_5", "2099-02-05T00:00:00Z", "pending_to_posted", "B", [
+      ref(other),
+      ref(posted[1]!),
+    ]);
+    resolve(db, "rp_4");
+    // A ref no canonical row holds is its own purchase.
+    proposal(db, "rp_6", "2099-02-06T00:00:00Z");
+    proposal(db, "rp_7", "2099-02-07T00:00:00Z", "pending_to_posted", "B", [
+      { kind: "transaction", id: pendingRefId("rp_6"), revision: "parse_run:1" },
+      ref(posted[2]!),
+    ]);
+    const before = changes(db);
+    const answer = await pending(world.sql);
+    expect(changes(db)).toBe(before);
+    expect(line(answer, "pending-posted.link")).toMatchObject({
+      count: 3,
+      complete: true,
+      ids: ["rp_1", "rp_5", "rp_6"],
+      oldestAt: "2099-02-01T00:00:00Z",
+    });
+    // The purchase page's candidate reader keys the first three rows' pending side alike.
+    const keys = new Set<string>();
+    for (const id of ["rp_1", "rp_2", "rp_3"]) {
+      const [loaded] = await loadPendingPostedCandidates(world.sql, { proposalId: id });
+      keys.add(JSON.stringify(loaded?.pending.recognitionKey));
+    }
+    expect(keys.size).toBe(1);
+    db.close();
+  });
+});
+
+describe("pending-to-posted links past the bound", () => {
+  test("many rows of few purchases stay a valid answer: a lower bound under the row bound", async () => {
+    const db = migratedDatabase();
+    const shared = (id: string): [Ref, Ref] => [
+      {
+        kind: "transaction",
+        id: pendingRefId(id.endsWith("0") ? "even" : "odd"),
+        revision: "parse_run:1",
+      },
+      { kind: "transaction", id: `transaction:${String(id.length)}2`, revision: "parse_run:2" },
+    ];
+    for (let n = 0; n <= PENDING_DECISIONS_COUNT_BOUND; n += 1) {
+      const id = `rp_${String(n).padStart(5, "0")}`;
+      proposal(db, id, "2099-02-01T00:00:00Z", "pending_to_posted", "B", shared(id));
+    }
+    // `pending` also checks the answer against the browser's wire contract.
+    const answer = await pending(executor(db));
+    expect(line(answer, "pending-posted.link")).toMatchObject({
+      count: 2,
+      complete: false,
+      ids: ["rp_00000", "rp_00001"],
     });
   });
 });
@@ -683,9 +1059,17 @@ describe("plans without table statistics", () => {
     "leads",
     "waiting",
     "waiting_statements",
+    "scanned",
+    "keyed",
     "(subquery-7)",
+    "(subquery-8)",
+    "(subquery-14)",
+    "lead_row",
+    "described_row",
+    "(subquery-9)",
     "(subquery-12)",
     "(subquery-20)",
+    "(subquery-21)",
     "json_each",
   ]);
   test("every table is reached by key or by one index range, and no table statistics exist", () => {
@@ -694,9 +1078,14 @@ describe("plans without table statistics", () => {
       db.query("SELECT count(*) AS n FROM sqlite_master WHERE name LIKE 'sqlite_stat%'").get(),
     ).toEqual({ n: 0 });
     for (const [name, text, binds, required] of [
-      ["statements", PENDING_CARD_SETTLEMENTS_SQL, [5], ["card_settlement_candidates_statement"]],
-      ["ownership", PENDING_CARD_OWNERSHIP_SQL, [5], ["entity_relations_from"]],
-      ["links", PENDING_POSTED_LINKS_SQL, [1001, 5], ["reconciliation_proposals_status"]],
+      [
+        "statements",
+        PENDING_CARD_SETTLEMENTS_SQL,
+        [],
+        ["card_settlement_candidates_statement", "card_settlement_candidates_statement_period"],
+      ],
+      ["ownership", PENDING_CARD_OWNERSHIP_SQL, [5, "[]"], ["entity_relations_from"]],
+      ["links", PENDING_POSTED_LINKS_SQL, [1001, 5, 1000], ["reconciliation_proposals_status"]],
       ["survey", PENDING_SURVEY_PROPOSALS_SQL, [1001, 5, null], []],
       ["plans", PENDING_CHANGE_PLANS_SQL, [1001, 5, "2099", "2099"], ["change_plans_status"]],
     ] as const) {

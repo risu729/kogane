@@ -47,6 +47,7 @@ import { AccountCandidateLimitError } from "../../../domain/src/account-candidat
 import type { SqlExecutor } from "../../../read-model/src/reader.ts";
 import { type AgentCapability, type Grant, grantAllows, wholeStoreReadRefusal } from "../grants.ts";
 import { accountCandidateView, queryAccountCandidates } from "./account-candidates.ts";
+import { CARD_SETTLEMENT_REVIEWS_OF_SQL } from "./card-settlements.ts";
 import {
   boundedInstrumentResolution,
   instrumentCandidateView,
@@ -98,21 +99,27 @@ export interface PendingDecisionsServed {
   commands: boolean;
 }
 
-/** One waiting row of a SQL line: an id, its time and the line's count and oldest time. */
+/**
+ * One waiting row of a SQL line: an id, its time and the line's count and
+ * oldest time; `scanned` the rows a grouped line read, when it counts groups
+ * of them.
+ */
 interface WaitingRow {
   id: string;
   total: number;
   oldest: string | null;
+  scanned?: number;
 }
 
 /**
  * The candidates no decision names (migration 0044 allows no other way to be
  * proposed), each with its statement; the statements among them with no live
- * acceptance (their newest decision `accepted`, by the decision key). One
- * pass over the candidates, each decision by `(proposal_id, revision)`, and
- * each statement's candidates by `card_settlement_candidates_statement`.
+ * acceptance (their newest decision `accepted`, by the decision key), and
+ * none of `excluded` (a JSON array of statement keys, or NULL). One pass over
+ * the candidates, each decision by `(proposal_id, revision)`, and each
+ * statement's candidates by `card_settlement_candidates_statement`.
  */
-const WAITING_STATEMENTS_CTES = `undecided AS MATERIALIZED (
+const waitingStatementsCtes = (excluded: string): string => `undecided AS MATERIALIZED (
  SELECT c.id,c.statement_key,c.created_at FROM card_settlement_candidates c
  WHERE NOT EXISTS(SELECT 1 FROM card_settlement_decisions d WHERE d.proposal_id=c.id)
 ), undecided_statements AS MATERIALIZED (
@@ -122,22 +129,66 @@ const WAITING_STATEMENTS_CTES = `undecided AS MATERIALIZED (
  WHERE NOT EXISTS(SELECT 1 FROM card_settlement_candidates a WHERE a.statement_key=s.statement_key
   AND (SELECT d.status FROM card_settlement_decisions d WHERE d.proposal_id=a.id
    ORDER BY d.revision DESC LIMIT 1)='accepted')
+  AND s.statement_key NOT IN (SELECT value FROM json_each(coalesce(${excluded},'[]')))
 )`;
 
 /**
- * `card-settlement.statement`: each statement with an undecided candidate
- * and no live acceptance, newest undecided candidate first; its id is that
- * candidate. `?1` the ids shown.
+ * A candidate's bank debit by its provider identity: the bank key's source,
+ * account and provider row id (`json_array(source, producer, namespace,
+ * source_account, external_id)`), so a capture of the same debit through
+ * another producer or namespace is the same debit; a key that is not such an
+ * array is compared whole.
  */
-export const PENDING_CARD_SETTLEMENTS_SQL = `WITH ${WAITING_STATEMENTS_CTES}, leads AS MATERIALIZED (
- SELECT id,created_at FROM (
-  SELECT u.id,u.created_at,row_number() OVER (PARTITION BY u.statement_key ORDER BY u.created_at DESC,u.id DESC) AS position
+const debitOf = (alias: string): string =>
+  `CASE WHEN json_valid(${alias}.bank_key) AND json_type(${alias}.bank_key)='array'
+  THEN json_array(json_extract(${alias}.bank_key,'$[0]'),json_extract(${alias}.bank_key,'$[3]'),json_extract(${alias}.bank_key,'$[4]'))
+  ELSE ${alias}.bank_key END`;
+
+/**
+ * `card-settlement.statement`, read whole: each statement with an undecided
+ * candidate and no live acceptance, with its newest undecided candidate
+ * (`id`, the statement's lead), the oldest undecided candidate's time, the
+ * card month the lead states (`month`: its statement's source, resolved
+ * account and period, when all three are stated; one month can have two
+ * statement keys, read through two producers or namespaces), and `twin`: the
+ * newest accepted candidate of another statement key of that month whose
+ * statement total and due date equal the lead's and that holds the lead's own
+ * bank debit (`debitOf`; found by `card_settlement_candidates_statement_period`).
+ * Total and due date are compared as stored JSON text, so the same value
+ * written otherwise, or a missing one, is no twin: the statement stays
+ * counted. The acceptance
+ * guard refuses such a lead (`allocation_already_used`, docs/card-settlements.md);
+ * `readPendingDecisions` leaves the statement out when its twin is still
+ * current. The rows are few: one per waiting statement.
+ */
+export const PENDING_CARD_SETTLEMENTS_SQL = `WITH ${waitingStatementsCtes("NULL")}, leads AS MATERIALIZED (
+ SELECT id,statement_key,created_at FROM (
+  SELECT u.id,u.statement_key,u.created_at,row_number() OVER (PARTITION BY u.statement_key ORDER BY u.created_at DESC,u.id DESC) AS position
   FROM undecided u JOIN waiting_statements w ON w.statement_key=u.statement_key
  ) WHERE position=1
+), described AS MATERIALIZED (
+ SELECT lead_row.id,lead_row.statement_key,lead_row.created_at,w.oldest,${debitOf("c")} AS debit,
+  json_extract(c.facts_json,'$.statement.sourceId') AS source_id,
+  json_extract(c.facts_json,'$.statement.accountId') AS account_id,
+  json_extract(c.facts_json,'$.statement.period') AS period,
+  json_extract(c.facts_json,'$.statement.amount') AS amount,
+  json_extract(c.facts_json,'$.statement.paymentDate') AS payment_date
+ FROM leads lead_row JOIN waiting_statements w ON w.statement_key=lead_row.statement_key
+ JOIN card_settlement_candidates c ON c.id=lead_row.id
 )
-SELECT id,(SELECT count(*) FROM waiting_statements) AS total,
- (SELECT min(oldest) FROM waiting_statements) AS oldest
-FROM leads ORDER BY created_at DESC,id DESC LIMIT ?1`;
+SELECT described_row.id,described_row.statement_key,described_row.created_at,described_row.oldest,
+ CASE WHEN typeof(described_row.source_id)='text' AND typeof(described_row.account_id)='text' AND typeof(described_row.period)='text'
+  THEN json_array(described_row.source_id,described_row.account_id,described_row.period) END AS month,
+ (SELECT a.id FROM card_settlement_candidates a
+  WHERE a.statement_key<>described_row.statement_key AND ${debitOf("a")}=described_row.debit
+  AND json_extract(a.facts_json,'$.statement.sourceId')=described_row.source_id
+  AND json_extract(a.facts_json,'$.statement.accountId')=described_row.account_id
+  AND json_extract(a.facts_json,'$.statement.period')=described_row.period
+  AND json_extract(a.facts_json,'$.statement.amount')=described_row.amount
+  AND json_extract(a.facts_json,'$.statement.paymentDate')=described_row.payment_date
+  AND (SELECT x.status FROM card_settlement_decisions x WHERE x.proposal_id=a.id ORDER BY x.revision DESC LIMIT 1)='accepted'
+  ORDER BY a.created_at DESC,a.id DESC LIMIT 1) AS twin
+FROM described described_row ORDER BY described_row.created_at DESC,described_row.id DESC`;
 
 /**
  * `card-ownership.account`: each account an undecided candidate of a
@@ -149,9 +200,10 @@ FROM leads ORDER BY created_at DESC,id DESC LIMIT ?1`;
  * (as the ownership review reads claims, card-ownership.ts). Claims are found
  * by `entity_relations_from (kind, from_ref)`. Its id is the newest undecided
  * candidate naming it, whose ownership review shows the account; ids repeat
- * no candidate. `?1` the ids shown.
+ * no candidate. `?1` the ids shown, `?2` the statement keys the settlement
+ * line left out for a current twin (a JSON array).
  */
-export const PENDING_CARD_OWNERSHIP_SQL = `WITH ${WAITING_STATEMENTS_CTES}, sides AS MATERIALIZED (
+export const PENDING_CARD_OWNERSHIP_SQL = `WITH ${waitingStatementsCtes("?2")}, sides AS MATERIALIZED (
  SELECT 'liable_party' AS role,json_extract(c.facts_json,'$.statement.accountId') AS account_id,u.id,u.created_at
  FROM undecided u JOIN waiting_statements w ON w.statement_key=u.statement_key JOIN card_settlement_candidates c ON c.id=u.id
  UNION ALL
@@ -177,17 +229,43 @@ SELECT id,(SELECT count(*) FROM waiting) AS total,(SELECT min(oldest) FROM waiti
 FROM leads ORDER BY newest DESC,id DESC LIMIT ?1`;
 
 /**
- * `pending-posted.link`: stage-B `pending_to_posted` proposals not yet
- * decided (a decision resolves the row, migration 0032), oldest first by
- * insertion, through `reconciliation_proposals_status (status, kind, stage)`.
- * `?1` the count bound plus one, `?2` the ids shown.
+ * `pending-posted.link`: card purchases with a stage-B `pending_to_posted`
+ * proposal not yet decided (a decision resolves the row, migration 0032),
+ * one per purchase. A purchase is its pending row's recognition key (source,
+ * producer, namespace, card account and provider row id, as the purchase
+ * page's candidate reader keys it), else the pending ref itself; stage B
+ * proposes one candidate per posted row of the card near the purchase, so one
+ * purchase can wait on many rows and is still one question. Each purchase's
+ * id is its oldest waiting row, oldest first by insertion. The rows are read
+ * through `reconciliation_proposals_status (status, kind, stage)` up to `?1`
+ * (the count bound plus one), each pending row's key by key; the purchases
+ * are counted among the first `?3` (the count bound) of them, and `scanned`
+ * says whether more rows wait. `?2` the ids shown.
  */
-export const PENDING_POSTED_LINKS_SQL = `WITH waiting AS MATERIALIZED (
- SELECT id,created_at,rowid AS position FROM reconciliation_proposals
+export const PENDING_POSTED_LINKS_SQL = `WITH scanned AS MATERIALIZED (
+ SELECT id,created_at,rowid AS position,json_extract(target_refs_json,'$[0].kind') AS ref_kind,
+  json_extract(target_refs_json,'$[0].id') AS ref_id,json_extract(target_refs_json,'$[0].revision') AS ref_revision
+ FROM reconciliation_proposals
  WHERE status='proposed' AND kind='pending_to_posted' AND stage='B' ORDER BY rowid LIMIT ?1
+), counted AS MATERIALIZED (
+ SELECT * FROM scanned ORDER BY position LIMIT ?3
+), keyed AS MATERIALIZED (
+ SELECT c.id,c.created_at,c.position,coalesce(CASE WHEN o.external_id IS NOT NULL THEN
+  json_array(a.source_id,fr.producer_id,ses.external_id_namespace,o.source_account,o.external_id) END,
+  json_array(c.ref_kind,c.ref_id)) AS purchase
+ FROM counted c
+ LEFT JOIN transaction_observations o ON c.ref_kind='transaction' AND o.id=CAST(substr(c.ref_id,13) AS INTEGER)
+  AND c.ref_id='transaction:'||o.id AND c.ref_revision='parse_run:'||o.parse_run_id
+ LEFT JOIN parse_runs pr ON pr.id=o.parse_run_id
+ LEFT JOIN fetch_artifacts a ON a.id=pr.fetch_artifact_id
+ LEFT JOIN fetch_runs fr ON fr.id=a.fetch_run_id
+ LEFT JOIN acquisition_sessions ses ON ses.id=fr.acquisition_session_id
+), ranked AS MATERIALIZED (
+ SELECT id,created_at,position,row_number() OVER (PARTITION BY purchase ORDER BY position) AS rank FROM keyed
 )
-SELECT id,(SELECT count(*) FROM waiting) AS total,(SELECT min(created_at) FROM waiting) AS oldest
-FROM waiting ORDER BY position LIMIT ?2`;
+SELECT id,(SELECT count(*) FROM ranked WHERE rank=1) AS total,(SELECT min(created_at) FROM ranked) AS oldest,
+ (SELECT count(*) FROM scanned) AS scanned
+FROM ranked WHERE rank=1 ORDER BY position LIMIT ?2`;
 
 /**
  * `maintenance-survey.proposal`: survey proposals no decision names, of the
@@ -280,15 +358,101 @@ async function sqlLine(
 ): Promise<PendingDecisionLine> {
   const rows = await sql.all<WaitingRow>(text, binds);
   const total = rows[0]?.total ?? 0;
-  const over = bounded && total > PENDING_DECISIONS_COUNT_BOUND;
+  const scanned = rows[0]?.scanned ?? total;
+  const over = bounded && scanned > PENDING_DECISIONS_COUNT_BOUND;
   return counted(
     kind,
-    over ? PENDING_DECISIONS_COUNT_BOUND : total,
+    bounded ? Math.min(total, PENDING_DECISIONS_COUNT_BOUND) : total,
     !over,
     rows.map((row) => row.id),
     rows[0]?.oldest ?? null,
     true,
   );
+}
+
+interface WaitingStatementRow {
+  id: string;
+  statement_key: string;
+  created_at: string;
+  oldest: string;
+  month: string | null;
+  twin: string | null;
+}
+
+interface TwinReviewRow {
+  id: string;
+  statement_current: number | null;
+  bank_current: number | null;
+  ownership_current: number | null;
+}
+
+/**
+ * The card settlement and ownership lines. A statement whose accepted twin
+ * (`PENDING_CARD_SETTLEMENTS_SQL`) is still current (its statement total, bank
+ * debit and owners as when it was accepted, judged by the readiness flags the
+ * candidate's own review shows) waits for nothing the guard would let anyone
+ * do, and is left out of both lines. The others are counted per card month,
+ * so two statement keys of one month are one question; a statement whose
+ * lead states no month is its own. Each month's id is its newest lead.
+ */
+async function cardSettlementLines(
+  sql: SqlExecutor,
+  shown: number,
+): Promise<PendingDecisionLine[]> {
+  const rows = await sql.all<WaitingStatementRow>(PENDING_CARD_SETTLEMENTS_SQL, []);
+  const twins = [...new Set(rows.flatMap((row) => (row.twin === null ? [] : [row.twin])))];
+  const current = new Set(
+    twins.length === 0
+      ? []
+      : (await sql.all<TwinReviewRow>(CARD_SETTLEMENT_REVIEWS_OF_SQL, [JSON.stringify(twins)]))
+          .filter(
+            (review) =>
+              review.statement_current === 1 &&
+              review.bank_current === 1 &&
+              review.ownership_current === 1,
+          )
+          .map((review) => review.id),
+  );
+  const covered = rows.filter((row) => row.twin !== null && current.has(row.twin));
+  const months = new Map<string, WaitingStatementRow[]>();
+  for (const row of rows) {
+    if (covered.includes(row)) continue;
+    const month = row.month ?? JSON.stringify(["statement", row.statement_key]);
+    months.set(month, [...(months.get(month) ?? []), row]);
+  }
+  // Byte order, as SQLite orders text.
+  const newestFirst = (left: WaitingStatementRow, right: WaitingStatementRow): number =>
+    left.created_at === right.created_at
+      ? left.id < right.id
+        ? 1
+        : -1
+      : left.created_at < right.created_at
+        ? 1
+        : -1;
+  const leads = [...months.values()].map((group) => [...group].sort(newestFirst)[0]!);
+  leads.sort(newestFirst);
+  const oldest =
+    [...months.values()]
+      .flat()
+      .map((row) => row.oldest)
+      .sort()[0] ?? null;
+  return [
+    counted(
+      "card-settlement.statement",
+      months.size,
+      true,
+      leads.map((row) => row.id),
+      oldest,
+      true,
+    ),
+    await sqlLine(
+      sql,
+      "card-ownership.account",
+      PENDING_CARD_OWNERSHIP_SQL,
+      [shown, JSON.stringify(covered.map((row) => row.statement_key))],
+      false,
+    ),
+  ];
 }
 
 /** The two account candidate lines, from one read of the candidate set. */
@@ -356,10 +520,7 @@ export async function readPendingDecisions(input: {
 
   const lines: PendingDecisionLine[] = [];
   if (served.cardSettlements) {
-    lines.push(
-      await sqlLine(sql, "card-settlement.statement", PENDING_CARD_SETTLEMENTS_SQL, [shown], false),
-      await sqlLine(sql, "card-ownership.account", PENDING_CARD_OWNERSHIP_SQL, [shown], false),
-    );
+    lines.push(...(await cardSettlementLines(sql, shown)));
   } else
     lines.push(
       unavailable("card-settlement.statement", "not_served", true),
@@ -368,7 +529,13 @@ export async function readPendingDecisions(input: {
   lines.push(...(await accountLines(sql)), ...(await instrumentLines(sql)));
   lines.push(
     served.cardPurchases
-      ? await sqlLine(sql, "pending-posted.link", PENDING_POSTED_LINKS_SQL, [bound, shown], true)
+      ? await sqlLine(
+          sql,
+          "pending-posted.link",
+          PENDING_POSTED_LINKS_SQL,
+          [bound, shown, PENDING_DECISIONS_COUNT_BOUND],
+          true,
+        )
       : unavailable("pending-posted.link", "not_served", true),
   );
   const scheduleSources = grant.scopes.scheduleSources ?? [];

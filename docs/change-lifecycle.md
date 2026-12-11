@@ -855,10 +855,11 @@ is the same operation and a lost response never commits twice.
 The ホーム page's `判断待ち` panel and `kogane.decisions.pending` list, in one
 answer, every queue this lifecycle and the review pages decide
 ([ADR 0126](adr/0126-pending-decisions-summary.md),
-[agent API](agent-api.md#what-waits-for-a-decision)): card settlement statements
-with an undecided candidate and no live acceptance; the accounts those
-candidates need an ownership decision for; account and instrument candidates
-(`open` and `held`); undecided stage-B pending-to-posted proposals; undecided
+[agent API](agent-api.md#what-waits-for-a-decision)): card months with a
+settlement statement that has an undecided candidate, no live acceptance and no
+current accepted twin of the same month; the accounts those candidates need an
+ownership decision for; account and instrument candidates (`open` and `held`);
+purchases with an undecided stage-B pending-to-posted proposal; undecided
 re-survey proposals; and plans `planned` or `approved` whose `expires_at` is
 after now, which wait for `approve` or `commit` here. A plan row stays `planned`
 or `approved` after it expires (only `status` moves, and nothing reopens it), so

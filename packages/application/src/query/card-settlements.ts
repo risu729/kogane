@@ -287,6 +287,14 @@ export const CARD_SETTLEMENT_REVIEW_SQL = reviewsSql(
   "SELECT id FROM card_settlement_candidates WHERE id=?1 ORDER BY created_at DESC,id DESC LIMIT ?2 OFFSET ?3",
 );
 /**
+ * The candidates `?1` names (a JSON array of ids), each found by its key, with
+ * their readiness flags; the pending-decisions summary judges the accepted
+ * twins of waiting statements with it.
+ */
+export const CARD_SETTLEMENT_REVIEWS_OF_SQL = reviewsSql(
+  "SELECT DISTINCT c.id FROM json_each(?1) j CROSS JOIN card_settlement_candidates c ON c.id=j.value",
+);
+/**
  * A page of one statement's candidates (`?1` its `statement_key`), found by
  * `card_settlement_candidates_statement` (migration 0044).
  */

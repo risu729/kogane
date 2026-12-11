@@ -1084,7 +1084,7 @@ test("a re-capture that states the same facts keeps an accepted settlement curre
       .first<{ n: number }>())!.n,
   ).toBe(0);
   // decisions.pending's statement line does not list the month.
-  const pending = await db.prepare(PENDING_CARD_SETTLEMENTS_SQL).bind(100).all<{ id: string }>();
+  const pending = await db.prepare(PENDING_CARD_SETTLEMENTS_SQL).all<{ id: string }>();
   const listed = await Promise.all(
     pending.results.map(
       async ({ id }) =>

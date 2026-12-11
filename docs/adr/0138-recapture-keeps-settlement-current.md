@@ -3,7 +3,8 @@
 - Status: accepted (merged 2026-12-11 in
   [#1908](https://github.com/risu729/kogane/pull/1908)); the
   [duplicate removal amendment](#amendment-2026-12-11-the-owner-retires-the-duplicates)
-  is proposed until its PR merges
+  is accepted (merged 2026-12-11 in
+  [#1928](https://github.com/risu729/kogane/pull/1928))
 - Date: 2026-12-11
 - Decided by: an agent on merit, at the owner's request to fix
   [#1715](https://github.com/risu729/kogane/issues/1715) (2026-12-11 05:40
