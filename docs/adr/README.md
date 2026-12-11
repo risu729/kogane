@@ -81,7 +81,7 @@ for current behavior.
 - [ADR 0030: A one-time identity-value rewrite from importer-era to collector-era account identities (first decided as a crosswalk)](0030-identity-crosswalk.md)
 - [ADR 0031: The owner's SBI Shinsei stage category, as the same run states it, selects the FX board tier](0031-sbi-shinsei-stage-category-fx-tier.md)
 - [ADR 0032: The card provider's stated debit account is settlement evidence, proposed and never accepted by rule](0032-provider-stated-debit-accounts.md)
-  — amendment 2026-12-11 (proposed, owner): only accounts in the card's
+  — amendment 2026-12-11 (accepted, owner, #1932): only accounts in the card's
   issuing currency are compared (policy v4)
 - [ADR 0033: Avoid repeated historical reads in processor maintenance](0033-processor-unchanged-read-cost.md)
 - [ADR 0034: Account evidence before automatic card settlement](0034-card-settlement-automation-prerequisites.md)
@@ -494,9 +494,9 @@ for current behavior.
   — accepted (#1457; a new published tool); `kogane.decisions.pending` and the
   ホーム page's 判断待ち panel over one service, one line per kind with count,
   first ids, oldest time and handler, bounded reads, closed codes only;
-  amendment 2026-12-11 (proposed, owner): purchases and card months are counted,
-  not proposal rows and statement keys, and a statement whose accepted twin of
-  the same month is current is left out
+  amendment 2026-12-11 (accepted, owner, #1930): purchases and card months are
+  counted, not proposal rows and statement keys, and a statement whose accepted
+  twin of the same month is current is left out
 - [ADR 0127: What was recorded since a time, per source, as `kogane.changes.since`](0127-changes-since-digest.md)
   — accepted (#1469; a new published tool and catalogue operation);
   `kogane.changes.since` and `GET /api/v2/changes` over one service: per source

@@ -193,7 +193,8 @@ recorded with `kogane.reconcile.propose` (no page or tool lists them, and
 
 ## Amendment 2026-12-11: count questions, not rows
 
-- Status: proposed until its PR merges.
+- Status: accepted (owner, merged 2026-12-11 in
+  [#1930](https://github.com/risu729/kogane/pull/1930)).
 
 ### Context
 
