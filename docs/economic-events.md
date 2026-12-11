@@ -1161,10 +1161,13 @@ The rule takes a pair only when:
   their state or number of keys (SC03);
 - a recognition pass that started after the pending event's retirement has
   completed: the tick that starts a pass at the first row records its clock in
-  `card_purchase_scan_cursor.cycle_started_at`, a tick with a failed batch
-  clears it, and the tick that ends the pass copies it to
-  `completed_cycle_started_at`, which a later tick compares with the retired
-  revision's `created_at`. A pending row still shown under a new key has then
+  `card_purchase_scan_cursor.cycle_started_at`, a tick whose recognition
+  batch failed clears it, and the tick that ends the pass copies it to
+  `completed_cycle_started_at` in the same conditional update that moves the
+  cursor (only while the cursor and the start are the ones it read, so an
+  overlapping tick cannot end another's pass). A later tick compares it with
+  the retired revision's `created_at`; a recognition batch that keeps failing
+  keeps the rule waiting. A pending row still shown under a new key has then
   been recognised as its own event, and the pair is not unique;
 - no review of either event or of a link of the two rows (the three reads
   above).
@@ -1173,10 +1176,13 @@ The batch is the provider-link merge's, with the rule's reason
 `card-purchase-pending-link-v1:equal-usage-amount-merchant` on its `proposal:`
 and relation decisions; its first statement also needs the proposal still open,
 the three review reads still empty, and the live events of the card account
-that day exactly the ones the verdict read. At most `PENDING_LINK_LIMIT` (20)
-pairs are checked a tick; a pair waiting for a complete pass, or pairs past the
-limit, abandon the pass so its gate does not close before they are taken. The
-tick counts `linked` and `linkRefused`.
+that day exactly the ones the verdict read. At most `PENDING_LINK_CHECK_LIMIT`
+(100) pairs are checked and `PENDING_LINK_LIMIT` (20) merged a tick, so refused
+pairs never use up the merges. A pair waiting for a complete pass, a pair past
+the merge limit, or pairs past the check limit on a tick that linked one
+abandon the pass so its gate does not close before they are taken; more than
+100 refused pairs on one page close it with the rest unchecked until their rows
+are read again. The tick counts `linked` and `linkRefused`.
 
 What stays proposal-only: every other candidate. That is an `authorized`
 pending event, a pair with a twin on either side that day, differing amounts

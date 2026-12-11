@@ -270,6 +270,11 @@ matched in neither).
     review;
   - a complete recognition pass started after the pending event was retired
     (CORE 0123, `card_purchase_scan_cursor.completed_cycle_started_at`). A
+    pass is complete only when the tick that ends it finds the cursor and the
+    pass's start where it read them (one conditional update, so an
+    overlapping tick cannot end another's pass), and a recognition batch that
+    fails clears the start. A recognition batch that keeps failing therefore
+    keeps the rule waiting; the lane's `failed` count shows it. A
     pending row the provider still shows under a new key (a MyJCB row that
     moved position, a Vpass row across a page boundary) is then already its
     own event, and the pair is not unique;
@@ -291,9 +296,14 @@ matched in neither).
   also requires that the proposal is still open, that the review checks above
   still find nothing, and that the live events of the card account that day are
   exactly the ones the verdict read.
-- **Bounds**: at most 20 pairs a tick (`PENDING_LINK_LIMIT`); a pair waiting
-  for a complete pass, or pairs past the limit, keep the recognition pass
-  from ending clean, so the gate does not close before they are taken. Every
+- **Bounds**: at most 100 pairs checked (`PENDING_LINK_CHECK_LIMIT`) and 20
+  merged (`PENDING_LINK_LIMIT`) a tick; a refused pair never takes a merge's
+  place. A pair waiting for a complete pass, a pair past the merge limit, or
+  pairs past the check limit on a tick that linked one keep the recognition
+  pass from ending clean, so the gate does not close before they are taken.
+  More than 100 equal-facts pairs on one page that are all refused close the
+  gate with the rest unchecked; they are checked when their rows are next
+  read. Every
   read is bounded by one card account's day (index
   `card_purchase_recognitions_usage_day`) or by the reviews of the pair's rows
   (index `pending_posted_reviewed_rows_pair`).

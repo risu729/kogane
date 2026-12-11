@@ -99,4 +99,6 @@ JOIN transaction_observations t ON t.id=CAST(substr(json_extract(p.target_refs_j
 WHERE p.kind='pending_to_posted' AND p.status<>'proposed'
  AND json_extract(p.target_refs_json,'$[0].id') GLOB 'transaction:[0-9]*'
  AND json_extract(p.target_refs_json,'$[1].id') GLOB 'transaction:[0-9]*'
- AND f.external_id IS NOT NULL AND t.external_id IS NOT NULL;
+ AND f.external_id IS NOT NULL AND t.external_id IS NOT NULL
+ AND NOT EXISTS(SELECT 1 FROM pending_posted_reviewed_rows x WHERE x.decision_revision_id=p.decision_revision_id
+  AND x.pending_row=json_array(f.source_account,f.external_id) AND x.posted_row=json_array(t.source_account,t.external_id));

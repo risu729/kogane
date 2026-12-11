@@ -156,8 +156,16 @@ export const CANDIDATE_WRITE_LIMIT = 100;
 export const CANDIDATE_LOOKUP_CHUNK = 1_000;
 /** Provider-linked merges one tick commits, each its own batch. */
 export const LINK_MERGE_LIMIT = 20;
-/** Pairs the pending-link rule checks in one tick, each merge its own batch. */
+/** Pairs the pending-link rule merges in one tick, each its own batch. */
 export const PENDING_LINK_LIMIT = 20;
+/**
+ * Pairs the pending-link rule checks in one tick. Most checks are refusals
+ * that hold until something about the pair changes (a twin that day, a
+ * review), so the merge limit alone must never stop the checks: a page with
+ * more refused pairs than merges would otherwise check the same ones on
+ * every pass and never reach the rest.
+ */
+export const PENDING_LINK_CHECK_LIMIT = 100;
 /**
  * Key rows the pending-link rule reads for one card account and usage date.
  * A day past it is not read whole, so its pairs stay with review
@@ -1165,10 +1173,17 @@ function sameDayEvents(rows: readonly SameDayRow[]): SameDayEvent[] | null {
  * also requires that nobody decided about either event or a link of their
  * rows (`unreviewedGuard`) and that the live events of the card account that
  * day are still the ones the verdict read, so an event recognised or merged
- * since leaves the merge unwritten. Returns whether a pair waits for a
- * complete recognition pass, or pairs were left past the tick's limit: the
- * pass must not then end clean, or the gate would hold before they are
- * taken.
+ * since leaves the merge unwritten.
+ *
+ * At most `PENDING_LINK_CHECK_LIMIT` pairs are checked and
+ * `PENDING_LINK_LIMIT` merged. Returns whether work is left that a later
+ * pass must come back for: a pair waiting for a complete recognition pass, a
+ * pair the verdict took past the merge limit, or pairs past the check limit
+ * on a tick that merged something. The pass must not then end clean, or the
+ * gate would hold before they are taken. Pairs refused for good never keep a
+ * pass open, so the gate closes once nothing but them is left; pairs past the
+ * check limit on a tick that merged nothing wait for the next pass the gate
+ * opens (an open limit: no page has had that many candidates).
  */
 async function mergeEqualFacts(
   db: D1Database,
@@ -1180,11 +1195,12 @@ async function mergeEqualFacts(
   const { now } = at;
   const reader = readerOf(db);
   const unique = [...new Map(pairs.map((pair) => [pair.proposalId, pair])).values()];
-  let left = unique.length > PENDING_LINK_LIMIT;
+  let left = false;
+  let merged = 0;
   const refuse = (reason: PendingLinkRefusal) => {
     result.linkRefused[reason] = (result.linkRefused[reason] ?? 0) + 1;
   };
-  for (const pair of unique.slice(0, PENDING_LINK_LIMIT)) {
+  for (const pair of unique.slice(0, PENDING_LINK_CHECK_LIMIT)) {
     const [candidate] = await loadPendingPostedCandidates(reader, { proposalId: pair.proposalId });
     // Open, still apart and shaped for a merge; a provider-linked pair is the other step's.
     if (
@@ -1218,6 +1234,11 @@ async function mergeEqualFacts(
       refuse("reviewed");
       continue;
     }
+    if (merged >= PENDING_LINK_LIMIT) {
+      left = true;
+      continue;
+    }
+    merged += 1;
     const merge = await candidateMerge(reader, pending, posted, null);
     if (merge === null) {
       result.conflicts += 1;
@@ -1261,7 +1282,7 @@ async function mergeEqualFacts(
     else if (outcome === "conflict") result.conflicts += 1;
     else result.failed += 1;
   }
-  return left;
+  return left || (unique.length > PENDING_LINK_CHECK_LIMIT && result.linked > 0);
 }
 
 /**
@@ -1318,6 +1339,7 @@ export async function cardPurchaseSweep(
     result.deferred = true;
     return result;
   }
+  const failedBeforeRecognition = result.failed;
   const { rows, cursor, next, finished, token } = await recognitionPass(
     db,
     result,
@@ -1327,12 +1349,16 @@ export async function cardPurchaseSweep(
     },
     at,
   );
-  // Read before this tick can end a cycle, so a cycle is complete for the
-  // rule only once a later tick reads it.
+  const recognitionFailed = result.failed > failedBeforeRecognition;
+  // The recognition cycle this tick belongs to and the last complete one
+  // (CORE 0123), read before this tick can end a cycle, so a cycle is
+  // complete for the rule only once a later tick reads it.
   const cycle = await db
-    .prepare("SELECT completed_cycle_started_at FROM card_purchase_scan_cursor WHERE singleton=?1")
+    .prepare(
+      "SELECT cycle_started_at,completed_cycle_started_at FROM card_purchase_scan_cursor WHERE singleton=?1",
+    )
     .bind(1)
-    .first<{ completed_cycle_started_at: string | null }>();
+    .first<{ cycle_started_at: string | null; completed_cycle_started_at: string | null }>();
   // A step that throws is counted like a failed write rather than holding
   // the cursor on the page, so one page that keeps failing cannot stop
   // recognition of the rows after it.
@@ -1373,27 +1399,41 @@ export async function cardPurchaseSweep(
   // marks nothing clean (src/sweep-pass.ts).
   if (limited || new Set(linked).size > LINK_MERGE_LIMIT || linksLeft || result.failed > 0)
     await abandonSweepPass(db, "card_purchase_recognition", token);
-  // The recognition cycle the pending-link rule waits for (CORE 0123): a tick
-  // with a failed batch may have left a row unrecognised, so the cycle it
-  // belongs to does not count; the tick that ends a cycle records its start.
-  if (result.failed > 0)
-    await db
-      .prepare("UPDATE card_purchase_scan_cursor SET cycle_started_at=NULL WHERE singleton=1")
-      .run();
-  else if (finished)
+  // The recognition cycle the pending-link rule waits for (CORE 0123). A
+  // recognition batch that failed may have left a row unrecognised, so the
+  // cycle this tick belongs to does not count. The rule's own merge batches
+  // and the candidate step recognise nothing and leave the cycle alone.
+  const seen = cycle?.cycle_started_at ?? null;
+  if (recognitionFailed && seen !== null)
     await db
       .prepare(
-        `UPDATE card_purchase_scan_cursor SET completed_cycle_started_at=cycle_started_at,cycle_started_at=NULL
- WHERE singleton=1 AND cycle_started_at IS NOT NULL`,
+        "UPDATE card_purchase_scan_cursor SET cycle_started_at=NULL WHERE singleton=1 AND cycle_started_at=?1",
       )
+      .bind(seen)
       .run();
+  // The tick that ends a cycle records its start in the same statement that
+  // moves the cursor back to the first row, and only while the cursor and
+  // the cycle are the ones it read: an overlapping tick that already ended
+  // the cycle, or started the next one, is never taken for its end.
+  let moved = false;
+  if (finished && !recognitionFailed && seen !== null)
+    moved =
+      (
+        await db
+          .prepare(
+            `UPDATE card_purchase_scan_cursor SET last_observation_id=?1,completed_cycle_started_at=cycle_started_at,
+ cycle_started_at=NULL WHERE singleton=1 AND last_observation_id=?2 AND cycle_started_at=?3`,
+          )
+          .bind(next, cursor, seen)
+          .run()
+      ).meta.changes > 0;
   // Only now does the cursor leave the page: a tick cut off before here (or
   // one whose abandonment failed) reads the page again (recognition writes
   // nothing twice), so no page's candidates and merges are skipped by a pass
   // that then ends clean. The update is conditional on the value this tick read, so a tick
   // that overlapped this one and already moved the cursor is never pulled
   // back.
-  if (next !== cursor)
+  if (!moved && next !== cursor)
     await db
       .prepare(
         "UPDATE card_purchase_scan_cursor SET last_observation_id=?1 WHERE singleton=1 AND last_observation_id=?2",

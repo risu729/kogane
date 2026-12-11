@@ -248,6 +248,39 @@ test("a rejection decideProposal records only on the proposal is a reviewed row 
   expect(results.every((result) => result.linked === 0)).toBe(true);
 }, 120_000);
 
+test("refused pairs past the merge limit never keep a unique pair from being linked", async () => {
+  const w = await world();
+  // 21 days with two posted twins each (42 refused pairs), then one unique
+  // day the stage B order puts after them. Amounts and merchants differ per
+  // day, so each pending event is proposed only against its own day.
+  const day = (d: number) => `26/05/${String(d).padStart(2, "0")}`;
+  const row = (d: number, paymentType: string, space: string): UsageRow => ({
+    date: day(d),
+    merchant: `架空店舗${space}第${d}店`,
+    amount: `1,${String(d).padStart(3, "0")}`,
+    paymentType,
+  });
+  const days = Array.from({ length: PENDING_LINK_LIMIT + 1 }, (_, i) => i + 1);
+  const unique = 28;
+  await pendingThenPosted(
+    w,
+    [...days.flatMap((d) => [row(d, "1", "　"), row(d, "1", "　")]), row(unique, "1", "　")],
+    [...days, unique].map((d) => row(d, "0", "  ")),
+  );
+  const results = [await tick(w), ...(await settle(w, 5))];
+  expect(results.reduce((sum, result) => sum + result.linked, 0)).toBe(1);
+  expect(results.every((result) => result.failed === 0)).toBe(true);
+  expect(results[0]!.linkRefused).toEqual({
+    not_unique: 2 * days.length,
+    recognition_pass_pending: 1,
+  });
+  // Every pair was checked, so the gate closes once the unique one is linked.
+  expect(results.at(-1)).toMatchObject({ scanned: 0, linkRefused: {} });
+  expect(
+    await w.count("SELECT count(*) AS n FROM entity_relations WHERE kind='pending_to_posted'"),
+  ).toBe(1);
+}, 180_000);
+
 test("the rule's reads of one day use the usage-day index", async () => {
   const w = await world();
   const plan = await w.all<{ detail: string }>(
