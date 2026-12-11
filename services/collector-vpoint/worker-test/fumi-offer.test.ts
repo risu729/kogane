@@ -39,7 +39,16 @@ async function fixture(age = 1000) {
       requestedAt,
       codePageUrl: "https://tsite.jp/tm/pc/login/STKIp0002042.do",
       codeForm: [["org.apache.struts.taglib.html.TOKEN", "synthetic-token"]],
-      cookies: [],
+      cookies: [
+        {
+          name: "JSID",
+          value: "synthetic-challenge-cookie",
+          domain: "tsite.jp",
+          path: "/",
+          secure: true,
+          expiresAt: null,
+        },
+      ],
     }),
   );
   const receivedAt = new Date().toISOString();
@@ -178,6 +187,100 @@ describe("private durable owner offers", () => {
     const count = calls.mock.calls.length;
     expect((await stub.fumiOffer(request)).result).toBe("handled");
     expect(calls).toHaveBeenCalledTimes(count);
+  });
+  function traceLines() {
+    const lines: Array<Record<string, unknown>> = [];
+    for (const level of ["log", "warn", "error"] as const)
+      vi.spyOn(console, level).mockImplementation((value: unknown) => {
+        const text = String(value);
+        if (text.includes('"event":"collector-trace"')) lines.push(JSON.parse(text));
+      });
+    return lines;
+  }
+  it("traces each login request of the durable auth with the code and cookie as <secret>", async () => {
+    const calls = provider();
+    // A redirect that carries the code and the challenge cookie in its path:
+    // only their registration keeps them out of the line.
+    const fallback = calls.getMockImplementation()!;
+    calls.mockImplementation(async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.pathname.endsWith("STKIp0002045.do"))
+        return new Response(null, {
+          status: 302,
+          headers: {
+            location: "https://mypage.tsite.jp/s/synthetic-challenge-cookie/c/123456/",
+            "set-cookie": "AUTH=synthetic; Domain=tsite.jp; Path=/; Secure",
+          },
+        });
+      return fallback(input, init);
+    });
+    const lines = traceLines();
+    const { stub, request } = await fixture();
+    expect((await stub.fumiOffer(request)).result).toBe("handled");
+    await pauseAlarm(stub);
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    await pauseAlarm(stub);
+    const auth = lines.filter((line) => line.stage === "email-auth-complete");
+    const http = auth.filter((line) => line.kind === "http");
+    expect(http.map((line) => [line.path, line.status])).toEqual([
+      // Seven digits after a mixed-case prefix are masked like an account
+      // number; the last two still tell the login screens apart.
+      ["/tm/pc/login/STKIp**45.do", 302],
+      ["/s/*/c/*/", 200],
+      ["/", 200],
+      ["/api/user_info", 200],
+      ["/api/balance_info", 200],
+    ]);
+    expect(http[0]?.location).toEqual({ host: "mypage.tsite.jp", path: "/s/*/c/*/" });
+    expect(auth.at(-1)).toMatchObject({ op: "email-auth-complete", outcome: "success" });
+    const text = JSON.stringify(lines);
+    for (const value of ["123456", "synthetic-challenge-cookie", "synthetic-token"])
+      expect(text).not.toContain(value);
+  });
+  it("a rejected code is a failed email-auth-complete line with the reason", async () => {
+    const calls = provider();
+    const fallback = calls.getMockImplementation()!;
+    calls.mockImplementation(async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.pathname.endsWith("STKIp0002045.do")) return new Response("<html>synthetic</html>");
+      return fallback(input, init);
+    });
+    const lines = traceLines();
+    const { stub, request } = await fixture();
+    expect((await stub.fumiOffer(request)).result).toBe("handled");
+    await pauseAlarm(stub);
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect(lines.find((line) => line.outcome === "failed")).toMatchObject({
+      stage: "email-auth-complete",
+      op: "email-auth-complete",
+      message: "V Point email code was rejected or expired",
+    });
+  });
+  it("traces each request of a new e-mail challenge without the member number", async () => {
+    const form = '<form><input name="TID"><input name="NINSYO_CD"></form>';
+    vi.mocked(globalThis.fetch).mockImplementation(async (input) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.hostname !== "tsite.jp") throw new Error("Unexpected synthetic host");
+      // The code page answers with a Location that names the member number.
+      if (url.pathname.endsWith("STKIp0002042.do"))
+        return new Response(form, {
+          headers: { location: "https://tsite.jp/m/482193765/" },
+        });
+      return new Response(form);
+    });
+    const lines = traceLines();
+    const stub = env.VPOINT_SESSION.get(env.VPOINT_SESSION.newUniqueId());
+    stubs.push(stub);
+    expect((await stub.ensureEmailChallenge("11111111-1111-4111-8111-111111111111")).status).toBe(
+      "created",
+    );
+    const http = lines.filter((line) => line.kind === "http");
+    expect(http).toHaveLength(5);
+    expect(http.every((line) => line.stage === "email-challenge-request")).toBe(true);
+    expect(http.at(-1)?.location).toEqual({ host: "tsite.jp", path: "/m/*/" });
+    expect(lines.at(-1)).toMatchObject({ op: "email-challenge-request", outcome: "success" });
+    expect(lines.every((line) => line.runId === "11111111-1111-4111-8111-111111111111")).toBe(true);
+    expect(JSON.stringify(lines)).not.toContain("482193765");
   });
   it("never replays an external attempt after an interrupted durable stage", async () => {
     const { stub, request } = await fixture();

@@ -105,10 +105,14 @@ completes login, collection runs again within the email event. The ordinary
 catch-all forwarding rule is unchanged.
 
 Cookies, member numbers, authentication codes, email bodies and challenge state
-are stored in neither source, logs, R2 nor manifests. Cookies, pending challenge
-state and the briefly queued owner OTP remain only in private Durable Object
-storage. A claimed job removes its stored code/challenge before its external
-attempt begins.
+are stored in neither source, logs, R2 nor manifests. Every provider request,
+login operation, failed collection, unwritten terminal and failed `email()`
+stage also writes a `collector-trace` line
+([ADR 0135](../../docs/adr/0135-collector-trace-logs.md)); those values and the
+e-mail addresses are registered with it first, so a line never holds them.
+Cookies, pending challenge state and the briefly queued owner OTP remain only in
+private Durable Object storage. A claimed job removes its stored code/challenge
+before its external attempt begins.
 
 ## Private Fumi owner adapter
 

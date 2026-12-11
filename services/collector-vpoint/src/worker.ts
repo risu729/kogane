@@ -9,6 +9,7 @@ import {
   shouldForwardToMailbox,
 } from "./vpoint-pay-email";
 import { runCollection, outcomeManifest, runReference } from "./collection-runtime";
+import { registerSecret, vPointTrace } from "./trace";
 export { VPointSession };
 export { runCollection, alarmCollection } from "./collection-runtime";
 export default {
@@ -40,8 +41,19 @@ export default {
     const receivedAt = new Date().toISOString();
     let persistFailure: string | null = null;
     let stage: CollectionStage = "email-receive";
+    // A failure also writes a `collector-trace` line with its first line
+    // (ADR 0135); the addresses are registered before any line.
+    const trace = vPointTrace(emailRunId, [
+      message.from,
+      message.to,
+      env.VPOINT_EMAIL_RECIPIENT,
+      env.VPOINT_PAY_EMAIL_RECIPIENT,
+      env.VPOINT_EMAIL_FORWARD_TO,
+      env.VPOINT_MEMBER_NUMBER,
+    ]);
     const onStage = (next: CollectionStage) => {
       stage = next;
+      trace.setStage(next);
       logStage(emailRunId, stage);
     };
     onStage(stage);
@@ -97,12 +109,14 @@ export default {
           );
         } catch (error) {
           forwardError = error;
+          trace.failure(stage, error);
           logFailure(emailRunId, stage, error);
         }
       }
       if (raw) {
         onStage("email-code-parse");
         const code = await extractVPointEmailCode(raw);
+        registerSecret(trace, code);
         if (code) {
           const session = sessionStub(env);
           onStage("email-auth-complete");
@@ -149,15 +163,20 @@ export default {
       }
       if (forwardError) {
         stage = "email-forward";
+        trace.setStage(stage);
         throw forwardError;
       }
       if (persistFailure) {
         stage = "email-store";
+        trace.setStage(stage);
         throw new Error(`V Point Pay notification was not persisted; outcome=${persistFailure}`);
       }
       logEvent({ event: "vpoint-email-handled", runId: emailRunId, status: "success" });
     } catch (error) {
-      if (stage !== "email-forward") logFailure(emailRunId, stage, error);
+      if (stage !== "email-forward") {
+        trace.failure(stage, error);
+        logFailure(emailRunId, stage, error);
+      }
       // oxlint-disable-next-line preserve-caught-error -- Raw mail/provider exceptions must not cross the handler boundary; safe diagnostics are already logged.
       throw new Error(`V Point email handling failed; runId=${emailRunId}; stage=${stage}`);
     }

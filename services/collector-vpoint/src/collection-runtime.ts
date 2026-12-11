@@ -9,6 +9,7 @@ import type { VPointSession, EmailChallengeResult } from "./session";
 import { vPointScheduledResult } from "./scheduled-result";
 import { persistVPointRun, TerminalPersistenceError } from "./shared-run";
 import type { CollectionFailure, CollectionManifest, RawArtifact, StoredArtifact } from "./types";
+import { registerSecret, tracedFetch, vPointTrace } from "./trace";
 import { collectVPoint, VPointSessionExpiredError, type VPointCollection } from "./vpoint";
 
 export interface SessionAccess {
@@ -48,6 +49,7 @@ export async function runCollection(
   return withCollectionLease(env, "vpoint", async () => {
     const startedAt = new Date().toISOString();
     const runId = crypto.randomUUID();
+    const trace = vPointTrace(runId, [env.VPOINT_MEMBER_NUMBER, env.VPOINT_EMAIL_RECIPIENT]);
 
     const artifacts: StoredArtifact[] = [];
     const collected: RawArtifact[] = [];
@@ -59,6 +61,7 @@ export async function runCollection(
     let stage: CollectionStage = "session-load";
     const onStage = (next: CollectionStage) => {
       stage = next;
+      trace.setStage(next);
       logStage(runId, stage);
     };
     onStage(stage);
@@ -71,6 +74,7 @@ export async function runCollection(
     }
     try {
       const sessionCookie = await session.getSession();
+      registerSecret(trace, sessionCookie);
       if (!sessionCookie) {
         onStage("email-challenge-request");
         await session.ensureEmailChallenge(runId);
@@ -78,6 +82,7 @@ export async function runCollection(
       }
       const collection = await collectVPoint({
         sessionCookie,
+        fetcher: tracedFetch(trace),
         onStage,
       });
       counts = historyCounts(collection);
@@ -88,6 +93,7 @@ export async function runCollection(
         collected.push(...collection.artifacts);
       }
     } catch (error) {
+      trace.failure(stage, error);
       failures.push(failure("collect", error, runId, stage));
       if (error instanceof VPointSessionExpiredError) {
         try {
@@ -96,6 +102,7 @@ export async function runCollection(
           onStage("email-challenge-request");
           await session.ensureEmailChallenge(runId);
         } catch (authError) {
+          trace.failure(stage, authError);
           failures.push(failure("reauthenticate", authError, runId, stage));
         }
       }
@@ -114,8 +121,8 @@ export async function runCollection(
       artifacts,
       failures,
     };
-    {
-      return await persistSharedRun({
+    try {
+      const outcome = await persistSharedRun({
         env,
         manifest,
         collected,
@@ -124,6 +131,17 @@ export async function runCollection(
           ? {}
           : { acquisitionSessionRef: acquisition.acquisitionSessionRef }),
       });
+      if (!outcome.terminal.persisted)
+        trace.failure(
+          "terminal-store",
+          new Error(
+            `terminal not written: ${outcome.terminal.reasonCode ?? outcome.terminal.outcome}`,
+          ),
+        );
+      return outcome;
+    } catch (error) {
+      trace.failure("terminal-store", error);
+      throw error;
     }
   });
 }

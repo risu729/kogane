@@ -81,6 +81,7 @@ Every consumer is a collector Worker or, through the bundled copy of
 | `services/collector-sony-bank`               | `createTrace`                                          |
 | `services/collector-st-george` (and its container) | `createDiagnostics`; the container `createTrace`, `observePage`, `readPageContext` (bundled copy) |
 | `services/collector-vpass`                   | `createDiagnostics`, `safeErrorDetails`, `createTrace` |
+| `services/collector-vpoint`                  | `createTrace`                                          |
 
 A container that drives a browser itself cannot import this package:
 `mise run //packages/collector-diagnostics:container-trace` bundles

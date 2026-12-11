@@ -591,7 +591,25 @@ next to its coarse `collector-diagnostic` stage lines. Today:
   the step's stage. The login ID, password and relay token are registered
   before the first line. A backfill walks many activity pages, so the cap is
   1,500 lines. The Turnstile probe (`/probe`) keeps its own bounded network
-  list and is not traced.
+  list and is not traced;
+- V Point: every request of a collection under its read stage
+  (`balance-read` … `vmoney-history-read`) and a failed line for a failed
+  collection or re-authentication request and for a terminal that was not
+  written; in the session Durable Object,
+  every request of the e-mail login inside the `email-challenge-request` and
+  `email-auth-complete` operations, under the run's id, whose failed line
+  carries the reason the login stopped; in the `email()` handler, a failed
+  line for each failed stage, V Point Pay notification mail included. The
+  session cookie (and each cookie value in it), the member number, the
+  e-mailed code, the challenge's cookie values and every e-mail address the
+  handler holds are registered before the first line. The login screens'
+  seven-digit ids are masked like an account number except their last two
+  digits (`STKIp**45.do`). A full history walk (at most 200 pages of each
+  history) stays under the default cap. In the Durable Object's alarm, a
+  queued code that expired before its submission, or a storage failure after
+  a successful login, writes no line (the closed `vpoint-owner-job` record
+  says `failed`). The
+  V Point Pay app API collector is disabled and has no lines.
 
 A failed transactions request looks like this (synthetic values):
 

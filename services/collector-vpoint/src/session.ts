@@ -4,8 +4,10 @@ import {
   completeVPointEmailLogin,
   normalizeEmailCode,
   type VPointEmailChallengeState,
+  type VPointLoginResult,
 } from "./auth";
 import { logAuthTrace, logEvent } from "./diagnostics";
+import { tracedFetch, vPointTrace, type VPointTrace } from "./trace";
 import { extractVPointTextCode, isCollectorRecipient } from "./email";
 import { runCollection } from "./collection-runtime";
 import { emailSessionRef } from "./shared-run";
@@ -216,11 +218,7 @@ export class VPointSession extends DurableObject<Env> {
       return { status: "already_handled" };
     if (!(await this.startJob(job, "legacy_authenticating"))) return { status: "already_handled" };
     try {
-      const authenticated = await completeVPointEmailLogin({
-        state: job.challenge,
-        code: job.code,
-        onTrace: (trace) => logAuthTrace(runId, trace),
-      });
+      const authenticated = await this.completeLogin(job, runId);
       const changed = await this.state.storage.transaction(async (txn) => {
         const current = await txn.get<Job>(JOB_KEY);
         if (
@@ -284,11 +282,7 @@ export class VPointSession extends DurableObject<Env> {
       }
       if (!(await this.startJob(job, "authenticating"))) return;
       try {
-        const authenticated = await completeVPointEmailLogin({
-          state: job.challenge,
-          code: job.code,
-          onTrace: (trace) => logAuthTrace(job.runId, trace),
-        });
+        const authenticated = await this.completeLogin(job, job.runId);
         await this.state.storage.transaction(async (txn) => {
           const current = await txn.get<Job>(JOB_KEY);
           if (
@@ -428,6 +422,37 @@ export class VPointSession extends DurableObject<Env> {
     });
     logEvent({ event: "vpoint-owner-job", runId: job.runId, status: state });
   }
+  /**
+   * A `collector-trace` emitter for one login step (ADR 0135), with the member
+   * number, the e-mail addresses and the given values registered first.
+   */
+  private authTrace(runId: string, stage: string, secrets: unknown[] = []): VPointTrace {
+    const trace = vPointTrace(runId, [
+      this.environment.VPOINT_MEMBER_NUMBER,
+      this.environment.VPOINT_EMAIL_RECIPIENT,
+      ...secrets,
+    ]);
+    trace.setStage(stage);
+    return trace;
+  }
+  /** Submits the e-mailed code of a claimed job; every request is traced. */
+  private async completeLogin(
+    job: Extract<Job, { stage: "queued" }>,
+    runId: string,
+  ): Promise<VPointLoginResult> {
+    const trace = this.authTrace(runId, "email-auth-complete", [
+      job.code,
+      ...job.challenge.cookies.map((cookie) => cookie.value),
+    ]);
+    return trace.op("email-auth-complete", () =>
+      completeVPointEmailLogin({
+        state: job.challenge,
+        code: job.code,
+        fetcher: tracedFetch(trace),
+        onTrace: (step) => logAuthTrace(runId, step),
+      }),
+    );
+  }
   private async createEmailChallenge(runId: string): Promise<EmailChallengeResult> {
     const token = crypto.randomUUID(),
       requestedAt = new Date().toISOString();
@@ -443,10 +468,14 @@ export class VPointSession extends DurableObject<Env> {
     try {
       const memberNumber = this.environment.VPOINT_MEMBER_NUMBER;
       if (!memberNumber) throw new Error("Missing Worker secret: VPOINT_MEMBER_NUMBER");
-      const challenge = await beginVPointEmailLogin({
-        memberNumber,
-        onTrace: (trace) => logAuthTrace(runId, trace),
-      });
+      const trace = this.authTrace(runId, "email-challenge-request");
+      const challenge = await trace.op("email-challenge-request", () =>
+        beginVPointEmailLogin({
+          memberNumber,
+          fetcher: tracedFetch(trace),
+          onTrace: (step) => logAuthTrace(runId, step),
+        }),
+      );
       const committed = await this.state.storage.transaction(async (txn) => {
         const requesting = await txn.get<{ token: string }>(REQUESTING_KEY);
         if (requesting?.token !== token || (await txn.get(JOB_KEY))) return false;
