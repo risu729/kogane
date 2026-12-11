@@ -11,12 +11,12 @@ export interface MyJcbDebitRow {
   readonly locator: string;
 }
 
-/** Only the observed, explicit absence on the separate other-statement route. */
 /**
- * The page's only content heading is the marker, at `div.main > div.main-header
- * > h1.heading01-01`; the one other `h1` it may carry is the site header's
- * `h1.logo` (seen on every page of the 2026-12-10 production run), and it has
- * no table.
+ * Only the observed, explicit absence on the separate other-statement route:
+ * one `div.main` whose `div.main-header` children hold exactly one `h1`, the
+ * marker `h1.heading01-01`; every other `h1` has the class `logo` alone (the
+ * site header's, seen on every page of the 2026-12-10 production run); and no
+ * table.
  */
 export function myJcbDebitOtherIsEmpty(document: StatementPageNode): boolean {
   const headings = descendants(document, "h1");

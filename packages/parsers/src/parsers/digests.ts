@@ -19,7 +19,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "packages/domain/src/myjcb-amounts.ts":
       "072dc5fc2570fc8257343d85d53e93cf9fa9036f61a1648390a8d8845303ea3e",
     "packages/domain/src/myjcb-debit-page.ts":
-      "6f19899ba3846e05e7b2c6d2a0bfee0692cc2d6cf1846a06cb16a8567b4a21a1",
+      "335ad22619bfe347fe927e331279eae8dea5e06a54d2b18a3b89fdbe6acb751f",
     "packages/domain/src/myjcb-jpoint-history.ts":
       "e72557b6821db6dddfa4b7ba4b1605f143eddb6a71366685745c0b74d78d830b",
     "packages/domain/src/myjcb-jpoint-response.ts":
@@ -395,7 +395,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     },
     "myjcb-debit-ledger": {
       version: "1.0.1",
-      codeDigest: "a099ff8da3f916350d56c390f04e38019afb61183a180ebf3f749b3bbef7142b",
+      codeDigest: "b42db5adfd39d1f679f1b826f6bf307f45224bda33b5d935c75e6d0348c94978",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -413,7 +413,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     },
     "myjcb-debit-other-statement": {
       version: "1.0.1",
-      codeDigest: "a099ff8da3f916350d56c390f04e38019afb61183a180ebf3f749b3bbef7142b",
+      codeDigest: "b42db5adfd39d1f679f1b826f6bf307f45224bda33b5d935c75e6d0348c94978",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

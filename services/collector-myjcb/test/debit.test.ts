@@ -143,8 +143,20 @@ test("zero rows require the observed empty marker naming the selected period", (
 
 test("separate other statements walk every offered month with the observed Shift_JIS query and explicit empty unit", async () => {
   const calls: string[] = [];
-  const empty =
-    '<div class="main"><div class="main-header"><h1 class="heading01-01">選択された月のご請求はございません。</h1></div></div>';
+  // The production page's layout, with synthetic link text.
+  const empty = `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>MyJCB</title><script>var x = 1;</script></head><body><div class="wrapper">
+<div class="header"><h1 class="logo"><span>MyJCB</span></h1><div class="global-nav"><ul><li class="contact"><a href="/contact">お問い合わせ</a></li></ul></div></div>
+<div class="content group"><div class="main">
+<div class="main-header">
+  <h1 class="heading01-01">
+    選択された月のご請求はございません。
+  </h1>
+</div>
+<div class="btn-list pc-left sp-left"><ul class="link-list"><li><a href="/back">戻る</a></li></ul></div>
+</div></div>
+<p class="pagetop"><a href="#top">ページの先頭へ</a></p>
+<div class="footer"><p>footer</p></div>
+</div></body></html>`;
   const result = await collectDebitOther({
     async get(operation, query) {
       const url = allowedUrl(operation, query);
