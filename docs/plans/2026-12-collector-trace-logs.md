@@ -1,8 +1,9 @@
 # Plan: detailed step logs in every collector
 
-- Status: **in progress** (approved by the owner 2026-12-09 21:42 UTC). PR 1
-  (package, [ADR 0135](../adr/0135-collector-trace-logs.md), SMBC Direct
-  pilot) is this plan's first change; the rest follow one PR per row below.
+- Status: **done** (approved by the owner 2026-12-09 21:42 UTC; every row
+  below merged by 2026-12-11 01:22 UTC and checked in production on
+  2026-12-11 02:10 UTC, see
+  [Checked on the first production runs](#checked-on-the-first-production-runs)).
 - Asked by the owner 2026-12-09 15:56 UTC, on
   [#1844](https://github.com/risu729/kogane/pull/1844) (in Japanese: "make
   every collector do this, and not just the stage: detailed logs").
@@ -51,13 +52,22 @@ Money Forward, SBI VC Trade) instead. PR 1 is
 [#1867](https://github.com/risu729/kogane/pull/1867), PR 5
 [#1868](https://github.com/risu729/kogane/pull/1868), PR 6
 [#1869](https://github.com/risu729/kogane/pull/1869), PR 6b
-[#1871](https://github.com/risu729/kogane/pull/1871).
+[#1871](https://github.com/risu729/kogane/pull/1871), PR 6c
+[#1872](https://github.com/risu729/kogane/pull/1872), PR 7
+[#1873](https://github.com/risu729/kogane/pull/1873).
 
-- That a failed trace line (`console.warn`, no `Error` object) creates no
-  Workers Issues occurrence.
-- Lines and bytes one invocation writes, and whether Workers Logs keeps
-  all of them (no per-invocation cap is documented); the 600-line cap is
-  tuned from that.
+Checked 2026-12-11 02:10 UTC on the scheduled runs of the 24 hours before,
+through the Workers Observability query and Issues APIs:
+
+- A failed trace line (`console.warn`, no `Error` object) creates no Workers
+  Issues occurrence: no Issue on a `kogane-` Worker was first observed after
+  PR 1 deployed (2026-12-09 23:20 UTC), while failed trace lines were written
+  (SMBC Direct, Mobile Suica).
+- Workers Logs keeps every line of an invocation: for each invocation the
+  line count equals its highest `seq`. The largest invocation wrote 604 lines
+  (Vpass, cap 2,000), then 437 (SBI Securities, cap 1,500), 226 (MyJCB), 143
+  (Sony Bank) and 69 (Money Forward); no invocation reached its cap, so the
+  caps stay as they are.
 
 ## Not in this plan
 

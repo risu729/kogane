@@ -91,5 +91,5 @@ and limits are in [roadmap](../roadmap.md) and
   implemented, merged in #968; production acceptance pending.
 
 - [2026-12 detailed step logs in every collector](2026-12-collector-trace-logs.md):
-  in progress; ADR 0135 and the SMBC Direct pilot first, then one PR per
-  collector group.
+  done; every collector writes `collector-trace` lines (ADR 0135), checked in
+  production 2026-12-11.
