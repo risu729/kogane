@@ -219,7 +219,9 @@ the auto-match proposal).
    purchase's id is its oldest waiting proposal, oldest first. The rows are read
    as before, through `reconciliation_proposals_status`, up to `countBound` + 1;
    the purchases are counted among the first `countBound` rows, and
-   `complete` is false when more rows wait.
+   `complete` is false when more rows wait. A cut count is then a lower bound
+   below or at the bound, so the wire contract admits any cut count from 1 to
+   `countBound` (it admitted only the bound), and the panel still says `以上`.
 2. **`card-settlement.statement` counts card months.** A waiting statement
    whose lead states its source, resolved account and period (`month`) is
    counted with the other waiting statements of that month; one that does not
@@ -227,13 +229,18 @@ the auto-match proposal).
 3. **An accepted twin that is still current covers a statement.** A waiting
    statement is left out of the settlement and ownership lines when another
    statement key of the lead's month has an accepted candidate (its newest
-   decision) with the lead's statement total, due date and bank debit, and that
+   decision) with the lead's statement total, due date and bank debit (by its
+   provider identity: the bank key's source, account and provider row id, so
+   another producer's capture of the same debit counts), and that
    candidate's own review shows its statement, debit and owners current (no
    `statement_changed`, `bank_debit_changed` or `ownership_changed`). A twin
    that changed after acceptance keeps the statement counted: the acceptance
    may need a withdrawal. The twin is found by
    `card_settlement_candidates_statement_period`, and only the twins are
-   judged for readiness (`CARD_SETTLEMENT_REVIEWS_OF_SQL`), one keyed read.
+   judged for readiness (`CARD_SETTLEMENT_REVIEWS_OF_SQL`): the candidate
+   page's own readiness read, run only when a twin exists. Total and due date
+   are compared as stored JSON text, so a value written otherwise, or a
+   missing one, is no twin and the statement stays counted.
 
 ### Consequences
 
@@ -252,11 +259,14 @@ the auto-match proposal).
 
 - a purchase waiting on several posted rows, in two captures of its pending
   row, is one question; another purchase is another; a decided row is left
-  out; a ref with no canonical row is its own purchase;
+  out; a ref with no canonical row is its own purchase; past the bound, many
+  rows of two purchases count two, cut, and the answer passes the wire
+  contract;
 - on random stores the settlement line counts per card month what the
   カード照合 list shows, with its leads and oldest time;
 - on eight random stores with two statement keys of one month, a statement
   whose accepted twin is current is left out and one whose twin changed is
   counted; statements of the month with another total, due date or bank debit
-  are never covered;
+  are never covered, and one citing another producer's capture of the twin's
+  debit is;
 - every table is still reached by key or by one index range.

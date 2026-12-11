@@ -133,6 +133,18 @@ const waitingStatementsCtes = (excluded: string): string => `undecided AS MATERI
 )`;
 
 /**
+ * A candidate's bank debit by its provider identity: the bank key's source,
+ * account and provider row id (`json_array(source, producer, namespace,
+ * source_account, external_id)`), so a capture of the same debit through
+ * another producer or namespace is the same debit; a key that is not such an
+ * array is compared whole.
+ */
+const debitOf = (alias: string): string =>
+  `CASE WHEN json_valid(${alias}.bank_key) AND json_type(${alias}.bank_key)='array'
+  THEN json_array(json_extract(${alias}.bank_key,'$[0]'),json_extract(${alias}.bank_key,'$[3]'),json_extract(${alias}.bank_key,'$[4]'))
+  ELSE ${alias}.bank_key END`;
+
+/**
  * `card-settlement.statement`, read whole: each statement with an undecided
  * candidate and no live acceptance, with its newest undecided candidate
  * (`id`, the statement's lead), the oldest undecided candidate's time, the
@@ -141,7 +153,10 @@ const waitingStatementsCtes = (excluded: string): string => `undecided AS MATERI
  * statement keys, read through two producers or namespaces), and `twin`: the
  * newest accepted candidate of another statement key of that month whose
  * statement total and due date equal the lead's and that holds the lead's own
- * bank debit (found by `card_settlement_candidates_statement_period`). The acceptance
+ * bank debit (`debitOf`; found by `card_settlement_candidates_statement_period`).
+ * Total and due date are compared as stored JSON text, so the same value
+ * written otherwise, or a missing one, is no twin: the statement stays
+ * counted. The acceptance
  * guard refuses such a lead (`allocation_already_used`, docs/card-settlements.md);
  * `readPendingDecisions` leaves the statement out when its twin is still
  * current. The rows are few: one per waiting statement.
@@ -152,7 +167,7 @@ export const PENDING_CARD_SETTLEMENTS_SQL = `WITH ${waitingStatementsCtes("NULL"
   FROM undecided u JOIN waiting_statements w ON w.statement_key=u.statement_key
  ) WHERE position=1
 ), described AS MATERIALIZED (
- SELECT l.id,l.statement_key,l.created_at,w.oldest,c.bank_key,
+ SELECT l.id,l.statement_key,l.created_at,w.oldest,${debitOf("c")} AS debit,
   json_extract(c.facts_json,'$.statement.sourceId') AS source_id,
   json_extract(c.facts_json,'$.statement.accountId') AS account_id,
   json_extract(c.facts_json,'$.statement.period') AS period,
@@ -165,7 +180,7 @@ SELECT d.id,d.statement_key,d.created_at,d.oldest,
  CASE WHEN typeof(d.source_id)='text' AND typeof(d.account_id)='text' AND typeof(d.period)='text'
   THEN json_array(d.source_id,d.account_id,d.period) END AS month,
  (SELECT a.id FROM card_settlement_candidates a
-  WHERE a.bank_key=d.bank_key AND a.statement_key<>d.statement_key
+  WHERE a.statement_key<>d.statement_key AND ${debitOf("a")}=d.debit
   AND json_extract(a.facts_json,'$.statement.sourceId')=d.source_id
   AND json_extract(a.facts_json,'$.statement.accountId')=d.account_id
   AND json_extract(a.facts_json,'$.statement.period')=d.period
@@ -347,7 +362,7 @@ async function sqlLine(
   const over = bounded && scanned > PENDING_DECISIONS_COUNT_BOUND;
   return counted(
     kind,
-    Math.min(total, PENDING_DECISIONS_COUNT_BOUND),
+    bounded ? Math.min(total, PENDING_DECISIONS_COUNT_BOUND) : total,
     !over,
     rows.map((row) => row.id),
     rows[0]?.oldest ?? null,
@@ -405,10 +420,15 @@ async function cardSettlementLines(
     const month = row.month ?? JSON.stringify(["statement", row.statement_key]);
     months.set(month, [...(months.get(month) ?? []), row]);
   }
+  // Byte order, as SQLite orders text.
   const newestFirst = (left: WaitingStatementRow, right: WaitingStatementRow): number =>
     left.created_at === right.created_at
-      ? right.id.localeCompare(left.id)
-      : right.created_at.localeCompare(left.created_at);
+      ? left.id < right.id
+        ? 1
+        : -1
+      : left.created_at < right.created_at
+        ? 1
+        : -1;
   const leads = [...months.values()].map((group) => [...group].sort(newestFirst)[0]!);
   leads.sort(newestFirst);
   const oldest =

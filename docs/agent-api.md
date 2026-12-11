@@ -1001,16 +1001,17 @@ one answer. It is listed on `/mcp` only to a grant holding `records.read` over
 the whole store.
 
 Input: an empty object; any key is `400 invalid_request`. Output:
-`kogane-pending-decisions-v1` with `asOf`, the `bounds` (`idsShown` 5,
-`idBytes` 640, `countBound` 1,000, `maxBytes` 8,192), one line per kind in a
-fixed order, `notCovered` and `decisions: "elsewhere"`. Each line has its
-`kind`, `state` (`counted` or `unavailable` with `reason` `not_served`,
-`unauthorized` or `budget_exceeded`), `count`, `complete` (false when the
-count reached `countBound`: at least that many), the first `ids` (at most 5
-and 640 bytes, in the line's order), `oldestAt` and `timeBasis` (`created`,
-or `not_recorded` for the derived candidates, which carry no proposal time),
-and its `handler`: the existing `page` and read `tool`, the `idArgument` an id
-goes in (or null), the tool's fixed `arguments`, and `decidedBy`
+`kogane-pending-decisions-v1` with `asOf`, the `bounds` (`idsShown` 5, `idBytes`
+640, `countBound` 1,000, `maxBytes` 8,192), one line per kind in a fixed order,
+`notCovered` and `decisions: "elsewhere"`. Each line has its `kind`, `state`
+(`counted` or `unavailable` with `reason` `not_served`, `unauthorized` or
+`budget_exceeded`), `count`, `complete` (false when the line's read reached
+`countBound` rows: the count is then a lower bound, the bound itself or, for
+`pending-posted.link`, the purchases among those rows), the first `ids` (at most
+5 and 640 bytes, in the line's order), `oldestAt` and `timeBasis` (`created`, or
+`not_recorded` for the derived candidates, which carry no proposal time), and
+its `handler`: the existing `page` and read `tool`, the `idArgument` an id goes
+in (or null), the tool's fixed `arguments`, and `decidedBy`
 (`kogane.command.plan`, `kogane.command.approve` or
 `kogane.schedules.survey.decide`).
 

@@ -45,7 +45,10 @@ export const PENDING_DECISIONS_NOT_COVERED = [
 export const PENDING_DECISIONS_IDS_SHOWN = 5;
 /** Bytes of ids (their UTF-8 length) one line lists at most; later ids are not listed. */
 export const PENDING_DECISIONS_ID_BYTES = 640;
-/** Rows the index-range lines count at most; `complete: false` past it. */
+/**
+ * Rows the index-range lines read at most; `complete: false` past it, the
+ * count then a lower bound (the bound itself, or the purchases among those rows).
+ */
 export const PENDING_DECISIONS_COUNT_BOUND = 1000;
 /** The answer's size bound, which `PENDING_DECISIONS_ID_BYTES` keeps (ADR 0126). */
 export const PENDING_DECISIONS_MAX_BYTES = 8192;
@@ -154,7 +157,7 @@ export interface PendingDecisionLine {
   reason: PendingDecisionUnavailable | null;
   /** Items waiting; null when `unavailable`. A lower bound when `complete` is false. */
   count: number | null;
-  /** False when the count reached `PENDING_DECISIONS_COUNT_BOUND` or the line is unavailable. */
+  /** False when the line's read reached `PENDING_DECISIONS_COUNT_BOUND` rows or the line is unavailable. */
   complete: boolean;
   /** The first ids, in the line's order (ADR 0126); fewer than the count when the id bound is met. */
   ids: string[];

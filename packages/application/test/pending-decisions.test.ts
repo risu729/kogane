@@ -261,6 +261,13 @@ function owned(rows: readonly RelationRow[], role: string, account: string): boo
   );
 }
 
+/** A bank key by its provider identity (source, account, provider row id), as the line compares debits. */
+function debitIdentity(key: string): string {
+  if (!key.startsWith("[")) return key;
+  const parts = JSON.parse(key) as unknown[];
+  return JSON.stringify([parts[0], parts[3], parts[4]]);
+}
+
 const leadOf = (reviews: readonly Listed[]): Listed =>
   reviews.filter((review) => review.status === "proposed").sort(newestFirst)[0]!;
 
@@ -286,7 +293,7 @@ function waitingStatements(byStatement: Map<string, Listed[]>): [string, Listed[
           other.month === lead.month &&
           lead.statement !== null &&
           other.statement === lead.statement &&
-          other.bankKey === lead.bankKey,
+          debitIdentity(other.bankKey) === debitIdentity(lead.bankKey),
       )
       .sort(newestFirst);
     return !(twins[0]?.current ?? false);
@@ -495,6 +502,21 @@ function twinOf(db: Database, id: string): void {
   });
   if (otherDebit !== null)
     insert("cs_twin_other_debit", "statement-twin-other-debit", facts, otherDebit);
+  // The same debit captured through another producer and namespace: still its twin.
+  const debitKey = String(row["bank_key"]).startsWith("[")
+    ? (JSON.parse(String(row["bank_key"])) as unknown[])
+    : null;
+  if (debitKey !== null)
+    insert("cs_twin_other_producer", "statement-twin-other-producer", facts, {
+      ...row,
+      bank_key: JSON.stringify([
+        debitKey[0],
+        "other-producer",
+        "other-namespace",
+        debitKey[3],
+        debitKey[4],
+      ]),
+    });
   const decision = (id: string, subject: string) =>
     db.run(
       `INSERT INTO decision_revisions(id,subject_kind,subject_ref,revision,decision_kind,method,actor_id,operation_id,reason,evidence_refs_json,previous_revision,superseded_by,created_at)
@@ -543,6 +565,11 @@ describe("card settlement statements of one month", () => {
         ).map((row) => [row.statement_key, row.twin]),
       );
       expect(twins.get(key)).toBe("cs_twin_accepted");
+      if (byStatement.has("statement-twin-other-producer")) {
+        drawn.add("twin through another producer");
+        expect(twins.get("statement-twin-other-producer")).toBe("cs_twin_accepted");
+        expect(keys.includes("statement-twin-other-producer")).toBe(!twin.current);
+      }
       for (const other of ["total", "date", "debit"]) {
         const statement = `statement-twin-other-${other}`;
         if (!byStatement.has(statement)) continue;
@@ -553,7 +580,11 @@ describe("card settlement statements of one month", () => {
       db.close();
     }, 30_000);
   test("the seeds draw a current twin and a changed one", () => {
-    expect([...drawn].sort()).toEqual(["twin changed", "twin current"]);
+    expect([...drawn].sort()).toEqual([
+      "twin changed",
+      "twin current",
+      "twin through another producer",
+    ]);
   });
 });
 
@@ -839,6 +870,31 @@ describe("pending-to-posted links count purchases", () => {
     }
     expect(keys.size).toBe(1);
     db.close();
+  });
+});
+
+describe("pending-to-posted links past the bound", () => {
+  test("many rows of few purchases stay a valid answer: a lower bound under the row bound", async () => {
+    const db = migratedDatabase();
+    const shared = (id: string): [Ref, Ref] => [
+      {
+        kind: "transaction",
+        id: pendingRefId(id.endsWith("0") ? "even" : "odd"),
+        revision: "parse_run:1",
+      },
+      { kind: "transaction", id: `transaction:${String(id.length)}2`, revision: "parse_run:2" },
+    ];
+    for (let n = 0; n <= PENDING_DECISIONS_COUNT_BOUND; n += 1) {
+      const id = `rp_${String(n).padStart(5, "0")}`;
+      proposal(db, id, "2099-02-01T00:00:00Z", "pending_to_posted", "B", shared(id));
+    }
+    // `pending` also checks the answer against the browser's wire contract.
+    const answer = await pending(executor(db));
+    expect(line(answer, "pending-posted.link")).toMatchObject({
+      count: 2,
+      complete: false,
+      ids: ["rp_00000", "rp_00001"],
+    });
   });
 });
 
