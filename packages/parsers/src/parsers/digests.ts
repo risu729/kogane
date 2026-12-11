@@ -19,7 +19,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "packages/domain/src/myjcb-amounts.ts":
       "072dc5fc2570fc8257343d85d53e93cf9fa9036f61a1648390a8d8845303ea3e",
     "packages/domain/src/myjcb-debit-page.ts":
-      "6df61bcf418a2c8bc44f56447f5fa752e0b6888ff2e1bb44a7089f156519a9e8",
+      "6f19899ba3846e05e7b2c6d2a0bfee0692cc2d6cf1846a06cb16a8567b4a21a1",
     "packages/domain/src/myjcb-jpoint-history.ts":
       "e72557b6821db6dddfa4b7ba4b1605f143eddb6a71366685745c0b74d78d830b",
     "packages/domain/src/myjcb-jpoint-response.ts":
@@ -73,7 +73,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/moneyforward.ts":
       "743299901b3f796a7e53ff39db06b8cacf9039136c30fd8daeec66dbed4545aa",
     "poc/observation-pipeline/src/parsers/myjcb-debit.ts":
-      "351cc8786811af43e65b9e8804cb7296442d15bd39c3ec28f00068e6fe3a7e05",
+      "c55431525a42a27280dbf5c0d907118a0e673fdde627f60d144c1794c1cbca91",
     "poc/observation-pipeline/src/parsers/myjcb-documents.ts":
       "5baa2e289f6146393acc5c0dfbf359daa3b275c70874d9c199bb12cda98a3580",
     "poc/observation-pipeline/src/parsers/myjcb-jpoint-history-html.ts":
@@ -394,8 +394,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "myjcb-debit-ledger": {
-      version: "1.0.0",
-      codeDigest: "1288092e480aae280f658c2663a946abbd99bad4dbf7ce7884a78eec23b6af2b",
+      version: "1.0.1",
+      codeDigest: "a099ff8da3f916350d56c390f04e38019afb61183a180ebf3f749b3bbef7142b",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -412,8 +412,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "myjcb-debit-other-statement": {
-      version: "1.0.0",
-      codeDigest: "1288092e480aae280f658c2663a946abbd99bad4dbf7ce7884a78eec23b6af2b",
+      version: "1.0.1",
+      codeDigest: "a099ff8da3f916350d56c390f04e38019afb61183a180ebf3f749b3bbef7142b",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

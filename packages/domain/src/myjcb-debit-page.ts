@@ -12,16 +12,31 @@ export interface MyJcbDebitRow {
 }
 
 /** Only the observed, explicit absence on the separate other-statement route. */
+/**
+ * The page's only content heading is the marker, at `div.main > div.main-header
+ * > h1.heading01-01`; the one other `h1` it may carry is the site header's
+ * `h1.logo` (seen on every page of the 2026-12-10 production run), and it has
+ * no table.
+ */
 export function myJcbDebitOtherIsEmpty(document: StatementPageNode): boolean {
   const headings = descendants(document, "h1");
-  const matches = headings.filter(
-    (node) =>
-      classes(node).includes("heading01-01") &&
-      text(node).replace(/\s+/gu, "") === "選択された月のご請求はございません。",
+  const mains = descendants(document, "div").filter((node) => classes(node).includes("main"));
+  const markers = mains.flatMap((main) =>
+    children(main, "div")
+      .filter((node) => classes(node).includes("main-header"))
+      .flatMap((header) => children(header, "h1")),
   );
   return (
-    headings.length === 1 && matches.length === 1 && descendants(document, "table").length === 0
+    mains.length === 1 &&
+    markers.length === 1 &&
+    classes(markers[0]!).includes("heading01-01") &&
+    text(markers[0]!).replace(/\s+/gu, "") === "選択された月のご請求はございません。" &&
+    headings.every((node) => node === markers[0] || classes(node).join(" ") === "logo") &&
+    descendants(document, "table").length === 0
   );
+}
+function children(node: StatementPageNode, tag: string): StatementPageNode[] {
+  return (node.childNodes ?? []).filter((child) => child.tagName === tag);
 }
 
 function text(node: StatementPageNode): string {
