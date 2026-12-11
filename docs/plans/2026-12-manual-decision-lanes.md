@@ -1,6 +1,7 @@
 # Plan: which manual decision lanes a recorded rule could take over
 
-- Status: **decided** (2026-12-04; proposed 2026-12-01). A survey, not shipped
+- Status: **decided** (2026-12-04; proposed 2026-12-01); §4.2 reversed by the
+  owner on 2026-12-11 (see there). A survey, not shipped
   behavior: it changes no code, rule, grant or schema, and adopts nothing. The
   three questions of §4 were decided on 2026-12-04 under the owner's delegation
   (12:25 UTC: "approve if appropriate"); the outcomes are in §4. Written for the
@@ -70,6 +71,9 @@ and group when the posted usage day is 0–5 days after the pending one
 ([economic events: pending-to-posted links](../economic-events.md#pending-to-posted-links)).
 A pair whose rows carry the same `_kogane.providerLinkId` is already merged by
 the lane under `rule:card-purchase-recognition-v1`.
+
+(Since 2026-12-11 the lane also links a retired pending purchase to its one
+posted twin on equal facts; §4.2.)
 
 **Why no rule can take more.** No deployed parser emits `providerLinkId`
 (only Processor lanes read it, `card-purchase-job.ts` and
@@ -266,6 +270,7 @@ production evidence where it asks about evidence.
    ([card settlements: automation prerequisites](../card-settlements.md#automation-prerequisites-adr-0034)).
    Own transfers (ADR 0057) need bank-account ownership too, including accounts
    no card debits; that is decided with Phase 4's own-transfer policy, not here.
+
 2. **No observation request for a pending-to-posted link field: the collected
    displays have none.** Checked on 2026-12-04: the stored Vpass captures, and
    the MyJCB credit ledger columns its source note records. A Vpass unconfirmed
@@ -279,6 +284,19 @@ production evidence where it asks about evidence.
    person or an MCP client. Revisit only if a provider starts showing such a
    number
    ([which sources supply a provider link id](../economic-events.md#which-sources-supply-a-provider-link-id)).
+
+   **Reversed by the owner on 2026-12-11 15:17 UTC** (option
+   "自動確定する(R1)+件数整理", "decide automatically (R1) and tidy the
+   counts"): the finding that no display carries a link field stands, but the
+   purchase lane now links a retired pending purchase to the one captured
+   purchase of its card with the same usage date, exact amount and folded
+   merchant, unique on both sides that day, after a complete recognition pass
+   (rule `card-purchase-pending-link-v1`;
+   [ADR 0002, amendment 2026-12-11](../adr/0002-card-purchase-recognition.md#amendment-2026-12-11-the-lane-links-a-retired-pending-purchase-to-its-one-posted-twin),
+   [ADR 0001, amendment 2026-12-11](../adr/0001-domain-axes.md#amendment-2026-12-11-a-recorded-rule-may-link-a-pending-purchase-on-equal-facts)).
+   Every other pending-to-posted pair stays a decision of a person or an MCP
+   client.
+
 3. **No observation request for a transfer's destination account now.** The
    SMBC source note's safety boundary keeps the collector off transfer
    screens ([SMBC](../sources/smbc-bank.md)), and SBI Shinsei's transfer-status

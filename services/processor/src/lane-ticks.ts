@@ -15,6 +15,7 @@
 // is not recorded until it is listed, and no text value is ever copied (the
 // 0049 trigger refuses one anyway).
 import { CARD_USAGE_EXCLUSIONS } from "../../../packages/domain/src/card-purchase.ts";
+import { PENDING_LINK_REFUSALS } from "../../../packages/domain/src/card-purchase-pending-link.ts";
 import { SURVEY_FAILURE_CODES } from "../../../packages/collection/src/maintenance-survey-model.ts";
 import type { OutboxDispatchResult } from "../../../packages/storage-d1/src/core/decision-outbox.ts";
 import type { identitySweep } from "../../../packages/storage-d1/src/core/identity-store.ts";
@@ -143,9 +144,10 @@ export const LANE_TICK_COUNTS = {
       "deferred",
       "proposed",
       "merged",
+      "linked",
       "groupsSkipped",
     ],
-    { skipped: CARD_USAGE_EXCLUSIONS },
+    { skipped: CARD_USAGE_EXCLUSIONS, linkRefused: PENDING_LINK_REFUSALS },
   ),
   reward_claims_sweep: countsOf<RewardPromotionResult>([
     "scanned",

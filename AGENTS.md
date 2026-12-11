@@ -206,7 +206,10 @@ UTC.
   audit record. The MCP Access policy decides who that can be, and the owner
   limits tools in the MCP client. A rule, heuristic or the HTTP agent route only
   reads and proposes, except the recorded rule decisions an ADR names
-  (provider-linked reconciliation, purchase recognition, `instrument-auto-v1` in
+  (provider-linked reconciliation, purchase recognition,
+  `card-purchase-pending-link-v1` in
+  [ADR 0002](docs/adr/0002-card-purchase-recognition.md#amendment-2026-12-11-the-lane-links-a-retired-pending-purchase-to-its-one-posted-twin),
+  `instrument-auto-v1` in
   [ADR 0055](docs/adr/0055-instrument-candidates.md#amendment-2026-11-08-adopt-sbis-bare-domestic-code-onto-its-listing-by-rule),
   `account-connection-auto-v1` in
   [ADR 0133](docs/adr/0133-processor-account-connection-reviews.md#amendment-2026-11-29-rule-account-connection-auto-v1-accepts-the-pinned-accounts))
