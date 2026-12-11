@@ -6,8 +6,10 @@
 --
 -- `statement_current`: the candidate's own capture is a published statement
 -- total, the newest capture under its statement key states the same unit,
--- decimal value and payment date, and no newer statement of the same source and
--- period that resolves to the candidate's card account states other facts.
+-- decimal value and payment date, and no statement of the same source and
+-- period that resolves to the candidate's card account, newer than that newest
+-- capture, states other facts. A candidate on an equal earlier capture is
+-- judged as one on the newest capture is.
 -- `bank_current`: the candidate's own debit row is a published row of its
 -- adapter, and the newest capture of its provider id, which the adapter still
 -- admits, states the same unit, decimal value, status, `as_of` and recorded
@@ -40,7 +42,7 @@ SELECT c.id,
     AND newer.period=coalesce(json_extract(own.extra_json,'$._kogane.period'),
      substr(json_extract(own.extra_json,'$._kogane.statementMonth'),1,4)||'-'||substr(json_extract(own.extra_json,'$._kogane.statementMonth'),5,2))
     AND identity.account_id=json_extract(c.facts_json,'$.statement.accountId')
-    AND (newer.fetched_at>own_artifact.fetched_at OR (newer.fetched_at=own_artifact.fetched_at AND newer.id>own.id))
+    AND (newer.fetched_at>s.fetched_at OR (newer.fetched_at=s.fetched_at AND newer.id>s.id))
     AND NOT (newer.unit_ref,newer.value_status,newer.coefficient,newer.scale,newer.payment_date)
      IS (own.instrument,own_value.status,own_value.coefficient,own_value.scale,json_extract(own.extra_json,'$._kogane.paymentDate')))
  ) AS statement_current,

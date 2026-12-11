@@ -43,7 +43,9 @@
 // id), and both restrictions keep whole partitions: every row of a given
 // source and period, and every row of a given source account and provider id.
 // `statement_current` compares a candidate's own capture with the newest of its
-// statement key and with newer statements of its own source and period, and
+// statement key and with the statements of its own source and period newer than
+// that newest capture that state other facts (as for a candidate on the newest
+// capture itself), and
 // `bank_current` compares the candidate's own debit row with the newest
 // admitted capture of its provider id (ADR 0138: equal facts keep a candidate
 // current), so the partitions they can reach are all there. The owners are those
@@ -186,7 +188,7 @@ function debitBranch(admits: string): string {
  * row-value comparison, not a chain of `AND` terms: D1 refuses an expression
  * tree deeper than 100, and the readiness select is already deep.
  */
-const sameStatement = (a: string, b: string): string =>
+export const sameStatement = (a: string, b: string): string =>
   `(${a}.unit_ref,${a}.value_status,${a}.coefficient,${a}.scale,${a}.payment_date)
   IS (${b}.unit_ref,${b}.value_status,${b}.coefficient,${b}.scale,${b}.payment_date)`;
 
@@ -197,7 +199,7 @@ const sameStatement = (a: string, b: string): string =>
  * 0.1.2 row without it stays stale beside its 0.1.3 twin). The newest capture
  * still decides whether the row is a debit at all (each adapter's predicate).
  */
-const sameDebit = (a: string, b: string): string =>
+export const sameDebit = (a: string, b: string): string =>
   `(${a}.unit_ref,${a}.value_status,${a}.coefficient,${a}.scale,${a}.status,${a}.as_of,${a}.identity_origin)
   IS (${b}.unit_ref,${b}.value_status,${b}.coefficient,${b}.scale,${b}.status,${b}.as_of,${b}.identity_origin)`;
 
@@ -267,8 +269,8 @@ SELECT ready_candidate.id,
    JOIN statement_ownership newer_owner ON newer_owner.kind='balance' AND newer_owner.observation_id=newer_statement.id
    WHERE newer_statement.source_id=own_statement.source_id AND newer_statement.period=own_statement.period
     AND newer_owner.account_id=json_extract(ready_candidate.facts_json,'$.statement.accountId')
-    AND (newer_statement.fetched_at>own_statement.fetched_at
-     OR (newer_statement.fetched_at=own_statement.fetched_at AND newer_statement.id>own_statement.id))
+    AND (newer_statement.fetched_at>current_statement.fetched_at
+     OR (newer_statement.fetched_at=current_statement.fetched_at AND newer_statement.id>current_statement.id))
     AND NOT ${sameStatement("newer_statement", "own_statement")})
  ) AS statement_current,
  EXISTS(SELECT 1 FROM ready_debit_captures own_debit

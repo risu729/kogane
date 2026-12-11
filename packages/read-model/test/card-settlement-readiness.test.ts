@@ -100,8 +100,8 @@ const MUTATIONS: [string, string, string][] = [
   ],
   [
     "a tie goes to the lower id",
-    "AND newer_statement.id>own_statement.id",
-    "AND newer_statement.id<own_statement.id",
+    "AND newer_statement.id>current_statement.id",
+    "AND newer_statement.id<current_statement.id",
   ],
   [
     "a re-capture with another total keeps the statement current",
@@ -117,16 +117,6 @@ const MUTATIONS: [string, string, string][] = [
     "only the newest capture is current, as before ADR 0138",
     "  AND (current_statement.unit_ref,",
     "  AND current_statement.id=own_statement.id AND (current_statement.unit_ref,",
-  ],
-  [
-    "a newer statement of the account makes it stale whatever it states",
-    "\n    AND NOT (newer_statement.unit_ref,newer_statement.value_status,newer_statement.coefficient,newer_statement.scale,newer_statement.payment_date)\n  IS (own_statement.unit_ref,own_statement.value_status,own_statement.coefficient,own_statement.scale,own_statement.payment_date))",
-    ")",
-  ],
-  [
-    "a newer statement of the account with another total keeps it current",
-    "newer_statement.coefficient,",
-    "own_statement.coefficient,",
   ],
   [
     "only the newest debit capture is current, as before ADR 0138",

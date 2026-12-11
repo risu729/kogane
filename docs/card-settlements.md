@@ -45,8 +45,10 @@ A candidate need not cite that newest capture to stay current
 ([ADR 0138](adr/0138-recapture-keeps-settlement-current.md), #1715):
 `statement_current` holds while the newest capture under the candidate's
 statement key states the same unit, decimal value and payment date as the
-candidate's own capture, and no newer statement of the same source and period
-that resolves to the candidate's card account states other facts. Likewise
+candidate's own capture, and no statement of the same source and period that
+resolves to the candidate's card account, newer than that newest capture,
+states other facts (so the candidate gets the flag a candidate on the newest
+capture would get). Likewise
 `bank_current` holds while the newest capture of the debit's provider id, still
 admitted by its adapter, states the same unit, decimal value, status, `as_of`
 and recorded identity origin (`_kogane.identityOrigin`). Daily re-captures that
@@ -805,22 +807,24 @@ The page lists statements, not candidates
 (`GET /api/v2/reconciliation/card-settlements/statements`, through
 `readCardSettlementStatementsForGrant` over `queryCardSettlementStatements`;
 agents read the same page with `kogane.card-settlements.statements`,
-[agent reads](#agent-reads)). The sweep proposes a new candidate whenever a
-fact in its digest changes (a recapture of the statement or the debit, a
-re-parse, an ownership record), except where an earlier candidate already
-stands for the pair (ADR 0138): the same statement and bank keys and policy,
-the same facts but for the two observation refs, rows of the same parser
-releases, `proposed`, `accepted` or `rejected`, and current on its statement
-and debit. The sweep then writes nothing and logs the pair as
-`unchanged`. Statements captured before ADR 0138 kept one candidate per capture;
-those whose facts equal the newest ones are current again, so a statement can
-have several ready candidates, and accepting one reserves the month for the
-rest. A statement is a
-candidate's stored `statement_key` (source, producer, acquisition namespace,
-card account and period, as `card_statement_facts` keys it), so the
+[agent reads](#agent-reads)). The sweep proposes a new candidate whenever a fact
+in its digest changes (a recapture of the statement or the debit, a re-parse, an
+ownership record), except where an earlier candidate already stands for the pair
+(ADR 0138): the same statement and bank keys and policy, the same facts but for
+the two observation refs, `proposed`, `accepted` or `rejected`, and its own
+statement and debit rows still published, of the same parser releases as the
+swept rows and stating the same facts. The swept rows are the newest captures of
+their keys, so that candidate is exactly as current as a new one on them would
+be. The sweep then writes nothing and logs the pair as `unchanged`; an accepted
+candidate stands before a proposed one, and a proposed one before a rejected
+one. Statements captured before ADR 0138 kept one candidate per capture; those
+whose facts equal the newest ones are current again, so a statement can have
+several ready candidates, and accepting one reserves the month for the rest. A
+statement is a candidate's stored `statement_key` (source, producer, acquisition
+namespace, card account and period, as `card_statement_facts` keys it), so the
 importer-era and collector-era captures of one month are separate statements.
-Statements are ordered by their newest candidate, ten to a page. Each judges
-its five newest candidates and any accepted one, however old, and leads with:
+Statements are ordered by their newest candidate, ten to a page. Each judges its
+five newest candidates and any accepted one, however old, and leads with:
 
 1. its accepted candidate, if any (an acceptance reserves the statement);
 2. otherwise the newest proposed candidate with no acceptance blocker, among
@@ -1454,14 +1458,10 @@ tick before the gate.
 
 Each pair a pass proposes adds one read for an earlier candidate that already
 stands for it (`CARD_SETTLEMENT_EQUIVALENT_SQL`, ADR 0138): the candidates of
-its statement and bank keys through `card_settlement_candidates_bank`, and,
-when one has the same facts, the keyed readiness CTEs over those, which read
-every balance observation once to rank the statement's period (the same read
-as the page's `card_statement_facts`). A pass therefore reads the balance
-observations once more for each re-captured pair it judges; a pair with no
-candidate of equal facts stops at the key lookup. Limit: this grows with the
-stored balance history like the page's own ranking, and is not in
-`services/processor/test/tick-rows-read.test.ts`.
+its statement and bank keys through `card_settlement_candidates_bank`, and the
+own and swept statement and debit rows of those with the same facts by primary
+key. It ranks no capture: the swept rows are already the newest of their keys,
+so it grows with the candidates of one pair, not with the stored history.
 
 The list of statements without a candidate costs one ranking of
 `card_statement_facts` (as the sweep's page does, the candidate check keyed

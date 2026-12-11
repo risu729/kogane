@@ -10,7 +10,7 @@ confirmed, not the whole schema, and sets the rule this ledger exists to keep: *
 classified is kept** (`unclassified-keep`) and is out of scope for any cleanup — acceptance
 test G0-01.
 
-Schema digest: `9f94d9afe0bafc915544c2ae2d7fcdc5c8dcb360cd43eb9c275b0f45916c7da7`
+Schema digest: `843eec0bcdcdc8b2fce72bc0afdb634d7747178433f4bd3efd2c573050a12f19`
 
 ## Summary
 

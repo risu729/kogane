@@ -13,6 +13,7 @@ import {
   type Principal,
 } from "../../../packages/application/src/index.ts";
 import { PENDING_CARD_SETTLEMENTS_SQL } from "../../../packages/application/src/query/pending-decisions.ts";
+import { cardSettlementReadinessCtes } from "../../../packages/read-model/src/card-settlement-readiness.ts";
 import { changeMutationPlanners } from "../src/change-commands.ts";
 import { settledTest } from "./support/settle.ts";
 
@@ -1100,6 +1101,103 @@ test("a re-capture that states the same facts keeps an accepted settlement curre
   // So does a debit the bank restates a day later.
   await recapture(1106, "smbc-bank", 1102, { dayLater: true });
   expect(await flags()).toEqual({ statement_current: 0, bank_current: 0, ownership_current: 1 });
+}, 60000);
+
+test("a newer statement of another card ordinal counts from the newest capture and only when it states other facts (ADR 0138)", async () => {
+  // Two raw card ordinals of one card account, as after a card reissue.
+  const stableCard: IdentityResolver = (input) => ({
+    ...resolver(input),
+    account: {
+      key: ["synthetic-reissued-card-token"],
+      label: "synthetic card",
+      role: "credit",
+      status: "provider-local",
+      reason: "synthetic verified stable card identity",
+    },
+  });
+  const start = Date.now();
+  const capture = async (
+    id: number,
+    source: "vpass" | "smbc-bank",
+    at: number,
+    insert: string,
+  ): Promise<void> => {
+    await seedArtifact(env, id, source, "synthetic", "reissue-" + id, {}, true, start + at);
+    await db
+      .prepare(`INSERT INTO parse_runs(id,fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json)
+      VALUES(?,?,?,'1','2027-07-12','ok','[]')`)
+      .bind(id, id, source === "vpass" ? "vpass-statement-page" : "smbc-direct-transactions")
+      .run();
+    await db.prepare(insert).bind(id).run();
+    await publishParse(db, id);
+    await identifyParse(
+      db,
+      {
+        id,
+        artifact_id: id,
+        source_id: source,
+        producer_id: "collector-r2-importer",
+        fetch_run_id: id,
+      },
+      source === "vpass" ? stableCard : resolver,
+    );
+  };
+  const statement = (ordinal: string, total: number): string =>
+    `INSERT INTO balance_observations(parse_run_id,source_account,metric,amount_minor,amount_text,amount_scale,instrument,as_of,raw_locator,extra_json)
+    VALUES(?,'vpass:${ordinal}','credit_statement_payment_amount',${total},'${total}',0,'JPY','2027-07-01','synthetic-reissue',
+     '{"_kogane":{"period":"2027-07","paymentDate":"2027-07-10","snapshotSemantics":"provider-reported-monthly-payment-amount"}}')`;
+  await capture(1121, "vpass", 0, statement("reissue-card-001", 5000));
+  await capture(
+    1122,
+    "smbc-bank",
+    0,
+    `INSERT INTO transaction_observations(parse_run_id,source_account,external_id,status,amount_minor,amount_text,amount_scale,currency,as_of,raw_locator,extra_json)
+    VALUES(?,'smbc-bank:synthetic-reissue','reissue-debit','posted',-5000,'-5000',0,'JPY','2027-07-10T00:00:00+09:00','synthetic-reissue',
+     '${smbcExtra("reissue-debit")}')`,
+  );
+  await ownership(1121, "liable_party");
+  await ownership(1122, "beneficial_owner");
+  await cardSettlementSweep(db);
+  const proposal = await db
+    .prepare("SELECT id FROM card_settlement_candidates WHERE statement_parse_run_id=1121")
+    .first<{ id: string }>();
+  if (!proposal) throw new Error("no candidate for the first ordinal");
+  const flags = async () => {
+    const view = await db
+      .prepare("SELECT statement_current,bank_current FROM card_settlement_readiness WHERE id=?")
+      .bind(proposal.id)
+      .first();
+    const keyed = await db
+      .prepare(
+        `WITH chosen AS (SELECT ?1 AS id), ${cardSettlementReadinessCtes()} SELECT statement_current,bank_current FROM readiness`,
+      )
+      .bind(proposal.id)
+      .first();
+    expect(keyed).toEqual(view);
+    return view;
+  };
+  expect(await flags()).toEqual({ statement_current: 1, bank_current: 1 });
+  // The reissued ordinal states another total for the month: it is newer, so
+  // it stands for the month (the 0044 rule).
+  await capture(1123, "vpass", 1000, statement("reissue-card-002", 6000));
+  expect(await flags()).toEqual({ statement_current: 0, bank_current: 1 });
+  // The first ordinal's next capture states its facts again and is newer
+  // still: the candidate is judged as one on that capture would be, current,
+  // and the sweep adds no candidate for the re-capture.
+  await capture(1124, "vpass", 2000, statement("reissue-card-001", 5000));
+  expect(await flags()).toEqual({ statement_current: 1, bank_current: 1 });
+  expect((await cardSettlementSweep(db)).unchanged).toBeGreaterThanOrEqual(1);
+  expect(
+    (await db
+      .prepare(
+        "SELECT count(*) AS n FROM card_settlement_candidates WHERE statement_parse_run_id=1124",
+      )
+      .first<{ n: number }>())!.n,
+  ).toBe(0);
+  // The reissued ordinal then states the same total and due date: a newer
+  // statement of the same facts leaves the candidate current.
+  await capture(1125, "vpass", 3000, statement("reissue-card-002", 5000));
+  expect(await flags()).toEqual({ statement_current: 1, bank_current: 1 });
 }, 60000);
 
 test("a changed due date makes an accepted settlement stale and lets the sweep propose the new pair (ADR 0138)", async () => {

@@ -809,11 +809,13 @@ expected from the code and the observation above, not yet seen in production:
   not assumed.
   Note (2026-12-11, [ADR 0138](0138-recapture-keeps-settlement-current.md),
   #1715): until then every daily run made any acceptance stale again, so the
-  move was pointless. Since ADR 0138 a newer statement of the same card account
-  counts against the acceptance only when it states another total or due date,
-  so the importer-era acceptance is current again where the collector states
-  the same facts; the move is then optional, and the collector's candidates for
-  the month show `allocation_already_used`.
+  move was pointless. Since ADR 0138 a statement under another key of the same
+  card account (the collector's, beside the importer's) counts against the
+  acceptance only when it is newer than the newest capture of the acceptance's
+  own key and states another total or due date, so the importer-era acceptance
+  is current again where the collector states the same facts; the move is then
+  optional, and the collector's candidates for the month show
+  `allocation_already_used`.
 - Limits. Multi-page finalized months were not observed (every observed
   month was one page), so whether later pages repeat the header rows is not
   known; the rule leaves them out on whichever page they appear, and the

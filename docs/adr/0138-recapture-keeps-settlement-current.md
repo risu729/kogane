@@ -68,10 +68,20 @@ any new acceptance went stale on the next run.
 observation is a published statement total (the `card_statement_facts`
 parsers, metric and semantics), the newest capture under its statement key
 states the same unit, decimal value (status, coefficient, scale) and payment
-date, and no newer statement (newest of its own key) of the same source and
-period that resolves to the candidate's card account states other facts. A
-changed total or due date, under the candidate's key or another key of the same
-account, still makes it `statement_changed`.
+date, and no statement of the same source and period that resolves to the
+candidate's card account (the newest of its own key), newer than that newest
+capture, states other facts. A changed total or due date under the candidate's
+key, or a newer statement under another key of the same account (a reissued
+card ordinal, or the collector's statement beside the importer's) that states
+another total or due date, still makes it `statement_changed`. "Newer" counts
+from the newest capture of the candidate's key, not from the candidate's own
+capture: the 0044 rule counted from the candidate's own capture because that
+capture had to be the newest. So a candidate on an equal earlier capture gets
+exactly the flag a new candidate on the newest capture would get; counted from
+its own capture, a statement of another key captured in between would make it
+stale while a new candidate would be current, and the sweep below, which
+proposes none for such a re-capture, would leave the month without a current
+candidate.
 
 **Bank debits.** `bank_current` is 1 when the candidate's own debit row is a
 published row of its adapter (SMBC, or SBI Shinsei of the two admitted parsers),
@@ -91,18 +101,27 @@ it.
 **Sweep.** Before writing a candidate, the sweep looks for an earlier one with
 the same statement key, bank key and policy, the same stored facts except the
 two observation refs (amounts, dates, period, accounts, owners and ownership
-evidence), statement and debit rows of the same parser names and versions, a
-status of `proposed`, `accepted` or `rejected`, and `statement_current` and
-`bank_current` both 1. The facts hold the owners, accounts and ownership
-evidence the new capture resolves, so an owner recorded since (or a candidate
-proposed before its account resolved) still adds a candidate; an unowned pair
-re-captured unchanged adds none. When one exists it writes
-nothing (`unchanged` in its log), and the MyJCB debit-account evidence goes to
-that candidate. A changed fact or owner, a new parser release, a withdrawn
-earlier candidate or a stale one still lets a new candidate in. The parser
-release is compared so that a re-parse whose rows are refused for their origin
-(SBI Shinsei 0.1.2, [ADR 0018](0018-sbi-shinsei-bank-debit-adapter.md)) still
-gets a candidate on the new rows.
+evidence), a status of `proposed`, `accepted` or `rejected`, and its own
+statement and debit rows still published, of the same parser names and versions
+as the swept rows, and stating the same facts as they do (the two comparisons
+above). The swept statement and debit are the newest captures of their keys
+(`card_statement_facts`, `card_bank_debit_facts`), so such a candidate's
+`statement_current` and `bank_current` are exactly those a new candidate on the
+swept pair would get, and the read finds every row by its key without ranking
+any capture. An accepted candidate is taken before a proposed one and a proposed
+one before a rejected one, then the newest. The facts hold the owners, accounts
+and ownership evidence the new capture resolves, so an owner recorded since (or
+a candidate proposed before its account resolved) still adds a candidate; an
+unowned pair re-captured unchanged adds none. When one exists it writes nothing
+(`unchanged` in its log), and the MyJCB debit-account evidence goes to that
+candidate. A changed fact or owner, a new parser release or a withdrawn earlier
+candidate still lets a new candidate in. A rejected candidate stands for its
+pair too: the owner rejected that statement and debit together, and the same
+facts proposed again daily were the noise #1715 reports; a changed fact proposes
+the pair again. The parser release is compared so that a re-parse whose rows are
+refused for their origin (SBI Shinsei 0.1.2,
+[ADR 0018](0018-sbi-shinsei-bank-debit-adapter.md)) still gets a candidate on
+the new rows.
 
 **Statements without a candidate.** The list of current statements no
 candidate cites (`UNMATCHED_STATEMENTS_SQL`,
@@ -126,23 +145,20 @@ acceptance of any of them reserves the month for the rest.
   the sweep adds no undecided candidate.
 - The importer-era Vpass acceptance of ADR 0023 is current again where the
   collector states the same total and due date for the month (the newer
-  statement of the same account no longer counts against it unless its facts
-  differ). Moving it to the collector's statement (withdraw, then accept) is
-  now meaningful but no longer needed for currency; whether to move it is
-  checked in production after deploy.
+  statement of the same account counts against it only when it is newer than the
+  newest capture of the acceptance's own key and states other facts). Moving it
+  to the collector's statement (withdraw, then accept) is now meaningful but no
+  longer needed for currency; whether to move it is checked in production after
+  deploy.
 - `card_settlement_readiness` (migration 0122) and the keyed CTEs read every
   capture of the candidates' statement partitions and debit partitions, which
   the ranking already read; the readiness reads themselves add no whole-store
   read.
 - The sweep runs one equivalence read per proposed pair; on a daily run that is
-  one per statement and matching debit. When a candidate of equal facts exists
-  (every unchanged re-capture), that read runs the keyed readiness CTEs, which
-  rank the statement's period after reading every balance observation once, as
-  the sweep's page already does through `card_statement_facts`. So a pass reads
-  the balance observations once more per re-captured pair: this grows with the
-  stored history (a limit, written in
-  [card settlements: cost](../card-settlements.md#cost)), and the sweep is not
-  in the growth test of `services/processor/test/tick-rows-read.test.ts`.
+  one per statement and matching debit. It reads the candidates of the pair's
+  statement key through their index and the candidates' and swept rows by
+  primary key, so it grows with the candidates of that key, not with the
+  stored history ([card settlements: cost](../card-settlements.md#cost)).
 - The list of statements without a candidate runs the keyed readiness CTEs
   over the candidates of the statements no candidate cites, one more read of
   the balance observations per page.
@@ -164,13 +180,22 @@ acceptance of any of them reserves the month for the rest.
   a statement, an SMBC row or an SBI Shinsei row half the time
   (`card-settlement-random-store.ts`, states `restated statement`,
   `restated bank row`, `restated SBI Shinsei row`), and the comparison catches
-  mutations that drop each compared fact, compare only the newest capture, or
-  let a newer statement of the same facts make a candidate stale.
+  mutations that drop each compared fact or compare only the newest capture.
+  ("a newer statement of another card ordinal counts from the newest capture
+  and only when it states other facts"): a newer statement of a reissued
+  ordinal with another total makes the candidate stale, a newer equal
+  re-capture of its own ordinal makes it current again with no new candidate,
+  and a still newer statement of the reissued ordinal with the same facts
+  leaves it current, in the view and the keyed CTEs alike; counting from the
+  candidate's own capture, or dropping the facts comparison, fails it.
 - `services/processor/test/card-statements-unmatched.test.ts` ("a re-capture
   an earlier current candidate stands for stays off the list; a changed total
   returns to it"): an equal re-capture of a paired month is not listed, before
   or after the sweep counts it `unchanged`; a re-capture with another total is
   listed again under its window's code.
+- `services/processor/test/card-settlement-scale.test.ts` ("the equivalence
+  read finds every stored row by its key"): on the scaled store its plan scans
+  no table, only its own CTEs.
 - Frozen-text differential tests swap in the new statement and debit CTEs and
   flag expressions (`card-settlement-readiness-recapture.ts`) and keep every
   other byte; the scaled store's review tests make their synthetic newer
