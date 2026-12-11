@@ -10,14 +10,14 @@ confirmed, not the whole schema, and sets the rule this ledger exists to keep: *
 classified is kept** (`unclassified-keep`) and is out of scope for any cleanup — acceptance
 test G0-01.
 
-Schema digest: `501dd80dccca39faea543c45452e86285b9e585865cbeb93c17f78f653386bd2`
+Schema digest: `ea297c657466e05a9998f841893550f0932e13fe7cd174945d36af19bd7ea1e3`
 
 ## Summary
 
 - Migrations applied: 118
 - Tables: 157 (all `STRICT`: yes)
 - Views: 46
-- Triggers: 637
+- Triggers: 639
 - Explicit indexes: 158
 - `WITHOUT ROWID` tables: artifact_relations, artifact_transform_steps, fetch_run_annotations, ingest_client_producers, ingest_client_routes, origin_template_policies, pending_posted_reviewed_rows, producer_sources, run_inventory_items, snapshot_selection_containers, snapshot_selection_members, source_external_ids
 
@@ -123,7 +123,7 @@ account_connection_review_state, active_releases, allocations, approvals, audit_
 | `instrument_temporal_acceptances` | core-keep | append-only temporal identity acceptance journal (ADR 0055) | yes | no | yes | instrument_temporal_acceptances_no_update | instrument_temporal_acceptances_no_delete | 6 | 2 | 0 | 5 |
 | `instrument_temporal_versions` | core-keep | sealed append-only temporal identity version members (ADR 0055) | yes | no | yes | instrument_temporal_versions_no_update | instrument_temporal_versions_no_delete | 6 | 3 | 1 | 5 |
 | `instruments` | core-keep | identity and mappings | yes | no | yes | instruments_no_update | instruments_no_delete | 4 | 0 | 0 | 7 |
-| `login_notice_offers` | operational-mutable | login notice owner receipts | yes | no | yes | login_notice_offers_no_update | login_notice_offers_no_delete | 8 | 1 | 1 | 2 |
+| `login_notice_offers` | operational-mutable | login notice owner receipts | yes | no | yes | login_notice_offers_no_update | login_notice_offers_no_delete | 8 | 1 | 1 | 3 |
 | `maintenance_survey_cursors` | operational-mutable | maintenance survey lane position and freshness | yes | no | no | — | — | 10 | 1 | 0 | 0 |
 | `maintenance_survey_decisions` | core-keep | append-only operator decisions on maintenance survey proposals | yes | no | yes | maintenance_survey_decisions_no_update | maintenance_survey_decisions_no_delete | 6 | 1 | 0 | 2 |
 | `maintenance_survey_fetches` | core-keep | append-only maintenance survey fetch provenance | yes | no | yes | maintenance_survey_fetches_no_update | maintenance_survey_fetches_no_delete | 15 | 0 | 1 | 2 |
@@ -163,7 +163,7 @@ account_connection_review_state, active_releases, allocations, approvals, audit_
 | `producer_sources` | core-keep | sources, producers and routes | yes | yes | no | — | — | 3 | 2 | 0 | 0 |
 | `producers` | core-keep | sources, producers and routes | yes | no | no | — | — | 4 | 0 | 0 | 0 |
 | `projection_input_records` | core-keep | CORE: the fixed input a build was made from (05 §3), referenced by the job and kept with the evidence it names | yes | no | yes | projection_input_records_no_update | projection_input_records_no_delete | 9 | 0 | 1 | 4 |
-| `provider_logins` | operational-mutable | provider login records for notice correlation | yes | no | no | — | provider_logins_no_delete | 5 | 0 | 1 | 2 |
+| `provider_logins` | operational-mutable | provider login records for notice correlation | yes | no | no | — | provider_logins_no_delete | 5 | 0 | 1 | 3 |
 | `provider_maintenance_references` | operational-mutable | current public maintenance provenance | yes | no | no | — | — | 4 | 0 | 0 | 0 |
 | `provider_maintenance_rules` | core-keep | append-only public maintenance revisions | yes | no | yes | maintenance_no_update | maintenance_no_delete | 14 | 0 | 2 | 2 |
 | `publication_events` | core-keep | publication pointer and history | yes | no | yes | publication_events_no_update | publication_events_no_delete | 9 | 3 | 3 | 10 |

@@ -131,3 +131,38 @@ test("an offer row is append-only and one login explains one handled notice", ()
   );
   expect(() => sqlite.exec("DELETE FROM login_notice_offers")).toThrow("append-only");
 });
+
+test("a replacing insert never removes a stored login or offer", () => {
+  const sqlite = database();
+  sqlite.exec(
+    "INSERT INTO provider_logins(id,source,channel,attempted_at) VALUES ('l1','vpoint','email-code','2026-12-11T21:15:18.000Z')",
+  );
+  expect(() =>
+    sqlite.exec(
+      "INSERT OR REPLACE INTO provider_logins(id,source,channel,attempted_at) VALUES ('l1','vpoint','email-code','2026-12-11T21:20:00.000Z')",
+    ),
+  ).toThrow("replacement is forbidden");
+  expect(() =>
+    sqlite.exec(
+      "INSERT OR REPLACE INTO provider_logins(rowid,id,source,channel,attempted_at) VALUES (1,'l2','vpoint','email-code','2026-12-11T21:20:00.000Z')",
+    ),
+  ).toThrow("replacement is forbidden");
+  sqlite.exec(
+    "INSERT INTO login_notice_offers(operation_id,request_sha256,source,result,login_at,login_id,reason_code,decided_at) VALUES ('op-1','" +
+      "a".repeat(64) +
+      "','vpoint','handled','2026-12-11T21:15:18.000Z','l1',NULL,'2026-12-11T21:15:20.000Z')",
+  );
+  expect(() =>
+    sqlite.exec(
+      "INSERT OR REPLACE INTO login_notice_offers(operation_id,request_sha256,source,result,login_at,login_id,reason_code,decided_at) VALUES ('op-2','" +
+        "b".repeat(64) +
+        "','vpoint','handled','2026-12-11T21:15:18.000Z','l1',NULL,'2026-12-11T21:15:21.000Z')",
+    ),
+  ).toThrow("replacement is forbidden");
+  expect(sqlite.query("SELECT attempted_at FROM provider_logins").all()).toEqual([
+    { attempted_at: "2026-12-11T21:15:18.000Z" },
+  ]);
+  expect(sqlite.query("SELECT operation_id FROM login_notice_offers").all()).toEqual([
+    { operation_id: "op-1" },
+  ]);
+});

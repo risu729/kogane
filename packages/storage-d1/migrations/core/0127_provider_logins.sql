@@ -30,6 +30,11 @@ WHEN NEW.id IS NOT OLD.id OR NEW.source IS NOT OLD.source OR NEW.channel IS NOT 
 BEGIN SELECT RAISE(ABORT,'a provider login is written once and claimed once'); END;
 CREATE TRIGGER provider_logins_no_delete BEFORE DELETE ON provider_logins
 BEGIN SELECT RAISE(ABORT,'provider logins are never deleted'); END;
+-- REPLACE would delete a stored row without firing the delete guard
+-- (recursive_triggers is off on D1); 0106 explains the rowid case.
+CREATE TRIGGER provider_logins_no_replace BEFORE INSERT ON provider_logins
+WHEN EXISTS(SELECT 1 FROM provider_logins WHERE rowid=NEW.rowid OR id=NEW.id)
+BEGIN SELECT RAISE(ABORT,'provider_logins replacement is forbidden'); END;
 
 CREATE TABLE login_notice_offers (
   operation_id TEXT PRIMARY KEY CHECK(length(operation_id) BETWEEN 1 AND 128),
@@ -54,3 +59,7 @@ CREATE TRIGGER login_notice_offers_no_update BEFORE UPDATE ON login_notice_offer
 BEGIN SELECT RAISE(ABORT,'login notice offers are append-only'); END;
 CREATE TRIGGER login_notice_offers_no_delete BEFORE DELETE ON login_notice_offers
 BEGIN SELECT RAISE(ABORT,'login notice offers are append-only'); END;
+CREATE TRIGGER login_notice_offers_no_replace BEFORE INSERT ON login_notice_offers
+WHEN EXISTS(SELECT 1 FROM login_notice_offers WHERE rowid=NEW.rowid
+  OR operation_id=NEW.operation_id OR login_id=NEW.login_id)
+BEGIN SELECT RAISE(ABORT,'login_notice_offers replacement is forbidden'); END;

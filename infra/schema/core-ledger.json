@@ -1554,9 +1554,9 @@
     },
     {
       "file": "0127_provider_logins.sql",
-      "statementCount": 8,
+      "statementCount": 10,
       "insertStatements": [],
-      "sha256": "8a0d67b68ee5590225e02893e592145b667978783ac4538aed79e01439e30c4c"
+      "sha256": "ebbd665003779edd7a6a5a53223438ececbee02a2a01b5f02d0831ff706be7d7"
     }
   ],
   "tables": [
@@ -11348,6 +11348,7 @@
       ],
       "triggers": [
         "login_notice_offers_no_delete",
+        "login_notice_offers_no_replace",
         "login_notice_offers_no_update"
       ],
       "noUpdateTriggers": [
@@ -15439,7 +15440,8 @@
       ],
       "triggers": [
         "provider_logins_claim_once",
-        "provider_logins_no_delete"
+        "provider_logins_no_delete",
+        "provider_logins_no_replace"
       ],
       "noUpdateTriggers": [],
       "noDeleteTriggers": [
@@ -21955,6 +21957,13 @@
       "sqlSha256": "40eb7666a6ff4d7d"
     },
     {
+      "name": "login_notice_offers_no_replace",
+      "table": "login_notice_offers",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "sqlSha256": "bd218acde4faab7d"
+    },
+    {
       "name": "login_notice_offers_no_update",
       "table": "login_notice_offers",
       "timing": "BEFORE",
@@ -22695,6 +22704,13 @@
       "timing": "BEFORE",
       "event": "DELETE",
       "sqlSha256": "9ab0a4ab885433a3"
+    },
+    {
+      "name": "provider_logins_no_replace",
+      "table": "provider_logins",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "sqlSha256": "3993d764141bc1ae"
     },
     {
       "name": "publication_events_bump_revision_delete",
@@ -24451,7 +24467,7 @@
   "summary": {
     "tableCount": 157,
     "viewCount": 46,
-    "triggerCount": 637,
+    "triggerCount": 639,
     "explicitIndexCount": 158,
     "byClassification": {
       "core-keep": [
@@ -24760,6 +24776,6 @@
       "0124_card_purchase_pending_link.sql",
       "0126_card_debit_account_settings.sql"
     ],
-    "schemaSha256": "501dd80dccca39faea543c45452e86285b9e585865cbeb93c17f78f653386bd2"
+    "schemaSha256": "ea297c657466e05a9998f841893550f0932e13fe7cd174945d36af19bd7ea1e3"
   }
 }
