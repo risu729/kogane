@@ -187,7 +187,9 @@ remains to resend ([legacy-retirement.md](../../docs/legacy-retirement.md)).
   dedicated bucket for this Worker)
 - Schedule: Processor alarm jobs `sbi-vc-keepalive` (`*/15 * * * *`) and
   `sbi-vc-trade` (`5 21 * * *`); no Cron Trigger
-- D1 binding: `SCHEDULE_DB` → `kogane-raw-evidence` (the execution lease)
+- D1 binding: `SCHEDULE_DB` → `kogane-raw-evidence` (the execution lease, and
+  the `provider_logins` row written before each passkey login,
+  [ADR 0140](../../docs/adr/0140-login-notice-correlation.md))
 - Worker Secrets: `SESSION_SEED`, `SESSION_ENCRYPTION_KEY`, `PASSKEY_CREDENTIAL`
 
 After verification, remove the resources together with:

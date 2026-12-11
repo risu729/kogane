@@ -21,8 +21,11 @@ HTML in private shared DATA (`kogane-raw-evidence`).
   ([`config/alarm-jobs.json`](../../config/alarm-jobs.json)); `runOperation`
   runs an accepted operations request the same way. Each run holds the
   `moneyforward-me` execution lease (`withCollectionLease` in `src/worker.ts`,
-  D1 `SCHEDULE_DB`) and writes shared DATA (`kogane-raw-evidence`) with the
-  terminal last (`src/shared-collection.ts`). There is no Cron Trigger.
+  D1 `SCHEDULE_DB`, which also gets the `provider_logins` row written before
+  each passkey login,
+  [ADR 0140](../../docs/adr/0140-login-notice-correlation.md)) and writes shared
+  DATA (`kogane-raw-evidence`) with the terminal last
+  (`src/shared-collection.ts`). There is no Cron Trigger.
 - Retries and budgets: the collector has no retry of its own. `wrangler.jsonc`
   sets no `limits`; the CPU and subrequest budgets in effect are not recorded
   in the repository.
