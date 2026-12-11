@@ -396,4 +396,23 @@ test("an owner-setting answer is valid only from the live setting covering the d
   expect(
     validApiResponse(CARD_DEBIT_ACCOUNTS_PATH, { ...page([]), settingsTruncated: undefined }),
   ).toBe(false);
+  // A listed card's setting is listed under it, never apart, where it could not answer.
+  const listedAccount = card().card.accountId;
+  expect(
+    validApiResponse(CARD_DEBIT_ACCOUNTS_PATH, {
+      ...page([card()]),
+      otherSettings: [{ ...setting(), cardAccountId: listedAccount }],
+    }),
+  ).toBe(false);
+  // Past the bound no setting is listed, under a card or apart.
+  expect(
+    validApiResponse(CARD_DEBIT_ACCOUNTS_PATH, { ...page([card()]), settingsTruncated: true }),
+  ).toBe(true);
+  for (const truncated of [
+    { ...page([]), otherSettings: [{ ...setting(), cardAccountId: "acct-9" }] },
+    page([card({ settings: [setting({ validFrom: "2099-01-01" })] })]),
+  ])
+    expect(
+      validApiResponse(CARD_DEBIT_ACCOUNTS_PATH, { ...truncated, settingsTruncated: true }),
+    ).toBe(false);
 });

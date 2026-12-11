@@ -1,10 +1,12 @@
 // Which bank account each credit card is debited from (#1357, ADR 0114,
 // docs/card-settlements.md, Debit account per card). One answer per card
 // that has a current statement total, a stated debit-account reading or a
-// settlement candidate: the provider-stated account when the card provider
-// names one, else the account of the newest accepted settlement, else
-// unknown with a closed reason; beside it, the evidence on each side and the
-// accounts undecided candidates name, which never answer (INV07).
+// settlement candidate: the owner's live setting covering the latest
+// statement's due date (ADR 0139), else the provider-stated account when the
+// card provider names one, else the account of the newest accepted
+// settlement, else unknown with a closed reason; beside it, the card's
+// settings, the evidence on each side and the accounts undecided candidates
+// name, which never answer (INV07).
 //
 // The `カード照合` page (`GET /api/v2/reconciliation/card-debit-accounts`)
 // and an agent (`kogane.card-settlements.debit-accounts`) both call
@@ -24,6 +26,8 @@
 //   state; cards past the bound are dropped after reading. Those two reads
 //   grow with the cards the store holds, not with `maxRows`. The grant's
 //   `maxRows` below the card bound is `budget_exceeded`, before any read.
+//   At most `CARD_DEBIT_ACCOUNT_SETTINGS_MAX` settings are read; past that
+//   none is listed or answers (`settingsTruncated`).
 import {
   CARD_DEBIT_ACCOUNT_POLICY,
   CARD_DEBIT_ACCOUNT_REASONS,

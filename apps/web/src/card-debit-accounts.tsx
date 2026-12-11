@@ -52,7 +52,8 @@ const ANSWER_CODES: Record<string, string> = {
   settled_accounts_differ: "採用済みの照合に、別の口座からの引落もあります。",
   stated_reading_conflicting: "カード会社の最新の表示に合う口座が複数あります。",
   setting_differs_from_provider: "カード会社の表示は設定とは別の口座です。",
-  setting_differs_from_settled: "最新の採用済み照合は設定とは別の口座から引き落とされています。",
+  setting_differs_from_settled:
+    "設定の期間に、設定とは別の口座から引き落とされた採用済みの照合があります。",
 };
 const STATED_STATUS: Record<string, string> = {
   named: "口座を特定",
@@ -150,13 +151,21 @@ function Period({ validFrom, validTo }: { validFrom: string; validTo: string | n
   );
 }
 
-/** A card's settings; `cardAccountId` is shown for a card the page does not list. */
+/**
+ * A card's settings; `cardAccountId` is shown for a card the page does not
+ * list. Past the bound (`truncated`) none was read, so none is not "none".
+ */
 function Settings({
   settings,
+  truncated = false,
 }: {
   settings: (CardDebitAccountSetting & { cardAccountId?: string })[];
+  truncated?: boolean;
 }): ReactNode {
-  if (settings.length === 0) return <span className="dim">ありません</span>;
+  if (settings.length === 0)
+    return (
+      <span className="dim">{truncated ? "設定が多いため表示していません" : "ありません"}</span>
+    );
   return (
     <ul>
       {settings.map((setting) => (
@@ -178,7 +187,11 @@ function Settings({
             ))
           )}{" "}
           · <Period validFrom={setting.validFrom} validTo={setting.validTo} />
-          <span className="dim"> · {setting.changedAt} に記録</span>
+          <span className="dim">
+            {" "}
+            · {setting.recordedAt} に記録
+            {setting.revision > 1 ? ` · ${setting.changedAt} に変更` : null}
+          </span>
         </li>
       ))}
     </ul>
@@ -228,7 +241,13 @@ function Matched({ entries, empty }: { entries: MatchedDebitAccount[]; empty: st
   );
 }
 
-function CardRow({ item }: { item: CardDebitAccountCard }): ReactNode {
+function CardRow({
+  item,
+  settingsTruncated,
+}: {
+  item: CardDebitAccountCard;
+  settingsTruncated: boolean;
+}): ReactNode {
   const { card, latestStatement: statement, stated } = item;
   return (
     <li className="debit-account-card">
@@ -250,7 +269,7 @@ function CardRow({ item }: { item: CardDebitAccountCard }): ReactNode {
       <dl className="debit-account-evidence">
         <dt>設定した引落口座</dt>
         <dd>
-          <Settings settings={item.settings} />
+          <Settings settings={item.settings} truncated={settingsTruncated} />
         </dd>
         <dt>カード会社が示す引落口座</dt>
         <dd>
@@ -292,14 +311,20 @@ export function CardDebitAccounts(): ReactNode {
         <QueryBoundary
           query={query}
           label="カードの引落口座"
-          isEmpty={(data) => data.items.length === 0 && data.otherSettings.length === 0}
+          isEmpty={(data) =>
+            data.items.length === 0 && data.otherSettings.length === 0 && !data.settingsTruncated
+          }
           empty="請求のあるカードはありません。"
         >
           {(data) => (
             <>
               <ul className="debit-account-list">
                 {data.items.map((item) => (
-                  <CardRow key={item.card.sourceId + "\n" + item.card.sourceAccount} item={item} />
+                  <CardRow
+                    key={item.card.sourceId + "\n" + item.card.sourceAccount}
+                    item={item}
+                    settingsTruncated={data.settingsTruncated}
+                  />
                 ))}
               </ul>
               {data.otherSettings.length > 0 ? (

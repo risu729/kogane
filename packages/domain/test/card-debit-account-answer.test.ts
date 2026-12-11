@@ -244,6 +244,35 @@ test("a setting says where the provider or the newest settlement names another a
   expect(
     answerCardDebitAccount(stated, settled, [], [setting({}, [SMBC, SHINSEI])], "2098-03-27"),
   ).toMatchObject({ basis: "owner-setting", account: SMBC, codes: [] });
+  // A settlement debited before the setting's first due date paid an earlier
+  // bill: a change of bank is not a disagreement.
+  expect(
+    answerCardDebitAccount(
+      statedDebitAccount(true, []),
+      settled,
+      [],
+      [setting({ validFrom: "2098-03-01" })],
+      "2098-03-27",
+    ),
+  ).toMatchObject({ basis: "owner-setting", codes: [] });
+  // Any settlement in the period counts, not only the newest one.
+  const switched = [
+    matched(SMBC, "proposal-1", "2098-03-27"),
+    matched(SHINSEI, "proposal-2", "2098-02-27"),
+  ];
+  for (const [validFrom, codes] of [
+    ["2098-02-28", []],
+    ["2098-02-27", ["setting_differs_from_settled"]],
+  ] as const)
+    expect(
+      answerCardDebitAccount(
+        statedDebitAccount(true, []),
+        switched,
+        [],
+        [setting({ validFrom }, [SMBC])],
+        "2098-03-27",
+      ),
+    ).toMatchObject({ basis: "owner-setting", codes });
   // An undecided candidate never makes a code.
   expect(
     answerCardDebitAccount(

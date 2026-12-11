@@ -836,6 +836,8 @@ describe.if(runnable)("card settlement review", () => {
               status: "withdrawn",
               validFrom: "2097-01-01",
               validTo: "2097-12-31",
+              recordedAt: "2096-12-01T00:00:00.000Z",
+              changedAt: "2097-06-01T00:00:00.000Z",
             }),
             setting({}),
           ],
@@ -869,8 +871,21 @@ describe.if(runnable)("card settlement review", () => {
     expect(text).toContain("請求が表示されていないカードの設定");
     expect(text).toContain("カード acct-other-card");
     expect(text).toContain("引落予定日 2098-01-01 から 2098-06-30 まで");
+    // When it was recorded, and for a later revision when it last changed.
+    expect(text).toContain("2096-12-01T00:00:00.000Z に記録 · 2097-06-01T00:00:00.000Z に変更");
     expect(await auditView(page)).toEqual([]);
     await page.close();
+    // Past the bound no setting was read: a card says so rather than "none".
+    debitAccountsPage = { ...debitAccounts, settingsTruncated: true };
+    const truncated = await open();
+    const bounded = truncated.getByRole("region", { name: "カードの引落口座" });
+    await bounded.getByText("myjcb:synthetic:root").waitFor();
+    const boundedText = await bounded.innerText();
+    expect(boundedText).toContain("設定が多いため表示していません");
+    expect(boundedText).toContain(
+      "引落口座の設定が多いため、設定を表示せず、回答にも使っていません。",
+    );
+    await truncated.close();
   });
 
   test("a statement total that is not exact shows its reason, and a bare null is refused (INV05)", async () => {

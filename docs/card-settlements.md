@@ -487,8 +487,10 @@ at most 100 (`cardsTruncated` says when more exist). Per card:
   `settled_accounts_differ` and `stated_reading_conflicting` (on a settled
   answer), `setting_differs_from_provider` (a setting answer, and `lastNamed`
   names an account the setting's bank account does not hold) and
-  `setting_differs_from_settled` (a setting answer, and the newest accepted
-  settlement was debited from such an account).
+  `setting_differs_from_settled` (a setting answer, and an accepted settlement
+  debited on or after the setting's first due date was debited from such an
+  account; an earlier debit paid a due date before the setting, so a change of
+  bank is not flagged).
 
 Beside the items, `otherSettings` lists the settings of card accounts no
 listed item resolves to (each with its `cardAccountId`), and
@@ -501,13 +503,14 @@ but `view=upcoming`, [below](#upcoming-bills): any other is
 `400 invalid_query`); agents read the same answer through
 `kogane.card-settlements.debit-accounts`
 ([agent API](agent-api.md#each-cards-debit-account)). A malformed evidence,
-candidate or statement-total row fails the read
+candidate, statement-total, setting or bank-reference row fails the read
 (`card_debit_accounts_row_invalid`), never an answer.
 
 Limits:
 
-- Only MyJCB states a debit account; Vpass cards are answered only by an
-  accepted settlement, and cards Kogane does not collect are not listed.
+- Only MyJCB states a debit account; Vpass cards are answered only by the
+  owner's setting or an accepted settlement, and cards Kogane does not collect
+  are not listed.
 - Vpass cards are named by their source account (`vpass:card-00N`), not by
   the card product: no collected field names it.
 - A stated answer is the ADR 0032 rule's proposal over the bank accounts

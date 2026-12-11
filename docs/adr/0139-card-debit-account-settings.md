@@ -199,12 +199,18 @@ This is slice 1's read half; the form that plans `record`, `end` and
   naming its bank account and that account's first CORE source reference (the
   form every other basis names an account in). The owner keeps the setting
   from their own notes, so it outranks what Kogane infers; where the provider's
-  last named account or the newest accepted settlement is an account the
-  setting's bank account does not hold, the answer says so
-  (`setting_differs_from_provider`, `setting_differs_from_settled`) and the
-  page shows it as a warning. A card whose latest statement has no readable due
-  date, or a setting whose bank account has no current mapping, is answered by
-  the next basis.
+  last named account, or an accepted settlement debited on or after the
+  setting's first due date, is an account the setting's bank account does not
+  hold, the answer says so (`setting_differs_from_provider`,
+  `setting_differs_from_settled`) and the page shows it as a warning. An
+  earlier settlement paid a due date before the setting, so a change of bank
+  is not flagged; a provider reading captured before the change is, until the
+  provider's page is read again (it states the account as of its capture). A
+  card whose latest statement has no readable due date, or a setting whose bank
+  account has no current mapping, is answered by the next basis.
+- **Upcoming bills line.** An owner-setting answer is placed on its bank
+  account entity's line whenever the reported state lists any of that
+  entity's references, whichever reference the answer names first.
 - **Per card.** Settings name a CORE card account, so they are listed under
   every card entry whose latest statement resolves to that account (a new
   Vpass ordinal resolved to the same card shares them). Each setting's newest

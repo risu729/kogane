@@ -399,7 +399,10 @@ describe("each card's next bill", () => {
               },
             ] as T[];
           if (sql === CARD_DEBIT_ACCOUNT_SETTING_BANKS_SQL)
+            // The bank's first reference (by source) is one the reported
+            // state does not list; the line is still the entity's.
             return [
+              { account_id: "acct-bank-b", source_id: "aaa-synthetic-bank", reference: "aaa:x" },
               { account_id: "acct-bank-b", source_id: "smbc-bank", reference: BANK_B },
             ] as T[];
           return base.all<T>(sql, args);

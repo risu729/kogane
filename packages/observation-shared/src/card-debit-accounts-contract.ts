@@ -161,7 +161,12 @@ function validAnswer(value: unknown, item: Record<string, any>): boolean {
       exactCodes(value.codes, {
         setting_differs_from_provider:
           stated.lastNamed !== null && !holds(stated.lastNamed.accounts[0]),
-        setting_differs_from_settled: newestSettled !== undefined && !holds(newestSettled),
+        setting_differs_from_settled: item.settled.some(
+          (match: Record<string, any>) =>
+            typeof match.latest.debitDate === "string" &&
+            match.latest.debitDate >= setting.validFrom &&
+            !holds(match),
+        ),
       })
     );
   }
@@ -224,6 +229,25 @@ export function validCardDebitAccountsReview(value: unknown): boolean {
     !value.otherSettings.every(
       (setting: unknown) => validSetting(setting) && text(setting.cardAccountId),
     )
+  )
+    return false;
+  const listedAccounts = new Set(
+    value.items.flatMap((item: unknown) =>
+      record(item) && record(item.card) && text(item.card.accountId) ? [item.card.accountId] : [],
+    ),
+  );
+  if (
+    // A setting of a listed card's account is listed under that card, where it can answer.
+    value.otherSettings.some((setting: Record<string, any>) =>
+      listedAccounts.has(setting.cardAccountId),
+    ) ||
+    // Past the bound no setting is listed or answers, rather than some of them.
+    (value.settingsTruncated &&
+      (value.otherSettings.length > 0 ||
+        value.items.some(
+          (item: unknown) =>
+            record(item) && Array.isArray(item.settings) && item.settings.length > 0,
+        )))
   )
     return false;
   return value.items.every((item: unknown) => {

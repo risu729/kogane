@@ -241,10 +241,32 @@ export async function reviewUpcomingCardBillsWith(
     }
     return found;
   };
-  const named = (item: CardDebitAccountCard): ResolvedAccount | null =>
-    item.answer.basis === "unknown"
-      ? null
-      : resolve(item.answer.account.bankSourceId, item.answer.account.bankSourceAccount);
+  const named = (item: CardDebitAccountCard): ResolvedAccount | null => {
+    const answer = item.answer;
+    if (answer.basis === "unknown") return null;
+    // An owner setting names the account entity itself (ADR 0139): its line is
+    // that entity's whenever the reported state lists one of its references,
+    // whichever reference the answer happens to name first.
+    if (answer.basis === "owner-setting") {
+      const references = (state?.accounts ?? []).filter(
+        (entry) => entry.accountId === answer.bankAccountId,
+      );
+      if (references.length > 0)
+        return {
+          key: "entity:" + answer.bankAccountId,
+          account: answer.bankAccountId,
+          sourceAccount: references.some(
+            (entry) =>
+              entry.sourceId === answer.account.bankSourceId &&
+              entry.sourceAccount === answer.account.bankSourceAccount,
+          )
+            ? answer.account.bankSourceAccount
+            : references[0]!.sourceAccount,
+          references,
+        };
+    }
+    return resolve(answer.account.bankSourceId, answer.account.bankSourceAccount);
+  };
 
   const ids = new Set<string>();
   for (const item of items) {

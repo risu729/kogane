@@ -114,9 +114,9 @@ export interface MatchedDebitAccount extends DebitBankAccount {
  * - `setting_differs_from_provider`: an owner-setting answer, and the last
  *   stated reading that names one account names one the setting's bank
  *   account does not hold;
- * - `setting_differs_from_settled`: an owner-setting answer, and the newest
- *   accepted settlement was debited from an account the setting's bank
- *   account does not hold.
+ * - `setting_differs_from_settled`: an owner-setting answer, and an accepted
+ *   settlement debited on or after the setting's first due date was debited
+ *   from an account the setting's bank account does not hold.
  */
 export const CARD_DEBIT_ACCOUNT_ANSWER_CODES = [
   "settled_account_differs",
@@ -305,7 +305,18 @@ export function answerCardDebitAccount(
     const codes: CardDebitAccountAnswerCode[] = [];
     if (lastNamed !== null && !holds(lastNamed.accounts[0]!))
       codes.push("setting_differs_from_provider");
-    if (newestSettled !== null && !holds(newestSettled)) codes.push("setting_differs_from_settled");
+    // Only a debit on or after the setting's first due date can pay a bill it
+    // covers: an earlier one paid a due date another setting may name, so a
+    // change of bank is not a disagreement.
+    if (
+      settled.some(
+        (match) =>
+          match.latest.debitDate !== null &&
+          match.latest.debitDate >= setting.validFrom &&
+          !holds(match),
+      )
+    )
+      codes.push("setting_differs_from_settled");
     const account = setting.accounts[0]!;
     return {
       basis: "owner-setting",
