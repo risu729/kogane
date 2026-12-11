@@ -671,6 +671,7 @@ function ScheduleCard({
                 公式案内
               </a>{" "}
               · 確認 {timeOrUnset(value.maintenance.verifiedAt || null)}
+              {/* oxlint-disable-next-line react/purity -- the notice reflects the time of this render */}
               {Date.now() - Date.parse(value.maintenance.verifiedAt) > 30 * 86400000
                 ? " · 再確認が必要です"
                 : ""}
@@ -964,7 +965,7 @@ function MaintenanceEditor({
   const [from, setFrom] = useState(rule?.pattern.kind === "once" ? local(rule.pattern.from) : ""),
     [to, setTo] = useState(rule?.pattern.kind === "once" ? local(rule.pattern.to) : "");
   const [url, setUrl] = useState(rule?.referenceUrl ?? ""),
-    [verified, setVerified] = useState(local(rule?.verifiedAt ?? new Date().toISOString())),
+    [verified, setVerified] = useState(() => local(rule?.verifiedAt ?? new Date().toISOString())),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
     // A stored save's result: the editor then shows only it, since the form
@@ -1028,6 +1029,7 @@ function MaintenanceEditor({
     return maintenanceProblems(draft, {
       reference: references[source] ?? "",
       taken: rules.filter((r) => ruleChange(r) !== change).map((r) => r.id),
+      // oxlint-disable-next-line react/purity -- the check compares with the time of this render
       now: Date.now(),
     });
   };
