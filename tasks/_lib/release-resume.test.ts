@@ -22,6 +22,7 @@ import {
 import {
   releaseCompleted,
   selectResumeDeployment,
+  discoverResumeDeployment,
   verifyArtifactMetadata,
   verifyArtifactBytes,
   parseCheckpointStatus,
@@ -251,6 +252,120 @@ describe("same-run ledger and immutable artifact trust", () => {
       "temp/a\\b",
     ])
       expect(() => validatePreparedPaths([path])).toThrow("archive_path");
+  });
+});
+
+describe("discover reads this commit's deployments and the newest ones only", () => {
+  const base = "https://api.test/repos/o/r";
+  type Entry = { id: number; sha?: string; payload: unknown };
+  // GitHub's own environment deployment for a job: no release record.
+  const job = (id: number): Entry => ({ id, sha: "f".repeat(40), payload: {} });
+  const release = (id: number, runId: string): Entry => ({
+    id,
+    sha: "f".repeat(40),
+    payload: { ...deployment().payload, sha: "f".repeat(40), runId },
+  });
+  // Serves `?sha=` from the entries at that commit and the unfiltered list in
+  // pages of `size`, newest first, and records every URL it was asked for.
+  function api(atCommit: Entry[], newestFirst: Entry[], size = 2, pages?: Entry[][]) {
+    const urls: string[] = [];
+    const chunks =
+      pages ??
+      Array.from({ length: Math.ceil(newestFirst.length / size) }, (_, index) =>
+        newestFirst.slice(index * size, index * size + size),
+      );
+    const fetchImpl = (async (input: string | URL | Request) => {
+      const url = new URL(String(input));
+      urls.push(url.toString());
+      if (url.searchParams.get("environment") !== "production") throw new Error("environment");
+      if (url.searchParams.has("sha")) {
+        if (url.searchParams.get("sha") !== sha) throw new Error("sha filter");
+        return new Response(JSON.stringify(atCommit), { status: 200 });
+      }
+      const page = Number(url.searchParams.get("page") ?? "1");
+      const headers: Record<string, string> =
+        page < chunks.length
+          ? {
+              link: `<${base}/deployments?environment=production&per_page=100&page=${String(page + 1)}>; rel="next"`,
+            }
+          : {};
+      return new Response(JSON.stringify(chunks[page - 1] ?? []), { status: 200, headers });
+    }) as unknown as typeof fetch;
+    return { fetchImpl, urls };
+  }
+  const discover = (fetchImpl: typeof fetch, pageLimit?: number) =>
+    discoverResumeDeployment(
+      { base, token: "t", fetchImpl },
+      context,
+      pageLimit === undefined ? {} : { pageLimit },
+    );
+
+  test("a run without its own record stops after the commit's deployments", async () => {
+    const { fetchImpl, urls } = api([job(41)], [job(50), job(41)]);
+    expect(await discover(fetchImpl)).toBeNull();
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toContain(`sha=${sha}`);
+  });
+
+  test("its own record resumes after a walk that stops at it, however long the history", async () => {
+    const own = deployment();
+    const older = Array.from({ length: 5000 }, (_, index) => release(41 - index, "1"));
+    const { fetchImpl, urls } = api([own, job(40)], [job(45), job(44), own, ...older]);
+    expect((await discover(fetchImpl))?.id).toBe(42);
+    // The commit's list, then two pages of two: the second ends at the record.
+    expect(urls).toHaveLength(3);
+  });
+
+  test("a newer release record from any commit refuses the resume", async () => {
+    const own = deployment();
+    const { fetchImpl } = api([own], [job(45), release(44, "124"), job(43), own]);
+    await expect(discover(fetchImpl)).rejects.toThrow("release_resume_superseded");
+  });
+
+  test("a newer release record at the same commit is still refused before the walk", async () => {
+    const own = deployment();
+    const newer = { ...deployment(), id: 43, payload: { ...deployment().payload, runId: "124" } };
+    const { fetchImpl, urls } = api([newer, own], [newer, own]);
+    await expect(discover(fetchImpl)).rejects.toThrow("release_resume_superseded");
+    expect(urls).toHaveLength(1);
+  });
+
+  test("a page repeated by a deployment created during the walk is skipped", async () => {
+    const own = deployment();
+    const { fetchImpl } = api([own], [], 2, [
+      [job(46), job(45)],
+      [job(45), job(44)],
+      [job(44), own],
+    ]);
+    expect((await discover(fetchImpl))?.id).toBe(42);
+  });
+
+  test("an order other than newest first, or a list that skips the record, fails closed", async () => {
+    const own = deployment();
+    for (const [pages, code] of [
+      [[[job(44), job(45)], [own]], "release_resume_deployment_order"],
+      [[[job(44)], [job(41)]], "release_resume_deployment_missing"],
+      [[[job(44)]], "release_resume_deployment_missing"],
+      [[[{ id: "44", payload: {} }]], "release_resume_deployment_list"],
+    ] as const) {
+      const { fetchImpl } = api([own], [], 2, pages as unknown as Entry[][]);
+      await expect(discover(fetchImpl)).rejects.toThrow(code);
+    }
+  });
+
+  test("a walk that has not reached the record within its pages fails closed", async () => {
+    const own = deployment();
+    const { fetchImpl, urls } = api([own], [job(50), job(49), job(48), job(47), own]);
+    await expect(discover(fetchImpl, 2)).rejects.toThrow("release_resume_deployment_window");
+    expect(urls).toHaveLength(3);
+  });
+
+  test("a commit that is not a full SHA is refused before any request", async () => {
+    const { fetchImpl, urls } = api([], []);
+    await expect(
+      discoverResumeDeployment({ base, token: "t", fetchImpl }, { ...context, sha: "a&sha=b" }),
+    ).rejects.toThrow("release_resume_identity_invalid");
+    expect(urls).toHaveLength(0);
   });
 });
 

@@ -5,3 +5,7 @@
 # packages that pin different TypeScript, Wrangler or Playwright versions keep
 # exactly the versions they resolved before the workspace migration.
 linker = "isolated"
+# Resolve only versions published at least a day ago, transitive dependencies
+# included, like the shared Renovate preset's minimumReleaseAge. Versions
+# bun.lock already pins keep installing as locked.
+minimumReleaseAge = "1d"

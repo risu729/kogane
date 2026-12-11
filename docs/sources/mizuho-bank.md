@@ -126,10 +126,8 @@ sanitized evidence persistence, shared parsers, and existing projections.
 It runs daily at 06:25 JST: the Worker has no Cron trigger, and the
 Processor's alarm job `mizuho-bank` (`25 21 * * *` UTC in
 `config/alarm-jobs.json`) calls its private `ScheduledCollection` entrypoint.
-Its `runOperation` method would run the same path under the same lease, but the
-Processor's `OPS_COLLECTOR_DISPATCH_CONNECTIONS` does not name `mizuho-bank`,
-so an operations-API request for it waits and expires after 24 hours
-([current status](../current-status.md)).
+Its `runOperation` method runs the same path under the same lease for an
+operations-API request ([current status](../current-status.md)).
 Public HTTP offers only `GET /health`: `POST /trigger` and the explicit
 browser-session request were retired with the collector admin routes and answer
 404 ([ADR 0069](../adr/0069-collector-admin-retirement.md)). Customer number and

@@ -272,8 +272,7 @@ only.
   the page path was not exercised for this close-out; its **収集を依頼** posts
   to the same service (3b,
   [schedules](schedules.md#収集を依頼-collection-request)). Seven connections
-  dispatch (`enabled`); the rest stay `connection_disabled` until their
-  collectors' fixes land.
+  dispatched (`enabled`) then; since 2026-12-11 every connection does.
 - **Coverage per account and data type** (`kogane.collection-quality.read`,
   `view: accounts`, `collection-freshness-v1`) for the Phase 2 accounts: the
   MyJCB root reads `aggregate`, `same-day`, with card statements and card usage,

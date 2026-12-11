@@ -14,19 +14,6 @@ export function opsDispatchEnabled(value: string | undefined): boolean {
   return value === "1" || value === "true";
 }
 
-/** The enabled connections; anything but a JSON array of strings enables none. */
-export function collectorDispatchConnections(value: string | undefined): ReadonlySet<string> {
-  if (!value) return new Set();
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (Array.isArray(parsed) && parsed.every((entry) => typeof entry === "string"))
-      return new Set(parsed);
-  } catch {
-    /* A malformed list enables nothing; the safe direction is "do not call". */
-  }
-  return new Set();
-}
-
 /**
  * The one connection that serves a CORE source for an action: the named
  * collector job whose terminals register under that source. None, or an
@@ -46,7 +33,6 @@ export function connectionFor(
 
 export interface CollectionTargetEnv {
   OPS_DISPATCH_ENABLED?: string | undefined;
-  OPS_COLLECTOR_DISPATCH_CONNECTIONS?: string | undefined;
 }
 
 /**
@@ -57,10 +43,8 @@ export interface CollectionTargetEnv {
  * resolves by source, never by job).
  *
  * `dispatch` is a closed code:
- *   * `enabled` — the lane runs and lists this connection;
- *   * `lane_disabled` — `OPS_DISPATCH_ENABLED` is off, so nothing is dispatched;
- *   * `connection_disabled` — the connection is not in
- *     `OPS_COLLECTOR_DISPATCH_CONNECTIONS`, so a request waits and expires.
+ *   * `enabled` — the lane runs, and it calls every connection;
+ *   * `lane_disabled` — `OPS_DISPATCH_ENABLED` is off, so nothing is dispatched.
  * `enabled` does not promise a start: a maintenance window, a held lease or a
  * missing collector binding still holds or declines a request.
  */
@@ -77,10 +61,6 @@ export function collectionRequestTarget(
   if (connectionFor(connections, source, "collect")?.connectionId !== scheduleId) return null;
   return {
     source: source!,
-    dispatch: !opsDispatchEnabled(env.OPS_DISPATCH_ENABLED)
-      ? "lane_disabled"
-      : collectorDispatchConnections(env.OPS_COLLECTOR_DISPATCH_CONNECTIONS).has(scheduleId)
-        ? "enabled"
-        : "connection_disabled",
+    dispatch: opsDispatchEnabled(env.OPS_DISPATCH_ENABLED) ? "enabled" : "lane_disabled",
   };
 }

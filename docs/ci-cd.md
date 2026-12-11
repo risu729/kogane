@@ -553,6 +553,16 @@ prewaiting, deadline resets or automatic reruns are added. Ordinary Workers and
 idempotent migrations follow the original ordered path, and every
 health/lifecycle/schedule postcheck remains required.
 
+The resume step (`release-resume.mjs discover`) finds its own record among the
+production deployments created at the target commit (`?sha=`), a handful per
+commit, and only then reads the unfiltered list, newest first, until it reaches
+that record: a release record before it is "newer" and refuses the resume.
+Reading the whole list stopped every release on 2026-12-11, when the
+environment passed 2,000 deployments and the 20-page bound of `paginate`
+([run 48749950467](https://github.com/risu729/kogane/actions/runs/48749950467)).
+A list out of newest-first order, one that ends or reaches an older entry before
+the record, or 20 pages without reaching it fail closed.
+
 Downloads write unverified bytes only into a unique private quarantine. The
 helper promotes the closed ZIP only after its bound checksum matches, then
 extracts it. ZIP and tar files are removed after successful extraction. The

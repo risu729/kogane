@@ -148,11 +148,7 @@ interface CardMessage {
  */
 const describes = (message: CardMessage | undefined, revision: number): message is CardMessage =>
   message !== undefined && (message.revision === revision || message.from === revision);
-const DISPATCH_OFF = {
-  lane_disabled: "依頼の処理が停止しているため、送った依頼は実行されません。",
-  connection_disabled:
-    "この接続は依頼による収集がまだ有効ではありません。送った依頼は実行されず24時間後に期限切れになるため、送信できません。",
-};
+const DISPATCH_OFF = "依頼の処理が停止しているため、送った依頼は実行されません。";
 /**
  * A refusal the server answers before it looks the key up (every 4xx but 408
  * and 429: sign-in, grant, origin, schema and declared-source refusals): this
@@ -269,7 +265,7 @@ function CollectionRequest({
     <div className="schedule-request">
       <h3>収集を依頼</h3>
       {target.dispatch !== "enabled" ? (
-        <p>{DISPATCH_OFF[target.dispatch]}</p>
+        <p>{DISPATCH_OFF}</p>
       ) : pending === null ? (
         <button
           type="button"

@@ -90,7 +90,7 @@ export interface ScheduleView {
 }
 export interface ScheduleCollectionRequest {
   source: string;
-  dispatch: "enabled" | "lane_disabled" | "connection_disabled";
+  dispatch: "enabled" | "lane_disabled";
 }
 export interface ScheduleOccurrence {
   id: string;

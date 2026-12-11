@@ -120,7 +120,8 @@ for current behavior.
   (依頼の経過 page) accepted; amended 2026-11-08 (a collection past 100 runs
   answers `run_ids_over_limit`, accepted); amended 2026-11-08 (five connections
   enabled and verified in production, accepted); amended 2026-11-08 (St George
-  and SBI VC enabled, accepted)
+  and SBI VC enabled, accepted); amendment 2026-12-11 (accepted): the
+  per-connection list is removed and every connection dispatches
 - [ADR 0049: Keep the displayed and the computed reward expiry apart, each with its basis](0049-reward-expiry-basis.md)
   — accepted; offer simulation amended 2026-11-06 (#937): offer-set bound,
   caller-named version, reported search stops; goal-search clock on the
@@ -577,3 +578,11 @@ for current behavior.
   stop or the nine-minute deadline fails the cards left, and
   `<root>:card-switch` records whether every card was reached; amends ADR 0101's
   deferral
+- [ADR 0138: A re-capture that states the same facts keeps a card settlement current and proposes no new candidate](0138-recapture-keeps-settlement-current.md)
+  — proposed (agent on merit at the owner's request to fix #1715, 2026-12-11);
+  `statement_current` and `bank_current` hold while the newest capture states
+  the candidate's facts (unit, value, due date; for a debit also status and
+  `as_of` and identity origin), not only while the candidate cites it (migration
+  0122); the sweep writes no candidate an earlier one already states on equal
+  newest rows, and the list of statements without a candidate leaves such a
+  re-capture out; duplicates stay readable

@@ -3,7 +3,7 @@ import jobs from "../../../config/alarm-jobs.json";
 import { OPERATION_CONNECTIONS } from "../../../packages/collection/src/operation-rpc";
 import { collectionRequestTarget, connectionFor } from "../src/operations/collection-targets";
 
-const ON = { OPS_DISPATCH_ENABLED: "true", OPS_COLLECTOR_DISPATCH_CONNECTIONS: '["sony-bank"]' };
+const ON = { OPS_DISPATCH_ENABLED: "true" };
 
 test("a collection job names the CORE source its request carries", () => {
   expect(collectionRequestTarget(ON, "sony-bank")).toEqual({
@@ -13,7 +13,7 @@ test("a collection job names the CORE source its request carries", () => {
   // The job id is not the source: the request names what terminals register under.
   expect(collectionRequestTarget(ON, "prestia-globalpass")).toEqual({
     source: "global-pass",
-    dispatch: "connection_disabled",
+    dispatch: "enabled",
   });
   expect(collectionRequestTarget(ON, "vpoint")?.source).toBe("v-point");
   expect(collectionRequestTarget(ON, "sbi-shinsei")?.source).toBe("sbi-shinsei-bank");
@@ -24,15 +24,9 @@ test("dispatch is reported as the lane decides it", () => {
   expect(
     collectionRequestTarget({ ...ON, OPS_DISPATCH_ENABLED: "false" }, "sony-bank")?.dispatch,
   ).toBe("lane_disabled");
-  expect(collectionRequestTarget({ OPS_DISPATCH_ENABLED: "true" }, "sony-bank")?.dispatch).toBe(
-    "connection_disabled",
-  );
-  expect(
-    collectionRequestTarget(
-      { OPS_DISPATCH_ENABLED: "true", OPS_COLLECTOR_DISPATCH_CONNECTIONS: "sony-bank" },
-      "sony-bank",
-    )?.dispatch,
-  ).toBe("connection_disabled");
+  // Every connection dispatches once the lane runs.
+  for (const id of ["sony-bank", "vpoint", "vpass", "mizuho-bank", "sbi-shinsei"])
+    expect(collectionRequestTarget(ON, id)?.dispatch).toBe("enabled");
 });
 
 test("jobs no collector serves for a request have no target", () => {

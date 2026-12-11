@@ -41,11 +41,7 @@ import {
   type CollectorOperationRequest,
   type OperationConnection,
 } from "../../../../packages/collection/src/operation-rpc.ts";
-import {
-  collectorDispatchConnections,
-  connectionFor,
-  opsDispatchEnabled,
-} from "./collection-targets.ts";
+import { connectionFor, opsDispatchEnabled } from "./collection-targets.ts";
 import { CollectionKeyError, terminalKey } from "../../../../packages/collection/src/keys.ts";
 import { afterMaintenance } from "../../../../packages/collection/src/schedule-model.ts";
 import { isLeaseAbortCode } from "../../../../packages/collection/src/schedule-result.ts";
@@ -54,11 +50,11 @@ import type { D1Like } from "../../../../packages/storage-d1/src/d1.ts";
 import { registerCollectionRun, safeFailureCode, type CollectionEnv } from "../collection/index.ts";
 import { maintenanceForSchedule } from "../schedule-store.ts";
 
-export { collectorDispatchConnections, connectionFor, opsDispatchEnabled };
+export { connectionFor, opsDispatchEnabled };
 
 /** Requests taken per tick. */
 const DEFAULT_DISPATCH_LIMIT = 5;
-/** How long a collector request whose connection is not enabled waits before the next look. */
+/** How long a collector request waits before the next look when maintenance windows never close. */
 const COLLECTOR_RETRY_MS = 3_600_000;
 const RETRY_MS = 300_000;
 /** A request waiting for a held lease or this tick's start budget looks again after this. */
@@ -78,13 +74,6 @@ const TRACK_LIMIT = 5;
 
 export interface DispatchEnv extends CollectionEnv {
   OPS_DISPATCH_ENABLED?: string | undefined;
-  /**
-   * A JSON array of connection ids (alarm job ids) whose collector the lane
-   * may call. Absent, empty or malformed means none: an accepted collection
-   * then waits with `collector_dispatch_disabled` until it expires, and no
-   * provider is contacted (ADR 0048).
-   */
-  OPS_COLLECTOR_DISPATCH_CONNECTIONS?: string | undefined;
 }
 
 /** The named RPC a collector's `ScheduledCollection` entrypoint serves (ADR 0048). */
@@ -188,7 +177,6 @@ export async function dispatchOperations(
   summary.claimed = pending.length;
   const collectors: CollectorContext = {
     connections: options.connections ?? OPERATION_CONNECTIONS,
-    enabled: collectorDispatchConnections(env.OPS_COLLECTOR_DISPATCH_CONNECTIONS),
     resolve: options.collectors ?? (() => null),
     startsLeft: COLLECTOR_STARTS_PER_TICK,
     now,
@@ -210,7 +198,6 @@ type OneOutcome = "dispatched" | "retry" | "failed" | "awaiting" | "started" | "
 
 interface CollectorContext {
   connections: readonly OperationConnection[];
-  enabled: ReadonlySet<string>;
   resolve: (connection: OperationConnection) => CollectorRpc | null;
   /** Collector calls this invocation may still start. */
   startsLeft: number;
@@ -444,13 +431,12 @@ const LEASE_HELD = `SELECT 1 AS held FROM collection_execution_leases
  *   1. an execution that already left `waiting` is never started again;
  *   2. no connection serves the source and action → `unsupported`;
  *   3. not started within `COLLECTOR_START_TTL_MS` of acceptance → `expired`;
- *   4. the connection is not in `OPS_COLLECTOR_DISPATCH_CONNECTIONS` → waits;
- *   5. no collector binding → `unsupported` (`collector_binding_missing`);
- *   6. the provider's maintenance window is open → waits until it closes (an
+ *   4. no collector binding → `unsupported` (`collector_binding_missing`);
+ *   5. the provider's maintenance window is open → waits until it closes (an
  *      hour when the windows never close);
- *   7. another execution holds the source's lease → waits (read only: this
+ *   6. another execution holds the source's lease → waits (read only: this
  *      path never takes, releases or replaces a lease);
- *   8. this tick already started a collector → waits for the next tick.
+ *   7. this tick already started a collector → waits for the next tick.
  *
  * Then the start is claimed (one per operation) and the collector called
  * once. Its answer is recorded as it is; nothing after a start is retried.
@@ -525,8 +511,6 @@ async function dispatchCollector(
     });
     return "awaiting";
   };
-  if (!collectors.enabled.has(connection.connectionId))
-    return wait("collector_dispatch_disabled", nowMs + COLLECTOR_RETRY_MS);
   const rpc = collectors.resolve(connection);
   if (rpc === null) {
     await recordCollectorDeclined({

@@ -98,7 +98,10 @@ touches no parser source, so every recorded digest is unchanged —
 ## Where the versions live
 
 One `bun.lock` at the repository root resolves everything; `bunfig.toml`
-selects Bun's isolated linker, so each workspace sees exactly what it declares.
+selects Bun's isolated linker, so each workspace sees exactly what it declares,
+and `minimumReleaseAge = "1d"`, so a new resolution (`bun install` after a
+manifest edit, Renovate's lock updates) takes only versions published at least a
+day ago, transitive dependencies included, as the shared Renovate preset does.
 `infra/dependency-resolution.md` is the generated ledger of how each package
 resolved (`mise run ledger:deps`). Renovate groups updates and, per 09 §6,
 parser dependencies, amount handling, authorization and `compatibility_date`

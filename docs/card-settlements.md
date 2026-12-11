@@ -38,8 +38,23 @@ newest capture (`fetched_at`); among captures with the same `fetched_at`, one
 with a `_kogane.paymentDate` before one without; then the highest observation
 id. The dated state's statement facts (`DATED_STATEMENT_FACTS_CTE`,
 `packages/read-model/src/dated-state.ts`) and the readiness check's
-`ready_statements` (`packages/read-model/src/card-settlement-readiness.ts`)
-rank the same way.
+`ready_statement_captures`
+(`packages/read-model/src/card-settlement-readiness.ts`) rank the same way.
+
+A candidate need not cite that newest capture to stay current
+([ADR 0138](adr/0138-recapture-keeps-settlement-current.md), #1715):
+`statement_current` holds while the newest capture under the candidate's
+statement key states the same unit, decimal value and payment date as the
+candidate's own capture, and no statement of the same source and period that
+resolves to the candidate's card account, newer than that newest capture,
+states other facts (so the candidate gets the flag a candidate on the newest
+capture would get). Likewise
+`bank_current` holds while the newest capture of the debit's provider id, still
+admitted by its adapter, states the same unit, decimal value, status, `as_of`
+and recorded identity origin (`_kogane.identityOrigin`). Daily re-captures that
+restate a month therefore leave its candidates, accepted ones included, without
+`statement_changed` or `bank_debit_changed`; a changed total, due date or debit
+still blocks them.
 
 Limit: the second key asks only whether a date is present, not whether it
 names a calendar day. If two captures of one statement had the same
@@ -83,8 +98,10 @@ acceptance is refused (`identity_origin_unrecorded`,
 refused; once the repair lane has re-parsed a capture under 0.1.3, its 0.1.3
 rows are admissible instead, and the candidates the sweep then proposes cite the
 0.1.3 rows while the earlier candidates stay listed with the blocker
-`bank_debit_changed`. The rule-exception route, treating ADR 0018's reviewed
-adapter evidence as the declared origin, was not taken.
+`bank_debit_changed` (the 0.1.3 row records an origin the 0.1.2 row does not, so
+ADR 0138's equal-facts rule does not make them current). The rule-exception
+route, treating ADR 0018's reviewed adapter evidence as the declared origin, was
+not taken.
 
 The currency, status, direction and sign are judged on the newest capture of a
 provider id, so a newer capture that fails them withdraws the row instead of
@@ -634,7 +651,7 @@ produce candidates only. They never cause automatic acceptance.
 
 The sweep is the `card_settlement_sweep` lane, right after
 `reconciliation_sweep` and under the same `RECONCILIATION_ENABLED` flag. It logs
-`{"event":"card_settlement_sweep","scanned":…,"proposed":…,"written":…,"debitAccountEvidence":…,"unmatched":{…}}`
+`{"event":"card_settlement_sweep","scanned":…,"proposed":…,"written":…,"unchanged":…,"debitAccountEvidence":…,"unmatched":{…}}`
 (or `card_settlement_sweep_failed` with a safe code) and records each tick,
 including a `skipped-by-flag` one, in `processor_lane_ticks`
 ([processor.md §6.1](processor.md#61-tick-records)).
@@ -695,7 +712,12 @@ else. The route is `GET /api/v2/reconciliation/card-statements-unmatched`
 the settlement views do (otherwise `404`, and `unknown_tool` over MCP).
 
 A statement is listed when no candidate cites its observation and parse run
-(found through the candidates' `statement_key` index). Its `code` is the one
+(found through the candidates' `statement_key` index) and no `proposed`,
+`accepted` or `rejected` candidate of its statement key states its total and
+due date on its own capture and is current on its debit
+([ADR 0138](adr/0138-recapture-keeps-settlement-current.md)): such a candidate
+already stands for the re-capture, and the sweep writes none for it, even after
+a newer statement of another key of the card account. Its `code` is the one
 the sweep counts it under (table above), decided the same way from the
 sweep's own window read (`CARD_SETTLEMENT_BANK_DEBITS_SQL`, at most 1,000
 rows, each due date read once per page), or
@@ -785,15 +807,24 @@ The page lists statements, not candidates
 (`GET /api/v2/reconciliation/card-settlements/statements`, through
 `readCardSettlementStatementsForGrant` over `queryCardSettlementStatements`;
 agents read the same page with `kogane.card-settlements.statements`,
-[agent reads](#agent-reads)). The sweep proposes a new candidate whenever a
-fact in its digest changes (a recapture of the statement or the debit, a
-re-parse, an ownership record), so one statement accrues many candidates and
-only the ones citing its newest facts can be accepted. A statement is a
-candidate's stored `statement_key` (source, producer, acquisition namespace,
-card account and period, as `card_statement_facts` keys it), so the
+[agent reads](#agent-reads)). The sweep proposes a new candidate whenever a fact
+in its digest changes (a recapture of the statement or the debit, a re-parse, an
+ownership record), except where an earlier candidate already stands for the pair
+(ADR 0138): the same statement and bank keys and policy, the same facts but for
+the two observation refs, `proposed`, `accepted` or `rejected`, and its own
+statement and debit rows still published, of the same parser releases as the
+swept rows and stating the same facts. The swept rows are the newest captures of
+their keys, so that candidate is exactly as current as a new one on them would
+be. The sweep then writes nothing and logs the pair as `unchanged`; an accepted
+candidate stands before a proposed one, and a proposed one before a rejected
+one. Statements captured before ADR 0138 kept one candidate per capture; those
+whose facts equal the newest ones are current again, so a statement can have
+several ready candidates, and accepting one reserves the month for the rest. A
+statement is a candidate's stored `statement_key` (source, producer, acquisition
+namespace, card account and period, as `card_statement_facts` keys it), so the
 importer-era and collector-era captures of one month are separate statements.
-Statements are ordered by their newest candidate, ten to a page. Each judges
-its five newest candidates and any accepted one, however old, and leads with:
+Statements are ordered by their newest candidate, ten to a page. Each judges its
+five newest candidates and any accepted one, however old, and leads with:
 
 1. its accepted candidate, if any (an acceptance reserves the statement);
 2. otherwise the newest proposed candidate with no acceptance blocker, among
@@ -1425,9 +1456,20 @@ those two statements only. In production on 2026-11-24 a pass over 52 current
 statements read about 86,000 rows of `card_statement_facts` on every 5-minute
 tick before the gate.
 
+Each pair a pass proposes adds one read for an earlier candidate that already
+stands for it (`CARD_SETTLEMENT_EQUIVALENT_SQL`, ADR 0138): the candidates of
+its statement and bank keys through `card_settlement_candidates_bank`, and the
+own and swept statement and debit rows of those with the same facts by primary
+key. It ranks no capture: the swept rows are already the newest of their keys,
+so it grows with the candidates of one pair, not with the stored history.
+
 The list of statements without a candidate costs one ranking of
 `card_statement_facts` (as the sweep's page does, the candidate check keyed
-on `card_settlement_candidates_statement`), one `card_bank_debit_facts`
+on `card_settlement_candidates_statement`), the keyed readiness CTEs over the
+`proposed`, `accepted` and `rejected` candidates of the statements no
+candidate cites (their statement and debit currency only: one more read of
+every balance observation for the statement ranking, and the debits of those
+candidates' provider ids; ADR 0138), one `card_bank_debit_facts`
 window read per distinct due date of the page's statements that reach a
 window, and, per planner run, four lookups keyed on the run's ids, keys and
 alias classes (`economic_claims_key`, `economic_claims_alias`,
@@ -1554,7 +1596,7 @@ scaled store.
 
 What still grows with history: each judged set of candidates ranks the
 statement totals of its periods after reading every balance observation once
-(the `b` scan the plan checks allow in `ready_statements`, as in
+(the `b` scan the plan checks allow in `ready_statement_captures`, as in
 `card_statement_facts`). The allocation check walks the debit account's bank
 rows through `idx_txn_obs_account` for each candidate. The list orders every
 candidate to choose its page (4 ms for 3,763 candidates here; no index). The
