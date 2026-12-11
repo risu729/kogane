@@ -126,12 +126,14 @@ type BankReferenceReason =
 const MIZUHO_REFERENCE = /^mizuho-bank:ordinary:(\d{3}):(\d{7})$/u;
 /** SMBC's foreign-currency ordinary deposits (`smbc-bank:ordinary-foreign-aud`). */
 const SMBC_FOREIGN_REFERENCE = /^smbc-bank:ordinary-foreign-([a-z]{3})$/u;
+/** Sony Bank's deposits, one per currency (`sony-bank:deposit:JPY`). */
+const SONY_DEPOSIT_REFERENCE = /^sony-bank:deposit:([A-Z]{3})$/u;
 
 /**
  * The currency a bank reference states: SMBC's yen and foreign-currency
- * ordinary deposits, and Mizuho's ordinary deposit (yen). Any other reference
- * states none (SBI Shinsei's provider account id does not), and null is never
- * read as a currency.
+ * ordinary deposits, Mizuho's ordinary deposit (yen) and Sony Bank's
+ * per-currency deposits. Any other reference states none (SBI Shinsei's
+ * provider account id does not), and null is never read as a currency.
  */
 function referenceCurrency(sourceId: string, sourceAccount: string): string | null {
   if (sourceId === "smbc-bank") {
@@ -140,6 +142,7 @@ function referenceCurrency(sourceId: string, sourceAccount: string): string | nu
     return foreign ? foreign[1]!.toUpperCase() : null;
   }
   if (sourceId === "mizuho-bank" && MIZUHO_REFERENCE.test(sourceAccount)) return "JPY";
+  if (sourceId === "sony-bank") return SONY_DEPOSIT_REFERENCE.exec(sourceAccount)?.[1] ?? null;
   return null;
 }
 const SBI_SHINSEI_REFERENCE = /^sbi-shinsei:.+$/u;

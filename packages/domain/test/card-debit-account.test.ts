@@ -72,8 +72,14 @@ test("bank references: only a reference carrying the displayed account number is
     comparable: false,
     reason: "reference_unrecognised",
   });
+  expect(bankAccountReference("sony-bank", "sony-bank:deposit:USD")).toMatchObject({
+    comparable: false,
+    currency: "USD",
+    reason: "reference_unrecognised",
+  });
   expect(bankAccountReference("sony-bank", "sony-bank:deposit:JPY")).toMatchObject({
     comparable: false,
+    currency: "JPY",
     reason: "reference_unrecognised",
   });
 });

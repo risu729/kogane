@@ -258,7 +258,7 @@ source id only through a table of the banks Kogane models (みずほ銀行,
 removal); any other name is `bank_not_resolved`. 普通 is `ordinary` and 当座 is
 `current`. A card → bank account relation is proposed when exactly one known
 account at that bank has the same account type and an account number that starts
-with the four leading digits, and every known account at that bank is
+with the four leading digits, and every compared account at that bank is
 comparable. Only accounts in the card's issuing currency (`JPY` for MyJCB) or of
 unknown currency are compared: a reference that states another currency (SMBC's
 `smbc-bank:ordinary-foreign-aud`) is left out, since a card is never debited

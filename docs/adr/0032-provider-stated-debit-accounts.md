@@ -497,16 +497,21 @@ it as the issuing country's currency").
 - A bank reference carries the currency its reference states
   (`BankAccountReference.currency`): SMBC's `smbc-bank:ordinary-yen` is `JPY`
   and `smbc-bank:ordinary-foreign-<code>` that currency; Mizuho's ordinary
-  reference is `JPY`. Any other reference (SBI Shinsei's provider account id,
-  an unrecognised one) states none: `null`, never read as a currency.
+  reference is `JPY`; Sony Bank's `sony-bank:deposit:<CCY>` is that currency.
+  Any other reference (SBI Shinsei's provider account id, an unrecognised one)
+  states none: `null`, never read as a currency.
 - The rule compares only the accounts at the stated bank whose currency is the
   card's issuing currency or unknown. An account in another currency neither
   matches nor makes a match uncomparable. An account of unknown currency still
   counts, so an unrecognised reference still blocks uniqueness.
 - The policy is `card-debit-account-statement-v4`. The bump changes the
-  settlement sweep's gate policy, so the next pass records each standing
-  candidate's evidence again under v4; v3 rows stay as history and the reads
-  show only the current policy's rows.
+  settlement sweep's gate policy, so the next pass records v4 evidence for
+  each candidate it derives again: the one that stands for each current pair
+  of statement and debit (ADR 0138). v3 rows stay as history and the reads
+  show only the current policy's rows, so a candidate the pass does not derive
+  again (its statement or debit changed since, a withdrawn one, a stale copy)
+  shows `evidence_not_recorded` from then on, as after a reader-version bump.
+  Until the pass completes, every candidate shows it.
 
 ### Consequences
 

@@ -212,8 +212,7 @@ so the AUD account no longer blocks a unique yen match.
 Kogane collects: an account at the same bank that Kogane does not collect can
 share the four leading digits, which is why ADR 0032 keeps acceptance with a
 person. It is also evidence for the settlement lane, which is out of scope
-here; that work should know that `supports` is one code change away for
-SMBC.
+here; since policy v4 (update above) `supports` is reachable for SMBC.
 
 **What evidence would allow it.** An owner statement that the collected
 accounts at the stated bank are all the owner's accounts there, so uniqueness
@@ -247,8 +246,8 @@ evidence and is not already automated:
 - the two identifier lanes (accounts, instruments) are already automated for
   the shapes the evidence supports, and nothing waits on them in the recorded
   baselines; SMBC's foreign-currency account needs a verifier after one real
-  capture, not a new rule, and the same account's reference blocks the
-  debit-account evidence from saying `supports` (§2.5);
+  capture, not a new rule; its reference no longer blocks the debit-account
+  evidence from saying `supports` (§2.5, policy v4);
 - pending-to-posted links and own transfers would need amount and date
   closeness, which INV07 forbids adopting;
 - the debit-account statement is unique only among collected accounts, and
