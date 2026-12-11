@@ -52,9 +52,11 @@ jobs:
       - name: Run repository checks and linters
         # All lint steps plus the guarded native remainder. The two processor
         # shards on separate runners complete the same local hk check graph.
+        # hk also reports its findings as annotations and in the job summary.
         run: |-
           lint_result=0
-          mise exec -- hk check --all --skip-step repository --no-fail-fast || lint_result=$?
+          mise exec -- hk check --all --skip-step repository --no-fail-fast --github-annotations \
+            || lint_result=$?
           graph_result=0
           mise run --continue-on-error ci:remainder || graph_result=$?
           test "${lint_result}" -eq 0 && test "${graph_result}" -eq 0

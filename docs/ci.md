@@ -112,7 +112,9 @@ discovery/disjoint union on an executed fixture, including every default suffix
 and ignored paths.
 
 The local command remains `mise exec -- hk check --all --no-fail-fast`. Hosted
-`Checks` replaces hk's repository step with the guarded native remainder;
+`Checks` replaces hk's repository step with the guarded native remainder and
+adds `--github-annotations`, so hk's findings show on the PR and in the job
+summary;
 `CI Check` requires both that job and the entire two-shard matrix to return
 exactly success. Matrix fail-fast is disabled so one failing shard does not
 cancel the other. Unexpected skipped/cancelled results fail the required gate.
