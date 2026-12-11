@@ -582,7 +582,7 @@ test("facts_json admits codes, amounts and dates only", () => {
 test("cursor singleton", () => {
   const db = fixture();
   try {
-    // CORE 0123 adds the recognition cycle the pending-link rule waits for.
+    // CORE 0124 adds the recognition cycle the pending-link rule waits for.
     expect(db.query("SELECT * FROM card_purchase_scan_cursor").all()).toEqual([
       {
         singleton: 1,

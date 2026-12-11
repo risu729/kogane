@@ -772,7 +772,7 @@ kind, never prefixed a second time; a proposal cites its rows the same way in
 reviewed path is the change lifecycle's `relation.accept` with a proposal marker
 ([pending-to-posted links](#pending-to-posted-links)). A non-rule resolution of
 a `pending_to_posted` proposal through it is still recorded as a reviewed pair
-of rows (`pending_posted_reviewed_rows`, CORE 0123), although a rejection writes
+of rows (`pending_posted_reviewed_rows`, CORE 0124), although a rejection writes
 no triple, so no rule merges that pair afterwards.
 
 Undoing an acceptance is never a DELETE: a later decision appends a new revision
@@ -1099,7 +1099,7 @@ walk with its first text, which read every `proposal:` decision, on random
 stores and a scaled one: they agree on every pair of events except where the
 only review of the pair is such a `decideProposal` rejection; the second limit
 holds for both texts. Since 2026-12-11 both are closed by a third read,
-`REVIEWED_ROWS_SQL`, over `pending_posted_reviewed_rows` (CORE 0123): triggers
+`REVIEWED_ROWS_SQL`, over `pending_posted_reviewed_rows` (CORE 0124): triggers
 record every non-rule decision on a `pending_to_posted` triple and every
 non-rule resolution of a `pending_to_posted` proposal (and the migration
 recorded the earlier ones), keyed by each end's `[source_account, external_id]`,

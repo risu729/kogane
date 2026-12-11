@@ -428,7 +428,7 @@ async function recognitionPass(
   );
   if (tick.skip) return { rows: [], cursor: 0, next: 0, finished: false, token: null };
   const cursor = tick.cursor;
-  // A tick at the first row starts a recognition cycle (CORE 0123).
+  // A tick at the first row starts a recognition cycle (CORE 0124).
   if (cursor === 0)
     await db
       .prepare(
@@ -920,7 +920,7 @@ export const REVIEWED_PAIR_SQL = `SELECT d.id FROM card_purchase_recognition_key
 
 /**
  * A decision someone other than a rule recorded about a pending-to-posted link
- * of the same two provider rows, through any capture of them (CORE 0123,
+ * of the same two provider rows, through any capture of them (CORE 0124,
  * `pending_posted_reviewed_rows`), bound as the pending event's id and then
  * the posted event's. A row there is `[source account, external id]` of each
  * end, the last two elements of a recognition key, so this finds what
@@ -1367,7 +1367,7 @@ export async function cardPurchaseSweep(
   );
   const recognitionFailed = result.failed > failedBeforeRecognition;
   // The recognition cycle this tick belongs to and the last complete one
-  // (CORE 0123), read before this tick can end a cycle, so a cycle is
+  // (CORE 0124), read before this tick can end a cycle, so a cycle is
   // complete for the rule only once a later tick reads it.
   const cycle = await db
     .prepare(
@@ -1415,7 +1415,7 @@ export async function cardPurchaseSweep(
   // marks nothing clean (src/sweep-pass.ts).
   if (limited || new Set(linked).size > LINK_MERGE_LIMIT || linksLeft || result.failed > 0)
     await abandonSweepPass(db, "card_purchase_recognition", token);
-  // The recognition cycle the pending-link rule waits for (CORE 0123). A
+  // The recognition cycle the pending-link rule waits for (CORE 0124). A
   // recognition batch that failed may have left a row unrecognised, so the
   // cycle this tick belongs to does not count. The rule's own merge batches
   // and the candidate step recognise nothing and leave the cycle alone.

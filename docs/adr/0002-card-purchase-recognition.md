@@ -219,7 +219,7 @@ replacement is never counted beside it.
 - Carried by: `packages/domain/src/card-purchase-pending-link.ts`,
   `stageBProposals` in `packages/domain/src/reconcile.ts`,
   `services/processor/src/card-purchase-job.ts`,
-  `packages/storage-d1/migrations/core/0123_card_purchase_pending_link.sql`,
+  `packages/storage-d1/migrations/core/0124_card_purchase_pending_link.sql`,
   [economic events](../economic-events.md#pending-to-posted-links)
 
 ### Context
@@ -269,7 +269,7 @@ matched in neither).
     neither; a day of more than 200 key rows is not read whole and is left to
     review;
   - a complete recognition pass started after the pending event was retired
-    (CORE 0123, `card_purchase_scan_cursor.completed_cycle_started_at`). A
+    (CORE 0124, `card_purchase_scan_cursor.completed_cycle_started_at`). A
     pass is complete only when the tick that ends it finds the cursor and the
     pass's start where it read them (one conditional update, so an
     overlapping tick cannot end another's pass), and a recognition batch that
@@ -280,7 +280,7 @@ matched in neither).
     own event, and the pair is not unique;
   - nobody other than a rule decided about either event or about a link of
     the same two provider rows, through any capture of them. The second check
-    reads `pending_posted_reviewed_rows` (CORE 0123), which triggers fill from
+    reads `pending_posted_reviewed_rows` (CORE 0124), which triggers fill from
     every non-rule decision on a `pending_to_posted` triple and every
     non-rule resolution of a `pending_to_posted` proposal, keyed by each end's
     source account and external id. It closes the two limits the observation

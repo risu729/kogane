@@ -1503,7 +1503,13 @@
       "sha256": "0e0d92d6ea78f9a54d9249ccd011ea3b80e6c550d0b2aafbb9efb2385b9af1c9"
     },
     {
-      "file": "0123_card_purchase_pending_link.sql",
+      "file": "0123_card_settlement_duplicate_candidates.sql",
+      "statementCount": 7,
+      "insertStatements": [],
+      "sha256": "d9ca861c8331ecd95708c82c98bab679e2e3611086aa6faec76bed83e3c33de0"
+    },
+    {
+      "file": "0124_card_purchase_pending_link.sql",
       "statementCount": 12,
       "insertStatements": [
         {
@@ -24323,7 +24329,7 @@
       "0109_processor_sweep_passes.sql",
       "0110_processor_sweep_passes_one_page.sql",
       "0121_prestia_bank_activity.sql",
-      "0123_card_purchase_pending_link.sql"
+      "0124_card_purchase_pending_link.sql"
     ],
     "schemaSha256": "8e3dfe603974558dbf594b541cd974833a86c1aca5d67ad14cf13271d753a646"
   }
