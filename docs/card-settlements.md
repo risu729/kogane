@@ -252,22 +252,26 @@ corrected reader is a new version and new rows. The lane runs under
 `scanned`, `read`, `refused`, `written`.
 
 **The rule** (`proposeCardDebitAccount`, policy
-`card-debit-account-statement-v3`). The displayed bank name resolves to a CORE
+`card-debit-account-statement-v4`). The displayed bank name resolves to a CORE
 source id only through a table of the banks Kogane models (みずほ銀行,
 三井住友銀行, SBI新生銀行, ソニー銀行, compared after NFKC and whitespace
 removal); any other name is `bank_not_resolved`. 普通 is `ordinary` and 当座 is
 `current`. A card → bank account relation is proposed when exactly one known
-account at that bank has the same account type and an account number that
-starts with the four leading digits, and every known account at that bank is
-comparable. The branch name is carried as displayed and never compared: no
-bank reference carries one (Mizuho's parser records a branch name in its
-observation `extra`, but its rendering next to MyJCB's is unobserved). Other
-outcomes are closed reasons: `statement_invalid`, `bank_not_resolved`,
-`account_type_not_resolved`, `account_digits_not_shown`,
-`no_comparable_bank_account`, `no_matching_account`, `ambiguous_accounts`,
-`uncomparable_account_at_bank`. Known accounts are the distinct source
-accounts the identity rules recorded for that bank (`source_accounts`, at most
-100; beyond that nothing is recorded).
+account at that bank has the same account type and an account number that starts
+with the four leading digits, and every known account at that bank is
+comparable. Only accounts in the card's issuing currency (`JPY` for MyJCB) or of
+unknown currency are compared: a reference that states another currency (SMBC's
+`smbc-bank:ordinary-foreign-aud`) is left out, since a card is never debited
+from a foreign-currency account
+([ADR 0032, amendment 2026-12-11](adr/0032-provider-stated-debit-accounts.md#amendment-2026-12-11-only-accounts-in-the-cards-issuing-currency)).
+The branch name is carried as displayed and never compared: no bank reference
+carries one (Mizuho's parser records a branch name in its observation `extra`,
+but its rendering next to MyJCB's is unobserved). Other outcomes are closed
+reasons: `statement_invalid`, `bank_not_resolved`, `account_type_not_resolved`,
+`account_digits_not_shown`, `no_comparable_bank_account`, `no_matching_account`,
+`ambiguous_accounts`, `uncomparable_account_at_bank`. Known accounts are the
+distinct source accounts the identity rules recorded for that bank
+(`source_accounts`, at most 100; beyond that nothing is recorded).
 
 **In the settlement sweep.** For each MyJCB candidate, the sweep reads the
 debit-account row of the page the candidate's statement total was parsed from
@@ -306,7 +310,7 @@ and `card_debit_account_statement_object`. For example:
 {
   "outcome": "supports",
   "reason": null,
-  "policy": "card-debit-account-statement-v3",
+  "policy": "card-debit-account-statement-v4",
   "statementRef": {
     "kind": "typed-claim",
     "id": "card_debit_account_statement:7",

@@ -5,6 +5,8 @@ import { test, expect } from "bun:test";
 import {
   bankAccountReference,
   bankSourceIdForDisplayedName,
+  CARD_ISSUING_CURRENCY,
+  observedBankAccountReference,
   candidateDebitAccountEvidence,
   debitAccountSupportsCandidate,
   debitAccountTypeForDisplayedText,
@@ -46,16 +48,24 @@ test("bank references: only a reference carrying the displayed account number is
     comparable: true,
     sourceId: "mizuho-bank",
     sourceAccount: "mizuho-bank:ordinary:001:1234000",
+    currency: "JPY",
     accountType: "ordinary",
     branchCode: "001",
     accountNumber: "1234000",
   });
   expect(bankAccountReference("smbc-bank", "smbc-bank:ordinary-yen")).toMatchObject({
     comparable: false,
+    currency: "JPY",
     reason: "reference_without_account_number",
+  });
+  expect(bankAccountReference("smbc-bank", "smbc-bank:ordinary-foreign-aud")).toMatchObject({
+    comparable: false,
+    currency: "AUD",
+    reason: "reference_unrecognised",
   });
   expect(bankAccountReference("sbi-shinsei-bank", "sbi-shinsei:0000000321")).toMatchObject({
     comparable: false,
+    currency: null,
     reason: "reference_layout_unverified",
   });
   expect(bankAccountReference("mizuho-bank", "mizuho-bank:ordinary:01:321")).toMatchObject({
@@ -93,7 +103,7 @@ test("one account at the stated bank starting with the visible digits is propose
   expect(outcome).toEqual({
     outcome: "proposed",
     proposal: {
-      policy: "card-debit-account-statement-v3",
+      policy: "card-debit-account-statement-v4",
       status: "proposed",
       cardSourceId: "myjcb",
       cardSourceAccount: "myjcb:synthetic:root",
@@ -195,6 +205,7 @@ test("an uncomparable account at the same bank blocks uniqueness", () => {
       comparable: false,
       sourceId: "mizuho-bank",
       sourceAccount: "mizuho-bank:other",
+      currency: null,
       reason: "reference_unrecognised",
     },
   ];
@@ -277,4 +288,40 @@ test("candidate evidence: supports, names another account, or a closed reason", 
   // Evidence never touches the candidate's facts or eligibility.
   expect(JSON.stringify(facts)).toBe(before);
   expect(cardSettlementEligible(facts)).toBe(false);
+});
+
+test("an account in another currency than the card's issuing one is never compared", () => {
+  // SMBC's yen debit, made comparable by the request context it was parsed with.
+  const yen = observedBankAccountReference({
+    sourceId: "smbc-bank",
+    sourceAccount: "smbc-bank:ordinary-yen",
+    context: {
+      basis: "authenticated-request-v1",
+      accountType: "ordinary",
+      branchCode: "123",
+      accountNumber: "1234000",
+    },
+    ref: { kind: "transaction", id: "transaction:7", revision: "parse_run:3" },
+  });
+  expect(yen).toMatchObject({ comparable: true, currency: "JPY" });
+  const smbc = { ...statement, bankSourceId: "smbc-bank" };
+  const aud = bankAccountReference("smbc-bank", "smbc-bank:ordinary-foreign-aud");
+  // The AUD deposit no longer makes the one yen match uncomparable.
+  expect(proposeCardDebitAccount(smbc, [yen, aud])).toMatchObject({
+    outcome: "proposed",
+    proposal: { bankSourceAccount: "smbc-bank:ordinary-yen" },
+  });
+  // A comparable foreign-currency account with the shown digits is not a match either.
+  expect(
+    proposeCardDebitAccount(smbc, [
+      { ...yen, sourceAccount: "smbc-bank:ordinary-foreign-aud", currency: "AUD" },
+    ]),
+  ).toMatchObject({ outcome: "not-proposed", reason: "no_comparable_bank_account" });
+  // An account whose reference states no currency still counts: it could be yen.
+  const unknown = { ...aud, sourceAccount: "smbc-bank:unrecognised", currency: null };
+  expect(proposeCardDebitAccount(smbc, [yen, unknown])).toMatchObject({
+    outcome: "not-proposed",
+    reason: "uncomparable_account_at_bank",
+  });
+  expect(CARD_ISSUING_CURRENCY.myjcb).toBe("JPY");
 });

@@ -136,7 +136,7 @@ const debitAccounts = {
   schemaVersion: "kogane-card-debit-accounts-v1",
   manifest: {
     rule: "card-debit-account-answer-v1",
-    statedPolicy: "card-debit-account-statement-v3",
+    statedPolicy: "card-debit-account-statement-v4",
     readerVersion: "myjcb-card-information-1.0.0",
     bases: ["provider-stated", "accepted-settlement"],
     cardsMax: 100,
@@ -1066,7 +1066,7 @@ describe.if(runnable)("card settlement review", () => {
     review.debitAccount = {
       outcome: "supports",
       reason: null,
-      policy: "card-debit-account-statement-v3",
+      policy: "card-debit-account-statement-v4",
       statementRef: debitStatementRef,
       bankSourceId: "sbi-shinsei-bank",
       bankSourceAccount: "synthetic-bank",
@@ -1086,7 +1086,7 @@ describe.if(runnable)("card settlement review", () => {
     const text = await debitAccountText({
       outcome: "names_other_account",
       reason: null,
-      policy: "card-debit-account-statement-v3",
+      policy: "card-debit-account-statement-v4",
       statementRef: debitStatementRef,
       bankSourceId: "sbi-shinsei-bank",
       bankSourceAccount: "synthetic-other-bank",
@@ -1100,7 +1100,7 @@ describe.if(runnable)("card settlement review", () => {
     const text = await debitAccountText({
       outcome: "not_proposed",
       reason: "ambiguous_accounts",
-      policy: "card-debit-account-statement-v3",
+      policy: "card-debit-account-statement-v4",
       statementRef: debitStatementRef,
       bankSourceId: null,
       bankSourceAccount: null,
@@ -1119,7 +1119,7 @@ describe.if(runnable)("card settlement review", () => {
     const text = await debitAccountText({
       outcome: "absent",
       reason: "card_information_table_invalid",
-      policy: "card-debit-account-statement-v3",
+      policy: "card-debit-account-statement-v4",
       statementRef: null,
       bankSourceId: null,
       bankSourceAccount: null,

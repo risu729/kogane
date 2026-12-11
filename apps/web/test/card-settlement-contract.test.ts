@@ -55,7 +55,7 @@ describe("card settlement HTTP contract", () => {
     const supports = {
       outcome: "supports",
       reason: null,
-      policy: "card-debit-account-statement-v3",
+      policy: "card-debit-account-statement-v4",
       statementRef,
       bankSourceId: "smbc-bank",
       bankSourceAccount: "smbc-bank:ordinary-yen",

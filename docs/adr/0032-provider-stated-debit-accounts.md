@@ -17,6 +17,9 @@
   [2026-11-07](#amendment-2026-11-07-the-review-shows-the-evidence-under-the-current-reader),
   accepted (#1057): the review shows the evidence only under the current reader
   version, and a refused page as its refusal code.
+  [2026-12-11](#amendment-2026-12-11-only-accounts-in-the-cards-issuing-currency),
+  proposed until its PR merges (owner): only accounts in the card's issuing
+  currency are compared (policy `card-debit-account-statement-v4`).
 
 ## Context
 
@@ -465,3 +468,61 @@ changes (INV07). Two gaps remained in that read:
   review accepts are exactly the set migration 0060's `refusal_code` CHECK
   admits. `card-settlement-query.test.ts` also shows a current row winning
   over a refusal of the candidate's own page.
+
+## Amendment 2026-12-11: only accounts in the card's issuing currency
+
+### Context
+
+The rule proposes a debit account only when every known account at the stated
+bank is comparable. SMBC holds the owner's yen deposit and a foreign-currency
+deposit (`smbc-bank:ordinary-foreign-aud`, ADR 0118). The AUD reference carries
+no account number, so it is `reference_unrecognised`, and a unique yen match at
+SMBC was `uncomparable_account_at_bank` while the AUD account was known
+([manual decision lanes §2.5](../plans/2026-12-manual-decision-lanes.md)).
+Every MyJCB card that names SMBC got no `supports` evidence for that reason
+alone.
+
+The owner decided (2026-12-11 15:19 UTC, in Japanese:
+"外貨口座から引き落とされるわけないだろ 特殊なglobal
+passとか除いて発行国の通貨としてしまっていいと思う", "a card is never debited
+from a foreign-currency account; except special cards such as GLOBAL PASS, treat
+it as the issuing country's currency").
+
+### Decision
+
+- Each card source with a debit-account statement has an issuing currency
+  (`CARD_ISSUING_CURRENCY`: MyJCB, `JPY`). A card that pays from
+  foreign-currency accounts, as GLOBAL PASS does, has no statement here; it
+  would get its own entry, not this default.
+- A bank reference carries the currency its reference states
+  (`BankAccountReference.currency`): SMBC's `smbc-bank:ordinary-yen` is `JPY`
+  and `smbc-bank:ordinary-foreign-<code>` that currency; Mizuho's ordinary
+  reference is `JPY`. Any other reference (SBI Shinsei's provider account id,
+  an unrecognised one) states none: `null`, never read as a currency.
+- The rule compares only the accounts at the stated bank whose currency is the
+  card's issuing currency or unknown. An account in another currency neither
+  matches nor makes a match uncomparable. An account of unknown currency still
+  counts, so an unrecognised reference still blocks uniqueness.
+- The policy is `card-debit-account-statement-v4`. The bump changes the
+  settlement sweep's gate policy, so the next pass records each standing
+  candidate's evidence again under v4; v3 rows stay as history and the reads
+  show only the current policy's rows.
+
+### Consequences
+
+- A MyJCB card that names SMBC, paid by a debit whose parse kept the request's
+  account context, can now get `supports`: the yen deposit is the only
+  account compared. Historical SMBC debits without that context stay
+  uncomparable.
+- Uniqueness is still among the accounts Kogane knows; acceptance stays with
+  a person (INV07).
+
+### Verification
+
+- `packages/domain/test/card-debit-account.test.ts`: the references' currencies;
+  an SMBC yen match beside the AUD account is proposed; a comparable account in
+  another currency with the shown digits is not a match; an account of unknown
+  currency still makes the match `uncomparable_account_at_bank`.
+- `services/processor/test/card-debit-account.test.ts`: with the AUD source
+  account known, the sweep's pass keeps SMBC `supports` and appends no
+  `uncomparable_account_at_bank` row.
