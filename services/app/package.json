@@ -11,7 +11,7 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.11.1",
     "@modelcontextprotocol/client": "2.5.0",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@vitest/coverage-istanbul": "5.1.2",
     "cf": "1.0.0",
     "typescript": "7.0.2",
