@@ -4,8 +4,9 @@
 // CORE schema: each closed code, the ADR 0074 planner's read-only answer, the
 // grouping of overlapping windows, the bounded list of a window of 32 equal
 // debits (ADR 0074, amendment 2026-11-07), that a swept statement leaves the list,
-// that the read writes nothing, and that its own lookups are keyed without
-// table statistics. Every value is synthetic.
+// that the read writes nothing, that a re-capture an earlier current
+// candidate stands for stays off the list (ADR 0138), and that its own lookups
+// are keyed without table statistics. Every value is synthetic.
 import { afterAll, beforeAll, expect } from "bun:test";
 import type { Miniflare } from "miniflare";
 import {
@@ -420,4 +421,46 @@ test("the page's candidate check is keyed on the candidates' statement index, wi
   expect(plan.filter((detail) => /^SCAN (c|card_settlement_candidates)\b/u.test(detail))).toEqual(
     [],
   );
+});
+
+/** A later capture of the MyJCB statement of `period`, with its total changed to `total` when asked. */
+async function recaptureStatement(id: number, period: string, total?: number): Promise<void> {
+  await seedArtifact(env, id, "myjcb", "synthetic", "synthetic-" + id, {});
+  await db
+    .prepare(
+      "INSERT INTO parse_runs(id,fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json) VALUES(?,?,'myjcb-credit-statement-total','1','2098-09-13','ok','[]')",
+    )
+    .bind(id, id)
+    .run();
+  await db
+    .prepare(`INSERT INTO balance_observations(parse_run_id,source_account,metric,amount_minor,amount_text,amount_scale,instrument,as_of,raw_locator,extra_json)
+ SELECT ?1,source_account,metric,coalesce(?2,amount_minor),coalesce(CAST(?2 AS TEXT),amount_text),amount_scale,instrument,as_of,raw_locator,extra_json
+ FROM balance_observations WHERE parse_run_id=701 AND json_extract(extra_json,'$._kogane.period')=?3`)
+    .bind(id, total ?? null, period)
+    .run();
+  await publishParse(db, id);
+  await identifyParse(
+    db,
+    {
+      id,
+      artifact_id: id,
+      source_id: "myjcb",
+      producer_id: "collector-r2-importer",
+      fetch_run_id: id,
+    },
+    resolver,
+  );
+}
+
+test("a re-capture an earlier current candidate stands for stays off the list; a changed total returns to it (ADR 0138)", async () => {
+  // The paired month is captured again with the same total and due date: the
+  // sweep writes no candidate for it, and the earlier one stands for it.
+  await recaptureStatement(703, "2098-05");
+  expect(byPeriod((await review()).items).has("2098-05")).toBe(false);
+  expect(await cardSettlementSweep(db)).toMatchObject({ proposed: 1, written: 0, unchanged: 1 });
+  expect(byPeriod((await review()).items).has("2098-05")).toBe(false);
+  // A capture with another total makes the earlier candidate stale: the month
+  // is listed again, under the code its own window gives it.
+  await recaptureStatement(704, "2098-05", 7001);
+  expect(byPeriod((await review()).items).get("2098-05")?.code).toBe("no_equal_amount_debit");
 });

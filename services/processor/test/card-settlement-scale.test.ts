@@ -25,6 +25,7 @@ import { cardSettlementReadinessCtes } from "../../../packages/read-model/src/ca
 import { cardSettlementCommitGuardSql } from "../src/card-settlement-commands.ts";
 import {
   CARD_SETTLEMENT_BANK_DEBITS_SQL,
+  CARD_SETTLEMENT_EQUIVALENT_SQL,
   CARD_SETTLEMENT_STATEMENTS_SQL,
   cardSettlementSweep,
 } from "../src/card-settlement-job.ts";
@@ -254,6 +255,24 @@ describe("the settlement sweep's reads on a scaled store without statistics", ()
       // starts from every published parse and groups every identity of a kind.
       expect(statementPlanProblems(explain(db, legacy, args))).not.toEqual([]);
     }
+  });
+
+  test("the equivalence read finds every stored row by its key (ADR 0138)", () => {
+    const candidate = db
+      .query(
+        "SELECT statement_key,bank_key,policy_release,facts_json,statement_observation_id,bank_observation_id FROM card_settlement_candidates ORDER BY id LIMIT 1",
+      )
+      .get() as Record<string, unknown> | null;
+    expect(candidate).not.toBeNull();
+    const plan = explain(db, CARD_SETTLEMENT_EQUIVALENT_SQL, Object.values(candidate!));
+    // Only the CTEs' own few rows are scanned: no table and no ranking.
+    const scans = plan
+      .map((step) => step.detail)
+      .filter(
+        (detail) =>
+          detail.startsWith("SCAN ") && !/^SCAN (chosen|named|CONSTANT ROW)$/u.test(detail),
+      );
+    expect(scans).toEqual([]);
   });
 
   test(

@@ -36,9 +36,6 @@ experimental = true
 lockfile = true
 lockfile_platforms = ["linux-x64", "windows-x64"]
 
-[settings.npm]
-package_manager = "bun"
-
 [env]
 # Root-level binaries. Bun's isolated linker keeps every workspace's own
 # binaries in `<workspace>/node_modules/.bin`, which the tasks call by relative

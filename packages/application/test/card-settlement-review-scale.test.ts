@@ -8,6 +8,7 @@
 // whole store. CI builds `STATEMENT_CI_SCALE`; set
 // KOGANE_CARD_STATEMENT_SCALE=full to build `STATEMENT_SCALE` (a few minutes)
 // and print the timings docs/card-settlements.md quotes. Synthetic values only.
+import { withRecaptureReadiness } from "../../read-model/test/card-settlement-readiness-recapture.ts";
 import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { beforeAll, describe, expect, test } from "bun:test";
 import { cardSettlementReadinessCtes } from "../../read-model/src/card-settlement-readiness.ts";
@@ -67,6 +68,13 @@ import {
   LEGACY_OWNERSHIP_REVIEW_CANDIDATE_SQL,
 } from "./card-settlement-readiness-legacy-sql.ts";
 
+// The frozen reads with ADR 0138's statement and debit currency
+// (read-model/test/card-settlement-readiness-recapture.ts); every other byte is
+// the shipped text.
+const RECAPTURE_GROUP_SQL = withRecaptureReadiness(LEGACY_CARD_SETTLEMENT_STATEMENT_GROUP_SQL);
+const RECAPTURE_OLDER_SQL = withRecaptureReadiness(LEGACY_CARD_SETTLEMENT_STATEMENT_OLDER_SQL);
+const RECAPTURE_READINESS_CTES = withRecaptureReadiness(LEGACY_CARD_SETTLEMENT_READINESS_CTES);
+
 const FULL = process.env["KOGANE_CARD_STATEMENT_SCALE"] === "full";
 const TIMEOUT = FULL ? 1_800_000 : 120_000;
 
@@ -94,7 +102,7 @@ function executor(legacy: boolean): SqlExecutor {
       : query === CARD_SETTLEMENT_PAGE_SQL || query === CARD_SETTLEMENT_REVIEW_SQL
         ? LEGACY_CARD_SETTLEMENT_REVIEWS_SQL
         : query === CARD_SETTLEMENT_STATEMENT_GROUP_SQL
-          ? LEGACY_CARD_SETTLEMENT_STATEMENT_GROUP_SQL
+          ? RECAPTURE_GROUP_SQL
           : query;
   return {
     all: async <T>(query: string, args: readonly unknown[]): Promise<T[]> =>
@@ -284,7 +292,7 @@ function expectKeyedPassesEqualPositional(limit: number): number {
       statement_key: string;
     }[];
     expect(keyed as unknown[]).toEqual(
-      rows(LEGACY_CARD_SETTLEMENT_STATEMENT_OLDER_SQL, [
+      rows(RECAPTURE_OLDER_SQL, [
         JSON.stringify(searching.map(([key]) => key)),
         per,
         pass * limit,
@@ -310,8 +318,9 @@ describe("card settlement readiness reads on a scaled store without statistics",
       expect(first).toEqual(await queryCardSettlements(executor(true)));
       // The page's blockers come from the readiness flags: recaptured
       // statements and allocations an accepted review already holds.
+      // The store's re-captures state the same totals, so since ADR 0138 none
+      // is `statement_changed`; the random stores draw that blocker.
       const blockers = new Set(first.items.flatMap((item) => item.acceptanceBlockers));
-      expect(blockers).toContain("statement_changed");
       expect(blockers).toContain("allocation_already_used");
       const count = (
         db.query("SELECT count(*) AS n FROM card_settlement_candidates").get() as { n: number }
@@ -400,7 +409,7 @@ describe("card settlement readiness reads on a scaled store without statistics",
         `WITH chosen AS (SELECT value AS id FROM json_each(?1)), ${ctes} SELECT ${columns} FROM readiness ORDER BY id`;
       const old = "id,statement_current,bank_current,ownership_current,allocation_available";
       expect(rows(select(cardSettlementReadinessCtes(), old), [ids])).toEqual(
-        rows(select(LEGACY_CARD_SETTLEMENT_READINESS_CTES, old), [ids]),
+        rows(select(RECAPTURE_READINESS_CTES, old), [ids]),
       );
       // No economic claim and no alias class on this store: a claim is
       // unavailable exactly when another live accepted settlement holds the key.
@@ -462,10 +471,11 @@ describe("card settlement readiness reads on a scaled store without statistics",
         if (counted > 1) recaptured += 1;
         const [lead, ...rest] = group.candidates;
         if (rest.some((item) => item.status === "accepted")) throw new Error("accepted not first");
-        if (
-          lead!.status !== "accepted" &&
-          rest.some((item) => item.acceptanceBlockers.length === 0 && item.status === "proposed")
-        )
+        // Since ADR 0138 a statement's re-captures that state the same facts
+        // leave several of its candidates ready; a ready one leads.
+        const readyReview = (item: (typeof group.candidates)[number]): boolean =>
+          item.acceptanceBlockers.length === 0 && item.status === "proposed";
+        if (lead!.status !== "accepted" && !readyReview(lead!) && rest.some(readyReview))
           throw new Error("ready candidate not first");
         // The statement's full list reaches every candidate the group did not carry.
         const all = await queryCardSettlements(executor(false), {
@@ -494,7 +504,7 @@ describe("card settlement readiness reads on a scaled store without statistics",
             CARD_SETTLEMENT_CANDIDATES_PER_STATEMENT,
           ]),
         ).toEqual(
-          rows(LEGACY_CARD_SETTLEMENT_STATEMENT_GROUP_SQL, [
+          rows(RECAPTURE_GROUP_SQL, [
             JSON.stringify(page),
             CARD_SETTLEMENT_CANDIDATES_PER_STATEMENT,
           ]),
@@ -522,9 +532,10 @@ describe("card settlement readiness reads on a scaled store without statistics",
             entry.candidates.every((item) => item.status !== "accepted"),
         )!;
         const ready = group.candidates[0]!;
-        // Newer candidates that cite captures no longer current, as the
-        // sweep's candidates for another debit of the same amount do once it
-        // is recaptured: synthetic copies of the statement's stale ones.
+        // Newer candidates that cannot be accepted: synthetic copies of the
+        // statement's other candidates whose recorded statement owner no
+        // longer holds (since ADR 0138 a copy citing an earlier capture with
+        // the same facts would still be ready).
         const stale = db
           .query(
             `SELECT * FROM card_settlement_candidates WHERE statement_key=?1 AND id<>?2
@@ -541,7 +552,7 @@ describe("card settlement readiness reads on a scaled store without statistics",
             db.query(
               `INSERT INTO card_settlement_candidates(id,statement_key,bank_key,statement_observation_id,statement_parse_run_id,
                 bank_observation_id,bank_parse_run_id,policy_release,facts_json,proposal_digest,created_at)
-               VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
+               VALUES(?,?,?,?,?,?,?,?,json_set(?,'$.statement.ownerRef','party:synthetic-moved'),?,?)`,
             ).run(
               id,
               row["statement_key"]!,
@@ -604,23 +615,37 @@ describe("card settlement readiness reads on a scaled store without statistics",
         expect(expectKeyedPassesEqualPositional(7)).toBeGreaterThan(2);
 
         // Rejected: no candidate of the statement is ready, the newest leads
-        // as before, and the search ends once a pass is short.
+        // as before, and the search ends once a pass is short. The ready one
+        // and, since ADR 0138, the earlier candidates that state the same
+        // facts are all rejected.
         db.run("SAVEPOINT older_rejected");
-        db.query(
-          `INSERT INTO decision_revisions(id,subject_kind,subject_ref,revision,decision_kind,method,actor_id,operation_id,reason,evidence_refs_json,previous_revision,superseded_by,created_at)
-           VALUES('dr_synthetic_reject','relation',?,1,'reject','manual','synthetic-operator',NULL,'synthetic','[]',NULL,NULL,'2026-12-02T00:00:00Z')`,
-        ).run(`card-settlement:${ready.proposalId}`);
-        db.query(
-          `INSERT INTO card_settlement_decisions(proposal_id,revision,status,decision_revision_id,event_id,obligation_id,settlement_id,created_at)
-           VALUES(?,1,'rejected','dr_synthetic_reject',NULL,NULL,NULL,'2026-12-02T00:00:00Z')`,
-        ).run(ready.proposalId);
+        const undecided = (
+          db
+            .query(
+              `SELECT c.id FROM card_settlement_reviews c WHERE c.statement_key=?1 AND c.status='proposed'
+               AND c.id NOT LIKE 'cs_synthetic_%' ORDER BY c.id`,
+            )
+            .values(group.statementKey) as string[][]
+        ).map(([id]) => id!);
+        expect(undecided).toContain(ready.proposalId);
+        undecided.forEach((id, index) => {
+          const decision = `dr_synthetic_reject_${index}`;
+          db.query(
+            `INSERT INTO decision_revisions(id,subject_kind,subject_ref,revision,decision_kind,method,actor_id,operation_id,reason,evidence_refs_json,previous_revision,superseded_by,created_at)
+             VALUES(?,'relation',?,1,'reject','manual','synthetic-operator',NULL,'synthetic','[]',NULL,NULL,'2026-12-02T00:00:00Z')`,
+          ).run(decision, `card-settlement:${id}`);
+          db.query(
+            `INSERT INTO card_settlement_decisions(proposal_id,revision,status,decision_revision_id,event_id,obligation_id,settlement_id,created_at)
+             VALUES(?,1,'rejected',?,NULL,NULL,NULL,'2026-12-02T00:00:00Z')`,
+          ).run(id, decision);
+        });
         read = passes();
         fresh = await everyPage(read.executor);
         expect(fresh).toEqual(await everyPage(executor(true)));
         moved = fresh.statements.find((entry) => entry.statementKey === group.statementKey)!;
         expect(moved.candidates.some(decidableReview)).toBe(false);
         const eligibleOlder = (
-          rows(`SELECT count(*) AS n FROM (${LEGACY_CARD_SETTLEMENT_STATEMENT_OLDER_SQL})`, [
+          rows(`SELECT count(*) AS n FROM (${RECAPTURE_OLDER_SQL})`, [
             JSON.stringify([group.statementKey]),
             CARD_SETTLEMENT_CANDIDATES_PER_STATEMENT,
             0,
@@ -697,7 +722,8 @@ describe("card settlement readiness reads on a scaled store without statistics",
           )
           .all(group.statementKey, ready.proposalId) as Record<string, SQLQueryBindings>[];
         expect(stale).toHaveLength(5);
-        // The five newest and one full pass of newer stale copies: the ready
+        // The five newest and one full pass of newer copies that cannot be
+        // accepted (their statement owner no longer holds): the ready
         // candidate is the first older candidate the second pass judges.
         const count =
           CARD_SETTLEMENT_CANDIDATES_PER_STATEMENT + CARD_SETTLEMENT_OLDER_CANDIDATES_PER_PASS;
@@ -706,7 +732,7 @@ describe("card settlement readiness reads on a scaled store without statistics",
           db.query(
             `INSERT INTO card_settlement_candidates(id,statement_key,bank_key,statement_observation_id,statement_parse_run_id,
               bank_observation_id,bank_parse_run_id,policy_release,facts_json,proposal_digest,created_at)
-             VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
+             VALUES(?,?,?,?,?,?,?,?,json_set(?,'$.statement.ownerRef','party:synthetic-moved'),?,?)`,
           ).run(
             `cs_synthetic_judged_${String(index).padStart(3, "0")}`,
             row["statement_key"]!,

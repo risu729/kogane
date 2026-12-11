@@ -138,6 +138,7 @@ test("an exact match writes the same candidate and digest as before, and counts 
     scanned: 2,
     proposed: 1,
     written: 1,
+    unchanged: 0,
     debitAccountEvidence: 0,
     unmatched: NONE,
   });
@@ -186,6 +187,7 @@ test("an equal debit outside the three days, or none at all, is `no_debit_in_win
       scanned: 1,
       proposed: 0,
       written: 0,
+      unchanged: 0,
       debitAccountEvidence: 0,
       unmatched: { ...NONE, no_debit_in_window: 1 },
     });
