@@ -30,7 +30,7 @@ tombi = "1.12.0"
 typos = "1.53.0"
 rumdl = "v0.4.1"
 pkl = "0.33.1"
-ruff = "0.17.6"
+ruff = "0.17.7"
 
 [settings]
 experimental = true
