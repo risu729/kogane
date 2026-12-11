@@ -187,7 +187,7 @@ const retryable: OperationRecordWire = {
   },
 };
 
-/** Accepted and waiting: the connection is not enabled for operations. */
+/** Accepted and waiting: another execution holds the source's lease. */
 const waiting: OperationRecordWire = {
   schemaVersion: "kogane-operation-v1",
   operationId: WAITING,

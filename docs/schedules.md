@@ -455,8 +455,8 @@ page and one from an MCP client are the same kind of stored operation.
   still makes the request wait, and a missing collector binding still declines
   it (`collector_binding_missing`).
 - **No button when it cannot run.** For `lane_disabled` the section says why
-  and offers no button, because
-  such a request can only wait and expire after 24 hours.
+  and offers no button, because nothing dispatches such a request while the
+  lane is off.
 - **Confirmation.** **収集を依頼** opens a confirmation, not a request. It shows
   the job's last run, whether an execution holds the source's lease (the
   request then waits), the next scheduled run and the maintenance status, and

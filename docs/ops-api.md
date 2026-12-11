@@ -1121,10 +1121,11 @@ requests were sent one connection at a time, each after the previous one ended.
 On 2026-12-11 (09:23 UTC) the owner removed the list: the lane now dispatches
 to every connection, and `collector_dispatch_disabled` is no longer written
 ([ADR 0048 amendment](adr/0048-operation-collector-dispatch.md)).
-The committed value names `sony-bank`, `sbi-securities`, `mobile-suica`,
-`moneyforward-me`, `myjcb`, `st-george`, `sbi-vc-trade`, `sbi-vc-keepalive` and
-`prestia-bank`. `st-george`, `sbi-vc-trade` and `sbi-vc-keepalive` are enabled
-following [#1131](https://github.com/risu729/kogane/pull/1131)
+Before that, the committed value named `sony-bank`, `sbi-securities`,
+`mobile-suica`, `moneyforward-me`, `myjcb`, `st-george`, `sbi-vc-trade`,
+`sbi-vc-keepalive` and `prestia-bank`. `st-george`, `sbi-vc-trade` and
+`sbi-vc-keepalive` are enabled following
+[#1131](https://github.com/risu729/kogane/pull/1131)
 ([#1140](https://github.com/risu729/kogane/issues/1140)). `prestia-bank` is
 enabled so that its first production collection, which its daily alarm has never
 made, is a request (owner, 2026-11-09 19:52 UTC;
@@ -1140,7 +1141,9 @@ one balance-summary artifact was parsed and published. The operation itself
 reads `failed` with `publication_not_observed`, because its 48-hour publication
 horizon ended first. No new login was needed. Enabling the daily alarm is the
 next, separate step. The remaining connections (`prestia-globalpass`,
-`sbi-shinsei`, `vpass`, `mizuho-bank`, `vpoint`) come after their open fixes.
+`sbi-shinsei`, `vpass`, `mizuho-bank`, `vpoint`) were waiting on open fixes;
+the 2026-12-11 removal of the list made them dispatchable without a separate
+first-request check.
 `mobile-suica` and `myjcb` drive a browser and run far longer than `sony-bank`;
 the Processor tick waits for them; their first requests ended `published`, not
 `uncertain`. The App's committed `SESSION_REFRESH_POLICY` names `sbi-vc-trade`

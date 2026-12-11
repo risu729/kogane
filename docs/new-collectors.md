@@ -38,12 +38,11 @@ repository and the issue alone.
 4. **Collector and wiring.** Land the collector and every wiring file in
    [section 3](#3-files-a-new-source-touches) in one PR, with the schedule
    seeded disabled.
-5. **Production check.** The owner sets the Worker's secrets (whether a
-   deploy needs them to exist first is not documented; if the deploy refuses
-   the Worker, the owner sets them before it), the
-   connection is added to the Processor's dispatch list
-   ([section 3.3](#33-collection-schedule-and-dispatch)), one collection is
-   requested, and the result is read back over MCP
+5. **Production check.** The owner sets the Worker's secrets (whether a deploy
+   needs them to exist first is not documented; if the deploy refuses the
+   Worker, the owner sets them before it), one collection is requested (every
+   connection dispatches, [section 3.3](#33-collection-schedule-and-dispatch)),
+   and the result is read back over MCP
    ([section 4](#4-done-when-common-to-every-new-source)). Then the schedule is
    enabled and the issue is closed with a comment that links the PRs and states
    what the read showed (counts and closed codes only).

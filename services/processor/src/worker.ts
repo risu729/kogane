@@ -2050,8 +2050,9 @@ const defaultStages: ScheduledStages = {
       processors: { "balance-projection": balanceProjectionOutboxProcessor(env) },
     }),
   // ADR 0048: a collector request reaches the same named RPC binding the
-  // alarm calls, for every connection. An import whose registration threw is logged by its error class
-  // only; the lane goes on and the request is looked at again later.
+  // alarm calls, for every connection. An import whose registration threw is
+  // logged by its error class only; the lane goes on and the request is looked
+  // at again later.
   operations: (env, context) =>
     dispatchOperations(collectionEnv(env), {
       budget: context.registration,
