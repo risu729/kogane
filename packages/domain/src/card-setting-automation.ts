@@ -24,7 +24,11 @@ export const CARD_SETTING_AUTOMATION_POLICY = "card-setting-automation-shadow-v1
  * - `ownership_not_established`: the candidate's card and bank account are not
  *   recorded as one owner's (ADR 0034's ownership condition; ADR 0082's owner
  *   default is applied by the rule's slice, not here).
- * - `allocation_unavailable`: the debit is already allocated elsewhere.
+ * - `allocation_unavailable`: the debit is already allocated elsewhere, or
+ *   another writer holds it (`claim_available`, ADR 0054), which the
+ *   acceptance writer refuses alike.
+ * - `debit_identity_not_admitted`: the debit row's identity is not one the
+ *   acceptance writer admits (ADR 0054), so it would refuse the candidate.
  * - `bank_account_review_missing`: the debit's source account names a scope,
  *   not one account (SMBC's `smbc-bank:ordinary-yen`), and no current
  *   confirmed connection review (ADR 0133) of its login lists it.
@@ -45,6 +49,7 @@ export const SETTING_AUTOMATION_BLOCKERS = [
   "bank_debit_changed",
   "ownership_not_established",
   "allocation_unavailable",
+  "debit_identity_not_admitted",
   "bank_account_review_missing",
   "bank_account_not_single",
   "statement_has_multiple_debits",
@@ -69,6 +74,8 @@ export interface SettingAutomationPair {
   allocationAvailable: boolean;
   /** A rejected or withdrawn decision on any candidate of this pair. */
   priorDecision: boolean;
+  /** Whether the debit row's identity is one the acceptance writer admits (ADR 0054). */
+  debitIdentityAdmitted: boolean;
   /** What the card provider's statement says about this debit's account. */
   providerAccount: "supports" | "names_other_account" | "none";
   debitAccountMeans: DebitAccountMeaning;
@@ -92,6 +99,7 @@ function pairBlockers(pair: SettingAutomationPair, inScope: number): SettingAuto
   if (!pair.ownershipCurrent || !cardSettlementEligible(pair.facts))
     blockers.add("ownership_not_established");
   if (!pair.allocationAvailable) blockers.add("allocation_unavailable");
+  if (!pair.debitIdentityAdmitted) blockers.add("debit_identity_not_admitted");
   if (pair.debitAccountMeans === "unreviewed") blockers.add("bank_account_review_missing");
   if (pair.debitAccountMeans === "several") blockers.add("bank_account_not_single");
   if (inScope > 1) blockers.add("statement_has_multiple_debits");

@@ -6,8 +6,10 @@
 // and bank account have no recorded owner, while its debit also matches
 // another card's statement, and while its debit's reference names a scope no
 // connection review lists; once the competitor is rejected the statement would
-// be accepted, by the newest candidate of its pair; the read writes nothing
-// and is graded before it reads. Every value is synthetic.
+// be accepted, by the newest candidate of its pair; the candidate set is
+// complete only after a clean sweep pass at the newest card information
+// reading; the read writes nothing and is graded before it reads. Every value
+// is synthetic.
 import { afterAll, beforeAll, expect } from "bun:test";
 import {
   approve,
@@ -361,6 +363,22 @@ test("a rejected pair blocks its own statement as a prior decision", async () =>
   // The older candidate of the same pair stands, and the pair's rejection blocks it.
   expect(vpass).toMatchObject({ wouldAccept: 0, blocked: 1 });
   expect(blockers(vpass)).toContain("prior_decision");
+});
+
+test("the candidate set is complete only after a clean pass at the current revision and the newest card information reading", async () => {
+  await sweep();
+  expect((await shadow()).candidateSetComplete).toBe(true);
+  const gate = "SELECT clean_policy FROM processor_sweep_passes WHERE sweep='card_settlement'";
+  const pass = await db.prepare(gate).first<{ clean_policy: string }>();
+  expect(pass!.clean_policy).toMatch(/@\d+$/u);
+  // A pass that ended before the newest card information reading (an older mark).
+  await db
+    .prepare("UPDATE processor_sweep_passes SET clean_policy=? WHERE sweep='card_settlement'")
+    .bind(pass!.clean_policy.replace(/@\d+$/u, "@-1"))
+    .run();
+  expect((await shadow()).candidateSetComplete).toBe(false);
+  await sweep();
+  expect((await shadow()).candidateSetComplete).toBe(true);
 });
 
 test("a grant without records.read or the whole store is refused before anything is read", async () => {

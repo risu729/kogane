@@ -1,9 +1,20 @@
 // How many accounts a debit's source account can mean (ADR 0139's shadow
 // amendment): one for a reference that names one account; for SMBC's scope
 // reference, what the confirmed connection reviews pinning it list in its
-// currency. Every value is synthetic.
+// currency. And a debit another writer holds (`claim_available`, ADR 0054)
+// is never counted as one the rule would accept. Every value is synthetic.
 import { expect, test } from "bun:test";
-import { debitAccountMeaning } from "../src/query/card-setting-automation.ts";
+import { CARD_SETTLEMENT_BANK_ROW_SQL } from "../src/operations/card-settlement-target.ts";
+import { cardSettlementCandidate } from "../../domain/src/card-settlement.ts";
+import { exactQuantity, integerDecimal } from "../../domain/src/values.ts";
+import type { SqlExecutor } from "../../read-model/src/reader.ts";
+import { CARD_DEBIT_ACCOUNT_SETTINGS_SQL } from "../src/query/card-debit-accounts.ts";
+import {
+  CARD_SETTING_AUTOMATION_CANDIDATES_SQL,
+  CARD_SETTING_AUTOMATION_SWEEP_SQL,
+  debitAccountMeaning,
+  reviewCardSettingAutomation,
+} from "../src/query/card-setting-automation.ts";
 
 const YEN = "smbc-bank:ordinary-yen";
 const AUD = "smbc-bank:ordinary-foreign-aud";
@@ -54,4 +65,106 @@ test("a review that pins one yen account (and an AUD one) means one; another pos
       ),
     ),
   ).toBe("several");
+});
+
+test("a debit another writer holds is not one the rule would accept", async () => {
+  const amount = exactQuantity("JPY", integerDecimal(3000));
+  const date = {
+    kind: "local-date" as const,
+    value: "2099-01-10",
+    zone: "Asia/Tokyo",
+    basis: "provider" as const,
+  };
+  const facts = cardSettlementCandidate(
+    {
+      ref: { kind: "balance", id: "balance:1", revision: "parse_run:1" },
+      sourceId: "vpass",
+      sourceAccount: "vpass:card-001",
+      accountId: "card-a",
+      ownerRef: "party:a",
+      amount,
+      paymentDate: date,
+      period: "2099-01",
+    },
+    {
+      ref: { kind: "transaction", id: "transaction:2", revision: "parse_run:2" },
+      sourceId: "sbi-shinsei-bank",
+      sourceAccount: "sbi-shinsei:000000000000001",
+      accountId: "bank-a",
+      ownerRef: "party:a",
+      amount,
+      occurred: date,
+    },
+    ["ownership:synthetic"],
+  )!;
+  const read = (claim: number): SqlExecutor => ({
+    // The debit row the acceptance writer's ADR 0054 check reads (CARD_SETTLEMENT_BANK_ROW_SQL):
+    // an SMBC row with its provider id, which it admits.
+    first: <T>(sql: string): Promise<T | null> =>
+      sql === CARD_SETTLEMENT_BANK_ROW_SQL
+        ? Promise.resolve({
+            source_id: "smbc-bank",
+            parser_name: "smbc-direct-transactions",
+            source_account: "smbc-bank:synthetic",
+            external_id: "dd-1",
+            extra_json: JSON.stringify({
+              id: "dd-1",
+              _kogane: {
+                direction: "outflow",
+                amountSignSource: "direction",
+                identityOrigin: "provider-id",
+              },
+            }),
+            as_of: "2099-01-10T00:00:00+09:00",
+          } as T)
+        : Promise.reject(new Error("unexpected read")),
+    all: <T>(sql: string): Promise<T[]> => {
+      if (sql === CARD_DEBIT_ACCOUNT_SETTINGS_SQL)
+        return Promise.resolve([
+          {
+            setting_id: "cdas_a",
+            action: "record",
+            card_account_id: "card-a",
+            bank_account_id: "bank-a",
+            valid_from: "2099-01-01",
+            valid_to: null,
+          },
+        ] as T[]);
+      if (sql === CARD_SETTING_AUTOMATION_SWEEP_SQL) return Promise.resolve([{ clean: 1 }] as T[]);
+      if (sql === CARD_SETTING_AUTOMATION_CANDIDATES_SQL)
+        return Promise.resolve([
+          {
+            id: "cs_a",
+            bank_key: "debit-a",
+            facts_json: JSON.stringify({ ...facts, ownership: "established-same" }),
+            status: "proposed",
+            created_at: "2099-01-11T00:00:00.000Z",
+            statement_current: 1,
+            bank_current: 1,
+            ownership_current: 1,
+            allocation_available: 1,
+            claim_available: claim,
+          },
+        ] as T[]);
+      return Promise.reject(new Error("unexpected read"));
+    },
+  });
+  const grant = {
+    principal: "synthetic-reader",
+    scopes: { sources: "*" as const, accounts: "*" as const },
+    capabilities: ["records.read" as const],
+    budget: { maxRows: 1000, maxProposalTargets: 1, maxExplainDepth: 6 },
+  };
+  const free = await reviewCardSettingAutomation({ grant, sql: read(1) });
+  expect(free).toMatchObject({ ok: true, review: { totals: { wouldAccept: 1, blocked: 0 } } });
+  const held = await reviewCardSettingAutomation({ grant, sql: read(0) });
+  expect(held).toMatchObject({ ok: true, review: { totals: { wouldAccept: 0, blocked: 1 } } });
+  if (held.ok) expect(held.review.totals.blockers.allocation_unavailable).toBe(1);
+  // A debit row the acceptance writer cannot read (or does not admit) blocks too.
+  const unread = await reviewCardSettingAutomation({
+    grant,
+    sql: { ...read(1), first: <T>() => Promise.resolve(null as T | null) },
+  });
+  expect(unread).toMatchObject({ ok: true, review: { totals: { wouldAccept: 0, blocked: 1 } } });
+  if (unread.ok) expect(unread.review.totals.blockers.debit_identity_not_admitted).toBe(1);
 });

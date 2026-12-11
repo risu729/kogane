@@ -330,11 +330,16 @@ This is slice 2. The debit account read gains a view, `automation`
   account entity.
 - **The other checks are ADR 0034's**: current statement and debit
   (`card_settlement_readiness`), recorded ownership in the flags and in the
-  candidate's facts, an unallocated debit, no rejection or withdrawal of the
-  pair, and no MyJCB statement naming another account (closed codes in
-  [card settlements](../card-settlements.md#shadow-counts)).
+  candidate's facts, an unallocated debit that no other writer holds
+  (`claim_available`, ADR 0054), a debit row whose identity the acceptance
+  writer admits (ADR 0054; one keyed read per pair in the setting's bank
+  account), no rejection or withdrawal of the pair, and no MyJCB statement
+  naming another account on any undecided candidate of the pair (closed codes
+  in [card settlements](../card-settlements.md#shadow-counts)).
 - **Completeness is said, not assumed**: `candidateSetComplete` reports whether
-  the settlement sweep's last pass ended clean at the current CORE revision.
+  the settlement sweep's last pass ended clean at the current CORE revision
+  and the newest card information reading (off the ledger, in the sweep's
+  gate policy).
   The rule's lane checks it before writing; the shadow gives its verdicts
   either way, so a moving store does not hide every other blocker.
 - **Bounded, on demand**: at most 1,000 candidates (the settings' cards' and
@@ -349,10 +354,11 @@ candidates until the rule's record plan applies the ADR 0082 owner default.
 
 Verification: `packages/domain/test/card-setting-automation.test.ts` (the
 verdict and its closed order, the peer rule, stale debits not competing);
-`packages/application/test/card-setting-automation.test.ts` (the account
-count); `services/processor/test/card-setting-automation.test.ts` (on the
+`packages/application/test/card-setting-automation.test.ts` (the account count,
+a held debit); `services/processor/test/card-setting-automation.test.ts` (on the
 complete CORE schema: not covered, blocked by ownership, competition and an
 unreviewed scope reference, would accept once the competitor is rejected, a
-rejected pair, the grant; the read writes nothing; every answer passes the
-wire contract); `services/app/test/card-debit-accounts-api.test.ts` (route and
-tool alike, graded before reading).
+rejected pair, completeness at the newest reading, the grant; the read writes
+nothing; every answer passes the wire contract);
+`services/app/test/card-debit-accounts-api.test.ts` (route and tool alike,
+graded before reading).

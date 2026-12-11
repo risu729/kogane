@@ -2022,23 +2022,25 @@ of its pairs' codes counted once:
 | `bank_account_not_set` | no candidate debits the setting's bank account |
 | `statement_changed`, `bank_debit_changed` | the candidate's statement total or debit is no longer the newest capture's |
 | `ownership_not_established` | the card and bank account are not recorded as one owner's (the ADR 0082 owner default is the rule slice's) |
-| `allocation_unavailable` | the debit is already allocated |
+| `allocation_unavailable` | the debit is already allocated, or another writer holds it (`claim_available`, ADR 0054) |
+| `debit_identity_not_admitted` | the debit row's identity is not one the acceptance writer admits (ADR 0054); read for the pairs in the setting's bank account only |
 | `bank_account_review_missing` | the debit's reference names a scope (SMBC's `smbc-bank:ordinary-yen`) and no current confirmed connection review pins it |
 | `bank_account_not_single` | those reviews pin more than one account of the debit's currency, or one whose currency is not read |
 | `statement_has_multiple_debits` | more than one current in-scope debit matches |
 | `debit_has_multiple_statements` | the debit also matches another statement's current candidate, unless that pair was rejected or withdrawn |
 | `prior_decision` | a candidate of the pair was rejected or withdrawn |
-| `provider_account_conflict` | MyJCB's statement names another account than the debit's |
+| `provider_account_conflict` | MyJCB's statement names another account than the debit's, on any undecided candidate of the pair |
 
 A reference that names one account (a number, or a provider's own account id
 such as SBI Shinsei's) means one account without a review. A review pins the
 accounts the direct capture shows; MoneyForward rows that match none of them
 are not recorded on the review, so an account only MoneyForward shows is not
 counted (a limit of this slice). `candidateSetComplete` is true only while the
-settlement sweep's last pass ended clean at the current CORE revision; the
-verdicts are given either way. On demand and bounded: the settings' cards'
-candidates are found by a scan of `card_settlement_candidates`, and with those
-that share a statement key or a bank key, at most 1,000 are read; past that,
+settlement sweep's last pass ended clean at the current CORE revision and the
+newest card information reading; the verdicts are given either way. On
+demand and bounded: the settings' cards' candidates are found by a scan of
+`card_settlement_candidates`, and with those that share a statement key or a
+bank key, at most 1,000 are read; past that,
 or past 500 settings, nothing is assessed (`candidatesTruncated`,
 `settingsTruncated`). The grant must allow 1,000 rows (`budget_exceeded`
 otherwise), before any read.

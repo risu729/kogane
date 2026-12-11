@@ -25,7 +25,8 @@
 //   assessed either (`settingsTruncated`).
 // - Whether the candidate set is complete is said, never assumed:
 //   `candidateSetComplete` is true only while the settlement sweep's last pass
-//   ended clean at the current CORE revision (src/sweep-pass.ts). The verdicts
+//   ended clean at the current CORE revision and the newest card information
+//   reading (services/processor/src/sweep-pass.ts). The verdicts
 //   are given either way.
 import {
   CARD_DEBIT_ACCOUNT_POLICY,
@@ -54,6 +55,7 @@ import {
   CARD_DEBIT_ACCOUNT_SETTINGS_MAX,
   CARD_DEBIT_ACCOUNT_SETTINGS_SQL,
 } from "./card-debit-accounts.ts";
+import { cardSettlementDebitIdentity } from "../operations/card-settlement-target.ts";
 import { CARD_SETTLEMENT_DEBIT_ACCOUNT_SQL } from "./card-settlements.ts";
 import { pageBeyondBudget } from "./page-budget.ts";
 
@@ -80,7 +82,7 @@ export const CARD_SETTING_AUTOMATION_CANDIDATES_SQL = `WITH own AS MATERIALIZED 
  LIMIT ?2
 ), ${cardSettlementReadinessCtes()}
 SELECT c.id,c.bank_key,c.facts_json,c.status,c.created_at,
- r.statement_current,r.bank_current,r.ownership_current,r.allocation_available
+ r.statement_current,r.bank_current,r.ownership_current,r.allocation_available,r.claim_available
 FROM chosen JOIN card_settlement_reviews c ON c.id=chosen.id LEFT JOIN readiness r ON r.id=c.id
 ORDER BY c.created_at DESC,c.id DESC`;
 
@@ -97,12 +99,19 @@ WHERE c.status='confirmed' AND c.evidence_eligible=1
  AND c.related_source_id IN (SELECT value FROM json_each(?1))
 ORDER BY c.related_source_id,c.producer_id,c.connection_key,reference`;
 
-/** Whether the settlement sweep's last pass ended clean at the current CORE revision. */
+/**
+ * Whether the settlement sweep's last pass ended clean at the current CORE
+ * revision and at the newest card information reading: the sweep's gate
+ * policy ends in `@` and that reading's id (`CARD_DEBIT_READING_MARK_SQL` in
+ * services/processor/src/card-settlement-job.ts), since the readings are not
+ * on the CORE ledger and a new one runs a pass again.
+ */
 export const CARD_SETTING_AUTOMATION_SWEEP_SQL = `SELECT coalesce(
  pass.clean_source_revision=revision.source_revision
  AND pass.clean_visibility_revision=revision.visibility_revision
- AND pass.clean_core_epoch=revision.core_epoch,0) AS clean
-FROM (SELECT 1) one
+ AND pass.clean_core_epoch=revision.core_epoch
+ AND substr(pass.clean_policy,-length(mark.suffix))=mark.suffix,0) AS clean
+FROM (SELECT '@'||(SELECT coalesce(max(id),0) FROM card_debit_account_statement) AS suffix) mark
 LEFT JOIN core_source_revision revision ON revision.id=1
 LEFT JOIN processor_sweep_passes pass ON pass.sweep='card_settlement'`;
 
@@ -116,6 +125,7 @@ interface CandidateRow {
   bank_current: number | null;
   ownership_current: number | null;
   allocation_available: number | null;
+  claim_available: number | null;
 }
 
 interface SettingRow {
@@ -477,11 +487,23 @@ export async function reviewCardSettingAutomation(input: {
         statementCurrent: flag(chosen.row.statement_current),
         bankCurrent: flag(chosen.row.bank_current),
         ownershipCurrent: flag(chosen.row.ownership_current),
-        allocationAvailable: flag(chosen.row.allocation_available),
+        // The acceptance writer refuses a debit another writer holds (ADR 0054,
+        // `claim_available`) as it refuses an allocated one.
+        allocationAvailable:
+          flag(chosen.row.allocation_available) && flag(chosen.row.claim_available),
         priorDecision: group.some(
           (candidate) => candidate.status === "rejected" || candidate.status === "withdrawn",
         ),
-        providerAccount: provider.get(chosen.id) ?? "none",
+        // Any undecided candidate of the pair whose evidence names another account conflicts.
+        providerAccount: open.some(
+          (candidate) => provider.get(candidate.id) === "names_other_account",
+        )
+          ? "names_other_account"
+          : (provider.get(chosen.id) ?? "none"),
+        // Read for the pairs in the setting's bank account only: one keyed read each.
+        debitIdentityAdmitted:
+          chosen.facts.bankDebit.accountId !== setting.bank_account_id ||
+          (await cardSettlementDebitIdentity(sql, chosen.id, chosen.facts))?.admitted === true,
         debitAccountMeans: debitAccountMeaning(sourceId, sourceAccount, reviews),
         otherStatements: [...(statementsOfDebit.get(bankKey) ?? [])].filter(
           (other) => other !== key,
