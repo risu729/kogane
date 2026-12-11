@@ -207,6 +207,60 @@ export function selectResumeDeployment(deployments, { runId, sha, trustedSha }) 
   return own;
 }
 
+/**
+ * The run's own release record, read without listing the whole environment.
+ *
+ * A resumable record carries this run's commit (`selectResumeDeployment`
+ * refuses any other), so the candidate comes from the deployments created at
+ * that commit alone: a handful per commit, where the full production list grows
+ * by about twenty a day and passed the 20-page `paginate` bound on 2026-12-11.
+ *
+ * "Superseded" still means any newer release record of the environment, from
+ * any commit. GitHub lists deployments newest first (the ledger read relies on
+ * the same order), so the walk reads pages from the newest until it reaches the
+ * candidate: a release record before it refuses the resume, and nothing older
+ * than it is read. A page that repeats an entry, as page-numbered links do when
+ * a deployment is created during the walk, is skipped by id; an unseen entry
+ * newer than one already passed means the order cannot be relied on, and a
+ * walk that ends or runs out of pages before the candidate fails closed.
+ *
+ * @param {{base: string, token: string, fetchImpl?: typeof fetch}} api
+ * @param {{runId: string, sha: string, trustedSha: string}} context
+ * @param {{pageLimit?: number}} [options]
+ */
+export async function discoverResumeDeployment(
+  { base, token, fetchImpl },
+  context,
+  { pageLimit = 20 } = {},
+) {
+  if (!/^[a-f0-9]{40}$/u.test(context.sha ?? "")) fail("identity_invalid");
+  const atCommit = await paginate(
+    `${base}/deployments?environment=production&sha=${context.sha}&per_page=100`,
+    { token, fetchImpl },
+  );
+  const own = selectResumeDeployment(atCommit, context);
+  if (!own) return null;
+  const seen = new Set();
+  let oldest = Infinity;
+  let next = `${base}/deployments?environment=production&per_page=100`;
+  for (let page = 0; next && page < pageLimit; page += 1) {
+    const response = await request(next, { token, fetchImpl });
+    if (!Array.isArray(response.data)) fail("deployment_list");
+    for (const entry of response.data) {
+      const id = entry?.id;
+      if (!Number.isSafeInteger(id) || id < 1) fail("deployment_list");
+      if (seen.has(id)) continue;
+      if (id > oldest) fail("deployment_order");
+      seen.add(id);
+      oldest = id;
+      if (id === own.id) return own;
+      if (id < own.id) fail("deployment_missing");
+      if (isReleaseRecord(entry.payload)) fail("superseded");
+    }
+    next = response.next;
+  }
+  fail(next ? "deployment_window" : "deployment_missing");
+}
 export function verifyArtifactMetadata(metadata, binding, runId) {
   if (
     metadata.id !== binding.artifactId ||
@@ -496,10 +550,7 @@ async function main() {
   }
   if (command === "discover") {
     const { client, base } = await apiContext();
-    const listed = await paginate(`${base}/deployments?environment=production&per_page=100`, {
-      token: client.token,
-    });
-    const deployment = selectResumeDeployment(listed, context);
+    const deployment = await discoverResumeDeployment({ base, token: client.token }, context);
     if (!deployment) {
       output({ resume: "false", published: "[]" });
       return;
