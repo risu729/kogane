@@ -1,0 +1,201 @@
+# ADR 0140: Claim a provider's login notice only when Kogane's own login explains it
+
+- Status: proposed
+- Date: 2026-12-11 UTC
+- Decided by: the owner approved the direction on 2026-12-11 16:49 UTC (claim
+  the login notices Kogane causes through Fumi; leave every other one as a
+  non-urgent review). The matching rules, the records and the names below are
+  an agent's design.
+- Related: [ADR 0111](0111-fumi-vpoint-owner-offers.md) (the first Fumi owner
+  offer, same protocol)
+
+## Context
+
+Five providers send a mail whenever someone logs in: SBI証券, SBI VC トレード,
+JRE ID (Mobile Suica), マネーフォワード ID and the V Point site. Kogane's
+collectors cause about five of them a day; SBI VC and V Point log in only when
+their stored session has died. Fumi, the mail router, drops all mail with those
+senders and subjects, so any other login to these accounts reaches nobody.
+Between 2026-12-01 and 12-11 the SBI証券 address alone received 17 notices
+outside Kogane's 21:00 UTC run, among them the owner's phone (`株アプリ`),
+`SBI証券Plus` and MoneyForward ME's linked refresh (asset-management service
+`マネーフォワード`).
+
+What each notice carries (2026-12 samples):
+
+| Provider     | Sender                          | What states the login time                                             | Other facts                                                      |
+| ------------ | ------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| SBI証券      | `info@sbisec.co.jp`             | body `■ログイン日時` `2026/12/11 6:00` (JST, minutes)                  | `■ログインチャネル`, `■他社提供の資産管理サービス`               |
+| SBI VC       | `no-reply@sbivc.co.jp`          | none; the mail arrives seconds after the login                         | none                                                             |
+| JRE ID       | `noreply@id.jreast.co.jp`       | none; about 1 s                                                        | the account address                                              |
+| MoneyForward | `do_not_reply@moneyforward.com` | body `ログイン日時： 2026年12月11日 06時15分03秒` (JST)                | device, `パスキー`, IP                                           |
+| V Point      | `mytc@tsite.jp`                 | subject `Vポイントサイトログインのお知らせ  2026/12/11 21:10:43` (JST) | none                                                             |
+
+The SBI証券 collector logs in twice on each run, with the `kabu-app` and the
+`foreign-kabu-app` passkey channels
+(`services/collector-sbi-securities/src/sbi.ts`). Every daily run from 12-01 to
+12-11 produced exactly one notice, with channel `米国株アプリ` and
+asset-management service `-`; no notice for the `kabu-app` login was observed.
+
+Fumi offers a matching mail to an exclusive owner, which answers `handled` (it
+takes the mail; no notification) or `not_applicable` (the mail goes on to Fumi's
+rules)
+([Fumi ADR 0012](https://github.com/risu729/fumi/blob/main/docs/adr/0012-offer-exclusive-owners-at-ingress.md),
+[0014](https://github.com/risu729/fumi/blob/main/docs/adr/0014-offer-sign-in-codes-and-links-to-pateat.md),
+[0015](https://github.com/risu729/fumi/blob/main/docs/adr/0015-name-owners-once-and-trust-their-manifests.md)).
+The owner's manifest decides what it matches and which fields it is offered.
+Fumi verifies DKIM itself and offers the From domain as `authenticatedDomain`
+only when an aligned signature over `From` and `To` verifies, else `null`. An
+owner's call times out after 5 s; an owner that fails is notified as a
+non-urgent owner failure.
+
+## Options considered
+
+- **Make Fumi's rules non-urgent reviews and change nothing in Kogane.** Every
+  Kogane login then reaches the owner and hides the rare real one.
+- **A Kogane read "recent logins" that the woken inbox agent checks.** No
+  protocol, but every Kogane login wakes the agent, which the ignore rules
+  existed to avoid.
+- **Claim a notice when a Kogane run window covers its time.** Rejected in
+  review: many runs do not log in (SBI VC and V Point reuse their session, a
+  healthy session refresh returns at once, a lease-refused run contacts
+  nobody), retries and abandoned operations stretch the windows to an hour,
+  and the run times are public in `config/alarm-jobs.json`. A stranger's login
+  timed into such a window would be silenced.
+- **Claim a notice only when the collector recorded that very login before
+  submitting it.** Chosen.
+
+## Decision
+
+1. **Login records.** Before each provider login submission, a collector writes
+   one row to `provider_logins` in the core D1 (every collector concerned
+   already binds it as `SCHEDULE_DB`): source, login channel and the instant.
+   The write happens before the submission, so the record exists before the
+   provider can send its notice. A failed write is logged and the login goes
+   ahead: the notice then stays unmatched, which is the safe direction. The
+   logins recorded:
+   - SBI証券: each passkey token request, with channel `kabu-app` or
+     `foreign-kabu-app`;
+   - SBI VC: each passkey re-login of the session object (keepalive, session
+     refresh or collection);
+   - Mobile Suica: each JRE ID passkey assertion;
+   - MoneyForward: each passkey login;
+   - V Point: each code submission of the session object, which runs after the
+     scheduled run has returned.
+
+2. **The owner.** The Processor Worker (`kogane-observation-pipeline`) exposes a
+   named entrypoint `FumiLoginNotice` with `manifest()`, `offer()` and
+   `receipt()` in the `fumi-offer-v1` protocol of
+   [ADR 0111](0111-fumi-vpoint-owner-offers.md). The plugin ID is
+   `kogane-login-notice`.
+
+3. **The manifest.** It matches on `from` and `subject` only, for the five
+   senders and their login subjects; V Point matches only subjects that start
+   with `Vポイントサイトログインのお知らせ`, so its code mail stays with
+   `kogane-vpoint-otp`. The owner is offered `from`, `subject`, `text` (16 KiB
+   at most) and `authenticatedDomain`; nothing else is needed. Unknown input
+   keys are ignored, not rejected, so a Fumi addition cannot turn every notice
+   into an owner failure.
+
+4. **When a notice is `handled`.** All of these hold; anything else, including
+   a body that cannot be parsed, is `not_applicable`:
+   - `authenticatedDomain` equals the provider's fixed domain (`sbisec.co.jp`,
+     `sbivc.co.jp`, `id.jreast.co.jp`, `moneyforward.com`, `tsite.jp`). `null`
+     never matches.
+   - The body states nothing that contradicts Kogane. SBI証券: the
+     asset-management service is `-` and the channel is the notice channel of a
+     recorded login channel; the only mapping is `米国株アプリ` ↔
+     `foreign-kabu-app`, the one observed (an unobserved mapping stays
+     unsupported, [ADR 0004](0004-payment-type-shapes-from-evidence.md)).
+     MoneyForward: the method is `パスキー`.
+   - An unclaimed login record of that provider lies in the notice's window:
+     - a stated time with seconds (MoneyForward, V Point): the record is at
+       most 2 min before and 30 s after it;
+     - a stated time in minutes (SBI証券): the record is in that minute, or up
+       to 2 min before it;
+     - no stated time (SBI VC, JRE ID): the record is at most 5 min before and
+       30 s after the offer's `source.receivedAt` (Fumi's receipt time, never
+       the time of the offer).
+   - The record has not been claimed by another notice. One recorded login
+     explains one notice. When several unclaimed records fit, the latest one
+     not after the notice's time (for a time in minutes, the end of that
+     minute) is claimed, else the earliest after it.
+
+   The recipient is not checked: a genuine notice of another account delivered
+   here could at worst take a Kogane record, which turns Kogane's own notice
+   into a review.
+
+5. **The claim.** CORE migration 0127 adds `provider_logins`
+   (with a `claimed_by` column) and `login_notice_offers`. An offer row holds
+   the operation ID, the request digest, the provider, the login time used, the
+   result, the claimed login, the reason code of a decline and the decision
+   time; no mail text and no address.
+   - The attempt's `expiresAt` is checked immediately before the claim; an
+     expired attempt is `retryable_error` with nothing written.
+   - The claim is one D1 batch: an `UPDATE provider_logins SET claimed_by = ?
+     WHERE id = ? AND claimed_by IS NULL` and the offer row, whose result is
+     `handled` only when that update changed a row; otherwise the offer is
+     stored as `not_applicable` (`claimed_elsewhere`).
+   - An offer with the same operation ID returns the stored result; the same
+     ID with another request digest is `rejected`; `receipt()` reads the row.
+   - A D1 error while reading (the stored offer or the login records) is
+     `retryable_error`, with nothing written; an error from the write (the
+     decline row or the claim batch) is thrown, which Fumi treats as an
+     unknown result and resolves through `receipt()`.
+
+   Each decision writes one `login-notice-offer` log line with the provider,
+   the result and the reason code. These records are operational, not
+   financial evidence.
+
+6. **Answers from the start.** Kogane answers with its real verdict from the
+   day Fumi adopts the owner. While Fumi's rules for these senders stay
+   `ignore`, `handled` and `not_applicable` lead to the same silence. Before
+   Fumi changes those rules to non-urgent reviews, the records are checked
+   with aggregate queries and the log lines: every daily run's notice should be
+   `handled`.
+
+## Consequences
+
+- A forged notice must pass Fumi's DKIM check for the provider's domain, name a
+  time within minutes of a login Kogane recorded, and win that record's single
+  claim. At worst it silences itself and turns Kogane's real notice into a
+  review.
+- A stranger who logs in close to a Kogane login produces a second notice,
+  which finds the record claimed and reaches the owner. If the stranger's
+  notice comes first, Kogane's own notice is the one reported.
+- A login path that records nothing yet, or a provider that starts sending a
+  notice for a channel with no mapping, shows up as non-urgent reviews, the
+  safe direction.
+- Notices from before the records existed cannot match: when Fumi re-routes
+  past mail after adopting the owner, they are answered `not_applicable`, and
+  Fumi decides how they are notified.
+- A relayed copy of a notice finds its record claimed and becomes a review.
+  So does the same mail offered again under a new operation ID: the owner keeps
+  no link from a claim to the mail it came from.
+- A record is written before the login is submitted and is never withdrawn.
+  When that login fails before the provider accepts it, or the provider sends
+  no notice for it (the SBI証券 `kabu-app` login), the record stays unclaimed:
+  a notice of the same provider and channel inside its window claims it. For
+  SBI VC and JRE ID, which state no time and no channel, that is any login
+  notice Fumi receives up to 5 min after the record, so a stranger's login in
+  those minutes is silenced. The SBI証券 `kabu-app` records never match,
+  because no notice channel maps to them.
+- The owner reads one indexed range of `provider_logins` (by source and time)
+  and writes one batch per offer; no scheduled statement is added.
+- The same records can later serve collector health: a recorded login with no
+  notice, or a notice with no login.
+
+## Verification
+
+- Parser tests per provider on synthetic notices shaped like the samples,
+  including an SBI証券 notice from another channel and one that names an
+  asset-management service.
+- D1 tests of the claim: two notices for one record, two records in one
+  window, an expired attempt, a replay and a changed request digest.
+- Protocol tests: an unknown input key, a `null` `authenticatedDomain`, another
+  provider's domain.
+- Collector tests that each login path writes its record before it submits the
+  login, and goes ahead when the write fails.
+- In production, after Fumi adopts the owner: each daily run's notice is
+  `handled` with its recorded login, and the owner's own app logins are
+  `not_applicable`.

@@ -44,8 +44,10 @@ communications were ported into this directory.
   (`scope=all`). The Worker has no Cron Trigger and no public trigger route.
 - Storage: `packages/collection` writes directly to shared DATA; the Processor
   registers DATA terminals in-process ([processor.md](../../docs/processor.md)).
-  `SCHEDULE_DB` (`kogane-raw-evidence`) holds the execution lease and the
-  operational mailbox continuation cursor.
+  `SCHEDULE_DB` (`kogane-raw-evidence`) holds the execution lease, the
+  operational mailbox continuation cursor and the `provider_logins` row written
+  before each passkey login
+  ([ADR 0140](../../docs/adr/0140-login-notice-correlation.md)).
 
 Neither implementation nor configuration includes orders, amendments,
 cancellations, trading passwords or device registration. Even for `POST`,

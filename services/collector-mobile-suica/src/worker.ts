@@ -11,6 +11,7 @@ import {
 } from "../../../packages/collector-diagnostics/src/index";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { bootstrapMobileSuicaSessionWithBrowser } from "./browser-bootstrap";
+import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
 import { MANUAL_AGREEMENT_REQUIRED, TermsAgreementRequiredError } from "./login-return";
 import { collectMobileSuica, HistoryCollectionError, parseSessionEnvelope } from "./mobile-suica";
 import { persistMobileSuicaRun } from "./shared-run";
@@ -97,6 +98,7 @@ async function runCollection(env: Env, asOfDateJst: string): Promise<CollectionO
                 credential,
                 (stage, op) => diagnostic.step(stage, op),
                 trace,
+                () => recordProviderLogin(env.SCHEDULE_DB, "mobile-suica", "jre-passkey"),
               ),
             ),
           ),

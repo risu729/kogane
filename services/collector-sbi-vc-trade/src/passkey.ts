@@ -107,6 +107,8 @@ export async function createAssertion(
 export async function createPasskeySession(
   credential: PasskeyCredential,
   fetcher: typeof fetch = fetch,
+  /** Records the login just before the assertion is submitted (ADR 0140); never throws. */
+  beforeLogin?: () => Promise<void>,
 ): Promise<SessionMaterial> {
   const cookies = new Map<string, string>();
   const initiateResponse = await postGateway(
@@ -127,6 +129,7 @@ export async function createPasskeySession(
   }
 
   const assertion = await createAssertion(credential, initiate.body.challenge);
+  await beforeLogin?.();
   const loginResponse = await postGateway(
     fetcher,
     LOGIN_URL,

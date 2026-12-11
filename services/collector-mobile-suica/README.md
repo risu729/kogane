@@ -202,7 +202,9 @@ confirmed.
 - Schedule: Processor alarm job `mobile-suica` (`config/alarm-jobs.json`,
   `10 21 * * *` UTC); no Cron Trigger
 - D1 binding: `SCHEDULE_DB` → `kogane-raw-evidence` (the execution lease,
-  `packages/collection/src/schedule-lease.ts`)
+  `packages/collection/src/schedule-lease.ts`, and the `provider_logins` row
+  written before each JRE ID passkey login,
+  [ADR 0140](../../docs/adr/0140-login-notice-correlation.md))
 - Secrets: `JRE_ID_CREDENTIAL_JSON`
 
 The former `MOBILE_SUICA_SESSION_JSON`, `JRE_ID_FINGERPRINT` and TAMIA VPC

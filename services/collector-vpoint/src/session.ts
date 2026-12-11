@@ -9,6 +9,7 @@ import { logAuthTrace, logEvent } from "./diagnostics";
 import { tracedFetch, vPointTrace, type VPointTrace } from "./trace";
 import { extractVPointTextCode, isCollectorRecipient } from "./email";
 import { runCollection } from "./collection-runtime";
+import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
 import { emailSessionRef } from "./shared-run";
 import {
   FUMI_MANIFEST_JSON,
@@ -322,6 +323,8 @@ export class VPointSession extends DurableObject<Env> {
       job.code,
       ...job.challenge.cookies.map((cookie) => cookie.value),
     ]);
+    // The code submission is the login V Point notifies (ADR 0140).
+    await recordProviderLogin(this.environment.SCHEDULE_DB, "vpoint", "email-code");
     return trace.op("email-auth-complete", () =>
       completeVPointEmailLogin({
         state: job.challenge,

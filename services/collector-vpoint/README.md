@@ -207,7 +207,9 @@ Required Cloudflare resources/secrets:
 - secret: `VPOINT_MEMBER_NUMBER`
 - secret: `VPOINT_EMAIL_RECIPIENT`
 - secret: `VPOINT_EMAIL_FORWARD_TO`
-- D1 binding: `SCHEDULE_DB` → `kogane-raw-evidence` (execution lease)
+- D1 binding: `SCHEDULE_DB` → `kogane-raw-evidence` (execution lease, and the
+  `provider_logins` row written before each code submission,
+  [ADR 0140](../../docs/adr/0140-login-notice-correlation.md))
 - var: `VPOINT_PAY_EMAIL_RECIPIENT` (`wrangler.jsonc`)
 - Schedule: the Processor's `ScheduleAlarm` calls
   `ScheduledCollection.runScheduled` (`src/schedule-entrypoint.ts`) for the

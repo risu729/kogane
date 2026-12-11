@@ -1551,6 +1551,12 @@
         }
       ],
       "sha256": "921373b25663e1904ce17b000a817e46e84ea85fcb7f156ed5275b35aed2c755"
+    },
+    {
+      "file": "0127_provider_logins.sql",
+      "statementCount": 10,
+      "insertStatements": [],
+      "sha256": "ebbd665003779edd7a6a5a53223438ececbee02a2a01b5f02d0831ff706be7d7"
     }
   ],
   "tables": [
@@ -11256,6 +11262,105 @@
       "sqlSha256": "b9f6ca9e789a8c0c"
     },
     {
+      "name": "login_notice_offers",
+      "classification": "operational-mutable",
+      "planRow": "login notice owner receipts",
+      "strict": true,
+      "withoutRowid": false,
+      "columns": [
+        {
+          "name": "operation_id",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "request_sha256",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "source",
+          "type": "TEXT",
+          "notNull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "result",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "login_at",
+          "type": "TEXT",
+          "notNull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "login_id",
+          "type": "TEXT",
+          "notNull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "reason_code",
+          "type": "TEXT",
+          "notNull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "decided_at",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "primaryKey": [
+        "operation_id"
+      ],
+      "foreignKeys": [
+        {
+          "column": "login_id",
+          "references": "provider_logins(id)",
+          "onDelete": "NO ACTION",
+          "onUpdate": "NO ACTION"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "login_notice_offers_one_per_login",
+          "unique": true,
+          "partial": true,
+          "columns": [
+            "login_id"
+          ]
+        }
+      ],
+      "triggers": [
+        "login_notice_offers_no_delete",
+        "login_notice_offers_no_replace",
+        "login_notice_offers_no_update"
+      ],
+      "noUpdateTriggers": [
+        "login_notice_offers_no_update"
+      ],
+      "noDeleteTriggers": [
+        "login_notice_offers_no_delete"
+      ],
+      "appendOnly": true,
+      "sqlSha256": "1e41ad12cc673b7f"
+    },
+    {
       "name": "maintenance_survey_cursors",
       "classification": "operational-mutable",
       "planRow": "maintenance survey lane position and freshness",
@@ -15274,6 +15379,76 @@
       ],
       "appendOnly": true,
       "sqlSha256": "24bec0cb15efef46"
+    },
+    {
+      "name": "provider_logins",
+      "classification": "operational-mutable",
+      "planRow": "provider login records for notice correlation",
+      "strict": true,
+      "withoutRowid": false,
+      "columns": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "source",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "channel",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "attempted_at",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "claimed_by",
+          "type": "TEXT",
+          "notNull": false,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "foreignKeys": [],
+      "indexes": [
+        {
+          "name": "provider_logins_by_time",
+          "unique": false,
+          "partial": false,
+          "columns": [
+            "source",
+            "attempted_at"
+          ]
+        }
+      ],
+      "triggers": [
+        "provider_logins_claim_once",
+        "provider_logins_no_delete",
+        "provider_logins_no_replace"
+      ],
+      "noUpdateTriggers": [],
+      "noDeleteTriggers": [
+        "provider_logins_no_delete"
+      ],
+      "appendOnly": false,
+      "sqlSha256": "aa90ee19febdd4eb"
     },
     {
       "name": "provider_maintenance_references",
@@ -21775,6 +21950,27 @@
       "sqlSha256": "275685f243e414ea"
     },
     {
+      "name": "login_notice_offers_no_delete",
+      "table": "login_notice_offers",
+      "timing": "BEFORE",
+      "event": "DELETE",
+      "sqlSha256": "40eb7666a6ff4d7d"
+    },
+    {
+      "name": "login_notice_offers_no_replace",
+      "table": "login_notice_offers",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "sqlSha256": "bd218acde4faab7d"
+    },
+    {
+      "name": "login_notice_offers_no_update",
+      "table": "login_notice_offers",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "sqlSha256": "7cf3342c22bd68ae"
+    },
+    {
       "name": "maintenance_no_delete",
       "table": "provider_maintenance_rules",
       "timing": "BEFORE",
@@ -22494,6 +22690,27 @@
       "timing": "BEFORE",
       "event": "UPDATE",
       "sqlSha256": "11b35b094aa1a325"
+    },
+    {
+      "name": "provider_logins_claim_once",
+      "table": "provider_logins",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "sqlSha256": "72aab6fcbfb61ae2"
+    },
+    {
+      "name": "provider_logins_no_delete",
+      "table": "provider_logins",
+      "timing": "BEFORE",
+      "event": "DELETE",
+      "sqlSha256": "9ab0a4ab885433a3"
+    },
+    {
+      "name": "provider_logins_no_replace",
+      "table": "provider_logins",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "sqlSha256": "3993d764141bc1ae"
     },
     {
       "name": "publication_events_bump_revision_delete",
@@ -23937,6 +24154,11 @@
       "sqlSha256": "654098af9e013628"
     },
     {
+      "name": "login_notice_offers_one_per_login",
+      "table": "login_notice_offers",
+      "sqlSha256": "92f6fa2131d55eec"
+    },
+    {
       "name": "maintenance_agent_writes",
       "table": "provider_maintenance_rules",
       "sqlSha256": "cab3c1e216c7a262"
@@ -24112,6 +24334,11 @@
       "sqlSha256": "bdd312bec3b263b4"
     },
     {
+      "name": "provider_logins_by_time",
+      "table": "provider_logins",
+      "sqlSha256": "fe8ff76ccf958e03"
+    },
+    {
       "name": "publication_events_new_run",
       "table": "publication_events",
       "sqlSha256": "384b7702f30f524f"
@@ -24238,10 +24465,10 @@
     }
   ],
   "summary": {
-    "tableCount": 155,
+    "tableCount": 157,
     "viewCount": 46,
-    "triggerCount": 633,
-    "explicitIndexCount": 156,
+    "triggerCount": 639,
+    "explicitIndexCount": 158,
     "byClassification": {
       "core-keep": [
         "account_connection_reviews",
@@ -24380,6 +24607,7 @@
         "collection_schedule_occurrences",
         "collection_schedules",
         "core_snapshot_input_revision",
+        "login_notice_offers",
         "maintenance_survey_cursors",
         "observation_lane_state",
         "observation_parse_jobs",
@@ -24390,6 +24618,7 @@
         "processor_lane_ticks",
         "processor_read_budget_hours",
         "processor_sweep_passes",
+        "provider_logins",
         "provider_maintenance_references",
         "reconciliation_scan_cursor",
         "report_job_gates",
@@ -24452,6 +24681,7 @@
       "processor_sweep_passes",
       "producer_sources",
       "producers",
+      "provider_logins",
       "provider_maintenance_references",
       "published_parse_runs",
       "reconciliation_proposals",
@@ -24546,6 +24776,6 @@
       "0124_card_purchase_pending_link.sql",
       "0126_card_debit_account_settings.sql"
     ],
-    "schemaSha256": "192c01f8d395178492b098359a131b96742ca7d21184dbf1e6e5ef3647adbad4"
+    "schemaSha256": "ea297c657466e05a9998f841893550f0932e13fe7cd174945d36af19bd7ea1e3"
   }
 }
