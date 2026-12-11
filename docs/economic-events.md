@@ -637,19 +637,22 @@ released`). The DB CHECK is unchanged.
   the posted row it became are never current together.
   `services/processor/test/reconciliation-coverage.test.ts` builds the scaled
   card store capture by capture, runs both lanes after each capture day, and
-  sorts the 292 stage B proposals the lane made on it: 26 are the candidate
-  pass's own proposals (same digest), 151 are the same purchase pairs in another
-  capture (the candidate pass proposes them once, for the rows the events cite),
-  21 pair a pending refund with a posted purchase or the reverse, which the
-  candidate pass never pairs because they are never one event, and 94 involve a
-  row the purchase lane does not recognise (`payment_type_unsupported` in that
-  store), which therefore no longer gets a candidate. That last group is the
-  coverage gap: a row the purchase lane skips (an unsupported payment type, an
-  amount that is not exact, an unresolved account) is never paired, and a MyJCB
-  pending and confirmed row whose usage days straddle a month end are in two
-  candidate groups. The proposals the lane stored before stay as history, open
-  or decided: nothing deletes them, and a proposal with the same digest is never
-  sent again by either lane.
+  sorts the 119 stage B proposals the lane made on it (with the 2026-12-11
+  filter that drops a pending row's pairs sharing neither amount nor merchant
+  once it has an equal candidate; 292 before it): 8 are the candidate pass's own
+  proposals (same digest; the pass wrote 10), 52 are the same purchase pairs in
+  another capture (the candidate pass proposes them once, for the rows the
+  events cite), and 59 involve a row the purchase lane does not recognise
+  (`payment_type_unsupported` in that store), which therefore no longer gets a
+  candidate. Before the filter, 21 more paired a pending refund with a posted
+  purchase or the reverse, which the candidate pass never pairs because they are
+  never one event. The unrecognised rows are the coverage gap: a row the
+  purchase lane skips (an unsupported payment type, an amount that is not exact,
+  an unresolved account) is never paired, and a MyJCB pending and confirmed row
+  whose usage days straddle a month end are in two candidate groups. The
+  proposals the lane stored before stay as history, open or decided: nothing
+  deletes them, and a proposal with the same digest is never sent again by
+  either lane.
 
 - **Stage C — a correspondence across sources.** Equal opposite amounts on
   nearby days never establish ownership; without an established owner on both
@@ -1826,7 +1829,8 @@ of three ticks either way (4,521 rows read): 74 ms per tick with stage B (33
 groups paired, 17 skipped, 228 candidates) and 50 ms without (no group, no
 candidate). Built capture by capture with both lanes after each day, as
 production runs them, that store gave the lane's stage B 292 proposals over its
-history against the candidate pass's 26, one per purchase pair
+history against the candidate pass's 26, one per purchase pair (119 against 10
+since the 2026-12-11 stage B filter)
 ([where stage B runs](#matching-stages)). Those historical measurements predate
 the indexed stage-A page: migration 0064 removes the fingerprint-only page walk.
 `reconciliation-cost.test.ts` measures the new path on a scaled complete schema
