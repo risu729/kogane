@@ -55,7 +55,11 @@ import {
   CARD_DEBIT_ACCOUNT_SETTINGS_MAX,
   CARD_DEBIT_ACCOUNT_SETTINGS_SQL,
 } from "./card-debit-accounts.ts";
-import { cardSettlementDebitIdentity } from "../operations/card-settlement-target.ts";
+import {
+  CARD_SETTLEMENT_BANK_ROWS_SQL,
+  cardSettlementDebitIdentity,
+  type BankRow,
+} from "../operations/card-settlement-target.ts";
 import { CARD_SETTLEMENT_DEBIT_ACCOUNT_SQL } from "./card-settlements.ts";
 import { pageBeyondBudget } from "./page-budget.ts";
 
@@ -441,6 +445,11 @@ export async function reviewCardSettingAutomation(input: {
       wouldAcceptProposalIds: [],
       ...zeroCounts(),
     });
+  const statements: {
+    card: SettingAutomationCard;
+    setting: SettingRow;
+    assessed: SettingAutomationPair[];
+  }[] = [];
   for (const [key, list] of byStatement) {
     const newest = list[0]!;
     const card = cards.get(newest.facts.statement.accountId!)!;
@@ -500,10 +509,8 @@ export async function reviewCardSettingAutomation(input: {
         )
           ? "names_other_account"
           : (provider.get(chosen.id) ?? "none"),
-        // Read for the pairs in the setting's bank account only: one keyed read each.
-        debitIdentityAdmitted:
-          chosen.facts.bankDebit.accountId !== setting.bank_account_id ||
-          (await cardSettlementDebitIdentity(sql, chosen.id, chosen.facts))?.admitted === true,
+        // Judged below for the pairs in the setting's bank account only.
+        debitIdentityAdmitted: true,
         debitAccountMeans: debitAccountMeaning(sourceId, sourceAccount, reviews),
         otherStatements: [...(statementsOfDebit.get(bankKey) ?? [])].filter(
           (other) => other !== key,
@@ -511,6 +518,33 @@ export async function reviewCardSettingAutomation(input: {
       });
     }
     card.assessed += 1;
+    statements.push({ card, setting, assessed });
+  }
+
+  // Whether the acceptance writer admits each in-scope pair's debit row (ADR
+  // 0054): the cited rows of every such pair in one read, not one read per
+  // pair, so up to the candidate bound stays within D1's queries per invocation.
+  const inScope = statements.flatMap(({ setting, assessed }) =>
+    assessed.filter((pair) => pair.facts.bankDebit.accountId === setting.bank_account_id),
+  );
+  const bankRows = new Map<string, BankRow>();
+  if (inScope.length > 0)
+    for (const row of await sql.all<BankRow & { candidate_id: string }>(
+      CARD_SETTLEMENT_BANK_ROWS_SQL,
+      [JSON.stringify(inScope.map((pair) => pair.proposalId).sort())],
+    ))
+      bankRows.set(row.candidate_id, row);
+  for (const pair of inScope) {
+    const row = bankRows.get(pair.proposalId) ?? null;
+    const identity = await cardSettlementDebitIdentity(
+      { first: <T>() => Promise.resolve(row as T | null) },
+      pair.proposalId,
+      pair.facts,
+    );
+    pair.debitIdentityAdmitted = identity?.admitted === true;
+  }
+
+  for (const { card, setting, assessed } of statements) {
     const verdict = assessSettingAutomation(
       { settingId: setting.setting_id, bankAccountId: setting.bank_account_id },
       assessed,

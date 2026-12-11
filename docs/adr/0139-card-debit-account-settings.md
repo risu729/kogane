@@ -332,10 +332,11 @@ This is slice 2. The debit account read gains a view, `automation`
   (`card_settlement_readiness`), recorded ownership in the flags and in the
   candidate's facts, an unallocated debit that no other writer holds
   (`claim_available`, ADR 0054), a debit row whose identity the acceptance
-  writer admits (ADR 0054; one keyed read per pair in the setting's bank
-  account), no rejection or withdrawal of the pair, and no MyJCB statement
-  naming another account on any undecided candidate of the pair (closed codes
-  in [card settlements](../card-settlements.md#shadow-counts)).
+  writer admits (ADR 0054; the cited rows of the pairs in the settings' bank
+  accounts, in one read), no rejection or withdrawal of the pair, and no
+  MyJCB statement naming another account on any undecided candidate of the
+  pair (closed codes in
+  [card settlements](../card-settlements.md#shadow-counts)).
 - **Completeness is said, not assumed**: `candidateSetComplete` reports whether
   the settlement sweep's last pass ended clean at the current CORE revision
   and the newest card information reading (off the ledger, in the sweep's
