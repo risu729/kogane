@@ -23,10 +23,14 @@ for current behavior.
   (`distinct-identified-accounts-v3`); 2026-12-01 (accepted, #1599): a
   release-override removes the manual decision and writes no mapping; the next
   identity run that plans the subject applies the rule, and no UI or MCP text
-  says the release re-applies it
+  says the release re-applies it; 2026-12-11 (accepted, owner, #1929): a
+  recorded rule may link a pending purchase to its posted twin on equal facts
+  (INV07)
 - [ADR 0002: Recognise card purchases per provider row, one live holder per key](0002-card-purchase-recognition.md)
   — accepted; amendment 2026-11-21 (accepted, #1559): a merged event is retired
-  by its posted row
+  by its posted row; amendment 2026-12-11 (accepted, owner, #1929): rule
+  `card-purchase-pending-link-v1` links a retired pending purchase to its one
+  posted twin (same card, usage date, exact amount and folded merchant)
 - [ADR 0003: Relative period labels are evidence; the month is derived afterwards](0003-relative-period-labels.md)
 - [ADR 0004: Accept only the payment-type shapes production evidence shows](0004-payment-type-shapes-from-evidence.md)
   — accepted; amendment 2026-11-07 (accepted): closed reasons for unrecognised
@@ -81,6 +85,8 @@ for current behavior.
 - [ADR 0030: A one-time identity-value rewrite from importer-era to collector-era account identities (first decided as a crosswalk)](0030-identity-crosswalk.md)
 - [ADR 0031: The owner's SBI Shinsei stage category, as the same run states it, selects the FX board tier](0031-sbi-shinsei-stage-category-fx-tier.md)
 - [ADR 0032: The card provider's stated debit account is settlement evidence, proposed and never accepted by rule](0032-provider-stated-debit-accounts.md)
+  — amendment 2026-12-11 (accepted, owner, #1932): only accounts in the card's
+  issuing currency are compared (policy v4)
 - [ADR 0033: Avoid repeated historical reads in processor maintenance](0033-processor-unchanged-read-cost.md)
 - [ADR 0034: Account evidence before automatic card settlement](0034-card-settlement-automation-prerequisites.md)
 - [ADR 0035: Bound identity view expansion and skip unchanged reward capture](0035-identity-reward-read-cost.md)
@@ -492,7 +498,10 @@ for current behavior.
 - [ADR 0126: One compact list of what waits for the owner's decision, as `kogane.decisions.pending` and on ホーム](0126-pending-decisions-summary.md)
   — accepted (#1457; a new published tool); `kogane.decisions.pending` and the
   ホーム page's 判断待ち panel over one service, one line per kind with count,
-  first ids, oldest time and handler, bounded reads, closed codes only
+  first ids, oldest time and handler, bounded reads, closed codes only;
+  amendment 2026-12-11 (accepted, owner, #1930): purchases and card months are
+  counted, not proposal rows and statement keys, and a statement whose accepted
+  twin of the same month is current is left out
 - [ADR 0127: What was recorded since a time, per source, as `kogane.changes.since`](0127-changes-since-digest.md)
   — accepted (#1469; a new published tool and catalogue operation);
   `kogane.changes.since` and `GET /api/v2/changes` over one service: per source
@@ -580,10 +589,24 @@ for current behavior.
   `<root>:card-switch` records whether every card was reached; amends ADR 0101's
   deferral
 - [ADR 0138: A re-capture that states the same facts keeps a card settlement current and proposes no new candidate](0138-recapture-keeps-settlement-current.md)
-  — proposed (agent on merit at the owner's request to fix #1715, 2026-12-11);
+  — accepted (agent on merit at the owner's request to fix #1715, 2026-12-11);
   `statement_current` and `bank_current` hold while the newest capture states
   the candidate's facts (unit, value, due date; for a debit also status and
   `as_of` and identity origin), not only while the candidate cites it (migration
   0122); the sweep writes no candidate an earlier one already states on equal
   newest rows, and the list of statements without a candidate leaves such a
-  re-capture out; duplicates stay readable
+  re-capture out; amendment 2026-12-11 (accepted, owner, #1928): migration 0123
+  deletes the undecided candidates another candidate of the same pair stands
+  for, keeping every decided or cited one; amendment 2026-12-11 (accepted,
+  agent on merit, #1934): migration 0125 ranks a provider debit row's captures
+  whichever producer or namespace made them, so the importer's copy of an SMBC
+  row is no longer a second current debit
+- [ADR 0139: The owner records each card's debit account, with a due-date period, and the record authorizes automatic settlement](0139-card-debit-account-settings.md)
+  — accepted (owner-chosen design, 2026-12-11 16:39 and 16:40 UTC; merged in
+  #1939); CORE 0126 stores append-only settings per card (record, end,
+  withdraw; due-date periods that never overlap), written through three
+  `card-debit-account.*` change kinds and a fourth decision family;
+  amendment 2026-12-11 (proposed until its PR merges, agent on merit): the
+  debit account read lists each card's settings and answers from the live one
+  covering the latest due date first (rule v2); the form, shadow counts and
+  the acceptance rule are later slices

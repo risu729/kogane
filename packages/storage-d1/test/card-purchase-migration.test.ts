@@ -582,8 +582,14 @@ test("facts_json admits codes, amounts and dates only", () => {
 test("cursor singleton", () => {
   const db = fixture();
   try {
+    // CORE 0124 adds the recognition cycle the pending-link rule waits for.
     expect(db.query("SELECT * FROM card_purchase_scan_cursor").all()).toEqual([
-      { singleton: 1, last_observation_id: 0 },
+      {
+        singleton: 1,
+        last_observation_id: 0,
+        cycle_started_at: null,
+        completed_cycle_started_at: null,
+      },
     ]);
     expect(() => db.run("INSERT INTO card_purchase_scan_cursor VALUES(2,0)")).toThrow();
     expect(() => db.run("INSERT INTO card_purchase_scan_cursor VALUES(1,5)")).toThrow();
@@ -595,7 +601,12 @@ test("cursor singleton", () => {
     db.run("UPDATE card_purchase_scan_cursor SET last_observation_id=42 WHERE singleton=1");
     expect(revision()).toEqual(before);
     expect(db.query("SELECT * FROM card_purchase_scan_cursor").all()).toEqual([
-      { singleton: 1, last_observation_id: 42 },
+      {
+        singleton: 1,
+        last_observation_id: 42,
+        cycle_started_at: null,
+        completed_cycle_started_at: null,
+      },
     ]);
   } finally {
     db.close();

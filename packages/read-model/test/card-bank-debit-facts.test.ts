@@ -1,8 +1,10 @@
-// `card_bank_debit_facts` as migration 0052 recreates it: a union of the SMBC
-// and SBI Shinsei adapter branches. The SMBC branch must return exactly the
-// rows the migration 0044 view returned (its text, frozen below), on the small
-// random stores and on the scaled store with statement history; each branch
-// ranks its own provider key, so no provider id is a payment twice; and
+// `card_bank_debit_facts` as migrations 0052 and 0125 shape it: a union of the
+// SMBC and SBI Shinsei adapter branches. The SMBC branch must return exactly
+// the rows the migration 0044 view returns (its text, frozen below) once that
+// view ranks a provider row whichever producer or namespace captured it
+// (migration 0125), on the small random stores and on the scaled store with
+// statement history; each branch ranks its own provider row, so no provider id
+// is a payment twice, even when two producers captured it; and
 // `debit_date` is the civil date the sweep matched before (SMBC) or the
 // provider posting date (SBI Shinsei). Every value is synthetic.
 import type { Database } from "bun:sqlite";
@@ -34,6 +36,11 @@ SELECT * FROM ranked WHERE position=1 AND status='posted' AND json_valid(extra_j
  AND json_extract(extra_json,'$._kogane.amountSignSource')='direction'
  AND coefficient LIKE '-%'`;
 
+/** The 0044 ranking per producer and namespace, and 0125's per provider row. */
+const PER_PRODUCER =
+  "row_number() OVER(PARTITION BY a.source_id,fr.producer_id,ses.external_id_namespace,t.source_account,t.external_id";
+const PER_ROW = "row_number() OVER(PARTITION BY a.source_id,t.source_account,t.external_id";
+
 const COLUMNS =
   "id,parse_run_id,source_account,unit_ref,source_id,as_of,external_id,status,extra_json,value_status,coefficient,scale,bank_key,position";
 
@@ -58,11 +65,20 @@ function checkStore(db: Database): { smbc: number; sbiShinsei: number } {
     .query(`SELECT ${COLUMNS} FROM card_bank_debit_facts WHERE adapter='smbc-bank' ORDER BY id`)
     .all();
   expect(smbc).toEqual(
-    db.query(`SELECT ${COLUMNS} FROM (${LEGACY_0044_CARD_BANK_DEBIT_FACTS_SQL}) ORDER BY id`).all(),
+    db
+      .query(
+        `SELECT ${COLUMNS} FROM (${LEGACY_0044_CARD_BANK_DEBIT_FACTS_SQL.replace(PER_PRODUCER, PER_ROW)}) ORDER BY id`,
+      )
+      .all(),
   );
   const rows = db.query("SELECT * FROM card_bank_debit_facts ORDER BY id").all() as Row[];
-  // One row per provider key, across both adapters.
+  // One row per provider row, across both adapters and every producer.
   expect(new Set(rows.map((row) => row.bank_key)).size).toBe(rows.length);
+  const providerRow = (row: Row): string => {
+    const [source, , , account, id] = JSON.parse(row.bank_key) as string[];
+    return JSON.stringify([source, account, id]);
+  };
+  expect(new Set(rows.map(providerRow)).size).toBe(rows.length);
   let sbiShinsei = 0;
   for (const row of rows) {
     expect(row.adapter).toBe(row.source_id);
@@ -159,6 +175,43 @@ describe("card_bank_debit_facts (migration 0052)", () => {
     }
     expect(smbc).toBeGreaterThan(0);
     expect(sbiShinsei).toBeGreaterThan(0);
+  }, 120_000);
+
+  test("two producers' captures of one SMBC row are one debit: the newest capture's", () => {
+    let twins = 0;
+    for (let seed = 1; seed <= 16; seed += 1) {
+      const { db } = randomSettlementStore(seed, new Set());
+      // The rows the per-producer ranking kept that the view does not: an older
+      // producer's copy of a row another producer captured later.
+      const dropped = db
+        .query(
+          `SELECT legacy.bank_key,legacy.source_account,legacy.external_id
+           FROM (${LEGACY_0044_CARD_BANK_DEBIT_FACTS_SQL}) legacy
+           WHERE NOT EXISTS(SELECT 1 FROM card_bank_debit_facts v WHERE v.bank_key=legacy.bank_key)`,
+        )
+        .all() as { bank_key: string; source_account: string; external_id: string }[];
+      for (const row of dropped) {
+        const [, producer] = JSON.parse(row.bank_key) as string[];
+        // A newer capture of the same provider row, by another producer or
+        // namespace, exists and ranks first.
+        const newest = db
+          .query(
+            `SELECT fr.producer_id AS producer,json_array(a.source_id,fr.producer_id,ses.external_id_namespace,t.source_account,t.external_id) AS key
+             FROM transaction_observations t
+             JOIN published_parse_runs pub ON pub.parse_run_id=t.parse_run_id
+             JOIN parse_runs p ON p.id=t.parse_run_id
+             JOIN observation_fetch_artifacts a ON a.id=p.fetch_artifact_id
+             JOIN financial_fetch_runs fr ON fr.id=a.fetch_run_id
+             JOIN acquisition_sessions ses ON ses.id=fr.acquisition_session_id
+             WHERE a.source_id='smbc-bank' AND t.source_account=? AND t.external_id=?
+             ORDER BY a.fetched_at DESC,t.id DESC LIMIT 1`,
+          )
+          .get(row.source_account, row.external_id) as { producer: string; key: string };
+        expect(newest.key).not.toBe(row.bank_key);
+        if (newest.producer !== producer) twins += 1;
+      }
+    }
+    expect(twins).toBeGreaterThan(0);
   }, 120_000);
 
   describe("on the scaled store with statement history", () => {

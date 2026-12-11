@@ -154,9 +154,9 @@ test("every line's query reaches rows by key or by one index range, without tabl
   const scannedTables =
     /^SCAN (card_settlement_decisions|entity_relations|decision_revisions|reconciliation_proposals|change_plans|maintenance_survey_decisions|n|r|d)\b/u;
   for (const [name, sql, binds] of [
-    ["statements", PENDING_CARD_SETTLEMENTS_SQL, [5]],
-    ["ownership", PENDING_CARD_OWNERSHIP_SQL, [5]],
-    ["links", PENDING_POSTED_LINKS_SQL, [1001, 5]],
+    ["statements", PENDING_CARD_SETTLEMENTS_SQL, []],
+    ["ownership", PENDING_CARD_OWNERSHIP_SQL, [5, "[]"]],
+    ["links", PENDING_POSTED_LINKS_SQL, [1001, 5, 1000]],
     ["survey", PENDING_SURVEY_PROPOSALS_SQL, [1001, 5, null]],
     ["plans", PENDING_CHANGE_PLANS_SQL, [1001, 5, "2098", "2098"]],
   ] as const) {

@@ -7,7 +7,8 @@
 // nothing, and a Vpass card whose total the decimal-v1 projection could not
 // read, which keeps its status and reason, and a Vpass month accepted under
 // one card ordinal whose candidate under the next ordinal, which the guard
-// refuses, is not listed as open; that the read writes nothing, is graded
+// refuses, is not listed as open; an owner setting (ADR 0139) that covers
+// the newest due date answers first and stops when withdrawn; that the read writes nothing, is graded
 // before it reads, and reaches readings, decisions and settled months by key
 // without table statistics; and that the upcoming view's read of one card's
 // earlier statements reaches only that card's statement totals, by key.
@@ -16,6 +17,7 @@ import { afterAll, beforeAll, expect } from "bun:test";
 import {
   CARD_DEBIT_ACCOUNT_CANDIDATES_SQL,
   CARD_DEBIT_ACCOUNT_READINGS_SQL,
+  CARD_DEBIT_ACCOUNT_SETTINGS_SQL,
   reviewCardDebitAccounts,
   type CardDebitAccountCard,
 } from "../../../packages/application/src/query/card-debit-accounts.ts";
@@ -68,7 +70,9 @@ const resolver: IdentityResolver = (input) => ({
   account: {
     key: [input.sourceAccount],
     label: "synthetic",
-    role: "deposit",
+    // A card statement's account is a card account, so an owner setting
+    // (ADR 0139) can name it; the bank's is a deposit.
+    role: input.sourceId === "smbc-bank" ? "deposit" : "card-statement",
     status: "provider-local",
     reason: "test",
   },
@@ -370,10 +374,10 @@ test("before any evidence, every card is listed with its newest statement and no
   for (const item of page.items)
     expect(item.answer).toEqual({ basis: "unknown", reason: "no_debit_account_evidence" });
   expect(page.manifest).toMatchObject({
-    rule: "card-debit-account-answer-v1",
+    rule: "card-debit-account-answer-v2",
     statedPolicy: CARD_DEBIT_ACCOUNT_POLICY,
     readerVersion: CARD_INFORMATION_READER_VERSION,
-    bases: ["provider-stated", "accepted-settlement"],
+    bases: ["owner-setting", "provider-stated", "accepted-settlement"],
     cardsMax: 100,
   });
 });
@@ -636,6 +640,79 @@ test("a card month settled under one card ordinal is not proposed again under th
   });
 });
 
+test("an owner setting covering the newest due date answers first; one that does not is only listed", async () => {
+  // ADR 0139: the owner's setting answers for the card whose newest
+  // statement's due date its period covers, ahead of an accepted settlement.
+  const accountOf = async (parse: number) =>
+    (await db
+      .prepare(
+        "SELECT m.account_id FROM current_account_mappings m JOIN current_identity_observations o ON o.source_account_id=m.source_account_id WHERE o.parse_run_id=? LIMIT 1",
+      )
+      .bind(parse)
+      .first<{ account_id: string }>())!.account_id;
+  const card = await accountOf(812);
+  const bank = await accountOf(820);
+  await command("card-debit-account.record", {
+    cardAccountId: card,
+    bankAccountId: bank,
+    validFrom: "2098-01-01",
+    validTo: null,
+    reason: "synthetic",
+  });
+  // card-001's newest statement is due 2098-01-27, after this period ends.
+  await command("card-debit-account.record", {
+    cardAccountId: await accountOf(811),
+    bankAccountId: bank,
+    validFrom: "2097-01-01",
+    validTo: "2098-01-20",
+    reason: "synthetic",
+  });
+  const before = await rowCounts();
+  const read = await review();
+  expect(await rowCounts()).toEqual(before);
+  expect(read.otherSettings).toEqual([]);
+  expect(read.settingsTruncated).toBe(false);
+  const cards = byCard(read.items);
+  const item = cards.get("vpass:card-002")!;
+  expect(item.settings).toEqual([
+    {
+      settingId: expect.stringMatching(/^cdas_[0-9a-f]{64}$/u),
+      revision: 1,
+      status: "live",
+      bankAccountId: bank,
+      accounts: [{ bankSourceId: "smbc-bank", bankSourceAccount: BANK }],
+      validFrom: "2098-01-01",
+      validTo: null,
+      decisionRevisionId: expect.any(String),
+      recordedAt: now,
+      changedAt: now,
+    },
+  ]);
+  // The accepted settlement was debited from the same account: no code.
+  expect(item.answer).toEqual({
+    basis: "owner-setting",
+    account: { bankSourceId: "smbc-bank", bankSourceAccount: BANK },
+    bankAccountId: bank,
+    settingId: item.settings[0]!.settingId,
+    validFrom: "2098-01-01",
+    validTo: null,
+    codes: [],
+  });
+  // Another ordinal of the same card account shares its settings.
+  expect(cards.get("vpass:card-005")!.answer).toMatchObject({ basis: "owner-setting" });
+  const outside = cards.get("vpass:card-001")!;
+  expect(outside.settings).toMatchObject([{ status: "live", validTo: "2098-01-20" }]);
+  expect(outside.answer).toEqual({ basis: "unknown", reason: "only_unreviewed_candidates" });
+  // A withdrawn setting stays listed and no longer answers.
+  await command("card-debit-account.withdraw", {
+    settingId: item.settings[0]!.settingId,
+    reason: "synthetic",
+  });
+  const withdrawn = byCard((await review()).items).get("vpass:card-002")!;
+  expect(withdrawn.settings).toMatchObject([{ status: "withdrawn", revision: 2 }]);
+  expect(withdrawn.answer).toMatchObject({ basis: "accepted-settlement" });
+});
+
 test("a grant without records.read or the whole store is refused before anything is read", async () => {
   for (const [grant, code, refs] of [
     [{ ...WHOLE, capabilities: ["summary.read"] }, "unauthorized", ["capability:records.read"]],
@@ -697,6 +774,7 @@ test("more cards than the bound are said, never listed as a complete answer", as
           if (sql === CARD_DEBIT_ACCOUNT_READINGS_SQL) return [] as T[];
           if (sql === CARD_DEBIT_ACCOUNT_CANDIDATES_SQL)
             return candidates.map(candidate) as unknown as T[];
+          if (sql === CARD_DEBIT_ACCOUNT_SETTINGS_SQL) return [] as T[];
           limits.push(binds[0]);
           // The statement read honours its bound, as the SQL's LIMIT does.
           return Array.from({ length: Math.min(statements, Number(binds[0])) }, (_, n) =>

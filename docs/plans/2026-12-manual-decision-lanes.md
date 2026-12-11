@@ -1,6 +1,7 @@
 # Plan: which manual decision lanes a recorded rule could take over
 
-- Status: **decided** (2026-12-04; proposed 2026-12-01). A survey, not shipped
+- Status: **decided** (2026-12-04; proposed 2026-12-01); §4.2 reversed by the
+  owner on 2026-12-11 (see there). A survey, not shipped
   behavior: it changes no code, rule, grant or schema, and adopts nothing. The
   three questions of §4 were decided on 2026-12-04 under the owner's delegation
   (12:25 UTC: "approve if appropriate"); the outcomes are in §4. Written for the
@@ -70,6 +71,9 @@ and group when the posted usage day is 0–5 days after the pending one
 ([economic events: pending-to-posted links](../economic-events.md#pending-to-posted-links)).
 A pair whose rows carry the same `_kogane.providerLinkId` is already merged by
 the lane under `rule:card-purchase-recognition-v1`.
+
+(Since 2026-12-11 the lane also links a retired pending purchase to its one
+posted twin on equal facts; §4.2.)
 
 **Why no rule can take more.** No deployed parser emits `providerLinkId`
 (only Processor lanes read it, `card-purchase-job.ts` and
@@ -184,8 +188,8 @@ ambiguity. That needs an observation of a bank's transfer detail first
 name, account type and the **first four** digits with the rest masked; Vpass
 shows no debit account
 ([ADR 0032 amendment](../adr/0032-provider-stated-debit-accounts.md#amendment-2026-09-27-the-observed-shapes)).
-Under policy `card-debit-account-statement-v3` an SMBC debit parsed by a
-release that keeps the request's account context
+Under policy `card-debit-account-statement-v3` (before 2026-12-11) an SMBC debit
+parsed by a release that keeps the request's account context
 (`SMBC_DEBIT_CONTEXT_PARSER_VERSIONS` in
 `services/processor/src/card-debit-account-job.ts`) is comparable
 ([card settlements](../card-settlements.md#provider-stated-debit-accounts)).
@@ -201,12 +205,18 @@ then not match a 普通 statement), or leave accounts of another type out of the
 comparison. Historical SMBC debits stay uncomparable, and SBI Shinsei's
 `accountNo` layout is unverified.
 
+**Update 2026-12-11.** The owner decided that a card is debited only from an
+account in its issuing country's currency. Policy
+`card-debit-account-statement-v4` leaves accounts of another currency out of
+the comparison
+([ADR 0032 amendment](../adr/0032-provider-stated-debit-accounts.md#amendment-2026-12-11-only-accounts-in-the-cards-issuing-currency)),
+so the AUD account no longer blocks a unique yen match.
+
 **Why not.** Even a unique prefix match is unique only among the accounts
 Kogane collects: an account at the same bank that Kogane does not collect can
 share the four leading digits, which is why ADR 0032 keeps acceptance with a
 person. It is also evidence for the settlement lane, which is out of scope
-here; that work should know that `supports` is one code change away for
-SMBC.
+here; since policy v4 (update above) `supports` is reachable for SMBC.
 
 **What evidence would allow it.** An owner statement that the collected
 accounts at the stated bank are all the owner's accounts there, so uniqueness
@@ -240,8 +250,8 @@ evidence and is not already automated:
 - the two identifier lanes (accounts, instruments) are already automated for
   the shapes the evidence supports, and nothing waits on them in the recorded
   baselines; SMBC's foreign-currency account needs a verifier after one real
-  capture, not a new rule, and the same account's reference blocks the
-  debit-account evidence from saying `supports` (§2.5);
+  capture, not a new rule; its reference no longer blocks the debit-account
+  evidence from saying `supports` (§2.5, policy v4);
 - pending-to-posted links and own transfers would need amount and date
   closeness, which INV07 forbids adopting;
 - the debit-account statement is unique only among collected accounts, and
@@ -266,6 +276,7 @@ production evidence where it asks about evidence.
    ([card settlements: automation prerequisites](../card-settlements.md#automation-prerequisites-adr-0034)).
    Own transfers (ADR 0057) need bank-account ownership too, including accounts
    no card debits; that is decided with Phase 4's own-transfer policy, not here.
+
 2. **No observation request for a pending-to-posted link field: the collected
    displays have none.** Checked on 2026-12-04: the stored Vpass captures, and
    the MyJCB credit ledger columns its source note records. A Vpass unconfirmed
@@ -279,6 +290,19 @@ production evidence where it asks about evidence.
    person or an MCP client. Revisit only if a provider starts showing such a
    number
    ([which sources supply a provider link id](../economic-events.md#which-sources-supply-a-provider-link-id)).
+
+   **Reversed by the owner on 2026-12-11 15:17 UTC** (option
+   "自動確定する(R1)+件数整理", "decide automatically (R1) and tidy the
+   counts"): the finding that no display carries a link field stands, but the
+   purchase lane now links a retired pending purchase to the one captured
+   purchase of its card with the same usage date, exact amount and folded
+   merchant, unique on both sides that day, after a complete recognition pass
+   (rule `card-purchase-pending-link-v1`;
+   [ADR 0002, amendment 2026-12-11](../adr/0002-card-purchase-recognition.md#amendment-2026-12-11-the-lane-links-a-retired-pending-purchase-to-its-one-posted-twin),
+   [ADR 0001, amendment 2026-12-11](../adr/0001-domain-axes.md#amendment-2026-12-11-a-recorded-rule-may-link-a-pending-purchase-on-equal-facts)).
+   Every other pending-to-posted pair stays a decision of a person or an MCP
+   client.
+
 3. **No observation request for a transfer's destination account now.** The
    SMBC source note's safety boundary keeps the collector off transfer
    screens ([SMBC](../sources/smbc-bank.md)), and SBI Shinsei's transfer-status

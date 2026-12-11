@@ -57,6 +57,7 @@ produce the complete economic event or its balance effect.
 | Pairing a recognised pending event with posted events     | The purchase lane's candidate pass: proposals only                                              |
 | Merging a pending and a posted event into one purchase    | A reviewed `relation.accept` (change lifecycle)                                                 |
 | Merging a pair the provider itself linked                 | The purchase lane, **still** as recorded `rule` decisions                                       |
+| Merging a retired pending event into its one posted twin  | The purchase lane's rule `card-purchase-pending-link-v1`, as recorded `rule` decisions          |
 | Anything from amount + date closeness, a heuristic, or AI | Proposal only. Never accepted without a decision (INV07)                                        |
 | Pairing an own-account debit and credit (own transfer)    | Proposal only ([below](#own-transfer-proposals-migration-0072)); nothing adopts one today       |
 | Allocating several bank debits to one card statement      | A pure planner ([ADR 0074](adr/0074-card-statement-allocation-planner.md)); one review reads it |
@@ -606,9 +607,14 @@ released`). The DB CHECK is unchanged.
   for the reviewer, and equal-amount pairs come first. More than one heuristic
   candidate for one pending row, or for one posted row (two same-amount
   purchases on one day, one of them posted so far), marks all of them
-  `multiple_candidates`, among the facts one pass pairs (a pair stored before a
-  second candidate appeared keeps its codes; see
-  [pending-to-posted links](#pending-to-posted-links)). Every heuristic pair,
+  `multiple_candidates`, among the pairs one pass proposes (a pair stored before
+  a second candidate appeared keeps its codes; see
+  [pending-to-posted links](#pending-to-posted-links)). Once a pending row has a
+  candidate with an equal amount and an equal merchant (`counterpartiesEqual`:
+  NFKC, whitespace runs folded to one space), its candidates that share neither
+  are not proposed; one that shares either stays (since 2026-12-11,
+  [ADR 0002](adr/0002-card-purchase-recognition.md#amendment-2026-12-11-the-lane-links-a-retired-pending-purchase-to-its-one-posted-twin)).
+  `counterparty_equal` compares the folded merchants. Every heuristic pair,
   marked or not, carries `candidate_not_unique` as a rejection condition for the
   reviewer; a provider-linked pair carries neither. A pair the provider itself
   linked is proposed whatever its days. The window only removes pairs:
@@ -631,19 +637,22 @@ released`). The DB CHECK is unchanged.
   the posted row it became are never current together.
   `services/processor/test/reconciliation-coverage.test.ts` builds the scaled
   card store capture by capture, runs both lanes after each capture day, and
-  sorts the 292 stage B proposals the lane made on it: 26 are the candidate
-  pass's own proposals (same digest), 151 are the same purchase pairs in another
-  capture (the candidate pass proposes them once, for the rows the events cite),
-  21 pair a pending refund with a posted purchase or the reverse, which the
-  candidate pass never pairs because they are never one event, and 94 involve a
-  row the purchase lane does not recognise (`payment_type_unsupported` in that
-  store), which therefore no longer gets a candidate. That last group is the
-  coverage gap: a row the purchase lane skips (an unsupported payment type, an
-  amount that is not exact, an unresolved account) is never paired, and a MyJCB
-  pending and confirmed row whose usage days straddle a month end are in two
-  candidate groups. The proposals the lane stored before stay as history, open
-  or decided: nothing deletes them, and a proposal with the same digest is never
-  sent again by either lane.
+  sorts the 119 stage B proposals the lane made on it (with the 2026-12-11
+  filter that drops a pending row's pairs sharing neither amount nor merchant
+  once it has an equal candidate; 292 before it): 8 are the candidate pass's own
+  proposals (same digest; the pass wrote 10), 52 are the same purchase pairs in
+  another capture (the candidate pass proposes them once, for the rows the
+  events cite), and 59 involve a row the purchase lane does not recognise
+  (`payment_type_unsupported` in that store), which therefore no longer gets a
+  candidate. Before the filter, 21 more paired a pending refund with a posted
+  purchase or the reverse, which the candidate pass never pairs because they are
+  never one event. The unrecognised rows are the coverage gap: a row the
+  purchase lane skips (an unsupported payment type, an amount that is not exact,
+  an unresolved account) is never paired, and a MyJCB pending and confirmed row
+  whose usage days straddle a month end are in two candidate groups. The
+  proposals the lane stored before stay as history, open or decided: nothing
+  deletes them, and a proposal with the same digest is never sent again by
+  either lane.
 
 - **Stage C — a correspondence across sources.** Equal opposite amounts on
   nearby days never establish ownership; without an established owner on both
@@ -736,7 +745,10 @@ fixtures):
 | V Point history                                                                                                                                                                                                                              | No external id (`_kogane.providerStableId: "unavailable"`)                                                                                                          | Nothing to pair.                                                                                                                                                                                                                                                                                                             |
 
 So **no source currently supplies a pending-to-posted link id**, and every
-proposal this job writes stays `proposed`. The stored Vpass captures and the
+proposal this job writes stays `proposed` until a decision accepts it (a
+person's, an MCP client's, or the purchase lane's
+[pending-link rule](#pending-to-posted-links) for a retired pending purchase
+and its one posted twin). The stored Vpass captures and the
 MyJCB credit ledger columns were checked for one on 2026-12-04: neither
 collected display carries an approval or transaction number on the pending and
 the posted row, so none is requested
@@ -761,7 +773,10 @@ targets' own `SourceFactRef` ids, `transaction:<id>`, which already carry their
 kind, never prefixed a second time; a proposal cites its rows the same way in
 `evidence_refs_json`. There is no public write route to this command: the
 reviewed path is the change lifecycle's `relation.accept` with a proposal marker
-([pending-to-posted links](#pending-to-posted-links)).
+([pending-to-posted links](#pending-to-posted-links)). A non-rule resolution of
+a `pending_to_posted` proposal through it is still recorded as a reviewed pair
+of rows (`pending_posted_reviewed_rows`, CORE 0124), although a rejection writes
+no triple, so no rule merges that pair afterwards.
 
 Undoing an acceptance is never a DELETE: a later decision appends a new revision
 and the old one stays readable.
@@ -810,7 +825,8 @@ placeholder, not a card, and counts as no account.
 These stay reviewed decisions and are never automatic: linking a pending row to
 its posted row as one purchase (until then they are separate events; see
 [pending-to-posted links](#pending-to-posted-links), where only a pair the
-provider itself linked is merged by the rule), allocating a refund to a
+provider itself linked and a retired pending purchase with its one posted twin
+are merged by rule), allocating a refund to a
 purchase, declaring an old row and a renamed row the same purchase after an
 external id change, a card statement against a bank debit
 ([card settlements](card-settlements.md)), and "this row is not a purchase".
@@ -990,7 +1006,9 @@ events, each holding its own key: an `authorized` event (retired to `unknown`
 once the provider no longer shows its pending row) and a `captured` event. Only
 a recorded decision makes them one purchase: amount and date closeness never
 does (INV07), and two posted rows of one amount on one day are two candidates,
-never a merge (SC03).
+never a merge (SC03). The decision is a person's or an MCP client's review, or
+one of two recorded rules: the provider link, and the pending-link rule
+([below](#the-pending-link-rule)).
 
 **Candidates.** After the recognition pass, the lane pairs the recognised events
 of every group its page touched with `stageBProposals`. A Vpass group is the
@@ -1034,9 +1052,10 @@ from the rows to compare and never stored.
 
 **Merge.** A reviewed `relation.accept` of the candidate
 ([change lifecycle](change-lifecycle.md#pending-to-posted-link-review)), or,
-for a pair whose rows carry the same provider link id (`autoAcceptable`), the
-lane itself as `rule` decisions under `rule:card-purchase-recognition-v1`,
-writes one guarded batch:
+for a pair whose rows carry the same provider link id (`autoAcceptable`) or a
+pair the [pending-link rule](#the-pending-link-rule) takes, the lane itself as
+`rule` decisions under `rule:card-purchase-recognition-v1`, writes one guarded
+batch:
 
 - the survivor is the **pending-origin event**: its revision n+1 (action
   `merge`) is `captured`, with the posted row's content, facts, usage date and
@@ -1058,39 +1077,48 @@ the authorisation is no longer held apart. The merged event's statement is the
 posted row's (its sidecar is the posted row's), so it links to its statement
 and settlement unchanged.
 
-The rule never overrides a reviewer: it leaves a provider-linked pair to
-review once any decision other than a rule's is recorded about either event
-(a reviewed merge, or the split of a withdrawal), or about an earlier
-`pending_to_posted` link of the same two events (a rejection, or the
-withdrawal of a link no merge followed, which a review records on the
-proposal and, in the same batch, as a `rejected` row of its triple with its
-own `manual` decision, and never on an event). An earlier link is found
-through every observation either event's keys have cited in any revision:
-`REVIEWED_PAIR_SQL` reads the pending event's keys by their event, each
-cited row's triples by `entity_relations_from` and each triple's decision by
-its key, so it is bounded by the two events' own history, never by how many
-proposals were ever reviewed. A triple's `proposed` row is not a decision and
-does not count. Both checks run before the merge and again inside its batch.
-Otherwise a rejected or withdrawn link would be merged as soon as either row
-is re-anchored, because the re-anchored pair is a new proposal that the
-provider link makes `autoAcceptable` (`card-purchase-merge.test.ts`, "the
+The rules never override a reviewer: they leave a pair to review once any
+decision other than a rule's is recorded about either event (a reviewed merge,
+or the split of a withdrawal), or about an earlier `pending_to_posted` link of
+the same two events (a rejection, or the withdrawal of a link no merge followed,
+which a review records on the proposal and, in the same batch, as a `rejected`
+row of its triple with its own `manual` decision, and never on an event). An
+earlier link is found through every observation either event's keys have cited
+in any revision: `REVIEWED_PAIR_SQL` reads the pending event's keys by their
+event, each cited row's triples by `entity_relations_from` and each triple's
+decision by its key, so it is bounded by the two events' own history, never by
+how many proposals were ever reviewed. A triple's `proposed` row is not a
+decision and does not count. Both checks run before the merge and again inside
+its batch. Otherwise a rejected or withdrawn link would be merged as soon as
+either row is re-anchored, because the re-anchored pair is a new proposal that
+the provider link makes `autoAcceptable` (`card-purchase-merge.test.ts`, "the
 rule never merges a provider-linked pair a reviewer rejected, even after a
-re-anchor", and "a rejection the merge's first read missed still holds the
-merge batch back"). Two limits: a rejection recorded only on `proposal:`,
-which `decideProposal` writes without a triple, is not seen, and nothing
-calls it with any method but `rule`; and a link the reconciliation lane's
-stage B once proposed over a row no event's key ever cited is not found.
-`test/card-purchase-reviewed-pair.test.ts` compares the guard with its first
-text, which read every `proposal:` decision, on random stores and a scaled
-one: they agree on every pair of events except where the only review of the
-pair is such a `decideProposal` rejection; the second limit holds for both
-texts. Neither limit is reached today: the guard runs only for a
-provider-linked pair, and no source supplies a pending-to-posted link id.
-The reconciliation lane's own provider-link acceptance (`acceptProposal`)
-does not read this guard, so it would accept a re-anchored pair a reviewer
-rejected (and the purchase lane would then leave it unmerged); it is not
-reached today, since the lane runs stage A only for Vpass and MyJCB and no
-source supplies a pending-to-posted link id.
+re-anchor", and "a rejection the merge's first read missed still holds the merge
+batch back"). The walk alone has two limits: a rejection recorded only on
+`proposal:`, which `decideProposal` writes without a triple, is not seen; and a
+link the reconciliation lane's stage B once proposed over a row no event's key
+ever cited is not found. `test/card-purchase-reviewed-pair.test.ts` compares the
+walk with its first text, which read every `proposal:` decision, on random
+stores and a scaled one: they agree on every pair of events except where the
+only review of the pair is such a `decideProposal` rejection; the second limit
+holds for both texts. Since 2026-12-11 both are closed by a third read,
+`REVIEWED_ROWS_SQL`, over `pending_posted_reviewed_rows` (CORE 0124): triggers
+record every non-rule decision on a `pending_to_posted` triple and every
+non-rule resolution of a `pending_to_posted` proposal (and the migration
+recorded the earlier ones), keyed by each end's `[source_account, external_id]`,
+the last two elements of its recognition key. The read goes from the pending
+event's keys, in any revision, by the index on the pair, so it finds a review of
+any capture of the same two rows and is bounded by those rows' reviews. Matching
+on two of the key's five elements can only find more reviews, never fewer. Both
+rules (the provider link and the pending-link rule) run all three reads before
+the merge and again in its batch (`test/card-purchase-pending-link.test.ts`,
+"the rule never links a pair a reviewer rejected through another capture of its
+rows" and "a rejection decideProposal records only on the proposal is a reviewed
+row too"). The reconciliation lane's own provider-link acceptance
+(`acceptProposal`) does not read this guard, so it would accept a re-anchored
+pair a reviewer rejected (and the purchase lane would then leave it unmerged);
+it is not reached today, since the lane runs stage A only for Vpass and MyJCB
+and no source supplies a pending-to-posted link id.
 
 **Split.** Withdrawing an accepted link (`relation.reject` of an accepted
 triple) retires the merged event first, holding its pending key alone, in
@@ -1111,10 +1139,62 @@ the candidate offers no action again. The same two rows can only be linked
 again through a new proposal, which the candidate pass writes when either
 row's event is re-anchored or revised onto a new observation.
 
-What stays proposal-only: every candidate without a provider link id, which is
-every one the deployed parsers produce today (no source supplies a
-pending-to-posted link id; see
-[above](#which-sources-supply-a-provider-link-id)).
+#### The pending-link rule
+
+Since 2026-12-11 the lane also accepts and merges, as `rule` decisions, a
+stored open candidate that rule `card-purchase-pending-link-v1` takes
+(`pendingLinkVerdict`,
+[ADR 0002, amendment 2026-12-11](adr/0002-card-purchase-recognition.md#amendment-2026-12-11-the-lane-links-a-retired-pending-purchase-to-its-one-posted-twin);
+INV07 as amended the same day). The owner reversed the 2026-12-04 decision
+that kept every such link a review
+([manual decision lanes, §4.2](plans/2026-12-manual-decision-lanes.md#4-owner-decisions-2026-12-04)).
+The rule takes a pair only when:
+
+- the pending-origin event is `unknown` with `provider_status_absent`, holding
+  its one pending key (its row left the display);
+- the posted event is `captured`, holding its one posted key;
+- both state the same kind, usage date and exact amount, and merchants that
+  fold to the same text (`foldCounterparty`: NFKC, whitespace runs to one
+  space; neither missing). Vpass shows one merchant with two half-width
+  spaces when pending and one full-width space when posted;
+- among every live event of the card account on that usage date (read by
+  `SAME_DAY_EVENTS_SQL` through the index
+  `card_purchase_recognitions_usage_day`, at most 200 key rows, else the pair is
+  refused), exactly these two state that kind, amount and merchant, whatever
+  their state or number of keys (SC03);
+- a recognition pass that started after the pending event's retirement has
+  completed: the tick that starts a pass at the first row records its clock in
+  `card_purchase_scan_cursor.cycle_started_at`, a tick whose recognition
+  batch failed clears it, and the tick that ends the pass copies it to
+  `completed_cycle_started_at` in the same conditional update that moves the
+  cursor (only while the cursor and the start are the ones it read, so an
+  overlapping tick cannot end another's pass). A later tick compares it with
+  the retired revision's `created_at`; a recognition batch that keeps failing
+  keeps the rule waiting. A pending row still shown under a new key has then
+  been recognised as its own event, and the pair is not unique;
+- no review of either event or of a link of the two rows (the three reads
+  above).
+
+The batch is the provider-link merge's, with the rule's reason
+`card-purchase-pending-link-v1:equal-usage-amount-merchant` on its `proposal:`
+and relation decisions; its first statement also needs the proposal still open,
+the three review reads still empty, and the live events of the card account
+that day exactly the ones the verdict read. Only pairs whose proposal is still
+open are read: at most `PENDING_LINK_CHECK_LIMIT` (100) of them a tick, in
+proposal id order, and at most `PENDING_LINK_LIMIT` (20) merged, so neither
+closed nor refused pairs use up the merges. A pair waiting for a complete pass,
+a pair past the merge limit, or open pairs past the check limit on a tick that
+linked one abandon the pass so its gate does not close before they are taken.
+Open pairs past the check limit behind 100 refused ones on one page are counted
+(`linkUnchecked`) and wait while those stay refused. The tick counts `linked`,
+`linkRefused` and `linkUnchecked`.
+
+What stays proposal-only: every other candidate. That is an `authorized`
+pending event, a pair with a twin on either side that day, differing amounts
+(a converted foreign-currency charge, a hold), merchants that differ after
+folding, differing usage days, and every pair a person or an MCP client has
+decided about. No source supplies a pending-to-posted link id
+([above](#which-sources-supply-a-provider-link-id)).
 
 ### Review commands for purchases (migration 0051)
 
@@ -1230,6 +1310,9 @@ counts only:
   "deferred": false,
   "proposed": 3,
   "merged": 0,
+  "linked": 0,
+  "linkRefused": {},
+  "linkUnchecked": 0,
   "groupsSkipped": 0
 }
 ```
@@ -1239,8 +1322,12 @@ held key, a refused transition such as a different kind for a held key),
 `failed` counts batches D1 rejected with an error (nothing of them is written),
 `deferred` marks a tick whose recognition waited because the retire pass
 retired a whole full page, `proposed` counts new pending-to-posted candidates,
-`merged` provider-linked pairs merged as rule decisions, and `groupsSkipped`
-the candidate groups too large to pair that tick.
+`merged` provider-linked pairs merged as rule decisions, `linked` the pairs the
+pending-link rule merged, `linkRefused` the pairs it left to review per closed
+reason (`pending_not_retired`, `posted_not_captured`, `facts_differ`,
+`not_unique`, `recognition_pass_pending`, `reviewed`), `linkUnchecked` the
+open equal-facts pairs past its check limit that it did not read, and
+`groupsSkipped` the candidate groups too large to pair that tick.
 
 The same counts, field for field, are recorded for every tick in
 `processor_lane_ticks` (migration 0049) with the tick's start and end and its
@@ -1742,7 +1829,8 @@ of three ticks either way (4,521 rows read): 74 ms per tick with stage B (33
 groups paired, 17 skipped, 228 candidates) and 50 ms without (no group, no
 candidate). Built capture by capture with both lanes after each day, as
 production runs them, that store gave the lane's stage B 292 proposals over its
-history against the candidate pass's 26, one per purchase pair
+history against the candidate pass's 26, one per purchase pair (119 against 10
+since the 2026-12-11 stage B filter)
 ([where stage B runs](#matching-stages)). Those historical measurements predate
 the indexed stage-A page: migration 0064 removes the fingerprint-only page walk.
 `reconciliation-cost.test.ts` measures the new path on a scaled complete schema

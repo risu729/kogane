@@ -1,6 +1,15 @@
 # ADR 0138: A re-capture that states the same facts keeps a card settlement current and proposes no new candidate
 
-- Status: proposed
+- Status: accepted (merged 2026-12-11 in
+  [#1908](https://github.com/risu729/kogane/pull/1908)); the
+  [duplicate removal amendment](#amendment-2026-12-11-the-owner-retires-the-duplicates)
+  is accepted (merged 2026-12-11 in
+  [#1928](https://github.com/risu729/kogane/pull/1928)); the
+  [another producer's capture amendment](#amendment-2026-12-11-another-producers-capture-is-a-re-capture)
+  is accepted (merged 2026-12-11 in
+  [#1934](https://github.com/risu729/kogane/pull/1934); an agent on merit,
+  prerequisite of the owner-approved automatic settlement design, 2026-12-11
+  16:39 UTC)
 - Date: 2026-12-11
 - Decided by: an agent on merit, at the owner's request to fix
   [#1715](https://github.com/risu729/kogane/issues/1715) (2026-12-11 05:40
@@ -203,3 +212,208 @@ acceptance of any of them reserves the month for the rest.
   flag expressions (`card-settlement-readiness-recapture.ts`) and keep every
   other byte; the scaled store's review tests make their synthetic newer
   candidates unacceptable by owner instead of by an older capture.
+
+## Amendment 2026-12-11: the owner retires the duplicates
+
+### Context
+
+After this ADR's sweep change was deployed, production still held the
+candidates earlier re-captures had proposed: on 2026-12-11 15:00 UTC
+(`kogane.card-settlements.statements`, counts only) 53 statement keys waited,
+with 2,209 undecided candidates between them, for 33 card-months; one statement
+alone held 302 candidates for one pair. Option 4 above (retire them) was
+declined because a retirement would be a decision nobody made. The owner made
+it (2026-12-11 15:17 UTC, in Japanese: "これは重複が間違いなら消していいよ",
+"if the duplicates are wrong, you may delete them").
+
+### Options considered
+
+1. Keep them and hide them in the reads. Not chosen: every read and count of
+   the review lane would carry the filter, and the stored history would still
+   grow the reads' cost (the statements page ranks every candidate of a key).
+2. Mark them withdrawn with a rule decision. Not chosen: a decision on a
+   candidate nobody reviewed is the decision nobody made that option 4 refused.
+3. Delete the undecided candidates another candidate of the same pair stands
+   for, once, by migration. Chosen.
+
+### Decision
+
+Migration `0123_card_settlement_duplicate_candidates.sql` deletes a candidate
+when all of these hold:
+
+- Nobody decided it (no `card_settlement_decisions` row).
+- Nothing cites it: no decision revision or relation lists
+  `card-settlement:<id>` among its evidence refs (as an ownership declaration
+  does for the candidate it reviewed), no change plan's payload names it, and
+  no audit record targets it.
+- Another candidate of the same statement key, bank key and policy release
+  stands for it, in one of two ways:
+  - A newer undecided candidate states the same facts except the two
+    observation refs and what ownership resolved at proposal time (account
+    ids, owner refs, `ownership`, ownership evidence, rationale and rejection
+    codes), and no accepted or rejected candidate stands for that newer one.
+    The newer capture resolved the owners as they stand now. A newer decided
+    candidate does not stand for it this way, directly or through such a
+    copy: a withdrawn one can never be accepted again, and a rejected one may
+    have been rejected for the owner the older one resolved.
+  - A candidate decided `accepted` or `rejected` by its newest decision states
+    the same facts except the two observation refs, the comparison the sweep
+    itself makes before it proposes (`CARD_SETTLEMENT_EQUIVALENT_SQL`). A
+    candidate that resolved another owner is not the same candidate here.
+- Every debit-account reading it carries evidence for (its newest evidence
+  row per reading and policy, with the bank account that row names, or its
+  reason when it names none) is also carried by a candidate no other
+  candidate stands for, so `kogane.card-settlements.debit-accounts` reads the
+  same accounts and reasons for every reading.
+- It is not the table's newest row.
+
+Its debit-account evidence rows (migration 0060) go with it. The same
+migration reopens the card settlement sweep's pass gate (migration 0109) and
+drops a pass under way, as `abandonSweepPass` does: the deletions change what
+the sweep reads without moving the CORE revision the gate watches, so the next
+tick starts a full pass from the first statement and proposes whatever the
+sweep still finds missing.
+
+So every pair keeps its decided candidates and its newest undecided one,
+unless an equal accepted or rejected candidate stands for that one, and
+an older proposal proposed before an owner was recorded no longer stands beside
+the one proposed after. Nothing decided, cited or of another pair (another
+total, due date, debit, key or policy release) is touched. Both tables stay
+append-only: the migration drops each delete trigger for its one statement and
+recreates it as it was.
+
+### Consequences
+
+- The candidates of a pair are one row again (plus its decided ones), so the
+  review pages and `decisions.pending` read and rank far fewer rows. The count
+  of statements waiting does not change by itself: each pair keeps a candidate.
+- A lane audit record of the settlement sweep names a range of
+  `card_settlement_candidates` rowids; after the deletion, an earlier range
+  names fewer rows ([audit log](../audit-log.md), limits). No rowid is reused:
+  the table's newest row stays, and SQLite gives a new row the largest rowid
+  plus one. The evidence table's id has no AUTOINCREMENT, so a later evidence
+  row may take a deleted row's id; every reader compares those ids only within
+  one candidate, and no lane audit range names that table.
+- A deleted candidate's history is gone; it had none (undecided, uncited).
+
+### Verification
+
+`packages/read-model/test/card-settlement-duplicates-migration.test.ts` runs
+the migration again on random settlement stores after copying candidates the
+way the sweep proposed re-captures before this ADR. It checks that:
+
+- an older equal candidate goes and the newest stays;
+- an older proposal with no owner goes when a newer one states an owner;
+- another due date, and another policy release, stays;
+- an accepted or rejected candidate stands for its equal undecided copies, and
+  every decided candidate stays;
+- a rejected candidate does not stand for a newer one that resolved another
+  owner, nor through a newer equal copy for an older one that resolved
+  another owner, and a withdrawn one does not stand for an older undecided
+  copy;
+- a candidate an ownership decision, a relation or a change plan cites stays;
+- the table's newest row stays even when an accepted candidate stands for it,
+  and both delete triggers stand again;
+- a deleted candidate's debit-account evidence goes and the kept one's stays,
+  and a candidate whose evidence names an account, or gives a reason, no kept
+  candidate does stays;
+- the card settlement sweep's pass gate is reopened and its pass under way
+  dropped, and no other sweep's.
+
+Dropping any of these conditions from the migration fails one of the tests;
+the audit-record citation is checked by no test, since the audit vocabulary
+admits no `card-settlement:` reference today.
+
+## Amendment 2026-12-11: another producer's capture is a re-capture
+
+### Context
+
+`card_bank_debit_facts` ranked a provider row's captures per producer and
+acquisition namespace (migrations 0044 and 0052). The retired importer
+(`collector-r2-importer`) and the SMBC direct collector
+(`collector-smbc-direct`) both captured the owner's SMBC yen history: the
+importer once, before the producer switch, and the collector again in its
+history backfill, with the same provider row ids. Both copies were therefore
+current debits, one under each producer's source account, and so under two
+account entities (an entity is derived from a source account, which is per
+producer; `packages/storage-d1/src/core/identity-store.ts`, `accountEntityId`).
+Every statement the importer's copy could pay had a candidate on each copy, and
+the consumption guard did not refuse the second acceptance, since an alias class
+includes the resolved account (ADR 0054). The automatic settlement lane the
+owner approved on 2026-12-11 (ADR 0034) would read both copies as two debits
+(`statement_has_multiple_debits`) and the second account as outside the owner's
+scope. The transactions read already keys these rows by source, source account,
+parser and provider id, without the producer (`packages/read-model/src/sql.ts`,
+`TRANSACTIONS_SQL`), so it lists one row.
+
+### Options considered
+
+1. Map the importer's source account to the collector's entity (an identity
+   revision). Not chosen alone: the copies keep their own `bank_key`, so the
+   statement still has two current debits.
+2. Teach the automatic lane to treat equal references as one account and
+   collapse the copies. Not chosen: reviewers would still see two candidates
+   per statement and could accept the importer's.
+3. Rank a provider row's captures whichever producer or namespace captured
+   them, newest first, as the transactions read does. Chosen.
+
+### Decision
+
+Migration `0125_card_bank_debit_producer_blind.sql` recreates
+`card_bank_debit_facts` with each adapter branch ranked per (source, source
+account, provider id), newest `fetched_at` first, then the highest observation
+id. The newest capture's own `bank_key` (still the 5-tuple, producer and
+namespace included) is the current one. The keyed readiness CTEs
+(`debitBranch`, `packages/read-model/src/card-settlement-readiness.ts`) rank
+the same way. So:
+
+- a candidate on an older producer's copy is `bank_debit_changed`: its own
+  `bank_key` is no longer the newest capture's, as for a changed debit;
+- the sweep proposes no candidate on such a copy again;
+- the SBI Shinsei branch, whose provider id is the bank's own
+  `txnReferenceNo`, ranks the same way;
+- nothing is deleted or decided: candidates already proposed on importer
+  copies stay listed with that blocker (a later cleanup may retire them as
+  migration 0123 did).
+
+### Consequences
+
+- One SMBC yen debit is one current debit whichever producer read it, so the
+  sweep proposes a statement's candidates on one copy of each debit.
+- A settlement accepted on an older producer's copy reads
+  `bank_debit_changed` (and `source_changed` on the ownership review), its
+  statement is no longer covered by a current twin in the pending-decisions
+  count, and the sweep proposes the statement again on the newest copy, held
+  back by `allocation_already_used`. On 2026-12-11 production's two accepted
+  settlements cite the direct collector's copies (one checked through
+  `kogane.card-settlements.read`, the other debited after the importer's last
+  capture), so none reads this way.
+- Until the importer's source account is mapped to the collector's entity
+  (option 1), the newest copy's alias class differs from an older copy's, so a
+  settlement accepted on an older copy does not stop the newest copy paying
+  another statement of the same amount. The automatic lane must not rely on
+  this ranking alone; the identity mapping comes first.
+- The importer's source account stays its own entity; the account list still
+  shows two SMBC yen accounts until an identity revision maps them (a
+  follow-up, option 1).
+- A provider row id that two producers used for different rows would hide the
+  older one. Provider ids are claimed unique only per source account (ADR 0054
+  lists that as not verified), and SMBC's source account is the per-login scope
+  `smbc-bank:ordinary-yen`, so two SMBC logins read by different producers could
+  collide; today one login is collected. Within one source account, SMBC's id is
+  the provider's own transaction id, which the source already collapses to the
+  latest entry on recollection ([SMBC](../sources/smbc-bank.md)), and SBI
+  Shinsei's is the bank's reference number (ADR 0018); an adapter added later
+  must have the same property.
+
+### Verification
+
+`packages/read-model/test/card-bank-debit-facts.test.ts` checks the SMBC
+branch against the frozen 0044 view ranked per provider row, one row per
+provider row across producers, and that some random store holds an older
+producer's copy that the view drops for the newer capture of another
+producer. The random settlement stores now give about one SMBC capture in four
+to a second producer in its own namespace, with its own source accounts, and
+`packages/read-model/test/card-settlement-readiness.test.ts` compares the keyed
+CTEs with the view on them; ranking per producer again is one of its
+mutations, and the comparison catches it.

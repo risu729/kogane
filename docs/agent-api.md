@@ -907,31 +907,42 @@ while the route does, as for `kogane.card-settlements.read`.
 
 Input: an empty object, or `{ "view": "upcoming" }` ([below](#next-card-bills));
 any other key or value is `400 invalid_request`. Output without a view:
-`kogane-card-debit-accounts-v1` with the manifest (`rule`
-`card-debit-account-answer-v1`, the stated side's `statedPolicy` and
-`readerVersion`, `bases` `["provider-stated", "accepted-settlement"]` and
-`cardsMax` 100), at most 100 `items` by source and source account, and
-`cardsTruncated`. Each item has the `card` (source, source account, resolved
-account), its `latestStatement` (ref, period, due date, total; null when the
-card has no current statement; a total that is not exact is a quantity with its
-status and reason, `stored:<status>` or `decimal_not_projected`, never null; a
-null due date has `paymentDateReason`, `payment_date_absent` or
-`payment_date_invalid`), `stated` (status `named`, `conflicting`, `not_named` or
-`absent` with its reason, the newest reading and the newest one naming exactly
-one account), `settled` and `proposed` (per bank account: distinct statements
-and the candidate with the latest debit date), and the `answer`:
-`provider-stated` (account, reading ref and capture time), `accepted-settlement`
-(account, proposal id and debit date) or `unknown` with a closed reason, with
-closed `codes` on the first two. An `accepted-settlement` answer is an amount
-match a person accepted, weaker than a stated account. A `provider-stated`
-answer with any code is not confirmed, and the page shows it as a warning, so an
-agent reads the same `codes` the page does: with `newer_reading_unresolved` it
-is the last account the provider was seen to state, which a newer reading does
-not confirm, so the account may have changed. Undecided candidates are listed,
-never used as the answer (INV07). A debit date that is null, in `settled`,
-`proposed` or an `accepted-settlement` answer, has `debitDateReason`
-`debit_date_invalid`: the candidate's stored bank debit date is not a civil
-local date, which the only candidate writer never stores
+`kogane-card-debit-accounts-v2` with the manifest (`rule`
+`card-debit-account-answer-v2`, the stated side's `statedPolicy` and
+`readerVersion`, `bases`
+`["owner-setting", "provider-stated", "accepted-settlement"]`, `cardsMax` 100
+and `settingsMax` 500), at most 100 `items` by source and source account,
+`cardsTruncated`, `otherSettings` (the owner's settings of card accounts no item
+resolves to, each with its `cardAccountId`) and `settingsTruncated` (more than
+500 settings exist, so none is listed or answers). Each item has the `card`
+(source, source account, resolved account), its `latestStatement` (ref, period,
+due date, total; null when the card has no current statement; a total that is
+not exact is a quantity with its status and reason, `stored:<status>` or
+`decimal_not_projected`, never null; a null due date has `paymentDateReason`,
+`payment_date_absent` or `payment_date_invalid`), `stated` (status `named`,
+`conflicting`, `not_named` or `absent` with its reason, the newest reading and
+the newest one naming exactly one account), `settled` and `proposed` (per bank
+account: distinct statements and the candidate with the latest debit date),
+`settings` (the owner's settings of the card's resolved account,
+[ADR 0139](adr/0139-card-debit-account-settings.md): each setting's newest
+revision, `live` or `withdrawn`, its bank account and that account's source
+references, and its period of covered due dates), and the `answer`:
+`owner-setting` (the live setting covering the latest statement's due date: its
+first reference, bank account, setting id and period), `provider-stated`
+(account, reading ref and capture time), `accepted-settlement` (account,
+proposal id and debit date) or `unknown` with a closed reason, with closed
+`codes` on the first three (`setting_differs_from_provider`,
+`setting_differs_from_settled` on a setting answer). An `accepted-settlement`
+answer is an amount match a person accepted, weaker than a stated account. An
+`owner-setting` or `provider-stated` answer with any code is not confirmed, and
+the page shows it as a warning, so an agent reads the same `codes` the page
+does: with `newer_reading_unresolved` it is the last account the provider was
+seen to state, which a newer reading does not confirm, so the account may have
+changed. Undecided candidates are listed, never used as the answer (INV07). A
+debit date that is null, in `settled`, `proposed` or an `accepted-settlement`
+answer, has `debitDateReason` `debit_date_invalid`: the candidate's stored bank
+debit date is not a civil local date, which the only candidate writer never
+stores
 ([ADR 0114, 2026-11-21](adr/0114-card-debit-account-answer.md#amendment-2026-11-21-a-null-due-or-debit-date-carries-its-reason)).
 Each reason is a key only beside a null date.
 
@@ -960,8 +971,10 @@ Output `kogane-card-upcoming-bills-v1` for `date` (today, Asia/Tokyo):
   date, by debit date: `card` (source, source account, label),
   `statementPeriod`, `debitDate`, `amount` (`{value, unit, status: "exact"}`
   or `{unit, status, reason}`, never zero) and `debitAccount` (`answer`: the
-  ADR 0114 basis or `unknown`; the account entity, the bank `sourceAccount`,
-  `label`, `since`, and `codes`: the answer's notes or its unknown reason).
+  ADR 0114 or ADR 0139 basis or `unknown`; the account entity, the bank
+  `sourceAccount`, `label`, `since` (the setting's first covered due date, the
+  stated page's capture date or the accepted debit date), and `codes`: the
+  answer's notes or its unknown reason).
 - `byDebitAccount`: one line per debit account and debit date. `bills` and
   `cardBills` count every bill to that account due on or before the line's date
   (summed with `sumQuantities`; `missing` with `unit_mismatch` when they are in
@@ -1001,26 +1014,27 @@ one answer. It is listed on `/mcp` only to a grant holding `records.read` over
 the whole store.
 
 Input: an empty object; any key is `400 invalid_request`. Output:
-`kogane-pending-decisions-v1` with `asOf`, the `bounds` (`idsShown` 5,
-`idBytes` 640, `countBound` 1,000, `maxBytes` 8,192), one line per kind in a
-fixed order, `notCovered` and `decisions: "elsewhere"`. Each line has its
-`kind`, `state` (`counted` or `unavailable` with `reason` `not_served`,
-`unauthorized` or `budget_exceeded`), `count`, `complete` (false when the
-count reached `countBound`: at least that many), the first `ids` (at most 5
-and 640 bytes, in the line's order), `oldestAt` and `timeBasis` (`created`,
-or `not_recorded` for the derived candidates, which carry no proposal time),
-and its `handler`: the existing `page` and read `tool`, the `idArgument` an id
-goes in (or null), the tool's fixed `arguments`, and `decidedBy`
+`kogane-pending-decisions-v1` with `asOf`, the `bounds` (`idsShown` 5, `idBytes`
+640, `countBound` 1,000, `maxBytes` 8,192), one line per kind in a fixed order,
+`notCovered` and `decisions: "elsewhere"`. Each line has its `kind`, `state`
+(`counted` or `unavailable` with `reason` `not_served`, `unauthorized` or
+`budget_exceeded`), `count`, `complete` (false when the line's read reached
+`countBound` rows: the count is then a lower bound, the bound itself or, for
+`pending-posted.link`, the purchases among those rows), the first `ids` (at most
+5 and 640 bytes, in the line's order), `oldestAt` and `timeBasis` (`created`, or
+`not_recorded` for the derived candidates, which carry no proposal time), and
+its `handler`: the existing `page` and read `tool`, the `idArgument` an id goes
+in (or null), the tool's fixed `arguments`, and `decidedBy`
 (`kogane.command.plan`, `kogane.command.approve` or
 `kogane.schedules.survey.decide`).
 
 | Kind                                 | Counts                                                                                                                                      | Ids                                                       | Handler                                                                                             |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `card-settlement.statement`          | statements with an undecided candidate and no live acceptance; readiness is not judged (the statements page judges it, ten at a time)       | each statement's newest undecided candidate, newest first | `kogane.card-settlements.read` with `proposalId`, page `/reconciliation/{id}`                       |
+| `card-settlement.statement` | card months with a waiting statement: an undecided candidate, no live acceptance, and no current accepted twin (another key of the month with the same total, due date and debit); readiness is not judged otherwise | each month's newest lead, newest first | `kogane.card-settlements.read` with `proposalId`, page `/reconciliation/{id}` |
 | `card-ownership.account`             | accounts (per role) an undecided candidate of such a statement resolved, with no current accepted `liable_party` / `beneficial_owner` claim | the newest undecided candidate naming each                | `kogane.card-settlements.ownership` with `proposalId`                                               |
 | `account-candidate.open`, `.held`    | the account candidate review's `open` and `held` views (`total`)                                                                            | candidate ids in the review's order                       | `kogane.accounts.candidates` with `view`                                                            |
 | `instrument-candidate.open`, `.held` | the instrument candidate review's `open` and `held` views (`total`)                                                                         | candidate ids in the review's order                       | `kogane.instruments.candidates` with `view`                                                         |
-| `pending-posted.link`                | stage-B `pending_to_posted` proposals not yet decided                                                                                       | proposal ids, oldest first                                | `kogane.purchases.explain` (no id argument: a candidate shows under its purchase)                   |
+| `pending-posted.link` | purchases (pending rows by recognition key) with a stage-B `pending_to_posted` proposal not yet decided | each purchase's oldest proposal id, oldest first | `kogane.purchases.explain` (no id argument: a candidate shows under its purchase) |
 | `maintenance-survey.proposal`        | re-survey proposals no decision names, of the grant's `scheduleSources` (the survey read's `attention`)                                     | proposal ids in id order                                  | `kogane.schedules.survey.read`; decided by `kogane.schedules.survey.decide`                         |
 | `change-plan.open`                   | plans `planned` or `approved` whose `expires_at` is after now                                                                               | plan ids, oldest first                                    | `kogane.command.simulate` with `planId`, page `/confirm/{id}`; approved by `kogane.command.approve` |
 
@@ -2053,18 +2067,25 @@ approval, receipt or decision itself.
 
 An MCP client plans, approves and commits as itself (`mcp-client:<sub>`,
 [ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)): the same
-principal must approve and commit, and the receipt names it. Approve and
-commit decide only the `identity`, `relation` and `card-settlement` kinds; any
-other kind is refused `operation_not_delegable`, and the Processor refuses to
-plan it for an MCP client with `unsupported_semantics`. Those are the kinds
-whose planners exist: the card purchase review and economic-event kinds are
-refused `unsupported_semantics` for every caller. The three families are one
-list, `DECISION_FAMILIES` in `packages/application/src/delegation/contract.ts`:
-the App's capability check (`decisionCapabilityFor`), the delegated envelope's
-`commandFamilies`, the Processor route's plan and decision checks
-(`delegatedPlanAllowed`, `delegatedDecisionAllowed`) and the writer's
-`delegatedCommandFamilyAllowed` all derive from it, so a family is decidable at
-every gate or at none.
+principal must approve and commit, and the receipt names it. Approve and commit
+decide only the `identity`, `relation`, `card-settlement` and
+`card-debit-account` kinds; any other kind is refused `operation_not_delegable`,
+and the Processor refuses to plan it for an MCP client with
+`unsupported_semantics`. Those are the kinds whose planners exist: the card
+purchase review and economic-event kinds are refused `unsupported_semantics` for
+every caller. The `card-debit-account` kinds record, end and withdraw the
+owner's per-card debit account settings
+([ADR 0139](adr/0139-card-debit-account-settings.md)); an MCP client's approval
+of one counts like the operator's (an agent on merit, under the owner's
+2026-11-07 rule that an MCP client acts as itself,
+[ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)). The four
+families are
+one list, `DECISION_FAMILIES` in
+`packages/application/src/delegation/contract.ts`: the App's capability check
+(`decisionCapabilityFor`), the delegated envelope's `commandFamilies`, the
+Processor route's plan and decision checks (`delegatedPlanAllowed`,
+`delegatedDecisionAllowed`) and the writer's `delegatedCommandFamilyAllowed` all
+derive from it, so a family is decidable at every gate or at none.
 
 The tools' pre-check is `previewApproval` or `previewCommit`
 (`packages/application/src/command/decision-preview.ts`,

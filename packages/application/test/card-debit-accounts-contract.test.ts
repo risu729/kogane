@@ -1,6 +1,6 @@
 // Every per-card debit account answer the service can make passes the wire
 // contract the page checks before it renders (ADR 0114): random synthetic
-// evidence rows, as the three reads return them, go through
+// evidence rows and owner settings (ADR 0139), as the reads return them, go through
 // `reviewCardDebitAccounts` (and so the domain rule), and the JSON answer is
 // validated. A refusal here would be a valid answer the page refuses to show.
 // Every value is invented.
@@ -13,6 +13,8 @@ import {
   CARD_DEBIT_ACCOUNT_CANDIDATES_SQL,
   CARD_DEBIT_ACCOUNT_CARDS_SQL,
   CARD_DEBIT_ACCOUNT_READINGS_SQL,
+  CARD_DEBIT_ACCOUNT_SETTING_BANKS_SQL,
+  CARD_DEBIT_ACCOUNT_SETTINGS_SQL,
   reviewCardDebitAccounts,
 } from "../src/query/card-debit-accounts.ts";
 
@@ -30,6 +32,13 @@ const BANKS = [
 // Few values, so ties in capture time and debit date are common.
 const CAPTURES = ["2098-01-12T00:00:00Z", "2098-02-12T00:00:00Z", "2098-03-12T00:00:00Z"];
 const DEBIT_DATES = ["2098-01-10", "2098-02-10", "2098-02-30", ""];
+/** A setting's bank account and its references; one has none left mapped. */
+const SETTING_BANKS: Record<string, (typeof BANKS)[number][]> = {
+  "bank-a": [BANKS[0]],
+  "bank-bc": [BANKS[1], BANKS[2]],
+  "bank-gone": [],
+};
+const SETTING_DATES = ["2098-01-01", "2098-01-10", "2098-02-10", "2098-03-01"];
 
 /** A small deterministic generator (mulberry32), so a failure replays. */
 function generator(seed: number) {
@@ -50,7 +59,34 @@ function store(seed: number) {
   const statements: Record<string, unknown>[] = [];
   const readings: Record<string, unknown>[] = [];
   const candidates: Record<string, unknown>[] = [];
+  const settings: Record<string, unknown>[] = [];
   let readingId = 0;
+  let settingId = 0;
+  // The settings of a card account: each its newest revision, any period.
+  const settle = (cardAccountId: string) => {
+    for (let k = 0; k < int(3); k++) {
+      const from = int(SETTING_DATES.length - 1);
+      const action = pick(["record", "record", "end", "withdraw"] as const);
+      const to =
+        action === "end"
+          ? SETTING_DATES[from + int(SETTING_DATES.length - from)]!
+          : chance(0.6)
+            ? null
+            : SETTING_DATES[from + int(SETTING_DATES.length - from)]!;
+      settings.push({
+        setting_id: "cdas_" + String((settingId += 1)).padStart(64, "0"),
+        revision: action === "record" ? 1 : 2,
+        action,
+        card_account_id: cardAccountId,
+        bank_account_id: pick(Object.keys(SETTING_BANKS)),
+        valid_from: SETTING_DATES[from],
+        valid_to: to,
+        decision_revision_id: `dr-${settingId}`,
+        recorded_at: "2098-01-01T00:00:00.000Z",
+        changed_at: "2098-01-02T00:00:00.000Z",
+      });
+    }
+  };
   let evidenceId = 0;
   let proposal = 0;
   for (let n = 0; n < 1 + int(5); n++) {
@@ -74,7 +110,7 @@ function store(seed: number) {
         payment_date: pick([...DEBIT_DATES.slice(0, 3), null, 20980110]),
         as_of: null,
         period: pick(["2098-01", "2098-02", null]),
-        account_id: chance(0.5) ? `acct-${n}` : null,
+        account_id: chance(0.6) ? `acct-${n}` : null,
         owner_ref: null,
         evidence_refs_json: null,
       });
@@ -121,7 +157,11 @@ function store(seed: number) {
             latest_period: pick(["2098-01", "2098-02", null]),
           });
   }
-  return { statements, readings, candidates };
+  // Settings of listed cards' accounts, of a card whose statement was not
+  // read, and of a card account no statement names.
+  for (let n = 0; n < 6; n++) if (chance(0.6)) settle(`acct-${n}`);
+  if (chance(0.2)) settle("acct-elsewhere");
+  return { statements, readings, candidates, settings };
 }
 
 test("every answer the service makes from random evidence passes the wire contract", async () => {
@@ -131,10 +171,19 @@ test("every answer the service makes from random evidence passes the wire contra
     const outcome = await reviewCardDebitAccounts({
       grant: WHOLE,
       sql: {
-        all: async <T>(sql: string) => {
+        all: async <T>(sql: string, binds: readonly unknown[] = []) => {
           if (sql === CARD_DEBIT_ACCOUNT_CARDS_SQL) return rows.statements as T[];
           if (sql === CARD_DEBIT_ACCOUNT_READINGS_SQL) return rows.readings as T[];
           if (sql === CARD_DEBIT_ACCOUNT_CANDIDATES_SQL) return rows.candidates as T[];
+          if (sql === CARD_DEBIT_ACCOUNT_SETTINGS_SQL) return rows.settings as T[];
+          if (sql === CARD_DEBIT_ACCOUNT_SETTING_BANKS_SQL)
+            return (JSON.parse(String(binds[0])) as string[]).flatMap((id) =>
+              (SETTING_BANKS[id] ?? []).map(([source_id, reference]) => ({
+                account_id: id,
+                source_id,
+                reference,
+              })),
+            ) as T[];
           throw new Error("unexpected read");
         },
         first: () => Promise.reject(new Error("unexpected read")),
@@ -144,6 +193,9 @@ test("every answer the service makes from random evidence passes the wire contra
     const wire: unknown = JSON.parse(JSON.stringify(outcome.review));
     if (!validApiResponse(CARD_DEBIT_ACCOUNTS_PATH, wire))
       throw new Error(`seed ${seed}: the contract refuses the service's answer`);
+    if (outcome.review.otherSettings.length > 0) seen.add("otherSettings");
+    for (const item of outcome.review.items)
+      for (const setting of item.settings) seen.add(`setting:${setting.status}`);
     for (const item of outcome.review.items) {
       const { answer, stated } = item;
       const statement = item.latestStatement;
@@ -168,6 +220,11 @@ test("every answer the service makes from random evidence passes the wire contra
     "unknown/stated_reading_conflicting",
     "unknown/only_unreviewed_candidates",
     "unknown/no_debit_account_evidence",
+    "/owner-setting/ ",
+    "/owner-setting/setting_differs_from_provider+setting_differs_from_settled",
+    "setting:live",
+    "setting:withdrawn",
+    "otherSettings",
     // Every null date carries its reason (INV05).
     "due:local-date",
     "due:payment_date_absent",

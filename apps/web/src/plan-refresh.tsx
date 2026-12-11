@@ -70,6 +70,7 @@ export function PlanRefreshScope({
 }): ReactNode {
   const client = useQueryClient();
   const keys = useRef(queryKeys);
+  // oxlint-disable-next-line react/refs -- the query predicate reads the latest keys
   keys.current = queryKeys;
   const matches = (query: Query) =>
     keys.current.some((prefix) => partialMatchKey(query.queryKey, prefix));
@@ -104,6 +105,7 @@ export function PlanRefreshScope({
     // An answer and the end of its fetch reach the page in one render, so no
     // matching read in flight means the page shows what it read again.
     if (settled === null || fetching > 0) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- consumes the settled refusal once its reads are on screen
     setSettled(null);
     if (settled !== latest.current) return;
     const alert = alerts.current.get(settled);

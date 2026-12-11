@@ -39,7 +39,8 @@
 //                        accepted event.
 //
 // They are exact, not an approximation. Each fact view ranks captures within a
-// partition (source, producer, namespace, source account and period or provider
+// partition (statements: source, producer, namespace, source account and
+// period; debits since migration 0125: source, source account and provider
 // id), and both restrictions keep whole partitions: every row of a given
 // source and period, and every row of a given source account and provider id.
 // `statement_current` compares a candidate's own capture with the newest of its
@@ -157,7 +158,10 @@ const PERIOD = `coalesce(json_extract(b.extra_json,'$._kogane.period'),
 
 /**
  * One adapter branch of `card_bank_debit_facts` (migration 0052), ranked on
- * its provider key, over the rows of the candidates' debit partitions only.
+ * the provider row (source, source account, provider id) whichever producer or
+ * namespace captured it (migration 0125), over the rows of the candidates'
+ * debit partitions only. The newest capture's own `bank_key` is the current
+ * one.
  * `admits` is the branch's own source (and parser) predicate, applied before
  * the ranking as the view applies it.
  */
@@ -167,7 +171,7 @@ function debitBranch(admits: string): string {
  d.status AS value_status,d.scale,t.as_of,a.source_id,
  CASE WHEN json_valid(t.extra_json) THEN json_extract(t.extra_json,'$._kogane.identityOrigin') END AS identity_origin,
  json_array(a.source_id,fr.producer_id,ses.external_id_namespace,t.source_account,t.external_id) AS bank_key,
- row_number() OVER(PARTITION BY a.source_id,fr.producer_id,ses.external_id_namespace,t.source_account,t.external_id
+ row_number() OVER(PARTITION BY a.source_id,t.source_account,t.external_id
   ORDER BY a.fetched_at DESC,t.id DESC) AS position
  FROM debit_partitions debit_partition
  CROSS JOIN transaction_observations t ON t.source_account=debit_partition.source_account AND +t.external_id=debit_partition.external_id

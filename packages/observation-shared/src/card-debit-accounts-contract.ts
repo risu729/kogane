@@ -21,6 +21,8 @@ import { validQuantity } from "../../domain/src/values.ts";
 /** The path the browser reads the cards from. */
 export const CARD_DEBIT_ACCOUNTS_PATH = "/api/v2/reconciliation/card-debit-accounts";
 const CARDS_LIMIT = 100;
+const SETTINGS_LIMIT = 500;
+const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 
 const record = (value: unknown): value is Record<string, any> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -97,6 +99,38 @@ const validMatched = (value: unknown): boolean =>
   dateReason(value.latest, "debitDate", "debitDateReason", SETTLEMENT_DEBIT_DATE_REASONS) &&
   nullableText(value.latest.period);
 
+/** One setting (ADR 0139): its period is ordered and it names its bank's references. */
+const validSetting = (value: unknown): value is Record<string, any> =>
+  record(value) &&
+  text(value.settingId) &&
+  positive(value.revision) &&
+  oneOf(["live", "withdrawn"], value.status) &&
+  text(value.bankAccountId) &&
+  Array.isArray(value.accounts) &&
+  value.accounts.every(validAccount) &&
+  typeof value.validFrom === "string" &&
+  DATE.test(value.validFrom) &&
+  (value.validTo === null ||
+    (typeof value.validTo === "string" &&
+      DATE.test(value.validTo) &&
+      value.validFrom <= value.validTo)) &&
+  text(value.decisionRevisionId) &&
+  text(value.recordedAt) &&
+  text(value.changedAt);
+
+/** The live setting covering the latest statement's due date, as the server picks it. */
+function coveringSetting(item: Record<string, any>): Record<string, any> | undefined {
+  const due = item.latestStatement?.paymentDate;
+  if (!record(due) || due.kind !== "local-date" || typeof due.value !== "string") return undefined;
+  return item.settings.find(
+    (setting: Record<string, any>) =>
+      setting.status === "live" &&
+      setting.accounts.length > 0 &&
+      setting.validFrom <= due.value &&
+      (setting.validTo === null || due.value <= setting.validTo),
+  );
+}
+
 /** Exactly the notes whose condition holds, in the closed list's order. */
 const exactCodes = (value: unknown, holds: Record<string, boolean>): boolean =>
   codes(CARD_DEBIT_ACCOUNT_ANSWER_CODES, value) &&
@@ -112,6 +146,31 @@ function validAnswer(value: unknown, item: Record<string, any>): boolean {
   if (!record(value)) return false;
   const stated = item.stated;
   const newestSettled = item.settled[0];
+  const setting = coveringSetting(item);
+  if (value.basis === "owner-setting") {
+    if (setting === undefined) return false;
+    const holds = (account: Record<string, any>) =>
+      setting.accounts.some((held: Record<string, any>) => sameAccount(held, account));
+    return (
+      validAccount(value.account) &&
+      sameAccount(value.account, setting.accounts[0]) &&
+      value.bankAccountId === setting.bankAccountId &&
+      value.settingId === setting.settingId &&
+      value.validFrom === setting.validFrom &&
+      value.validTo === setting.validTo &&
+      exactCodes(value.codes, {
+        setting_differs_from_provider:
+          stated.lastNamed !== null && !holds(stated.lastNamed.accounts[0]),
+        setting_differs_from_settled: item.settled.some(
+          (match: Record<string, any>) =>
+            typeof match.latest.debitDate === "string" &&
+            match.latest.debitDate >= setting.validFrom &&
+            !holds(match),
+        ),
+      })
+    );
+  }
+  if (setting !== undefined) return false;
   if (value.basis === "unknown") {
     if (stated.lastNamed !== null || newestSettled !== undefined) return false;
     const reason =
@@ -157,13 +216,38 @@ function validAnswer(value: unknown, item: Record<string, any>): boolean {
 export function validCardDebitAccountsReview(value: unknown): boolean {
   if (
     !record(value) ||
-    value.schemaVersion !== "kogane-card-debit-accounts-v1" ||
+    value.schemaVersion !== "kogane-card-debit-accounts-v2" ||
     !record(value.manifest) ||
     !Array.isArray(value.manifest.bases) ||
-    value.manifest.bases.join() !== "provider-stated,accepted-settlement" ||
+    value.manifest.bases.join() !== "owner-setting,provider-stated,accepted-settlement" ||
     !Array.isArray(value.items) ||
     value.items.length > CARDS_LIMIT ||
-    typeof value.cardsTruncated !== "boolean"
+    typeof value.cardsTruncated !== "boolean" ||
+    typeof value.settingsTruncated !== "boolean" ||
+    !Array.isArray(value.otherSettings) ||
+    value.otherSettings.length > SETTINGS_LIMIT ||
+    !value.otherSettings.every(
+      (setting: unknown) => validSetting(setting) && text(setting.cardAccountId),
+    )
+  )
+    return false;
+  const listedAccounts = new Set(
+    value.items.flatMap((item: unknown) =>
+      record(item) && record(item.card) && text(item.card.accountId) ? [item.card.accountId] : [],
+    ),
+  );
+  if (
+    // A setting of a listed card's account is listed under that card, where it can answer.
+    value.otherSettings.some((setting: Record<string, any>) =>
+      listedAccounts.has(setting.cardAccountId),
+    ) ||
+    // Past the bound no setting is listed or answers, rather than some of them.
+    (value.settingsTruncated &&
+      (value.otherSettings.length > 0 ||
+        value.items.some(
+          (item: unknown) =>
+            record(item) && Array.isArray(item.settings) && item.settings.length > 0,
+        )))
   )
     return false;
   return value.items.every((item: unknown) => {
@@ -186,6 +270,11 @@ export function validCardDebitAccountsReview(value: unknown): boolean {
       item.settled.every(validMatched) &&
       Array.isArray(item.proposed) &&
       item.proposed.every(validMatched) &&
+      Array.isArray(item.settings) &&
+      item.settings.length <= SETTINGS_LIMIT &&
+      // A setting names a CORE card account; a card without one has none.
+      (item.settings.length === 0 || item.card.accountId !== null) &&
+      item.settings.every(validSetting) &&
       validAnswer(item.answer, item)
     );
   });

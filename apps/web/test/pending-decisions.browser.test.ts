@@ -105,11 +105,14 @@ describe("the wire contract", () => {
       return validPendingDecisions(copy);
     };
     // A kind out of order, a handler the summary does not name, a cut count
-    // that is not the bound, more ids than the count, a time on a zero line,
+    // above the bound or of nothing, more ids than the count, a time on a zero line,
     // a count on an unavailable line, six ids.
     expect(mutate((copy) => copy.kinds.reverse())).toBe(false);
     expect(mutate((copy) => (copy.kinds[0].handler.page = "/elsewhere"))).toBe(false);
-    expect(mutate((copy) => (copy.kinds[6].count = 5))).toBe(false);
+    expect(mutate((copy) => (copy.kinds[6].count = PENDING_DECISIONS_COUNT_BOUND + 1))).toBe(false);
+    expect(mutate((copy) => (copy.kinds[6].count = 0))).toBe(false);
+    // A line that counts purchases among the bound's rows is cut below it.
+    expect(mutate((copy) => (copy.kinds[6].count = 5))).toBe(true);
     expect(mutate((copy) => (copy.kinds[0].count = 1))).toBe(false);
     expect(mutate((copy) => (copy.kinds[2].oldestAt = "2099-01-01T00:00:00Z"))).toBe(false);
     expect(mutate((copy) => (copy.kinds[7].count = 0))).toBe(false);

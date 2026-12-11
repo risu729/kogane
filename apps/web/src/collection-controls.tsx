@@ -25,6 +25,7 @@ export function CollectionControls({ kind }: { kind: string }) {
   });
   useEffect(() => {
     const current = new URLSearchParams(location.split("?")[1]);
+    // oxlint-disable-next-line react/set-state-in-effect -- the draft follows the URL when it changes
     setDraft({
       from: current.get("from") ?? "",
       to: current.get("to") ?? "",

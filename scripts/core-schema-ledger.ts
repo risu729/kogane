@@ -58,6 +58,12 @@ interface ClassificationEntry {
  * them on purpose.
  */
 export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
+  // CORE 0123: every non-rule pending-to-posted decision keyed by the two
+  // provider rows it is about, written by triggers beside the decision.
+  pending_posted_reviewed_rows: {
+    classification: "core-keep",
+    planRow: "decisions and relations",
+  },
   sbi_mailbox_progress: {
     classification: "operational-mutable",
     planRow: "SBI mailbox bounded-run continuation cursor; no evidence or session material",
@@ -216,6 +222,12 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
   account_connection_review_state: {
     classification: "operational-mutable",
     planRow: "cursor sweep pass gates",
+  },
+  // ADR 0139 (0126): the owner's per-card debit account settings, append-only
+  // revisions decided through the change lifecycle.
+  card_debit_account_settings: {
+    classification: "core-keep",
+    planRow: "decisions and relations",
   },
   decision_operations: { classification: "core-keep", planRow: "decisions and relations" },
   decision_revisions: { classification: "core-keep", planRow: "decisions and relations" },

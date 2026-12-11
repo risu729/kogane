@@ -5,7 +5,9 @@ import { describe, expect, test } from "bun:test";
 import { canonicalDigest, canonicalJson } from "../src/context.ts";
 import { RELATION_KINDS, RELATION_STATUS_STORAGE } from "../src/decisions.ts";
 import {
+  counterpartiesEqual,
   DEFAULT_MATCH_OPTIONS,
+  foldCounterparty,
   matchProposals,
   postedInWindow,
   proposalIdentity,
@@ -283,6 +285,66 @@ describe("stage B: the matching window", () => {
     const [alone, ...others] = stageBProposals([pending, differs]);
     expect(others).toEqual([]);
     expect(alone!.rationaleCodes).not.toContain("multiple_candidates");
+  });
+
+  test("a pending row with an equal-amount, equal-merchant candidate drops the candidates sharing neither", () => {
+    // Another purchase of the card in the same days, at another shop and of
+    // another amount, is not what this authorisation became.
+    const twin = postedOn("2", "2026-03-10");
+    const unrelated = fact({
+      id: "3",
+      settlementState: "posted",
+      occurred: day("2026-03-11"),
+      quantity: q("JPY", "-660"),
+      counterparty: "another-merchant",
+    });
+    const sameShop = fact({
+      id: "4",
+      settlementState: "posted",
+      occurred: day("2026-03-12"),
+      quantity: q("JPY", "-1500"),
+    });
+    const sameAmount = fact({
+      id: "5",
+      settlementState: "posted",
+      occurred: day("2026-03-12"),
+      counterparty: "another-merchant",
+    });
+    const proposals = stageBProposals([pending, twin, unrelated, sameShop, sameAmount]);
+    expect(proposals.map((proposal) => proposal.targetRefs[1]!.id)).toEqual([
+      "transaction:2",
+      "transaction:5",
+      "transaction:4",
+    ]);
+    for (const proposal of proposals) {
+      expect(proposal.autoAcceptable).toBe(false);
+      expect(proposal.rationaleCodes).toContain("multiple_candidates");
+    }
+    // Without an exact candidate, every pair in the window stays: a converted
+    // amount at a shop written another way is still a candidate.
+    const loose = stageBProposals([pending, unrelated]);
+    expect(loose).toHaveLength(1);
+    expect(loose[0]!.rationaleCodes).not.toContain("multiple_candidates");
+    // A dropped pair no longer makes its posted row ambiguous.
+    const [only, ...rest] = stageBProposals([pending, twin, unrelated]);
+    expect(rest).toEqual([]);
+    expect(only!.rationaleCodes).not.toContain("multiple_candidates");
+  });
+
+  test("merchants are compared after NFKC and whitespace folding, and never when missing", () => {
+    expect(foldCounterparty("架空店舗  本店／ＮＦＣ")).toBe("架空店舗 本店/NFC");
+    expect(foldCounterparty("架空店舗\u3000本店／ＮＦＣ")).toBe("架空店舗 本店/NFC");
+    expect(foldCounterparty("  \u3000 ")).toBeNull();
+    expect(foldCounterparty(null)).toBeNull();
+    expect(counterpartiesEqual("架空店舗  本店／ＮＦＣ", "架空店舗\u3000本店／ＮＦＣ")).toBe(true);
+    expect(counterpartiesEqual("架空店舗 本店", "架空店舗 支店")).toBe(false);
+    expect(counterpartiesEqual("架空店舗本店", "架空店舗 本店")).toBe(false);
+    expect(counterpartiesEqual(null, null)).toBe(false);
+    const [proposal] = stageBProposals([
+      fact({ id: "1", settlementState: "pending", counterparty: "架空店舗  本店" }),
+      fact({ id: "2", settlementState: "posted", counterparty: "架空店舗\u3000本店" }),
+    ]);
+    expect(proposal!.rationaleCodes).toContain("counterparty_equal");
   });
 
   test("UC23: agreement inside the window is a candidate, never an owner or an acceptance", () => {

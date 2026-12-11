@@ -1,4 +1,5 @@
-// The wire contract of the per-card debit account answer (ADR 0114): closed
+// The wire contract of the per-card debit account answer (ADR 0114, owner
+// settings ADR 0139): closed
 // codes only, and an answer that agrees with the evidence it names, so the
 // page never shows an account its own evidence does not carry. Every value is
 // invented.
@@ -53,6 +54,7 @@ function card(overrides: Record<string, unknown> = {}) {
     stated: { status: "named", reason: null, latest: named, lastNamed: named },
     settled: [matched(SHINSEI, "p-2")],
     proposed: [],
+    settings: [],
     answer: {
       basis: "provider-stated",
       account: SMBC,
@@ -65,10 +67,12 @@ function card(overrides: Record<string, unknown> = {}) {
 }
 const page = (items: unknown[]) => ({
   apiVersion: 2,
-  schemaVersion: "kogane-card-debit-accounts-v1",
-  manifest: { bases: ["provider-stated", "accepted-settlement"], cardsMax: 100 },
+  schemaVersion: "kogane-card-debit-accounts-v2",
+  manifest: { bases: ["owner-setting", "provider-stated", "accepted-settlement"], cardsMax: 100 },
   items,
   cardsTruncated: false,
+  otherSettings: [],
+  settingsTruncated: false,
 });
 
 test("a stated answer, a settled answer and an unknown one are each valid", () => {
@@ -309,4 +313,106 @@ test("a null due or debit date carries its closed reason, and a date never has o
     settledOn(undated("debit_date_invalid"), { debitDate: null, debitDateReason: "guessed" }),
   ];
   for (const item of invalid) expect(validCardDebitAccountsReview(page([item]))).toBe(false);
+});
+
+const setting = (overrides: Record<string, unknown> = {}) => ({
+  settingId: "cdas_" + "a".repeat(64),
+  revision: 1,
+  status: "live",
+  bankAccountId: "acct-bank",
+  accounts: [SMBC],
+  validFrom: "2098-01-01",
+  validTo: null,
+  decisionRevisionId: "dr-1",
+  recordedAt: "2098-01-01T00:00:00.000Z",
+  changedAt: "2098-01-01T00:00:00.000Z",
+  ...overrides,
+});
+const ownerAnswer = (codes: string[]) => ({
+  basis: "owner-setting",
+  account: SMBC,
+  bankAccountId: "acct-bank",
+  settingId: setting().settingId,
+  validFrom: "2098-01-01",
+  validTo: null,
+  codes,
+});
+
+test("an owner-setting answer is valid only from the live setting covering the due date", () => {
+  // The stated account is SMBC, the newest settlement SHINSEI: one code.
+  const answered = card({
+    settings: [setting()],
+    answer: ownerAnswer(["setting_differs_from_settled"]),
+  });
+  expect(validApiResponse(CARD_DEBIT_ACCOUNTS_PATH, page([answered]))).toBe(true);
+  for (const bad of [
+    // Codes must be exactly those that hold.
+    card({ settings: [setting()], answer: ownerAnswer([]) }),
+    // A covering setting must answer.
+    card({ settings: [setting()] }),
+    // A setting that does not cover the due date, or is withdrawn, cannot.
+    card({
+      settings: [setting({ validFrom: "2098-01-11" })],
+      answer: ownerAnswer(["setting_differs_from_settled"]),
+    }),
+    card({
+      settings: [setting({ status: "withdrawn", revision: 2 })],
+      answer: ownerAnswer(["setting_differs_from_settled"]),
+    }),
+    // The answer repeats its setting.
+    card({
+      settings: [setting()],
+      answer: { ...ownerAnswer(["setting_differs_from_settled"]), bankAccountId: "acct-other" },
+    }),
+    // A setting's period is ordered civil dates.
+    card({ settings: [setting({ validFrom: "2098-01-01", validTo: "2097-12-31" })] }),
+    // A card without a CORE account has no settings.
+    card({
+      card: { sourceId: "myjcb", sourceAccount: "myjcb:synthetic:root", accountId: null },
+      settings: [setting({ validFrom: "2099-01-01" })],
+    }),
+  ])
+    expect(validApiResponse(CARD_DEBIT_ACCOUNTS_PATH, page([bad]))).toBe(false);
+  // A withdrawn setting and one for a later period are listed beside a stated answer.
+  expect(
+    validApiResponse(
+      CARD_DEBIT_ACCOUNTS_PATH,
+      page([
+        card({
+          settings: [
+            setting({ status: "withdrawn", revision: 2 }),
+            setting({ validFrom: "2099-01-01" }),
+          ],
+        }),
+      ]),
+    ),
+  ).toBe(true);
+  // Settings of cards not listed carry their card account.
+  const other = { ...page([]), otherSettings: [{ ...setting(), cardAccountId: "acct-9" }] };
+  expect(validApiResponse(CARD_DEBIT_ACCOUNTS_PATH, other)).toBe(true);
+  expect(
+    validApiResponse(CARD_DEBIT_ACCOUNTS_PATH, { ...page([]), otherSettings: [setting()] }),
+  ).toBe(false);
+  expect(
+    validApiResponse(CARD_DEBIT_ACCOUNTS_PATH, { ...page([]), settingsTruncated: undefined }),
+  ).toBe(false);
+  // A listed card's setting is listed under it, never apart, where it could not answer.
+  const listedAccount = card().card.accountId;
+  expect(
+    validApiResponse(CARD_DEBIT_ACCOUNTS_PATH, {
+      ...page([card()]),
+      otherSettings: [{ ...setting(), cardAccountId: listedAccount }],
+    }),
+  ).toBe(false);
+  // Past the bound no setting is listed, under a card or apart.
+  expect(
+    validApiResponse(CARD_DEBIT_ACCOUNTS_PATH, { ...page([card()]), settingsTruncated: true }),
+  ).toBe(true);
+  for (const truncated of [
+    { ...page([]), otherSettings: [{ ...setting(), cardAccountId: "acct-9" }] },
+    page([card({ settings: [setting({ validFrom: "2099-01-01" })] })]),
+  ])
+    expect(
+      validApiResponse(CARD_DEBIT_ACCOUNTS_PATH, { ...truncated, settingsTruncated: true }),
+    ).toBe(false);
 });

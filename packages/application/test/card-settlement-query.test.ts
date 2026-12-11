@@ -164,14 +164,14 @@ describe("provider-stated debit-account evidence", () => {
     insert(db, "myjcb");
     reading(db, 3);
     db.exec(`INSERT INTO card_settlement_debit_account_evidence VALUES
-       (1,'myjcb',3,'card-debit-account-statement-v3','not_proposed','no_comparable_bank_account',NULL,'2026-09-10'),
-       (2,'myjcb',3,'card-debit-account-statement-v3','supports',NULL,'${proposal}','2026-09-11'),
+       (1,'myjcb',3,'card-debit-account-statement-v4','not_proposed','no_comparable_bank_account',NULL,'2026-09-10'),
+       (2,'myjcb',3,'card-debit-account-statement-v4','supports',NULL,'${proposal}','2026-09-11'),
        (3,'myjcb',3,'card-debit-account-statement-v2','names_other_account',NULL,'${proposal}','2026-09-12');`);
     const [item] = (await queryCardSettlements(sql)).items;
     expect(item?.debitAccount).toEqual({
       outcome: "supports",
       reason: null,
-      policy: "card-debit-account-statement-v3",
+      policy: "card-debit-account-statement-v4",
       statementRef: {
         kind: "typed-claim",
         id: "card_debit_account_statement:3",
@@ -190,7 +190,7 @@ describe("provider-stated debit-account evidence", () => {
     insert(db, "myjcb", true);
     reading(db, 3);
     db.exec(`INSERT INTO card_settlement_debit_account_evidence VALUES
-       (1,'myjcb',3,'card-debit-account-statement-v3','not_proposed','ambiguous_accounts',NULL,'2026-09-10');`);
+       (1,'myjcb',3,'card-debit-account-statement-v4','not_proposed','ambiguous_accounts',NULL,'2026-09-10');`);
     let [item] = (await queryCardSettlements(sql, { proposalId: "myjcb" })).items;
     expect(item?.debitAccount).toMatchObject({
       outcome: "not_proposed",
@@ -220,7 +220,7 @@ describe("provider-stated debit-account evidence", () => {
     insert(db, "myjcb");
     reading(db, 3);
     db.exec(`INSERT INTO card_settlement_debit_account_evidence VALUES
-       (1,'myjcb',3,'card-debit-account-statement-v3','supports',NULL,'{}','2026-09-10');`);
+       (1,'myjcb',3,'card-debit-account-statement-v4','supports',NULL,'{}','2026-09-10');`);
     await expect(queryCardSettlements(sql)).rejects.toThrow(
       "card_settlement_debit_account_evidence_invalid",
     );
@@ -233,9 +233,9 @@ describe("provider-stated debit-account evidence", () => {
     // The same page read by an earlier reader version.
     reading(db, 4, { version: "myjcb-card-information-0.9.0" });
     db.exec(`INSERT INTO card_settlement_debit_account_evidence VALUES
-       (1,'myjcb',3,'card-debit-account-statement-v3','supports',NULL,'${proposal}','2026-09-10'),
-       (2,'myjcb',4,'card-debit-account-statement-v3','names_other_account',NULL,'${proposal}','2026-09-11'),
-       (3,'stale-only',4,'card-debit-account-statement-v3','supports',NULL,'${proposal}','2026-09-12');`);
+       (1,'myjcb',3,'card-debit-account-statement-v4','supports',NULL,'${proposal}','2026-09-10'),
+       (2,'myjcb',4,'card-debit-account-statement-v4','names_other_account',NULL,'${proposal}','2026-09-11'),
+       (3,'stale-only',4,'card-debit-account-statement-v4','supports',NULL,'${proposal}','2026-09-12');`);
     let [item] = (await queryCardSettlements(sql, { proposalId: "myjcb" })).items;
     expect(item?.debitAccount).toMatchObject({
       outcome: "supports",
@@ -267,7 +267,7 @@ describe("provider-stated debit-account evidence", () => {
     expect(reason("refused")).toEqual({
       outcome: "absent",
       reason: "card_information_table_invalid",
-      policy: "card-debit-account-statement-v3",
+      policy: "card-debit-account-statement-v4",
       statementRef: null,
       bankSourceId: null,
       bankSourceAccount: null,
@@ -288,7 +288,7 @@ describe("provider-stated debit-account evidence", () => {
     reading(db, 3, { page: 2 });
     reading(db, 4, { refusal: "card_information_absent" });
     db.exec(`INSERT INTO card_settlement_debit_account_evidence VALUES
-       (1,'both',3,'card-debit-account-statement-v3','supports',NULL,'${proposal}','2026-09-10');`);
+       (1,'both',3,'card-debit-account-statement-v4','supports',NULL,'${proposal}','2026-09-10');`);
     const [item] = (await queryCardSettlements(sql, { proposalId: "both" })).items;
     expect(item?.debitAccount).toMatchObject({
       outcome: "supports",

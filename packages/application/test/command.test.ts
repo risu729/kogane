@@ -8,11 +8,13 @@ import {
   CARD_REVIEW_KINDS,
   CHANGE_KINDS,
   COMMAND_ERROR_CODES,
+  CARD_DEBIT_ACCOUNT_SETTING_KINDS,
   ECONOMIC_EVENT_COMMAND_KINDS,
   configuredGrantLoader,
   type GrantConfigProblem,
   isCardReviewKind,
   isChangeKind,
+  isCardDebitAccountKind,
   isEconomicEventKind,
   MAX_SUBJECTS_PER_LIST,
   parseSubjectList,
@@ -52,13 +54,25 @@ describe("payloads", () => {
       "economic-event.correct",
       "economic-event.withdraw",
       "economic-event.move",
+      "card-debit-account.record",
+      "card-debit-account.end",
+      "card-debit-account.withdraw",
     ]);
     // The review kinds are exactly what the 0051 CHECK added (ADR 0017).
     expect<readonly string[]>([...CARD_REVIEW_KINDS]).toEqual(CHANGE_KINDS.slice(7, 13));
     expect(CHANGE_KINDS.filter(isCardReviewKind)).toEqual([...CARD_REVIEW_KINDS]);
     // The economic-event kinds are exactly the tail 0071 added (ADR 0054, G2).
-    expect<readonly string[]>([...ECONOMIC_EVENT_COMMAND_KINDS]).toEqual(CHANGE_KINDS.slice(13));
+    expect<readonly string[]>([...ECONOMIC_EVENT_COMMAND_KINDS]).toEqual(
+      CHANGE_KINDS.slice(13, 17),
+    );
     expect(CHANGE_KINDS.filter(isEconomicEventKind)).toEqual([...ECONOMIC_EVENT_COMMAND_KINDS]);
+    // The setting kinds are exactly the tail 0126 added (ADR 0139).
+    expect<readonly string[]>([...CARD_DEBIT_ACCOUNT_SETTING_KINDS]).toEqual(
+      CHANGE_KINDS.slice(17),
+    );
+    expect(CHANGE_KINDS.filter(isCardDebitAccountKind)).toEqual([
+      ...CARD_DEBIT_ACCOUNT_SETTING_KINDS,
+    ]);
     // `identity.crosswalk.accept` (0058) is retired (ADR 0030 amendment): the
     // CORE CHECK still admits it for history, the vocabulary does not.
     for (const kind of [

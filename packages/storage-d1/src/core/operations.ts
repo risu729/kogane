@@ -36,6 +36,9 @@ export interface SqlWrite {
  * superseded without a newer revision of its own (merged into another event),
  * and 0 when the event has no revision, so a plan that read a live head
  * conflicts with a successor, a merge and a first adoption alike.
+ * `card-debit-account:<card account id>` (ADR 0139, CORE 0126) answers the
+ * number of setting rows that name the card: every record, end and
+ * withdrawal of any of the card's settings appends one.
  * A subject with no history answers 0, so a first-ever assignment plans
  * against revision 0 and conflicts if someone else got there first.
  */
@@ -53,6 +56,8 @@ const REVISION_OF = `coalesce(
  CASE WHEN e.key LIKE 'card-purchase:%' THEN
   (SELECT r.revision FROM economic_event_revisions r
    WHERE r.event_id=substr(e.key,15) AND r.superseded_by IS NULL) END,
+ CASE WHEN e.key LIKE 'card-debit-account:%' THEN
+  (SELECT count(*) FROM card_debit_account_settings s WHERE s.card_account_id=substr(e.key,20)) END,
  CASE WHEN e.key LIKE 'economic-event:%' THEN
   (SELECT CASE WHEN r.superseded_by IS NULL THEN r.revision ELSE -r.revision END
    FROM economic_event_revisions r WHERE r.event_id=substr(e.key,16)

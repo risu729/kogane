@@ -451,6 +451,10 @@ occurrence of that job.
   `VACUUM`, an export and re-import, or a migration that copies a table
   without its rowid renumbers it, and earlier lane references would name
   other rows or none. A migration that rebuilds one of them copies the rowid.
+  Migration 0123 deleted duplicate undecided `card_settlement_candidates`
+  ([ADR 0138, amendment 2026-12-11](adr/0138-recapture-keeps-settlement-current.md#amendment-2026-12-11-the-owner-retires-the-duplicates)):
+  a settlement sweep range recorded before it names fewer rows. It kept the
+  table's newest row, so no rowid is reused.
 - Page loads and reads of the operator's GET routes (the schedules page, the
   read pages, `/api/v2/query`, this log), except
   `GET /api/ops/v1/operations/{id}` and the list `GET /api/ops/v1/operations`,

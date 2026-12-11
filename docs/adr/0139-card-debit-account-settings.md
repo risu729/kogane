@@ -1,0 +1,238 @@
+# ADR 0139: The owner records each card's debit account, with a due-date period, and the record authorizes automatic settlement
+
+- Status: accepted (merged 2026-12-11 in
+  [#1939](https://github.com/risu729/kogane/pull/1939)); the design was chosen
+  by the owner (2026-12-11 16:39 UTC); the
+  [read amendment](#amendment-2026-12-11-the-read-answers-from-the-owners-setting-first)
+  is proposed until its PR merges
+- Date: 2026-12-11
+- Decided by: the owner, 2026-12-11 15:19 UTC (asked for it), 16:39 UTC (chose
+  the recommended design: a setting authorizes automatic settlement and stands
+  in for the per-debit account-number check) and 16:40 UTC (the number of
+  accounts is read, not assumed); the storage and command details below were
+  decided by an agent on merit
+- Carried by:
+  `packages/storage-d1/migrations/core/0126_card_debit_account_settings.sql`,
+  `packages/domain/src/card-debit-account-setting.ts`,
+  `packages/application/src/operations/card-debit-account-target.ts`,
+  `services/processor/src/card-debit-account-commands.ts`,
+  `packages/storage-d1/src/core/operations.ts` (`card-debit-account:` revision),
+  `packages/application/src/delegation/contract.ts` (`DECISION_FAMILIES`),
+  [change lifecycle](../change-lifecycle.md#card-debit-account-setting-kinds-migration-0126),
+  [card settlements](../card-settlements.md#per-card-debit-account-settings)
+- Relates to: [ADR 0034](0034-card-settlement-automation-prerequisites.md) (the
+  automatic lane this feeds), [ADR 0032](0032-provider-stated-debit-accounts.md)
+  and [ADR 0114](0114-card-debit-account-answer.md) (what providers state and
+  the answer read), [ADR 0133](0133-processor-account-connection-reviews.md)
+  (the login's account list)
+
+## Context
+
+On 2026-12-11 the owner found too many undecided card settlement candidates
+(14:56 UTC:
+「未判断の候補多すぎる。そもそも自動でマッチするのがもっと多くなるようにできないのか」,
+"too many undecided candidates; can't more of them match automatically?"). ADR
+0034's automatic settlement lane exists only as a shadow evaluator
+(`assessSettlementAutomation`): it needs an owner-authorized scope per card and
+bank account, and per candidate the debit's own account number.
+
+Which bank account pays a card is not something every card company states.
+MyJCB's card information page shows the bank, branch, account type and the first
+four digits of the number (ADR 0032); Vpass shows nothing. No source gives a
+period: a reading says what the provider showed on a capture date. The owner
+asked (15:19 UTC): 「これがカード会社の情報からわかるんじゃないのって
+わかんないなら多分techoに記録してるので設定できるmcp/画面を追加してそれを元にって感じ？で
+期間は指定できるようにね」 ("can't the card company's information tell this? If
+not, I probably keep it in my notes, so add an MCP tool and a screen to set it
+and work from that, and let me give a period").
+
+Only two bank adapters produce settlement candidates, SMBC and SBI Shinsei
+(migration 0052). An SMBC yen debit names its account by number only when
+its parse kept the request context; older debits carry none, and ADR 0034
+forbids filling a number from another capture. SBI Shinsei's reference is the
+provider's account id, whose relation to the displayed number is unverified.
+
+## Options considered
+
+1. **A relation with a period** (`entity_relations`, card to bank, through
+   `relation.accept`). No new change kinds. Rejected: a new relation kind
+   rebuilds the heavily referenced `entity_relations` CHECK; the current row
+   is the newest decision per (kind, from, to), so a card that pays from A,
+   then B, then A again cannot keep both A periods; overlap across triples
+   still needs its own check.
+2. **Take the account from the card company only.** Rejected: Vpass states
+   none, MyJCB states four digits, and neither states a period.
+3. **An owner-recorded setting per card with a due-date period, written
+   through the change lifecycle** (chosen). The card company's statement is a
+   pre-fill hint the owner confirms.
+
+## Decision
+
+### The setting
+
+`card_debit_account_settings` (CORE 0126) is append-only, one row per
+revision of a setting:
+
+| Column | Meaning |
+| --- | --- |
+| `setting_id` | `cdas_` and a SHA-256 of the recording operation |
+| `revision` | 1 records it; a later one ends or withdraws it |
+| `action` | `record`, `end` (sets or moves the last due date) or `withdraw` (it was wrong) |
+| `card_account_id` | a resolved Vpass or MyJCB card account (mapping role `card-statement`, or `card-statement-aggregate` for a MyJCB connection root) |
+| `bank_account_id` | a resolved deposit account |
+| `valid_from`, `valid_to` | the first and last covered **payment due date**, inclusive civil dates in Asia/Tokyo; `valid_to` null is open |
+| `decision_revision_id` | the decision (`card-debit-account-setting:<id>`, at the same revision) |
+
+The period is by due date because that is the date every settlement
+candidate states: a statement with no valid due date produces no candidate.
+A setting's live revision is its newest unless that is a withdrawal
+(`current_card_debit_account_settings`). A correction is a withdrawal and a
+new record. The triggers refuse what the planner refuses, so no writer can
+store it otherwise: a broken revision chain, a decision that is not the
+row's, and two live settings of one card whose periods share a due date.
+
+A bank account whose references state a currency must be in the card's
+issuing currency (JPY for Vpass and MyJCB; the owner, 15:19 UTC, ADR 0032
+amendment 2026-12-11); one that states none (SBI Shinsei) is admitted.
+
+### Writing it
+
+Three change kinds, one new decision family `card-debit-account`:
+`card-debit-account.record`, `.end` and `.withdraw`
+([change lifecycle](../change-lifecycle.md#card-debit-account-setting-kinds-migration-0126)).
+They go through plan, approve and commit like every decision (ADR 0081: the
+screen and MCP call the same service). An MCP client's approval of a setting
+counts like the operator's (decided on merit under the owner's 2026-11-07 rule
+that the MCP client acts as itself with the operator's authority, ADR 0084).
+Every plan pins `card-debit-account:<card>`, the number of setting rows that
+name the card, so plans for one card are serialized.
+
+### Reading and using it (later slices)
+
+These are decided now and land in their own PRs, each with its amendment:
+
+1. **Read and screen.** `kogane.card-settlements.debit-accounts` gains each
+   card's settings and answers from the setting covering the latest due date
+   first; the カード照合 page gets a 設定 section with history and a form. When
+   MyJCB's readings support one bank account and no setting covers the root,
+   the read offers it as a suggested setting; the four digits are unique only
+   among collected accounts, so this is a hint the owner approves, never a
+   setting by itself.
+2. **Shadow counts.** The setting becomes ADR 0034's
+   `SettlementAutomationScope` in a shadow adapter that only counts
+   `would_accept` and each blocker.
+3. **The rule.** The owner chose (16:39 UTC) that a setting **authorizes**
+   automatic settlement for its card and period, and
+   **stands in for the per-debit account-number check** where the bank source
+   does not name one account by number. The owner added (16:40 UTC) that this
+   must not assume how many accounts a login holds:
+   「つまり、口座が何個あるかも取るべきってことね。1つしかないときは自動でやっていいし、2つ以上あってどっちかわからないならどうしようもない、みたいな」
+   ("so the number of accounts must be read too: with exactly one, do it
+   automatically; with two or more and no way to tell which, nothing can be
+   done"). Each evaluation reads the newest ADR 0133 connection review of the
+   debit's login. The substitution holds only while that review is current and
+   lists exactly one account the debit's source account can mean (for SMBC: one
+   yen ordinary account); otherwise the candidate stays
+   `bank_account_number_missing`, manual. A debit that carries its own number is
+   still compared by number. Ownership is still checked per candidate. MyJCB's
+   stated account that names another account conflicts with the setting and
+   blocks. Ending, withdrawing or correcting a setting withdraws the rule's own
+   acceptances whose due date no longer falls in a live setting, unless a person
+   decided that candidate later (decided on merit; ADR 0034 requires a
+   withdrawal path).
+
+The ownership default (ADR 0082) for the card and bank account a setting
+names is applied by the record plan in the rule's slice, before any sweep and
+never inside an acceptance (the 2026-12-04 decision for ADR 0034's lane). Until
+then a setting changes no candidate.
+
+## Consequences
+
+- The owner can record what their notes say today; nothing reads it yet, so
+  this slice changes no candidate, balance or answer.
+- Adding the kinds rebuilt the four command tables (0071's pattern plus 0106's
+  rowid guards). `instrument_temporal_acceptances` (0079) references
+  `operation_receipts`; it holds no row in production, and a store that had
+  one would fail the migration on the foreign key rather than lose the row.
+- The expected-revision check (`REVISION_OF`) names
+  `card_debit_account_settings`, so every commit and approval of any kind
+  needs 0126 applied. The release applies CORE migrations before it uploads
+  the Workers ([CI/CD](../ci-cd.md)), and a test that commits on an older
+  schema (`instrument-temporal.test.ts`) applies the later migrations first.
+- A card replaced with a new token is a new card account and needs its own
+  setting.
+- Overlap is refused, not resolved: changing banks is an `end` of the old
+  setting and a `record` of the new one.
+
+## Verification
+
+- `packages/storage-d1/test/card-debit-account-settings-migration.test.ts`:
+  0126 keeps every row, index, trigger and foreign key of the four command
+  tables and every other object, admits exactly the three kinds, and rolls
+  back whole when the temporal journal cites a receipt.
+- `services/processor/test/card-debit-account-setting.test.ts`: record, end
+  and withdraw through plan, approve and commit on a migrated store; the
+  planner's refusals; two plans read at one card revision where only the
+  revision stops the second; and the table's triggers.
+- The decision-family gate tests (`packages/application`, `services/app`,
+  `services/processor`) list the fourth family.
+
+## Amendment 2026-12-11: the read answers from the owner's setting first
+
+- Status: proposed until its PR merges
+- Decided by: the owner chose the slice (2026-12-11 15:19 UTC: settings the
+  owner records through MCP and a screen, which the answer uses); the shapes
+  below were decided by an agent on merit
+- Carried by: `packages/domain/src/card-debit-account-answer.ts`,
+  `packages/application/src/query/card-debit-accounts.ts`,
+  `packages/observation-shared/src/card-debit-accounts-contract.ts`,
+  `apps/web/src/card-debit-accounts.tsx`,
+  [card settlements](../card-settlements.md#debit-account-per-card),
+  [agent API](../agent-api.md#each-cards-debit-account)
+
+This is slice 1's read half; the form that plans `record`, `end` and
+`withdraw` from the page, and the MyJCB suggestion beside it, are the next PR.
+
+- **Rule `card-debit-account-answer-v2`.** The answer's bases are
+  `owner-setting`, `provider-stated`, `accepted-settlement`, in that order. A
+  live setting whose period covers the latest statement's due date answers,
+  naming its bank account and that account's first CORE source reference (the
+  form every other basis names an account in). The owner keeps the setting
+  from their own notes, so it outranks what Kogane infers; where the provider's
+  last named account, or an accepted settlement debited on or after the
+  setting's first due date, is an account the setting's bank account does not
+  hold, the answer says so (`setting_differs_from_provider`,
+  `setting_differs_from_settled`) and the page shows it as a warning. An
+  earlier settlement paid a due date before the setting, so a change of bank
+  is not flagged; a provider reading captured before the change is, until the
+  provider's page is read again (it states the account as of its capture). A
+  card whose latest statement has no readable due date, or a setting whose bank
+  account has no current mapping, is answered by the next basis.
+- **Upcoming bills line.** An owner-setting answer is placed on its bank
+  account entity's line whenever the reported state lists any of that
+  entity's references, whichever reference the answer names first.
+- **Per card.** Settings name a CORE card account, so they are listed under
+  every card entry whose latest statement resolves to that account (a new
+  Vpass ordinal resolved to the same card shares them). Each setting's newest
+  revision is listed, withdrawn ones too, so the page shows the history the
+  owner wrote. Settings of card accounts no listed entry resolves to are
+  listed apart (`otherSettings`), so a setting is never invisible.
+- **Bound.** At most 500 settings are read (`settingsMax`). Past that the read
+  says so (`settingsTruncated`) and lists and uses none: an answer from part of
+  the settings could miss the one that covers a card. Settings are written by
+  hand, a few per card, so the bound is far away.
+- **Upcoming bills.** `owner-setting` is a known answer (`since` is the
+  setting's first covered due date), shown like a stated one.
+- The schema version is `kogane-card-debit-accounts-v2`; MCP clients take the
+  new shape as is (the owner's 2026-11-22 rule: MCP shapes may change without
+  compatibility).
+
+Verification: `packages/domain/test/card-debit-account-answer.test.ts` (the
+covering setting, inclusive bounds, the next basis outside it, both codes);
+`packages/application/test/card-debit-accounts-contract.test.ts` (random
+settings, live and withdrawn, through the service and the wire contract);
+`packages/observation-shared/test/card-debit-accounts-contract.test.ts`;
+`services/processor/test/card-debit-accounts.test.ts` (a setting recorded and
+withdrawn through the command lifecycle answers and stops answering);
+`packages/application/test/card-upcoming-bills.test.ts`; and the page's
+browser test.

@@ -49,8 +49,11 @@ function validLine(value: unknown, kind: (typeof PENDING_DECISION_KINDS)[number]
     );
   if (value.state !== "counted" || value.reason !== null || !count(value.count)) return false;
   if (typeof value.complete !== "boolean") return false;
-  // A count the bound cut is exactly the bound.
-  if (!value.complete && value.count !== PENDING_DECISIONS_COUNT_BOUND) return false;
+  // A count the bound cut is at most the bound, and something waits: a line
+  // that counts groups of rows (purchases) counts them among the first
+  // `countBound` rows, so it can be cut below the bound.
+  if (!value.complete && (value.count < 1 || value.count > PENDING_DECISIONS_COUNT_BOUND))
+    return false;
   if (value.ids.length > value.count) return false;
   // A time only where one is recorded and something waits.
   if (value.timeBasis === "not_recorded" || value.count === 0) return value.oldestAt === null;

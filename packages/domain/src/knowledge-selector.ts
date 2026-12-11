@@ -212,15 +212,13 @@ export function validSelectionScope(value: unknown): value is SelectionScope {
   )
     return false;
   const basis = value.basis;
-  if (
-    !(
-      basis === null ||
-      (isRecord(basis) &&
-        hasExactKeys(basis, ["legBasis", "timeRole"]) &&
-        isOneOf(RECOGNITION_BASES)(basis.legBasis) &&
-        isOneOf(EVENT_TIME_ROLES)(basis.timeRole))
-    )
-  )
+  if (!(
+    basis === null ||
+    (isRecord(basis) &&
+      hasExactKeys(basis, ["legBasis", "timeRole"]) &&
+      isOneOf(RECOGNITION_BASES)(basis.legBasis) &&
+      isOneOf(EVENT_TIME_ROLES)(basis.timeRole))
+  ))
     return false;
   const range = value.range;
   if (range === null) return true;

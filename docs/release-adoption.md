@@ -94,6 +94,12 @@ contradicted. Once a store has registered them, the same edit would abort every
 parse of that parser with `parser_release_conflict` until the version changes -
 which is the intended behaviour, not a regression.
 
+A formatter that rewrites a module in a parser's closure changes its bytes and
+so its digest, even when no behaviour changes: the update ships with a version
+bump of every parser whose closure holds the file. oxfmt 0.82.0 moved the four
+MyJCB statement parsers this way
+([MyJCB](sources/myjcb.md#oxfmt-0820-digest-only-releases-2026-12-11)).
+
 ## Metadata as a versioned transform (D02)
 
 `observation_artifact_metadata` is keyed by artifact alone and is append-only,

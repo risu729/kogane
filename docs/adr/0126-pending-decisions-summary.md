@@ -190,3 +190,84 @@ recorded with `kogane.reconcile.propose` (no page or tool lists them, and
   a read that fails after an answer leaves the header without a total until
   a read succeeds again; the wire contract refuses lines the summary cannot
   produce.
+
+## Amendment 2026-12-11: count questions, not rows
+
+- Status: accepted (owner, merged 2026-12-11 in
+  [#1930](https://github.com/risu729/kogane/pull/1930)).
+
+### Context
+
+On 2026-12-11 the owner found far too many decisions waiting (in Japanese:
+"未判断の候補多すぎる", "far too many undecided candidates"). The summary
+counted rows, not questions. The pending-to-posted line counted 985 stage-B
+proposals: stage B proposes one candidate per posted row of the card within the
+date window, so 121 purchases waited on those rows. The card settlement line
+counted 53 statement keys for 33 card months: one month has two keys when it is
+read through two producers or namespaces (an importer-era and a collector-era
+capture). A month accepted under one key still showed its other key as waiting,
+although the acceptance guard refuses every candidate of it
+(`allocation_already_used`, [card settlements](../card-settlements.md)). The
+owner approved counting per question (2026-12-11 15:17 UTC, the count cleanup of
+the auto-match proposal).
+
+### Decision
+
+1. **`pending-posted.link` counts purchases.** A purchase is its pending
+   row's recognition key (source, producer, namespace, card account and
+   provider row id, as the purchase page's candidate reader keys it), else the
+   pending ref; a re-capture of the same pending row is the same purchase. Each
+   purchase's id is its oldest waiting proposal, oldest first. The rows are read
+   as before, through `reconciliation_proposals_status`, up to `countBound` + 1;
+   the purchases are counted among the first `countBound` rows, and
+   `complete` is false when more rows wait. A cut count is then a lower bound
+   below or at the bound, so the wire contract admits any cut count from 1 to
+   `countBound` (it admitted only the bound), and the panel still says `以上`.
+2. **`card-settlement.statement` counts card months.** A waiting statement
+   whose lead states its source, resolved account and period (`month`) is
+   counted with the other waiting statements of that month; one that does not
+   is its own. Each month's id is its newest lead.
+3. **An accepted twin that is still current covers a statement.** A waiting
+   statement is left out of the settlement and ownership lines when another
+   statement key of the lead's month has an accepted candidate (its newest
+   decision) with the lead's statement total, due date and bank debit (by its
+   provider identity: the bank key's source, account and provider row id, so
+   another producer's capture of the same debit counts), and that
+   candidate's own review shows its statement, debit and owners current (no
+   `statement_changed`, `bank_debit_changed` or `ownership_changed`). A twin
+   that changed after acceptance keeps the statement counted: the acceptance
+   may need a withdrawal. The twin is found by
+   `card_settlement_candidates_statement_period`, and only the twins are
+   judged for readiness (`CARD_SETTLEMENT_REVIEWS_OF_SQL`): the candidate
+   page's own readiness read, run only when a twin exists. Total and due date
+   are compared as stored JSON text, so a value written otherwise, or a
+   missing one, is no twin and the statement stays counted.
+
+### Consequences
+
+- The counts answer how many questions wait. The ids still name one candidate
+  per question, so the handlers are unchanged.
+- The settlement line now judges readiness for the accepted twins only. The
+  statements page still lists every statement key, so its rows can exceed the
+  count.
+- Two purchases read as one only when their pending rows share a recognition
+  key. A provider that re-keys a pending row (a new provider row id) still
+  shows it twice until recognition merges the rows.
+
+### Verification
+
+`packages/application/test/pending-decisions.test.ts`:
+
+- a purchase waiting on several posted rows, in two captures of its pending
+  row, is one question; another purchase is another; a decided row is left
+  out; a ref with no canonical row is its own purchase; past the bound, many
+  rows of two purchases count two, cut, and the answer passes the wire
+  contract;
+- on random stores the settlement line counts per card month what the
+  カード照合 list shows, with its leads and oldest time;
+- on eight random stores with two statement keys of one month, a statement
+  whose accepted twin is current is left out and one whose twin changed is
+  counted; statements of the month with another total, due date or bank debit
+  are never covered, and one citing another producer's capture of the twin's
+  debit is;
+- every table is still reached by key or by one index range.

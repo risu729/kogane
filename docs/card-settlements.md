@@ -23,8 +23,10 @@ from a statement, or calculate net assets.
 - Bank debits come from `card_bank_debit_facts`, a union of per-bank adapters
   (migration 0052, [ADR 0018](adr/0018-sbi-shinsei-bank-debit-adapter.md)). Each
   admits only rows with a provider row id and a debit direction the provider
-  itself states, ranks each provider id's captures so the newest one is the only
-  payment, and states the provider's civil date as `debit_date`. Other banks and
+  itself states, ranks each provider id's captures, whichever producer or
+  namespace made them, so the newest one is the only payment (migration 0125,
+  [ADR 0138 amendment](adr/0138-recapture-keeps-settlement-current.md#amendment-2026-12-11-another-producers-capture-is-a-re-capture)),
+  and states the provider's civil date as `debit_date`. Other banks and
   aggregator copies are not implicitly interchangeable with these adapters; see
   [Bank adapters](#bank-adapters).
 
@@ -252,22 +254,26 @@ corrected reader is a new version and new rows. The lane runs under
 `scanned`, `read`, `refused`, `written`.
 
 **The rule** (`proposeCardDebitAccount`, policy
-`card-debit-account-statement-v3`). The displayed bank name resolves to a CORE
+`card-debit-account-statement-v4`). The displayed bank name resolves to a CORE
 source id only through a table of the banks Kogane models (みずほ銀行,
 三井住友銀行, SBI新生銀行, ソニー銀行, compared after NFKC and whitespace
 removal); any other name is `bank_not_resolved`. 普通 is `ordinary` and 当座 is
 `current`. A card → bank account relation is proposed when exactly one known
-account at that bank has the same account type and an account number that
-starts with the four leading digits, and every known account at that bank is
-comparable. The branch name is carried as displayed and never compared: no
-bank reference carries one (Mizuho's parser records a branch name in its
-observation `extra`, but its rendering next to MyJCB's is unobserved). Other
-outcomes are closed reasons: `statement_invalid`, `bank_not_resolved`,
-`account_type_not_resolved`, `account_digits_not_shown`,
-`no_comparable_bank_account`, `no_matching_account`, `ambiguous_accounts`,
-`uncomparable_account_at_bank`. Known accounts are the distinct source
-accounts the identity rules recorded for that bank (`source_accounts`, at most
-100; beyond that nothing is recorded).
+account at that bank has the same account type and an account number that starts
+with the four leading digits, and every compared account at that bank is
+comparable. Only accounts in the card's issuing currency (`JPY` for MyJCB) or of
+unknown currency are compared: a reference that states another currency (SMBC's
+`smbc-bank:ordinary-foreign-aud`) is left out, since a card is never debited
+from a foreign-currency account
+([ADR 0032, amendment 2026-12-11](adr/0032-provider-stated-debit-accounts.md#amendment-2026-12-11-only-accounts-in-the-cards-issuing-currency)).
+The branch name is carried as displayed and never compared: no bank reference
+carries one (Mizuho's parser records a branch name in its observation `extra`,
+but its rendering next to MyJCB's is unobserved). Other outcomes are closed
+reasons: `statement_invalid`, `bank_not_resolved`, `account_type_not_resolved`,
+`account_digits_not_shown`, `no_comparable_bank_account`, `no_matching_account`,
+`ambiguous_accounts`, `uncomparable_account_at_bank`. Known accounts are the
+distinct source accounts the identity rules recorded for that bank
+(`source_accounts`, at most 100; beyond that nothing is recorded).
 
 **In the settlement sweep.** For each MyJCB candidate, the sweep reads the
 debit-account row of the page the candidate's statement total was parsed from
@@ -306,7 +312,7 @@ and `card_debit_account_statement_object`. For example:
 {
   "outcome": "supports",
   "reason": null,
-  "policy": "card-debit-account-statement-v3",
+  "policy": "card-debit-account-statement-v4",
   "statementRef": {
     "kind": "typed-claim",
     "id": "card_debit_account_statement:7",
@@ -390,12 +396,14 @@ Limits:
 Design: [ADR 0114](adr/0114-card-debit-account-answer.md).
 `reviewCardDebitAccounts`
 (`packages/application/src/query/card-debit-accounts.ts`) answers which bank
-account each card is debited from, under rule `card-debit-account-answer-v1`
-(`packages/domain/src/card-debit-account-answer.ts`). A card is a statement's
-source and source account (`myjcb:<connection>:root`, `vpass:card-00N`); every
-card with a current statement total, a stated reading with evidence or a
-settlement candidate is listed, by source and source account, at most 100
-(`cardsTruncated` says when more exist). Per card:
+account each card is debited from, under rule `card-debit-account-answer-v2`
+(`packages/domain/src/card-debit-account-answer.ts`; v2 added the owner's
+settings,
+[ADR 0139, amendment 2026-12-11](adr/0139-card-debit-account-settings.md#amendment-2026-12-11-the-read-answers-from-the-owners-setting-first)).
+A card is a statement's source and source account (`myjcb:<connection>:root`,
+`vpass:card-00N`); every card with a current statement total, a stated reading
+with evidence or a settlement candidate is listed, by source and source account,
+at most 100 (`cardsTruncated` says when more exist). Per card:
 
 - `latestStatement`: its newest current statement total: of its
   `card_statement_facts` rows, the latest period (compared as its `YYYY-MM`
@@ -455,7 +463,18 @@ settlement candidate is listed, by source and source account, at most 100
   candidate whose bank debit another statement's accepted candidate holds is
   still listed: the guard refuses it too (`allocation_already_used` on the
   review), but its statement is not settled;
-- `answer`: `provider-stated` from `lastNamed` (the account, the reading and
+- `settings`: the owner's settings
+  ([below](#per-card-debit-account-settings)) of the card's resolved account
+  (`card.accountId`, so every card entry that resolves to one account lists
+  the same settings; none when it is null), each setting's newest revision,
+  `live` or `withdrawn`, with its bank account, that account's CORE source
+  references through its current mappings (none when no mapping is left), the
+  period of covered due dates (`validFrom`, `validTo`, inclusive, null open),
+  its decision revision and when it was recorded and last changed;
+- `answer`: `owner-setting` from the live setting whose period covers
+  `latestStatement`'s due date (the setting's first reference, its bank
+  account, id and period), when there is one and it names a reference; else
+  `provider-stated` from `lastNamed` (the account, the reading and
   its capture time); else `accepted-settlement` from the newest accepted
   settlement (the account, the candidate and its debit date, with its
   `debitDateReason` when null), which is an
@@ -466,7 +485,17 @@ settlement candidate is listed, by source and source account, at most 100
   settlement was debited elsewhere), `newer_reading_unresolved` (a stated
   answer from an older reading, and a newer one names none or two),
   `settled_accounts_differ` and `stated_reading_conflicting` (on a settled
-  answer).
+  answer), `setting_differs_from_provider` (a setting answer, and `lastNamed`
+  names an account the setting's bank account does not hold) and
+  `setting_differs_from_settled` (a setting answer, and an accepted settlement
+  debited on or after the setting's first due date was debited from such an
+  account; an earlier debit paid a due date before the setting, so a change of
+  bank is not flagged).
+
+Beside the items, `otherSettings` lists the settings of card accounts no
+listed item resolves to (each with its `cardAccountId`), and
+`settingsTruncated` says more than `settingsMax` (500) settings exist; then
+no setting is listed or used by any answer, rather than some of them.
 
 The page shows it as `カードの引落口座` above `照合候補のない請求`, from
 `GET /api/v2/reconciliation/card-debit-accounts` (operator-only, no parameter
@@ -474,13 +503,14 @@ but `view=upcoming`, [below](#upcoming-bills): any other is
 `400 invalid_query`); agents read the same answer through
 `kogane.card-settlements.debit-accounts`
 ([agent API](agent-api.md#each-cards-debit-account)). A malformed evidence,
-candidate or statement-total row fails the read
+candidate, statement-total, setting or bank-reference row fails the read
 (`card_debit_accounts_row_invalid`), never an answer.
 
 Limits:
 
-- Only MyJCB states a debit account; Vpass cards are answered only by an
-  accepted settlement, and cards Kogane does not collect are not listed.
+- Only MyJCB states a debit account; Vpass cards are answered only by the
+  owner's setting or an accepted settlement, and cards Kogane does not collect
+  are not listed.
 - Vpass cards are named by their source account (`vpass:card-00N`), not by
   the card product: no collected field names it.
 - A stated answer is the ADR 0032 rule's proposal over the bank accounts
@@ -545,9 +575,11 @@ before the payable window nor the scheduled payments is read.
   bills of other cards debited from the same account). A total that is not
   exact has no known sign: it stays a bill with its status and reason, and
   makes its lines `unknown` (`bill_not_exact`).
-- The debit account is the per-card answer's, with its basis and codes. The
-  bank source account is mapped to the account entity the reported state maps
-  it to, when it maps it to exactly one.
+- The debit account is the per-card answer's, with its basis and codes; its
+  `since` is the setting's first covered due date for `owner-setting`, the
+  stated page's capture date for `provider-stated` and the accepted debit date
+  for `accepted-settlement`. The bank source account is mapped to the account
+  entity the reported state maps it to, when it maps it to exactly one.
 - One line per debit account and debit date counts every bill to the account due
   by then, summed with `sumQuantities`. The balance is the `deposit.balance` of
   the entity's references from the newest capture, never a sum of references, in
@@ -819,7 +851,13 @@ be. The sweep then writes nothing and logs the pair as `unchanged`; an accepted
 candidate stands before a proposed one, and a proposed one before a rejected
 one. Statements captured before ADR 0138 kept one candidate per capture; those
 whose facts equal the newest ones are current again, so a statement can have
-several ready candidates, and accepting one reserves the month for the rest. A
+several ready candidates, and accepting one reserves the month for the rest.
+Migration 0123 deleted the undecided ones another candidate of the same pair
+stands for (a newer undecided one, or an equal accepted or rejected one),
+keeping every decided or cited candidate and every debit-account reading its
+evidence named
+([ADR 0138, amendment 2026-12-11](adr/0138-recapture-keeps-settlement-current.md#amendment-2026-12-11-the-owner-retires-the-duplicates)),
+so most pairs have one candidate again. A
 statement is a candidate's stored `statement_key` (source, producer, acquisition
 namespace, card account and period, as `card_statement_facts` keys it), so the
 importer-era and collector-era captures of one month are separate statements.
@@ -1216,7 +1254,9 @@ Limits:
 
 - A candidate that shares only the debit's alias class (the same provider row
   under another producer or namespace, so another `bank_key`) is not listed;
-  the commit's claim guard still refuses its acceptance.
+  the commit's claim guard still refuses its acceptance. Since migration 0125
+  only the newest capture of a provider row is current, so such a candidate is
+  also `bank_debit_changed` unless its copy is the newest.
 - The list shows no `claim_available`, as on the `カード照合` list, so a
   competitor shown without a blocker can still be refused at plan time.
 
@@ -1478,6 +1518,13 @@ checked without statistics in
 `services/processor/test/card-statements-unmatched.test.ts`). In production
 on 2026-11-07, 8 of 35 current statements had no candidate (5 of them refund
 or zero totals), and no window held more than 10 debits.
+
+The owner's settings cost one read of `card_debit_account_settings` (each
+setting's newest revision through its primary key, at most 501 rows) and,
+only when a setting exists, one read of the current account mappings for the
+named bank accounts; `account_mappings` has no index on its account, so that
+read scans the mappings once, on demand. Settings are written by hand, a few
+per card.
 
 Each card's debit account costs one ranking of `card_statement_facts` (the same
 as the sweep's page, with each card's resolved account through the ownership
@@ -1918,6 +1965,22 @@ debit account where `ownerDefaultBlockers` is empty, before the sweep proposes
 the candidates the lane evaluates. The lane never writes ownership inside its
 acceptance: a candidate's ownership is fixed when it is proposed. Until the lane
 exists, a person or an MCP client plans the default per account, as today.
+
+### Per-card debit account settings
+
+[ADR 0139](adr/0139-card-debit-account-settings.md) (CORE 0126): the owner
+records which bank account pays a card's bills, for a period of payment due
+dates, through `card-debit-account.record`, `.end` and `.withdraw`
+([change lifecycle](change-lifecycle.md#card-debit-account-setting-kinds-migration-0126)).
+That record is the authorized scope the paragraphs above wait for: the owner
+decided (2026-12-11 16:39 UTC) that a setting authorizes automatic settlement
+for its card and period and stands in for the per-debit account-number check,
+only while the newest connection review of the debit's login lists exactly one
+account the debit can mean (16:40 UTC). The debit account read lists each
+card's settings and answers from the live one covering the newest due date
+first ([above](#debit-account-per-card)), and the page shows them; no form,
+shadow count or acceptance uses a setting yet, so no candidate changes. Those
+land as ADR 0139's later slices.
 
 ### Sharing bank reads for repeated due dates
 

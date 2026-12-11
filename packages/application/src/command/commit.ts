@@ -24,7 +24,12 @@ import {
   PENDING_POSTED_RELATION_KIND,
   pendingPostedReviewRequested,
 } from "../../../domain/src/pending-posted-review.ts";
-import { isCardReviewKind, isEconomicEventKind, type RelationPayload } from "./contract.ts";
+import {
+  isCardDebitAccountKind,
+  isCardReviewKind,
+  isEconomicEventKind,
+  type RelationPayload,
+} from "./contract.ts";
 import { canonicalDigest } from "../../../domain/src/context.ts";
 import {
   economicGuardCode,
@@ -511,6 +516,7 @@ async function failureReason(
   if (
     plan.kind === "card-settlement.accept" ||
     isCardReviewKind(plan.kind) ||
+    isCardDebitAccountKind(plan.kind) ||
     isEconomicEventKind(plan.kind) ||
     ((plan.kind === "relation.accept" || plan.kind === "relation.reject") &&
       (ownershipReviewRequested((plan.payload as RelationPayload).evidenceRefs) ||

@@ -56,7 +56,14 @@
 //      through every current row, so a pair is reached however many rows a
 //      source has. A pair the provider itself linked (`autoAcceptable`) is
 //      accepted and merged in one batch as a rule decision; every other pair
-//      stays a proposal for review.
+//      stays a proposal for review, except a pair the pending-link rule
+//      takes (`card-purchase-pending-link-v1`, ADR 0002's amendment of
+//      2026-12-11): a retired pending event and the one captured event of
+//      its card that states the same usage date, exact amount and folded
+//      merchant, unique on both sides among every live event of the card
+//      account that day, once a recognition pass that started after the
+//      retirement has completed (`pendingLinkVerdict`). It is accepted and
+//      merged in one batch as a rule decision too, under the same guards.
 //
 // The log line carries counts only: no amount, merchant, account or key.
 import {
@@ -77,6 +84,13 @@ import {
   type CardUsageExclusion,
   type CardUsageFact,
 } from "../../../packages/domain/src/card-purchase.ts";
+import {
+  PENDING_LINK_POLICY,
+  PENDING_LINK_REASON,
+  pendingLinkVerdict,
+  type PendingLinkRefusal,
+  type SameDayEvent,
+} from "../../../packages/domain/src/card-purchase-pending-link.ts";
 import { canonicalDigest } from "../../../packages/domain/src/context.ts";
 import {
   PENDING_POSTED_RELATION_KIND,
@@ -85,6 +99,7 @@ import {
 import {
   DEFAULT_MATCH_OPTIONS,
   RECONCILIATION_POLICY_RELEASE,
+  counterpartiesEqual,
   proposalIdentity,
   stageBProposals,
   type MatchFact,
@@ -141,6 +156,22 @@ export const CANDIDATE_WRITE_LIMIT = 100;
 export const CANDIDATE_LOOKUP_CHUNK = 1_000;
 /** Provider-linked merges one tick commits, each its own batch. */
 export const LINK_MERGE_LIMIT = 20;
+/** Pairs the pending-link rule merges in one tick, each its own batch. */
+export const PENDING_LINK_LIMIT = 20;
+/**
+ * Pairs the pending-link rule checks in one tick. Most checks are refusals
+ * that hold until something about the pair changes (a twin that day, a
+ * review), so the merge limit alone must never stop the checks: a page with
+ * more refused pairs than merges would otherwise check the same ones on
+ * every pass and never reach the rest.
+ */
+export const PENDING_LINK_CHECK_LIMIT = 100;
+/**
+ * Key rows the pending-link rule reads for one card account and usage date.
+ * A day past it is not read whole, so its pairs stay with review
+ * (`not_unique`): a person's card shows far fewer purchases a day.
+ */
+export const SAME_DAY_ROW_LIMIT = 200;
 
 /** Off unless explicitly enabled; the default deploy writes nothing. */
 export function purchaseRecognitionEnabled(value: string | undefined): boolean {
@@ -172,6 +203,12 @@ export interface CardPurchaseSweepResult {
   proposed: number;
   /** Provider-linked pairs accepted and merged as rule decisions. */
   merged: number;
+  /** Pairs the pending-link rule accepted and merged as rule decisions. */
+  linked: number;
+  /** Pairs the pending-link rule left to review this tick, per closed reason. */
+  linkRefused: Partial<Record<PendingLinkRefusal, number>>;
+  /** Open equal-facts pairs past the rule's check limit, left unread this tick. */
+  linkUnchecked: number;
   /** Candidate groups too large to pair (or read), skipped this tick. */
   groupsSkipped: number;
 }
@@ -218,14 +255,14 @@ const RETIREMENT_CHECK_POLICY = "card-purchase-retirement-v2";
  * migrated schema: a migration that redefines one moves no revision, so it
  * changes this value, and with it the pass's policy, to run a pass again.
  */
-export const CARD_PURCHASE_SWEEP_VIEWS = "ec0dc7547e198094";
+export const CARD_PURCHASE_SWEEP_VIEWS = "f4e0a99196ae2ce6";
 /**
  * What a complete recognition pass decides, for its gate (src/sweep-pass.ts):
  * the recognition writer release, the matcher's release and options, the
  * views it reads and the pass's own version. A change to any of them runs a
  * pass again although no input moved.
  */
-export const CARD_PURCHASE_SWEEP_POLICY = `${CARD_PURCHASE_WRITER_RELEASE}+${RECONCILIATION_POLICY_RELEASE}+match:${JSON.stringify(DEFAULT_MATCH_OPTIONS)}+views:${CARD_PURCHASE_SWEEP_VIEWS}+recognition-pass-v1`;
+export const CARD_PURCHASE_SWEEP_POLICY = `${CARD_PURCHASE_WRITER_RELEASE}+${RECONCILIATION_POLICY_RELEASE}+match:${JSON.stringify(DEFAULT_MATCH_OPTIONS)}+stage-b-v2+${PENDING_LINK_POLICY}+views:${CARD_PURCHASE_SWEEP_VIEWS}+recognition-pass-v1`;
 
 type Outcome = "written" | "conflict" | "failed";
 
@@ -391,6 +428,14 @@ async function recognitionPass(
   );
   if (tick.skip) return { rows: [], cursor: 0, next: 0, finished: false, token: null };
   const cursor = tick.cursor;
+  // A tick at the first row starts a recognition cycle (CORE 0124).
+  if (cursor === 0)
+    await db
+      .prepare(
+        "UPDATE card_purchase_scan_cursor SET cycle_started_at=?1 WHERE singleton=1 AND last_observation_id=0",
+      )
+      .bind(at.now)
+      .run();
   const rows = await page<CurrentCardUsageRow>(
     db,
     currentCardUsageSql({ afterId: cursor, limit: limits.scan }),
@@ -690,10 +735,19 @@ async function proposalWrite(
   };
 }
 
+/** A proposal the pending-link rule may take, with the card account and day it reads. */
+interface EqualFactsPair {
+  proposalId: string;
+  accountId: string;
+  usageDate: string;
+}
+
 /**
  * Pair the recognised pending and captured events of every group this
  * tick's page touched (`groupOf`), and write the candidates. Returns the
- * provider-linked proposals, for the merge step.
+ * provider-linked proposals and the pairs the pending-link rule may take (a
+ * retired pending event and a captured one with the same usage date, an
+ * equal amount and an equal folded merchant), for the merge steps.
  */
 async function candidatePass(
   db: D1Database,
@@ -701,7 +755,7 @@ async function candidatePass(
   rows: readonly CurrentCardUsageRow[],
   limits: { write: number; lookup: number },
   now: string,
-): Promise<{ linked: string[]; limited: boolean }> {
+): Promise<{ linked: string[]; equal: EqualFactsPair[]; limited: boolean }> {
   const limit = limits.write;
   const groups = new Map<string, Group>();
   for (const row of rows) {
@@ -710,7 +764,7 @@ async function candidatePass(
     const entry = groupOf(fact.accountId, fact.sourceId, cardStatementPeriod(fact), fact.usageDate);
     groups.set(JSON.stringify(entry), entry);
   }
-  if (groups.size === 0) return { linked: [], limited: false };
+  if (groups.size === 0) return { linked: [], equal: [], limited: false };
   const facts = await page<GroupFactRow>(db, {
     sql: GROUP_FACTS_SQL,
     args: [JSON.stringify([...groups.values()]), CANDIDATE_READ_LIMIT + 1],
@@ -718,12 +772,14 @@ async function candidatePass(
   // A truncated read would pair a partial group; every group waits instead.
   if (facts.length > CANDIDATE_READ_LIMIT) {
     result.groupsSkipped += groups.size;
-    return { linked: [], limited: false };
+    return { linked: [], equal: [], limited: false };
   }
+  const rowOf = new Map<string, GroupFactRow>();
   const byGroup = new Map<string, { size: number; kinds: Map<string, MatchFact[]> }>();
   for (const row of facts) {
     const fact = matchFactOf(row);
     if (fact === null || fact.occurred.kind !== "local-date") continue;
+    rowOf.set(fact.ref.id, row);
     const key = JSON.stringify(
       groupOf(row.account_id, row.source_id, row.statement_period, fact.occurred.value),
     );
@@ -744,8 +800,34 @@ async function candidatePass(
         proposals.push(proposal);
   }
   const linked: string[] = [];
-  for (const proposal of proposals)
-    if (proposal.autoAcceptable) linked.push((await proposalWrite(proposal, now)).id);
+  const equal: EqualFactsPair[] = [];
+  for (const proposal of proposals) {
+    if (proposal.autoAcceptable) {
+      linked.push((await proposalWrite(proposal, now)).id);
+      continue;
+    }
+    // The rule's own checks (`pendingLinkVerdict`) decide; this only skips
+    // the pairs it could never take, so most pairs cost it no read.
+    const [left, right] = proposal.targetRefs;
+    const pending = left === undefined ? undefined : rowOf.get(left.id);
+    const posted = right === undefined ? undefined : rowOf.get(right.id);
+    if (
+      pending === undefined ||
+      posted === undefined ||
+      pending.state !== "unknown" ||
+      posted.state !== "captured" ||
+      !proposal.rationaleCodes.includes("amount_equal") ||
+      !counterpartiesEqual(pending.counterparty, posted.counterparty)
+    )
+      continue;
+    const usageDate = usageDateOf(pending);
+    if (usageDate === null || usageDate !== usageDateOf(posted)) continue;
+    equal.push({
+      proposalId: (await proposalWrite(proposal, now)).id,
+      accountId: pending.account_id,
+      usageDate,
+    });
+  }
   // Only proposals not stored yet take the write budget, so the pairs a
   // group already proposed never starve its new ones. The stored ones are
   // looked up a bounded chunk at a time, until the budget is full.
@@ -777,7 +859,17 @@ WHERE proposal_digest IN (SELECT value FROM json_each(?1))`,
     }
   }
   // A full budget may have left proposals of this page unwritten.
-  return { linked, limited: writes.length >= limit };
+  return { linked, equal, limited: writes.length >= limit };
+}
+
+/** The usage date a recognised event's sidecar states, or null when unreadable. */
+function usageDateOf(row: { facts_json: string }): string | null {
+  try {
+    const facts: unknown = JSON.parse(row.facts_json);
+    return validCardPurchaseFacts(facts) ? facts.usageDate : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -827,6 +919,99 @@ export const REVIEWED_PAIR_SQL = `SELECT d.id FROM card_purchase_recognition_key
  LIMIT 1`;
 
 /**
+ * A decision someone other than a rule recorded about a pending-to-posted link
+ * of the same two provider rows, through any capture of them (CORE 0124,
+ * `pending_posted_reviewed_rows`), bound as the pending event's id and then
+ * the posted event's. A row there is `[source account, external id]` of each
+ * end, the last two elements of a recognition key, so this finds what
+ * `REVIEWED_PAIR_SQL` cannot: a review of a capture no key of either event
+ * ever cited (a reconciliation-lane proposal of stage B before that lane
+ * stopped pairing card rows) and a rejection recorded only on `proposal:`
+ * (`decideProposal`), which writes no triple. Read from the pending event's
+ * keys (all its revisions) by the pair index, so it is bounded by the
+ * reviews of those rows.
+ */
+export const REVIEWED_ROWS_SQL = `SELECT x.decision_revision_id AS id FROM card_purchase_recognition_keys a
+ CROSS JOIN pending_posted_reviewed_rows x
+  ON x.pending_row=json_array(json_extract(a.recognition_key,'$[3]'),json_extract(a.recognition_key,'$[4]'))
+ WHERE a.event_id=?
+  AND x.posted_row IN (SELECT json_array(json_extract(k.recognition_key,'$[3]'),json_extract(k.recognition_key,'$[4]'))
+   FROM card_purchase_recognition_keys k WHERE k.event_id=?)
+ LIMIT 1`;
+
+/** Whether a person or an MCP client has decided about either event or a link of their rows. */
+async function reviewed(db: D1Database, pendingId: string, postedId: string): Promise<boolean> {
+  const events = [`event:${pendingId}`, `event:${postedId}`];
+  const pair = [pendingId, postedId];
+  for (const query of [
+    { sql: REVIEWED_EVENT_SQL, args: events },
+    { sql: REVIEWED_PAIR_SQL, args: pair },
+    { sql: REVIEWED_ROWS_SQL, args: pair },
+  ])
+    if ((await page<{ id: string }>(db, query)).length > 0) return true;
+  return false;
+}
+
+/** The same three checks, for a batch's first statement: true while nobody has decided. */
+function unreviewedGuard(pendingId: string, postedId: string): SqlWrite {
+  return {
+    sql: `NOT EXISTS(${REVIEWED_EVENT_SQL})\n AND NOT EXISTS(${REVIEWED_PAIR_SQL})\n AND NOT EXISTS(${REVIEWED_ROWS_SQL})`,
+    binds: [`event:${pendingId}`, `event:${postedId}`, pendingId, postedId, pendingId, postedId],
+  };
+}
+
+/**
+ * The rule's `proposal:` decision, its relation decision and accepted triple
+ * row, and the proposal's resolution, each written only once the merge's
+ * decision exists.
+ */
+async function linkAcceptanceWrites(input: {
+  proposalId: string;
+  relation: { fromRef: string; toRef: string; evidenceRefs: readonly string[] };
+  mergeDecision: string;
+  reason: string;
+  now: string;
+}): Promise<SqlWrite[]> {
+  const { proposalId, relation, mergeDecision, reason, now } = input;
+  const proposalDecision = `dr_link_${await canonicalDigest({ proposalId, mergeDecision, kind: "proposal" })}`;
+  const relationDecision = `dr_link_${await canonicalDigest({ proposalId, mergeDecision, kind: "relation" })}`;
+  const relationId = `rel_link_${await canonicalDigest({ proposalId, mergeDecision })}`;
+  const evidence = JSON.stringify(relation.evidenceRefs);
+  const decision = (id: string, subject: string, after: string): SqlWrite => ({
+    sql: `INSERT INTO decision_revisions(id,subject_kind,subject_ref,revision,decision_kind,method,actor_id,operation_id,reason,evidence_refs_json,previous_revision,superseded_by,created_at)
+ SELECT ?,'relation',?,1,'accept','rule',?,NULL,?,?,NULL,NULL,?
+ WHERE EXISTS(SELECT 1 FROM decision_revisions WHERE id=?) AND NOT EXISTS(SELECT 1 FROM decision_revisions WHERE id=?)`,
+    binds: [id, subject, CARD_PURCHASE_ACTOR, reason, evidence, now, after, id],
+  });
+  return [
+    decision(proposalDecision, proposalSubjectRef(proposalId), mergeDecision),
+    decision(relationDecision, relationId, proposalDecision),
+    {
+      sql: `INSERT INTO entity_relations(id,kind,from_ref,to_ref,valid_from,valid_to,status,decision_revision_id,evidence_refs_json,created_at)
+ SELECT ?,?,?,?,NULL,NULL,'accepted',?,?,? WHERE EXISTS(SELECT 1 FROM decision_revisions WHERE id=?)
+ AND NOT EXISTS(SELECT 1 FROM entity_relations WHERE id=?)`,
+      binds: [
+        relationId,
+        PENDING_POSTED_RELATION_KIND,
+        relation.fromRef,
+        relation.toRef,
+        relationDecision,
+        evidence,
+        now,
+        relationDecision,
+        relationId,
+      ],
+    },
+    {
+      // The one permitted update on a proposal: name the decision that resolved it.
+      sql: `UPDATE reconciliation_proposals SET status='accepted',decision_revision_id=?
+ WHERE id=? AND status='proposed' AND EXISTS(SELECT 1 FROM decision_revisions WHERE id=?)`,
+      binds: [proposalDecision, proposalId, proposalDecision],
+    },
+  ];
+}
+
+/**
  * Accept and merge a pair the provider itself linked, as one batch of rule
  * decisions (card purchase plan §1.1): the merge (statement 1 carries the
  * merge guard and the proposal's state), the `proposal:` decision, the
@@ -866,12 +1051,9 @@ async function mergeLinked(
       posted.holder !== null &&
       pending.holder.eventId !== posted.holder.eventId;
     if (!open && !acceptedApart) continue;
-    const events = [`event:${pending.holder?.eventId}`, `event:${posted.holder?.eventId}`];
-    const pair = [pending.holder?.eventId, posted.holder?.eventId];
-    if ((await page<{ id: string }>(db, { sql: REVIEWED_EVENT_SQL, args: events })).length > 0)
-      continue;
-    if ((await page<{ id: string }>(db, { sql: REVIEWED_PAIR_SQL, args: pair })).length > 0)
-      continue;
+    const pendingId = pending.holder?.eventId ?? "";
+    const postedId = posted.holder?.eventId ?? "";
+    if (await reviewed(db, pendingId, postedId)) continue;
     const merge = await candidateMerge(reader, pending, posted, null);
     if (merge === null) {
       result.conflicts += 1;
@@ -889,9 +1071,10 @@ async function mergeLinked(
         };
     // Re-checked inside the batch: a review committed since the read above
     // leaves this merge unwritten.
+    const unreviewed = unreviewedGuard(pendingId, postedId);
     const state: SqlWrite = {
-      sql: `${proposalState.sql}\n AND NOT EXISTS(${REVIEWED_EVENT_SQL})\n AND NOT EXISTS(${REVIEWED_PAIR_SQL})`,
-      binds: [...proposalState.binds, ...events, ...pair],
+      sql: `${proposalState.sql}\n AND ${unreviewed.sql}`,
+      binds: [...proposalState.binds, ...unreviewed.binds],
     };
     // The seal and commit row end the merge's economic statements; the link's
     // proposal, relation and resolution rows below are not economic rows.
@@ -901,51 +1084,220 @@ async function mergeLinked(
       guard: state,
       identityEpoch: at.identityEpoch,
     });
-    if (open) {
-      const mergeDecision = merge.draft.decisionRevisionId;
-      const proposalDecision = `dr_link_${await canonicalDigest({ proposalId, mergeDecision, kind: "proposal" })}`;
-      const relationDecision = `dr_link_${await canonicalDigest({ proposalId, mergeDecision, kind: "relation" })}`;
-      const relationId = `rel_link_${await canonicalDigest({ proposalId, mergeDecision })}`;
-      const evidence = JSON.stringify(relation.evidenceRefs);
-      const reason = `${CARD_PURCHASE_POLICY}:provider-link`;
-      const decision = (id: string, subject: string, after: string): SqlWrite => ({
-        sql: `INSERT INTO decision_revisions(id,subject_kind,subject_ref,revision,decision_kind,method,actor_id,operation_id,reason,evidence_refs_json,previous_revision,superseded_by,created_at)
- SELECT ?,'relation',?,1,'accept','rule',?,NULL,?,?,NULL,NULL,?
- WHERE EXISTS(SELECT 1 FROM decision_revisions WHERE id=?) AND NOT EXISTS(SELECT 1 FROM decision_revisions WHERE id=?)`,
-        binds: [id, subject, CARD_PURCHASE_ACTOR, reason, evidence, now, after, id],
-      });
+    if (open)
       writes.push(
-        decision(proposalDecision, proposalSubjectRef(proposalId), mergeDecision),
-        decision(relationDecision, relationId, proposalDecision),
-        {
-          sql: `INSERT INTO entity_relations(id,kind,from_ref,to_ref,valid_from,valid_to,status,decision_revision_id,evidence_refs_json,created_at)
- SELECT ?,?,?,?,NULL,NULL,'accepted',?,?,? WHERE EXISTS(SELECT 1 FROM decision_revisions WHERE id=?)
- AND NOT EXISTS(SELECT 1 FROM entity_relations WHERE id=?)`,
-          binds: [
-            relationId,
-            PENDING_POSTED_RELATION_KIND,
-            relation.fromRef,
-            relation.toRef,
-            relationDecision,
-            evidence,
-            now,
-            relationDecision,
-            relationId,
-          ],
-        },
-        {
-          // The one permitted update on a proposal: name the decision that resolved it.
-          sql: `UPDATE reconciliation_proposals SET status='accepted',decision_revision_id=?
- WHERE id=? AND status='proposed' AND EXISTS(SELECT 1 FROM decision_revisions WHERE id=?)`,
-          binds: [proposalDecision, proposalId, proposalDecision],
-        },
+        ...(await linkAcceptanceWrites({
+          proposalId,
+          relation,
+          mergeDecision: merge.draft.decisionRevisionId,
+          reason: `${CARD_PURCHASE_POLICY}:provider-link`,
+          now,
+        })),
       );
-    }
     const outcome = await run(db, writes);
     if (outcome === "written") result.merged += 1;
     else if (outcome === "conflict") result.conflicts += 1;
     else result.failed += 1;
   }
+}
+
+/** The live recognised events of one card account on one usage date (`card_purchase_recognitions_usage_day`). */
+const SAME_DAY_LIVE_SQL = `FROM card_purchase_recognitions c
+ CROSS JOIN economic_event_revisions r ON r.event_id=c.event_id AND r.revision=c.revision AND r.superseded_by IS NULL
+ WHERE c.account_id=? AND json_extract(c.facts_json,'$.usageDate')=?`;
+
+/**
+ * Every key row of the live recognised events of one card account on one
+ * usage date, with the merchant of the row it cites: the input of the
+ * pending-link rule's uniqueness check. Bounded by that day's events, through
+ * the usage-day index; `?3` is the row limit plus one.
+ */
+export const SAME_DAY_EVENTS_SQL = `SELECT c.event_id,c.revision,c.facts_json,r.kind,r.state,r.unknown_reason,r.created_at,
+ k.role,t.counterparty
+FROM card_purchase_recognitions c
+ CROSS JOIN economic_event_revisions r ON r.event_id=c.event_id AND r.revision=c.revision AND r.superseded_by IS NULL
+ CROSS JOIN card_purchase_recognition_keys k ON k.event_id=c.event_id AND k.revision=c.revision
+ CROSS JOIN transaction_observations t ON t.id=k.observation_id
+ WHERE c.account_id=?1 AND json_extract(c.facts_json,'$.usageDate')=?2
+ ORDER BY c.event_id,k.role
+ LIMIT ?3`;
+
+interface SameDayRow {
+  event_id: string;
+  revision: number;
+  facts_json: string;
+  kind: string;
+  state: string;
+  unknown_reason: string | null;
+  created_at: string;
+  role: string;
+  counterparty: string | null;
+}
+
+/** The rows of one day grouped per event, or null when the read was cut or a sidecar is unreadable. */
+function sameDayEvents(rows: readonly SameDayRow[]): SameDayEvent[] | null {
+  if (rows.length > SAME_DAY_ROW_LIMIT) return null;
+  const events = new Map<
+    string,
+    SameDayEvent & { roles: string[]; counterparties: (string | null)[] }
+  >();
+  for (const row of rows) {
+    let facts: unknown;
+    try {
+      facts = JSON.parse(row.facts_json);
+    } catch {
+      return null;
+    }
+    if (!validCardPurchaseFacts(facts)) return null;
+    const event = events.get(row.event_id) ?? {
+      eventId: row.event_id,
+      revision: row.revision,
+      kind: row.kind,
+      state: row.state,
+      unknownReason: row.unknown_reason,
+      createdAt: row.created_at,
+      usageDate: facts.usageDate,
+      amount: facts.amount,
+      roles: [],
+      counterparties: [],
+    };
+    event.roles.push(row.role);
+    event.counterparties.push(row.counterparty);
+    events.set(row.event_id, event);
+  }
+  return [...events.values()];
+}
+
+/**
+ * The pending-link rule (`card-purchase-pending-link-v1`): accept and merge
+ * each open equal-facts pair `pendingLinkVerdict` takes, as one batch of rule
+ * decisions, exactly as a provider-linked pair is merged. Its first statement
+ * also requires that nobody decided about either event or a link of their
+ * rows (`unreviewedGuard`) and that the live events of the card account that
+ * day are still the ones the verdict read, so an event recognised or merged
+ * since leaves the merge unwritten.
+ *
+ * Only pairs whose proposal is still open are read, at most
+ * `PENDING_LINK_CHECK_LIMIT` of them (by proposal id), and at most
+ * `PENDING_LINK_LIMIT` merged. Returns whether work is left that a later pass
+ * must come back for: a pair waiting for a complete recognition pass, a pair
+ * the verdict took past the merge limit, or open pairs past the check limit on
+ * a tick that merged something. The pass must not then end clean, or the gate
+ * would hold before they are taken. Pairs refused for good never keep a pass
+ * open, so the gate closes once nothing but them is left. Open pairs past the
+ * check limit on a tick that merged nothing are counted (`linkUnchecked`) and
+ * wait while the pairs ahead of them stay refused.
+ */
+async function mergeEqualFacts(
+  db: D1Database,
+  result: CardPurchaseSweepResult,
+  pairs: readonly EqualFactsPair[],
+  at: WriteAt,
+  completedCycleStartedAt: string | null,
+): Promise<boolean> {
+  const { now } = at;
+  const reader = readerOf(db);
+  // Only open proposals take a check: a pair a reviewer closed stays on the
+  // page's list every pass, and must not crowd out the ones behind it.
+  const byId = new Map(pairs.map((pair) => [pair.proposalId, pair]));
+  const open =
+    byId.size === 0
+      ? []
+      : await page<{ id: string }>(db, {
+          sql: `SELECT id FROM reconciliation_proposals
+WHERE id IN (SELECT value FROM json_each(?1)) AND status='proposed' ORDER BY id`,
+          args: [JSON.stringify([...byId.keys()])],
+        });
+  const unique = open.map((row) => byId.get(row.id)!);
+  result.linkUnchecked += Math.max(0, unique.length - PENDING_LINK_CHECK_LIMIT);
+  let left = false;
+  let merged = 0;
+  const refuse = (reason: PendingLinkRefusal) => {
+    result.linkRefused[reason] = (result.linkRefused[reason] ?? 0) + 1;
+  };
+  for (const pair of unique.slice(0, PENDING_LINK_CHECK_LIMIT)) {
+    const [candidate] = await loadPendingPostedCandidates(reader, { proposalId: pair.proposalId });
+    // Open, still apart and shaped for a merge; a provider-linked pair is the other step's.
+    if (
+      candidate === undefined ||
+      candidate.view.providerLinked ||
+      !candidate.view.actions.includes("accept") ||
+      candidate.pending.holder === null ||
+      candidate.posted.holder === null
+    )
+      continue;
+    const { view, pending, posted } = candidate;
+    const pendingId = pending.holder!.eventId;
+    const postedId = posted.holder!.eventId;
+    const rows = await page<SameDayRow>(db, {
+      sql: SAME_DAY_EVENTS_SQL,
+      args: [pair.accountId, pair.usageDate, SAME_DAY_ROW_LIMIT + 1],
+    });
+    const events = sameDayEvents(rows);
+    const verdict = pendingLinkVerdict({
+      pendingEventId: pendingId,
+      postedEventId: postedId,
+      events,
+      completedCycleStartedAt,
+    });
+    if (!verdict.ok) {
+      refuse(verdict.reason);
+      if (verdict.reason === "recognition_pass_pending") left = true;
+      continue;
+    }
+    if (await reviewed(db, pendingId, postedId)) {
+      refuse("reviewed");
+      continue;
+    }
+    if (merged >= PENDING_LINK_LIMIT) {
+      left = true;
+      continue;
+    }
+    merged += 1;
+    const merge = await candidateMerge(reader, pending, posted, null);
+    if (merge === null) {
+      result.conflicts += 1;
+      continue;
+    }
+    const live = (events ?? []).map((event) => `${event.eventId}@${event.revision}`);
+    const unreviewed = unreviewedGuard(pendingId, postedId);
+    const state: SqlWrite = {
+      sql: `EXISTS(SELECT 1 FROM reconciliation_proposals WHERE id=? AND status='proposed')
+ AND ${unreviewed.sql}
+ AND (SELECT count(*) ${SAME_DAY_LIVE_SQL})=?
+ AND NOT EXISTS(SELECT 1 ${SAME_DAY_LIVE_SQL} AND c.event_id||'@'||c.revision NOT IN (SELECT value FROM json_each(?)))`,
+      binds: [
+        pair.proposalId,
+        ...unreviewed.binds,
+        pair.accountId,
+        pair.usageDate,
+        live.length,
+        pair.accountId,
+        pair.usageDate,
+        JSON.stringify(live),
+      ],
+    };
+    const writes = cardPurchaseMergeWrites({
+      merge,
+      now,
+      guard: state,
+      identityEpoch: at.identityEpoch,
+    });
+    writes.push(
+      ...(await linkAcceptanceWrites({
+        proposalId: pair.proposalId,
+        relation: view.relation,
+        mergeDecision: merge.draft.decisionRevisionId,
+        reason: PENDING_LINK_REASON,
+        now,
+      })),
+    );
+    const outcome = await run(db, writes);
+    if (outcome === "written") result.linked += 1;
+    else if (outcome === "conflict") result.conflicts += 1;
+    else result.failed += 1;
+  }
+  return left || (unique.length > PENDING_LINK_CHECK_LIMIT && result.linked > 0);
 }
 
 /**
@@ -994,12 +1346,16 @@ export async function cardPurchaseSweep(
     deferred: false,
     proposed: 0,
     merged: 0,
+    linked: 0,
+    linkRefused: {},
+    linkUnchecked: 0,
     groupsSkipped: 0,
   };
   if (await retirePass(db, result, retireLimit, at)) {
     result.deferred = true;
     return result;
   }
+  const failedBeforeRecognition = result.failed;
   const { rows, cursor, next, finished, token } = await recognitionPass(
     db,
     result,
@@ -1009,13 +1365,25 @@ export async function cardPurchaseSweep(
     },
     at,
   );
+  const recognitionFailed = result.failed > failedBeforeRecognition;
+  // The recognition cycle this tick belongs to and the last complete one
+  // (CORE 0124), read before this tick can end a cycle, so a cycle is
+  // complete for the rule only once a later tick reads it.
+  const cycle = await db
+    .prepare(
+      "SELECT cycle_started_at,completed_cycle_started_at FROM card_purchase_scan_cursor WHERE singleton=?1",
+    )
+    .bind(1)
+    .first<{ cycle_started_at: string | null; completed_cycle_started_at: string | null }>();
   // A step that throws is counted like a failed write rather than holding
   // the cursor on the page, so one page that keeps failing cannot stop
   // recognition of the rows after it.
   let linked: string[] = [];
+  let equal: EqualFactsPair[] = [];
   let limited = false;
+  let linksLeft = false;
   try {
-    ({ linked, limited } = await candidatePass(
+    ({ linked, equal, limited } = await candidatePass(
       db,
       result,
       rows,
@@ -1030,22 +1398,58 @@ export async function cardPurchaseSweep(
       now,
     ));
     await mergeLinked(db, result, linked, at);
+    linksLeft = await mergeEqualFacts(
+      db,
+      result,
+      equal,
+      at,
+      cycle?.completed_cycle_started_at ?? null,
+    );
   } catch {
     result.failed += 1;
   }
   // Work left for later: a full candidate budget, links past the merge
+  // limit, pending-link pairs waiting for a complete pass or past their
   // limit, or a failure (a retirement's included, conservatively). Those
   // rows are only reached again by a pass from the first row, so the pass
   // marks nothing clean (src/sweep-pass.ts).
-  if (limited || new Set(linked).size > LINK_MERGE_LIMIT || result.failed > 0)
+  if (limited || new Set(linked).size > LINK_MERGE_LIMIT || linksLeft || result.failed > 0)
     await abandonSweepPass(db, "card_purchase_recognition", token);
+  // The recognition cycle the pending-link rule waits for (CORE 0124). A
+  // recognition batch that failed may have left a row unrecognised, so the
+  // cycle this tick belongs to does not count. The rule's own merge batches
+  // and the candidate step recognise nothing and leave the cycle alone.
+  const seen = cycle?.cycle_started_at ?? null;
+  if (recognitionFailed && seen !== null)
+    await db
+      .prepare(
+        "UPDATE card_purchase_scan_cursor SET cycle_started_at=NULL WHERE singleton=1 AND cycle_started_at=?1",
+      )
+      .bind(seen)
+      .run();
+  // The tick that ends a cycle records its start in the same statement that
+  // moves the cursor back to the first row, and only while the cursor and
+  // the cycle are the ones it read: an overlapping tick that already ended
+  // the cycle, or started the next one, is never taken for its end.
+  let moved = false;
+  if (finished && !recognitionFailed && seen !== null)
+    moved =
+      (
+        await db
+          .prepare(
+            `UPDATE card_purchase_scan_cursor SET last_observation_id=?1,completed_cycle_started_at=cycle_started_at,
+ cycle_started_at=NULL WHERE singleton=1 AND last_observation_id=?2 AND cycle_started_at=?3`,
+          )
+          .bind(next, cursor, seen)
+          .run()
+      ).meta.changes > 0;
   // Only now does the cursor leave the page: a tick cut off before here (or
   // one whose abandonment failed) reads the page again (recognition writes
   // nothing twice), so no page's candidates and merges are skipped by a pass
   // that then ends clean. The update is conditional on the value this tick read, so a tick
   // that overlapped this one and already moved the cursor is never pulled
   // back.
-  if (next !== cursor)
+  if (!moved && next !== cursor)
     await db
       .prepare(
         "UPDATE card_purchase_scan_cursor SET last_observation_id=?1 WHERE singleton=1 AND last_observation_id=?2",

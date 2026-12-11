@@ -85,7 +85,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/myjcb-skip-payment-schedule.ts":
       "138bf7a4e2e967ad9ce940edd92300a59eb24b314b73050bdce98dcb78cd4e8b",
     "poc/observation-pipeline/src/parsers/myjcb.ts":
-      "eda9addc03cd8f2a1a2b83019f28073f3b2e27d0f86dac032c98b7308125e798",
+      "3a3c288828167fc15a659dee10659407f6df94a84df39fe3801cf515024dea79",
     "poc/observation-pipeline/src/parsers/paypay-csv.ts":
       "188a01df68075f13eceba9737f0b148b813eb90b4fbb2caececf8c19774703a1",
     "poc/observation-pipeline/src/parsers/prestia-bank-activity.ts":
@@ -310,8 +310,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "myjcb-canonical-evidence-boundary": {
-      version: "1.1.8",
-      codeDigest: "a73f3020471e0b20bea55f4f4cbf1eed08806d3354a6e0199e59d5a605a4288d",
+      version: "1.1.9",
+      codeDigest: "ca0400377cf525380e09e008c2ef04926cbc1c5ee2999d1b56e88295d725bcd0",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -331,8 +331,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "myjcb-credit-ledger": {
-      version: "1.2.5",
-      codeDigest: "a73f3020471e0b20bea55f4f4cbf1eed08806d3354a6e0199e59d5a605a4288d",
+      version: "1.2.6",
+      codeDigest: "ca0400377cf525380e09e008c2ef04926cbc1c5ee2999d1b56e88295d725bcd0",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -352,8 +352,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "myjcb-credit-past-month-balances": {
-      version: "1.1.8",
-      codeDigest: "a73f3020471e0b20bea55f4f4cbf1eed08806d3354a6e0199e59d5a605a4288d",
+      version: "1.1.9",
+      codeDigest: "ca0400377cf525380e09e008c2ef04926cbc1c5ee2999d1b56e88295d725bcd0",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -373,8 +373,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "myjcb-credit-statement-total": {
-      version: "1.4.3",
-      codeDigest: "a73f3020471e0b20bea55f4f4cbf1eed08806d3354a6e0199e59d5a605a4288d",
+      version: "1.4.4",
+      codeDigest: "ca0400377cf525380e09e008c2ef04926cbc1c5ee2999d1b56e88295d725bcd0",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
