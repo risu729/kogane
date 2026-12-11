@@ -343,7 +343,7 @@ test("an equal-amount statement within three days produces a candidate, which un
   expect(await count("SELECT count(*) AS n FROM current_allocations")).toBe(0);
 }, 60000);
 
-test("re-observing the same txnReferenceNo is one payment, not a second one", async () => {
+test("re-observing the same txnReferenceNo is one payment, not a second one, and keeps its candidate current", async () => {
   const before = await candidates();
   const reobserved = await capture(1104, jpyActivity(), Date.parse("2026-09-08T00:10:00Z"));
   expect(
@@ -356,11 +356,12 @@ test("re-observing the same txnReferenceNo is one payment, not a second one", as
     .prepare("SELECT parse_run_id FROM card_bank_debit_facts WHERE external_id='SYNTHETIC-TXN-001'")
     .all<{ parse_run_id: number }>();
   expect(current.results.map((row) => row.parse_run_id)).toEqual([reobserved]);
-  await cardSettlementSweep(db);
+  // The re-capture states the same facts: the earlier observation's
+  // candidate stays current and the sweep proposes no second one (ADR 0138).
+  expect((await cardSettlementSweep(db)).unchanged).toBeGreaterThanOrEqual(1);
   const after = await candidates();
-  expect(after).toHaveLength(before.length + 1);
-  // The earlier observation's candidate is no longer current; both name one bank key.
-  expect(await readiness(before[0]!.id)).toMatchObject({ bank_current: 0 });
+  expect(after).toHaveLength(before.length);
+  expect(await readiness(before[0]!.id)).toMatchObject({ bank_current: 1 });
   expect(await count("SELECT count(DISTINCT bank_key) AS n FROM card_settlement_candidates")).toBe(
     1,
   );

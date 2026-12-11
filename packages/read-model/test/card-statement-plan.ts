@@ -30,11 +30,15 @@ const BOUNDED = new Set([
   "ready_candidate",
   "statement_partitions",
   "statement_partition",
+  "ready_statement_captures",
+  "own_statement",
   "ready_statements",
   "current_statement",
   "newer_statement",
   "debit_partitions",
   "debit_partition",
+  "ready_debit_captures",
+  "own_debit",
   "ready_debits",
   "current_debit",
   "statement_observed",
@@ -62,7 +66,7 @@ function ancestors(steps: readonly PlanStep[], step: PlanStep): string[] {
 /**
  * The `ranked` CTE of `card_statement_facts` and `card_bank_debit_facts`
  * (migration 0044), and the `sbi_shinsei_ranked` branch migration 0052 adds to
- * the latter, rank every capture of the history, and `ready_statements`
+ * the latter, rank every capture of the history, and `ready_statement_captures`
  * (card-settlement-readiness.ts) ranks the captures of the periods its
  * candidates' statements name; their whole read of the balance observations
  * (`b`) is the one documented in docs/card-settlements.md (Cost) and is
@@ -70,7 +74,9 @@ function ancestors(steps: readonly PlanStep[], step: PlanStep): string[] {
  */
 const insideRanked = (steps: readonly PlanStep[], step: PlanStep): boolean =>
   ancestors(steps, step).some((detail) =>
-    /^(?:CO-ROUTINE|MATERIALIZE) (?:ranked|sbi_shinsei_ranked|ready_statements)$/u.test(detail),
+    /^(?:CO-ROUTINE|MATERIALIZE) (?:ranked|sbi_shinsei_ranked|ready_statement_captures)$/u.test(
+      detail,
+    ),
   );
 
 /**
