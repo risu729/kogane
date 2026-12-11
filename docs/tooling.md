@@ -28,10 +28,15 @@ fixed toolchain:
   `npm ci`. mise installs its npm-published tools (`oxfmt`) with its embedded
   aube, the default, which keeps each tool's dependency graph under
   `.mise/locks/` and is the only installer that checks npm provenance.
-  Tool lockfiles use format version 3 and mise's default
+  Tool lockfiles use format version 5, which pins each npm tool that publishes
+  provenance to its source repository (`[tools.oxfmt.provenance]`, written by
+  `mise install`): later installs, including the version an update moves to,
+  must show npm provenance from that repository. They use mise's default
   `lockfile_mode`, `generate`, which rebuilds them from current requests while
-  reusing unchanged artifacts. mise 2026.10.19 is the minimum because
-  `lockfile_mode` defaults to `generate` from that release; it also includes
+  reusing unchanged artifacts. mise 2026.11.15 is the minimum because it is the
+  first release that reads format 5 (older ones refuse the lockfile);
+  `lockfile_mode` defaults to `generate` from 2026.10.19, and the minimum also
+  includes
   native `skip_if` (from 2026.10.10), which the web browser-install task uses:
   it installs Chromium only in CI without `CHROMIUM_PATH`. Locally, supply an
   installed Chromium through that variable. The owner decided on 2026-11-17 at
