@@ -861,3 +861,31 @@ publication. A newer unrelated run is not evidence for this operation.
   before and after synthetic publication. Browser checks cover Japanese copy,
   accessibility and overflow at desktop/mobile widths.
 - Existing terminal-immutability and projection-revision tests remain required.
+
+## Amendment 2026-12-11: every connection dispatches
+
+- Status: accepted
+- Date: 2026-12-11 UTC
+
+The owner removed the per-connection list (2026-12-11 09:23 UTC). Step 4 of the
+decision no longer exists: `OPS_COLLECTOR_DISPATCH_CONNECTIONS` is gone from
+both Processor configs. While `OPS_DISPATCH_ENABLED` is on, the lane calls every
+connection that serves the request's source and action. The other checks stay
+as they were: expiry, `collector_binding_missing`, maintenance windows, a held
+lease and one start per tick.
+
+The list had been opened one connection at a time while collectors were being
+fixed. By this date the five connections still left out (`vpoint`, `vpass`,
+`mizuho-bank`, `sbi-shinsei`, `prestia-globalpass`) all served `runOperation`
+through a `SCHEDULE_<WORKSPACE>` binding, and their daily alarm jobs were
+enabled. Keeping them out only made a request wait 24 hours and expire. A
+collection request for one of them now logs in to that provider as its alarm
+run does. The App's `SESSION_REFRESH_POLICY` still decides which sources a
+session refresh may renew unattended, so the change adds no unattended
+session-refresh path. Requests accepted in the 24 hours before deployment that
+still wait start on the first tick after it.
+
+`collectionRequest.dispatch` is now `enabled` or `lane_disabled`; the
+`connection_disabled` code and the `collector_dispatch_disabled` wait reason
+are no longer written. The schedules page shows the request button for every
+job a collector serves while the lane runs.

@@ -25,16 +25,15 @@ amendments; the source notes are in [PRESTIA](../../docs/sources/prestia.md).
   Android WebView User-Agent in `PRESTIA_BANK_USER_AGENT`. That header is not
   a runtime browser. There is no browser-to-`fetch` handoff.
 - Execution: entrypoint `src/schedule-entrypoint.ts`, whose
-  `ScheduledCollection.runScheduled` accepts only the `prestia-bank` alarm
-  job's cron `30 21 * * *`. That job is seeded `enabled: false` in
+  `ScheduledCollection.runScheduled` accepts only the `prestia-bank` alarm job's
+  cron `30 21 * * *`. That job is seeded `enabled: false` in
   [`config/alarm-jobs.json`](../../config/alarm-jobs.json), and the
   [operations API notes](../../docs/ops-api.md) record enabling it as a
-  separate, later step. `runOperation` runs an accepted operations request
-  the same way; `prestia-bank` is in the Processor's
-  `OPS_COLLECTOR_DISPATCH_CONNECTIONS`. Each run holds the `prestia-bank`
-  execution lease (`withCollectionLease` in `src/worker.ts`, D1 `SCHEDULE_DB`)
-  and writes shared DATA (`kogane-raw-evidence`) with the terminal last
-  (`src/storage.ts`). There is no Cron Trigger.
+  separate, later step. `runOperation` runs an accepted operations request the
+  same way, as for every connection the Processor dispatches. Each run holds the
+  `prestia-bank` execution lease (`withCollectionLease` in `src/worker.ts`, D1
+  `SCHEDULE_DB`) and writes shared DATA (`kogane-raw-evidence`) with the
+  terminal last (`src/storage.ts`). There is no Cron Trigger.
 - Retries: the collector never resubmits the password. Its `scheduled`
   handler calls `controller.noRetry()`, but no Cron Trigger invokes it.
 - Logs: every run, whichever entrypoint started it, logs one

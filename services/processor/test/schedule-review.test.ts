@@ -53,17 +53,13 @@ test("each collection job says what a collection request names and whether it wo
   });
   expect(off.schedules.find((s) => s.id === "sbi-vc-keepalive")?.collectionRequest).toBeNull();
   expect(off.schedules.find((s) => s.id === "processor-tick")?.collectionRequest).toBeNull();
-  const on = await scheduleSnapshot({
-    ...env,
-    OPS_DISPATCH_ENABLED: "true",
-    OPS_COLLECTOR_DISPATCH_CONNECTIONS: JSON.stringify(["sony-bank"]),
-  } as Env);
+  const on = await scheduleSnapshot({ ...env, OPS_DISPATCH_ENABLED: "true" } as Env);
   expect(on.schedules.find((s) => s.id === "sony-bank")?.collectionRequest?.dispatch).toBe(
     "enabled",
   );
   expect(on.schedules.find((s) => s.id === "prestia-globalpass")?.collectionRequest).toEqual({
     source: "global-pass",
-    dispatch: "connection_disabled",
+    dispatch: "enabled",
   });
 });
 test("abandoned started receipts become uncertain without replay or invented finish time", async () => {

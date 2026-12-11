@@ -34,11 +34,10 @@ mf = new Miniflare(
         compatibilityFlags: ["nodejs_compat", "enable_ctx_exports"],
         d1Databases: ["DB", "READ"],
         r2Buckets: ["EVIDENCE", "DATA"],
-        // ADR 0048: the dispatch lane may call the mizuho-bank connection only.
+        // ADR 0048: the dispatch lane may call every connection.
         bindings: {
           SCHEDULES_ENABLED: "true",
           OPS_DISPATCH_ENABLED: "true",
-          OPS_COLLECTOR_DISPATCH_CONNECTIONS: JSON.stringify(["mizuho-bank"]),
         },
         serviceBindings,
         durableObjects: { SCHEDULE_ALARMS: { className: "ScheduleAlarm", useSQLite: true } },

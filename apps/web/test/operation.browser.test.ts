@@ -187,7 +187,7 @@ const retryable: OperationRecordWire = {
   },
 };
 
-/** Accepted and waiting: the connection is not enabled for operations. */
+/** Accepted and waiting: another execution holds the source's lease. */
 const waiting: OperationRecordWire = {
   schemaVersion: "kogane-operation-v1",
   operationId: WAITING,
@@ -204,7 +204,7 @@ const waiting: OperationRecordWire = {
     action: "collect",
     state: "waiting",
     connectionId: "synthetic-bank-collect",
-    reasonCode: "collector_dispatch_disabled",
+    reasonCode: "collection_lease_held",
     scope: "collector_default",
     waits: 3,
     expiresAt: "2026-09-12T00:00:00.000Z",
@@ -486,8 +486,8 @@ describe.if(runnable)("the operator's 依頼の経過 page", () => {
       for (const expected of [
         "受付済み（未実行）",
         "開始待ち",
-        "この接続からの実行は有効になっていません",
-        "collector_dispatch_disabled",
+        "別の実行（定期実行など）が進行中です",
+        "collection_lease_held",
         "3回",
         "まだありません",
         "収集処理はまだ実行記録を報告していません。",

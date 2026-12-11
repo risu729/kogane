@@ -79,9 +79,9 @@ function insertWaiting(
 
 /**
  * The request cannot start yet and nothing was contacted: another execution
- * holds the source, the provider is in maintenance, the connection is not
- * enabled for dispatch, or this tick already started one. The request keeps its
- * place and becomes available again at `retryAtMs`.
+ * holds the source, the provider is in maintenance, or this tick already
+ * started one. The request keeps its place and becomes available again at
+ * `retryAtMs`.
  */
 export async function recordCollectorWait(
   input: DispatchContext & {

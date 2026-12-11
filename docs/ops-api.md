@@ -9,10 +9,7 @@ an operation as itself ([MCP](#mcp),
 operation-request kinds are distinct from the newer operator-only
 [schedule settings API](schedules.md#settings-api). A collection or unattended
 session-refresh request reaches a collector only through the named collector RPC
-the alarm uses, and only for a connection the Processor's
-`OPS_COLLECTOR_DISPATCH_CONNECTIONS` names; the committed value names
-`sony-bank`, `sbi-securities`, `mobile-suica`, `moneyforward-me`, `myjcb`,
-`st-george`, `sbi-vc-trade`, `sbi-vc-keepalive` and `prestia-bank`
+the alarm uses, for every connection
 ([collector execution](#collector-execution-adr-0048),
 [ADR 0048](adr/0048-operation-collector-dispatch.md)).
 
@@ -599,7 +596,6 @@ state is reached; `expiresAt` is acceptance + 24 h.
 | `session_refresh_unsupported` | no `refresh-session` connection for the source                    | terminal (`unsupported`)                        |
 | `collector_binding_missing`   | the connection has no Service Binding in this deployment          | terminal (`unsupported`)                        |
 | `operation_expired`           | 24 h after acceptance                                             | terminal (`expired`)                            |
-| `collector_dispatch_disabled` | the connection is not in `OPS_COLLECTOR_DISPATCH_CONNECTIONS`     | 1 h                                             |
 | `provider_maintenance`        | the source's collection/session maintenance window is open        | when it closes (1 h if the windows never close) |
 | `collection_lease_held`       | another execution (the alarm, a manual trigger) holds the lease   | 5 min                                           |
 | `dispatch_deferred`           | this Processor invocation already started a collector             | 5 min                                           |
@@ -684,8 +680,7 @@ needed. The operations list does not include this detail-only extension.
 The detail page labels both the original deadline failure and the current
 publication result in Japanese.
 
-Limits: only the connections `OPS_COLLECTOR_DISPATCH_CONNECTIONS` names are
-started; the requested window is not applied; one collector call is awaited
+Limits: the requested window is not applied; one collector call is awaited
 per Processor invocation, inside the tick. The web UI requests only a
 collection, from `/schedules`; it lists requests on the 依頼の一覧 page below
 and follows one on the 依頼の経過 page.
@@ -1079,7 +1074,6 @@ Flag defaults when absent (not the current committed settings):
 | `OPS_API_ENABLED`                    | app       | `""`    | `"true"` serves the seven routes and publishes their tools to every MCP client (ADR 0084) |
 | `SESSION_REFRESH_POLICY`             | app       | `""`    | Sources a collector may refresh unattended; absent = a person                             |
 | `OPS_DISPATCH_ENABLED`               | processor | `""`    | `"1"`/`"true"` runs the `operation_dispatch` lane                                         |
-| `OPS_COLLECTOR_DISPATCH_CONNECTIONS` | processor | `""`    | JSON array of connection ids whose collector the lane may call; empty or malformed = none |
 
 Historical initial activation procedure for migration 0040; current releases
 follow [rollout controls](rollout.md#4-deployment-order). Do not send a real
@@ -1111,7 +1105,8 @@ ticks only decline requests no connection serves, expire requests older than 24
 hours and leave the rest waiting with `collector_dispatch_disabled`; no provider
 is contacted.
 
-To enable one connection, add its id (for example `["sony-bank"]`) to
+Until 2026-12-11, enabling one connection meant adding its id (for example
+`["sony-bank"]`) to
 `OPS_COLLECTOR_DISPATCH_CONNECTIONS` in both `services/processor/wrangler.jsonc`
 and `services/processor/cloudflare.config.ts` in a reviewed change, refresh the
 resource ledger and deploy the Processor. Then send one collection request with
@@ -1123,10 +1118,14 @@ The owner allowed every healthy connection (2026-11-08 03:19 UTC). `sony-bank`
 came first; once its first request was followed to publication, the healthy
 connections that wait on no open fix were added together, and their first
 requests were sent one connection at a time, each after the previous one ended.
-The committed value names `sony-bank`, `sbi-securities`, `mobile-suica`,
-`moneyforward-me`, `myjcb`, `st-george`, `sbi-vc-trade`, `sbi-vc-keepalive` and
-`prestia-bank`. `st-george`, `sbi-vc-trade` and `sbi-vc-keepalive` are enabled
-following [#1131](https://github.com/risu729/kogane/pull/1131)
+On 2026-12-11 (09:23 UTC) the owner removed the list: the lane now dispatches
+to every connection, and `collector_dispatch_disabled` is no longer written
+([ADR 0048 amendment](adr/0048-operation-collector-dispatch.md)).
+Before that, the committed value named `sony-bank`, `sbi-securities`,
+`mobile-suica`, `moneyforward-me`, `myjcb`, `st-george`, `sbi-vc-trade`,
+`sbi-vc-keepalive` and `prestia-bank`. `st-george`, `sbi-vc-trade` and
+`sbi-vc-keepalive` are enabled following
+[#1131](https://github.com/risu729/kogane/pull/1131)
 ([#1140](https://github.com/risu729/kogane/issues/1140)). `prestia-bank` is
 enabled so that its first production collection, which its daily alarm has never
 made, is a request (owner, 2026-11-09 19:52 UTC;
@@ -1142,7 +1141,9 @@ one balance-summary artifact was parsed and published. The operation itself
 reads `failed` with `publication_not_observed`, because its 48-hour publication
 horizon ended first. No new login was needed. Enabling the daily alarm is the
 next, separate step. The remaining connections (`prestia-globalpass`,
-`sbi-shinsei`, `vpass`, `mizuho-bank`, `vpoint`) come after their open fixes.
+`sbi-shinsei`, `vpass`, `mizuho-bank`, `vpoint`) were waiting on open fixes;
+the 2026-12-11 removal of the list made them dispatchable without a separate
+first-request check.
 `mobile-suica` and `myjcb` drive a browser and run far longer than `sony-bank`;
 the Processor tick waits for them; their first requests ended `published`, not
 `uncertain`. The App's committed `SESSION_REFRESH_POLICY` names `sbi-vc-trade`

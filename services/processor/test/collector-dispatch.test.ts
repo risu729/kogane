@@ -26,7 +26,6 @@ import * as scheduleModel from "../../../packages/collection/src/schedule-model.
 import { fullCoreDatabase, sqliteD1 } from "../../../packages/storage-d1/test/sqlite.ts";
 import { registerCollectionRun } from "../src/collection/index.ts";
 import {
-  collectorDispatchConnections,
   dispatchOperations,
   type CollectorRpc,
   type DispatchOptions,
@@ -77,12 +76,8 @@ interface World extends CollectionHarness {
   tick(at: number, extra?: Partial<DispatchOptions>): ReturnType<typeof dispatchOperations>;
 }
 
-function world(options: { enabled?: string; connections?: OperationConnection[] } = {}): World {
-  const harness = collectionHarness({
-    OPS_DISPATCH_ENABLED: "true",
-    OPS_COLLECTOR_DISPATCH_CONNECTIONS:
-      options.enabled ?? JSON.stringify(["synthetic", "synthetic-keepalive"]),
-  });
+function world(options: { connections?: OperationConnection[] } = {}): World {
+  const harness = collectionHarness({ OPS_DISPATCH_ENABLED: "true" });
   const calls: unknown[] = [];
   const self: World = {
     ...harness,
@@ -185,15 +180,6 @@ function workItemProcessed(w: World): void {
     [T0 + 20 * MINUTE],
   );
 }
-
-test("the connection list is a closed JSON array; anything else enables none", () => {
-  expect([...collectorDispatchConnections(undefined)]).toEqual([]);
-  expect([...collectorDispatchConnections("")]).toEqual([]);
-  expect([...collectorDispatchConnections("sony-bank")]).toEqual([]);
-  expect([...collectorDispatchConnections('{"sony-bank":true}')]).toEqual([]);
-  expect([...collectorDispatchConnections("[1]")]).toEqual([]);
-  expect([...collectorDispatchConnections('["sony-bank"]')]).toEqual(["sony-bank"]);
-});
 
 test("success: accepted, started, collected and published are distinct, timestamped states", async () => {
   const w = world();
@@ -593,14 +579,18 @@ test("a supported unattended refresh runs the keepalive connection and completes
 });
 
 test("expiry: a request not started within 24 hours expires without contacting anyone", async () => {
-  // The connection is not enabled for dispatch: the request waits, says why,
-  // and expires on time instead of firing whenever someone enables it.
-  const w = world({ enabled: "" });
+  // Another execution holds the source's lease all day: the request waits,
+  // says why, and expires on time instead of firing whenever the lease frees.
+  const w = world();
+  w.db.run(
+    "INSERT INTO collection_execution_leases(source,lease_ref,started_at) VALUES(?,?,'2026-09-11T00:00:30.000Z')",
+    [SOURCE, "11111111-2222-4333-8444-555555555555"],
+  );
   const operationId = await collect(w);
   expect(await w.tick(T0 + MINUTE)).toMatchObject({ awaiting: 1 });
   expect((await read(w, operationId)).execution).toMatchObject({
     state: "waiting",
-    reasonCode: "collector_dispatch_disabled",
+    reasonCode: "collection_lease_held",
   });
   for (let hour = 1; hour < 24; hour += 1) await w.tick(T0 + hour * HOUR + MINUTE);
   expect(w.calls).toHaveLength(0);
