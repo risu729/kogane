@@ -1,15 +1,15 @@
 import { logEvent, logFailure, logStage, type CollectionStage } from "./diagnostics";
-import { extractVPointEmailCode, isCollectorRecipient } from "./email";
+import { isCollectorRecipient } from "./email";
 import { VPointSession } from "./session";
 import { awaitingReauthentication } from "./scheduled-result";
-import { emailSessionRefFor, persistVPointPayEmailRun } from "./shared-run";
+import { persistVPointPayEmailRun } from "./shared-run";
 import {
   parseVPointPayEmail,
   prepareVPointPayEmail,
   shouldForwardToMailbox,
 } from "./vpoint-pay-email";
 import { runCollection, outcomeManifest, runReference } from "./collection-runtime";
-import { registerSecret, vPointTrace } from "./trace";
+import { vPointTrace } from "./trace";
 export { VPointSession };
 export { runCollection, alarmCollection } from "./collection-runtime";
 export default {
@@ -38,7 +38,6 @@ export default {
   },
   async email(message, env, _ctx): Promise<void> {
     const emailRunId = crypto.randomUUID();
-    const receivedAt = new Date().toISOString();
     let persistFailure: string | null = null;
     let stage: CollectionStage = "email-receive";
     // A failure also writes a `collector-trace` line with its first line
@@ -62,14 +61,13 @@ export default {
         env.VPOINT_PAY_EMAIL_RECIPIENT,
         "VPOINT_PAY_EMAIL_RECIPIENT",
       );
+      // Authentication-code mail reaches this Worker only through Fumi's owner
+      // offer (ADR 0111, amendment 2026-12-11); this handler stores V Point Pay
+      // notifications and forwards the rest.
       const isPayTarget = isCollectorRecipient(message.to, [payRecipient]);
-      const isTarget = isCollectorRecipient(message.to, [
-        requiredSecret(env.VPOINT_EMAIL_RECIPIENT, "VPOINT_EMAIL_RECIPIENT"),
-        payRecipient,
-      ]);
-      const raw = isTarget ? await new Response(message.raw).arrayBuffer() : null;
+      const raw = isPayTarget ? await new Response(message.raw).arrayBuffer() : null;
       onStage("email-parse");
-      const payEmail = raw && isPayTarget ? await parseVPointPayEmail(raw) : null;
+      const payEmail = raw ? await parseVPointPayEmail(raw) : null;
       if (payEmail) {
         onStage("email-store");
         {
@@ -113,54 +111,6 @@ export default {
           logFailure(emailRunId, stage, error);
         }
       }
-      if (raw) {
-        onStage("email-code-parse");
-        const code = await extractVPointEmailCode(raw);
-        registerSecret(trace, code);
-        if (code) {
-          const session = sessionStub(env);
-          onStage("email-auth-complete");
-          const acquisitionSessionRef = await emailSessionRefFor(new Uint8Array(raw));
-          const accepted = await session.completeEmailCode(code, emailRunId, {
-            sourceSha256: acquisitionSessionRef.slice("email-".length),
-            receivedAt,
-            recipient: message.to,
-          });
-          if (accepted.status === "authenticated") {
-            onStage("post-auth-collection");
-            const claim = {
-              schemaVersion: accepted.schemaVersion,
-              operationId: accepted.operationId,
-              requestSha256: accepted.requestSha256,
-            };
-            if (!(await session.beginLegacyCollection(claim)))
-              throw new Error("V Point email claim became uncertain");
-            let persisted = false;
-            try {
-              // One delivered mail, two sources: the notification run and this
-              // V Point run stay separate runs that name the same acquisition
-              // session, derived from the message bytes (03 §3, G1-16).
-              const outcome = await runCollection(env, {
-                parentRunId: emailRunId,
-                acquisitionSessionRef,
-              });
-              if (outcomeManifest(outcome).status === "failed") {
-                throw new Error(`V Point post-auth collection failed; ${runReference(outcome)}`);
-              }
-              // A run whose terminal was not written is not a stored run,
-              // whatever the provider outcome was (G1-01).
-              if (!outcome.terminal.persisted) {
-                throw new Error(
-                  `V Point post-auth run was not persisted; ${runReference(outcome)}`,
-                );
-              }
-              persisted = true;
-            } finally {
-              await session.finishLegacyCollection(claim, persisted);
-            }
-          }
-        }
-      }
       if (forwardError) {
         stage = "email-forward";
         trace.setStage(stage);
@@ -182,9 +132,6 @@ export default {
     }
   },
 } satisfies ExportedHandler<Env>;
-function sessionStub(env: Env): DurableObjectStub<VPointSession> {
-  return env.VPOINT_SESSION.get(env.VPOINT_SESSION.idFromName("primary"));
-}
 function requiredSecret(value: string | undefined, name: string): string {
   if (!value) throw new Error(`Missing Worker secret: ${name}`);
   return value;

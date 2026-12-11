@@ -2,7 +2,6 @@ import { DurableObject } from "cloudflare:workers";
 import {
   beginVPointEmailLogin,
   completeVPointEmailLogin,
-  normalizeEmailCode,
   type VPointEmailChallengeState,
   type VPointLoginResult,
 } from "./auth";
@@ -15,7 +14,6 @@ import {
   FUMI_MANIFEST_JSON,
   FUMI_MANIFEST_VERSION,
   FUMI_PLUGIN_ID,
-  canonicalJson,
   freshAttempt,
   parseFumiOffer,
   parseFumiReceiptRequest,
@@ -38,14 +36,7 @@ const WATCHDOG_MS = 2 * 60_000;
 const COLLECTION_WATCHDOG_MS = 15 * 60_000;
 const receiptKey = (operationId: string) => `fumi:receipt:${operationId}`;
 const sourceKey = (rawSha256: string) => `fumi:source:${rawSha256}`;
-type JobStage =
-  | "queued"
-  | "authenticating"
-  | "collection_queued"
-  | "collecting"
-  | "legacy_authenticating"
-  | "legacy_waiting"
-  | "legacy_collecting";
+type JobStage = "queued" | "authenticating" | "collection_queued" | "collecting";
 interface JobBase extends FumiReceiptRequest {
   sourceSha256: string;
   requestedAt: string;
@@ -58,14 +49,6 @@ interface StoredReceipt {
   value: FumiReceipt;
   state: JobStage | "complete" | "failed" | "uncertain" | "no_claim" | "accepted_alias";
 }
-interface LegacyMetadata {
-  sourceSha256: string;
-  receivedAt: string;
-  recipient: string;
-}
-export type LegacyCompletion =
-  | (FumiReceiptRequest & { status: "authenticated" })
-  | { status: "already_handled" | "not_applicable" };
 export interface EmailChallengeResult {
   status: "created" | "pending";
   requestedAt: string;
@@ -112,12 +95,6 @@ export class VPointSession extends DurableObject<Env> {
   }
   async invalidateSession(): Promise<void> {
     await this.state.storage.delete(SESSION_KEY);
-  }
-  async hasPendingChallenge(): Promise<boolean> {
-    const pending = await this.state.storage.get<VPointEmailChallengeState>(PENDING_KEY);
-    return Boolean(
-      pending && fresh(pending.requestedAt) && !(await this.state.storage.get(JOB_KEY)),
-    );
   }
   async ensureEmailChallenge(runId = crypto.randomUUID()): Promise<EmailChallengeResult> {
     const job = await this.state.storage.get<Job>(JOB_KEY);
@@ -166,106 +143,10 @@ export class VPointSession extends DurableObject<Env> {
         input.source.rawSha256,
         input.source.receivedAt,
         code,
-        "owner",
         crypto.randomUUID(),
         input.attempt,
       );
     });
-  }
-  /** Legacy delivery retains synchronous auth/collection, under the same durable gate. */
-  async completeEmailCode(
-    code: string,
-    runId: string,
-    metadata: LegacyMetadata,
-  ): Promise<LegacyCompletion> {
-    if (
-      !metadata ||
-      !/^[a-f0-9]{64}$/.test(metadata.sourceSha256) ||
-      !validTime(metadata.receivedAt)
-    )
-      throw new Error("Invalid legacy email identity");
-    const normalized = normalizeEmailCode(code);
-    const input: FumiReceiptRequest = {
-      schemaVersion: 1,
-      operationId: await sha256(`legacy-vpoint-email:${metadata.sourceSha256}`),
-      requestSha256: await sha256(
-        canonicalJson({
-          sourceSha256: metadata.sourceSha256,
-          recipient: metadata.recipient.trim().toLowerCase(),
-          code: normalized,
-        }),
-      ),
-    };
-    const accepted = await this.state.storage.transaction(async (txn) => {
-      const old = await txn.get<StoredReceipt>(receiptKey(input.operationId));
-      if (old) return this.previous(old, input);
-      const recipient = this.environment.VPOINT_EMAIL_RECIPIENT;
-      if (!recipient || !isCollectorRecipient(metadata.recipient, [recipient]))
-        return this.recordNoClaim(txn, input, "not_applicable");
-      return this.claim(
-        txn,
-        input,
-        metadata.sourceSha256,
-        metadata.receivedAt,
-        normalized,
-        "legacy",
-        runId,
-      );
-    });
-    if (accepted.result === "not_applicable") return { status: "not_applicable" };
-    if (accepted.result !== "handled") throw new Error("V Point email claim unavailable");
-    const job = await this.state.storage.get<Job>(JOB_KEY);
-    if (!job || job.operationId !== input.operationId || job.stage !== "queued")
-      return { status: "already_handled" };
-    if (!(await this.startJob(job, "legacy_authenticating"))) return { status: "already_handled" };
-    try {
-      const authenticated = await this.completeLogin(job, runId);
-      const changed = await this.state.storage.transaction(async (txn) => {
-        const current = await txn.get<Job>(JOB_KEY);
-        if (
-          !current ||
-          current.operationId !== job.operationId ||
-          current.stage !== "legacy_authenticating"
-        )
-          return false;
-        await txn.put(SESSION_KEY, authenticated.sessionCookie);
-        await txn.put(JOB_KEY, jobStage(job, "legacy_waiting"));
-        await this.state.storage.setAlarm(Date.now() + WATCHDOG_MS);
-        return true;
-      });
-      if (!changed) throw new Error("V Point email claim became uncertain");
-      return { ...input, status: "authenticated" };
-    } catch {
-      await this.finishJob(job, "failed");
-      throw new Error("V Point email authentication failed");
-    }
-  }
-  async beginLegacyCollection(input: FumiReceiptRequest): Promise<boolean> {
-    parseFumiReceiptRequest(input);
-    return this.state.storage.transaction(async (txn) => {
-      const job = await txn.get<Job>(JOB_KEY);
-      if (
-        !job ||
-        job.operationId !== input.operationId ||
-        job.requestSha256 !== input.requestSha256 ||
-        job.stage !== "legacy_waiting"
-      )
-        return false;
-      await txn.put(JOB_KEY, jobStage(job, "legacy_collecting"));
-      await this.state.storage.setAlarm(Date.now() + COLLECTION_WATCHDOG_MS);
-      return true;
-    });
-  }
-  async finishLegacyCollection(input: FumiReceiptRequest, persisted: boolean): Promise<void> {
-    parseFumiReceiptRequest(input);
-    const job = await this.state.storage.get<Job>(JOB_KEY);
-    if (
-      job &&
-      job.operationId === input.operationId &&
-      job.requestSha256 === input.requestSha256 &&
-      job.stage === "legacy_collecting"
-    )
-      await this.finishJob(job, persisted ? "complete" : "failed");
   }
   override async alarm(): Promise<void> {
     const job = await this.state.storage.get<Job>(JOB_KEY);
@@ -344,7 +225,6 @@ export class VPointSession extends DurableObject<Env> {
     sourceSha256: string,
     receivedAt: string,
     code: string,
-    mode: "owner" | "legacy",
     runId = crypto.randomUUID(),
     attempt?: FumiOfferRequest["attempt"],
   ): Promise<FumiReceipt> {
@@ -388,13 +268,10 @@ export class VPointSession extends DurableObject<Env> {
     });
     await txn.delete(PENDING_KEY);
     // SQLite alarm writes participate in the surrounding storage transaction.
-    await this.state.storage.setAlarm(Date.now() + (mode === "owner" ? 1000 : WATCHDOG_MS));
+    await this.state.storage.setAlarm(Date.now() + 1000);
     return value;
   }
-  private async startJob(
-    job: Job,
-    stage: "authenticating" | "collecting" | "legacy_authenticating",
-  ): Promise<boolean> {
+  private async startJob(job: Job, stage: "authenticating" | "collecting"): Promise<boolean> {
     return this.state.storage.transaction(async (txn) => {
       const current = await txn.get<Job>(JOB_KEY);
       if (!current || current.operationId !== job.operationId || current.stage !== job.stage)

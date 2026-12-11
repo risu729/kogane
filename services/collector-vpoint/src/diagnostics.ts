@@ -14,10 +14,7 @@ export type CollectionStage =
   | "email-receive"
   | "email-parse"
   | "email-store"
-  | "email-forward"
-  | "email-code-parse"
-  | "email-auth-complete"
-  | "post-auth-collection";
+  | "email-forward";
 
 const KNOWN_ERROR_TYPES = new Set([
   "Error",
