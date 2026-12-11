@@ -1,10 +1,11 @@
 #:schema https://mise.jdx.dev/schema/mise.json
 
-# mise 2026.10.19 is the minimum: it is the first release where
-# `lockfile_mode` defaults to "generate", and it includes the native task
-# `skip_if` (from 2026.10.10) that //apps/web:browser uses. CI pins a newer
-# release (jdx/mise-action `version:` in .github/workflows/).
-min_version = "2026.10.19"
+# mise 2026.11.15 is the minimum: it is the first release that reads mise.lock
+# format 5. It is past 2026.10.19, from which `lockfile_mode` defaults to
+# "generate", and includes the native task `skip_if` (from 2026.10.10) that
+# //apps/web:browser uses. CI pins a newer release (jdx/mise-action `version:`
+# in .github/workflows/).
+min_version = "2026.11.15"
 monorepo_root = true
 
 [monorepo]
