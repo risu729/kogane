@@ -23,10 +23,14 @@ for current behavior.
   (`distinct-identified-accounts-v3`); 2026-12-01 (accepted, #1599): a
   release-override removes the manual decision and writes no mapping; the next
   identity run that plans the subject applies the rule, and no UI or MCP text
-  says the release re-applies it
+  says the release re-applies it; 2026-12-11 (accepted, owner, #1929): a
+  recorded rule may link a pending purchase to its posted twin on equal facts
+  (INV07)
 - [ADR 0002: Recognise card purchases per provider row, one live holder per key](0002-card-purchase-recognition.md)
   — accepted; amendment 2026-11-21 (accepted, #1559): a merged event is retired
-  by its posted row
+  by its posted row; amendment 2026-12-11 (accepted, owner, #1929): rule
+  `card-purchase-pending-link-v1` links a retired pending purchase to its one
+  posted twin (same card, usage date, exact amount and folded merchant)
 - [ADR 0003: Relative period labels are evidence; the month is derived afterwards](0003-relative-period-labels.md)
 - [ADR 0004: Accept only the payment-type shapes production evidence shows](0004-payment-type-shapes-from-evidence.md)
   — accepted; amendment 2026-11-07 (accepted): closed reasons for unrecognised
