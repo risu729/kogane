@@ -162,7 +162,9 @@ The cutover above was verified. `kogane-vpoint-auth` points at Fumi since
 06:36 UTC. A manual collection at 12:10 UTC found the session expired and
 requested a code; Fumi received the mail directly from Email Routing within
 three seconds of sending, offered it, and fetch run 2517 succeeded eleven
-seconds later.
+seconds later. The first scheduled run through Fumi, at 21:15 UTC, did the
+same: Fumi received the code mail at 21:15:13, the owner answered `handled` at
+21:15:17 on the first attempt, and fetch run 2542 succeeded at 21:15:21.
 
 The Worker's `email()` handler therefore no longer parses authentication codes,
 claims challenges or runs a synchronous post-authentication collection. The
