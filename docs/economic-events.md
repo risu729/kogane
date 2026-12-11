@@ -1176,13 +1176,15 @@ The batch is the provider-link merge's, with the rule's reason
 `card-purchase-pending-link-v1:equal-usage-amount-merchant` on its `proposal:`
 and relation decisions; its first statement also needs the proposal still open,
 the three review reads still empty, and the live events of the card account
-that day exactly the ones the verdict read. At most `PENDING_LINK_CHECK_LIMIT`
-(100) pairs are checked and `PENDING_LINK_LIMIT` (20) merged a tick, so refused
-pairs never use up the merges. A pair waiting for a complete pass, a pair past
-the merge limit, or pairs past the check limit on a tick that linked one
-abandon the pass so its gate does not close before they are taken; more than
-100 refused pairs on one page close it with the rest unchecked until their rows
-are read again. The tick counts `linked` and `linkRefused`.
+that day exactly the ones the verdict read. Only pairs whose proposal is still
+open are read: at most `PENDING_LINK_CHECK_LIMIT` (100) of them a tick, in
+proposal id order, and at most `PENDING_LINK_LIMIT` (20) merged, so neither
+closed nor refused pairs use up the merges. A pair waiting for a complete pass,
+a pair past the merge limit, or open pairs past the check limit on a tick that
+linked one abandon the pass so its gate does not close before they are taken.
+Open pairs past the check limit behind 100 refused ones on one page are counted
+(`linkUnchecked`) and wait while those stay refused. The tick counts `linked`,
+`linkRefused` and `linkUnchecked`.
 
 What stays proposal-only: every other candidate. That is an `authorized`
 pending event, a pair with a twin on either side that day, differing amounts
@@ -1307,6 +1309,7 @@ counts only:
   "merged": 0,
   "linked": 0,
   "linkRefused": {},
+  "linkUnchecked": 0,
   "groupsSkipped": 0
 }
 ```
@@ -1319,8 +1322,9 @@ retired a whole full page, `proposed` counts new pending-to-posted candidates,
 `merged` provider-linked pairs merged as rule decisions, `linked` the pairs the
 pending-link rule merged, `linkRefused` the pairs it left to review per closed
 reason (`pending_not_retired`, `posted_not_captured`, `facts_differ`,
-`not_unique`, `recognition_pass_pending`, `reviewed`), and `groupsSkipped`
-the candidate groups too large to pair that tick.
+`not_unique`, `recognition_pass_pending`, `reviewed`), `linkUnchecked` the
+open equal-facts pairs past its check limit that it did not read, and
+`groupsSkipped` the candidate groups too large to pair that tick.
 
 The same counts, field for field, are recorded for every tick in
 `processor_lane_ticks` (migration 0049) with the tick's start and end and its

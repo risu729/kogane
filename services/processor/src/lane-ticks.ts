@@ -145,6 +145,7 @@ export const LANE_TICK_COUNTS = {
       "proposed",
       "merged",
       "linked",
+      "linkUnchecked",
       "groupsSkipped",
     ],
     { skipped: CARD_USAGE_EXCLUSIONS, linkRefused: PENDING_LINK_REFUSALS },

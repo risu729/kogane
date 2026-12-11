@@ -281,6 +281,53 @@ test("refused pairs past the merge limit never keep a unique pair from being lin
   ).toBe(1);
 }, 180_000);
 
+test("pairs past the merge limit are linked on a later tick before the gate closes", async () => {
+  const w = await world();
+  const day = (d: number) => `26/05/${String(d).padStart(2, "0")}`;
+  const row = (d: number, paymentType: string, space: string): UsageRow => ({
+    date: day(d),
+    merchant: `架空店舗${space}第${d}店`,
+    amount: `1,${String(d).padStart(3, "0")}`,
+    paymentType,
+  });
+  const days = Array.from({ length: PENDING_LINK_LIMIT + 1 }, (_, i) => i + 1);
+  await pendingThenPosted(
+    w,
+    days.map((d) => row(d, "1", "　")),
+    days.map((d) => row(d, "0", "  ")),
+  );
+  const results = [await tick(w), ...(await settle(w, 5))];
+  expect(results.map((result) => result.linked).filter((n) => n > 0)).toEqual([
+    PENDING_LINK_LIMIT,
+    1,
+  ]);
+  expect(results.every((result) => result.failed === 0 && result.linkUnchecked === 0)).toBe(true);
+  expect(results.at(-1)).toMatchObject({ scanned: 0, linkRefused: {} });
+  expect(await w.totals()).toMatchObject({ authorized: "0", unresolved: 0 });
+}, 180_000);
+
+test("a failed recognition batch clears the pass's start, and a clean pass records it", async () => {
+  const w = await world();
+  await w.vpass({ family: "customized", fetchedAt: "2026-05-10T00:00:00.000Z", rows: [PENDING] });
+  const cursor = () =>
+    w.all<{ cycle_started_at: string | null; completed_cycle_started_at: string | null }>(
+      "SELECT cycle_started_at,completed_cycle_started_at FROM card_purchase_scan_cursor",
+    );
+  await w.db
+    .prepare(
+      "CREATE TRIGGER synthetic_refuse BEFORE INSERT ON card_purchase_recognitions BEGIN SELECT RAISE(ABORT,'synthetic'); END",
+    )
+    .run();
+  const refused = await tick(w);
+  expect(refused.failed).toBeGreaterThan(0);
+  expect(await cursor()).toEqual([{ cycle_started_at: null, completed_cycle_started_at: null }]);
+  await w.db.prepare("DROP TRIGGER synthetic_refuse").run();
+  expect(await tick(w)).toMatchObject({ recognized: 1, failed: 0 });
+  expect(await cursor()).toEqual([
+    { cycle_started_at: null, completed_cycle_started_at: at(hour) },
+  ]);
+}, 120_000);
+
 test("the rule's reads of one day use the usage-day index", async () => {
   const w = await world();
   const plan = await w.all<{ detail: string }>(

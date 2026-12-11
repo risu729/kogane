@@ -296,14 +296,14 @@ matched in neither).
   also requires that the proposal is still open, that the review checks above
   still find nothing, and that the live events of the card account that day are
   exactly the ones the verdict read.
-- **Bounds**: at most 100 pairs checked (`PENDING_LINK_CHECK_LIMIT`) and 20
-  merged (`PENDING_LINK_LIMIT`) a tick; a refused pair never takes a merge's
+- **Bounds**: only pairs whose proposal is still open are read, at most 100
+  a tick (`PENDING_LINK_CHECK_LIMIT`, by proposal id), and at most 20 merged
+  (`PENDING_LINK_LIMIT`); a closed or refused pair never takes a merge's
   place. A pair waiting for a complete pass, a pair past the merge limit, or
-  pairs past the check limit on a tick that linked one keep the recognition
-  pass from ending clean, so the gate does not close before they are taken.
-  More than 100 equal-facts pairs on one page that are all refused close the
-  gate with the rest unchecked; they are checked when their rows are next
-  read. Every
+  open pairs past the check limit on a tick that linked one keep the
+  recognition pass from ending clean, so the gate does not close before they
+  are taken. Open pairs behind 100 refused ones on one page are counted
+  (`linkUnchecked`) and wait while those stay refused. Every
   read is bounded by one card account's day (index
   `card_purchase_recognitions_usage_day`) or by the reviews of the pair's rows
   (index `pending_posted_reviewed_rows_pair`).
@@ -325,9 +325,15 @@ matched in neither).
   leaves the unresolved count. A wrong link cannot count money twice or drop
   it; at worst one purchase's history names the wrong authorisation until a
   person withdraws it.
-- The tick record of `purchase_recognition` gains `linked` and `linkRefused`
+- The tick record of `purchase_recognition` gains `linked`, `linkRefused`
   (per closed reason: `pending_not_retired`, `posted_not_captured`,
-  `facts_differ`, `not_unique`, `recognition_pass_pending`, `reviewed`).
+  `facts_differ`, `not_unique`, `recognition_pass_pending`, `reviewed`) and
+  `linkUnchecked`.
+- Every tick's clock (`at.now`) stamps both a retirement and a pass's start,
+  so the order the rule compares assumes no tick's retire pass runs across
+  another tick's whole recognition pass. Only overlapping ticks could break
+  it, and the pass a pending row needs reads every current row, so this is an
+  accepted limit, not a guarded one.
 - The sweep's gate policy names `stage-b-v2` and the rule, so the first tick
   after deployment reads every current row again. A pair is taken on the
   second complete pass after deployment at the earliest: the columns that

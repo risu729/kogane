@@ -207,6 +207,8 @@ export interface CardPurchaseSweepResult {
   linked: number;
   /** Pairs the pending-link rule left to review this tick, per closed reason. */
   linkRefused: Partial<Record<PendingLinkRefusal, number>>;
+  /** Open equal-facts pairs past the rule's check limit, left unread this tick. */
+  linkUnchecked: number;
   /** Candidate groups too large to pair (or read), skipped this tick. */
   groupsSkipped: number;
 }
@@ -1175,15 +1177,16 @@ function sameDayEvents(rows: readonly SameDayRow[]): SameDayEvent[] | null {
  * day are still the ones the verdict read, so an event recognised or merged
  * since leaves the merge unwritten.
  *
- * At most `PENDING_LINK_CHECK_LIMIT` pairs are checked and
- * `PENDING_LINK_LIMIT` merged. Returns whether work is left that a later
- * pass must come back for: a pair waiting for a complete recognition pass, a
- * pair the verdict took past the merge limit, or pairs past the check limit
- * on a tick that merged something. The pass must not then end clean, or the
- * gate would hold before they are taken. Pairs refused for good never keep a
- * pass open, so the gate closes once nothing but them is left; pairs past the
- * check limit on a tick that merged nothing wait for the next pass the gate
- * opens (an open limit: no page has had that many candidates).
+ * Only pairs whose proposal is still open are read, at most
+ * `PENDING_LINK_CHECK_LIMIT` of them (by proposal id), and at most
+ * `PENDING_LINK_LIMIT` merged. Returns whether work is left that a later pass
+ * must come back for: a pair waiting for a complete recognition pass, a pair
+ * the verdict took past the merge limit, or open pairs past the check limit on
+ * a tick that merged something. The pass must not then end clean, or the gate
+ * would hold before they are taken. Pairs refused for good never keep a pass
+ * open, so the gate closes once nothing but them is left. Open pairs past the
+ * check limit on a tick that merged nothing are counted (`linkUnchecked`) and
+ * wait while the pairs ahead of them stay refused.
  */
 async function mergeEqualFacts(
   db: D1Database,
@@ -1194,7 +1197,19 @@ async function mergeEqualFacts(
 ): Promise<boolean> {
   const { now } = at;
   const reader = readerOf(db);
-  const unique = [...new Map(pairs.map((pair) => [pair.proposalId, pair])).values()];
+  // Only open proposals take a check: a pair a reviewer closed stays on the
+  // page's list every pass, and must not crowd out the ones behind it.
+  const byId = new Map(pairs.map((pair) => [pair.proposalId, pair]));
+  const open =
+    byId.size === 0
+      ? []
+      : await page<{ id: string }>(db, {
+          sql: `SELECT id FROM reconciliation_proposals
+WHERE id IN (SELECT value FROM json_each(?1)) AND status='proposed' ORDER BY id`,
+          args: [JSON.stringify([...byId.keys()])],
+        });
+  const unique = open.map((row) => byId.get(row.id)!);
+  result.linkUnchecked += Math.max(0, unique.length - PENDING_LINK_CHECK_LIMIT);
   let left = false;
   let merged = 0;
   const refuse = (reason: PendingLinkRefusal) => {
@@ -1333,6 +1348,7 @@ export async function cardPurchaseSweep(
     merged: 0,
     linked: 0,
     linkRefused: {},
+    linkUnchecked: 0,
     groupsSkipped: 0,
   };
   if (await retirePass(db, result, retireLimit, at)) {

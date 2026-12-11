@@ -6,8 +6,8 @@
 --    pending event only once a pass that started after its retirement has
 --    read every current row, so a pending row the provider still shows under
 --    a new key has been recognised first. `cycle_started_at` is set by the
---    tick that starts a pass at the first row and cleared by a tick with a
---    failed batch; the tick that ends the pass copies it to
+--    tick that starts a pass at the first row and cleared by a tick whose
+--    recognition batch failed; the tick that ends the pass copies it to
 --    `completed_cycle_started_at`. Both are ISO instants of the tick's clock.
 ALTER TABLE card_purchase_scan_cursor ADD COLUMN cycle_started_at TEXT;
 ALTER TABLE card_purchase_scan_cursor ADD COLUMN completed_cycle_started_at TEXT;
