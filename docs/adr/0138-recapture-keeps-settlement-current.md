@@ -245,27 +245,31 @@ when all of these hold:
   - A newer undecided candidate states the same facts except the two
     observation refs and what ownership resolved at proposal time (account
     ids, owner refs, `ownership`, ownership evidence, rationale and rejection
-    codes). The newer capture resolved the owners as they stand now. A newer
-    decided candidate does not stand for it this way: a withdrawn one can
-    never be accepted again, and a rejected one may have been rejected for
-    the owner the older one resolved.
+    codes), and no accepted or rejected candidate stands for that newer one.
+    The newer capture resolved the owners as they stand now. A newer decided
+    candidate does not stand for it this way, directly or through such a
+    copy: a withdrawn one can never be accepted again, and a rejected one may
+    have been rejected for the owner the older one resolved.
   - A candidate decided `accepted` or `rejected` by its newest decision states
     the same facts except the two observation refs, the comparison the sweep
     itself makes before it proposes (`CARD_SETTLEMENT_EQUIVALENT_SQL`). A
     candidate that resolved another owner is not the same candidate here.
 - Every debit-account reading it carries evidence for (its newest evidence
-  row per reading and policy, with the bank account that row names) is also
-  carried by a candidate that stays, so `kogane.card-settlements.debit-accounts`
-  reads the same accounts for every reading.
+  row per reading and policy, with the bank account that row names, or its
+  reason when it names none) is also carried by a candidate no other
+  candidate stands for, so `kogane.card-settlements.debit-accounts` reads the
+  same accounts and reasons for every reading.
 - It is not the table's newest row.
 
 Its debit-account evidence rows (migration 0060) go with it. The same
-migration reopens the card settlement sweep's pass gate (migration 0109): the
-deletions change what the sweep reads without moving the CORE revision the
-gate watches, so the next tick runs a full pass and proposes whatever the
+migration reopens the card settlement sweep's pass gate (migration 0109) and
+drops a pass under way, as `abandonSweepPass` does: the deletions change what
+the sweep reads without moving the CORE revision the gate watches, so the next
+tick starts a full pass from the first statement and proposes whatever the
 sweep still finds missing.
 
-So every pair keeps its newest undecided candidate, and its decided ones, and
+So every pair keeps its decided candidates and its newest undecided one,
+unless an equal accepted or rejected candidate stands for that one, and
 an older proposal proposed before an owner was recorded no longer stands beside
 the one proposed after. Nothing decided, cited or of another pair (another
 total, due date, debit, key or policy release) is touched. Both tables stay
@@ -298,14 +302,17 @@ way the sweep proposed re-captures before this ADR. It checks that:
 - an accepted or rejected candidate stands for its equal undecided copies, and
   every decided candidate stays;
 - a rejected candidate does not stand for a newer one that resolved another
-  owner, and a withdrawn one does not stand for an older undecided copy;
+  owner, nor through a newer equal copy for an older one that resolved
+  another owner, and a withdrawn one does not stand for an older undecided
+  copy;
 - a candidate an ownership decision, a relation or a change plan cites stays;
 - the table's newest row stays even when an accepted candidate stands for it,
   and both delete triggers stand again;
 - a deleted candidate's debit-account evidence goes and the kept one's stays,
-  and a candidate whose evidence names an account no kept candidate names
-  stays;
-- the card settlement sweep's pass gate is reopened, and no other sweep's.
+  and a candidate whose evidence names an account, or gives a reason, no kept
+  candidate does stays;
+- the card settlement sweep's pass gate is reopened and its pass under way
+  dropped, and no other sweep's.
 
 Dropping any of these conditions from the migration fails one of the tests;
 the audit-record citation is checked by no test, since the audit vocabulary

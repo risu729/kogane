@@ -16,21 +16,25 @@
 --   - a newer undecided candidate (a larger rowid) with the same facts except
 --     the two observation refs and what ownership resolved at proposal time
 --     (account ids, owner refs, ownership, ownership evidence, rationale and
---     rejection codes): the newer capture resolved the owners as they stand
---     now. A newer decided candidate does not stand for it this way: a
---     withdrawn one can never be accepted again, and a rejected one may have
---     been rejected for the owner the older one resolved;
+--     rejection codes), which itself stays: no accepted or rejected candidate
+--     stands for it. The newer capture resolved the owners as they stand now.
+--     A newer decided candidate does not stand for it this way, directly or
+--     through such a copy: a withdrawn one can never be accepted again, and a
+--     rejected one may have been rejected for the owner the older one
+--     resolved;
 --   - or a candidate decided `accepted` or `rejected` by its newest decision
 --     whose facts are equal but for the two observation refs, the comparison
 --     the sweep makes before it proposes (CARD_SETTLEMENT_EQUIVALENT_SQL);
 -- - each debit-account reading it carries evidence for (its newest row per
---   reading and policy, with the bank account that row names) is also carried
---   by a candidate that stays, so `kogane.card-settlements.debit-accounts`
---   reads the same accounts for every reading;
+--   reading and policy, with the bank account that row names, or its reason
+--   when it names none) is also carried by a candidate no other candidate
+--   stands for, so `kogane.card-settlements.debit-accounts` reads the same
+--   accounts and reasons for every reading;
 -- - it is not the table's newest row, so no later insert can take its rowid
 --   and change what an earlier lane audit range names (docs/audit-log.md).
--- The newest undecided candidate of each set, and every decided or cited one,
--- is never deleted, so every pair keeps a candidate.
+-- Every decided or cited candidate stays, and so does the newest undecided
+-- candidate of each set unless an equal accepted or rejected one stands for
+-- it, so every pair keeps a candidate.
 --
 -- A deleted candidate's debit-account evidence rows go with it, because their
 -- foreign key would refuse the candidate's deletion first. That table's id has
@@ -44,8 +48,9 @@
 --
 -- The deletions change what the card settlement sweep reads without moving
 -- the CORE revision its pass gate watches (migration 0109), so the gate is
--- reopened: the next tick runs a full pass and proposes whatever the sweep
--- still finds missing.
+-- reopened and a pass under way is dropped (as abandonSweepPass does): that
+-- pass marks nothing clean, and the next tick starts a full pass from the
+-- first statement and proposes whatever the sweep still finds missing.
 DROP TRIGGER card_settlement_debit_account_evidence_no_delete;
 DELETE FROM card_settlement_debit_account_evidence WHERE candidate_id IN (
 WITH facts AS MATERIALIZED (
@@ -57,12 +62,14 @@ WITH facts AS MATERIALIZED (
   (SELECT d.status FROM card_settlement_decisions d WHERE d.proposal_id=c.id ORDER BY d.revision DESC LIMIT 1) AS status
  FROM card_settlement_candidates c
 ), sets AS MATERIALIZED (
- SELECT f.id,f.position,f.status,
-  max(CASE WHEN f.status IS NULL THEN f.position END) OVER stated AS newest,
-  max(coalesce(f.status IN ('accepted','rejected'),0)) OVER exact AS settled
+ SELECT f.*,max(coalesce(f.status IN ('accepted','rejected'),0)) OVER exact AS settled
  FROM facts f
- WINDOW stated AS (PARTITION BY f.statement_key,f.bank_key,f.policy_release,f.stated),
-  exact AS (PARTITION BY f.statement_key,f.bank_key,f.policy_release,f.exact)
+ WINDOW exact AS (PARTITION BY f.statement_key,f.bank_key,f.policy_release,f.exact)
+), standing AS MATERIALIZED (
+ SELECT s.id,s.position,s.status,s.settled,
+  max(CASE WHEN s.status IS NULL AND s.settled=0 THEN s.position END) OVER stated AS newest
+ FROM sets s
+ WINDOW stated AS (PARTITION BY s.statement_key,s.bank_key,s.policy_release,s.stated)
 ), cited AS MATERIALIZED (
  SELECT substr(e.value,17) AS id FROM decision_revisions d JOIN json_each(d.evidence_refs_json) e
  WHERE e.type='text' AND e.value GLOB 'card-settlement:*'
@@ -72,13 +79,13 @@ WITH facts AS MATERIALIZED (
  UNION
  SELECT substr(a.target_ref,17) FROM audit_records a WHERE a.target_ref GLOB 'card-settlement:*'
 ), repeated AS MATERIALIZED (
- SELECT s.id FROM sets s
+ SELECT s.id FROM standing s
  WHERE s.status IS NULL AND (s.position<s.newest OR s.settled=1)
   AND s.position<(SELECT max(rowid) FROM card_settlement_candidates)
   AND s.id NOT IN (SELECT id FROM cited WHERE id IS NOT NULL)
   AND NOT EXISTS(SELECT 1 FROM change_plans p WHERE instr(p.payload_json,s.id)>0)
 ), readings AS MATERIALIZED (
- SELECT e.candidate_id,json_array(e.statement_id,e.policy,CASE WHEN e.outcome<>'not_proposed' THEN
+ SELECT e.candidate_id,json_array(e.statement_id,e.policy,CASE WHEN e.outcome='not_proposed' THEN 'reason:'||e.reason ELSE
   json_extract(e.proposal_json,'$.bankSourceId')||char(10)||json_extract(e.proposal_json,'$.bankSourceAccount') END) AS reading
  FROM card_settlement_debit_account_evidence e
  WHERE NOT EXISTS(SELECT 1 FROM card_settlement_debit_account_evidence n
@@ -102,12 +109,14 @@ WITH facts AS MATERIALIZED (
   (SELECT d.status FROM card_settlement_decisions d WHERE d.proposal_id=c.id ORDER BY d.revision DESC LIMIT 1) AS status
  FROM card_settlement_candidates c
 ), sets AS MATERIALIZED (
- SELECT f.id,f.position,f.status,
-  max(CASE WHEN f.status IS NULL THEN f.position END) OVER stated AS newest,
-  max(coalesce(f.status IN ('accepted','rejected'),0)) OVER exact AS settled
+ SELECT f.*,max(coalesce(f.status IN ('accepted','rejected'),0)) OVER exact AS settled
  FROM facts f
- WINDOW stated AS (PARTITION BY f.statement_key,f.bank_key,f.policy_release,f.stated),
-  exact AS (PARTITION BY f.statement_key,f.bank_key,f.policy_release,f.exact)
+ WINDOW exact AS (PARTITION BY f.statement_key,f.bank_key,f.policy_release,f.exact)
+), standing AS MATERIALIZED (
+ SELECT s.id,s.position,s.status,s.settled,
+  max(CASE WHEN s.status IS NULL AND s.settled=0 THEN s.position END) OVER stated AS newest
+ FROM sets s
+ WINDOW stated AS (PARTITION BY s.statement_key,s.bank_key,s.policy_release,s.stated)
 ), cited AS MATERIALIZED (
  SELECT substr(e.value,17) AS id FROM decision_revisions d JOIN json_each(d.evidence_refs_json) e
  WHERE e.type='text' AND e.value GLOB 'card-settlement:*'
@@ -117,13 +126,13 @@ WITH facts AS MATERIALIZED (
  UNION
  SELECT substr(a.target_ref,17) FROM audit_records a WHERE a.target_ref GLOB 'card-settlement:*'
 ), repeated AS MATERIALIZED (
- SELECT s.id FROM sets s
+ SELECT s.id FROM standing s
  WHERE s.status IS NULL AND (s.position<s.newest OR s.settled=1)
   AND s.position<(SELECT max(rowid) FROM card_settlement_candidates)
   AND s.id NOT IN (SELECT id FROM cited WHERE id IS NOT NULL)
   AND NOT EXISTS(SELECT 1 FROM change_plans p WHERE instr(p.payload_json,s.id)>0)
 ), readings AS MATERIALIZED (
- SELECT e.candidate_id,json_array(e.statement_id,e.policy,CASE WHEN e.outcome<>'not_proposed' THEN
+ SELECT e.candidate_id,json_array(e.statement_id,e.policy,CASE WHEN e.outcome='not_proposed' THEN 'reason:'||e.reason ELSE
   json_extract(e.proposal_json,'$.bankSourceId')||char(10)||json_extract(e.proposal_json,'$.bankSourceAccount') END) AS reading
  FROM card_settlement_debit_account_evidence e
  WHERE NOT EXISTS(SELECT 1 FROM card_settlement_debit_account_evidence n
@@ -136,4 +145,5 @@ WHERE NOT EXISTS(SELECT 1 FROM readings r WHERE r.candidate_id=q.id AND r.readin
 );
 CREATE TRIGGER card_settlement_candidates_no_delete BEFORE DELETE ON card_settlement_candidates BEGIN SELECT RAISE(ABORT,'card settlement candidates are append-only'); END;
 UPDATE processor_sweep_passes SET clean_source_revision=NULL,clean_visibility_revision=NULL,clean_core_epoch=NULL,
- clean_policy=NULL WHERE sweep='card_settlement';
+ clean_policy=NULL,pass_source_revision=NULL,pass_visibility_revision=NULL,pass_core_epoch=NULL,pass_policy=NULL,
+ pass_token=NULL WHERE sweep='card_settlement';

@@ -64,7 +64,8 @@ function decided(db: Database, status: string): Row[] {
 let sequence = 0;
 /**
  * Inserts a copy of `row` with its own id and digest, and `facts` changed by
- * `change`; `rowid` places it (a negative one comes before every stored row),
+ * `change`; `rowid` places it (a negative one comes before every stored row;
+ * not -1, which a BEFORE INSERT trigger sees as the rowid of any automatic insert),
  * `policy` gives it another policy release.
  */
 function copy(
@@ -294,6 +295,22 @@ describe("migration 0123 deletes repeated undecided settlement candidates", () =
     db.close();
   });
 
+  test("a candidate whose evidence gives a reason no kept candidate gives stays", () => {
+    const store = storeWith(SEEDS[0]!);
+    expect(store).not.toBeNull();
+    const { db, first } = store!;
+    const older = copy(db, first, onCard);
+    const kept = copy(db, first, onCard);
+    copy(db, first, laterPeriod);
+    reading(db, first);
+    evidence(db, older, "b", undefined, "no_comparable_bank_account");
+    evidence(db, kept, "c");
+    migrate(db);
+    expect(ids(db)).toContain(older);
+    expect(evidenceCount(db, older)).toBe(1);
+    db.close();
+  });
+
   test("a rejected candidate does not stand for a newer one that resolved another owner", () => {
     let checked = 0;
     for (const seed of SEEDS) {
@@ -318,6 +335,37 @@ describe("migration 0123 deletes repeated undecided settlement candidates", () =
     expect(checked).toBeGreaterThan(0);
   });
 
+  test("a rejected candidate does not stand, through a newer equal copy, for an older one of another owner", () => {
+    let checked = 0;
+    for (const seed of SEEDS) {
+      const { db } = randomSettlementStore(seed, new Set());
+      const rejected = decided(db, "rejected").find(
+        (row) => JSON.parse(row.facts_json)?.statement !== undefined,
+      );
+      if (rejected === undefined) {
+        db.close();
+        continue;
+      }
+      const owned = copy(
+        db,
+        rejected,
+        (facts) => {
+          facts["ownership"] = "established-same";
+          facts["ownershipEvidenceRefs"] = ["account_mapping:synthetic"];
+        },
+        { rowid: -1000 },
+      );
+      const repeat = copy(db, rejected);
+      copy(db, rejected, laterPeriod);
+      migrate(db);
+      expect(ids(db)).toContain(owned);
+      expect(ids(db)).not.toContain(repeat);
+      checked += 1;
+      db.close();
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
   test("an undecided candidate older than a withdrawn copy stays", () => {
     let checked = 0;
     for (const seed of SEEDS) {
@@ -335,7 +383,7 @@ describe("migration 0123 deletes repeated undecided settlement candidates", () =
         db.close();
         continue;
       }
-      const older = copy(db, withdrawn, () => {}, { rowid: -1 });
+      const older = copy(db, withdrawn, () => {}, { rowid: -1000 });
       migrate(db);
       expect(ids(db)).toContain(older);
       checked += 1;
@@ -375,23 +423,24 @@ describe("migration 0123 deletes repeated undecided settlement candidates", () =
     db.close();
   });
 
-  test("the card settlement sweep's pass gate is reopened", () => {
+  test("the card settlement sweep's pass gate is reopened and its pass under way dropped", () => {
     const store = storeWith(SEEDS[0]!);
     expect(store).not.toBeNull();
     const { db } = store!;
     db.run(
       `UPDATE processor_sweep_passes SET clean_source_revision=1,clean_visibility_revision=1,clean_core_epoch='epoch',
-        clean_policy='policy' WHERE sweep IN ('card_settlement','reward_claims')`,
+        clean_policy='policy',pass_source_revision=2,pass_visibility_revision=2,pass_core_epoch='epoch',
+        pass_policy='policy',pass_token='token' WHERE sweep IN ('card_settlement','reward_claims')`,
     );
     migrate(db);
     const clean = (sweep: string) =>
       db
-        .query<{ clean_source_revision: number | null }, [string]>(
-          "SELECT clean_source_revision FROM processor_sweep_passes WHERE sweep=?",
+        .query<{ clean_source_revision: number | null; pass_token: string | null }, [string]>(
+          "SELECT clean_source_revision,pass_token FROM processor_sweep_passes WHERE sweep=?",
         )
-        .get(sweep)!.clean_source_revision;
-    expect(clean("card_settlement")).toBeNull();
-    expect(clean("reward_claims")).toBe(1);
+        .get(sweep)!;
+    expect(clean("card_settlement")).toEqual({ clean_source_revision: null, pass_token: null });
+    expect(clean("reward_claims")).toEqual({ clean_source_revision: 1, pass_token: "token" });
     db.close();
   });
 });
@@ -421,12 +470,13 @@ function reading(db: Database, row: Row): void {
   ).run(CARD, artifact, row.statement_parse_run_id, "a".repeat(64));
 }
 
-/** Evidence of reading 1 on `candidate`: naming `named` when given, else not proposed. */
+/** Evidence of reading 1 on `candidate`: naming `named` when given, else not proposed for `reason`. */
 function evidence(
   db: Database,
   candidate: string,
   digest: string,
   named?: { bankSourceId: string; bankSourceAccount: string },
+  reason = "uncomparable_account_at_bank",
 ): void {
   db.query(
     `INSERT INTO card_settlement_debit_account_evidence(candidate_id,statement_id,policy,outcome,reason,proposal_json,evidence_digest,created_at)
@@ -434,7 +484,7 @@ function evidence(
   ).run(
     candidate,
     named === undefined ? "not_proposed" : "supports",
-    named === undefined ? "uncomparable_account_at_bank" : null,
+    named === undefined ? reason : null,
     named === undefined ? null : JSON.stringify(named),
     digest.repeat(64),
   );
