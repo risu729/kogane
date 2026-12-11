@@ -18,7 +18,7 @@
   accepted (#1057): the review shows the evidence only under the current reader
   version, and a refused page as its refusal code.
   [2026-12-11](#amendment-2026-12-11-only-accounts-in-the-cards-issuing-currency),
-  proposed until its PR merges (owner): only accounts in the card's issuing
+  accepted (owner, #1932): only accounts in the card's issuing
   currency are compared (policy `card-debit-account-statement-v4`).
 
 ## Context
