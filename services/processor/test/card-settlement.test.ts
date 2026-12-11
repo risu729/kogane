@@ -12,6 +12,7 @@ import {
   type ChangeKind,
   type Principal,
 } from "../../../packages/application/src/index.ts";
+import { PENDING_CARD_SETTLEMENTS_SQL } from "../../../packages/application/src/query/pending-decisions.ts";
 import { changeMutationPlanners } from "../src/change-commands.ts";
 import { settledTest } from "./support/settle.ts";
 
@@ -361,7 +362,7 @@ test("two approved alternatives cannot consume the same provider debit twice; co
   ).toBe(1);
 }, 60000);
 
-test("published debit revision invalidates approval; a generic allocation against the old representation blocks reuse", async () => {
+test("a published debit revision with another date invalidates approval; a generic allocation against the old representation blocks reuse", async () => {
   expect(
     (
       await command("card-settlement.withdraw", {
@@ -391,9 +392,12 @@ test("published debit revision invalidates approval; a generic allocation agains
       "INSERT INTO parse_runs(id,fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json) VALUES(703,703,'smbc-direct-transactions','1','2026-09-13','ok','[]')",
     )
     .run();
+  // The bank restates the row one day later: a changed fact (ADR 0138). A
+  // capture that stated the same facts would keep the review current.
   await db
     .prepare(`INSERT INTO transaction_observations(parse_run_id,source_account,external_id,status,amount_minor,amount_text,amount_scale,currency,counterparty,as_of,raw_locator,extra_json)
- SELECT 703,source_account,external_id,status,amount_minor,amount_text,amount_scale,currency,counterparty,as_of,raw_locator,extra_json FROM transaction_observations WHERE parse_run_id=702`)
+ SELECT 703,source_account,external_id,status,amount_minor,amount_text,amount_scale,currency,counterparty,
+  date(substr(as_of,1,10),'+1 day')||substr(as_of,11),raw_locator,extra_json FROM transaction_observations WHERE parse_run_id=702`)
     .run();
   await publishParse(db, 703);
   await identifyParse(
@@ -585,7 +589,7 @@ test("one resolved card month cannot be allocated twice after raw ordinal change
   ).toBe(true);
 }, 60000);
 
-test("a newer resolved card ordinal invalidates an earlier approval without consuming it", async () => {
+test("a newer resolved card ordinal with another due date invalidates an earlier approval without consuming it", async () => {
   const stableCard: IdentityResolver = (input) => ({
     ...resolver(input),
     account: {
@@ -608,9 +612,11 @@ test("a newer resolved card ordinal invalidates an earlier approval without cons
       .bind(id, id, parser)
       .run();
   }
-  for (const [id, ordinal] of [
-    [901, "card-003"],
-    [902, "card-004"],
+  // The refreshed ordinal's capture moves the due date by a day: a changed
+  // fact (ADR 0138); the same facts under it would keep the approval current.
+  for (const [id, ordinal, due] of [
+    [901, "card-003", "2026-11-10"],
+    [902, "card-004", "2026-11-11"],
   ] as const) {
     await db
       .prepare(`INSERT INTO balance_observations(parse_run_id,source_account,metric,amount_minor,amount_text,amount_scale,instrument,as_of,raw_locator,extra_json)
@@ -621,7 +627,7 @@ test("a newer resolved card ordinal invalidates an earlier approval without cons
         JSON.stringify({
           _kogane: {
             period: "2026-11",
-            paymentDate: "2026-11-10",
+            paymentDate: due,
             snapshotSemantics: "provider-reported-monthly-payment-amount",
           },
         }),
@@ -991,4 +997,150 @@ test("an identical settlement acceptance that loses the race returns the stored 
       .bind(proposalId)
       .first<{ n: number }>())!.n,
   ).toBe(1);
+}, 60000);
+
+/**
+ * One later capture of a parse's statement total or bank debit, as the next
+ * daily run stores it: the same rows under a new artifact and parse, with the
+ * total changed to `amount` or the debit moved a day later when asked.
+ */
+async function recapture(
+  id: number,
+  source: "vpass" | "smbc-bank",
+  from: number,
+  change: { amount?: number; dayLater?: boolean } = {},
+): Promise<void> {
+  await seedArtifact(env, id, source, "synthetic", "recapture-" + id, {});
+  await db
+    .prepare(`INSERT INTO parse_runs(id,fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json)
+    VALUES(?,?,?,'1','2027-05-12','ok','[]')`)
+    .bind(id, id, source === "vpass" ? "vpass-statement-page" : "smbc-direct-transactions")
+    .run();
+  if (source === "vpass")
+    await db
+      .prepare(`INSERT INTO balance_observations(parse_run_id,source_account,metric,amount_minor,amount_text,amount_scale,instrument,as_of,raw_locator,extra_json)
+      SELECT ?1,source_account,metric,coalesce(?2,amount_minor),coalesce(CAST(?2 AS TEXT),amount_text),amount_scale,instrument,as_of,raw_locator,extra_json
+      FROM balance_observations WHERE parse_run_id=?3`)
+      .bind(id, change.amount ?? null, from)
+      .run();
+  else
+    await db
+      .prepare(`INSERT INTO transaction_observations(parse_run_id,source_account,external_id,status,amount_minor,amount_text,amount_scale,currency,as_of,raw_locator,extra_json)
+      SELECT ?1,source_account,external_id,status,amount_minor,amount_text,amount_scale,currency,
+       CASE WHEN ?2 THEN date(substr(as_of,1,10),'+1 day')||substr(as_of,11) ELSE as_of END,raw_locator,extra_json
+      FROM transaction_observations WHERE parse_run_id=?3`)
+      .bind(id, change.dayLater === true ? 1 : 0, from)
+      .run();
+  await publishParse(db, id);
+  await identifyParse(
+    db,
+    {
+      id,
+      artifact_id: id,
+      source_id: source,
+      producer_id: "collector-r2-importer",
+      fetch_run_id: id,
+    },
+    resolver,
+  );
+}
+
+test("a re-capture that states the same facts keeps an accepted settlement current and proposes nothing (ADR 0138, #1715)", async () => {
+  const proposalId = await ownedPair(1101, "2027-05");
+  expect((await command("card-settlement.accept", { proposalId, reason: "reviewed" })).ok).toBe(
+    true,
+  );
+  const flags = () =>
+    db
+      .prepare(
+        "SELECT statement_current,bank_current,ownership_current FROM card_settlement_readiness WHERE id=?",
+      )
+      .bind(proposalId)
+      .first();
+  const keyed = await db
+    .prepare("SELECT statement_key FROM card_settlement_candidates WHERE id=?")
+    .bind(proposalId)
+    .first<{ statement_key: string }>();
+  const onStatement = async (): Promise<number> =>
+    (await db
+      .prepare("SELECT count(*) AS n FROM card_settlement_candidates WHERE statement_key=?")
+      .bind(keyed!.statement_key)
+      .first<{ n: number }>())!.n;
+
+  // The next daily run states the month's total, due date and debit again.
+  await recapture(1103, "vpass", 1101);
+  await recapture(1104, "smbc-bank", 1102);
+  expect(await flags()).toEqual({ statement_current: 1, bank_current: 1, ownership_current: 1 });
+  const swept = await cardSettlementSweep(db);
+  expect(swept.unchanged).toBeGreaterThanOrEqual(1);
+  expect(await onStatement()).toBe(1);
+  expect(
+    (await db
+      .prepare(
+        "SELECT count(*) AS n FROM card_settlement_candidates WHERE statement_parse_run_id=1103 OR bank_parse_run_id=1104",
+      )
+      .first<{ n: number }>())!.n,
+  ).toBe(0);
+  // decisions.pending's statement line does not list the month.
+  const pending = await db.prepare(PENDING_CARD_SETTLEMENTS_SQL).bind(100).all<{ id: string }>();
+  const listed = await Promise.all(
+    pending.results.map(
+      async ({ id }) =>
+        (await db
+          .prepare("SELECT statement_key FROM card_settlement_candidates WHERE id=?")
+          .bind(id)
+          .first<{ statement_key: string }>())!.statement_key,
+    ),
+  );
+  expect(listed).not.toContain(keyed!.statement_key);
+
+  // A changed total still makes it stale; the debit stays current.
+  await recapture(1105, "vpass", 1101, { amount: 8000 });
+  expect(await flags()).toEqual({ statement_current: 0, bank_current: 1, ownership_current: 1 });
+  // So does a debit the bank restates a day later.
+  await recapture(1106, "smbc-bank", 1102, { dayLater: true });
+  expect(await flags()).toEqual({ statement_current: 0, bank_current: 0, ownership_current: 1 });
+}, 60000);
+
+test("a changed due date makes an accepted settlement stale and lets the sweep propose the new pair (ADR 0138)", async () => {
+  const proposalId = await ownedPair(1111, "2027-06");
+  expect((await command("card-settlement.accept", { proposalId, reason: "reviewed" })).ok).toBe(
+    true,
+  );
+  await seedArtifact(env, 1113, "vpass", "synthetic", "recapture-1113", {});
+  await db
+    .prepare(`INSERT INTO parse_runs(id,fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json)
+    VALUES(1113,1113,'vpass-statement-page','1','2027-06-12','ok','[]')`)
+    .run();
+  await db
+    .prepare(`INSERT INTO balance_observations(parse_run_id,source_account,metric,amount_minor,amount_text,amount_scale,instrument,as_of,raw_locator,extra_json)
+    SELECT 1113,source_account,metric,amount_minor,amount_text,amount_scale,instrument,as_of,raw_locator,
+     json_set(extra_json,'$._kogane.paymentDate','2027-06-11') FROM balance_observations WHERE parse_run_id=1111`)
+    .run();
+  await publishParse(db, 1113);
+  await identifyParse(
+    db,
+    {
+      id: 1113,
+      artifact_id: 1113,
+      source_id: "vpass",
+      producer_id: "collector-r2-importer",
+      fetch_run_id: 1113,
+    },
+    resolver,
+  );
+  expect(
+    await db
+      .prepare("SELECT statement_current,bank_current FROM card_settlement_readiness WHERE id=?")
+      .bind(proposalId)
+      .first(),
+  ).toEqual({ statement_current: 0, bank_current: 1 });
+  expect((await cardSettlementSweep(db)).written).toBeGreaterThanOrEqual(1);
+  const fresh = await db
+    .prepare(
+      "SELECT r.statement_current,r.bank_current,r.allocation_available FROM card_settlement_candidates c JOIN card_settlement_readiness r ON r.id=c.id WHERE c.statement_parse_run_id=1113",
+    )
+    .first();
+  // The new pair is current and waits for the old acceptance's withdrawal.
+  expect(fresh).toEqual({ statement_current: 1, bank_current: 1, allocation_available: 0 });
 }, 60000);

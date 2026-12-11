@@ -154,6 +154,9 @@ const PERIOD = `coalesce(json_extract(b.extra_json,'$._kogane.period'),
 function debitBranch(admits: string): string {
   return `
  SELECT t.id,t.parse_run_id,t.source_account,t.currency AS unit_ref,t.external_id,t.status,t.extra_json,d.coefficient,
+ d.status AS value_status,d.scale,t.as_of,a.source_id,
+ CASE WHEN json_valid(t.extra_json) THEN json_extract(t.extra_json,'$._kogane.identityOrigin') END AS identity_origin,
+ json_array(a.source_id,fr.producer_id,ses.external_id_namespace,t.source_account,t.external_id) AS bank_key,
  row_number() OVER(PARTITION BY a.source_id,fr.producer_id,ses.external_id_namespace,t.source_account,t.external_id
   ORDER BY a.fetched_at DESC,t.id DESC) AS position
  FROM debit_partitions debit_partition
@@ -167,6 +170,29 @@ function debitBranch(admits: string): string {
  WHERE ${admits} AND t.external_id IS NOT NULL AND t.external_id<>''`;
 }
 
+/**
+ * Whether two captures of one statement state the same facts (ADR 0138): the
+ * same unit, decimal value (status, coefficient and scale) and payment date.
+ * A capture that states them again keeps a candidate on an earlier capture
+ * current; only a changed total or due date makes it `statement_changed`. One
+ * row-value comparison, not a chain of `AND` terms: D1 refuses an expression
+ * tree deeper than 100, and the readiness select is already deep.
+ */
+const sameStatement = (a: string, b: string): string =>
+  `(${a}.unit_ref,${a}.value_status,${a}.coefficient,${a}.scale,${a}.payment_date)
+  IS (${b}.unit_ref,${b}.value_status,${b}.coefficient,${b}.scale,${b}.payment_date)`;
+
+/**
+ * Whether two captures of one provider debit state the same facts (ADR 0138):
+ * the same unit, decimal value, status, `as_of` and recorded identity origin
+ * (`_kogane.identityOrigin`, which an acceptance requires: an SBI Shinsei
+ * 0.1.2 row without it stays stale beside its 0.1.3 twin). The newest capture
+ * still decides whether the row is a debit at all (each adapter's predicate).
+ */
+const sameDebit = (a: string, b: string): string =>
+  `(${a}.unit_ref,${a}.value_status,${a}.coefficient,${a}.scale,${a}.status,${a}.as_of,${a}.identity_origin)
+  IS (${b}.unit_ref,${b}.value_status,${b}.coefficient,${b}.scale,${b}.status,${b}.as_of,${b}.identity_origin)`;
+
 export function cardSettlementReadinessCtes(): string {
   return `ready_candidates AS MATERIALIZED (
  SELECT c.* FROM (SELECT DISTINCT id FROM chosen) chosen_ids
@@ -178,12 +204,12 @@ export function cardSettlementReadinessCtes(): string {
  CROSS JOIN parse_runs p ON p.id=b.parse_run_id
  CROSS JOIN fetch_artifacts a ON a.id=p.fetch_artifact_id
  WHERE json_valid(b.extra_json)
-), ready_statements AS MATERIALIZED (
- SELECT * FROM (
+), ready_statement_captures AS MATERIALIZED (
  SELECT b.id,b.parse_run_id,b.source_account,b.instrument AS unit_ref,a.source_id,a.fetched_at,
  d.status AS value_status,d.coefficient,d.scale,
  json_extract(b.extra_json,'$._kogane.paymentDate') AS payment_date,
  ${PERIOD} AS period,
+ json_array(a.source_id,fr.producer_id,ses.external_id_namespace,b.source_account,${PERIOD}) AS statement_key,
  row_number() OVER(PARTITION BY a.source_id,fr.producer_id,ses.external_id_namespace,b.source_account,
   ${PERIOD}
   ORDER BY a.fetched_at DESC,json_extract(b.extra_json,'$._kogane.paymentDate') IS NOT NULL DESC,b.id DESC) AS position
@@ -199,21 +225,22 @@ export function cardSettlementReadinessCtes(): string {
  AND json_extract(b.extra_json,'$._kogane.snapshotSemantics')='provider-reported-monthly-payment-amount'
  AND EXISTS(SELECT 1 FROM statement_partitions statement_partition WHERE statement_partition.source_id IS a.source_id
   AND statement_partition.period IS CASE WHEN json_valid(b.extra_json) THEN ${PERIOD} END)
- ) WHERE position=1
+), ready_statements AS MATERIALIZED (
+ SELECT * FROM ready_statement_captures WHERE position=1
 ), debit_partitions AS MATERIALIZED (
  SELECT DISTINCT t.source_account,t.external_id
  FROM ready_candidates ready_candidate
  CROSS JOIN transaction_observations t ON t.id=ready_candidate.bank_observation_id
  WHERE t.external_id IS NOT NULL AND t.external_id<>''
+), ready_debit_captures AS MATERIALIZED (${debitBranch("a.source_id='smbc-bank'")}
+ UNION ALL${debitBranch("a.source_id='sbi-shinsei-bank' AND p.parser_name IN ('sbi-shinsei-top-balances-and-activity','sbi-shinsei-savings-activity')")}
 ), ready_debits AS MATERIALIZED (
- SELECT * FROM (${debitBranch("a.source_id='smbc-bank'")}
- ) WHERE position=1 AND status='posted' AND json_valid(extra_json)
+ SELECT * FROM ready_debit_captures WHERE source_id='smbc-bank' AND position=1 AND status='posted' AND json_valid(extra_json)
  AND json_extract(extra_json,'$._kogane.direction')='outflow'
  AND json_extract(extra_json,'$._kogane.amountSignSource')='direction'
  AND coefficient LIKE '-%'
  UNION ALL
- SELECT * FROM (${debitBranch("a.source_id='sbi-shinsei-bank' AND p.parser_name IN ('sbi-shinsei-top-balances-and-activity','sbi-shinsei-savings-activity')")}
- ) WHERE position=1 AND status IS NULL AND unit_ref='JPY' AND json_valid(extra_json)
+ SELECT * FROM ready_debit_captures WHERE source_id='sbi-shinsei-bank' AND position=1 AND status IS NULL AND unit_ref='JPY' AND json_valid(extra_json)
  AND json_extract(extra_json,'$._kogane.amountSignSource')='debit'
  AND coefficient LIKE '-%'
 ), statement_observed AS (
@@ -224,16 +251,22 @@ debit_observed AS (SELECT bank_observation_id AS observation_id FROM ready_candi
 ${cardSettlementOwnershipCtes("transaction", { prefix: "debit_", observed: "debit_observed" })},
 readiness AS (
 SELECT ready_candidate.id,
- EXISTS(SELECT 1 FROM ready_statements current_statement
-  WHERE current_statement.id=ready_candidate.statement_observation_id AND current_statement.parse_run_id=ready_candidate.statement_parse_run_id
+ EXISTS(SELECT 1 FROM ready_statement_captures own_statement
+  JOIN ready_statements current_statement ON current_statement.statement_key=own_statement.statement_key
+  WHERE own_statement.id=ready_candidate.statement_observation_id AND own_statement.parse_run_id=ready_candidate.statement_parse_run_id
+  AND ${sameStatement("current_statement", "own_statement")}
   AND NOT EXISTS(SELECT 1 FROM ready_statements newer_statement
    JOIN statement_ownership newer_owner ON newer_owner.kind='balance' AND newer_owner.observation_id=newer_statement.id
-   WHERE newer_statement.source_id=current_statement.source_id AND newer_statement.period=current_statement.period
+   WHERE newer_statement.source_id=own_statement.source_id AND newer_statement.period=own_statement.period
     AND newer_owner.account_id=json_extract(ready_candidate.facts_json,'$.statement.accountId')
-    AND (newer_statement.fetched_at>current_statement.fetched_at
-     OR (newer_statement.fetched_at=current_statement.fetched_at AND newer_statement.id>current_statement.id)))
+    AND (newer_statement.fetched_at>own_statement.fetched_at
+     OR (newer_statement.fetched_at=own_statement.fetched_at AND newer_statement.id>own_statement.id))
+    AND NOT ${sameStatement("newer_statement", "own_statement")})
  ) AS statement_current,
- EXISTS(SELECT 1 FROM ready_debits current_debit WHERE current_debit.id=ready_candidate.bank_observation_id AND current_debit.parse_run_id=ready_candidate.bank_parse_run_id) AS bank_current,
+ EXISTS(SELECT 1 FROM ready_debit_captures own_debit
+  JOIN ready_debits current_debit ON current_debit.bank_key=own_debit.bank_key
+  WHERE own_debit.id=ready_candidate.bank_observation_id AND own_debit.parse_run_id=ready_candidate.bank_parse_run_id
+  AND ${sameDebit("current_debit", "own_debit")}) AS bank_current,
  EXISTS(SELECT 1 FROM statement_ownership statement_owner JOIN debit_ownership debit_owner
   ON debit_owner.kind='transaction' AND debit_owner.observation_id=ready_candidate.bank_observation_id
   WHERE statement_owner.kind='balance' AND statement_owner.observation_id=ready_candidate.statement_observation_id

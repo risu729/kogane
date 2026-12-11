@@ -41,6 +41,19 @@ id. The dated state's statement facts (`DATED_STATEMENT_FACTS_CTE`,
 `ready_statements` (`packages/read-model/src/card-settlement-readiness.ts`)
 rank the same way.
 
+A candidate need not cite that newest capture to stay current
+([ADR 0138](adr/0138-recapture-keeps-settlement-current.md), #1715):
+`statement_current` holds while the newest capture under the candidate's
+statement key states the same unit, decimal value and payment date as the
+candidate's own capture, and no newer statement of the same source and period
+that resolves to the candidate's card account states other facts. Likewise
+`bank_current` holds while the newest capture of the debit's provider id, still
+admitted by its adapter, states the same unit, decimal value, status, `as_of`
+and recorded identity origin (`_kogane.identityOrigin`). Daily re-captures that
+restate a month therefore leave its candidates, accepted ones included, without
+`statement_changed` or `bank_debit_changed`; a changed total, due date or debit
+still blocks them.
+
 Limit: the second key asks only whether a date is present, not whether it
 names a calendar day. If two captures of one statement had the same
 `fetched_at` and one carried a date that names no day, such as 2026-09-31, it
@@ -83,8 +96,10 @@ acceptance is refused (`identity_origin_unrecorded`,
 refused; once the repair lane has re-parsed a capture under 0.1.3, its 0.1.3
 rows are admissible instead, and the candidates the sweep then proposes cite the
 0.1.3 rows while the earlier candidates stay listed with the blocker
-`bank_debit_changed`. The rule-exception route, treating ADR 0018's reviewed
-adapter evidence as the declared origin, was not taken.
+`bank_debit_changed` (the 0.1.3 row records an origin the 0.1.2 row does not, so
+ADR 0138's equal-facts rule does not make them current). The rule-exception
+route, treating ADR 0018's reviewed adapter evidence as the declared origin, was
+not taken.
 
 The currency, status, direction and sign are judged on the newest capture of a
 provider id, so a newer capture that fails them withdraws the row instead of
@@ -634,7 +649,7 @@ produce candidates only. They never cause automatic acceptance.
 
 The sweep is the `card_settlement_sweep` lane, right after
 `reconciliation_sweep` and under the same `RECONCILIATION_ENABLED` flag. It logs
-`{"event":"card_settlement_sweep","scanned":…,"proposed":…,"written":…,"debitAccountEvidence":…,"unmatched":{…}}`
+`{"event":"card_settlement_sweep","scanned":…,"proposed":…,"written":…,"unchanged":…,"debitAccountEvidence":…,"unmatched":{…}}`
 (or `card_settlement_sweep_failed` with a safe code) and records each tick,
 including a `skipped-by-flag` one, in `processor_lane_ticks`
 ([processor.md §6.1](processor.md#61-tick-records)).
@@ -787,8 +802,15 @@ The page lists statements, not candidates
 agents read the same page with `kogane.card-settlements.statements`,
 [agent reads](#agent-reads)). The sweep proposes a new candidate whenever a
 fact in its digest changes (a recapture of the statement or the debit, a
-re-parse, an ownership record), so one statement accrues many candidates and
-only the ones citing its newest facts can be accepted. A statement is a
+re-parse, an ownership record), except where an earlier candidate already
+stands for the pair (ADR 0138): the same statement and bank keys and policy,
+the same facts but for the two observation refs, rows of the same parser
+releases, `proposed`, `accepted` or `rejected`, and current on its statement
+and debit. The sweep then writes nothing and logs the pair as
+`unchanged`. Statements captured before ADR 0138 kept one candidate per capture;
+those whose facts equal the newest ones are current again, so a statement can
+have several ready candidates, and accepting one reserves the month for the
+rest. A statement is a
 candidate's stored `statement_key` (source, producer, acquisition namespace,
 card account and period, as `card_statement_facts` keys it), so the
 importer-era and collector-era captures of one month are separate statements.

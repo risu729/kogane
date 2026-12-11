@@ -1495,6 +1495,12 @@
         }
       ],
       "sha256": "169ee6fb11bced01fa637c958aa8cd09c6905db87c373b0764f3a2763e4330f4"
+    },
+    {
+      "file": "0122_card_settlement_recapture_currency.sql",
+      "statementCount": 2,
+      "insertStatements": [],
+      "sha256": "ab2f54b62af34a2f7dd981640665232c99001bce2613900e1b825a63887f4c2e"
     }
   ],
   "tables": [
@@ -18188,7 +18194,7 @@
         "ownership_current",
         "allocation_available"
       ],
-      "sqlSha256": "7a76a7fa25f181f7"
+      "sqlSha256": "d737d3dced7d83d4"
     },
     {
       "name": "card_settlement_reviews",
@@ -24164,6 +24170,6 @@
       "0110_processor_sweep_passes_one_page.sql",
       "0121_prestia_bank_activity.sql"
     ],
-    "schemaSha256": "cd9e5bc131f005d327d5a20b7236f8e7197a9c00ca563b3937c0874fb4ca3aa9"
+    "schemaSha256": "9f94d9afe0bafc915544c2ae2d7fcdc5c8dcb360cd43eb9c275b0f45916c7da7"
   }
 }

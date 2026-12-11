@@ -19,6 +19,7 @@ import {
 } from "../../../packages/domain/src/card-debit-account.ts";
 import { debitAccountStatementForParse, knownBankAccounts } from "./card-debit-account-job.ts";
 import { cardSettlementOwnershipCtes } from "../../../packages/read-model/src/card-settlement-ownership.ts";
+import { cardSettlementReadinessCtes } from "../../../packages/read-model/src/card-settlement-readiness.ts";
 import {
   bankDebitFactOf,
   CARD_SETTLEMENT_BANK_DEBITS_LIMIT,
@@ -49,7 +50,7 @@ const STATEMENT_PAGE = 100;
  * that redefines one moves no revision, so it changes this value, and with it
  * the sweep's policy, to run a pass again.
  */
-export const CARD_SETTLEMENT_SWEEP_VIEWS = "3a3326f08e48a497";
+export const CARD_SETTLEMENT_SWEEP_VIEWS = "538f34ba9d2690f9";
 /**
  * What a complete pass of the sweep decides, for its gate (src/sweep-pass.ts):
  * the matching and debit-account policies, the card information reader, the
@@ -79,6 +80,34 @@ export const CARD_SETTLEMENT_STATEMENTS_SQL = `WITH page AS MATERIALIZED (
 ${cardSettlementOwnershipCtes("balance")}
 SELECT page.*,ownership.account_id,ownership.owner_ref,ownership.evidence_refs_json FROM page
  LEFT JOIN ownership ON ownership.observation_id=page.id ORDER BY page.id`;
+/**
+ * An earlier candidate that already stands for a pair the sweep is about to
+ * propose (ADR 0138): the same statement key, bank key and policy, the same
+ * facts but for the two observation refs, statement and debit rows of the same
+ * parser releases as the new pair's (`?5`, `?6` their parse runs), still
+ * proposed, accepted or rejected, and current on its statement and its debit.
+ * The facts carry the owners and their evidence as the new capture resolves
+ * them, so an owner recorded since adds a candidate. A re-capture that states
+ * the same facts then adds no candidate; a changed fact, owner or parser
+ * release, or a withdrawn or stale earlier candidate, still lets the new one
+ * in. `?4` is the new facts as stored.
+ */
+export const CARD_SETTLEMENT_EQUIVALENT_SQL = `WITH chosen AS MATERIALIZED (
+ SELECT c.id FROM card_settlement_candidates c
+ JOIN parse_runs statement_run ON statement_run.id=c.statement_parse_run_id
+ JOIN parse_runs bank_run ON bank_run.id=c.bank_parse_run_id
+ JOIN parse_runs new_statement_run ON new_statement_run.id=?5
+ JOIN parse_runs new_bank_run ON new_bank_run.id=?6
+ WHERE c.statement_key=?1 AND c.bank_key=?2 AND c.policy_release=?3
+ AND json_remove(c.facts_json,'$.statement.ref','$.bankDebit.ref')=json_remove(?4,'$.statement.ref','$.bankDebit.ref')
+ AND (statement_run.parser_name,statement_run.parser_version,bank_run.parser_name,bank_run.parser_version)
+  =(new_statement_run.parser_name,new_statement_run.parser_version,new_bank_run.parser_name,new_bank_run.parser_version)
+), ${cardSettlementReadinessCtes()}
+SELECT review.id FROM readiness
+ JOIN card_settlement_reviews review ON review.id=readiness.id
+ WHERE review.status IN ('proposed','accepted','rejected')
+ AND readiness.statement_current=1 AND readiness.bank_current=1
+ ORDER BY review.created_at DESC,review.id DESC LIMIT 1`;
 const amount = sweepRowAmount;
 const evidence = sweepRowEvidence;
 /**
@@ -134,6 +163,11 @@ export interface CardSettlementSweepResult {
   scanned: number;
   proposed: number;
   written: number;
+  /**
+   * Pairs not written because an earlier current candidate already states
+   * the same facts (`CARD_SETTLEMENT_EQUIVALENT_SQL`, ADR 0138).
+   */
+  unchanged: number;
   /** Debit-account evidence rows this tick newly appended. */
   debitAccountEvidence: number;
   /** Statements examined this tick that yielded no candidate, per closed code. */
@@ -159,7 +193,15 @@ export async function cardSettlementSweep(db: D1Database): Promise<CardSettlemen
     `${CARD_SETTLEMENT_SWEEP_POLICY}@${mark}`,
     "SELECT last_statement_id FROM card_settlement_scan_cursor WHERE singleton=1",
   );
-  if (tick.skip) return { scanned: 0, proposed: 0, written: 0, debitAccountEvidence: 0, unmatched };
+  if (tick.skip)
+    return {
+      scanned: 0,
+      proposed: 0,
+      written: 0,
+      unchanged: 0,
+      debitAccountEvidence: 0,
+      unmatched,
+    };
   const cursor = tick.cursor;
   const statements = await db
     .prepare(CARD_SETTLEMENT_STATEMENTS_SQL)
@@ -167,6 +209,7 @@ export async function cardSettlementSweep(db: D1Database): Promise<CardSettlemen
     .all<Row>();
   let proposed = 0,
     written = 0,
+    unchanged = 0,
     debitAccountEvidence = 0,
     scanned = statements.results.length;
   const readBanks = createSettlementBankReader<Row>(
@@ -215,26 +258,45 @@ export async function cardSettlementSweep(db: D1Database): Promise<CardSettlemen
         bankKey: bank.bank_key,
         facts,
       });
-      const result = await db
-        .prepare(`INSERT INTO card_settlement_candidates
-    (id,statement_key,bank_key,statement_observation_id,statement_parse_run_id,bank_observation_id,bank_parse_run_id,policy_release,facts_json,proposal_digest,created_at)
-    SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM card_settlement_candidates WHERE proposal_digest=?)`)
+      const factsJson = JSON.stringify(facts);
+      const equivalent = await db
+        .prepare(CARD_SETTLEMENT_EQUIVALENT_SQL)
         .bind(
-          "cs_" + digest,
           statement.statement_key,
           bank.bank_key,
-          statement.id,
-          statement.parse_run_id,
-          bank.id,
-          bank.parse_run_id,
           CARD_SETTLEMENT_POLICY,
-          JSON.stringify(facts),
-          digest,
-          new Date().toISOString(),
-          digest,
+          factsJson,
+          statement.parse_run_id,
+          bank.parse_run_id,
         )
-        .run();
-      written += result.meta.changes;
+        .first<{ id: string }>();
+      // The evidence below goes to the candidate that stands for the pair.
+      let candidateId = "cs_" + digest;
+      if (equivalent !== null && equivalent.id !== candidateId) {
+        candidateId = equivalent.id;
+        unchanged++;
+      } else {
+        const result = await db
+          .prepare(`INSERT INTO card_settlement_candidates
+    (id,statement_key,bank_key,statement_observation_id,statement_parse_run_id,bank_observation_id,bank_parse_run_id,policy_release,facts_json,proposal_digest,created_at)
+    SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM card_settlement_candidates WHERE proposal_digest=?)`)
+          .bind(
+            candidateId,
+            statement.statement_key,
+            bank.bank_key,
+            statement.id,
+            statement.parse_run_id,
+            bank.id,
+            bank.parse_run_id,
+            CARD_SETTLEMENT_POLICY,
+            factsJson,
+            digest,
+            new Date().toISOString(),
+            digest,
+          )
+          .run();
+        written += result.meta.changes;
+      }
       if (statement.source_id === "myjcb") {
         if (debitStatement === undefined)
           debitStatement = await debitAccountStatementForParse(
@@ -264,14 +326,15 @@ export async function cardSettlementSweep(db: D1Database): Promise<CardSettlemen
           if (bankAccounts !== null)
             debitAccountEvidence += await recordDebitAccountEvidence(
               db,
-              "cs_" + digest,
+              candidateId,
               debitStatement,
               bankAccounts,
               facts,
             );
         }
       }
-      if (written >= 500) return { scanned, proposed, written, debitAccountEvidence, unmatched };
+      if (written >= 500)
+        return { scanned, proposed, written, unchanged, debitAccountEvidence, unmatched };
     }
     // Classified from the rows read above only: no further read. A total that
     // is not a valid positive quantity never matches (`cardSettlementCandidate`),
@@ -290,5 +353,5 @@ export async function cardSettlementSweep(db: D1Database): Promise<CardSettlemen
       .run();
     await finishSweepPass(db, "card_settlement", tick.token);
   }
-  return { scanned, proposed, written, debitAccountEvidence, unmatched };
+  return { scanned, proposed, written, unchanged, debitAccountEvidence, unmatched };
 }
