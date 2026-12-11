@@ -61,7 +61,7 @@ through the Workers Observability query and Issues APIs:
 
 - A failed trace line (`console.warn`, no `Error` object) creates no Workers
   Issues occurrence: no Issue on a `kogane-` Worker was first observed after
-  PR 1 deployed (2026-12-09 22:00 UTC), while failed trace lines were written
+  PR 1 deployed (2026-12-09 23:20 UTC), while failed trace lines were written
   (SMBC Direct, Mobile Suica).
 - Workers Logs keeps every line of an invocation: for each invocation the
   line count equals its highest `seq`. The largest invocation wrote 604 lines
