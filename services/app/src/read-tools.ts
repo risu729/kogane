@@ -42,6 +42,7 @@ import {
   UNMATCHED_MAX_OFFSET,
 } from "../../../packages/application/src/query/card-statements-unmatched.ts";
 import { reviewCardDebitAccounts } from "../../../packages/application/src/query/card-debit-accounts.ts";
+import { reviewCardSettingAutomation } from "../../../packages/application/src/query/card-setting-automation.ts";
 import { pendingDecisionsFor } from "./pending-decisions-api";
 import {
   reviewUpcomingCardBills,
@@ -133,9 +134,9 @@ const schemas = {
   "kogane.card-settlements.unmatched": z.strictObject({
     offset: z.number().int().min(0).max(UNMATCHED_MAX_OFFSET).optional(),
   }),
-  // The route's one optional parameter (`?view=upcoming`).
+  // The route's one optional parameter (`?view=upcoming` or `?view=automation`).
   "kogane.card-settlements.debit-accounts": z.strictObject({
-    view: z.literal("upcoming").optional(),
+    view: z.enum(["upcoming", "automation"]).optional(),
   }),
   // The route takes no parameter.
   "kogane.decisions.pending": z.strictObject({}),
@@ -210,7 +211,7 @@ const DESCRIPTIONS: Record<ReadToolName, string> = {
   "kogane.card-settlements.unmatched":
     "One page of the card statement totals no settlement candidate cites, the same answer as the operator's カード照合 page: each statement's closed reason (statement_total_refund_or_zero, statement_not_comparable, no_debit_in_window, no_equal_amount_debit, equal_amount_debit_awaiting_sweep), a null paymentDate's paymentDateReason (payment_date_absent or payment_date_invalid) and, for no_equal_amount_debit, the ADR 0074 planner's read-only answer (window three days either side of the due date, at most three debits) with closed codes, listing at most the first 50 exact allocations per statement with allocationCount and allocationsTruncated. Under records.read and a whole-store read grant. Read-only; no allocation listed is acceptable, since the acceptance writer claims one debit. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended; `nextOffset` and `nextPage` are deprecated.",
   "kogane.card-settlements.debit-accounts":
-    "Each card's debit bank account, as on カード照合. Default: per card (≤100; cardsTruncated) its newest statement (null paymentDate: paymentDateReason payment_date_absent or payment_date_invalid), stated (MyJCB 「カード情報」 readings; status named, conflicting, not_named or absent with source_has_no_debit_account_statement or evidence_not_recorded), accepted and undecided candidates per bank (null debitDate: debitDateReason debit_date_invalid), settings (owner's, live or withdrawn: bank account, references, due-date period validFrom..validTo), and the answer: owner-setting (the live setting covering the newest due date), else provider-stated, else accepted-settlement, else unknown with stated_reading_conflicting, only_unreviewed_candidates or no_debit_account_evidence; codes settled_account_differs, newer_reading_unresolved, settled_accounts_differ, stated_reading_conflicting, setting_differs_from_provider, setting_differs_from_settled leave it unconfirmed. Undecided candidates never answer. otherSettings: settings of unlisted cards; settingsTruncated: settings unused. bankAccounts: deposit accounts a setting can name (bankAccountsTruncated: none listed). view: upcoming (次回の引落, ?view=upcoming): bills (newest statement due today or later: card label, statementPeriod, debitDate, amount (exact decimal or status and reason), debitAccount with answer, account, label, since, codes); byDebitAccount, per account and debit date, every bill due by then summed exactly, with the account's newest balance (never summed), capturedAt, and covers: yes or no only on exact figures, else unknown with reasons debit_account_unknown, unit_mismatch, bill_not_exact, balance_not_exact, balance_before_previous_debit, cards_with_unknown_account or cards_with_unknown_due_date; note other_debits_not_modelled always; notListed: other cards with no_statement, payment_date_not_published, no_statement_due, statement_settled or statement_total_refund_or_zero (never netted) and their last statement. records.read, whole-store grant. Read-only.",
+    "Each card's debit account (カード照合). Default: per card (≤100; cardsTruncated) newest statement (null paymentDate: paymentDateReason payment_date_absent or payment_date_invalid), stated (MyJCB 「カード情報」: named, conflicting, not_named or absent with source_has_no_debit_account_statement or evidence_not_recorded), accepted and undecided candidates per bank (null debitDate: debitDateReason debit_date_invalid), settings (owner's: bank account, references, due-date period validFrom..validTo, live/withdrawn), answer: owner-setting (live setting covering the newest due date), else provider-stated, else accepted-settlement, else unknown with stated_reading_conflicting, only_unreviewed_candidates or no_debit_account_evidence; codes settled_account_differs, newer_reading_unresolved, settled_accounts_differ, stated_reading_conflicting, setting_differs_from_provider, setting_differs_from_settled leave it unconfirmed. Undecided candidates never answer. otherSettings: unlisted cards'; settingsTruncated: unused. bankAccounts: accounts a setting can name (bankAccountsTruncated: none). view upcoming (次回の引落, ?view=upcoming): bills (due today or later: card label, statementPeriod, debitDate, amount (exact, or status and reason), debitAccount: answer, account, label, since, codes); byDebitAccount: per account and debit date, bills due by then summed exactly, newest balance (never summed), capturedAt, covers yes/no on exact figures, else unknown: debit_account_unknown, unit_mismatch, bill_not_exact, balance_not_exact, balance_before_previous_debit, cards_with_unknown_account or cards_with_unknown_due_date; note other_debits_not_modelled; notListed: no_statement, payment_date_not_published, no_statement_due, statement_settled or statement_total_refund_or_zero. view automation (?view=automation, shadow, accepts nothing): per set card: statements, settled, notCovered, assessed, wouldAccept (wouldAcceptProposalIds), blocked with blockers (codes in manifest.blockers); candidateSetComplete. records.read, whole-store grant. Read-only.",
   "kogane.decisions.pending":
     "What waits for the owner's decision, in one answer under 8 KB, the same as the operator's ホーム page (GET /api/v2/decisions/pending): one line per kind of open proposal (card-settlement.statement: card months with a statement that has an undecided candidate, no live acceptance and no current accepted twin of the same month; card-ownership.account: accounts those candidates name with no current accepted ownership claim; account-candidate.open/held and instrument-candidate.open/held: the candidate reviews' views; pending-posted.link: purchases with an undecided pending-to-posted proposal; maintenance-survey.proposal: undecided re-survey proposals of the grant's schedule sources; change-plan.open: planned or approved plans not yet expired), each with its count (complete false: the read reached countBound rows and the count is a lower bound), the first ids (at most 5), the oldest proposal time where one is recorded (timeBasis), and its handler: the page, the read tool, the argument an id goes in and the tool that decides it. A line its deployment does not serve, its grant cannot read or its own read refuses past its bounds is unavailable with not_served, unauthorized or budget_exceeded; the other lines still answer. notCovered names the queues it does not count and why. Under records.read and a whole-store read grant. Read-only: it decides, proposes and changes nothing.",
   "kogane.changes.since":
@@ -403,6 +404,12 @@ async function readTool(
           return bills.ok
             ? { status: 200, body: { apiVersion: 2, ...bills.review } }
             : { status: ERROR_STATUS[bills.error.code], body: bills.error };
+        }
+        if (input.view === "automation") {
+          const shadow = await reviewCardSettingAutomation({ grant, sql: d1Executor(env.DB) });
+          return shadow.ok
+            ? { status: 200, body: { apiVersion: 2, ...shadow.review } }
+            : { status: ERROR_STATUS[shadow.error.code], body: shadow.error };
         }
         const outcome = await reviewCardDebitAccounts({ grant, sql: d1Executor(env.DB) });
         return outcome.ok

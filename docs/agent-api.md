@@ -956,6 +956,25 @@ both `"*"`, else `403 evidence_restricted`; `maxRows` of at least 100, else
 never writes; each served agent call records one audit read with the number
 of cards, truncated when `cardsTruncated` is true.
 
+### What the debit-account settings would settle
+
+`kogane.card-settlements.debit-accounts` with `{ "view": "automation" }`
+counts, per card with an owner's debit-account setting, what automatic
+settlement would do under it, accepting nothing
+([card settlements](card-settlements.md#shadow-counts),
+[ADR 0139, shadow amendment](adr/0139-card-debit-account-settings.md#amendment-2026-12-11-shadow-counts-of-what-the-settings-would-settle)).
+It is the route `GET /api/v2/reconciliation/card-debit-accounts?view=automation`
+(`reviewCardSettingAutomation`), graded as above except that the grant must
+allow 1,000 rows. Output `kogane-card-setting-automation-shadow-v1`: the
+manifest (policy `card-setting-automation-shadow-v1`, `mode: "shadow"`, the
+bounds and the closed `blockers` list), `candidateSetComplete`,
+`candidatesTruncated`, `settingsTruncated`, and per card (`cardAccountId`,
+`sourceId`, `sourceAccount`, `liveSettings`) and in `totals` the counts
+`statements` = `settled` + `notCovered` + `assessed`, `assessed` =
+`wouldAccept` + `blocked`, each blocker counted once per blocked statement,
+and the cards' `wouldAcceptProposalIds`. Each served agent call records one
+audit read with the number of cards, truncated when a bound was passed.
+
 ### Next card bills
 
 `kogane.card-settlements.debit-accounts` with `{ "view": "upcoming" }`

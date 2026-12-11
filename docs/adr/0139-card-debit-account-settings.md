@@ -243,7 +243,8 @@ browser test.
 
 ## Amendment 2026-12-11: the page plans a setting
 
-- Status: proposed until its PR merges
+- Status: accepted (merged 2026-12-11 in
+  [#1941](https://github.com/risu729/kogane/pull/1941))
 - Decided by: the owner asked for a screen (2026-12-11 15:19 UTC:
   「設定できるmcp/画面を追加して」, "add an MCP tool and a screen to set it");
   the form below was decided by an agent on merit
@@ -287,3 +288,71 @@ no form past a bound or without commands, distinct form ids for two cards of one
 account); `services/processor/test/card-debit-accounts.test.ts`
 (the choices are the deposit accounts only);
 `packages/observation-shared/test/card-debit-accounts-contract.test.ts`.
+
+## Amendment 2026-12-11: shadow counts of what the settings would settle
+
+- Status: proposed until its PR merges
+- Decided by: slice 2 above (the owner chose the design 2026-12-11 16:39 UTC
+  and the account count rule 16:40 UTC); the shapes below were decided by an
+  agent on merit
+- Carried by: `packages/domain/src/card-setting-automation.ts`,
+  `packages/application/src/query/card-setting-automation.ts`,
+  `packages/observation-shared/src/card-setting-automation-contract.ts`,
+  `services/app/src/read-tools.ts` and `card-debit-accounts-api.ts`
+  (`view: "automation"`),
+  [card settlements](../card-settlements.md#shadow-counts),
+  [agent API](../agent-api.md#what-the-debit-account-settings-would-settle)
+
+This is slice 2. The debit account read gains a view, `automation`
+(`?view=automation`), that counts what the rule would do, under policy
+`card-setting-automation-shadow-v1`, and accepts nothing.
+
+- **The unit is a card statement**, not a candidate: a card (resolved account,
+  else its source reference) and a month, counted once as settled, not covered
+  by a live setting, or assessed. Duplicate candidates of one pair (statement,
+  bank key) never count twice; a pair stands for its newest current undecided
+  candidate.
+- **The setting decides which debits compete** (the peer rule of slice 3,
+  decided now): a pair whose debit is not in the setting's bank account is not
+  the card's debit by the owner's own statement, so it neither competes nor
+  blocks. Without any in-scope pair the statement is `bank_account_not_set`.
+  A debit still competes across statements: one that also matches another card
+  or month's current candidate blocks (`debit_has_multiple_statements`), unless
+  a decision rejected or withdrew that pair.
+- **The account count is read** from the connection reviews (16:40 UTC): a
+  debit reference that names a scope (SMBC's `smbc-bank:ordinary-yen`) means
+  one account only while the current, evidence-eligible confirmed reviews that
+  pin it pin no other account of its currency or of an unread currency;
+  `bank_account_review_missing` without such a review, `bank_account_not_single`
+  with more. A reference that names one account (a number, a provider's own
+  account id) means one account by itself. ADR 0034's v1 assessment, which
+  needed the bank's number in the scope, is not used: a setting names the bank
+  account entity.
+- **The other checks are ADR 0034's**: current statement and debit
+  (`card_settlement_readiness`), recorded ownership in the flags and in the
+  candidate's facts, an unallocated debit, no rejection or withdrawal of the
+  pair, and no MyJCB statement naming another account (closed codes in
+  [card settlements](../card-settlements.md#shadow-counts)).
+- **Completeness is said, not assumed**: `candidateSetComplete` reports whether
+  the settlement sweep's last pass ended clean at the current CORE revision.
+  The rule's lane checks it before writing; the shadow gives its verdicts
+  either way, so a moving store does not hide every other blocker.
+- **Bounded, on demand**: at most 1,000 candidates (the settings' cards' and
+  those sharing a statement key or a bank key) and 500 settings are read;
+  past either nothing is assessed. The grant must allow 1,000 rows.
+
+Limits: a review pins the accounts the direct capture shows; MoneyForward rows
+matching none of them are not recorded on the review, so an account only
+MoneyForward lists does not make a login's count more than one. Recording that
+count is left to the rule's slice. Ownership is still missing for most
+candidates until the rule's record plan applies the ADR 0082 owner default.
+
+Verification: `packages/domain/test/card-setting-automation.test.ts` (the
+verdict and its closed order, the peer rule, stale debits not competing);
+`packages/application/test/card-setting-automation.test.ts` (the account
+count); `services/processor/test/card-setting-automation.test.ts` (on the
+complete CORE schema: not covered, blocked by ownership, competition and an
+unreviewed scope reference, would accept once the competitor is rejected, a
+rejected pair, the grant; the read writes nothing; every answer passes the
+wire contract); `services/app/test/card-debit-accounts-api.test.ts` (route and
+tool alike, graded before reading).

@@ -489,3 +489,54 @@ describe("a card whose due date is not answered", () => {
     expect(overMcp["result"].structuredContent).toEqual(overRoute);
   });
 });
+
+// The automation view (ADR 0139's shadow amendment): the same route with
+// `?view=automation` and the same tool with `view: "automation"`, one service
+// (`reviewCardSettingAutomation`). This store holds no setting, so nothing is
+// counted; the counts are exercised on the complete schema in
+// services/processor/test/card-setting-automation.test.ts.
+describe("the automation view (shadow counts)", () => {
+  it("answers the route and the tool alike, in the page's wire shape, and writes nothing", async () => {
+    const before = await tables();
+    const response = await call(`${PATH}?view=automation`);
+    expect(response.status).toBe(200);
+    const overRoute = (await response.json()) as Record<string, any>;
+    expect(validApiResponse(PATH, overRoute)).toBe(true);
+    expect(overRoute).toMatchObject({
+      apiVersion: 2,
+      schemaVersion: "kogane-card-setting-automation-shadow-v1",
+      view: "automation",
+      manifest: { policy: "card-setting-automation-shadow-v1", mode: "shadow" },
+      candidatesTruncated: false,
+      settingsTruncated: false,
+      cards: [],
+      totals: { statements: 0, assessed: 0, wouldAccept: 0, blocked: 0 },
+    });
+    const overMcp = await mcp({
+      method: "tools/call",
+      params: { name: TOOL, arguments: { view: "automation" } },
+    });
+    expect(overMcp["result"].isError).toBe(false);
+    expect(overMcp["result"].structuredContent).toEqual(overRoute);
+    expect(await tables()).toEqual(before);
+  });
+
+  it("refuses a repeated view, and is graded by the grant before it reads", async () => {
+    for (const query of ["?view=automation&view=automation", "?view=automation&offset=0"]) {
+      const response = await call(`${PATH}${query}`);
+      expect(response.status, query).toBe(400);
+    }
+    const narrowed = await direct(
+      { view: "automation" },
+      { scopes: { sources: ["myjcb"], accounts: "*" } },
+    );
+    expect(narrowed.status).toBe(403);
+    // A budget below the candidate bound is refused, never truncated.
+    const small = await direct(
+      { view: "automation" },
+      { budget: { ...FULL_GRANT.budget, maxRows: 999 } },
+    );
+    expect(small.status).toBe(413);
+    expect(small.body).toMatchObject({ code: "budget_exceeded" });
+  });
+});
