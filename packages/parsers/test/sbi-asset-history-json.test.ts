@@ -72,7 +72,7 @@ test("original invalid syntax is never repaired by numeric normalization", () =>
     "false",
     "-0",
     "[1,-2,null,true,false,{}]",
-    '{"a":[{"b":"escaped \\\" quote \\\\ slash { [ , : ] } \\ud83d\\ude00"}]}',
+    '{"a":[{"b":"escaped \\" quote \\\\ slash { [ , : ] } \\ud83d\\ude00"}]}',
     ' \r\n {"a":1e+2,"profitLossRate":0.125} \t',
   ])
     for (const read of [parseAssetHistoryJson, auditAssetHistoryJson])
@@ -133,7 +133,7 @@ test("rate metadata is finite but cannot exempt an adjacent amount from exactnes
   });
   expect(
     parseAssetHistoryJson(
-      '{"profitLossRate":0.125,"literal":"\\\"valuation\\\":0.99999999999999999"}',
+      '{"profitLossRate":0.125,"literal":"\\"valuation\\":0.99999999999999999"}',
     ),
   ).toEqual({ profitLossRate: 0.125, literal: '"valuation":0.99999999999999999' });
   expect(() => parseAssetHistoryJson('{"profitLossRate":1e999}')).toThrow(
