@@ -1,4 +1,5 @@
-// `card_settlement_readiness` (migration 0044) for named candidates only.
+// `card_settlement_readiness` (migration 0044, flags redefined by 0122 for
+// ADR 0138) for named candidates only.
 //
 // The view reads `card_statement_facts`, `card_bank_debit_facts` and
 // `card_settlement_fact_ownership` whole: it ranks every captured statement
@@ -13,11 +14,16 @@
 //
 //   ready_candidates     those candidates' rows;
 //   statement_partitions the (source, period) of each candidate's statement;
-//   ready_statements     `card_statement_facts`, for the statements of those (source, period);
+//   ready_statement_captures
+//                        every published statement total of those (source,
+//                        period), ranked as `card_statement_facts` ranks them;
+//   ready_statements     its newest per statement key: `card_statement_facts`
+//                        for those (source, period);
 //   debit_partitions     the (source account, provider id) of each candidate's debit;
-//   ready_debits         `card_bank_debit_facts`, for the rows of those partitions:
-//                        the union of its adapter branches (SMBC, SBI Shinsei;
-//                        migration 0052), each with the view's own predicate;
+//   ready_debit_captures every row of those partitions in its adapter branch
+//                        (SMBC, SBI Shinsei; migration 0052), ranked;
+//   ready_debits         its newest per provider id that the branch's own
+//                        predicate admits: `card_bank_debit_facts` for them;
 //   statement_observed   the statements whose owner a flag reads;
 //   statement_owned_runs ... statement_ownership
 //                        card-settlement-ownership.ts, `balance`, over those;
@@ -36,9 +42,11 @@
 // partition (source, producer, namespace, source account and period or provider
 // id), and both restrictions keep whole partitions: every row of a given
 // source and period, and every row of a given source account and provider id.
-// `statement_current` compares a candidate's statement only with statements of
-// its own source and period, and `bank_current` looks up the candidate's own
-// debit, so the partitions they can reach are all there. The owners are those
+// `statement_current` compares a candidate's own capture with the newest of its
+// statement key and with newer statements of its own source and period, and
+// `bank_current` compares the candidate's own debit row with the newest
+// admitted capture of its provider id (ADR 0138: equal facts keep a candidate
+// current), so the partitions they can reach are all there. The owners are those
 // of card-settlement-ownership.ts, which is exact for the observations named.
 // The allocation check keeps the view's text, with the debit's own source
 // account and provider id taken from the candidate's `bank_key` as well: a row
