@@ -2424,6 +2424,40 @@ snapshot policy (`required_parser_version` is `NULL` for the MyJCB credit
 datasets), so no migration is needed. Observations of positions up to 17 are
 unchanged.
 
+## oxfmt 0.82.0: digest-only releases (2026-12-11)
+
+oxfmt 0.82.0 prints a negated parenthesized condition as `if (!(` ... `))`, so
+it rewrapped the credit ledger's header check in
+`packages/parsers/src/parsers/myjcb.ts`. Only whitespace and line breaks
+changed, but the file is in the digest closure of the four statement parsers,
+so they move together with no change in behaviour:
+`myjcb-credit-ledger@1.2.6`, `myjcb-credit-past-month-balances@1.1.9`,
+`myjcb-credit-statement-total@1.4.4`, `myjcb-canonical-evidence-boundary@1.1.9`.
+`myjcb-skip-payment-schedule` and the debit, J-POINT and document parsers do
+not import the module and keep their versions. None of the four is pinned by a
+snapshot policy, so no migration is needed. The repair lane re-parses every
+stored artifact of their datasets under the new releases; each re-parse
+publishes an `ok` run with the same observations and supersedes the previous
+one.
+
+What follows from the re-parse, as for any version bump:
+
+- Card purchases: a live MyJCB purchase event whose cited ledger run is
+  superseded has the same content digest, so the recognition pass appends one
+  `reanchor` revision onto the new row (`nextCardPurchaseAction`), within its
+  per-tick write bound. No event is created or retired for this.
+- Pending-to-posted proposals name the observation and its parse run
+  (`transaction:<id>@parse_run:<n>`), so a MyJCB pair still unmerged gets a
+  new proposal on the re-parsed rows; earlier proposals and decisions stay as
+  history.
+- Card settlements: a candidate's `statement_current` needs its own statement
+  row to be published, so every existing candidate on a re-parsed statement
+  page, an accepted one included, reads `statement_changed` once its page is
+  re-parsed. The sweep compares parser versions before it reuses an earlier
+  candidate ([ADR 0138](../adr/0138-recapture-keeps-settlement-current.md)),
+  so it proposes one new candidate per statement and debit pair on the
+  1.4.4 row, and those wait for a decision as any proposal does.
+
 ## Display switch relay and card labels (2026-12-09)
 
 Owner-machine Chrome, owner signed in on the root credit card, read routes and

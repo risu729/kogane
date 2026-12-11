@@ -416,12 +416,14 @@ describe("SBI Shinsei yen deposit", () => {
 
   test("fails closed on unknown rows and unsupported non-empty detail arrays", () => {
     const unknown = value("yen-deposit-account");
-    ((
-      (unknown["responseParam"] as Record<string, unknown>)["debitAccountDetails"] as Record<
-        string,
-        unknown
-      >[]
-    )[0] ?? {})["newField"] = "drift";
+    (
+      (
+        (unknown["responseParam"] as Record<string, unknown>)["debitAccountDetails"] as Record<
+          string,
+          unknown
+        >[]
+      )[0] ?? {}
+    )["newField"] = "drift";
     expect(() =>
       sbiShinseiYenDepositAccount.parse(encode(unknown), artifact("yen-deposit-account")),
     ).toThrow(/unknown field/u);

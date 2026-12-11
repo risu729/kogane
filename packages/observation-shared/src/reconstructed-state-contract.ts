@@ -305,28 +305,26 @@ function exactValue(value: Quantity): "zero" | "non-zero" | null {
  * one as anything but a non-zero figure.
  */
 function validExplanation(value: unknown, cell: { gaps: unknown; partition: unknown }): boolean {
-  if (
-    !(
-      record(value) &&
-      exactKeys(value, [
-        "status",
-        "reasonCode",
-        "reported",
-        "remainder",
-        "lateRecorded",
-        "pendingShownApart",
-        "sameDayBoundary",
-      ]) &&
-      member(EXPLANATION_STATUSES)(value.status) &&
-      (value.reasonCode === null ||
-        member([...NOT_COMPARABLE_REASONS, ...FOLD_UNAVAILABLE_REASONS])(value.reasonCode)) &&
-      (value.reported === null || validStart(value.reported)) &&
-      validQuantity(value.remainder) &&
-      (value.lateRecorded === null || totalRefs(value.lateRecorded)) &&
-      totalRefs(value.pendingShownApart) &&
-      totalRefs(value.sameDayBoundary)
-    )
-  )
+  if (!(
+    record(value) &&
+    exactKeys(value, [
+      "status",
+      "reasonCode",
+      "reported",
+      "remainder",
+      "lateRecorded",
+      "pendingShownApart",
+      "sameDayBoundary",
+    ]) &&
+    member(EXPLANATION_STATUSES)(value.status) &&
+    (value.reasonCode === null ||
+      member([...NOT_COMPARABLE_REASONS, ...FOLD_UNAVAILABLE_REASONS])(value.reasonCode)) &&
+    (value.reported === null || validStart(value.reported)) &&
+    validQuantity(value.remainder) &&
+    (value.lateRecorded === null || totalRefs(value.lateRecorded)) &&
+    totalRefs(value.pendingShownApart) &&
+    totalRefs(value.sameDayBoundary)
+  ))
     return false;
   switch (value.status) {
     case "not_comparable":
@@ -581,39 +579,37 @@ function validManifest(value: unknown): boolean {
 
 /** The API body: `apiVersion` 2 and the query's answer, nothing else. */
 export function validReconstructedState(value: unknown): boolean {
-  if (
-    !(
-      record(value) &&
-      exactKeys(value, [
-        "apiVersion",
-        "schemaVersion",
-        "status",
-        "reasons",
-        "accounts",
-        "range",
-        "basis",
-        "cut",
-        "cutStanding",
-        "knowledge",
-        "reported",
-        "reconstruction",
-        "late",
-        "lateUnavailable",
-        "manifest",
-        "contextId",
-      ]) &&
-      value.apiVersion === 2 &&
-      value.schemaVersion === RECONSTRUCTED_STATE_QUERY_SCHEMA &&
-      member(RECONSTRUCTED_STATE_WIRE_STATUSES)(value.status) &&
-      list(value.reasons, member(RECONSTRUCTED_STATE_WIRE_REASONS)) &&
-      scope(value.accounts) &&
-      record(value.range) &&
-      exactKeys(value.range, ["from", "to"]) &&
-      date(value.range.from) &&
-      date(value.range.to) &&
-      value.basis === "cash"
-    )
-  )
+  if (!(
+    record(value) &&
+    exactKeys(value, [
+      "apiVersion",
+      "schemaVersion",
+      "status",
+      "reasons",
+      "accounts",
+      "range",
+      "basis",
+      "cut",
+      "cutStanding",
+      "knowledge",
+      "reported",
+      "reconstruction",
+      "late",
+      "lateUnavailable",
+      "manifest",
+      "contextId",
+    ]) &&
+    value.apiVersion === 2 &&
+    value.schemaVersion === RECONSTRUCTED_STATE_QUERY_SCHEMA &&
+    member(RECONSTRUCTED_STATE_WIRE_STATUSES)(value.status) &&
+    list(value.reasons, member(RECONSTRUCTED_STATE_WIRE_REASONS)) &&
+    scope(value.accounts) &&
+    record(value.range) &&
+    exactKeys(value.range, ["from", "to"]) &&
+    date(value.range.from) &&
+    date(value.range.to) &&
+    value.basis === "cash"
+  ))
     return false;
   // Without CORE 0070 nothing is computed, and the answer says exactly that.
   if (value.reconstruction === null)
