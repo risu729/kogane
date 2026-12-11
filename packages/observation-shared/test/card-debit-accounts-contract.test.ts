@@ -73,6 +73,8 @@ const page = (items: unknown[]) => ({
   cardsTruncated: false,
   otherSettings: [],
   settingsTruncated: false,
+  bankAccounts: [{ accountId: "acct-bank", label: "Synthetic bank", references: [SMBC] }],
+  bankAccountsTruncated: false,
 });
 
 test("a stated answer, a settled answer and an unknown one are each valid", () => {
@@ -415,4 +417,23 @@ test("an owner-setting answer is valid only from the live setting covering the d
     expect(
       validApiResponse(CARD_DEBIT_ACCOUNTS_PATH, { ...truncated, settingsTruncated: true }),
     ).toBe(false);
+});
+
+test("the bank choices are distinct accounts with references, and none is listed past the bound", () => {
+  const bank = { accountId: "acct-bank", label: "Synthetic bank", references: [SMBC] };
+  const valid = (overrides: Record<string, unknown>) =>
+    validApiResponse(CARD_DEBIT_ACCOUNTS_PATH, { ...page([]), ...overrides });
+  expect(
+    valid({ bankAccounts: [bank, { ...bank, accountId: "acct-2", references: [SHINSEI] }] }),
+  ).toBe(true);
+  expect(valid({ bankAccounts: [], bankAccountsTruncated: true })).toBe(true);
+  for (const bad of [
+    { bankAccounts: [bank], bankAccountsTruncated: true },
+    { bankAccounts: [bank, bank] },
+    { bankAccounts: [{ ...bank, references: [] }] },
+    { bankAccounts: [{ ...bank, label: null }] },
+    { bankAccounts: [{ ...bank, references: [{ bankSourceId: "smbc-bank" }] }] },
+    { bankAccountsTruncated: undefined },
+  ])
+    expect(valid(bad)).toBe(false);
 });

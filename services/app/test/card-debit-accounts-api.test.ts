@@ -203,6 +203,7 @@ describe("GET /api/v2/reconciliation/card-debit-accounts", () => {
       cardsTruncated: false,
       otherSettings: [],
       settingsTruncated: false,
+      bankAccountsTruncated: false,
       items: [
         {
           card: { sourceId: "myjcb", sourceAccount: "myjcb:synthetic:root" },

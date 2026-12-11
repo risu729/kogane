@@ -1978,9 +1978,23 @@ for its card and period and stands in for the per-debit account-number check,
 only while the newest connection review of the debit's login lists exactly one
 account the debit can mean (16:40 UTC). The debit account read lists each
 card's settings and answers from the live one covering the newest due date
-first ([above](#debit-account-per-card)), and the page shows them; no form,
-shadow count or acceptance uses a setting yet, so no candidate changes. Those
-land as ADR 0139's later slices.
+first ([above](#debit-account-per-card)), and the page shows them.
+
+The read also lists `bankAccounts`, the choices of a setting's bank account:
+every resolved deposit entity (`identified` or `provider-local`) with its label
+and source references, at most 500 references (`bankAccountsTruncated` lists
+none past that). Under each listed card whose account is known, the page plans
+a record (bank account, first and last due date, reason; only accounts whose
+references state no currency other than the card's issuing currency are
+offered), and under each live setting an end or a withdrawal; each plan opens
+the confirmation screen
+([ADR 0139, amendment](adr/0139-card-debit-account-settings.md#amendment-2026-12-11-the-page-plans-a-setting)).
+A plan pinned at another card revision than the settings the page shows is
+refused there and the list is read again. When MyJCB's last naming reading
+names one account and no setting answers, the form shows it with a button that
+selects it; it is never recorded by itself. No shadow count or acceptance uses
+a setting yet, so no candidate changes. Those land as ADR 0139's later
+slices.
 
 ### Sharing bank reads for repeated due dates
 

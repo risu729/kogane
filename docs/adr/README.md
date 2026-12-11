@@ -601,7 +601,9 @@ for current behavior.
   #1939); CORE 0126 stores append-only settings per card (record, end,
   withdraw; due-date periods that never overlap), written through three
   `card-debit-account.*` change kinds and a fourth decision family;
-  amendment 2026-12-11 (proposed until its PR merges, agent on merit): the
-  debit account read lists each card's settings and answers from the live one
-  covering the latest due date first (rule v2); the form, shadow counts and
-  the acceptance rule are later slices
+  amendments 2026-12-11 (agent on merit): the debit account read lists each
+  card's settings and answers from the live one covering the latest due date
+  first (rule v2; accepted, #1940); the page plans record, end and withdraw
+  with the deposit accounts as choices and MyJCB's stated account as a
+  suggestion (proposed until its PR merges); shadow counts and the acceptance
+  rule are later slices

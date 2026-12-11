@@ -15,6 +15,7 @@ import {
   CARD_DEBIT_ACCOUNT_READINGS_SQL,
   CARD_DEBIT_ACCOUNT_SETTING_BANKS_SQL,
   CARD_DEBIT_ACCOUNT_SETTINGS_SQL,
+  CARD_DEBIT_BANK_ACCOUNTS_SQL,
   reviewCardDebitAccounts,
 } from "../src/query/card-debit-accounts.ts";
 
@@ -176,6 +177,15 @@ test("every answer the service makes from random evidence passes the wire contra
           if (sql === CARD_DEBIT_ACCOUNT_READINGS_SQL) return rows.readings as T[];
           if (sql === CARD_DEBIT_ACCOUNT_CANDIDATES_SQL) return rows.candidates as T[];
           if (sql === CARD_DEBIT_ACCOUNT_SETTINGS_SQL) return rows.settings as T[];
+          if (sql === CARD_DEBIT_BANK_ACCOUNTS_SQL)
+            return Object.entries(SETTING_BANKS).flatMap(([account_id, references]) =>
+              references.map(([source_id, reference]) => ({
+                account_id,
+                label: "Synthetic " + account_id,
+                source_id,
+                reference,
+              })),
+            ) as T[];
           if (sql === CARD_DEBIT_ACCOUNT_SETTING_BANKS_SQL)
             return (JSON.parse(String(binds[0])) as string[]).flatMap((id) =>
               (SETTING_BANKS[id] ?? []).map(([source_id, reference]) => ({

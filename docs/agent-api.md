@@ -910,14 +910,18 @@ any other key or value is `400 invalid_request`. Output without a view:
 `kogane-card-debit-accounts-v2` with the manifest (`rule`
 `card-debit-account-answer-v2`, the stated side's `statedPolicy` and
 `readerVersion`, `bases`
-`["owner-setting", "provider-stated", "accepted-settlement"]`, `cardsMax` 100
-and `settingsMax` 500), at most 100 `items` by source and source account,
-`cardsTruncated`, `otherSettings` (the owner's settings of card accounts no item
-resolves to, each with its `cardAccountId`) and `settingsTruncated` (more than
-500 settings exist, so none is listed or answers). Each item has the `card`
-(source, source account, resolved account), its `latestStatement` (ref, period,
-due date, total; null when the card has no current statement; a total that is
-not exact is a quantity with its status and reason, `stored:<status>` or
+`["owner-setting", "provider-stated", "accepted-settlement"]`, `cardsMax` 100,
+`settingsMax` 500 and `bankReferencesMax` 500), at most 100 `items` by source
+and source account, `cardsTruncated`, `otherSettings` (the owner's settings of
+card accounts no item resolves to, each with its `cardAccountId`),
+`settingsTruncated` (more than 500 settings exist, so none is listed or
+answers), and `bankAccounts` (the deposit accounts a setting can name, with
+label and source references; `bankAccountsTruncated` lists none past 500
+references), where an agent finds the `bankAccountId` of a
+`card-debit-account.record` plan. Each item has the `card` (source, source
+account, resolved account), its `latestStatement` (ref, period, due date, total;
+null when the card has no current statement; a total that is not exact is a
+quantity with its status and reason, `stored:<status>` or
 `decimal_not_projected`, never null; a null due date has `paymentDateReason`,
 `payment_date_absent` or `payment_date_invalid`), `stated` (status `named`,
 `conflicting`, `not_named` or `absent` with its reason, the newest reading and
