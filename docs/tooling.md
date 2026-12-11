@@ -36,12 +36,12 @@ fixed toolchain:
   reusing unchanged artifacts. mise 2026.11.15 is the minimum because it is the
   first release that reads format 5 (older ones refuse the lockfile);
   `lockfile_mode` defaults to `generate` from 2026.10.19, and the minimum also
-  includes
-  native `skip_if` (from 2026.10.10), which the web browser-install task uses:
-  it installs Chromium only in CI without `CHROMIUM_PATH`. Locally, supply an
-  installed Chromium through that variable. The owner decided on 2026-11-17 at
-  02:55 UTC to raise `min_version` when the repository relies on a newer mise
-  default or feature, instead of keeping default-equal settings for older mise.
+  includes native `skip_if` (from 2026.10.10), which the web browser-install
+  task uses: it installs Chromium only in CI without `CHROMIUM_PATH`. Locally,
+  supply an installed Chromium through that variable. The owner decided on
+  2026-11-17 at 02:55 UTC to raise `min_version` when the repository relies on a
+  newer mise default or feature, instead of keeping default-equal settings for
+  older mise.
 - **Bun** is the package manager and the test runner for pure TypeScript. The
   repository is one Bun workspace with a single root `bun.lock` and
   `linker = "isolated"`, so a workspace sees only what it declares and
