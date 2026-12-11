@@ -6,6 +6,7 @@
 // candidates computed in TypeScript from every candidate, and the readiness
 // flags read through the migration 0044 view, which the keyed CTEs replace.
 // Every value is synthetic.
+import { withRecaptureReadiness } from "../../read-model/test/card-settlement-readiness-recapture.ts";
 import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { randomSettlementStore } from "../../read-model/test/card-settlement-random-store.ts";
@@ -37,6 +38,12 @@ import {
   cardSettlementEligible,
   type CardSettlementFacts,
 } from "../../domain/src/card-settlement.ts";
+
+// The frozen reads with ADR 0138's statement and debit currency
+// (read-model/test/card-settlement-readiness-recapture.ts); every other byte is
+// the shipped text.
+const RECAPTURE_GROUP_SQL = withRecaptureReadiness(LEGACY_CARD_SETTLEMENT_STATEMENT_GROUP_SQL);
+const RECAPTURE_OLDER_SQL = withRecaptureReadiness(LEGACY_CARD_SETTLEMENT_STATEMENT_OLDER_SQL);
 
 const SEED_COUNT = Number(process.env["KOGANE_CARD_SETTLEMENT_SEEDS"] ?? 4);
 if (!Number.isSafeInteger(SEED_COUNT) || SEED_COUNT < 1)
@@ -449,9 +456,7 @@ describe("statement-grouped reads on random stores", () => {
           const found = rows(db, CARD_SETTLEMENT_STATEMENT_GROUP_SQL, [JSON.stringify(page), per]);
           expect(found).toEqual(rows(db, VIEW_REVIEWS_SQL, [JSON.stringify(chosen)]));
           // The window it judges is the shipped one (ADR 0090 adds a search, not a change to it).
-          expect(found).toEqual(
-            rows(db, LEGACY_CARD_SETTLEMENT_STATEMENT_GROUP_SQL, [JSON.stringify(page), per]),
-          );
+          expect(found).toEqual(rows(db, RECAPTURE_GROUP_SQL, [JSON.stringify(page), per]));
         }
       for (const key of keys.slice(0, 4))
         for (const [limit, offset] of [
@@ -727,9 +732,7 @@ describe("the older-candidate search on random stores with synthetic history", (
         for (const page of [keys, keys.slice(0, 3), keys.slice(-2)]) {
           expect(
             rows(db, CARD_SETTLEMENT_STATEMENT_GROUP_SQL, [JSON.stringify(page), per]),
-          ).toEqual(
-            rows(db, LEGACY_CARD_SETTLEMENT_STATEMENT_GROUP_SQL, [JSON.stringify(page), per]),
-          );
+          ).toEqual(rows(db, RECAPTURE_GROUP_SQL, [JSON.stringify(page), per]));
           // The frozen positional passes judge the reference's candidates.
           for (const [passed, limit] of [
             [0, 50],
@@ -740,12 +743,7 @@ describe("the older-candidate search on random stores with synthetic history", (
           ] as const) {
             const chosen = olderReference(db, page, per, passed, limit, drawnHere);
             expect(
-              rows(db, LEGACY_CARD_SETTLEMENT_STATEMENT_OLDER_SQL, [
-                JSON.stringify(page),
-                per,
-                passed,
-                limit,
-              ]),
+              rows(db, RECAPTURE_OLDER_SQL, [JSON.stringify(page), per, passed, limit]),
             ).toEqual(rows(db, VIEW_REVIEWS_SQL, [JSON.stringify(chosen)]));
           }
           // The keyed passes, from the oldest of each window and then from
@@ -755,7 +753,7 @@ describe("the older-candidate search on random stores with synthetic history", (
             const keyed = keyedPasses(db, all, page, per, limit);
             keyed.forEach(({ keys: searching, found }, index) => {
               expect(found).toEqual(
-                rows(db, LEGACY_CARD_SETTLEMENT_STATEMENT_OLDER_SQL, [
+                rows(db, RECAPTURE_OLDER_SQL, [
                   JSON.stringify(searching),
                   per,
                   index * limit,
@@ -780,12 +778,10 @@ describe("the older-candidate search on random stores with synthetic history", (
       const per = 1;
       const limit = 2;
       // Every candidate the passes could judge, read before any decision.
-      const before = rows(db, LEGACY_CARD_SETTLEMENT_STATEMENT_OLDER_SQL, [
-        JSON.stringify(keys),
-        per,
-        0,
-        1e6,
-      ]) as { id: string; statement_key: string }[];
+      const before = rows(db, RECAPTURE_OLDER_SQL, [JSON.stringify(keys), per, 0, 1e6]) as {
+        id: string;
+        statement_key: string;
+      }[];
       db.run("SAVEPOINT between_passes");
       try {
         let decided = 0;
