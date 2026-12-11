@@ -96,7 +96,8 @@ directly to `/api/balance_info` without it returns `0010`.
 In the production PoC, a single SQLite Durable Object instance retains:
 
 - A valid My Page session cookie.
-- Serializable challenge state usable for four minutes, only while awaiting email.
+- Serializable challenge state usable for four minutes, only while awaiting
+  email.
 
 A run without a session, or receiving `0010`, requests a new authentication
 email. A Cloudflare Email Routing rule scoped to the target address delivers to
