@@ -6,8 +6,10 @@
   is accepted (merged 2026-12-11 in
   [#1928](https://github.com/risu729/kogane/pull/1928)); the
   [another producer's capture amendment](#amendment-2026-12-11-another-producers-capture-is-a-re-capture)
-  is proposed until its PR merges (an agent on merit; prerequisite of the
-  owner-approved automatic settlement design, 2026-12-11 16:39 UTC)
+  is accepted (merged 2026-12-11 in
+  [#1934](https://github.com/risu729/kogane/pull/1934); an agent on merit,
+  prerequisite of the owner-approved automatic settlement design, 2026-12-11
+  16:39 UTC)
 - Date: 2026-12-11
 - Decided by: an agent on merit, at the owner's request to fix
   [#1715](https://github.com/risu729/kogane/issues/1715) (2026-12-11 05:40

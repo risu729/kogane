@@ -31,6 +31,9 @@ export const COMMAND_KIND_LABELS: Readonly<Record<string, string>> = {
   "card-refund.withdraw": "返金の充当を取り消す",
   "card-installment.link": "分割払いの後続回を支払計画に紐付け",
   "card-installment.unlink": "分割払いの後続回の紐付けを解除",
+  "card-debit-account.record": "カードの引落口座を設定",
+  "card-debit-account.end": "カードの引落口座設定の終了日を変更",
+  "card-debit-account.withdraw": "カードの引落口座設定を取り消す",
 };
 
 /**

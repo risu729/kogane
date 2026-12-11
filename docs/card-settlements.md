@@ -1933,6 +1933,20 @@ the candidates the lane evaluates. The lane never writes ownership inside its
 acceptance: a candidate's ownership is fixed when it is proposed. Until the lane
 exists, a person or an MCP client plans the default per account, as today.
 
+### Per-card debit account settings
+
+[ADR 0139](adr/0139-card-debit-account-settings.md) (CORE 0126): the owner
+records which bank account pays a card's bills, for a period of payment due
+dates, through `card-debit-account.record`, `.end` and `.withdraw`
+([change lifecycle](change-lifecycle.md#card-debit-account-setting-kinds-migration-0126)).
+That record is the authorized scope the paragraphs above wait for: the owner
+decided (2026-12-11 16:39 UTC) that a setting authorizes automatic settlement
+for its card and period and stands in for the per-debit account-number check,
+only while the newest connection review of the debit's login lists exactly one
+account the debit can mean (16:40 UTC). Today the settings are stored and
+nothing reads them: no read, screen, shadow count or acceptance uses a
+setting yet, so no candidate changes. Those land as ADR 0139's later slices.
+
 ### Sharing bank reads for repeated due dates
 
 Within a sweep invocation, bank rows for the same due date are reused only

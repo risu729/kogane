@@ -26,6 +26,7 @@ export {
 } from "./command/approve.ts";
 export {
   commandKey,
+  CARD_DEBIT_ACCOUNT_SETTING_KINDS,
   CARD_REVIEW_KINDS,
   type CardInstallmentLinkPayload,
   type CardInstallmentUnlinkPayload,
@@ -57,6 +58,7 @@ export {
   type IdentityReleasePayload,
   type IdentitySubject,
   IDENTITY_SUBJECTS,
+  isCardDebitAccountKind,
   isCardReviewKind,
   isChangeKind,
   isEconomicEventKind,

@@ -135,7 +135,7 @@ const SONY_DEPOSIT_REFERENCE = /^sony-bank:deposit:([A-Z]{3})$/u;
  * per-currency deposits. Any other reference states none (SBI Shinsei's
  * provider account id does not), and null is never read as a currency.
  */
-function referenceCurrency(sourceId: string, sourceAccount: string): string | null {
+export function referenceCurrency(sourceId: string, sourceAccount: string): string | null {
   if (sourceId === "smbc-bank") {
     if (sourceAccount === "smbc-bank:ordinary-yen") return "JPY";
     const foreign = SMBC_FOREIGN_REFERENCE.exec(sourceAccount);

@@ -10,7 +10,12 @@ import type { ScopeSet } from "../grants.ts";
  * execution envelope's `commandFamilies`, and the Processor's command route
  * all derive from it, so a family is decidable everywhere or nowhere.
  */
-export const DECISION_FAMILIES = ["card-settlement", "relation", "identity"] as const;
+export const DECISION_FAMILIES = [
+  "card-settlement",
+  "relation",
+  "identity",
+  "card-debit-account",
+] as const;
 export type DecisionFamily = (typeof DECISION_FAMILIES)[number];
 export type DecisionCapability = `commands.decide.${DecisionFamily}`;
 export function decisionCapability(family: DecisionFamily): DecisionCapability {
