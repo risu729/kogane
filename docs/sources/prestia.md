@@ -32,7 +32,11 @@ rows; monthly averages are neither current stock nor income, and an unstated
 calendar period is not inferred. Provider totals, calculation notes and period
 metadata remain valuation evidence accessible through artifact parse-run
 references and observation details, separate from the native balance screen.
-No transaction-history or empty-account completeness is claimed.
+Since 2026-12-10 the same Worker also stores each savings account's last 180
+days of activity
+([below](#prestia-mobile-deposit-account-activity-and-statements-2026-12-10)),
+parsed by `prestia-bank-activity`; no empty-account completeness is claimed
+beyond each account's stated `TOTAL_ROW`.
 
 The [decision](../adr/0042-prestia-bank-worker.md) is accepted (merged
 2026-10-05 in [#437](https://github.com/risu729/kogane/pull/437)) and the
@@ -1286,5 +1290,102 @@ the same rule on mutual-fund holdings, and that six years are kept. Because the
 link carries no stable file name, the content hash stays the statement's
 identity. Whether the search returns every month of a year on one page and
 what the 閲覧する response is (PDF bytes or a viewer page)
-are unobserved, as is the mobile equivalent: the app's packaged routes list
-no statement route.
+are unobserved, as is the mobile equivalent. (Correction 2026-12-10: the app's
+packaged WebView route table does list `ACESLST`; the mobile statement route is
+recorded in
+[PRESTIA Mobile deposit-account activity](#prestia-mobile-deposit-account-activity-and-statements-2026-12-10).)
+
+## PRESTIA Mobile deposit-account activity and statements (2026-12-10)
+
+Owner-approved read-only observation for
+[#1235](https://github.com/risu729/kogane/issues/1235) and
+[#1253](https://github.com/risu729/kogane/issues/1253), in two sessions of the
+owner's own browser on the mobile site (`mobile.smbctb.co.jp`) around
+04:58 and 05:40 UTC (13:58 and 14:40 JST), each ended with sign-off. Requests
+were replayed from the page with `fetch`, so the shapes below are the raw
+server HTML a collector receives, without the page's own scripts. Only shapes
+are recorded; one statement PDF was read in memory for its type and digest and
+nothing was kept.
+
+**Flow.** The app's flow works as is: `GET /ib/portal/POSNIN1prestiatop.prst`
+(home, fresh form `POMHTOP`) → `POST /ib/top/TOMETOPaccountinfokozazandaka.prst`
+(balance) → `POST /ib/accountinfo/ACKZDSPkozashosai.prst` with the account's
+key as `_SUBINDEX` (detail and a default result) →
+`POST /ib/accountinfo/ACKSDSPnext2.prst` (query) →
+`POST /ib/accountinfo/ACKSDSPpages.prst` with `JUMP_PAGE=<n>` (page n).
+
+- The balance page's account links are only in the last cell of each
+  `table.table-normal.mc_cardTbl_origin` row, written
+  `javascript:doTransaction('/accountinfo/ACKZDSPkozashosai','<key>',false,null,ACKZDSP,null,null);`
+  with keys `yenSaving-<n>`, `foreignCurrencySaving-<n>` and
+  `foreignCurrencyTimeDeposit-<n>`. Ordinary tables have the headings 口座 |
+  口座番号 | 通貨 | 利用可能額 | (empty); term tables 口座 | 口座番号 |
+  預入番号 | 満期日 | 通貨 | 預入金額 | (empty).
+- The detail page names the account in the one `span` of
+  `table.mc_table-form__1`: `<product> <account number> <currency>`; one yen
+  account omits the currency.
+- Every `_TOKEN` is single-use. Posting a spent token returns an error page
+  (forms `PRESTIAHEADERFORM` and `PRESTIABLANKFORM`, heading
+  エラーが発生しました) and the session stays usable: the home `GET` issues a
+  fresh `POMHTOP`. Each next request uses the form of the latest response.
+
+**Period.** The text fields `tradingHistoryPeriodFrom` /
+`tradingHistoryPeriodTo` (`YYYY/MM/DD`) decide the period; the radio
+`inquiryPeriodDesignate` does not. The earliest accepted start is today minus
+179 days in JST; minus 180 gives `ACKSDSP07`. Other codes: empty fields
+`_EHSY0000`, a malformed date `ACKSDSP05`, a future date `ACKSDSP08`, a start
+after the end `ACKSDSP09`, and no activity `ACKSDSP13` (`TOTAL_ROW=0`,
+`TOTAL_PAGE=1`, no rows), each in `#errorMsgArea`.
+**A page with an input error still shows the previous query's rows and totals**,
+so only a page without a message, or with `ACKSDSP13` alone, is a result.
+
+**Result.** The raw HTML carries the rows twice with identical content:
+`table.mc_cardTbl_origin` (`thead th[data-sortindex]`, `tbody tr td`) and the
+hidden cards `div.mc_cardTbl.mc_cardTbl_history > div.mc_cardTbl_row`, each
+cell a `div.mc_cardTbl_td` under its `div.mc_cardTbl_th[data-sortindex]`.
+The `data-sortindex` keys are `date`, `transactionContents`,
+`withdrawalSortKey`, `depositSortKey` and, on foreign accounts only,
+`transactionStandardRateSortKey`. Yen rows have four cells. Dates are
+`YYYY/MM/DD`; amounts `9,999.99 AUD` or `999,999 JPY` with the other side
+empty; the rate is `-` or `1 AUD につき 999.99 JPY`. Rows are 20 per page,
+newest first; `TOTAL_ROW` and `TOTAL_PAGE` stay the same on every page of a
+query, and paging with the period fields works. Identical rows (same day,
+description, amount and rate) are common: one account showed 72 rows with 48
+distinct. Real volumes were tens of rows per account in 180 days, far below the
+desktop page's caps (250 yen, 150 foreign); how the mobile site reports a cap
+is unobserved.
+
+**Statements.** Menu 取引明細書 (`TOMETOPaccountinfoestatement`) holds form
+`ACESLST`. `POST /ib/accountinfo/ACESLSTnext1.prst` with
+`selectOutputYear=<YYYY>` and `selectOutputMonth=13` (すべて) lists one year
+(about 12 rows). The menu page holds `selectOutputYear` (an empty choice and
+seven years), `selectOutputMonth` (an empty choice, 1–12 and すべて) and, before
+any search, the 12 most recent issue months in `table.mc_table-normal__1`, one
+row of `<td>YYYY/MM</td><td>閲覧する</td>` each; the link calls
+`doTransaction('/accountinfo/ACESLSTnext2','<row 0-11>',…,ACESLST,'_blank',…)`.
+Not observed: what a year with no statement lists, whether the mobile `ACESLST`
+form carries `hashedCIF` like the home form, and whether a list's token still
+works for a list search after its PDF downloads (the collector starts every list
+from a fresh home form instead). `POST /ib/accountinfo/ACESLSTnext2.prst` with
+the `ACESLST` fields and `_SUBINDEX=<row>` returns `200 application/pdf` as an
+attachment; it does not spend the form's token, and two downloads of one
+statement had identical bytes.
+
+**What the collector does (2026-12-10,
+[ADR 0042 amendment](../adr/0042-prestia-bank-worker.md#amendment-2026-12-10-deposit-account-activity)).**
+After the balance read, for every `yenSaving` and `foreignCurrencySaving` link
+(time deposits are counted and skipped), it walks home → balance → detail →
+query from today−179 to today (JST) → pages, checks the detail label and every
+page's period, page index and totals, and stores the rows as
+`activity/<account>-<CCY>.html` (dataset `prestia-bank-activity-html`, unit
+`deposit-activity:<account>:<CCY>`). A query at 150 rows or more is replaced by
+two whole-day halves, recursively; one day at the cap, or a split past 64
+queries, fails the account (`activity-cap-reached`). Any message other than
+`ACKSDSP13` fails the account (`activity-provider-message`); an unknown cap
+notice therefore fails closed rather than splitting. An empty paging field is
+read as 1, as the app does. Statements (2026-12-10,
+[ADR 0042 amendment](../adr/0042-prestia-bank-worker.md#amendment-2026-12-10-statement-pdfs)):
+on the first JST day of a month the run searches every offered year up to the
+newest listed one and keeps every statement; on other days it keeps the menu's
+current and previous issue months only. Each PDF is stored unchanged as
+`statement/<YYYY-MM>.pdf` (unit `statement:<YYYY-MM>`, no parser).

@@ -832,7 +832,8 @@
           "vpcNetworks": [],
           "serviceBindings": [],
           "varNames": [
-            "COLLECTOR_SCHEMA_VERSION"
+            "COLLECTOR_SCHEMA_VERSION",
+            "MYJCB_CARD_SWITCH"
           ],
           "requiredSecretNames": [],
           "unextractedKeys": []

@@ -8,6 +8,7 @@ import { moneyForwardLinkStatus } from "./moneyforward-link-status.ts";
 // Build identity of every parser below (design review D03): the registry is
 // what a Worker reads, so the digests travel with it.
 export { PARSER_CODE_DIGESTS, PARSER_DIGESTS } from "./digests.ts";
+import { prestiaBankActivity } from "./prestia-bank-activity.ts";
 import { prestiaBankBalances } from "./prestia-bank-html.ts";
 import { paypayCsv } from "./paypay-csv.ts";
 import { mobileSuicaSfHistory } from "./mobile-suica-sf-history.ts";
@@ -68,6 +69,7 @@ export const PARSERS: readonly Parser[] = [
   sonyBankRealisedGains,
   sbiDocuments,
   prestiaBankBalances,
+  prestiaBankActivity,
   globalPassActivity,
   mobileSuicaSfHistory,
   mizuhoAccountList,

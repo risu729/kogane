@@ -78,6 +78,13 @@ const STOP_CODE_BY_CONDITION: Readonly<Record<StopConditionCode, ConnectionStopC
   "credit-page-repeated": "credit_page_repeated",
   "collect-debit": "debit",
   "collect-route": "no_route",
+  "card-switch-root": "card_switch_root_mismatch",
+  "card-switch-list": "card_switch_list_invalid",
+  "card-switch-relay": "card_switch_relay_invalid",
+  "card-switch-missing": "card_switch_card_missing",
+  "card-switch-ambiguous": "card_switch_card_ambiguous",
+  "card-switch-mismatch": "card_switch_card_mismatch",
+  "card-switch-session": "card_switch_stopped",
 };
 
 /**

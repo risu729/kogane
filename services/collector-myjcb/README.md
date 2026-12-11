@@ -250,22 +250,49 @@ The active allowlist contains only these operations.
 | credit PDF         | GET           | `detailDbPdf.html?detailMonth=N&output=pdf`                                          | Official statement PDFs for confirmed months                  |
 | debit menu         | GET           | `/iss-pc/member/debit/details/debitDetailMenu.html?link_id=myj_main_debitDetailMenu` | Period enumeration                                            |
 | debit detail       | GET           | `/iss-pc/member/debit/details/debitDetail.html?seq=0..14`                            | Ordinary/difference details                                   |
+| debit CSV          | GET           | `/iss-pc/member/debit/details/debitDetailCsv.html?seq=0..14`                         | Original file of a period whose page offers it; kept, unparsed |
+| debit PDF          | GET           | `/iss-pc/member/debit/details/debitDetailPdf.html?seq=0..14`                         | Original file of a period whose page offers it; kept, unparsed |
 | debit other menu   | GET           | `/iss-pc/member/debit/od_details/debitOdDetailMenu.html`                             | Separate statement period enumeration                         |
 | debit other detail | GET           | `/iss-pc/member/debit/od_details/debitOdDetail.html?seq=1..14&inquiry=%8F%C6%89%EF`  | Observed Shift_JIS form query; known-empty statements only    |
+| card switch list   | POST          | `/iss-pc/member/common/pluralIdChangeAjaxMypage.html`, no body                       | The other cards this login may show (ADR 0137)                |
+| card switch select | POST          | `/iss-pc/member/common/pluralIdChangeRedirect.html`, the six observed form fields    | Returns the relay page with its one `transitionId`            |
+| card switch login  | POST          | `/iss-pc/member/user_manage/userSwitchingIdLogin.html`, only `transitionId`          | Must 302 to the forward hop, no query                         |
+| card switch hop    | GET           | `/iss-pc/member/user_manage/userLoginForward.html`                                   | Must 302 to mypage, no query                                  |
 
 These read candidates remain **disabled**.
 
-- Display-switching POSTs for existing consolidated IDs.
 - `detailReplaceJson` (read-like, but unnecessary for ledger capture).
 - Notice `detailNewspdf.html` (not a statement PDF).
 
 They are not categorically prohibited just because their HTTP method is POST.
-The 2026-11-10 observation established the display-switch paths and field
-names, but relay response validation and stable cross-run card identity remain
-unproved. Add a fixed operation only after its complete response/identity
-contract is verified, and stop on unknown fields or redirects. Until then,
-each reachable card requires its own owner-configured credential connection;
-this change does not establish daily collection for all five visible cards.
+
+## Switching to the other cards of one login
+
+`MYJCB_CARD_SWITCH` (plain Worker variable in `wrangler.jsonc` and
+`cloudflare.config.ts`, keys only) names, per connection, the root card its
+login lands on and the cards to switch to
+([ADR 0137](../../docs/adr/0137-myjcb-in-run-card-switch.md)):
+
+```json
+{ "first-card": { "root": "jcb-card-w", "cards": ["recruit-card", "kyoto-jcb-debit", "mufg-jcb-debit", "mizuho-jcb-debit"] } }
+```
+
+A key names a card by the generic product hint its label must contain
+(`CARD_HINTS` in `src/card-switch.ts`). The login's mypage must show the root
+key, or the connection stops with `card_switch_root_mismatch`. After the root
+card is collected as before, each card is reached by re-reading the list (its
+positions are relative to the card shown now), selecting the one label for the
+key, posting the relay's `transitionId`, following the two fixed redirects and
+checking mypage now shows that key. The card is then collected by the same
+credit/debit/J-POINT body as its own connection `<root>--<key>`, marked
+`reachedBy: "switch"` in the manifest. A card that cannot be reached, or stops
+before keeping anything, is its own failed unit (`card_switch_*` codes); after a
+response that ends the session (a redirect where a page was expected, 401, 403
+or 429) or nine minutes into the run, every card left is failed with
+`card_switch_stopped` or `card_switch_deadline`. `<root>:card-switch`
+(`card-switch`) is `complete` when every card was reached. The display is
+switched back to the root at the end. The transition id is never logged or
+stored. A separately configured credential per card still works.
 
 The collector does not add/remove consolidated-account settings, change initial
 display or payment methods, perform revolving/installment payments, early
@@ -314,10 +341,10 @@ run starts with a fresh browser/login.
 
 `parseCardInventory` normalizes existing card candidates in each independent
 connection's mypage to local indices such as `card-001` and an allowlist of
-generic product names, rather than card numbers or names. This PoC does not
-switch cards, so candidates outside the current root remain discovery
-candidates. It does not infer identity or consolidated relationships across
-connections.
+generic product names, rather than card numbers or names. Only the cards
+`MYJCB_CARD_SWITCH` names are switched to (see the switching section above);
+other candidates remain discovery candidates. It does not infer identity or
+consolidated relationships across connections.
 
 Debit enumerates every `seq=0..14` actually offered by the menu on each daily
 run. It keeps sanitized ordinary detail HTML, read by
@@ -335,6 +362,14 @@ collected daily into an independent `:debit-other` unit.
 heading. Unknown nonempty pages are retained, the unit is partial, and the
 parser refuses them. Its outcome does not relabel ordinary-page differences as
 absent. Nonempty `od_details` schemas remain unsupported (ADR 0101).
+When a period's page offers its CSV and PDF (only nonempty periods do), both
+are kept byte for byte as `debit-document-NN.{csv,pdf}` on the connection
+unit, unparsed: the page already publishes their rows. A file that is refused,
+fails or exceeds the shared 32 MiB document budget is logged as
+`myjcb-debit-document-skipped` with a closed code and fails nothing (ADR 0101's
+2026-12-10 amendment). Session denial on a file (a redirect, 401, 403 or 429)
+is a stop condition as for credit files: the connection stops at that period
+with stop code `debit` and keeps the pages read so far.
 
 The initial credit menu is grouped by the last `h2` or `h3` before each link
 (ADR 0005 amendment (j)). Under `h2`, `最新のご利用明細` ("latest usage
@@ -472,6 +507,8 @@ this layout; the terminal maps each saved artifact key to its object.
     debit-detail-00.html
     ...
     debit-detail-14.html
+    debit-document-NN.csv
+    debit-document-NN.pdf
     debit-other-menu.html
     debit-other-detail-NN.html
     jpoint-balance.json
@@ -658,7 +695,8 @@ unit and an evidence-only metadata parser; no file publishes financial rows
 again. Malformed files leave the parent partial while valid statement pages,
 sibling files and later months survive. Session denial still stops further
 reads. Registration v12 and migration 0101 admit only these file datasets on
-their successful units. Debit file bytes, durable root-card switching, a
+their successful units. Debit files are kept unparsed on the connection unit
+instead (ADR 0101's 2026-12-10 amendment). Durable root-card switching, a
 complete fifteen-month production archive and live parser validation remain
 unproved. See [the source observation](../../docs/sources/myjcb.md) and
 [ADR 0107](../../docs/adr/0107-myjcb-point-history-and-document-boundary.md).

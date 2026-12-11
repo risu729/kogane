@@ -224,6 +224,62 @@ introduced. The parser, identity rule, dataset/status set and catalogue version
 are unchanged. Existing page-local identity remains unproved across pages;
 observe pagination before implementing the remaining part of the issue.
 
+## Statement file downloads observed on 2026-12-10 UTC
+
+For [issue 441](https://github.com/risu729/kogane/issues/441), the owner decided
+on 2026-12-09 22:01 UTC:
+「情報が増えないなら解析はいいけど、原本としては取るべき」 ("if they add no
+information, no parsing is needed, but they should be kept as originals"). The
+recent-statement PDF and CSV repeat the period and rows of the HTML history page
+the collector already reads, so they are to be collected and kept unchanged as
+private evidence, without parsing. Mizuho Direct Passbook stays out of scope: it
+covers only time after enrollment, and enrolling is a settings change.
+
+With the owner's approval, the owner's authenticated Chrome session opened the
+ordinary-account history through `/servlet/BALINQ0301002B.do` and the agent
+observed both download controls. The retained window had no transactions
+(`表示可能な明細がありません。`); both controls were still offered.
+
+| Control           | Handler                            | Request                           |
+| ----------------- | ---------------------------------- | --------------------------------- |
+| `CSVダウンロード` | `doTransaction('/ACCHST0411003B')` | POST `/servlet/ACCHST0411003B.do` |
+| `PDFダウンロード` | `doTransaction('/ACCHST0411004B')` | POST `/servlet/ACCHST0411004B.do` |
+
+- Both submit the history form `ACCHST_04110B` itself
+  (`application/x-www-form-urlencoded`, target `root`) with exactly the fields
+  of the retained-period read above: `_FRAMEID`, `_TARGETID`, `_LUID`, `_TOKEN`,
+  `_FORMID`, `_SUBINDEX`, `POSTKEY`, `txtThisDay`, `txtLast7Days`,
+  `txtStartOfThisMonth`, `txtStartOfLastMonth`, `txtEndOfLastMonth`,
+  `rdoPopDate`, `lstDateFromYear`, `lstDateFromMonth`, `lstDateFromDay`,
+  `lstDateToYear`, `lstDateToMonth`, `lstDateToDay`, `rdoPopDaw`,
+  `txbSearchWord`. The period is the one the page shows (here `rdoPopDate=4`,
+  the full window from the first day of the second preceding month to today,
+  both directions, empty keyword); there are no download-specific fields.
+- Each answers HTTP 200 directly at the same path, with no redirect, as
+  `Content-Type: application/octet-stream` and
+  `Content-Disposition: attachment` with a `.pdf` or `.csv` filename. The page
+  does not navigate.
+- The download does not consume the form state: the same `_TOKEN` and `POSTKEY`
+  served two PDF and two CSV downloads, and the page's own `前画面へ` navigation
+  to the account list (`/servlet/ACCHST0411002B.do`) still worked afterwards.
+- PDF: starts `%PDF-1.4`, one page for the empty window, about 3.8 KB, ends
+  `%%EOF`, and carries `/Encrypt`, `/ID` and `/CreationDate`. Two downloads of
+  the same window differed in bytes (and by one byte in size).
+- CSV: Shift_JIS, CRLF line ends, no quoting, 417 bytes for the empty window.
+  Eleven `label,value` preamble lines (`支店名`, `支店番号`, `取引種類`,
+  `口座番号`, `現在残高`, `引出可能残高`, `照会期間開始日付`,
+  `照会期間終了日付`, `入払区分`, `明細件数`, `ダウンロード日時`), a blank line,
+  the column header `明細通番,日付,お引出金額,お預入金額,残高,お取引内容`, then,
+  for the empty window, the single line
+  `ご指定された照会期間のお取引明細はありません。`, a blank line and a one-line
+  note. Two downloads a few seconds apart were byte-identical, so
+  `ダウンロード日時` is coarser than seconds or the same within the session;
+  this was not tested further.
+
+Only names, shapes and sizes are recorded here: no downloaded file, preamble
+value, token or cookie was kept. A populated window's row format and any row
+limit remain unobserved; they are not needed to keep the files unchanged.
+
 ## Conclusion
 
 - **Recommended authoritative source: official Web Mizuho Direct**. Account
@@ -399,15 +455,15 @@ Kogane observes existing transactions only.
 
 ### Official artifact comparison
 
-| Artifact                         | Period/scope                                          | Granularity                                               | Recommended use                                         |
-| -------------------------------- | ----------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------- |
-| Recent statement HTML            | About three months, ordinary/savings/foreign ordinary | Dates/descriptions/inflows-outflows/post-balances         | Incremental collection/latest balances                  |
-| Recent statement PDF             | About three months                                    | Saved official display; exact columns need live check     | Audit/CSV comparison                                    |
-| Recent statement CSV (PC)        | About three months                                    | Structured; encoding/headers/balance columns unverified   | Primary MVP transaction artifact                        |
-| Direct Passbook PDF/CSV          | Older post-enrollment, up to 10 years                 | No per-transaction balances                               | Backfill/long-term audit                                |
-| Time/foreign/Global balance HTML | Current placements                                    | Currency/principal/maturity lots; exact fields unverified | Current positions                                       |
-| Time/foreign/Global result HTML  | 3–18 months or 5/10 entries                           | Operational history including acceptance                  | Supplement lot lifecycle                                |
-| App local history                | Adds about three months each startup                  | Post-balances/income-expense categories etc.              | Gap detection/manual fallback; no raw DB extraction MVP |
+| Artifact                         | Period/scope                                          | Granularity                                                 | Recommended use                                            |
+| -------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------- |
+| Recent statement HTML            | About three months, ordinary/savings/foreign ordinary | Dates/descriptions/inflows-outflows/post-balances           | Incremental collection/latest balances                     |
+| Recent statement PDF             | About three months                                    | Encrypted PDF, new bytes per download (observed 2026-12-10) | Kept unchanged as evidence, not parsed (owner, 2026-12-09) |
+| Recent statement CSV (PC)        | About three months                                    | Shift_JIS, preamble + six columns (observed 2026-12-10)     | Kept unchanged as evidence, not parsed (owner, 2026-12-09) |
+| Direct Passbook PDF/CSV          | Older post-enrollment, up to 10 years                 | No per-transaction balances                                 | Backfill/long-term audit                                   |
+| Time/foreign/Global balance HTML | Current placements                                    | Currency/principal/maturity lots; exact fields unverified   | Current positions                                          |
+| Time/foreign/Global result HTML  | 3–18 months or 5/10 entries                           | Operational history including acceptance                    | Supplement lot lifecycle                                   |
+| App local history                | Adds about three months each startup                  | Post-balances/income-expense categories etc.                | Gap detection/manual fallback; no raw DB extraction MVP    |
 
 ## Mizuho Points
 

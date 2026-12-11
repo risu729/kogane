@@ -183,6 +183,8 @@ const TOOLS_WITHOUT_UI_ROUTE: Readonly<Record<string, string>> = {
   "kogane.reconcile.propose": "an agent's relation proposal; no screen offers it",
   "kogane.events.read":
     "GET /api/v2/activity and /api/v2/obligations, which no screen reads (ADR 0072); plan D19",
+  "kogane.portfolio-valuations.read":
+    "GET /api/v2/portfolio-valuations, the weekly portfolio valuation points, which no screen reads (ADR 0098, amendment of 2026-12-09)",
   "kogane.audit.get":
     "one audit record by id (readAuditRecordForGrant); the audit page reads pages only (readAuditPage, kogane.audit.search)",
 };

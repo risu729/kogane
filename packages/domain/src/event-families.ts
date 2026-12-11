@@ -368,6 +368,26 @@ export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
     ],
   },
   {
+    // PRESTIA Mobile deposit-account rows: one debit or credit column and, on
+    // foreign-currency accounts, a stated JPY rate (or "-"). No provider id and
+    // no counterpart account is shown.
+    sourceId: "prestia",
+    parserName: "prestia-bank-activity",
+    observationKinds: ["transaction"],
+    identity: identity("fingerprint_occurrence", "identityOrigin", "fingerprint"),
+    statuses: POSTED,
+    providerLinks: ["exchange_rate_stated"],
+    families: [
+      unsupported("bank-movement", "identity_fingerprint_only", "counterpart_not_stated"),
+      unsupported(
+        "fx-exchange",
+        "identity_fingerprint_only",
+        "counterpart_not_stated",
+        "semantics_unobserved",
+      ),
+    ],
+  },
+  {
     sourceId: "sbi-securities",
     parserName: "sbi-domestic-cash-positions",
     observationKinds: ["position"],

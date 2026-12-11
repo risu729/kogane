@@ -144,6 +144,7 @@ export function classifyActivity(input: {
       "sbi-shinsei-bank/sbi-shinsei-savings-activity",
       "sbi-vc-trade/sbi-vc-cashflows",
       "mobile-suica/mobile-suica-sf-history",
+      "prestia/prestia-bank-activity",
     ].includes(key)
   ) {
     result.kind = "cash_movement";

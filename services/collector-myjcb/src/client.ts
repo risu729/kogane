@@ -3,11 +3,42 @@ import {
   readMyJcbJPointResponse,
 } from "../../../packages/domain/src/myjcb-jpoint-response";
 import { CookieJar } from "./cookie-jar";
-import { allowedUrl, assertAllowedRequest, type ReadOperation } from "./policy";
+import { allowedUrl, assertAllowedForm, assertAllowedRequest, type ReadOperation } from "./policy";
 import { MAX_DETAIL_POSITION, PastMonthsRefusalError, StopConditionError } from "./types";
 
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
-type GetOperation = Exclude<ReadOperation, "login-submit" | "credit-past-json" | "jpoint-json">;
+/** A switch relay page or list fragment is small; anything larger is not the observed page. */
+const MAX_SWITCH_RESPONSE_BYTES = 1024 * 1024;
+/** No read may hold the run: the export timeout, applied to every page as well. */
+const REQUEST_TIMEOUT_MS = 30_000;
+type GetOperation = Exclude<
+  ReadOperation,
+  | "login-submit"
+  | "credit-past-json"
+  | "jpoint-json"
+  | "card-switch-list"
+  | "card-switch-select"
+  | "card-switch-login"
+  | "card-switch-forward"
+>;
+
+/** The original files: bounded, typed and attachment-only (ADR 0101, ADR 0107). */
+const EXPORT_OPERATIONS: ReadonlySet<string> = new Set([
+  "credit-csv",
+  "credit-pdf",
+  "credit-ofx",
+  "debit-csv",
+  "debit-pdf",
+]);
+
+/**
+ * A response that says the session itself is no longer usable: a redirect
+ * where a page was expected, or HTTP 401, 403 or 429 (README stop
+ * conditions). After one, no further card is read in this run (ADR 0137).
+ */
+function sessionStopStatus(status: number): boolean {
+  return (status >= 300 && status < 400) || status === 401 || status === 403 || status === 429;
+}
 
 export interface ReadResponse {
   readonly url: URL;
@@ -20,11 +51,28 @@ export interface ReadResponse {
 export type MyJcbFetch = (input: URL, init: RequestInit) => Promise<Response>;
 
 export class MyJcbReadClient {
+  #sessionStopStatus: number | undefined;
+
   constructor(
     private readonly jar: CookieJar,
     private readonly userAgent: string,
     private readonly fetcher: MyJcbFetch = (input, init) => fetch(input, init),
   ) {}
+
+  /**
+   * The HTTP status of the first response that ended the session's
+   * usability (a redirect where a page was expected, 401, 403 or 429), or
+   * `undefined`. Every reader catches its own errors, so this is how the
+   * run knows not to switch to another card (ADR 0137).
+   */
+  get sessionStopStatus(): number | undefined {
+    return this.#sessionStopStatus;
+  }
+
+  #observe(status: number): void {
+    if (this.#sessionStopStatus === undefined && sessionStopStatus(status))
+      this.#sessionStopStatus = status;
+  }
 
   async get(
     operation: GetOperation,
@@ -41,7 +89,7 @@ export class MyJcbReadClient {
       "User-Agent": this.userAgent,
     });
     if (cookie) headers.set("Cookie", cookie);
-    const isExport = ["credit-csv", "credit-pdf", "credit-ofx"].includes(operation);
+    const isExport = EXPORT_OPERATIONS.has(operation);
     const responseLimit = options?.maxResponseBytes ?? MAX_RESPONSE_BYTES;
     if (
       !Number.isInteger(responseLimit) ||
@@ -57,9 +105,10 @@ export class MyJcbReadClient {
     const response = await this.fetcher(url, {
       headers,
       redirect: "manual",
-      ...(isExport ? { signal: AbortSignal.timeout(30_000) } : {}),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     this.jar.updateFromResponse(response, url);
+    this.#observe(response.status);
     if (response.status >= 300 && response.status < 400) {
       throw Object.assign(
         new StopConditionError(
@@ -90,9 +139,9 @@ export class MyJcbReadClient {
     if (isExport) {
       const contentType = response.headers.get("content-type") ?? "";
       const expected =
-        operation === "credit-csv"
+        operation === "credit-csv" || operation === "debit-csv"
           ? /^text\/csv;\s*charset=Windows-31j$/iu
-          : operation === "credit-pdf"
+          : operation === "credit-pdf" || operation === "debit-pdf"
             ? /^application\/pdf$/iu
             : /^application\/x-ofx;\s*charset=UTF-8$/iu;
       if (
@@ -147,6 +196,7 @@ export class MyJcbReadClient {
       }),
     });
     this.jar.updateFromResponse(response, url);
+    this.#observe(response.status);
     const contentType = response.headers.get("content-type") ?? "";
     if (response.status !== 200 || !/^application\/json(?:;|$)/iu.test(contentType)) {
       await response.body?.cancel();
@@ -213,6 +263,7 @@ export class MyJcbReadClient {
       method: "POST",
       headers,
       redirect: "manual",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       body: JSON.stringify({
         jsonrpc: "2.0",
         method: "execute",
@@ -221,6 +272,7 @@ export class MyJcbReadClient {
       }),
     });
     this.jar.updateFromResponse(response, url);
+    this.#observe(response.status);
     if (response.status !== 200) {
       throw Object.assign(
         new PastMonthsRefusalError(
@@ -248,6 +300,157 @@ export class MyJcbReadClient {
     }
     return { url, status: response.status, contentType, body };
   }
+
+  /**
+   * The list of cards this login may switch to (ADR 0137): the official
+   * page's jQuery POST, with no body. Returns the HTML fragment; the caller
+   * validates it.
+   */
+  async postCardSwitchList(): Promise<ReadResponse> {
+    return this.#switchPage("card-switch-list", new URLSearchParams(), {
+      "X-Requested-With": "XMLHttpRequest",
+    });
+  }
+
+  /** The selection of one listed card; returns the relay page. */
+  async postCardSwitchSelect(form: URLSearchParams): Promise<ReadResponse> {
+    return this.#switchPage("card-switch-select", form);
+  }
+
+  /** The relay page's own POST; it must redirect to the forward hop and nowhere else. */
+  async postCardSwitchLogin(transitionId: string): Promise<void> {
+    await this.#switchHop(
+      "card-switch-login",
+      "POST",
+      new URLSearchParams({ transitionId }),
+      allowedUrl("card-switch-forward"),
+    );
+  }
+
+  /** The forward hop; it must redirect to mypage and nowhere else. */
+  async getCardSwitchForward(): Promise<void> {
+    await this.#switchHop("card-switch-forward", "GET", undefined, allowedUrl("mypage"));
+  }
+
+  async #switchSend(
+    operation:
+      | "card-switch-list"
+      | "card-switch-select"
+      | "card-switch-login"
+      | "card-switch-forward",
+    method: "GET" | "POST",
+    form: URLSearchParams | undefined,
+    extraHeaders: Readonly<Record<string, string>> = {},
+  ): Promise<{ readonly url: URL; readonly response: Response }> {
+    const url = allowedUrl(operation);
+    assertAllowedRequest(operation, method, url);
+    if (form !== undefined) assertAllowedForm(operation, form);
+    const headers = new Headers({
+      Accept: "text/html,application/xhtml+xml,*/*;q=0.5",
+      "Accept-Language": "ja,en-US;q=0.8,en;q=0.6",
+      Referer: allowedUrl("mypage").href,
+      "User-Agent": this.userAgent,
+      ...extraHeaders,
+    });
+    if (method === "POST") {
+      headers.set("Origin", url.origin);
+      if (form !== undefined && [...form.keys()].length > 0)
+        headers.set("Content-Type", "application/x-www-form-urlencoded");
+    }
+    const cookie = this.jar.header(url);
+    if (cookie) headers.set("Cookie", cookie);
+    const response = await this.fetcher(url, {
+      method,
+      headers,
+      redirect: "manual",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      ...(method === "POST" && form !== undefined && [...form.keys()].length > 0
+        ? { body: form.toString() }
+        : {}),
+    });
+    this.jar.updateFromResponse(response, url);
+    return { url, response };
+  }
+
+  async #switchPage(
+    operation: "card-switch-list" | "card-switch-select",
+    form: URLSearchParams,
+    extraHeaders?: Readonly<Record<string, string>>,
+  ): Promise<ReadResponse> {
+    const { url, response } = await this.#switchSend(operation, "POST", form, extraHeaders);
+    this.#observe(response.status);
+    if (sessionStopStatus(response.status)) {
+      await response.body?.cancel();
+      throw Object.assign(
+        new StopConditionError(
+          `MyJCB ${operation} stopped at HTTP ${response.status}`,
+          "card-switch-session",
+        ),
+        { httpStatus: response.status },
+      );
+    }
+    const contentType = response.headers.get("content-type") ?? "";
+    if (response.status !== 200 || mediaTypeFamily(contentType) !== "html") {
+      await response.body?.cancel();
+      throw Object.assign(
+        new StopConditionError(
+          `MyJCB ${operation} returned an unexpected response`,
+          operation === "card-switch-list" ? "card-switch-list" : "card-switch-relay",
+        ),
+        { httpStatus: response.status },
+      );
+    }
+    const body = await boundedPointBody(
+      response,
+      MAX_SWITCH_RESPONSE_BYTES,
+      "myjcb_card_switch_response_too_large",
+    );
+    return { url, status: response.status, contentType, body };
+  }
+
+  /** One redirect hop whose target is fixed: same origin, exact path, no query. */
+  async #switchHop(
+    operation: "card-switch-login" | "card-switch-forward",
+    method: "GET" | "POST",
+    form: URLSearchParams | undefined,
+    target: URL,
+  ): Promise<void> {
+    const { url, response } = await this.#switchSend(operation, method, form);
+    await response.body?.cancel();
+    if (response.status === 401 || response.status === 403 || response.status === 429) {
+      this.#observe(response.status);
+      throw Object.assign(
+        new StopConditionError(
+          `MyJCB ${operation} stopped at HTTP ${response.status}`,
+          "card-switch-session",
+        ),
+        { httpStatus: response.status },
+      );
+    }
+    const location = response.headers.get("location");
+    let next: URL | undefined;
+    try {
+      next = location === null ? undefined : new URL(location, url);
+    } catch {
+      next = undefined;
+    }
+    if (
+      response.status !== 302 ||
+      next === undefined ||
+      next.origin !== target.origin ||
+      next.pathname !== target.pathname ||
+      next.search !== "" ||
+      next.hash !== ""
+    ) {
+      // Where the switch went instead is unknown: the session can no longer
+      // be trusted to show any particular card.
+      this.#sessionStopStatus ??= response.status;
+      throw Object.assign(
+        new StopConditionError(`MyJCB ${operation} redirected unexpectedly`, "card-switch-session"),
+        { httpStatus: response.status },
+      );
+    }
+  }
 }
 
 /** A closed family for a response media type; the header text is never logged. */
@@ -273,6 +476,9 @@ function refererFor(operation: GetOperation, query?: URLSearchParams): string {
   }
   if (operation === "credit-detail") return allowedUrl("mypage").href;
   if (operation === "credit-menu") return allowedUrl("mypage").href;
+  if (operation === "debit-csv" || operation === "debit-pdf") {
+    return allowedUrl("debit-detail", new URLSearchParams({ seq: query?.get("seq") ?? "0" })).href;
+  }
   if (operation === "debit-detail") {
     return allowedUrl("debit-menu", new URLSearchParams({ link_id: "myj_main_debitDetailMenu" }))
       .href;

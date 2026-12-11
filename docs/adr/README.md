@@ -95,7 +95,8 @@ for current behavior.
   all three phases shipped (#1371, #1378, #1381)
 - [ADR 0041: Separate maintained documentation from historical records](0041-documentation-scope.md)
 - [ADR 0042: PRESTIA bank snapshots and non-additive provider measures](0042-prestia-bank-worker.md)
-  — accepted; production verification pending
+  — accepted; production verification pending; amendment 2026-12-10 (accepted,
+  #1883): each savings account's last 180 days of activity, one unit per account
 - [ADR 0043: Deploy the remaining Container Workers through cf](0043-cf-container-deployment.md)
   — accepted
 - [ADR 0044: SMBC backfill continuation publication](0044-smbc-resume-publication.md)
@@ -342,7 +343,8 @@ for current behavior.
 - [ADR 0101: Read observed MyJCB debit statement rows separately from credit payments](0101-myjcb-debit-statements.md)
   — accepted; desktop ordinary/difference rows and separate known-empty other
   statements, all offered periods daily, registration v6 and independent unit
-  eligibility, card switching deferred
+  eligibility, card switching deferred; amended 2026-12-10: a period's
+  original CSV and PDF are kept unparsed with no dataset
 - [ADR 0102: Preserve retained SBI cash history with checked page coverage](0102-sbi-retained-cash-history.md)
   — accepted; observed retained yen paging and USD statement, exact raw pages
   and exhaustive lineage, control totals, occurrence identities, registration
@@ -560,3 +562,15 @@ for current behavior.
   (held secrets by exact match, query values, tokens, 4+ digit runs, e-mail,
   names before 様/さん) and never holds a secret; amends ADR 0029's logs rule
   for these lines only; SMBC Direct first
+- [ADR 0136: Mizuho keeps the recent-statement CSV and PDF unchanged, without parsing](0136-mizuho-statement-files-as-originals.md)
+  — accepted (owner decision 2026-12-09; merged in #1881); each daily run
+  downloads the history page's observed CSV and PDF and stores them byte for
+  byte as `provider_export` with no parser, dataset or migration; a failed
+  download is a logged closed code, never a failed unit
+- [ADR 0137: One MyJCB login collects the other cards it may show by switching its display](0137-myjcb-in-run-card-switch.md)
+  — proposed (owner-chosen 2026-12-10); `MYJCB_CARD_SWITCH` names, per login,
+  the cards to switch to by closed product-hint key; each switched card is its
+  own connection `<root>--<key>`, its failures stay on its own unit, a session
+  stop or the nine-minute deadline fails the cards left, and
+  `<root>:card-switch` records whether every card was reached; amends ADR 0101's
+  deferral

@@ -35,6 +35,8 @@ regist = "regist"
 Metrix = "Metrix"
 Infomation = "Infomation"
 Ordr = "Ordr"
+# Observed MyJCB display-switch form name `form_swiching_id` (docs/sources/myjcb.md).
+swiching = "swiching"
 # Observed Sony foreign installment response keys (docs/sources/sony-bank.md).
 Contnt = "Contnt"
 # Observed SBI electronic-mailbox SSO form field.

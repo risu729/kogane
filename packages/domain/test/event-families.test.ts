@@ -113,7 +113,7 @@ describe("closed codes", () => {
 
 describe("registry entries", () => {
   test("every entry is valid, unique and in source/parser order", () => {
-    expect(TRANSACTION_FAMILY_REGISTRY).toHaveLength(26);
+    expect(TRANSACTION_FAMILY_REGISTRY).toHaveLength(27);
     for (const entry of TRANSACTION_FAMILY_REGISTRY)
       expect(validTransactionFamilyEntry(entry)).toBe(true);
     const keys = TRANSACTION_FAMILY_REGISTRY.map(key);
@@ -137,7 +137,7 @@ describe("registry entries", () => {
         );
         memberships += 1;
       }
-    expect(memberships).toBe(41);
+    expect(memberships).toBe(43);
   });
 
   test("only Vpass/MyJCB card purchases and SMBC and SBI Shinsei card settlement debits have writers", () => {
@@ -316,6 +316,7 @@ describe("lookups", () => {
     expect(keysOf("fx-exchange")).toEqual([
       "global-pass/global-pass-activity",
       "paypay/paypay-csv",
+      "prestia/prestia-bank-activity",
       "sbi-shinsei-bank/sbi-shinsei-savings-activity",
       "sbi-shinsei-bank/sbi-shinsei-top-balances-and-activity",
       "sony-bank/sony-bank-history-csv",

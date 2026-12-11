@@ -88,8 +88,10 @@ export const PARSER_DIGESTS: ParserDigests = {
       "eda9addc03cd8f2a1a2b83019f28073f3b2e27d0f86dac032c98b7308125e798",
     "poc/observation-pipeline/src/parsers/paypay-csv.ts":
       "188a01df68075f13eceba9737f0b148b813eb90b4fbb2caececf8c19774703a1",
+    "poc/observation-pipeline/src/parsers/prestia-bank-activity.ts":
+      "9f475ec27d66abaa46489e21db6f8e2b2524684a5f1482c6922af4e4d868fde6",
     "poc/observation-pipeline/src/parsers/prestia-bank-html.ts":
-      "aa24f5018ae32b1019713dfc675de63e137b1f9c16f2622e2d66c8fec4e6f861",
+      "ad7466be0bd1bbd0151855443e32ce53b70fa9a82bf96bfd53ee3e51a5daa6f0",
     "poc/observation-pipeline/src/parsers/sbi-account-assets-current.ts":
       "7ab988c41f52eece2d71b046ce27885bb73456d08782a2037fe9ecafdee73405",
     "poc/observation-pipeline/src/parsers/sbi-account-assets-history.ts":
@@ -506,9 +508,23 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/types.ts",
       ],
     },
+    "prestia-bank-activity": {
+      version: "1.0.0",
+      codeDigest: "ab21dbe139517cb56fac5686247f70bfaea891ebe6f0210f032cb8360070503a",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/prestia-bank-activity.ts",
+        "poc/observation-pipeline/src/parsers/sbi-strict.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
     "prestia-bank-balances": {
-      version: "1.0.1",
-      codeDigest: "a56efc90e413e38492a2867b97fc9093cb68f267d72b6fbf4780915844dce453",
+      version: "1.0.2",
+      codeDigest: "96c0d9ce6fe95193bde663ceb923f8a7996f9e0da1fc16907f0ca0f63204e053",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

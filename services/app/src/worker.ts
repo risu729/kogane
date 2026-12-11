@@ -27,6 +27,7 @@ import {
   reportedHoldingsChangeApi,
   REPORTED_HOLDINGS_CHANGE_PATH,
 } from "./reported-holdings-change-api";
+import { portfolioValuationsApi } from "./portfolio-valuations-api";
 import { reconstructedStateApi, RECONSTRUCTED_STATE_PATH } from "./reconstructed-state-api";
 import { economicReadinessApi, ECONOMIC_READINESS_PATH } from "./economic-readiness-api";
 import { collectionQualityApi } from "./collection-quality-api";
@@ -160,6 +161,11 @@ async function route(request: Request, env: Env, url: URL): Promise<Response> {
     reportedHoldingsChangeApi(request, env, url, subject),
   );
   if (holdingsChangeResponse) return holdingsChangeResponse;
+  // Reader authority and read-only: the weekly portfolio valuation points (ADR 0098).
+  const valuationsResponse = await catalogue(() =>
+    portfolioValuationsApi(request, env, url, subject),
+  );
+  if (valuationsResponse) return valuationsResponse;
   const reconstructedResponse = await catalogue(() =>
     reconstructedStateApi(request, env, url, subject),
   );

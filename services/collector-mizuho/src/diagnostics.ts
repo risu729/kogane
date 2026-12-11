@@ -4,6 +4,7 @@ import {
   MIZUHO_LOGIN_CHECKS,
   MIZUHO_LOGIN_FORMS,
   MIZUHO_HTTP_STATUS_CLASSES,
+  MIZUHO_STATEMENT_ISSUE_CODES,
   MizuhoClientError,
   type MizuhoCollection,
 } from "./client";
@@ -14,6 +15,7 @@ export type MizuhoPhase =
   | "collection"
   | "account-list"
   | "history"
+  | "statement"
   | "persistence";
 
 /** Project only allow-listed scalar fields; never spread an exception object. */
@@ -69,6 +71,20 @@ export function mizuhoCoverageDiagnostic(collection: MizuhoCollection | undefine
     historyCount: collection?.histories.length ?? 0,
     failedUnitCount: collection?.failedUnits.length ?? 0,
     issueCodes,
+    // Statement files kept, and why any download yielded none (ADR 0136):
+    // never a failed unit, so this record is where a miss shows.
+    statementFileCount:
+      collection?.artifacts.filter((artifact) => artifact.mediaType !== "text/html").length ?? 0,
+    statementIssueCount: collection?.statementIssues.length ?? 0,
+    statementIssueCodes: [
+      ...new Set(
+        (collection?.statementIssues ?? []).map((code) =>
+          (MIZUHO_STATEMENT_ISSUE_CODES as readonly string[]).includes(code)
+            ? code
+            : "unclassified-statement-issue",
+        ),
+      ),
+    ],
   };
 }
 

@@ -113,6 +113,23 @@ const myJcbDocumentUnitPolicies = (["credit-csv", "credit-ofx", "credit-pdf"] as
 );
 
 /** The eleven closed SBI unit policies introduced by CORE 0100. */
+// Migration 0121: PRESTIA activity units and the balance unit beside them.
+const prestiaUnitPolicies = [
+  {
+    source_id: "prestia",
+    parser_name: "prestia-bank-activity",
+    dataset: "prestia-bank-activity-html",
+    unit_scope: "unit",
+    snapshot_selection: 0,
+  },
+  {
+    source_id: "prestia",
+    parser_name: "prestia-bank-balances",
+    dataset: "prestia-bank-balance-html",
+    unit_scope: "unit",
+    snapshot_selection: 1,
+  },
+];
 const sbiUnitPolicies = (
   [
     ["account-assets-current", 1],
@@ -530,13 +547,14 @@ describe("named concepts in the final SQL", () => {
           unit_scope: "unit",
           snapshot_selection: 1,
         },
+        ...prestiaUnitPolicies,
         ...sbiUnitPolicies,
       ].sort(compareUnitPolicies),
     );
     expect(
       db
         .query(
-          "SELECT count(*) AS n FROM dataset_snapshot_policies WHERE policy_id <> 'legacy-warning-compat-v1' AND parser_name NOT IN ('st-george-balances', 'sbi-shinsei-exchange-rate', 'prestia-bank-balances', 'sbi-shinsei-monthly-report-metadata', 'moneyforward-detail-balances', 'sbi-income-payments', 'sbi-realised-gains', 'vpass-credit-snapshot', 'myjcb-jpoint-history', 'sbi-vc-document-metadata', 'sbi-delivered-document-metadata', 'myjcb-statement-document-metadata', 'smbc-direct-transactions', 'smbc-foreign-ordinary-balance', 'smbc-foreign-ordinary-history', 'sbi-shinsei-savings-activity', 'sbi-account-assets-history', 'sbi-domestic-trade-records', 'sbi-foreign-cash-history', 'sbi-foreign-trade-records', 'sbi-yen-detail-history', 'sony-bank-realised-gains', 'sony-bank-document-metadata')",
+          "SELECT count(*) AS n FROM dataset_snapshot_policies WHERE policy_id <> 'legacy-warning-compat-v1' AND parser_name NOT IN ('st-george-balances', 'sbi-shinsei-exchange-rate', 'prestia-bank-balances', 'prestia-bank-activity', 'sbi-shinsei-monthly-report-metadata', 'moneyforward-detail-balances', 'sbi-income-payments', 'sbi-realised-gains', 'vpass-credit-snapshot', 'myjcb-jpoint-history', 'sbi-vc-document-metadata', 'sbi-delivered-document-metadata', 'myjcb-statement-document-metadata', 'smbc-direct-transactions', 'smbc-foreign-ordinary-balance', 'smbc-foreign-ordinary-history', 'sbi-shinsei-savings-activity', 'sbi-account-assets-history', 'sbi-domestic-trade-records', 'sbi-foreign-cash-history', 'sbi-foreign-trade-records', 'sbi-yen-detail-history', 'sony-bank-realised-gains', 'sony-bank-document-metadata')",
         )
         .get(),
     ).toEqual({ n: 0 });
@@ -567,9 +585,9 @@ describe("named concepts in the final SQL", () => {
         .get(),
     ).toEqual({
       policy_id: "coverage-v1",
-      required_parser_version: "1.0.1",
+      required_parser_version: "1.0.2",
       replaces_previous_on_complete_empty: 0,
-      unit_scope: "run",
+      unit_scope: "unit",
     });
     expect(
       db
@@ -629,6 +647,11 @@ describe("named concepts in the final SQL", () => {
         .all(),
     ).toEqual([
       { parser_name: "myjcb-jpoint-history", dataset: "jpoint-history", unit_scope: "unit" },
+      {
+        parser_name: "prestia-bank-balances",
+        dataset: "prestia-bank-balance-html",
+        unit_scope: "unit",
+      },
       ...sbiUnitPolicies
         .filter((row) => row.snapshot_selection === 1)
         .map(({ parser_name, dataset, unit_scope }) => ({ parser_name, dataset, unit_scope })),
@@ -745,6 +768,7 @@ describe("named concepts in the final SQL", () => {
           unit_scope: "unit",
           snapshot_selection: 1,
         },
+        ...prestiaUnitPolicies,
         ...sbiUnitPolicies,
       ].sort(compareUnitPolicies),
     );

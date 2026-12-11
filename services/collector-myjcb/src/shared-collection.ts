@@ -1,8 +1,13 @@
+import { debitDocumentFilename } from "./debit";
 import { documentFilename, documentUnitKey } from "./documents";
 import {
   validateMyJcbCreditExport,
   type MyJcbExportKind,
 } from "../../../packages/domain/src/myjcb-statement-export";
+import {
+  validateMyJcbDebitExport,
+  type MyJcbDebitExportKind,
+} from "../../../packages/domain/src/myjcb-debit-export";
 import { readMyJcbJPointResponse } from "../../../packages/domain/src/myjcb-jpoint-response";
 import { readJPointHistory } from "../../../packages/domain/src/myjcb-jpoint-history";
 // MyJCB → the shared DATA bucket (unified plan 03, U09).
@@ -62,6 +67,8 @@ const TRANSFORMER_ID = PRODUCER;
 const IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/u;
 /** Only the observed credit export datasets are admitted as original documents. */
 const documentDataset = (dataset: string): boolean => /^credit-(?:csv|pdf|ofx)$/u.test(dataset);
+/** A debit period's original file, kept unparsed (ADR 0101's 2026-12-10 amendment). */
+const debitDocumentDataset = (dataset: string): boolean => /^debit-(?:csv|pdf)$/u.test(dataset);
 const historyDataset = (dataset: string): boolean =>
   dataset === "jpoint-history" || dataset === "jpoint-history-html" || dataset === "jpoint-inquiry";
 
@@ -115,11 +122,7 @@ export function artifactRole(artifact: RawArtifact): string {
   if (artifact.mediaType.startsWith("text/html")) return "sanitized_provider_capture";
   if (artifact.dataset === "credit-past-months" || artifact.dataset === "jpoint-balance")
     return "provider_response";
-  if (
-    artifact.dataset === "credit-csv" ||
-    artifact.dataset === "credit-pdf" ||
-    artifact.dataset === "credit-ofx"
-  ) {
+  if (documentDataset(artifact.dataset) || debitDocumentDataset(artifact.dataset)) {
     return "provider_export";
   }
   return "collector_derived";
@@ -322,6 +325,7 @@ function manifestBytes(
           }),
       connectionId: connection.connectionId,
       bootstrapMode: connection.bootstrapMode,
+      ...switchFields(connection, connections),
       status: connection.status,
       cardCount: connection.cardCount,
       periodCount: connection.periodCount,
@@ -422,6 +426,21 @@ export async function myJcbRunPlan(input: SharedRunInput): Promise<PersistRunPla
         )
           throw new Error("myjcb_document_metadata_invalid");
         validateMyJcbCreditExport(kind, bytes);
+      }
+      if (debitDocumentDataset(artifact.dataset)) {
+        const kind = artifact.dataset.slice(6) as MyJcbDebitExportKind;
+        const sequence = /^debit-document-(0[0-9]|1[0-4])\.(?:csv|pdf)$/u.exec(artifact.filename);
+        if (
+          typeof artifact.body === "string" ||
+          sequence === null ||
+          artifact.filename !== debitDocumentFilename(Number(sequence[1]), kind) ||
+          artifact.statementState !== "debit" ||
+          artifact.period !== undefined ||
+          artifact.mediaType !==
+            (kind === "csv" ? "text/csv; charset=windows-31j" : "application/pdf")
+        )
+          throw new Error("myjcb_debit_document_metadata_invalid");
+        validateMyJcbDebitExport(kind, bytes);
       }
       if (artifact.dataset === "jpoint-balance") {
         if (
@@ -608,6 +627,21 @@ export async function myJcbRunPlan(input: SharedRunInput): Promise<PersistRunPla
           : { safeErrorCode: failed ? "jpoint_stopped" : `jpoint_${point}` }),
       });
     } else if (pointArtifacts !== 0) throw new Error("jpoint_outcome_missing");
+    const cardSwitch = connection.summary.cardSwitch;
+    if (cardSwitch !== undefined) {
+      const reached = switchOutcome(cardSwitch);
+      // The switch's own unit: whether every configured card was reached.
+      // Each card's statements are its own connection unit (ADR 0137).
+      units.push({
+        unitKey: `${unitKey}:card-switch`,
+        unitKind: "card-switch",
+        artifactCount: 0,
+        coverageStatus: failed ? "unknown" : reached.code === "complete" ? "complete" : "partial",
+        ...(!failed && reached.code === "complete"
+          ? {}
+          : { safeErrorCode: failed ? "card_switch_stopped" : "card_switch_incomplete" }),
+      });
+    }
     const connectionCode = connectionErrorCode(connection.summary);
     units.push({
       unitKey,
@@ -735,6 +769,48 @@ export function sharedRunDiagnostic(
       : {}),
     ...(result.outcome === "conflict" ? { reasonCode: result.reasonCode } : {}),
   };
+}
+
+/**
+ * A switched card's manifest fields, or a root's switch outcome, rebuilt from
+ * closed values: the root must be another connection of the same run that was
+ * not itself switched to, and the card's id is that root's followed by `--`.
+ */
+function switchFields(
+  connection: ConnectionSummary,
+  connections: readonly ConnectionSummary[],
+): Partial<Pick<ConnectionSummary, "reachedBy" | "rootConnectionId" | "cardSwitch">> {
+  if (connection.reachedBy === undefined && connection.rootConnectionId === undefined)
+    return connection.cardSwitch === undefined
+      ? {}
+      : { cardSwitch: switchOutcome(connection.cardSwitch) };
+  const root = connections.find((other) => other.connectionId === connection.rootConnectionId);
+  if (
+    connection.reachedBy !== "switch" ||
+    connection.cardSwitch !== undefined ||
+    root === undefined ||
+    root.reachedBy !== undefined ||
+    root.cardSwitch === undefined ||
+    !connection.connectionId.startsWith(`${root.connectionId}--`)
+  )
+    throw new Error("manifest_card_switch_invalid");
+  return { reachedBy: "switch", rootConnectionId: root.connectionId };
+}
+
+function switchOutcome(
+  value: NonNullable<ConnectionSummary["cardSwitch"]>,
+): NonNullable<ConnectionSummary["cardSwitch"]> {
+  const { code, cardCount, reachedCount } = value;
+  if (
+    !Number.isInteger(cardCount) ||
+    !Number.isInteger(reachedCount) ||
+    cardCount < 1 ||
+    reachedCount < 0 ||
+    reachedCount > cardCount ||
+    code !== (reachedCount === cardCount ? "complete" : "partial")
+  )
+    throw new Error("manifest_card_switch_invalid");
+  return { code, cardCount, reachedCount };
 }
 
 function pointUnitKey(connectionId: string): string {

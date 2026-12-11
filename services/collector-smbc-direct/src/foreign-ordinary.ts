@@ -92,8 +92,24 @@ export function assertForeignHistoryContext(
   const main = single(elements(documentOf(html), "main"));
   const headers = elements(main, "dl").filter((element) => classes(element).includes("item"));
   if (headers.length !== 1) fail("heading_count");
-  const titles = elements(headers[0]!, "dt").filter((term) => classes(term).includes("title"));
-  if (titles.length !== 1) fail("title_count");
+  // Only the item's own `dt.title` names the account: the real page nests the
+  // `通貨・現在残高` list, with its own `dt.title`, inside the item's
+  // `dd.detail` (observed 2026-12-10). A nested visible title that reads as
+  // another account heading (`外貨`) is still a duplicate.
+  const titles = children(headers[0]!).filter(
+    (child): child is HtmlElement =>
+      isElement(child) &&
+      !inert(child) &&
+      child.tagName === "dt" &&
+      classes(child).includes("title"),
+  );
+  const nestedAccountTitles = elements(headers[0]!, "dt").filter(
+    (term) =>
+      !titles.includes(term) &&
+      classes(term).includes("title") &&
+      visibleText(term).includes("外貨"),
+  );
+  if (titles.length !== 1 || nestedAccountTitles.length !== 0) fail("title_count");
   const firstTitle = elements(main, "dt").find((term) => classes(term).includes("title"));
   if (titles[0] !== firstTitle) fail("title_not_first");
   // Only full-width digits (U+FF10-U+FF19) read as ASCII digits. NFKC would

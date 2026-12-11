@@ -7,7 +7,14 @@ import {
 } from "../../../packages/collection/src/schedule-result";
 import { createDiagnostics } from "../../../packages/collector-diagnostics/src/index";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
-import { collectConnection, connectionStopCode, parseCredentialSecrets } from "./collector";
+import { parseCardSwitchConfig, switchedConnectionId } from "./card-switch";
+import {
+  collectConnection,
+  connectionStopCode,
+  failedSwitchedCard,
+  parseCredentialSecrets,
+  type ConnectionCollection,
+} from "./collector";
 import {
   connectionErrorCode,
   persistSharedRun,
@@ -19,7 +26,14 @@ import type { CollectionFailure, CollectionManifest } from "./types";
 type MyJcbEnv = Env & {
   readonly MYJCB_CONNECTIONS_JSON?: string;
   readonly MYJCB_CONNECTION_SECRET_NAMES?: string;
+  /** Which cards each login switches to (ADR 0137); plain config, keys only. */
+  readonly MYJCB_CARD_SWITCH?: string;
 };
+/**
+ * No card switch starts later than this after the run started, so the run
+ * persists well inside the 13-minute holder (ADR 0085, ADR 0137).
+ */
+const SWITCH_WINDOW_MS = 9 * 60_000;
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
@@ -83,14 +97,39 @@ export async function runSharedCollection(
     const trace = createTrace("myjcb", runId, { maxLines: 1500 });
     const diagnostic = createDiagnostics("myjcb", runId, { onStage: trace.setStage });
     try {
-      const credentials = await diagnostic.step("configuration", () =>
-        parseCredentialSecrets(connectionSecretValues(env)),
-      );
+      const { credentials, plans } = await diagnostic.step("configuration", () => {
+        const parsed = parseCredentialSecrets(connectionSecretValues(env));
+        return {
+          credentials: parsed,
+          plans: parseCardSwitchConfig(
+            env.MYJCB_CARD_SWITCH,
+            parsed.map((credential) => credential.connectionId),
+          ),
+        };
+      });
       const connections: SharedConnectionRun[] = [];
       const failures: CollectionFailure[] = [];
       let artifactCount = 0;
       const runDocumentBudget = documentBudget();
+      const switchDeadline = Date.parse(startedAt) + SWITCH_WINDOW_MS;
+      const record = (collected: ConnectionCollection): void => {
+        artifactCount += collected.artifacts.length;
+        connections.push({ summary: collected.summary, artifacts: collected.artifacts });
+        // A connection that stopped at a month keeps the months before it
+        // and is recorded as a failure with its stage and position
+        // (ADR 0005's amendment).
+        const { stopCode, stopPosition } = collected.summary;
+        if (stopCode !== undefined) {
+          failures.push({
+            connectionId: collected.summary.connectionId,
+            operation: "collect",
+            code: stopCode,
+            ...(stopPosition === undefined ? {} : { position: stopPosition }),
+          });
+        }
+      };
       for (const credential of credentials) {
+        const plan = plans.get(credential.connectionId);
         try {
           const collected = await diagnostic.step("connection-collection", () =>
             collectConnection({
@@ -99,22 +138,11 @@ export async function runSharedCollection(
               diagnostic,
               documentBudget: runDocumentBudget,
               trace,
+              ...(plan === undefined ? {} : { cardSwitch: plan, switchDeadline }),
             }),
           );
-          artifactCount += collected.artifacts.length;
-          connections.push({ summary: collected.summary, artifacts: collected.artifacts });
-          // A connection that stopped at a month keeps the months before it
-          // and is recorded as a failure with its stage and position
-          // (ADR 0005's amendment).
-          const { stopCode, stopPosition } = collected.summary;
-          if (stopCode !== undefined) {
-            failures.push({
-              connectionId: credential.connectionId,
-              operation: "collect",
-              code: stopCode,
-              ...(stopPosition === undefined ? {} : { position: stopPosition }),
-            });
-          }
+          record(collected);
+          for (const card of collected.switched ?? []) record(card);
         } catch (error) {
           // Stopped before its first credit month: nothing is kept.
           const code = connectionStopCode(error);
@@ -128,10 +156,32 @@ export async function runSharedCollection(
               artifactCount: 0,
               stopCode: code,
               capturedMonthCount: 0,
+              ...(plan === undefined
+                ? {}
+                : {
+                    cardSwitch: {
+                      code: "partial" as const,
+                      cardCount: plan.cards.length,
+                      reachedCount: 0,
+                    },
+                  }),
             },
             artifacts: [],
           });
           failures.push({ connectionId: credential.connectionId, operation: "collect", code });
+          // Every card the login would have switched to is a unit that says
+          // why it was not reached, never a missing one (ADR 0137).
+          for (const key of plan?.cards ?? [])
+            record(
+              failedSwitchedCard(
+                switchedConnectionId(credential.connectionId, key),
+                {
+                  bootstrapMode: credential.bootstrapMode,
+                  rootConnectionId: credential.connectionId,
+                },
+                "card_switch_stopped",
+              ),
+            );
         }
       }
       const completedAt = new Date().toISOString();

@@ -584,6 +584,7 @@ const TRANSACTIONS_SQL = `WITH ${TRANSACTION_CTES}
                            'sony-bank-wallet-history',
                            'smbc-direct-transactions',
                            'st-george-transactions',
+                           'prestia-bank-activity',
                            'sbi-shinsei-top-balances-and-activity',
                            'sbi-shinsei-savings-activity',
                            'v-point-pay-notification-event'

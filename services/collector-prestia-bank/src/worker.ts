@@ -38,15 +38,33 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
       } catch (error) {
         errorCode = safePrestiaBankError(error);
       }
-      const status = collection ? "success" : "failed",
-        artifactCount = collection ? 1 : 0;
+      const unitFailures = collection
+        ? collection.activity.filter((entry) => entry.body === undefined).length +
+          (collection.activityError ? 1 : 0) +
+          (collection.statementError ? 1 : 0)
+        : 0;
+      const status = !collection ? "failed" : unitFailures ? "partial" : "success",
+        artifactCount = collection
+          ? 1 +
+            collection.activity.filter((entry) => entry.body !== undefined).length +
+            collection.statements.length
+          : 0;
       try {
         const persisted = await deps.persist(env.DATA, {
           runId,
           startedAt,
           completedAt: new Date().toISOString(),
           version: env.COLLECTOR_SCHEMA_VERSION,
-          ...(collection ? { body: collection.body, signoffFailed: collection.signoffFailed } : {}),
+          ...(collection
+            ? {
+                body: collection.body,
+                signoffFailed: collection.signoffFailed,
+                activity: collection.activity,
+                ...(collection.activityError ? { activityError: collection.activityError } : {}),
+                statements: collection.statements,
+                ...(collection.statementError ? { statementError: collection.statementError } : {}),
+              }
+            : {}),
         });
         const complete = ["persisted", "already_persisted"].includes(persisted.outcome);
         return {
@@ -62,6 +80,25 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
                   foreignCurrencyCount: collection.foreignCurrencyCount,
                   aggregateCount: collection.aggregateCount,
                   monthlyAverageCount: collection.monthlyAverageCount,
+                  activityAccountCount: collection.activity.length,
+                  activityRowCount: collection.activity.reduce(
+                    (sum, entry) => sum + (entry.rowCount ?? 0),
+                    0,
+                  ),
+                  activitySkippedCount: collection.activitySkippedCount,
+                  // Closed codes only, one per failed account, never an account number.
+                  activityErrors: [
+                    ...(collection.activityError ? [collection.activityError] : []),
+                    ...collection.activity.flatMap((entry) =>
+                      entry.errorCode ? [entry.errorCode] : [],
+                    ),
+                  ],
+                  statementCount: collection.statements.length,
+                  statementListedCount: collection.statementListedCount,
+                  statementFullWalk: collection.statementFullWalk,
+                  ...(collection.statementError
+                    ? { statementError: collection.statementError }
+                    : {}),
                   signoffFailed: collection.signoffFailed,
                 }
               : {}),

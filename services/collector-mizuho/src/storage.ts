@@ -43,29 +43,63 @@ function closedCode(code: string | undefined, generic: string): string {
   return code !== undefined && CLOSED_CODES.has(code) ? code : generic;
 }
 
-/** Retain only validated, sanitized provider DOM; the terminal is written last. */
+/** `ordinary/<branch>-<account>/statement/<from>-<to>.<kind>` (ADR 0136). */
+const STATEMENT_KEY = /^ordinary\/(\d{3})-(\d{7})\/statement\/(\d{8})-(\d{8})\.(csv|pdf)$/u;
+const PDF_PREFIX = new TextEncoder().encode("%PDF-");
+/** `支店名,` in Shift_JIS, the observed CSV's first bytes. */
+const CSV_PREFIX = new Uint8Array([0x8e, 0x78, 0x93, 0x58, 0x96, 0xbc, 0x2c]);
+function startsWith(bytes: Uint8Array, prefix: Uint8Array): boolean {
+  return prefix.every((byte, index) => bytes[index] === byte);
+}
+
+/**
+ * Retain validated, sanitized provider DOM, and the bank's statement files
+ * unchanged (ADR 0136); the terminal is written last.
+ */
 export async function mizuhoRunPlan(input: MizuhoRun): Promise<PersistRunPlan> {
   const artifacts = [];
+  const sanitized = new Set<string>();
   const units: TerminalUnit[] = [];
   const seen = new Set<string>();
   for (const artifact of input.artifacts) {
     if (seen.has(artifact.unitKey)) throw new Error("duplicate-collection-unit");
     seen.add(artifact.unitKey);
-    if (sanitizeMizuhoPage(artifact.body) !== artifact.body)
-      throw new Error("unsafe-collection-artifact");
-    const bytes = new TextEncoder().encode(artifact.body);
+    let bytes: Uint8Array;
+    if (artifact.mediaType === "text/html") {
+      if (sanitizeMizuhoPage(artifact.body) !== artifact.body)
+        throw new Error("unsafe-collection-artifact");
+      bytes = new TextEncoder().encode(artifact.body);
+      sanitized.add(artifact.artifactKey);
+    } else {
+      // The client validated the file; it is kept byte for byte, with no step.
+      // Check again that its key, unit, type and first bytes agree.
+      const kind = artifact.mediaType === "text/csv" ? "csv" : "pdf";
+      const key = STATEMENT_KEY.exec(artifact.artifactKey);
+      bytes = artifact.body;
+      if (
+        !(bytes instanceof Uint8Array) ||
+        artifact.dataset !== `mizuho-ordinary-statement-${kind}` ||
+        !key ||
+        key[5] !== kind ||
+        artifact.unitKey !== `ordinary:${key[1]}:${key[2]}:statement-${kind}:${key[3]}:${key[4]}` ||
+        artifact.partial !== false ||
+        bytes.byteLength === 0 ||
+        !startsWith(bytes, kind === "pdf" ? PDF_PREFIX : CSV_PREFIX)
+      )
+        throw new Error("unsafe-collection-artifact");
+    }
     artifacts.push({
       artifactKey: artifact.artifactKey,
       unitKey: artifact.unitKey,
       sha256: await sha256Hex(bytes),
       byteSize: bytes.byteLength,
-      mediaType: "text/html",
-      role: "sanitized_provider_capture",
+      mediaType: artifact.mediaType,
+      role: artifact.mediaType === "text/html" ? "sanitized_provider_capture" : "provider_export",
       body: { kind: "bytes" as const, bytes },
     });
     units.push({
       unitKey: artifact.unitKey,
-      unitKind: "container",
+      unitKind: artifact.mediaType === "text/html" ? "container" : "document",
       artifactCount: 1,
       coverageStatus: artifact.partial ? "partial" : "complete",
     });
@@ -126,14 +160,16 @@ export async function mizuhoRunPlan(input: MizuhoRun): Promise<PersistRunPlan> {
       reports: [
         { reportRef: "terminal", reportKind: "terminal", scope: "run", outcome: providerOutcome },
       ],
-      transformations: artifacts.map((a, index) => ({
-        transformationId: `sanitize-${index}`,
-        stepKind: "redacted",
-        transformerId: "collector-mizuho-bank",
-        transformerVersion: input.version,
-        inputArtifactKeys: [],
-        outputArtifactKey: a.artifactKey,
-      })),
+      transformations: artifacts
+        .filter((a) => sanitized.has(a.artifactKey))
+        .map((a, index) => ({
+          transformationId: `sanitize-${index}`,
+          stepKind: "redacted",
+          transformerId: "collector-mizuho-bank",
+          transformerVersion: input.version,
+          inputArtifactKeys: [],
+          outputArtifactKey: a.artifactKey,
+        })),
     },
     artifacts,
   };

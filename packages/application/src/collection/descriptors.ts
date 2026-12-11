@@ -224,6 +224,12 @@ export const ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDataset
       mediaTypes: HTML_TYPE,
       dataset: "prestia-bank-balance-html",
     },
+    {
+      key: /^activity\/\d{7,8}-[A-Z]{3}\.html$/u,
+      role: "sanitized_provider_capture",
+      mediaTypes: HTML_TYPE,
+      dataset: "prestia-bank-activity-html",
+    },
   ],
   "mobile-suica": [
     // The normalized rows only. The CP932 page and the summary stay evidence:

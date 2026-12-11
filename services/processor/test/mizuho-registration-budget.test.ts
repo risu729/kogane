@@ -1,9 +1,10 @@
-// The largest complete run the Mizuho collector writes — the account list plus
-// the first history page of each of its ten accounts, eleven artifacts — built
-// by the collector's own `mizuhoRunPlan`, registers in one invocation of the
-// per-invocation operation budget (#250). A partial run, with a failed unit
-// for each account past that limit, persists and registers too. Synthetic
-// HTML only.
+// A Mizuho run of the account list plus the first history page of each of its
+// ten accounts, eleven artifacts, built by the collector's own `mizuhoRunPlan`,
+// registers in one invocation of the per-invocation operation budget (#250).
+// The largest run, which adds each account's statement CSV and PDF (31
+// artifacts, ADR 0136), registers by resuming in a further invocation, never
+// failing. A partial run, with a failed unit for each account past that limit,
+// persists and registers too. Synthetic HTML and file bytes only.
 import { beforeAll, expect, test } from "bun:test";
 import {
   REGISTRATION_OPERATION_BUDGET,
@@ -32,7 +33,7 @@ beforeAll(() => {
 const ACCOUNTS = 10;
 const account = (index: number) => String(1_234_560 + index);
 
-async function persistedRun(pastLimit: number) {
+async function persistedRun(pastLimit: number, statements = false) {
   const harness = collectionHarness();
   harness.db.exec(`
     INSERT OR IGNORE INTO producers (id, kind, display_name)
@@ -64,6 +65,21 @@ async function persistedRun(pastLimit: number) {
       mediaType: "text/html" as const,
       partial: false,
     })),
+    ...(statements
+      ? Array.from({ length: ACCOUNTS }, (_, index) =>
+          (["csv", "pdf"] as const).map((kind): MizuhoArtifact => ({
+            artifactKey: `ordinary/001-${account(index)}/statement/20260701-20260901.${kind}`,
+            unitKey: `ordinary:001:${account(index)}:statement-${kind}:20260701:20260901`,
+            dataset: `mizuho-ordinary-statement-${kind}`,
+            body:
+              kind === "pdf"
+                ? new TextEncoder().encode(`%PDF-1.4 synthetic ${index}`)
+                : new Uint8Array([0x8e, 0x78, 0x93, 0x58, 0x96, 0xbc, 0x2c, 0x30 + index]),
+            mediaType: kind === "csv" ? "text/csv" : "application/pdf",
+            partial: false,
+          })),
+        ).flat()
+      : []),
   ];
   const plan = await mizuhoRunPlan({
     runId: "mizuho-run-001",
@@ -78,8 +94,9 @@ async function persistedRun(pastLimit: number) {
     partial: pastLimit > 0,
     failed: false,
   });
-  expect(plan.artifacts).toHaveLength(ACCOUNTS + 1);
-  expect(plan.run.units).toHaveLength(ACCOUNTS + 1 + pastLimit);
+  const artifactCount = ACCOUNTS * (statements ? 3 : 1) + 1;
+  expect(plan.artifacts).toHaveLength(artifactCount);
+  expect(plan.run.units).toHaveLength(artifactCount + pastLimit);
   expect((await persistRun(harness.bucket, plan)).outcome).toBe("persisted");
   const register = async () => {
     const budget = new RegistrationBudget(REGISTRATION_OPERATION_BUDGET);
@@ -95,7 +112,7 @@ async function persistedRun(pastLimit: number) {
     return outcome;
   };
   const count = (sql: string) => (harness.db.query(sql).get() as { n: number }).n;
-  return { plan, register, count };
+  return { plan, register, count, artifactCount };
 }
 
 test("a Mizuho run at the collector's account limit registers in one invocation", async () => {
@@ -125,4 +142,21 @@ test("a partial Mizuho run with accounts past the limit persists and registers",
   expect(outcome).toMatchObject({ outcome: "registered", artifacts: ACCOUNTS + 1 });
   expect(count("SELECT count(*) AS n FROM fetch_run_seals")).toBe(1);
   expect(count("SELECT count(*) AS n FROM fetch_units")).toBe(ACCOUNTS + 1 + pastLimit);
+});
+
+test("the largest Mizuho run, with every account's statement files, registers by resuming", async () => {
+  const { plan, register, count, artifactCount } = await persistedRun(0, true);
+  expect(artifactCount).toBe(31);
+  expect(plan.run.providerOutcome).toBe("success");
+  let outcome = await register();
+  let invocations = 1;
+  for (; outcome.outcome === "pending" && invocations < 3; invocations++)
+    outcome = await register();
+  expect(outcome).toMatchObject({ outcome: "registered", artifacts: artifactCount });
+  expect(invocations).toBeLessThanOrEqual(2);
+  expect(
+    count(
+      "SELECT count(*) AS n FROM fetch_artifacts WHERE source_id='mizuho-bank' AND artifact_role='provider_export'",
+    ),
+  ).toBe(ACCOUNTS * 2);
 });

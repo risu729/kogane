@@ -2423,3 +2423,77 @@ and `myjcb-skip-payment-schedule@0.1.4`. None of the five is pinned by a
 snapshot policy (`required_parser_version` is `NULL` for the MyJCB credit
 datasets), so no migration is needed. Observations of positions up to 17 are
 unchanged.
+
+## Display switch relay and card labels (2026-12-09)
+
+Owner-machine Chrome, owner signed in on the root credit card, read routes and
+the display switch only, for
+[#1239](https://github.com/risu729/kogane/issues/1239). Every request was sent
+with the page's `fetch` exactly as the official page script builds it; only
+shapes were read, and the session was left on the root card. No setting was
+changed.
+
+- The mypage form `form[name=form_swiching_id]` holds hidden `smpFlg` and
+  `listNum` (both empty). The official `/apl/renew/mypage/js/idSwitch.js`
+  `idSwitchLogin(index)` sets `listNum` to the index and `smpFlg` to `false`
+  and submits the form to `pluralIdChangeRedirect.html`. The list fragment is
+  injected into `.listChangeWrapper`, which is inside that form, so the
+  fragment's hidden inputs are submitted too.
+- List: `POST /iss-pc/member/common/pluralIdChangeAjaxMypage.html`, no body
+  (jQuery `$.ajax`, `dataType: html`). 200, UTF-8 HTML fragment: one
+  `ul.list-card-change > li > a[href="javascript:void(0)"]` per card with
+  `onclick="idSwitchLogin('<n>');return false;"`, the anchor holding
+  `span.icon` (`ID切り替え`) and one text node, the card's product label; then
+  hidden inputs `#ajaxResult` (`OK`), `#isListEmpty` (`false`),
+  `#errorMessage` and `#sosalogId` (both empty). The official script treats a
+  missing input or `ajaxResult` other than `OK` as an error and
+  `isListEmpty=true` as "no other card".
+- The list leaves out the card shown now. Across the five cards the order was
+  one fixed order minus the current card, so a position (`listNum`) names a
+  different card after each switch and is never an identity.
+- Selection: `POST /iss-pc/member/common/pluralIdChangeRedirect.html`,
+  urlencoded
+  `smpFlg=false&listNum=<n>&ajaxResult=OK&isListEmpty=false&errorMessage=&sosalogId=`.
+  200, Shift_JIS relay page (heading `カード切替中です`,
+  `<body onload="form1.submit();">`) with exactly one
+  `form#form1[name=form1][method=post]`, action
+  `/iss-pc/member/user_manage/userSwitchingIdLogin.html`, holding exactly one
+  hidden `transitionId` (an opaque printable string of a few dozen characters;
+  its value stays private).
+- `POST /iss-pc/member/user_manage/userSwitchingIdLogin.html` with only
+  `transitionId` → 302 → `GET /iss-pc/member/user_manage/userLoginForward.html`
+  → 302 → `GET /iss-pc/member/mypage/mypage.html` 200. No query on either
+  hop and no reauthentication.
+- The switched mypage's `p.user-stage > span.txt` holds exactly the label the
+  list showed for the chosen card. The five labels were distinct; each contains
+  one generic product name (after NFKC): `JCBカードW`, `リクルートカード`,
+  `京銀JCBデビット`, `三菱-JCBデビット`, `みずほJCBデビット`, plus adornments
+  that are not recorded here.
+- After a switch every existing read worked unchanged: the credit card's menu
+  (`link_id=myj_main_detailMenu`, positions 0..8, `generalJsonShikibetuId`
+  present) and each debit card's menu (`seq` 1..14 plus the latest `seq=0`),
+  details and other-statement menu. Switching back to the root works the same
+  way.
+- In the switched session, `debitDetail.html?seq=0` fetched before
+  `debitDetailMenu.html` returned a menu-like page without `p.comment`; after
+  the menu it returned the normal page with the exact empty marker. The
+  collector already reads the menu first.
+- At the time, one debit card had rows only in its oldest period (`seq=14`,
+  both observed desktop sections); its other periods and all fifteen periods of
+  the two other debit cards carried the exact empty marker.
+- That nonempty page offered `debitDetailCsv.html?seq=N` and
+  `debitDetailPdf.html?seq=N` (empty pages offer none). CSV: 200
+  `text/csv;charset=Windows-31j`,
+  `Content-Disposition: attachment;filename=...`, CP932 without BOM, CRLF;
+  metadata lines, then the section line `"◆ご利用明細内訳（お振替済分）"`, the
+  header
+  `"ご利用者","お振替日","ご利用先など","お振替金額（￥）","摘要","承認番号"`,
+  its rows, then the section line `"◆ご利用明細内訳（差額分・お振替未済分）"`
+  (the HTML heading reads `差額・お振替未済分`) and that section. PDF: 200
+  `application/pdf`, attachment, `%PDF-1.4` prefix and `%%EOF` end. One sample
+  each; row semantics were not classified. Since 2026-12-10 the collector keeps
+  both files byte for byte, unparsed
+  ([ADR 0101's amendment](../adr/0101-myjcb-debit-statements.md#amendment-2026-12-10-a-periods-original-files-are-kept-unparsed)).
+
+[ADR 0137](../adr/0137-myjcb-in-run-card-switch.md) switches the display in
+the run on these shapes and refuses any other.

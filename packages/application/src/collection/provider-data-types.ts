@@ -52,8 +52,10 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   // (docs/sources/prestia.md "GLOBAL PASS activity").
   "global-pass": [collected("card_usage", ["global-pass-activity"])],
   // みずほダイレクト: accounts and balances; ordinary-account history beyond the
-  // first page, term/foreign/global-account contracts, statement files and
-  // みずほポイント are not collected (docs/sources/mizuho-bank.md, #441).
+  // first page, term/foreign/global-account contracts and みずほポイント are
+  // not collected (docs/sources/mizuho-bank.md, #441). The recent-statement CSV
+  // and PDF are kept unchanged as evidence but, by the owner's decision, not
+  // parsed, so `document` names no parser (ADR 0136).
   "mizuho-bank": [
     collected("balance", ["mizuho-account-list"]),
     partial("cash_movement", ["mizuho-ordinary-history"], 1229),
@@ -100,19 +102,22 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
       ],
       444,
     ),
-    // Observed credit CSV/PDF/OFX originals are retained as evidence only.
-    // Debit files, durable root-card switching and full live archival remain unverified.
+    // Observed credit CSV/PDF/OFX and debit CSV/PDF originals are retained as
+    // evidence only (ADR 0107, ADR 0101's 2026-12-10 amendment); full live
+    // archival remains unverified.
     partial("document", ["myjcb-statement-document-metadata"], 1251),
     collected("reward_balance", ["myjcb-jpoint-balance", "myjcb-jpoint-history"]),
     collected("reward_activity", ["myjcb-jpoint-history"]),
     partial("reward_expiry", ["myjcb-jpoint-balance", "myjcb-jpoint-history"], 1251),
   ],
-  // PRESTIA bank: account summary (native balances, term principal); deposit
-  // activity, product details and the statement PDFs are not collected
-  // (docs/sources/prestia.md, #454).
+  // PRESTIA bank: account summary (native balances, term principal) and the
+  // last 180 days of yen and foreign savings activity; product details are not
+  // collected (docs/sources/prestia.md, #454). The statement PDFs are kept
+  // unchanged as evidence but not parsed, so `document` names no parser (ADR
+  // 0042 amendment 2026-12-10, statement PDFs).
   prestia: [
     collected("balance", ["prestia-bank-balances"]),
-    missing("cash_movement", 454),
+    collected("cash_movement", ["prestia-bank-activity"]),
     partial("term_deposit", ["prestia-bank-balances"], 454),
     missing("document", 454),
   ],
@@ -134,10 +139,14 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
       446,
     ),
     partial("income", ["sbi-income-payments"], 1236),
+    // The weekly My資産 history is whole in production: the 2026-12-09 21:00 UTC
+    // run published every week the provider returns (48 points per metric up
+    // to the latest Saturday, none missing, none twice; #1238). Realised gains
+    // remain incomplete under #1236, so the type stays partial.
     partial(
       "valuation_history",
       ["sbi-account-assets-current", "sbi-account-assets-history", "sbi-realised-gains"],
-      1238,
+      1236,
     ),
     // Scheduled runs archive every row of the current e-delivery mailbox since
     // 2026-12-02 (#1248, ADR 0108). The legacy archive for documents on or
@@ -173,9 +182,12 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   // executions under one filter, and the yen account (balances, margin,
   // deposits and withdrawals). The unfiltered recent/historical cash-flow
   // lists are captured as evidence only; crypto transfer and staking/lending
-  // row semantics remain unobserved (#1227). Crypto transfers and rewards,
-  // the balance history and annual/daily reports remain uncollected. Monthly
-  // PDFs and P&L ZIPs are archived as evidence only (#1249).
+  // row semantics remain unobserved (#1227). The balance-history screen's
+  // dated quantities are already held in those lists (checked 2026-12-09) and
+  // in the daily cash-balance snapshots; the provider's own valuation history
+  // exists only in report PDFs and the P&L CSV, so `valuation_history` stays
+  // open. Crypto transfers and rewards and annual/daily reports remain
+  // uncollected. Monthly PDFs and P&L ZIPs are archived as evidence only (#1249).
   "sbi-vc-trade": [
     collected("position", ["sbi-vc-cash-balances", "sbi-vc-position-summary"]),
     partial("execution", ["sbi-vc-executions"], 1228),
