@@ -54,7 +54,9 @@ export const myJcbCreditLedger: Parser = {
   // 1.2.3 reads every page as 1.2.2: only its digest moved, with the shared
   // skip-payment reader that `myjcb-schedule-page-kind.ts` imports (ADR 0005
   // amendment k).
-  version: "1.2.5",
+  // 1.2.6 reads every page as 1.2.5: only its digest moved, when oxfmt 0.82
+  // rewrapped the ledger's negated header condition in this module.
+  version: "1.2.6",
 
   accepts(artifact: ArtifactMeta): boolean {
     return (
@@ -89,12 +91,10 @@ export const myJcbCreditLedger: Parser = {
     const state = artifact.statementState;
     // Which amount the summary cell holds is the stored header's fourth label.
     const usageHeader = sameStringArray(root["headers"], UNCONFIRMED_HEADERS);
-    if (
-      !(
-        usageHeader ||
-        (state === "confirmed" && sameStringArray(root["headers"], CONFIRMED_HEADERS))
-      )
-    ) {
+    if (!(
+      usageHeader ||
+      (state === "confirmed" && sameStringArray(root["headers"], CONFIRMED_HEADERS))
+    )) {
       throw new Error("credit-ledger headers do not match the provider contract");
     }
     const rows = root["rows"];
@@ -212,7 +212,9 @@ export const myJcbPastMonthBalances: Parser = {
   // 1.1.6 reads every page as 1.1.5: only its digest moved, with the shared
   // skip-payment reader that `myjcb-schedule-page-kind.ts` imports (ADR 0005
   // amendment k).
-  version: "1.1.8",
+  // 1.1.9 reads every page as 1.1.8: only its digest moved, when oxfmt 0.82
+  // rewrapped the ledger's negated header condition in this module.
+  version: "1.1.9",
 
   accepts(artifact: ArtifactMeta): boolean {
     return (
@@ -402,7 +404,9 @@ export const myJcbCreditStatement: Parser = {
   // 1.4.1 reads every page as 1.4.0: only its digest moved, with the shared
   // skip-payment reader that `myjcb-schedule-page-kind.ts` imports (ADR 0005
   // amendment k).
-  version: "1.4.3",
+  // 1.4.4 reads every page as 1.4.3: only its digest moved, when oxfmt 0.82
+  // rewrapped the ledger's negated header condition in this module.
+  version: "1.4.4",
   accepts: (artifact) =>
     artifact.sourceId === SOURCE &&
     artifact.dataset === "credit-detail" &&
@@ -520,7 +524,9 @@ export const myJcbEvidenceOnly: Parser = {
   // 1.1.6 reads every page as 1.1.5: only its digest moved, with the shared
   // skip-payment reader that `myjcb-schedule-page-kind.ts` imports (ADR 0005
   // amendment k).
-  version: "1.1.8",
+  // 1.1.9 reads every page as 1.1.8: only its digest moved, when oxfmt 0.82
+  // rewrapped the ledger's negated header condition in this module.
+  version: "1.1.9",
 
   accepts(artifact: ArtifactMeta): boolean {
     return (

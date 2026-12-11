@@ -929,7 +929,8 @@ function checkRandom(
         const miscounted = structuredClone(summary);
         (omitted === summary.fetchRuns.notSuccessfulOmitted
           ? miscounted.fetchRuns.notSuccessfulOmitted
-          : miscounted.parseRuns.notOkOmitted)[index]!.lines = lines;
+          : miscounted.parseRuns.notOkOmitted
+        )[index]!.lines = lines;
         expect(validApiResponse("/api/overview", miscounted, "summary"), label).toBe(false);
       }
   // A line's codes, shown and counted, are its runs' distinct codes, newest first.
