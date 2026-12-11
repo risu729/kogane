@@ -1,6 +1,9 @@
 # ADR 0138: A re-capture that states the same facts keeps a card settlement current and proposes no new candidate
 
-- Status: proposed
+- Status: accepted (merged 2026-12-11 in
+  [#1908](https://github.com/risu729/kogane/pull/1908)); the
+  [duplicate removal amendment](#amendment-2026-12-11-the-owner-retires-the-duplicates)
+  is proposed until its PR merges
 - Date: 2026-12-11
 - Decided by: an agent on merit, at the owner's request to fix
   [#1715](https://github.com/risu729/kogane/issues/1715) (2026-12-11 05:40
@@ -203,3 +206,72 @@ acceptance of any of them reserves the month for the rest.
   flag expressions (`card-settlement-readiness-recapture.ts`) and keep every
   other byte; the scaled store's review tests make their synthetic newer
   candidates unacceptable by owner instead of by an older capture.
+
+## Amendment 2026-12-11: the owner retires the duplicates
+
+### Context
+
+After this ADR's sweep change was deployed, production still held the
+candidates earlier re-captures had proposed: on 2026-12-11 15:00 UTC
+(`kogane.card-settlements.statements`, counts only) 53 statement keys waited,
+with 2,209 undecided candidates between them, for 33 card-months; one statement
+alone held 302 candidates for one pair. Option 4 above (retire them) was
+declined because a retirement would be a decision nobody made. The owner made
+it (2026-12-11 15:17 UTC, in Japanese: "これは重複が間違いなら消していいよ",
+"if the duplicates are wrong, you may delete them").
+
+### Options considered
+
+1. Keep them and hide them in the reads. Not chosen: every read and count of
+   the review lane would carry the filter, and the stored history would still
+   grow the reads' cost (the statements page ranks every candidate of a key).
+2. Mark them withdrawn with a rule decision. Not chosen: a decision on a
+   candidate nobody reviewed is the decision nobody made that option 4 refused.
+3. Delete the undecided candidates another candidate of the same pair stands
+   for, once, by migration. Chosen.
+
+### Decision
+
+Migration `0123_card_settlement_duplicate_candidates.sql` deletes a candidate
+when nobody decided it (no `card_settlement_decisions` row), nothing cites it
+(no decision revision or relation lists `card-settlement:<id>` among its
+evidence refs, as an ownership declaration does for the candidate it reviewed;
+no change plan's payload names it; no audit record targets it), and another
+candidate of the same statement key, bank key and policy release states the
+same facts except the two observation refs and what ownership resolved at
+proposal time (account ids, owner refs, `ownership`, ownership evidence,
+rationale and rejection codes), and that candidate is newer or is decided
+`accepted` or `rejected` by its newest decision. The table's newest row is
+never deleted. Its debit-account evidence rows (migration 0060) go with it.
+
+So every pair keeps its newest candidate, or its accepted or rejected one, and
+an older proposal proposed before an owner was recorded no longer stands beside
+the one proposed after. Nothing decided, cited or of another pair (another
+total, due date, debit or key) is touched. Both tables stay append-only: the
+migration drops each delete trigger for its one statement and recreates it as
+it was.
+
+### Consequences
+
+- The candidates of a pair are one row again (plus its decided ones), so the
+  review pages and `decisions.pending` read and rank far fewer rows. The count
+  of statements waiting does not change by itself: each pair keeps a candidate.
+- A lane audit record of the settlement sweep names a range of
+  `card_settlement_candidates` rowids; after the deletion, an earlier range
+  names fewer rows ([audit log](../audit-log.md), limits). No rowid is reused:
+  the table's newest row stays, and SQLite gives a new row the largest rowid
+  plus one.
+- A deleted candidate's history is gone; it had none (undecided, uncited).
+
+### Verification
+
+`packages/read-model/test/card-settlement-duplicates-migration.test.ts` runs
+the migration again on random settlement stores after copying candidates the
+way the sweep proposed re-captures before this ADR: an older equal candidate
+goes and the newest stays; an older proposal with no owner goes when a newer
+one states an owner; another due date stays; an accepted or rejected candidate
+stands for its undecided copies and every decided candidate stays; a candidate
+an ownership decision or a change plan cites stays; the table's newest row
+stays even when an accepted candidate stands for it, and both delete triggers
+stand again; a deleted candidate's debit-account evidence goes and the kept
+one's stays. Dropping any one condition from the migration fails a test.
