@@ -491,7 +491,10 @@ for current behavior.
 - [ADR 0126: One compact list of what waits for the owner's decision, as `kogane.decisions.pending` and on ホーム](0126-pending-decisions-summary.md)
   — accepted (#1457; a new published tool); `kogane.decisions.pending` and the
   ホーム page's 判断待ち panel over one service, one line per kind with count,
-  first ids, oldest time and handler, bounded reads, closed codes only
+  first ids, oldest time and handler, bounded reads, closed codes only;
+  amendment 2026-12-11 (proposed, owner): purchases and card months are counted,
+  not proposal rows and statement keys, and a statement whose accepted twin of
+  the same month is current is left out
 - [ADR 0127: What was recorded since a time, per source, as `kogane.changes.since`](0127-changes-since-digest.md)
   — accepted (#1469; a new published tool and catalogue operation);
   `kogane.changes.since` and `GET /api/v2/changes` over one service: per source
@@ -585,6 +588,6 @@ for current behavior.
   `as_of` and identity origin), not only while the candidate cites it (migration
   0122); the sweep writes no candidate an earlier one already states on equal
   newest rows, and the list of statements without a candidate leaves such a
-  re-capture out; amendment 2026-12-11 (proposed, owner): migration 0123
+  re-capture out; amendment 2026-12-11 (accepted, owner, #1928): migration 0123
   deletes the undecided candidates another candidate of the same pair stands
   for, keeping every decided or cited one
