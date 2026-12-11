@@ -592,7 +592,13 @@ for current behavior.
   newest rows, and the list of statements without a candidate leaves such a
   re-capture out; amendment 2026-12-11 (accepted, owner, #1928): migration 0123
   deletes the undecided candidates another candidate of the same pair stands
-  for, keeping every decided or cited one; amendment 2026-12-11 (proposed,
-  agent on merit): migration 0125 ranks a provider debit row's captures
+  for, keeping every decided or cited one; amendment 2026-12-11 (accepted,
+  agent on merit, #1934): migration 0125 ranks a provider debit row's captures
   whichever producer or namespace made them, so the importer's copy of an SMBC
   row is no longer a second current debit
+- [ADR 0139: The owner records each card's debit account, with a due-date period, and the record authorizes automatic settlement](0139-card-debit-account-settings.md)
+  — proposed until its PR merges (owner-chosen design, 2026-12-11 16:39 and
+  16:40 UTC); CORE 0126 stores append-only settings per card (record, end,
+  withdraw; due-date periods that never overlap), written through three
+  `card-debit-account.*` change kinds and a fourth decision family; the read,
+  screen, shadow counts and the acceptance rule that use them are later slices

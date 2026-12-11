@@ -23,6 +23,40 @@ list:
 | `card-installment.link`, `card-installment.unlink`                                                 | 0051  | no: refused until a planner exists                                                                        |
 | `identity.crosswalk.accept`                                                                        | 0058  | no: retired (ADR 0030's amendment); the CORE CHECK still admits it, the vocabulary refuses it             |
 | `economic-event.adopt`, `economic-event.correct`, `economic-event.withdraw`, `economic-event.move` | 0071  | no: [vocabulary only](#economic-event-kinds-migration-0071), refused at every step until a planner exists |
+| `card-debit-account.record`, `card-debit-account.end`, `card-debit-account.withdraw` | 0126 | yes ([per-card debit account settings](#card-debit-account-setting-kinds-migration-0126)) |
+
+## Card debit account setting kinds (migration 0126)
+
+[ADR 0139](adr/0139-card-debit-account-settings.md): the owner's record of
+which bank account pays a card's bills, for a period of due dates. The
+payloads are exact-key objects (`validCardDebitAccountSettingPayload`,
+`packages/domain/src/card-debit-account-setting.ts`):
+
+| Kind                          | Payload                                                                     | Writes                                  |
+| ----------------------------- | --------------------------------------------------------------------------- | --------------------------------------- |
+| `card-debit-account.record`   | `cardAccountId`, `bankAccountId`, `validFrom`, `validTo` (or null), `reason` | revision 1 of a new setting (`cdas_…`)  |
+| `card-debit-account.end`      | `settingId`, `validTo`, `reason`                                            | the next revision with that last due date |
+| `card-debit-account.withdraw` | `settingId`, `reason`                                                       | the next revision, which ends the setting |
+
+The planner (`cardDebitAccountSettingPlan`,
+`packages/application/src/operations/card-debit-account-target.ts`) refuses
+with `needs_scope_resolution` and a closed reason: `card_account_not_card`
+(the card is not a resolved Vpass or MyJCB card account),
+`bank_account_not_deposit` (not a resolved deposit account),
+`bank_account_currency_differs` (a reference of the bank account states a
+currency other than the card's issuing currency, JPY for both sources) and
+`setting_overlaps` (with the other setting's
+`card-debit-account-setting:<id>`). An `end` that changes nothing or ends
+before the first due date is `invalid_command`; an `end` or `withdraw` of a
+withdrawn setting is `stale_context`, of an unknown one `target_missing`. The
+plan pins `card-debit-account:<card>`, so another record, end or withdrawal of
+the same card between plan and commit writes nothing (`stale_context`). The
+writer (`services/processor/src/card-debit-account-commands.ts`) re-judges the
+accounts of a record, then appends the decision
+(`card-debit-account-setting:<id>`, `accept` / `supersede` / `reject`) and the
+setting row; the table's triggers refuse a broken revision chain, a decision
+that is not the row's and an overlap again. The outbox target is
+`agent-notify`, because no projection reads a setting yet.
 
 ## The four steps
 
@@ -124,6 +158,7 @@ the run is published.
 | `proposal:`                     | a reconciliation proposal      | the highest revision of its `proposal:<id>` decisions                                                                                                                            |
 | `card-purchase:`                | a recognised card purchase     | the event's live revision, 0 when it has none                                                                                                                                    |
 | `economic-event:`               | an economic event's head       | its highest revision while live, its negation once superseded without a newer revision of its own (merged away), 0 when it has none (ADR 0054; the card settlement plans pin it) |
+| `card-debit-account:` | a card's `accounts.id` | the number of `card_debit_account_settings` rows that name the card (ADR 0139) |
 
 A subject with no history answers `0`. The check is **not** a preceding
 `SELECT`: `expectedRevisionsSql()` is a condition of the receipt-reservation

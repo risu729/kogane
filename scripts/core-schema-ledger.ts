@@ -223,6 +223,12 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
     classification: "operational-mutable",
     planRow: "cursor sweep pass gates",
   },
+  // ADR 0139 (0126): the owner's per-card debit account settings, append-only
+  // revisions decided through the change lifecycle.
+  card_debit_account_settings: {
+    classification: "core-keep",
+    planRow: "decisions and relations",
+  },
   decision_operations: { classification: "core-keep", planRow: "decisions and relations" },
   decision_revisions: { classification: "core-keep", planRow: "decisions and relations" },
   entity_relations: { classification: "core-keep", planRow: "decisions and relations" },

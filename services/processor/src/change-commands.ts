@@ -43,6 +43,7 @@ import { identitySubjectRef } from "../../../packages/application/src/operations
 import { prepareIdentityCommand } from "./identity-commands.ts";
 
 import { cardSettlementMutation } from "./card-settlement-commands.ts";
+import { cardDebitAccountSettingMutation } from "./card-debit-account-commands.ts";
 
 import { canonicalDigest } from "../../../packages/domain/src/context.ts";
 import { boundedText, INTERNAL_BODY_LIMIT } from "./bounded-body.ts";
@@ -159,6 +160,9 @@ export function changeMutationPlanners(db: D1Database): MutationPlanners {
     "economic-event.correct": economicEventMutation,
     "economic-event.withdraw": economicEventMutation,
     "economic-event.move": economicEventMutation,
+    "card-debit-account.record": cardDebitAccountSettingMutation,
+    "card-debit-account.end": cardDebitAccountSettingMutation,
+    "card-debit-account.withdraw": cardDebitAccountSettingMutation,
   };
 }
 

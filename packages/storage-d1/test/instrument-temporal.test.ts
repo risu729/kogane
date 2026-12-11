@@ -1,6 +1,6 @@
 import { beforeAll, expect, test } from "bun:test";
 import { fullCoreDatabase, coreDatabase, sqliteD1 } from "./sqlite.ts";
-import { migrationSql, CORE_MIGRATIONS_URL } from "../src/migrations.ts";
+import { migrationFiles, migrationSql, CORE_MIGRATIONS_URL } from "../src/migrations.ts";
 import { d1CommandStore } from "../src/core/command-store.ts";
 import {
   loadInstrumentTemporalSnapshot,
@@ -268,6 +268,14 @@ test("migration preserves legacy rows and every old schema object; legacy blocks
       )
       .all(),
   ).toEqual(schema);
+  // The shipped commit SQL names every table an expected revision reads
+  // (`card-debit-account:` reads 0126's settings), so the store takes the
+  // later migrations before it commits; the legacy rows are checked unchanged
+  // below.
+  for (const name of migrationFiles(CORE_MIGRATIONS_URL).filter(
+    (file) => file > "0079_instrument_temporal_journal.sql",
+  ))
+    db.exec(migrationSql(CORE_MIGRATIONS_URL, name));
   const store = d1CommandStore(sqliteD1(db));
   const selected = await readInstrumentTemporalSelection(store, request, 15000);
   if (!selected.ok || selected.selection.status !== "selected") throw new Error("read refused");

@@ -2,6 +2,8 @@
 // needs from `DECISION_FAMILIES` instead of three spelled-out comparisons.
 // This freezes the function it replaced and proves the derived one answers
 // exactly as before for every change kind, malformed kinds, and both tools.
+// ADR 0139 added the `card-debit-account` family; the frozen function names
+// it beside the three.
 import { describe, expect, it } from "vitest";
 import { CHANGE_KINDS, DelegatedOperationError } from "../../../packages/application/src/index";
 import {
@@ -28,10 +30,16 @@ const LEGACY_EXECUTABLE_DECISION_CAPABILITIES = [
   "commands.decide.card-settlement",
   "commands.decide.relation",
   "commands.decide.identity",
+  "commands.decide.card-debit-account",
 ];
 function legacyCapability(kind: string): string {
   const family = kind.split(".")[0];
-  if (family === "identity" || family === "relation" || family === "card-settlement")
+  if (
+    family === "identity" ||
+    family === "relation" ||
+    family === "card-settlement" ||
+    family === "card-debit-account"
+  )
     return `commands.decide.${family}`;
   throw new DelegatedOperationError("operation_not_delegable");
 }

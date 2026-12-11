@@ -26,6 +26,13 @@ import {
   isEconomicEventCommandKind,
   validEconomicEventCommandPayload,
 } from "../../../domain/src/economic-event-commands.ts";
+import {
+  CARD_DEBIT_ACCOUNT_SETTING_KINDS,
+  type CardDebitAccountSettingKind,
+  type CardDebitAccountSettingPayload,
+  isCardDebitAccountSettingKind,
+  validCardDebitAccountSettingPayload,
+} from "../../../domain/src/card-debit-account-setting.ts";
 
 /**
  * The closed list of change kinds. There is no external money action here and
@@ -46,6 +53,7 @@ export const CHANGE_KINDS = [
   "card-installment.link",
   "card-installment.unlink",
   ...ECONOMIC_EVENT_COMMAND_KINDS,
+  ...CARD_DEBIT_ACCOUNT_SETTING_KINDS,
 ] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
@@ -81,6 +89,17 @@ export { ECONOMIC_EVENT_COMMAND_KINDS };
 export type { EconomicEventCommandKind, EconomicEventCommandPayload };
 export function isEconomicEventKind(kind: unknown): kind is EconomicEventCommandKind {
   return isEconomicEventCommandKind(kind);
+}
+
+/**
+ * The per-card debit account setting kinds (ADR 0139, CORE 0126): the
+ * owner's record of which bank account pays a card's bills in a due-date
+ * period, its end, and its withdrawal.
+ */
+export { CARD_DEBIT_ACCOUNT_SETTING_KINDS };
+export type { CardDebitAccountSettingKind, CardDebitAccountSettingPayload };
+export function isCardDebitAccountKind(kind: unknown): kind is CardDebitAccountSettingKind {
+  return isCardDebitAccountSettingKind(kind);
 }
 
 export const IDENTITY_SUBJECTS = ["account", "instrument"] as const;
@@ -164,7 +183,8 @@ export type ChangePayload =
   | RelationPayload
   | CardSettlementPayload
   | CardReviewPayload
-  | EconomicEventCommandPayload;
+  | EconomicEventCommandPayload
+  | CardDebitAccountSettingPayload;
 
 const REASON_MAX = 1000;
 
@@ -182,6 +202,7 @@ export function validPayload(kind: ChangeKind, value: unknown): value is ChangeP
   if (isCardReviewKind(kind)) return reason && validCardReviewPayload(kind, value);
   // Exact keys, a closed family and the same reason rule (economic-event-commands.ts).
   if (isEconomicEventKind(kind)) return validEconomicEventCommandPayload(kind, value);
+  if (isCardDebitAccountKind(kind)) return validCardDebitAccountSettingPayload(kind, value);
   if (kind === "identity.assign" || kind === "identity.release-override") {
     const assign = kind === "identity.assign";
     const candidate = assign && Object.hasOwn(value, "candidate");

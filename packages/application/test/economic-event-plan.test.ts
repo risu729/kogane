@@ -139,7 +139,7 @@ const unsupported = (kind: string) => ({
 
 describe("the economic-event kinds are vocabulary only", () => {
   test("they are change kinds, the reserved resolution kind is not, and no planner is registered", () => {
-    expect(CHANGE_KINDS.slice(-4)).toEqual([...ECONOMIC_EVENT_COMMAND_KINDS]);
+    expect(CHANGE_KINDS.slice(13, 17)).toEqual([...ECONOMIC_EVENT_COMMAND_KINDS]);
     for (const kind of ECONOMIC_EVENT_COMMAND_KINDS) expect(isChangeKind(kind)).toBe(true);
     expect(isChangeKind(IDENTITY_RESOLUTION_KIND)).toBe(false);
     expect(Object.keys(ECONOMIC_EVENT_PLANNERS)).toEqual([]);
