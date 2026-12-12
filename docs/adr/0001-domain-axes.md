@@ -10,8 +10,11 @@
   [2026-12-01 statement-month amendment](#amendment-2026-12-01-each-statement-month-is-its-own-measurement)
   and the
   [2026-12-01 release amendment](#amendment-2026-12-01-a-release-removes-the-manual-decision-the-next-identity-run-applies-the-rule)
-  are accepted
-- Date: 2026-09-09; amended 2026-11-06, 2026-11-18, 2026-11-20 and 2026-12-01
+  are accepted; the
+  [2026-12-12 amendment](#amendment-2026-12-12-card-settlement-auto-v1-accepts-card-settlements)
+  is proposed until its PR merges
+- Date: 2026-09-09; amended 2026-11-06, 2026-11-18, 2026-11-20, 2026-12-01,
+  2026-12-11 and 2026-12-12
 - Review basis: whole-architecture addendum 00, 04 (AR01–AR18), 05, 06, 13 §1–§3
   of the design review of commit `130912af`
 
@@ -1058,3 +1061,30 @@ still never accepts anything, and SC03 holds unchanged.
 
 See
 [ADR 0002, amendment 2026-12-11](0002-card-purchase-recognition.md#verification-2).
+
+## Amendment 2026-12-12: `card-settlement-auto-v1` accepts card settlements
+
+- Status: proposed until its PR merges
+- Date: 2026-12-12
+- Decided by: the owner, 2026-12-11 16:39 UTC (a per-card debit-account
+  setting authorizes automatic settlement,
+  [ADR 0139](0139-card-debit-account-settings.md)) and 16:40 UTC (only while
+  the login's account count is read as one)
+- Carried by:
+  [ADR 0139, amendment 2026-12-12](0139-card-debit-account-settings.md#amendment-2026-12-12-rule-card-settlement-auto-v1-accepts-what-a-setting-covers),
+  [ADR 0034, amendment 2026-12-12](0034-card-settlement-automation-prerequisites.md#amendment-2026-12-12-the-acceptance-lane)
+
+INV07, as amended on 2026-12-11, admits a recorded rule an ADR names, with
+its conditions stated there and re-checked in its write. A card statement
+settlement candidate is now accepted by such a rule too:
+`card-settlement-auto-v1` accepts the one in-scope pair of a card statement
+that a live owner setting covers by its due date, after a complete sweep
+pass, when every check of the manual acceptance and the setting's own
+(one account the debit can mean, recorded owners, no competitor, no prior
+decision) holds, and withdraws its own acceptances no live setting covers
+any more. Closeness alone still accepts nothing: the pair's total and date
+equality is the sweep's, and the setting is the owner's statement of which
+account pays the card. A person's decision is never superseded.
+
+Verification: see
+[ADR 0139, amendment 2026-12-12](0139-card-debit-account-settings.md#verification-3).

@@ -66,17 +66,16 @@ function ancestors(steps: readonly PlanStep[], step: PlanStep): string[] {
 /**
  * The `ranked` CTE of `card_statement_facts` and `card_bank_debit_facts`
  * (migration 0044), and the `sbi_shinsei_ranked` branch migration 0052 adds to
- * the latter, rank every capture of the history, and `ready_statement_captures`
- * (card-settlement-readiness.ts) ranks the captures of the periods its
- * candidates' statements name; their whole read of the balance observations
- * (`b`) is the one documented in docs/card-settlements.md (Cost) and is
- * allowed. Nothing else may scan a base table there.
+ * the latter, rank every capture of the history; their whole read of the
+ * balance observations (`b`) is the one documented in docs/card-settlements.md
+ * (Cost) and is allowed. Nothing else may scan a base table there.
+ * `ready_statement_captures` (card-settlement-readiness.ts) ranks only the
+ * captures of the periods its candidates' statements name, found by the
+ * statement-total index (CORE 0130): no scan is allowed inside it.
  */
 const insideRanked = (steps: readonly PlanStep[], step: PlanStep): boolean =>
   ancestors(steps, step).some((detail) =>
-    /^(?:CO-ROUTINE|MATERIALIZE) (?:ranked|sbi_shinsei_ranked|ready_statement_captures)$/u.test(
-      detail,
-    ),
+    /^(?:CO-ROUTINE|MATERIALIZE) (?:ranked|sbi_shinsei_ranked)$/u.test(detail),
   );
 
 /**

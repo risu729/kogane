@@ -629,7 +629,7 @@ contract in `packages/collection/src/stages.ts`, before this table is reached.
 ```text
 observation_sweep → collection_scan → identity_sweep → instrument_auto_adoption
   → account_connection_review → balance_projection → reconciliation_sweep → card_debit_account_sweep → card_settlement_sweep
-  → purchase_recognition
+  → card_settlement_auto → purchase_recognition
   → reward_claims_sweep → reward_read_projection → price_promotion
   → report_job → maintenance_survey → operation_dispatch → decision_outbox
   → audit_overflow
@@ -717,6 +717,15 @@ each MyJCB candidate to `card_settlement_debit_account_evidence`, as evidence
 only ([card-settlements.md](card-settlements.md#provider-stated-debit-accounts),
 [ADR 0032](adr/0032-provider-stated-debit-accounts.md)).
 
+`card_settlement_auto` shares the same flag and runs right after
+`card_settlement_sweep`: rule `card-settlement-auto-v1` accepts what an
+owner's debit-account setting covers and withdraws its own acceptances no
+setting covers any more, only while the sweep's last pass ended clean, and
+reads only what changed since its cursor (`card_settlement_auto_cursor`,
+migration 0129;
+[card-settlements.md](card-settlements.md#automatic-acceptance),
+[ADR 0139](adr/0139-card-debit-account-settings.md#amendment-2026-12-12-rule-card-settlement-auto-v1-accepts-what-a-setting-covers)).
+
 `purchase_recognition` runs only while `PURCHASE_RECOGNITION_ENABLED` is `"1"`
 or `"true"` (`"true"` in production since 2026-09-24); it turns adopted
 Vpass/MyJCB usage rows into purchase and refund events with rule decisions,
@@ -786,8 +795,9 @@ the plan includes per month):
 - the later ticks of that hour skip the lanes that recompute from stored state
   (`identity_sweep`, `instrument_auto_adoption`, `account_connection_review`,
   `balance_projection`, `reconciliation_sweep`, `card_debit_account_sweep`,
-  `card_settlement_sweep`, `purchase_recognition`, `reward_claims_sweep`,
-  `reward_read_projection`, `price_promotion`, `report_job`, `decision_outbox`),
+  `card_settlement_sweep`, `card_settlement_auto`, `purchase_recognition`,
+  `reward_claims_sweep`, `reward_read_projection`, `price_promotion`,
+  `report_job`, `decision_outbox`),
   each with a `{"event":<lane>,"skipped":"read_budget"}` line and no tick
   record. Collection, parsing, operation dispatch, the maintenance survey and
   the audit overflow keep their cadence;
@@ -853,6 +863,7 @@ each such lane to `processor_lane_ticks` (`src/lane-ticks.ts`,
 | `reconciliation_sweep`      | `slices`, `scanned`, `groups`, `groupsSkipped`, `groupsDeferred`, `proposed`, `known`, `written`, `failed`, `autoAccepted`                                                                                                          |
 | `card_debit_account_sweep`  | `scanned`, `read`, `refused`, `written`                                                                                                                                                                                             |
 | `card_settlement_sweep`     | `scanned`, `proposed`, `written`, `debitAccountEvidence`, `unmatched` (statements with no candidate, per closed code; [card-settlements.md](card-settlements.md#unmatched-statements))                                              |
+| `card_settlement_auto`      | `assessed`, `wouldAccept`, `accepted`, `withdrawn`, `refused`, `truncated` ([card-settlements.md](card-settlements.md#automatic-acceptance))                                                                                        |
 | `purchase_recognition`      | the whole log line: `scanned`, `recognized`, `revised`, `reanchored`, `retired`, `skipped` (per closed exclusion code), `conflicts`, `failed`, `deferred`, `proposed`, `merged`, `groupsSkipped`                                    |
 | `reward_claims_sweep`       | `scanned`, `promoted` (claims written), `known`, `skipped`, `quantity_incomplete` ([rewards.md](rewards.md#7-promotion-job); not the cursor or the release name)                                                                    |
 | `price_promotion`           | `scanned`, `promoted`, `basis_unverified`, `unsupported_currency`, `tier_unmatched`, `stage_unstated`, `stage_pending`, `written` (ADR 0020, ADR 0031); its scan position is `price_promotion_cursor`, which the tick does not copy |
@@ -908,9 +919,9 @@ report the latest tick of each lane as `laneTicks`; reading them is in
 
 ### 6.2 Lane audit records
 
-Six lanes write rule decisions, economic commits or proposals:
-`instrument_auto_adoption`, `account_connection_review`,
-`reconciliation_sweep`, `card_settlement_sweep`, `purchase_recognition` and
+Seven lanes write rule decisions, economic commits or proposals:
+`instrument_auto_adoption`, `account_connection_review`, `reconciliation_sweep`,
+`card_settlement_sweep`, `card_settlement_auto`, `purchase_recognition` and
 `maintenance_survey`. Each tick of one of them that wrote any also appends one
 `lane` record to the common audit log (`src/lane-audit.ts`,
 [audit log](audit-log.md#the-processors-own-records-alarm-and-lane),

@@ -45,6 +45,7 @@ import {
   type SettingAutomationPair,
 } from "../../../domain/src/card-setting-automation.ts";
 import {
+  CARD_STATEMENT_SOURCES,
   validCardSettlementFacts,
   type CardSettlementFacts,
 } from "../../../domain/src/card-settlement.ts";
@@ -68,6 +69,18 @@ import { pageBeyondBudget } from "./page-budget.ts";
 
 const REQUEST_ID = "card-settlements.debit-accounts";
 
+/**
+ * Every candidate's statement source is one of these (the sweep proposes only
+ * from `card_statement_facts`, and `validCardSettlementFacts` refuses any
+ * other), so this term keeps every valid row and lets a read seek the cards'
+ * candidates on the (source, card account, period) index (CORE 0050). A
+ * malformed row of another source is left out of a card's own candidates
+ * here; reached as a competitor it still fails the read.
+ */
+export const CARD_STATEMENT_SOURCE_TERM = `json_extract(c.facts_json,'$.statement.sourceId') IN (${CARD_STATEMENT_SOURCES.map(
+  (source) => `'${source}'`,
+).join(",")})`;
+
 /** Candidates one read assesses: the settings' cards' and their competitors. */
 export const CARD_SETTING_AUTOMATION_CANDIDATES_MAX = 1000;
 
@@ -80,19 +93,39 @@ export const CARD_SETTING_AUTOMATION_SCHEMA = "kogane-card-setting-automation-sh
  * decision. No readiness: `CARD_SETTING_AUTOMATION_READINESS_SQL` reads it
  * for the candidates that can change a verdict.
  */
-export const CARD_SETTING_AUTOMATION_CANDIDATES_SQL = `WITH own AS MATERIALIZED (
- SELECT c.id,c.statement_key,c.bank_key FROM card_settlement_candidates c
- WHERE json_extract(c.facts_json,'$.statement.accountId') IN (SELECT value FROM json_each(?1))
+export const CARD_SETTING_AUTOMATION_CANDIDATES_SQL =
+  candidatesSql(`SELECT c.id,c.statement_key,c.bank_key FROM card_settlement_candidates c
+ INDEXED BY card_settlement_candidates_statement_period
+ WHERE ${CARD_STATEMENT_SOURCE_TERM}
+ AND json_extract(c.facts_json,'$.statement.accountId') IN (SELECT value FROM json_each(?1))`);
+
+/**
+ * `CARD_SETTING_AUTOMATION_CANDIDATES_SQL` for the statement keys `?3` (a
+ * JSON array) only: their candidates of the cards `?1`, found by the statement
+ * key index, and those candidates' competitors. What the acceptance rule reads
+ * for the statements something touched since its last run; not a page's
+ * answer (its counts cover only those statements).
+ */
+export const CARD_SETTING_AUTOMATION_SCOPED_CANDIDATES_SQL =
+  candidatesSql(`SELECT c.id,c.statement_key,c.bank_key
+ FROM (SELECT value AS statement_key FROM json_each(?3)) k
+ CROSS JOIN card_settlement_candidates c ON c.statement_key=k.statement_key
+ WHERE json_extract(c.facts_json,'$.statement.accountId') IN (SELECT value FROM json_each(?1))`);
+
+function candidatesSql(own: string): string {
+  return `WITH own AS MATERIALIZED (
+ ${own}
 ), chosen AS MATERIALIZED (
  SELECT id FROM own
- UNION SELECT c.id FROM own o JOIN card_settlement_candidates c ON c.statement_key=o.statement_key
- UNION SELECT c.id FROM own o JOIN card_settlement_candidates c ON c.bank_key=o.bank_key
+ UNION SELECT c.id FROM own o CROSS JOIN card_settlement_candidates c ON c.statement_key=o.statement_key
+ UNION SELECT c.id FROM own o CROSS JOIN card_settlement_candidates c ON c.bank_key=o.bank_key
  LIMIT ?2
 )
 SELECT c.id,c.statement_key,c.bank_key,c.facts_json,c.status,c.created_at,
  c.statement_observation_id,c.statement_parse_run_id,c.bank_observation_id,c.bank_parse_run_id
-FROM chosen JOIN card_settlement_reviews c ON c.id=chosen.id
+FROM chosen CROSS JOIN card_settlement_reviews c ON c.id=chosen.id
 ORDER BY c.created_at DESC,c.id DESC`;
+}
 
 /**
  * The `card_settlement_readiness` flags (the keyed CTEs) of the candidates
@@ -217,6 +250,23 @@ export interface CardSettingAutomationReview {
 
 export type CardSettingAutomationOutcome =
   | { ok: true; review: CardSettingAutomationReview }
+  | { ok: false; error: FinancialError };
+
+/** A statement the settings would settle: its accepting candidate and the setting that covers it. */
+export interface SettingAutomationAcceptance {
+  proposalId: string;
+  settingId: string;
+  /** The due date the setting was found to cover: the statement's newest candidate's. */
+  dueDate: string;
+}
+
+/**
+ * The review and, not on the wire, each statement it would accept with the
+ * setting that covers it: what the acceptance rule acts on
+ * (`rule:card-settlement-auto-v1`, ADR 0139's rule amendment).
+ */
+export type CardSettingAutomationAssessment =
+  | { ok: true; review: CardSettingAutomationReview; acceptances: SettingAutomationAcceptance[] }
   | { ok: false; error: FinancialError };
 
 const invalid = () => new Error("card_setting_automation_row_invalid");
@@ -461,7 +511,27 @@ export async function reviewCardSettingAutomation(input: {
   /** `every` reads every candidate's readiness: the same answer, at full cost (tests compare them). */
   readiness?: "needed" | "every";
 }): Promise<CardSettingAutomationOutcome> {
+  const outcome = await assessCardSettingAutomation(input);
+  return outcome.ok ? { ok: true, review: outcome.review } : outcome;
+}
+
+/**
+ * `reviewCardSettingAutomation` with the acceptances it counts. Reads only.
+ * With `statementKeys`, only those statements' candidates of the settings'
+ * cards and their competitors are read (`CARD_SETTING_AUTOMATION_SCOPED_CANDIDATES_SQL`),
+ * and a statement is accepted only when every candidate of it that was read is
+ * on one of those keys. The caller gives every key of each statement it wants
+ * assessed whole (the acceptance rule adds the keys of the same source, card
+ * account and month): a key it leaves out is not read, so it cannot refuse.
+ */
+export async function assessCardSettingAutomation(input: {
+  grant: Grant;
+  sql: SqlExecutor;
+  readiness?: "needed" | "every";
+  statementKeys?: readonly string[];
+}): Promise<CardSettingAutomationAssessment> {
   const { grant, sql } = input;
+  const acceptances: SettingAutomationAcceptance[] = [];
   const refused = wholeStoreReadRefusal(grant, "records.read", REQUEST_ID);
   if (refused) return { ok: false, error: refused };
   if (pageBeyondBudget(0, CARD_SETTING_AUTOMATION_CANDIDATES_MAX, grant))
@@ -492,7 +562,7 @@ export async function reviewCardSettingAutomation(input: {
   ]);
   if (settingRows.length > CARD_DEBIT_ACCOUNT_SETTINGS_MAX) {
     review.settingsTruncated = true;
-    return { ok: true, review };
+    return { ok: true, review, acceptances };
   }
   const settingsByCard = new Map<string, SettingRow[]>();
   for (const row of settingRows) {
@@ -509,16 +579,24 @@ export async function reviewCardSettingAutomation(input: {
     list.push(row);
     settingsByCard.set(row.card_account_id, list);
   }
-  if (settingsByCard.size === 0) return { ok: true, review };
+  if (settingsByCard.size === 0) return { ok: true, review, acceptances };
   const clean = await sql.all<{ clean: number }>(CARD_SETTING_AUTOMATION_SWEEP_SQL, []);
   review.candidateSetComplete = clean[0]?.clean === 1;
-  const rows = await sql.all<CandidateRow>(CARD_SETTING_AUTOMATION_CANDIDATES_SQL, [
-    JSON.stringify([...settingsByCard.keys()].sort()),
-    CARD_SETTING_AUTOMATION_CANDIDATES_MAX + 1,
-  ]);
+  const cardIds = JSON.stringify([...settingsByCard.keys()].sort());
+  const rows =
+    input.statementKeys === undefined
+      ? await sql.all<CandidateRow>(CARD_SETTING_AUTOMATION_CANDIDATES_SQL, [
+          cardIds,
+          CARD_SETTING_AUTOMATION_CANDIDATES_MAX + 1,
+        ])
+      : await sql.all<CandidateRow>(CARD_SETTING_AUTOMATION_SCOPED_CANDIDATES_SQL, [
+          cardIds,
+          CARD_SETTING_AUTOMATION_CANDIDATES_MAX + 1,
+          JSON.stringify([...new Set(input.statementKeys)].sort()),
+        ]);
   if (rows.length > CARD_SETTING_AUTOMATION_CANDIDATES_MAX) {
     review.candidatesTruncated = true;
-    return { ok: true, review };
+    return { ok: true, review, acceptances };
   }
   const candidates = rows.map(candidateOf);
   const statementOfCandidate = statementsOfCandidates(candidates);
@@ -634,6 +712,8 @@ export async function reviewCardSettingAutomation(input: {
       ...zeroCounts(),
     });
   const statements: {
+    key: string;
+    due: string;
     card: SettingAutomationCard;
     setting: SettingRow;
     assessed: SettingAutomationPair[];
@@ -710,7 +790,7 @@ export async function reviewCardSettingAutomation(input: {
       });
     }
     card.assessed += 1;
-    statements.push({ card, setting, assessed });
+    statements.push({ key, due: due!, card, setting, assessed });
   }
 
   // Whether the acceptance writer admits each in-scope pair's debit row (ADR
@@ -736,7 +816,15 @@ export async function reviewCardSettingAutomation(input: {
     pair.debitIdentityAdmitted = identity?.admitted === true;
   }
 
-  for (const { card, setting, assessed } of statements) {
+  // A scoped read is complete only for the statements all of whose statement
+  // keys it was given: another statement (a competitor reached through a bank
+  // key) may have pairs on keys it did not read, so it is counted but never
+  // accepted from that read.
+  const given = input.statementKeys === undefined ? null : new Set(input.statementKeys);
+  const complete = (key: string) =>
+    given === null ||
+    (byStatement.get(key) ?? []).every((candidate) => given.has(candidate.statementKey));
+  for (const { key, due, card, setting, assessed } of statements) {
     const verdict = assessSettingAutomation(
       { settingId: setting.setting_id, bankAccountId: setting.bank_account_id },
       assessed,
@@ -744,6 +832,12 @@ export async function reviewCardSettingAutomation(input: {
     if (verdict.outcome === "would_accept") {
       card.wouldAccept += 1;
       card.wouldAcceptProposalIds.push(verdict.proposalId);
+      if (complete(key))
+        acceptances.push({
+          proposalId: verdict.proposalId,
+          settingId: setting.setting_id,
+          dueDate: due,
+        });
     } else {
       card.blocked += 1;
       for (const code of verdict.blockers) card.blockers[code] += 1;
@@ -754,5 +848,5 @@ export async function reviewCardSettingAutomation(input: {
     card.wouldAcceptProposalIds.sort();
     add(review.totals, card);
   }
-  return { ok: true, review };
+  return { ok: true, review, acceptances };
 }

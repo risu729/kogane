@@ -679,7 +679,9 @@ Limits:
 
 A bounded Processor sweep reads published observations, retaining provider
 identity and acquisition namespace. Exact same-unit amounts and nearby dates
-produce candidates only. They never cause automatic acceptance.
+produce candidates only. The sweep never accepts one; only rule
+`card-settlement-auto-v1` does, for a statement an owner's debit-account
+setting covers ([automatic acceptance](#automatic-acceptance)).
 
 The sweep is the `card_settlement_sweep` lane, right after
 `reconciliation_sweep` and under the same `RECONCILIATION_ENABLED` flag. It logs
@@ -1473,8 +1475,9 @@ store readiness for 1,000 candidates went from about 0.8-1 s to about 0.26 s
 
 What still grows with history: `card_statement_facts` ranks every captured
 statement total once per request and once per sweep page (74 ms here; the scan
-of every balance observation is 4 ms of it, and neither a partial index on the
-statement metric nor an index on `metric` changed the time), and
+of every balance observation was 4 ms of it, and neither a partial index on the
+statement metric nor an index on `metric` changed the time; since CORE 0130 the
+walk is of that migration's statement-total index), and
 `card_bank_debit_facts` ranks every adapter's rows once per statement of the
 sweep's page (51 ms here, so a full page of 100 is about 5 s of D1 time a tick).
 Candidates accrue one per recapture of a paid bill, reached by the index. The
@@ -1520,8 +1523,9 @@ The list of statements without a candidate costs one ranking of
 `card_statement_facts` (as the sweep's page does, the candidate check keyed
 on `card_settlement_candidates_statement`), the keyed readiness CTEs over the
 `proposed`, `accepted` and `rejected` candidates of the statements no
-candidate cites (their statement and debit currency only: one more read of
-every balance observation for the statement ranking, and the debits of those
+candidate cites (their statement and debit currency only: the statement totals
+of those statements' months, found by the statement-total index of CORE 0130,
+and the debits of those
 candidates' provider ids; ADR 0138), one `card_bank_debit_facts`
 window read per distinct due date of the page's statements that reach a
 window, and, per planner run, four lookups keyed on the run's ids, keys and
@@ -1654,80 +1658,73 @@ The four other columns kept their text: it is frozen before the change
 digest-pinned) and compared column for column on the random stores and the
 scaled store.
 
-What still grows with history: each judged set of candidates ranks the
-statement totals of its periods after reading every balance observation once
-(the `b` scan the plan checks allow in `ready_statement_captures`, as in
-`card_statement_facts`). The list orders every
-candidate to choose its page (4 ms for 3,763 candidates here; no index). The
-grouped list likewise groups every candidate by `statement_key` to choose its
-ten statements (`statement_page`), then reaches each statement's candidates
+Each judged set of candidates ranks the statement totals of its periods, found
+by the statement-total index of CORE 0130 (before it, after reading every
+balance observation once; the plan checks now allow no scan in
+`ready_statement_captures`). What still grows with history: the list orders
+every candidate to choose its page (4 ms for 3,763 candidates here; no index).
+The grouped list likewise groups every candidate by `statement_key` to choose
+its ten statements (`statement_page`), then reaches each statement's candidates
 through `card_settlement_candidates_statement` and judges at most its five
-newest and its accepted ones (the two grouped rows of the table above,
-measured 2026-11-07 before the debit-account evidence read was added to every
-list; the flat list's first page measured 104 ms in the same run). A statement
-whose five newest hold no acceptance and none ready, and which has older
-candidates, adds the search for an older ready one (ADR 0090): one read a pass
+newest and its accepted ones (the two grouped rows of the table above, measured
+2026-11-07 before the debit-account evidence read was added to every list; the
+flat list's first page measured 104 ms in the same run). A statement whose five
+newest hold no acceptance and none ready, and which has older candidates, adds
+the search for an older ready one (ADR 0090): one read a pass
 (`CARD_SETTLEMENT_STATEMENT_OLDER_SQL`) for every statement still searching,
-which reaches those statements' candidates by the same index, keeps those
-older than the statement's cursor (the last candidate judged), reads by key
-whether any decision names each kept one and its facts, ranks the rest and
-judges at most 50 of them per statement. No index holds
-`(statement_key, created_at, id)`: `card_settlement_candidates_statement`
-holds `statement_key` alone, so the cursor filters the rows the key finds
-rather than starting an index range, and the pass sorts what it keeps
-(`USE TEMP B-TREE FOR ORDER BY`); the plan check pins both. A pass is one
-read for all the statements of the page still searching, not one per
-statement. The search stops after four passes (200 judged per statement) and
-says `truncated`. A page of ten statements therefore makes at most eight
-reads (the statement page, the window, four passes, the decision history and
-the debit-account evidence) and the search judges at most 10 × 200 = 2,000
-older candidates, beside the window's five newest and accepted ones per
-statement, however long the histories grow. What still grows with the
-history is the read behind each pass: it reaches every candidate of the
-statements it searches through the key and keeps and ranks those older than
-the cursor, so a page whose statements all search reads their candidates up
-to five times (the window read and four passes), and ranks their older ones,
-fewer each pass. An index on `(statement_key, created_at, id)` would let the
-cursor start a range in order; adding one needs a migration and is not done.
-The search does not run for a
-statement its newest candidates decide, which on the scaled store is every
+which reaches those statements' candidates by the same index, keeps those older
+than the statement's cursor (the last candidate judged), reads by key whether
+any decision names each kept one and its facts, ranks the rest and judges at
+most 50 of them per statement. No index holds `(statement_key, created_at, id)`:
+`card_settlement_candidates_statement` holds `statement_key` alone, so the
+cursor filters the rows the key finds rather than starting an index range, and
+the pass sorts what it keeps (`USE TEMP B-TREE FOR ORDER BY`); the plan check
+pins both. A pass is one read for all the statements of the page still
+searching, not one per statement. The search stops after four passes (200 judged
+per statement) and says `truncated`. A page of ten statements therefore makes at
+most eight reads (the statement page, the window, four passes, the decision
+history and the debit-account evidence) and the search judges at most 10 × 200 =
+2,000 older candidates, beside the window's five newest and accepted ones per
+statement, however long the histories grow. What still grows with the history is
+the read behind each pass: it reaches every candidate of the statements it
+searches through the key and keeps and ranks those older than the cursor, so a
+page whose statements all search reads their candidates up to five times (the
+window read and four passes), and ranks their older ones, fewer each pass. An
+index on `(statement_key, created_at, id)` would let the cursor start a range in
+order; adding one needs a migration and is not done. The search does not run for
+a statement its newest candidates decide, which on the scaled store is every
 statement, so the two grouped rows above are unchanged there (not measured
-again).
-`card-settlement-review-scale.test.ts` checks its plan without statistics
-(the key by `card_settlement_candidates_statement`, the pass's sort, no whole
-read, and no index on the cursor's columns);
-the frozen text of the grouped read before it
-(`card-settlement-statement-group-legacy-sql.ts`, digest-pinned) returns the
-same rows as the current read on the random and scaled stores; the frozen
-positional search as #1132 first shipped it
+again). `card-settlement-review-scale.test.ts` checks its plan without
+statistics (the key by `card_settlement_candidates_statement`, the pass's sort,
+no whole read, and no index on the cursor's columns); the frozen text of the
+grouped read before it (`card-settlement-statement-group-legacy-sql.ts`,
+digest-pinned) returns the same rows as the current read on the random and
+scaled stores; the frozen positional search as #1132 first shipped it
 (`card-settlement-statement-older-legacy-sql.ts`, digest-pinned) returns, pass
-for pass, the rows the keyed passes return on both stores when no decision
-lands between passes, and a rejection recorded between the first and second
-pass on a candidate the first judged no longer skips the ready candidate the
-second pass starts with; every page of
-the grouped list equals the shipped one where no statement's lead changes, and
-with synthetic newer stale candidates added, only the one statement's lead
-changes, to the newest ready candidate its full list holds, found on the first
-or the second pass; with the ready one past the limit the search stops after
-four reads and only the statement's `leadSearch` differs (`truncated`).
-`card-settlement-statements.test.ts` compares the search's choice with a
-reference on random stores with synthetic history, checks that the keyed
-passes, joined, are each statement's candidates as they were before a
-rejection recorded after every pass, and on a scripted store
-checks the loop's bound and codes (199, 200 and 201 older candidates), the
-worst page (ten truncated statements: eight reads, 200 judged each) and, on
-drawn histories, each statement's lead and code against a reference written
-from the counts.
-Not changed here, and not measured: the ownership review's account mapping
-reads (`queryCardOwnership`'s mappings, `prepareOwnershipReview`'s mapping read
-and the two mapping terms of its commit guard) still read
+for pass, the rows the keyed passes return on both stores when no decision lands
+between passes, and a rejection recorded between the first and second pass on a
+candidate the first judged no longer skips the ready candidate the second pass
+starts with; every page of the grouped list equals the shipped one where no
+statement's lead changes, and with synthetic newer stale candidates added, only
+the one statement's lead changes, to the newest ready candidate its full list
+holds, found on the first or the second pass; with the ready one past the limit
+the search stops after four reads and only the statement's `leadSearch` differs
+(`truncated`). `card-settlement-statements.test.ts` compares the search's choice
+with a reference on random stores with synthetic history, checks that the keyed
+passes, joined, are each statement's candidates as they were before a rejection
+recorded after every pass, and on a scripted store checks the loop's bound and
+codes (199, 200 and 201 older candidates), the worst page (ten truncated
+statements: eight reads, 200 judged each) and, on drawn histories, each
+statement's lead and code against a reference written from the counts. Not
+changed here, and not measured: the ownership review's account mapping reads
+(`queryCardOwnership`'s mappings, `prepareOwnershipReview`'s mapping read and
+the two mapping terms of its commit guard) still read
 `current_identity_observations`, so the guard's row above times only its
-candidate term.
-`card-settlement-readiness.test.ts` compares the CTEs with the view on random
-stores whose reviews draw every flag both ways. It also shows that ten
-inexactness mutations (a cut partition, a reversed order, a dropped owner,
-evidence or reservation condition) each fail that comparison. Since G1b it
-also compares the four flags with the frozen pre-G1b text, and
+candidate term. `card-settlement-readiness.test.ts` compares the CTEs with the
+view on random stores whose reviews draw every flag both ways. It also shows
+that ten inexactness mutations (a cut partition, a reversed order, a dropped
+owner, evidence or reservation condition) each fail that comparison. Since G1b
+it also compares the four flags with the frozen pre-G1b text, and
 `claim_available` with its definition over `live_consumption_claims` and the
 registry's alias classes on stores that draw cash-movement holders (live,
 released and refused economic claims, with and without an alias class, a
@@ -1963,10 +1960,9 @@ The debit_context_present count measures presence only, not validity.
 The command does not run the domain evaluator, configure policy, call AI,
 or accept anything.
 
-Remaining rollout: obtain a new authenticated SMBC capture through its existing
-Safety Pass flow, verify retained account context, configure initial ownership
-and effective account scope, connect the evaluator to a complete read-only
-candidate adapter, then add the versioned authorized atomic acceptance lane.
+The acceptance lane this section waited for is `card_settlement_auto`
+([automatic acceptance](#automatic-acceptance)): its authorized scope is a
+per-card setting (below), not this function's v1 account-number scope.
 Workers AI is deferred until unresolved deterministic cases are measured.
 
 Initial ownership (decided 2026-12-04,
@@ -1975,8 +1971,9 @@ when the owner configures an authorized scope, the owner default
 ([ADR 0082](adr/0082-owner-default-ownership.md)) is applied for its card and
 debit account where `ownerDefaultBlockers` is empty, before the sweep proposes
 the candidates the lane evaluates. The lane never writes ownership inside its
-acceptance: a candidate's ownership is fixed when it is proposed. Until the lane
-exists, a person or an MCP client plans the default per account, as today.
+acceptance: a candidate's ownership is fixed when it is proposed. A setting's
+record applies it (below); otherwise a person or an MCP client plans the
+default per account.
 
 ### Per-card debit account settings
 
@@ -2007,10 +2004,10 @@ offered), and under each of that card's live settings an end or a withdrawal
 screen
 ([ADR 0139, amendment](adr/0139-card-debit-account-settings.md#amendment-2026-12-11-the-page-plans-a-setting)).
 A plan pinned at another card revision than the settings the page shows is
-refused there and the list is read again. When MyJCB's last naming reading
-names one account and no setting answers, the form shows it with a button that
-selects it; it is never recorded by itself. No acceptance uses a setting yet,
-so no candidate changes; that lands as ADR 0139's rule slice.
+refused there and the list is read again. When MyJCB's last naming reading names
+one account and no setting answers, the form shows it with a button that selects
+it; it is never recorded by itself. Rule `card-settlement-auto-v1` accepts what
+a live setting covers ([automatic acceptance](#automatic-acceptance)).
 
 #### Shadow counts
 
@@ -2019,8 +2016,9 @@ service `reviewCardSettingAutomation`,
 [ADR 0139, shadow amendment](adr/0139-card-debit-account-settings.md#amendment-2026-12-11-shadow-counts-of-what-the-settings-would-settle))
 counts what automatic settlement would do under the settings, policy
 `card-setting-automation-shadow-v2` (v1 until 2026-12-12 counted a
-statement proposed before its card account was resolved twice). It accepts
-nothing and no lane, writer or command reads it.
+statement proposed before its card account was resolved twice). The view
+accepts nothing; the acceptance rule's lane runs the same assessment
+([automatic acceptance](#automatic-acceptance)).
 
 For each card with a setting, every card statement (source, resolved card
 account and month) that has a settlement candidate is counted once. A
@@ -2060,9 +2058,9 @@ are not recorded on the review, so an account only MoneyForward shows is not
 counted (a limit of this slice). `candidateSetComplete` is true only while the
 settlement sweep's last pass ended clean at the current CORE revision and the
 newest card information reading; the verdicts are given either way. On
-demand and bounded: the settings' cards' candidates are found by a scan of
-`card_settlement_candidates`, and with those that share a statement key or a
-bank key, at most 1,000 are read; past that,
+demand and bounded: the settings' cards' candidates are found by the (source,
+card account, month) index of CORE 0050, and with those that share a statement
+key or a bank key, at most 1,000 are read; past that,
 or past 500 settings, nothing is assessed (`candidatesTruncated`,
 `settingsTruncated`). The candidates of one pair are captures of the same two
 facts, often hundreds of them, so readiness (a few thousand rows a candidate)
@@ -2075,6 +2073,72 @@ read at a time. The answer is the one reading every candidate's readiness
 would give; one read of all 1,000 used up D1's resources for the rest of the
 request (2026-12-12). The grant must allow 1,000 rows (`budget_exceeded`
 otherwise), before any read.
+
+#### Automatic acceptance
+
+Rule `card-settlement-auto-v1`
+([ADR 0139, rule amendment](adr/0139-card-debit-account-settings.md#amendment-2026-12-12-rule-card-settlement-auto-v1-accepts-what-a-setting-covers),
+`services/processor/src/card-settlement-auto.ts`) accepts what the shadow
+counts call `wouldAccept`, by the candidate in `wouldAcceptProposalIds`. It is
+the `card_settlement_auto` lane, right after `card_settlement_sweep` under the
+same `RECONCILIATION_ENABLED` flag. It writes nothing while
+`candidateSetComplete` is false: the sweep's pass after any CORE change, the
+rule's own decisions included, comes first.
+
+- **Each acceptance** is one batch through the writer
+  `card-settlement.accept` commits with (`cardSettlementWrites`): a `rule`
+  decision under `rule:card-settlement-auto-v1` with no operation, the reason
+  naming the policy and the setting, then the economic event, the allocation
+  and the commit row (principal the rule, no operation id), each guarded by
+  that decision row. The decision is written only while the candidate is
+  still proposed at the revision read with every readiness flag holding
+  (`cardSettlementCommitGuardSql`), the setting is still live for that card,
+  bank account and due date, and no candidate, debit-account evidence or
+  connection review was added since the read.
+- **Withdrawal**: after a setting is recorded, ended or withdrawn, each accepted
+  candidate of that card whose latest decision is the rule's, and that no live
+  setting of its card and bank account covers by its due date, is withdrawn by a
+  `rule` decision, at most 10 written a run (a refused one does not count; the
+  cursor stays while more may remain, and once it moves a refused one waits for
+  the card's next setting change). Its guard holds the candidate at the
+  revision read, the rule's acceptance, so a person's later decision stops it. A
+  person's decision is never withdrawn; a withdrawn candidate is never accepted
+  again ([correcting a match](#correcting-a-match)).
+- **What a run reads**: `card_settlement_auto_cursor` (CORE 0129, one row,
+  operational) keeps the highest rowid read of candidates, settlement
+  decisions, debit-account evidence, settings and both connection review
+  tables. With none moved a run reads only the six marks. New candidates,
+  decisions or evidence touch their statement keys, every key sharing a bank
+  key with one of them, and every key of the same statement source, card
+  account and month as one of those (one statement captured under two keys);
+  the run assesses only those, and accepts only a statement all of whose read
+  candidates are on those keys (a competitor reached through a debit is
+  counted, not accepted). A moved setting or review mark assesses every
+  statement of the settings' cards (the shadow's bound of 1,000 candidates),
+  and the withdrawal reads, in one read, only the rule's own acceptances of
+  the cards whose settings moved that no live setting covers. Every read of
+  candidates, decisions and statement totals seeks an index
+  (`card_settlement_candidates_statement`, `_bank`, `_statement_period`;
+  readiness's statement totals by CORE 0130's
+  `balance_observations_statement_period`), as the lane's plan test asserts
+  for the touched, own, scoped, full and readiness reads; the cursor, the marks
+  and the settings are one row, `max(rowid)` reads or the owner's few rows.
+  At most 10 acceptances a run; while more remain the cursor stays, as it does
+  when a decision was refused because an input moved after the read.
+- **Tick counts** (`processor_lane_ticks`): `assessed` (statements in the
+  run's scope), `wouldAccept`, `accepted`, `withdrawn`, `refused` (decisions
+  whose guard or trigger wrote nothing) and `truncated` (1 when the read
+  passed its bound and nothing was assessed). Its decisions and commit rows
+  get a `lane` audit record ([audit log](audit-log.md)).
+
+Limits: a change no mark records (an owner relation, a claim another writer
+released, a new statement capture that proposes no new candidate) reaches a
+statement only when something else touches it, a setting or review changes, or
+its next capture proposes a candidate. A decision refused with no input moved
+(a trigger refused the batch, or the pair's own due date differs from the one
+the setting was found to cover) is not retried until its statement is touched
+again; a truncated read moves the cursor too. Each shows in the tick counts
+(`refused`, `truncated`).
 
 ### Sharing bank reads for repeated due dates
 

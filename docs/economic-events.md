@@ -61,6 +61,7 @@ produce the complete economic event or its balance effect.
 | Anything from amount + date closeness, a heuristic, or AI | Proposal only. Never accepted without a decision (INV07)                                        |
 | Pairing an own-account debit and credit (own transfer)    | Proposal only ([below](#own-transfer-proposals-migration-0072)); nothing adopts one today       |
 | Allocating several bank debits to one card statement      | A pure planner ([ADR 0074](adr/0074-card-statement-allocation-planner.md)); one review reads it |
+| Accepting a card statement settlement an owner setting covers | The rule `card-settlement-auto-v1`, as recorded `rule` decisions ([card settlements](card-settlements.md#automatic-acceptance)) |
 
 [Card purchase recognition](#card-purchase-recognition) runs only while
 `PURCHASE_RECOGNITION_ENABLED` is on, and only for single-payment rows with an
@@ -1340,7 +1341,7 @@ to be read from Workers Logs ([operations.md](operations.md#lane-tick-records)).
 
 | Flag                           | Where                     | Default | Effect when on                                                                              |
 | ------------------------------ | ------------------------- | ------- | ------------------------------------------------------------------------------------------- |
-| `PURCHASE_RECOGNITION_ENABLED` | `services/processor` vars | `"0"`   | The `purchase_recognition` lane runs right after `card_settlement_sweep` and writes events. |
+| `PURCHASE_RECOGNITION_ENABLED` | `services/processor` vars | `"0"`   | The `purchase_recognition` lane runs right after `card_settlement_auto` and writes events.  |
 
 `"1"` or `"true"` turns it on; any other value leaves the lane unrun and silent
 in the log; its only write is then the `skipped-by-flag` tick record above.
@@ -1710,10 +1711,11 @@ either.
 
 | Flag                     | Where                     | Default | Effect when on                                                                  |
 | ------------------------ | ------------------------- | ------- | ------------------------------------------------------------------------------- |
-| `RECONCILIATION_ENABLED` | `services/processor` vars | `"0"`   | The scheduled reconciliation, card-debit-account and card-settlement lanes run. |
+| `RECONCILIATION_ENABLED` | `services/processor` vars | `"0"`   | The scheduled reconciliation, card-debit-account and card-settlement lanes run (the settlement acceptance rule included). |
 
 With `RECONCILIATION_ENABLED` off, `reconciliation_sweep`,
-`card_debit_account_sweep` and `card_settlement_sweep` are not run. Each records
+`card_debit_account_sweep`, `card_settlement_sweep` and `card_settlement_auto`
+are not run. Each records
 a `skipped-by-flag` tick (`processor_lane_ticks`, one day kept;
 [processor.md §6.1](processor.md#61-tick-records)). The browser still serves the
 event routes when `economic_event_revisions` is present (`present === 1`), the
@@ -1739,11 +1741,11 @@ production Worker rollback.
    does not read `EVENTS_V2_ENABLED` now.
 
 Current rollback: set Processor `RECONCILIATION_ENABLED` to `"0"`. The
-`reconciliation_sweep`, `card_debit_account_sweep` and `card_settlement_sweep`
-lanes stop. The read routes stay while the tables exist. The tables stay.
-A build that predates this change never reads or writes the new tables, so
-it rolls back cleanly with the schema in place. Rows are never deleted to
-undo a decision — a new revision is appended instead.
+`reconciliation_sweep`, `card_debit_account_sweep`, `card_settlement_sweep` and
+`card_settlement_auto` lanes stop. The read routes stay while the tables exist.
+The tables stay. A build that predates this change never reads or writes the new
+tables, so it rolls back cleanly with the schema in place. Rows are never
+deleted to undo a decision — a new revision is appended instead.
 
 ## Bounds
 

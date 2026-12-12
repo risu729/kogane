@@ -18,6 +18,8 @@
 // key is held twice; the commit answers with the closed code.
 import {
   commandKey,
+  type CommandStore,
+  type CommitGuard,
   type MutationPlanner,
   type PreparedWrite,
   type CardSettlementPayload,
@@ -40,6 +42,7 @@ import { cardSettlementReadinessCtes } from "../../../packages/read-model/src/ca
 import { CURRENT_IDENTITY_EPOCH_SQL } from "../../../packages/storage-d1/src/atomic/card-purchase-recognition.ts";
 import {
   canonicalKnownAt,
+  decisionEntry,
   economicFinalizationWrites,
   receiptEntry,
 } from "../../../packages/storage-d1/src/atomic/economic-commit.ts";
@@ -130,31 +133,77 @@ export async function cardSettlementContentDigest(content: {
   });
 }
 
-export const cardSettlementMutation: MutationPlanner = async (input) => {
-  const { store, plan, principal, operationId, now, guard } = input;
-  if (!plan.kind.startsWith("card-settlement.")) return null;
-  const payload = plan.payload as CardSettlementPayload;
-  const row = await store.first<Row>("SELECT * FROM card_settlement_reviews WHERE id=?", [
-    payload.proposalId,
-  ]);
-  if (!row) return null;
-  const facts: unknown = JSON.parse(row.facts_json);
-  if (!validCardSettlementFacts(facts)) return null;
-  const accept = plan.kind === "card-settlement.accept";
-  const withdraw = plan.kind === "card-settlement.withdraw";
-  const expected = plan.expectedRevisions["card-settlement:" + row.id];
-  if (
-    expected !== row.revision ||
-    (withdraw ? row.status !== "accepted" : row.status !== "proposed")
-  )
-    return null;
+/**
+ * Who writes a settlement decision and what every statement of its batch is
+ * joined to.
+ *
+ * - `manual`: a reviewed command of the change lifecycle. Every statement is
+ *   joined to the commit's guard, the decision is a `manual` one under the
+ *   principal, the operation log records it, and the economic statements'
+ *   entry is the receipt the reservation wrote for this payload and plan.
+ * - `rule`: the acceptance rule (`rule:card-settlement-auto-v1`, ADR 0139's
+ *   rule amendment). Its decision is a `rule` decision with no operation,
+ *   written first and only while `precondition` holds; every later statement
+ *   is joined to that decision existing (`decisionEntry`), so a batch whose
+ *   precondition fails writes nothing. No receipt is written or cited: no
+ *   human approval is stood in for (ADR 0034).
+ */
+export type CardSettlementAuthor =
+  | {
+      method: "manual";
+      actorId: string;
+      operationId: string;
+      payloadDigest: string;
+      planId: string;
+      guard: CommitGuard;
+    }
+  | {
+      method: "rule";
+      actorId: string;
+      /** A `dr_` key no earlier batch used. */
+      decisionId: string;
+      precondition: CommitGuard;
+    };
+
+export type CardSettlementAction = "accept" | "reject" | "withdraw";
+
+/** The candidate row the writer reads (`card_settlement_reviews`). */
+export type CardSettlementReviewRow = Row;
+
+/** The statements of one settlement decision, or null when the candidate cannot take it. */
+export async function cardSettlementWrites(input: {
+  store: CommandStore;
+  row: CardSettlementReviewRow;
+  facts: CardSettlementFacts;
+  action: CardSettlementAction;
+  author: CardSettlementAuthor;
+  reason: string;
+  now: string;
+}): Promise<{
+  writes: PreparedWrite[];
+  decisionRevisionId: string;
+  result: Record<string, unknown>;
+} | null> {
+  const { store, row, facts, author, now } = input;
+  const accept = input.action === "accept";
+  const withdraw = input.action === "withdraw";
+  const kind = "card-settlement." + input.action;
+  if (withdraw ? row.status !== "accepted" : row.status !== "proposed") return null;
   if (accept && !cardSettlementEligible(facts)) return null;
   // An eligible statement total is exact (`cardSettlementEligible` requires a
   // positive exact amount); the cash leg states it, never a guess.
   const amount = facts.statement.amount.value;
   if (accept && amount.status !== "exact") return null;
   const revision = row.revision + 1;
-  const decisionId = await commandKey("dr", ["card-settlement", operationId]);
+  // The keys of the decision's own rows: the operation's for a command, the
+  // rule decision's for the rule.
+  const keyOf = author.method === "manual" ? author.operationId : author.decisionId;
+  const decisionId =
+    author.method === "manual"
+      ? await commandKey("dr", ["card-settlement", author.operationId])
+      : author.decisionId;
+  const ruleDigest = /^dr_([0-9a-f]{64})$/u.exec(decisionId)?.[1];
+  if (author.method === "rule" && ruleDigest === undefined) return null;
   const eventId = withdraw ? row.event_id : accept ? await commandKey("event", [row.id]) : null;
   const allocationId = withdraw
     ? row.settlement_id
@@ -195,13 +244,15 @@ export const cardSettlementMutation: MutationPlanner = async (input) => {
     settlementId: allocationId,
   };
   const writes: PreparedWrite[] = [];
-  const add = (sql: string, binds: unknown[]) =>
+  const later: CommitGuard = author.method === "manual" ? author.guard : decisionEntry(decisionId);
+  const add = (sql: string, binds: unknown[], guard: CommitGuard = later) =>
     writes.push({ sql: sql + " AND " + guard.sql, binds: [...binds, ...guard.binds] });
-  add(
-    `INSERT INTO decision_operations(operation_id,actor_id,actor_verification,action,payload_digest,result_json,created_at)
+  if (author.method === "manual")
+    add(
+      `INSERT INTO decision_operations(operation_id,actor_id,actor_verification,action,payload_digest,result_json,created_at)
  SELECT ?,?,'server',?,?,?,? WHERE 1`,
-    [operationId, principal.id, plan.kind, plan.planId, JSON.stringify(result), now],
-  );
+      [author.operationId, author.actorId, kind, author.planId, JSON.stringify(result), now],
+    );
   // The decisions cite the reviewed rows and the ownership evidence by id;
   // the event revision cites the rows it was read from as SourceFactRef
   // objects, the shape `validEconomicEventRevision` and the event reader read.
@@ -211,25 +262,41 @@ export const cardSettlementMutation: MutationPlanner = async (input) => {
     ...facts.ownershipEvidenceRefs,
   ]);
   const support = JSON.stringify([facts.statement.ref, facts.bankDebit.ref]);
-  const decision = (id: string, subject: string, rev: number, previous: number | null) => {
+  const decision = (
+    id: string,
+    subject: string,
+    rev: number,
+    previous: number | null,
+    guard?: CommitGuard,
+  ) => {
     add(
       `INSERT INTO decision_revisions(id,subject_kind,subject_ref,revision,decision_kind,method,actor_id,operation_id,reason,evidence_refs_json,previous_revision,created_at)
-   SELECT ?,'relation',?,?,?,'manual',?,?,?,?,?,? WHERE 1`,
+   SELECT ?,'relation',?,?,?,?,?,?,?,?,?,? WHERE 1`,
       [
         id,
         subject,
         rev,
         withdraw ? "supersede" : accept ? "accept" : "reject",
-        principal.id,
-        operationId,
-        payload.reason,
+        author.method,
+        author.actorId,
+        author.method === "manual" ? author.operationId : null,
+        input.reason,
         evidence,
         previous,
         now,
       ],
+      guard,
     );
   };
-  decision(decisionId, "card-settlement:" + row.id, revision, row.revision || null);
+  // The rule's decision comes first, written only while its precondition
+  // holds; every later statement needs it.
+  decision(
+    decisionId,
+    "card-settlement:" + row.id,
+    revision,
+    row.revision || null,
+    author.method === "rule" ? author.precondition : undefined,
+  );
   const settlementDecision = () =>
     add(
       `INSERT INTO card_settlement_decisions(proposal_id,revision,status,decision_revision_id,event_id,obligation_id,settlement_id,created_at)
@@ -240,8 +307,8 @@ export const cardSettlementMutation: MutationPlanner = async (input) => {
     // A rejection: a judgement only, no event and nothing consumed.
     settlementDecision();
   } else {
-    const eventDecision = await commandKey("dr", ["card-settlement-event", operationId]);
-    const allocationDecision = await commandKey("dr", ["card-settlement-allocation", operationId]);
+    const eventDecision = await commandKey("dr", ["card-settlement-event", keyOf]);
+    const allocationDecision = await commandKey("dr", ["card-settlement-allocation", keyOf]);
     decision(eventDecision, "event:" + eventId, revision, row.revision || null);
     decision(allocationDecision, "allocation:" + allocationId, revision, row.revision || null);
     add(
@@ -319,12 +386,15 @@ export const cardSettlementMutation: MutationPlanner = async (input) => {
       );
     }
     const finalization = economicFinalizationWrites({
-      entry: receiptEntry({
-        operationId,
-        principal: principal.id,
-        payloadDigest: input.payloadDigest,
-        planId: plan.planId,
-      }),
+      entry:
+        author.method === "manual"
+          ? receiptEntry({
+              operationId: author.operationId,
+              principal: author.actorId,
+              payloadDigest: author.payloadDigest,
+              planId: author.planId,
+            })
+          : decisionEntry(decisionId),
       claims,
       times,
       effects: [],
@@ -357,10 +427,11 @@ export const cardSettlementMutation: MutationPlanner = async (input) => {
       ],
       commit: {
         decisionRevisionId: decisionId,
-        operationId,
-        principal: principal.id,
-        payloadDigest: input.payloadDigest,
-        kind: plan.kind,
+        operationId: author.method === "manual" ? author.operationId : null,
+        principal: author.actorId,
+        // The rule's payload is what its decision id digests.
+        payloadDigest: author.method === "manual" ? author.payloadDigest : ruleDigest!,
+        kind,
         members: [
           {
             eventId,
@@ -379,13 +450,44 @@ export const cardSettlementMutation: MutationPlanner = async (input) => {
     settlementDecision();
     writes.push(...finalization.slice(claims.length));
   }
+  return { writes, decisionRevisionId: decisionId, result };
+}
+
+export const cardSettlementMutation: MutationPlanner = async (input) => {
+  const { store, plan, principal, operationId, now, guard } = input;
+  if (!plan.kind.startsWith("card-settlement.")) return null;
+  const payload = plan.payload as CardSettlementPayload;
+  const row = await store.first<Row>("SELECT * FROM card_settlement_reviews WHERE id=?", [
+    payload.proposalId,
+  ]);
+  if (!row) return null;
+  const facts: unknown = JSON.parse(row.facts_json);
+  if (!validCardSettlementFacts(facts)) return null;
+  const action = plan.kind.slice("card-settlement.".length) as CardSettlementAction;
+  const expected = plan.expectedRevisions["card-settlement:" + row.id];
+  if (expected !== row.revision) return null;
+  const written = await cardSettlementWrites({
+    store,
+    row,
+    facts,
+    action,
+    author: {
+      method: "manual",
+      actorId: principal.id,
+      operationId,
+      payloadDigest: input.payloadDigest,
+      planId: plan.planId,
+      guard,
+    },
+    reason: payload.reason,
+    now,
+  });
+  if (written === null) return null;
   return {
-    writes,
-    decisionRevisionId: decisionId,
-    result,
+    ...written,
     precondition: {
-      sql: cardSettlementCommitGuardSql(accept),
-      binds: [row.id, expected, withdraw ? "accepted" : "proposed"],
+      sql: cardSettlementCommitGuardSql(action === "accept"),
+      binds: [row.id, expected, action === "withdraw" ? "accepted" : "proposed"],
     },
   };
 };

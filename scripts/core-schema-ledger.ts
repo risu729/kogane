@@ -328,6 +328,12 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
     classification: "operational-mutable",
     planRow: "bounded card settlement scan progress",
   },
+  // ADR 0139 rule amendment (0129): where card-settlement-auto-v1 has read up
+  // to, one row of rowid marks; its decisions move the revision on their own.
+  card_settlement_auto_cursor: {
+    classification: "operational-mutable",
+    planRow: "bounded card settlement scan progress",
+  },
   // 0060 (ADR 0032): the card provider's own statement of the debit account,
   // read from stored MyJCB pages, and what it says about each settlement
   // candidate. Both append-only evidence; neither is lane state.

@@ -7,6 +7,9 @@
   is accepted (merged 2026-12-11 in
   [#1940](https://github.com/risu729/kogane/pull/1940)); the
   [form amendment](#amendment-2026-12-11-the-page-plans-a-setting)
+  is accepted (merged 2026-12-11 in
+  [#1941](https://github.com/risu729/kogane/pull/1941)); the
+  [rule amendment](#amendment-2026-12-12-rule-card-settlement-auto-v1-accepts-what-a-setting-covers)
   is proposed until its PR merges
 - Date: 2026-12-11
 - Decided by: the owner, 2026-12-11 15:19 UTC (asked for it), 16:39 UTC (chose
@@ -370,7 +373,8 @@ graded before reading).
 
 ## Amendment 2026-12-12: a record applies the owner default to its card and bank account
 
-- Status: proposed until its PR merges
+- Status: accepted (merged 2026-12-12 in
+  [#1948](https://github.com/risu729/kogane/pull/1948))
 - Date: 2026-12-12
 - Decided by: the decision above ("The ownership default (ADR 0082) for the
   card and bank account a setting names is applied by the record plan in the
@@ -470,8 +474,8 @@ competitor is rejected.
 
 ## Amendment 2026-12-12: a candidate stands for its statement key's statement
 
-- Status: proposed until its PR merges
-  ([#1963](https://github.com/risu729/kogane/pull/1963))
+- Status: accepted (merged 2026-12-12 in
+  [#1963](https://github.com/risu729/kogane/pull/1963))
 - Date: 2026-12-12
 - Decided by: an agent on merit (a correction of the shadow counts above,
   policy `card-setting-automation-shadow-v2`, was
@@ -540,3 +544,173 @@ key one; a decision on the unresolved candidate of a competing statement
 leaves it competing, one on its resolved candidate retires it; on random
 stores sharing statement keys, with settings for one or both cards, the
 readiness the read takes gives the answer reading every candidate's would.
+
+## Amendment 2026-12-12: rule `card-settlement-auto-v1` accepts what a setting covers
+
+- Status: proposed until its PR merges
+- Date: 2026-12-12
+- Decided by: slice 3 above (the owner chose that a setting authorizes
+  automatic settlement, 2026-12-11 16:39 UTC, and that the account count is
+  read, 16:40 UTC; withdrawal of the rule's own acceptances was decided on
+  merit there); how the lane reads, writes and withdraws was decided by an
+  agent on merit
+- Carried by: `services/processor/src/card-settlement-auto.ts` (the
+  `card_settlement_auto` lane),
+  `services/processor/src/card-settlement-commands.ts` (`cardSettlementWrites`,
+  the guarded writer with a `rule` author),
+  `packages/application/src/query/card-setting-automation.ts`
+  (`assessCardSettingAutomation`, the scoped candidates read),
+  `packages/domain/src/card-setting-automation.ts`
+  (`CARD_SETTLEMENT_AUTO_POLICY`),
+  `packages/storage-d1/migrations/core/0129_card_settlement_auto_cursor.sql`,
+  `packages/storage-d1/migrations/core/0130_balance_statement_period_index.sql`
+  and `packages/read-model/src/card-settlement-readiness.ts`
+  (`ready_statement_captures` by that index),
+  [card settlements](../card-settlements.md#automatic-acceptance),
+  [ADR 0034, amendment 2026-12-12](0034-card-settlement-automation-prerequisites.md#amendment-2026-12-12-the-acceptance-lane),
+  [ADR 0001, amendment 2026-12-12](0001-domain-axes.md#amendment-2026-12-12-card-settlement-auto-v1-accepts-card-settlements)
+
+### Context
+
+The shadow counts (above) said, on 2026-12-12 after
+[#1963](https://github.com/risu729/kogane/pull/1963), that 24 of 28 assessed
+card statements would be accepted under the owner's ten settings, and each
+still waited for a person. Slice 3 decided that a setting authorizes their
+acceptance. ADR 0034 left what such a lane must do: record a rule decision
+under a versioned policy, reuse the guarded settlement writer, keep manual
+decisions, support withdrawal, and never fabricate a human approval.
+
+### Options considered
+
+1. **Plan and commit each acceptance through the change lifecycle under a
+   rule principal.** Rejected: an approval stands for a person's or an MCP
+   client's consent; a rule would approve its own plan, which is the
+   fabricated receipt ADR 0034 forbids.
+2. **A Processor lane that assesses the whole store every tick.** Rejected:
+   the assessment reads every candidate of the settings' cards, a growing
+   table, on a schedule (AGENTS.md: a scheduled statement reads in proportion
+   to what changed).
+3. **A Processor lane that assesses what changed and writes `rule`
+   decisions through the same guarded writer (chosen).**
+
+### Decision
+
+- **What it accepts** is exactly what the shadow counts call
+  `would_accept`: a card statement a live setting covers by its due date
+  whose one in-scope pair passes every check, by that pair's newest current
+  undecided candidate. It writes nothing while the settlement sweep's
+  candidate set is not complete (its last pass did not end clean at the
+  current CORE revision and the newest card information reading): a
+  competitor not proposed yet would be missed.
+- **How it writes**: each acceptance is one batch through the settlement
+  writer (`cardSettlementWrites`, the writer `card-settlement.accept` uses).
+  The batch starts with a `rule` decision under
+  `rule:card-settlement-auto-v1`, reason naming the policy and the setting,
+  and no operation; every later statement of the batch is guarded by that
+  decision row, so the batch writes all or nothing. The commit row has the
+  rule as principal, no operation id, and the decision id's digest. The
+  decision is written only while, at that moment: the candidate is still
+  proposed at the revision read and every readiness flag of the manual
+  acceptance holds; the setting that covered it is still live, of the same
+  card and bank account, and still covers its due date; and no candidate,
+  debit-account evidence or connection review was added since the read
+  (high-water marks). A person's decision on a competitor reaches the
+  candidate through the readiness flags.
+- **Withdrawal**: when a card's setting changes (recorded, ended, withdrawn),
+  the rule withdraws each acceptance of its own of that card that no live
+  setting of the card and bank account covers any more, at most 10 written a run
+  (a refused one does not count); with more left, the cursor stays and the next
+  run withdraws the rest. Its guard holds the candidate at the revision read,
+  whose latest decision is the rule's acceptance, so any later decision stops
+  it. A person's acceptance is never withdrawn, and a withdrawn candidate is
+  never accepted again (0044's decision chain): a person decides it. A refused
+  withdrawal does not hold the cursor: a run that keeps the cursor for the rest
+  tries it again, but once the cursor moves it waits for the card's next
+  setting change. With that guard it was refused only because a later
+  decision or setting made it no withdrawal of this rule's, or because a trigger
+  refused the batch, which a retry would meet again.
+- **What a run reads is in proportion to what changed**: the lane keeps the
+  highest rowid it has read of candidates, settlement decisions, debit-account
+  evidence, settings and both connection review tables
+  (`card_settlement_auto_cursor`, migration 0129, operational and outside the
+  source revision). With nothing new it reads only those marks. A new candidate,
+  a decision on one or new evidence of one touches its statement key, every
+  statement key sharing a bank key with it, and every key of the same statement
+  source, card account and month (one statement captured under two keys); the
+  run assesses only those, and accepts only a statement all of whose candidates
+  it read are on those keys, so a competitor reached through a debit is counted
+  but never accepted from a partial read. A changed setting or connection review
+  (owner and review events) assesses everything the shadow would, within its
+  bound of 1,000 candidates, and the withdrawal reads only the rule's own
+  acceptances of the cards whose settings changed that no live setting covers,
+  in one read. Every read of candidates, decisions and statement totals seeks an
+  index (the cursor, the marks and the settings are small or read by rowid): the
+  candidate indexes (statement key, bank key, and CORE 0050's source, card
+  account and month, which the shadow's whole read now uses too), and for
+  readiness's statement totals a new partial index on `balance_observations` by
+  statement month (migration 0130), which `ready_statement_captures` names
+  instead of walking every balance observation. A run accepts at most 10
+  statements and keeps its cursor while more remain. A decision refused because
+  an input moved after the read is tried again (the cursor stays); one refused
+  with nothing moved waits until something touches its statement. The pair's own
+  due date must equal the one the setting was found to cover (the statement's
+  newest candidate's).
+- **The lane** is `card_settlement_auto`, right after
+  `card_settlement_sweep` under the same flag, with its tick counts
+  (`assessed`, `wouldAccept`, `accepted`, `withdrawn`, `refused`,
+  `truncated`) and a `lane` audit record naming its decisions and commits.
+
+### Consequences
+
+- A covered statement is settled within a tick or two of its candidate
+  set's clean pass, and the pending list loses it; nothing else changes for
+  statements no setting covers.
+- The rule's own decision moves the CORE revision, so the next tick's sweep
+  passes again before the rule writes again; the rule's next run reads only
+  the statements its own decisions touched.
+- A candidate a person rejects or withdraws is never revisited by the rule.
+  A correction of a setting withdraws the rule's acceptances it no longer
+  covers; the owner decides those again.
+- Every readiness read (the review page, a manual acceptance's guard, the
+  shadow counts) now finds the statement totals of its candidates' months by
+  migration 0130's index; `card_statement_facts`, the sweep's accepted
+  whole-history ranking, walks that partial index instead of every balance
+  observation.
+- Limits: the account count still comes from the direct capture's reviews
+  only (above). A truncated assessment (past 1,000 candidates or 500
+  settings) accepts nothing, reports `truncated` and moves the cursor. A
+  decision refused for a reason the assessment cannot see is not retried
+  until its statement is touched again. A change no mark records (an owner
+  relation, a claim another writer released) reaches a statement only when
+  something touches it, a setting or review changes, or its next capture
+  proposes a candidate.
+
+### Verification
+
+`services/processor/test/card-settlement-auto.test.ts` on the complete CORE
+schema: nothing before a setting and only the marks read when nothing is new; no
+write until the sweep passes clean; acceptance as a `rule` decision with no
+operation, a current allocation and the rule's commit rows; a later run assesses
+only the touched statements, a person's acceptance stands; a decision refused
+because a candidate was proposed between the read and the write is accepted on
+the next run; at most 10 a run; withdrawing the setting withdraws the rule's own
+acceptances of that card and never a person's, and a withdrawn candidate stays
+withdrawn under a new setting; a competitor's rejection reaches the statement
+through their shared debit, and a read given only the competitor's key counts
+the statement without accepting it; a setting ended between the read and the
+write stops the acceptance; a statement captured under two keys with no shared
+debit is read whole when only one key is touched (the touched read returns both
+keys) and the rule accepts what a full read would; withdrawing a card's 13 rule
+acceptances, two of them refused by a trigger, writes 10 in the first run with
+the cursor staying and the remaining one in the second, the refused two not
+counting toward the cap and staying accepted; the touched, own, scoped, full and
+readiness reads seek indexes for candidates, decisions and statement totals.
+Removing the bank-key step, the same-statement step, the setting guard, the
+marks guard, the completeness check or the withdrawal cap, counting a refused
+withdrawal toward the cap, or advancing the cursor always, each fails a case.
+`packages/read-model/test/card-settlement-readiness.test.ts` compares the keyed
+readiness with the view on the random and scaled stores, and
+`card-statement-plan.ts` no longer allows a scan in `ready_statement_captures`.
+The `card-settlement`, `economic-card-settlement` and `card-settlement-content`
+tests keep the manual writer's behavior; `lane-ticks`, `lane-audit` and `lanes`
+tests list the lane.
