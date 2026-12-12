@@ -22,7 +22,7 @@ const answer = {
   schemaVersion: "kogane-card-setting-automation-shadow-v1",
   view: "automation",
   manifest: {
-    policy: "card-setting-automation-shadow-v1",
+    policy: "card-setting-automation-shadow-v2",
     mode: "shadow",
     candidatesMax: 1000,
     settingsMax: 500,

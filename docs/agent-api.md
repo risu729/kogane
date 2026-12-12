@@ -966,7 +966,7 @@ settlement would do under it, accepting nothing
 It is the route `GET /api/v2/reconciliation/card-debit-accounts?view=automation`
 (`reviewCardSettingAutomation`), graded as above except that the grant must
 allow 1,000 rows. Output `kogane-card-setting-automation-shadow-v1`: the
-manifest (policy `card-setting-automation-shadow-v1`, `mode: "shadow"`, the
+manifest (policy `card-setting-automation-shadow-v2`, `mode: "shadow"`, the
 bounds and the closed `blockers` list), `candidateSetComplete`,
 `candidatesTruncated`, `settingsTruncated`, and per card (`cardAccountId`,
 `sourceId`, `sourceAccount`, `liveSettings`) and in `totals` the counts

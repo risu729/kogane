@@ -297,7 +297,7 @@ test("nothing is counted before the owner records a setting", async () => {
   const read = await shadow();
   expect(read.schemaVersion).toBe("kogane-card-setting-automation-shadow-v1");
   expect(read.manifest).toMatchObject({
-    policy: "card-setting-automation-shadow-v1",
+    policy: "card-setting-automation-shadow-v2",
     mode: "shadow",
   });
   expect(read.cards).toEqual([]);

@@ -12,7 +12,7 @@
 // would be accepted when exactly one in-scope pair passes every check below.
 import { cardSettlementEligible, type CardSettlementFacts } from "./card-settlement.ts";
 
-export const CARD_SETTING_AUTOMATION_POLICY = "card-setting-automation-shadow-v1";
+export const CARD_SETTING_AUTOMATION_POLICY = "card-setting-automation-shadow-v2";
 
 /**
  * Closed blocker codes, in the order they are listed.

@@ -506,7 +506,7 @@ describe("the automation view (shadow counts)", () => {
       apiVersion: 2,
       schemaVersion: "kogane-card-setting-automation-shadow-v1",
       view: "automation",
-      manifest: { policy: "card-setting-automation-shadow-v1", mode: "shadow" },
+      manifest: { policy: "card-setting-automation-shadow-v2", mode: "shadow" },
       candidatesTruncated: false,
       settingsTruncated: false,
       cards: [],

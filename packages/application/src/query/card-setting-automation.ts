@@ -89,7 +89,7 @@ export const CARD_SETTING_AUTOMATION_CANDIDATES_SQL = `WITH own AS MATERIALIZED 
  UNION SELECT c.id FROM own o JOIN card_settlement_candidates c ON c.bank_key=o.bank_key
  LIMIT ?2
 )
-SELECT c.id,c.bank_key,c.facts_json,c.status,c.created_at,
+SELECT c.id,c.statement_key,c.bank_key,c.facts_json,c.status,c.created_at,
  c.statement_observation_id,c.statement_parse_run_id,c.bank_observation_id,c.bank_parse_run_id
 FROM chosen JOIN card_settlement_reviews c ON c.id=chosen.id
 ORDER BY c.created_at DESC,c.id DESC`;
@@ -142,6 +142,7 @@ LEFT JOIN processor_sweep_passes pass ON pass.sweep='card_settlement'`;
 
 interface CandidateRow {
   id: string;
+  statement_key: string;
   bank_key: string;
   facts_json: string;
   status: string;
@@ -236,7 +237,7 @@ const zeroCounts = (): SettingAutomationCounts => ({
   blockers: zeroBlockers(),
 });
 
-/** The card statement a candidate stands for: its source, resolved card account and month. */
+/** The card statement facts name: their source, resolved card account and month. */
 const statementOf = (facts: CardSettlementFacts) =>
   [
     facts.statement.sourceId,
@@ -244,11 +245,36 @@ const statementOf = (facts: CardSettlementFacts) =>
     facts.statement.period,
   ].join("\n");
 
+/**
+ * The card statement each candidate stands for. A statement key is one
+ * provider account's statement of one month, so every candidate on it stands
+ * for the same statement: the one its newest candidate with a resolved card
+ * account names (`statementOf`), else the one its newest candidate names.
+ * Facts fix the card account as the sweep resolved it when it proposed them,
+ * so a statement proposed before its account was resolved, and again after,
+ * has candidates naming its source account and candidates naming its card
+ * account; read from the facts alone, the first kind stood for a second
+ * statement of every debit both matched (`debit_has_multiple_statements`).
+ * `candidates` is in the read's order, newest first.
+ */
+function statementsOfCandidates(candidates: readonly Candidate[]): Map<Candidate, string> {
+  const ofKey = new Map<string, string>();
+  for (const candidate of candidates)
+    if (candidate.facts.statement.accountId !== null && !ofKey.has(candidate.statementKey))
+      ofKey.set(candidate.statementKey, statementOf(candidate.facts));
+  for (const candidate of candidates)
+    if (!ofKey.has(candidate.statementKey))
+      ofKey.set(candidate.statementKey, statementOf(candidate.facts));
+  return new Map(candidates.map((candidate) => [candidate, ofKey.get(candidate.statementKey)!]));
+}
+
 const dueDateOf = (facts: CardSettlementFacts): string | null =>
   facts.statement.paymentDate.kind === "local-date" ? facts.statement.paymentDate.value : null;
 
 interface Candidate {
   id: string;
+  /** The sweep's key of the provider statement (`card_statement_facts.statement_key`). */
+  statementKey: string;
   bankKey: string;
   facts: CardSettlementFacts;
   status: "proposed" | "accepted" | "rejected" | "withdrawn";
@@ -269,7 +295,8 @@ const currentOf = (candidate: Candidate): boolean =>
   flag(candidate.readiness.bank_current);
 
 function candidateOf(row: CandidateRow): Candidate {
-  if (!text(row.id) || !text(row.bank_key) || !text(row.facts_json)) throw invalid();
+  if (!text(row.id) || !text(row.statement_key) || !text(row.bank_key) || !text(row.facts_json))
+    throw invalid();
   const captures = [
     row.statement_observation_id,
     row.statement_parse_run_id,
@@ -282,6 +309,7 @@ function candidateOf(row: CandidateRow): Candidate {
   if (!validCardSettlementFacts(facts)) throw invalid();
   return {
     id: row.id,
+    statementKey: row.statement_key,
     bankKey: row.bank_key,
     facts,
     status: row.status as Candidate["status"],
@@ -313,9 +341,9 @@ async function readReadiness(sql: SqlExecutor, candidates: readonly Candidate[])
 
 /**
  * The readiness every verdict depends on, without reading it for every
- * candidate. The candidates of one pair (statement, whether its card account
- * is resolved, and bank key) are captures
- * of the same two facts, often hundreds of them, and the read uses a pair only
+ * candidate. The candidates of one pair (the statement they stand for,
+ * `statementOfCandidate`; the card account their own facts name, if any; and
+ * bank key) are captures of the same two facts, often hundreds of them, and the read uses a pair only
  * through its newest current undecided candidate (else its newest undecided
  * one, else its newest one), and through whether any of its proposed or
  * accepted candidates is current. So it reads first each pair's newest
@@ -334,15 +362,17 @@ async function readReadiness(sql: SqlExecutor, candidates: readonly Candidate[])
 async function readNeededReadiness(
   sql: SqlExecutor,
   candidates: readonly Candidate[],
+  statementOfCandidate: ReadonlyMap<Candidate, string>,
 ): Promise<void> {
   const pairs = new Map<string, Candidate[]>();
   for (const candidate of candidates) {
-    // A candidate without a resolved card account is apart from one whose
-    // account id equals its source account: it never stands for a statement's
-    // pair, and a debit's statements read either group's currency.
+    // Apart by their own card account: a statement's pairs are assessed from
+    // its candidates of the settings' cards only (a candidate without a
+    // resolved account never stands for one), and a debit's statements read
+    // the currency of every group, so each verdict reads a union of groups.
     const key = JSON.stringify([
-      statementOf(candidate.facts),
-      candidate.facts.statement.accountId === null,
+      statementOfCandidate.get(candidate)!,
+      candidate.facts.statement.accountId,
       candidate.bankKey,
     ]);
     const group = pairs.get(key) ?? [];
@@ -490,19 +520,20 @@ export async function reviewCardSettingAutomation(input: {
     return { ok: true, review };
   }
   const candidates = rows.map(candidateOf);
+  const statementOfCandidate = statementsOfCandidates(candidates);
   if (input.readiness === "every") await readReadiness(sql, candidates);
-  else await readNeededReadiness(sql, candidates);
+  else await readNeededReadiness(sql, candidates, statementOfCandidate);
 
   // The statements each bank key's current candidates stand for. A pair a
   // decision rejected or withdrew, on any of its candidates, no longer competes.
   const decided = new Set(
     candidates
       .filter((candidate) => candidate.status === "rejected" || candidate.status === "withdrawn")
-      .map((candidate) => statementOf(candidate.facts) + "\n" + candidate.bankKey),
+      .map((candidate) => statementOfCandidate.get(candidate)! + "\n" + candidate.bankKey),
   );
   const statementsOfDebit = new Map<string, Set<string>>();
   for (const candidate of candidates) {
-    const statement = statementOf(candidate.facts);
+    const statement = statementOfCandidate.get(candidate)!;
     if (
       !currentOf(candidate) ||
       (candidate.status !== "proposed" && candidate.status !== "accepted") ||
@@ -519,7 +550,7 @@ export async function reviewCardSettingAutomation(input: {
   for (const candidate of candidates) {
     const card = candidate.facts.statement.accountId;
     if (card === null || !settingsByCard.has(card)) continue;
-    const key = statementOf(candidate.facts);
+    const key = statementOfCandidate.get(candidate)!;
     const list = byStatement.get(key) ?? [];
     list.push(candidate);
     byStatement.set(key, list);

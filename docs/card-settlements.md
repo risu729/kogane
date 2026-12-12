@@ -2018,11 +2018,17 @@ The same read with `?view=automation` (the tool's `view: "automation"`,
 service `reviewCardSettingAutomation`,
 [ADR 0139, shadow amendment](adr/0139-card-debit-account-settings.md#amendment-2026-12-11-shadow-counts-of-what-the-settings-would-settle))
 counts what automatic settlement would do under the settings, policy
-`card-setting-automation-shadow-v1`. It accepts nothing and no lane, writer
-or command reads it.
+`card-setting-automation-shadow-v2` (v1 until 2026-12-12 counted a
+statement proposed before its card account was resolved twice). It accepts
+nothing and no lane, writer or command reads it.
 
 For each card with a setting, every card statement (source, resolved card
-account and month) that has a settlement candidate is counted once:
+account and month) that has a settlement candidate is counted once. A
+candidate stands for the statement of its statement key (one provider
+account's statement of one month) as the key's newest candidate with a
+resolved card account names it: a statement proposed before its account was
+resolved and again after is one statement, not a second one competing for the
+same debit. Each statement is
 `settled` (one of its candidates is accepted), `notCovered` (no live setting
 of the card covers its due date) or `assessed`. An assessed statement's pairs
 are its candidates grouped by bank key, each standing for its newest current
