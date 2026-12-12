@@ -245,10 +245,18 @@ vpass-statement-page 1.2.0, 3,133 artifacts at 1.1.0 on 2026-09-24:
   3,133 / (4 x 12)       = 65 hours    (the former 4 jobs a tick)
 ```
 
-The scan that creates the jobs is not the bottleneck. It walks 100 artifact
-ids a tick; on 2026-09-24 the 1.2.0 work not yet scanned was 1,617 artifacts
-in the 4,169 ids beyond its cursor, about 39 per 100 ids, more than the 28 a
-tick executes, so the lane has ready work for the whole drain.
+The scan that creates the jobs was not the bottleneck there. It walks 100
+artifact ids a tick; on 2026-09-24 the 1.2.0 work not yet scanned was 1,617
+artifacts in the 4,169 ids beyond its cursor, about 39 per 100 ids, more than
+the 28 a tick executes, so the lane had ready work for the whole drain. It is
+the bottleneck when the bumped parser's artifacts are sparse among the ids:
+the scan then needs the whole id range at 1,200 ids an hour, whatever the
+job count. The MyJCB releases of 2026-12-11 had 1,365 artifacts among 45,506
+ids, about 3 per 100, so one pass takes about 38 hours
+([MyJCB](sources/myjcb.md#oxfmt-0820-digest-only-releases-2026-12-11)). An
+operator who needs it sooner starts one replay plan per bumped parser,
+narrowed to its source and dataset: the replay lane finds those artifacts 200
+at a time (two plans a tick) and runs 8 jobs a tick beside the repair lane.
 
 What sets 28 is the identity sweep later in the same tick. A published re-parse
 needs its identity run before the read models resolve its rows to an account
