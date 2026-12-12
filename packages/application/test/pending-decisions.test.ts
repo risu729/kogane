@@ -784,6 +784,7 @@ describe("a store that refuses a read as overloaded", () => {
     for (const text of [
       PENDING_CARD_SETTLEMENTS_SQL,
       PENDING_CARD_OWNERSHIP_SQL,
+      ACCOUNT_CONNECTION_REVIEWS_SQL,
       PENDING_POSTED_LINKS_SQL,
       PENDING_SURVEY_PROPOSALS_SQL,
       PENDING_CHANGE_PLANS_SQL,

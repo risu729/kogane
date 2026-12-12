@@ -320,14 +320,19 @@ read refused past its bounds, so one refused read failed the whole answer.
 1. **`store_overloaded`.** A line group whose read D1 refuses as overloaded
    (`errorKind` class `overloaded`) is `unavailable` with the new reason
    `store_overloaded`; the other lines still answer. The groups are the card
-   settlement and ownership lines (one read), the two account lines, the two
-   instrument lines, and each of the pending-to-posted, survey and plans lines.
-   The read is not repeated inside the summary: a repeat inside D1's window
-   would be refused too. Any other store failure still fails the whole read
+   settlement and ownership lines (read together: the statements, their accepted
+   twins' reviews, then the owners), the two account lines, the two instrument
+   lines, and each of the pending-to-posted, survey and plans lines. The read is
+   not repeated inside the summary: a repeat inside D1's window would be refused
+   too. Any other store failure still fails the whole read
    (`503 catalogue_read_failed`). `PENDING_DECISION_UNAVAILABLE` lists the
    reason, the wire contract admits it, and the ホーム panel shows it as
    `データベースが混み合っているため数えられません（時間をおいて再読込してください）`
-   and says `以上` beside its total, as for any reason but `not_served`.
+   and says `以上` beside its total, as for any reason but `not_served`. Because
+   the answer then succeeds, `catalogue` logs nothing for it; the Worker logs
+   one closed line instead,
+   `{"event":"pending_decisions_store_overloaded","errorKind":"overloaded","kinds":[…]}`,
+   naming the kinds only (`services/app/src/pending-decisions-api.ts`).
 2. **The instrument read runs last.** The lines are read in this order: card
    settlement and ownership, account, pending-to-posted, survey, plans, then
    instrument; the answer keeps the closed kind order of point 1. The light
@@ -354,4 +359,7 @@ light line's read refused as overloaded leaves only its own group
 `store_overloaded` and the instrument and plans lines counted; any other
 store failure still rejects the read; and the instrument read (the count, then
 the facts) runs after every other line's read. Every answer passes the wire
-contract.
+contract. `services/app/test/pending-decisions-api.test.ts`: over the real
+Worker store with the plans read refused as overloaded, the answer still
+succeeds with that line `store_overloaded` and logs exactly the one closed
+line.
