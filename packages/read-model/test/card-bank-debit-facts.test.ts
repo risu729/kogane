@@ -10,7 +10,7 @@
 import type { Database } from "bun:sqlite";
 import { beforeAll, describe, expect, test } from "bun:test";
 import { randomSettlementStore } from "./card-settlement-random-store";
-import { STATEMENT_CI_SCALE, scaledStore } from "./card-usage-scale-fixture";
+import { fullCoreSchema, STATEMENT_CI_SCALE, scaledStore } from "./card-usage-scale-fixture";
 
 /**
  * `card_bank_debit_facts` exactly as migration 0044 created it. Verbatim; never
@@ -102,6 +102,14 @@ function checkStore(db: Database): { smbc: number; sbiShinsei: number } {
 }
 
 describe("card_bank_debit_facts (migration 0052)", () => {
+  // Build the complete-schema template before the first test: the `debit_date`
+  // cases below run under the 5 s default and their first random store would
+  // otherwise run every CORE migration inside it (main e6fb160 timed out the
+  // same way in the 0123 migration tests).
+  beforeAll(() => {
+    fullCoreSchema().close();
+  }, 60_000);
+
   /**
    * Each branch's `debit_date` CASE, as the migration stored it (read back
    * from the schema, not copied), over every shape near its valid one: the
