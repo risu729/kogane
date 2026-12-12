@@ -231,7 +231,10 @@ export function cardSettlementReadinessCtes(): string {
  row_number() OVER(PARTITION BY a.source_id,fr.producer_id,ses.external_id_namespace,b.source_account,
   ${PERIOD}
   ORDER BY a.fetched_at DESC,json_extract(b.extra_json,'$._kogane.paymentDate') IS NOT NULL DESC,b.id DESC) AS position
- FROM balance_observations b
+ FROM statement_partitions statement_partition
+ CROSS JOIN balance_observations b INDEXED BY balance_observations_statement_period
+  ON b.metric='credit_statement_payment_amount'
+  AND (CASE WHEN json_valid(b.extra_json) THEN ${PERIOD} END) IS statement_partition.period
  JOIN published_parse_runs pub ON pub.parse_run_id=b.parse_run_id
  JOIN parse_runs p ON p.id=b.parse_run_id
  JOIN observation_fetch_artifacts a ON a.id=p.fetch_artifact_id
@@ -241,8 +244,7 @@ export function cardSettlementReadinessCtes(): string {
  WHERE ((a.source_id='vpass' AND p.parser_name='vpass-statement-page') OR (a.source_id='myjcb' AND p.parser_name='myjcb-credit-statement-total'))
  AND b.metric='credit_statement_payment_amount' AND json_valid(b.extra_json)
  AND json_extract(b.extra_json,'$._kogane.snapshotSemantics')='provider-reported-monthly-payment-amount'
- AND EXISTS(SELECT 1 FROM statement_partitions statement_partition WHERE statement_partition.source_id IS a.source_id
-  AND statement_partition.period IS CASE WHEN json_valid(b.extra_json) THEN ${PERIOD} END)
+ AND statement_partition.source_id IS a.source_id
 ), ready_statements AS MATERIALIZED (
  SELECT * FROM ready_statement_captures WHERE position=1
 ), debit_partitions AS MATERIALIZED (

@@ -63,8 +63,8 @@ const shipped = `SELECT ${COLUMNS} FROM card_settlement_readiness
 const MUTATIONS: [string, string, string][] = [
   [
     "rank only the candidates' own statements",
-    " AND EXISTS(SELECT 1 FROM statement_partitions statement_partition",
-    " AND b.id IN (SELECT statement_observation_id FROM ready_candidates) AND EXISTS(SELECT 1 FROM statement_partitions statement_partition",
+    " AND statement_partition.source_id IS a.source_id",
+    " AND b.id IN (SELECT statement_observation_id FROM ready_candidates) AND statement_partition.source_id IS a.source_id",
   ],
   [
     "rank only the candidates' own debits",

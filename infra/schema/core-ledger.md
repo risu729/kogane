@@ -10,15 +10,15 @@ confirmed, not the whole schema, and sets the rule this ledger exists to keep: *
 classified is kept** (`unclassified-keep`) and is out of scope for any cleanup — acceptance
 test G0-01.
 
-Schema digest: `7865b035c396f9fa22a7f99a09595adcdee2176471e32a814f995278c71b2ac8`
+Schema digest: `a4cb4331aafb96df551a74a95d3d5573eb9b5c7a71cb2be73f9eeb92c9a9ec44`
 
 ## Summary
 
-- Migrations applied: 120
+- Migrations applied: 121
 - Tables: 158 (all `STRICT`: yes)
 - Views: 46
 - Triggers: 639
-- Explicit indexes: 159
+- Explicit indexes: 160
 - `WITHOUT ROWID` tables: artifact_relations, artifact_transform_steps, fetch_run_annotations, ingest_client_producers, ingest_client_routes, origin_template_policies, pending_posted_reviewed_rows, producer_sources, run_inventory_items, snapshot_selection_containers, snapshot_selection_members, source_external_ids
 
 | classification | count | tables |
@@ -57,7 +57,7 @@ account_connection_review_state, active_releases, allocations, approvals, audit_
 | `artifact_transform_steps` | core-keep | raw objects and origin | yes | yes | yes | artifact_transform_steps_no_update | artifact_transform_steps_no_delete | 7 | 2 | 0 | 6 |
 | `audit_overflow_counters` | operational-mutable | daily audit overflow counters (ADR 0064) | yes | no | no | — | — | 7 | 0 | 0 | 0 |
 | `audit_records` | core-keep | common audit records (ADR 0064) | yes | no | yes | audit_records_no_update | audit_records_no_delete | 25 | 2 | 8 | 5 |
-| `balance_observations` | core-keep | parse runs and observations | yes | no | yes | balance_observations_no_update | balance_observations_no_delete | 12 | 1 | 2 | 7 |
+| `balance_observations` | core-keep | parse runs and observations | yes | no | yes | balance_observations_no_update | balance_observations_no_delete | 12 | 1 | 3 | 7 |
 | `calculation_policies` | core-keep | prices and calculation policies | yes | no | yes | calculation_policies_no_update | calculation_policies_no_delete | 7 | 0 | 1 | 5 |
 | `calculation_results` | core-keep | calculation runs and reports | yes | no | yes | calculation_results_no_update | calculation_results_no_delete | 10 | 1 | 1 | 3 |
 | `calculation_runs` | core-keep | calculation runs and reports | yes | no | no | — | calculation_runs_no_delete | 8 | 0 | 1 | 3 |
@@ -323,4 +323,4 @@ rows, listed so that the config work of 06 §3 and the backfill work of 06 §4 s
 | `0126_card_debit_account_settings.sql` | 47 | approvals_expanded, change_plans_expanded, decision_outbox_expanded, operation_receipts_expanded |
 | `0129_card_settlement_auto_cursor.sql` | 2 | card_settlement_auto_cursor |
 
-Migrations with no `INSERT`: 0001_initial.sql, 0004_exclude_synthetic_view.sql, 0018_identity.sql, 0019_identity_seal_provenance.sql, 0020_vpass_identity_binding.sql, 0021_vpass_binding_lookup_plan.sql, 0022_identity_current_run_plan.sql, 0023_account_connections.sql, 0028_parse_releases.sql, 0030_balance_read_model.sql, 0031_operations.sql, 0032_economic_events.sql, 0036_publication_event_guard.sql, 0037_unit_scope_eligibility.sql, 0040_operations_api.sql, 0041_reward_revision_triggers.sql, 0042_retire_legacy_projections.sql, 0048_reconciliation_scan_cursor.sql, 0049_processor_lane_ticks.sql, 0050_statement_fact_indexes.sql, 0052_sbi_shinsei_bank_debits.sql, 0055_vpass_collector_card_binding.sql, 0056_sbi_shinsei_exchange_rate_policy_version.sql, 0059_sbi_shinsei_exchange_rate_policy_version_1_0_2.sql, 0060_card_debit_account_statements.sql, 0061_scheduled_payment_observations.sql, 0068_ops_collector_dispatches.sql, 0069_maintenance_survey.sql, 0072_own_transfer_proposals.sql, 0075_audit_records.sql, 0077_reward_bucket_claims_v2.sql, 0078_maintenance_change_provenance.sql, 0079_instrument_temporal_journal.sql, 0082_collection_lease_heartbeat.sql, 0083_parse_runs_pending_index.sql, 0084_csv_reader_release_snapshot_policies.sql, 0086_collection_provider_failure_code.sql, 0102_vpass_authori_transition_policy.sql, 0103_sbi_income_policy_version_0_1_3.sql, 0104_vpass_credit_card_name_policy.sql, 0105_observation_no_replace.sql, 0106_no_replace_rowid.sql, 0107_scheduled_read_guards.sql, 0111_moneyforward_detail_balances_policy_1_0_2.sql, 0112_smbc_foreign_ordinary_account_context.sql, 0113_aggregator_link_status_observations.sql, 0114_account_connection_reviews_v2.sql, 0117_account_mapping_roles.sql, 0118_identity_unit_scope_eligibility.sql, 0119_identity_instrument_uses_identifier.sql, 0120_account_connection_foreign_evidence.sql, 0122_card_settlement_recapture_currency.sql, 0123_card_settlement_duplicate_candidates.sql, 0125_card_bank_debit_producer_blind.sql, 0127_provider_logins.sql, 0128_transaction_provider_row_index.sql
+Migrations with no `INSERT`: 0001_initial.sql, 0004_exclude_synthetic_view.sql, 0018_identity.sql, 0019_identity_seal_provenance.sql, 0020_vpass_identity_binding.sql, 0021_vpass_binding_lookup_plan.sql, 0022_identity_current_run_plan.sql, 0023_account_connections.sql, 0028_parse_releases.sql, 0030_balance_read_model.sql, 0031_operations.sql, 0032_economic_events.sql, 0036_publication_event_guard.sql, 0037_unit_scope_eligibility.sql, 0040_operations_api.sql, 0041_reward_revision_triggers.sql, 0042_retire_legacy_projections.sql, 0048_reconciliation_scan_cursor.sql, 0049_processor_lane_ticks.sql, 0050_statement_fact_indexes.sql, 0052_sbi_shinsei_bank_debits.sql, 0055_vpass_collector_card_binding.sql, 0056_sbi_shinsei_exchange_rate_policy_version.sql, 0059_sbi_shinsei_exchange_rate_policy_version_1_0_2.sql, 0060_card_debit_account_statements.sql, 0061_scheduled_payment_observations.sql, 0068_ops_collector_dispatches.sql, 0069_maintenance_survey.sql, 0072_own_transfer_proposals.sql, 0075_audit_records.sql, 0077_reward_bucket_claims_v2.sql, 0078_maintenance_change_provenance.sql, 0079_instrument_temporal_journal.sql, 0082_collection_lease_heartbeat.sql, 0083_parse_runs_pending_index.sql, 0084_csv_reader_release_snapshot_policies.sql, 0086_collection_provider_failure_code.sql, 0102_vpass_authori_transition_policy.sql, 0103_sbi_income_policy_version_0_1_3.sql, 0104_vpass_credit_card_name_policy.sql, 0105_observation_no_replace.sql, 0106_no_replace_rowid.sql, 0107_scheduled_read_guards.sql, 0111_moneyforward_detail_balances_policy_1_0_2.sql, 0112_smbc_foreign_ordinary_account_context.sql, 0113_aggregator_link_status_observations.sql, 0114_account_connection_reviews_v2.sql, 0117_account_mapping_roles.sql, 0118_identity_unit_scope_eligibility.sql, 0119_identity_instrument_uses_identifier.sql, 0120_account_connection_foreign_evidence.sql, 0122_card_settlement_recapture_currency.sql, 0123_card_settlement_duplicate_candidates.sql, 0125_card_bank_debit_producer_blind.sql, 0127_provider_logins.sql, 0128_transaction_provider_row_index.sql, 0130_balance_statement_period_index.sql

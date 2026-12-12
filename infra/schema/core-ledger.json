@@ -1574,6 +1574,12 @@
         }
       ],
       "sha256": "0fe1191348887e6f6799905aba1366ab2cde023dc14fee6dc2bbf8f223c8f8ef"
+    },
+    {
+      "file": "0130_balance_statement_period_index.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "ce8af4a5670e89521ddf94569b2c30b3ec5f292b052c00f78c44f46007cbf05e"
     }
   ],
   "tables": [
@@ -3982,6 +3988,14 @@
         }
       ],
       "indexes": [
+        {
+          "name": "balance_observations_statement_period",
+          "unique": false,
+          "partial": true,
+          "columns": [
+            "(expression)"
+          ]
+        },
         {
           "name": "idx_bal_obs_account",
           "unique": false,
@@ -23828,6 +23842,11 @@
       "sqlSha256": "431bca47022f2627"
     },
     {
+      "name": "balance_observations_statement_period",
+      "table": "balance_observations",
+      "sqlSha256": "363c0878a2293d16"
+    },
+    {
       "name": "calculation_policies_kind",
       "table": "calculation_policies",
       "sqlSha256": "e102a322423238e1"
@@ -24567,7 +24586,7 @@
     "tableCount": 158,
     "viewCount": 46,
     "triggerCount": 639,
-    "explicitIndexCount": 159,
+    "explicitIndexCount": 160,
     "byClassification": {
       "core-keep": [
         "account_connection_reviews",
@@ -24878,6 +24897,6 @@
       "0126_card_debit_account_settings.sql",
       "0129_card_settlement_auto_cursor.sql"
     ],
-    "schemaSha256": "7865b035c396f9fa22a7f99a09595adcdee2176471e32a814f995278c71b2ac8"
+    "schemaSha256": "a4cb4331aafb96df551a74a95d3d5573eb9b5c7a71cb2be73f9eeb92c9a9ec44"
   }
 }

@@ -131,7 +131,9 @@ const ACCEPTED: readonly PlanEntry[] = [
     kind: "exception",
     ...SLICES_3_4,
     statement: "WITH page AS MATERIALIZED ( SELECT * FROM card_statement_facts",
-    step: /^SCAN b USING INDEX idx_bal_obs_parse_run$/u,
+    // Since CORE 0130 the walk is of the statement-total index, which holds
+    // statement totals only, no longer of every balance observation.
+    step: /^SCAN b USING INDEX balance_observations_statement_period$/u,
     reason:
       "card_statement_facts ranks every statement total once a tick (docs/card-settlements.md, Cost)",
   },

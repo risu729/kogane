@@ -167,6 +167,9 @@ export function cardSettlementImpact(
 }
 
 /** Fail closed on malformed stored facts instead of inventing a review amount. */
+/** The sources whose statement totals settlement candidates pair (`card_statement_facts`). */
+export const CARD_STATEMENT_SOURCES = ["vpass", "myjcb"] as const;
+
 export function validCardSettlementFacts(value: unknown): value is CardSettlementFacts {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const facts = value as CardSettlementFacts;
@@ -185,7 +188,7 @@ export function validCardSettlementFacts(value: unknown): value is CardSettlemen
     debit.ref.kind !== "transaction"
   )
     return false;
-  if (statement.sourceId !== "vpass" && statement.sourceId !== "myjcb") return false;
+  if (!(CARD_STATEMENT_SOURCES as readonly unknown[]).includes(statement.sourceId)) return false;
   if (
     typeof statement.sourceAccount !== "string" ||
     typeof debit.sourceAccount !== "string" ||

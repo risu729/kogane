@@ -25,7 +25,8 @@ for current behavior.
   identity run that plans the subject applies the rule, and no UI or MCP text
   says the release re-applies it; 2026-12-11 (accepted, owner, #1929): a
   recorded rule may link a pending purchase to its posted twin on equal facts
-  (INV07)
+  (INV07); 2026-12-12 (proposed until its PR merges): rule
+  `card-settlement-auto-v1` accepts card settlements an owner setting covers
 - [ADR 0002: Recognise card purchases per provider row, one live holder per key](0002-card-purchase-recognition.md)
   — accepted; amendment 2026-11-21 (accepted, #1559): a merged event is retired
   by its posted row; amendment 2026-12-11 (accepted, owner, #1929): rule
@@ -89,6 +90,8 @@ for current behavior.
   issuing currency are compared (policy v4)
 - [ADR 0033: Avoid repeated historical reads in processor maintenance](0033-processor-unchanged-read-cost.md)
 - [ADR 0034: Account evidence before automatic card settlement](0034-card-settlement-automation-prerequisites.md)
+  — amendment 2026-12-12 (proposed until its PR merges): the acceptance lane
+  is `card_settlement_auto`, rule `card-settlement-auto-v1` (ADR 0139)
 - [ADR 0035: Bound identity view expansion and skip unchanged reward capture](0035-identity-reward-read-cost.md)
 - [ADR 0036: Observe covered D1 costs and failures per Processor lane](0036-lane-cost-observability.md)
 - [ADR 0037: Admit reconciliation pages by evidence and reuse clean purchase retirement checks](0037-reconciliation-purchase-cost.md)
@@ -610,8 +613,13 @@ for current behavior.
   card's settings and answers from the live one covering the latest due date
   first (rule v2; accepted, #1940); the page plans record, end and withdraw
   with the deposit accounts as choices and MyJCB's stated account as a
-  suggestion (proposed until its PR merges); shadow counts and the acceptance
-  rule are later slices
+  suggestion (accepted, #1941); shadow counts of what the settings would
+  settle (accepted, #1946); 2026-12-12: a record applies the owner default
+  (accepted, #1948), a candidate stands for its statement key's statement
+  (accepted, #1963), and rule `card-settlement-auto-v1` accepts what a live
+  setting covers and withdraws its own acceptances no setting covers any
+  more, reading only what changed (CORE 0129 cursor, CORE 0130 statement-total
+  index; proposed until its PR merges)
 - [ADR 0140: Claim a provider's login notice only when Kogane's own login explains it](0140-login-notice-correlation.md)
   — accepted (owner approved the direction 2026-12-11; agent design; merged
   in #1944); collectors record each provider login before submitting it, and a

@@ -14,9 +14,16 @@ import {
   createPlan,
   d1CommandStore,
   type ChangeKind,
+  type Grant,
   type Principal,
 } from "../../../packages/application/src/index.ts";
-import { CARD_SETTING_AUTOMATION_SCOPED_CANDIDATES_SQL } from "../../../packages/application/src/query/card-setting-automation.ts";
+import {
+  assessCardSettingAutomation,
+  CARD_SETTING_AUTOMATION_CANDIDATES_SQL,
+  CARD_SETTING_AUTOMATION_READINESS_SQL,
+  CARD_SETTING_AUTOMATION_SCOPED_CANDIDATES_SQL,
+} from "../../../packages/application/src/query/card-setting-automation.ts";
+import { d1Executor } from "../../../packages/read-model/src/d1.ts";
 import {
   CARD_SETTLEMENT_AUTO_ACTOR,
   CARD_SETTLEMENT_AUTO_POLICY,
@@ -69,14 +76,16 @@ const resolver: IdentityResolver = (input) => ({
 });
 
 const CARD = "vpass:card-001";
+/** A card whose statement competes with one of `CARD`'s for the same debit. */
+const OTHER = "vpass:card-002";
 /** A card with a dozen statements, for the per-run cap. */
 const MANY = "vpass:card-004";
 /** A reference that names one account (unrecognised, so taken as it is). */
 const BANK = "smbc-bank:synthetic";
-const MONTHS = ["01", "02", "03", "04", "05", "06"] as const;
+const MONTHS = ["01", "02", "03", "04", "05", "06", "07", "08"] as const;
 
-/** One card statement and the debit that pays it, under parse ids `id` and `id + 100`. */
-async function seedPair(id: number, card: string, period: string, total: number, due: string) {
+/** One card statement, under parse id `id`. */
+async function seedStatement(id: number, card: string, period: string, total: number, due: string) {
   await seedArtifact(env, id, "vpass", "synthetic", "synthetic-" + id, { id });
   await db
     .prepare(
@@ -103,6 +112,27 @@ async function seedPair(id: number, card: string, period: string, total: number,
       }),
     )
     .run();
+  await identify(id, "vpass");
+}
+
+async function identify(parse: number, source: string) {
+  await publishParse(db, parse);
+  await identifyParse(
+    db,
+    {
+      id: parse,
+      artifact_id: parse,
+      source_id: source,
+      producer_id: "collector-r2-importer",
+      fetch_run_id: parse,
+    },
+    resolver,
+  );
+}
+
+/** One card statement and the debit that pays it, under parse ids `id` and `id + 100`. */
+async function seedPair(id: number, card: string, period: string, total: number, due: string) {
+  await seedStatement(id, card, period, total, due);
   const debit = id + 100;
   await seedArtifact(env, debit, "smbc-bank", "synthetic", "synthetic-" + debit, { id: debit });
   await db
@@ -132,23 +162,7 @@ async function seedPair(id: number, card: string, period: string, total: number,
       }),
     )
     .run();
-  for (const [parse, source] of [
-    [id, "vpass"],
-    [debit, "smbc-bank"],
-  ] as const) {
-    await publishParse(db, parse);
-    await identifyParse(
-      db,
-      {
-        id: parse,
-        artifact_id: parse,
-        source_id: source,
-        producer_id: "collector-r2-importer",
-        fetch_run_id: parse,
-      },
-      resolver,
-    );
-  }
+  await identify(debit, "smbc-bank");
 }
 
 /** `CARD`'s statement of 2098-`month`, its total and due date distinct per month. */
@@ -410,8 +424,11 @@ test("withdrawing the setting withdraws the rule's own acceptances of that card,
   ]);
   // The other card's setting is live: its acceptances stand.
   expect((await decided(MANY)).every(([, status]) => status === "accepted")).toBe(true);
-  // Only those of the other card are still the rule's own.
-  const own = await db.prepare(CARD_SETTLEMENT_AUTO_OWN_SQL).bind(CARD_SETTLEMENT_AUTO_ACTOR).all();
+  // Only those of the other card are still the rule's own (every setting's card read).
+  const own = await db
+    .prepare(CARD_SETTLEMENT_AUTO_OWN_SQL)
+    .bind(0, Number.MAX_SAFE_INTEGER, CARD_SETTLEMENT_AUTO_ACTOR)
+    .all();
   expect(own.results.length).toBe(12);
   // A withdrawn candidate is never accepted again, even once a setting covers it again.
   await command("card-debit-account.record", {
@@ -430,15 +447,107 @@ test("withdrawing the setting withdraws the rule's own acceptances of that card,
   expect(january).toEqual({ status: "withdrawn" });
 }, 60000);
 
-test("what a scoped run reads is a keyed search, never a scan of the candidates", () => {
+test("a competitor's rejection reaches the statement through their shared debit", async () => {
+  settingId = (await db
+    .prepare(
+      "SELECT setting_id FROM card_debit_account_settings WHERE action='record' ORDER BY rowid DESC LIMIT 1",
+    )
+    .first<{ setting_id: string }>())!.setting_id;
+  // July of CARD, and OTHER's July of the same total and due date: one debit, two statements.
+  await seedMonth("07");
+  await seedStatement(3007, OTHER, "2098-07", 5007, "2098-07-26");
+  await command("card-debit-account.record", {
+    cardAccountId: await accountOf(OTHER),
+    bankAccountId: await accountOf(BANK),
+    validFrom: "2098-01-01",
+    validTo: null,
+    reason: "synthetic",
+  });
+  await sweep();
+  expect(await lane()).toMatchObject({ wouldAccept: 0, accepted: 0 });
+  await command("card-settlement.reject", {
+    proposalId: await candidateOf(OTHER, "2098-07"),
+    reason: "synthetic: another card's debit",
+  });
+  await sweep();
+  // A read given only OTHER's key reads CARD's July through the debit and
+  // counts it, but never accepts it: its own key was not read whole.
+  const keyOf = async (card: string) =>
+    (await db
+      .prepare("SELECT statement_key FROM card_settlement_candidates WHERE id=?")
+      .bind(await candidateOf(card, "2098-07"))
+      .first<{ statement_key: string }>())!.statement_key;
+  const grant: Grant = {
+    principal: CARD_SETTLEMENT_AUTO_ACTOR,
+    scopes: { sources: "*", accounts: "*" },
+    capabilities: ["records.read"],
+    budget: { maxRows: 1000, maxProposalTargets: 1, maxExplainDepth: 6 },
+  };
+  const partial = await assessCardSettingAutomation({
+    grant,
+    sql: d1Executor(db),
+    statementKeys: [await keyOf(OTHER)],
+  });
+  expect(partial).toMatchObject({ ok: true, acceptances: [] });
+  if (!partial.ok) throw new Error("unreachable");
+  expect(partial.review.totals.wouldAccept).toBe(1);
+  // The rejection was a decision on OTHER's July: CARD's July shares its bank key.
+  expect(await lane()).toMatchObject({ accepted: 1, refused: 0 });
+  expect(await decided(CARD)).toContainEqual(["2098-07", "accepted", "rule"]);
+}, 60000);
+
+test("a setting ended between the read and the write stops the acceptance", async () => {
+  await seedMonth("08");
+  await sweep();
+  let interleaved = false;
+  const racing = new Proxy(db, {
+    get(target, property) {
+      if (property === "batch")
+        return async (statements: D1PreparedStatement[]) => {
+          if (!interleaved) {
+            interleaved = true;
+            // August is due 2098-08-26: the setting now ends before it.
+            await command("card-debit-account.end", {
+              settingId,
+              validTo: "2098-07-31",
+              reason: "synthetic: changed banks",
+            });
+          }
+          return target.batch(statements);
+        };
+      const value = Reflect.get(target, property) as unknown;
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  expect(await lane(racing)).toMatchObject({ wouldAccept: 1, accepted: 0, refused: 1 });
+  expect(interleaved).toBe(true);
+  await sweep();
+  // July is still covered and stays accepted; August is not covered.
+  expect(await lane()).toMatchObject({ accepted: 0, withdrawn: 0 });
+  const periods = (await decided(CARD)).map(([period]) => period);
+  expect(periods).toContain("2098-07");
+  expect(periods).not.toContain("2098-08");
+}, 60000);
+
+test("what a run reads is a keyed search: never a scan of the candidates, their decisions or the statement totals", () => {
   const sqlite = fullCoreDatabase();
   for (const sql of [
     CARD_SETTLEMENT_AUTO_TOUCHED_SQL,
+    CARD_SETTLEMENT_AUTO_OWN_SQL,
     CARD_SETTING_AUTOMATION_SCOPED_CANDIDATES_SQL,
+    CARD_SETTING_AUTOMATION_CANDIDATES_SQL,
+    CARD_SETTING_AUTOMATION_READINESS_SQL,
   ]) {
     const plan = planOf(sqlite, sql);
     expect(tableScans(sqlite, sql, plan)).toEqual([]);
     // Nor a walk of one of their indexes: each is reached by a key.
-    expect(plan.filter((step) => /^SCAN (c|d|e)\b/u.test(step))).toEqual([]);
+    expect(plan.filter((step) => /^SCAN (b|c|d|e|n|r)\b(?! VIRTUAL)/u.test(step))).toEqual([]);
+    // Every candidate seek uses more than the source column of the (source,
+    // card account, month) index: a seek on the source alone reads them all.
+    expect(
+      plan.filter((step) =>
+        /card_settlement_candidates_statement_period \(<expr>=\?\)/u.test(step),
+      ),
+    ).toEqual([]);
   }
 }, 60000);

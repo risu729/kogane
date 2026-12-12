@@ -45,6 +45,7 @@ import {
   type SettingAutomationPair,
 } from "../../../domain/src/card-setting-automation.ts";
 import {
+  CARD_STATEMENT_SOURCES,
   validCardSettlementFacts,
   type CardSettlementFacts,
 } from "../../../domain/src/card-settlement.ts";
@@ -68,6 +69,15 @@ import { pageBeyondBudget } from "./page-budget.ts";
 
 const REQUEST_ID = "card-settlements.debit-accounts";
 
+/**
+ * Every candidate's statement source is one of these (`validCardSettlementFacts`
+ * refuses any other), so this term keeps every row and lets a read seek the
+ * cards' candidates on the (source, card account, period) index (CORE 0050).
+ */
+export const CARD_STATEMENT_SOURCE_TERM = `json_extract(c.facts_json,'$.statement.sourceId') IN (${CARD_STATEMENT_SOURCES.map(
+  (source) => `'${source}'`,
+).join(",")})`;
+
 /** Candidates one read assesses: the settings' cards' and their competitors. */
 export const CARD_SETTING_AUTOMATION_CANDIDATES_MAX = 1000;
 
@@ -82,7 +92,9 @@ export const CARD_SETTING_AUTOMATION_SCHEMA = "kogane-card-setting-automation-sh
  */
 export const CARD_SETTING_AUTOMATION_CANDIDATES_SQL =
   candidatesSql(`SELECT c.id,c.statement_key,c.bank_key FROM card_settlement_candidates c
- WHERE json_extract(c.facts_json,'$.statement.accountId') IN (SELECT value FROM json_each(?1))`);
+ INDEXED BY card_settlement_candidates_statement_period
+ WHERE ${CARD_STATEMENT_SOURCE_TERM}
+ AND json_extract(c.facts_json,'$.statement.accountId') IN (SELECT value FROM json_each(?1))`);
 
 /**
  * `CARD_SETTING_AUTOMATION_CANDIDATES_SQL` for the statement keys `?3` (a
@@ -241,6 +253,8 @@ export type CardSettingAutomationOutcome =
 export interface SettingAutomationAcceptance {
   proposalId: string;
   settingId: string;
+  /** The due date the setting was found to cover: the statement's newest candidate's. */
+  dueDate: string;
 }
 
 /**
@@ -501,7 +515,11 @@ export async function reviewCardSettingAutomation(input: {
 /**
  * `reviewCardSettingAutomation` with the acceptances it counts. Reads only.
  * With `statementKeys`, only those statements' candidates of the settings'
- * cards and their competitors are read (`CARD_SETTING_AUTOMATION_SCOPED_CANDIDATES_SQL`).
+ * cards and their competitors are read (`CARD_SETTING_AUTOMATION_SCOPED_CANDIDATES_SQL`),
+ * and a statement is accepted only when every candidate of it that was read is
+ * on one of those keys. The caller gives every key of each statement it wants
+ * assessed whole (the acceptance rule adds the keys of the same source, card
+ * account and month): a key it leaves out is not read, so it cannot refuse.
  */
 export async function assessCardSettingAutomation(input: {
   grant: Grant;
@@ -691,6 +709,8 @@ export async function assessCardSettingAutomation(input: {
       ...zeroCounts(),
     });
   const statements: {
+    key: string;
+    due: string;
     card: SettingAutomationCard;
     setting: SettingRow;
     assessed: SettingAutomationPair[];
@@ -767,7 +787,7 @@ export async function assessCardSettingAutomation(input: {
       });
     }
     card.assessed += 1;
-    statements.push({ card, setting, assessed });
+    statements.push({ key, due: due!, card, setting, assessed });
   }
 
   // Whether the acceptance writer admits each in-scope pair's debit row (ADR
@@ -793,7 +813,15 @@ export async function assessCardSettingAutomation(input: {
     pair.debitIdentityAdmitted = identity?.admitted === true;
   }
 
-  for (const { card, setting, assessed } of statements) {
+  // A scoped read is complete only for the statements all of whose statement
+  // keys it was given: another statement (a competitor reached through a bank
+  // key) may have pairs on keys it did not read, so it is counted but never
+  // accepted from that read.
+  const given = input.statementKeys === undefined ? null : new Set(input.statementKeys);
+  const complete = (key: string) =>
+    given === null ||
+    (byStatement.get(key) ?? []).every((candidate) => given.has(candidate.statementKey));
+  for (const { key, due, card, setting, assessed } of statements) {
     const verdict = assessSettingAutomation(
       { settingId: setting.setting_id, bankAccountId: setting.bank_account_id },
       assessed,
@@ -801,7 +829,12 @@ export async function assessCardSettingAutomation(input: {
     if (verdict.outcome === "would_accept") {
       card.wouldAccept += 1;
       card.wouldAcceptProposalIds.push(verdict.proposalId);
-      acceptances.push({ proposalId: verdict.proposalId, settingId: setting.setting_id });
+      if (complete(key))
+        acceptances.push({
+          proposalId: verdict.proposalId,
+          settingId: setting.setting_id,
+          dueDate: due,
+        });
     } else {
       card.blocked += 1;
       for (const code of verdict.blockers) card.blockers[code] += 1;

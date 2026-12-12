@@ -35,13 +35,17 @@
 // migration 0129). With nothing new it reads only those marks. Otherwise it
 // assesses the statements something touched: a new candidate, a decision on
 // one, new debit-account evidence of one (rowid ranges), each with every
-// statement that shares a bank key with it (the statement and bank key
-// indexes). A setting or a connection review that changed (owner and review
+// statement that shares a bank key with it and every key of the same
+// statement (`CARD_SETTLEMENT_AUTO_TOUCHED_SQL`), and accepts only statements
+// read whole. A setting or a connection review that changed (owner and review
 // events, rare) touches every statement of the settings' cards: the whole
-// assessment, bounded by its 1,000 candidates, and the withdrawal check.
+// assessment, bounded by its 1,000 candidates, and the withdrawal check of the
+// changed settings' cards. Every statement seeks an index
+// (test/card-settlement-auto.test.ts checks the plans).
 import {
   assessCardSettingAutomation,
   CARD_SETTING_AUTOMATION_SWEEP_SQL,
+  CARD_STATEMENT_SOURCE_TERM,
   type SettingAutomationAcceptance,
 } from "../../../packages/application/src/query/card-setting-automation.ts";
 import { commandKey, d1CommandStore, type Grant } from "../../../packages/application/src/index.ts";
@@ -100,7 +104,11 @@ interface Marks {
 /**
  * The statement keys something touched in the rowid ranges (`?1`,`?2`]
  * of candidates, (`?3`,`?4`] of decisions and (`?5`,`?6`] of debit-account
- * evidence, and every statement key sharing a bank key with one of them.
+ * evidence; every statement key sharing a bank key with one of them (a
+ * competitor's decision changes what a statement competes with); and every key
+ * of the same statement source, card account and month as one of those (one
+ * statement captured under two keys, by another producer or namespace), so
+ * each statement is assessed whole. Each step seeks an index.
  */
 export const CARD_SETTLEMENT_AUTO_TOUCHED_SQL = `WITH touched AS MATERIALIZED (
  SELECT statement_key,bank_key FROM card_settlement_candidates WHERE rowid>?1 AND rowid<=?2
@@ -108,10 +116,23 @@ export const CARD_SETTLEMENT_AUTO_TOUCHED_SQL = `WITH touched AS MATERIALIZED (
   CROSS JOIN card_settlement_candidates c ON c.id=d.proposal_id WHERE d.rowid>?3 AND d.rowid<=?4
  UNION SELECT c.statement_key,c.bank_key FROM card_settlement_debit_account_evidence e
   CROSS JOIN card_settlement_candidates c ON c.id=e.candidate_id WHERE e.rowid>?5 AND e.rowid<=?6
+), keyed AS MATERIALIZED (
+ SELECT statement_key FROM touched
+ UNION SELECT c.statement_key FROM (SELECT DISTINCT bank_key FROM touched) banks
+  CROSS JOIN card_settlement_candidates c ON c.bank_key=banks.bank_key
+), statements AS MATERIALIZED (
+ SELECT DISTINCT json_extract(c.facts_json,'$.statement.sourceId') AS source_id,
+  json_extract(c.facts_json,'$.statement.accountId') AS account_id,
+  json_extract(c.facts_json,'$.statement.period') AS period
+ FROM keyed CROSS JOIN card_settlement_candidates c ON c.statement_key=keyed.statement_key
+ WHERE json_extract(c.facts_json,'$.statement.accountId') IS NOT NULL
 )
-SELECT statement_key FROM touched
-UNION SELECT c.statement_key FROM (SELECT DISTINCT bank_key FROM touched) banks
- CROSS JOIN card_settlement_candidates c ON c.bank_key=banks.bank_key
+SELECT statement_key FROM keyed
+UNION SELECT c.statement_key FROM statements s
+ CROSS JOIN card_settlement_candidates c INDEXED BY card_settlement_candidates_statement_period
+ ON json_extract(c.facts_json,'$.statement.sourceId')=s.source_id
+ AND json_extract(c.facts_json,'$.statement.accountId')=s.account_id
+ AND json_extract(c.facts_json,'$.statement.period')=s.period
 ORDER BY statement_key`;
 
 /** True while no candidate, evidence or review was added; binds the four marks in order. */
@@ -140,18 +161,25 @@ const NOT_COVERED_SQL = `NOT EXISTS(SELECT 1 FROM (${LIVE_SETTINGS}) s
  WHERE s.card_account_id=? AND s.bank_account_id=? AND s.valid_from<=? AND (s.valid_to IS NULL OR ?<=s.valid_to))`;
 
 /**
- * The rule's own acceptances: accepted candidates whose latest decision is
- * the rule's. Read only when a setting changed.
+ * The rule's own acceptances of the cards whose settings changed in the rowid
+ * range (`?1`,`?2`] of settings: their candidates (the source, card account and
+ * month index) that are accepted with the rule's decision `?3` as their latest.
  */
-export const CARD_SETTLEMENT_AUTO_OWN_SQL = `SELECT d.proposal_id FROM card_settlement_decisions d
- JOIN decision_revisions r ON r.id=d.decision_revision_id
- WHERE d.status='accepted' AND r.actor_id=?1 AND r.method='rule'
+export const CARD_SETTLEMENT_AUTO_OWN_SQL = `WITH cards AS MATERIALIZED (
+ SELECT DISTINCT +card_account_id AS card_account_id FROM card_debit_account_settings WHERE rowid>?1 AND rowid<=?2
+)
+SELECT c.id AS proposal_id FROM cards
+ CROSS JOIN card_settlement_candidates c INDEXED BY card_settlement_candidates_statement_period
+ ON ${CARD_STATEMENT_SOURCE_TERM}
+ AND json_extract(c.facts_json,'$.statement.accountId')=cards.card_account_id
+ CROSS JOIN card_settlement_decisions d ON d.proposal_id=c.id AND d.status='accepted'
+ CROSS JOIN decision_revisions r ON r.id=d.decision_revision_id
+ WHERE r.actor_id=?3 AND r.method='rule'
  AND NOT EXISTS(SELECT 1 FROM card_settlement_decisions n WHERE n.proposal_id=d.proposal_id AND n.revision>d.revision)
- ORDER BY d.proposal_id`;
+ ORDER BY c.id`;
 
-/** True while the candidate `?1`'s latest decision is `?2`, the rule's. */
-const STILL_OWN_SQL = `EXISTS(SELECT 1 FROM card_settlement_decisions d WHERE d.proposal_id=? AND d.decision_revision_id=?
- AND NOT EXISTS(SELECT 1 FROM card_settlement_decisions n WHERE n.proposal_id=d.proposal_id AND n.revision>d.revision))`;
+/** Withdrawals one run writes at most; the rest wait (the cursor stays). */
+export const CARD_SETTLEMENT_AUTO_WITHDRAWALS_PER_RUN = 10;
 
 export interface CardSettlementAutoResult {
   /** Statements the run assessed (its scope; every statement of the settings' cards on a full run). */
@@ -205,7 +233,9 @@ export async function cardSettlementAutoLane(
     marks.reviews !== cursor.reviews ||
     marks.reviews_v2 !== cursor.reviews_v2;
 
-  if (marks.settings !== cursor.settings) await withdrawUncovered(store, now, result);
+  let complete = true;
+  if (marks.settings !== cursor.settings)
+    complete = await withdrawUncovered(store, cursor.settings, marks.settings, now, result);
 
   let statementKeys: string[] | undefined;
   if (!full) {
@@ -220,7 +250,6 @@ export async function cardSettlementAutoLane(
       ])
     ).map((row) => row.statement_key);
   }
-  let complete = true;
   if (statementKeys === undefined || statementKeys.length > 0) {
     const assessment = await assessCardSettingAutomation({
       grant: RULE_GRANT,
@@ -260,18 +289,31 @@ export async function cardSettlementAutoLane(
   return result;
 }
 
-/** Withdraws the rule's own acceptances no live setting covers any more. */
+/**
+ * Withdraws the rule's own acceptances of the cards whose settings changed in
+ * (`from`,`to`] that no live setting covers any more, at most
+ * `CARD_SETTLEMENT_AUTO_WITHDRAWALS_PER_RUN`; false while more may remain.
+ *
+ * A refused withdrawal is not retried: its guard holds the candidate at the
+ * revision read, still accepted, and still uncovered, so it was refused only
+ * because a decision or a setting since made it no withdrawal of this rule's
+ * (nothing left to do), or because a trigger refused the batch, which a retry
+ * would meet again.
+ */
 async function withdrawUncovered(
   store: CommandStore,
+  from: number,
+  to: number,
   now: string,
   result: CardSettlementAutoResult,
-): Promise<void> {
+): Promise<boolean> {
+  let planned = 0;
   for (const { proposal_id: id } of await store.all<{ proposal_id: string }>(
     CARD_SETTLEMENT_AUTO_OWN_SQL,
-    [CARD_SETTLEMENT_AUTO_ACTOR],
+    [from, to, CARD_SETTLEMENT_AUTO_ACTOR],
   )) {
     const row = await reviewRow(store, id);
-    if (row === null || row.decision_revision_id === null) continue;
+    if (row === null) continue;
     const facts: unknown = JSON.parse(row.facts_json);
     if (!validCardSettlementFacts(facts) || facts.statement.paymentDate.kind !== "local-date")
       continue;
@@ -285,17 +327,21 @@ async function withdrawUncovered(
       uncovered.binds,
     );
     if (check?.uncovered !== 1) continue;
+    if (planned === CARD_SETTLEMENT_AUTO_WITHDRAWALS_PER_RUN) return false;
+    planned += 1;
     const written = await decide(store, row, "withdraw", now, {
       reason: `${CARD_SETTLEMENT_AUTO_POLICY}: no live debit-account setting of this card and bank account covers the statement's due date any more; this rule's acceptance is withdrawn`,
+      // The revision read is the rule's acceptance, its latest decision: any
+      // later decision (a person's withdrawal) moves it, and the guard holds no row.
       precondition: all(
         { sql: cardSettlementCommitGuardSql(false), binds: [row.id, row.revision, "accepted"] },
-        { sql: STILL_OWN_SQL, binds: [row.id, row.decision_revision_id] },
         uncovered,
       ),
     });
     if (written) result.withdrawn += 1;
     else result.refused += 1;
   }
+  return true;
 }
 
 function reviewRow(store: CommandStore, id: string): Promise<CardSettlementReviewRow | null> {
@@ -316,6 +362,9 @@ async function accept(
   if (!validCardSettlementFacts(facts) || facts.statement.paymentDate.kind !== "local-date")
     return false;
   const due = facts.statement.paymentDate.value;
+  // The setting was found to cover the statement's newest candidate's due
+  // date; a pair whose own facts state another one is not what was assessed.
+  if (due !== acceptance.dueDate) return false;
   return decide(store, row, "accept", now, {
     reason: `${CARD_SETTLEMENT_AUTO_POLICY}: the owner's debit-account setting ${acceptance.settingId} covers this card statement's due date, and its one in-scope pair passed every check (ADR 0139)`,
     precondition: all(
