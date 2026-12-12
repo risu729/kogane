@@ -343,8 +343,8 @@ async function readReadiness(sql: SqlExecutor, candidates: readonly Candidate[])
  * The readiness every verdict depends on, without reading it for every
  * candidate. The candidates of one pair (the statement they stand for,
  * `statementOfCandidate`; the card account their own facts name, if any; and
- * bank key) are captures of the same two facts, often hundreds of them, and the read uses a pair only
- * through its newest current undecided candidate (else its newest undecided
+ * bank key) are captures of the same two facts, often hundreds of them, and
+ * the read uses a pair only through its newest current undecided candidate (else its newest undecided
  * one, else its newest one), and through whether any of its proposed or
  * accepted candidates is current. So it reads first each pair's newest
  * proposed candidate (else its newest one) and its accepted ones; then, for
@@ -525,11 +525,22 @@ export async function reviewCardSettingAutomation(input: {
   else await readNeededReadiness(sql, candidates, statementOfCandidate);
 
   // The statements each bank key's current candidates stand for. A pair a
-  // decision rejected or withdrew, on any of its candidates, no longer competes.
+  // decision rejected or withdrew, on any of its candidates, no longer
+  // competes. Its candidates are those naming the same card account (or none)
+  // as well as the same statement: a decision on a candidate proposed before
+  // the account was resolved does not retire the candidates proposed after,
+  // whose own pair it is not counted against either (`priorDecision` below
+  // reads the settings' cards' candidates only).
+  const decidedKey = (candidate: Candidate) =>
+    JSON.stringify([
+      statementOfCandidate.get(candidate)!,
+      candidate.facts.statement.accountId,
+      candidate.bankKey,
+    ]);
   const decided = new Set(
     candidates
       .filter((candidate) => candidate.status === "rejected" || candidate.status === "withdrawn")
-      .map((candidate) => statementOfCandidate.get(candidate)! + "\n" + candidate.bankKey),
+      .map(decidedKey),
   );
   const statementsOfDebit = new Map<string, Set<string>>();
   for (const candidate of candidates) {
@@ -537,7 +548,7 @@ export async function reviewCardSettingAutomation(input: {
     if (
       !currentOf(candidate) ||
       (candidate.status !== "proposed" && candidate.status !== "accepted") ||
-      decided.has(statement + "\n" + candidate.bankKey)
+      decided.has(decidedKey(candidate))
     )
       continue;
     const set = statementsOfDebit.get(candidate.bankKey) ?? new Set<string>();
