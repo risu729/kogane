@@ -699,11 +699,13 @@ the statement without accepting it; a setting ended between the read and the
 write stops the acceptance; a statement captured under two keys with no shared
 debit is read whole when only one key is touched (the touched read returns both
 keys) and the rule accepts what a full read would; withdrawing a card's 13 rule
-acceptances takes two runs, the cursor staying after the first; the touched,
-own, scoped, full and readiness reads seek indexes for candidates, decisions and
-statement totals. Removing the bank-key step, the same-statement step, the
-setting guard, the marks guard, the completeness check or the withdrawal cap,
-or advancing the cursor always, each fails a case.
+acceptances, two of them refused by a trigger, writes 10 in the first run with
+the cursor staying and the last one in the second, the refused two not counting
+toward the cap; the touched, own, scoped, full and readiness reads seek indexes
+for candidates, decisions and statement totals. Removing the bank-key step, the
+same-statement step, the setting guard, the marks guard, the completeness check
+or the withdrawal cap, counting a refused withdrawal toward the cap, or
+advancing the cursor always, each fails a case.
 `packages/read-model/test/card-settlement-readiness.test.ts` compares the keyed
 readiness with the view on the random and scaled stores, and
 `card-statement-plan.ts` no longer allows a scan in `ready_statement_captures`.

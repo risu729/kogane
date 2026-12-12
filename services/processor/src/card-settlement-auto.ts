@@ -42,9 +42,11 @@
 // assessment, bounded by its 1,000 candidates, and the withdrawal check of the
 // changed settings' cards, which reads only the rule's acceptances of those
 // cards that no live setting covers. A run writes at most 10 acceptances and
-// 10 withdrawals (a refused write does not count); with more left its cursor
-// stays. Every read of candidates, decisions and statement totals seeks an
-// index (test/card-settlement-auto.test.ts checks those plans).
+// 10 withdrawals; with more left its cursor stays. A refused withdrawal does
+// not count, so a run tries every uncovered acceptance of the changed cards
+// until 10 are written (what changed bounds it). The touched, own, scoped,
+// full and readiness reads seek indexes (test/card-settlement-auto.test.ts
+// checks their plans; the commit guard's is in card-settlement-scale.test.ts).
 import {
   assessCardSettingAutomation,
   CARD_SETTING_AUTOMATION_SWEEP_SQL,

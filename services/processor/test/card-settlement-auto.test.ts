@@ -609,27 +609,55 @@ test("a statement captured under two keys is assessed whole: a touched key bring
   ).toEqual(["accepted:rule", "rejected:manual"]);
 }, 60000);
 
-test(`withdrawing a setting withdraws at most ${CARD_SETTLEMENT_AUTO_WITHDRAWALS_PER_RUN} a run and keeps its cursor for the rest`, async () => {
+test(`withdrawing a setting withdraws at most ${CARD_SETTLEMENT_AUTO_WITHDRAWALS_PER_RUN} written a run and keeps its cursor for the rest`, async () => {
   const many = await db
     .prepare(
       "SELECT setting_id FROM card_debit_account_settings WHERE card_account_id=? AND action='record'",
     )
     .bind(await accountOf(MANY))
     .first<{ setting_id: string }>();
-  await command("card-debit-account.withdraw", {
-    settingId: many!.setting_id,
-    reason: "synthetic: wrong account",
-  });
-  await sweep();
-  const cursor = await cursorRow();
-  expect(await lane()).toMatchObject({ withdrawn: CARD_SETTLEMENT_AUTO_WITHDRAWALS_PER_RUN });
-  expect(await cursorRow()).toEqual(cursor);
-  await sweep();
-  expect(await lane()).toMatchObject({ withdrawn: 3, refused: 0 });
-  expect(await cursorRow()).not.toEqual(cursor);
-  // A person's rejection of the card stands.
+  // The first two of the card's rule acceptances (the order the run reads
+  // them in) are refused by a trigger: refused withdrawals do not count
+  // toward the cap.
+  const blocked = (
+    await db
+      .prepare(`SELECT c.id FROM card_settlement_reviews c JOIN decision_revisions r ON r.id=c.decision_revision_id
+ WHERE json_extract(c.facts_json,'$.statement.sourceAccount')=? AND c.status='accepted' AND r.method='rule'
+ ORDER BY c.id LIMIT 2`)
+      .bind(MANY)
+      .all<{ id: string }>()
+  ).results.map((row) => row.id);
+  expect(blocked.length).toBe(2);
+  await db
+    .prepare(`CREATE TRIGGER test_block_withdrawal BEFORE INSERT ON card_settlement_decisions
+ WHEN NEW.status='withdrawn' AND NEW.proposal_id IN ('${blocked[0]}','${blocked[1]}')
+ BEGIN SELECT RAISE(ABORT,'synthetic refusal'); END`)
+    .run();
+  try {
+    await command("card-debit-account.withdraw", {
+      settingId: many!.setting_id,
+      reason: "synthetic: wrong account",
+    });
+    await sweep();
+    const cursor = await cursorRow();
+    expect(await lane()).toMatchObject({
+      withdrawn: CARD_SETTLEMENT_AUTO_WITHDRAWALS_PER_RUN,
+      refused: 2,
+    });
+    expect(await cursorRow()).toEqual(cursor);
+    await sweep();
+    // The last one is withdrawn; the refused two are read again and refused
+    // again, and with nothing left to write the cursor moves.
+    expect(await lane()).toMatchObject({ withdrawn: 1, refused: 2 });
+    expect(await cursorRow()).not.toEqual(cursor);
+  } finally {
+    await db.prepare("DROP TRIGGER test_block_withdrawal").run();
+  }
+  // A person's rejection of the card stands; the refused two stay accepted
+  // until something changes the card's settings again.
   const statuses = (await decided(MANY)).map(([, status, method]) => `${status}:${method}`);
-  expect(statuses.filter((status) => status === "withdrawn:rule").length).toBe(13);
+  expect(statuses.filter((status) => status === "withdrawn:rule").length).toBe(11);
+  expect(statuses.filter((status) => status === "accepted:rule").length).toBe(2);
   expect(statuses).toContain("rejected:manual");
 }, 60000);
 
