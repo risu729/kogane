@@ -890,7 +890,9 @@ describe.if(runnable)("card settlement review", () => {
     expect(text).toContain("2096-12-01T00:00:00.000Z に記録 · 2097-06-01T00:00:00.000Z に変更");
     expect(await auditView(page)).toEqual([]);
     await page.close();
-    // Past the bound no setting was read: a card says so rather than "none".
+  });
+
+  test("past the settings bound a card says no setting was read, rather than none", async () => {
     debitAccountsPage = { ...debitAccounts, settingsTruncated: true };
     const truncated = await open();
     const bounded = truncated.getByRole("region", { name: "カードの引落口座" });
@@ -991,32 +993,33 @@ describe.if(runnable)("card settlement review", () => {
     await page.close();
   });
 
-  test("a live setting is ended or withdrawn from the page, and a plan on another revision is refused", async () => {
+  // One page per case: each opens and renders the whole page once.
+  const liveSetting = {
+    settingId: "cdas_" + "a".repeat(64),
+    revision: 1,
+    status: "live",
+    bankAccountId: "acct-bank",
+    accounts: [SMBC_ACCOUNT],
+    validFrom: "2098-01-01",
+    validTo: null,
+    decisionRevisionId: "dr-1",
+    recordedAt: "2098-01-01T00:00:00.000Z",
+    changedAt: "2098-01-01T00:00:00.000Z",
+  };
+  async function openLiveSetting() {
     const first = debitAccounts.items[0]!;
-    const live = {
-      settingId: "cdas_" + "a".repeat(64),
-      revision: 1,
-      status: "live",
-      bankAccountId: "acct-bank",
-      accounts: [SMBC_ACCOUNT],
-      validFrom: "2098-01-01",
-      validTo: null,
-      decisionRevisionId: "dr-1",
-      recordedAt: "2098-01-01T00:00:00.000Z",
-      changedAt: "2098-01-01T00:00:00.000Z",
-    };
     debitAccountsPage = {
       ...debitAccounts,
       items: [
         {
           ...first,
           card: { ...first.card, accountId: "acct-jcb" },
-          settings: [live],
+          settings: [liveSetting],
           answer: {
             basis: "owner-setting",
             account: SMBC_ACCOUNT,
             bankAccountId: "acct-bank",
-            settingId: live.settingId,
+            settingId: liveSetting.settingId,
             validFrom: "2098-01-01",
             validTo: null,
             codes: [],
@@ -1024,9 +1027,14 @@ describe.if(runnable)("card settlement review", () => {
         },
       ],
     };
-    let page = await open();
-    let section = page.getByRole("region", { name: "カードの引落口座" });
+    const page = await open();
+    const section = page.getByRole("region", { name: "カードの引落口座" });
     await section.getByText("myjcb:synthetic:root").waitFor();
+    return { page, section };
+  }
+
+  test("a live setting is ended from the page, and a plan on another revision is refused", async () => {
+    const { page, section } = await openLiveSetting();
     // A setting already answers: the provider's account is not offered again.
     await section.getByText("引落口座を設定する").click();
     expect(await section.getByRole("button", { name: "この口座を選ぶ" }).count()).toBe(0);
@@ -1034,30 +1042,31 @@ describe.if(runnable)("card settlement review", () => {
     await section.getByLabel("最後の引落予定日", { exact: true }).fill("2098-02-10");
     await section.getByLabel("理由", { exact: true }).fill("synthetic change of bank");
     // Another setting row was written meanwhile: the plan pins revision 2.
-    let bodies = await settingPlan(page, 2);
+    const bodies = await settingPlan(page, 2);
     await section.getByRole("button", { name: "この日で終了する内容を確認" }).click();
     await section.getByRole("alert").filter({ hasText: "設定が更新されています" }).waitFor();
     expect(new URL(page.url()).pathname).toBe("/reconciliation");
     expect(bodies[0]).toMatchObject({
       kind: "card-debit-account.end",
       payload: {
-        settingId: live.settingId,
+        settingId: liveSetting.settingId,
         validTo: "2098-02-10",
         reason: "synthetic change of bank",
       },
     });
     await page.close();
-    page = await open();
-    section = page.getByRole("region", { name: "カードの引落口座" });
-    await section.getByText("myjcb:synthetic:root").waitFor();
+  });
+
+  test("a live setting is withdrawn from the page as a mistake", async () => {
+    const { page, section } = await openLiveSetting();
     await section.getByText("この設定を終了・取り消す").click();
     await section.getByLabel("理由", { exact: true }).fill("synthetic mistake");
-    bodies = await settingPlan(page, 1);
+    const bodies = await settingPlan(page, 1);
     await section.getByRole("button", { name: "間違いとして取り消す内容を確認" }).click();
     await page.waitForURL(`**/confirm/${PLAN}`);
     expect(bodies[0]).toEqual({
       kind: "card-debit-account.withdraw",
-      payload: { settingId: live.settingId, reason: "synthetic mistake" },
+      payload: { settingId: liveSetting.settingId, reason: "synthetic mistake" },
       baseContextId: "card-debit-accounts:acct-jcb",
     });
     await page.close();
@@ -1143,36 +1152,40 @@ describe.if(runnable)("card settlement review", () => {
     await page.close();
   });
 
-  test("a statement total that is not exact shows its reason, and a bare null is refused (INV05)", async () => {
+  // One page per case (INV05 below): each opens and renders the whole page once.
+  const withLatestTotal = (amount: unknown) => {
     const first = debitAccounts.items[0]!;
-    const withTotal = (amount: unknown) => ({
+    return {
       ...debitAccounts,
       items: [{ ...first, latestStatement: { ...first.latestStatement!, amount } }],
-    });
-    debitAccountsPage = withTotal({
+    };
+  };
+
+  test("a statement total that is not exact shows its reason (INV05)", async () => {
+    debitAccountsPage = withLatestTotal({
       unitRef: "JPY",
       value: { status: "unparsed", reasonCode: "stored:unparsed" },
     });
-    let page = await open();
-    let section = page.getByRole("region", { name: "カードの引落口座" });
+    const page = await open();
+    const section = page.getByRole("region", { name: "カードの引落口座" });
     await section.getByText("myjcb:synthetic:root").waitFor();
     expect(await section.innerText()).toContain("請求総額 不明（stored:unparsed） · JPY");
     await page.close();
-    debitAccountsPage = withTotal(null);
-    page = await open();
-    section = page.getByRole("region", { name: "カードの引落口座" });
+  });
+
+  test("a statement total the server sends as a bare null is refused (INV05)", async () => {
+    debitAccountsPage = withLatestTotal(null);
+    const page = await open();
+    const section = page.getByRole("region", { name: "カードの引落口座" });
     await section.getByRole("alert").waitFor();
     expect(await section.innerText()).not.toContain("myjcb:synthetic:root");
     await page.close();
   });
 
-  test("a due or debit date the server sends as null shows its reason, and a null without one is refused (INV05)", async () => {
+  const undated = (paymentDateReason: string | undefined, debitDateReason: string | undefined) => {
     const [stated, settled] = debitAccounts.items;
     const match = settled!.settled[0]!;
-    const undated = (
-      paymentDateReason: string | undefined,
-      debitDateReason: string | undefined,
-    ) => ({
+    return {
       ...debitAccounts,
       items: [
         {
@@ -1185,10 +1198,13 @@ describe.if(runnable)("card settlement review", () => {
           answer: { ...settled!.answer, debitDate: null, debitDateReason },
         },
       ],
-    });
+    };
+  };
+
+  test("a due or debit date the server sends as null shows its reason (INV05)", async () => {
     debitAccountsPage = undated("payment_date_absent", "debit_date_invalid");
-    let page = await open();
-    let section = page.getByRole("region", { name: "カードの引落口座" });
+    const page = await open();
+    const section = page.getByRole("region", { name: "カードの引落口座" });
     await section.getByText("myjcb:synthetic:root").waitFor();
     const text = await section.innerText();
     expect(text).toContain("引落予定日 不明（payment_date_absent）");
@@ -1196,10 +1212,12 @@ describe.if(runnable)("card settlement review", () => {
     expect(text).toContain("最新の引落日 不明（debit_date_invalid）");
     expect(text).not.toContain("年月日として読める記録なし");
     await page.close();
-    // A null that came without its reason is refused before anything renders.
+  });
+
+  test("a due or debit date sent as null without its reason is refused before anything renders (INV05)", async () => {
     debitAccountsPage = undated(undefined, undefined);
-    page = await open();
-    section = page.getByRole("region", { name: "カードの引落口座" });
+    const page = await open();
+    const section = page.getByRole("region", { name: "カードの引落口座" });
     await section.getByRole("alert").waitFor();
     expect(await section.innerText()).not.toContain("myjcb:synthetic:root");
     await page.close();
@@ -1220,9 +1238,9 @@ describe.if(runnable)("card settlement review", () => {
     await page.close();
   });
 
-  test("an unmatched statement total that is not exact shows its reason, and a bare null is refused (INV05)", async () => {
+  const withUnmatchedTotal = (amount: unknown) => {
     const [first] = unmatched.items;
-    const withTotal = (amount: unknown) => ({
+    return {
       ...unmatched,
       items: [
         {
@@ -1233,17 +1251,23 @@ describe.if(runnable)("card settlement review", () => {
           planner: null,
         },
       ],
-    });
-    unmatchedPage = withTotal({
+    };
+  };
+
+  test("an unmatched statement total that is not exact shows its reason (INV05)", async () => {
+    unmatchedPage = withUnmatchedTotal({
       unitRef: "JPY",
       value: { status: "unparsed", reasonCode: "stored:unparsed" },
     });
-    let page = await open();
-    let section = page.getByRole("region", { name: "照合候補のない請求" });
+    const page = await open();
+    const section = page.getByRole("region", { name: "照合候補のない請求" });
     await section.getByText("MyJCB · 対象月 2098-01", { exact: false }).waitFor();
     expect(await section.innerText()).toContain("請求総額 不明（stored:unparsed） · JPY");
     await page.close();
-    // A due date the server sends as null shows the reason it carries.
+  });
+
+  test("an unmatched statement's due date the server sends as null shows the reason it carries (INV05)", async () => {
+    const [first] = unmatched.items;
     unmatchedPage = {
       ...unmatched,
       items: [
@@ -1260,14 +1284,17 @@ describe.if(runnable)("card settlement review", () => {
         },
       ],
     };
-    page = await open();
-    section = page.getByRole("region", { name: "照合候補のない請求" });
+    const page = await open();
+    const section = page.getByRole("region", { name: "照合候補のない請求" });
     await section.getByText("MyJCB · 対象月 2098-01", { exact: false }).waitFor();
     expect(await section.innerText()).toContain("引落予定日 不明（payment_date_invalid）");
     await page.close();
-    unmatchedPage = withTotal(null);
-    page = await open();
-    section = page.getByRole("region", { name: "照合候補のない請求" });
+  });
+
+  test("an unmatched statement total the server sends as a bare null is refused (INV05)", async () => {
+    unmatchedPage = withUnmatchedTotal(null);
+    const page = await open();
+    const section = page.getByRole("region", { name: "照合候補のない請求" });
     await section.getByRole("alert").waitFor();
     expect(await section.innerText()).not.toContain("対象月 2098-01");
     await page.close();
@@ -1371,16 +1398,18 @@ describe.if(runnable)("card settlement review", () => {
     await page.close();
   });
 
-  test("the bank is named by its adapter, and an unlabelled source is shown as stored", async () => {
+  test("the bank is named by its adapter", async () => {
     review.facts.bankDebit.sourceId = "sbi-shinsei-bank";
-    let page = await open();
-    let text = await page.locator("main").innerText();
+    const page = await open();
+    const text = await page.locator("main").innerText();
     expect(text).toContain("SBI新生銀行 · synthetic-bank");
     expect(text).not.toContain("sbi-shinsei-bank");
     await page.close();
-    review = settlementReview();
-    page = await open();
-    text = await page.locator("main").innerText();
+  });
+
+  test("a bank source with no label is shown as stored", async () => {
+    const page = await open();
+    const text = await page.locator("main").innerText();
     expect(text).toContain("sony-bank · synthetic-bank");
     await page.close();
   });
@@ -1841,7 +1870,8 @@ describe.if(runnable)("card settlement review", () => {
     await page.close();
   });
 
-  test("a lead search the server stopped at its limit is said, and the full list stays one click away", async () => {
+  // One page per case: each opens and renders the whole page once.
+  const withOlderCandidates = (search: typeof leadSearch) => {
     const stale = (n: number) => ({
       ...settlementReview(),
       proposalId: `card-settlement-stale-${n}`,
@@ -1850,7 +1880,11 @@ describe.if(runnable)("card settlement review", () => {
     });
     review = { ...review, acceptanceBlockers: ["bank_debit_changed"] };
     older = [stale(2), stale(1)];
-    leadSearch = "truncated";
+    leadSearch = search;
+  };
+
+  test("a lead search the server stopped at its limit is said, and the full list stays one click away", async () => {
+    withOlderCandidates("truncated");
     const page = await open();
     const note = page.getByRole("note").filter({ hasText: "この請求の古い候補" });
     await note.waitFor();
@@ -1862,7 +1896,10 @@ describe.if(runnable)("card settlement review", () => {
     );
     expect(await auditView(page)).toEqual([]);
     await page.close();
-    leadSearch = "none_ready";
+  });
+
+  test("a lead search that found no candidate ready says nothing of a limit", async () => {
+    withOlderCandidates("none_ready");
     const searched = await open();
     await searched.getByText("この請求のほかの候補（2 件）", { exact: true }).waitFor();
     expect(await searched.getByRole("note").filter({ hasText: "この請求の古い候補" }).count()).toBe(
@@ -1871,14 +1908,17 @@ describe.if(runnable)("card settlement review", () => {
     await searched.close();
   });
 
-  test("a list cut at the reader's row budget says so, never that nothing follows", async () => {
-    const BOUND = "一度に先頭から読める件数の上限に達したため";
-    // The last page of each list ends where every page ends: nothing is said.
+  const BOUND = "一度に先頭から読める件数の上限に達したため";
+
+  test("the last page of each list ends where every page ends: nothing is said of the row budget", async () => {
     const ended = await open();
     await ended.getByRole("navigation", { name: "照合候補のページ" }).waitFor();
     await ended.getByRole("navigation", { name: "照合候補のない請求のページ" }).waitFor();
     expect(await ended.getByRole("note").filter({ hasText: BOUND }).count()).toBe(0);
     await ended.close();
+  });
+
+  test("a list cut at the reader's row budget says so, never that nothing follows", async () => {
     // Rows follow that the server may not page to: the pager stops, and says why.
     statementsEnd = "budget_exceeded";
     unmatchedPage = { ...unmatched, nextPage: "budget_exceeded" };
