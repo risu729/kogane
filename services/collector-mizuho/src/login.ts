@@ -25,8 +25,9 @@ const MAX_BYTES = 1024 * 1024;
  * load-balanced `webN` hosts, and on 2026-12-11 `web1` answered the
  * customer-number POST with 403 while `web4` had accepted it the day before.
  * A 403 there is answered by starting again from the entry page with no
- * cookies, which picks a host again. Only that step is retried: the password
- * has not been sent yet, so a retry cannot count as a failed sign-in.
+ * cookies, which picks a host again; a host that refused it is not sent the
+ * customer number again in the same login. Only that step is retried: the
+ * password has not been sent yet, so a retry cannot count as a failed sign-in.
  */
 const ENTRY_ATTEMPTS = 3;
 /** The most of a refused (non-2xx) page read for its title. */
@@ -377,8 +378,11 @@ export async function loginMizuho(options: {
   function submit(form: Form, extra: Record<string, string> = {}) {
     return { ...form.fields, _TARGETID: form.fields._FRAMEID!, _SUBINDEX: "", ...extra };
   }
-  /** Visits the entry page and submits the customer number; returns the password form. */
-  async function customerStep(): Promise<Form> {
+  /**
+   * Visits the entry page and submits the customer number; returns the
+   * password form, or nothing when the entry page named a host in `refused`.
+   */
+  async function customerStep(refused: ReadonlySet<string>): Promise<Form | undefined> {
     const entryHtml = await request(ENTRY);
     const customer = loginForm(entryHtml, "LOGBNK_00000B", responseStatus);
     const bases = nodes(parse(entryHtml)).filter((node) => tag(node) === "base");
@@ -401,6 +405,7 @@ export async function loginMizuho(options: {
     )
       fail("login-redirect-rejected");
     origin = base.origin;
+    if (refused.has(origin)) return undefined;
     return loginForm(
       await request(
         CUSTOMER,
@@ -414,6 +419,8 @@ export async function loginMizuho(options: {
     );
   }
   async function authenticate() {
+    // Hosts that answered the customer-number step with 403 in this login.
+    const refused = new Set<string>();
     let password: Form | undefined;
     for (let attempt = 1; !password; attempt++) {
       // Each visit starts as a fresh browser would: no cookies, the public host.
@@ -421,7 +428,7 @@ export async function loginMizuho(options: {
       origin = ORIGIN;
       referer = ORIGIN + ENTRY;
       try {
-        password = await customerStep();
+        password = await customerStep(refused);
       } catch (error) {
         const refusedHost =
           error instanceof MizuhoClientError &&
@@ -429,7 +436,11 @@ export async function loginMizuho(options: {
           responseStatus === 403 &&
           origin !== ORIGIN;
         if (!refusedHost || attempt >= ENTRY_ATTEMPTS) throw error;
+        refused.add(origin);
+        continue;
       }
+      // The entry page named a host that already refused: nothing was sent to it.
+      if (!password && attempt >= ENTRY_ATTEMPTS) fail("login-http-error");
     }
     // The bank's observed chkInvalidScript sets dsdt to 1 before the password submission.
     let html = await request(
