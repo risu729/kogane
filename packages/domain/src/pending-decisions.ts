@@ -53,9 +53,14 @@ export const PENDING_DECISIONS_COUNT_BOUND = 1000;
 /** The answer's size bound, which `PENDING_DECISIONS_ID_BYTES` keeps (ADR 0126). */
 export const PENDING_DECISIONS_MAX_BYTES = 8192;
 
-/** Why a line has no count: its own read refused, the grant, or the deployment. */
+/**
+ * Why a line has no count: its own read refused past its bounds, the store
+ * refused its read as overloaded (D1's rate limit; ADR 0126 amendment
+ * 2026-12-12), the grant, or the deployment.
+ */
 export const PENDING_DECISION_UNAVAILABLE = [
   "budget_exceeded",
+  "store_overloaded",
   "unauthorized",
   "not_served",
 ] as const;

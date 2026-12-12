@@ -271,3 +271,87 @@ the auto-match proposal).
   are never covered, and one citing another producer's capture of the twin's
   debit is;
 - every table is still reached by key or by one index range.
+
+## Amendment 2026-12-12: an overloaded store costs one line, and the heavy read runs last
+
+- Status: proposed (accepted when its PR merges).
+
+### Context
+
+On 2026-12-11 `kogane.decisions.pending` answered
+`{"error":"catalogue_read_failed"}` five times between 14:57 and 14:58 UTC,
+and once at 14:48 UTC. Workers Logs show each failure as
+`{"event":"catalogue_read_failed","errorKind":"overloaded","attempts":3}`
+after 7 to 15 seconds: D1 refused a read as overloaded, and the catalogue
+wrapper's two repeats (after about 0.5 and 2 seconds, ADR 0081 amendment
+2026-12-05) were refused too.
+
+The instrument lines' read, `INSTRUMENT_FACTS_SQL` (the instrument candidate
+review's facts), walks every current identity observation: on 2026-12-12 that
+was 252,911 observations, and the read took 4.5 seconds and read 2,352,011 rows
+when run alone. D1's query analytics for 14:45 to 15:00 UTC show it ran six
+times in 36.8 seconds (2.4 to 8 seconds each) and read 14.2 million rows; at
+14:57 the identity-observation count that precedes it ran 14 times and the read
+itself completed only twice. D1 rate-limits a database that "consumed excessive
+CPU and memory resources over a ten-second period" ("D1 DB is overloaded. Too
+many resources consumed within a 10 second window",
+[Debug D1](https://developers.cloudflare.com/d1/observability/debug-d1/)). So
+one call could refuse its own later reads (the pending-to-posted, survey and
+plans lines ran after the instrument lines), a repeat 0.5 to 2 seconds later
+fell inside the same window and ran the heavy read again, and calls made close
+together refused each other. Point 2's per-line `unavailable` covered only a
+read refused past its bounds, so one refused read failed the whole answer.
+
+### Options considered
+
+1. **Leave the answer whole-or-nothing and repeat later.** A repeat must wait
+   out the ten-second window and then runs the heavy read again; the call
+   would take over 15 seconds and can still fail.
+2. **Make the facts read cheaper.** Reaching the uses from the 88 eligible
+   identifiers (the identifier index) reads about 94,000 uses but still needs
+   the set of current identity runs (0.7 seconds, 1.26 million rows), so it
+   roughly halves the cost and grows with the store. A lasting fix (a
+   projection of the facts, or a cheaper currentness check) changes the
+   identity read model and is tracked as a separate issue.
+3. **Contain the failure per line and run the heavy read last (chosen).**
+
+### Decision
+
+1. **`store_overloaded`.** A line group whose read D1 refuses as overloaded
+   (`errorKind` class `overloaded`) is `unavailable` with the new reason
+   `store_overloaded`; the other lines still answer. The groups are the card
+   settlement and ownership lines (one read), the two account lines, the two
+   instrument lines, and each of the pending-to-posted, survey and plans lines.
+   The read is not repeated inside the summary: a repeat inside D1's window
+   would be refused too. Any other store failure still fails the whole read
+   (`503 catalogue_read_failed`). `PENDING_DECISION_UNAVAILABLE` lists the
+   reason, the wire contract admits it, and the ホーム panel shows it as
+   `データベースが混み合っているため数えられません（時間をおいて再読込してください）`
+   and says `以上` beside its total, as for any reason but `not_served`.
+2. **The instrument read runs last.** The lines are read in this order: card
+   settlement and ownership, account, pending-to-posted, survey, plans, then
+   instrument; the answer keeps the closed kind order of point 1. The light
+   reads then never run inside the window the heavy read may open.
+
+### Consequences
+
+- A burst of calls, or a processor tick's heavy queries, now costs the
+  instrument lines (or another line) for that call, named in the answer,
+  instead of the whole answer.
+- The instrument read is as heavy as before, and so is
+  `kogane.instruments.candidates`, which runs the same read; making it cheaper
+  is the separate issue.
+- A light line refused as overloaded is no longer repeated by the catalogue
+  wrapper; the caller reads again.
+
+### Verification
+
+`packages/application/test/pending-decisions.test.ts`: an instrument facts
+read refused as overloaded leaves exactly the two instrument lines
+`store_overloaded` and every other line equal to the whole answer's; each
+light line's read refused as overloaded leaves only its own group
+`store_overloaded`; an account read refused leaves the account lines
+`store_overloaded` and the instrument and plans lines counted; any other
+store failure still rejects the read; and the instrument read (the count, then
+the facts) runs after every other line's read. Every answer passes the wire
+contract.

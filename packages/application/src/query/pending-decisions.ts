@@ -30,6 +30,13 @@
 //   say when more exist (`complete: false`). At most
 //   `PENDING_DECISIONS_IDS_SHOWN` ids and `PENDING_DECISIONS_ID_BYTES` bytes
 //   of ids per line, so the answer stays under `PENDING_DECISIONS_MAX_BYTES`.
+// - A busy store costs one line, not the answer. A line whose read D1
+//   refuses as overloaded is `unavailable` with `store_overloaded`; the other
+//   lines still answer. The instrument lines' read walks every current
+//   identity observation (seconds, millions of rows on production), enough
+//   on its own to trip D1's ten-second resource limit, so it runs last: the
+//   light reads never run in the window it opens (ADR 0126 amendment
+//   2026-12-12).
 import type { FinancialError } from "../../../domain/src/result.ts";
 import {
   PENDING_DECISION_HANDLERS,
@@ -45,6 +52,7 @@ import {
 } from "../../../domain/src/pending-decisions.ts";
 import { AccountCandidateLimitError } from "../../../domain/src/account-candidates.ts";
 import type { SqlExecutor } from "../../../read-model/src/reader.ts";
+import { errorKind } from "../../../collection/src/error-kind.ts";
 import { type AgentCapability, type Grant, grantAllows, wholeStoreReadRefusal } from "../grants.ts";
 import { accountCandidateView, queryAccountCandidates } from "./account-candidates.ts";
 import { CARD_SETTLEMENT_REVIEWS_OF_SQL } from "./card-settlements.ts";
@@ -455,6 +463,27 @@ async function cardSettlementLines(
   ];
 }
 
+/**
+ * A group of lines from one read, or each of its kinds `unavailable` with
+ * `store_overloaded` when the store refused that read as overloaded (D1's
+ * "D1 DB is overloaded", class `overloaded` of `errorKind`). Any other failure
+ * is the whole read's failure, as before. The read is not repeated here: an
+ * overload from too many resources in D1's ten-second window would refuse a
+ * repeat inside that window too, and the caller can read again.
+ */
+async function contained(
+  kinds: readonly PendingDecisionKind[],
+  timed: boolean,
+  read: () => Promise<PendingDecisionLine[]>,
+): Promise<PendingDecisionLine[]> {
+  try {
+    return await read();
+  } catch (error) {
+    if (errorKind(error) !== "overloaded") throw error;
+    return kinds.map((kind) => unavailable(kind, "store_overloaded", timed));
+  }
+}
+
 /** The two account candidate lines, from one read of the candidate set. */
 async function accountLines(sql: SqlExecutor): Promise<PendingDecisionLine[]> {
   const kinds = ["account-candidate.open", "account-candidate.held"] as const;
@@ -518,46 +547,57 @@ export async function readPendingDecisions(input: {
   const shown = PENDING_DECISIONS_IDS_SHOWN;
   const bound = PENDING_DECISIONS_COUNT_BOUND + 1;
 
-  const lines: PendingDecisionLine[] = [];
-  if (served.cardSettlements) {
-    lines.push(...(await cardSettlementLines(sql, shown)));
-  } else
-    lines.push(
-      unavailable("card-settlement.statement", "not_served", true),
-      unavailable("card-ownership.account", "not_served", true),
-    );
-  lines.push(...(await accountLines(sql)), ...(await instrumentLines(sql)));
-  lines.push(
-    served.cardPurchases
-      ? await sqlLine(
+  const one = async (
+    kind: PendingDecisionKind,
+    read: () => Promise<PendingDecisionLine>,
+  ): Promise<PendingDecisionLine> =>
+    (await contained([kind], true, async () => [await read()]))[0]!;
+  // The light lines first and the instrument lines last, whose read can open
+  // D1's ten-second resource window; the answer keeps the closed kind order.
+  const settlement = served.cardSettlements
+    ? await contained(["card-settlement.statement", "card-ownership.account"], true, () =>
+        cardSettlementLines(sql, shown),
+      )
+    : [
+        unavailable("card-settlement.statement", "not_served", true),
+        unavailable("card-ownership.account", "not_served", true),
+      ];
+  const accounts = await contained(
+    ["account-candidate.open", "account-candidate.held"],
+    false,
+    () => accountLines(sql),
+  );
+  const posted = served.cardPurchases
+    ? await one("pending-posted.link", () =>
+        sqlLine(
           sql,
           "pending-posted.link",
           PENDING_POSTED_LINKS_SQL,
           [bound, shown, PENDING_DECISIONS_COUNT_BOUND],
           true,
-        )
-      : unavailable("pending-posted.link", "not_served", true),
-  );
+        ),
+      )
+    : unavailable("pending-posted.link", "not_served", true);
   const scheduleSources = grant.scopes.scheduleSources ?? [];
-  lines.push(
-    !served.schedules
-      ? unavailable("maintenance-survey.proposal", "not_served", true)
-      : !grantAllows(grant, PENDING_DECISION_CAPABILITIES["maintenance-survey.proposal"])
-        ? unavailable("maintenance-survey.proposal", "unauthorized", true)
-        : await sqlLine(
+  const survey = !served.schedules
+    ? unavailable("maintenance-survey.proposal", "not_served", true)
+    : !grantAllows(grant, PENDING_DECISION_CAPABILITIES["maintenance-survey.proposal"])
+      ? unavailable("maintenance-survey.proposal", "unauthorized", true)
+      : await one("maintenance-survey.proposal", () =>
+          sqlLine(
             sql,
             "maintenance-survey.proposal",
             PENDING_SURVEY_PROPOSALS_SQL,
             [bound, shown, scheduleSources === "*" ? null : JSON.stringify([...scheduleSources])],
             true,
           ),
-  );
-  lines.push(
-    !served.commands
-      ? unavailable("change-plan.open", "not_served", true)
-      : !grantAllows(grant, PENDING_DECISION_CAPABILITIES["change-plan.open"])
-        ? unavailable("change-plan.open", "unauthorized", true)
-        : await sqlLine(
+        );
+  const plans = !served.commands
+    ? unavailable("change-plan.open", "not_served", true)
+    : !grantAllows(grant, PENDING_DECISION_CAPABILITIES["change-plan.open"])
+      ? unavailable("change-plan.open", "unauthorized", true)
+      : await one("change-plan.open", () =>
+          sqlLine(
             sql,
             "change-plan.open",
             PENDING_CHANGE_PLANS_SQL,
@@ -569,7 +609,13 @@ export async function readPendingDecisions(input: {
             ],
             true,
           ),
+        );
+  const instruments = await contained(
+    ["instrument-candidate.open", "instrument-candidate.held"],
+    false,
+    () => instrumentLines(sql),
   );
+  const lines = [...settlement, ...accounts, ...instruments, posted, survey, plans];
   return {
     ok: true,
     answer: {

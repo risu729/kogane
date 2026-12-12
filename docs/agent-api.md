@@ -1040,15 +1040,15 @@ Input: an empty object; any key is `400 invalid_request`. Output:
 `kogane-pending-decisions-v1` with `asOf`, the `bounds` (`idsShown` 5, `idBytes`
 640, `countBound` 1,000, `maxBytes` 8,192), one line per kind in a fixed order,
 `notCovered` and `decisions: "elsewhere"`. Each line has its `kind`, `state`
-(`counted` or `unavailable` with `reason` `not_served`, `unauthorized` or
-`budget_exceeded`), `count`, `complete` (false when the line's read reached
-`countBound` rows: the count is then a lower bound, the bound itself or, for
-`pending-posted.link`, the purchases among those rows), the first `ids` (at most
-5 and 640 bytes, in the line's order), `oldestAt` and `timeBasis` (`created`, or
-`not_recorded` for the derived candidates, which carry no proposal time), and
-its `handler`: the existing `page` and read `tool`, the `idArgument` an id goes
-in (or null), the tool's fixed `arguments`, and `decidedBy`
-(`kogane.command.plan`, `kogane.command.approve` or
+(`counted` or `unavailable` with `reason` `not_served`, `unauthorized`,
+`budget_exceeded` or `store_overloaded`), `count`, `complete` (false when the
+line's read reached `countBound` rows: the count is then a lower bound, the
+bound itself or, for `pending-posted.link`, the purchases among those rows), the
+first `ids` (at most 5 and 640 bytes, in the line's order), `oldestAt` and
+`timeBasis` (`created`, or `not_recorded` for the derived candidates, which
+carry no proposal time), and its `handler`: the existing `page` and read `tool`,
+the `idArgument` an id goes in (or null), the tool's fixed `arguments`, and
+`decidedBy` (`kogane.command.plan`, `kogane.command.approve` or
 `kogane.schedules.survey.decide`).
 
 | Kind                                 | Counts                                                                                                                                      | Ids                                                       | Handler                                                                                             |
@@ -1069,7 +1069,11 @@ lacks is `unauthorized` and its table is not read (the survey line without
 `kogane.command.simulate` needs; so the HTTP agent route's reader grant sees no
 plan id); an
 account or instrument line whose review's own read is refused past its bounds
-is `budget_exceeded`. The other lines still answer. `notCovered` names the
+is `budget_exceeded`; a line whose read D1 refused as overloaded (its
+ten-second resource limit, or a full queue) is `store_overloaded`, and a later
+read may count it. The instrument lines' read walks every current identity
+observation, so it runs after every other line's read. The other lines still
+answer. `notCovered` names the
 queues it leaves out, with a closed reason: `economic-event.proposal` and
 `card-purchase.review` (`no_decision_path`: no planner is registered),
 `relation.agent-proposal` (`no_list`: no page or tool lists relations an agent

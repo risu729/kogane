@@ -44,6 +44,8 @@ const KIND_LABELS: Record<PendingDecisionKind, string> = {
 };
 const UNAVAILABLE: Record<string, string> = {
   budget_exceeded: "件数が上限を超えるため数えられません",
+  store_overloaded:
+    "データベースが混み合っているため数えられません（時間をおいて再読込してください）",
   unauthorized: "この権限では数えられません",
   not_served: "この環境では提供されていません",
 };
