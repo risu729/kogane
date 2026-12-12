@@ -213,18 +213,6 @@ async function accountOf(sourceAccount: string): Promise<string> {
   return row.account_id;
 }
 
-async function owner(sourceAccount: string, kind: "liable_party" | "beneficial_owner") {
-  await command("relation.accept", {
-    relationKind: kind,
-    fromRef: "account:" + (await accountOf(sourceAccount)),
-    toRef: "party:synthetic-owner",
-    validFrom: null,
-    validTo: null,
-    evidenceRefs: ["synthetic-proof"],
-    reason: "Synthetic explicit ownership evidence",
-  });
-}
-
 /** Sweeps until a pass ends (a sweep tick reads one page of statements). */
 async function sweep() {
   for (let tick = 0; tick < 5; tick++) await cardSettlementSweep(db);
@@ -292,7 +280,7 @@ test("nothing is counted before the owner records a setting", async () => {
   expect(read.totals).toMatchObject({ statements: 0, assessed: 0, wouldAccept: 0 });
 });
 
-test("a covered statement is blocked without owners, with a competing statement and with an unreviewed scope reference", async () => {
+test("a covered statement is blocked without owners before the next sweep, with a competing statement and with an unreviewed scope reference", async () => {
   // card-001's setting covers January only: February is not covered.
   await command("card-debit-account.record", {
     cardAccountId: await accountOf("vpass:card-001"),
@@ -334,11 +322,24 @@ test("a covered statement is blocked without owners, with a competing statement 
   expect(read.totals.blockers.ownership_not_established).toBe(2);
 });
 
-test("with owners recorded and the competitor rejected, the statement would be accepted by its newest candidate", async () => {
-  await owner("vpass:card-001", "liable_party");
-  await owner(MYJCB, "liable_party");
-  await owner(BANK, "beneficial_owner");
-  await owner(YEN, "beneficial_owner");
+test("after the next sweep the settings' owner defaults hold, and with the competitor rejected the statement would be accepted by its newest candidate", async () => {
+  // Each record applied the owner default (ADR 0082) to its card and bank
+  // account; the candidates proposed before it carry no owner until the sweep.
+  const defaults = await db
+    .prepare(
+      "SELECT kind,to_ref,json_extract(evidence_refs_json,'$[0]') AS setting FROM entity_relations WHERE kind IN ('liable_party','beneficial_owner') ORDER BY kind,from_ref",
+    )
+    .all<{ kind: string; to_ref: string; setting: string }>();
+  expect(defaults.results.map((row) => row.kind)).toEqual([
+    "beneficial_owner",
+    "beneficial_owner",
+    "liable_party",
+    "liable_party",
+  ]);
+  expect(defaults.results.every((row) => row.to_ref === "party:owner")).toBe(true);
+  expect(
+    defaults.results.every((row) => row.setting.startsWith("card-debit-account-setting:")),
+  ).toBe(true);
   await sweep();
   let cards = bySource((await shadow()).cards);
   // card-002 still matches the same debit.

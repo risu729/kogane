@@ -210,3 +210,33 @@ owner-default payload planned over `/api/command/v1/plan` and over
 (with its `owner-default` declaration) on both sides, and writes no decision;
 once a claim is recorded, the same payload is refused alike on both paths
 (`needs_scope_resolution`) and writes no plan.
+
+## Amendment 2026-12-12: a debit-account setting applies it too
+
+- Status: proposed until its PR merges
+- Date: 2026-12-12
+- Replaces: decision point 4's "Whoever may plan and approve a
+  `relation.accept`" as the only way to apply the default
+- Carried by:
+  [ADR 0139, amendment 2026-12-12](0139-card-debit-account-settings.md#amendment-2026-12-12-a-record-applies-the-owner-default-to-its-card-and-bank-account)
+
+### Context
+
+[ADR 0139](0139-card-debit-account-settings.md) decided that the record of a
+card's debit account applies this default to the card account and the bank
+account it names, before any sweep and never inside an acceptance.
+
+### Decision
+
+A `card-debit-account.record` commit also applies the owner default to each
+side that passes decision point 3's checks on every current mapping of the
+account, with the same marker and party, citing the setting. The checks, the
+pins and the reservation term are ADR 0139's amendment. Whoever may plan and
+approve a setting applies it; this amendment adds no authority. Nothing else
+changes: a recorded judgement still wins, and a default is withdrawn by
+`relation.reject`.
+
+### Verification
+
+`services/processor/test/card-debit-account-setting.test.ts` (the owner
+default a record applies).

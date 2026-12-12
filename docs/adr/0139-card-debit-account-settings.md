@@ -291,7 +291,8 @@ account); `services/processor/test/card-debit-accounts.test.ts`
 
 ## Amendment 2026-12-11: shadow counts of what the settings would settle
 
-- Status: proposed until its PR merges
+- Status: accepted (merged 2026-12-12 in
+  [#1946](https://github.com/risu729/kogane/pull/1946))
 - Decided by: slice 2 above (the owner chose the design 2026-12-11 16:39 UTC
   and the account count rule 16:40 UTC); the shapes below were decided by an
   agent on merit
@@ -351,7 +352,10 @@ Limits: a review pins the accounts the direct capture shows; MoneyForward rows
 matching none of them are not recorded on the review, so an account only
 MoneyForward lists does not make a login's count more than one. Recording that
 count is left to the rule's slice. Ownership is still missing for most
-candidates until the rule's record plan applies the ADR 0082 owner default.
+candidates until the rule's record plan applies the ADR 0082 owner default
+(done by the
+[amendment of 2026-12-12](#amendment-2026-12-12-a-record-applies-the-owner-default-to-its-card-and-bank-account)
+for settings recorded from then on).
 
 Verification: `packages/domain/test/card-setting-automation.test.ts` (the
 verdict and its closed order, the peer rule, stale debits not competing);
@@ -363,3 +367,94 @@ rejected pair, completeness at the newest reading, the grant; the read writes
 nothing; every answer passes the wire contract);
 `services/app/test/card-debit-accounts-api.test.ts` (route and tool alike,
 graded before reading).
+
+## Amendment 2026-12-12: a record applies the owner default to its card and bank account
+
+- Status: proposed until its PR merges
+- Date: 2026-12-12
+- Decided by: the decision above ("The ownership default (ADR 0082) for the
+  card and bank account a setting names is applied by the record plan in the
+  rule's slice, before any sweep and never inside an acceptance"); the checks
+  and shapes below were decided by an agent on merit
+- Carried by: `packages/application/src/operations/card-debit-account-target.ts`
+  (`cardSettingOwnerDefaults`, `cardSettingOwnerDefaultGuard`),
+  `services/processor/src/card-debit-account-commands.ts`,
+  [ADR 0082, amendment 2026-12-12](0082-owner-default-ownership.md#amendment-2026-12-12-a-debit-account-setting-applies-it-too),
+  [change lifecycle](../change-lifecycle.md#card-debit-account-setting-kinds-migration-0126)
+
+### Context
+
+A setting changes no candidate while either side lacks an owner: the
+settlement's ownership check needs the card account's `liable_party` and the
+bank account's `beneficial_owner` to name the same party, and most accounts
+had neither. The shadow counts showed `ownership_not_established` on most
+covered statements. ADR 0082 applies the owner default one account and role at
+a time, through an ownership review tied to one settlement candidate; the
+owner records a setting once per card.
+
+### Options considered
+
+1. **One ownership review per account, as today.** Each is a plan, an approval
+   and a commit tied to a candidate of that account; a card with no current
+   candidate cannot be defaulted at all. Rejected: the decision above put it in
+   the record plan.
+2. **The record plan applies it where ADR 0082's checks pass (chosen).** The
+   owner's one approval of a setting carries the default for the two accounts
+   it names, with the same checks ADR 0082 makes.
+3. **The rule applies it at acceptance.** Rejected by the decision above (and
+   the 2026-12-04 decision for ADR 0034's lane): an ownership judgement is
+   never made inside an acceptance.
+
+### Decision
+
+- A `card-debit-account.record` plan judges each side: the card account as
+  `liable_party`, the bank account as `beneficial_owner`. A side is applied
+  when ADR 0082's checks pass on **every** current mapping of the account (at
+  most 100): no ownership claim of either role recorded on the account
+  (accepted, rejected or dated), no `contradicts` relation touching the
+  account or its references, and a mapping role and status the owner-default
+  scope admits (a card statement or a card connection root for the card; an
+  individually scoped deposit for the bank account). A side that fails any
+  check is left as it is: a recorded judgement always wins, and the plan says
+  nothing more about it (the card-ownership read gives its blockers).
+- The plan pins `ownership:<role>|<account>` at its revision for each side it
+  applies, and lists those targets with `party:owner`. The commit judges the
+  sides again and writes nothing when the set differs; its reservation repeats
+  the checks (the accounts still map exactly the references judged, each still
+  passing), so a claim of the other role, a contradiction or a remapping
+  recorded between plan and commit writes nothing.
+- Each applied side is a decision revision (`accept`, method `manual`, the
+  committing principal and operation) and an accepted relation from
+  `account:<id>` to `party:owner`, valid with no dates, citing
+  `card-debit-account-setting:<id>` and the owner-default marker
+  `ownership-declaration:owner-default-v1:<role>:<date>` with the commit's day
+  in Asia/Tokyo. The receipt's result lists them as `ownerDefaults`.
+- An applying plan's outbox target is `identity-projection` and it invalidates
+  the relations, card settlements and card-ownership reads, as an ownership
+  review does; a record that applies nothing keeps `agent-notify`.
+- Ending or withdrawing a setting takes no owner back. A default recorded by
+  mistake is corrected as ADR 0082 says: `relation.reject` and an explicit
+  claim.
+
+### Consequences
+
+- After the next settlement sweep, candidates of the setting's card and bank
+  account carry `ownership: established-same` and the shadow counts stop
+  reporting `ownership_not_established` for them.
+- Settings recorded before this amendment applied no default; their accounts
+  are defaulted through ADR 0082's review, or by recording the next setting.
+- The page's form and an MCP client plan the same kind; neither offers a
+  choice to skip the default, because the owner decided the setting carries it.
+
+### Verification
+
+`services/processor/test/card-debit-account-setting.test.ts`: a record applies
+both sides with their decision, marker and pins, and the next record on the
+same bank account only the card; a withdrawal takes no owner back; a claim of
+the other role or a contradiction leaves a side as it is; a card connection
+root and a provider-local deposit are admitted; a contradiction recorded
+between plan and commit writes nothing; the reservation term turns false when
+a claim of the other role appears.
+`services/processor/test/card-setting-automation.test.ts`: after the sweep,
+the settings' defaults hold and the statement would be accepted once its
+competitor is rejected.

@@ -34,7 +34,7 @@ payloads are exact-key objects (`validCardDebitAccountSettingPayload`,
 
 | Kind                          | Payload                                                                     | Writes                                  |
 | ----------------------------- | --------------------------------------------------------------------------- | --------------------------------------- |
-| `card-debit-account.record`   | `cardAccountId`, `bankAccountId`, `validFrom`, `validTo` (or null), `reason` | revision 1 of a new setting (`cdas_…`)  |
+| `card-debit-account.record`   | `cardAccountId`, `bankAccountId`, `validFrom`, `validTo` (or null), `reason` | revision 1 of a new setting (`cdas_…`), and the owner default for each side that passes ADR 0082's checks |
 | `card-debit-account.end`      | `settingId`, `validTo`, `reason`                                            | the next revision with that last due date |
 | `card-debit-account.withdraw` | `settingId`, `reason`                                                       | the next revision, which ends the setting |
 
@@ -56,7 +56,19 @@ accounts of a record, then appends the decision
 (`card-debit-account-setting:<id>`, `accept` / `supersede` / `reject`) and the
 setting row; the table's triggers refuse a broken revision chain, a decision
 that is not the row's and an overlap again. The outbox target is
-`agent-notify`, because no projection reads a setting yet.
+`agent-notify`, because no projection reads a setting.
+
+A record also applies the owner default
+([ADR 0082](adr/0082-owner-default-ownership.md)) to the card account
+(`liable_party`) and the bank account (`beneficial_owner`) where ADR 0082's
+checks pass on every current mapping of that account
+([ADR 0139, amendment 2026-12-12](adr/0139-card-debit-account-settings.md#amendment-2026-12-12-a-record-applies-the-owner-default-to-its-card-and-bank-account)).
+Such a plan also pins `ownership:<role>|<account>` for each side it applies;
+the writer judges the sides again, appends a decision and an accepted relation
+to `party:owner` per side (citing the setting and the owner-default marker),
+and its reservation repeats the checks. Its outbox target is
+`identity-projection`, as an ownership review's; the receipt lists the sides
+as `ownerDefaults`. A side that fails a check is left as it is.
 
 ## The four steps
 

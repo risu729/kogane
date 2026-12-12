@@ -164,13 +164,22 @@ describe("record, end and withdraw through the lifecycle", () => {
     const { db, store } = seeded();
     const result = await run(store, "card-debit-account.record", record());
     if (!("receipt" in result)) throw new Error(JSON.stringify(result));
-    expect(result.plan.expectedRevisions).toEqual({ "card-debit-account:acct-card": 0 });
+    expect(result.plan.expectedRevisions).toEqual({
+      "card-debit-account:acct-card": 0,
+      "ownership:liable_party|acct-card": 0,
+      "ownership:beneficial_owner|acct-yen": 0,
+    });
     expect(result.plan.simulation).toMatchObject({
       before: { relations: 0 },
       after: { relations: 1 },
       affectedScopes: ["smbc-bank", "vpass"],
-      outboxTargets: ["agent-notify"],
-      invalidations: ["read-model:card-debit-accounts"],
+      outboxTargets: ["identity-projection"],
+      invalidations: [
+        "read-model:card-debit-accounts",
+        "read-model:relations",
+        "read-model:card-settlements",
+        "review:card-ownership",
+      ],
     });
     const [row] = settings(db);
     expect(row).toMatchObject({
@@ -198,7 +207,7 @@ describe("record, end and withdraw through the lifecycle", () => {
     });
     expect(live(db)).toHaveLength(1);
     expect(db.query("SELECT target FROM decision_outbox").all()).toEqual([
-      { target: "agent-notify" },
+      { target: "identity-projection" },
     ]);
   });
 
@@ -446,6 +455,176 @@ describe("record, end and withdraw through the lifecycle", () => {
     });
     expect(result.ok).toBe(true);
     expect(live(db)).toHaveLength(1);
+  });
+});
+
+/** A recorded relation and its decision, written as an earlier build would. */
+function relation(db: Database, id: string, kind: string, from: string, to: string) {
+  db.run(
+    "INSERT INTO decision_revisions(id,subject_kind,subject_ref,revision,decision_kind,method,actor_id,operation_id,reason,evidence_refs_json,previous_revision,superseded_by,created_at) VALUES(?,'relation',?,1,'accept','manual','operator@synthetic.test',NULL,'synthetic','[]',NULL,NULL,?)",
+    [`dr-${id}`, id, NOW],
+  );
+  db.run(
+    "INSERT INTO entity_relations(id,kind,from_ref,to_ref,valid_from,valid_to,status,decision_revision_id,evidence_refs_json,created_at) VALUES(?,?,?,?,NULL,NULL,'accepted',?,'[]',?)",
+    [id, kind, from, to, `dr-${id}`, NOW],
+  );
+}
+function owners(db: Database) {
+  return db
+    .query(
+      "SELECT r.kind,r.from_ref,r.to_ref,r.status,r.evidence_refs_json,d.decision_kind,d.method,d.operation_id FROM entity_relations r JOIN decision_revisions d ON d.id=r.decision_revision_id WHERE r.kind IN ('liable_party','beneficial_owner') AND r.to_ref='party:owner' ORDER BY r.kind,r.from_ref",
+    )
+    .all() as {
+    kind: string;
+    from_ref: string;
+    to_ref: string;
+    status: string;
+    evidence_refs_json: string;
+    decision_kind: string;
+    method: string;
+    operation_id: string | null;
+  }[];
+}
+async function plannedAndApproved(store: CommandStore) {
+  const planned = await createPlan(
+    "card-debit-account.record",
+    record(),
+    { actor: operator, baseContextId: "identity-current-v1", now: NOW, ttlSeconds: 900 },
+    store,
+  );
+  if (!planned.ok) throw new Error(planned.error);
+  const approved = await approve(store, {
+    planId: planned.plan.planId,
+    planDigest: planned.plan.planDigest,
+    actor: operator,
+    scope: [],
+    ttlSeconds: 900,
+    now: NOW,
+  });
+  if (!approved.ok) throw new Error(approved.error);
+  return { plan: planned.plan, approvalId: approved.approval.approvalId };
+}
+
+describe("the owner default a record applies (ADR 0082)", () => {
+  test("a record applies it to the card and the bank account, and the next record only to what has none", async () => {
+    const { db, store } = seeded();
+    const first = await run(store, "card-debit-account.record", record());
+    if (!("receipt" in first)) throw new Error(JSON.stringify(first));
+    const settingId = first.receipt.result.settingId as string;
+    const side = (kind: string, account: string) => ({
+      kind,
+      from_ref: `account:${account}`,
+      to_ref: "party:owner",
+      status: "accepted",
+      evidence_refs_json: JSON.stringify([
+        `card-debit-account-setting:${settingId}`,
+        `ownership-declaration:owner-default-v1:${kind}:2098-01-01`,
+      ]),
+      decision_kind: "accept",
+      method: "manual",
+      operation_id: first.receipt.operationId,
+    });
+    expect(owners(db)).toEqual([
+      side("beneficial_owner", "acct-yen"),
+      side("liable_party", "acct-card"),
+    ]);
+    expect(first.receipt.result.ownerDefaults).toEqual([
+      expect.objectContaining({ role: "liable_party", accountId: "acct-card" }),
+      expect.objectContaining({ role: "beneficial_owner", accountId: "acct-yen" }),
+    ]);
+    // Another card on the same bank account: the bank account has its owner.
+    const second = await run(
+      store,
+      "card-debit-account.record",
+      record({ cardAccountId: "acct-card-2" }),
+    );
+    if (!("receipt" in second)) throw new Error(JSON.stringify(second));
+    expect(second.plan.expectedRevisions).toEqual({
+      "card-debit-account:acct-card-2": 0,
+      "ownership:liable_party|acct-card-2": 0,
+    });
+    expect(owners(db).map((row) => row.from_ref)).toEqual([
+      "account:acct-yen",
+      "account:acct-card",
+      "account:acct-card-2",
+    ]);
+    // A withdrawal takes no owner back (relation.reject does).
+    const withdrawn = await run(store, "card-debit-account.withdraw", {
+      settingId,
+      reason: "Recorded on the wrong card",
+    });
+    if (!("receipt" in withdrawn)) throw new Error(JSON.stringify(withdrawn));
+    expect(withdrawn.plan.expectedRevisions).toEqual({ "card-debit-account:acct-card": 1 });
+    expect(owners(db)).toHaveLength(3);
+  });
+
+  test("a recorded claim of either role or a contradiction wins; a card root and a provider-local deposit are admitted", async () => {
+    const { db, store } = seeded();
+    relation(db, "rel-claim", "beneficial_owner", "account:acct-card", "party:someone");
+    relation(db, "rel-contrary", "contradicts", "account:acct-yen", "synthetic-proof");
+    const blocked = await run(store, "card-debit-account.record", record());
+    if (!("receipt" in blocked)) throw new Error(JSON.stringify(blocked));
+    expect(blocked.plan.expectedRevisions).toEqual({ "card-debit-account:acct-card": 0 });
+    expect(blocked.plan.simulation.outboxTargets).toEqual(["agent-notify"]);
+    expect(blocked.receipt.result.ownerDefaults).toEqual([]);
+    expect(owners(db)).toEqual([]);
+    const root = await run(
+      store,
+      "card-debit-account.record",
+      record({ cardAccountId: "acct-jcb-root", bankAccountId: "acct-shinsei" }),
+    );
+    if (!("receipt" in root)) throw new Error(JSON.stringify(root));
+    expect(owners(db).map((row) => [row.kind, row.from_ref])).toEqual([
+      ["beneficial_owner", "account:acct-shinsei"],
+      ["liable_party", "account:acct-jcb-root"],
+    ]);
+  });
+
+  test("a contradiction recorded between plan and commit writes nothing", async () => {
+    const { db, store } = seeded();
+    const { plan, approvalId } = await plannedAndApproved(store);
+    // Neither pinned revision moves: only the commit's own judgement sees it.
+    relation(db, "rel-late", "contradicts", "synthetic-proof", "account:acct-yen");
+    const committed = await commit(store, {
+      operationId: "late-contradiction",
+      principal: operator,
+      planId: plan.planId,
+      approvalId,
+      planners,
+      now: NOW,
+    });
+    expect(committed.ok).toBe(false);
+    expect(settings(db)).toEqual([]);
+    expect(owners(db)).toEqual([]);
+    expect(
+      db
+        .query(
+          "SELECT count(*) AS n FROM operation_receipts WHERE operation_id='late-contradiction'",
+        )
+        .get(),
+    ).toEqual({ n: 0 });
+  });
+
+  test("the writer's reservation term turns false when a side stops passing", async () => {
+    const { db, store } = seeded();
+    const { plan } = await plannedAndApproved(store);
+    const writes = await cardDebitAccountSettingMutation({
+      store,
+      plan,
+      principal: operator,
+      operationId: "direct",
+      payloadDigest: "0".repeat(64),
+      now: NOW,
+      guard: { sql: "1", binds: [] },
+    } as unknown as Parameters<typeof cardDebitAccountSettingMutation>[0]);
+    if (!writes?.precondition) throw new Error("no precondition");
+    const { sql, binds } = writes.precondition;
+    const holds = () =>
+      (db.query(`SELECT (${sql}) AS ok`).get(...(binds as never[])) as { ok: number }).ok;
+    expect(holds()).toBe(1);
+    // A claim of the other role on the bank account: no pinned revision moves.
+    relation(db, "rel-other-role", "liable_party", "account:acct-yen", "party:someone");
+    expect(holds()).toBe(0);
   });
 });
 

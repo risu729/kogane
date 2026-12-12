@@ -1978,7 +1978,11 @@ for its card and period and stands in for the per-debit account-number check,
 only while the newest connection review of the debit's login lists exactly one
 account the debit can mean (16:40 UTC). The debit account read lists each
 card's settings and answers from the live one covering the newest due date
-first ([above](#debit-account-per-card)), and the page shows them.
+first ([above](#debit-account-per-card)), and the page shows them. A record
+also applies the owner default (ADR 0082) to the card and bank account it
+names where nothing recorded stands against it, so the next sweep's candidates
+of that pair carry `ownership: established-same`
+([ADR 0139, amendment 2026-12-12](adr/0139-card-debit-account-settings.md#amendment-2026-12-12-a-record-applies-the-owner-default-to-its-card-and-bank-account)).
 
 The read also lists `bankAccounts`, the choices of a setting's bank account:
 every resolved deposit entity (`identified` or `provider-local`) with its label
@@ -2021,7 +2025,7 @@ of its pairs' codes counted once:
 | --- | --- |
 | `bank_account_not_set` | no candidate debits the setting's bank account |
 | `statement_changed`, `bank_debit_changed` | the candidate's statement total or debit is no longer the newest capture's |
-| `ownership_not_established` | the card and bank account are not recorded as one owner's (the ADR 0082 owner default is the rule slice's) |
+| `ownership_not_established` | the card and bank account are not recorded as one owner's (a setting recorded since 2026-12-12 applies the ADR 0082 owner default where nothing stands against it) |
 | `allocation_unavailable` | the debit is already allocated, or another writer holds it (`claim_available`, ADR 0054) |
 | `debit_identity_not_admitted` | the debit row's identity is not one the acceptance writer admits (ADR 0054); read for the pairs in the setting's bank account only |
 | `bank_account_review_missing` | the debit's reference names a scope (SMBC's `smbc-bank:ordinary-yen`) and no current confirmed connection review pins it |
