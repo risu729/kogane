@@ -366,3 +366,49 @@ queueing does not promise that an obsolete release or rollback will deploy.
 The workflow contract test asserts both queue policies, separate caller keys,
 and the unchanged shared inner lock for releases, rollback and selected-job
 reruns. No live rollback is invoked for this configuration change.
+
+## Amendment: retry a Containers application 404 inside the capture budget (2026-12-12)
+
+- Status: proposed
+
+On 2026-12-12 the GlobalPass `cf deploy` modified application version 1022 to
+1023 (rollout created 05:13:58 UTC). About two seconds later the capture's first
+`GET containers/applications/{id}` answered HTTP 404, after the Worker
+`deployments` and `versions` reads had answered 200 in the same read
+(`{"code":"cf_container_api_http","elapsedMs":618,"phase":"allocation","reads":0,"inFlight":"application"}`,
+[Deploy run 48934266835](https://github.com/risu729/kogane/actions/runs/48934266835)).
+The same GET answered 200 seconds earlier in the publication baseline check and
+afterwards. A failed capture cannot be resumed by a rerun, so production waited
+for the next Deploy run
+([48936065678](https://github.com/risu729/kogane/actions/runs/48936065678),
+17/17 with no code change).
+
+Options considered: keep refusing every read failure (production waits for the
+next Deploy run each time); retry every capture read failure (would also hide
+permission and schema errors); retry only a 404 on the two Containers
+application reads. The third is adopted.
+
+In the allocation phase only, a 404 on the `application` or
+`application_versions` GET counts as "not visible yet" and is retried like an
+absent candidate, inside the same absolute 30-second budget. The retried 404 is
+not printed as a failure line; the capture diagnostic counts it in
+`notVisibleReads` and names the operation in `lastNotVisible`. A 404 that lasts
+until the deadline ends as `release_resume_publication_pending`, not
+`cf_container_api_http`. Everything else is unchanged: other statuses, 404s on
+the Worker reads, every identity, schema and candidate check, the registry
+phase, the final readback (where a 404 still fails at once) and the 30-second
+budget.
+
+The capture diagnostic also records `workerVersionIsBaseline`, so a later
+`published_worker_mismatch` (seen on 2026-12-11 in
+[48827438243](https://github.com/risu729/kogane/actions/runs/48827438243) and
+[48834131331](https://github.com/risu729/kogane/actions/runs/48834131331))
+shows whether the live Worker was still the pre-publication version or a third
+one. That case is not retried until a diagnostic shows which.
+
+Verification: synthetic clock tests cover a not-visible read followed by a
+candidate and one lasting to the deadline. Real Node CLI tests cover a one-time
+404 on each admitted read (receipt written, empty stderr), a permanent
+application 404 (`publication_pending` with six not-visible reads), and a 404
+in the final readback or on the Worker version read (immediate
+`cf_container_api_http`).

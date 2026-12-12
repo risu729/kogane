@@ -523,16 +523,21 @@ Original Container baselines must be fully stable before preparation can push
 legacy images or proceed to migrations. Each unpublished target is checked again
 against that same baseline immediately before its Action; unbound targets are
 also checked during restore before resumed migrations. Capture retries only an
-absent new allocation version within one absolute 30-second budget, including
-registry proof and final readback. Any wait that outlives that budget, whether
+absent new allocation version, or a 404 on the Containers `application` or
+`application_versions` read before registry proof (the application can briefly
+read 404 right after its rollout is created; ADR 0060 amendment of 2026-12-12),
+within one absolute 30-second budget, including registry proof and final
+readback. Any wait that outlives that budget, whether
 for the allocation version, a Cloudflare API request or the registry manifest,
 ends as `release_resume_publication_pending`. Every capture failure first prints
 a JSON diagnostic: the phase (`allocation`, `registry` or `final`), the request
 that crossed the deadline or failed, the count of completed reads, and the last
 read's numbers only (baseline and application versions, rollout flag, whether
-the Worker UUID matched, and up to eight listed allocation versions with their
-percentages). Multiple candidates, malformed/read failures and identity changes
-are refused immediately. The native returned UUID, or the frozen first changed
+the Worker UUID matched the returned one or is still the baseline one, and up to
+eight listed allocation versions with their percentages), plus the count of
+retried 404 reads and the last such operation. A retried 404 prints no failure
+line of its own. Multiple candidates, other malformed/read failures (including
+any 404 in the final readback) and identity changes are refused immediately. The native returned UUID, or the frozen first changed
 legacy UUID, stays exact. The final readback must retain the
 same candidate before any receipt is written.
 
