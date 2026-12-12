@@ -6,12 +6,13 @@
 // ADR 0138 (a re-capture proposed the same pair again) and runs the migration's
 // statements again on that store.
 import type { Database } from "bun:sqlite";
-import { describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import {
   CORE_MIGRATIONS_URL,
   migrationSql,
   splitSqlStatements,
 } from "../../storage-d1/src/migrations.ts";
+import { fullCoreSchema } from "./card-usage-scale-fixture.ts";
 import { randomSettlementStore } from "./card-settlement-random-store.ts";
 
 const MIGRATION = "0123_card_settlement_duplicate_candidates.sql";
@@ -110,6 +111,12 @@ function storeWith(seed: number): { db: Database; first: Row } | null {
 }
 
 describe("migration 0123 deletes repeated undecided settlement candidates", () => {
+  // Build the complete-schema template once before the first test, as the other
+  // random-store tests do: building it runs every CORE migration, which on a
+  // loaded CI runner took the first test past its 5 s timeout (main e6fb160).
+  beforeAll(() => {
+    fullCoreSchema().close();
+  }, 60_000);
   test("an older equal candidate goes, the newest of the pair stays", () => {
     let checked = 0;
     for (const seed of SEEDS) {
