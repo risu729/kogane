@@ -312,7 +312,8 @@ read refused past its bounds, so one refused read failed the whole answer.
    the set of current identity runs (0.7 seconds, 1.26 million rows), so it
    roughly halves the cost and grows with the store. A lasting fix (a
    projection of the facts, or a cheaper currentness check) changes the
-   identity read model and is tracked as a separate issue.
+   identity read model and is tracked in
+   [issue 1952](https://github.com/risu729/kogane/issues/1952).
 3. **Contain the failure per line and run the heavy read last (chosen).**
 
 ### Decision
@@ -345,7 +346,7 @@ read refused past its bounds, so one refused read failed the whole answer.
   instead of the whole answer.
 - The instrument read is as heavy as before, and so is
   `kogane.instruments.candidates`, which runs the same read; making it cheaper
-  is the separate issue.
+  is [issue 1952](https://github.com/risu729/kogane/issues/1952).
 - A light line refused as overloaded is no longer repeated by the catalogue
   wrapper; the caller reads again.
 
