@@ -1458,6 +1458,14 @@ over every candidate, for every statement asked for; migration
 (`card_settlement_candidates_statement_period`), so its text is unchanged and
 each statement's reviews are found by key.
 
+Migration `0128_transaction_provider_row_index.sql` (2026-12-12) indexes
+`transaction_observations (source_account, external_id)`: the readiness CTEs'
+allocation check and debit partitions find a candidate's debit captures by
+those two columns, and before it each candidate read every row of its bank
+account through `(source_account, as_of)`, about 5,000 rows a candidate in
+production. On this store readiness for 1,000 candidates went from 751 ms to
+166 ms (the allocation check from 488 ms to 13 ms); no query text changed.
+
 What still grows with history: `card_statement_facts` ranks every captured
 statement total once per request and once per sweep page (74 ms here; the scan
 of every balance observation is 4 ms of it, and neither a partial index on the
