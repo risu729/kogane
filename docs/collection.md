@@ -1393,6 +1393,12 @@ it is evidence only. `kogane.collection-quality.read` does not list it either:
 Mizuho artifacts carry no dataset, and the cell read lists only artifacts with
 a dataset or a parse job.
 Additional authentication stops the run, and scheduled retries are disabled.
+Within one login, a 403 on the customer-number step (before the password is
+sent) starts again from the public entry page with no cookies, up to three
+entry visits; the entry page's `<base>` picks one of the load-balanced `webN`
+hosts each time, a host that refused the step is not sent the customer number
+again, and one host refused that step on 2026-12-11 (see the
+[collector README](../services/collector-mizuho/README.md)).
 
 The `mizuho-collection-result` record distinguishes six closed login-page checks
 under the existing `login-unrecognized-page` code: `form-count`, `field-value`,

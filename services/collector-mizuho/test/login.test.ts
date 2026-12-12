@@ -66,11 +66,11 @@ const html = (body: string, moreHeaders: Record<string, string> = {}) =>
   new Response(new Uint8Array(iconv.encode(body, "shift_jis")), {
     headers: { "content-type": "text/html; charset=Shift_JIS", ...moreHeaders },
   });
-const redirect = (path: string, moreHeaders: Record<string, string> = {}) =>
+const redirect = (path: string, moreHeaders: Record<string, string> = {}, origin = ORIGIN) =>
   new Response(null, {
     status: 302,
     headers: {
-      location: `${ORIGIN}:443${path}?REQTYPE=x&_FRAMEID=f&_TARGETID=f&_LUID=l&_TOKEN=t&_SUBINDEX=`,
+      location: `${origin}:443${path}?REQTYPE=x&_FRAMEID=f&_TARGETID=f&_LUID=l&_TOKEN=t&_SUBINDEX=`,
       ...moreHeaders,
     },
   });
@@ -87,11 +87,14 @@ function queue(responses: (Response | Error)[]) {
     },
   };
 }
-const start = () =>
-  html(customerPage(), {
+/** The entry page, its `<base>` naming `origin`. */
+const start = (origin = ORIGIN) =>
+  html(customerPage().replace(ORIGIN, origin), {
     "set-cookie":
       "JSESSIONID=bootstrap-cookie; Domain=.ib.mizuhobank.co.jp; Path=/servlet; Secure; HttpOnly",
   });
+const WEB2 = "https://web2.ib.mizuhobank.co.jp";
+const WEB3 = "https://web3.ib.mizuhobank.co.jp";
 async function expectFixedFailure(promise: Promise<unknown>): Promise<void> {
   try {
     await promise;
@@ -234,6 +237,202 @@ describe("Mizuho automatic HTTP login", () => {
       await expectFixedFailure(loginMizuho({ ...credentials, fetcher: q.fetcher }));
       expect(q.calls).toHaveLength(1);
     }
+  });
+  const refused = (contentType = "text/html; charset=Shift_JIS") =>
+    new Response(
+      new Uint8Array(
+        iconv.encode(
+          "<html><head><title>アクセス 拒否</title></head><body><h1>Access  Denied</h1><p>provider-private-value</p></body></html>",
+          "shift_jis",
+        ),
+      ),
+      { status: 403, headers: { "content-type": contentType } },
+    );
+  const customerPosts = (calls: { url: string; init: RequestInit }[]) =>
+    calls.filter((call) => call.init.method === "POST" && new URL(call.url).pathname === CUSTOMER);
+  test("starts again from the entry page when the customer-number POST is refused with 403", async () => {
+    const pages: unknown[] = [];
+    const q = queue([
+      start(),
+      refused(),
+      start(WEB2),
+      redirect(CUSTOMER, {}, WEB2),
+      html(passwordPage()),
+      redirect(PASSWORD, {}, WEB2),
+      html(homePage()),
+    ]);
+    const session = await loginMizuho({
+      ...credentials,
+      fetcher: q.fetcher,
+      onRefusedPage: (refusedPage) => pages.push(refusedPage),
+    });
+    expect(session.form.name).toBe("MENTOP_02000B");
+    expect(session.origin).toBe(WEB2);
+    expect(q.calls.map((call) => `${call.init.method} ${new URL(call.url).host}`)).toEqual([
+      "GET web.ib.mizuhobank.co.jp",
+      "POST web1.ib.mizuhobank.co.jp",
+      "GET web.ib.mizuhobank.co.jp",
+      "POST web2.ib.mizuhobank.co.jp",
+      "GET web2.ib.mizuhobank.co.jp",
+      "POST web2.ib.mizuhobank.co.jp",
+      "GET web2.ib.mizuhobank.co.jp",
+    ]);
+    // The second visit is a fresh one: no cookie from the refused attempt.
+    const retryHeaders = q.calls[2]!.init.headers as Record<string, string>;
+    expect(retryHeaders.cookie).toBeUndefined();
+    expect(retryHeaders.referer).toBe(ENTRY);
+    expect(customerPosts(q.calls)).toHaveLength(2);
+    expect(pages).toEqual([
+      { url: ORIGIN + CUSTOMER, title: "アクセス 拒否", notice: "Access Denied" },
+    ]);
+  });
+  test("starts again when the redirect after the customer-number POST is refused with 403", async () => {
+    const q = queue([
+      start(),
+      redirect(CUSTOMER),
+      refused(),
+      start(WEB2),
+      redirect(CUSTOMER, {}, WEB2),
+      html(passwordPage()),
+      redirect(PASSWORD, {}, WEB2),
+      html(homePage()),
+    ]);
+    const session = await loginMizuho({ ...credentials, fetcher: q.fetcher });
+    expect(session.origin).toBe(WEB2);
+    expect(customerPosts(q.calls).map((call) => new URL(call.url).origin)).toEqual([ORIGIN, WEB2]);
+    const passwordPosts = q.calls.filter(
+      (call) => call.init.method === "POST" && new URL(call.url).pathname === PASSWORD,
+    );
+    expect(passwordPosts).toHaveLength(1);
+  });
+  test("never sends the customer number again to a host that refused it", async () => {
+    const q = queue([
+      start(),
+      refused(),
+      start(),
+      start(WEB2),
+      redirect(CUSTOMER, {}, WEB2),
+      html(passwordPage()),
+      redirect(PASSWORD, {}, WEB2),
+      html(homePage()),
+    ]);
+    const session = await loginMizuho({ ...credentials, fetcher: q.fetcher });
+    expect(session.origin).toBe(WEB2);
+    expect(customerPosts(q.calls).map((call) => new URL(call.url).origin)).toEqual([ORIGIN, WEB2]);
+    // Three entry visits in all, even when one of them sent nothing.
+    const stuck = queue([start(), refused(), start(), start()]);
+    try {
+      await loginMizuho({ ...credentials, fetcher: stuck.fetcher });
+      throw new Error("expected login rejection");
+    } catch (error) {
+      expect((error as MizuhoClientError).code).toBe("login-http-error");
+    }
+    expect(stuck.calls).toHaveLength(4);
+    expect(customerPosts(stuck.calls)).toHaveLength(1);
+  });
+  test("gives up with login-http-error after three refused customer-number POSTs, never sending the password", async () => {
+    const q = queue([start(), refused(), start(WEB2), refused(), start(WEB3), refused()]);
+    try {
+      await loginMizuho({ ...credentials, fetcher: q.fetcher });
+      throw new Error("expected login rejection");
+    } catch (error) {
+      expect((error as MizuhoClientError).code).toBe("login-http-error");
+    }
+    expect(q.calls).toHaveLength(6);
+    expect(customerPosts(q.calls)).toHaveLength(3);
+    expect(q.calls.some((call) => new URL(call.url).pathname === PASSWORD)).toBe(false);
+  });
+  test("does not start again after a refused entry page or a refused password POST", async () => {
+    const entry = queue([refused()]);
+    await expectFixedFailure(loginMizuho({ ...credentials, fetcher: entry.fetcher }));
+    expect(entry.calls).toHaveLength(1);
+    const password = queue([start(), redirect(CUSTOMER), html(passwordPage()), refused()]);
+    await expectFixedFailure(loginMizuho({ ...credentials, fetcher: password.fetcher }));
+    expect(password.calls).toHaveLength(4);
+    const otherStatus = queue([start(), new Response("x", { status: 500 })]);
+    await expectFixedFailure(loginMizuho({ ...credentials, fetcher: otherStatus.fetcher }));
+    expect(otherStatus.calls).toHaveLength(2);
+  });
+  test("reports a refused non-HTML page by URL only, and a throwing reporter changes nothing", async () => {
+    const pages: unknown[] = [];
+    const q = queue([
+      start(),
+      refused("text/plain"),
+      start(WEB2),
+      refused(),
+      start(WEB3),
+      refused(),
+    ]);
+    let calls = 0;
+    try {
+      await loginMizuho({
+        ...credentials,
+        fetcher: q.fetcher,
+        onRefusedPage: (refusedPage) => {
+          pages.push(refusedPage);
+          if (++calls > 1) throw new Error("sink broken");
+        },
+      });
+      throw new Error("expected login rejection");
+    } catch (error) {
+      expect((error as MizuhoClientError).code).toBe("login-http-error");
+    }
+    expect(pages[0]).toEqual({ url: ORIGIN + CUSTOMER });
+    expect(pages).toHaveLength(3);
+    expect(JSON.stringify(pages)).not.toContain(credentials.customerNumber);
+  });
+  test("reads at most a bounded prefix of an endless refused page", async () => {
+    let pulled = 0;
+    let cancelled = false;
+    const endless = new Response(
+      new ReadableStream<Uint8Array>({
+        pull(controller) {
+          pulled += 16 * 1024;
+          controller.enqueue(new TextEncoder().encode("<title>x</title>".padEnd(16 * 1024, " ")));
+        },
+        cancel() {
+          cancelled = true;
+        },
+      }),
+      { status: 403, headers: { "content-type": "text/html" } },
+    );
+    const pages: unknown[] = [];
+    const q = queue([start(), endless, start(WEB2), refused(), start(WEB3), refused()]);
+    await expectFixedFailure(
+      loginMizuho({
+        ...credentials,
+        fetcher: q.fetcher,
+        onRefusedPage: (refusedPage) => pages.push(refusedPage),
+      }),
+    );
+    expect(cancelled).toBe(true);
+    expect(pulled).toBeLessThanOrEqual(128 * 1024);
+    expect(pages[0]).toEqual({ url: ORIGIN + CUSTOMER, title: "x" });
+    expect(pages).toHaveLength(3);
+  });
+  test("keeps the hard deadline while reading a refused page that never ends", async () => {
+    let requests = 0;
+    const pages: unknown[] = [];
+    await expectFixedFailure(
+      loginMizuho({
+        ...credentials,
+        timeoutMs: 20,
+        onRefusedPage: (refusedPage) => pages.push(refusedPage),
+        fetcher: async () => {
+          requests++;
+          if (requests === 1) return start();
+          return new Response(new ReadableStream({}), {
+            status: 403,
+            headers: { "content-type": "text/html" },
+          });
+        },
+      }).catch((error: unknown) => {
+        expect((error as MizuhoClientError).code).toBe("login-timeout");
+        throw error;
+      }),
+    );
+    expect(requests).toBe(2);
+    expect(pages).toEqual([]);
   });
   test("has a hard deadline even when a transport ignores AbortSignal", async () => {
     let requests = 0;

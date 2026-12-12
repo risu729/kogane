@@ -20,9 +20,27 @@ const REDIRECT_KEYS = new Set(["REQTYPE", "_FRAMEID", "_TARGETID", "_LUID", "_TO
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36";
 const MAX_BYTES = 1024 * 1024;
+/**
+ * Entry-page visits per login. The entry page's `<base>` names one of the
+ * load-balanced `webN` hosts, and on 2026-12-11 `web1` answered the
+ * customer-number POST with 403 while `web4` had accepted it the day before.
+ * A 403 there is answered by starting again from the entry page with no
+ * cookies, which picks a host again; a host that refused it is not sent the
+ * customer number again in the same login. Only that step is retried: the
+ * password has not been sent yet, so a retry cannot count as a failed sign-in.
+ */
+const ENTRY_ATTEMPTS = 3;
+/** The most of a refused (non-2xx) page read for its title. */
+const REFUSED_PAGE_BYTES = 64 * 1024;
 type Node = DefaultTreeAdapterMap["node"];
 type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
 type Form = { name: string; fields: Record<string, string> };
+/** Where a login request was refused: its URL, and the page's title and heading text. */
+export interface MizuhoRefusedPage {
+  url: string;
+  title?: string;
+  notice?: string;
+}
 
 function fail(code: string): never {
   throw new MizuhoClientError(code);
@@ -44,6 +62,35 @@ function nodes(root: Node): Node[] {
 }
 function tag(node: Node) {
   return "tagName" in node ? node.tagName : undefined;
+}
+/** `nodes` in document order. */
+function ordered(root: Node): Node[] {
+  const result: Node[] = [];
+  const visit = (node: Node) => {
+    result.push(node);
+    if ("childNodes" in node) node.childNodes.forEach(visit);
+  };
+  visit(root);
+  return result;
+}
+function textOf(node: Node): string {
+  return ordered(node)
+    .map((item) => (item.nodeName === "#text" && "value" in item ? item.value : ""))
+    .join("")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+/** The title and first heading of a refused page. */
+function refusedPageText(html: string): { title?: string; notice?: string } {
+  const all = ordered(parse(html));
+  const title = all.find((node) => tag(node) === "title");
+  const heading = all.find((node) => ["h1", "h2", "h3"].includes(tag(node) ?? ""));
+  const titleText = title ? textOf(title) : "";
+  const headingText = heading ? textOf(heading) : "";
+  return {
+    ...(titleText ? { title: titleText } : {}),
+    ...(headingText ? { notice: headingText } : {}),
+  };
 }
 
 /** Extract fresh hidden state only; no password, preferences or agreement is inherited. */
@@ -157,6 +204,11 @@ export async function loginMizuho(options: {
   password: string;
   fetcher?: Fetcher;
   timeoutMs?: number;
+  /**
+   * Told about each non-2xx login page: the caller logs it redacted (ADR
+   * 0135). Never sees a credential; a throw from it is ignored.
+   */
+  onRefusedPage?: (page: MizuhoRefusedPage) => void;
 }): Promise<MizuhoSession> {
   if (
     typeof options.customerNumber !== "string" ||
@@ -237,7 +289,7 @@ export async function loginMizuho(options: {
         continue;
       }
       if (!response.ok) {
-        void response.body?.cancel().catch(() => {});
+        await reportRefusedPage(url, response);
         fail("login-http-error");
       }
       if (!/^text\/html(?:;|$)/iu.test(response.headers.get("content-type") ?? "")) {
@@ -278,10 +330,59 @@ export async function loginMizuho(options: {
     }
     return fail("login-redirect-rejected");
   }
+  /** Best effort and bounded; never changes the outcome of the request. */
+  async function reportRefusedPage(url: string, response: Response) {
+    const body = response.body;
+    if (!options.onRefusedPage || !body) {
+      void body?.cancel().catch(() => {});
+      return;
+    }
+    let text: { title?: string; notice?: string } = {};
+    reader = body.getReader();
+    try {
+      if (/^text\/html(?:;|$)/iu.test(response.headers.get("content-type") ?? "")) {
+        const chunks: Uint8Array[] = [];
+        let size = 0;
+        while (size < REFUSED_PAGE_BYTES) {
+          const item = await reader.read();
+          if (controller.signal.aborted) fail("login-timeout");
+          if (item.done) break;
+          chunks.push(item.value);
+          size += item.value.byteLength;
+        }
+        const bytes = new Uint8Array(Math.min(size, REFUSED_PAGE_BYTES));
+        let offset = 0;
+        for (const chunk of chunks) {
+          const part = chunk.subarray(0, bytes.length - offset);
+          bytes.set(part, offset);
+          offset += part.length;
+          if (offset === bytes.length) break;
+        }
+        const utf8 = /charset=["']?utf-?8/iu.test(response.headers.get("content-type") ?? "");
+        text = refusedPageText(iconv.decode(bytes, utf8 ? "utf8" : "shift_jis"));
+      }
+    } catch (error) {
+      if (error instanceof MizuhoClientError && error.code === "login-timeout") throw error;
+      text = {};
+    } finally {
+      await reader.cancel().catch(() => {});
+      reader.releaseLock();
+      reader = undefined;
+    }
+    try {
+      options.onRefusedPage({ url, ...text });
+    } catch {
+      /* Reporting is best effort. */
+    }
+  }
   function submit(form: Form, extra: Record<string, string> = {}) {
     return { ...form.fields, _TARGETID: form.fields._FRAMEID!, _SUBINDEX: "", ...extra };
   }
-  async function authenticate() {
+  /**
+   * Visits the entry page and submits the customer number; returns the
+   * password form, or nothing when the entry page named a host in `refused`.
+   */
+  async function customerStep(refused: ReadonlySet<string>): Promise<Form | undefined> {
     const entryHtml = await request(ENTRY);
     const customer = loginForm(entryHtml, "LOGBNK_00000B", responseStatus);
     const bases = nodes(parse(entryHtml)).filter((node) => tag(node) === "base");
@@ -304,7 +405,8 @@ export async function loginMizuho(options: {
     )
       fail("login-redirect-rejected");
     origin = base.origin;
-    const password = loginForm(
+    if (refused.has(origin)) return undefined;
+    return loginForm(
       await request(
         CUSTOMER,
         submit(customer, {
@@ -315,6 +417,31 @@ export async function loginMizuho(options: {
       "LOGBNK_00005B",
       responseStatus,
     );
+  }
+  async function authenticate() {
+    // Hosts that answered the customer-number step with 403 in this login.
+    const refused = new Set<string>();
+    let password: Form | undefined;
+    for (let attempt = 1; !password; attempt++) {
+      // Each visit starts as a fresh browser would: no cookies, the public host.
+      cookies.clear();
+      origin = ORIGIN;
+      referer = ORIGIN + ENTRY;
+      try {
+        password = await customerStep(refused);
+      } catch (error) {
+        const refusedHost =
+          error instanceof MizuhoClientError &&
+          error.code === "login-http-error" &&
+          responseStatus === 403 &&
+          origin !== ORIGIN;
+        if (!refusedHost || attempt >= ENTRY_ATTEMPTS) throw error;
+        refused.add(origin);
+        continue;
+      }
+      // The entry page named a host that already refused: nothing was sent to it.
+      if (!password && attempt >= ENTRY_ATTEMPTS) fail("login-http-error");
+    }
     // The bank's observed chkInvalidScript sets dsdt to 1 before the password submission.
     let html = await request(
       PASSWORD,
