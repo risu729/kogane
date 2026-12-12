@@ -253,6 +253,9 @@ async function shadow(grant: Grant = WHOLE) {
     true,
   );
   expect(new Set(read).size).toBe(read.length);
+  // The same answer as reading every candidate's readiness.
+  const every = await reviewCardSettingAutomation({ grant, sql: store, readiness: "every" });
+  expect(every).toEqual(outcome);
   // Every answer is in the page's wire shape, its counts adding up.
   expect(validCardSettingAutomation(JSON.parse(JSON.stringify(outcome.review)))).toBe(true);
   return outcome.review;

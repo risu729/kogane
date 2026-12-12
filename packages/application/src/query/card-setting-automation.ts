@@ -324,8 +324,11 @@ async function readReadiness(sql: SqlExecutor, candidates: readonly Candidate[])
  * the statement capture and card account, `bank_current` only on the debit
  * capture, so a candidate citing a capture a read candidate was not current
  * on is not current either (a stale capture of a debit typically stands in
- * every one of its pair's candidates). Every answer is the one reading them
- * all would give.
+ * every one of its pair's candidates). A pair none of whose proposed
+ * candidates is read further because an accepted one is current is settled
+ * (its statement is not assessed), and stands among a debit's statements
+ * either way. Every answer is the one reading them all would give
+ * (`readiness: "every"` reads them all, for the comparison in the tests).
  */
 async function readNeededReadiness(
   sql: SqlExecutor,
@@ -333,7 +336,13 @@ async function readNeededReadiness(
 ): Promise<void> {
   const pairs = new Map<string, Candidate[]>();
   for (const candidate of candidates) {
-    const key = statementOf(candidate.facts) + "\n" + candidate.bankKey;
+    // A candidate without a resolved card account is apart from one whose
+    // account id equals its source account: the assessment never reads it.
+    const key = JSON.stringify([
+      statementOf(candidate.facts),
+      candidate.facts.statement.accountId === null,
+      candidate.bankKey,
+    ]);
     const group = pairs.get(key) ?? [];
     group.push(candidate);
     pairs.set(key, group);
@@ -416,6 +425,8 @@ function add(counts: SettingAutomationCounts, other: SettingAutomationCounts): v
 export async function reviewCardSettingAutomation(input: {
   grant: Grant;
   sql: SqlExecutor;
+  /** `every` reads every candidate's readiness: the same answer, at full cost (tests compare them). */
+  readiness?: "needed" | "every";
 }): Promise<CardSettingAutomationOutcome> {
   const { grant, sql } = input;
   const refused = wholeStoreReadRefusal(grant, "records.read", REQUEST_ID);
@@ -477,7 +488,8 @@ export async function reviewCardSettingAutomation(input: {
     return { ok: true, review };
   }
   const candidates = rows.map(candidateOf);
-  await readNeededReadiness(sql, candidates);
+  if (input.readiness === "every") await readReadiness(sql, candidates);
+  else await readNeededReadiness(sql, candidates);
 
   // The statements each bank key's current candidates stand for. A pair a
   // decision rejected or withdrew, on any of its candidates, no longer competes.
@@ -617,7 +629,9 @@ export async function reviewCardSettingAutomation(input: {
       const open = group.filter((candidate) => candidate.status === "proposed");
       // Every candidate of a pair rejected or withdrawn: the newest stands, blocked by that decision.
       const chosen = open.find(currentOf) ?? open[0] ?? group[0]!;
-      // Read by readNeededReadiness: the pair's newest proposed candidate, or its newest one.
+      // Read by readNeededReadiness: the pair's newest current proposed
+      // candidate (a later read when the newest is not current), else its
+      // newest proposed one, else its newest one.
       const readiness = chosen.readiness;
       const { sourceId, sourceAccount } = chosen.facts.bankDebit;
       assessed.push({
