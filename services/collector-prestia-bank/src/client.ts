@@ -312,7 +312,13 @@ const dateOf = (day: number): string =>
   new Date(day * 86_400_000).toISOString().slice(0, 10).replaceAll("-", "/");
 /** One password POST; fixed read-only routes; private session exists only in this invocation. */
 export async function collectPrestiaBank(
-  input: { userId: string; password: string; userAgent?: string },
+  input: {
+    userId: string;
+    password: string;
+    userAgent?: string;
+    /** Records the sign-on just before it is submitted (ADR 0140); never throws. */
+    beforeLogin?: () => Promise<void>;
+  },
   fetcher: Fetcher = fetch,
   now: () => number = Date.now,
 ): Promise<PrestiaBankCollection> {
@@ -412,6 +418,7 @@ export async function collectPrestiaBank(
   const bootstrap = await request(LOGIN_ORIGIN, BOOTSTRAP);
   const hidden = extractPrestiaForm(bootstrap, "POSNIN1");
   if (!cookies.has("JSESSIONID")) return fail("invalid-cookie-update");
+  await input.beforeLogin?.();
   const home = await request(LOGIN_ORIGIN, LOGIN, {
     userId: input.userId,
     password: input.password,

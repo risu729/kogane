@@ -200,3 +200,44 @@ non-urgent owner failure.
 - In production, after Fumi adopts the owner: each daily run's notice is
   `handled` with its recorded login, and the owner's own app logins are
   `not_applicable`.
+
+## Amendment 2026-12-12: PRESTIA sign-on notices
+
+- Status: accepted
+- Date: 2026-12-12 UTC
+- Decided by: the Fumi side asked, through the owner, for the PRESTIA
+  (SMBC信託銀行) and エポスNet login notices to be matched by this owner; which
+  of them to match, and how, is an agent's design.
+
+PRESTIA mails `[SMBC信託銀行] サインオン認証成功のお知らせ` from
+`service@smbctb.co.jp` (DKIM `smbctb.co.jp`) for every sign-on, including each
+daily run of the PRESTIA bank collector. The notice arrives about five minutes
+after the sign-on and states its instant to the second in JST, without a year,
+together with the channel. The collector, which signs on as the smartphone app,
+reads `スマホアプリ`; the other sign-ons seen read `プレスティア オンライン` or
+`プレスティア モバイル`. The owner's own use of the smartphone app would also
+read `スマホアプリ`, and only the missing record tells it apart.
+
+1. **Login record.** The PRESTIA bank collector writes a `provider_logins` row
+   (source `prestia-bank`, channel `mobile-app`) after the bootstrap page and
+   immediately before its single sign-on POST, under the same rules as the
+   other collectors.
+2. **Manifest.** The manifest, now version `1.1.0`, adds
+   `(from == "service@smbctb.co.jp" && subject == "[SMBC信託銀行] サインオン認証成功のお知らせ")`.
+   Fumi pins a higher manifest version by itself.
+3. **When a PRESTIA notice is `handled`.** In addition to the domain check, the
+   body must state exactly one sign-on, its channel must map to a recorded
+   channel (only `スマホアプリ` ↔ `mobile-app`, the one observed), and an
+   unclaimed `prestia-bank` record must lie at most 2 min before and 30 s after
+   the stated second. The year is that of Fumi's receipt in JST, or the year
+   before when that would put the sign-on more than a day after the receipt.
+   The owner's own sign-ons through other channels are `body_unsupported`; an
+   app sign-on with no record is `no_recorded_login`.
+4. **The notice also covers a failed one-time-password step.** The collector's
+   login has no such step, so this does not widen what a record explains.
+
+エポスNet login notices (`info@01epos.jp`) are not matched. No Kogane collector
+signs in to エポスNet, so no record could ever explain one: the owner would
+answer `not_applicable` to every one, and matching them would only hand their
+text to this owner. How such notices are announced stays with Fumi's own
+rules.

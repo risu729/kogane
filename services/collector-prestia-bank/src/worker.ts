@@ -7,6 +7,7 @@ import {
 import { collectPrestiaBank, safePrestiaBankError, type PrestiaBankCollection } from "./client";
 import { persistPrestiaBankRun } from "./storage";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
+import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
 type Dependencies = { collect: typeof collectPrestiaBank; persist: typeof persistPrestiaBankRun };
 /** Module-only executor factory, shared by scheduled/RPC collection and synthetic tests. */
 export function createCollection(overrides: Partial<Dependencies> = {}) {
@@ -31,6 +32,7 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
               userId: env.PRESTIA_BANK_USER_ID,
               password: env.PRESTIA_BANK_PASSWORD,
               userAgent: env.PRESTIA_BANK_USER_AGENT,
+              beforeLogin: () => recordProviderLogin(env.SCHEDULE_DB, "prestia-bank", "mobile-app"),
             },
             trace.fetch((input, init) => fetch(input, init)),
           ),

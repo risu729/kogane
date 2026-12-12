@@ -185,6 +185,39 @@ describe("bounded read-only PRESTIA bank app HTTP transport", () => {
       expect(collection.body).not.toContain(secret);
     for (const call of calls) expect(call.init.redirect).toBe("manual");
   });
+  test("the sign-on is recorded after the bootstrap and before the password POST", async () => {
+    const order: string[] = [];
+    const pages = [
+      state("POSNIN1"),
+      state("POMHTOP"),
+      readPage(),
+      ...afterBalance(),
+      "<html>signed off</html>",
+    ];
+    let calls = 0;
+    await collectPrestiaBank(
+      {
+        ...credentials,
+        beforeLogin: async () => {
+          order.push("record");
+        },
+      },
+      async (url) => {
+        calls++;
+        order.push(new URL(url).pathname);
+        return response(
+          pages[calls - 1]!,
+          calls === 1 ? ["JSESSIONID=first-cookie; Domain=smbctb.co.jp; Path=/ib"] : [],
+        );
+      },
+    );
+    expect(order.slice(0, 3)).toEqual([
+      "/ib/portal/POSNIN1prestiatop.prst",
+      "record",
+      "/ib/portal/POSNIN1next.prst",
+    ]);
+    expect(order.filter((step) => step === "record")).toHaveLength(1);
+  });
   test("missing credentials or malformed bootstrap stop before any password submission", async () => {
     let calls = 0;
     const fetcher = async () => {

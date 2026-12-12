@@ -101,7 +101,7 @@ const sbi = (text: string) => ({
 });
 
 describe("the manifest", () => {
-  test("matches the five senders on from and subject and is offered four fields", () => {
+  test("matches the six senders on from and subject and is offered four fields", () => {
     const manifest = JSON.parse(LOGIN_NOTICE_MANIFEST_JSON) as Record<string, unknown>;
     expect(manifest["mode"]).toBe("exclusive");
     expect(manifest["inputFields"]).toEqual(["subject", "from"]);
@@ -118,8 +118,11 @@ describe("the manifest", () => {
       "noreply@id.jreast.co.jp",
       "do_not_reply@moneyforward.com",
       "mytc@tsite.jp",
+      "service@smbctb.co.jp",
     ])
       expect(match).toContain(`from == "${from}"`);
+    expect(match).toContain('subject == "[SMBC信託銀行] サインオン認証成功のお知らせ"');
+    expect(match).not.toContain("epos");
     expect(match).toContain('subject.startsWith("Vポイントサイトログインのお知らせ")');
     expect(new TextEncoder().encode(LOGIN_NOTICE_MANIFEST_JSON).byteLength).toBeLessThan(8192);
   });
@@ -293,6 +296,66 @@ describe("stated seconds", () => {
         )
       ).result,
     ).toBe("not_applicable");
+  });
+});
+
+describe("PRESTIA sign-on notices", () => {
+  // The provider sends the notice minutes after the sign-on; the body states
+  // the instant to the second but no year.
+  const prestia = (stated: string, channel = "スマホアプリ") => ({
+    from: "service@smbctb.co.jp",
+    subject: "[SMBC信託銀行] サインオン認証成功のお知らせ",
+    text: `お客様各位\n\n${stated}頃（日本標準時）、${channel}へのサインオンがございましたのでお知らせいたします。\nなお、synthetic note。\n`,
+    authenticatedDomain: "smbctb.co.jp",
+  });
+  const reasons = () =>
+    logged.map((line) => (JSON.parse(line) as { reason: string | null }).reason);
+  test("the collector's app sign-on is matched on its stated JST second", async () => {
+    await login("prestia-bank", "mobile-app", "2026-12-10T21:00:41.000Z");
+    const result = await loginNoticeOffer(
+      db,
+      await offer(prestia("12月11日06時00分43秒"), { receivedAt: "2026-12-10T21:05:58.000Z" }),
+      clock,
+    );
+    expect(result.result).toBe("handled");
+  });
+  test("a sign-on through the owner's channels is not Kogane's", async () => {
+    await login("prestia-bank", "mobile-app", "2026-12-10T21:00:41.000Z");
+    for (const channel of ["プレスティア モバイル", "プレスティア オンライン"])
+      expect(
+        (await loginNoticeOffer(db, await offer(prestia("12月11日06時00分43秒", channel)), clock))
+          .result,
+      ).toBe("not_applicable");
+    expect(reasons()).toEqual(["body_unsupported", "body_unsupported"]);
+  });
+  test("an app sign-on with no recorded login is left to Fumi", async () => {
+    await login("prestia-bank", "mobile-app", "2026-12-10T20:50:00.000Z");
+    expect(
+      (await loginNoticeOffer(db, await offer(prestia("12月11日06時00分43秒")), clock)).result,
+    ).toBe("not_applicable");
+    expect(reasons()).toEqual(["no_recorded_login"]);
+  });
+  test("a notice received after New Year in JST dates its sign-on in the year before", async () => {
+    await login("prestia-bank", "mobile-app", "2026-12-31T14:59:57.000Z");
+    expect(
+      (
+        await loginNoticeOffer(
+          db,
+          await offer(prestia("12月31日23時59分58秒"), { receivedAt: "2026-12-31T15:05:00.000Z" }),
+          clock,
+        )
+      ).result,
+    ).toBe("handled");
+  });
+  test("a body stating no or two sign-ons is not read", async () => {
+    await login("prestia-bank", "mobile-app", "2026-12-10T21:00:41.000Z");
+    const twice = prestia("12月11日06時00分43秒");
+    twice.text += twice.text;
+    for (const notice of [twice, { ...prestia(""), text: undefined }])
+      expect((await loginNoticeOffer(db, await offer(notice), clock)).result).toBe(
+        "not_applicable",
+      );
+    expect(reasons()).toEqual(["body_unsupported", "body_unsupported"]);
   });
 });
 

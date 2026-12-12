@@ -32,8 +32,10 @@ amendments; the source notes are in [PRESTIA](../../docs/sources/prestia.md).
   separate, later step. `runOperation` runs an accepted operations request the
   same way, as for every connection the Processor dispatches. Each run holds the
   `prestia-bank` execution lease (`withCollectionLease` in `src/worker.ts`, D1
-  `SCHEDULE_DB`) and writes shared DATA (`kogane-raw-evidence`) with the
-  terminal last (`src/storage.ts`). There is no Cron Trigger.
+  `SCHEDULE_DB`; the same database takes the `provider_logins` row written just
+  before the sign-on POST, ADR 0140) and writes shared DATA
+  (`kogane-raw-evidence`) with the terminal last (`src/storage.ts`). There is no
+  Cron Trigger.
 - Retries: the collector never resubmits the password. Its `scheduled`
   handler calls `controller.noRetry()`, but no Cron Trigger invokes it.
 - Logs: every run, whichever entrypoint started it, logs one
