@@ -233,8 +233,12 @@ read `スマホアプリ`, and only the missing record tells it apart.
    before when that would put the sign-on more than a day after the receipt.
    The owner's own sign-ons through other channels are `body_unsupported`; an
    app sign-on with no record is `no_recorded_login`.
-4. **The notice also covers a failed one-time-password step.** The collector's
-   login has no such step, so this does not widen what a record explains.
+4. **The notice also covers a failed one-time-password step.** The collector
+   never submits a one-time password (it stops at that challenge page), so
+   this does not widen what a record explains.
+5. **Rollout.** Until Fumi pins `1.1.0`, its offers name `1.0.0` and the owner
+   rejects them (`manifest_mismatch`) for every provider, as for any manifest
+   bump; Fumi re-reads the manifest within five minutes of the deploy.
 
 エポスNet login notices (`info@01epos.jp`) are not matched. No Kogane collector
 signs in to エポスNet, so no record could ever explain one: the owner would
