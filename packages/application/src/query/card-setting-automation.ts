@@ -313,7 +313,8 @@ async function readReadiness(sql: SqlExecutor, candidates: readonly Candidate[])
 
 /**
  * The readiness every verdict depends on, without reading it for every
- * candidate. The candidates of one pair (statement and bank key) are captures
+ * candidate. The candidates of one pair (statement, whether its card account
+ * is resolved, and bank key) are captures
  * of the same two facts, often hundreds of them, and the read uses a pair only
  * through its newest current undecided candidate (else its newest undecided
  * one, else its newest one), and through whether any of its proposed or
@@ -337,7 +338,8 @@ async function readNeededReadiness(
   const pairs = new Map<string, Candidate[]>();
   for (const candidate of candidates) {
     // A candidate without a resolved card account is apart from one whose
-    // account id equals its source account: the assessment never reads it.
+    // account id equals its source account: it never stands for a statement's
+    // pair, and a debit's statements read either group's currency.
     const key = JSON.stringify([
       statementOf(candidate.facts),
       candidate.facts.statement.accountId === null,
