@@ -20,7 +20,10 @@
 //   scan of `card_settlement_candidates` (a few thousand rows, a JSON key per
 //   row); with those that share a statement key or a bank key with them, at
 //   most `CARD_SETTING_AUTOMATION_CANDIDATES_MAX` are read. Past that nothing
-//   is assessed (`candidatesTruncated`). At most
+//   is assessed (`candidatesTruncated`). Their readiness flags, which cost a
+//   few thousand rows a candidate, are read only for the candidates a verdict
+//   can depend on (`readNeededReadiness`), at most
+//   `CARD_SETTING_AUTOMATION_READINESS_SLICE` a read. At most
 //   `CARD_DEBIT_ACCOUNT_SETTINGS_MAX` settings are read; past that nothing is
 //   assessed either (`settingsTruncated`).
 // - Whether the candidate set is complete is said, never assumed:
@@ -73,8 +76,9 @@ export const CARD_SETTING_AUTOMATION_SCHEMA = "kogane-card-setting-automation-sh
 /**
  * The candidates of the cards `?1` (a JSON array of card account ids), and
  * every candidate that shares a statement key or a bank key with one of them
- * (its competitors), at most `?2` (the bound plus one), with their
- * `card_settlement_readiness` flags (the keyed CTEs) and latest decision.
+ * (its competitors), at most `?2` (the bound plus one), with their latest
+ * decision. No readiness: `CARD_SETTING_AUTOMATION_READINESS_SQL` reads it
+ * for the candidates that can change a verdict.
  */
 export const CARD_SETTING_AUTOMATION_CANDIDATES_SQL = `WITH own AS MATERIALIZED (
  SELECT c.id,c.statement_key,c.bank_key FROM card_settlement_candidates c
@@ -84,11 +88,28 @@ export const CARD_SETTING_AUTOMATION_CANDIDATES_SQL = `WITH own AS MATERIALIZED 
  UNION SELECT c.id FROM own o JOIN card_settlement_candidates c ON c.statement_key=o.statement_key
  UNION SELECT c.id FROM own o JOIN card_settlement_candidates c ON c.bank_key=o.bank_key
  LIMIT ?2
-), ${cardSettlementReadinessCtes()}
+)
 SELECT c.id,c.bank_key,c.facts_json,c.status,c.created_at,
- r.statement_current,r.bank_current,r.ownership_current,r.allocation_available,r.claim_available
-FROM chosen JOIN card_settlement_reviews c ON c.id=chosen.id LEFT JOIN readiness r ON r.id=c.id
+ c.statement_observation_id,c.statement_parse_run_id,c.bank_observation_id,c.bank_parse_run_id
+FROM chosen JOIN card_settlement_reviews c ON c.id=chosen.id
 ORDER BY c.created_at DESC,c.id DESC`;
+
+/**
+ * The `card_settlement_readiness` flags (the keyed CTEs) of the candidates
+ * `?1` (a JSON array of ids).
+ */
+export const CARD_SETTING_AUTOMATION_READINESS_SQL = `WITH chosen AS (SELECT value AS id FROM json_each(?1)),
+${cardSettlementReadinessCtes()}
+SELECT r.id,r.statement_current,r.bank_current,r.ownership_current,r.allocation_available,r.claim_available
+FROM readiness r`;
+
+/**
+ * Candidates one readiness read names. The flags cost a few thousand rows per
+ * candidate (the statement and debit partitions it reaches, its owners and
+ * holders); a thousand in one statement used up D1's resources for the rest
+ * of the request (2026-12-12), so they are read in slices.
+ */
+export const CARD_SETTING_AUTOMATION_READINESS_SLICE = 100;
 
 /**
  * The accounts each current, evidence-eligible confirmed connection review
@@ -125,6 +146,14 @@ interface CandidateRow {
   facts_json: string;
   status: string;
   created_at: string;
+  statement_observation_id: number;
+  statement_parse_run_id: number;
+  bank_observation_id: number;
+  bank_parse_run_id: number;
+}
+
+interface ReadinessRow {
+  id: string;
   statement_current: number | null;
   bank_current: number | null;
   ownership_current: number | null;
@@ -223,12 +252,31 @@ interface Candidate {
   bankKey: string;
   facts: CardSettlementFacts;
   status: "proposed" | "accepted" | "rejected" | "withdrawn";
-  current: boolean;
-  row: CandidateRow;
+  /**
+   * What `statement_current` is a function of: the statement capture (row and
+   * parse run) and the card account whose newer statements it compares.
+   */
+  statementCapture: string;
+  /** What `bank_current` is a function of: the debit capture (row and parse run). */
+  debitCapture: string;
+  /** Its readiness flags, once read; a candidate whose flags were not read is not current. */
+  readiness: ReadinessRow | null;
 }
+
+const currentOf = (candidate: Candidate): boolean =>
+  candidate.readiness !== null &&
+  flag(candidate.readiness.statement_current) &&
+  flag(candidate.readiness.bank_current);
 
 function candidateOf(row: CandidateRow): Candidate {
   if (!text(row.id) || !text(row.bank_key) || !text(row.facts_json)) throw invalid();
+  const captures = [
+    row.statement_observation_id,
+    row.statement_parse_run_id,
+    row.bank_observation_id,
+    row.bank_parse_run_id,
+  ];
+  if (!captures.every((value) => Number.isSafeInteger(value))) throw invalid();
   if (!["proposed", "accepted", "rejected", "withdrawn"].includes(row.status)) throw invalid();
   const facts: unknown = JSON.parse(row.facts_json);
   if (!validCardSettlementFacts(facts)) throw invalid();
@@ -237,9 +285,100 @@ function candidateOf(row: CandidateRow): Candidate {
     bankKey: row.bank_key,
     facts,
     status: row.status as Candidate["status"],
-    current: flag(row.statement_current) && flag(row.bank_current),
-    row,
+    statementCapture: JSON.stringify([
+      row.statement_observation_id,
+      row.statement_parse_run_id,
+      facts.statement.accountId,
+    ]),
+    debitCapture: JSON.stringify([row.bank_observation_id, row.bank_parse_run_id]),
+    readiness: null,
   };
+}
+
+/** Reads the readiness flags of `candidates` into them, a slice at a time. */
+async function readReadiness(sql: SqlExecutor, candidates: readonly Candidate[]): Promise<void> {
+  const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]));
+  const ids = [...byId.keys()].sort();
+  for (let start = 0; start < ids.length; start += CARD_SETTING_AUTOMATION_READINESS_SLICE) {
+    const slice = ids.slice(start, start + CARD_SETTING_AUTOMATION_READINESS_SLICE);
+    for (const row of await sql.all<ReadinessRow>(CARD_SETTING_AUTOMATION_READINESS_SQL, [
+      JSON.stringify(slice),
+    ])) {
+      const candidate = byId.get(row.id);
+      if (candidate === undefined) throw invalid();
+      candidate.readiness = row;
+    }
+  }
+}
+
+/**
+ * The readiness every verdict depends on, without reading it for every
+ * candidate. The candidates of one pair (statement, whether its card account
+ * is resolved, and bank key) are captures
+ * of the same two facts, often hundreds of them, and the read uses a pair only
+ * through its newest current undecided candidate (else its newest undecided
+ * one, else its newest one), and through whether any of its proposed or
+ * accepted candidates is current. So it reads first each pair's newest
+ * proposed candidate (else its newest one) and its accepted ones; then, for
+ * the pairs none of those is current in, their other proposed candidates,
+ * except those known not to be current: `statement_current` depends only on
+ * the statement capture and card account, `bank_current` only on the debit
+ * capture, so a candidate citing a capture a read candidate was not current
+ * on is not current either (a stale capture of a debit typically stands in
+ * every one of its pair's candidates). A pair none of whose proposed
+ * candidates is read further because an accepted one is current is settled
+ * (its statement is not assessed), and stands among a debit's statements
+ * either way. Every answer is the one reading them all would give
+ * (`readiness: "every"` reads them all, for the comparison in the tests).
+ */
+async function readNeededReadiness(
+  sql: SqlExecutor,
+  candidates: readonly Candidate[],
+): Promise<void> {
+  const pairs = new Map<string, Candidate[]>();
+  for (const candidate of candidates) {
+    // A candidate without a resolved card account is apart from one whose
+    // account id equals its source account: it never stands for a statement's
+    // pair, and a debit's statements read either group's currency.
+    const key = JSON.stringify([
+      statementOf(candidate.facts),
+      candidate.facts.statement.accountId === null,
+      candidate.bankKey,
+    ]);
+    const group = pairs.get(key) ?? [];
+    group.push(candidate);
+    pairs.set(key, group);
+  }
+  const first: Candidate[] = [];
+  for (const group of pairs.values()) {
+    // The newest proposed candidate, else the newest one (a pair all of whose candidates are decided).
+    first.push(group.find((candidate) => candidate.status === "proposed") ?? group[0]!);
+    first.push(...group.filter((candidate) => candidate.status === "accepted"));
+  }
+  await readReadiness(sql, first);
+  const staleStatements = new Set<string>();
+  const staleDebits = new Set<string>();
+  for (const candidate of first) {
+    if (!flag(candidate.readiness?.statement_current ?? null))
+      staleStatements.add(candidate.statementCapture);
+    if (!flag(candidate.readiness?.bank_current ?? null)) staleDebits.add(candidate.debitCapture);
+  }
+  const second = [...pairs.values()].flatMap((group) =>
+    group.some(
+      (candidate) =>
+        (candidate.status === "proposed" || candidate.status === "accepted") &&
+        currentOf(candidate),
+    )
+      ? []
+      : group.filter(
+          (candidate) =>
+            candidate.status === "proposed" &&
+            candidate.readiness === null &&
+            !staleStatements.has(candidate.statementCapture) &&
+            !staleDebits.has(candidate.debitCapture),
+        ),
+  );
+  await readReadiness(sql, second);
 }
 
 /**
@@ -288,6 +427,8 @@ function add(counts: SettingAutomationCounts, other: SettingAutomationCounts): v
 export async function reviewCardSettingAutomation(input: {
   grant: Grant;
   sql: SqlExecutor;
+  /** `every` reads every candidate's readiness: the same answer, at full cost (tests compare them). */
+  readiness?: "needed" | "every";
 }): Promise<CardSettingAutomationOutcome> {
   const { grant, sql } = input;
   const refused = wholeStoreReadRefusal(grant, "records.read", REQUEST_ID);
@@ -349,6 +490,8 @@ export async function reviewCardSettingAutomation(input: {
     return { ok: true, review };
   }
   const candidates = rows.map(candidateOf);
+  if (input.readiness === "every") await readReadiness(sql, candidates);
+  else await readNeededReadiness(sql, candidates);
 
   // The statements each bank key's current candidates stand for. A pair a
   // decision rejected or withdrew, on any of its candidates, no longer competes.
@@ -361,7 +504,7 @@ export async function reviewCardSettingAutomation(input: {
   for (const candidate of candidates) {
     const statement = statementOf(candidate.facts);
     if (
-      !candidate.current ||
+      !currentOf(candidate) ||
       (candidate.status !== "proposed" && candidate.status !== "accepted") ||
       decided.has(statement + "\n" + candidate.bankKey)
     )
@@ -487,19 +630,23 @@ export async function reviewCardSettingAutomation(input: {
     for (const [bankKey, group] of pairs) {
       const open = group.filter((candidate) => candidate.status === "proposed");
       // Every candidate of a pair rejected or withdrawn: the newest stands, blocked by that decision.
-      const chosen = open.find((candidate) => candidate.current) ?? open[0] ?? group[0]!;
+      const chosen = open.find(currentOf) ?? open[0] ?? group[0]!;
+      // Read by readNeededReadiness: the pair's newest current proposed
+      // candidate (a later read when the newest is not current), else its
+      // newest proposed one, else its newest one.
+      const readiness = chosen.readiness;
       const { sourceId, sourceAccount } = chosen.facts.bankDebit;
       assessed.push({
         proposalId: chosen.id,
         bankKey,
         facts: chosen.facts,
-        statementCurrent: flag(chosen.row.statement_current),
-        bankCurrent: flag(chosen.row.bank_current),
-        ownershipCurrent: flag(chosen.row.ownership_current),
+        statementCurrent: flag(readiness?.statement_current ?? null),
+        bankCurrent: flag(readiness?.bank_current ?? null),
+        ownershipCurrent: flag(readiness?.ownership_current ?? null),
         // The acceptance writer refuses a debit another writer holds (ADR 0054,
         // `claim_available`) as it refuses an allocated one.
         allocationAvailable:
-          flag(chosen.row.allocation_available) && flag(chosen.row.claim_available),
+          flag(readiness?.allocation_available ?? null) && flag(readiness?.claim_available ?? null),
         priorDecision: group.some(
           (candidate) => candidate.status === "rejected" || candidate.status === "withdrawn",
         ),

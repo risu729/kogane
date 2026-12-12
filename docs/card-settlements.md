@@ -2046,7 +2046,16 @@ demand and bounded: the settings' cards' candidates are found by a scan of
 `card_settlement_candidates`, and with those that share a statement key or a
 bank key, at most 1,000 are read; past that,
 or past 500 settings, nothing is assessed (`candidatesTruncated`,
-`settingsTruncated`). The grant must allow 1,000 rows (`budget_exceeded`
+`settingsTruncated`). The candidates of one pair are captures of the same two
+facts, often hundreds of them, so readiness (a few thousand rows a candidate)
+is read first for each pair's newest proposed candidate (else its newest one)
+and its accepted ones. A pair's other proposed candidates are read only when
+none of those is current, and not those citing a capture already read as
+stale: `statement_current` depends only on the statement capture and the card
+account, `bank_current` only on the debit capture. At most 100 candidates are
+read at a time. The answer is the one reading every candidate's readiness
+would give; one read of all 1,000 used up D1's resources for the rest of the
+request (2026-12-12). The grant must allow 1,000 rows (`budget_exceeded`
 otherwise), before any read.
 
 ### Sharing bank reads for repeated due dates
