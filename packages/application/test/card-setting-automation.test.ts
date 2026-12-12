@@ -309,7 +309,7 @@ test("on random stores the readiness it reads gives the answer reading every can
   // A seeded generator: the same stores on every run.
   let seed = 7;
   const next = (n: number) => {
-    seed = (seed * 1103515245 + 12345) % 2147483648;
+    seed = (seed * 48271) % 2147483647;
     return seed % n;
   };
   const date = {
@@ -340,11 +340,15 @@ test("on random stores the readiness it reads gives the answer reading every can
     capabilities: ["records.read" as const],
     budget: { maxRows: 1000, maxProposalTargets: 1, maxExplainDepth: 6 },
   };
-  const statuses = ["proposed", "proposed", "proposed", "accepted", "rejected", "withdrawn"];
+  const decided = ["proposed", "proposed", "proposed", "accepted", "rejected", "withdrawn"];
+  const undecided = ["proposed", "proposed", "proposed", "proposed", "proposed", "rejected"];
   let laterReads = 0;
+  let accepted = 0;
   for (let store = 0; store < 300; store++) {
     // Dense pairs (one period, two bank keys) so that later reads, shared stale
     // captures and current accepted candidates all occur.
+    // Half the stores settle nothing, so that statements can be accepted.
+    const statuses = next(2) === 0 ? decided : undecided;
     const rows = Array.from({ length: 1 + next(40) }, (_, n) => {
       // A null account id whose source account equals another candidate's account id.
       const card = ["card-a", "card-b", null][next(3)]!;
@@ -406,9 +410,9 @@ test("on random stores the readiness it reads gives the answer reading every can
             id: row.id,
             statement_current: statementCurrent.get(statementKey)!,
             bank_current: debitCurrent.get(row.bank_observation_id)!,
-            ownership_current: next(2),
-            allocation_available: next(2),
-            claim_available: next(2),
+            ownership_current: next(4) > 0 ? 1 : 0,
+            allocation_available: next(4) > 0 ? 1 : 0,
+            claim_available: next(4) > 0 ? 1 : 0,
           },
         ];
       }),
@@ -451,11 +455,14 @@ test("on random stores the readiness it reads gives the answer reading every can
     };
     const needed = await reviewCardSettingAutomation({ grant, sql });
     if (reads > 1) laterReads += 1;
+    if (needed.ok) accepted += needed.review.totals.wouldAccept;
     const every = await reviewCardSettingAutomation({ grant, sql, readiness: "every" });
     expect(needed).toEqual(every);
   }
-  // The later reads were exercised, not only each pair's newest candidate.
+  // The later reads were exercised, not only each pair's newest candidate, and
+  // statements were accepted, so the candidate each one is accepted by shows.
   expect(laterReads).toBeGreaterThan(30);
+  expect(accepted).toBeGreaterThan(10);
 });
 
 test("a current accepted candidate of another statement competes even when that pair's newest proposed one is stale", async () => {
