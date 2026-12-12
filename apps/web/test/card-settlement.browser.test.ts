@@ -1063,29 +1063,40 @@ describe.if(runnable)("card settlement review", () => {
     await page.close();
   });
 
-  test("without commands, or past the bank or settings bound, the page offers no setting form", async () => {
+  // One page per case: each opens and renders the whole page once.
+  const settingForms = async (overrides: Record<string, unknown>) => {
     const first = debitAccounts.items[0]!;
-    const page$ = async (overrides: Record<string, unknown>) => {
-      debitAccountsPage = {
-        ...debitAccounts,
-        items: [{ ...first, card: { ...first.card, accountId: "acct-jcb" } }],
-        ...overrides,
-      };
-      const page = await open();
-      const section = page.getByRole("region", { name: "カードの引落口座" });
-      await section.getByText("myjcb:synthetic:root").waitFor();
-      const count = await section.getByText("引落口座を設定する").count();
-      const text = await section.innerText();
-      await page.close();
-      return { count, text };
+    debitAccountsPage = {
+      ...debitAccounts,
+      items: [{ ...first, card: { ...first.card, accountId: "acct-jcb" } }],
+      ...overrides,
     };
-    expect((await page$({})).count).toBe(1);
-    const banks = await page$({ bankAccounts: [], bankAccountsTruncated: true });
+    const page = await open();
+    const section = page.getByRole("region", { name: "カードの引落口座" });
+    await section.getByText("myjcb:synthetic:root").waitFor();
+    const count = await section.getByText("引落口座を設定する").count();
+    const text = await section.innerText();
+    await page.close();
+    return { count, text };
+  };
+
+  test("a card whose account is known offers one setting form", async () => {
+    expect((await settingForms({})).count).toBe(1);
+  });
+
+  test("past the bank bound the page offers no record form, and says why", async () => {
+    const banks = await settingForms({ bankAccounts: [], bankAccountsTruncated: true });
     expect(banks.count).toBe(0);
     expect(banks.text).toContain("口座が多いため、引落口座の設定をこの画面から記録できません。");
-    expect((await page$({ settingsTruncated: true })).count).toBe(0);
+  });
+
+  test("past the settings bound the page offers no setting form", async () => {
+    expect((await settingForms({ settingsTruncated: true })).count).toBe(0);
+  });
+
+  test("without the command feature the page offers no setting form", async () => {
     commandsAdvertised = false;
-    expect((await page$({})).count).toBe(0);
+    expect((await settingForms({})).count).toBe(0);
   });
 
   test("two cards resolving to one account each get their own form ids", async () => {
