@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "acorn": "8.19.1",
+    "acorn": "8.19.2",
     "iconv-lite": "0.7.3",
     "parse5": "8.1.1",
     "uqr": "0.1.3"
