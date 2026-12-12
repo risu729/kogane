@@ -1458,6 +1458,19 @@ over every candidate, for every statement asked for; migration
 (`card_settlement_candidates_statement_period`), so its text is unchanged and
 each statement's reviews are found by key.
 
+Migration `0128_transaction_provider_row_index.sql` (2026-12-12) indexes
+`transaction_observations (source_account, external_id)`, and the debit
+partitions' join names that index (`INDEXED BY`; it was `+t.external_id`, to
+keep an unanalyzed planner off an automatic index, which it would otherwise
+build over every bank row's `external_id`): the readiness CTEs'
+allocation check and debit partitions both seek a candidate's debit captures
+by those two columns. Before it each candidate's allocation check, and each
+debit partition, walked every row of its bank account through
+`(source_account, as_of)`, about 5,000 rows a candidate in production. On this
+store readiness for 1,000 candidates went from about 0.8-1 s to about 0.26 s
+(the allocation check from about 450 ms to 20 ms, `bank_current` from about
+110-340 ms to 9 ms); the rows are the same.
+
 What still grows with history: `card_statement_facts` ranks every captured
 statement total once per request and once per sweep page (74 ms here; the scan
 of every balance observation is 4 ms of it, and neither a partial index on the
@@ -1591,12 +1604,12 @@ of each candidate statement's source and period, the bank debit rows (both
 adapter branches) sharing each candidate debit's source account and provider id
 (whole ranking partitions, so the newest capture is the same), and their owners
 through the keyed ownership CTEs. The allocation check keeps the view's text and
-reaches the debit's rows by the account index. The view is unchanged, and so is
-each guard's place: the commit guards still run inside the statement that
-reserves the receipt, so a statement, debit, owner or allocation that changed
-after the plan still writes nothing. Median wall time on the store above
-(bun:sqlite; the container was shared with other jobs, so treat these as orders
-of magnitude):
+reaches the debit's rows by the provider row index (CORE 0128). The view is
+unchanged, and so is each guard's place: the commit guards still run inside the
+statement that reserves the receipt, so a statement, debit, owner or allocation
+that changed after the plan still writes nothing. Median wall time on the store
+above (bun:sqlite; the container was shared with other jobs, so treat these as
+orders of magnitude):
 
 | Read                                       | Shipped   | Now    |
 | ------------------------------------------ | --------- | ------ |
@@ -1644,8 +1657,7 @@ scaled store.
 What still grows with history: each judged set of candidates ranks the
 statement totals of its periods after reading every balance observation once
 (the `b` scan the plan checks allow in `ready_statement_captures`, as in
-`card_statement_facts`). The allocation check walks the debit account's bank
-rows through `idx_txn_obs_account` for each candidate. The list orders every
+`card_statement_facts`). The list orders every
 candidate to choose its page (4 ms for 3,763 candidates here; no index). The
 grouped list likewise groups every candidate by `statement_key` to choose its
 ten statements (`statement_page`), then reaches each statement's candidates

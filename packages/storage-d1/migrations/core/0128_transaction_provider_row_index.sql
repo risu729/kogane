@@ -1,0 +1,12 @@
+-- Look up a provider's transaction row by its source account and provider id
+-- (2026-12-12). `card_settlement_readiness`'s keyed CTEs
+-- (packages/read-model/src/card-settlement-readiness.ts) find every capture
+-- of a candidate's debit by (source_account, external_id): its allocation
+-- check per candidate, and the debit partitions. The only index that reached
+-- them was (source_account, as_of), so each walked every row of its bank
+-- account: about 5,000 rows a candidate in production, where reading the
+-- readiness of the settings' candidates used up D1's resources for the
+-- request. On the scaled synthetic store (docs/card-settlements.md, Cost)
+-- readiness for 1,000 candidates went from about 0.8-1 s to 0.26 s. Adds no
+-- row and changes no table.
+CREATE INDEX transaction_observations_provider_row ON transaction_observations(source_account,external_id);
