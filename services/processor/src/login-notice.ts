@@ -9,7 +9,7 @@
 // instants.
 
 export const LOGIN_NOTICE_PLUGIN_ID = "kogane-login-notice";
-export const LOGIN_NOTICE_MANIFEST_VERSION = "1.0.0";
+export const LOGIN_NOTICE_MANIFEST_VERSION = "1.1.0";
 
 type Precision = "seconds" | "minute" | "none";
 interface Reading {
@@ -24,8 +24,11 @@ interface Provider {
   from: string;
   subject: { equals: string } | { prefix: string };
   domain: string;
-  /** null: the body contradicts Kogane or cannot be read. */
-  read(subject: string, text: string | undefined): Reading | null;
+  /**
+   * null: the body contradicts Kogane or cannot be read. `receivedAt` (epoch
+   * ms, Fumi's receipt) dates a notice that states no year.
+   */
+  read(subject: string, text: string | undefined, receivedAt: number): Reading | null;
 }
 
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
@@ -45,6 +48,24 @@ function jst(
   if (check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) return null;
   return at;
 }
+/**
+ * A JST instant stated without a year: the year of Fumi's receipt in JST, or the
+ * year before when that would put the login more than a day after the receipt
+ * (a notice sent across New Year).
+ */
+function jstWithoutYear(
+  receivedAt: number,
+  month: string,
+  day: string,
+  hour: string,
+  minute: string,
+  second: string,
+): number | null {
+  const year = new Date(receivedAt + JST_OFFSET_MS).getUTCFullYear();
+  const same = jst(String(year), month, day, hour, minute, second);
+  if (same !== null && same <= receivedAt + 24 * 60 * 60 * 1000) return same;
+  return jst(String(year - 1), month, day, hour, minute, second);
+}
 function lines(text: string): string[] {
   return text.split(/\r?\n/u).map((line) => line.trim());
 }
@@ -57,6 +78,10 @@ function after(all: readonly string[], heading: string): string | undefined {
 
 /** SBI証券's notice channel → the collector channel that causes it (only the observed one). */
 const SBI_CHANNELS: Readonly<Record<string, string>> = { 米国株アプリ: "foreign-kabu-app" };
+/** PRESTIA's sign-on channel → the collector channel that causes it (only the observed one). */
+const PRESTIA_CHANNELS: Readonly<Record<string, string>> = { スマホアプリ: "mobile-app" };
+const PRESTIA_SIGN_ON =
+  /(\d{1,2})月(\d{1,2})日(\d{1,2})時(\d{1,2})分(\d{1,2})秒頃（日本標準時）、([^\n、]+?)へのサインオンがございました/gu;
 
 export const LOGIN_NOTICE_PROVIDERS: readonly Provider[] = [
   {
@@ -108,6 +133,22 @@ export const LOGIN_NOTICE_PROVIDERS: readonly Provider[] = [
       if (!when) return null;
       const at = jst(when[1]!, when[2]!, when[3]!, when[4]!, when[5]!, when[6]!);
       return at === null ? null : { at, precision: "seconds" };
+    },
+  },
+  {
+    source: "prestia-bank",
+    from: "service@smbctb.co.jp",
+    subject: { equals: "[SMBC信託銀行] サインオン認証成功のお知らせ" },
+    domain: "smbctb.co.jp",
+    read(_subject, text, receivedAt) {
+      if (text === undefined) return null;
+      const stated = [...text.matchAll(PRESTIA_SIGN_ON)];
+      if (stated.length !== 1) return null;
+      const when = stated[0]!;
+      const channel = PRESTIA_CHANNELS[when[6]!.trim()];
+      if (!channel) return null;
+      const at = jstWithoutYear(receivedAt, when[1]!, when[2]!, when[3]!, when[4]!, when[5]!);
+      return at === null ? null : { at, precision: "seconds", channel };
     },
   },
   {
@@ -343,11 +384,11 @@ export function judgeNotice(offer: LoginNoticeOffer): NoticeVerdict {
   const source = provider.source;
   if (offer.input.authenticatedDomain?.toLowerCase() !== provider.domain)
     return { kind: "decline", source, reason: "domain_unverified" };
-  const reading = provider.read(subject, offer.input.text);
+  const received = Date.parse(offer.source.receivedAt);
+  const reading = provider.read(subject, offer.input.text, received);
   if (!reading) return { kind: "decline", source, reason: "body_unsupported" };
   const channel = reading.channel === undefined ? {} : { channel: reading.channel };
   if (reading.precision === "none" || reading.at === undefined) {
-    const received = Date.parse(offer.source.receivedAt);
     return {
       kind: "match",
       source,

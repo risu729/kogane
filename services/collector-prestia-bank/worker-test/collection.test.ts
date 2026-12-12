@@ -364,6 +364,35 @@ describe("PRESTIA bank Worker shared DATA acquisition", () => {
       upstream.mockRestore();
     }
   });
+  // ADR 0140: the client's login hook records the sign-on through the core D1
+  // before the password POST. This suite binds no SCHEDULE_DB, so the hook's
+  // line names what it would have written, and the run goes ahead.
+  it("records the app sign-on before the password POST and goes on without a database", async () => {
+    const warned: unknown[] = [];
+    const warn = vi.spyOn(console, "warn").mockImplementation((value) => {
+      warned.push(JSON.parse(String(value)));
+    });
+    try {
+      let hooked = 0;
+      const response = await createCollection({
+        collect: async (input) => {
+          await input.beforeLogin?.();
+          hooked++;
+          return collection();
+        },
+      })(env);
+      expect(hooked).toBe(1);
+      expect(response.body).toMatchObject({ status: "success" });
+      expect(warned).toContainEqual({
+        event: "provider-login-unrecorded",
+        source: "prestia-bank",
+        channel: "mobile-app",
+        reason: "no_database",
+      });
+    } finally {
+      warn.mockRestore();
+    }
+  });
   it("never persists executable or authentication material injected into a body", async () => {
     const collect = vi.fn(async () => ({
       ...collection(),

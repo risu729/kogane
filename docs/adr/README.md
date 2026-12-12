@@ -617,4 +617,6 @@ for current behavior.
   in #1944); collectors record each provider login before submitting it, and a
   Fumi owner `kogane-login-notice` on the Processor claims a login notice only
   when its DKIM domain, its stated or received time and its body fit one
-  unclaimed record; every other notice goes on to Fumi's rules
+  unclaimed record; every other notice goes on to Fumi's rules; amendment
+  2026-12-12 (accepted): PRESTIA sign-on notices from the collector's app
+  sign-on are matched (manifest 1.1.0), エポスNet notices are not
