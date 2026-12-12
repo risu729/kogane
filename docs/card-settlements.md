@@ -1993,9 +1993,57 @@ screen
 A plan pinned at another card revision than the settings the page shows is
 refused there and the list is read again. When MyJCB's last naming reading
 names one account and no setting answers, the form shows it with a button that
-selects it; it is never recorded by itself. No shadow count or acceptance uses
-a setting yet, so no candidate changes. Those land as ADR 0139's later
-slices.
+selects it; it is never recorded by itself. No acceptance uses a setting yet,
+so no candidate changes; that lands as ADR 0139's rule slice.
+
+#### Shadow counts
+
+The same read with `?view=automation` (the tool's `view: "automation"`,
+service `reviewCardSettingAutomation`,
+[ADR 0139, shadow amendment](adr/0139-card-debit-account-settings.md#amendment-2026-12-11-shadow-counts-of-what-the-settings-would-settle))
+counts what automatic settlement would do under the settings, policy
+`card-setting-automation-shadow-v1`. It accepts nothing and no lane, writer
+or command reads it.
+
+For each card with a setting, every card statement (source, resolved card
+account and month) that has a settlement candidate is counted once:
+`settled` (one of its candidates is accepted), `notCovered` (no live setting
+of the card covers its due date) or `assessed`. An assessed statement's pairs
+are its candidates grouped by bank key, each standing for its newest current
+undecided candidate (duplicates never make a second pair). Pairs whose debit
+is not in the setting's bank account are not the card's debit by the owner's
+own statement: they neither compete nor block. The statement would be
+accepted (`wouldAccept`, with the candidate in `wouldAcceptProposalIds`) when
+exactly one in-scope pair passes every check; otherwise it is `blocked`, each
+of its pairs' codes counted once:
+
+| Code | When |
+| --- | --- |
+| `bank_account_not_set` | no candidate debits the setting's bank account |
+| `statement_changed`, `bank_debit_changed` | the candidate's statement total or debit is no longer the newest capture's |
+| `ownership_not_established` | the card and bank account are not recorded as one owner's (the ADR 0082 owner default is the rule slice's) |
+| `allocation_unavailable` | the debit is already allocated, or another writer holds it (`claim_available`, ADR 0054) |
+| `debit_identity_not_admitted` | the debit row's identity is not one the acceptance writer admits (ADR 0054); read for the pairs in the setting's bank account only |
+| `bank_account_review_missing` | the debit's reference names a scope (SMBC's `smbc-bank:ordinary-yen`) and no current confirmed connection review pins it |
+| `bank_account_not_single` | those reviews pin more than one account of the debit's currency, or one whose currency is not read |
+| `statement_has_multiple_debits` | more than one current in-scope debit matches |
+| `debit_has_multiple_statements` | the debit also matches another statement's current candidate, unless that pair was rejected or withdrawn |
+| `prior_decision` | a candidate of the pair was rejected or withdrawn |
+| `provider_account_conflict` | MyJCB's statement names another account than the debit's, on any undecided candidate of the pair |
+
+A reference that names one account (a number, or a provider's own account id
+such as SBI Shinsei's) means one account without a review. A review pins the
+accounts the direct capture shows; MoneyForward rows that match none of them
+are not recorded on the review, so an account only MoneyForward shows is not
+counted (a limit of this slice). `candidateSetComplete` is true only while the
+settlement sweep's last pass ended clean at the current CORE revision and the
+newest card information reading; the verdicts are given either way. On
+demand and bounded: the settings' cards' candidates are found by a scan of
+`card_settlement_candidates`, and with those that share a statement key or a
+bank key, at most 1,000 are read; past that,
+or past 500 settings, nothing is assessed (`candidatesTruncated`,
+`settingsTruncated`). The grant must allow 1,000 rows (`budget_exceeded`
+otherwise), before any read.
 
 ### Sharing bank reads for repeated due dates
 

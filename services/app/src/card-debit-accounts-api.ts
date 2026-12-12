@@ -8,9 +8,13 @@
 // commits nothing. `?view=upcoming` is the `次回の引落` section: each card's
 // next bill and whether its debit account's reported balance covers it
 // (`reviewUpcomingCardBills`, the same service as the tool's
-// `view: "upcoming"`; ADR 0114's 2026-11-19 amendment).
+// `view: "upcoming"`; ADR 0114's 2026-11-19 amendment). `?view=automation`
+// counts what automatic settlement would do under the owner's debit-account
+// settings (`reviewCardSettingAutomation`, the tool's `view: "automation"`;
+// ADR 0139's shadow amendment).
 import { ERROR_STATUS } from "../../../packages/application/src/index";
 import { reviewCardDebitAccounts } from "../../../packages/application/src/query/card-debit-accounts.ts";
+import { reviewCardSettingAutomation } from "../../../packages/application/src/query/card-setting-automation.ts";
 import {
   reviewUpcomingCardBills,
   tokyoDate,
@@ -27,7 +31,7 @@ export { CARD_DEBIT_ACCOUNTS_PATH };
 /**
  * Call only after the Access authentication gate; `subject` is the subject it
  * proved. Returns null for any other path. The route takes one optional
- * parameter, `view=upcoming`; any other parameter, or that one repeated or
+ * parameter, `view=upcoming` or `view=automation`; any other parameter, or that one repeated or
  * with another value, is refused, never ignored.
  */
 export async function cardDebitAccountsApi(
@@ -43,8 +47,18 @@ export async function cardDebitAccountsApi(
   if (principal.kind !== "human" || !principal.capabilities.includes("interpretation.accept"))
     throw new HttpError(403, "operator_required");
   const keys = [...url.searchParams.keys()];
-  const upcoming = keys.length === 1 && url.searchParams.getAll("view").join() === "upcoming";
-  if (keys.length > 0 && !upcoming) throw new HttpError(400, "invalid_query");
+  const view = keys.length === 1 ? url.searchParams.getAll("view").join() : null;
+  const upcoming = view === "upcoming";
+  const automation = view === "automation";
+  if (keys.length > 0 && !upcoming && !automation) throw new HttpError(400, "invalid_query");
+  if (automation) {
+    const shadow = await reviewCardSettingAutomation({
+      grant: readerGrant(subject),
+      sql: d1Executor(env.DB),
+    });
+    if (!shadow.ok) return json(shadow.error, ERROR_STATUS[shadow.error.code]);
+    return json({ apiVersion: 2, ...shadow.review });
+  }
   if (upcoming) {
     const bills = await reviewUpcomingCardBills({
       grant: readerGrant(subject),

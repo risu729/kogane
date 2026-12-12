@@ -397,7 +397,13 @@ function toolRows(operation: OperationName, body: unknown): { rows: number; trun
     };
   }
   // Cards listed; truncated when more cards exist than the answer lists.
-  // The upcoming view counts its bills and the cards it does not list.
+  // The upcoming view counts its bills and the cards it does not list; the
+  // automation view its cards, truncated when it assessed nothing past a bound.
+  if (operation === "card-settlements.debit-accounts" && value["view"] === "automation")
+    return {
+      rows: Array.isArray(value["cards"]) ? value["cards"].length : 0,
+      truncated: value["candidatesTruncated"] === true || value["settingsTruncated"] === true,
+    };
   if (operation === "card-settlements.debit-accounts")
     return {
       rows:

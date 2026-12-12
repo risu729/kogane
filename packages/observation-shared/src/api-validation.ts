@@ -79,6 +79,7 @@ import {
   validCardDebitAccountsReview,
 } from "./card-debit-accounts-contract.ts";
 import { PENDING_DECISIONS_PATH, validPendingDecisions } from "./pending-decisions-contract.ts";
+import { validCardSettingAutomation } from "./card-setting-automation-contract.ts";
 import { validUpcomingCardBills } from "./card-upcoming-bills-contract.ts";
 import { CHANGES_SINCE_PATH, validChangesSince } from "./changes-since-contract.ts";
 import { validAccountConnection } from "./account-connection-contract.ts";
@@ -1765,11 +1766,16 @@ export function validApiResponse(path: string, value: unknown, detail?: ReadDeta
   if (path === "/api/v2/reconciliation/card-settlements")
     return validCardSettlementReviewPage(value);
   if (path === CARD_STATEMENTS_UNMATCHED_PATH) return validUnmatchedCardStatementsReview(value);
-  // The same path serves the upcoming view (`?view=upcoming`), which says so.
-  if (path === CARD_DEBIT_ACCOUNTS_PATH)
-    return (value as { view?: unknown } | null)?.view === "upcoming"
+  // The same path serves the upcoming view (`?view=upcoming`) and the
+  // automation view (`?view=automation`), each of which says so.
+  if (path === CARD_DEBIT_ACCOUNTS_PATH) {
+    const view = (value as { view?: unknown } | null)?.view;
+    return view === "upcoming"
       ? validUpcomingCardBills(value)
-      : validCardDebitAccountsReview(value);
+      : view === "automation"
+        ? validCardSettingAutomation(value)
+        : validCardDebitAccountsReview(value);
+  }
   if (path === PENDING_DECISIONS_PATH) return validPendingDecisions(value);
   if (path === CHANGES_SINCE_PATH) return validChangesSince(value);
   if (path === "/api/v2/card-purchases") return validCardPurchasePage(value);

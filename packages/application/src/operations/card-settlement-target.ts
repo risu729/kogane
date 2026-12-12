@@ -53,12 +53,23 @@ SELECT c.id,c.facts_json,c.status,c.revision,
  r.claim_available,c.event_id
 FROM chosen JOIN card_settlement_reviews c ON c.id=chosen.id JOIN readiness r ON r.id=c.id`;
 
-/** The candidate's cited bank row, as `humanAdoptedRowIdentity` reads it; ?1 the candidate id. */
-export const CARD_SETTLEMENT_BANK_ROW_SQL = `SELECT a.source_id,p.parser_name,t.source_account,t.external_id,t.extra_json,t.as_of
-FROM card_settlement_candidates c JOIN transaction_observations t ON t.id=c.bank_observation_id AND t.parse_run_id=c.bank_parse_run_id
-JOIN parse_runs p ON p.id=t.parse_run_id JOIN fetch_artifacts a ON a.id=p.fetch_artifact_id WHERE c.id=?1`;
+const BANK_ROW_COLUMNS = `a.source_id,p.parser_name,t.source_account,t.external_id,t.extra_json,t.as_of`;
+const BANK_ROW_FROM = `FROM card_settlement_candidates c JOIN transaction_observations t ON t.id=c.bank_observation_id AND t.parse_run_id=c.bank_parse_run_id
+JOIN parse_runs p ON p.id=t.parse_run_id JOIN fetch_artifacts a ON a.id=p.fetch_artifact_id`;
 
-interface BankRow {
+/** The candidate's cited bank row, as `humanAdoptedRowIdentity` reads it; ?1 the candidate id. */
+export const CARD_SETTLEMENT_BANK_ROW_SQL = `SELECT ${BANK_ROW_COLUMNS}
+${BANK_ROW_FROM} WHERE c.id=?1`;
+
+/**
+ * `CARD_SETTLEMENT_BANK_ROW_SQL` for many candidates in one statement, each row
+ * with its `candidate_id`; ?1 a JSON array of candidate ids. For a read that
+ * judges many candidates within D1's queries per invocation.
+ */
+export const CARD_SETTLEMENT_BANK_ROWS_SQL = `SELECT c.id AS candidate_id,${BANK_ROW_COLUMNS}
+${BANK_ROW_FROM} WHERE c.id IN (SELECT value FROM json_each(?1))`;
+
+export interface BankRow {
   source_id: string;
   parser_name: string;
   source_account: string;
