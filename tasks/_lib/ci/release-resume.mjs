@@ -798,15 +798,17 @@ async function main() {
       observed: null,
     };
     captureTrace = { trace, started };
-    // A 404 that captureReadNotVisible admits is retried, so it is counted
-    // rather than printed as a failure; every other API failure prints as before.
-    let notVisible = false;
+    // A 404 that captureReadNotVisible admits during readState is retried, so it
+    // is counted rather than printed as a failure; every other API failure,
+    // including one on the legacy first read outside readState, prints as before.
+    let admitNotVisible = false,
+      notVisible = false;
     const cloudflare = cloudflareApi({
       accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
       token: process.env.CLOUDFLARE_API_TOKEN,
       deadline,
       reportDiagnostic: (diagnostic) => {
-        notVisible = captureReadNotVisible(trace.phase, diagnostic);
+        notVisible = admitNotVisible && captureReadNotVisible(trace.phase, diagnostic);
         if (notVisible) trace.lastNotVisible = diagnostic.operation;
         else console.error(JSON.stringify(diagnostic));
       },
@@ -827,6 +829,7 @@ async function main() {
     const readState = async () => {
       let state;
       notVisible = false;
+      admitNotVisible = true;
       try {
         state = {
           snapshot: await readApplication(target, api, process.env.CLOUDFLARE_ACCOUNT_ID),
@@ -839,6 +842,8 @@ async function main() {
         trace.notVisibleReads += 1;
         trace.inFlight = null;
         fail("application_not_visible");
+      } finally {
+        admitNotVisible = false;
       }
       trace.reads += 1;
       trace.observed = captureObservation(

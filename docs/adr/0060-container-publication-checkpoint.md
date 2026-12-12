@@ -395,9 +395,10 @@ not printed as a failure line; the capture diagnostic counts it in
 `notVisibleReads` and names the operation in `lastNotVisible`. A 404 that lasts
 until the deadline ends as `release_resume_publication_pending`, not
 `cf_container_api_http`. Everything else is unchanged: other statuses, 404s on
-the Worker reads, every identity, schema and candidate check, the registry
-phase, the final readback (where a 404 still fails at once) and the 30-second
-budget.
+the Worker reads, every identity, schema and candidate check, the legacy first
+read that freezes the published Worker UUID, the registry phase, the final
+readback (where a 404 still fails at once and prints its failure line) and the
+30-second budget.
 
 The capture diagnostic also records `workerVersionIsBaseline`, so a later
 `published_worker_mismatch` (seen on 2026-12-11 in
@@ -410,5 +411,5 @@ Verification: synthetic clock tests cover a not-visible read followed by a
 candidate and one lasting to the deadline. Real Node CLI tests cover a one-time
 404 on each admitted read (receipt written, empty stderr), a permanent
 application 404 (`publication_pending` with six not-visible reads), and a 404
-in the final readback or on the Worker version read (immediate
-`cf_container_api_http`).
+in the final readback, on the Worker version read or on the legacy first read
+(immediate `cf_container_api_http` with its failure line printed).

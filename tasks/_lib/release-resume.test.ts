@@ -1240,6 +1240,7 @@ for (const phase of [
   "app-404",
   "app-404-final",
   "worker-version-404",
+  "legacy-app-404",
 ] as const)
   test(
     "real Node capture waits for allocation visibility and rechecks proof before writing: " + phase,
@@ -1279,7 +1280,7 @@ for (const phase of [
         const appRead=text.includes('/containers/applications/')&&!text.endsWith('/versions');
         const versionsRead=text.includes('/containers/applications/')&&text.endsWith('/versions');
         const workerVersionRead=text.includes('/workers/scripts/')&&text.includes('/versions/');
-        if((appRead&&(mode==='app-404'||(mode==='app-404-once'&&reads===1)||(mode==='app-404-final'&&reads===2)))||(versionsRead&&mode==='versions-404-once'&&notFound++===0)||(workerVersionRead&&mode==='worker-version-404'))return Response.json({success:false,errors:[]},{status:404});
+        if((appRead&&(mode==='app-404'||mode==='legacy-app-404'||(mode==='app-404-once'&&reads===1)||(mode==='app-404-final'&&reads===2)))||(versionsRead&&mode==='versions-404-once'&&notFound++===0)||(workerVersionRead&&mode==='worker-version-404'))return Response.json({success:false,errors:[]},{status:404});
         if(text.startsWith('https://registry.cloudflare.com/')){if(mode==='registry-late')clock=30000;return new Response(mode==='image'?'synthetic tampered manifest':${JSON.stringify(registryBytes)});}
         if(text.endsWith('/containers/me'))value={external_account_id:mode==='namespace'||(mode==='final-namespace'&&reads===2)?'alien':'synthetic'};
         else if(text.endsWith('/credentials'))value={account_id:'synthetic',registry_host:'registry.cloudflare.com',username:'synthetic',password:'synthetic'};
@@ -1318,7 +1319,7 @@ for (const phase of [
             env: {
               ...env,
               MOCK_MODE: mode,
-              ...(mode === "legacy-drift"
+              ...(mode === "legacy-drift" || mode === "legacy-app-404"
                 ? { PUBLISHED_WORKER_VERSION: "", LEGACY_PUBLICATION: "true" }
                 : {}),
             },
@@ -1367,6 +1368,7 @@ for (const phase of [
           ["app-404", "publication_pending"],
           ["app-404-final", "cf_container_api_http"],
           ["worker-version-404", "cf_container_api_http"],
+          ["legacy-app-404", "cf_container_api_http"],
         ].filter(([mode]) => mode === phase)) {
           rmSync(saved, { force: true });
           const result = run(mode!);
@@ -1401,16 +1403,23 @@ for (const phase of [
             },
           }[mode as string];
           if (mode === "app-404") expect(result.stderr).not.toContain("cf_container_api_http");
-          if (mode === "app-404-final" || mode === "worker-version-404") {
+          // The legacy first read runs outside readState, so its 404 is final
+          // and still prints its failure line.
+          if (
+            mode === "app-404-final" ||
+            mode === "worker-version-404" ||
+            mode === "legacy-app-404"
+          ) {
             const lines = result.stderr.trim().split("\n");
             expect(JSON.parse(lines.at(-3)!)).toMatchObject({
               code: "cf_container_api_http",
-              operation: mode === "app-404-final" ? "application" : "worker_version",
+              operation: mode === "worker-version-404" ? "worker_version" : "application",
               httpStatus: 404,
             });
             expect(JSON.parse(lines.at(-2)!)).toMatchObject({
               phase: mode === "app-404-final" ? "final" : "allocation",
               notVisibleReads: 0,
+              lastNotVisible: null,
             });
           }
           if (expected) {
