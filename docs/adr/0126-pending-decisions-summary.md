@@ -274,7 +274,8 @@ the auto-match proposal).
 
 ## Amendment 2026-12-12: an overloaded store costs one line, and the heavy read runs last
 
-- Status: proposed (accepted when its PR merges).
+- Status: accepted (merged 2026-12-12 in
+  [#1951](https://github.com/risu729/kogane/pull/1951)).
 
 ### Context
 
