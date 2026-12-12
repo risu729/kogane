@@ -619,11 +619,13 @@ describe("the owner default a record applies (ADR 0082)", () => {
     // The claim lands between the writer's own judgement and the batch, so
     // only the reservation's term can see it.
     let raced = false;
+    let racedWrites = 0;
     const racing: CommandStore = {
       ...store,
       batch: async (writes) => {
         if (!raced) {
           raced = true;
+          racedWrites = writes.length;
           relation(db, "rel-race", "liable_party", "account:acct-yen", "party:someone");
         }
         return store.batch(writes);
@@ -637,8 +639,18 @@ describe("the owner default a record applies (ADR 0082)", () => {
       planners,
       now: NOW,
     });
+    // The first batch is the commit's own (reservation, setting, sides), not
+    // a stale mark written before the writer ran.
     expect(raced).toBe(true);
-    expect(committed).toMatchObject({ ok: false, error: "stale_context" });
+    expect(racedWrites).toBeGreaterThan(1);
+    expect(committed).toEqual({
+      ok: false,
+      error: "stale_context",
+      refs: [plan.planId, "ownership:beneficial_owner|acct-yen"],
+    });
+    expect(db.query("SELECT status FROM change_plans WHERE plan_id=?").get(plan.planId)).toEqual({
+      status: "stale",
+    });
     expect(settings(db)).toEqual([]);
     expect(owners(db)).toEqual([]);
     expect(

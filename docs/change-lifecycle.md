@@ -67,8 +67,8 @@ Such a plan also pins `ownership:<role>|<account>` for each side it applies;
 the writer judges the sides again, appends a decision and an accepted relation
 to `party:owner` per side (citing the setting and the owner-default marker),
 and its reservation repeats the checks. A pinned side that no longer passes at
-commit writes nothing and answers `stale_context` with the pins a fresh plan
-would no longer make. Its outbox target is
+commit writes nothing, answers `stale_context` with the pins in which the plan
+differs from a fresh plan, and marks the plan `stale`. Its outbox target is
 `identity-projection`, as an ownership review's; the receipt lists the sides
 as `ownerDefaults`. A side that fails a check is left as it is.
 
@@ -883,11 +883,16 @@ reviewed item back from the server. The panel compares the plan's pins with that
 item, and approval waits until every pin matches. The panel is chosen by the
 plan's kind or invalidation:
 
-| Plan                                     | Panel                                                            |
-| ---------------------------------------- | ---------------------------------------------------------------- |
-| `card-settlement.*`                      | the settlement candidate                                         |
-| invalidation `review:card-ownership`     | the account mapping and ownership claims                         |
-| invalidation `review:card-purchase-link` | the pending-to-posted candidate, read from the purchases it pins |
+| Plan                                                                             | Panel                                                            |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `card-settlement.*`                                                              | the settlement candidate                                         |
+| `relation.accept` or `relation.reject` with invalidation `review:card-ownership` | the account mapping and ownership claims                         |
+| invalidation `review:card-purchase-link`                                         | the pending-to-posted candidate, read from the purchases it pins |
+
+A `card-debit-account.record` plan that applies the owner default also lists
+`review:card-ownership` but names no candidate, so it gets no panel; the
+commit judges its `ownership:<role>|<account>` pins
+([ADR 0139](adr/0139-card-debit-account-settings.md)).
 
 The candidate is taken from whichever purchase lists it among those that
 `card-purchase:<event id>` pins at a live revision name; the action is the one

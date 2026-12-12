@@ -423,9 +423,10 @@ owner records a setting once per card.
   side it did not pin is never applied, even one that passes by then); its
   reservation repeats the checks (the accounts still map exactly the
   references the commit judged, each still passing), so a claim of the other
-  role, a contradiction or a remapping recorded between plan and commit
-  writes nothing. Such a commit answers `stale_context` with the pins a fresh
-  plan would no longer make, and the plan is marked `stale`.
+  role, a contradiction or a remapping recorded after that judgement and
+  before the batch also writes nothing. When a pinned side no longer passes,
+  the commit answers `stale_context` with the pins in which the plan differs
+  from a fresh plan, and marks the plan `stale`.
 - Each applied side is a decision revision (`accept`, method `manual`, the
   committing principal and operation) and an accepted relation from
   `account:<id>` to `party:owner`, valid with no dates, citing
