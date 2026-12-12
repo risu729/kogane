@@ -245,6 +245,7 @@ describe.if(runnable)("the 判断待ち panel on ホーム", () => {
       [{}, "8件"],
       [{ "account-candidate.open": { ...unavailable, reason: "budget_exceeded" } }, "8件以上"],
       [{ "card-ownership.account": { ...unavailable, reason: "unauthorized" } }, "8件以上"],
+      [{ "instrument-candidate.open": { ...unavailable, reason: "store_overloaded" } }, "8件以上"],
       [
         { "pending-posted.link": { count: PENDING_DECISIONS_COUNT_BOUND, complete: false } },
         `${String(3 + PENDING_DECISIONS_COUNT_BOUND)}件以上`,
@@ -271,6 +272,14 @@ describe.if(runnable)("the 判断待ち panel on ホーム", () => {
           const panel = page.locator('section[aria-labelledby="pending-decisions"]');
           await panel.getByText("カード請求と引落の照合").waitFor();
           expect(await panel.locator(".panel-head .count").textContent()).toBe(total);
+          if (changes["instrument-candidate.open"] !== undefined)
+            expect(
+              await panel
+                .getByText(
+                  "データベースが混み合っているため数えられません（時間をおいて再読込してください）",
+                )
+                .count(),
+            ).toBe(1);
         } finally {
           await page.close();
         }

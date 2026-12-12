@@ -12,8 +12,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { PENDING_DECISIONS_MAX_BYTES } from "../../../packages/domain/src/pending-decisions";
 import { validPendingDecisions } from "../../../packages/observation-shared/src/pending-decisions-contract";
 import type { Grant } from "../../../packages/application/src/index";
+import { PENDING_CHANGE_PLANS_SQL } from "../../../packages/application/src/query/pending-decisions";
 import worker from "../src/worker";
 import { callTool, toolContext } from "../src/agent-service";
+import { pendingDecisionsFor } from "../src/pending-decisions-api";
 import { readMcpTools } from "../src/read-tools";
 import { MCP_CLIENT_HEADERS } from "./mcp-headers";
 
@@ -288,6 +290,40 @@ describe("kogane.decisions.pending", () => {
     });
     expect(unknownKey.status).toBe(400);
     expect(await tables()).toEqual(before);
+  });
+
+  it("still answers when the store refuses a line's read as overloaded, and logs it as one closed line", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const refused = () =>
+      Promise.reject(new Error("D1_ERROR: D1 DB is overloaded. synthetic-secret"));
+    // The real store, but the plans line's read refused as D1 refuses it.
+    const db = {
+      prepare: (text: string) =>
+        text === PENDING_CHANGE_PLANS_SQL
+          ? { bind: () => ({ all: refused, first: refused }) }
+          : env.DB.prepare(text),
+    };
+    const outcome = await pendingDecisionsFor(
+      { ...env, DB: db, SCHEDULES_ENABLED: "true", COMMANDS_ENABLED: "true" } as unknown as Env,
+      narrow({ capabilities: ["summary.read", "records.read", "interpretation.propose"] }),
+    );
+    if (!outcome.ok) throw new Error(`refused: ${outcome.error.code}`);
+    expect(validPendingDecisions({ apiVersion: 2, ...outcome.answer })).toBe(true);
+    const lines = Object.fromEntries(outcome.answer.kinds.map((line) => [line.kind, line]));
+    expect(lines["change-plan.open"]).toMatchObject({
+      state: "unavailable",
+      reason: "store_overloaded",
+    });
+    expect(lines["pending-posted.link"]).toMatchObject({ state: "counted", count: 1 });
+    expect(log.mock.calls).toEqual([
+      [
+        JSON.stringify({
+          event: "pending_decisions_store_overloaded",
+          errorKind: "overloaded",
+          kinds: ["change-plan.open"],
+        }),
+      ],
+    ]);
   });
 
   it("records each served agent call as one read of the lines it answers (ADR 0064)", async () => {

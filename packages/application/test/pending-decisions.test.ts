@@ -13,7 +13,11 @@ import {
   type PendingDecisionLine,
   type PendingDecisions,
 } from "../../domain/src/pending-decisions.ts";
-import { IDENTITY_OBSERVATION_COUNT_SQL } from "../../read-model/src/instrument-resolution.ts";
+import {
+  IDENTITY_OBSERVATION_COUNT_SQL,
+  INSTRUMENT_FACTS_SQL,
+} from "../../read-model/src/instrument-resolution.ts";
+import { ACCOUNT_CONNECTION_REVIEWS_SQL } from "../../read-model/src/account-candidates.ts";
 import type { SqlExecutor } from "../../read-model/src/reader.ts";
 import { randomSettlementStore } from "../../read-model/test/card-settlement-random-store.ts";
 import type { Grant } from "../src/grants.ts";
@@ -657,6 +661,137 @@ describe("account and instrument candidates", () => {
         ids: [],
       });
     expect(line(answer, "account-candidate.open").state).toBe("counted");
+  });
+});
+
+/** The error the D1 binding throws for a read it refuses as overloaded (synthetic text). */
+const overloaded = (): Error =>
+  new Error("D1_ERROR: D1 DB is overloaded. Too many resources consumed within a 10 second window");
+
+/** `sql`, with every read whose text `refuse` picks failing as `failure` does. */
+function refusing(
+  sql: SqlExecutor,
+  refuse: (text: string) => boolean,
+  failure: () => Error = overloaded,
+): SqlExecutor {
+  return {
+    all: async <T>(text: string, args: readonly unknown[]) => {
+      if (refuse(text)) throw failure();
+      return sql.all<T>(text, args);
+    },
+    first: async <T>(text: string, args: readonly unknown[]) => {
+      if (refuse(text)) throw failure();
+      return sql.first<T>(text, args);
+    },
+  };
+}
+
+describe("a store that refuses a read as overloaded", () => {
+  const INSTRUMENT_KINDS = ["instrument-candidate.open", "instrument-candidate.held"] as const;
+
+  test("an overloaded instrument read leaves only its lines unavailable", async () => {
+    const w = await instrumentWorld();
+    const whole = await pending(w.sql);
+    const answer = await pending(refusing(w.sql, (text) => text === INSTRUMENT_FACTS_SQL));
+    for (const kind of INSTRUMENT_KINDS)
+      expect(line(answer, kind)).toEqual({
+        kind,
+        state: "unavailable",
+        reason: "store_overloaded",
+        count: null,
+        complete: false,
+        ids: [],
+        oldestAt: null,
+        timeBasis: "not_recorded",
+        handler: PENDING_DECISION_HANDLERS[kind],
+      });
+    for (const kind of PENDING_DECISION_KINDS)
+      if (!(INSTRUMENT_KINDS as readonly string[]).includes(kind))
+        expect(line(answer, kind)).toEqual(line(whole, kind));
+  });
+
+  test("an overloaded light read leaves only its own line unavailable", async () => {
+    const db = migratedDatabase();
+    for (const [text, kinds, timed] of [
+      [PENDING_CARD_SETTLEMENTS_SQL, ["card-settlement.statement", "card-ownership.account"], true],
+      [PENDING_CARD_OWNERSHIP_SQL, ["card-settlement.statement", "card-ownership.account"], true],
+      [PENDING_POSTED_LINKS_SQL, ["pending-posted.link"], true],
+      [PENDING_SURVEY_PROPOSALS_SQL, ["maintenance-survey.proposal"], true],
+      [PENDING_CHANGE_PLANS_SQL, ["change-plan.open"], true],
+    ] as const) {
+      const answer = await pending(refusing(executor(db), (read) => read === text));
+      for (const entry of answer.kinds)
+        expect(entry).toMatchObject(
+          (kinds as readonly string[]).includes(entry.kind)
+            ? {
+                state: "unavailable",
+                reason: "store_overloaded",
+                timeBasis: timed ? "created" : "not_recorded",
+              }
+            : { state: "counted", count: 0 },
+        );
+    }
+  });
+
+  test("an account read refused as overloaded leaves the account lines unavailable", async () => {
+    const w = accountWorld();
+    const answer = await pending(
+      refusing(w.sql, (text) => text === ACCOUNT_CONNECTION_REVIEWS_SQL),
+    );
+    for (const kind of ["account-candidate.open", "account-candidate.held"] as const)
+      expect(line(answer, kind)).toMatchObject({
+        state: "unavailable",
+        reason: "store_overloaded",
+        timeBasis: "not_recorded",
+      });
+    expect(line(answer, "instrument-candidate.open").state).toBe("counted");
+    expect(line(answer, "change-plan.open").state).toBe("counted");
+  });
+
+  test("any other store failure still fails the whole read", async () => {
+    const w = await instrumentWorld();
+    await expect(
+      readPendingDecisions({
+        grant: FULL,
+        sql: refusing(
+          w.sql,
+          (text) => text === INSTRUMENT_FACTS_SQL,
+          () => new Error("D1_ERROR: synthetic failure"),
+        ),
+        served: SERVED,
+        now: NOW,
+      }),
+    ).rejects.toThrow("synthetic failure");
+  });
+
+  test("the instrument read runs after every other line's read", async () => {
+    const w = await instrumentWorld();
+    const texts: string[] = [];
+    const record = (text: string) => texts.push(text);
+    await pending({
+      all: async <T>(text: string, args: readonly unknown[]) => {
+        record(text);
+        return w.sql.all<T>(text, args);
+      },
+      first: async <T>(text: string, args: readonly unknown[]) => {
+        record(text);
+        return w.sql.first<T>(text, args);
+      },
+    });
+    const start = texts.indexOf(IDENTITY_OBSERVATION_COUNT_SQL);
+    expect(start).toBeGreaterThan(0);
+    expect(texts.indexOf(INSTRUMENT_FACTS_SQL)).toBeGreaterThan(start);
+    for (const text of [
+      PENDING_CARD_SETTLEMENTS_SQL,
+      PENDING_CARD_OWNERSHIP_SQL,
+      ACCOUNT_CONNECTION_REVIEWS_SQL,
+      PENDING_POSTED_LINKS_SQL,
+      PENDING_SURVEY_PROPOSALS_SQL,
+      PENDING_CHANGE_PLANS_SQL,
+    ]) {
+      expect(texts).toContain(text);
+      expect(texts.lastIndexOf(text)).toBeLessThan(start);
+    }
   });
 });
 
