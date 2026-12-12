@@ -345,8 +345,9 @@ async function readReadiness(sql: SqlExecutor, candidates: readonly Candidate[])
  * `statementOfCandidate`; the card account their own facts name, if any; and
  * bank key) are captures of the same two facts, often hundreds of them, and
  * the read uses a pair only through its newest current undecided candidate
- * (else its newest undecided one, else its newest one), and through whether any of its proposed or
- * accepted candidates is current. So it reads first each pair's newest
+ * (else its newest undecided one, else its newest one), and through whether
+ * any of its proposed or accepted candidates is current. So it reads first
+ * each pair's newest
  * proposed candidate (else its newest one) and its accepted ones; then, for
  * the pairs none of those is current in, their other proposed candidates,
  * except those known not to be current: `statement_current` depends only on

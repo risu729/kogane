@@ -528,8 +528,9 @@ of 28 assessed statements were blocked so.
 
 The shadow counts no longer block a statement on its own earlier, unresolved
 proposal. A statement key whose provider account identity later resolves to
-another card account (a remapping) counts under the newest card only. The
-rule slice reuses this assessment.
+another card account (a remapping) is one statement, assessed under the
+newest of its cards that has a setting. The rule slice reuses this
+assessment.
 
 ### Verification
 
