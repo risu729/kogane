@@ -37,6 +37,7 @@ import {
   streamArtifact,
   waitForPublicationCandidate,
   captureObservation,
+  captureReadNotVisible,
 } from "./ci/release-resume.mjs";
 import { workflowSteps } from "./deploy-order.ts";
 import { REPO_ROOT } from "./repo-root.ts";
@@ -420,6 +421,7 @@ describe("exact publication readback and the bounded convergence window", () => 
       applicationVersion: 3,
       activeRollout: true,
       workerVersionMatches: true,
+      workerVersionIsBaseline: true,
       listed: [
         { version: 3, percentage: 50 },
         { version: 4, percentage: 50 },
@@ -434,6 +436,7 @@ describe("exact publication readback and the bounded convergence window", () => 
       applicationVersion: null,
       activeRollout: false,
       workerVersionMatches: false,
+      workerVersionIsBaseline: false,
       listed: [
         { version: null, percentage: null },
         { version: null, percentage: null },
@@ -441,6 +444,17 @@ describe("exact publication readback and the bounded convergence window", () => 
     });
     expect(JSON.stringify(malformed)).not.toContain("registry.cloudflare.com");
     expect(captureObservation(before, "other", undefined, { result: [] }).listed).toBeNull();
+    // Distinguishes "still the pre-publication Worker" from a third UUID.
+    expect(captureObservation(before, "other", before, []).workerVersionIsBaseline).toBe(true);
+    expect(
+      captureObservation(
+        before,
+        "other",
+        { ...before, workerVersion: "ffffffff-ffff-4fff-afff-ffffffffffff" },
+        [],
+      ).workerVersionIsBaseline,
+    ).toBe(false);
+    expect(captureObservation(before, "other", undefined, []).workerVersionIsBaseline).toBe(false);
   });
   test("unpublished future Container drift is refused before resumed mutations", () => {
     const versions = [{ version: 3, configuration: { image }, percentage: 100 }];
@@ -1069,6 +1083,66 @@ describe("allocation capture waits only for zero within an absolute deadline", (
     expect(clock).toBe(30000);
     expect(calls).toBe(6);
   });
+  test("a not-visible read waits inside the same deadline; only admitted 404s qualify", async () => {
+    let clock = 0,
+      calls = 0;
+    const result = await waitForPublicationCandidate(
+      async () => {
+        calls++;
+        if (calls === 1) throw Error("release_resume_application_not_visible");
+        return state();
+      },
+      options(
+        () => clock,
+        async (ms) => {
+          clock += ms;
+        },
+      ),
+    );
+    expect(result.candidate.version).toBe(4);
+    expect(clock).toBe(5000);
+    clock = 0;
+    calls = 0;
+    await expect(
+      waitForPublicationCandidate(
+        async () => {
+          calls++;
+          throw Error("release_resume_application_not_visible");
+        },
+        options(
+          () => clock,
+          async (ms) => {
+            clock += ms;
+          },
+        ),
+      ),
+    ).rejects.toThrow("publication_pending");
+    expect(clock).toBe(30000);
+    expect(calls).toBe(6);
+    const admitted = {
+      code: "cf_container_api_http",
+      operation: "application",
+      method: "GET",
+      httpStatus: 404,
+    };
+    expect(captureReadNotVisible("allocation", admitted)).toBe(true);
+    expect(
+      captureReadNotVisible("allocation", { ...admitted, operation: "application_versions" }),
+    ).toBe(true);
+    for (const [phase, diagnostic] of [
+      ["final", admitted],
+      ["registry", admitted],
+      ["allocation", { ...admitted, httpStatus: 403 }],
+      ["allocation", { ...admitted, httpStatus: 500 }],
+      ["allocation", { ...admitted, operation: "worker_version" }],
+      ["allocation", { ...admitted, operation: "worker_deployments" }],
+      ["allocation", { ...admitted, operation: "containers_account" }],
+      ["allocation", { ...admitted, code: "cf_container_api_response" }],
+      ["allocation", { ...admitted, method: "POST" }],
+      ["allocation", undefined],
+    ] as const)
+      expect(captureReadNotVisible(phase, diagnostic)).toBe(false);
+  });
   test("ambiguity/schema/read and exact identity drift are immediate refusals", async () => {
     const failures = [
       () => state([...unique, { ...unique[0]!, version: 5 }]),
@@ -1161,6 +1235,12 @@ for (const phase of [
   "mismatched-manifest",
   "unstable-baseline",
   "unstable-prepare",
+  "app-404-once",
+  "versions-404-once",
+  "app-404",
+  "app-404-final",
+  "worker-version-404",
+  "legacy-app-404",
 ] as const)
   test(
     "real Node capture waits for allocation visibility and rechecks proof before writing: " + phase,
@@ -1192,11 +1272,15 @@ for (const phase of [
         writeFileSync(
           bootstrap,
           `
-      let clock=0,reads=0,versionReads=0; Date.now=()=>clock;
+      let clock=0,reads=0,versionReads=0,notFound=0; Date.now=()=>clock;
       globalThis.setTimeout=(done,ms)=>{clock+=ms;queueMicrotask(done);return {unref(){}}};
       const mode=process.env.MOCK_MODE;
       globalThis.fetch=async(url,options={})=>{
         const text=String(url);let value;
+        const appRead=text.includes('/containers/applications/')&&!text.endsWith('/versions');
+        const versionsRead=text.includes('/containers/applications/')&&text.endsWith('/versions');
+        const workerVersionRead=text.includes('/workers/scripts/')&&text.includes('/versions/');
+        if((appRead&&(mode==='app-404'||mode==='legacy-app-404'||(mode==='app-404-once'&&reads===1)||(mode==='app-404-final'&&reads===2)))||(versionsRead&&mode==='versions-404-once'&&notFound++===0)||(workerVersionRead&&mode==='worker-version-404'))return Response.json({success:false,errors:[]},{status:404});
         if(text.startsWith('https://registry.cloudflare.com/')){if(mode==='registry-late')clock=30000;return new Response(mode==='image'?'synthetic tampered manifest':${JSON.stringify(registryBytes)});}
         if(text.endsWith('/containers/me'))value={external_account_id:mode==='namespace'||(mode==='final-namespace'&&reads===2)?'alien':'synthetic'};
         else if(text.endsWith('/credentials'))value={account_id:'synthetic',registry_host:'registry.cloudflare.com',username:'synthetic',password:'synthetic'};
@@ -1235,7 +1319,7 @@ for (const phase of [
             env: {
               ...env,
               MOCK_MODE: mode,
-              ...(mode === "legacy-drift"
+              ...(mode === "legacy-drift" || mode === "legacy-app-404"
                 ? { PUBLISHED_WORKER_VERSION: "", LEGACY_PUBLICATION: "true" }
                 : {}),
             },
@@ -1246,6 +1330,16 @@ for (const phase of [
           return result;
         };
         const saved = resolve(temp, "resume-receipt.json");
+        for (const mode of ["app-404-once", "versions-404-once"].filter((m) => m === phase)) {
+          const result = run(mode);
+          expect(result.stderr).toBe("");
+          expect(result.status).toBe(0);
+          expect(JSON.parse(readFileSync(saved, "utf8")).targets[0]).toMatchObject({
+            version: 4,
+            image: newImage,
+            workerVersion: versionId,
+          });
+        }
         if (phase === "delayed") {
           const delayed = run("delayed");
           expect(delayed.stderr).toBe("");
@@ -1271,6 +1365,10 @@ for (const phase of [
           ["namespace", "registry_namespace_changed"],
           ["final-worker", "worker_superseded"],
           ["final-app", "application_superseded"],
+          ["app-404", "publication_pending"],
+          ["app-404-final", "cf_container_api_http"],
+          ["worker-version-404", "cf_container_api_http"],
+          ["legacy-app-404", "cf_container_api_http"],
         ].filter(([mode]) => mode === phase)) {
           rmSync(saved, { force: true });
           const result = run(mode!);
@@ -1293,7 +1391,37 @@ for (const phase of [
             },
             late: { phase: "allocation", inFlight: "application_versions", reads: 0 },
             "registry-late": { phase: "registry", inFlight: "registry_manifest", reads: 1 },
+            // A Containers application 404 is retried as "not visible yet"
+            // within the same budget and is not printed as a failure line.
+            "app-404": {
+              phase: "allocation",
+              inFlight: null,
+              reads: 0,
+              notVisibleReads: 6,
+              lastNotVisible: "application",
+              observed: null,
+            },
           }[mode as string];
+          if (mode === "app-404") expect(result.stderr).not.toContain("cf_container_api_http");
+          // The legacy first read runs outside readState, so its 404 is final
+          // and still prints its failure line.
+          if (
+            mode === "app-404-final" ||
+            mode === "worker-version-404" ||
+            mode === "legacy-app-404"
+          ) {
+            const lines = result.stderr.trim().split("\n");
+            expect(JSON.parse(lines.at(-3)!)).toMatchObject({
+              code: "cf_container_api_http",
+              operation: mode === "worker-version-404" ? "worker_version" : "application",
+              httpStatus: 404,
+            });
+            expect(JSON.parse(lines.at(-2)!)).toMatchObject({
+              phase: mode === "app-404-final" ? "final" : "allocation",
+              notVisibleReads: 0,
+              lastNotVisible: null,
+            });
+          }
           if (expected) {
             const lines = result.stderr.trim().split("\n");
             expect(lines.at(-1)).toBe(`release_resume_${code!}`);

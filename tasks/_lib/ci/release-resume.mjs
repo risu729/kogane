@@ -367,6 +367,9 @@ export function captureObservation(baseline, publishedVersion, snapshot, version
     applicationVersion: Number.isSafeInteger(snapshot?.version) ? snapshot.version : null,
     activeRollout: typeof snapshot?.activeRolloutId === "string",
     workerVersionMatches: snapshot?.workerVersion === publishedVersion,
+    workerVersionIsBaseline:
+      typeof snapshot?.workerVersion === "string" &&
+      snapshot.workerVersion === baseline?.workerVersion,
     listed: Array.isArray(versions)
       ? versions.slice(0, 8).map((entry) => ({
           version: Number.isSafeInteger(entry?.version) ? entry.version : null,
@@ -377,7 +380,26 @@ export function captureObservation(baseline, publishedVersion, snapshot, version
 }
 // Set by `capture` only; reported beside its closed failure code.
 let captureTrace = null;
-/** Retry only an absent allocation target; all schema/identity/read errors are final. */
+/**
+ * Containers API reads that may briefly answer 404 right after a rollout is
+ * created (2026-12-12: the application GET 404'd 2 s after rollout creation and
+ * read 200 before and after). Only these, and only in the allocation phase.
+ */
+export const CAPTURE_NOT_VISIBLE_OPERATIONS = new Set(["application", "application_versions"]);
+export function captureReadNotVisible(phase, diagnostic) {
+  return (
+    phase === "allocation" &&
+    diagnostic?.code === "cf_container_api_http" &&
+    diagnostic.method === "GET" &&
+    diagnostic.httpStatus === 404 &&
+    CAPTURE_NOT_VISIBLE_OPERATIONS.has(diagnostic.operation)
+  );
+}
+/**
+ * Retry only an absent allocation target, or a read that `readState` reports as
+ * `release_resume_application_not_visible`; all other schema/identity/read
+ * errors are final.
+ */
 export async function waitForPublicationCandidate(
   readState,
   {
@@ -390,8 +412,17 @@ export async function waitForPublicationCandidate(
   },
 ) {
   while (now() < deadline) {
-    const state = await readState(deadline);
+    let state;
+    try {
+      state = await readState(deadline);
+    } catch (error) {
+      if (error?.message !== "release_resume_application_not_visible") throw error;
+    }
     if (now() >= deadline) fail("publication_pending");
+    if (state === undefined) {
+      await wait(Math.min(5000, deadline - now()));
+      continue;
+    }
     verifyApplicationIdentity(before, state.snapshot);
     if (!uuid.test(publishedVersion) || state.snapshot.workerVersion !== publishedVersion)
       fail("published_worker_mismatch");
@@ -758,12 +789,29 @@ async function main() {
     // Every expired wait below ends as publication_pending; the trace records
     // the phase, the request that crossed the deadline or failed, and what the
     // last read listed.
-    const trace = { phase: "allocation", reads: 0, inFlight: null, observed: null };
+    const trace = {
+      phase: "allocation",
+      reads: 0,
+      notVisibleReads: 0,
+      lastNotVisible: null,
+      inFlight: null,
+      observed: null,
+    };
     captureTrace = { trace, started };
+    // A 404 that captureReadNotVisible admits during readState is retried, so it
+    // is counted rather than printed as a failure; every other API failure,
+    // including one on the legacy first read outside readState, prints as before.
+    let admitNotVisible = false,
+      notVisible = false;
     const cloudflare = cloudflareApi({
       accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
       token: process.env.CLOUDFLARE_API_TOKEN,
       deadline,
+      reportDiagnostic: (diagnostic) => {
+        notVisible = admitNotVisible && captureReadNotVisible(trace.phase, diagnostic);
+        if (notVisible) trace.lastNotVisible = diagnostic.operation;
+        else console.error(JSON.stringify(diagnostic));
+      },
     });
     const api = async (path, body) => {
       trace.inFlight = apiOperation(path, body);
@@ -779,11 +827,24 @@ async function main() {
     }
     if (!uuid.test(publishedVersion ?? "")) fail("published_worker_mismatch");
     const readState = async () => {
-      const state = {
-        snapshot: await readApplication(target, api, process.env.CLOUDFLARE_ACCOUNT_ID),
-        versions: await api(`containers/applications/${target.appId}/versions`),
-        registryNamespace: await currentRegistryNamespace(api, before.registryNamespace),
-      };
+      let state;
+      notVisible = false;
+      admitNotVisible = true;
+      try {
+        state = {
+          snapshot: await readApplication(target, api, process.env.CLOUDFLARE_ACCOUNT_ID),
+          versions: await api(`containers/applications/${target.appId}/versions`),
+          registryNamespace: await currentRegistryNamespace(api, before.registryNamespace),
+        };
+      } catch (error) {
+        if (!notVisible || error?.message !== "cf_container_api_http") throw error;
+        notVisible = false;
+        trace.notVisibleReads += 1;
+        trace.inFlight = null;
+        fail("application_not_visible");
+      } finally {
+        admitNotVisible = false;
+      }
       trace.reads += 1;
       trace.observed = captureObservation(
         baseline,
