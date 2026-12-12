@@ -34,7 +34,7 @@ payloads are exact-key objects (`validCardDebitAccountSettingPayload`,
 
 | Kind                          | Payload                                                                     | Writes                                  |
 | ----------------------------- | --------------------------------------------------------------------------- | --------------------------------------- |
-| `card-debit-account.record`   | `cardAccountId`, `bankAccountId`, `validFrom`, `validTo` (or null), `reason` | revision 1 of a new setting (`cdas_…`)  |
+| `card-debit-account.record`   | `cardAccountId`, `bankAccountId`, `validFrom`, `validTo` (or null), `reason` | revision 1 of a new setting (`cdas_…`), and the owner default for each side that passes ADR 0082's checks |
 | `card-debit-account.end`      | `settingId`, `validTo`, `reason`                                            | the next revision with that last due date |
 | `card-debit-account.withdraw` | `settingId`, `reason`                                                       | the next revision, which ends the setting |
 
@@ -56,7 +56,21 @@ accounts of a record, then appends the decision
 (`card-debit-account-setting:<id>`, `accept` / `supersede` / `reject`) and the
 setting row; the table's triggers refuse a broken revision chain, a decision
 that is not the row's and an overlap again. The outbox target is
-`agent-notify`, because no projection reads a setting yet.
+`agent-notify`, because no projection reads a setting.
+
+A record also applies the owner default
+([ADR 0082](adr/0082-owner-default-ownership.md)) to the card account
+(`liable_party`) and the bank account (`beneficial_owner`) where ADR 0082's
+checks pass on every current mapping of that account
+([ADR 0139, amendment 2026-12-12](adr/0139-card-debit-account-settings.md#amendment-2026-12-12-a-record-applies-the-owner-default-to-its-card-and-bank-account)).
+Such a plan also pins `ownership:<role>|<account>` for each side it applies;
+the writer judges the sides again, appends a decision and an accepted relation
+to `party:owner` per side (citing the setting and the owner-default marker),
+and its reservation repeats the checks. A pinned side that no longer passes at
+commit writes nothing, answers `stale_context` with the pins in which the plan
+differs from a fresh plan, and marks the plan `stale`. Its outbox target is
+`identity-projection`, as an ownership review's; the receipt lists the sides
+as `ownerDefaults`. A side that fails a check is left as it is.
 
 ## The four steps
 
@@ -869,11 +883,16 @@ reviewed item back from the server. The panel compares the plan's pins with that
 item, and approval waits until every pin matches. The panel is chosen by the
 plan's kind or invalidation:
 
-| Plan                                     | Panel                                                            |
-| ---------------------------------------- | ---------------------------------------------------------------- |
-| `card-settlement.*`                      | the settlement candidate                                         |
-| invalidation `review:card-ownership`     | the account mapping and ownership claims                         |
-| invalidation `review:card-purchase-link` | the pending-to-posted candidate, read from the purchases it pins |
+| Plan                                                                             | Panel                                                            |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `card-settlement.*`                                                              | the settlement candidate                                         |
+| `relation.accept` or `relation.reject` with invalidation `review:card-ownership` | the account mapping and ownership claims                         |
+| invalidation `review:card-purchase-link`                                         | the pending-to-posted candidate, read from the purchases it pins |
+
+A `card-debit-account.record` plan that applies the owner default also lists
+`review:card-ownership` but names no candidate, so it gets no panel; the
+commit judges its `ownership:<role>|<account>` pins
+([ADR 0139](adr/0139-card-debit-account-settings.md)).
 
 The candidate is taken from whichever purchase lists it among those that
 `card-purchase:<event id>` pins at a live revision name; the action is the one

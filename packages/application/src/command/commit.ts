@@ -525,6 +525,21 @@ async function failureReason(
   ) {
     const eligibility = await resolveAndSimulate(store, plan.kind, plan.payload);
     if (!eligibility.ok) return eligibility;
+    // A setting record still plans, but no longer with the owner-default
+    // sides it pinned (ADR 0139, amendment 2026-12-12): a claim of the other
+    // role, a contradiction or a remapping moved no pinned revision, yet the
+    // plan is no longer the one a fresh plan makes.
+    if (isCardDebitAccountKind(plan.kind)) {
+      const fresh = eligibility.resolved.expectedRevisions;
+      const changed = [
+        ...Object.keys(plan.expectedRevisions).filter((ref) => !(ref in fresh)),
+        ...Object.keys(fresh).filter((ref) => !(ref in plan.expectedRevisions)),
+      ].sort();
+      if (changed.length > 0) {
+        await store.batch([planStaleWrite(plan.planId)]);
+        return commandError("stale_context", [plan.planId, ...changed]);
+      }
+    }
   }
   // The operation id is taken by another principal: the key namespace is
   // global, so the caller must choose a new one rather than reuse this.

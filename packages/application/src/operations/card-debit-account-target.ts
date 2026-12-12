@@ -10,7 +10,27 @@
 //   other currency than the card's issuing currency;
 // - its period overlaps no live setting of the same card.
 //
+// A record also applies the owner default (ADR 0082) to the card account
+// (`liable_party`) and the bank account (`beneficial_owner`) where ADR 0082's
+// own checks pass on every current mapping of that account: no ownership
+// claim of either role recorded on it, no contradiction touching it, and a
+// mapping role and status the owner-default scope admits
+// (`cardSettingOwnerDefaults`). The plan pins `ownership:<role>|<account>` for
+// each side it applies, and the commit judges the same checks again inside the
+// reservation (`cardSettingOwnerDefaultGuard`). A side that fails a check is
+// left as it is: a recorded judgement always wins (ADR 0139, amendment of
+// 2026-12-12).
+//
 // Counts and identifiers only; no account label enters the plan.
+import type { CardOwnershipRole } from "../../../domain/src/card-ownership-review.ts";
+import { OWNER_DEFAULT_PARTY } from "../../../domain/src/ownership-declaration.ts";
+import { ownershipRevisionRef } from "../../../domain/src/ownership-review.ts";
+import {
+  OWNERSHIP_DECLARATION_CONTEXT_SQL,
+  ownershipDeclarationBlockers,
+  ownershipDeclarationContextBinds,
+  type OwnershipDeclarationContext,
+} from "../../../read-model/src/ownership-declaration.ts";
 import {
   CARD_SETTING_BANK_ROLES,
   CARD_SETTING_BANK_STATUSES,
@@ -26,7 +46,7 @@ import {
   type CardDebitAccountWithdrawPayload,
 } from "../../../domain/src/card-debit-account-setting.ts";
 import { referenceCurrency } from "../../../domain/src/card-debit-account.ts";
-import type { ChangePayload, CommandStore, PlanTarget } from "../command/contract.ts";
+import type { ChangePayload, CommandStore, CommitGuard, PlanTarget } from "../command/contract.ts";
 import { commandError, type CommandResult } from "../command/errors.ts";
 import type { ResolvedPlan } from "./targets.ts";
 
@@ -64,6 +84,121 @@ FROM card_debit_account_settings WHERE card_account_id=?1`;
 /** One setting's newest row (`?1` the setting id), live or withdrawn. */
 export const CARD_SETTING_HEAD_SQL = `SELECT setting_id,revision,action,card_account_id,bank_account_id,valid_from,valid_to
 FROM card_debit_account_settings WHERE setting_id=?1 ORDER BY revision DESC LIMIT 1`;
+
+/** The references currently mapped onto one account (`?1`); past 100 none is judged. */
+const CARD_SETTING_MAPPINGS_SQL = `SELECT source_account_id FROM current_account_mappings
+WHERE account_id=?1 ORDER BY source_account_id LIMIT 101`;
+
+/** The `ownership:<role>|<account>` revision: relations of the role (`?1`) on the account (`?2`). */
+const OWNERSHIP_ROLE_REVISION_SQL = `SELECT count(*) AS revision FROM entity_relations
+WHERE kind=?1 AND from_ref IN (?2,'account:'||?2)`;
+
+/** The most references one account may map for a record to judge its owner default. */
+const OWNER_DEFAULT_MAPPINGS_MAX = 100;
+
+/** One side of a record's owner default (ADR 0082). */
+export interface CardSettingOwnerDefault {
+  role: CardOwnershipRole;
+  accountId: string;
+  /** `ownership:<role>|<account>`'s current revision. */
+  revision: number;
+  /** Every current mapping, each judged; empty or past the bound: not applied. */
+  sourceAccountIds: string[];
+  /** ADR 0082's closed codes, deduplicated; empty: the default applies. */
+  blockers: string[];
+}
+
+/**
+ * The owner default each side of a record would apply: the card account as
+ * `liable_party`, the bank account as `beneficial_owner`. ADR 0082's checks
+ * (`ownershipDeclarationBlockers`) run once per current mapping of the
+ * account, so a reference outside the owner-default scope, a claim of either
+ * role or a contradiction on any of them leaves the side as it is.
+ */
+export async function cardSettingOwnerDefaults(
+  store: Pick<CommandStore, "all" | "first">,
+  cardAccountId: string,
+  bankAccountId: string,
+): Promise<CardSettingOwnerDefault[]> {
+  const sides: [CardOwnershipRole, string][] = [
+    ["liable_party", cardAccountId],
+    ["beneficial_owner", bankAccountId],
+  ];
+  const out: CardSettingOwnerDefault[] = [];
+  for (const [role, accountId] of sides) {
+    const mappings = (
+      await store.all<{ source_account_id: string }>(CARD_SETTING_MAPPINGS_SQL, [accountId])
+    ).map((row) => row.source_account_id);
+    const blockers = new Set<string>();
+    if (mappings.length === 0 || mappings.length > OWNER_DEFAULT_MAPPINGS_MAX)
+      blockers.add("single_account_scope_unconfirmed");
+    else
+      for (const sourceAccountId of mappings) {
+        const context = await store.first<OwnershipDeclarationContext>(
+          OWNERSHIP_DECLARATION_CONTEXT_SQL,
+          ownershipDeclarationContextBinds(accountId, sourceAccountId, [], role, "owner-default"),
+        );
+        for (const code of context
+          ? ownershipDeclarationBlockers(context)
+          : ["single_account_scope_unconfirmed"])
+          blockers.add(code);
+      }
+    const revision =
+      (await store.first<{ revision: number }>(OWNERSHIP_ROLE_REVISION_SQL, [role, accountId]))
+        ?.revision ?? 0;
+    out.push({
+      role,
+      accountId,
+      revision,
+      sourceAccountIds: mappings.length > OWNER_DEFAULT_MAPPINGS_MAX ? [] : mappings,
+      blockers: [...blockers].sort(),
+    });
+  }
+  return out;
+}
+
+/**
+ * The commit's term for the sides a record applies, judged inside the
+ * reservation: each account still maps exactly the references the writer
+ * judged at commit and each of them still passes ADR 0082's checks. The plan's
+ * `ownership:<role>|<account>` pin covers a claim of the same role; this
+ * covers the other role, a contradiction and a remapping.
+ */
+export function cardSettingOwnerDefaultGuard(
+  sides: readonly CardSettingOwnerDefault[],
+): CommitGuard | null {
+  if (sides.length === 0) return null;
+  const terms: string[] = [];
+  const binds: unknown[] = [];
+  for (const side of sides) {
+    terms.push(
+      `(SELECT count(*) FROM current_account_mappings WHERE account_id=?)=?`,
+      `(SELECT count(*) FROM current_account_mappings WHERE account_id=? AND source_account_id IN (SELECT value FROM json_each(?)))=?`,
+    );
+    binds.push(
+      side.accountId,
+      side.sourceAccountIds.length,
+      side.accountId,
+      JSON.stringify(side.sourceAccountIds),
+      side.sourceAccountIds.length,
+    );
+    for (const sourceAccountId of side.sourceAccountIds) {
+      terms.push(
+        `NOT EXISTS(SELECT 1 FROM (${OWNERSHIP_DECLARATION_CONTEXT_SQL}) WHERE ownership_claims<>0 OR contrary_claims<>0 OR single_account_scope<>1)`,
+      );
+      binds.push(
+        ...ownershipDeclarationContextBinds(
+          side.accountId,
+          sourceAccountId,
+          [],
+          side.role,
+          "owner-default",
+        ),
+      );
+    }
+  }
+  return { sql: terms.join(" AND "), binds };
+}
 
 interface AccountRow {
   source_id: string;
@@ -140,6 +275,7 @@ export async function cardDebitAccountSettingPlan(
   let period: { validFrom: string; validTo: string | null } | null;
   let settingId: string | null = null;
   let bankAccountId: string;
+  let ownerDefaults: CardSettingOwnerDefault[] = [];
   if (kind === "card-debit-account.record") {
     const record = payload as CardDebitAccountRecordPayload;
     cardAccountId = record.cardAccountId;
@@ -151,6 +287,9 @@ export async function cardDebitAccountSettingPlan(
         cardDebitAccountSubject(cardAccountId),
         accounts.reason,
       ]);
+    ownerDefaults = (await cardSettingOwnerDefaults(store, cardAccountId, bankAccountId)).filter(
+      (side) => side.blockers.length === 0,
+    );
   } else {
     const named = payload as CardDebitAccountEndPayload | CardDebitAccountWithdrawPayload;
     settingId = named.settingId;
@@ -195,6 +334,15 @@ export async function cardDebitAccountSettingPlan(
     proposedTargetRef:
       kind === "card-debit-account.withdraw" ? "withdrawn" : `account:${bankAccountId}`,
   };
+  // The owner default each side applies, pinned at the revision judged.
+  const ownershipTargets: PlanTarget[] = ownerDefaults.map((side) => ({
+    subjectRef: ownershipRevisionRef(side.role, side.accountId),
+    currentRevision: side.revision,
+    currentTargetRef: null,
+    proposedTargetRef: OWNER_DEFAULT_PARTY,
+  }));
+  const targets = [target, ...ownershipTargets];
+  const applies = ownershipTargets.length > 0;
   const liveAfter =
     live.length +
     (kind === "card-debit-account.record" ? 1 : 0) -
@@ -202,20 +350,28 @@ export async function cardDebitAccountSettingPlan(
   return {
     ok: true,
     resolved: {
-      targets: [target],
-      expectedRevisions: { [subjectRef]: revision },
+      targets,
+      expectedRevisions: Object.fromEntries(
+        targets.map((planned) => [planned.subjectRef, planned.currentRevision]),
+      ),
       simulation: {
         kind,
-        targets: [target],
+        targets,
         // The card's live settings before and after.
         before: { attributedObservations: 0, relations: live.length },
         after: { attributedObservations: 0, relations: liveAfter },
-        invalidations: ["read-model:card-debit-accounts"],
+        invalidations: [
+          "read-model:card-debit-accounts",
+          ...(applies
+            ? ["read-model:relations", "read-model:card-settlements", "review:card-ownership"]
+            : []),
+        ],
         affectedScopes: scopes,
         affectedParseRuns: 0,
-        // No projection reads a setting yet: the row closes as soon as it is
-        // dispatched, so the receipt is published.
-        outboxTargets: ["agent-notify"],
+        // No projection reads a setting: the row closes as soon as it is
+        // dispatched, so the receipt is published. An owner default is an
+        // ownership relation, dispatched as the ownership review's is.
+        outboxTargets: applies ? ["identity-projection"] : ["agent-notify"],
       },
     },
   };
