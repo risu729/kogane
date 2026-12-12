@@ -25,6 +25,7 @@
 // and the tick goes on.
 import { ACCOUNT_CONNECTION_AUTO_ACTOR } from "../../../packages/domain/src/account-connection-auto.ts";
 import { CARD_PURCHASE_ACTOR } from "../../../packages/domain/src/card-purchase.ts";
+import { CARD_SETTLEMENT_AUTO_ACTOR } from "../../../packages/domain/src/card-setting-automation.ts";
 import { INSTRUMENT_AUTO_ADOPTION_ACTOR } from "../../../packages/domain/src/instrument-auto-adoption.ts";
 import {
   auditInsertWrite,
@@ -127,6 +128,13 @@ export const LANE_AUDIT: Readonly<Record<string, LaneAuditSpec>> = {
   account_connection_review: { decisionActor: ACCOUNT_CONNECTION_AUTO_ACTOR, proposals: [] },
   // Settlement candidates; acceptance is the operator's command.
   card_settlement_sweep: { proposals: ["card-settlement"] },
+  // Rule `card-settlement-auto-v1`'s acceptances and withdrawals, each a rule
+  // decision with its commit row (ADR 0139 rule amendment); no proposals.
+  card_settlement_auto: {
+    decisionActor: CARD_SETTLEMENT_AUTO_ACTOR,
+    commitPrincipal: CARD_SETTLEMENT_AUTO_ACTOR,
+    proposals: [],
+  },
   // Rule decisions, each with its commit row (ADR 0054), and the
   // pending-to-posted candidates; a provider-linked pair is merged by rule.
   purchase_recognition: {

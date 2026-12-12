@@ -679,7 +679,9 @@ Limits:
 
 A bounded Processor sweep reads published observations, retaining provider
 identity and acquisition namespace. Exact same-unit amounts and nearby dates
-produce candidates only. They never cause automatic acceptance.
+produce candidates only. The sweep never accepts one; only rule
+`card-settlement-auto-v1` does, for a statement an owner's debit-account
+setting covers ([automatic acceptance](#automatic-acceptance)).
 
 The sweep is the `card_settlement_sweep` lane, right after
 `reconciliation_sweep` and under the same `RECONCILIATION_ENABLED` flag. It logs
@@ -1963,10 +1965,9 @@ The debit_context_present count measures presence only, not validity.
 The command does not run the domain evaluator, configure policy, call AI,
 or accept anything.
 
-Remaining rollout: obtain a new authenticated SMBC capture through its existing
-Safety Pass flow, verify retained account context, configure initial ownership
-and effective account scope, connect the evaluator to a complete read-only
-candidate adapter, then add the versioned authorized atomic acceptance lane.
+The acceptance lane this section waited for is `card_settlement_auto`
+([automatic acceptance](#automatic-acceptance)): its authorized scope is a
+per-card setting (below), not this function's v1 account-number scope.
 Workers AI is deferred until unresolved deterministic cases are measured.
 
 Initial ownership (decided 2026-12-04,
@@ -1975,8 +1976,9 @@ when the owner configures an authorized scope, the owner default
 ([ADR 0082](adr/0082-owner-default-ownership.md)) is applied for its card and
 debit account where `ownerDefaultBlockers` is empty, before the sweep proposes
 the candidates the lane evaluates. The lane never writes ownership inside its
-acceptance: a candidate's ownership is fixed when it is proposed. Until the lane
-exists, a person or an MCP client plans the default per account, as today.
+acceptance: a candidate's ownership is fixed when it is proposed. A setting's
+record applies it (below); otherwise a person or an MCP client plans the
+default per account.
 
 ### Per-card debit account settings
 
@@ -2007,10 +2009,10 @@ offered), and under each of that card's live settings an end or a withdrawal
 screen
 ([ADR 0139, amendment](adr/0139-card-debit-account-settings.md#amendment-2026-12-11-the-page-plans-a-setting)).
 A plan pinned at another card revision than the settings the page shows is
-refused there and the list is read again. When MyJCB's last naming reading
-names one account and no setting answers, the form shows it with a button that
-selects it; it is never recorded by itself. No acceptance uses a setting yet,
-so no candidate changes; that lands as ADR 0139's rule slice.
+refused there and the list is read again. When MyJCB's last naming reading names
+one account and no setting answers, the form shows it with a button that selects
+it; it is never recorded by itself. Rule `card-settlement-auto-v1` accepts what
+a live setting covers ([automatic acceptance](#automatic-acceptance)).
 
 #### Shadow counts
 
@@ -2019,8 +2021,9 @@ service `reviewCardSettingAutomation`,
 [ADR 0139, shadow amendment](adr/0139-card-debit-account-settings.md#amendment-2026-12-11-shadow-counts-of-what-the-settings-would-settle))
 counts what automatic settlement would do under the settings, policy
 `card-setting-automation-shadow-v2` (v1 until 2026-12-12 counted a
-statement proposed before its card account was resolved twice). It accepts
-nothing and no lane, writer or command reads it.
+statement proposed before its card account was resolved twice). The view
+accepts nothing; the acceptance rule's lane runs the same assessment
+([automatic acceptance](#automatic-acceptance)).
 
 For each card with a setting, every card statement (source, resolved card
 account and month) that has a settlement candidate is counted once. A
@@ -2075,6 +2078,49 @@ read at a time. The answer is the one reading every candidate's readiness
 would give; one read of all 1,000 used up D1's resources for the rest of the
 request (2026-12-12). The grant must allow 1,000 rows (`budget_exceeded`
 otherwise), before any read.
+
+#### Automatic acceptance
+
+Rule `card-settlement-auto-v1`
+([ADR 0139, rule amendment](adr/0139-card-debit-account-settings.md#amendment-2026-12-12-rule-card-settlement-auto-v1-accepts-what-a-setting-covers),
+`services/processor/src/card-settlement-auto.ts`) accepts what the shadow
+counts call `wouldAccept`, by the candidate in `wouldAcceptProposalIds`. It is
+the `card_settlement_auto` lane, right after `card_settlement_sweep` under the
+same `RECONCILIATION_ENABLED` flag. It writes nothing while
+`candidateSetComplete` is false: the sweep's pass after any CORE change, the
+rule's own decisions included, comes first.
+
+- **Each acceptance** is one batch through the writer
+  `card-settlement.accept` commits with (`cardSettlementWrites`): a `rule`
+  decision under `rule:card-settlement-auto-v1` with no operation, the reason
+  naming the policy and the setting, then the economic event, the allocation
+  and the commit row (principal the rule, no operation id), each guarded by
+  that decision row. The decision is written only while the candidate is
+  still proposed at the revision read with every readiness flag holding
+  (`cardSettlementCommitGuardSql`), the setting is still live for that card,
+  bank account and due date, and no candidate, debit-account evidence or
+  connection review was added since the read.
+- **Withdrawal**: after a setting is recorded, ended or withdrawn, each
+  accepted candidate whose latest decision is the rule's, and that no live
+  setting of its card and bank account covers by its due date, is withdrawn by
+  a `rule` decision. A person's decision is never withdrawn; a withdrawn
+  candidate is never accepted again ([correcting a match](#correcting-a-match)).
+- **What a run reads**: `card_settlement_auto_cursor` (CORE 0129, one row,
+  operational) keeps the highest rowid read of candidates, settlement
+  decisions, debit-account evidence, settings and both connection review
+  tables. With none moved a run reads only the six marks. New candidates,
+  decisions or evidence touch their statement keys and every key sharing a
+  bank key with one of them; the run assesses only those (keyed searches on
+  `card_settlement_candidates_statement` and `card_settlement_candidates_bank`).
+  A moved setting or review mark assesses every statement of the settings'
+  cards (the shadow's bound of 1,000 candidates). At most 10 acceptances a
+  run; while more remain the cursor stays, as it does when a decision was
+  refused because an input moved after the read.
+- **Tick counts** (`processor_lane_ticks`): `assessed` (statements in the
+  run's scope), `wouldAccept`, `accepted`, `withdrawn`, `refused` (decisions
+  whose guard or trigger wrote nothing) and `truncated` (1 when the read
+  passed its bound and nothing was assessed). Its decisions and commit rows
+  get a `lane` audit record ([audit log](audit-log.md)).
 
 ### Sharing bank reads for repeated due dates
 

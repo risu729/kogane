@@ -29,6 +29,7 @@ import {
 import type { CardPurchaseSweepResult } from "./card-purchase-job.ts";
 import { safeFailureCode } from "./collection/failure-code.ts";
 import type { CardDebitAccountSweepResult } from "./card-debit-account-job.ts";
+import type { CardSettlementAutoResult } from "./card-settlement-auto.ts";
 import {
   CARD_SETTLEMENT_UNMATCHED_CODES,
   type CardSettlementSweepResult,
@@ -132,6 +133,14 @@ export const LANE_TICK_COUNTS = {
     ["scanned", "proposed", "written", "debitAccountEvidence"],
     { unmatched: CARD_SETTLEMENT_UNMATCHED_CODES },
   ),
+  card_settlement_auto: countsOf<CardSettlementAutoResult>([
+    "assessed",
+    "wouldAccept",
+    "accepted",
+    "withdrawn",
+    "refused",
+    "truncated",
+  ]),
   purchase_recognition: countsOf<CardPurchaseSweepResult>(
     [
       "scanned",

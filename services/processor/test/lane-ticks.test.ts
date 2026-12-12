@@ -183,6 +183,14 @@ const RESULTS = {
     failures: { timeout: 1, not_a_code: 4 },
   },
   auditOverflow: { counters: 2, written: 2 },
+  settlementAuto: {
+    assessed: 3,
+    wouldAccept: 2,
+    accepted: 1,
+    withdrawn: 0,
+    refused: 1,
+    truncated: 0,
+  },
 } satisfies Record<keyof ScheduledStages, object>;
 
 /** The settlement sweep's synthetic result as its tick keeps it: closed codes only. */
@@ -220,6 +228,7 @@ const RECORDED = [
   "reconciliation_sweep",
   "card_debit_account_sweep",
   "card_settlement_sweep",
+  "card_settlement_auto",
   "purchase_recognition",
   "reward_claims_sweep",
   "price_promotion",
@@ -261,6 +270,7 @@ test("a tick records one row per recorded lane with exactly the counts its log l
     "reconciliation_sweep",
     "card_debit_account_sweep",
     "card_settlement_sweep",
+    "card_settlement_auto",
     "purchase_recognition",
     "reward_claims_sweep",
     "reward_read_projection",
@@ -288,6 +298,7 @@ test("a tick records one row per recorded lane with exactly the counts its log l
   expect(counts["reconciliation_sweep"]).toEqual(RESULTS.reconcile);
   // Only the closed unmatched codes of the settlement sweep are kept.
   expect(counts["card_settlement_sweep"]).toEqual(SETTLEMENT_COUNTS);
+  expect(counts["card_settlement_auto"]).toEqual(RESULTS.settlementAuto);
   expect(counts["card_debit_account_sweep"]).toEqual(RESULTS.debitAccounts);
   expect(counts["identity_sweep"]).toEqual(RESULTS.identity);
   expect(counts["instrument_auto_adoption"]).toEqual(RESULTS.instrumentAutoAdoption);
@@ -478,6 +489,7 @@ test("a lane whose flag is off records `skipped-by-flag`, is not run and still l
     "reconcile",
     "debitAccounts",
     "settlements",
+    "settlementAuto",
     "purchases",
     "rewards",
     "maintenanceSurvey",
@@ -491,6 +503,7 @@ test("a lane whose flag is off records `skipped-by-flag`, is not run and still l
     ["reconciliation_sweep", "skipped-by-flag"],
     ["card_debit_account_sweep", "skipped-by-flag"],
     ["card_settlement_sweep", "skipped-by-flag"],
+    ["card_settlement_auto", "skipped-by-flag"],
     ["purchase_recognition", "skipped-by-flag"],
     ["reward_claims_sweep", "skipped-by-flag"],
     ["price_promotion", "ran"],

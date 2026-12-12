@@ -10,7 +10,9 @@
   [#1734](https://github.com/risu729/kogane/pull/1734)); the
   [AUD history heading amendment](#amendment-2026-12-09-the-aud-history-heading-matches-the-unpadded-selector)
   is accepted (merged 2026-12-09 in
-  [#1861](https://github.com/risu729/kogane/pull/1861))
+  [#1861](https://github.com/risu729/kogane/pull/1861)); the
+  [acceptance lane amendment](#amendment-2026-12-12-the-acceptance-lane)
+  is proposed until its PR merges
 - Date: 2026-10-04
 - Related: ADR 0032, ADR 0001 INV07, card-settlements.md
 
@@ -314,3 +316,42 @@ child `dt.title`, and still refuses a visible nested `dt.title` that contains
 `外貨` as a duplicate account heading; the other checks are unchanged. Both
 pages show the account number with the same six digits as the selector, so the
 zero-padding rule above is kept only as a tolerance, not as the observed shape.
+
+## Amendment 2026-12-12: the acceptance lane
+
+- Status: proposed until its PR merges
+- Date: 2026-12-12
+- Decided by: the owner chose that a per-card debit-account setting
+  authorizes automatic settlement (2026-12-11 16:39 UTC,
+  [ADR 0139](0139-card-debit-account-settings.md)); the lane below was
+  decided by an agent on merit
+- Carried by:
+  [ADR 0139, amendment 2026-12-12](0139-card-debit-account-settings.md#amendment-2026-12-12-rule-card-settlement-auto-v1-accepts-what-a-setting-covers),
+  `services/processor/src/card-settlement-auto.ts`
+
+"Automation rollout" above said a later acceptance lane must record a rule
+decision under a versioned, owner-authorized policy, reuse the guarded atomic
+settlement writer, preserve manual decisions, support withdrawal, and never
+fabricate a human approval receipt. That lane exists now:
+`card_settlement_auto`, rule `card-settlement-auto-v1`.
+
+- The owner's authorization is a live per-card debit-account setting
+  (ADR 0139), not a model's confidence. The scope it binds is the card
+  account, the bank account and the due-date period; ownership, completeness,
+  two-sided uniqueness, current facts, no contrary evidence, no prior
+  rejection or withdrawal and allocation availability are checked as the
+  shadow counts check them.
+- Each acceptance is a `rule` decision with no operation, written through the
+  same writer as `card-settlement.accept` and re-checked inside its batch;
+  no approval or receipt row is written for it.
+- A person's decision is never superseded: the rule accepts only proposed
+  candidates and withdraws only acceptances that are still its own latest
+  decision.
+- INV07 is amended with it
+  ([ADR 0001, amendment 2026-12-12](0001-domain-axes.md#amendment-2026-12-12-card-settlement-auto-v1-accepts-card-settlements)),
+  and so is the change lifecycle
+  ([rule decisions](../change-lifecycle.md#rule-decisions-outside-the-lifecycle)).
+
+The account-number scope of the v1 assessment above is not used by the lane:
+a setting names the bank account entity, and the debit's login's connection
+review supplies the account count (ADR 0139, slice 3).

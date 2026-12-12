@@ -1,0 +1,444 @@
+// Rule `card-settlement-auto-v1` (services/processor/src/card-settlement-auto.ts,
+// ADR 0139's rule amendment, docs/card-settlements.md, Automatic acceptance) on
+// the complete CORE schema: with nothing new it reads only its marks; it waits
+// for a clean sweep pass; it accepts what the owner's setting covers as a
+// `rule` decision with no operation, through the guarded settlement writer;
+// a later run reads only the statements something touched; a decision refused
+// because an input moved after the read is tried again; it accepts at most
+// ten statements a run; when the setting is withdrawn it withdraws its own
+// acceptances and never a person's. Every value is synthetic.
+import { afterAll, beforeAll, expect } from "bun:test";
+import {
+  approve,
+  commit,
+  createPlan,
+  d1CommandStore,
+  type ChangeKind,
+  type Principal,
+} from "../../../packages/application/src/index.ts";
+import { CARD_SETTING_AUTOMATION_SCOPED_CANDIDATES_SQL } from "../../../packages/application/src/query/card-setting-automation.ts";
+import {
+  CARD_SETTLEMENT_AUTO_ACTOR,
+  CARD_SETTLEMENT_AUTO_POLICY,
+} from "../../../packages/domain/src/card-setting-automation.ts";
+import { fullCoreDatabase } from "../../../packages/storage-d1/test/sqlite.ts";
+import { planOf, tableScans } from "../../../packages/storage-d1/test/plan-check.ts";
+import {
+  CARD_SETTLEMENT_AUTO_ACCEPTS_PER_RUN,
+  CARD_SETTLEMENT_AUTO_CURSOR_SQL,
+  CARD_SETTLEMENT_AUTO_MARKS_SQL,
+  CARD_SETTLEMENT_AUTO_OWN_SQL,
+  CARD_SETTLEMENT_AUTO_TOUCHED_SQL,
+  cardSettlementAutoLane,
+  type CardSettlementAutoResult,
+} from "../src/card-settlement-auto.ts";
+import { cardSettlementSweep } from "../src/card-settlement-job.ts";
+import { changeMutationPlanners } from "../src/change-commands.ts";
+import { identifyParse, type IdentityResolver } from "../src/identity-store.ts";
+import { publishParse, seedArtifact, startPipeline } from "./harness.ts";
+import { settledTest } from "./support/settle.ts";
+
+// The cases share one store and build on each other's writes
+// (docs/ci.md, Miniflare under Bun; test/support/settle.ts).
+const { mf, env } = await startPipeline();
+const db = env.DB;
+const test = settledTest();
+beforeAll(seed, 60000);
+afterAll(async () => {
+  await mf.dispose();
+});
+
+const actor: Principal = {
+  id: "synthetic-human",
+  kind: "human",
+  verification: "server",
+  capabilities: ["interpretation.propose", "interpretation.accept"],
+};
+const now = "2098-06-01T00:00:00.000Z";
+let sequence = 0;
+const resolver: IdentityResolver = (input) => ({
+  account: {
+    key: [input.sourceAccount],
+    label: "synthetic",
+    role: input.sourceId === "smbc-bank" ? "deposit" : "card-statement",
+    status: "provider-local",
+    reason: "test",
+  },
+  instruments: [],
+  issues: [],
+});
+
+const CARD = "vpass:card-001";
+/** A card with a dozen statements, for the per-run cap. */
+const MANY = "vpass:card-004";
+/** A reference that names one account (unrecognised, so taken as it is). */
+const BANK = "smbc-bank:synthetic";
+const MONTHS = ["01", "02", "03", "04", "05", "06"] as const;
+
+/** One card statement and the debit that pays it, under parse ids `id` and `id + 100`. */
+async function seedPair(id: number, card: string, period: string, total: number, due: string) {
+  await seedArtifact(env, id, "vpass", "synthetic", "synthetic-" + id, { id });
+  await db
+    .prepare(
+      "INSERT INTO parse_runs(id,fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json) VALUES(?,?,'vpass-statement-page','1','2098-02-12','ok','[]')",
+    )
+    .bind(id, id)
+    .run();
+  await db
+    .prepare(`INSERT INTO balance_observations(parse_run_id,source_account,metric,amount_minor,amount_text,amount_scale,instrument,as_of,raw_locator,extra_json)
+ VALUES(?,?,'credit_statement_payment_amount',?,?,0,'JPY',?,?,?)`)
+    .bind(
+      id,
+      card,
+      total,
+      String(total),
+      period + "-01",
+      "synthetic-" + period,
+      JSON.stringify({
+        _kogane: {
+          period,
+          paymentDate: due,
+          snapshotSemantics: "provider-reported-monthly-payment-amount",
+        },
+      }),
+    )
+    .run();
+  const debit = id + 100;
+  await seedArtifact(env, debit, "smbc-bank", "synthetic", "synthetic-" + debit, { id: debit });
+  await db
+    .prepare(
+      "INSERT INTO parse_runs(id,fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json) VALUES(?,?,'smbc-direct-transactions','1','2098-02-12','ok','[]')",
+    )
+    .bind(debit, debit)
+    .run();
+  await db
+    .prepare(`INSERT INTO transaction_observations(parse_run_id,source_account,external_id,status,amount_minor,amount_text,amount_scale,currency,counterparty,as_of,raw_locator,extra_json)
+  VALUES(?,?,?,'posted',?,?,0,'JPY','synthetic',?,?,?)`)
+    .bind(
+      debit,
+      BANK,
+      "dd-" + id,
+      -total,
+      "-" + total,
+      due + "T00:00:00+09:00",
+      "synthetic-dd-" + id,
+      JSON.stringify({
+        id: "dd-" + id,
+        _kogane: {
+          direction: "outflow",
+          amountSignSource: "direction",
+          identityOrigin: "provider-id",
+        },
+      }),
+    )
+    .run();
+  for (const [parse, source] of [
+    [id, "vpass"],
+    [debit, "smbc-bank"],
+  ] as const) {
+    await publishParse(db, parse);
+    await identifyParse(
+      db,
+      {
+        id: parse,
+        artifact_id: parse,
+        source_id: source,
+        producer_id: "collector-r2-importer",
+        fetch_run_id: parse,
+      },
+      resolver,
+    );
+  }
+}
+
+/** `CARD`'s statement of 2098-`month`, its total and due date distinct per month. */
+const seedMonth = (month: (typeof MONTHS)[number]) =>
+  seedPair(900 + Number(month), CARD, `2098-${month}`, 5000 + Number(month), `2098-${month}-26`);
+
+async function seed() {
+  // January and February exist before any setting.
+  await seedMonth("01");
+  await seedMonth("02");
+}
+
+async function command(kind: ChangeKind, payload: unknown) {
+  const store = d1CommandStore(db);
+  const planned = await createPlan(
+    kind,
+    payload,
+    { actor, baseContextId: "identity-current-v1", now, ttlSeconds: 600 },
+    store,
+  );
+  if (!planned.ok) throw new Error("plan " + JSON.stringify(planned));
+  const approval = await approve(store, {
+    planId: planned.plan.planId,
+    planDigest: planned.plan.planDigest,
+    actor,
+    scope: [],
+    ttlSeconds: 600,
+    now,
+  });
+  if (!approval.ok) throw new Error("approval " + JSON.stringify(approval));
+  const result = await commit(store, {
+    operationId: "settlement-auto-op-" + ++sequence,
+    principal: actor,
+    planId: planned.plan.planId,
+    approvalId: approval.approval.approvalId,
+    planners: changeMutationPlanners(db),
+    now,
+  });
+  if (!result.ok) throw new Error(kind + " " + JSON.stringify(result));
+}
+
+async function accountOf(sourceAccount: string): Promise<string> {
+  const row = await db
+    .prepare(
+      "SELECT m.account_id FROM current_account_mappings m JOIN source_accounts s ON s.id=m.source_account_id WHERE json_extract(s.reference_json,'$[0]')=? LIMIT 1",
+    )
+    .bind(sourceAccount)
+    .first<{ account_id: string }>();
+  if (!row) throw new Error("no mapping for " + sourceAccount);
+  return row.account_id;
+}
+
+/** Sweeps until a pass ends (a sweep tick reads one page of statements). */
+async function sweep() {
+  for (let tick = 0; tick < 5; tick++) await cardSettlementSweep(db);
+}
+
+/** The newest candidate of `card`'s statement of `period`. */
+async function candidateOf(card: string, period: string): Promise<string> {
+  const row = await db
+    .prepare(
+      "SELECT id FROM card_settlement_candidates WHERE json_extract(facts_json,'$.statement.sourceAccount')=? AND json_extract(facts_json,'$.statement.period')=? ORDER BY created_at DESC,id DESC LIMIT 1",
+    )
+    .bind(card, period)
+    .first<{ id: string }>();
+  return row!.id;
+}
+
+/** Each statement of `card` by period, with the status and decider of its newest decision. */
+async function decided(card: string) {
+  const rows = await db
+    .prepare(`SELECT json_extract(c.facts_json,'$.statement.period') AS period,c.status,r.actor_id,r.method
+ FROM card_settlement_reviews c LEFT JOIN decision_revisions r ON r.id=c.decision_revision_id
+ WHERE json_extract(c.facts_json,'$.statement.sourceAccount')=? AND c.status<>'proposed'
+ ORDER BY period`)
+    .bind(card)
+    .all<{ period: string; status: string; actor_id: string; method: string }>();
+  return rows.results.map((row) => [row.period, row.status, row.method] as const);
+}
+
+const lane = (database: D1Database = db) => cardSettlementAutoLane(database, now);
+const zero: CardSettlementAutoResult = {
+  assessed: 0,
+  wouldAccept: 0,
+  accepted: 0,
+  withdrawn: 0,
+  refused: 0,
+  truncated: 0,
+};
+const cursorRow = () => db.prepare(CARD_SETTLEMENT_AUTO_CURSOR_SQL).first();
+const marksRow = () => db.prepare(CARD_SETTLEMENT_AUTO_MARKS_SQL).first();
+
+let settingId = "";
+
+test("before a setting it accepts nothing, and with nothing new it reads only its marks", async () => {
+  await sweep();
+  expect(await lane()).toEqual(zero);
+  // The first run read everything and moved the cursor to the marks.
+  expect(await cursorRow()).toEqual(await marksRow());
+  expect(await lane()).toEqual(zero);
+}, 60000);
+
+test("it waits for a clean sweep pass, then accepts each covered statement as a rule decision with no operation", async () => {
+  await command("card-debit-account.record", {
+    cardAccountId: await accountOf(CARD),
+    bankAccountId: await accountOf(BANK),
+    validFrom: "2098-01-01",
+    validTo: null,
+    reason: "synthetic",
+  });
+  settingId = (await db
+    .prepare("SELECT setting_id FROM card_debit_account_settings")
+    .first<{ setting_id: string }>())!.setting_id;
+  // The record moved the CORE revision: the sweep has not passed since.
+  const cursor = await cursorRow();
+  expect(await lane()).toEqual(zero);
+  expect(await cursorRow()).toEqual(cursor);
+  await sweep();
+  const result = await lane();
+  expect(result).toMatchObject({ assessed: 2, wouldAccept: 2, accepted: 2, refused: 0 });
+  expect(await decided(CARD)).toEqual([
+    ["2098-01", "accepted", "rule"],
+    ["2098-02", "accepted", "rule"],
+  ]);
+  const january = await candidateOf(CARD, "2098-01");
+  const row = await db
+    .prepare(`SELECT r.actor_id,r.method,r.reason,d.settlement_id,r.operation_id
+ FROM card_settlement_reviews d JOIN decision_revisions r ON r.id=d.decision_revision_id WHERE d.id=?`)
+    .bind(january)
+    .first<{
+      actor_id: string;
+      method: string;
+      reason: string;
+      settlement_id: string;
+      operation_id: string | null;
+    }>();
+  expect(row).toMatchObject({
+    actor_id: CARD_SETTLEMENT_AUTO_ACTOR,
+    method: "rule",
+    operation_id: null,
+  });
+  expect(row!.reason).toContain(settingId);
+  expect(row!.reason.startsWith(CARD_SETTLEMENT_AUTO_POLICY + ":")).toBe(true);
+  // The allocation is current, and its commit row is the rule's own, with no operation.
+  expect(
+    await db
+      .prepare("SELECT count(*) AS n FROM current_card_settlement_allocations WHERE id=?")
+      .bind(row!.settlement_id)
+      .first(),
+  ).toEqual({ n: 1 });
+  const commits = await db
+    .prepare(
+      "SELECT kind,operation_id,length(payload_digest) AS digest FROM economic_commit_log WHERE principal=? ORDER BY commit_seq",
+    )
+    .bind(CARD_SETTLEMENT_AUTO_ACTOR)
+    .all();
+  expect(commits.results).toEqual([
+    { kind: "card-settlement.accept", operation_id: null, digest: 64 },
+    { kind: "card-settlement.accept", operation_id: null, digest: 64 },
+  ]);
+}, 60000);
+
+test("a later run reads only the statements something touched", async () => {
+  // Its own decisions moved the CORE revision: it waits for the sweep's next pass.
+  expect(await lane()).toEqual(zero);
+  await sweep();
+  // Its own decisions touched January and February: both settled now.
+  expect(await lane()).toMatchObject({ assessed: 2, accepted: 0 });
+  expect(await lane()).toEqual(zero);
+  await seedMonth("03");
+  await seedMonth("04");
+  await sweep();
+  // A person accepts April before the rule runs (a `manual` decision).
+  await command("card-settlement.accept", {
+    proposalId: await candidateOf(CARD, "2098-04"),
+    reason: "synthetic",
+  });
+  await sweep();
+  // March and April only: the settled January and February are not read again.
+  expect(await lane()).toMatchObject({ assessed: 2, wouldAccept: 1, accepted: 1 });
+  expect(await decided(CARD)).toEqual([
+    ["2098-01", "accepted", "rule"],
+    ["2098-02", "accepted", "rule"],
+    ["2098-03", "accepted", "rule"],
+    ["2098-04", "accepted", "manual"],
+  ]);
+}, 60000);
+
+test("a decision refused because an input moved after the read is tried again on the next run", async () => {
+  await sweep();
+  await lane();
+  await seedMonth("05");
+  await sweep();
+  // June is captured and proposed between the read and the write.
+  let interleaved = false;
+  const racing = new Proxy(db, {
+    get(target, property) {
+      if (property === "batch")
+        return async (statements: D1PreparedStatement[]) => {
+          if (!interleaved) {
+            interleaved = true;
+            await seedMonth("06");
+            await sweep();
+          }
+          return target.batch(statements);
+        };
+      const value = Reflect.get(target, property) as unknown;
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  const cursor = await cursorRow();
+  expect(await lane(racing)).toMatchObject({ wouldAccept: 1, accepted: 0, refused: 1 });
+  expect(interleaved).toBe(true);
+  // The cursor stayed: the next run reads May again, with June.
+  expect(await cursorRow()).toEqual(cursor);
+  await sweep();
+  expect(await lane()).toMatchObject({ assessed: 2, accepted: 2, refused: 0 });
+  expect((await decided(CARD)).map(([period, status]) => [period, status])).toContainEqual([
+    "2098-06",
+    "accepted",
+  ]);
+}, 60000);
+
+test(`it accepts at most ${CARD_SETTLEMENT_AUTO_ACCEPTS_PER_RUN} statements a run and keeps its cursor for the rest`, async () => {
+  for (let month = 1; month <= 12; month++) {
+    const period = `2098-${String(month).padStart(2, "0")}`;
+    await seedPair(2000 + month, MANY, period, 7000 + month, `${period}-27`);
+  }
+  await command("card-debit-account.record", {
+    cardAccountId: await accountOf(MANY),
+    bankAccountId: await accountOf(BANK),
+    validFrom: "2098-01-01",
+    validTo: null,
+    reason: "synthetic",
+  });
+  await sweep();
+  const cursor = await cursorRow();
+  const first = await lane();
+  expect(first).toMatchObject({ wouldAccept: 12, accepted: CARD_SETTLEMENT_AUTO_ACCEPTS_PER_RUN });
+  expect(await cursorRow()).toEqual(cursor);
+  await sweep();
+  expect(await lane()).toMatchObject({ wouldAccept: 2, accepted: 2 });
+  expect((await decided(MANY)).length).toBe(12);
+}, 60000);
+
+test("withdrawing the setting withdraws the rule's own acceptances of that card, never a person's", async () => {
+  await command("card-debit-account.withdraw", { settingId, reason: "synthetic: wrong account" });
+  await sweep();
+  const result = await lane();
+  // January, February, March, May and June were the rule's; April is a person's.
+  expect(result).toMatchObject({ withdrawn: 5, accepted: 0, refused: 0 });
+  expect(await decided(CARD)).toEqual([
+    ["2098-01", "withdrawn", "rule"],
+    ["2098-02", "withdrawn", "rule"],
+    ["2098-03", "withdrawn", "rule"],
+    ["2098-04", "accepted", "manual"],
+    ["2098-05", "withdrawn", "rule"],
+    ["2098-06", "withdrawn", "rule"],
+  ]);
+  // The other card's setting is live: its acceptances stand.
+  expect((await decided(MANY)).every(([, status]) => status === "accepted")).toBe(true);
+  // Only those of the other card are still the rule's own.
+  const own = await db.prepare(CARD_SETTLEMENT_AUTO_OWN_SQL).bind(CARD_SETTLEMENT_AUTO_ACTOR).all();
+  expect(own.results.length).toBe(12);
+  // A withdrawn candidate is never accepted again, even once a setting covers it again.
+  await command("card-debit-account.record", {
+    cardAccountId: await accountOf(CARD),
+    bankAccountId: await accountOf(BANK),
+    validFrom: "2098-01-01",
+    validTo: null,
+    reason: "synthetic",
+  });
+  await sweep();
+  await lane();
+  const january = await db
+    .prepare("SELECT status FROM card_settlement_reviews WHERE id=?")
+    .bind(await candidateOf(CARD, "2098-01"))
+    .first();
+  expect(january).toEqual({ status: "withdrawn" });
+}, 60000);
+
+test("what a scoped run reads is a keyed search, never a scan of the candidates", () => {
+  const sqlite = fullCoreDatabase();
+  for (const sql of [
+    CARD_SETTLEMENT_AUTO_TOUCHED_SQL,
+    CARD_SETTING_AUTOMATION_SCOPED_CANDIDATES_SQL,
+  ]) {
+    const plan = planOf(sqlite, sql);
+    expect(tableScans(sqlite, sql, plan)).toEqual([]);
+    // Nor a walk of one of their indexes: each is reached by a key.
+    expect(plan.filter((step) => /^SCAN (c|d|e)\b/u.test(step))).toEqual([]);
+  }
+}, 60000);

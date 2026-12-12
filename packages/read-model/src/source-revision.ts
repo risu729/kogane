@@ -120,6 +120,9 @@ export const REVISION_EXCLUDED_TABLES = [
   "ops_requests",
   "ops_request_stages",
   "card_settlement_scan_cursor",
+  // Where the acceptance rule card-settlement-auto-v1 has read up to
+  // (migration 0129); its decisions move the revision through their own rows.
+  "card_settlement_auto_cursor",
   // Card purchase recognition scan progress (migration 0047); the recognitions
   // themselves move the revision through their decision_revisions rows.
   "card_purchase_scan_cursor",

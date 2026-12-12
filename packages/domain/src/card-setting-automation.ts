@@ -15,6 +15,17 @@ import { cardSettlementEligible, type CardSettlementFacts } from "./card-settlem
 export const CARD_SETTING_AUTOMATION_POLICY = "card-setting-automation-shadow-v2";
 
 /**
+ * The rule that accepts what the shadow counts would accept (ADR 0139's rule
+ * amendment, 2026-12-12): each statement a live setting covers whose verdict
+ * is `would_accept`, through the guarded settlement writer, and the withdrawal
+ * of its own acceptances no live setting covers any more.
+ */
+export const CARD_SETTLEMENT_AUTO_POLICY = "card-settlement-auto-v1";
+
+/** `decision_revisions.actor_id` of the rule's decisions. */
+export const CARD_SETTLEMENT_AUTO_ACTOR = `rule:${CARD_SETTLEMENT_AUTO_POLICY}`;
+
+/**
  * Closed blocker codes, in the order they are listed.
  *
  * - `bank_account_not_set`: no current candidate of the statement debits the

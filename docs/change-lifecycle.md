@@ -690,6 +690,24 @@ without an actor. The plan, approval and commit batches each end with their
 fails writes neither; a replay, a read (`simulate`, `operation`) and every
 refusal are recorded by the browser after the answer.
 
+## Rule decisions outside the lifecycle
+
+A recorded rule an ADR names (INV07, [ADR 0001](adr/0001-domain-axes.md))
+decides in a Processor lane without a plan, an approval or a receipt: no
+person or MCP client consented, so none is written for it. Its decision is a
+`decision_revisions` row with `method = 'rule'`, the rule's actor
+(`rule:<policy>`), the policy named in its reason and no `operation_id`; the
+economic writes of its batch are guarded by that row (`decisionEntry`)
+instead of a receipt, and its commit row carries the rule as principal and
+the decision id's digest. The lane's `lane` audit record names those rows
+([audit log](audit-log.md)). Card settlements are accepted and withdrawn so
+by `card-settlement-auto-v1`
+([card settlements](card-settlements.md#automatic-acceptance),
+[ADR 0139](adr/0139-card-debit-account-settings.md#amendment-2026-12-12-rule-card-settlement-auto-v1-accepts-what-a-setting-covers)),
+through the writer `card-settlement.accept` and `card-settlement.withdraw`
+commit with; card purchases by the purchase recognition rules
+([economic events](economic-events.md)).
+
 ## HTTP contract
 
 ```text

@@ -212,7 +212,9 @@ UTC.
   `instrument-auto-v1` in
   [ADR 0055](docs/adr/0055-instrument-candidates.md#amendment-2026-11-08-adopt-sbis-bare-domestic-code-onto-its-listing-by-rule),
   `account-connection-auto-v1` in
-  [ADR 0133](docs/adr/0133-processor-account-connection-reviews.md#amendment-2026-11-29-rule-account-connection-auto-v1-accepts-the-pinned-accounts))
+  [ADR 0133](docs/adr/0133-processor-account-connection-reviews.md#amendment-2026-11-29-rule-account-connection-auto-v1-accepts-the-pinned-accounts),
+  `card-settlement-auto-v1` in
+  [ADR 0139](docs/adr/0139-card-debit-account-settings.md#amendment-2026-12-12-rule-card-settlement-auto-v1-accepts-what-a-setting-covers))
   ([change lifecycle](docs/change-lifecycle.md#grants),
   [agent API](docs/agent-api.md#card-purchase-explanation)). Grants, Access, the
   operator list, secrets and deployment (R4) are never operations

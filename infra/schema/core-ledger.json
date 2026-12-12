@@ -1563,6 +1563,17 @@
       "statementCount": 1,
       "insertStatements": [],
       "sha256": "dabaf0b6c9c5043dffc411e15e2e84db2a42adfa91cc884c785204281aa2927c"
+    },
+    {
+      "file": "0129_card_settlement_auto_cursor.sql",
+      "statementCount": 2,
+      "insertStatements": [
+        {
+          "table": "card_settlement_auto_cursor",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "0fe1191348887e6f6799905aba1366ab2cde023dc14fee6dc2bbf8f223c8f8ef"
     }
   ],
   "tables": [
@@ -5024,6 +5035,74 @@
       ],
       "appendOnly": true,
       "sqlSha256": "313c7dc15d74eeec"
+    },
+    {
+      "name": "card_settlement_auto_cursor",
+      "classification": "operational-mutable",
+      "planRow": "bounded card settlement scan progress",
+      "strict": true,
+      "withoutRowid": false,
+      "columns": [
+        {
+          "name": "singleton",
+          "type": "INTEGER",
+          "notNull": false,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "candidates",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "decisions",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "evidence",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "settings",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "reviews",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "reviews_v2",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "primaryKey": [
+        "singleton"
+      ],
+      "foreignKeys": [],
+      "indexes": [],
+      "triggers": [],
+      "noUpdateTriggers": [],
+      "noDeleteTriggers": [],
+      "appendOnly": false,
+      "sqlSha256": "549074420afcd334"
     },
     {
       "name": "card_settlement_candidates",
@@ -24485,7 +24564,7 @@
     }
   ],
   "summary": {
-    "tableCount": 157,
+    "tableCount": 158,
     "viewCount": 46,
     "triggerCount": 639,
     "explicitIndexCount": 159,
@@ -24621,6 +24700,7 @@
         "audit_overflow_counters",
         "card_purchase_retirement_check",
         "card_purchase_scan_cursor",
+        "card_settlement_auto_cursor",
         "card_settlement_scan_cursor",
         "collection_execution_leases",
         "collection_scan_state",
@@ -24664,6 +24744,7 @@
       "calculation_runs",
       "card_purchase_retirement_check",
       "card_purchase_scan_cursor",
+      "card_settlement_auto_cursor",
       "card_settlement_scan_cursor",
       "change_plans",
       "collection_execution_leases",
@@ -24794,8 +24875,9 @@
       "0110_processor_sweep_passes_one_page.sql",
       "0121_prestia_bank_activity.sql",
       "0124_card_purchase_pending_link.sql",
-      "0126_card_debit_account_settings.sql"
+      "0126_card_debit_account_settings.sql",
+      "0129_card_settlement_auto_cursor.sql"
     ],
-    "schemaSha256": "63589c751a3a03031b45c9a35ca6acdd76ffcc71df69e89a41b10f4e09ba97e6"
+    "schemaSha256": "7865b035c396f9fa22a7f99a09595adcdee2176471e32a814f995278c71b2ac8"
   }
 }
