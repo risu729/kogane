@@ -219,6 +219,49 @@ describe("Mizuho Worker and shared DATA integration", () => {
     }
   });
 
+  it("logs a refused login page's title and heading as a redacted trace page line", async () => {
+    const lines: Array<Record<string, unknown>> = [];
+    const capture = (value: unknown) => {
+      lines.push(JSON.parse(String(value)) as Record<string, unknown>);
+    };
+    const log = vi.spyOn(console, "log").mockImplementation(capture);
+    const warn = vi.spyOn(console, "warn").mockImplementation(capture);
+    try {
+      const execute = createCollection({
+        login: async (options) => {
+          options.onRefusedPage!({
+            url: "https://web1.ib.mizuhobank.co.jp/servlet/LOGBNK0000001B.do",
+            title: "お客さま番号 12345678 は拒否されました",
+            notice: "Access Denied",
+          });
+          throw new MizuhoClientError("login-http-error");
+        },
+      });
+      await execute({
+        ...env,
+        MIZUHO_CUSTOMER_NUMBER: "12345678",
+        MIZUHO_LOGIN_PASSWORD: "SyntheticPassword123",
+      });
+      const pages = lines.filter(
+        (line) => line.event === "collector-trace" && line.kind === "page",
+      );
+      expect(pages).toEqual([
+        expect.objectContaining({
+          stage: "login",
+          op: "login",
+          host: "web1.ib.mizuhobank.co.jp",
+          path: "/servlet/LOGBNK0000001B.do",
+          notice: "Access Denied",
+        }),
+      ]);
+      expect(String(pages[0]!.title)).toContain("<secret>");
+      expect(JSON.stringify(lines)).not.toContain("12345678");
+    } finally {
+      log.mockRestore();
+      warn.mockRestore();
+    }
+  });
+
   it("accumulates each timed phase across repeated account-list, history and statement reads", async () => {
     let clock = 0;
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -487,6 +530,7 @@ describe("Mizuho Worker and shared DATA integration", () => {
       customerNumber: "0000000000",
       password: "syntheticpassword",
       fetcher: expect.any(Function),
+      onRefusedPage: expect.any(Function),
     });
     expect(collect).toHaveBeenCalledExactlyOnceWith({
       session,

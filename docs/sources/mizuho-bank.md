@@ -831,6 +831,17 @@ suspension, or need for non-owner information.
 - Unauthenticated Web issues `JSESSIONID` first, uses Shift_JIS POST to `webX`,
   page/session fields, `POSTKEY`, `CLIENT_ENV`, fingerprint tags; no
   balance/statement JSON API on public login.
+- 2026-12-12: six GETs of the public entry page drew `<base>` hosts `web1`,
+  `web1`, `web4`, `web3`, `web3` and `web2` (written with `:443`). Each
+  response sets `JSESSIONID` twice (domain `.ib.mizuhobank.co.jp`, path
+  `/servlet`), whose suffix after `:` is one fixed id per host, so the session
+  is bound to the host the `<base>` named. GETs of the entry page on `web1` to
+  `web4` directly all answered 200 from a non-Cloudflare address.
+- 2026-12-11 21:25 UTC: the Worker's customer-number POST to `web1` got 403
+  with 3,613 bytes of HTML; on 2026-12-10 the same step on `web4` got 302.
+  Daily runs failed with `login-http-error` on 2026-12-05, 06, 07 and 11; only
+  the 12-11 run had request logs, so whether every failure was `web1` is not
+  known.
 
 ### Hypotheses
 

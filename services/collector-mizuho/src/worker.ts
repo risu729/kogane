@@ -89,6 +89,8 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
             customerNumber: env.MIZUHO_CUSTOMER_NUMBER,
             password: env.MIZUHO_LOGIN_PASSWORD,
             fetcher,
+            // A refused login page's title and heading, redacted (ADR 0135).
+            onRefusedPage: (page) => trace.page(page),
           }),
         );
         beginPhase("collection");

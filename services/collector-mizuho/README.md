@@ -86,6 +86,18 @@ bank access.
   sanitize to itself again is not kept. From 2026-11-01 to 11-06 every daily
   run's history page was refused this way (`read-parse-error` in the Worker
   log).
+- The entry page's `<base>` names one of the load-balanced `webN` hosts that
+  the rest of the login goes to. A 403 on the customer-number step (its POST
+  or the redirect after it) starts the login again from the entry page with
+  no cookies, which picks a host again, up to three entry visits in all; the
+  third 403 fails the run as `login-http-error`. Nothing else is retried: a
+  refused entry page, any other status, and every step from the password POST
+  on stop the run as before, so a retry never re-sends the password. On
+  2026-12-11 `web1` answered that POST with 403 (3,613 bytes of HTML) where
+  `web4` had accepted it the day before. Each non-2xx login page's `<title>`
+  and first heading are logged as a redacted `collector-trace` `page` line
+  ([ADR 0135](../../docs/adr/0135-collector-trace-logs.md)), with its host and
+  path; the page itself is not stored.
 - A refused login page keeps `login-unrecognized-page` and adds closed
   `loginCheck` (`form-count`, `field-value`, `missing-token`,
   `credential-controls`, `entry-base`, or `post-login-form`), `httpStatusClass`
