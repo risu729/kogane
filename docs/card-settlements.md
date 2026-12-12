@@ -2018,11 +2018,17 @@ The same read with `?view=automation` (the tool's `view: "automation"`,
 service `reviewCardSettingAutomation`,
 [ADR 0139, shadow amendment](adr/0139-card-debit-account-settings.md#amendment-2026-12-11-shadow-counts-of-what-the-settings-would-settle))
 counts what automatic settlement would do under the settings, policy
-`card-setting-automation-shadow-v1`. It accepts nothing and no lane, writer
-or command reads it.
+`card-setting-automation-shadow-v2` (v1 until 2026-12-12 counted a
+statement proposed before its card account was resolved twice). It accepts
+nothing and no lane, writer or command reads it.
 
 For each card with a setting, every card statement (source, resolved card
-account and month) that has a settlement candidate is counted once:
+account and month) that has a settlement candidate is counted once. A
+candidate stands for the statement of its statement key (one provider
+account's statement of one month) as the key's newest candidate with a
+resolved card account names it: a statement proposed before its account was
+resolved and again after is one statement, not a second one competing for the
+same debit. Each statement is
 `settled` (one of its candidates is accepted), `notCovered` (no live setting
 of the card covers its due date) or `assessed`. An assessed statement's pairs
 are its candidates grouped by bank key, each standing for its newest current
@@ -2043,7 +2049,7 @@ of its pairs' codes counted once:
 | `bank_account_review_missing` | the debit's reference names a scope (SMBC's `smbc-bank:ordinary-yen`) and no current confirmed connection review pins it |
 | `bank_account_not_single` | those reviews pin more than one account of the debit's currency, or one whose currency is not read |
 | `statement_has_multiple_debits` | more than one current in-scope debit matches |
-| `debit_has_multiple_statements` | the debit also matches another statement's current candidate, unless that pair was rejected or withdrawn |
+| `debit_has_multiple_statements` | the debit also matches another statement's current candidate, unless that pair was rejected or withdrawn (a decision on a candidate proposed before the card account was resolved retires only such candidates) |
 | `prior_decision` | a candidate of the pair was rejected or withdrawn |
 | `provider_account_conflict` | MyJCB's statement names another account than the debit's, on any undecided candidate of the pair |
 

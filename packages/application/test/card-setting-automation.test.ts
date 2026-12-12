@@ -142,6 +142,7 @@ test("a debit another writer holds is not one the rule would accept", async () =
         return Promise.resolve([
           {
             id: "cs_a",
+            statement_key: "statement-a",
             bank_key: "debit-a",
             facts_json: JSON.stringify({ ...facts, ownership: "established-same" }),
             status: "proposed",
@@ -242,6 +243,7 @@ test("readiness is read for each pair's newest undecided candidate first, and fo
           return Promise.resolve(
             ["cs_3", "cs_2", "cs_1"].map((id, n) => ({
               id,
+              statement_key: "statement-a",
               bank_key: "debit-a",
               facts_json: JSON.stringify({ ...facts(3 - n), ownership: "established-same" }),
               status: "proposed",
@@ -389,6 +391,9 @@ test("on random stores the readiness it reads gives the answer reading every can
         statement_parse_run_id: 1,
         bank_observation_id: 10 + next(6),
         bank_parse_run_id: 2,
+        // Any candidate can share its statement key with any other: the
+        // statement each stands for then follows the key's newest resolved one.
+        statement_key: `statement-${String(next(3))}`,
       };
     });
     // Each currency flag a function of its capture; the others per candidate.
@@ -422,8 +427,10 @@ test("on random stores the readiness it reads gives the answer reading every can
       first: <T>(): Promise<T | null> => Promise.reject(new Error("unexpected keyed read")),
       all: <T>(text: string, args: readonly unknown[]): Promise<T[]> => {
         if (text === CARD_DEBIT_ACCOUNT_SETTINGS_SQL)
+          // Every other store sets only card-a's account, so that card-b's
+          // candidates compete without being assessed.
           return Promise.resolve(
-            ["card-a", "card-b"].map((card) => ({
+            (store % 2 === 0 ? ["card-a", "card-b"] : ["card-a"]).map((card) => ({
               setting_id: `cdas_${card}`,
               action: "record",
               card_account_id: card,
@@ -504,6 +511,7 @@ test("a current accepted candidate of another statement competes even when that 
     ["cs_b_old", "card-b", "accepted", 3],
   ].map(([id, card, status, capture]) => ({
     id,
+    statement_key: `statement-${String(card)}`,
     bank_key: "debit-a",
     facts_json: JSON.stringify({ ...facts(card as string), ownership: "established-same" }),
     status,
@@ -555,3 +563,220 @@ test("a current accepted candidate of another statement competes even when that 
   expect(read.review.totals.blockers.debit_has_multiple_statements).toBe(1);
   expect(await reviewCardSettingAutomation({ grant, sql, readiness: "every" })).toEqual(read);
 });
+
+test.each([
+  { where: "the same statement key as", unresolvedKey: "statement-a", others: 0 },
+  { where: "another statement key than", unresolvedKey: "statement-other", others: 1 },
+])(
+  "a candidate proposed before its card account was resolved, on $where the resolved one, counts $others other statements",
+  async ({ unresolvedKey, others }) => {
+    const amount = exactQuantity("JPY", integerDecimal(3000));
+    const date = {
+      kind: "local-date" as const,
+      value: "2099-01-10",
+      zone: "Asia/Tokyo",
+      basis: "provider" as const,
+    };
+    const facts = (accountId: string | null) =>
+      cardSettlementCandidate(
+        {
+          ref: { kind: "balance", id: "balance:1", revision: "parse_run:1" },
+          sourceId: "vpass",
+          sourceAccount: "vpass:card-a",
+          accountId,
+          ownerRef: accountId === null ? null : "party:a",
+          amount,
+          paymentDate: date,
+          period: "2099-01",
+        },
+        {
+          ref: { kind: "transaction", id: "transaction:2", revision: "parse_run:2" },
+          sourceId: "sbi-shinsei-bank",
+          sourceAccount: "sbi-shinsei:000000000000001",
+          accountId: "bank-a",
+          ownerRef: "party:a",
+          amount,
+          occurred: date,
+        },
+        ["ownership:synthetic"],
+      )!;
+    // The same capture of one statement, proposed while its account was not
+    // resolved (and so never acceptable), then again once it was; both current.
+    const rows = [
+      ["cs_resolved", "card-a", "statement-a", 2],
+      ["cs_unresolved", null, unresolvedKey, 1],
+    ].map(([id, card, key, order]) => ({
+      id,
+      statement_key: key,
+      bank_key: "debit-a",
+      facts_json: JSON.stringify({
+        ...facts(card as string | null),
+        ownership: "established-same",
+      }),
+      status: "proposed",
+      created_at: `2099-01-1${String(order)}T00:00:00.000Z`,
+      statement_observation_id: 1,
+      statement_parse_run_id: 1,
+      bank_observation_id: 10,
+      bank_parse_run_id: 2,
+    }));
+    const sql: SqlExecutor = {
+      first: <T>(): Promise<T | null> => Promise.reject(new Error("unexpected keyed read")),
+      all: <T>(text: string, args: readonly unknown[]): Promise<T[]> => {
+        if (text === CARD_DEBIT_ACCOUNT_SETTINGS_SQL)
+          return Promise.resolve([
+            {
+              setting_id: "cdas_a",
+              action: "record",
+              card_account_id: "card-a",
+              bank_account_id: "bank-a",
+              valid_from: "2099-01-01",
+              valid_to: null,
+            },
+          ] as T[]);
+        if (text === CARD_SETTING_AUTOMATION_SWEEP_SQL)
+          return Promise.resolve([{ clean: 1 }] as T[]);
+        if (text === CARD_SETTING_AUTOMATION_CANDIDATES_SQL) return Promise.resolve(rows as T[]);
+        if (text === CARD_SETTING_AUTOMATION_READINESS_SQL)
+          return Promise.resolve(
+            (JSON.parse(args[0] as string) as string[]).map((id) => ({
+              id,
+              statement_current: 1,
+              bank_current: 1,
+              ownership_current: id === "cs_resolved" ? 1 : 0,
+              allocation_available: 1,
+              claim_available: 1,
+            })) as T[],
+          );
+        if (text === CARD_SETTLEMENT_BANK_ROWS_SQL) return Promise.resolve([] as T[]);
+        return Promise.reject(new Error("unexpected read"));
+      },
+    };
+    const grant = {
+      principal: "synthetic-reader",
+      scopes: { sources: "*" as const, accounts: "*" as const },
+      capabilities: ["records.read" as const],
+      budget: { maxRows: 1000, maxProposalTargets: 1, maxExplainDepth: 6 },
+    };
+    const read = await reviewCardSettingAutomation({ grant, sql });
+    if (!read.ok) throw new Error("refused");
+    expect(read.review.totals.statements).toBe(1);
+    expect(read.review.totals.assessed).toBe(1);
+    expect(read.review.totals.blockers.debit_has_multiple_statements).toBe(others);
+    expect(await reviewCardSettingAutomation({ grant, sql, readiness: "every" })).toEqual(read);
+  },
+);
+
+test.each([
+  {
+    rejected: "the candidate proposed before the account was resolved",
+    resolved: "proposed",
+    unresolved: "rejected",
+    others: 1,
+  },
+  {
+    rejected: "the candidate proposed after the account was resolved",
+    resolved: "rejected",
+    unresolved: "proposed",
+    others: 0,
+  },
+])(
+  "a decision on $rejected of a competing statement leaves $others other statements",
+  async ({ resolved, unresolved, others }) => {
+    const amount = exactQuantity("JPY", integerDecimal(3000));
+    const date = {
+      kind: "local-date" as const,
+      value: "2099-01-10",
+      zone: "Asia/Tokyo",
+      basis: "provider" as const,
+    };
+    const facts = (sourceAccount: string, accountId: string | null) =>
+      cardSettlementCandidate(
+        {
+          ref: { kind: "balance", id: "balance:1", revision: "parse_run:1" },
+          sourceId: "vpass",
+          sourceAccount,
+          accountId,
+          ownerRef: accountId === null ? null : "party:a",
+          amount,
+          paymentDate: date,
+          period: "2099-01",
+        },
+        {
+          ref: { kind: "transaction", id: "transaction:2", revision: "parse_run:2" },
+          sourceId: "sbi-shinsei-bank",
+          sourceAccount: "sbi-shinsei:000000000000001",
+          accountId: "bank-a",
+          ownerRef: "party:a",
+          amount,
+          occurred: date,
+        },
+        ["ownership:synthetic"],
+      )!;
+    // card-a's statement, current, on the debit card-b's statement also matches:
+    // one of its two candidates (from before and after its account was resolved)
+    // was rejected. Only a rejection of the resolved one retires the statement.
+    const rows = [
+      ["cs_a", "vpass:card-a", "card-a", "statement-a", resolved, 3],
+      ["cs_b", "vpass:card-b", "card-b", "statement-b", "proposed", 2],
+      ["cs_a_unresolved", "vpass:card-a", null, "statement-a", unresolved, 1],
+    ].map(([id, sourceAccount, card, key, status, order]) => ({
+      id,
+      statement_key: key,
+      bank_key: "debit-a",
+      facts_json: JSON.stringify({
+        ...facts(sourceAccount as string, card as string | null),
+        ownership: "established-same",
+      }),
+      status,
+      created_at: `2099-01-1${String(order)}T00:00:00.000Z`,
+      statement_observation_id: order,
+      statement_parse_run_id: 1,
+      bank_observation_id: 10,
+      bank_parse_run_id: 2,
+    }));
+    const sql: SqlExecutor = {
+      first: <T>(): Promise<T | null> => Promise.reject(new Error("unexpected keyed read")),
+      all: <T>(text: string, args: readonly unknown[]): Promise<T[]> => {
+        if (text === CARD_DEBIT_ACCOUNT_SETTINGS_SQL)
+          return Promise.resolve([
+            {
+              setting_id: "cdas_b",
+              action: "record",
+              card_account_id: "card-b",
+              bank_account_id: "bank-a",
+              valid_from: "2099-01-01",
+              valid_to: null,
+            },
+          ] as T[]);
+        if (text === CARD_SETTING_AUTOMATION_SWEEP_SQL)
+          return Promise.resolve([{ clean: 1 }] as T[]);
+        if (text === CARD_SETTING_AUTOMATION_CANDIDATES_SQL) return Promise.resolve(rows as T[]);
+        if (text === CARD_SETTING_AUTOMATION_READINESS_SQL)
+          return Promise.resolve(
+            (JSON.parse(args[0] as string) as string[]).map((id) => ({
+              id,
+              statement_current: 1,
+              bank_current: 1,
+              ownership_current: id === "cs_a_unresolved" ? 0 : 1,
+              allocation_available: 1,
+              claim_available: 1,
+            })) as T[],
+          );
+        if (text === CARD_SETTLEMENT_BANK_ROWS_SQL) return Promise.resolve([] as T[]);
+        return Promise.reject(new Error("unexpected read"));
+      },
+    };
+    const grant = {
+      principal: "synthetic-reader",
+      scopes: { sources: "*" as const, accounts: "*" as const },
+      capabilities: ["records.read" as const],
+      budget: { maxRows: 1000, maxProposalTargets: 1, maxExplainDepth: 6 },
+    };
+    const read = await reviewCardSettingAutomation({ grant, sql });
+    if (!read.ok) throw new Error("refused");
+    expect(read.review.totals.assessed).toBe(1);
+    expect(read.review.totals.blockers.debit_has_multiple_statements).toBe(others);
+    expect(await reviewCardSettingAutomation({ grant, sql, readiness: "every" })).toEqual(read);
+  },
+);
