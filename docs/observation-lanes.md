@@ -254,9 +254,9 @@ the scan then needs the whole id range at 1,200 ids an hour, whatever the
 job count. The MyJCB releases of 2026-12-11 had 1,365 artifacts among 45,506
 ids, about 3 per 100, so one pass takes about 38 hours
 ([MyJCB](sources/myjcb.md#oxfmt-0820-digest-only-releases-2026-12-11)). An
-operator who needs it sooner starts a replay plan for the dataset: it finds
-that source and dataset's artifacts 200 at a time and runs 8 jobs a tick
-beside the repair lane.
+operator who needs it sooner starts one replay plan per bumped parser,
+narrowed to its source and dataset: the replay lane finds those artifacts 200
+at a time (two plans a tick) and runs 8 jobs a tick beside the repair lane.
 
 What sets 28 is the identity sweep later in the same tick. A published re-parse
 needs its identity run before the read models resolve its rows to an account

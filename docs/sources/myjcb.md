@@ -2449,12 +2449,12 @@ of the store's 45,506 artifact ids belong to the four parsers' datasets; the
 first 1.4.4 repair job was created at 19:05 UTC on 2026-12-11 (at artifact
 6,120), and at 02:21 UTC on 2026-12-12 the cursor was at 14,719 with 852 of
 those artifacts still beyond it. At 1,200 ids an hour, the newest statement
-pages (ids above 44,000) are re-parsed about 25 hours after that, near 03:00 UTC
-on 2026-12-13, and one whole pass takes about 38 hours. The daily run's own
-captures are parsed under the new releases by the incremental lane on the day
-they arrive. The 12 `credit-detail` artifacts between ids 9,251 and 9,973 fail
-with `manifest_artifact_ambiguous`, as under every earlier release of the
-statement parser.
+pages (ids above 44,000) are re-parsed about 25 hours after 02:21 UTC, near
+03:00 UTC on 2026-12-13, and one whole pass takes about 38 hours. The daily
+run's own captures are parsed under the new releases by the incremental lane on
+the day they arrive. The 12 `credit-detail` artifacts between ids 9,251 and
+9,973 fail with `manifest_artifact_ambiguous`, as under every release of the
+statement parser from 1.3.0 on.
 
 What follows from the re-parse, as for any version bump:
 
