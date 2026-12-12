@@ -25,7 +25,7 @@ test("a failed login step names the page it stopped on, without the login ID", a
   trace.secret("fixture-user");
   const step = tracedStep((_stage, operation) => operation(), trace, {
     page: {
-      url: () => "https://id.example.test/idcs/contents/login?token=abc#x",
+      url: () => "https://id.example.test/idcs/contents/login?token=xyzzy#x",
       title: async () => "fixture-user さんのログイン",
     },
   });
@@ -45,7 +45,9 @@ test("a failed login step names the page it stopped on, without the login ID", a
     },
   });
   expect(JSON.stringify(lines)).not.toContain("fixture-user");
-  expect(JSON.stringify(lines)).not.toContain("abc");
+  // The query value uses letters outside hex: every line carries a random
+  // six-hex-digit invocation ID, which once contained "abc" (2d9abc).
+  expect(JSON.stringify(lines)).not.toContain("xyzzy");
 });
 
 test("failed requests and main-frame navigations become lines; other frames do not", () => {
