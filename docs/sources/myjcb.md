@@ -2446,8 +2446,8 @@ lane executes
 scan walks `fetch_artifacts` in id order, 100 ids a five-minute tick, and these
 datasets are sparse among the ids. Production on 2026-12-12 (counts only): 1,365
 of the store's 45,506 artifact ids belong to the four parsers' datasets; the
-first 1.4.4 repair job was created at 19:05 UTC on 2026-12-11 (at artifact
-6,120), and at 02:21 UTC on 2026-12-12 the cursor was at 14,719 with 852 of
+repair lane created its first jobs for the new releases at 19:05 UTC on
+2026-12-11, and at 02:21 UTC on 2026-12-12 the cursor was at 14,719 with 852 of
 those artifacts still beyond it. At 1,200 ids an hour, the newest statement
 pages (ids above 44,000) are re-parsed about 25 hours after 02:21 UTC, near
 03:00 UTC on 2026-12-13, and one whole pass takes about 38 hours. The daily
@@ -2468,18 +2468,18 @@ What follows from the re-parse, as for any version bump:
   history.
 - Card settlements: a candidate's `statement_current` needs its own statement
   row to be published, so every existing candidate on a re-parsed statement
-  page, an accepted one included, reads `statement_changed` once its own page
-  is re-parsed, not before. Until then a newer capture under 1.4.4 that states
-  the same total and due date keeps it current
-  ([ADR 0138](../adr/0138-recapture-keeps-settlement-current.md)): on
-  2026-12-12 the accepted 2026-09 settlement, on a 1.4.3 capture from
-  2026-12-10, had no blocker beside the 2026-12-11 capture parsed under 1.4.4.
-  The sweep compares parser versions before it reuses an earlier candidate, so
-  it proposes one new candidate per statement and debit pair on each 1.4.4 row
-  that is the newest of its statement key: the daily capture's at once, and an
-  older key's (such as the importer's) when its newest page is re-parsed. Those
-  wait for a decision as any proposal does; while an acceptance holds the
-  month they show `allocation_already_used`.
+  page, an accepted one included, reads `statement_changed` once its own page is
+  re-parsed, not before. Until then a newer capture under 1.4.4 that states the
+  same total and due date keeps it current
+  ([ADR 0138](../adr/0138-recapture-keeps-settlement-current.md)): on 2026-12-12
+  the accepted 2026-09 settlement, on a 1.4.3 capture from 2026-12-10, had no
+  blocker beside the 2026-12-11 capture parsed under 1.4.4. The sweep compares
+  parser versions before it reuses an earlier candidate, so it proposes one new
+  candidate per statement and debit pair on each 1.4.4 row that is the newest of
+  its statement key: the daily capture's on the day it arrives, and an older
+  key's (such as the importer's) when its newest page is re-parsed. Those wait
+  for a decision as any proposal does; while an acceptance holds the month they
+  show `allocation_already_used`.
 
 ## Display switch relay and card labels (2026-12-09)
 
