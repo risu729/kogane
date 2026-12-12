@@ -624,7 +624,9 @@ decisions, support withdrawal, and never fabricate a human approval.
   whose latest decision is the rule's acceptance, so any later decision stops
   it. A person's acceptance is never withdrawn, and a withdrawn candidate is
   never accepted again (0044's decision chain): a person decides it. A refused
-  withdrawal is not retried: with that guard it was refused only because a later
+  withdrawal does not hold the cursor: a run that keeps the cursor for the rest
+  tries it again, but once the cursor moves it waits for the card's next
+  setting change. With that guard it was refused only because a later
   decision or setting made it no withdrawal of this rule's, or because a trigger
   refused the batch, which a retry would meet again.
 - **What a run reads is in proportion to what changed**: the lane keeps the
@@ -700,12 +702,12 @@ write stops the acceptance; a statement captured under two keys with no shared
 debit is read whole when only one key is touched (the touched read returns both
 keys) and the rule accepts what a full read would; withdrawing a card's 13 rule
 acceptances, two of them refused by a trigger, writes 10 in the first run with
-the cursor staying and the last one in the second, the refused two not counting
-toward the cap; the touched, own, scoped, full and readiness reads seek indexes
-for candidates, decisions and statement totals. Removing the bank-key step, the
-same-statement step, the setting guard, the marks guard, the completeness check
-or the withdrawal cap, counting a refused withdrawal toward the cap, or
-advancing the cursor always, each fails a case.
+the cursor staying and the remaining one in the second, the refused two not
+counting toward the cap and staying accepted; the touched, own, scoped, full and
+readiness reads seek indexes for candidates, decisions and statement totals.
+Removing the bank-key step, the same-statement step, the setting guard, the
+marks guard, the completeness check or the withdrawal cap, counting a refused
+withdrawal toward the cap, or advancing the cursor always, each fails a case.
 `packages/read-model/test/card-settlement-readiness.test.ts` compares the keyed
 readiness with the view on the random and scaled stores, and
 `card-statement-plan.ts` no longer allows a scan in `ready_statement_captures`.

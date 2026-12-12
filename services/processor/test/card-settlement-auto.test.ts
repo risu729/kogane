@@ -609,7 +609,7 @@ test("a statement captured under two keys is assessed whole: a touched key bring
   ).toEqual(["accepted:rule", "rejected:manual"]);
 }, 60000);
 
-test(`withdrawing a setting withdraws at most ${CARD_SETTLEMENT_AUTO_WITHDRAWALS_PER_RUN} written a run and keeps its cursor for the rest`, async () => {
+test(`withdrawing a setting writes at most ${CARD_SETTLEMENT_AUTO_WITHDRAWALS_PER_RUN} withdrawals a run and keeps its cursor for the rest`, async () => {
   const many = await db
     .prepare(
       "SELECT setting_id FROM card_debit_account_settings WHERE card_account_id=? AND action='record'",

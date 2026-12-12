@@ -307,7 +307,9 @@ export async function cardSettlementAutoLane(
  * (`from`,`to`] that no live setting covers any more; false when
  * `CARD_SETTLEMENT_AUTO_WITHDRAWALS_PER_RUN` were written and more may remain.
  *
- * A refused withdrawal is not retried and does not count toward that cap: its
+ * A refused withdrawal does not count toward that cap and does not hold the
+ * cursor: a run that keeps its cursor for the rest reads it again, but once
+ * the cursor moves it is not read again until the card's settings change. Its
  * guard holds the candidate at the revision read (the rule's acceptance, its
  * latest decision), still uncovered, so it was refused only because a later
  * decision or setting made it no withdrawal of this rule's (nothing left to

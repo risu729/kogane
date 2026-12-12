@@ -2099,7 +2099,8 @@ rule's own decisions included, comes first.
   candidate of that card whose latest decision is the rule's, and that no live
   setting of its card and bank account covers by its due date, is withdrawn by a
   `rule` decision, at most 10 written a run (a refused one does not count; the
-  cursor stays while more may remain). Its guard holds the candidate at the
+  cursor stays while more may remain, and once it moves a refused one waits for
+  the card's next setting change). Its guard holds the candidate at the
   revision read, the rule's acceptance, so a person's later decision stops it. A
   person's decision is never withdrawn; a withdrawn candidate is never accepted
   again ([correcting a match](#correcting-a-match)).
