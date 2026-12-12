@@ -369,7 +369,8 @@ reruns. No live rollback is invoked for this configuration change.
 
 ## Amendment: retry a Containers application 404 inside the capture budget (2026-12-12)
 
-- Status: proposed
+- Status: accepted (merged 2026-12-12 in
+  [#1959](https://github.com/risu729/kogane/pull/1959))
 
 On 2026-12-12 the GlobalPass `cf deploy` modified application version 1022 to
 1023 (rollout created 05:13:58 UTC). About two seconds later the capture's first
