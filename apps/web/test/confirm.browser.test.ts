@@ -77,6 +77,49 @@ const releaseSimulation = {
   invalidations: ["read-model:identity-catalogue", "policy:rule-at-next-identity-run"],
 };
 
+// A debit-account record that applies the owner default (ADR 0139, amendment
+// 2026-12-12): it invalidates the card-ownership review's read and pins the
+// two ownership subjects, but names no settlement candidate.
+const SETTING_PINS = {
+  "card-debit-account:acct-card": 0,
+  "ownership:beneficial_owner|acct-bank": 0,
+  "ownership:liable_party|acct-card": 0,
+};
+const settingSimulation = {
+  kind: "card-debit-account.record",
+  targets: [
+    {
+      subjectRef: "card-debit-account:acct-card",
+      currentRevision: 0,
+      currentTargetRef: null,
+      proposedTargetRef: "account:acct-bank",
+    },
+    {
+      subjectRef: "ownership:liable_party|acct-card",
+      currentRevision: 0,
+      currentTargetRef: null,
+      proposedTargetRef: "party:owner",
+    },
+    {
+      subjectRef: "ownership:beneficial_owner|acct-bank",
+      currentRevision: 0,
+      currentTargetRef: null,
+      proposedTargetRef: "party:owner",
+    },
+  ],
+  before: { attributedObservations: 0, relations: 0 },
+  after: { attributedObservations: 0, relations: 1 },
+  invalidations: [
+    "read-model:card-debit-accounts",
+    "read-model:relations",
+    "read-model:card-settlements",
+    "review:card-ownership",
+  ],
+  affectedScopes: ["myjcb"],
+  affectedParseRuns: 0,
+  outboxTargets: ["identity-projection"],
+};
+
 // Launched while the module loads, and only for a suite that runs: a timeout
 // kills a browser a hook launched (test/settle.ts).
 let browser: Browser;
@@ -108,6 +151,8 @@ describe.if(runnable)("change confirmation screen", () => {
   let vanished = false;
   /** The plan is a release of a manual mapping (`releaseSimulation`). */
   let release = false;
+  /** The plan is a debit-account record applying the owner default (`settingSimulation`). */
+  let setting = false;
   /** That release plan was stored before #1599 and lists `policy:reapplied`. */
   let legacyRelease = false;
   const posted: string[] = [];
@@ -135,6 +180,7 @@ describe.if(runnable)("change confirmation screen", () => {
     vanished = false;
     release = false;
     legacyRelease = false;
+    setting = false;
     link = null;
     purchaseAdvertised = true;
     purchaseReads.length = 0;
@@ -204,6 +250,18 @@ describe.if(runnable)("change confirmation screen", () => {
               },
             });
           }
+          if (operation === "simulate" && setting)
+            return Response.json({
+              report: {
+                planId: PLAN_ID,
+                planDigest: PLAN_ID,
+                simulation: settingSimulation,
+                expectedRevisions: SETTING_PINS,
+                currentRevisions: SETTING_PINS,
+                stale: false,
+                resimulatedPlanId: PLAN_ID,
+              },
+            });
           if (operation === "simulate")
             return Response.json({
               report: {
@@ -374,6 +432,28 @@ describe.if(runnable)("change confirmation screen", () => {
       "/api/command/v1/commit",
       "/api/command/v1/operation",
     ]);
+    await page.close();
+  }, 30_000);
+
+  test("a debit-account record that applies the owner default can be approved without an ownership review", async () => {
+    commands = true;
+    stale = false;
+    setting = true;
+    const page = await open();
+    const targets = await page
+      .getByRole("region", { name: "変更の対象", exact: true })
+      .locator("tbody tr")
+      .allInnerTexts();
+    expect(targets.join("\n")).toContain("ownership:liable_party|acct-card");
+    expect(targets.join("\n")).toContain("ownership:beneficial_owner|acct-bank");
+    // No candidate is named, so the ownership review's panel and checks do
+    // not apply; the server judges the pins.
+    expect(await page.locator("#ownership-review").count()).toBe(0);
+    const approve = page.getByRole("button", { name: "承認する" });
+    expect(await approve.isDisabled()).toBe(false);
+    await approve.click();
+    await page.getByRole("button", { name: "承認済み" }).waitFor();
+    expect(await page.getByRole("button", { name: "確定する" }).isDisabled()).toBe(false);
     await page.close();
   }, 30_000);
 

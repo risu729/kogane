@@ -175,8 +175,14 @@ export function ConfirmPage({ planId }: { planId: string }): ReactNode {
         ownershipTarget.subjectRef,
       )
     : null;
+  // Only an ownership review (a relation decision on a candidate) carries the
+  // review's checks. A debit-account record that applies the owner default
+  // invalidates the same read but names no candidate, and its pins are judged
+  // by the server alone (ADR 0139, amendment 2026-12-12).
   const requiresOwnership =
-    report.data?.simulation.invalidations.includes("review:card-ownership") === true;
+    (report.data?.simulation.kind === "relation.accept" ||
+      report.data?.simulation.kind === "relation.reject") &&
+    report.data.simulation.invalidations.includes("review:card-ownership");
   const ownershipProposalId =
     requiresOwnership && settlementTarget
       ? settlementTarget.subjectRef.slice("card-settlement:".length)

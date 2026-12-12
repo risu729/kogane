@@ -593,7 +593,15 @@ describe("the owner default a record applies (ADR 0082)", () => {
       planners,
       now: NOW,
     });
-    expect(committed.ok).toBe(false);
+    // A fresh plan no longer pins the bank account's side: the plan is stale.
+    expect(committed).toEqual({
+      ok: false,
+      error: "stale_context",
+      refs: [plan.planId, "ownership:beneficial_owner|acct-yen"],
+    });
+    expect(db.query("SELECT status FROM change_plans WHERE plan_id=?").get(plan.planId)).toEqual({
+      status: "stale",
+    });
     expect(settings(db)).toEqual([]);
     expect(owners(db)).toEqual([]);
     expect(
@@ -601,6 +609,41 @@ describe("the owner default a record applies (ADR 0082)", () => {
         .query(
           "SELECT count(*) AS n FROM operation_receipts WHERE operation_id='late-contradiction'",
         )
+        .get(),
+    ).toEqual({ n: 0 });
+  });
+
+  test("a claim recorded after the writer judged and before its batch is refused by the reservation", async () => {
+    const { db, store } = seeded();
+    const { plan, approvalId } = await plannedAndApproved(store);
+    // The claim lands between the writer's own judgement and the batch, so
+    // only the reservation's term can see it.
+    let raced = false;
+    const racing: CommandStore = {
+      ...store,
+      batch: async (writes) => {
+        if (!raced) {
+          raced = true;
+          relation(db, "rel-race", "liable_party", "account:acct-yen", "party:someone");
+        }
+        return store.batch(writes);
+      },
+    };
+    const committed = await commit(racing, {
+      operationId: "raced-claim",
+      principal: operator,
+      planId: plan.planId,
+      approvalId,
+      planners,
+      now: NOW,
+    });
+    expect(raced).toBe(true);
+    expect(committed).toMatchObject({ ok: false, error: "stale_context" });
+    expect(settings(db)).toEqual([]);
+    expect(owners(db)).toEqual([]);
+    expect(
+      db
+        .query("SELECT count(*) AS n FROM operation_receipts WHERE operation_id='raced-claim'")
         .get(),
     ).toEqual({ n: 0 });
   });

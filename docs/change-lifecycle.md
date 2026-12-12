@@ -66,7 +66,9 @@ checks pass on every current mapping of that account
 Such a plan also pins `ownership:<role>|<account>` for each side it applies;
 the writer judges the sides again, appends a decision and an accepted relation
 to `party:owner` per side (citing the setting and the owner-default marker),
-and its reservation repeats the checks. Its outbox target is
+and its reservation repeats the checks. A pinned side that no longer passes at
+commit writes nothing and answers `stale_context` with the pins a fresh plan
+would no longer make. Its outbox target is
 `identity-projection`, as an ownership review's; the receipt lists the sides
 as `ownerDefaults`. A side that fails a check is left as it is.
 

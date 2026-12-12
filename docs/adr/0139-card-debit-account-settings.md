@@ -419,10 +419,13 @@ owner records a setting once per card.
   nothing more about it (the card-ownership read gives its blockers).
 - The plan pins `ownership:<role>|<account>` at its revision for each side it
   applies, and lists those targets with `party:owner`. The commit judges the
-  sides again and writes nothing when the set differs; its reservation repeats
-  the checks (the accounts still map exactly the references judged, each still
-  passing), so a claim of the other role, a contradiction or a remapping
-  recorded between plan and commit writes nothing.
+  sides again and writes nothing when a side it pinned no longer passes (a
+  side it did not pin is never applied, even one that passes by then); its
+  reservation repeats the checks (the accounts still map exactly the
+  references the commit judged, each still passing), so a claim of the other
+  role, a contradiction or a remapping recorded between plan and commit
+  writes nothing. Such a commit answers `stale_context` with the pins a fresh
+  plan would no longer make, and the plan is marked `stale`.
 - Each applied side is a decision revision (`accept`, method `manual`, the
   committing principal and operation) and an accepted relation from
   `account:<id>` to `party:owner`, valid with no dates, citing
@@ -431,7 +434,10 @@ owner records a setting once per card.
   in Asia/Tokyo. The receipt's result lists them as `ownerDefaults`.
 - An applying plan's outbox target is `identity-projection` and it invalidates
   the relations, card settlements and card-ownership reads, as an ownership
-  review does; a record that applies nothing keeps `agent-notify`.
+  review does; a record that applies nothing keeps `agent-notify`. The
+  confirmation page runs the ownership review's own checks only for a
+  relation decision, so such a plan is approved as any setting is, on the
+  server's pins.
 - Ending or withdrawing a setting takes no owner back. A default recorded by
   mistake is corrected as ADR 0082 says: `relation.reject` and an explicit
   claim.
@@ -453,8 +459,10 @@ both sides with their decision, marker and pins, and the next record on the
 same bank account only the card; a withdrawal takes no owner back; a claim of
 the other role or a contradiction leaves a side as it is; a card connection
 root and a provider-local deposit are admitted; a contradiction recorded
-between plan and commit writes nothing; the reservation term turns false when
-a claim of the other role appears.
+between plan and commit writes nothing and answers `stale_context`; a claim
+recorded after the writer judged and before its batch is refused by the
+reservation; the reservation term turns false when a claim of the other role
+appears.
 `services/processor/test/card-setting-automation.test.ts`: after the sweep,
 the settings' defaults hold and the statement would be accepted once its
 competitor is rejected.

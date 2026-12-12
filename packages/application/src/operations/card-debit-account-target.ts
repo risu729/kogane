@@ -159,8 +159,8 @@ export async function cardSettingOwnerDefaults(
 
 /**
  * The commit's term for the sides a record applies, judged inside the
- * reservation: each account still maps exactly the references the plan judged
- * and each of them still passes ADR 0082's checks. The plan's
+ * reservation: each account still maps exactly the references the writer
+ * judged at commit and each of them still passes ADR 0082's checks. The plan's
  * `ownership:<role>|<account>` pin covers a claim of the same role; this
  * covers the other role, a contradiction and a remapping.
  */
