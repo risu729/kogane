@@ -2049,7 +2049,7 @@ of its pairs' codes counted once:
 | `bank_account_review_missing` | the debit's reference names a scope (SMBC's `smbc-bank:ordinary-yen`) and no current confirmed connection review pins it |
 | `bank_account_not_single` | those reviews pin more than one account of the debit's currency, or one whose currency is not read |
 | `statement_has_multiple_debits` | more than one current in-scope debit matches |
-| `debit_has_multiple_statements` | the debit also matches another statement's current candidate, unless that pair was rejected or withdrawn on a candidate naming the same card account (or none) |
+| `debit_has_multiple_statements` | the debit also matches another statement's current candidate, unless that pair was rejected or withdrawn (a decision on a candidate proposed before the card account was resolved retires only such candidates) |
 | `prior_decision` | a candidate of the pair was rejected or withdrawn |
 | `provider_account_conflict` | MyJCB's statement names another account than the debit's, on any undecided candidate of the pair |
 

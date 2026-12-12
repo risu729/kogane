@@ -344,8 +344,8 @@ async function readReadiness(sql: SqlExecutor, candidates: readonly Candidate[])
  * candidate. The candidates of one pair (the statement they stand for,
  * `statementOfCandidate`; the card account their own facts name, if any; and
  * bank key) are captures of the same two facts, often hundreds of them, and
- * the read uses a pair only through its newest current undecided candidate (else its newest undecided
- * one, else its newest one), and through whether any of its proposed or
+ * the read uses a pair only through its newest current undecided candidate
+ * (else its newest undecided one, else its newest one), and through whether any of its proposed or
  * accepted candidates is current. So it reads first each pair's newest
  * proposed candidate (else its newest one) and its accepted ones; then, for
  * the pairs none of those is current in, their other proposed candidates,
@@ -525,22 +525,24 @@ export async function reviewCardSettingAutomation(input: {
   else await readNeededReadiness(sql, candidates, statementOfCandidate);
 
   // The statements each bank key's current candidates stand for. A pair a
-  // decision rejected or withdrew, on any of its candidates, no longer
-  // competes. Its candidates are those naming the same card account (or none)
-  // as well as the same statement: a decision on a candidate proposed before
-  // the account was resolved does not retire the candidates proposed after,
-  // whose own pair it is not counted against either (`priorDecision` below
-  // reads the settings' cards' candidates only).
-  const decidedKey = (candidate: Candidate) =>
-    JSON.stringify([
-      statementOfCandidate.get(candidate)!,
-      candidate.facts.statement.accountId,
-      candidate.bankKey,
-    ]);
+  // decision rejected or withdrew no longer competes: a decision on a
+  // candidate naming a card account retires the statement's candidates on the
+  // bank key that name that account or none, and a decision on a candidate
+  // naming none (proposed before the account was resolved) retires only those
+  // naming none. So it never retires candidates proposed after the account was
+  // resolved, whose own pair it is not counted against either (`priorDecision`
+  // below reads the settings' cards' candidates only); and an unresolved twin,
+  // never acceptable, does not keep a rejected statement competing.
+  const decidedKey = (candidate: Candidate, accountId = candidate.facts.statement.accountId) =>
+    JSON.stringify([statementOfCandidate.get(candidate)!, accountId, candidate.bankKey]);
   const decided = new Set(
     candidates
       .filter((candidate) => candidate.status === "rejected" || candidate.status === "withdrawn")
-      .map(decidedKey),
+      .flatMap((candidate) =>
+        candidate.facts.statement.accountId === null
+          ? [decidedKey(candidate)]
+          : [decidedKey(candidate), decidedKey(candidate, null)],
+      ),
   );
   const statementsOfDebit = new Map<string, Set<string>>();
   for (const candidate of candidates) {

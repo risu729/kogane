@@ -470,10 +470,16 @@ competitor is rejected.
 
 ## Amendment 2026-12-12: a candidate stands for its statement key's statement
 
-Decided by an agent on merit (2026-12-12); takes effect when
-[#1963](https://github.com/risu729/kogane/pull/1963) merges. Policy
-`card-setting-automation-shadow-v2` (was `card-setting-automation-shadow-v1`
-above).
+- Status: proposed until its PR merges
+  ([#1963](https://github.com/risu729/kogane/pull/1963))
+- Date: 2026-12-12
+- Decided by: an agent on merit (a correction of the shadow counts above,
+  policy `card-setting-automation-shadow-v2`, was
+  `card-setting-automation-shadow-v1`)
+- Carried by: `packages/application/src/query/card-setting-automation.ts`
+  (`statementsOfCandidates`, the decided set),
+  `packages/domain/src/card-setting-automation.ts` (the policy),
+  [card settlements](../card-settlements.md#shadow-counts)
 
 ### Context
 
@@ -487,24 +493,49 @@ be accepted (no owner), yet it stayed current and blocked the card's
 statement as `debit_has_multiple_statements`. Production on 2026-12-12: 21
 of 28 assessed statements were blocked so.
 
+### Options considered
+
+1. **Leave the view; remove the unresolved candidates from the store.** The
+   sweep can propose before identity runs for timing reasons, but also before
+   an owner maps an account that identity could not resolve; each such
+   mapping would leave another twin. Not enough alone (the sweep's wait and
+   the removal of stale twins are separate, later changes).
+2. **Count only candidates whose ownership is current as competitors.**
+   Rejected: a statement whose owner is simply not recorded yet still
+   competes for a debit; only a statement that a later candidate of the same
+   key stands for is a duplicate.
+3. **Read the statement from the statement key** (chosen): one provider
+   account's statement of one month is one statement, whatever card account
+   the facts of each of its candidates name.
+
 ### Decision
 
-- A candidate stands for the statement of its statement key (one provider
-  account's statement of one month, `card_statement_facts.statement_key`):
-  the one the key's newest candidate with a resolved card account names,
-  else the one its newest candidate names. Keys the same card account
-  resolves are still one statement; an unresolved candidate on another key
-  stays a statement of its own.
-- A rejection or withdrawal retires, as a debit's competitor, only the
-  candidates naming the same card account (or none) on that statement: a
-  decision on a candidate proposed before the account was resolved does not
-  retire those proposed after.
+- A candidate stands for the statement of its statement key
+  (`card_statement_facts.statement_key`): the one the key's newest candidate
+  with a resolved card account names, else the one its newest candidate
+  names. Keys the same card account resolves are still one statement; an
+  unresolved candidate on another key stays a statement of its own.
+- A rejection or withdrawal of a candidate naming a card account retires, as
+  a debit's competitor, that statement's candidates on the bank key naming
+  that account or naming none; one of a candidate naming none retires only
+  those naming none. A decision on a candidate proposed before the account
+  was resolved never retires those proposed after, and an unresolved twin
+  never keeps a rejected statement competing.
+- Readiness is read per (statement, own card account, bank key), so every
+  verdict still reads a union of groups and equals reading every candidate's.
+
+### Consequences
+
+The shadow counts no longer block a statement on its own earlier, unresolved
+proposal. A statement key whose provider account identity later resolves to
+another card account (a remapping) counts under the newest card only. The
+rule slice reuses this assessment.
 
 ### Verification
 
 `packages/application/test/card-setting-automation.test.ts`: an unresolved
 candidate on the resolved one's key counts no other statement, on another
-key one; a rejected unresolved candidate leaves the resolved statement
-competing; on random stores sharing statement keys, with settings for one or
-both cards, the readiness the read takes gives the answer reading every
-candidate's would.
+key one; a decision on the unresolved candidate of a competing statement
+leaves it competing, one on its resolved candidate retires it; on random
+stores sharing statement keys, with settings for one or both cards, the
+readiness the read takes gives the answer reading every candidate's would.
