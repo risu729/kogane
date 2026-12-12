@@ -21,6 +21,8 @@ import {
   type Principal,
 } from "../../../packages/application/src/index.ts";
 import {
+  CARD_SETTING_AUTOMATION_READINESS_SLICE,
+  CARD_SETTING_AUTOMATION_READINESS_SQL,
   reviewCardSettingAutomation,
   type SettingAutomationCard,
 } from "../../../packages/application/src/query/card-setting-automation.ts";
@@ -229,9 +231,28 @@ async function newestCandidate(card: string, bank: string): Promise<string> {
   return row!.id;
 }
 
+/** The candidates each readiness read of the last `shadow()` named. */
+let readinessReads: string[][] = [];
+
 async function shadow(grant: Grant = WHOLE) {
-  const outcome = await reviewCardSettingAutomation({ grant, sql: d1Executor(db) });
+  const store = d1Executor(db);
+  readinessReads = [];
+  const sql = {
+    all: <T>(text: string, args: readonly unknown[]) => {
+      if (text === CARD_SETTING_AUTOMATION_READINESS_SQL)
+        readinessReads.push(JSON.parse(args[0] as string) as string[]);
+      return store.all<T>(text, args);
+    },
+    first: <T>(text: string, args: readonly unknown[]) => store.first<T>(text, args),
+  };
+  const outcome = await reviewCardSettingAutomation({ grant, sql });
   if (!outcome.ok) throw new Error(JSON.stringify(outcome.error));
+  // Readiness is read in slices, each candidate at most once.
+  const read = readinessReads.flat();
+  expect(readinessReads.every((ids) => ids.length <= CARD_SETTING_AUTOMATION_READINESS_SLICE)).toBe(
+    true,
+  );
+  expect(new Set(read).size).toBe(read.length);
   // Every answer is in the page's wire shape, its counts adding up.
   expect(validCardSettingAutomation(JSON.parse(JSON.stringify(outcome.review)))).toBe(true);
   return outcome.review;
@@ -364,6 +385,19 @@ test("a rejected pair blocks its own statement as a prior decision", async () =>
   // The older candidate of the same pair stands, and the pair's rejection blocks it.
   expect(vpass).toMatchObject({ wouldAccept: 0, blocked: 1 });
   expect(blockers(vpass)).toContain("prior_decision");
+});
+
+test("readiness is read for each pair's newest undecided candidate, not for every capture of it", async () => {
+  const candidates = await db
+    .prepare("SELECT count(*) AS n FROM card_settlement_candidates")
+    .first<{ n: number }>();
+  const read = await shadow();
+  const named = new Set(readinessReads.flat());
+  // card-001's January pair has two candidates (captures of the same facts):
+  // only the newest undecided one, the older one the rejection left, is read.
+  expect(named.has(await newestCandidate("vpass:card-001", BANK))).toBe(false);
+  expect(named.size).toBeLessThan(candidates!.n);
+  expect(read.totals.assessed).toBeGreaterThan(0);
 });
 
 test("the candidate set is complete only after a clean pass at the current revision and the newest card information reading", async () => {
