@@ -54,9 +54,12 @@
 // The allocation check keeps the view's text, with the debit's own source
 // account and provider id taken from the candidate's `bank_key` as well: a row
 // whose key equals `bank_key` has exactly those, so the added terms only let
-// the plan find the rows by index; the debit rows are reached by the account
-// index too (`+t.external_id` keeps an unanalyzed planner from building an
-// automatic index over every bank row instead). `readiness` is the view's select with the
+// the plan find the rows by index. Both the allocation check and the debit
+// partitions seek a provider row by (source_account, external_id) through
+// `transaction_observations_provider_row` (CORE 0128); before it they walked
+// every row of the bank account. The debit partitions name it (`INDEXED BY`):
+// without statistics the planner would rather build an automatic index over
+// every bank row's `external_id`. `readiness` is the view's select with the
 // three views swapped for these CTEs; the review and allocation checks are the
 // view's text. card-settlement-readiness.test.ts and every caller's
 // differential test compare it with the view on the scale and random stores.
@@ -174,7 +177,8 @@ function debitBranch(admits: string): string {
  row_number() OVER(PARTITION BY a.source_id,t.source_account,t.external_id
   ORDER BY a.fetched_at DESC,t.id DESC) AS position
  FROM debit_partitions debit_partition
- CROSS JOIN transaction_observations t ON t.source_account=debit_partition.source_account AND +t.external_id=debit_partition.external_id
+ CROSS JOIN transaction_observations t INDEXED BY transaction_observations_provider_row
+  ON t.source_account=debit_partition.source_account AND t.external_id=debit_partition.external_id
  JOIN published_parse_runs pub ON pub.parse_run_id=t.parse_run_id
  JOIN parse_runs p ON p.id=t.parse_run_id
  JOIN observation_fetch_artifacts a ON a.id=p.fetch_artifact_id

@@ -1557,6 +1557,12 @@
       "statementCount": 10,
       "insertStatements": [],
       "sha256": "ebbd665003779edd7a6a5a53223438ececbee02a2a01b5f02d0831ff706be7d7"
+    },
+    {
+      "file": "0128_transaction_provider_row_index.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "dabaf0b6c9c5043dffc411e15e2e84db2a42adfa91cc884c785204281aa2927c"
     }
   ],
   "tables": [
@@ -18366,6 +18372,15 @@
           "columns": [
             "id"
           ]
+        },
+        {
+          "name": "transaction_observations_provider_row",
+          "unique": false,
+          "partial": false,
+          "columns": [
+            "source_account",
+            "external_id"
+          ]
         }
       ],
       "triggers": [
@@ -24462,13 +24477,18 @@
       "name": "settlement_relations_obligation",
       "table": "settlement_relations",
       "sqlSha256": "68d748ab8cc0daa3"
+    },
+    {
+      "name": "transaction_observations_provider_row",
+      "table": "transaction_observations",
+      "sqlSha256": "4f7d75db0c1d3465"
     }
   ],
   "summary": {
     "tableCount": 157,
     "viewCount": 46,
     "triggerCount": 639,
-    "explicitIndexCount": 158,
+    "explicitIndexCount": 159,
     "byClassification": {
       "core-keep": [
         "account_connection_reviews",
@@ -24776,6 +24796,6 @@
       "0124_card_purchase_pending_link.sql",
       "0126_card_debit_account_settings.sql"
     ],
-    "schemaSha256": "ea297c657466e05a9998f841893550f0932e13fe7cd174945d36af19bd7ea1e3"
+    "schemaSha256": "63589c751a3a03031b45c9a35ca6acdd76ffcc71df69e89a41b10f4e09ba97e6"
   }
 }
