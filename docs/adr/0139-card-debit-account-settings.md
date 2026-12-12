@@ -616,41 +616,43 @@ decisions, support withdrawal, and never fabricate a human approval.
   debit-account evidence or connection review was added since the read
   (high-water marks). A person's decision on a competitor reaches the
   candidate through the readiness flags.
-- **Withdrawal**: when a card's setting changes (recorded, ended,
-  withdrawn), the rule withdraws each acceptance of its own of that card that
-  no live setting of the card and bank account covers any more, at most 10 a
-  run. Its guard holds the candidate at the revision read, whose latest
-  decision is the rule's acceptance, so any later decision stops it. A
-  person's acceptance is never withdrawn, and a withdrawn candidate is never
-  accepted again (0044's decision chain): a person decides it. A refused
-  withdrawal is not retried: with that guard it was refused only because a
-  later decision or setting made it no withdrawal of this rule's, or because
-  a trigger refused the batch, which a retry would meet again.
+- **Withdrawal**: when a card's setting changes (recorded, ended, withdrawn),
+  the rule withdraws each acceptance of its own of that card that no live
+  setting of the card and bank account covers any more, at most 10 written a run
+  (a refused one does not count); with more left, the cursor stays and the next
+  run withdraws the rest. Its guard holds the candidate at the revision read,
+  whose latest decision is the rule's acceptance, so any later decision stops
+  it. A person's acceptance is never withdrawn, and a withdrawn candidate is
+  never accepted again (0044's decision chain): a person decides it. A refused
+  withdrawal is not retried: with that guard it was refused only because a later
+  decision or setting made it no withdrawal of this rule's, or because a trigger
+  refused the batch, which a retry would meet again.
 - **What a run reads is in proportion to what changed**: the lane keeps the
-  highest rowid it has read of candidates, settlement decisions,
-  debit-account evidence, settings and both connection review tables
-  (`card_settlement_auto_cursor`, migration 0129, operational and outside
-  the source revision). With nothing new it reads only those marks. A new
-  candidate, a decision on one or new evidence of one touches its statement
-  key, every statement key sharing a bank key with it, and every key of the
-  same statement source, card account and month (one statement captured
-  under two keys); the run assesses only those, and accepts only a statement
-  all of whose candidates it read are on those keys, so a competitor reached
-  through a debit is counted but never accepted from a partial read. A
-  changed setting or connection review (owner and review events) assesses
-  everything the shadow would, within its bound of 1,000 candidates, and the
-  withdrawal reads only the candidates of the cards whose settings changed.
-  Every statement seeks an index: the candidate indexes (statement key, bank
-  key, and CORE 0050's source, card account and month, which the shadow's
-  whole read now uses too), and for readiness's statement totals a new
-  partial index on `balance_observations` by statement month (migration
-  0130), which `ready_statement_captures` names instead of walking every
-  balance observation. A run accepts at most 10 statements and keeps its
-  cursor while more remain. A decision refused because an input moved after
-  the read is tried again (the cursor stays); one refused with nothing moved
-  waits until something touches its statement. The pair's own due date must
-  equal the one the setting was found to cover (the statement's newest
-  candidate's).
+  highest rowid it has read of candidates, settlement decisions, debit-account
+  evidence, settings and both connection review tables
+  (`card_settlement_auto_cursor`, migration 0129, operational and outside the
+  source revision). With nothing new it reads only those marks. A new candidate,
+  a decision on one or new evidence of one touches its statement key, every
+  statement key sharing a bank key with it, and every key of the same statement
+  source, card account and month (one statement captured under two keys); the
+  run assesses only those, and accepts only a statement all of whose candidates
+  it read are on those keys, so a competitor reached through a debit is counted
+  but never accepted from a partial read. A changed setting or connection review
+  (owner and review events) assesses everything the shadow would, within its
+  bound of 1,000 candidates, and the withdrawal reads only the rule's own
+  acceptances of the cards whose settings changed that no live setting covers,
+  in one read. Every read of candidates, decisions and statement totals seeks an
+  index (the cursor, the marks and the settings are small or read by rowid): the
+  candidate indexes (statement key, bank key, and CORE 0050's source, card
+  account and month, which the shadow's whole read now uses too), and for
+  readiness's statement totals a new partial index on `balance_observations` by
+  statement month (migration 0130), which `ready_statement_captures` names
+  instead of walking every balance observation. A run accepts at most 10
+  statements and keeps its cursor while more remain. A decision refused because
+  an input moved after the read is tried again (the cursor stays); one refused
+  with nothing moved waits until something touches its statement. The pair's own
+  due date must equal the one the setting was found to cover (the statement's
+  newest candidate's).
 - **The lane** is `card_settlement_auto`, right after
   `card_settlement_sweep` under the same flag, with its tick counts
   (`assessed`, `wouldAccept`, `accepted`, `withdrawn`, `refused`,
@@ -694,9 +696,14 @@ acceptances of that card and never a person's, and a withdrawn candidate stays
 withdrawn under a new setting; a competitor's rejection reaches the statement
 through their shared debit, and a read given only the competitor's key counts
 the statement without accepting it; a setting ended between the read and the
-write stops the acceptance; every statement the lane runs, the shadow's whole
-read and readiness are keyed searches. Removing the bank-key step, the setting
-guard or the completeness check each fails a case.
+write stops the acceptance; a statement captured under two keys with no shared
+debit is read whole when only one key is touched (the touched read returns both
+keys) and the rule accepts what a full read would; withdrawing a card's 13 rule
+acceptances takes two runs, the cursor staying after the first; the touched,
+own, scoped, full and readiness reads seek indexes for candidates, decisions and
+statement totals. Removing the bank-key step, the same-statement step, the
+setting guard, the marks guard, the completeness check or the withdrawal cap,
+or advancing the cursor always, each fails a case.
 `packages/read-model/test/card-settlement-readiness.test.ts` compares the keyed
 readiness with the view on the random and scaled stores, and
 `card-statement-plan.ts` no longer allows a scan in `ready_statement_captures`.

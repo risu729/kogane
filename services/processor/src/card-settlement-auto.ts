@@ -40,8 +40,11 @@
 // read whole. A setting or a connection review that changed (owner and review
 // events, rare) touches every statement of the settings' cards: the whole
 // assessment, bounded by its 1,000 candidates, and the withdrawal check of the
-// changed settings' cards. Every statement seeks an index
-// (test/card-settlement-auto.test.ts checks the plans).
+// changed settings' cards, which reads only the rule's acceptances of those
+// cards that no live setting covers. A run writes at most 10 acceptances and
+// 10 withdrawals (a refused write does not count); with more left its cursor
+// stays. Every read of candidates, decisions and statement totals seeks an
+// index (test/card-settlement-auto.test.ts checks those plans).
 import {
   assessCardSettingAutomation,
   CARD_SETTING_AUTOMATION_SWEEP_SQL,
@@ -162,8 +165,10 @@ const NOT_COVERED_SQL = `NOT EXISTS(SELECT 1 FROM (${LIVE_SETTINGS}) s
 
 /**
  * The rule's own acceptances of the cards whose settings changed in the rowid
- * range (`?1`,`?2`] of settings: their candidates (the source, card account and
- * month index) that are accepted with the rule's decision `?3` as their latest.
+ * range (`?1`,`?2`] of settings that no live setting of their card and bank
+ * account covers any more: their candidates (the source, card account and
+ * month index) accepted with the rule's decision (actor `?3`) as their latest,
+ * whose stated due date falls in no live setting.
  */
 export const CARD_SETTLEMENT_AUTO_OWN_SQL = `WITH cards AS MATERIALIZED (
  SELECT DISTINCT +card_account_id AS card_account_id FROM card_debit_account_settings WHERE rowid>?1 AND rowid<=?2
@@ -176,6 +181,12 @@ SELECT c.id AS proposal_id FROM cards
  CROSS JOIN decision_revisions r ON r.id=d.decision_revision_id
  WHERE r.actor_id=?3 AND r.method='rule'
  AND NOT EXISTS(SELECT 1 FROM card_settlement_decisions n WHERE n.proposal_id=d.proposal_id AND n.revision>d.revision)
+ AND json_extract(c.facts_json,'$.statement.paymentDate.kind')='local-date'
+ AND NOT EXISTS(SELECT 1 FROM (${LIVE_SETTINGS}) s
+  WHERE s.card_account_id=cards.card_account_id
+  AND s.bank_account_id=json_extract(c.facts_json,'$.bankDebit.accountId')
+  AND s.valid_from<=json_extract(c.facts_json,'$.statement.paymentDate.value')
+  AND (s.valid_to IS NULL OR json_extract(c.facts_json,'$.statement.paymentDate.value')<=s.valid_to))
  ORDER BY c.id`;
 
 /** Withdrawals one run writes at most; the rest wait (the cursor stays). */
@@ -291,14 +302,14 @@ export async function cardSettlementAutoLane(
 
 /**
  * Withdraws the rule's own acceptances of the cards whose settings changed in
- * (`from`,`to`] that no live setting covers any more, at most
- * `CARD_SETTLEMENT_AUTO_WITHDRAWALS_PER_RUN`; false while more may remain.
+ * (`from`,`to`] that no live setting covers any more; false when
+ * `CARD_SETTLEMENT_AUTO_WITHDRAWALS_PER_RUN` were written and more may remain.
  *
- * A refused withdrawal is not retried: its guard holds the candidate at the
- * revision read, still accepted, and still uncovered, so it was refused only
- * because a decision or a setting since made it no withdrawal of this rule's
- * (nothing left to do), or because a trigger refused the batch, which a retry
- * would meet again.
+ * A refused withdrawal is not retried and does not count toward that cap: its
+ * guard holds the candidate at the revision read (the rule's acceptance, its
+ * latest decision), still uncovered, so it was refused only because a later
+ * decision or setting made it no withdrawal of this rule's (nothing left to
+ * do), or because a trigger refused the batch, which a retry would meet again.
  */
 async function withdrawUncovered(
   store: CommandStore,
@@ -307,39 +318,34 @@ async function withdrawUncovered(
   now: string,
   result: CardSettlementAutoResult,
 ): Promise<boolean> {
-  let planned = 0;
+  let written = 0;
   for (const { proposal_id: id } of await store.all<{ proposal_id: string }>(
     CARD_SETTLEMENT_AUTO_OWN_SQL,
     [from, to, CARD_SETTLEMENT_AUTO_ACTOR],
   )) {
+    if (written === CARD_SETTLEMENT_AUTO_WITHDRAWALS_PER_RUN) return false;
     const row = await reviewRow(store, id);
     if (row === null) continue;
     const facts: unknown = JSON.parse(row.facts_json);
     if (!validCardSettlementFacts(facts) || facts.statement.paymentDate.kind !== "local-date")
       continue;
     const due = facts.statement.paymentDate.value;
-    const uncovered: CommitGuard = {
-      sql: NOT_COVERED_SQL,
-      binds: [facts.statement.accountId, facts.bankDebit.accountId, due, due],
-    };
-    const check = await store.first<{ uncovered: number }>(
-      `SELECT ${uncovered.sql} AS uncovered`,
-      uncovered.binds,
-    );
-    if (check?.uncovered !== 1) continue;
-    if (planned === CARD_SETTLEMENT_AUTO_WITHDRAWALS_PER_RUN) return false;
-    planned += 1;
-    const written = await decide(store, row, "withdraw", now, {
+    const withdrawn = await decide(store, row, "withdraw", now, {
       reason: `${CARD_SETTLEMENT_AUTO_POLICY}: no live debit-account setting of this card and bank account covers the statement's due date any more; this rule's acceptance is withdrawn`,
       // The revision read is the rule's acceptance, its latest decision: any
       // later decision (a person's withdrawal) moves it, and the guard holds no row.
       precondition: all(
         { sql: cardSettlementCommitGuardSql(false), binds: [row.id, row.revision, "accepted"] },
-        uncovered,
+        {
+          sql: NOT_COVERED_SQL,
+          binds: [facts.statement.accountId, facts.bankDebit.accountId, due, due],
+        },
       ),
     });
-    if (written) result.withdrawn += 1;
-    else result.refused += 1;
+    if (withdrawn) {
+      written += 1;
+      result.withdrawn += 1;
+    } else result.refused += 1;
   }
   return true;
 }

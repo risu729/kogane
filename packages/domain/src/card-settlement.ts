@@ -166,10 +166,10 @@ export function cardSettlementImpact(
   };
 }
 
-/** Fail closed on malformed stored facts instead of inventing a review amount. */
 /** The sources whose statement totals settlement candidates pair (`card_statement_facts`). */
 export const CARD_STATEMENT_SOURCES = ["vpass", "myjcb"] as const;
 
+/** Fail closed on malformed stored facts instead of inventing a review amount. */
 export function validCardSettlementFacts(value: unknown): value is CardSettlementFacts {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const facts = value as CardSettlementFacts;

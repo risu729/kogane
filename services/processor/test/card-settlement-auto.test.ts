@@ -36,6 +36,7 @@ import {
   CARD_SETTLEMENT_AUTO_MARKS_SQL,
   CARD_SETTLEMENT_AUTO_OWN_SQL,
   CARD_SETTLEMENT_AUTO_TOUCHED_SQL,
+  CARD_SETTLEMENT_AUTO_WITHDRAWALS_PER_RUN,
   cardSettlementAutoLane,
   type CardSettlementAutoResult,
 } from "../src/card-settlement-auto.ts";
@@ -75,6 +76,13 @@ const resolver: IdentityResolver = (input) => ({
   issues: [],
 });
 
+/** Reads as the rule does: the whole store. */
+const GRANT: Grant = {
+  principal: CARD_SETTLEMENT_AUTO_ACTOR,
+  scopes: { sources: "*", accounts: "*" },
+  capabilities: ["records.read"],
+  budget: { maxRows: 1000, maxProposalTargets: 1, maxExplainDepth: 6 },
+};
 const CARD = "vpass:card-001";
 /** A card whose statement competes with one of `CARD`'s for the same debit. */
 const OTHER = "vpass:card-002";
@@ -85,8 +93,25 @@ const BANK = "smbc-bank:synthetic";
 const MONTHS = ["01", "02", "03", "04", "05", "06", "07", "08"] as const;
 
 /** One card statement, under parse id `id`. */
-async function seedStatement(id: number, card: string, period: string, total: number, due: string) {
-  await seedArtifact(env, id, "vpass", "synthetic", "synthetic-" + id, { id });
+async function seedStatement(
+  id: number,
+  card: string,
+  period: string,
+  total: number,
+  due: string,
+  namespace?: string,
+) {
+  await seedArtifact(
+    env,
+    id,
+    "vpass",
+    "synthetic",
+    "synthetic-" + id,
+    { id },
+    true,
+    undefined,
+    namespace,
+  );
   await db
     .prepare(
       "INSERT INTO parse_runs(id,fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json) VALUES(?,?,'vpass-statement-page','1','2098-02-12','ok','[]')",
@@ -131,8 +156,15 @@ async function identify(parse: number, source: string) {
 }
 
 /** One card statement and the debit that pays it, under parse ids `id` and `id + 100`. */
-async function seedPair(id: number, card: string, period: string, total: number, due: string) {
-  await seedStatement(id, card, period, total, due);
+async function seedPair(
+  id: number,
+  card: string,
+  period: string,
+  total: number,
+  due: string,
+  namespace?: string,
+) {
+  await seedStatement(id, card, period, total, due, namespace);
   const debit = id + 100;
   await seedArtifact(env, debit, "smbc-bank", "synthetic", "synthetic-" + debit, { id: debit });
   await db
@@ -424,12 +456,13 @@ test("withdrawing the setting withdraws the rule's own acceptances of that card,
   ]);
   // The other card's setting is live: its acceptances stand.
   expect((await decided(MANY)).every(([, status]) => status === "accepted")).toBe(true);
-  // Only those of the other card are still the rule's own (every setting's card read).
+  // No acceptance of the rule is left uncovered, the other card's included
+  // (every setting's card read).
   const own = await db
     .prepare(CARD_SETTLEMENT_AUTO_OWN_SQL)
     .bind(0, Number.MAX_SAFE_INTEGER, CARD_SETTLEMENT_AUTO_ACTOR)
     .all();
-  expect(own.results.length).toBe(12);
+  expect(own.results).toEqual([]);
   // A withdrawn candidate is never accepted again, even once a setting covers it again.
   await command("card-debit-account.record", {
     cardAccountId: await accountOf(CARD),
@@ -477,14 +510,8 @@ test("a competitor's rejection reaches the statement through their shared debit"
       .prepare("SELECT statement_key FROM card_settlement_candidates WHERE id=?")
       .bind(await candidateOf(card, "2098-07"))
       .first<{ statement_key: string }>())!.statement_key;
-  const grant: Grant = {
-    principal: CARD_SETTLEMENT_AUTO_ACTOR,
-    scopes: { sources: "*", accounts: "*" },
-    capabilities: ["records.read"],
-    budget: { maxRows: 1000, maxProposalTargets: 1, maxExplainDepth: 6 },
-  };
   const partial = await assessCardSettingAutomation({
-    grant,
+    grant: GRANT,
     sql: d1Executor(db),
     statementKeys: [await keyOf(OTHER)],
   });
@@ -527,6 +554,83 @@ test("a setting ended between the read and the write stops the acceptance", asyn
   const periods = (await decided(CARD)).map(([period]) => period);
   expect(periods).toContain("2098-07");
   expect(periods).not.toContain("2098-08");
+}, 60000);
+
+test("a statement captured under two keys is assessed whole: a touched key brings in the other keys of its source, card and month", async () => {
+  // MANY's statement of 2099-01 under another session namespace (another
+  // statement key), paired with its debit and rejected by a person.
+  await seedPair(4001, MANY, "2099-01", 9100, "2099-01-27", "other-capture");
+  await sweep();
+  await command("card-settlement.reject", {
+    proposalId: await candidateOf(MANY, "2099-01"),
+    reason: "synthetic",
+  });
+  await sweep();
+  expect(await lane()).toMatchObject({ accepted: 0 });
+  // The same statement under the first key, revised, with its own debit.
+  await seedPair(4002, MANY, "2099-01", 9200, "2099-01-27");
+  await sweep();
+  const rows = (
+    await db
+      .prepare(
+        "SELECT rowid,statement_key,bank_key FROM card_settlement_candidates WHERE json_extract(facts_json,'$.statement.period')='2099-01' ORDER BY rowid",
+      )
+      .all<{ rowid: number; statement_key: string; bank_key: string }>()
+  ).results;
+  const keys = [...new Set(rows.map((row) => row.statement_key))].sort();
+  expect(keys.length).toBe(2);
+  // No debit links the two keys: the revised total pairs with its own debit only.
+  const [older, newer] = [rows[0]!, rows.at(-1)!];
+  expect(
+    rows.filter((row) => row.bank_key === newer.bank_key).map((row) => row.statement_key),
+  ).toEqual([newer.statement_key]);
+  expect(newer.statement_key).not.toBe(older.statement_key);
+  // Only the new key's candidate was added; the same source, card and month
+  // bring the other key in, so the read groups the statement as a full read does.
+  const touched = await db
+    .prepare(CARD_SETTLEMENT_AUTO_TOUCHED_SQL)
+    .bind(newer.rowid - 1, newer.rowid, 0, 0, 0, 0)
+    .all<{ statement_key: string }>();
+  expect(touched.results.map((row) => row.statement_key).sort()).toEqual(keys);
+  // The older capture states another total, so it is stale and does not
+  // compete: the rule accepts the revised statement's pair, as a full read would.
+  const full = await assessCardSettingAutomation({ grant: GRANT, sql: d1Executor(db) });
+  if (!full.ok) throw new Error(JSON.stringify(full));
+  const expected = full.acceptances.filter((acceptance) => acceptance.dueDate === "2099-01-27");
+  expect(expected.map((acceptance) => acceptance.proposalId)).toEqual([
+    await candidateOf(MANY, "2099-01"),
+  ]);
+  expect(await lane()).toMatchObject({ accepted: 1, refused: 0 });
+  expect(
+    (await decided(MANY))
+      .filter(([period]) => period === "2099-01")
+      .map(([, status, method]) => `${status}:${method}`)
+      .sort(),
+  ).toEqual(["accepted:rule", "rejected:manual"]);
+}, 60000);
+
+test(`withdrawing a setting withdraws at most ${CARD_SETTLEMENT_AUTO_WITHDRAWALS_PER_RUN} a run and keeps its cursor for the rest`, async () => {
+  const many = await db
+    .prepare(
+      "SELECT setting_id FROM card_debit_account_settings WHERE card_account_id=? AND action='record'",
+    )
+    .bind(await accountOf(MANY))
+    .first<{ setting_id: string }>();
+  await command("card-debit-account.withdraw", {
+    settingId: many!.setting_id,
+    reason: "synthetic: wrong account",
+  });
+  await sweep();
+  const cursor = await cursorRow();
+  expect(await lane()).toMatchObject({ withdrawn: CARD_SETTLEMENT_AUTO_WITHDRAWALS_PER_RUN });
+  expect(await cursorRow()).toEqual(cursor);
+  await sweep();
+  expect(await lane()).toMatchObject({ withdrawn: 3, refused: 0 });
+  expect(await cursorRow()).not.toEqual(cursor);
+  // A person's rejection of the card stands.
+  const statuses = (await decided(MANY)).map(([, status, method]) => `${status}:${method}`);
+  expect(statuses.filter((status) => status === "withdrawn:rule").length).toBe(13);
+  expect(statuses).toContain("rejected:manual");
 }, 60000);
 
 test("what a run reads is a keyed search: never a scan of the candidates, their decisions or the statement totals", () => {

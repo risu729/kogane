@@ -2095,14 +2095,14 @@ rule's own decisions included, comes first.
   (`cardSettlementCommitGuardSql`), the setting is still live for that card,
   bank account and due date, and no candidate, debit-account evidence or
   connection review was added since the read.
-- **Withdrawal**: after a setting is recorded, ended or withdrawn, each
-  accepted candidate of that card whose latest decision is the rule's, and that
-  no live setting of its card and bank account covers by its due date, is
-  withdrawn by a `rule` decision, at most 10 a run (the cursor stays while more
-  may remain). Its guard holds the candidate at the revision read, the rule's
-  acceptance, so a person's later decision stops it. A person's decision is
-  never withdrawn; a withdrawn candidate is never accepted again
-  ([correcting a match](#correcting-a-match)).
+- **Withdrawal**: after a setting is recorded, ended or withdrawn, each accepted
+  candidate of that card whose latest decision is the rule's, and that no live
+  setting of its card and bank account covers by its due date, is withdrawn by a
+  `rule` decision, at most 10 written a run (a refused one does not count; the
+  cursor stays while more may remain). Its guard holds the candidate at the
+  revision read, the rule's acceptance, so a person's later decision stops it. A
+  person's decision is never withdrawn; a withdrawn candidate is never accepted
+  again ([correcting a match](#correcting-a-match)).
 - **What a run reads**: `card_settlement_auto_cursor` (CORE 0129, one row,
   operational) keeps the highest rowid read of candidates, settlement
   decisions, debit-account evidence, settings and both connection review
@@ -2114,10 +2114,14 @@ rule's own decisions included, comes first.
   candidates are on those keys (a competitor reached through a debit is
   counted, not accepted). A moved setting or review mark assesses every
   statement of the settings' cards (the shadow's bound of 1,000 candidates),
-  and the withdrawal reads only the candidates of the cards whose settings
-  moved. Every read seeks an index (`card_settlement_candidates_statement`,
-  `_bank`, `_statement_period`; readiness's statement totals by CORE 0130's
-  `balance_observations_statement_period`), as the lane's plan test asserts.
+  and the withdrawal reads, in one read, only the rule's own acceptances of
+  the cards whose settings moved that no live setting covers. Every read of
+  candidates, decisions and statement totals seeks an index
+  (`card_settlement_candidates_statement`, `_bank`, `_statement_period`;
+  readiness's statement totals by CORE 0130's
+  `balance_observations_statement_period`), as the lane's plan test asserts
+  for the touched, own, scoped, full and readiness reads; the cursor, the marks
+  and the settings are one row, `max(rowid)` reads or the owner's few rows.
   At most 10 acceptances a run; while more remain the cursor stays, as it does
   when a decision was refused because an input moved after the read.
 - **Tick counts** (`processor_lane_ticks`): `assessed` (statements in the

@@ -70,9 +70,12 @@ import { pageBeyondBudget } from "./page-budget.ts";
 const REQUEST_ID = "card-settlements.debit-accounts";
 
 /**
- * Every candidate's statement source is one of these (`validCardSettlementFacts`
- * refuses any other), so this term keeps every row and lets a read seek the
- * cards' candidates on the (source, card account, period) index (CORE 0050).
+ * Every candidate's statement source is one of these (the sweep proposes only
+ * from `card_statement_facts`, and `validCardSettlementFacts` refuses any
+ * other), so this term keeps every valid row and lets a read seek the cards'
+ * candidates on the (source, card account, period) index (CORE 0050). A
+ * malformed row of another source is left out of a card's own candidates
+ * here; reached as a competitor it still fails the read.
  */
 export const CARD_STATEMENT_SOURCE_TERM = `json_extract(c.facts_json,'$.statement.sourceId') IN (${CARD_STATEMENT_SOURCES.map(
   (source) => `'${source}'`,

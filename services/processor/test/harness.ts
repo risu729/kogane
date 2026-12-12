@@ -192,6 +192,8 @@ export async function seedArtifact(
   seal = true,
   /** The capture time (`fetched_at`); default now. */
   fetchedAtMs?: number,
+  /** The session's external id namespace (part of a statement key); default none. */
+  namespace?: string,
 ): Promise<string> {
   const bytes =
     payload instanceof Uint8Array
@@ -205,10 +207,9 @@ export async function seedArtifact(
   await env.DB.batch([
     env.DB.prepare("INSERT OR IGNORE INTO sources VALUES(?,?)").bind(source, source),
     env.DB.prepare("INSERT OR IGNORE INTO producers VALUES('collector-r2-importer')"),
-    env.DB.prepare("INSERT INTO acquisition_sessions(id,external_session_id) VALUES(?,?)").bind(
-      id,
-      `run-${id}`,
-    ),
+    env.DB.prepare(
+      "INSERT INTO acquisition_sessions(id,external_session_id,external_id_namespace) VALUES(?,?,?)",
+    ).bind(id, `run-${id}`, namespace ?? null),
     env.DB.prepare(
       "INSERT INTO fetch_runs(id,source_id,acquisition_session_id,producer_id,first_recorded_at_ms) VALUES(?,?,?,?,?)",
     ).bind(id, source, id, "collector-r2-importer", now),
