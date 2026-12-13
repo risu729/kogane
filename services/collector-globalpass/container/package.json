@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "patchright": "1.65.2",
+    "patchright": "1.66.0",
     "playwright": "1.66.0",
     "ws": "8.23.2"
   }
