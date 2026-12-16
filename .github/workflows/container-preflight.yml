@@ -36,7 +36,7 @@ jobs:
       - name: Install the pinned Node interpreter
         uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
-          version: 2026.12.8
+          version: 2026.12.9
           cache: false
         env:
           MISE_ENABLE_TOOLS: node
