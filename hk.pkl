@@ -1,27 +1,29 @@
-amends "https://raw.githubusercontent.com/risu729/hk-config/v4.6.0/presets.pkl"
+amends "https://raw.githubusercontent.com/risu729/hk-config/v4.7.0/presets.pkl"
 
-import "https://raw.githubusercontent.com/risu729/hk-config/v4.6.0/helpers.pkl"
+import "https://raw.githubusercontent.com/risu729/hk-config/v4.7.0/helpers.pkl"
 
 // Evidence and parser fixtures retain their exact committed bytes.
 exclude = List("data/**", "**/fixtures/**", "**/patches/**", "**/worker-configuration.d.ts")
 
 local picked =
-  helpers.pick(new Listing {
-    "oxlint"
-    "oxfmt"
-    "github-actions"
-    "tombi"
-    "yaml"
-    "typos"
-    "hygiene"
-    "shell"
-    "hadolint"
-    "ruff"
-    "rumdl"
-    "mise"
-    "hk-validate"
-    "pkl-format"
-  })
+  helpers.withNativeOxfmt(
+    helpers.pick(new Listing {
+      "oxlint"
+      "oxfmt"
+      "github-actions"
+      "tombi"
+      "yaml"
+      "typos"
+      "hygiene"
+      "shell"
+      "hadolint"
+      "ruff"
+      "rumdl"
+      "mise"
+      "hk-validate"
+      "pkl-format"
+    }),
+  )
 
 // Top-level steps feed hk's implicit check, fix and pre-commit hooks, so fast
 // staged-file fixes stay in pre-commit.
