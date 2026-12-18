@@ -367,12 +367,16 @@ describe("Mizuho automatic HTTP login", () => {
         "<html><head><title>合成エラー | 合成銀行</title></head><body><h1>合成エラ",
       ).length + 1,
     );
+    // A stray invalid byte after the heading: only a named UTF-8 charset keeps
+    // this page from being read as Shift_JIS.
+    const stray = new Uint8Array([...utf8.subarray(0, -14), 0xff, ...utf8.subarray(-14)]);
     for (const [bytes, contentType, notice] of [
       [utf8, "text/html", "合成エラー"],
       [utf8, "text/html; charset=UTF-8", "合成エラー"],
       [sjis, "text/html", "合成エラー"],
       [sjis, "text/html; charset=Windows-31J", "合成エラー"],
       [cut, "text/html", "合成エラ"],
+      [stray, 'text/html; charset="utf-8"', "合成エラー"],
     ] as const) {
       const pages: MizuhoRefusedPage[] = [];
       const q = queue([

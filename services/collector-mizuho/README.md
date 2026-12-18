@@ -99,8 +99,9 @@ bank access.
   came from `web1` at the customer-number step on 2026-12-11, from `web1` at
   the password step on 12-14 (not retried), and from `web4` at the
   customer-number step on 12-17, where the restart drew `web3` and the run
-  succeeded. Each time it was the bank's own error page, about 3.6 KB of
-  UTF-8 HTML, not an edge refusal.
+  succeeded. Each time it was about 3.6 KB of HTML; the 12-14 and 12-17 pages
+  were the bank's own error page in UTF-8, not an edge refusal (12-11 predates
+  the page trace).
   Each non-2xx login page is logged as a redacted `collector-trace` `page` line
   ([ADR 0135](../../docs/adr/0135-collector-trace-logs.md)) with its host and
   path and, for an HTML page, its `<title>` and first `h1`–`h3` text from the
