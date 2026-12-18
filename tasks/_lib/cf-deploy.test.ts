@@ -41,15 +41,13 @@ test("every cf-deployed Worker turns Workers Issues on in both configurations", 
 });
 
 describe("cf migration preserves the canonical Wrangler deployment contract", () => {
-  test("current cf deployments share one immutable v4 pin and historical rollback retains v1", () => {
+  test("current cf deployments share one exact v4 tag and historical rollback retains v1", () => {
     const pins = new Set<string>();
     for (const target of allTargets) {
       const legacy = steps.find((step) => step.body.includes(`id: deploy-${target.name}\n`));
       const cf = steps.find((step) => step.body.includes(`id: cf-deploy-${target.name}\n`));
-      expect(legacy?.body).toMatch(
-        /^\s*uses: risu729\/wrangler-deploy-action@[a-f0-9]{40} # v1\.\d+\.\d+$/mu,
-      );
-      const pin = /^\s*uses: (risu729\/wrangler-deploy-action@[a-f0-9]{40} # v4\.\d+\.\d+)$/mu.exec(
+      expect(legacy?.body).toMatch(/^\s*uses: risu729\/wrangler-deploy-action@v1\.\d+\.\d+$/mu);
+      const pin = /^\s*uses: (risu729\/wrangler-deploy-action@v4\.\d+\.\d+)$/mu.exec(
         cf?.body ?? "",
       );
       expect(pin).not.toBeNull();
