@@ -842,6 +842,14 @@ suspension, or need for non-owner information.
   Daily runs failed with `login-http-error` on 2026-12-05, 06, 07 and 11; only
   the 12-11 run had request logs, so whether every failure was `web1` is not
   known.
+- 2026-12-14 21:25 UTC: the customer-number POST on `web1` got 302, then the
+  password POST got the same kind of 403 page. 2026-12-17 21:25 UTC: the
+  customer-number POST on `web4` got 403; the restart from the entry page drew
+  `web3` and the login succeeded. So the 403 is not one host's refusal: any
+  host can answer a login POST with it, about one run in three from 12-11 to
+  12-17. The page is the bank's own generic processing-error page (title and
+  heading, no Akamai reference), served as UTF-8 without a charset in its
+  content type, unlike the Shift_JIS login pages.
 
 ### Hypotheses
 

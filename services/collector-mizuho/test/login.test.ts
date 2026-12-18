@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import iconv from "iconv-lite";
-import { loginMizuho } from "../src/login";
+import { loginMizuho, type MizuhoRefusedPage } from "../src/login";
 import { MizuhoClientError, parseSession } from "../src/client";
 
 // Entirely synthetic login protocol fixtures. Never use a real bank fetcher here.
@@ -352,6 +352,45 @@ describe("Mizuho automatic HTTP login", () => {
     const otherStatus = queue([start(), new Response("x", { status: 500 })]);
     await expectFixedFailure(loginMizuho({ ...credentials, fetcher: otherStatus.fetcher }));
     expect(otherStatus.calls).toHaveLength(2);
+  });
+  test("reads a refused page's title in the charset it is in, named or not", async () => {
+    // Synthetic text. The bank's 403 page was UTF-8 with no charset in its
+    // content type on 2026-12-14 and 12-17; its other pages are Shift_JIS.
+    const body =
+      "<html><head><title>合成エラー | 合成銀行</title></head><body><h1>合成エラー</h1></body></html>";
+    const utf8 = new TextEncoder().encode(body);
+    const sjis = new Uint8Array(iconv.encode(body, "shift_jis"));
+    // Cut inside the heading's last character, as the read bound can.
+    const cut = utf8.subarray(
+      0,
+      new TextEncoder().encode(
+        "<html><head><title>合成エラー | 合成銀行</title></head><body><h1>合成エラ",
+      ).length + 1,
+    );
+    // A stray invalid byte after the heading: only a named UTF-8 charset keeps
+    // this page from being read as Shift_JIS.
+    const stray = new Uint8Array([...utf8.subarray(0, -14), 0xff, ...utf8.subarray(-14)]);
+    for (const [bytes, contentType, notice] of [
+      [utf8, "text/html", "合成エラー"],
+      [utf8, "text/html; charset=UTF-8", "合成エラー"],
+      [sjis, "text/html", "合成エラー"],
+      [sjis, "text/html; charset=Windows-31J", "合成エラー"],
+      [cut, "text/html", "合成エラ"],
+      [stray, 'text/html; charset="utf-8"', "合成エラー"],
+    ] as const) {
+      const pages: MizuhoRefusedPage[] = [];
+      const q = queue([
+        new Response(bytes, { status: 403, headers: { "content-type": contentType } }),
+      ]);
+      await expectFixedFailure(
+        loginMizuho({
+          ...credentials,
+          fetcher: q.fetcher,
+          onRefusedPage: (page) => pages.push(page),
+        }),
+      );
+      expect(pages).toEqual([{ url: ENTRY, title: "合成エラー | 合成銀行", notice }]);
+    }
   });
   test("reports a refused non-HTML page by URL only, and a throwing reporter changes nothing", async () => {
     const pages: unknown[] = [];

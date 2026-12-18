@@ -80,6 +80,24 @@ function textOf(node: Node): string {
     .replace(/\s+/gu, " ")
     .trim();
 }
+/**
+ * A refused page's text. The bank's own pages are Shift_JIS, but its 403
+ * error page is UTF-8 (the 2026-12-14 and 12-17 runs logged its title
+ * decoded as Shift_JIS). A charset named in the content type wins; otherwise
+ * bytes that are valid UTF-8 (a sequence cut at the read bound included) are
+ * read as UTF-8, and anything else as Shift_JIS.
+ */
+function refusedPageDecode(bytes: Uint8Array, contentType: string): string {
+  const charset = /;\s*charset=["']?([\w-]+)/iu.exec(contentType)?.[1]?.toLowerCase();
+  if (charset === "utf-8" || charset === "utf8") return new TextDecoder().decode(bytes);
+  if (charset && ["shift_jis", "shift-jis", "sjis", "windows-31j", "cp932"].includes(charset))
+    return iconv.decode(bytes, "shift_jis");
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes, { stream: true });
+  } catch {
+    return iconv.decode(bytes, "shift_jis");
+  }
+}
 /** The title and first heading of a refused page. */
 function refusedPageText(html: string): { title?: string; notice?: string } {
   const all = ordered(parse(html));
@@ -358,8 +376,9 @@ export async function loginMizuho(options: {
           offset += part.length;
           if (offset === bytes.length) break;
         }
-        const utf8 = /charset=["']?utf-?8/iu.test(response.headers.get("content-type") ?? "");
-        text = refusedPageText(iconv.decode(bytes, utf8 ? "utf8" : "shift_jis"));
+        text = refusedPageText(
+          refusedPageDecode(bytes, response.headers.get("content-type") ?? ""),
+        );
       }
     } catch (error) {
       if (error instanceof MizuhoClientError && error.code === "login-timeout") throw error;
