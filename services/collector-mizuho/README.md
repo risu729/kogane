@@ -95,12 +95,18 @@ bank access.
   third 403, or a third visit naming a refused host, fails the run as
   `login-http-error`. Nothing else is retried: a refused entry page, any other
   status, and every step from the password POST on stop the run as before, so
-  a retry never re-sends the password. On 2026-12-11 `web1` answered that POST
-  with 403 (3,613 bytes of HTML) where `web4` had accepted it the day before.
+  a retry never re-sends the password. The 403 is not tied to one host: it
+  came from `web1` at the customer-number step on 2026-12-11, from `web1` at
+  the password step on 12-14 (not retried), and from `web4` at the
+  customer-number step on 12-17, where the restart drew `web3` and the run
+  succeeded. Each time it was the bank's own error page, about 3.6 KB of
+  UTF-8 HTML, not an edge refusal.
   Each non-2xx login page is logged as a redacted `collector-trace` `page` line
   ([ADR 0135](../../docs/adr/0135-collector-trace-logs.md)) with its host and
   path and, for an HTML page, its `<title>` and first `h1`–`h3` text from the
-  first 64 KiB; the page itself is not stored.
+  first 64 KiB, read in the charset the content type names, else as UTF-8
+  when the bytes are valid UTF-8, else as Shift_JIS; the page itself is not
+  stored.
 - A refused login page keeps `login-unrecognized-page` and adds closed
   `loginCheck` (`form-count`, `field-value`, `missing-token`,
   `credential-controls`, `entry-base`, or `post-login-form`), `httpStatusClass`
