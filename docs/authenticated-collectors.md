@@ -13,12 +13,13 @@ provider API will remain stable. A collector must stop on authentication or
 anti-bot errors and must never retry a login rapidly.
 Starting again from a public entry page before any password is sent is not a
 login retry. Mizuho does this when the load-balanced `webN` host the entry
-page named refuses the customer number with 403: at most three entry visits,
+page named refuses the customer number with 403, opening another host's own
+entry page: at most three entry visits,
 each host sent the customer number at most once, the password never re-sent
 ([collector README](../services/collector-mizuho/README.md)). Any other
-refusal still stops the run: a refused entry page, a status other than 403, a
-403 from the host the entry page itself is on, and any refusal from the
-password step on.
+refusal still stops the run: a refused public entry page, a status other than
+403, a 403 from the public entry host, and any refusal from the password step
+on.
 
 ## Vpass baseline
 

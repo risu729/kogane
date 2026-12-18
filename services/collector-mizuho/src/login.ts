@@ -30,6 +30,15 @@ const MAX_BYTES = 1024 * 1024;
  * password has not been sent yet, so a retry cannot count as a failed sign-in.
  */
 const ENTRY_ATTEMPTS = 3;
+/**
+ * The load-balanced hosts the public entry page has named (2026-12-12: six
+ * public GETs drew all four). Each serves the same entry page, and its
+ * `<base>` names that host itself, so a restart after a refusal opens the
+ * entry page on a host that has not refused: the public entry page named the
+ * refused `web1` three times in a row on 2026-12-18, and the restart sent
+ * nothing.
+ */
+const WEB_ORIGINS = [1, 2, 3, 4].map((n) => `https://web${n}.ib.mizuhobank.co.jp`);
 /** The most of a refused (non-2xx) page read for its title. */
 const REFUSED_PAGE_BYTES = 64 * 1024;
 type Node = DefaultTreeAdapterMap["node"];
@@ -440,12 +449,16 @@ export async function loginMizuho(options: {
   async function authenticate() {
     // Hosts that answered the customer-number step with 403 in this login.
     const refused = new Set<string>();
+    // The first visit is the public entry page; a restart opens a host's own.
+    let entry = ORIGIN;
+    const nextEntry = () =>
+      WEB_ORIGINS.find((host) => !refused.has(host)) ?? fail("login-http-error");
     let password: Form | undefined;
     for (let attempt = 1; !password; attempt++) {
-      // Each visit starts as a fresh browser would: no cookies, the public host.
+      // Each visit starts as a fresh browser would: no cookies.
       cookies.clear();
-      origin = ORIGIN;
-      referer = ORIGIN + ENTRY;
+      origin = entry;
+      referer = entry + ENTRY;
       try {
         password = await customerStep(refused);
       } catch (error) {
@@ -456,10 +469,12 @@ export async function loginMizuho(options: {
           origin !== ORIGIN;
         if (!refusedHost || attempt >= ENTRY_ATTEMPTS) throw error;
         refused.add(origin);
+        entry = nextEntry();
         continue;
       }
       // The entry page named a host that already refused: nothing was sent to it.
       if (!password && attempt >= ENTRY_ATTEMPTS) fail("login-http-error");
+      if (!password) entry = nextEntry();
     }
     // The bank's observed chkInvalidScript sets dsdt to 1 before the password submission.
     let html = await request(
