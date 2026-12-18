@@ -30,7 +30,7 @@ jobs:
         run: mise run coverage:processor-baseline
       - name: Validate baseline coverage
         if: ${{ always() }}
-        run: mise exec --no-deps -- node tasks/_lib/coverage-summary.mjs baseline
+        run: mise exec --no-deps -- node mise-tasks/_lib/coverage-summary.mjs baseline
       - name: Upload baseline (never merged from shards)
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

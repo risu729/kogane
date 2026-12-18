@@ -416,11 +416,11 @@ describe("test files a listing command leaves out", () => {
   test("the path arguments of bun test and node --test, through the coverage wrapper", () => {
     expect(
       testCommandArguments(
-        "node ../../tasks/_lib/coverage-run.mjs bun test --timeout 60000 ./test/*.test.ts",
+        "node ../../mise-tasks/_lib/coverage-run.mjs bun test --timeout 60000 ./test/*.test.ts",
       ),
     ).toEqual(["test/*.test.ts"]);
     expect(
-      testCommandArguments("node ../../tasks/_lib/coverage-run.mjs bun test --shard=1/2"),
+      testCommandArguments("node ../../mise-tasks/_lib/coverage-run.mjs bun test --shard=1/2"),
     ).toEqual([]);
     // Bun reads a value for --bail and --parallel only after `=`.
     expect(testCommandArguments("bun test --bail test/a.test.ts")).toEqual(["test/a.test.ts"]);
@@ -430,7 +430,7 @@ describe("test files a listing command leaves out", () => {
     ]);
     expect(testCommandArguments("node --test a.node-test.mjs")).toEqual(["a.node-test.mjs"]);
     expect(
-      testCommandArguments("node ../../tasks/_lib/coverage-run.mjs vitest run"),
+      testCommandArguments("node ../../mise-tasks/_lib/coverage-run.mjs vitest run"),
     ).toBeUndefined();
     expect(testCommandArguments("./node_modules/.bin/tsc --noEmit")).toBeUndefined();
   });
@@ -441,7 +441,7 @@ describe("test files a listing command leaves out", () => {
       task(
         "//services/x:test",
         "services/x",
-        "node ../../tasks/_lib/coverage-run.mjs bun test test/a.test.ts",
+        "node ../../mise-tasks/_lib/coverage-run.mjs bun test test/a.test.ts",
         "node --test test/relay.node.mjs",
       ),
     ];

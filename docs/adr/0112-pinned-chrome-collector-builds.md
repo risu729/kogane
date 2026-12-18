@@ -38,7 +38,7 @@ conditions, session logic and delayed attachment behavior must stay unchanged.
 
 ## Decision
 
-`tasks/_lib/pinned-chrome/manifest.json` pins Google Chrome Stable
+`mise-tasks/_lib/pinned-chrome/manifest.json` pins Google Chrome Stable
 (first `157.0.8103.78-1`; the manifest names the current version), amd64,
 its exact official HTTPS URL, length and SHA-256. The committed public
 provenance snapshot carries Google's key, signed Release and Packages index.

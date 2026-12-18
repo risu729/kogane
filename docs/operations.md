@@ -454,8 +454,8 @@ How the setting reaches Cloudflare: every cf Worker applies it, because they
 publish with `cf deploy`, which applies `cloudflare.config.ts` including
 `observability`; the Action then reads the declared values back. A full deploy
 or rollback from a commit whose config lacks the key turns Issues off for that
-Worker. `tasks/_lib/cf-deploy.test.ts` requires `issues.enabled` in both files
-of every cf-deployed Worker.
+Worker. `mise-tasks/_lib/cf-deploy.test.ts` requires `issues.enabled` in both
+files of every cf-deployed Worker.
 
 What becomes an occurrence: an uncaught exception, a failed invocation, a `5xx`
 response the Worker returns, and a console line at error level or one carrying

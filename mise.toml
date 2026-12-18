@@ -57,9 +57,6 @@ sources = [
 outputs = ["node_modules/.bun"]
 run = "bun install --frozen-lockfile"
 
-[task_config]
-includes = ["tasks", "tasks-compat.toml"]
-
 # ref: https://mise.jdx.dev/tasks/
 
 [tasks.install]
@@ -80,21 +77,21 @@ run = "hk install --mise"
 
 [tasks."root:manifests"]
 description = "Check that no manifest carries scripts and that every workspace has a CI task."
-run = "bun tasks/_lib/check-manifests.ts"
+run = "bun mise-tasks/_lib/check-manifests.ts"
 
 [tasks."root:test"]
 description = "Run the repository-wide guards that belong to no single workspace."
 # Directories, not a list of files: a new guard next to the one it protects
 # joins CI by existing, exactly like a new workspace does.
-run = "node tasks/_lib/coverage-run.mjs bun test tasks/_lib scripts tests packages/collector-diagnostics/test/diagnostics.test.ts"
+run = "node mise-tasks/_lib/coverage-run.mjs bun test mise-tasks/_lib scripts tests packages/collector-diagnostics/test/diagnostics.test.ts"
 
 [tasks."root:depcruise"]
 description = "Check the resolved import graph against the boundary rules."
-# The text guard in tasks/_lib/import-boundaries.ts reads specifiers; this one
+# The text guard in mise-tasks/_lib/import-boundaries.ts reads specifiers; this one
 # walks what they resolve to, which is the only way to see a bare specifier, an
 # exports map or an alias reaching an experiment (G4-07, G4-08). The runner
 # also fails when the cruise saw too little to mean anything.
-run = "bun tasks/_lib/depcruise.ts"
+run = "bun mise-tasks/_lib/depcruise.ts"
 
 [tasks."root:knip"]
 description = "Reject unresolved or unlisted imports, then report advisory unused-code findings."
@@ -194,14 +191,117 @@ depends = ["check"]
 
 [tasks."automation:alarm-bootstrap"]
 description = "Reconcile and verify future production schedule alarms."
-run = "node tasks/_lib/ci/alarm-bootstrap.mjs"
+run = "node mise-tasks/_lib/ci/alarm-bootstrap.mjs"
 
 [tasks."coverage:summary"]
 description = "Validate native coverage artifacts and summarize their separate runtime scopes."
-run = "node tasks/_lib/coverage-summary.mjs"
+run = "node mise-tasks/_lib/coverage-summary.mjs"
 
 [tasks."coverage:processor-baseline"]
 description = "Collect the full serial processor baseline, without merging native shards."
 dir = "services/processor"
 depends = ["//services/processor:types"]
-run = "node ../../tasks/_lib/coverage-run.mjs --baseline bun test"
+run = "node ../../mise-tasks/_lib/coverage-run.mjs --baseline bun test"
+
+# Hidden compatibility entry points for existing operational commands.
+# New tasks and all CI discovery use workspace mise.toml definitions.
+
+[tasks."mizuho-worker:bundle"]
+hide = true
+depends = ["//services/collector-mizuho:bundle"]
+
+[tasks."web:build"]
+hide = true
+depends = ["//apps/web:build"]
+
+[tasks."web:build-evidence"]
+hide = true
+depends = ["//apps/web:build-evidence"]
+
+[tasks."web:build-production"]
+hide = true
+depends = ["//apps/web:build-production"]
+
+[tasks."web:dev"]
+hide = true
+depends = ["//apps/web:dev"]
+
+[tasks."local-pipeline:demo"]
+hide = true
+depends = ["//experiments/observation-pipeline-local:demo"]
+
+[tasks."local-pipeline:serve"]
+hide = true
+depends = ["//experiments/observation-pipeline-local:serve"]
+
+[tasks."local-pipeline:preview"]
+hide = true
+depends = ["//experiments/observation-pipeline-local:preview"]
+
+[tasks."local-pipeline:export-demo"]
+hide = true
+depends = ["//experiments/observation-pipeline-local:export-demo"]
+
+[tasks."app:bundle"]
+hide = true
+depends = ["//services/app:bundle"]
+
+[tasks."globalpass-worker:bundle"]
+hide = true
+depends = ["//services/collector-globalpass:bundle"]
+
+[tasks."mobile-suica-worker:bundle"]
+hide = true
+depends = ["//services/collector-mobile-suica:bundle"]
+
+[tasks."moneyforward-worker:bundle"]
+hide = true
+depends = ["//services/collector-moneyforward:bundle"]
+
+[tasks."myjcb-worker:bundle"]
+hide = true
+depends = ["//services/collector-myjcb:bundle"]
+
+[tasks."sbi-securities-worker:bundle"]
+hide = true
+depends = ["//services/collector-sbi-securities:bundle"]
+
+[tasks."sbi-shinsei-worker:bundle"]
+hide = true
+depends = ["//services/collector-sbi-shinsei:bundle"]
+
+[tasks."sbi-vc-trade-worker:bundle"]
+hide = true
+depends = ["//services/collector-sbi-vc-trade:bundle"]
+
+[tasks."smbc-direct-backfill-worker:bundle"]
+hide = true
+depends = ["//services/collector-smbc-direct:bundle"]
+
+[tasks."sony-bank-worker:bundle"]
+hide = true
+depends = ["//services/collector-sony-bank:bundle"]
+
+[tasks."prestia-bank-worker:bundle"]
+hide = true
+depends = ["//services/collector-prestia-bank:bundle"]
+
+[tasks."st-george-worker:bundle"]
+hide = true
+depends = ["//services/collector-st-george:bundle"]
+
+[tasks."vpass-json:bundle"]
+hide = true
+depends = ["//services/collector-vpass:bundle"]
+
+[tasks."vpoint-worker:bundle"]
+hide = true
+depends = ["//services/collector-vpoint:bundle"]
+
+[tasks."vpoint-pay-worker:bundle"]
+hide = true
+depends = ["//services/collector-vpoint-pay:bundle"]
+
+[tasks."processor:bundle"]
+hide = true
+depends = ["//services/processor:bundle"]

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { verifyAlarmCronRemoval } from "../tasks/_lib/ci/alarm-cron-readback.mjs";
+import { verifyAlarmCronRemoval } from "../mise-tasks/_lib/ci/alarm-cron-readback.mjs";
 const accountId = "a".repeat(32);
 const jobs = [
   { enabled: true, worker: "collector-test" },

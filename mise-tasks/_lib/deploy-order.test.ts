@@ -284,9 +284,11 @@ describe("consumers deploy before producers (G5-14)", () => {
     // `mise run bundle` has a task that writes it (plan 11 §2).
     for (const worker of order.workers.filter((entry) => entry.deploy)) {
       const tasks = readFileSync(`${REPO_ROOT}/${worker.path}/mise.toml`, "utf8");
-      const aliases = Bun.TOML.parse(
-        readFileSync(REPO_ROOT + "/tasks-compat.toml", "utf8"),
-      ) as Record<string, { depends: string[] }>;
+      const aliases = (
+        Bun.TOML.parse(readFileSync(REPO_ROOT + "/mise.toml", "utf8")) as {
+          tasks: Record<string, { depends?: string[] }>;
+        }
+      ).tasks;
       const localTask = "bundle";
       expect(aliases[String(worker.bundleTask)]?.depends).toEqual([
         "//" + worker.path + ":" + localTask,
@@ -515,10 +517,12 @@ describe("the deploy workflow follows the ledger", () => {
     for (const path of [
       "config/alarm-jobs.json",
       "services/processor/src/schedule-entrypoint.ts",
-      "tasks/_lib/ci/alarm-bootstrap.mjs",
+      "mise-tasks/_lib/ci/alarm-bootstrap.mjs",
       "0065_alarm_schedules.sql",
     ])
       expect(gate?.body).toContain(path);
+    // A target from before the move to mise-tasks/ carries the helper in tasks/.
+    expect(gate?.body).toMatch(/(?<!mise-)tasks\/_lib\/ci\/alarm-bootstrap\.mjs/u);
     expect(gate?.body).toContain("exit 1");
   });
   test("the manifest is re-verified immediately before the first upload (G5-11)", () => {

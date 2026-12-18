@@ -22,7 +22,7 @@ import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { REPO_ROOT, trackedFiles } from "../tasks/_lib/repo-root.ts";
+import { REPO_ROOT, trackedFiles } from "../mise-tasks/_lib/repo-root.ts";
 
 const MANIFEST = "tests/fixtures/MANIFEST.sha256";
 const FIXTURES = "tests/fixtures/observation-pipeline";

@@ -237,8 +237,8 @@ and Knip, including hosted partition coverage. Root `bundle` and `dry-run`
 compose workspace tasks. Deployable Workers' bundle locations stay aligned with
 `infra/deploy-order.json`.
 
-Automation tasks under `tasks/automation/` call tested implementation modules in
-`tasks/_lib/ci/`. Release workflows use these mise tasks;
+Automation tasks under `mise-tasks/automation/` call tested implementation
+modules in `mise-tasks/_lib/ci/`. Release workflows use these mise tasks;
 GitHub-specific triggers, permissions, credential scopes and upload actions
 remain in workflow YAML. See [CI/CD automation](ci-cd.md) for their safeguards.
 Operational tasks are not dependencies of the check graph.
@@ -284,8 +284,8 @@ Vitest suites live in directories no list names (`worker-test/`, and
 - Jactionlint, ShellCheck, ghalint, pinact and zizmor check workflow syntax,
   permissions, action pins, shell code and unsafe workflow patterns.
 - ShellCheck and shfmt check and format the shell scripts: `*.sh` files and
-  extensionless bash scripts such as `tasks/automation/*`. Hadolint checks the
-  Dockerfiles.
+  extensionless bash scripts such as `mise-tasks/automation/*`. Hadolint checks
+  the Dockerfiles.
 - Ruff checks Python without executing probes; typos and hk-config's whole
   `hygiene` group cover spelling, whitespace, line endings, byte-order marks,
   smart quotes, merge markers, case conflicts, symlinks, submodules and

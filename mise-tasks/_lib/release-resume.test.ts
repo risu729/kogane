@@ -674,7 +674,7 @@ for (const native of [false, true])
     const { mkdirSync, chmodSync, cpSync } = require("node:fs");
     const { execFileSync, spawnSync } = require("node:child_process");
     const { containerInputDigest } = require("./ci/cf-container-release.mjs");
-    const guard = resolve(REPO_ROOT, "tasks/_lib/ci/release-resume.mjs");
+    const guard = resolve(REPO_ROOT, "mise-tasks/_lib/ci/release-resume.mjs");
     let shared = "";
     let bootstrap = "";
     let packedEnv: Record<string, string | undefined> = {};
@@ -996,7 +996,7 @@ test("tamper and interrupted streams remove quarantine without promotion or raw 
 
 test("native Node refuses oversized incoming chunks without touching or materializing them", () => {
   const { spawnSync } = require("node:child_process");
-  const code = `import {streamArtifact} from ${JSON.stringify(resolve(REPO_ROOT, "tasks/_lib/ci/release-resume.mjs"))};
+  const code = `import {streamArtifact} from ${JSON.stringify(resolve(REPO_ROOT, "mise-tasks/_lib/ci/release-resume.mjs"))};
     import {mkdtempSync,readdirSync,rmSync} from 'node:fs'; import {tmpdir} from 'node:os';
     const directory=mkdtempSync(tmpdir()+'/kogane-hash-limit-');
     try {
@@ -1312,7 +1312,7 @@ for (const phase of [
           DEPLOYMENT_ID: "42",
           STEPS_JSON: JSON.stringify(receipt().steps),
         };
-        const resume = resolve(REPO_ROOT, "tasks/_lib/ci/release-resume.mjs");
+        const resume = resolve(REPO_ROOT, "mise-tasks/_lib/ci/release-resume.mjs");
         const run = (mode: string, command = "capture", helper = resume) => {
           const result = spawnSync("node", ["--import", bootstrap, helper, command, target.name], {
             cwd: REPO_ROOT,
@@ -1463,8 +1463,11 @@ for (const phase of [
             ]),
           );
           expect(
-            run("unstable", "prepare", resolve(REPO_ROOT, "tasks/_lib/ci/cf-container-release.mjs"))
-              .stderr,
+            run(
+              "unstable",
+              "prepare",
+              resolve(REPO_ROOT, "mise-tasks/_lib/ci/cf-container-release.mjs"),
+            ).stderr,
           ).toContain("rollout_pending");
           expect(readFileSync(resolve(temp, "container-baseline.json"))).toEqual(original);
         }
@@ -1600,7 +1603,7 @@ for (const phase of [
             [
               "--import",
               bootstrap,
-              resolve(REPO_ROOT, "tasks/_lib/ci/cf-container-release.mjs"),
+              resolve(REPO_ROOT, "mise-tasks/_lib/ci/cf-container-release.mjs"),
               "post",
               target.name,
             ],
