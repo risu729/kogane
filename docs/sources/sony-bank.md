@@ -1113,10 +1113,12 @@ references the same bytes, and a changed PDF creates a new hash revision. The
 private provider list preserves document identities/dates and maps list order to
 generated ordinal PDF artifact names. No provider filenames or financial fields
 enter operational metadata. Full foreign-document retention remains unconfirmed,
-so that separate run is always partial with `document_retention_unconfirmed`
-after a successful observed query. Fund report schemas remain unsupported after
-the observed account-unavailable response; no empty fund report list is
-inferred.
+so a complete read of the observed query is a `success` run whose coverage is
+`partial` and whose manifest names
+`coverageLimit: document_retention_unconfirmed`
+([ADR 0100, amendment 2026-12-18](../adr/0100-sony-realised-gains-documents.md#amendment-2026-12-18-unproved-retention-lowers-coverage-not-the-outcome)).
+Fund report schemas remain unsupported after the observed account-unavailable
+response; no empty fund report list is inferred.
 
 Core deposits/WALLET, realised evidence and documents persist as three terminal
 runs sharing an acquisition-session reference. Every persisted run ID is

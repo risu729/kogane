@@ -61,7 +61,6 @@ const REASONS = new Set([
   "history_page_limit_exceeded",
   "realised_gains_invalid",
   "realised_gains_csv_invalid",
-  "document_retention_unconfirmed",
   "document_list_incomplete",
   "document_list_invalid",
   "document_pdf_invalid",

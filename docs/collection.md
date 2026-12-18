@@ -2007,8 +2007,9 @@ runs with one acquisition-session reference; every persisted run ID is returned.
 The observed five-year foreign-document query archives its offered PDFs by
 content hash in private DATA. Full retention and pagination beyond ten documents
 remain unconfirmed, and fund document access is unavailable for the observed
-account. The document run remains partial; no unsupported list is treated as
-empty. See [Sony source evidence](sources/sony-bank.md) and
+account. A complete document read is a `success` run with `partial` coverage; no
+unsupported list is treated as empty. See
+[Sony source evidence](sources/sony-bank.md) and
 [ADR 0100](adr/0100-sony-realised-gains-documents.md).
 
 ### SBI supplementary publication boundaries

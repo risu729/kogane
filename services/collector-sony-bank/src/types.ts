@@ -64,6 +64,12 @@ export interface CoreStepOutcome {
   readonly notAttempted: readonly CoreStep[];
 }
 
+/**
+ * A closed reason why a run that read everything it asked for still covers
+ * less than all provider history. It lowers coverage, never the run's outcome.
+ */
+export type CoverageLimit = "document_retention_unconfirmed";
+
 export interface CollectionManifest {
   schemaVersion: string;
   source: "sony-bank";
@@ -78,4 +84,6 @@ export interface CollectionManifest {
   failures: CollectionFailure[];
   /** Present only on a core run that stopped at a step. */
   coreSteps?: CoreStepOutcome;
+  /** Present only when a complete read still covers less than all history. */
+  coverageLimit?: CoverageLimit;
 }

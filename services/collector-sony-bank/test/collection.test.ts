@@ -1079,7 +1079,10 @@ for (const options of [{}, { csvShort: true }, { documentTotal: 11 }, { badPdf: 
           { from: "2099-04-01", to: "2099-04-02" },
         ),
       );
-      expect(value.status).toBe("partial");
+      const supplementFailed = Boolean(options.csvShort || options.documentTotal || options.badPdf);
+      // A complete five-year document read is a successful run (ADR 0100,
+      // amendment 2026-12-18), so a day with no supplement failure is success.
+      expect(value.status).toBe(supplementFailed ? "partial" : "success");
       expect(value.runIds).toHaveLength(3);
       expect(scheduledResult(value)).toEqual({
         status: "completed",
@@ -1109,13 +1112,16 @@ for (const options of [{}, { csvShort: true }, { documentTotal: 11 }, { badPdf: 
       expect(
         manifests[1]?.artifacts.filter((a) => a.artifactKey.match(/^realised-gains-\d{4}\.json$/u)),
       ).toHaveLength(options.csvShort ? 0 : 2);
-      expect(manifests[2]?.providerOutcome).toBe("partial");
+      const documentsFailed = Boolean(options.documentTotal || options.badPdf);
+      expect(manifests[2]?.providerOutcome).toBe(documentsFailed ? "partial" : "success");
+      // Unproved retention lowers the run's coverage, never its outcome.
+      expect(manifests[2]?.coverageStatus).toBe("partial");
       expect(manifests[2]?.safeErrorCode).toBe(
         options.documentTotal
           ? "document_list_incomplete"
           : options.badPdf
             ? "document_pdf_invalid"
-            : "document_retention_unconfirmed",
+            : undefined,
       );
       expect(manifests[2]?.artifacts.filter((a) => a.mediaType === "application/pdf")).toHaveLength(
         options.documentTotal || options.badPdf ? 0 : 1,

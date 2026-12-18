@@ -75,9 +75,10 @@ run with the core run's ID as `acquisitionSessionRef` and `attemptId`
   for each listed contract document. PDFs are fetched only when the list's
   stated total equals its rows and is at most ten (one observed page); otherwise
   the run ends with `document_list_incomplete`. Full provider retention is
-  unconfirmed, so even a run that stored every listed PDF ends `partial` with
-  `document_retention_unconfirmed`
-  ([ADR 0100](../../docs/adr/0100-sony-realised-gains-documents.md)).
+  unconfirmed, so a run that stored every listed PDF ends `success` with
+  coverage `partial` and `coverageLimit: document_retention_unconfirmed` in its
+  manifest
+  ([ADR 0100, amendment 2026-12-18](../../docs/adr/0100-sony-realised-gains-documents.md#amendment-2026-12-18-unproved-retention-lowers-coverage-not-the-outcome)).
 
 The Worker has no Cron Trigger (`triggers.crons` is empty in `wrangler.jsonc`).
 The Processor's `ScheduleAlarm` calls `ScheduledCollection.runScheduled`

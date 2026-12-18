@@ -24,6 +24,7 @@ import type {
   CollectionManifest,
   CoreStep,
   CoreStepOutcome,
+  CoverageLimit,
   RawArtifact,
   StoredArtifact,
 } from "./types";
@@ -67,6 +68,12 @@ export interface SharedRunInput {
    * 2026-11-18). The artifacts are then exactly those of `completed`.
    */
   readonly coreSteps?: CoreStepOutcome;
+  /**
+   * Why a run that read everything it asked for still covers less than all
+   * provider history: the run stays `success`, its coverage is `partial`
+   * (ADR 0100, amendment 2026-12-18).
+   */
+  readonly coverageLimit?: CoverageLimit;
   /**
    * Set when an operation requested this run (unified plan 02 §5). U08
    * dispatches collection operations; until then the collector's own cron and
@@ -191,8 +198,11 @@ function providerOutcome(status: CollectionManifest["status"]): ProviderOutcome 
  * provider retention, not independently proved account-opening coverage;
  * a partial run may not claim complete coverage.
  */
-function coverage(status: CollectionManifest["status"]): CoverageStatus {
-  if (status === "success") return "complete";
+function coverage(
+  status: CollectionManifest["status"],
+  limit: CoverageLimit | undefined,
+): CoverageStatus {
+  if (status === "success") return limit === undefined ? "complete" : "partial";
   return status === "partial" ? "partial" : "unknown";
 }
 
@@ -204,7 +214,6 @@ function safeErrorCode(input: SharedRunInput): string | undefined {
     if (
       reason === "realised_gains_invalid" ||
       reason === "realised_gains_csv_invalid" ||
-      reason === "document_retention_unconfirmed" ||
       reason === "document_list_incomplete" ||
       reason === "document_list_invalid" ||
       reason === "document_pdf_invalid" ||
@@ -278,6 +287,7 @@ function manifestBytes(input: SharedRunInput, stored: readonly StoredArtifact[])
             notAttempted: [...input.coreSteps.notAttempted],
           },
         }),
+    ...(input.coverageLimit === undefined ? {} : { coverageLimit: input.coverageLimit }),
   };
   return new TextEncoder().encode(JSON.stringify(manifest));
 }
@@ -337,7 +347,7 @@ function assertStoppedCoreScope(
 /** Build the persist plan for a finished run. Pure apart from hashing. */
 export async function sonyBankRunPlan(input: SharedRunInput): Promise<PersistRunPlan> {
   const outcome = providerOutcome(input.status);
-  const coverageStatus = coverage(input.status);
+  const coverageStatus = coverage(input.status, input.coverageLimit);
   const errorCode = safeErrorCode(input);
   // A failed run keeps no artifact: there is nothing whose persistence could
   // be claimed, and the terminal states the failure on its own.
