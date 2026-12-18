@@ -24,10 +24,11 @@ const MAX_BYTES = 1024 * 1024;
  * Entry-page visits per login. The entry page's `<base>` names one of the
  * load-balanced `webN` hosts, and on 2026-12-11 `web1` answered the
  * customer-number POST with 403 while `web4` had accepted it the day before.
- * A 403 there is answered by starting again from the entry page with no
- * cookies, which picks a host again; a host that refused it is not sent the
- * customer number again in the same login. Only that step is retried: the
- * password has not been sent yet, so a retry cannot count as a failed sign-in.
+ * A 403 there is answered by starting again with no cookies from the entry
+ * page of a host that has not refused (`WEB_ORIGINS`); a host that refused it
+ * is not sent the customer number again in the same login. Only that step is
+ * retried: the password has not been sent yet, so a retry cannot count as a
+ * failed sign-in.
  */
 const ENTRY_ATTEMPTS = 3;
 /**
@@ -447,7 +448,7 @@ export async function loginMizuho(options: {
     );
   }
   async function authenticate() {
-    // Hosts that answered the customer-number step with 403 in this login.
+    // Hosts that answered the customer-number step, or their own entry page, with 403.
     const refused = new Set<string>();
     // The first visit is the public entry page; a restart opens a host's own.
     let entry = ORIGIN;
