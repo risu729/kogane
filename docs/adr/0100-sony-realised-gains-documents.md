@@ -76,7 +76,8 @@ query is part of this change.
 
 ## Amendment 2026-12-18: unproved retention lowers coverage, not the outcome
 
-- Status: proposed
+- Status: accepted (merged 2026-12-18 in
+  [#2010](https://github.com/risu729/kogane/pull/2010))
 - Date: 2026-12-18
 - Carried by: `collectSonyBank` (`coverageLimit` on the documents supplement)
   in `services/collector-sony-bank/src/sony-bank.ts`, `coverage` and
