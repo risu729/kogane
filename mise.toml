@@ -5,7 +5,7 @@
 # "generate", and includes the native task `skip_if` (from 2026.10.10) that
 # //apps/web:browser uses. CI pins a newer release (jdx/mise-action `version:`
 # in .github/workflows/).
-min_version = "2026.11.15"
+min_version = "2026.12.11"
 monorepo_root = true
 
 [monorepo]
@@ -18,16 +18,13 @@ node = "26.15.1"
 hk = "2.17.0"
 oxlint = "1.98.0"
 "aqua:oxc-project/oxc/oxfmt" = "0.83.0"
-jactionlint = "v2.7.2"
+arbitre = "v3.0.0"
 shellcheck = "0.12.0"
 shfmt = "3.15.0"
 hadolint = "2.16.1"
-ghalint = "1.6.0"
-pinact = "5.0.2"
-zizmor = "1.33.1"
+gh-actions-lock = "0.5.1"
 tombi = "1.12.0"
 "aqua:owenlamont/ryl" = "0.30.1"
-typos = "1.53.0"
 rumdl = "v0.4.2"
 pkl = "0.33.1"
 ruff = "0.17.8"

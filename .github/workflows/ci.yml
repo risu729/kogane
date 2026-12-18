@@ -13,6 +13,9 @@ name: CI
 # would leave its commit undeployed, and back-to-back merges would deploy
 # nothing (owner decision 2026-11-07 17:01 UTC,
 # docs/ci-cd.md#continuous-deployment).
+# arbitre 3.0.0 does not see the values of case() in a concurrency group:
+# https://github.com/jdx/arbitre/issues/445
+# arbitre ignore=concurrency-cancels-prs
 concurrency:
   group: >-
     ci-${{ case(github.event_name == 'pull_request', github.event.pull_request.number, github.ref)
@@ -39,13 +42,13 @@ jobs:
       contents: read # for checkout
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Install mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.10
+          version: 2026.12.11
       - name: Verify bounded large-artifact restore
         timeout-minutes: 2
         run: mise exec -- node tasks/_lib/ci/release-resume.mjs resource-check
@@ -68,7 +71,7 @@ jobs:
         run: mise exec --no-deps -- node tasks/_lib/coverage-summary.mjs checks
       - name: Upload native coverage
         if: ${{ always() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: coverage-checks-${{ github.sha }}-attempt-${{ github.run_attempt }}
           path: |-
@@ -93,13 +96,13 @@ jobs:
           - 2
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Install mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.10
+          version: 2026.12.11
       - name: Run the complete native processor shard
         run: mise run --continue-on-error "//services/processor:test-shard-${SHARD}"
         env:
@@ -112,7 +115,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
       - name: Upload native coverage
         if: ${{ always() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: >-
             coverage-processor-${{ matrix.shard }}-${{ github.sha }}-attempt-${{ github.run_attempt
@@ -153,4 +156,4 @@ jobs:
       actions: read # Required by actions-timeline to read this workflow run's jobs.
     steps:
       - name: actions-timeline
-        uses: Kesin11/actions-timeline@d547cc51bd6e8016ac50219eeb29a9eb385a2546 # v4.0.0
+        uses: Kesin11/actions-timeline@v4.0.0

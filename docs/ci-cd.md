@@ -116,9 +116,8 @@ real release (run 34635388395) therefore built everything, opened a deployment
 record and then failed inside `wrangler d1 migrations apply` with _"In a
 non-interactive environment, it's necessary to set a `CLOUDFLARE_API_TOKEN`
 environment variable"_, having applied nothing. `secrets: inherit` is the only
-route for an environment secret into a called workflow, so `ghalint`'s
-`deny_inherit_secrets` is excluded for exactly these two jobs in `ghalint.yaml`
-and `zizmor`'s `secrets-inherit` is ignored on exactly these two `uses:` lines;
+route for an environment secret into a called workflow, so arbitre's
+`secrets-inherit` is ignored on exactly these two `uses:` lines;
 `credentialWiringViolations` in `tasks/_lib/deploy-order.test.ts` fails if a
 caller ever drops it again.
 
@@ -867,8 +866,8 @@ Verified in CI on every commit, with synthetic data only:
   did not arrive through the service binding
   (`services/app/test/health.test.ts`,
   `services/processor/test/internal-health.test.ts`);
-- `jactionlint --profile correctness`, `ghalint` and `zizmor --pedantic` on
-  every workflow.
+- arbitre (`--profile pedantic --online`) and gh-actions-lock on every
+  workflow.
 
 Not verifiable without a live deployment, and therefore listed as such: that
 the Cloudflare token's scopes are sufficient, that `wrangler d1 migrations
