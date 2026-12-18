@@ -96,8 +96,9 @@ directory nobody dares delete.
 | `experiments/observation-pipeline-local` | risu729 | 2026-12-31 | The App API covers replay and status through `/api/ops/v1/*`; what it settled is appended to `docs/research/observation-pipeline-poc.md` |
 
 It declares no Cloudflare resource. Two things still depend on it and both are
-named rather than accidental: `local-pipeline:export-demo` writes the
-synthetic snapshot the `kogane-demo` Worker serves (declared in
+named rather than accidental:
+`//experiments/observation-pipeline-local:export-demo` writes the synthetic
+snapshot the `kogane-demo` Worker serves (declared in
 `infra/generated-files.json`, so the tasks that read it must depend on the task
 that writes it), and its SQLite queries are the independent second
 implementation the D1 reader's snapshot and publication-gate tests are compared
@@ -310,9 +311,9 @@ There is no migration, no flag and no schema change, and no stored value
 changes. The deployed bundles are rebuilt from the new paths with the same
 content the same lockfile produced before the move (see above), so writer and
 reader can be deployed in any order and a rollback is the previous revision of
-each Worker. `kogane-demo` must be deployed from a
-checkout where `local-pipeline:export-demo` has run: its snapshot is generated,
-not committed.
+each Worker. `kogane-demo` must be deployed from a checkout where
+`//experiments/observation-pipeline-local:export-demo` has run: its snapshot is
+generated, not committed.
 
 The same holds for the App and Processor directory rename above: it changes no
 migration, flag, schema or stored value, and no resource identity, so the
