@@ -245,9 +245,12 @@ directories are gone, so the patterns could only have matched a file re-created
 at an abandoned path. The custom author-based auto-merge workflow has also
 been removed; dependency updates use Renovate's own policy.
 
-The collector task short names (`<source>-worker`, `vpass-json`) and the npm
-package names (`@kogane/evidence-browser`, `@kogane/observation-pipeline`) are
-not part of this change; a later item renames them.
+The collector short names (`<source>-worker`, `vpass-json`) and the npm package
+names (`@kogane/evidence-browser`, `@kogane/observation-pipeline`) are not part
+of this change; a later item renames them. The short names remain as
+deploy-order names and bundle directories; the `<name>:bundle` tasks that once
+carried them were hidden aliases of the workspace `bundle` tasks and have been
+removed.
 
 ## Parser build identity did not move
 
