@@ -19,12 +19,12 @@ predate these tasks, the release workflow selects the legacy
 Selection is by file layout, never a fallback after a failed command; no release
 or rollback decision is skipped. The adapter remains until every supported
 rollback target contains the new tasks. The tasks and their modules lived in
-`tasks/` until they moved to `mise-tasks/`, mise's default task directory (risu,
-2026-12-18 18:04 UTC); the workflow accepts either directory in a rollback
-target, for the release tasks, `alarm-bootstrap.mjs` and `cf-do-identity.mjs`,
-and runs the same task names from the target's own `mise.toml`. The trusted
-adapters it loads from the workflow's own commit are always read from
-`mise-tasks/_lib/ci/`.
+`tasks/` until they moved to `mise-tasks/`, one of mise's default task
+directories (risu, 2026-12-18 18:04 UTC); the workflow accepts either directory
+in a rollback target, for the release tasks, `alarm-bootstrap.mjs` and
+`cf-do-identity.mjs`, and runs the same task names from the target's own
+`mise.toml`. The trusted adapters it loads from the workflow's own commit are
+always read from `mise-tasks/_lib/ci/`.
 
 ## Pull request merging
 
