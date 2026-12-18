@@ -517,8 +517,10 @@ carries, and stay as stored. The realised-gains run has no `request-window`
 `realised-evidence` and `realised-year-YYYY` for what it stored. The documents
 run requests the five-year `date_range` ending yesterday, and each stored PDF
 has its own complete `document` unit (`delivered-document-NNNN`) with a unit
-`terminal` report, while the run itself is `partial` (`failed` when it stored
-nothing) (`sonyBankRunPlan`, `src/shared-collection.ts`).
+`terminal` report. A complete read is a `success` run with `partial` run
+coverage and complete units, because retention beyond the five years is
+unproved; a stopped read is `partial` (`failed` when it stored nothing)
+(`sonyBankRunPlan`, `src/shared-collection.ts`).
 
 In every run with an artifact, `manifest.json` is the collector manifest with
 the central-safe failure messages (`manifestFailure`) and each artifact's

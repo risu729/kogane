@@ -279,8 +279,9 @@ core
 
 The two supplementary runs differ from the core run: each keeps the
 artifacts it fetched before its own failure (`partial`, or `failed` when it
-fetched none), and neither changes the core run's terminal. Because the
-documents run always records a failure, `runSharedCollection` reports
-`partial` whenever the core run succeeded; the alarm records a persisted
-`partial` result as completed (`scheduledResult`,
+fetched none), and neither changes the core run's terminal. A complete
+document read is `success` with `partial` run coverage (ADR 0100, amendment
+2026-12-18), so `runSharedCollection` reports `success` on a day when no run
+stopped and `partial` when any supplement did; the alarm records a persisted
+`success` or `partial` result as completed (`scheduledResult`,
 `packages/collection/src/schedule-result.ts`).

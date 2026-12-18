@@ -63,7 +63,13 @@ beforeAll(async () => {
 afterAll(async () => {
   await mf?.dispose();
 });
-async function persist(runId: string, at: string, artifacts: RawArtifact[], partial = false) {
+async function persist(
+  runId: string,
+  at: string,
+  artifacts: RawArtifact[],
+  options: { partial?: boolean; coverageLimit?: "document_retention_unconfirmed" } = {},
+) {
+  const { partial = false } = options;
   const result = await persistSharedRun(sharedBucket(env.EVIDENCE), {
     schemaVersion: "sony-bank-worker-poc-v3",
     runId,
@@ -79,10 +85,11 @@ async function persist(runId: string, at: string, artifacts: RawArtifact[], part
             operation: "documents",
             errorType: "SonyBankError",
             message: "collector_request_failed",
-            diagnostics: { stage: "delivered-documents", reason: "document_retention_unconfirmed" },
+            diagnostics: { stage: "delivered-documents", reason: "document_list_incomplete" },
           },
         ]
       : [],
+    ...(options.coverageLimit === undefined ? {} : { coverageLimit: options.coverageLimit }),
   });
   expect(result.result.outcome).toBe("persisted");
   expect(await registerCollectionRun(env, { source: "sony-bank", runId })).toMatchObject({
@@ -157,6 +164,15 @@ test("annual publication replaces overlapping revisions and retains older years 
   expect(await sweep(env)).toMatchObject({ parsed: 0, error: 0 });
 }, 60000);
 test("delivered PDFs keep one DATA object across runs and changed bytes create an immutable revision", async () => {
+  // The production shape of a complete document read (ADR 0100, amendment
+  // 2026-12-18): the list and its PDFs in a `success` run whose coverage is
+  // limited by unproved retention.
+  const list: RawArtifact = {
+    dataset: "delivered-documents",
+    filename: "delivered-documents.json",
+    mediaType: "application/json",
+    body: JSON.stringify({ synthetic: true }),
+  };
   const pdf = (text: string): RawArtifact => ({
     dataset: "delivered-document-pdf",
     filename: "delivered-document-0001.pdf",
@@ -172,10 +188,17 @@ test("delivered PDFs keep one DATA object across runs and changed bytes create a
     await persist(
       `sony-documents-${index}`,
       `2002-02-0${index + 1}T00:00:00.000Z`,
-      [pdf(body)],
-      true,
+      [list, pdf(body)],
+      { coverageLimit: "document_retention_unconfirmed" },
     );
     expect(await sweep(env)).toMatchObject({ parsed: 1, error: 0 });
+    // Unproved retention lowers coverage only: the fetch run reads as a
+    // clean success, so collection quality does not call it unsuccessful.
+    expect(
+      await env.DB.prepare(
+        "SELECT status, failure_count FROM observation_fetch_runs WHERE source_id = 'sony-bank' ORDER BY id DESC LIMIT 1",
+      ).first(),
+    ).toEqual({ status: "success", failure_count: 0 });
     expect(
       await env.DB.prepare(
         "SELECT count(DISTINCT a.sha256) n FROM fetch_artifacts a WHERE a.artifact_key='delivered-document-0001.pdf'",
@@ -188,4 +211,24 @@ test("delivered PDFs keep one DATA object across runs and changed bytes create a
     ).first<number>("n"),
   ).toBe(3);
   expect(await currentAnnual()).toHaveLength(6);
+}, 60000);
+test("a failed document read still registers a partial fetch run", async () => {
+  await persist(
+    "sony-documents-incomplete",
+    "2002-03-01T00:00:00.000Z",
+    [
+      {
+        dataset: "delivered-documents",
+        filename: "delivered-documents.json",
+        mediaType: "application/json",
+        body: JSON.stringify({ synthetic: "incomplete" }),
+      },
+    ],
+    { partial: true },
+  );
+  expect(
+    await env.DB.prepare(
+      "SELECT status, failure_count FROM observation_fetch_runs WHERE source_id = 'sony-bank' ORDER BY id DESC LIMIT 1",
+    ).first(),
+  ).toEqual({ status: "partial", failure_count: 1 });
 }, 60000);

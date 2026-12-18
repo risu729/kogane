@@ -416,11 +416,16 @@ export async function sonyBankRunPlan(input: SharedRunInput): Promise<PersistRun
       )
       .map((artifact) => artifact.unitKey!),
   );
+  // A coverage limit is about provider history beyond what was asked: every
+  // unit of such a run read all it asked for, so only the run's coverage is
+  // `partial` (ADR 0100, amendment 2026-12-18). A unit report that is not
+  // complete would make the fetch run read `partial` downstream.
+  const unitsComplete = input.status === "success" && input.coverageLimit !== undefined;
   const units: TerminalUnit[] = unitKeys.map((unitKey) => ({
     unitKey,
     unitKind: completeDocuments.has(unitKey) ? "document" : "account",
     artifactCount: artifacts.filter((artifact) => artifact.unitKey === unitKey).length,
-    coverageStatus: completeDocuments.has(unitKey) ? "complete" : coverageStatus,
+    coverageStatus: completeDocuments.has(unitKey) || unitsComplete ? "complete" : coverageStatus,
     ...(errorCode === undefined || completeDocuments.has(unitKey)
       ? {}
       : { safeErrorCode: errorCode }),

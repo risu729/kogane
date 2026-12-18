@@ -1114,8 +1114,14 @@ for (const options of [{}, { csvShort: true }, { documentTotal: 11 }, { badPdf: 
       ).toHaveLength(options.csvShort ? 0 : 2);
       const documentsFailed = Boolean(options.documentTotal || options.badPdf);
       expect(manifests[2]?.providerOutcome).toBe(documentsFailed ? "partial" : "success");
-      // Unproved retention lowers the run's coverage, never its outcome.
+      // Unproved retention lowers the run's coverage, never its outcome, and
+      // every unit of a complete read is complete, so the fetch run registers
+      // as a clean success downstream.
       expect(manifests[2]?.coverageStatus).toBe("partial");
+      if (!documentsFailed) {
+        expect(manifests[2]?.units.length).toBeGreaterThan(1);
+        expect(manifests[2]?.units.every((unit) => unit.coverageStatus === "complete")).toBe(true);
+      }
       expect(manifests[2]?.safeErrorCode).toBe(
         options.documentTotal
           ? "document_list_incomplete"
