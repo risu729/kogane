@@ -75,9 +75,10 @@ run with the core run's ID as `acquisitionSessionRef` and `attemptId`
   for each listed contract document. PDFs are fetched only when the list's
   stated total equals its rows and is at most ten (one observed page); otherwise
   the run ends with `document_list_incomplete`. Full provider retention is
-  unconfirmed, so even a run that stored every listed PDF ends `partial` with
-  `document_retention_unconfirmed`
-  ([ADR 0100](../../docs/adr/0100-sony-realised-gains-documents.md)).
+  unconfirmed, so a run that stored every listed PDF ends `success` with
+  coverage `partial` and `coverageLimit: document_retention_unconfirmed` in its
+  manifest
+  ([ADR 0100, amendment 2026-12-18](../../docs/adr/0100-sony-realised-gains-documents.md#amendment-2026-12-18-unproved-retention-lowers-coverage-not-the-outcome)).
 
 The Worker has no Cron Trigger (`triggers.crons` is empty in `wrangler.jsonc`).
 The Processor's `ScheduleAlarm` calls `ScheduledCollection.runScheduled`
@@ -278,8 +279,9 @@ core
 
 The two supplementary runs differ from the core run: each keeps the
 artifacts it fetched before its own failure (`partial`, or `failed` when it
-fetched none), and neither changes the core run's terminal. Because the
-documents run always records a failure, `runSharedCollection` reports
-`partial` whenever the core run succeeded; the alarm records a persisted
-`partial` result as completed (`scheduledResult`,
+fetched none), and neither changes the core run's terminal. A complete
+document read is `success` with `partial` run coverage (ADR 0100, amendment
+2026-12-18), so `runSharedCollection` reports `success` on a day when no run
+stopped and `partial` when any supplement did; the alarm records a persisted
+`success` or `partial` result as completed (`scheduledResult`,
 `packages/collection/src/schedule-result.ts`).

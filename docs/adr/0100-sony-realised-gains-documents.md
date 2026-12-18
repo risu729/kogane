@@ -73,3 +73,76 @@ document completeness limits. Shared DATA persistence and publication tests
 exercise production code and the actual snapshot selector, including repeated
 runs and rollover. No production collection, login, deployment or private-data
 query is part of this change.
+
+## Amendment 2026-12-18: unproved retention lowers coverage, not the outcome
+
+- Status: proposed
+- Date: 2026-12-18
+- Carried by: `collectSonyBank` (`coverageLimit` on the documents supplement)
+  in `services/collector-sony-bank/src/sony-bank.ts`, `coverage` and
+  `manifestBytes` in `services/collector-sony-bank/src/shared-collection.ts`,
+  [Sony source evidence](../sources/sony-bank.md),
+  [collection](../collection.md)
+
+### Context
+
+The Decision made every document run `partial` with
+`document_retention_unconfirmed`, even after it stored every PDF the observed
+five-year query offered: the collector threw that code after a complete read.
+That mixed two questions. Whether the read succeeded is the run's
+`providerOutcome`; how much provider history it covers is its
+`coverageStatus`. Reporting unproved retention as a failed read made every
+Sony day show `acquisition_partial` and, when the document run was the newest
+one, `latest_run_not_successful` in collection quality, so a day where a run
+really stopped looked the same as a normal day.
+
+### Options considered
+
+1. Keep the run `partial` and teach readers to ignore this code. Every reader
+   of `providerOutcome` and of the fetch-run status (collection quality, the
+   collector's daily result, the daily failure check) would need the
+   exception.
+2. Make the run `success` and state unproved retention as coverage (chosen by
+   the owner at 16:36 UTC on 2026-12-18). The terminal contract already
+   separates `providerOutcome` from `coverageStatus`.
+
+### Decision
+
+A document read that stored every offered PDF is a `success` run. Its run
+coverage is `partial`, because retention beyond the observed five-year query is
+still unproved, and the collector manifest names the reason as
+`coverageLimit: "document_retention_unconfirmed"`. Every unit of that run, the
+list unit included, is `complete`: each read all it asked for. A unit that is
+not `complete` gets a `partial` unit report, and the fetch run (the
+`observation_fetch_runs` view) then reads `partial`, which is exactly what this
+amendment removes. The
+terminal carries no `safeErrorCode` on this run: the shared contract allows a
+code only on a run that did not succeed. Each stored PDF keeps its own
+`complete` document unit. The real document failures
+(`document_list_incomplete`, `document_list_invalid`, `document_pdf_invalid`)
+still make the run `partial` or `failed` with that code. The result
+`runSharedCollection` returns is `success` on a day when every run
+succeeded; the alarm records the occurrence `completed` either way.
+
+### Consequences
+
+Collection quality shows `coverage_partial` for Sony every day and
+`acquisition_partial` or `latest_run_not_successful` only when a run of the
+day really stopped. Runs stored before this amendment keep their `partial`
+outcome and code; raw evidence is append-only. Parsers read the same
+artifacts: each PDF was already admitted through its own successful unit, and
+now its run passes the run scope as well, which publishes nothing new because
+the metadata parser records evidence-only coverage.
+
+### Verification
+
+`services/collector-sony-bank/test/collection.test.ts` runs the scheduled
+session with every supplement outcome: a complete document read persists a
+`success` terminal with `partial` coverage and no code, the result
+`runSharedCollection` returns is `success` when no supplement failed, and a long
+list or an invalid PDF still ends `partial` with its code.
+`services/processor/test/sony-realised-gains-pipeline.test.ts` registers the
+production shape (list and PDF, `coverageLimit`) and reads the fetch run as
+`success` with no failure, and a stopped read as `partial`. The first production
+check is the next 21:00 UTC run: the document run's fetch run is `succeeded` and
+collection quality drops `latest_run_not_successful` for `sony-bank`.

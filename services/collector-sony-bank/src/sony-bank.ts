@@ -5,6 +5,7 @@ import type {
   CollectionFailure,
   CoreStep,
   CoreStepOutcome,
+  CoverageLimit,
   JsonObject,
   RawArtifact,
   SonyBankCredential,
@@ -70,6 +71,11 @@ export interface Supplement {
   window: { from: string | null; to: string | null };
   artifacts: RawArtifact[];
   failures: CollectionFailure[];
+  /**
+   * Why a supplement that stored everything it asked for still covers less than
+   * all provider history (ADR 0100, amendment 2026-12-18). Never a failure.
+   */
+  coverageLimit?: CoverageLimit;
 }
 
 /**
@@ -302,16 +308,7 @@ export async function collectSonyBank(options: {
       tellStage(options.onStage, kind);
       try {
         if (kind === "realised-gains") await client.realisedGains(supplementaryArtifacts);
-        else {
-          await client.deliveredDocuments(options.to, supplementaryArtifacts);
-          // The five-year query is observed, not a proof of all provider retention.
-          throw new SonyBankError(
-            "delivered-documents",
-            undefined,
-            0,
-            "document_retention_unconfirmed",
-          );
-        }
+        else await client.deliveredDocuments(options.to, supplementaryArtifacts);
       } catch (error) {
         failures.push(failure(kind, error));
       }
@@ -320,6 +317,11 @@ export async function collectSonyBank(options: {
         window: kind === "documents" ? documentWindow(options.to) : { from: null, to: null },
         artifacts: supplementaryArtifacts,
         failures,
+        // The five-year query is observed, not a proof of all provider
+        // retention: a complete read still covers only that window.
+        ...(kind === "documents" && failures.length === 0
+          ? { coverageLimit: "document_retention_unconfirmed" as const }
+          : {}),
       });
     }
     tellStage(options.onStage, undefined);

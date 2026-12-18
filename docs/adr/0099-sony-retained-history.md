@@ -237,10 +237,13 @@ only an occurrence that was never dispatched (`retryableOccurrence`), so this
 changes no retry. Collection quality loses `occurrence_failed` for such a run
 and shows `acquisition_partial`, `coverage_partial` and
 `latest_run_not_successful` instead. These source reasons do not set a stopped
-core apart from a complete day: the documents run of every complete day is
-always `partial` (ADR 0100, `document_retention_unconfirmed`), so a complete
-day already shows `acquisition_partial` and `coverage_partial`, and
-`latest_run_not_successful` whenever that run is the newest registered one.
+core apart from a complete day by themselves: the documents run of every
+complete day has `partial` coverage (ADR 0100, unproved retention), so a
+complete day already shows `coverage_partial`. Before ADR 0100's amendment
+2026-12-18 that run was also `partial`, so a complete day showed
+`acquisition_partial` and, whenever that run was the newest registered one,
+`latest_run_not_successful` too; it is now `success`, so those two reasons
+appear only when a run of the day really stopped.
 What tells a stopped core apart is the occurrence's terminal list, where the
 core run itself is `partial` with its `core_*` or history code and no
 supplement run follows it, and the dataset cells. Because the stopped run now
