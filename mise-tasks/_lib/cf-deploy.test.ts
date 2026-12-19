@@ -280,6 +280,9 @@ describe("cf migration preserves the canonical Wrangler deployment contract", ()
       (step) => step.name === "Verify the existing DO namespaces and lifecycle",
     )!;
     expect(capture.body).toContain("cf-do-identity.mjs capture");
+    // Targets from before the move to mise-tasks/ keep the helper in tasks/.
+    for (const step of [capture, verify])
+      expect(step.body).toContain("for dir in mise-tasks tasks; do");
     // A rollback target that predates the exports lifecycle cannot publish V Point.
     const gate = steps.find(
       (step) => step.name === "Refuse a V Point rollback without its namespace check",

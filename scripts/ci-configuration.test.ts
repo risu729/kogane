@@ -1,6 +1,6 @@
 // Shared GitHub API pagination and Renovate configuration contracts.
 import { describe, expect, test } from "bun:test";
-import { nextLink, paginate } from "../tasks/_lib/ci/github-api.mjs";
+import { nextLink, paginate } from "../mise-tasks/_lib/ci/github-api.mjs";
 import renovate from "../.github/renovate.json5";
 
 describe("GitHub API pagination fails closed", () => {

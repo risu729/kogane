@@ -18,7 +18,7 @@ import { REPO_ROOT, trackedFiles } from "./repo-root.ts";
 const scratch = mkdtempSync(join(tmpdir(), "kogane entrypoints "));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 const linked = join(scratch, "linked ci");
-symlinkSync(join(REPO_ROOT, "tasks/_lib/ci"), linked, "dir");
+symlinkSync(join(REPO_ROOT, "mise-tasks/_lib/ci"), linked, "dir");
 
 const HELPERS = [
   "alarm-bootstrap.mjs",
@@ -43,7 +43,7 @@ function run(path: string) {
 }
 
 test.each(HELPERS)("%s runs its command when started through a symlink", (helper) => {
-  const direct = run(join(REPO_ROOT, "tasks/_lib/ci", helper));
+  const direct = run(join(REPO_ROOT, "mise-tasks/_lib/ci", helper));
   expect(direct.status).toBe(1);
   const viaLink = run(join(linked, helper));
   // The same refusal, not a silent success.
@@ -54,8 +54,8 @@ test.each(HELPERS)("%s runs its command when started through a symlink", (helper
 });
 
 test("every command-line helper is covered", () => {
-  const withEntrypoint = trackedFiles("tasks/_lib/ci/*.mjs")
+  const withEntrypoint = trackedFiles("mise-tasks/_lib/ci/*.mjs")
     .filter((file) => readFileSync(join(REPO_ROOT, file), "utf8").includes("process.argv[1]"))
-    .map((file) => file.slice("tasks/_lib/ci/".length));
+    .map((file) => file.slice("mise-tasks/_lib/ci/".length));
   expect(withEntrypoint).toEqual([...HELPERS]);
 });

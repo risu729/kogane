@@ -12,7 +12,7 @@ excludes:
   # for an environment secret into the release job (see the comment on both
   # jobs, docs/ci-cd.md and actions/runner#4453). The called workflow
   # references exactly one secret, `CLOUDFLARE_API_TOKEN`;
-  # `tasks/_lib/deploy-order.test.ts` asserts which of its steps may read it
+  # `mise-tasks/_lib/deploy-order.test.ts` asserts which of its steps may read it
   # and that no collector secret is named in any Actions file (acceptance
   # G5-17), and its preflight step fails the run early when the token or the
   # account id is empty.

@@ -782,8 +782,8 @@ checks the production compatibility floor introduced by #207 before target code
 is checked out, production credentials are used or a Worker is uploaded. It
 applies both to releases and to every rollback subset. An ancestor predating the
 CORE/ingestion and public-demo retirements cannot pass by carrying its own older
-workflow; [guard tests](../tasks/_lib/rollback-floor.test.ts) cover the floor,
-compatible descendants and incompatible targets.
+workflow; [guard tests](../mise-tasks/_lib/rollback-floor.test.ts) cover the
+floor, compatible descendants and incompatible targets.
 
 This guard is implemented. Future incompatible resource retirements must
 advance the floor and its tests. A code rollback still does not undo database

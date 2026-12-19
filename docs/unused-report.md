@@ -37,15 +37,14 @@ fixture; neither is an npm dependency. `cloudflare:workers` and
 `cloudflare:test` are platform modules.
 
 The root dependency-cruiser binary is launched programmatically by
-`tasks/_lib/depcruise.ts`; its narrow dependency ignore records that use. The
-root `cf` and `vitest` pins are ignored the same way: no root file imports
+`mise-tasks/_lib/depcruise.ts`; its narrow dependency ignore records that use.
+The root `cf` and `vitest` pins are ignored the same way: no root file imports
 them, and they stay so that `node_modules/.bin` exists at the root (#177,
 \#433); removing them is a tooling decision. `services/collector-sbi-shinsei`
-ignores `ws` because its `test` task runs the container's `*.node-test.mjs`
-from the workspace directory, independently of the container's own `npm ci`.
-`services/collector-vpass` lists `cloudflare.config.ts` and
-`wrangler.config.ts` as entries because its own entry list replaces the
-`services/*` one.
+ignores `ws` because its `test` task runs the container's `*.node-test.mjs` from
+the workspace directory, independently of the container's own `npm ci`.
+`services/collector-vpass` lists `cloudflare.config.ts` and `wrangler.config.ts`
+as entries because its own entry list replaces the `services/*` one.
 
 Files named `test/*legacy*.ts` are frozen shipped text that a rewrite is proven
 equal to; `ignoreIssues` keeps their exports out of the report rather than
@@ -61,11 +60,11 @@ applied. The command above is authoritative as the tree changes.
 
 No unresolved imports, undeclared dependencies or unused dependencies are
 reported. Knip reports two unused files, the `container/chrome-install.mjs`
-copies in GLOBAL PASS and SBI Shinsei: `tasks/_lib/pinned-chrome/` holds the
-canonical source, and each Dockerfile copies and runs its copy, which Knip does
-not read. It also lists `dpkg-deb`, `fc-match`, `ldd` and `openssl` as unlisted
-binaries; `tasks/_lib/pinned-chrome/` runs them inside the Container image, and
-none is an npm dependency.
+copies in GLOBAL PASS and SBI Shinsei: `mise-tasks/_lib/pinned-chrome/` holds
+the canonical source, and each Dockerfile copies and runs its copy, which Knip
+does not read. It also lists `dpkg-deb`, `fc-match`, `ldd` and `openssl` as
+unlisted binaries; `mise-tasks/_lib/pinned-chrome/` runs them inside the
+Container image, and none is an npm dependency.
 
 The 2026-11-07 cleanup removed the files nothing imported (the legacy
 `storage.ts` of the Money Forward and MyJCB collectors, the retired GLOBAL PASS

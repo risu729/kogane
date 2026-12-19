@@ -1,7 +1,7 @@
 // Resolved-import boundaries (unified plan U04, chapter 07 §3/§6; acceptance
 // tests G4-07 and G4-08).
 //
-// `tasks/_lib/import-boundaries.ts` states the same two rules over the text of
+// `mise-tasks/_lib/import-boundaries.ts` states the same two rules over the text of
 // every tracked file, which is fast and catches a specifier as written.
 // dependency-cruiser states them over *resolved* modules, which is what catches
 // the forms a text guard cannot see: a bare specifier that resolves into a
@@ -12,7 +12,7 @@
 // TypeScript caveat: dependency-cruiser 18.4.0 supports `typescript` < 7. If it
 // cannot resolve a TS < 7 transpiler it still exits 0, having cruised a few
 // dozen modules instead of several hundred — a rule that passes because it saw
-// almost nothing. `tasks/_lib/depcruise.ts` therefore asserts a minimum module
+// almost nothing. `mise-tasks/_lib/depcruise.ts` therefore asserts a minimum module
 // count as well as an empty violation list, and the root manifest keeps
 // TypeScript below 7, `6.0.3` today; 6 is the last release with the in-process
 // compiler API. The Workers packages pin 7.x locally; that is fine as long as

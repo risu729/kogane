@@ -132,7 +132,7 @@ For forwarded events stored before this change, which record no From:
 - **New mail is stored with provenance v2, and the collector can write it
   before the processor reads it.** The release uploads every collector
   before the Processor (ADR 0039; `infra/deploy-order.json` puts
-  `vpoint-worker` before `processor`, and `tasks/_lib/deploy-order.test.ts`
+  `vpoint-worker` before `processor`, and `mise-tasks/_lib/deploy-order.test.ts`
   holds the workflow to it), so the deploy order does not make 1.1.0 active
   first. Parser 1.0.2 refuses a provenance-v2 event as schema drift: an
   event stored between the two uploads, or while a Processor-only rollback

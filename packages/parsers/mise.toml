@@ -7,7 +7,7 @@ run = "./node_modules/.bin/tsc --noEmit"
 
 [tasks."test"]
 description = "Run the packages/parsers tests."
-run = "node ../../tasks/_lib/coverage-run.mjs bun test"
+run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test"
 
 [tasks."digests"]
 description = "Regenerate src/parsers/digests.ts from the deployed parser sources."

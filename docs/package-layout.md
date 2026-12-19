@@ -41,7 +41,7 @@ pipeline's behaviour changed when it moved.
 | `tests/`                                   | The repository-wide tests that belong to no workspace, and `tests/fixtures`.                                                                                                                                                                                                                                                       | Anything; it is test code.                                                                                                                                                                                                                                                 |
 | `config/`                                  | Declarative source and operational configuration that is data, not code: today `ingest-clients.json`, the ingest clients, producers and routes (decision D1).                                                                                                                                                                      | Nothing: it is data, rendered by `scripts/config-bootstrap.ts`.                                                                                                                                                                                                            |
 | `infra/`                                   | The resource, CORE/READ schema, dependency, deploy-order, CI-worker, risk-path, generated-file and retention ledgers, and the rendered bootstrap SQL. See [infra-ledgers.md](infra-ledgers.md).                                                                                                                                    | Nothing: generated or hand-maintained data.                                                                                                                                                                                                                                |
-| `scripts/`, `tasks/_lib/`                  | The generators behind the ledgers and the repository-wide guards, with their tests. `tasks/_lib` holds what a mise task runs; `scripts/` holds what a ledger task runs.                                                                                                                                                            | Each other and the packages; never a service's `src`.                                                                                                                                                                                                                      |
+| `scripts/`, `mise-tasks/_lib/`             | The generators behind the ledgers and the repository-wide guards, with their tests. `mise-tasks/_lib` holds what a mise task runs; `scripts/` holds what a ledger task runs.                                                                                                                                                       | Each other and the packages; never a service's `src`.                                                                                                                                                                                                                      |
 
 Packages are imported by relative path (`../../../packages/parsers/src/...`).
 Everything is one Bun workspace with one root `bun.lock`; nothing is published.
@@ -82,7 +82,7 @@ One directory stays where it is on purpose:
 
 There is no `tools/` directory and there will not be one (decision D1): a
 generator belongs next to the ledger it writes (`scripts/`), and anything a
-developer runs is a mise task (`tasks/`).
+developer runs is a mise task (`mise-tasks/`).
 
 ### `experiments/`
 
@@ -113,9 +113,9 @@ gone.
 Three guards, all in the repository-wide task (`mise run ci:root`), because
 they belong to no single workspace.
 
-**1. Specifiers.** `tasks/_lib/import-boundaries.ts` states the rules and
-`tasks/_lib/import-boundaries.test.ts` runs them over every tracked TypeScript
-file:
+**1. Specifiers.** `mise-tasks/_lib/import-boundaries.ts` states the rules and
+`mise-tasks/_lib/import-boundaries.test.ts` runs them over every tracked
+TypeScript file:
 
 1. **Nothing under `services/*/src` or `packages/*/src` may import a module
    inside `poc/`, `experiments/` or `apps/`.** A deployed Worker that imports
@@ -150,16 +150,15 @@ bare specifier that resolves into a workspace through `node_modules`, an
 graph (`tsPreCompilationDeps: true` is what keeps the type-only edges).
 
 dependency-cruiser 18 supports `typescript` < 7 and, with none resolvable,
-cruises a few dozen modules (55 as of 2026-09) instead of the full graph
-(about a thousand modules as of 2026-09) while still exiting 0. The root
-manifest therefore keeps TypeScript below 7 (`typescript@6.0.3` today;
-TypeScript 6 is the last release with the in-process compiler API; the
-workspaces pin their own: 7.0.2 everywhere except
-`services/collector-globalpass`, see [tooling](tooling.md)), and
-`tasks/_lib/depcruise.ts` fails unless a TypeScript transpiler was found, at
-least 400 modules were cruised (a floor that exists to catch that
-transpiler-less run, not to track the graph's size), and three known
-cross-workspace edges are still in the graph.
+cruises a few dozen modules (55 as of 2026-09) instead of the full graph (about
+a thousand modules as of 2026-09) while still exiting 0. The root manifest
+therefore keeps TypeScript below 7 (`typescript@6.0.3` today; TypeScript 6 is
+the last release with the in-process compiler API; the workspaces pin their own:
+7.0.2 everywhere except `services/collector-globalpass`, see
+[tooling](tooling.md)), and `mise-tasks/_lib/depcruise.ts` fails unless a
+TypeScript transpiler was found, at least 400 modules were cruised (a floor that
+exists to catch that transpiler-less run, not to track the graph's size), and
+three known cross-workspace edges are still in the graph.
 
 **3. Build closure.** Imports are not the whole dependency. A Worker that
 serves bytes built inside an experiment depends on it just as hard as one that

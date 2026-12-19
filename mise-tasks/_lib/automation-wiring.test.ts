@@ -11,7 +11,7 @@ describe("release task migration preserves old rollback commits", () => {
   // A rollback target may legitimately contain only the old script layout.
   const adapters = [
     ...release.matchAll(
-      /release_tool=\(node \.github\/scripts\/(release-[a-z]+)\.mjs\)\n\s+if \[\[ -f tasks\/automation\/\1 \]\]; then\n\s+release_tool=\(mise run --no-deps automation:\1\)\n\s+fi\n\s+"\$\{release_tool\[@\]\}"/gu,
+      /release_tool=\(node \.github\/scripts\/(release-[a-z]+)\.mjs\)\n\s+if \[\[ -f mise-tasks\/automation\/\1 \|\|\n\s+-f tasks\/automation\/\1 \]\]; then\n\s+release_tool=\(mise run --no-deps automation:\1\)\n\s+fi\n\s+"\$\{release_tool\[@\]\}"/gu,
     ),
   ];
 
@@ -22,8 +22,10 @@ describe("release task migration preserves old rollback commits", () => {
     expect(release).not.toMatch(/^\s+(?:run: )?mise run --no-deps automation:release-/mu);
   });
 
-  for (const modern of [false, true]) {
-    test(`the ${modern ? "mise" : "legacy"} layout forwards arguments and never masks failure`, () => {
+  // `tasks/automation` is the layout before the move to `mise-tasks/`.
+  for (const layout of [undefined, "tasks/automation", "mise-tasks/automation"]) {
+    const modern = layout !== undefined;
+    test(`the ${layout ?? "legacy"} layout forwards arguments and never masks failure`, () => {
       const root = mkdtempSync(join(tmpdir(), "kogane-release-adapter-"));
       try {
         const bin = join(root, "bin");
@@ -35,10 +37,10 @@ describe("release task migration preserves old rollback commits", () => {
             { mode: 0o755 },
           );
         }
-        if (modern) {
-          mkdirSync(join(root, "tasks/automation"), { recursive: true });
+        if (layout) {
+          mkdirSync(join(root, layout), { recursive: true });
           for (const task of ["release-ledger", "release-manifest", "release-sha"])
-            writeFileSync(join(root, "tasks/automation", task), "");
+            writeFileSync(join(root, layout, task), "");
         }
         for (const match of adapters) {
           const task = match[1];

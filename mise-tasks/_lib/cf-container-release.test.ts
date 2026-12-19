@@ -817,7 +817,7 @@ test("real Node CLI binds and rechecks the image manifest, daemon, source and ta
       '#!/bin/sh\ncase "$1 $2" in "info --format") printf "%s\\n" "$MOCK_DAEMON" ;; "image inspect") test "$#" -eq 3 || exit 1; printf "%s\\n" "$MOCK_IMAGE_ID" ;; *) exit 1 ;; esac\n',
     );
     chmodSync(resolve(tools, "docker"), 0o755);
-    const guard = resolve(REPO_ROOT, "tasks/_lib/ci/cf-container-release.mjs");
+    const guard = resolve(REPO_ROOT, "mise-tasks/_lib/ci/cf-container-release.mjs");
     const env = {
       ...process.env,
       PATH: `${tools}:${process.env.PATH}`,

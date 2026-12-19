@@ -60,7 +60,9 @@ describe("bootstrap retries only proved prewrite release mismatch", () => {
     expect(step).toContain("SHA: ${{ inputs.sha }}");
     expect(step).not.toContain("curl");
     expect(
-      workflow.indexOf("tasks/_lib/ci/alarm-bootstrap.mjs tasks/_lib/ci/alarm-cron-readback.mjs"),
+      workflow.indexOf(
+        "mise-tasks/_lib/ci/alarm-bootstrap.mjs mise-tasks/_lib/ci/alarm-cron-readback.mjs",
+      ),
     ).toBeLessThan(workflow.indexOf("      - name: Checkout the exact commit"));
   });
   test("real authenticated prewrite 503 -> target armed performs exactly one mutation", async () => {
@@ -289,7 +291,7 @@ describe("bootstrap retries only proved prewrite release mismatch", () => {
       );
   });
   test("native Node real HTTP proves prewrite recovery and rejects uncertain replay", async () => {
-    const helper = pathToFileURL(`${REPO_ROOT}/tasks/_lib/ci/alarm-bootstrap.mjs`).href;
+    const helper = pathToFileURL(`${REPO_ROOT}/mise-tasks/_lib/ci/alarm-bootstrap.mjs`).href;
     const script = `
       import { createServer } from "node:http";
       import assert from "node:assert/strict";

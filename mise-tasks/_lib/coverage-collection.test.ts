@@ -16,7 +16,7 @@ import { REPO_ROOT, trackedFiles } from "./repo-root.ts";
 
 test("every native coverage invocation belongs to the expected collection manifest", () => {
   const expected = JSON.parse(
-    readFileSync(join(REPO_ROOT, "tasks/_lib/coverage-suites.json"), "utf8"),
+    readFileSync(join(REPO_ROOT, "mise-tasks/_lib/coverage-suites.json"), "utf8"),
   );
   const actual = trackedFiles("mise.toml", "**/mise.toml").flatMap((path) => {
     const source = readFileSync(join(REPO_ROOT, path), "utf8");
@@ -32,7 +32,7 @@ test("every native coverage invocation belongs to the expected collection manife
 test("summary refuses failed, missing, stale and truncated native reports", () => {
   const root = mkdtempSync(join(tmpdir(), "kogane-coverage-summary-"));
   try {
-    mkdirSync(join(root, "tasks/_lib"), { recursive: true });
+    mkdirSync(join(root, "mise-tasks/_lib"), { recursive: true });
     mkdirSync(join(root, "services/processor/src"), { recursive: true });
     const directory = join(root, "services/processor/coverage/bun/1-of-2");
     mkdirSync(directory, { recursive: true });
@@ -44,11 +44,11 @@ test("summary refuses failed, missing, stale and truncated native reports", () =
       JSON.stringify({ type: "module", packageManager: `bun@${fixtureBun}` }),
     );
     copyFileSync(
-      join(REPO_ROOT, "tasks/_lib/coverage-summary.mjs"),
-      join(root, "tasks/_lib/coverage-summary.mjs"),
+      join(REPO_ROOT, "mise-tasks/_lib/coverage-summary.mjs"),
+      join(root, "mise-tasks/_lib/coverage-summary.mjs"),
     );
     writeFileSync(
-      join(root, "tasks/_lib/coverage-suites.json"),
+      join(root, "mise-tasks/_lib/coverage-suites.json"),
       JSON.stringify([{ workspace: "services/processor", suite: "bun" }]),
     );
     writeFileSync(join(root, "services/processor/src/reached.ts"), "export const reached = 1;\n");
@@ -95,7 +95,7 @@ test("summary refuses failed, missing, stale and truncated native reports", () =
     };
     const lcov = "SF:src/reached.ts\nFNF:0\nFNH:0\nDA:1,1\nLF:1\nLH:1\nend_of_record\n";
     const run = (partition = "processor-1") =>
-      Bun.spawnSync(["node", "tasks/_lib/coverage-summary.mjs", partition], {
+      Bun.spawnSync(["node", "mise-tasks/_lib/coverage-summary.mjs", partition], {
         cwd: root,
         env: {
           ...process.env,
@@ -186,7 +186,7 @@ test("summary refuses failed, missing, stale and truncated native reports", () =
       "worker fixture",
     );
     writeFileSync(
-      join(root, "tasks/_lib/coverage-suites.json"),
+      join(root, "mise-tasks/_lib/coverage-suites.json"),
       JSON.stringify([{ workspace: worker, suite: "vitest" }]),
     );
     writeFileSync(

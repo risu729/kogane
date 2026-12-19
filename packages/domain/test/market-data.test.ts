@@ -1001,12 +1001,12 @@ describe("policies, digests and the manifest", () => {
       walkEntries(path, entries);
     };
     visit(join(root, "scripts"));
-    visit(join(root, "tasks"));
+    visit(join(root, "mise-tasks"));
     for (const top of ["packages", "services", "apps"])
       for (const workspace of readdirSync(join(root, top)))
         for (const part of ["src", "scripts"]) visit(join(root, top, workspace, part));
     expect(scanned).toEqual(
-      expect.arrayContaining(["scripts", "tasks", "services/processor/scripts"]),
+      expect.arrayContaining(["scripts", "mise-tasks", "services/processor/scripts"]),
     );
     expect(offenders).toEqual([]);
   });

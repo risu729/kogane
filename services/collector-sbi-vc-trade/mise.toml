@@ -14,8 +14,8 @@ run = "./node_modules/.bin/tsc --noEmit"
 description = "Run the services/collector-sbi-vc-trade tests."
 depends = ["//services/collector-sbi-vc-trade:types"]
 run = [
-	"node ../../tasks/_lib/coverage-run.mjs bun test ./test/*.test.ts",
-	"node ../../tasks/_lib/coverage-run.mjs vitest run",
+	"node ../../mise-tasks/_lib/coverage-run.mjs bun test ./test/*.test.ts",
+	"node ../../mise-tasks/_lib/coverage-run.mjs vitest run",
 ]
 
 [tasks."dry-run"]
@@ -40,7 +40,7 @@ depends = ["//services/collector-sbi-vc-trade:types"]
 run = [
 	"./node_modules/.bin/cf build --mode production",
 	"./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-sbi-vc-session-poc --dry-run",
-	"node ../../tasks/_lib/ci/cf-do-identity.mjs validate sbi-vc-trade-worker",
+	"node ../../mise-tasks/_lib/ci/cf-do-identity.mjs validate sbi-vc-trade-worker",
 ]
 
 [tasks."cf-typecheck"]

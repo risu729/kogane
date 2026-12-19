@@ -22,8 +22,8 @@ run = "./node_modules/.bin/tsc --noEmit"
 description = "Run the services/collector-sbi-shinsei tests."
 depends = ["//services/collector-sbi-shinsei:types"]
 run = [
-	"node ../../tasks/_lib/coverage-run.mjs bun test ./test/*.test.ts",
-	"node ../../tasks/_lib/coverage-run.mjs vitest run",
+	"node ../../mise-tasks/_lib/coverage-run.mjs bun test ./test/*.test.ts",
+	"node ../../mise-tasks/_lib/coverage-run.mjs vitest run",
 	"node --test container/relay-lifecycle.node-test.mjs container/child-lifecycle.node-test.mjs",
 ]
 
@@ -54,10 +54,10 @@ depends = ["//services/collector-sbi-shinsei:cf-typecheck", "//services/collecto
 description = "Build and validate the prebuilt Worker and Container production artifacts without credentials."
 depends = ["//services/collector-sbi-shinsei:types"]
 run = [
-	"node ../../tasks/_lib/pinned-chrome/sync.mjs",
+	"node ../../mise-tasks/_lib/pinned-chrome/sync.mjs",
 	"./node_modules/.bin/cf build --mode production",
 	"./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-sbi-shinsei-collector-poc --dry-run",
-	"node ../../tasks/_lib/ci/cf-container-release.mjs validate sbi-shinsei-worker",
+	"node ../../mise-tasks/_lib/ci/cf-container-release.mjs validate sbi-shinsei-worker",
 ]
 
 [tasks."cf-typecheck"]

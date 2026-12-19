@@ -66,9 +66,6 @@ sources = [
 outputs = ["node_modules/.bun"]
 run = "bun install --frozen-lockfile"
 
-[task_config]
-includes = ["tasks"]
-
 # ref: https://mise.jdx.dev/tasks/
 
 [tasks.install]
@@ -89,21 +86,21 @@ run = "hk install --mise"
 
 [tasks."root:manifests"]
 description = "Check that no manifest carries scripts and that every workspace has a CI task."
-run = "bun tasks/_lib/check-manifests.ts"
+run = "bun mise-tasks/_lib/check-manifests.ts"
 
 [tasks."root:test"]
 description = "Run the repository-wide guards that belong to no single workspace."
 # Directories, not a list of files: a new guard next to the one it protects
 # joins CI by existing, exactly like a new workspace does.
-run = "node tasks/_lib/coverage-run.mjs bun test tasks/_lib scripts tests packages/collector-diagnostics/test/diagnostics.test.ts"
+run = "node mise-tasks/_lib/coverage-run.mjs bun test mise-tasks/_lib scripts tests packages/collector-diagnostics/test/diagnostics.test.ts"
 
 [tasks."root:depcruise"]
 description = "Check the resolved import graph against the boundary rules."
-# The text guard in tasks/_lib/import-boundaries.ts reads specifiers; this one
+# The text guard in mise-tasks/_lib/import-boundaries.ts reads specifiers; this one
 # walks what they resolve to, which is the only way to see a bare specifier, an
 # exports map or an alias reaching an experiment (G4-07, G4-08). The runner
 # also fails when the cruise saw too little to mean anything.
-run = "bun tasks/_lib/depcruise.ts"
+run = "bun mise-tasks/_lib/depcruise.ts"
 
 [tasks."root:knip"]
 description = "Reject unresolved or unlisted imports, then report advisory unused-code findings."
@@ -203,14 +200,14 @@ depends = ["check"]
 
 [tasks."automation:alarm-bootstrap"]
 description = "Reconcile and verify future production schedule alarms."
-run = "node tasks/_lib/ci/alarm-bootstrap.mjs"
+run = "node mise-tasks/_lib/ci/alarm-bootstrap.mjs"
 
 [tasks."coverage:summary"]
 description = "Validate native coverage artifacts and summarize their separate runtime scopes."
-run = "node tasks/_lib/coverage-summary.mjs"
+run = "node mise-tasks/_lib/coverage-summary.mjs"
 
 [tasks."coverage:processor-baseline"]
 description = "Collect the full serial processor baseline, without merging native shards."
 dir = "services/processor"
 depends = ["//services/processor:types"]
-run = "node ../../tasks/_lib/coverage-run.mjs --baseline bun test"
+run = "node ../../mise-tasks/_lib/coverage-run.mjs --baseline bun test"
