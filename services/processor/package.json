@@ -10,10 +10,10 @@
   "devDependencies": {
     "@types/bun": "1.4.5",
     "@types/node": "26.6.12",
-    "cf": "1.1.0",
-    "miniflare": "5.20261210.1",
+    "cf": "1.2.0",
+    "miniflare": "5.20261216.0",
     "typescript": "7.1.2",
     "undici": "8.14.1",
-    "wrangler": "4.175.0"
+    "wrangler": "4.176.0"
   }
 }
