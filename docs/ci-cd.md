@@ -872,8 +872,8 @@ Verified in CI on every commit, with synthetic data only:
   did not arrive through the service binding
   (`services/app/test/health.test.ts`,
   `services/processor/test/internal-health.test.ts`);
-- arbitre (`--profile pedantic --online`) and gh-actions-lock on every
-  workflow.
+- arbitre (`--profile pedantic`, online under hk's `ci` profile in CI) and
+  gh-actions-lock on every workflow.
 
 Not verifiable without a live deployment, and therefore listed as such: that
 the Cloudflare token's scopes are sufficient, that `wrangler d1 migrations
