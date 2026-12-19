@@ -67,7 +67,7 @@ outputs = ["node_modules/.bun"]
 run = "bun install --frozen-lockfile"
 
 [task_config]
-includes = ["tasks", "tasks-compat.toml"]
+includes = ["tasks"]
 
 # ref: https://mise.jdx.dev/tasks/
 
