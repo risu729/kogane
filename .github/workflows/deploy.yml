@@ -4,7 +4,7 @@ name: Deploy
 # which releases that exact commit.
 # The called release job serializes production-deploy after eligibility checks.
 # Queuing workflow_run notifications here lets failed CI displace a valid release.
-# jactionlint ignore=concurrency-limits
+# arbitre ignore=concurrency-limits
 "on":
   # zizmor: ignore[dangerous-triggers]
   # `workflow_run` is privileged by design: the release needs the production
@@ -64,8 +64,8 @@ jobs:
     # read from the default branch; it references exactly one secret, and a
     # test asserts which of its steps may read it (G5-17). Its preflight step
     # fails the run before anything is applied if the token or the account id
-    # is still empty. The exclusion of ghalint's `deny_inherit_secrets` for
-    # this job is recorded in `ghalint.yaml`.
+    # is still empty. arbitre's `secrets-inherit` finding is
+    # ignored on the `uses:` line above.
     secrets: inherit
     with:
       # Empty for a manual dispatch, set for a CI run: the sha CI passed on,

@@ -20,10 +20,10 @@ jobs:
       WRANGLER_SEND_METRICS: "false"
       COVERAGE_HEAD_SHA: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: jdx/mise-action@v5.6.2
         with:
           version: 2026.12.11
       - name: Run the existing full serial suite with native coverage
@@ -33,7 +33,7 @@ jobs:
         run: mise exec --no-deps -- node mise-tasks/_lib/coverage-summary.mjs baseline
       - name: Upload baseline (never merged from shards)
         if: ${{ always() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: coverage-processor-baseline-${{ github.sha }}-attempt-${{ github.run_attempt }}
           path: |-

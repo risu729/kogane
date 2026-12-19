@@ -91,8 +91,7 @@ test("hk's full plan preserves linters alongside the repository graph", () => {
     steps: { name: string; status: string }[];
   };
   const included = plan.steps.filter((step) => step.status === "included").map((step) => step.name);
-  for (const name of ["oxlint", "oxfmt", "jactionlint", "repository"])
-    expect(included).toContain(name);
+  for (const name of ["oxlint", "oxfmt", "arbitre", "repository"]) expect(included).toContain(name);
 });
 
 test("hk still schedules repository checks with an empty Git change selection", () => {

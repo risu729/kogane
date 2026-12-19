@@ -37,8 +37,9 @@ fixed toolchain:
   `mise install`): later installs, including the version an update moves to,
   must show npm provenance from that repository. They use mise's default
   `lockfile_mode`, `generate`, which rebuilds them from current requests while
-  reusing unchanged artifacts. mise 2026.11.15 is the minimum because it is the
-  first release that reads format 5 (older ones refuse the lockfile);
+  reusing unchanged artifacts. mise 2026.12.11 is the minimum because it is the
+  first release whose registry has `arbitre`; 2026.11.15 is the first that
+  reads format 5 (older ones refuse the lockfile);
   `lockfile_mode` defaults to `generate` from 2026.10.19, and the minimum also
   includes native `skip_if` (from 2026.10.10), which the web browser-install
   task uses: it installs Chromium only in CI without `CHROMIUM_PATH`. Locally,

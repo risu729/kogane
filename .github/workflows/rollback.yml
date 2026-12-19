@@ -52,8 +52,8 @@ jobs:
     # read from the default branch; it references exactly one secret, and a
     # test asserts which of its steps may read it (G5-17). Its preflight step
     # fails the run before anything is applied if the token or the account id
-    # is still empty. The exclusion of ghalint's `deny_inherit_secrets` for
-    # this job is recorded in `ghalint.yaml`.
+    # is still empty. arbitre's `secrets-inherit` finding is
+    # ignored on the `uses:` line above.
     secrets: inherit
     with:
       sha: ${{ inputs.sha }}

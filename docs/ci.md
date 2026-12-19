@@ -281,13 +281,15 @@ Vitest suites live in directories no list names (`worker-test/`, and
   columns (owner, 2026-12-09 21:49 UTC); code blocks, headings and code spans
   may run longer. `mise fmt` formats the root `mise.toml`, `hk validate` and
   `pkl format` check `hk.pkl`, and `mise task validate` checks the task graph.
-- Jactionlint, ShellCheck, ghalint, pinact and zizmor check workflow syntax,
-  permissions, action pins, shell code and unsafe workflow patterns.
+- arbitre (`--profile pedantic --online`, with ShellCheck for `run:` scripts)
+  checks workflow syntax, permissions, shell code and unsafe workflow patterns,
+  and gh-actions-lock checks that `.github/workflows/actions.lock` records the
+  commit of every action tag the workflows use.
 - ShellCheck and shfmt check and format the shell scripts: `*.sh` files and
   extensionless bash scripts such as `mise-tasks/automation/*`. Hadolint checks
   the Dockerfiles.
-- Ruff checks Python without executing probes; typos and hk-config's whole
-  `hygiene` group cover spelling, whitespace, line endings, byte-order marks,
+- Ruff checks Python without executing probes; hk-config's whole
+  `hygiene` group covers whitespace, line endings, byte-order marks,
   smart quotes, merge markers, case conflicts, symlinks, submodules and
   shebangs matching executable bits in both directions. One synthetic bank
   page in the St.George experiment test keeps its curly apostrophes and is
