@@ -406,6 +406,33 @@ describe("Mizuho automatic HTTP login", () => {
       WEB3,
     ]);
   });
+  test("signs in on the fourth visit, the last host, after three refuse", async () => {
+    const q = queue([
+      start(),
+      refused(),
+      start(WEB2),
+      refused(),
+      start(WEB3),
+      refused(),
+      start(WEB4),
+      redirect(CUSTOMER, {}, WEB4),
+      html(passwordPage()),
+      redirect(PASSWORD, {}, WEB4),
+      html(homePage()),
+    ]);
+    const session = await loginMizuho({ ...credentials, fetcher: q.fetcher });
+    expect(session.origin).toBe(WEB4);
+    expect(customerPosts(q.calls).map((call) => new URL(call.url).origin)).toEqual([
+      ORIGIN,
+      WEB2,
+      WEB3,
+      WEB4,
+    ]);
+    const passwordPosts = q.calls.filter(
+      (call) => call.init.method === "POST" && new URL(call.url).pathname === PASSWORD,
+    );
+    expect(passwordPosts).toHaveLength(1);
+  });
   test("gives up with login-http-error once every host refused the customer number, never sending the password", async () => {
     const q = queue([
       start(),
