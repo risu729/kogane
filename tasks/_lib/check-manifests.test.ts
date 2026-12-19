@@ -218,11 +218,13 @@ describe("the CI worker ledger (G4-09, G5-09)", () => {
         name: "app",
         path: "services/app",
         config: "wrangler.jsonc",
-        prepare: "web:build-nothing",
+        prepare: "//apps/web:build-nothing",
       },
     ];
-    expect(ledgerMismatches(["services/app/wrangler.jsonc"], workers, ["web:build"])).toEqual([
-      'infra/workers-ci.json: app names the prepare task "web:build-nothing", which does not exist',
+    expect(
+      ledgerMismatches(["services/app/wrangler.jsonc"], workers, ["//apps/web:build"]),
+    ).toEqual([
+      'infra/workers-ci.json: app names the prepare task "//apps/web:build-nothing", which does not exist',
     ]);
   });
 
