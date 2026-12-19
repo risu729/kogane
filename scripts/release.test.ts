@@ -1,14 +1,14 @@
 // Unit tests for the trusted release decisions (U14, acceptance G5-11, G5-12,
 // G5-16, G5-17). The workflow wiring and the live Cloudflare upload cannot be
 // proven offline; everything the release refuses on is decided by the pure
-// modules under tasks/_lib/ci and is decided here — the ledger interlock
+// modules under mise-tasks/_lib/ci and is decided here — the ledger interlock
 // against a real git history in a temporary repository, and the manifest
 // against a fixture tree.
 import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, test } from "bun:test";
-import { cfArtifactFiles } from "../tasks/_lib/ci/release-manifest.mjs";
+import { cfArtifactFiles } from "../mise-tasks/_lib/ci/release-manifest.mjs";
 import {
   appliedMigrations,
   buildManifest,
@@ -20,7 +20,7 @@ import {
   releaseRecord,
   requiredSecretNames,
   sameMigrations,
-} from "../tasks/_lib/ci/release-manifest.mjs";
+} from "../mise-tasks/_lib/ci/release-manifest.mjs";
 import {
   decideRelease,
   describeRecord,
@@ -33,7 +33,7 @@ import {
   recordedWorkerShas,
   releaseProgress,
   undeployedWorkers,
-} from "../tasks/_lib/ci/release-ledger.mjs";
+} from "../mise-tasks/_lib/ci/release-ledger.mjs";
 
 const temporary: string[] = [];
 

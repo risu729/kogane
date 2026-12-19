@@ -19,7 +19,11 @@ fixed toolchain:
 - **mise** pins every CLI (`mise.toml` + `mise.lock`, Linux x64 and Windows x64)
   and is the **only task runner**. No `package.json` carries a `scripts` field;
   each workspace owns a `mise.toml`, discovered through native mise monorepo
-  config roots and addressed as `//<workspace>:<task>`. Dependencies are
+  config roots and addressed as `//<workspace>:<task>`. Repository-wide tasks
+  are `[tasks]` tables in the root `mise.toml`, and the executable file tasks
+  (`automation:release-*`) and the modules tasks run live in `mise-tasks/`,
+  one of mise's default task directories, so no `[task_config] includes` is
+  set (risu, 2026-12-18 18:04 UTC). Dependencies are
   installed by the `bun` deps provider (`bun install --frozen-lockfile`), never
   by a task that downloads a tool on demand. The three Container relays under
   `services/*/container` keep their own npm trees; each service's `mise.toml`

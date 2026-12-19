@@ -14,7 +14,7 @@ run = "./node_modules/.bin/tsc --noEmit"
 
 [tasks.test]
 depends = ["//experiments/d1-conformance:corpus", "//experiments/d1-conformance:types"]
-run = "node ../../tasks/_lib/coverage-run.mjs bun test"
+run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test"
 
 [tasks.dry-run]
 depends = ["//experiments/d1-conformance:corpus", "//experiments/d1-conformance:types"]

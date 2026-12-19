@@ -250,7 +250,7 @@ describe("Mizuho automatic HTTP login", () => {
     );
   const customerPosts = (calls: { url: string; init: RequestInit }[]) =>
     calls.filter((call) => call.init.method === "POST" && new URL(call.url).pathname === CUSTOMER);
-  test("starts again from the entry page when the customer-number POST is refused with 403", async () => {
+  test("starts again from another host's own entry page when the customer-number POST is refused with 403", async () => {
     const pages: unknown[] = [];
     const q = queue([
       start(),
@@ -271,7 +271,9 @@ describe("Mizuho automatic HTTP login", () => {
     expect(q.calls.map((call) => `${call.init.method} ${new URL(call.url).host}`)).toEqual([
       "GET web.ib.mizuhobank.co.jp",
       "POST web1.ib.mizuhobank.co.jp",
-      "GET web.ib.mizuhobank.co.jp",
+      // Not the public entry page again: on 2026-12-18 it named the refused
+      // host three times in a row.
+      "GET web2.ib.mizuhobank.co.jp",
       "POST web2.ib.mizuhobank.co.jp",
       "GET web2.ib.mizuhobank.co.jp",
       "POST web2.ib.mizuhobank.co.jp",
@@ -280,7 +282,8 @@ describe("Mizuho automatic HTTP login", () => {
     // The second visit is a fresh one: no cookie from the refused attempt.
     const retryHeaders = q.calls[2]!.init.headers as Record<string, string>;
     expect(retryHeaders.cookie).toBeUndefined();
-    expect(retryHeaders.referer).toBe(ENTRY);
+    expect(q.calls[2]!.url).toBe(`${WEB2}/servlet/LOGBNK0000000B.do`);
+    expect(retryHeaders.referer).toBe(`${WEB2}/servlet/LOGBNK0000000B.do`);
     expect(customerPosts(q.calls)).toHaveLength(2);
     expect(pages).toEqual([
       { url: ORIGIN + CUSTOMER, title: "アクセス 拒否", notice: "Access Denied" },
@@ -329,6 +332,56 @@ describe("Mizuho automatic HTTP login", () => {
     }
     expect(stuck.calls).toHaveLength(4);
     expect(customerPosts(stuck.calls)).toHaveLength(1);
+    // Both restarts opened the first host that had not refused.
+    expect(stuck.calls.slice(2).map((call) => call.url)).toEqual([
+      `${WEB2}/servlet/LOGBNK0000000B.do`,
+      `${WEB2}/servlet/LOGBNK0000000B.do`,
+    ]);
+  });
+  test("a restart skips every refused host, whichever the public entry page named", async () => {
+    const q = queue([
+      start(WEB2),
+      refused(),
+      start(),
+      refused(),
+      start(WEB3),
+      redirect(CUSTOMER, {}, WEB3),
+      html(passwordPage()),
+      redirect(PASSWORD, {}, WEB3),
+      html(homePage()),
+    ]);
+    const session = await loginMizuho({ ...credentials, fetcher: q.fetcher });
+    expect(session.origin).toBe(WEB3);
+    expect(customerPosts(q.calls).map((call) => new URL(call.url).origin)).toEqual([
+      WEB2,
+      ORIGIN,
+      WEB3,
+    ]);
+    expect(q.calls[2]!.url).toBe(`${ORIGIN}/servlet/LOGBNK0000000B.do`);
+    expect(q.calls[4]!.url).toBe(`${WEB3}/servlet/LOGBNK0000000B.do`);
+  });
+  test("a 403 from a host's own entry page counts as that host refusing", async () => {
+    const q = queue([
+      start(),
+      refused(),
+      refused(),
+      start(WEB3),
+      redirect(CUSTOMER, {}, WEB3),
+      html(passwordPage()),
+      redirect(PASSWORD, {}, WEB3),
+      html(homePage()),
+    ]);
+    const session = await loginMizuho({ ...credentials, fetcher: q.fetcher });
+    expect(session.origin).toBe(WEB3);
+    expect(
+      q.calls.map((call) => `${call.init.method} ${new URL(call.url).host}`).slice(0, 4),
+    ).toEqual([
+      "GET web.ib.mizuhobank.co.jp",
+      "POST web1.ib.mizuhobank.co.jp",
+      "GET web2.ib.mizuhobank.co.jp",
+      "GET web3.ib.mizuhobank.co.jp",
+    ]);
+    expect(customerPosts(q.calls)).toHaveLength(2);
   });
   test("gives up with login-http-error after three refused customer-number POSTs, never sending the password", async () => {
     const q = queue([start(), refused(), start(WEB2), refused(), start(WEB3), refused()]);
@@ -340,6 +393,9 @@ describe("Mizuho automatic HTTP login", () => {
     }
     expect(q.calls).toHaveLength(6);
     expect(customerPosts(q.calls)).toHaveLength(3);
+    expect(
+      q.calls.filter((_, index) => index % 2 === 0).map((call) => new URL(call.url).host),
+    ).toEqual(["web.ib.mizuhobank.co.jp", "web2.ib.mizuhobank.co.jp", "web3.ib.mizuhobank.co.jp"]);
     expect(q.calls.some((call) => new URL(call.url).pathname === PASSWORD)).toBe(false);
   });
   test("does not start again after a refused entry page or a refused password POST", async () => {

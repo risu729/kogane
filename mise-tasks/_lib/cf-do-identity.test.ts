@@ -261,7 +261,7 @@ describe("code-only DO publication preserves live lifecycle and namespace", () =
 describe("the command line reports closed codes only", () => {
   const scratch = mkdtempSync(join(tmpdir(), "kogane-cf-do-identity-"));
   afterAll(() => rmSync(scratch, { recursive: true, force: true }));
-  const script = join(REPO_ROOT, "tasks/_lib/ci/cf-do-identity.mjs");
+  const script = join(REPO_ROOT, "mise-tasks/_lib/ci/cf-do-identity.mjs");
   const run = (cwd: string, args: string[], env: Record<string, string> = {}) =>
     spawnSync("node", [script, ...args], {
       cwd,

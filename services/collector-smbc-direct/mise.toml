@@ -19,8 +19,8 @@ depends = ["//services/collector-smbc-direct:types"]
 # exactly as it was and keeps `worker-test/` (a vitest suite) out of bun's
 # discovery.
 run = [
-	"node ../../tasks/_lib/coverage-run.mjs vitest run",
-	"node ../../tasks/_lib/coverage-run.mjs bun test ./test",
+	"node ../../mise-tasks/_lib/coverage-run.mjs vitest run",
+	"node ../../mise-tasks/_lib/coverage-run.mjs bun test ./test",
 ]
 
 [tasks."dry-run"]
@@ -45,7 +45,7 @@ depends = ["//services/collector-smbc-direct:types"]
 run = [
 	"./node_modules/.bin/cf build --mode production",
 	"./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-smbc-direct-backfill-poc --dry-run",
-	"node ../../tasks/_lib/ci/cf-do-identity.mjs validate smbc-direct-backfill-worker",
+	"node ../../mise-tasks/_lib/ci/cf-do-identity.mjs validate smbc-direct-backfill-worker",
 ]
 
 [tasks."cf-typecheck"]

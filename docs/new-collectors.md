@@ -213,9 +213,9 @@ fail until a step is done.
 
 - `infra/workers-ci.json`, `infra/deploy-order.json` (the Worker's entry, whose
   `bundleTask` is `//services/<workspace>:bundle`, and the Processor's `after`
-  list), `tasks/_lib/coverage-suites.json`, and the deploy steps in
+  list), `mise-tasks/_lib/coverage-suites.json`, and the deploy steps in
   `.github/workflows/_deploy-workers.yml`. Guards that list the Workers:
-  `tasks/_lib/deploy-order.test.ts`, `tasks/_lib/cf-deploy.test.ts`.
+  `mise-tasks/_lib/deploy-order.test.ts`, `mise-tasks/_lib/cf-deploy.test.ts`.
 - Add the workspace to `DISPOSITIONS` in `scripts/resource-ledger.ts`, then
   regenerate `infra/resources.json` and `infra/resources.md` with
   `mise run ledger:resources`.

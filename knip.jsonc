@@ -40,9 +40,9 @@
     ".": {
       // The ledger generators and the CI guards. Each is run by a mise task as
       // a file path, so nothing imports them.
-      "entry": ["scripts/*.{ts,mjs}", "tasks/_lib/**/*.{ts,mjs}", "tests/**/*.test.ts"],
-      "project": ["scripts/**/*.{ts,mjs}", "tasks/**/*.{ts,mjs}", "tests/**/*.ts"],
-      // This binary is spawned by tasks/_lib/depcruise.ts, not a shell task.
+      "entry": ["scripts/*.{ts,mjs}", "mise-tasks/_lib/**/*.{ts,mjs}", "tests/**/*.test.ts"],
+      "project": ["scripts/**/*.{ts,mjs}", "mise-tasks/**/*.{ts,mjs}", "tests/**/*.ts"],
+      // This binary is spawned by mise-tasks/_lib/depcruise.ts, not a shell task.
       // `vitest` (#177) and `cf` (#433) are root tool pins that no root file
       // imports: #177 declared the root tools so that `node_modules/.bin` exists
       // at the root, because the shared deploy action resolves its CLI by

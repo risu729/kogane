@@ -48,7 +48,7 @@ jobs:
           version: 2026.12.11
       - name: Verify bounded large-artifact restore
         timeout-minutes: 2
-        run: mise exec -- node tasks/_lib/ci/release-resume.mjs resource-check
+        run: mise exec -- node mise-tasks/_lib/ci/release-resume.mjs resource-check
       - name: Run repository checks and linters
         # All lint steps plus the guarded native remainder. The two processor
         # shards on separate runners complete the same local hk check graph.
@@ -65,7 +65,7 @@ jobs:
           WRANGLER_SEND_METRICS: "false"
       - name: Validate and summarize native coverage
         if: ${{ always() }}
-        run: mise exec --no-deps -- node tasks/_lib/coverage-summary.mjs checks
+        run: mise exec --no-deps -- node mise-tasks/_lib/coverage-summary.mjs checks
       - name: Upload native coverage
         if: ${{ always() }}
         uses: actions/upload-artifact@v7.0.2
@@ -107,7 +107,7 @@ jobs:
           WRANGLER_SEND_METRICS: "false"
       - name: Validate and summarize native coverage
         if: ${{ always() }}
-        run: mise exec --no-deps -- node tasks/_lib/coverage-summary.mjs "processor-${SHARD}"
+        run: mise exec --no-deps -- node mise-tasks/_lib/coverage-summary.mjs "processor-${SHARD}"
         env:
           SHARD: ${{ matrix.shard }}
       - name: Upload native coverage
