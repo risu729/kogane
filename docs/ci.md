@@ -15,14 +15,13 @@ GitHub Actions provides the runner, permissions, triggers and result reporting.
 
 ```sh
 mise trust
-mise install                         # pinned tools
+mise install                         # pinned tools and, outside CI, the hk pre-commit hook
 mise run install                     # frozen workspace dependencies
 mise exec -- hk check --all --no-fail-fast
 mise run check                       # the same complete check
 mise run verify                      # compatibility alias for check
 mise run //services/app:ci            # one workspace
 mise run fix                         # apply available lint/format fixes
-mise run hooks:install
 ```
 
 `check` is read-only with respect to source formatting. It does generate Worker

@@ -80,6 +80,9 @@ in [ADR 0047](docs/adr/0047-mcp-client-connection.md).
   more than one workspace's contracts, the task graph or tooling.
 - Run `mise run fix` before committing lint or format changes; `hk check` does
   not rewrite files.
+- Commit through the pre-commit hook, which `mise install` installs outside CI
+  and which runs the hk checks on the staged files before CI does; do not bypass
+  it with `git commit --no-verify` or `HK=0`.
 - State in the PR body which commands ran and their result, and say what was not
   run.
 - Container image checks need a Docker daemon
