@@ -62,8 +62,8 @@ with 1i. Unit 1j follows them. Reviews run in parallel, but merges go through
 one queue: 16 of these PRs touch `docs/current-status.md` and 14 touch
 `docs/adr/README.md`, so after each merge the next PR is checked against the new
 `main` by [merging rule 4](../AGENTS.md#merging): when `main` no longer merges
-into it cleanly or the latest `main`'s `CI Check` is red, `main` is merged into
-the branch and `CI Check` runs again (owner, 2026-11-08 04:21 UTC; before that
+into it cleanly or the latest `main`'s CI is red, `main` is merged into
+the branch and CI runs again (owner, 2026-11-08 04:21 UTC; before that
 every PR was brought up to the latest `main` and re-run).
 
 | Unit                           | PRs                                                                     | Stacks and notes                                                                                                                         |

@@ -60,8 +60,8 @@ are omitted from the owned-source inventory.
 No repository-wide percentage is published. Missing, failed, interrupted,
 identity-mismatched, malformed or stale reports produce an incomplete collection
 and a nonzero summary exit. Reports emitted after test failures remain failure
-artifacts. A cancelled job can lack artifacts; the unchanged CI Check rejects
-failure/cancellation/skips. Prerequisite failures are visible as missing suites.
+artifacts. A cancelled job can lack artifacts; the processor guard rejects
+unsuccessful matrices. Prerequisite failures are visible as missing suites.
 
 ## Fixed-version verification
 

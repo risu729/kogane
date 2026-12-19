@@ -40,10 +40,10 @@ its Client ID/private key, and an approval label are not required. See
 
 ## Required GitHub settings
 
-Keep `CI Check` and the existing CodeQL requirements enforced. Preserve squash
-merging, signed commits, linear history, native auto-merge, automatic
-head-branch deletion and branch updates. Remove any obsolete `Risk Gate`
-required-check entry.
+Keep `Checks` and `Processor` and the existing CodeQL requirements enforced.
+Preserve squash merging, signed commits, linear history, native auto-merge,
+automatic head-branch deletion and branch updates. Remove any obsolete
+`Risk Gate` required-check entry.
 
 The `production` environment, Cloudflare token and account id are documented in
 [Required GitHub and Cloudflare settings](#required-github-and-cloudflare-settings).
@@ -911,8 +911,8 @@ with Miniflare. The shared preset also excludes independent updates to
 mise-generated dependency graphs, whose digests belong to `mise.lock`. Kogane
 adds only a Cloudflare Workers group (wrangler, Miniflare, `@cloudflare/*`) and
 keeps the type packages in the shared `typescript` group. Renovate pull requests
-use `CI Check` and native auto-merge, subject to the same configured branch
-rules.
+use `Checks` and `Processor` and native auto-merge, subject to the same
+configured branch rules.
 
 The trusted workflow refuses pre-alarm release/rollback targets before checkout
 and before any production mutation. Removing the ScheduleAlarm class requires a

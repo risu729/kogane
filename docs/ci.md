@@ -4,7 +4,7 @@
 and formatting checks, repository guards, Knip, every workspace's typechecks,
 tests and builds, and every Worker dry run. GitHub Actions runs the same full
 coverage as a guarded native partition union across three validation runners.
-`CI Check` remains the required merge status.
+The required statuses are `Checks` and `Processor`.
 
 **mise is the only task runner.** No `package.json` carries a `scripts` field.
 Tools are pinned in `mise.toml` and `mise.lock`; native mise monorepo tasks own
@@ -114,11 +114,11 @@ The local command remains `mise exec -- hk check --all --no-fail-fast`. Hosted
 `Checks` replaces hk's repository step with the guarded native remainder and
 adds `--profile ci`, so arbitre looks up actions online, and
 `--github-annotations`, so hk's findings show on the PR and in the job summary;
-`CI Check` requires both that job and the entire two-shard matrix to return
-exactly success. Matrix fail-fast is disabled so one failing shard does not
-cancel the other. Unexpected skipped/cancelled results fail the required gate.
-The workflow caps native mise concurrency at four on the documented four-CPU
-public Ubuntu runner; each processor runner uses one serial Bun test process.
+the ruleset requires that job directly and a separate guard for both shards.
+Matrix fail-fast is disabled so one failing shard does not cancel the other.
+Unexpected skipped/cancelled results fail the required gate. The workflow caps
+native mise concurrency at four on the documented four-CPU public Ubuntu runner;
+each processor runner uses one serial Bun test process.
 
 The processor tests read Miniflare's synchronous Node-side proxy through
 `services/processor/test/miniflare-sync-proxy.ts`, preloaded by
@@ -334,7 +334,7 @@ installation still needs network access.
 | `Checks`                    | Every hk linter and the complete native remainder, storage suite and Worker validations |
 | `Processor (1/2)`           | First native processor file shard, serial on its own runner                             |
 | `Processor (2/2)`           | Second native processor file shard, serial on its own runner                            |
-| `CI Check`                  | Always run; require `Checks` and the entire processor matrix to succeed                 |
+| `Processor` | Fail if the processor matrix fails, times out or unexpectedly skips |
 | `Generate Actions Timeline` | Publish the run timeline                                                                |
 
 The workflow runs for every pull request and every push to `main`, including
@@ -347,8 +347,8 @@ generation across machines. This trades additional runner work for isolation
 and shorter critical-path capacity; sum actual job durations as well as elapsed
 time before claiming a benefit.
 
-`CI Check` treats failure, cancellation and unexpected skips as failures. Its
-name and the existing repository rule are unchanged. Successful CI on a push
+The `Processor` guard skips on success. Inspect the shards when reviewing
+a run. A cancelled workflow can cancel the guard itself. Successful CI on a push
 to this repository's `main` can start the separate release workflow; a pull
 request check never gains production credentials.
 
@@ -409,8 +409,8 @@ validation remain in force.
 ## Native test coverage
 
 Hosted validation also collects native Bun text/LCOV and the existing Workers
-Vitest/Istanbul reports, without changing the native shard union or CI Check.
-Reports are separate by suite/runtime/shard and actual checkout SHA/attempt;
-failed or missing collections stay failures. No numerical threshold or merged
-repository rate is enforced. See [Test coverage](coverage.md) for scopes,
-limitations, artifacts and the separate full serial Processor baseline.
+Vitest/Istanbul reports, without changing the native shard union or required
+checks. Reports are separate by suite/runtime/shard and actual checkout
+SHA/attempt; failed or missing collections stay failures. No numerical threshold
+or merged repository rate is enforced. See [Test coverage](coverage.md) for
+scopes, limitations, artifacts and the separate full serial Processor baseline.

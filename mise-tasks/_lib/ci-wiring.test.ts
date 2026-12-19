@@ -17,43 +17,27 @@ const ci = readFileSync(`${REPO_ROOT}/.github/workflows/ci.yml`, "utf8");
 const PLAN_PROCESS_TIMEOUT = 60_000;
 
 describe("the required CI status fails closed", () => {
-  const gate = workflowSteps(ci).find(
-    (step) => step.name === "Require every check to have succeeded",
-  );
-  const command = /^        run: (.+)$/mu.exec(gate?.body ?? "")?.[1] ?? "";
+  const guard = ci.split("\n  processor-guard:\n")[1]?.split(/\n  [\w-]+:\n/u)[0] ?? "";
 
-  test("the gate always waits on the complete hk check", () => {
-    expect(ci).toContain(
+  test("the independent Checks job runs the complete hk check", () => {
+    const checks = ci.split("\n  checks:\n")[1]?.split(/\n  [\w-]+:\n/u)[0] ?? "";
+    expect(checks).toContain("name: Checks");
+    expect(checks.split("    steps:")[0]).not.toMatch(/^    (?:if|continue-on-error):/mu);
+    expect(checks).toContain(
       "mise exec -- hk check --all --profile ci --skip-step repository --no-fail-fast \\\n" +
         "            --github-annotations || lint_result=$?",
     );
-    expect(ci).toContain("mise run --continue-on-error ci:remainder");
+    expect(checks).toContain("mise run --continue-on-error ci:remainder");
     expect(ci).toContain("fail-fast: false");
     expect(ci).toContain("shard:\n          - 1\n          - 2\n");
-    expect(ci).toContain(
-      "name: CI Check\n    needs:\n      - checks\n      - processor\n    if: ${{ always() }}",
-    );
-    expect(gate?.body).toContain("CHECKS_RESULT: ${{ needs.checks.result }}");
-    expect(gate?.body).toContain("PROCESSOR_RESULT: ${{ needs.processor.result }}");
-    expect(command).not.toBe("");
   });
 
-  for (const status of ["success", "failure", "cancelled", "skipped", ""]) {
-    test(`the actual gate command handles ${status || "an absent result"}`, () => {
-      const result = Bun.spawnSync(["bash", "-c", command], {
-        env: { ...process.env, CHECKS_RESULT: status, PROCESSOR_RESULT: "success" },
-      });
-      expect(result.exitCode === 0).toBe(status === "success");
-    });
-  }
-  for (const status of ["failure", "cancelled", "skipped", ""]) {
-    test(`a processor shard result of ${status || "absent"} fails the gate`, () => {
-      const result = Bun.spawnSync(["bash", "-c", command], {
-        env: { ...process.env, CHECKS_RESULT: "success", PROCESSOR_RESULT: status },
-      });
-      expect(result.exitCode).not.toBe(0);
-    });
-  }
+  test("the Processor guard rejects all results except success without running on success", () => {
+    expect(guard).toContain("name: Processor\n    needs:\n      - processor\n    if: >-");
+    expect(guard).toContain("${{ !cancelled() && needs.processor.result != 'success' }}");
+    expect(guard).toContain("- run: exit 1");
+    expect(guard).not.toContain("continue-on-error");
+  });
 });
 
 test("the processor matrix dispatches both distinct native shard tasks", () => {

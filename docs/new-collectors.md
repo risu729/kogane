@@ -253,7 +253,7 @@ These hold in addition to the issue's own criteria.
       answers, and the owner's route decision with its UTC time.
 - [ ] `mise run //services/collector-<collector id>:ci`,
       `mise run //packages/parsers:ci`, `mise run ci:root` and the CI of every
-      other workspace touched pass locally; `CI Check` is green on the PR.
+      other workspace touched pass locally; CI is green on the PR.
 - [ ] Every target-data row of the issue is covered by an entry of
       `PROVIDER_DATA_TYPE_CATALOGUE` (`collected`, `partial` or
       `not_collected`), with this issue's number for anything not collected.
