@@ -78,10 +78,6 @@ run = "hk check --all --no-progress --no-fail-fast"
 description = "Apply the shared formatter and linter fixes."
 run = "hk fix --all --no-progress --no-fail-fast"
 
-[tasks."hooks:install"]
-description = "Install the shared hk pre-commit hook using mise."
-run = "hk install --mise"
-
 [tasks."root:manifests"]
 description = "Check that no manifest carries scripts and that every workspace has a CI task."
 run = "bun mise-tasks/_lib/check-manifests.ts"
@@ -209,3 +205,10 @@ description = "Collect the full serial processor baseline, without merging nativ
 dir = "services/processor"
 depends = ["//services/processor:types"]
 run = "node ../../mise-tasks/_lib/coverage-run.mjs --baseline bun test"
+
+[hooks]
+postinstall = """
+{% if env.CI is undefined %}
+  hk install --mise
+{% endif %}
+"""
