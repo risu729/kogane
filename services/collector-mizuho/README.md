@@ -88,24 +88,26 @@ bank access.
   log).
 - The entry page's `<base>` names one of the load-balanced `webN` hosts that the
   rest of the login goes to. A 403 on the customer-number step (its POST or the
-  redirect after it) starts the login again with no cookies, up to three entry
-  visits in all. The restart opens the entry page of the first of `web1` to
-  `web4` that has not refused, on that host itself, whose `<base>` names that
-  host: on 2026-12-18 the public entry page named the refused `web1` three times
-  in a row, so going back to it sent nothing and the run failed. A host that
-  refused is not sent the customer number again in that login: an entry visit
-  that names it sends nothing and counts as one of the three, and a 403 from a
-  host's own entry page counts as that host refusing. The third 403, or a third
-  visit naming a refused host, fails the run as `login-http-error`. Nothing else
-  is retried: a refused public entry page, any other status, and every step from
-  the password POST on stop the run as before, so a retry never re-sends the
-  password. The 403 is not tied to one host: it came from `web1` at the
-  customer-number step on 2026-12-11, from `web1` at the password step on 12-14
-  (not retried), and from `web4` at the customer-number step on 12-17, where the
-  restart drew `web3` and the run succeeded. Each time it was about 3.6 KB of
-  HTML; the 12-14 and 12-17 pages were the bank's own error page in UTF-8, not
-  an edge refusal (12-11 predates the page trace). Each non-2xx login page is
-  logged as a redacted `collector-trace` `page` line
+  redirect after it) starts the login again with no cookies, up to four entry
+  visits in all, one per host (three were not enough on 2026-12-19, when `web1`
+  and `web2` refused and the third visit, `web3`, signed in). The restart opens
+  the entry page of the first of `web1` to `web4` that has not refused, on that
+  host itself, whose `<base>` names that host: on 2026-12-18 the public entry
+  page named the refused `web1` three times in a row, so going back to it sent
+  nothing and the run failed. A host that refused is not sent the customer
+  number again in that login: an entry visit that names it sends nothing and
+  counts as one of the four, and a 403 from a host's own entry page counts as
+  that host refusing. The fourth 403, or a fourth visit naming a refused host,
+  fails the run as `login-http-error`. Nothing else is retried: a refused public
+  entry page, any other status, and every step from the password POST on stop
+  the run as before, so a retry never re-sends the password. The 403 is not tied
+  to one host: it came from `web1` at the customer-number step on 2026-12-11,
+  from `web1` at the password step on 12-14 (not retried), and from `web4` at
+  the customer-number step on 12-17, where the restart drew `web3` and the run
+  succeeded. Each time it was about 3.6 KB of HTML; the 12-14 and 12-17 pages
+  were the bank's own error page in UTF-8, not an edge refusal (12-11 predates
+  the page trace). Each non-2xx login page is logged as a redacted
+  `collector-trace` `page` line
   ([ADR 0135](../../docs/adr/0135-collector-trace-logs.md)) with its host and
   path and, for an HTML page, its `<title>` and first `h1`–`h3` text from the
   first 64 KiB, read in the charset the content type names, else as UTF-8 when
