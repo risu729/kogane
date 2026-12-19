@@ -35,7 +35,7 @@ steps = (picked) {
     // scripts, where an allow marker would change the script, are fingerprinted in
     // .betterleaksignore, which betterleaks never loads on its own.
     env {
-      ["BETTERLEAKS_IGNORE_FILE"] = ".betterleaksignore"
+      ["BETTERLEAKS_IGNORE_FILE"] = "{{ root }}/.betterleaksignore"
     }
     check {
       command {
@@ -74,9 +74,10 @@ steps = (picked) {
 }
 
 // No catalog `tsc` step: the `checks` task runs each workspace's own typecheck. The root
-// pins TypeScript 6.0.3 while the workspaces use 7.1.2, services/app also checks
-// tsconfig.cloudflare.json beside tsconfig.json, and its checks first need the
-// `:types` and export-demo tasks, which one step-wide `depends` would run on every commit.
+// and services/collector-globalpass pin TypeScript 6.0.3 while the other workspaces use
+// 7.1.2, services/app also checks tsconfig.cloudflare.json beside tsconfig.json, and its
+// checks first need the `:types` and export-demo tasks, which one step-wide `depends`
+// would run on every commit.
 //
 // The complete verification graph belongs only to check. No glob/profile means
 // it also runs with no changed files.
