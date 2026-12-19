@@ -45,7 +45,7 @@ jobs:
       - name: Install mise
         uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.11
+          version: 2026.12.12
       - name: Verify bounded large-artifact restore
         timeout-minutes: 2
         run: mise exec -- node mise-tasks/_lib/ci/release-resume.mjs resource-check
@@ -102,7 +102,7 @@ jobs:
       - name: Install mise
         uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.11
+          version: 2026.12.12
       - name: Run the complete native processor shard
         run: mise run --continue-on-error "//services/processor:test-shard-${SHARD}"
         env:
