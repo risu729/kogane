@@ -249,7 +249,8 @@ No dedicated GitHub App or approval label is required; see
 
 ### 6.3 Branch ruleset (`main`, id 21174448)
 
-- [ ] Keep `CI Check` required and remove any obsolete `Risk Gate` entry.
+- [ ] Keep `Checks` and `Processor` required and remove any obsolete `Risk Gate`
+      entry.
 - [ ] Preserve squash merging,
       signed commits, linear history, auto-merge and branch updates.
 

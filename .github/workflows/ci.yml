@@ -1,5 +1,5 @@
 name: CI
-# No path filters: CI Check is a required status check, and a workflow skipped
+# No path filters: Checks is required, and a workflow skipped
 # by a path filter leaves it pending forever instead of reporting success.
 "on":
   pull_request: {}
@@ -128,27 +128,24 @@ jobs:
             services/*/coverage/
           if-no-files-found: error
           retention-days: 14
-  ci-check:
-    name: CI Check
+  # A skipped guard is expected. Only a bad matrix result needs a runner.
+  processor-guard:
+    name: Processor
     needs:
-      - checks
       - processor
-    if: ${{ always() }}
+    if: >-
+      ${{ !cancelled() && needs.processor.result != 'success' }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    timeout-minutes: 2
     permissions: {}
     steps:
-      - name: Require every check to have succeeded
-        # Failure, cancellation and an unexpected skip must all fail the
-        # existing required status. This remains separate from the checks job.
-        run: test "${CHECKS_RESULT}" = success && test "${PROCESSOR_RESULT}" = success
-        env:
-          CHECKS_RESULT: ${{ needs.checks.result }}
-          PROCESSOR_RESULT: ${{ needs.processor.result }}
+      - run: exit 1
   actions-timeline:
     name: Generate Actions Timeline
     needs:
-      - ci-check
+      - checks
+      - processor
+      - processor-guard
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
