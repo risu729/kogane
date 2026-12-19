@@ -211,10 +211,9 @@ fail until a step is done.
 
 ### 3.4 Build, deploy and ledgers
 
-- `infra/workers-ci.json`, `infra/deploy-order.json` (the Worker's entry and
-  the Processor's `after` list), the hidden
-  `<name>-worker:bundle` alias in the root `mise.toml`,
-  `mise-tasks/_lib/coverage-suites.json`, and the deploy steps in
+- `infra/workers-ci.json`, `infra/deploy-order.json` (the Worker's entry, whose
+  `bundleTask` is `//services/<workspace>:bundle`, and the Processor's `after`
+  list), `mise-tasks/_lib/coverage-suites.json`, and the deploy steps in
   `.github/workflows/_deploy-workers.yml`. Guards that list the Workers:
   `mise-tasks/_lib/deploy-order.test.ts`, `mise-tasks/_lib/cf-deploy.test.ts`.
 - Add the workspace to `DISPOSITIONS` in `scripts/resource-ledger.ts`, then

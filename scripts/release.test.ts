@@ -680,7 +680,7 @@ function manifestFixture(): string {
             role: "consumer",
             deploy: true,
             healthPath: "",
-            bundleTask: "processor:bundle",
+            bundleTask: "//services/processor:bundle",
             bundleDir: "dist/processor",
           },
         ],

@@ -78,12 +78,16 @@ describe("the deployment ledger describes every Worker CI validates", () => {
     expect(entryViolations(entry({ deploy: true }))).toHaveLength(1);
     expect(
       entryViolations(
-        entry({ deploy: true, bundleTask: "processor:bundle", bundleDir: "dist/processor" }),
+        entry({
+          deploy: true,
+          bundleTask: "//services/processor:bundle",
+          bundleDir: "dist/processor",
+        }),
       ),
     ).toEqual([]);
     expect(
       entryViolations(
-        entry({ deploy: true, bundleTask: "processor:bundle", bundleDir: "dist/wrong" }),
+        entry({ deploy: true, bundleTask: "//services/processor:bundle", bundleDir: "dist/wrong" }),
       ),
     ).toHaveLength(1);
   });
@@ -262,7 +266,7 @@ describe("consumers deploy before producers (G5-14)", () => {
       worker: "kogane-mizuho-collector",
       role: "producer",
       deploy: true,
-      bundleTask: "mizuho-worker:bundle",
+      bundleTask: "//services/collector-mizuho:bundle",
       bundleDir: "dist/mizuho-worker",
     });
     const path = `${REPO_ROOT}/services/collector-mizuho/wrangler.jsonc`;
@@ -284,15 +288,8 @@ describe("consumers deploy before producers (G5-14)", () => {
     // `mise run bundle` has a task that writes it (plan 11 §2).
     for (const worker of order.workers.filter((entry) => entry.deploy)) {
       const tasks = readFileSync(`${REPO_ROOT}/${worker.path}/mise.toml`, "utf8");
-      const aliases = (
-        Bun.TOML.parse(readFileSync(REPO_ROOT + "/mise.toml", "utf8")) as {
-          tasks: Record<string, { depends?: string[] }>;
-        }
-      ).tasks;
       const localTask = "bundle";
-      expect(aliases[String(worker.bundleTask)]?.depends).toEqual([
-        "//" + worker.path + ":" + localTask,
-      ]);
+      expect(worker.bundleTask).toBe("//" + worker.path + ":" + localTask);
       expect(tasks).toContain(`[tasks."${localTask}"]`);
       expect(tasks).toContain(`--outdir ../../${String(worker.bundleDir)}`);
     }
@@ -308,7 +305,13 @@ describe("the deploy workflow follows the ledger", () => {
 
   test("a step that deploys the wrong configuration is reported", () => {
     const violations = deployStepMismatches(
-      [entry({ deploy: true, bundleTask: "processor:bundle", bundleDir: "dist/processor" })],
+      [
+        entry({
+          deploy: true,
+          bundleTask: "//services/processor:bundle",
+          bundleDir: "dist/processor",
+        }),
+      ],
       [
         {
           name: "Deploy",
@@ -326,7 +329,13 @@ describe("the deploy workflow follows the ledger", () => {
 
   test("a step without the environment token is reported", () => {
     const violations = deployStepMismatches(
-      [entry({ deploy: true, bundleTask: "processor:bundle", bundleDir: "dist/processor" })],
+      [
+        entry({
+          deploy: true,
+          bundleTask: "//services/processor:bundle",
+          bundleDir: "dist/processor",
+        }),
+      ],
       [
         {
           name: "Deploy",
@@ -347,7 +356,13 @@ describe("the deploy workflow follows the ledger", () => {
     // the job's `steps` context; a step without that id would drop out of the
     // record silently (finding 2).
     const violations = deployStepMismatches(
-      [entry({ deploy: true, bundleTask: "processor:bundle", bundleDir: "dist/processor" })],
+      [
+        entry({
+          deploy: true,
+          bundleTask: "//services/processor:bundle",
+          bundleDir: "dist/processor",
+        }),
+      ],
       [
         {
           name: "Deploy",

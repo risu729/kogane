@@ -63,12 +63,14 @@ mise run //apps/web:dev                    # Vite dev server on 5173, proxying /
 mise run //experiments/observation-pipeline-local:ci          # typecheck, demo export, tests (Chromium included)
 ```
 
-`local-pipeline:preview` uses only committed synthetic fixtures in a fresh
-temporary store and removes that store on normal shutdown; `/api/meta` reports
-it as synthetic. `local-pipeline:demo` and `local-pipeline:serve` use the
-regular store in `state/` (gitignored), whose data classification is reported
-as unknown: an operator may have ingested real evidence into it. Neither is a
-connection to the production D1 or R2.
+`//experiments/observation-pipeline-local:preview` uses only committed synthetic
+fixtures in a fresh temporary store and removes that store on normal shutdown;
+`/api/meta` reports it as synthetic.
+`//experiments/observation-pipeline-local:demo` and
+`//experiments/observation-pipeline-local:serve` use the regular store in
+`state/` (gitignored), whose data classification is reported as unknown: an
+operator may have ingested real evidence into it. Neither is a connection to the
+production D1 or R2.
 
 The preview store and every store a test creates (`test/test-store.ts`) open
 with `openStore(directory, { disposable: true })`, which sets SQLite's
@@ -77,10 +79,10 @@ fsync. The regular store in `state/` keeps SQLite's default durability, and
 the test helper refuses any directory outside the system temporary directory
 or inside this experiment.
 
-`local-pipeline:serve` binds loopback only and has no authentication: it
-renders real financial evidence and must never be reachable from a network.
-The same holds for the dev server, which binds localhost unless it is given
-`--host`.
+`//experiments/observation-pipeline-local:serve` binds loopback only and has no
+authentication: it renders real financial evidence and must never be reachable
+from a network. The same holds for the dev server, which binds localhost unless
+it is given `--host`.
 
 Ingest and parse are idempotent. Running the demo twice ingests nothing new
 and parses nothing new, because runs are keyed by their external run id, blobs

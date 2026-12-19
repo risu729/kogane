@@ -14,8 +14,8 @@ URLs, and raw bytes remain checksum-verified downloads with sandbox headers.
 Apply raw-evidence migration 0017 and deploy the parser before switching the UI.
 Run `mise run //apps/web:build-production`; this writes the isolated
 `web/dist-production` asset directory. Deploy only the existing production
-evidence-browser config. `web:build-evidence` retains the older raw-only UI
-build; synthetic snapshots remain local API test fixtures and are never
+evidence-browser config. `//apps/web:build-evidence` retains the older raw-only
+UI build; synthetic snapshots remain local API test fixtures and are never
 deployed. The shared UI refuses to render a synthetic source, including
 parsing-health counts, collection controls, evidence history and deep-linked
 details. These three builds have separate output directories; running the legacy

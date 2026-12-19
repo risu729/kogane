@@ -96,8 +96,9 @@ directory nobody dares delete.
 | `experiments/observation-pipeline-local` | risu729 | 2026-12-31 | The App API covers replay and status through `/api/ops/v1/*`; what it settled is appended to `docs/research/observation-pipeline-poc.md` |
 
 It declares no Cloudflare resource. Two things still depend on it and both are
-named rather than accidental: `local-pipeline:export-demo` writes the
-synthetic snapshot the `kogane-demo` Worker serves (declared in
+named rather than accidental:
+`//experiments/observation-pipeline-local:export-demo` writes the synthetic
+snapshot the `kogane-demo` Worker serves (declared in
 `infra/generated-files.json`, so the tasks that read it must depend on the task
 that writes it), and its SQLite queries are the independent second
 implementation the D1 reader's snapshot and publication-gate tests are compared
@@ -243,9 +244,12 @@ directories are gone, so the patterns could only have matched a file re-created
 at an abandoned path. The custom author-based auto-merge workflow has also
 been removed; dependency updates use Renovate's own policy.
 
-The collector task short names (`<source>-worker`, `vpass-json`) and the npm
-package names (`@kogane/evidence-browser`, `@kogane/observation-pipeline`) are
-not part of this change; a later item renames them.
+The collector short names (`<source>-worker`, `vpass-json`) and the npm package
+names (`@kogane/evidence-browser`, `@kogane/observation-pipeline`) are not part
+of this change; a later item renames them. The short names remain as
+deploy-order names and bundle directories; the `<name>:bundle` tasks that once
+carried them were hidden aliases of the workspace `bundle` tasks and have been
+removed.
 
 ## Parser build identity did not move
 
@@ -309,9 +313,9 @@ There is no migration, no flag and no schema change, and no stored value
 changes. The deployed bundles are rebuilt from the new paths with the same
 content the same lockfile produced before the move (see above), so writer and
 reader can be deployed in any order and a rollback is the previous revision of
-each Worker. `kogane-demo` must be deployed from a
-checkout where `local-pipeline:export-demo` has run: its snapshot is generated,
-not committed.
+each Worker. `kogane-demo` must be deployed from a checkout where
+`//experiments/observation-pipeline-local:export-demo` has run: its snapshot is
+generated, not committed.
 
 The same holds for the App and Processor directory rename above: it changes no
 migration, flag, schema or stored value, and no resource identity, so the

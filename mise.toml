@@ -29,13 +29,22 @@ tombi = "1.12.0"
 "aqua:owenlamont/ryl" = "0.30.1"
 typos = "1.53.0"
 rumdl = "v0.4.2"
-pkl = "0.33.1"
-ruff = "0.17.7"
+pkl = "0.33.2"
+ruff = "0.17.8"
 
 [settings]
 experimental = true
+# Create mise.lock for new configs as well (unset only maintains existing ones).
+# Lock mise's default platforms except Intel macOS.
 lockfile = true
-lockfile_platforms = ["linux-x64", "windows-x64"]
+lockfile_platforms = [
+  "linux-x64",
+  "linux-x64-musl",
+  "linux-arm64",
+  "linux-arm64-musl",
+  "macos-arm64",
+  "windows-x64",
+]
 
 [env]
 # Root-level binaries. Bun's isolated linker keeps every workspace's own
@@ -202,106 +211,3 @@ description = "Collect the full serial processor baseline, without merging nativ
 dir = "services/processor"
 depends = ["//services/processor:types"]
 run = "node ../../mise-tasks/_lib/coverage-run.mjs --baseline bun test"
-
-# Hidden compatibility entry points for existing operational commands.
-# New tasks and all CI discovery use workspace mise.toml definitions.
-
-[tasks."mizuho-worker:bundle"]
-hide = true
-depends = ["//services/collector-mizuho:bundle"]
-
-[tasks."web:build"]
-hide = true
-depends = ["//apps/web:build"]
-
-[tasks."web:build-evidence"]
-hide = true
-depends = ["//apps/web:build-evidence"]
-
-[tasks."web:build-production"]
-hide = true
-depends = ["//apps/web:build-production"]
-
-[tasks."web:dev"]
-hide = true
-depends = ["//apps/web:dev"]
-
-[tasks."local-pipeline:demo"]
-hide = true
-depends = ["//experiments/observation-pipeline-local:demo"]
-
-[tasks."local-pipeline:serve"]
-hide = true
-depends = ["//experiments/observation-pipeline-local:serve"]
-
-[tasks."local-pipeline:preview"]
-hide = true
-depends = ["//experiments/observation-pipeline-local:preview"]
-
-[tasks."local-pipeline:export-demo"]
-hide = true
-depends = ["//experiments/observation-pipeline-local:export-demo"]
-
-[tasks."app:bundle"]
-hide = true
-depends = ["//services/app:bundle"]
-
-[tasks."globalpass-worker:bundle"]
-hide = true
-depends = ["//services/collector-globalpass:bundle"]
-
-[tasks."mobile-suica-worker:bundle"]
-hide = true
-depends = ["//services/collector-mobile-suica:bundle"]
-
-[tasks."moneyforward-worker:bundle"]
-hide = true
-depends = ["//services/collector-moneyforward:bundle"]
-
-[tasks."myjcb-worker:bundle"]
-hide = true
-depends = ["//services/collector-myjcb:bundle"]
-
-[tasks."sbi-securities-worker:bundle"]
-hide = true
-depends = ["//services/collector-sbi-securities:bundle"]
-
-[tasks."sbi-shinsei-worker:bundle"]
-hide = true
-depends = ["//services/collector-sbi-shinsei:bundle"]
-
-[tasks."sbi-vc-trade-worker:bundle"]
-hide = true
-depends = ["//services/collector-sbi-vc-trade:bundle"]
-
-[tasks."smbc-direct-backfill-worker:bundle"]
-hide = true
-depends = ["//services/collector-smbc-direct:bundle"]
-
-[tasks."sony-bank-worker:bundle"]
-hide = true
-depends = ["//services/collector-sony-bank:bundle"]
-
-[tasks."prestia-bank-worker:bundle"]
-hide = true
-depends = ["//services/collector-prestia-bank:bundle"]
-
-[tasks."st-george-worker:bundle"]
-hide = true
-depends = ["//services/collector-st-george:bundle"]
-
-[tasks."vpass-json:bundle"]
-hide = true
-depends = ["//services/collector-vpass:bundle"]
-
-[tasks."vpoint-worker:bundle"]
-hide = true
-depends = ["//services/collector-vpoint:bundle"]
-
-[tasks."vpoint-pay-worker:bundle"]
-hide = true
-depends = ["//services/collector-vpoint-pay:bundle"]
-
-[tasks."processor:bundle"]
-hide = true
-depends = ["//services/processor:bundle"]
