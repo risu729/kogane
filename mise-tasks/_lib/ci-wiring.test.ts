@@ -24,7 +24,8 @@ describe("the required CI status fails closed", () => {
 
   test("the gate always waits on the complete hk check", () => {
     expect(ci).toContain(
-      "mise exec -- hk check --all --skip-step repository --no-fail-fast --github-annotations",
+      "mise exec -- hk check --all --profile ci --skip-step repository --no-fail-fast \\\n" +
+        "            --github-annotations || lint_result=$?",
     );
     expect(ci).toContain("mise run --continue-on-error ci:remainder");
     expect(ci).toContain("fail-fast: false");

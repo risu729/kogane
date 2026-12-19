@@ -113,8 +113,8 @@ and ignored paths.
 
 The local command remains `mise exec -- hk check --all --no-fail-fast`. Hosted
 `Checks` replaces hk's repository step with the guarded native remainder and
-adds `--github-annotations`, so hk's findings show on the PR and in the job
-summary;
+adds `--profile ci`, so arbitre looks up actions online, and
+`--github-annotations`, so hk's findings show on the PR and in the job summary;
 `CI Check` requires both that job and the entire two-shard matrix to return
 exactly success. Matrix fail-fast is disabled so one failing shard does not
 cancel the other. Unexpected skipped/cancelled results fail the required gate.
@@ -281,10 +281,13 @@ Vitest suites live in directories no list names (`worker-test/`, and
   columns (owner, 2026-12-09 21:49 UTC); code blocks, headings and code spans
   may run longer. `mise fmt` formats the root `mise.toml`, `hk validate` and
   `pkl format` check `hk.pkl`, and `mise task validate` checks the task graph.
-- arbitre (`--profile pedantic --online`, with ShellCheck for `run:` scripts)
-  checks workflow syntax, permissions, shell code and unsafe workflow patterns,
-  and gh-actions-lock checks that `.github/workflows/actions.lock` records the
-  commit of every action tag the workflows use.
+- arbitre (`--profile pedantic`, with ShellCheck for `run:` scripts) checks
+  workflow syntax, permissions, shell code and unsafe workflow patterns. It
+  looks up upstream actions online (`--online`) only in CI, where the hk check
+  runs with `--profile ci` and the job token; locally and in the pre-commit hook
+  it runs offline. gh-actions-lock checks that
+  `.github/workflows/actions.lock` records the commit of every action tag the
+  workflows use.
 - ShellCheck and shfmt check and format the shell scripts: `*.sh` files and
   extensionless bash scripts such as `mise-tasks/automation/*`. Hadolint checks
   the Dockerfiles.
