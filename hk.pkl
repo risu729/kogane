@@ -1,6 +1,6 @@
-amends "https://raw.githubusercontent.com/risu729/hk-config/v7.0.0/presets.pkl"
+amends "https://raw.githubusercontent.com/risu729/hk-config/v8.0.0/presets.pkl"
 
-import "https://raw.githubusercontent.com/risu729/hk-config/v7.0.0/helpers.pkl"
+import "https://raw.githubusercontent.com/risu729/hk-config/v8.0.0/helpers.pkl"
 
 // Evidence and parser fixtures retain their exact committed bytes.
 exclude = List("data/**", "**/fixtures/**", "**/patches/**", "**/worker-configuration.d.ts")
@@ -12,7 +12,7 @@ local picked =
       "oxfmt"
       "github-actions"
       "tombi"
-      "yaml"
+      "ryl"
       "hygiene"
       "shell"
       "hadolint"
@@ -20,13 +20,40 @@ local picked =
       "rumdl"
       "mise"
       "hk-validate"
-      "pkl-format"
+      "pkl"
+      "betterleaks"
     }),
   )
 
 // Top-level steps feed hk's implicit check, fix and pre-commit hooks, so fast
 // staged-file fixes stay in pre-commit.
 steps = (picked) {
+  ["betterleaks"] = (picked["betterleaks"] as Step) {
+    // Collector tests, fixtures and .dev.vars.example hold synthetic low-confidence generic
+    // matches (password: "...", idempotency keys); report only medium- and high-confidence
+    // secret formats. The synthetic passwords some mise-tasks/_lib tests embed in generated
+    // scripts, where an allow marker would change the script, are fingerprinted in
+    // .betterleaksignore, which betterleaks never loads on its own.
+    env {
+      ["BETTERLEAKS_IGNORE_FILE"] = "{{ root }}/.betterleaksignore"
+    }
+    check {
+      command {
+        argv =
+          List(
+            "betterleaks",
+            "fs",
+            "--log-level=warn",
+            "--redact",
+            "--no-banner",
+            "--confidence",
+            "medium",
+            "--",
+            "{{files}}",
+          )
+      }
+    }
+  }
   ["hygiene"] = (picked["hygiene"] as Group) {
     steps = ((picked["hygiene"] as Group).steps) {
       ["fix-smart-quotes"] = ((picked["hygiene"] as Group).steps["fix-smart-quotes"]) {
@@ -46,6 +73,12 @@ steps = (picked) {
   }
 }
 
+// No catalog `tsc` step: the `checks` task runs each workspace's own typecheck. The root
+// and services/collector-globalpass pin TypeScript 6.0.3 while the other workspaces use
+// 7.1.2, services/app also checks tsconfig.cloudflare.json beside tsconfig.json, and its
+// checks first need the `:types` and export-demo tasks, which one step-wide `depends`
+// would run on every commit.
+//
 // The complete verification graph belongs only to check. No glob/profile means
 // it also runs with no changed files.
 hooks {
