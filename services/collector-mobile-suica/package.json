@@ -13,7 +13,7 @@
     "@vitest/coverage-istanbul": "5.1.2",
     "cf": "1.1.0",
     "devtools-protocol": "0.0.1775685",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vitest": "5.1.2",
     "wrangler": "4.175.0"
   }
