@@ -1,6 +1,6 @@
-amends "https://raw.githubusercontent.com/risu729/hk-config/v9.0.1/presets.pkl"
+amends "https://raw.githubusercontent.com/risu729/hk-config/v9.1.0/presets.pkl"
 
-import "https://raw.githubusercontent.com/risu729/hk-config/v9.0.1/helpers.pkl"
+import "https://raw.githubusercontent.com/risu729/hk-config/v9.1.0/helpers.pkl"
 
 // Evidence and parser fixtures retain their exact committed bytes.
 exclude = List("data/**", "**/fixtures/**", "**/patches/**", "**/worker-configuration.d.ts")
@@ -13,6 +13,11 @@ local picked =
       "github-actions"
       "tombi"
       "ryl"
+      // Pick separately because CI skips the custom repository step below.
+      "required-files"
+      "forbidden-files"
+      "git-attributes"
+      "renovate-policy"
       "hygiene"
       "shell"
       "hadolint"
