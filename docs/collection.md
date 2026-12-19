@@ -1397,9 +1397,9 @@ dataset or a parse job. Additional authentication stops the run, and scheduled
 retries are disabled. Within one login, a 403 on the customer-number step
 (before the password is sent) starts again with no cookies from the entry page
 of a load-balanced `webN` host that has not refused (each host's own entry page
-names that host in its `<base>`), up to three entry visits; a host that refused
-the step is not sent the customer number again. Any host can answer a login POST
-with the bank's 403 error page (see the
+names that host in its `<base>`), up to four entry visits, one per host; a host
+that refused the step is not sent the customer number again. Any host can answer
+a login POST with the bank's 403 error page (see the
 [collector README](../services/collector-mizuho/README.md)).
 
 The `mizuho-collection-result` record distinguishes six closed login-page checks

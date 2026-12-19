@@ -21,17 +21,6 @@ const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36";
 const MAX_BYTES = 1024 * 1024;
 /**
- * Entry-page visits per login. The entry page's `<base>` names one of the
- * load-balanced `webN` hosts, and on 2026-12-11 `web1` answered the
- * customer-number POST with 403 while `web4` had accepted it the day before.
- * A 403 there is answered by starting again with no cookies from the entry
- * page of a host that has not refused (`WEB_ORIGINS`); a host that refused it
- * is not sent the customer number again in the same login. Only that step is
- * retried: the password has not been sent yet, so a retry cannot count as a
- * failed sign-in.
- */
-const ENTRY_ATTEMPTS = 3;
-/**
  * The load-balanced hosts the public entry page has named (2026-12-12: six
  * public GETs drew all four). Each serves the same entry page, and its
  * `<base>` names that host itself, so a restart after a refusal opens the
@@ -40,6 +29,18 @@ const ENTRY_ATTEMPTS = 3;
  * nothing.
  */
 const WEB_ORIGINS = [1, 2, 3, 4].map((n) => `https://web${n}.ib.mizuhobank.co.jp`);
+/**
+ * Entry-page visits per login, one per host. The entry page's `<base>` names
+ * one of the load-balanced `webN` hosts, and any of them can answer the
+ * customer-number step with 403 (`web1` on 2026-12-11, `web4` on 12-17). A
+ * 403 there is answered by starting again with no cookies from the entry
+ * page of a host that has not refused; a host that refused is not sent the
+ * customer number again in the same login. Only that step is retried: the
+ * password has not been sent yet, so a retry cannot count as a failed
+ * sign-in. On 2026-12-19 `web1` and then `web2` refused and the third visit,
+ * `web3`, signed in, so three visits left no room for one more refusal.
+ */
+const ENTRY_ATTEMPTS = WEB_ORIGINS.length;
 /** The most of a refused (non-2xx) page read for its title. */
 const REFUSED_PAGE_BYTES = 64 * 1024;
 type Node = DefaultTreeAdapterMap["node"];
