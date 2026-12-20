@@ -23,9 +23,8 @@ describe("the required CI status fails closed", () => {
     const checks = ci.split("\n  checks:\n")[1]?.split(/\n  [\w-]+:\n/u)[0] ?? "";
     expect(checks).toContain("name: Checks");
     expect(checks.split("    steps:")[0]).not.toMatch(/^    (?:if|continue-on-error):/mu);
-    expect(checks).toContain(
-      "mise exec -- hk check --all --profile ci --skip-step repository --no-fail-fast \\\n" +
-        "            --github-annotations || lint_result=$?",
+    expect(checks.replace(/\\\n +/gu, "")).toContain(
+      "mise exec -- hk check --all --profile ci --skip-step repository --no-fail-fast --github-annotations || lint_result=$?",
     );
     expect(checks).toContain("mise run --continue-on-error ci:remainder");
     expect(ci).toContain("fail-fast: false");
@@ -64,8 +63,10 @@ test("the processor matrix dispatches both distinct native shard tasks", () => {
     (candidate) => candidate.name === "Run the complete native processor shard",
   );
   expect(step).toBeDefined();
-  const command = /^        run: (.+)$/mu.exec(step?.body ?? "")?.[1];
-  expect(command).toBe('mise run --continue-on-error "//services/processor:test-shard-${SHARD}"');
+  const [shard] = Bun.YAML.parse(step?.body ?? "") as { run: string }[];
+  expect(shard?.run).toBe(
+    'mise run --continue-on-error "//services/processor:test-shard-${SHARD}"',
+  );
   expect(step?.body).toContain("SHARD: ${{ matrix.shard }}");
 });
 

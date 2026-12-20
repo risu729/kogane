@@ -588,7 +588,7 @@ describe("serial workflow resumes publication once without bypassing a Container
           const name = match[1]!,
             id = `cf-deploy-${name}`;
           if (CONTAINER_TARGETS.some((target) => target.name === name))
-            expect(step.body).toContain(
+            expect(step.body.replace(/\n +/gu, " ")).toContain(
               `!contains(fromJson(steps.resume.outputs.published || '[]'), '${name}')`,
             );
           else expect(step.body).not.toContain("steps.resume.outputs.published");
