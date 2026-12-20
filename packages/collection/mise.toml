@@ -8,8 +8,8 @@ run = "./node_modules/.bin/tsc --noEmit"
 [tasks."test"]
 description = "Run the packages/collection tests: the pure suite, then the Miniflare R2 suite."
 run = [
-	"node ../../mise-tasks/_lib/coverage-run.mjs bun test ./test/*.test.ts",
-	"node ../../mise-tasks/_lib/coverage-run.mjs vitest run",
+  "node ../../mise-tasks/_lib/coverage-run.mjs bun test ./test/*.test.ts",
+  "node ../../mise-tasks/_lib/coverage-run.mjs vitest run",
 ]
 
 [tasks."ci"]

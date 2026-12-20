@@ -14,15 +14,15 @@ run = "./node_modules/.bin/tsc --noEmit"
 description = "Run the services/collector-vpoint-pay tests: the pure suite, then the Miniflare R2 suite."
 depends = ["//services/collector-vpoint-pay:types"]
 run = [
-	"node ../../mise-tasks/_lib/coverage-run.mjs bun test ./test/*.test.ts",
-	"node ../../mise-tasks/_lib/coverage-run.mjs vitest run",
+  "node ../../mise-tasks/_lib/coverage-run.mjs bun test ./test/*.test.ts",
+  "node ../../mise-tasks/_lib/coverage-run.mjs vitest run",
 ]
 
 [tasks."dry-run"]
 description = "Validate the services/collector-vpoint-pay deployment without uploading it."
 depends = ["//services/collector-vpoint-pay:cf-build", "//services/collector-vpoint-pay:types"]
 run = [
-	"./node_modules/.bin/wrangler deploy --dry-run",
+  "./node_modules/.bin/wrangler deploy --dry-run",
 ]
 
 [tasks."bundle"]
@@ -38,9 +38,9 @@ depends = ["//services/collector-vpoint-pay:cf-typecheck", "//services/collector
 description = "Build and validate the prebuilt cf production artifact without credentials."
 depends = ["//services/collector-vpoint-pay:types"]
 run = [
-	"./node_modules/.bin/cf build --mode production",
-	"./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-vpoint-pay-collector-poc --dry-run",
-	"node ../../mise-tasks/_lib/ci/cf-do-identity.mjs validate vpoint-pay-worker",
+  "./node_modules/.bin/cf build --mode production",
+  "./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-vpoint-pay-collector-poc --dry-run",
+  "node ../../mise-tasks/_lib/ci/cf-do-identity.mjs validate vpoint-pay-worker",
 ]
 
 [tasks."cf-typecheck"]

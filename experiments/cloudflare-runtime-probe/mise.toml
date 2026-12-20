@@ -20,7 +20,7 @@ wait_for = ["//:ci:workspaces", "//:ci:remainder:workspaces", "//packages/storag
 description = "Validate the experiments/cloudflare-runtime-probe deployment without uploading it."
 depends = ["//experiments/cloudflare-runtime-probe:types"]
 run = [
-	"./node_modules/.bin/wrangler deploy --dry-run",
+  "./node_modules/.bin/wrangler deploy --dry-run",
 ]
 
 [tasks."ci"]

@@ -6,6 +6,7 @@ import signal
 import socket
 import subprocess
 import threading
+from contextlib import suppress
 from pathlib import Path
 
 import websocket
@@ -126,17 +127,13 @@ def handle_client(
         ValueError,
         websocket.WebSocketException,
     ):
-        try:
+        with suppress(OSError):
             client.sendall(b"HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n")
-        except OSError:
-            pass
     finally:
         if worker is not None:
             worker.close()
-        try:
+        with suppress(OSError):
             client.shutdown(socket.SHUT_RDWR)
-        except OSError:
-            pass
         client.close()
 
 

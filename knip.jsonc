@@ -13,27 +13,27 @@
     "**/worker-configuration.d.ts",
     // Synthetic fixtures are data a test reads by path, not modules.
     "**/fixtures/**",
-    "data/**"
+    "data/**",
   ],
 
   "ignoreIssues": {
     // Frozen shipped SQL and read paths that a rewrite is proven equal to
     // (AGENTS.md toolchain; docs/read-model.md "Cost"): these files keep the
     // shape they shipped with, exports included.
-    "**/test/*legacy*.ts": ["exports", "types"]
+    "**/test/*legacy*.ts": ["exports", "types"],
   },
 
   "ignoreDependencies": [
     // `cloudflare:workers` and `cloudflare:test` are workerd's built-in
     // modules; there is no `cloudflare` package to depend on.
-    "cloudflare"
+    "cloudflare",
   ],
 
   "ignoreBinaries": [
     // Operator tools a human runs from a documented shell script, never CI.
     "bw",
     "docker",
-    "jq"
+    "jq",
   ],
 
   "workspaces": {
@@ -48,16 +48,16 @@
       // at the root, because the shared deploy action resolves its CLI by
       // walking up from a workspace directory. Removing them is a tooling
       // decision, not dead-code cleanup.
-      "ignoreDependencies": ["dependency-cruiser", "cf", "vitest"]
+      "ignoreDependencies": ["dependency-cruiser", "cf", "vitest"],
     },
     "experiments/*": {
       // An experiment's Worker entry comes from its wrangler config; the rest
       // of `src/` is diagnostic code that is meant to be reachable by hand.
       "entry": ["src/**/*.ts", "container/server.ts"],
-      "wrangler": { "config": ["wrangler*.jsonc"] }
+      "wrangler": { "config": ["wrangler*.jsonc"] },
     },
     "packages/sbi-vc-trade-client": {
-      "entry": ["src/index.ts", "src/cli.ts", "test/**/*.test.ts"]
+      "entry": ["src/index.ts", "src/cli.ts", "test/**/*.test.ts"],
     },
     "services/collector-vpass": {
       "entry": [
@@ -65,25 +65,25 @@
         "src/{cli,mobile-cli,live-smoke,mobile-auth-probe,fingerprint}.ts",
         // Read by `cf build` (the `cf-build` task), as for every `services/*`.
         "cloudflare.config.ts",
-        "wrangler.config.ts"
+        "wrangler.config.ts",
       ],
-      "wrangler": { "config": ["wrangler*.jsonc"] }
+      "wrangler": { "config": ["wrangler*.jsonc"] },
     },
     "packages/*": {
       // A shared package is consumed by repository-relative import, which knip
       // resolves across workspaces, so only the barrel and the tests are roots.
       // Packages with an `exports` map need no entry at all.
-      "entry": ["src/index.ts", "test/**/*.test.ts"]
+      "entry": ["src/index.ts", "test/**/*.test.ts"],
     },
     "services/collector-globalpass/container": {
       // Independently installed image dependencies have their own npm lockfile.
       "entry": ["server.mjs"],
-      "ignoreBinaries": ["Xvfb"]
+      "ignoreBinaries": ["Xvfb"],
     },
     "services/collector-sbi-shinsei/container": {
       "entry": ["server.mjs", "*.node-test.mjs"],
       // Xvfb is installed by the image; the missing executable is a test fixture.
-      "ignoreBinaries": ["Xvfb", "kogane-synthetic-missing-executable"]
+      "ignoreBinaries": ["Xvfb", "kogane-synthetic-missing-executable"],
     },
     "services/collector-sbi-shinsei": {
       // The `services/*` settings, plus one dependency: the `test` task runs
@@ -95,14 +95,14 @@
         "scripts/**/*.{ts,mjs}",
         "src/local/*.ts",
         "cloudflare.config.ts",
-        "wrangler.config.ts"
+        "wrangler.config.ts",
       ],
       "wrangler": { "config": ["wrangler*.jsonc"] },
-      "ignoreDependencies": ["ws"]
+      "ignoreDependencies": ["ws"],
     },
     "services/collector-st-george/container": {
       "entry": ["server.mjs", "*.node-test.mjs", "*.test.mjs"],
-      "ignoreBinaries": ["Xvfb", "kogane-synthetic-missing-executable"]
+      "ignoreBinaries": ["Xvfb", "kogane-synthetic-missing-executable"],
     },
     "services/*": {
       "entry": [
@@ -110,10 +110,10 @@
         "scripts/**/*.{ts,mjs}",
         "src/local/*.ts",
         "cloudflare.config.ts",
-        "wrangler.config.ts"
+        "wrangler.config.ts",
       ],
       // Wrangler configs name the Worker entry points, including test variants.
-      "wrangler": { "config": ["wrangler*.jsonc"] }
-    }
-  }
+      "wrangler": { "config": ["wrangler*.jsonc"] },
+    },
+  },
 }

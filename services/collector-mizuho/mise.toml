@@ -32,8 +32,8 @@ depends = ["//services/collector-mizuho:cf-typecheck", "//services/collector-miz
 description = "Build and validate the prebuilt cf production artifact without credentials."
 depends = ["//services/collector-mizuho:types"]
 run = [
-	"./node_modules/.bin/cf build --mode production",
-	"./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-mizuho-collector --dry-run",
+  "./node_modules/.bin/cf build --mode production",
+  "./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-mizuho-collector --dry-run",
 ]
 
 [tasks."cf-typecheck"]

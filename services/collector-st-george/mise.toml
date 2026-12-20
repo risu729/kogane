@@ -48,9 +48,9 @@ depends = ["//services/collector-st-george:cf-typecheck", "//services/collector-
 description = "Build and validate the prebuilt Worker and Container production artifacts without credentials."
 depends = ["//services/collector-st-george:types"]
 run = [
-	"./node_modules/.bin/cf build --mode production",
-	"./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-st-george-collector --dry-run",
-	"node ../../mise-tasks/_lib/ci/cf-container-release.mjs validate st-george-worker",
+  "./node_modules/.bin/cf build --mode production",
+  "./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-st-george-collector --dry-run",
+  "node ../../mise-tasks/_lib/ci/cf-container-release.mjs validate st-george-worker",
 ]
 
 [tasks."cf-typecheck"]

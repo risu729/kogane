@@ -5,7 +5,6 @@ import json
 
 from curl_cffi import requests
 
-
 PROXY = "http://127.0.0.1:18787"
 
 

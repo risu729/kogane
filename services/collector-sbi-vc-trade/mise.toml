@@ -14,15 +14,15 @@ run = "./node_modules/.bin/tsc --noEmit"
 description = "Run the services/collector-sbi-vc-trade tests."
 depends = ["//services/collector-sbi-vc-trade:types"]
 run = [
-	"node ../../mise-tasks/_lib/coverage-run.mjs bun test ./test/*.test.ts",
-	"node ../../mise-tasks/_lib/coverage-run.mjs vitest run",
+  "node ../../mise-tasks/_lib/coverage-run.mjs bun test ./test/*.test.ts",
+  "node ../../mise-tasks/_lib/coverage-run.mjs vitest run",
 ]
 
 [tasks."dry-run"]
 description = "Validate the services/collector-sbi-vc-trade deployment without uploading it."
 depends = ["//services/collector-sbi-vc-trade:cf-build", "//services/collector-sbi-vc-trade:types"]
 run = [
-	"./node_modules/.bin/wrangler deploy --dry-run",
+  "./node_modules/.bin/wrangler deploy --dry-run",
 ]
 
 [tasks."bundle"]
@@ -38,9 +38,9 @@ depends = ["//services/collector-sbi-vc-trade:cf-typecheck", "//services/collect
 description = "Build and validate the prebuilt cf production artifact without credentials."
 depends = ["//services/collector-sbi-vc-trade:types"]
 run = [
-	"./node_modules/.bin/cf build --mode production",
-	"./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-sbi-vc-session-poc --dry-run",
-	"node ../../mise-tasks/_lib/ci/cf-do-identity.mjs validate sbi-vc-trade-worker",
+  "./node_modules/.bin/cf build --mode production",
+  "./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-sbi-vc-session-poc --dry-run",
+  "node ../../mise-tasks/_lib/ci/cf-do-identity.mjs validate sbi-vc-trade-worker",
 ]
 
 [tasks."cf-typecheck"]

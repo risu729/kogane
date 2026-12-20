@@ -8,7 +8,6 @@ from pathlib import Path
 
 from curl_cffi import requests
 
-
 WORKER_NAME = "kogane-vpass-browser-run-20260825"
 WORKER_URL = "https://kogane-vpass-browser-run-20260825.takuanimal.workers.dev"
 
