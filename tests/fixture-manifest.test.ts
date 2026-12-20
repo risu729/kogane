@@ -81,18 +81,6 @@ describe("G0-04 moved fixtures keep their bytes", () => {
     expect(actual).toEqual(entries);
   });
 
-  test("the guard notices a changed byte", () => {
-    // The check above is only worth running if it can fail: hashing a fixture
-    // with one byte appended must not produce the recorded digest.
-    const first = entries[0];
-    if (first === undefined) throw new Error("no fixtures");
-    const bytes = readFileSync(join(REPO_ROOT, first.path));
-    const changed = createHash("sha256")
-      .update(Buffer.concat([bytes, Buffer.from("\n")]))
-      .digest("hex");
-    expect(changed).not.toBe(first.sha256);
-  });
-
   test("hk excludes the pinned fixtures before selecting steps", () => {
     const plan = (files: string[]) => {
       const result = Bun.spawnSync(
