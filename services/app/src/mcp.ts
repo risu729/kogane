@@ -525,13 +525,18 @@ export async function handleMcp(
   tools: PublishedTools = MCP_TOOLS,
 ): Promise<Response> {
   let failure: { error: unknown } | undefined;
-  const contained = async <T>(work: () => Promise<T>): Promise<T> => {
-    try {
-      return await work();
-    } catch (error) {
-      failure ??= { error };
-      throw new ProtocolError(ProtocolErrorCode.InternalError, "internal_error");
-    }
+  const started: Promise<unknown>[] = [];
+  const contained = <T>(work: () => Promise<T>): Promise<T> => {
+    const outcome = (async () => {
+      try {
+        return await work();
+      } catch (error) {
+        failure ??= { error };
+        throw new ProtocolError(ProtocolErrorCode.InternalError, "internal_error");
+      }
+    })();
+    started.push(outcome.catch(() => undefined));
+    return outcome;
   };
   const { sent, release } = sentArgumentsOf(request.clone());
   const factory = (): Server =>
@@ -543,6 +548,11 @@ export async function handleMcp(
   let response: Response;
   try {
     response = await serve(request, factory);
+    // The SDK answers a batch once per id, so a batch that repeats an id is
+    // answered as soon as one of its calls is; the others still run, and a
+    // tool records its call, so the response waits for every call it started.
+    for (let settled = 0; settled < started.length; settled = started.length)
+      await Promise.all(started.slice(settled));
   } finally {
     release();
   }
