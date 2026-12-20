@@ -1,5 +1,0 @@
-.dev.vars*
-.env*
-node_modules/
-worker-configuration.d.ts
-.wrangler/

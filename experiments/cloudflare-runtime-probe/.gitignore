@@ -1,7 +1,2 @@
-node_modules/
-.wrangler/
-.dev.vars*
-.env*
 probe-results/*.json
 !probe-results/.gitkeep
-worker-configuration.d.ts
