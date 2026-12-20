@@ -5,26 +5,5 @@
       "files": ["**/*.jsonc"],
       "options": { "trailingComma": "none" }
     }
-  ],
-  "ignorePatterns": [
-    // Generated ledgers: `scripts/*-ledger.ts` owns their exact bytes, and the
-    // tests in scripts/ compare the committed file with a fresh render.
-    "infra/dependency-resolution.md",
-    "infra/resources.json",
-    "infra/resources.md",
-    "infra/schema/core-ledger.json",
-    "infra/schema/core-ledger.md",
-    "infra/schema/read-ledger.json",
-    "infra/schema/read-ledger.md",
-    // The bundled collector-trace emitter: `packages/collector-diagnostics`
-    // writes it, and its test checks it was built from the current sources.
-    "**/container/collector-trace.mjs",
-    "data/**",
-    "**/fixtures/**",
-    "**/worker-configuration.d.ts",
-    "**/*.yml",
-    "**/*.yaml",
-    "**/*.toml",
-    "**/*.md"
   ]
 }

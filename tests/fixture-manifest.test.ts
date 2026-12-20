@@ -93,12 +93,24 @@ describe("G0-04 moved fixtures keep their bytes", () => {
     expect(changed).not.toBe(first.sha256);
   });
 
-  test("every formatter and linter still excludes the fixtures", () => {
-    // `**/fixtures/**` matched `poc/observation-pipeline/fixtures/**` and
-    // matches `tests/fixtures/**`; these three configs are the only things in
-    // the repository allowed to rewrite a tracked file.
-    for (const config of ["hk.pkl", ".oxfmtrc.json", ".oxlintrc.json"])
-      expect(readFileSync(join(REPO_ROOT, config), "utf8"), config).toContain("**/fixtures/**");
-    expect(FIXTURES.split("/").includes("fixtures")).toBe(true);
-  });
+  test("hk excludes the pinned fixtures before selecting steps", () => {
+    const plan = (files: string[]) => {
+      const result = Bun.spawnSync(
+        ["hk", "fix", "--plan", "--json", "-S", "oxfmt", "-S", "oxlint", ...files],
+        { cwd: REPO_ROOT },
+      );
+      expect(result.exitCode, result.stderr.toString()).toBe(0);
+      const { steps } = JSON.parse(result.stdout.toString()) as {
+        steps: { name: string; fileCount: number }[];
+      };
+      return Object.fromEntries(steps.map(({ name, fileCount }) => [name, fileCount]));
+    };
+    // The tracked test file matches both tools. They must select only it
+    // even when given every fixture as well.
+    const files = ["tests/fixture-manifest.test.ts", ...entries.map(({ path }) => path)];
+    expect(plan(files)).toEqual({ oxfmt: 1, oxlint: 1 });
+    expect(readFileSync(join(REPO_ROOT, "hk.pkl"), "utf8")).toMatch(
+      /^exclude = List\([^)]*"\*\*\/fixtures\/\*\*"/m,
+    );
+  }, 30_000);
 });
