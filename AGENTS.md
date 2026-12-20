@@ -174,6 +174,21 @@ changelog. A Renovate PR whose `renovate/stability-days` status is still
 pending waits until it passes; neither an agent nor auto-merge enabled by an
 agent merges it earlier.
 
+Who acts on a dependency update depends on what the dependency does here, not
+on its package name, pin file or how many repositories use it
+([who acts on a change](https://github.com/risu729/handbook/blob/main/agents/repository-ownership.md#who-acts-on-a-change)).
+An update whose purpose is the shared development workflow, such as mise
+itself, a linter or formatter that enforces the shared style, hk or a rollout
+of shared configuration, belongs to the maintainer of the shared tooling, which
+investigates, fixes and merges it across repositories under the rules above;
+agents working only on this repository leave those to it. Everything else
+belongs to this repository, including anything whose safety depends on how it
+runs, resolves dependencies, builds or ships, and Node.js, Bun and any other
+runtime: find the cause of a failure, fix it in a separate PR, and merge the
+update under the rules above. Renovate keeps control of its own branch: ask it
+to rebase through the PR's rebase checkbox instead of pushing to or updating
+the branch.
+
 After a merge, delete the branch if GitHub did not, and close PRs the merge
 superseded with a comment linking it. An agent never pushes to, closes or
 reopens a PR that is not its own, except to close one its own merged PR
