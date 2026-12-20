@@ -77,7 +77,7 @@ describe("cf migration preserves the canonical Wrangler deployment contract", ()
     const opted = targets.filter((target) =>
       steps
         .find((step) => step.body.includes(`id: cf-deploy-${target.name}\n`))
-        ?.body.includes('deploy-triggers: "true"'),
+        ?.body.match(/^\s*deploy-triggers: (["'])true\1\s*$/mu),
     );
     expect(opted.map((target) => target.name).sort()).toEqual(
       targets
@@ -245,8 +245,8 @@ describe("cf migration preserves the canonical Wrangler deployment contract", ()
       );
       expect(cf?.body).toContain("mode: production");
       expect(cf?.body).toContain(`worker: ${target.worker}`);
-      expect(cf?.body).toContain(
-        `deploy-triggers: "${triggerSynchronized(target) ? "true" : "false"}"`,
+      expect(cf?.body.match(/^\s*deploy-triggers: (["'])(true|false)\1\s*$/mu)?.[2]).toBe(
+        triggerSynchronized(target) ? "true" : "false",
       );
       expect(cf?.body.includes("production-strategy: deploy")).toBe(
         target.productionStrategy === "deploy",

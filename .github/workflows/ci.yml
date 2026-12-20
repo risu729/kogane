@@ -1,7 +1,7 @@
 name: CI
 # No path filters: Checks is required, and a workflow skipped
 # by a path filter leaves it pending forever instead of reporting success.
-"on":
+'on':
   pull_request: {}
   push:
     branches:
@@ -23,20 +23,20 @@ defaults:
   run:
     shell: bash
 env:
-  CI: "true"
-  KOGANE_TEST_COVERAGE: "true"
+  CI: 'true'
+  KOGANE_TEST_COVERAGE: 'true'
   COVERAGE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
   COVERAGE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
   # The standard runner these jobs use has four CPUs in a public repository
   # (docs/ci.md); avoid eight native tasks competing.
-  MISE_JOBS: "4"
+  MISE_JOBS: '4'
 jobs:
   checks:
     name: Checks
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
-      contents: read # for checkout
+      contents: read  # for checkout
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -65,7 +65,7 @@ jobs:
           test "${lint_result}" -eq 0 && test "${graph_result}" -eq 0
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          WRANGLER_SEND_METRICS: "false"
+          WRANGLER_SEND_METRICS: 'false'
       - name: Validate and summarize native coverage
         if: ${{ always() }}
         run: mise exec --no-deps -- node mise-tasks/_lib/coverage-summary.mjs checks
@@ -87,7 +87,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
-      contents: read # for checkout
+      contents: read  # for checkout
     strategy:
       fail-fast: false
       matrix:
@@ -107,7 +107,7 @@ jobs:
         run: mise run --continue-on-error "//services/processor:test-shard-${SHARD}"
         env:
           SHARD: ${{ matrix.shard }}
-          WRANGLER_SEND_METRICS: "false"
+          WRANGLER_SEND_METRICS: 'false'
       - name: Validate and summarize native coverage
         if: ${{ always() }}
         run: mise exec --no-deps -- node mise-tasks/_lib/coverage-summary.mjs "processor-${SHARD}"
@@ -150,7 +150,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
-      actions: read # Required by actions-timeline to read this workflow run's jobs.
+      actions: read  # Required by actions-timeline to read this workflow run's jobs.
     steps:
       - name: actions-timeline
         uses: Kesin11/actions-timeline@v4.0.0

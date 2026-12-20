@@ -53,9 +53,9 @@ run = "bun scripts/card-settlement-shadow.ts"
 description = "Build and validate the prebuilt cf production artifact without credentials."
 depends = ["//services/processor:types"]
 run = [
-	"./node_modules/.bin/cf build --mode production",
-	"./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-observation-pipeline --dry-run",
-	"node ../../mise-tasks/_lib/ci/cf-do-identity.mjs validate processor",
+  "./node_modules/.bin/cf build --mode production",
+  "./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-observation-pipeline --dry-run",
+  "node ../../mise-tasks/_lib/ci/cf-do-identity.mjs validate processor",
 ]
 
 [tasks."cf-typecheck"]

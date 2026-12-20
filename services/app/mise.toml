@@ -16,11 +16,11 @@ run = "./node_modules/.bin/tsc --noEmit"
 [tasks."test"]
 description = "Run the services/app tests."
 depends = [
-	"//services/app:types",
-	"//apps/web:build",
-	"//apps/web:build-evidence",
-	"//apps/web:build-production",
-	"//experiments/observation-pipeline-local:export-demo",
+  "//services/app:types",
+  "//apps/web:build",
+  "//apps/web:build-evidence",
+  "//apps/web:build-production",
+  "//experiments/observation-pipeline-local:export-demo",
 ]
 run = "node ../../mise-tasks/_lib/coverage-run.mjs vitest run"
 
@@ -30,8 +30,8 @@ description = "Validate the services/app deployment without uploading it."
 # The synthetic export remains a local test/typecheck fixture.
 depends = ["//services/app:cf-build", "//services/app:types", "//apps/web:build-production", "//experiments/observation-pipeline-local:export-demo"]
 run = [
-	"./node_modules/.bin/wrangler deploy --dry-run",
-	"./node_modules/.bin/wrangler deploy --dry-run --config wrangler.test.jsonc",
+  "./node_modules/.bin/wrangler deploy --dry-run",
+  "./node_modules/.bin/wrangler deploy --dry-run --config wrangler.test.jsonc",
 ]
 
 [tasks."bundle"]
@@ -47,8 +47,8 @@ depends = ["//services/app:cf-typecheck", "//services/app:typecheck", "//service
 description = "Build and validate the prebuilt cf production artifact without credentials."
 depends = ["//services/app:types", "//apps/web:build-production"]
 run = [
-	"./node_modules/.bin/cf build --mode production",
-	"./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-evidence-browser --dry-run",
+  "./node_modules/.bin/cf build --mode production",
+  "./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-evidence-browser --dry-run",
 ]
 
 [tasks."cf-typecheck"]

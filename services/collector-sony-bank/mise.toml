@@ -19,7 +19,7 @@ run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test"
 description = "Validate the services/collector-sony-bank deployment without uploading it."
 depends = ["//services/collector-sony-bank:cf-build", "//services/collector-sony-bank:types"]
 run = [
-	"./node_modules/.bin/wrangler deploy --dry-run",
+  "./node_modules/.bin/wrangler deploy --dry-run",
 ]
 
 [tasks."bundle"]
@@ -35,8 +35,8 @@ depends = ["//services/collector-sony-bank:cf-typecheck", "//services/collector-
 description = "Build and validate the prebuilt cf production artifact without credentials."
 depends = ["//services/collector-sony-bank:types"]
 run = [
-	"./node_modules/.bin/cf build --mode production",
-	"./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-sony-bank-collector-poc --dry-run",
+  "./node_modules/.bin/cf build --mode production",
+  "./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-sony-bank-collector-poc --dry-run",
 ]
 
 [tasks."cf-typecheck"]

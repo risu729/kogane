@@ -1,6 +1,6 @@
-amends "https://raw.githubusercontent.com/risu729/hk-config/v9.3.0/presets.pkl"
+amends "https://raw.githubusercontent.com/risu729/hk-config/v10.0.0/presets.pkl"
 
-import "https://raw.githubusercontent.com/risu729/hk-config/v9.3.0/helpers.pkl"
+import "https://raw.githubusercontent.com/risu729/hk-config/v10.0.0/helpers.pkl"
 
 // Evidence and parser fixtures retain their exact committed bytes.
 exclude = List("data/**", "**/fixtures/**")
@@ -48,7 +48,7 @@ steps = (picked) {
     exclude =
       ((picked["oxlint"] as Step).exclude ?? List()) + List("**/container/collector-trace.mjs")
   }
-  ["ruff"] = helpers.ruffFor("py312", "E4,E7,E9,F")
+  ["ruff"] = helpers.ruffWith(new helpers.RuffOptions { target = "py312" })
   // Keep legacy HTML anchors and provider messages with significant edge spaces.
   ["rumdl"] =
     helpers.markdown(

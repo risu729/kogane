@@ -9,8 +9,8 @@ run = "./node_modules/.bin/wrangler types"
 description = "Type-check services/collector-myjcb."
 depends = ["//services/collector-myjcb:types"]
 run = [
-	"./node_modules/.bin/tsc --noEmit",
-	"./node_modules/.bin/tsc --noEmit -p tsconfig.scripts.json",
+  "./node_modules/.bin/tsc --noEmit",
+  "./node_modules/.bin/tsc --noEmit -p tsconfig.scripts.json",
 ]
 
 [tasks."test"]
@@ -22,7 +22,7 @@ run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test"
 description = "Validate the services/collector-myjcb deployment without uploading it."
 depends = ["//services/collector-myjcb:cf-build", "//services/collector-myjcb:types"]
 run = [
-	"./node_modules/.bin/wrangler deploy --dry-run",
+  "./node_modules/.bin/wrangler deploy --dry-run",
 ]
 
 [tasks."bundle"]
@@ -38,8 +38,8 @@ depends = ["//services/collector-myjcb:cf-typecheck", "//services/collector-myjc
 description = "Build and validate the prebuilt cf production artifact without credentials."
 depends = ["//services/collector-myjcb:types"]
 run = [
-	"./node_modules/.bin/cf build --mode production",
-	"./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-myjcb-collector-poc --dry-run",
+  "./node_modules/.bin/cf build --mode production",
+  "./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-myjcb-collector-poc --dry-run",
 ]
 
 [tasks."cf-typecheck"]

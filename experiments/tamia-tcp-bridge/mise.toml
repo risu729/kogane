@@ -14,8 +14,8 @@ run = "./node_modules/.bin/tsc --noEmit"
 description = "Validate the experiments/tamia-tcp-bridge deployment without uploading it."
 depends = ["//experiments/tamia-tcp-bridge:types"]
 run = [
-	"./node_modules/.bin/wrangler deploy --dry-run",
-	"./node_modules/.bin/wrangler deploy --dry-run --config wrangler.bootstrap.jsonc",
+  "./node_modules/.bin/wrangler deploy --dry-run",
+  "./node_modules/.bin/wrangler deploy --dry-run --config wrangler.bootstrap.jsonc",
 ]
 
 [tasks."ci"]

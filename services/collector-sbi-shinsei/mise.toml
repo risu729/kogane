@@ -22,9 +22,9 @@ run = "./node_modules/.bin/tsc --noEmit"
 description = "Run the services/collector-sbi-shinsei tests."
 depends = ["//services/collector-sbi-shinsei:types"]
 run = [
-	"node ../../mise-tasks/_lib/coverage-run.mjs bun test ./test/*.test.ts",
-	"node ../../mise-tasks/_lib/coverage-run.mjs vitest run",
-	"node --test container/relay-lifecycle.node-test.mjs container/child-lifecycle.node-test.mjs",
+  "node ../../mise-tasks/_lib/coverage-run.mjs bun test ./test/*.test.ts",
+  "node ../../mise-tasks/_lib/coverage-run.mjs vitest run",
+  "node --test container/relay-lifecycle.node-test.mjs container/child-lifecycle.node-test.mjs",
 ]
 
 [tasks."container"]
@@ -38,7 +38,7 @@ wait_for = ["//:ci:workspaces", "//:ci:remainder:workspaces", "//packages/storag
 description = "Validate the services/collector-sbi-shinsei deployment without uploading it."
 depends = ["//services/collector-sbi-shinsei:cf-build", "//services/collector-sbi-shinsei:types"]
 run = [
-	"./node_modules/.bin/wrangler deploy --dry-run",
+  "./node_modules/.bin/wrangler deploy --dry-run",
 ]
 
 [tasks."bundle"]
@@ -54,10 +54,10 @@ depends = ["//services/collector-sbi-shinsei:cf-typecheck", "//services/collecto
 description = "Build and validate the prebuilt Worker and Container production artifacts without credentials."
 depends = ["//services/collector-sbi-shinsei:types"]
 run = [
-	"node ../../mise-tasks/_lib/pinned-chrome/sync.mjs",
-	"./node_modules/.bin/cf build --mode production",
-	"./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-sbi-shinsei-collector-poc --dry-run",
-	"node ../../mise-tasks/_lib/ci/cf-container-release.mjs validate sbi-shinsei-worker",
+  "node ../../mise-tasks/_lib/pinned-chrome/sync.mjs",
+  "./node_modules/.bin/cf build --mode production",
+  "./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-sbi-shinsei-collector-poc --dry-run",
+  "node ../../mise-tasks/_lib/ci/cf-container-release.mjs validate sbi-shinsei-worker",
 ]
 
 [tasks."cf-typecheck"]

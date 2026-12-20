@@ -19,15 +19,15 @@ depends = ["//services/collector-smbc-direct:types"]
 # exactly as it was and keeps `worker-test/` (a vitest suite) out of bun's
 # discovery.
 run = [
-	"node ../../mise-tasks/_lib/coverage-run.mjs vitest run",
-	"node ../../mise-tasks/_lib/coverage-run.mjs bun test ./test",
+  "node ../../mise-tasks/_lib/coverage-run.mjs vitest run",
+  "node ../../mise-tasks/_lib/coverage-run.mjs bun test ./test",
 ]
 
 [tasks."dry-run"]
 description = "Validate the services/collector-smbc-direct deployment without uploading it."
 depends = ["//services/collector-smbc-direct:cf-build", "//services/collector-smbc-direct:types"]
 run = [
-	"./node_modules/.bin/wrangler deploy --dry-run",
+  "./node_modules/.bin/wrangler deploy --dry-run",
 ]
 
 [tasks."bundle"]
@@ -43,9 +43,9 @@ depends = ["//services/collector-smbc-direct:cf-typecheck", "//services/collecto
 description = "Build and validate the prebuilt cf production artifact without credentials."
 depends = ["//services/collector-smbc-direct:types"]
 run = [
-	"./node_modules/.bin/cf build --mode production",
-	"./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-smbc-direct-backfill-poc --dry-run",
-	"node ../../mise-tasks/_lib/ci/cf-do-identity.mjs validate smbc-direct-backfill-worker",
+  "./node_modules/.bin/cf build --mode production",
+  "./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-smbc-direct-backfill-poc --dry-run",
+  "node ../../mise-tasks/_lib/ci/cf-do-identity.mjs validate smbc-direct-backfill-worker",
 ]
 
 [tasks."cf-typecheck"]
