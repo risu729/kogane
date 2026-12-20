@@ -512,8 +512,9 @@ jobs:
             "${release_tool[@]}" compare \
             --mode rollback --previous "${RUNNER_TEMP}/previous-record.json" \
             --current "${RUNNER_TEMP}/container-schema-record.json"
-          test "$(sed -n 's/^core-prefix=//p' \
-            "${RUNNER_TEMP}/container-schema.outputs")" = true
+          core_prefix=$(sed -n 's/^core-prefix=//p' \
+            "${RUNNER_TEMP}/container-schema.outputs")
+          test "${core_prefix}" = true
       - name: Capture Container identity and pin rollback images
         if: >-
           ${{ steps.resume.outputs.resume != 'true' &&
@@ -607,26 +608,24 @@ jobs:
         run: |-
           order=infra/deploy-order.json
           plan="${RUNNER_TEMP}/release-plan.json"
-          printf 'Deploying: %s\n' \
-            "$(jq -r '.selected | join(" ")' "${plan}")" \
+          deploying=$(jq -r '.selected | join(" ")' "${plan}")
+          kept=$(jq -r '[.kept[] | "\(.name)@\(.sha[0:12])"] | join(" ")' \
+            "${plan}")
+          printf 'Deploying: %s\n' "${deploying}" \
             | tee -a "${GITHUB_STEP_SUMMARY}"
-          printf 'Left at the commit the ledger records: %s\n' "$(jq \
-            -r '[.kept[] | "\(.name)@\(.sha[0:12])"] | join(" ")' \
-            "${plan}")" | tee -a "${GITHUB_STEP_SUMMARY}"
+          printf 'Left at the commit the ledger records: %s\n' "${kept}" \
+            | tee -a "${GITHUB_STEP_SUMMARY}"
           {
-            printf 'selected=%s\n' "$(jq -c '.selected' "${plan}")"
-            printf 'cf-selected=%s\n' "$(jq \
-              -c '[.workers[] | select(.deployBackend == "cf") | .name]' \
-                "${order}")"
-            printf 'core-config=%s\n' \
-              "$(jq -r '.schema.core | "\(.path)/\(.config)"' "${order}")"
-            printf 'core-database=%s\n' \
-              "$(jq -r '.schema.core.database' "${order}")"
-            printf 'read-config=%s\n' "$(jq -r 'if .schema.read == null then ""
-              else "\(.schema.read.path)/\(.schema.read.config)" end' \
-                "${order}")"
-            printf 'read-database=%s\n' \
-              "$(jq -r '.schema.read.database // ""' "${order}")"
+            jq -r '"selected=\(.selected | tojson)"' "${plan}"
+            jq -r '
+              "cf-selected=\([.workers[] | select(.deployBackend == "cf")
+                | .name] | tojson)",
+              "core-config=\(.schema.core.path)/\(.schema.core.config)",
+              "core-database=\(.schema.core.database)",
+              "read-config=\(if .schema.read == null then ""
+                else "\(.schema.read.path)/\(.schema.read.config)" end)",
+              "read-database=\(.schema.read.database // "")"
+            ' "${order}"
           } >> "${GITHUB_OUTPUT}"
       - name: Preserve the exact prepared release for a verification resume
         if: >-
@@ -1569,6 +1568,11 @@ jobs:
         run: |-
           order=infra/deploy-order.json
           subdomain=$(jq -r '.workersDevSubdomain' "${order}")
+          routes="${RUNNER_TEMP}/public-health.tsv"
+          jq -r '.workers[]
+            | select(.deploy and .healthPath != "" and .healthAuth == "none")
+            | [.name, .worker, .healthPath, .healthIdentity] | @tsv' \
+            "${order}" > "${routes}"
           status=0
           while IFS=$'\t' read -r name worker path field; do
             if ! jq -e --arg name "${name}" 'index($name)' <<<"${SELECTED}" \
@@ -1596,9 +1600,7 @@ jobs:
             fi
             echo "${worker}${path}: 200 (${field}=${value})" | tee -a \
               "${GITHUB_STEP_SUMMARY}"
-          done < <(jq -r '.workers[]
-            | select(.deploy and .healthPath != "" and .healthAuth == "none")
-            | [.name, .worker, .healthPath, .healthIdentity] | @tsv' "${order}")
+          done < "${routes}"
           exit "${status}"
       - name: Postcheck the App and the Processor
         # The authenticated half (unified plan 11 §6). The App authenticates
