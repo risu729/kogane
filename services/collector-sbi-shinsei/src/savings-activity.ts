@@ -3,6 +3,7 @@ import {
   validateSavingsScope,
   type SavingsPeriodScope,
 } from "../../../packages/parsers/src/sbi-shinsei-period-contract.ts";
+import { diagnoseSavingsPeriod } from "./period-diagnosis";
 import { validateKnownResponse } from "./response-schemas";
 import type { CollectionFailure, JsonObject, RawArtifact } from "./types";
 
@@ -86,20 +87,38 @@ export function parseSavingsHistory(
       });
       continue;
     }
+    let stage: "history-handoff" | "history-json" | "history-contract" | "history-artifacts" =
+        "history-handoff",
+      parsed: unknown;
     try {
       if (typeof account.raw !== "string") return fail();
-      const response = validateKnownResponse(
-        "sbi-shinsei-period-activity-v1",
-        JSON.parse(account.raw),
-      );
+      stage = "history-json";
+      parsed = JSON.parse(account.raw);
+      stage = "history-contract";
+      const response = validateKnownResponse("sbi-shinsei-period-activity-v1", parsed);
       inspectSavingsPeriod(response, scope);
+      stage = "history-artifacts";
       artifacts.push(...historyArtifacts(scope, response, ordinal));
     } catch {
+      // Closed names only: which step failed and, for the contract, which check refused.
+      const rejection = stage === "history-contract" ? diagnoseSavingsPeriod(parsed, scope) : null;
       failures.push({
         historyScope: scope,
         operation: `read:history-${ordinal}`,
         errorType: "ResponseSchemaError",
         message: "provider_response_invalid",
+        diagnostics: {
+          stage,
+          ...(rejection === null
+            ? {}
+            : {
+                contractCheck: rejection.check,
+                ...(rejection.providerStatus === undefined
+                  ? {}
+                  : { providerStatus: rejection.providerStatus }),
+                ...(rejection.dayOffset === undefined ? {} : { dayOffset: rejection.dayOffset }),
+              }),
+        },
       });
     }
   }

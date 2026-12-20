@@ -1395,6 +1395,25 @@ See [ADR 0095](../adr/0095-sbi-shinsei-selected-period-history.md). This is
 implementation and browser-shape evidence; a production scheduled run and
 published counts have not been verified.
 
+A refused account's `sbi-shinsei-collection-failure` log line names why, in
+closed values only (2026-12-20,
+[issue 2027](https://github.com/risu729/kogane/issues/2027)):
+`diagnostics.stage` is `history-handoff`, `history-json`, `history-contract` or
+`history-artifacts`; for `history-contract`, `diagnostics.contractCheck` is the
+first check that refuses the answer, from the closed list
+`SAVINGS_PERIOD_CHECKS` in
+`services/collector-sbi-shinsei/src/period-diagnosis.ts` (for example
+`activity-status`, `scope-to-date`, `row-posting-date-after-to`,
+`memo-count`). `providerStatus` adds the activity `statusID` when it is a
+5-digit code, and `dayOffset` adds, for a date check, the whole days from the
+requested (or echoed) bound to the refused date. The diagnosis repeats the
+contract's checks in a separate module so that the
+`sbi-shinsei-savings-activity` parser's code digest does not change;
+`services/collector-sbi-shinsei/test/period-diagnosis.test.ts` checks that both
+refuse the same answers. Neither the raw answer nor any amount, account number
+or description is logged, and the stored manifest still carries only
+`provider_response_invalid`.
+
 The account-coverage view currently attributes cells from observation rows only.
 A complete-empty savings history has no transaction observation, so this cell
 remains in the view's unattributed list. Its exact account/currency/request

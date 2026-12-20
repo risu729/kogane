@@ -1,3 +1,5 @@
+import type { SavingsPeriodCheck } from "./period-diagnosis";
+
 export type JsonObject = Record<string, unknown>;
 
 export interface SbiShinseiCredential {
@@ -151,6 +153,12 @@ export interface CollectionFailure {
     httpStatus?: number;
     authenticationAttempted?: boolean;
     responseReason?: string;
+    /** History reads: the closed `SavingsPeriodCheck` that refused the provider answer. */
+    contractCheck?: SavingsPeriodCheck;
+    /** History reads: a 5-digit provider `statusID` that is not an accepted one. */
+    providerStatus?: string;
+    /** History reads: whole days between the expected and the refused date. */
+    dayOffset?: number;
   };
 }
 
