@@ -175,9 +175,9 @@ each file's SHA-256 as
 `tests/fixture-manifest.test.ts` re-hashes what is on disk, asserts the
 manifest, `git ls-files` and the directory on disk describe the same set (a
 fixture copied in and never pinned fails, tracked or not), and pins the
-`**/fixtures/**` exclusion in hk.pkl, oxfmt, oxlint and rumdl. A byte
-guarantee is only worth the tools that agree not to rewrite the bytes
-(acceptance test G0-04).
+`**/fixtures/**` exclusion in `hk.pkl`. The test checks the hk plan for Oxfmt
+and Oxlint. A byte guarantee is only worth the tools that agree not to rewrite
+the bytes (acceptance test G0-04).
 
 ## Compatibility re-exports are gone
 

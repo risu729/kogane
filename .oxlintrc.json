@@ -22,11 +22,5 @@
       "files": ["**/test/**", "**/tests/**"],
       "rules": { "typescript/no-extraneous-class": "allow" }
     }
-  ],
-  "ignorePatterns": [
-    "data/**",
-    "**/fixtures/**",
-    "**/worker-configuration.d.ts",
-    "**/container/collector-trace.mjs"
   ]
 }
