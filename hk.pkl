@@ -1,6 +1,6 @@
-amends "https://raw.githubusercontent.com/risu729/hk-config/v9.1.0/presets.pkl"
+amends "https://raw.githubusercontent.com/risu729/hk-config/v9.3.0/presets.pkl"
 
-import "https://raw.githubusercontent.com/risu729/hk-config/v9.1.0/helpers.pkl"
+import "https://raw.githubusercontent.com/risu729/hk-config/v9.3.0/helpers.pkl"
 
 // Evidence and parser fixtures retain their exact committed bytes.
 exclude = List("data/**", "**/fixtures/**", "**/patches/**", "**/worker-configuration.d.ts")
@@ -33,6 +33,27 @@ local picked =
 // Top-level steps feed hk's implicit check, fix and pre-commit hooks, so fast
 // staged-file fixes stay in pre-commit.
 steps = (picked) {
+  ["ruff"] = helpers.ruffFor("py312", "E4,E7,E9,F")
+  // Keep legacy HTML anchors and provider messages with significant edge spaces.
+  ["rumdl"] =
+    helpers.markdown(
+      List(
+        "MD013.code-blocks = false",
+        "MD013.headings = false",
+        "MD013.code-spans = false",
+        "MD013.reflow-break-code-spans = false",
+        "MD013.reflow = true",
+        "MD033.allowed-elements = [\"a\"]",
+        "MD041.allow-preamble = true",
+        "MD038.enabled = false",
+      ),
+      List(
+        "infra/dependency-resolution.md",
+        "infra/resources.md",
+        "infra/schema/core-ledger.md",
+        "infra/schema/read-ledger.md",
+      ),
+    )
   ["betterleaks"] = (picked["betterleaks"] as Step) {
     // Collector tests, fixtures and .dev.vars.example hold synthetic low-confidence generic
     // matches (password: "...", idempotency keys); report only medium- and high-confidence
@@ -64,15 +85,6 @@ steps = (picked) {
       ["fix-smart-quotes"] = ((picked["hygiene"] as Group).steps["fix-smart-quotes"]) {
         // The synthetic request-error page mirrors the curly apostrophes the bank page shows.
         exclude = List("experiments/st-george-automation/test/probe.test.ts")
-      }
-    }
-  }
-  ["tombi"] = (picked["tombi"] as Group) {
-    steps = ((picked["tombi"] as Group).steps) {
-      ["tombi-format"] = ((picked["tombi"] as Group).steps["tombi-format"]) {
-        // mise-fmt formats the root mise.toml and always indents with two
-        // spaces, which tombi.toml's tab indent would undo.
-        exclude = List("mise.toml")
       }
     }
   }
