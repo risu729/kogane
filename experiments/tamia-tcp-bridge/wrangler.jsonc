@@ -9,17 +9,17 @@
     "enabled": true,
     "logs": {
       "enabled": true,
-      "head_sampling_rate": 1
-    }
+      "head_sampling_rate": 1,
+    },
   },
   "secrets": {
-    "required": ["BRIDGE_TOKEN"]
+    "required": ["BRIDGE_TOKEN"],
   },
   "vpc_networks": [
     {
       "binding": "TAMIA",
       "tunnel_id": "6b0ccf30-68b2-494e-baa8-f4f9f3e46b33",
-      "remote": true
-    }
-  ]
+      "remote": true,
+    },
+  ],
 }

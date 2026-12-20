@@ -11,41 +11,41 @@
     "logs": {
       "enabled": true,
       "invocation_logs": true,
-      "head_sampling_rate": 1
+      "head_sampling_rate": 1,
     },
-    "issues": { "enabled": true }
+    "issues": { "enabled": true },
   },
   "r2_buckets": [
     {
       "binding": "DATA",
-      "bucket_name": "kogane-raw-evidence"
-    }
+      "bucket_name": "kogane-raw-evidence",
+    },
   ],
   "vars": {
-    "COLLECTOR_SCHEMA_VERSION": "sbi-vc-trade-worker-poc-v1"
+    "COLLECTOR_SCHEMA_VERSION": "sbi-vc-trade-worker-poc-v1",
   },
   "durable_objects": {
     "bindings": [
       {
         "name": "SESSION_STATE",
-        "class_name": "SbiVcSessionState"
-      }
-    ]
+        "class_name": "SbiVcSessionState",
+      },
+    ],
   },
   "migrations": [
     {
       "tag": "v1",
-      "new_sqlite_classes": ["SbiVcSessionState"]
-    }
+      "new_sqlite_classes": ["SbiVcSessionState"],
+    },
   ],
   "triggers": {
-    "crons": []
+    "crons": [],
   },
   "d1_databases": [
     {
       "binding": "SCHEDULE_DB",
       "database_name": "kogane-raw-evidence",
-      "database_id": "b335a887-250d-45c9-bd72-af83f35fdc60"
-    }
-  ]
+      "database_id": "b335a887-250d-45c9-bd72-af83f35fdc60",
+    },
+  ],
 }

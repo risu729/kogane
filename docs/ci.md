@@ -283,6 +283,10 @@ Vitest suites live in directories no list names (`worker-test/`, and
 ## Checks and coverage
 
 - Oxlint, Oxfmt, Tombi and ryl check source and configuration.
+  Use Oxfmt's default trailing commas for Wrangler JSONC too (owner,
+  2026-12-20 14:52 UTC). The resource identity tests hash the raw files.
+  When formatting changes, verify the parsed values and review the byte
+  differences before updating only the affected expected digests.
 - rumdl checks and formats Markdown. It rewraps prose at its default 80
   columns (owner, 2026-12-09 21:49 UTC); code blocks, headings and code spans
   may run longer. `mise fmt` formats the root `mise.toml`, `hk validate` and

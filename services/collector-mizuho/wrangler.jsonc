@@ -8,7 +8,7 @@
   "account_id": "59ea63cc00914b30ca410b062ae2bb7f",
   "preview_urls": false,
   "secrets": {
-    "required": ["MIZUHO_CUSTOMER_NUMBER", "MIZUHO_LOGIN_PASSWORD"]
+    "required": ["MIZUHO_CUSTOMER_NUMBER", "MIZUHO_LOGIN_PASSWORD"],
   },
   // No Cron Trigger: the Processor's `mizuho-bank` alarm job (config/alarm-jobs.json)
   // calls ScheduledCollection.runScheduled daily at 06:25 JST.
@@ -20,7 +20,7 @@
     {
       "binding": "SCHEDULE_DB",
       "database_name": "kogane-raw-evidence",
-      "database_id": "b335a887-250d-45c9-bd72-af83f35fdc60"
-    }
-  ]
+      "database_id": "b335a887-250d-45c9-bd72-af83f35fdc60",
+    },
+  ],
 }
