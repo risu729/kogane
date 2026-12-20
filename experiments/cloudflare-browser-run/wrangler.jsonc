@@ -9,13 +9,13 @@
     "enabled": true,
     "logs": {
       "enabled": true,
-      "head_sampling_rate": 1
-    }
+      "head_sampling_rate": 1,
+    },
   },
   "browser": {
-    "binding": "BROWSER"
+    "binding": "BROWSER",
   },
   "secrets": {
-    "required": ["PROBE_TOKEN", "VPASS_ID", "VPASS_PASSWORD"]
-  }
+    "required": ["PROBE_TOKEN", "VPASS_ID", "VPASS_PASSWORD"],
+  },
 }

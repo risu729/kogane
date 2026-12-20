@@ -46,7 +46,7 @@
     // local run. `/internal/health` reports it, and the App's health route
     // relays it, which is how CD sees that this Worker carries the release it
     // just uploaded.
-    "RELEASE_SHA": ""
+    "RELEASE_SHA": "",
   },
   // Provisioned 2026-09-12 with its DLQ and the central R2 object-creation
   // notification rule (prefix runs/, suffix /terminal.json).
@@ -59,9 +59,9 @@
         "max_retries": 5,
         "retry_delay": 30,
         "dead_letter_queue": "kogane-collection-terminals-dlq",
-        "max_concurrency": 2
-      }
-    ]
+        "max_concurrency": 2,
+      },
+    ],
   },
   "limits": { "cpu_ms": 300000 },
   "d1_databases": [
@@ -69,7 +69,7 @@
       "binding": "DB",
       "database_name": "kogane-raw-evidence",
       "database_id": "b335a887-250d-45c9-bd72-af83f35fdc60",
-      "migrations_dir": "../../packages/storage-d1/migrations/core"
+      "migrations_dir": "../../packages/storage-d1/migrations/core",
     },
     // The rebuildable read model (plan 04 §1): `kogane-read`, created empty on
     // 2026-09-11; its migrations are applied by the deploy step. Dry runs and
@@ -79,8 +79,8 @@
     {
       "binding": "READ",
       "database_name": "kogane-read",
-      "database_id": "320ebe31-a031-48a1-985f-0e6fabbd517a"
-    }
+      "database_id": "320ebe31-a031-48a1-985f-0e6fabbd517a",
+    },
   ],
   // EVIDENCE and DATA are the same physical bucket: the shared collection
   // layout (plan 03 §1) reuses the central raw-evidence bucket rather than
@@ -88,75 +88,75 @@
   // inputs of `projection-inputs/<digest>` are written through.
   "r2_buckets": [
     { "binding": "EVIDENCE", "bucket_name": "kogane-raw-evidence" },
-    { "binding": "DATA", "bucket_name": "kogane-raw-evidence" }
+    { "binding": "DATA", "bucket_name": "kogane-raw-evidence" },
   ],
   "services": [
     {
       "binding": "SCHEDULE_GLOBALPASS",
       "service": "kogane-globalpass-collector-poc",
-      "entrypoint": "ScheduledCollection"
+      "entrypoint": "ScheduledCollection",
     },
     {
       "binding": "SCHEDULE_VPASS",
       "service": "kogane-vpass-collector-poc",
-      "entrypoint": "ScheduledCollection"
+      "entrypoint": "ScheduledCollection",
     },
     {
       "binding": "SCHEDULE_MYJCB",
       "service": "kogane-myjcb-collector-poc",
-      "entrypoint": "ScheduledCollection"
+      "entrypoint": "ScheduledCollection",
     },
     {
       "binding": "SCHEDULE_SBI_SECURITIES",
       "service": "kogane-sbi-collector-poc",
-      "entrypoint": "ScheduledCollection"
+      "entrypoint": "ScheduledCollection",
     },
     {
       "binding": "SCHEDULE_SBI_SHINSEI",
       "service": "kogane-sbi-shinsei-collector-poc",
-      "entrypoint": "ScheduledCollection"
+      "entrypoint": "ScheduledCollection",
     },
     {
       "binding": "SCHEDULE_SONY_BANK",
       "service": "kogane-sony-bank-collector-poc",
-      "entrypoint": "ScheduledCollection"
+      "entrypoint": "ScheduledCollection",
     },
     {
       "binding": "SCHEDULE_SBI_VC_TRADE",
       "service": "kogane-sbi-vc-session-poc",
-      "entrypoint": "ScheduledCollection"
+      "entrypoint": "ScheduledCollection",
     },
     {
       "binding": "SCHEDULE_MOBILE_SUICA",
       "service": "kogane-mobile-suica-collector-poc",
-      "entrypoint": "ScheduledCollection"
+      "entrypoint": "ScheduledCollection",
     },
     {
       "binding": "SCHEDULE_MONEYFORWARD",
       "service": "kogane-moneyforward-collector-poc",
-      "entrypoint": "ScheduledCollection"
+      "entrypoint": "ScheduledCollection",
     },
     {
       "binding": "SCHEDULE_VPOINT",
       "service": "kogane-vpoint-collector-poc",
-      "entrypoint": "ScheduledCollection"
+      "entrypoint": "ScheduledCollection",
     },
     {
       "binding": "SCHEDULE_MIZUHO",
       "service": "kogane-mizuho-collector",
-      "entrypoint": "ScheduledCollection"
+      "entrypoint": "ScheduledCollection",
     },
     {
       "binding": "SCHEDULE_ST_GEORGE",
       "service": "kogane-st-george-collector",
-      "entrypoint": "ScheduledCollection"
+      "entrypoint": "ScheduledCollection",
     },
     {
       "binding": "SCHEDULE_PRESTIA_BANK",
       "service": "kogane-prestia-bank-collector",
-      "entrypoint": "ScheduledCollection"
-    }
+      "entrypoint": "ScheduledCollection",
+    },
   ],
   "durable_objects": { "bindings": [{ "name": "SCHEDULE_ALARMS", "class_name": "ScheduleAlarm" }] },
-  "migrations": [{ "tag": "alarm-v1", "new_sqlite_classes": ["ScheduleAlarm"] }]
+  "migrations": [{ "tag": "alarm-v1", "new_sqlite_classes": ["ScheduleAlarm"] }],
 }
