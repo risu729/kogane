@@ -4,7 +4,7 @@
 and formatting checks, repository guards, Knip, every workspace's typechecks,
 tests and builds, and every Worker dry run. GitHub Actions runs the same full
 coverage as a guarded native partition union across three validation runners.
-`CI Check` remains the required merge status.
+The required statuses are `Checks` and `Processor`.
 
 **mise is the only task runner.** No `package.json` carries a `scripts` field.
 Tools are pinned in `mise.toml` and `mise.lock`; native mise monorepo tasks own
@@ -15,14 +15,13 @@ GitHub Actions provides the runner, permissions, triggers and result reporting.
 
 ```sh
 mise trust
-mise install                         # pinned tools
+mise install                         # pinned tools and, outside CI, the hk pre-commit hook
 mise run install                     # frozen workspace dependencies
 mise exec -- hk check --all --no-fail-fast
 mise run check                       # the same complete check
 mise run verify                      # compatibility alias for check
 mise run //services/app:ci            # one workspace
 mise run fix                         # apply available lint/format fixes
-mise run hooks:install
 ```
 
 `check` is read-only with respect to source formatting. It does generate Worker
@@ -113,13 +112,13 @@ and ignored paths.
 
 The local command remains `mise exec -- hk check --all --no-fail-fast`. Hosted
 `Checks` replaces hk's repository step with the guarded native remainder and
-adds `--github-annotations`, so hk's findings show on the PR and in the job
-summary;
-`CI Check` requires both that job and the entire two-shard matrix to return
-exactly success. Matrix fail-fast is disabled so one failing shard does not
-cancel the other. Unexpected skipped/cancelled results fail the required gate.
-The workflow caps native mise concurrency at four on the documented four-CPU
-public Ubuntu runner; each processor runner uses one serial Bun test process.
+adds `--profile ci`, so arbitre looks up actions online, and
+`--github-annotations`, so hk's findings show on the PR and in the job summary;
+the ruleset requires that job directly and a separate guard for both shards.
+Matrix fail-fast is disabled so one failing shard does not cancel the other.
+Unexpected skipped/cancelled results fail the required gate. The workflow caps
+native mise concurrency at four on the documented four-CPU public Ubuntu runner;
+each processor runner uses one serial Bun test process.
 
 The processor tests read Miniflare's synchronous Node-side proxy through
 `services/processor/test/miniflare-sync-proxy.ts`, preloaded by
@@ -237,8 +236,8 @@ and Knip, including hosted partition coverage. Root `bundle` and `dry-run`
 compose workspace tasks. Deployable Workers' bundle locations stay aligned with
 `infra/deploy-order.json`.
 
-Automation tasks under `tasks/automation/` call tested implementation modules in
-`tasks/_lib/ci/`. Release workflows use these mise tasks;
+Automation tasks under `mise-tasks/automation/` call tested implementation
+modules in `mise-tasks/_lib/ci/`. Release workflows use these mise tasks;
 GitHub-specific triggers, permissions, credential scopes and upload actions
 remain in workflow YAML. See [CI/CD automation](ci-cd.md) for their safeguards.
 Operational tasks are not dependencies of the check graph.
@@ -281,13 +280,18 @@ Vitest suites live in directories no list names (`worker-test/`, and
   columns (owner, 2026-12-09 21:49 UTC); code blocks, headings and code spans
   may run longer. `mise fmt` formats the root `mise.toml`, `hk validate` and
   `pkl format` check `hk.pkl`, and `mise task validate` checks the task graph.
-- Jactionlint, ShellCheck, ghalint, pinact and zizmor check workflow syntax,
-  permissions, action pins, shell code and unsafe workflow patterns.
+- arbitre (`--profile pedantic`, with ShellCheck for `run:` scripts) checks
+  workflow syntax, permissions, shell code and unsafe workflow patterns. It
+  looks up upstream actions online (`--online`) only in CI, where the hk check
+  runs with `--profile ci` and the job token; locally and in the pre-commit hook
+  it runs offline. gh-actions-lock checks that
+  `.github/workflows/actions.lock` records the commit of every action tag the
+  workflows use.
 - ShellCheck and shfmt check and format the shell scripts: `*.sh` files and
-  extensionless bash scripts such as `tasks/automation/*`. Hadolint checks the
-  Dockerfiles.
-- Ruff checks Python without executing probes; typos and hk-config's whole
-  `hygiene` group cover spelling, whitespace, line endings, byte-order marks,
+  extensionless bash scripts such as `mise-tasks/automation/*`. Hadolint checks
+  the Dockerfiles.
+- Ruff checks Python without executing probes; hk-config's whole
+  `hygiene` group covers whitespace, line endings, byte-order marks,
   smart quotes, merge markers, case conflicts, symlinks, submodules and
   shebangs matching executable bits in both directions. One synthetic bank
   page in the St.George experiment test keeps its curly apostrophes and is
@@ -330,7 +334,7 @@ installation still needs network access.
 | `Checks`                    | Every hk linter and the complete native remainder, storage suite and Worker validations |
 | `Processor (1/2)`           | First native processor file shard, serial on its own runner                             |
 | `Processor (2/2)`           | Second native processor file shard, serial on its own runner                            |
-| `CI Check`                  | Always run; require `Checks` and the entire processor matrix to succeed                 |
+| `Processor` | Fail if the processor matrix fails, times out or unexpectedly skips |
 | `Generate Actions Timeline` | Publish the run timeline                                                                |
 
 The workflow runs for every pull request and every push to `main`, including
@@ -343,8 +347,8 @@ generation across machines. This trades additional runner work for isolation
 and shorter critical-path capacity; sum actual job durations as well as elapsed
 time before claiming a benefit.
 
-`CI Check` treats failure, cancellation and unexpected skips as failures. Its
-name and the existing repository rule are unchanged. Successful CI on a push
+The `Processor` guard skips on success. Inspect the shards when reviewing
+a run. A cancelled workflow can cancel the guard itself. Successful CI on a push
 to this repository's `main` can start the separate release workflow; a pull
 request check never gains production credentials.
 
@@ -405,8 +409,8 @@ validation remain in force.
 ## Native test coverage
 
 Hosted validation also collects native Bun text/LCOV and the existing Workers
-Vitest/Istanbul reports, without changing the native shard union or CI Check.
-Reports are separate by suite/runtime/shard and actual checkout SHA/attempt;
-failed or missing collections stay failures. No numerical threshold or merged
-repository rate is enforced. See [Test coverage](coverage.md) for scopes,
-limitations, artifacts and the separate full serial Processor baseline.
+Vitest/Istanbul reports, without changing the native shard union or required
+checks. Reports are separate by suite/runtime/shard and actual checkout
+SHA/attempt; failed or missing collections stay failures. No numerical threshold
+or merged repository rate is enforced. See [Test coverage](coverage.md) for
+scopes, limitations, artifacts and the separate full serial Processor baseline.

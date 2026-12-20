@@ -203,7 +203,7 @@ test("manual preflight stays on exact main and cannot displace production releas
   expect(workflow).not.toContain("group: production-deploy");
   expect(workflow).toContain("cancel-in-progress: false");
   expect(workflow).toContain("environment: production");
-  expect(workflow).toContain("run: node tasks/_lib/ci/container-preflight.mjs");
+  expect(workflow).toContain("run: node mise-tasks/_lib/ci/container-preflight.mjs");
   expect(workflow).not.toContain("workflow_call:");
   expect(workflow).not.toContain("secrets: inherit");
 });
@@ -573,7 +573,7 @@ test("workflow keeps the registry credential probe false by default and uses onl
   expect(workflow).toContain("type: boolean");
   expect(workflow).toContain("default: false");
   expect(workflow).toContain("REGISTRY_CREDENTIAL_PROBE: ${{ inputs.registry-credential-probe }}");
-  expect(workflow).toContain("run: node tasks/_lib/ci/container-preflight.mjs");
+  expect(workflow).toContain("run: node mise-tasks/_lib/ci/container-preflight.mjs");
   expect(workflow).toContain("if: ${{ github.ref == 'refs/heads/main' }}");
 });
 

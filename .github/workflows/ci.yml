@@ -1,5 +1,5 @@
 name: CI
-# No path filters: CI Check is a required status check, and a workflow skipped
+# No path filters: Checks is required, and a workflow skipped
 # by a path filter leaves it pending forever instead of reporting success.
 "on":
   pull_request: {}
@@ -39,24 +39,27 @@ jobs:
       contents: read # for checkout
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Install mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.10
+          version: 2026.12.12
       - name: Verify bounded large-artifact restore
         timeout-minutes: 2
-        run: mise exec -- node tasks/_lib/ci/release-resume.mjs resource-check
+        run: mise exec -- node mise-tasks/_lib/ci/release-resume.mjs resource-check
       - name: Run repository checks and linters
         # All lint steps plus the guarded native remainder. The two processor
         # shards on separate runners complete the same local hk check graph.
         # hk also reports its findings as annotations and in the job summary.
+        # The ci hk profile runs the checks that call the GitHub API (hk-config
+        # ADR 0004); it is passed to hk alone so the task graph's own hk plan
+        # tests keep the local profile.
         run: |-
           lint_result=0
-          mise exec -- hk check --all --skip-step repository --no-fail-fast --github-annotations \
-            || lint_result=$?
+          mise exec -- hk check --all --profile ci --skip-step repository --no-fail-fast \
+            --github-annotations || lint_result=$?
           graph_result=0
           mise run --continue-on-error ci:remainder || graph_result=$?
           test "${lint_result}" -eq 0 && test "${graph_result}" -eq 0
@@ -65,10 +68,10 @@ jobs:
           WRANGLER_SEND_METRICS: "false"
       - name: Validate and summarize native coverage
         if: ${{ always() }}
-        run: mise exec --no-deps -- node tasks/_lib/coverage-summary.mjs checks
+        run: mise exec --no-deps -- node mise-tasks/_lib/coverage-summary.mjs checks
       - name: Upload native coverage
         if: ${{ always() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: coverage-checks-${{ github.sha }}-attempt-${{ github.run_attempt }}
           path: |-
@@ -93,13 +96,13 @@ jobs:
           - 2
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Install mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.10
+          version: 2026.12.12
       - name: Run the complete native processor shard
         run: mise run --continue-on-error "//services/processor:test-shard-${SHARD}"
         env:
@@ -107,12 +110,12 @@ jobs:
           WRANGLER_SEND_METRICS: "false"
       - name: Validate and summarize native coverage
         if: ${{ always() }}
-        run: mise exec --no-deps -- node tasks/_lib/coverage-summary.mjs "processor-${SHARD}"
+        run: mise exec --no-deps -- node mise-tasks/_lib/coverage-summary.mjs "processor-${SHARD}"
         env:
           SHARD: ${{ matrix.shard }}
       - name: Upload native coverage
         if: ${{ always() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: >-
             coverage-processor-${{ matrix.shard }}-${{ github.sha }}-attempt-${{ github.run_attempt
@@ -125,27 +128,24 @@ jobs:
             services/*/coverage/
           if-no-files-found: error
           retention-days: 14
-  ci-check:
-    name: CI Check
+  # A skipped guard is expected. Only a bad matrix result needs a runner.
+  processor-guard:
+    name: Processor
     needs:
-      - checks
       - processor
-    if: ${{ always() }}
+    if: >-
+      ${{ !cancelled() && needs.processor.result != 'success' }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    timeout-minutes: 2
     permissions: {}
     steps:
-      - name: Require every check to have succeeded
-        # Failure, cancellation and an unexpected skip must all fail the
-        # existing required status. This remains separate from the checks job.
-        run: test "${CHECKS_RESULT}" = success && test "${PROCESSOR_RESULT}" = success
-        env:
-          CHECKS_RESULT: ${{ needs.checks.result }}
-          PROCESSOR_RESULT: ${{ needs.processor.result }}
+      - run: exit 1
   actions-timeline:
     name: Generate Actions Timeline
     needs:
-      - ci-check
+      - checks
+      - processor
+      - processor-guard
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -153,4 +153,4 @@ jobs:
       actions: read # Required by actions-timeline to read this workflow run's jobs.
     steps:
       - name: actions-timeline
-        uses: Kesin11/actions-timeline@d547cc51bd6e8016ac50219eeb29a9eb385a2546 # v4.0.0
+        uses: Kesin11/actions-timeline@v4.0.0

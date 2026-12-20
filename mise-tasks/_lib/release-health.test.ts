@@ -54,8 +54,10 @@ describe("authenticated release readiness keeps exact target and health checks",
     );
     expect(step).toContain('run: node "${RELEASE_HEALTH}"');
     expect(step).not.toContain("curl");
-    expect(workflow).toContain("tasks/_lib/ci/release-health.mjs tasks/_lib/ci/github-api.mjs");
-    expect(workflow.indexOf("tasks/_lib/ci/release-health.mjs")).toBeLessThan(
+    expect(workflow).toContain(
+      "mise-tasks/_lib/ci/release-health.mjs mise-tasks/_lib/ci/github-api.mjs",
+    );
+    expect(workflow.indexOf("mise-tasks/_lib/ci/release-health.mjs")).toBeLessThan(
       workflow.indexOf("      - name: Checkout the exact commit"),
     );
   });
@@ -82,7 +84,7 @@ describe("authenticated release readiness keeps exact target and health checks",
     expect(attempts).toBe(2);
   });
   test("native Node fetch proves real HTTP recovery, cap, redirect and body deadline", async () => {
-    const helper = pathToFileURL(`${REPO_ROOT}/tasks/_lib/ci/release-health.mjs`).href;
+    const helper = pathToFileURL(`${REPO_ROOT}/mise-tasks/_lib/ci/release-health.mjs`).href;
     const script = `
       import { createServer } from "node:http";
       import assert from "node:assert/strict";

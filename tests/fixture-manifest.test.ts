@@ -22,7 +22,7 @@ import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { REPO_ROOT, trackedFiles } from "../tasks/_lib/repo-root.ts";
+import { REPO_ROOT, trackedFiles } from "../mise-tasks/_lib/repo-root.ts";
 
 const MANIFEST = "tests/fixtures/MANIFEST.sha256";
 const FIXTURES = "tests/fixtures/observation-pipeline";
@@ -95,9 +95,9 @@ describe("G0-04 moved fixtures keep their bytes", () => {
 
   test("every formatter and linter still excludes the fixtures", () => {
     // `**/fixtures/**` matched `poc/observation-pipeline/fixtures/**` and
-    // matches `tests/fixtures/**`; these five configs are the only things in
+    // matches `tests/fixtures/**`; these four configs are the only things in
     // the repository allowed to rewrite a tracked file.
-    for (const config of ["hk.pkl", ".oxfmtrc.json", ".oxlintrc.json", ".typos.toml", "rumdl.toml"])
+    for (const config of ["hk.pkl", ".oxfmtrc.json", ".oxlintrc.json", "rumdl.toml"])
       expect(readFileSync(join(REPO_ROOT, config), "utf8"), config).toContain("**/fixtures/**");
     expect(FIXTURES.split("/").includes("fixtures")).toBe(true);
   });

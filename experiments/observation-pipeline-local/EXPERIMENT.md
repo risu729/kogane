@@ -93,7 +93,7 @@ architecture.
 ## Boundaries
 
 Nothing under `services/*/src` or `packages/*/src` may import this directory,
-and `apps/web` may not either; `tasks/_lib/import-boundaries.ts` and
+and `apps/web` may not either; `mise-tasks/_lib/import-boundaries.ts` and
 `mise run root:depcruise` enforce it. This experiment may import any package
 and may read the built client as bytes. It declares no Cloudflare resource, so
 it appears in `infra/resources.json` with a disposition and no Worker.

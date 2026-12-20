@@ -75,7 +75,7 @@ test(
       const name = `//services/processor:test-shard-${index}`;
       const task = byName.get(name);
       expect(task?.run).toEqual([
-        `node ../../tasks/_lib/coverage-run.mjs bun test --shard=${index}/2`,
+        `node ../../mise-tasks/_lib/coverage-run.mjs bun test --shard=${index}/2`,
       ]);
       expect(task?.dir).toBe(`${REPO_ROOT}/services/processor`);
       for (const leaf of leaves(name))
@@ -83,7 +83,7 @@ test(
     }
     expect([...combined].sort()).toEqual(full);
     expect(byName.get("//services/processor:test")?.run).toEqual([
-      "node ../../tasks/_lib/coverage-run.mjs bun test",
+      "node ../../mise-tasks/_lib/coverage-run.mjs bun test",
     ]);
 
     const plan = native(

@@ -20,7 +20,7 @@
 //     emits only the code, a field that already holds a closed code). A new
 //     read fails here until someone has looked at where its value goes.
 //
-// The scan is textual, like `tasks/_lib/import-boundaries.ts`: comments are
+// The scan is textual, like `mise-tasks/_lib/import-boundaries.ts`: comments are
 // dropped and a call's arguments are its balanced parentheses. It does not
 // see an exception that escapes a Worker handler, which the runtime records
 // with its message: what a thrown message may hold is each source's own

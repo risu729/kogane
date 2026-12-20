@@ -390,7 +390,7 @@ Consumers repointed by this change:
 | `packages/application/test/sqlite-store.ts`                              | applying CORE to `bun:sqlite` (U06)   |
 | `packages/observation-shared/test/normalized-decimal`                    | the 0024 views                        |
 | `poc/observation-pipeline/src/store.ts` and its test                     | the 0024/0025/0037 views              |
-| `tasks/_lib/publication-gate-predicates.test.ts`                         | the "no legacy rule after 0026" guard |
+| `mise-tasks/_lib/publication-gate-predicates.test.ts`                         | the "no legacy rule after 0026" guard |
 | `services/raw-evidence/scripts/{deploy.sh,generate-decimal-triggers.ts}` | digests and trigger generation        |
 | `scripts/core-schema-ledger.ts`                                          | the CORE schema ledger (U01)          |
 
@@ -430,8 +430,8 @@ production.
 | The codecs never produce zero, a shifted day, a false `true` or row 0                                                                                                                     | `packages/storage-d1/test/codecs.test.ts`                                                                      |
 | The HTTP route and the in-process port write the same rows (every column of every table touched, minus ids and clocks) and refuse a revoked route or client with the same status and code | `services/raw-evidence/test/registration-parity.test.ts`                                                       |
 | The ingest wire protocol is unchanged                                                                                                                                                     | `services/raw-evidence/test/{api,schema,source-usecases,evidence-contract}.test.ts` and the nine route scripts |
-| The publication gate's writers and counts are unchanged                                                                                                                                   | `tasks/_lib/publication-gate-predicates.test.ts`, `services/processor/test/publication-gate.test.ts`           |
-| No package imports a service back                                                                                                                                                         | `tasks/_lib/import-boundaries.test.ts`                                                                         |
+| The publication gate's writers and counts are unchanged                                                                                                                                   | `mise-tasks/_lib/publication-gate-predicates.test.ts`, `services/processor/test/publication-gate.test.ts`           |
+| No package imports a service back                                                                                                                                                         | `mise-tasks/_lib/import-boundaries.test.ts`                                                                         |
 | G2-17: the Drizzle table declarations match the schema the migrations create, column for column, in both directions                                                                       | `packages/storage-d1/test/drizzle-schema-parity.test.ts`                                                       |
 | G2-17: each switched read returns the same rows and runs the same query plan as the native statement it replaced                                                                          | `packages/storage-d1/test/drizzle-equivalence.test.ts`                                                         |
 | G2-16: an `update` or `delete` through the ORM is refused by the same trigger, and leaves the row untouched                                                                               | `packages/storage-d1/test/drizzle-immutability.test.ts`                                                        |

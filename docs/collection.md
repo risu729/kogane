@@ -1387,20 +1387,20 @@ the HTML parser's check as `parse-<code>`; anything else stays
 `collection-unit-failed`), which make the run `partial`. A history page with no
 transaction block at all (the observed empty state,
 [docs/sources/mizuho-bank.md](sources/mizuho-bank.md#empty-history-page-2026-11-09))
-is one complete page with no rows, stored under the `empty` key above and
-parsed into no transaction and a complete empty page claim; it does not make
-the run `partial`. A history page the parser refuses is still stored, sanitized
-and `partial`, under the `unparsed` key above; no parser accepts that key, so
-it is evidence only. `kogane.collection-quality.read` does not list it either:
-Mizuho artifacts carry no dataset, and the cell read lists only artifacts with
-a dataset or a parse job.
-Additional authentication stops the run, and scheduled retries are disabled.
-Within one login, a 403 on the customer-number step (before the password is
-sent) starts again from the public entry page with no cookies, up to three
-entry visits; the entry page's `<base>` picks one of the load-balanced `webN`
-hosts each time, a host that refused the step is not sent the customer number
-again. Any host can answer a login POST with the bank's 403 error page (see
-the [collector README](../services/collector-mizuho/README.md)).
+is one complete page with no rows, stored under the `empty` key above and parsed
+into no transaction and a complete empty page claim; it does not make the run
+`partial`. A history page the parser refuses is still stored, sanitized and
+`partial`, under the `unparsed` key above; no parser accepts that key, so it is
+evidence only. `kogane.collection-quality.read` does not list it either: Mizuho
+artifacts carry no dataset, and the cell read lists only artifacts with a
+dataset or a parse job. Additional authentication stops the run, and scheduled
+retries are disabled. Within one login, a 403 on the customer-number step
+(before the password is sent) starts again with no cookies from the entry page
+of a load-balanced `webN` host that has not refused (each host's own entry page
+names that host in its `<base>`), up to four entry visits, one per host; a host
+that refused the step is not sent the customer number again. Any host can answer
+a login POST with the bank's 403 error page (see the
+[collector README](../services/collector-mizuho/README.md)).
 
 The `mizuho-collection-result` record distinguishes six closed login-page checks
 under the existing `login-unrecognized-page` code: `form-count`, `field-value`,

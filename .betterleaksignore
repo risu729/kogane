@@ -1,0 +1,5 @@
+# Synthetic passwords in mise-tasks/_lib tests that betterleaks 2's generic-password
+# rule reports at medium confidence (SHA-256 of each value). Not secrets.
+e29caa9b52152ac69e924b0afac832ac826037a843be2629eb1ae57ecc7962cc
+dca6861589d640c028853cee4c51e8c222c3a6b52ad396864e1cf0c742571f42
+b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2

@@ -80,6 +80,9 @@ in [ADR 0047](docs/adr/0047-mcp-client-connection.md).
   more than one workspace's contracts, the task graph or tooling.
 - Run `mise run fix` before committing lint or format changes; `hk check` does
   not rewrite files.
+- Commit through the pre-commit hook, which `mise install` installs outside CI
+  and which runs the hk checks on the staged files before CI does; do not bypass
+  it with `git commit --no-verify` or `HK=0`.
 - State in the PR body which commands ran and their result, and say what was not
   run.
 - Container image checks need a Docker daemon
@@ -92,8 +95,8 @@ in [ADR 0047](docs/adr/0047-mcp-client-connection.md).
 
 ## CI
 
-- `CI Check` is the required status. It passes only when `Checks` and both
-  `Processor` shards succeed
+- The ruleset requires `Checks` and `Processor`. The latter skips when both
+  shards succeed. Check both shard results and investigate unexpected skips
   ([ci](docs/ci.md#jobs-and-the-required-merge-guard)). The ruleset also blocks
   a merge on every new CodeQL alert the PR introduces, of any severity or level,
   from [codeql.yml](.github/workflows/codeql.yml).
@@ -127,14 +130,14 @@ An agent merges its own PR when all of these hold:
    owning docs.
 2. The independent review above is done and its findings are fixed or answered
    in the PR.
-3. `CI Check` is green on the PR's final head commit, and CodeQL reports no
-   blocking alert.
-4. `CI Check` ran on a commit that contains a recent `main`, and every commit
+3. All verification jobs are green on the PR's final head commit, and CodeQL
+   reports no blocking alert.
+4. CI ran on a commit that contains a recent `main`, and every commit
    that reached `main` since then merges into the branch without a conflict
    (`git merge-tree --write-tree origin/main <head>` exits 0) and the latest
-   `main` has a green `CI Check` (wait while it is pending). If a newer
-   `main` commit conflicts or its `CI Check` is red, merge `main` into the
-   branch and wait for `CI Check` again. The ruleset does not require an
+   `main` has green CI (wait while it is pending). If a newer
+   `main` commit conflicts or its CI is red, merge `main` into the
+   branch and wait for CI again. The ruleset does not require an
    up-to-date branch, so this is the agent's check (owner, 2026-11-08 04:21 UTC;
    before that the branch had to contain the latest `main`).
 5. The owning docs and any ADR are updated in the same PR.

@@ -213,9 +213,9 @@ fail until a step is done.
 
 - `infra/workers-ci.json`, `infra/deploy-order.json` (the Worker's entry, whose
   `bundleTask` is `//services/<workspace>:bundle`, and the Processor's `after`
-  list), `tasks/_lib/coverage-suites.json`, and the deploy steps in
+  list), `mise-tasks/_lib/coverage-suites.json`, and the deploy steps in
   `.github/workflows/_deploy-workers.yml`. Guards that list the Workers:
-  `tasks/_lib/deploy-order.test.ts`, `tasks/_lib/cf-deploy.test.ts`.
+  `mise-tasks/_lib/deploy-order.test.ts`, `mise-tasks/_lib/cf-deploy.test.ts`.
 - Add the workspace to `DISPOSITIONS` in `scripts/resource-ledger.ts`, then
   regenerate `infra/resources.json` and `infra/resources.md` with
   `mise run ledger:resources`.
@@ -253,7 +253,7 @@ These hold in addition to the issue's own criteria.
       answers, and the owner's route decision with its UTC time.
 - [ ] `mise run //services/collector-<collector id>:ci`,
       `mise run //packages/parsers:ci`, `mise run ci:root` and the CI of every
-      other workspace touched pass locally; `CI Check` is green on the PR.
+      other workspace touched pass locally; CI is green on the PR.
 - [ ] Every target-data row of the issue is covered by an entry of
       `PROVIDER_DATA_TYPE_CATALOGUE` (`collected`, `partial` or
       `not_collected`), with this issue's number for anything not collected.

@@ -5,8 +5,8 @@ and what stops it when it should.
 [Continuous integration](ci.md) covers the checks themselves; this document
 covers the automation around them and the deployment that follows.
 
-Automation implementations live in `tasks/_lib/ci/`; executable mise entrypoints
-live in `tasks/automation/`. Workflows call
+Automation implementations live in `mise-tasks/_lib/ci/`; executable mise
+entrypoints live in `mise-tasks/automation/`. Workflows call
 `mise run --no-deps automation:release-ledger`, `automation:release-manifest`
 and `automation:release-sha`, passing their arguments and existing environment
 values unchanged. The dependency-free ledger stages select only the pinned Node
@@ -18,7 +18,13 @@ predate these tasks, the release workflow selects the legacy
 `.github/scripts/release-*.mjs` entrypoint from the same verified commit.
 Selection is by file layout, never a fallback after a failed command; no release
 or rollback decision is skipped. The adapter remains until every supported
-rollback target contains the new tasks.
+rollback target contains the new tasks. The tasks and their modules lived in
+`tasks/` until they moved to `mise-tasks/`, one of mise's default task
+directories (risu, 2026-12-18 18:04 UTC); the workflow accepts either directory
+in a rollback target, for the release tasks, `alarm-bootstrap.mjs` and
+`cf-do-identity.mjs`, and runs the same task names from the target's own
+`mise.toml`. The trusted adapters it loads from the workflow's own commit are
+always read from `mise-tasks/_lib/ci/`.
 
 ## Pull request merging
 
@@ -34,10 +40,10 @@ its Client ID/private key, and an approval label are not required. See
 
 ## Required GitHub settings
 
-Keep `CI Check` and the existing CodeQL requirements enforced. Preserve squash
-merging, signed commits, linear history, native auto-merge, automatic
-head-branch deletion and branch updates. Remove any obsolete `Risk Gate`
-required-check entry.
+Keep `Checks` and `Processor` and the existing CodeQL requirements enforced.
+Preserve squash merging, signed commits, linear history, native auto-merge,
+automatic head-branch deletion and branch updates. Remove any obsolete
+`Risk Gate` required-check entry.
 
 The `production` environment, Cloudflare token and account id are documented in
 [Required GitHub and Cloudflare settings](#required-github-and-cloudflare-settings).
@@ -116,11 +122,10 @@ real release (run 34635388395) therefore built everything, opened a deployment
 record and then failed inside `wrangler d1 migrations apply` with _"In a
 non-interactive environment, it's necessary to set a `CLOUDFLARE_API_TOKEN`
 environment variable"_, having applied nothing. `secrets: inherit` is the only
-route for an environment secret into a called workflow, so `ghalint`'s
-`deny_inherit_secrets` is excluded for exactly these two jobs in `ghalint.yaml`
-and `zizmor`'s `secrets-inherit` is ignored on exactly these two `uses:` lines;
-`credentialWiringViolations` in `tasks/_lib/deploy-order.test.ts` fails if a
-caller ever drops it again.
+route for an environment secret into a called workflow, so arbitre's
+`secrets-inherit` is ignored on exactly these two `uses:` lines;
+`credentialWiringViolations` in `mise-tasks/_lib/deploy-order.test.ts` fails if
+a caller ever drops it again.
 
 ### cf version deployment and compatible rollbacks
 
@@ -468,7 +473,7 @@ digest; the version id is one dashboard lookup away when a human needs it.
 
 ### The release manifest, and what it can and cannot prove (G5-11)
 
-`tasks/_lib/ci/release-manifest.mjs` records, for one commit: the digest of
+`mise-tasks/_lib/ci/release-manifest.mjs` records, for one commit: the digest of
 the root `bun.lock`, of every Wrangler configuration in the deploy ledger, of
 every CORE (and later READ) migration file in order, of the parser build
 identity file, and of every emitted bundle — plus the _names_ of the secrets
@@ -496,7 +501,7 @@ covered offline.
 
 `infra/deploy-order.json` is the ledger: every Wrangler configuration that CI
 validates appears exactly once, with a role, a deploy decision, the Worker name
-and a health route. `tasks/_lib/deploy-order.test.ts` keeps it in step with
+and a health route. `mise-tasks/_lib/deploy-order.test.ts` keeps it in step with
 `infra/workers-ci.json` **and** with the deploy steps of
 `_deploy-workers.yml` — same configurations, same order — so the workflow
 cannot drift into a second, different order.
@@ -641,8 +646,8 @@ synthetic is written to a financial view.
 **How the sha gets in.** A Worker cannot know its own commit: the value comes
 from the variable `RELEASE_SHA`, which is empty in the repository and stamped
 into the App's and the Processor's configuration by
-`tasks/_lib/ci/release-sha.mjs` in the runner's checkout. The App's native cf
-configuration reads that canonical variable when building. The stamp runs
+`mise-tasks/_lib/ci/release-sha.mjs` in the runner's checkout. The App's native
+cf configuration reads that canonical variable when building. The stamp runs
 **before** every bundle and the manifest are computed, so the manifest digests
 the configuration that is actually uploaded and the re-verification before the
 first upload still holds. A configuration that already carries a sha is an
@@ -850,13 +855,13 @@ Verified in CI on every commit, with synthetic data only:
   **names** only, and a changed input reported by field name;
 - the deploy ledger against `infra/workers-ci.json`, the deploy steps against
   the ledger's order and each one's `deploy-<name>` id, the absence of a subset
-  input on the release path, that every caller inherits the environment
-  secrets, that the credentials are checked before anything is applied, the
-  absence of a preview lane or a second environment, and the absence of any
-  collector secret name in an Actions file (`tasks/_lib/deploy-order.test.ts`);
+  input on the release path, that every caller inherits the environment secrets,
+  that the credentials are checked before anything is applied, the absence of a
+  preview lane or a second environment, and the absence of any collector secret
+  name in an Actions file (`mise-tasks/_lib/deploy-order.test.ts`);
 - that every collector directory is a CD target with a bundle task that
   exists, that exactly one health route is authenticated and the Access token
-  reaches exactly one step (`tasks/_lib/deploy-order.test.ts`);
+  reaches exactly one step (`mise-tasks/_lib/deploy-order.test.ts`);
 - the build-identity stamp: one variable, one occurrence, an already-stamped
   configuration refused, and the repository's own configurations committed
   empty (`scripts/release-sha.test.ts`);
@@ -867,8 +872,8 @@ Verified in CI on every commit, with synthetic data only:
   did not arrive through the service binding
   (`services/app/test/health.test.ts`,
   `services/processor/test/internal-health.test.ts`);
-- `jactionlint --profile correctness`, `ghalint` and `zizmor --pedantic` on
-  every workflow.
+- arbitre (`--profile pedantic`, online under hk's `ci` profile in CI) and
+  gh-actions-lock on every workflow.
 
 Not verifiable without a live deployment, and therefore listed as such: that
 the Cloudflare token's scopes are sufficient, that `wrangler d1 migrations
@@ -906,8 +911,8 @@ with Miniflare. The shared preset also excludes independent updates to
 mise-generated dependency graphs, whose digests belong to `mise.lock`. Kogane
 adds only a Cloudflare Workers group (wrangler, Miniflare, `@cloudflare/*`) and
 keeps the type packages in the shared `typescript` group. Renovate pull requests
-use `CI Check` and native auto-merge, subject to the same configured branch
-rules.
+use `Checks` and `Processor` and native auto-merge, subject to the same
+configured branch rules.
 
 The trusted workflow refuses pre-alarm release/rollback targets before checkout
 and before any production mutation. Removing the ScheduleAlarm class requires a

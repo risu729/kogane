@@ -67,11 +67,11 @@ processor files join automatically.
 
 The public Ubuntu runner provides four CPUs. Hosted native task concurrency is
 bounded at four; each processor shard uses one serial Bun process. The processor
-matrix disables fail-fast. Required `CI Check` always runs and requires both
-`Checks` and the entire processor matrix to return exactly `success`, rejecting
-failure, cancellation and unexpected skips. Every PR and merged `main` runs the
-same complete union. Workflow permissions, other security/signature checks,
-release gates and production credential boundaries remain in force.
+matrix disables fail-fast. Require `Checks` directly and keep the shard count
+out of the ruleset with the `Processor` guard. It skips on success and rejects a
+failed, cancelled or unexpectedly skipped matrix. Every PR and merged `main`
+runs the same complete union. Workflow permissions, other security/signature
+checks, release gates and production credential boundaries remain in force.
 
 ## Consequences and verification
 

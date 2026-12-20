@@ -532,10 +532,12 @@ describe("the deploy workflow follows the ledger", () => {
     for (const path of [
       "config/alarm-jobs.json",
       "services/processor/src/schedule-entrypoint.ts",
-      "tasks/_lib/ci/alarm-bootstrap.mjs",
+      "mise-tasks/_lib/ci/alarm-bootstrap.mjs",
       "0065_alarm_schedules.sql",
     ])
       expect(gate?.body).toContain(path);
+    // A target from before the move to mise-tasks/ carries the helper in tasks/.
+    expect(gate?.body).toMatch(/(?<!mise-)tasks\/_lib\/ci\/alarm-bootstrap\.mjs/u);
     expect(gate?.body).toContain("exit 1");
   });
   test("the manifest is re-verified immediately before the first upload (G5-11)", () => {

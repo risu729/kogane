@@ -372,8 +372,10 @@ export function readDeployOrder(root: string = REPO_ROOT): DeployOrder {
 
 /** Tracked Actions files (workflows and automation scripts) with their text. */
 export function automationFiles(root: string = REPO_ROOT): { file: string; text: string }[] {
-  return trackedFiles(".github/workflows", "tasks/_lib/ci", "tasks/automation").map((file) => ({
-    file,
-    text: readFileSync(`${root}/${file}`, "utf8"),
-  }));
+  return trackedFiles(".github/workflows", "mise-tasks/_lib/ci", "mise-tasks/automation").map(
+    (file) => ({
+      file,
+      text: readFileSync(`${root}/${file}`, "utf8"),
+    }),
+  );
 }

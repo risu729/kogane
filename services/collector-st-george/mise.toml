@@ -20,7 +20,7 @@ run = "./node_modules/.bin/tsc --noEmit"
 [tasks.test]
 description = "Verify St.George collection and persistence using synthetic data."
 depends = ["//services/collector-st-george:types"]
-run = ["node ../../tasks/_lib/coverage-run.mjs bun test ./test/*.test.ts", "node ../../tasks/_lib/coverage-run.mjs vitest run"]
+run = ["node ../../mise-tasks/_lib/coverage-run.mjs bun test ./test/*.test.ts", "node ../../mise-tasks/_lib/coverage-run.mjs vitest run"]
 
 [tasks.container]
 depends = ["//apps/web:browser"]
@@ -50,7 +50,7 @@ depends = ["//services/collector-st-george:types"]
 run = [
 	"./node_modules/.bin/cf build --mode production",
 	"./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-st-george-collector --dry-run",
-	"node ../../tasks/_lib/ci/cf-container-release.mjs validate st-george-worker",
+	"node ../../mise-tasks/_lib/ci/cf-container-release.mjs validate st-george-worker",
 ]
 
 [tasks."cf-typecheck"]

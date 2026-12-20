@@ -605,7 +605,7 @@ export function check(): string[] {
   }
   for (const file of trackedFiles(...SCANNED)) {
     // The guard states the forbidden forms in order to recognise them.
-    if (file.startsWith("tasks/_lib/check-manifests")) continue;
+    if (file.startsWith("mise-tasks/_lib/check-manifests")) continue;
     errors.push(...scriptInvocations(readFileSync(`${REPO_ROOT}/${file}`, "utf8"), file));
   }
   for (const file of trackedFiles(

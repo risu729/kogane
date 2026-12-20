@@ -850,6 +850,16 @@ suspension, or need for non-owner information.
   12-17. The page is the bank's own generic processing-error page (title and
   heading, no Akamai reference), served as UTF-8 without a charset in its
   content type, unlike the Shift_JIS login pages.
+- 2026-12-18 21:25 UTC: the customer-number POST on `web1` got that 403, and the
+  next two GETs of the public entry page (within half a second) both named
+  `web1` again, so the restart sent nothing. A GET of the entry page on a `webN`
+  host itself (2026-12-18 ~23:52 UTC, `web1` to `web4`, twice each) answers 200
+  with a `<base>` naming that same host and a `JSESSIONID` with that host's
+  fixed suffix.
+- 2026-12-19 23:15 UTC (the first run opening a host's own entry page): the
+  customer-number POST on `web1` got 403; the restart on `web2` got 302 and
+  then 403 on the redirect GET; the next restart on `web3` signed in. Two
+  hosts refused within two seconds.
 
 ### Hypotheses
 

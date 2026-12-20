@@ -3,12 +3,12 @@
 [ADR 0112](adr/0112-pinned-chrome-collector-builds.md) owns the decision. Both
 SBI Shinsei and GLOBAL PASS consume the same reviewed official Stable `.deb`
 over their existing digest-pinned Playwright Noble image. The installer and
-manifest live in `tasks/_lib/pinned-chrome/`; `sync.mjs` copies them into each
-service's `container/` directory so Cloudflare keeps the existing local build
-context. `package-audit.json` records the exact inspected control-script/wrapper
-hashes, entry counts, dependency declarations and deliberate sandbox-mode
-normalization; the signed public metadata is retained under
-`fixtures/provenance/`.
+manifest live in `mise-tasks/_lib/pinned-chrome/`; `sync.mjs` copies them into
+each service's `container/` directory so Cloudflare keeps the existing local
+build context. `package-audit.json` records the exact inspected
+control-script/wrapper hashes, entry counts, dependency declarations and
+deliberate sandbox-mode normalization; the signed public metadata is retained
+under `fixtures/provenance/`.
 
 ## Updating the payload
 
@@ -42,8 +42,8 @@ normalization; the signed public metadata is retained under
 5. Update the manifest and the literal `pinnedVersion` and `downloadUrl` in the
    canonical installer together. The download sink consumes that fixed official
    URL, never file-derived URL data; a changed manifest alone fails closed. Run
-   `mise exec -- node tasks/_lib/pinned-chrome/sync.mjs --write`. Run the root
-   guards and both owning service checks. Build both exact local contexts
+   `mise exec -- node mise-tasks/_lib/pinned-chrome/sync.mjs --write`. Run the
+   root guards and both owning service checks. Build both exact local contexts
    without APT fallback, then run the offline image test below and inspect the
    exact base's dependencies, files/modes and skipped-hook conditions. Test both
    raw-channel and wrapper paths; no provider navigation/login is required.
@@ -61,10 +61,10 @@ bumps; this pin does not make an old browser indefinitely suitable.
 ## Offline image test
 
 Build each service's Dockerfile with its service-local context. Feed
-`tasks/_lib/pinned-chrome/image-smoke.mjs` on stdin to:
+`mise-tasks/_lib/pinned-chrome/image-smoke.mjs` on stdin to:
 
 ```sh
-docker run --rm --network none -i --entrypoint node IMAGE --input-type=module < tasks/_lib/pinned-chrome/image-smoke.mjs
+docker run --rm --network none -i --entrypoint node IMAGE --input-type=module < mise-tasks/_lib/pinned-chrome/image-smoke.mjs
 ```
 
 Do not call `/collect` or `/probe` for this test: their normal behavior

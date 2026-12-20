@@ -143,13 +143,24 @@ jobs:
           SHA: ${{ inputs.sha }}
         run: |-
           for path in config/alarm-jobs.json services/processor/src/schedule-entrypoint.ts \
-            tasks/_lib/ci/alarm-bootstrap.mjs \
             packages/storage-d1/migrations/core/0065_alarm_schedules.sql; do
             if ! gh api "repos/${GITHUB_REPOSITORY}/contents/${path}?ref=${SHA}" --silent; then
               echo "The target predates the alarm architecture; no production change was made." >&2
               exit 1
             fi
           done
+          # The helper moved from tasks/_lib/ci to mise-tasks/_lib/ci; a target carries one.
+          bootstrap=
+          for path in mise-tasks/_lib/ci/alarm-bootstrap.mjs tasks/_lib/ci/alarm-bootstrap.mjs; do
+            if gh api "repos/${GITHUB_REPOSITORY}/contents/${path}?ref=${SHA}" --silent; then
+              bootstrap=${path}
+              break
+            fi
+          done
+          if [[ -z ${bootstrap} ]]; then
+            echo "The target predates the alarm architecture; no production change was made." >&2
+            exit 1
+          fi
       - name: Confirm the target writes cf Build Output v1
         # Trusted workflow gate before target code or any production write.
         # The trusted adapters and wrangler-deploy-action v4 read only
@@ -182,24 +193,26 @@ jobs:
           TRUSTED_SHA: ${{ github.workflow_sha }}
         run: |-
           guard="${RUNNER_TEMP}/container-tools"
-          mkdir -p "${guard}/tasks/_lib/ci" "${guard}/scripts"
-          for path in tasks/_lib/ci/cf-container-release.mjs tasks/_lib/ci/cf-do-identity.mjs \
-            tasks/_lib/ci/release-resume.mjs \
-            tasks/_lib/ci/release-health.mjs tasks/_lib/ci/github-api.mjs \
-            tasks/_lib/ci/alarm-bootstrap.mjs tasks/_lib/ci/alarm-cron-readback.mjs \
-            tasks/_lib/ci/release-ledger.mjs tasks/_lib/ci/release-manifest.mjs scripts/jsonc.ts; do
+          mkdir -p "${guard}/mise-tasks/_lib/ci" "${guard}/scripts"
+          for path in mise-tasks/_lib/ci/cf-container-release.mjs \
+            mise-tasks/_lib/ci/cf-do-identity.mjs mise-tasks/_lib/ci/release-resume.mjs \
+            mise-tasks/_lib/ci/release-health.mjs mise-tasks/_lib/ci/github-api.mjs \
+            mise-tasks/_lib/ci/alarm-bootstrap.mjs mise-tasks/_lib/ci/alarm-cron-readback.mjs \
+            mise-tasks/_lib/ci/release-ledger.mjs mise-tasks/_lib/ci/release-manifest.mjs \
+            scripts/jsonc.ts; do
             gh api "repos/${GITHUB_REPOSITORY}/contents/${path}?ref=${TRUSTED_SHA}" \
               --jq '.content' | base64 --decode > "${guard}/${path}"
             test -s "${guard}/${path}"
           done
+          lib="${guard}/mise-tasks/_lib/ci"
           {
-            printf 'CONTAINER_GUARD=%s\n' "${guard}/tasks/_lib/ci/cf-container-release.mjs"
-            printf 'RELEASE_RESUME=%s\n' "${guard}/tasks/_lib/ci/release-resume.mjs"
-            printf 'RELEASE_HEALTH=%s\n' "${guard}/tasks/_lib/ci/release-health.mjs"
-            printf 'ALARM_BOOTSTRAP=%s\n' "${guard}/tasks/_lib/ci/alarm-bootstrap.mjs"
+            printf 'CONTAINER_GUARD=%s\n' "${lib}/cf-container-release.mjs"
+            printf 'RELEASE_RESUME=%s\n' "${lib}/release-resume.mjs"
+            printf 'RELEASE_HEALTH=%s\n' "${lib}/release-health.mjs"
+            printf 'ALARM_BOOTSTRAP=%s\n' "${lib}/alarm-bootstrap.mjs"
           } >> "${GITHUB_ENV}"
       - name: Checkout the exact commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           # The commit CI passed on, never a branch tip: a branch moves between
           # the CI run and this one (unified plan 11 §2).
@@ -220,9 +233,9 @@ jobs:
       - name: Install node
         # The checkout is a commit on the release branch, confirmed above, so
         # its mise configuration and the scripts below are reviewed code.
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.10
+          version: 2026.12.12
           # No tool cache anywhere in this job: its cache scope is shared with
           # pull request CI, which runs pull request code, so a restored archive
           # is not a trusted source of the interpreter that decides whether this
@@ -237,8 +250,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node "${RELEASE_RESUME}" discover
-      # Older compatible rollback commits predate tasks/automation. Select their legacy
-      # entrypoint by layout only; a failed task never falls back or gets retried.
+      # Older compatible rollback commits predate the automation tasks. Select their legacy
+      # entrypoint by layout only; a failed task never falls back or gets retried. The
+      # tasks are in mise-tasks/automation, or in tasks/automation before that move;
+      # both run the same `mise run` task name from the target's own mise.toml.
       # Both paths execute the same exact commit confirmed above, never main's tip.
       - name: Read the release ledger
         if: ${{ steps.resume.outputs.resume != 'true' }}
@@ -253,7 +268,8 @@ jobs:
           MISE_ENABLE_TOOLS: node
         run: |-
           release_tool=(node .github/scripts/release-ledger.mjs)
-          if [[ -f tasks/automation/release-ledger ]]; then
+          if [[ -f mise-tasks/automation/release-ledger ||
+            -f tasks/automation/release-ledger ]]; then
             release_tool=(mise run --no-deps automation:release-ledger)
           fi
           "${release_tool[@]}" latest \
@@ -276,7 +292,8 @@ jobs:
           TARGETS: ${{ inputs.targets }}
         run: |-
           release_tool=(node .github/scripts/release-ledger.mjs)
-          if [[ -f tasks/automation/release-ledger ]]; then
+          if [[ -f mise-tasks/automation/release-ledger ||
+            -f tasks/automation/release-ledger ]]; then
             release_tool=(mise run --no-deps automation:release-ledger)
           fi
           if [[ ${RESUMING} == true ]]; then
@@ -290,9 +307,9 @@ jobs:
             --plan "${RUNNER_TEMP}/release-plan.json"
       - name: Install the rest of the toolchain
         if: ${{ steps.decide.outputs.proceed == 'true' }}
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.10
+          version: 2026.12.12
           cache: false
       - name: Install the locked dependencies
         if: ${{ steps.decide.outputs.proceed == 'true' }}
@@ -321,7 +338,8 @@ jobs:
           SHA: ${{ inputs.sha }}
         run: |-
           release_tool=(node .github/scripts/release-sha.mjs)
-          if [[ -f tasks/automation/release-sha ]]; then
+          if [[ -f mise-tasks/automation/release-sha ||
+            -f tasks/automation/release-sha ]]; then
             release_tool=(mise run --no-deps automation:release-sha)
           fi
           "${release_tool[@]}" --sha "${SHA}"
@@ -409,9 +427,14 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |-
-          if [[ -f tasks/_lib/ci/cf-do-identity.mjs ]]; then
-            node tasks/_lib/ci/cf-do-identity.mjs capture "${RUNNER_TEMP}/cf-do-identity.json"
-          fi
+          # Targets before the move to mise-tasks/ keep the helper in tasks/; older
+          # targets have none.
+          for dir in mise-tasks tasks; do
+            if [[ -f ${dir}/_lib/ci/cf-do-identity.mjs ]]; then
+              node "${dir}"/_lib/ci/cf-do-identity.mjs capture "${RUNNER_TEMP}/cf-do-identity.json"
+              break
+            fi
+          done
       - name: Check Container rollback schema before registry upload
         if: >-
           ${{ steps.resume.outputs.resume != 'true' && steps.decide.outputs.proceed == 'true' &&
@@ -420,7 +443,8 @@ jobs:
           SHA: ${{ inputs.sha }}
         run: |-
           release_tool=(node .github/scripts/release-manifest.mjs)
-          if [[ -f tasks/automation/release-manifest ]]; then
+          if [[ -f mise-tasks/automation/release-manifest ||
+            -f tasks/automation/release-manifest ]]; then
             release_tool=(mise run --no-deps automation:release-manifest)
           fi
           "${release_tool[@]}" write --sha "${SHA}" --mode rollback \
@@ -445,7 +469,8 @@ jobs:
             ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |-
           release_tool=(node .github/scripts/release-manifest.mjs)
-          if [[ -f tasks/automation/release-manifest ]]; then
+          if [[ -f mise-tasks/automation/release-manifest ||
+            -f tasks/automation/release-manifest ]]; then
             release_tool=(mise run --no-deps automation:release-manifest)
           fi
           "${release_tool[@]}" write \
@@ -461,7 +486,7 @@ jobs:
         run: node "${CONTAINER_GUARD}" bind
       - name: Upload the release manifest
         if: ${{ steps.resume.outputs.resume != 'true' && steps.decide.outputs.proceed == 'true' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: release-manifest-${{ inputs.sha }}
           path: |-
@@ -478,7 +503,8 @@ jobs:
           MODE: ${{ inputs.mode }}
         run: |-
           release_tool=(node .github/scripts/release-manifest.mjs)
-          if [[ -f tasks/automation/release-manifest ]]; then
+          if [[ -f mise-tasks/automation/release-manifest ||
+            -f tasks/automation/release-manifest ]]; then
             release_tool=(mise run --no-deps automation:release-manifest)
           fi
           "${release_tool[@]}" compare \
@@ -530,7 +556,7 @@ jobs:
       - name: Upload the immutable prepared release
         id: prepared
         if: ${{ steps.decide.outputs.proceed == 'true' && steps.resume.outputs.resume != 'true' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: release-prepared-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/prepared.tar
@@ -554,7 +580,8 @@ jobs:
             ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |-
           release_tool=(node .github/scripts/release-ledger.mjs)
-          if [[ -f tasks/automation/release-ledger ]]; then
+          if [[ -f mise-tasks/automation/release-ledger ||
+            -f tasks/automation/release-ledger ]]; then
             release_tool=(mise run --no-deps automation:release-ledger)
           fi
           if [[ ${RESUMING} == true ]]; then
@@ -625,7 +652,8 @@ jobs:
         if: ${{ steps.decide.outputs.proceed == 'true' }}
         run: |-
           release_tool=(node .github/scripts/release-manifest.mjs)
-          if [[ -f tasks/automation/release-manifest ]]; then
+          if [[ -f mise-tasks/automation/release-manifest ||
+            -f tasks/automation/release-manifest ]]; then
             release_tool=(mise run --no-deps automation:release-manifest)
           fi
           "${release_tool[@]}" verify --manifest "${RUNNER_TEMP}/release-manifest.json"
@@ -650,7 +678,7 @@ jobs:
           !contains(fromJson(steps.resume.outputs.published || '[]'), 'globalpass-worker') &&
           contains(fromJson(steps.select.outputs.selected), 'globalpass-worker') &&
           !contains(fromJson(steps.select.outputs.cf-selected), 'globalpass-worker') }}
-        uses: risu729/wrangler-deploy-action@e943f9681fb250fa0d0a104bd95ea121c510d192 # v1.2.0
+        uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
           working-directory: services/collector-globalpass
@@ -664,7 +692,7 @@ jobs:
           !contains(fromJson(steps.resume.outputs.published || '[]'), 'globalpass-worker') &&
           contains(fromJson(steps.select.outputs.selected), 'globalpass-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'globalpass-worker') }}
-        uses: risu729/wrangler-deploy-action@c7fc8adbdc5246493dbdecf1983dc88de9aefeae # v4.2.0
+        uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
           working-directory: services/collector-globalpass
@@ -693,7 +721,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'globalpass-worker') &&
           !contains(fromJson(steps.resume.outputs.published || '[]'), 'globalpass-worker') }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: release-checkpoint-${{ github.run_id }}-${{ github.run_attempt }}-globalpass-worker
           path: ${{ runner.temp }}/resume-receipt.json
@@ -725,7 +753,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'mobile-suica-worker') &&
           !contains(fromJson(steps.select.outputs.cf-selected), 'mobile-suica-worker') }}
-        uses: risu729/wrangler-deploy-action@e943f9681fb250fa0d0a104bd95ea121c510d192 # v1.2.0
+        uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
           working-directory: services/collector-mobile-suica
@@ -738,7 +766,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'mobile-suica-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'mobile-suica-worker') }}
-        uses: risu729/wrangler-deploy-action@c7fc8adbdc5246493dbdecf1983dc88de9aefeae # v4.2.0
+        uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
           working-directory: services/collector-mobile-suica
@@ -754,7 +782,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'moneyforward-worker') &&
           !contains(fromJson(steps.select.outputs.cf-selected), 'moneyforward-worker') }}
-        uses: risu729/wrangler-deploy-action@e943f9681fb250fa0d0a104bd95ea121c510d192 # v1.2.0
+        uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
           working-directory: services/collector-moneyforward
@@ -767,7 +795,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'moneyforward-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'moneyforward-worker') }}
-        uses: risu729/wrangler-deploy-action@c7fc8adbdc5246493dbdecf1983dc88de9aefeae # v4.2.0
+        uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
           working-directory: services/collector-moneyforward
@@ -783,7 +811,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'myjcb-worker') &&
           !contains(fromJson(steps.select.outputs.cf-selected), 'myjcb-worker') }}
-        uses: risu729/wrangler-deploy-action@e943f9681fb250fa0d0a104bd95ea121c510d192 # v1.2.0
+        uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
           working-directory: services/collector-myjcb
@@ -796,7 +824,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'myjcb-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'myjcb-worker') }}
-        uses: risu729/wrangler-deploy-action@c7fc8adbdc5246493dbdecf1983dc88de9aefeae # v4.2.0
+        uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
           working-directory: services/collector-myjcb
@@ -812,7 +840,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'sbi-securities-worker') &&
           !contains(fromJson(steps.select.outputs.cf-selected), 'sbi-securities-worker') }}
-        uses: risu729/wrangler-deploy-action@e943f9681fb250fa0d0a104bd95ea121c510d192 # v1.2.0
+        uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
           working-directory: services/collector-sbi-securities
@@ -825,7 +853,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'sbi-securities-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'sbi-securities-worker') }}
-        uses: risu729/wrangler-deploy-action@c7fc8adbdc5246493dbdecf1983dc88de9aefeae # v4.2.0
+        uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
           working-directory: services/collector-sbi-securities
@@ -852,7 +880,7 @@ jobs:
           !contains(fromJson(steps.resume.outputs.published || '[]'), 'sbi-shinsei-worker') &&
           contains(fromJson(steps.select.outputs.selected), 'sbi-shinsei-worker') &&
           !contains(fromJson(steps.select.outputs.cf-selected), 'sbi-shinsei-worker') }}
-        uses: risu729/wrangler-deploy-action@e943f9681fb250fa0d0a104bd95ea121c510d192 # v1.2.0
+        uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
           working-directory: services/collector-sbi-shinsei
@@ -866,7 +894,7 @@ jobs:
           !contains(fromJson(steps.resume.outputs.published || '[]'), 'sbi-shinsei-worker') &&
           contains(fromJson(steps.select.outputs.selected), 'sbi-shinsei-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'sbi-shinsei-worker') }}
-        uses: risu729/wrangler-deploy-action@c7fc8adbdc5246493dbdecf1983dc88de9aefeae # v4.2.0
+        uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
           working-directory: services/collector-sbi-shinsei
@@ -895,7 +923,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'sbi-shinsei-worker') &&
           !contains(fromJson(steps.resume.outputs.published || '[]'), 'sbi-shinsei-worker') }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: release-checkpoint-${{ github.run_id }}-${{ github.run_attempt }}-sbi-shinsei-worker
           path: ${{ runner.temp }}/resume-receipt.json
@@ -927,7 +955,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'sbi-vc-trade-worker') &&
           !contains(fromJson(steps.select.outputs.cf-selected), 'sbi-vc-trade-worker') }}
-        uses: risu729/wrangler-deploy-action@e943f9681fb250fa0d0a104bd95ea121c510d192 # v1.2.0
+        uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
           working-directory: services/collector-sbi-vc-trade
@@ -940,7 +968,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'sbi-vc-trade-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'sbi-vc-trade-worker') }}
-        uses: risu729/wrangler-deploy-action@c7fc8adbdc5246493dbdecf1983dc88de9aefeae # v4.2.0
+        uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
           working-directory: services/collector-sbi-vc-trade
@@ -956,7 +984,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'smbc-direct-backfill-worker') &&
           !contains(fromJson(steps.select.outputs.cf-selected), 'smbc-direct-backfill-worker') }}
-        uses: risu729/wrangler-deploy-action@e943f9681fb250fa0d0a104bd95ea121c510d192 # v1.2.0
+        uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
           working-directory: services/collector-smbc-direct
@@ -969,7 +997,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'smbc-direct-backfill-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'smbc-direct-backfill-worker') }}
-        uses: risu729/wrangler-deploy-action@c7fc8adbdc5246493dbdecf1983dc88de9aefeae # v4.2.0
+        uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
           working-directory: services/collector-smbc-direct
@@ -985,7 +1013,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'mizuho-worker') &&
           !contains(fromJson(steps.select.outputs.cf-selected), 'mizuho-worker') }}
-        uses: risu729/wrangler-deploy-action@e943f9681fb250fa0d0a104bd95ea121c510d192 # v1.2.0
+        uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
           working-directory: services/collector-mizuho
@@ -998,7 +1026,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'mizuho-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'mizuho-worker') }}
-        uses: risu729/wrangler-deploy-action@c7fc8adbdc5246493dbdecf1983dc88de9aefeae # v4.2.0
+        uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
           working-directory: services/collector-mizuho
@@ -1014,7 +1042,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'sony-bank-worker') &&
           !contains(fromJson(steps.select.outputs.cf-selected), 'sony-bank-worker') }}
-        uses: risu729/wrangler-deploy-action@e943f9681fb250fa0d0a104bd95ea121c510d192 # v1.2.0
+        uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
           working-directory: services/collector-sony-bank
@@ -1027,7 +1055,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'sony-bank-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'sony-bank-worker') }}
-        uses: risu729/wrangler-deploy-action@c7fc8adbdc5246493dbdecf1983dc88de9aefeae # v4.2.0
+        uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
           working-directory: services/collector-sony-bank
@@ -1054,7 +1082,7 @@ jobs:
           !contains(fromJson(steps.resume.outputs.published || '[]'), 'st-george-worker') &&
           contains(fromJson(steps.select.outputs.selected), 'st-george-worker') &&
           !contains(fromJson(steps.select.outputs.cf-selected), 'st-george-worker') }}
-        uses: risu729/wrangler-deploy-action@e943f9681fb250fa0d0a104bd95ea121c510d192 # v1.2.0
+        uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
           working-directory: services/collector-st-george
@@ -1068,7 +1096,7 @@ jobs:
           !contains(fromJson(steps.resume.outputs.published || '[]'), 'st-george-worker') &&
           contains(fromJson(steps.select.outputs.selected), 'st-george-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'st-george-worker') }}
-        uses: risu729/wrangler-deploy-action@c7fc8adbdc5246493dbdecf1983dc88de9aefeae # v4.2.0
+        uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
           working-directory: services/collector-st-george
@@ -1097,7 +1125,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'st-george-worker') &&
           !contains(fromJson(steps.resume.outputs.published || '[]'), 'st-george-worker') }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: release-checkpoint-${{ github.run_id }}-${{ github.run_attempt }}-st-george-worker
           path: ${{ runner.temp }}/resume-receipt.json
@@ -1129,7 +1157,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'prestia-bank-worker') &&
           !contains(fromJson(steps.select.outputs.cf-selected), 'prestia-bank-worker') }}
-        uses: risu729/wrangler-deploy-action@e943f9681fb250fa0d0a104bd95ea121c510d192 # v1.2.0
+        uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
           working-directory: services/collector-prestia-bank
@@ -1142,7 +1170,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'prestia-bank-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'prestia-bank-worker') }}
-        uses: risu729/wrangler-deploy-action@c7fc8adbdc5246493dbdecf1983dc88de9aefeae # v4.2.0
+        uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
           working-directory: services/collector-prestia-bank
@@ -1158,7 +1186,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'vpass-json') &&
           !contains(fromJson(steps.select.outputs.cf-selected), 'vpass-json') }}
-        uses: risu729/wrangler-deploy-action@e943f9681fb250fa0d0a104bd95ea121c510d192 # v1.2.0
+        uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
           working-directory: services/collector-vpass
@@ -1171,7 +1199,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'vpass-json') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'vpass-json') }}
-        uses: risu729/wrangler-deploy-action@c7fc8adbdc5246493dbdecf1983dc88de9aefeae # v4.2.0
+        uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
           working-directory: services/collector-vpass
@@ -1187,7 +1215,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'vpoint-pay-worker') &&
           !contains(fromJson(steps.select.outputs.cf-selected), 'vpoint-pay-worker') }}
-        uses: risu729/wrangler-deploy-action@e943f9681fb250fa0d0a104bd95ea121c510d192 # v1.2.0
+        uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
           working-directory: services/collector-vpoint-pay
@@ -1200,7 +1228,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'vpoint-pay-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'vpoint-pay-worker') }}
-        uses: risu729/wrangler-deploy-action@c7fc8adbdc5246493dbdecf1983dc88de9aefeae # v4.2.0
+        uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
           working-directory: services/collector-vpoint-pay
@@ -1216,7 +1244,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'vpoint-worker') &&
           !contains(fromJson(steps.select.outputs.cf-selected), 'vpoint-worker') }}
-        uses: risu729/wrangler-deploy-action@e943f9681fb250fa0d0a104bd95ea121c510d192 # v1.2.0
+        uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
           working-directory: services/collector-vpoint
@@ -1229,7 +1257,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'vpoint-worker') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'vpoint-worker') }}
-        uses: risu729/wrangler-deploy-action@c7fc8adbdc5246493dbdecf1983dc88de9aefeae # v4.2.0
+        uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
           working-directory: services/collector-vpoint
@@ -1247,7 +1275,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'processor') &&
           !contains(fromJson(steps.select.outputs.cf-selected), 'processor') }}
-        uses: risu729/wrangler-deploy-action@e943f9681fb250fa0d0a104bd95ea121c510d192 # v1.2.0
+        uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
           working-directory: services/processor
@@ -1260,7 +1288,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'processor') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'processor') }}
-        uses: risu729/wrangler-deploy-action@c7fc8adbdc5246493dbdecf1983dc88de9aefeae # v4.2.0
+        uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
           working-directory: services/processor
@@ -1278,7 +1306,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'app') &&
           !contains(fromJson(steps.select.outputs.cf-selected), 'app') }}
-        uses: risu729/wrangler-deploy-action@e943f9681fb250fa0d0a104bd95ea121c510d192 # v1.2.0
+        uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
           working-directory: services/app
@@ -1293,7 +1321,7 @@ jobs:
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'app') &&
           contains(fromJson(steps.select.outputs.cf-selected), 'app') }}
-        uses: risu729/wrangler-deploy-action@c7fc8adbdc5246493dbdecf1983dc88de9aefeae # v4.2.0
+        uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
           working-directory: services/app
@@ -1309,9 +1337,14 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |-
-          if [[ -f tasks/_lib/ci/cf-do-identity.mjs ]]; then
-            node tasks/_lib/ci/cf-do-identity.mjs verify "${RUNNER_TEMP}/cf-do-identity.json"
-          fi
+          # Targets before the move to mise-tasks/ keep the helper in tasks/; older
+          # targets have none.
+          for dir in mise-tasks tasks; do
+            if [[ -f ${dir}/_lib/ci/cf-do-identity.mjs ]]; then
+              node "${dir}"/_lib/ci/cf-do-identity.mjs verify "${RUNNER_TEMP}/cf-do-identity.json"
+              break
+            fi
+          done
       - name: Postcheck the public health routes
         # The Workers this run deployed whose health route needs no
         # authentication: every collector with a
@@ -1408,7 +1441,8 @@ jobs:
           STEPS_JSON: ${{ toJSON(steps) }}
         run: |-
           release_tool=(node .github/scripts/release-ledger.mjs)
-          if [[ -f tasks/automation/release-ledger ]]; then
+          if [[ -f mise-tasks/automation/release-ledger ||
+            -f tasks/automation/release-ledger ]]; then
             release_tool=(mise run --no-deps automation:release-ledger)
           fi
           # Older rollback helpers only know deploy-<name>. Never map skipped aliases.
@@ -1421,7 +1455,7 @@ jobs:
             --out "${RUNNER_TEMP}/release-progress.json"
       - name: Upload the release progress
         if: ${{ always() && steps.decide.outputs.proceed == 'true' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: release-progress-${{ inputs.sha }}
           path: ${{ runner.temp }}/release-progress.json
@@ -1438,7 +1472,8 @@ jobs:
             ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |-
           release_tool=(node .github/scripts/release-ledger.mjs)
-          if [[ -f tasks/automation/release-ledger ]]; then
+          if [[ -f mise-tasks/automation/release-ledger ||
+            -f tasks/automation/release-ledger ]]; then
             release_tool=(mise run --no-deps automation:release-ledger)
           fi
           "${release_tool[@]}" status \
@@ -1462,7 +1497,8 @@ jobs:
             ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |-
           release_tool=(node .github/scripts/release-ledger.mjs)
-          if [[ -f tasks/automation/release-ledger ]]; then
+          if [[ -f mise-tasks/automation/release-ledger ||
+            -f tasks/automation/release-ledger ]]; then
             release_tool=(mise run --no-deps automation:release-ledger)
           fi
           "${release_tool[@]}" status \

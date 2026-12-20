@@ -13,9 +13,9 @@ KOGANE_TEST_COVERAGE=true mise run //packages/collection:test
 KOGANE_TEST_COVERAGE=true mise run --continue-on-error ci:remainder
 mise run coverage:summary                         # expects the complete remainder
 KOGANE_TEST_COVERAGE=true mise run //services/processor:test-shard-1
-mise exec --no-deps -- node tasks/_lib/coverage-summary.mjs processor-1
+mise exec --no-deps -- node mise-tasks/_lib/coverage-summary.mjs processor-1
 mise run coverage:processor-baseline              # existing full serial suite
-mise exec --no-deps -- node tasks/_lib/coverage-summary.mjs baseline
+mise exec --no-deps -- node mise-tasks/_lib/coverage-summary.mjs baseline
 ```
 
 Normal CI enables collection on the same native tasks and uploads one artifact
@@ -60,8 +60,8 @@ are omitted from the owned-source inventory.
 No repository-wide percentage is published. Missing, failed, interrupted,
 identity-mismatched, malformed or stale reports produce an incomplete collection
 and a nonzero summary exit. Reports emitted after test failures remain failure
-artifacts. A cancelled job can lack artifacts; the unchanged CI Check rejects
-failure/cancellation/skips. Prerequisite failures are visible as missing suites.
+artifacts. A cancelled job can lack artifacts; the processor guard rejects
+unsuccessful matrices. Prerequisite failures are visible as missing suites.
 
 ## Fixed-version verification
 
@@ -110,7 +110,7 @@ This does not measure the separately bundled alarm's original source.
 The manual negative control is intentionally not part of CI:
 
 ```sh
-mise exec --no-deps -- node tasks/_lib/coverage-data-url-repro.mjs
+mise exec --no-deps -- node mise-tasks/_lib/coverage-data-url-repro.mjs
 ```
 
 It records noncovered data-URL success, the covered data-URL panic/non-success,

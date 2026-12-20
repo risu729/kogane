@@ -3,7 +3,7 @@
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   // The shared preset already pins versions, automerges minor and digest
   // updates, and keeps the Miniflare -> compatibility_date manager working for
-  // wrangler.jsonc. Normal updates therefore reach main through CI Check and
+  // wrangler.jsonc. Normal updates therefore reach main through required checks and
   // native auto-merge without extra rules here.
   extends: ["github>risu729/renovate-config#3.26.0"],
   packageRules: [
