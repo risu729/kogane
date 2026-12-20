@@ -12,7 +12,7 @@
     "@types/node": "26.6.12",
     "@vitest/coverage-istanbul": "5.1.2",
     "cf": "1.2.0",
-    "devtools-protocol": "0.0.1777173",
+    "devtools-protocol": "0.0.1778351",
     "typescript": "7.1.2",
     "vitest": "5.1.2",
     "wrangler": "4.176.0"
