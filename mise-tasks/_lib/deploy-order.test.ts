@@ -563,6 +563,15 @@ describe("the release job can reach the production credentials", () => {
     expect(files.some(({ file }) => file === ".github/workflows/deploy.yml")).toBe(true);
   });
 
+  for (const caller of ["deploy", "rollback"]) {
+    test(`${caller} requires inherited secrets even when uses is folded`, () => {
+      const file = `.github/workflows/${caller}.yml`;
+      const text = files.find((item) => item.file === file)?.text ?? "";
+      const missing = text.replace(/^ +secrets: inherit$/mu, "");
+      expect(credentialWiringViolations([{ file, text: missing }])).toHaveLength(1);
+    });
+  }
+
   test("a caller that passes no secrets is reported", () => {
     const text = [
       "jobs:",

@@ -33,7 +33,7 @@ describe("collector admin retirement inventory", () => {
         "cloudflare.config.ts",
         "wrangler.jsonc",
         ".dev.vars.example",
-        "scripts/sync-local-secrets.sh",
+        ...new Bun.Glob("{scripts,test}/*.sh").scanSync({ cwd: resolve(root, directory) }),
       ]) {
         const path = `${directory}/${file}`;
         if (existsSync(resolve(root, path)))
@@ -48,17 +48,6 @@ describe("collector admin retirement inventory", () => {
         );
       }
     });
-  test("retired callers cannot upload an admin token or invoke an obsolete trigger", () => {
-    for (const path of [
-      "globalpass/scripts/trigger.sh",
-      "moneyforward/scripts/trigger.sh",
-      "sbi-securities/scripts/trigger.sh",
-      "sbi-securities/scripts/backfill.sh",
-      "sbi-shinsei/scripts/sync-admin-trigger-token.sh",
-      "sbi-shinsei/test/admin-token-sync.test.sh",
-    ])
-      expect(existsSync(resolve(root, `services/collector-${path}`))).toBe(false);
-  });
   test("non-admin secret boundaries remain explicit", () => {
     for (const name of ["globalpass", "sbi-shinsei", "st-george"])
       expect(read(`services/collector-${name}/src/worker.ts`)).toContain("env.RELAY_TOKEN");

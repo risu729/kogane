@@ -54,7 +54,7 @@ describe("authenticated release readiness keeps exact target and health checks",
     );
     expect(step).toContain('run: node "${RELEASE_HEALTH}"');
     expect(step).not.toContain("curl");
-    expect(workflow).toContain(
+    expect(workflow.replace(/\\\n +/gu, "")).toContain(
       "mise-tasks/_lib/ci/release-health.mjs mise-tasks/_lib/ci/github-api.mjs",
     );
     expect(workflow.indexOf("mise-tasks/_lib/ci/release-health.mjs")).toBeLessThan(

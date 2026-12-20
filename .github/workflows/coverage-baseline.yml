@@ -25,17 +25,21 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.12
+          version: 2026.12.13
       - name: Run the existing full serial suite with native coverage
         run: mise run coverage:processor-baseline
       - name: Validate baseline coverage
         if: ${{ always() }}
-        run: mise exec --no-deps -- node mise-tasks/_lib/coverage-summary.mjs baseline
+        run: >-
+          mise exec --no-deps -- node mise-tasks/_lib/coverage-summary.mjs
+          baseline
       - name: Upload baseline (never merged from shards)
         if: ${{ always() }}
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: coverage-processor-baseline-${{ github.sha }}-attempt-${{ github.run_attempt }}
+          name: >-
+            coverage-processor-baseline-${{ github.sha }}-attempt-${{
+            github.run_attempt }}
           path: |-
             coverage/
             services/processor/coverage/
