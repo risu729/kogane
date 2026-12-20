@@ -6,6 +6,13 @@ tests and builds, and every Worker dry run. GitHub Actions runs the same full
 coverage as a guarded native partition union across three validation runners.
 The required statuses are `Checks` and `Processor`.
 
+The optional `Audit mise tools` job runs on PRs that change mise TOML
+files, `mise.lock` or the audit workflow, on every push to `main`, daily
+and on manual dispatch. It checks supported project tools against
+OSV across the monorepo. Review warnings and code scanning alerts when
+adding or updating tools. Findings do not block merging. An incomplete
+audit fails the job.
+
 **mise is the only task runner.** No `package.json` carries a `scripts` field.
 Tools are pinned in `mise.toml` and `mise.lock`; native mise monorepo tasks own
 commands and their dependencies. hk decides which checks and fixes to run.
