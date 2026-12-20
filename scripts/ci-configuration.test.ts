@@ -46,7 +46,6 @@ describe("Renovate configuration", () => {
     matchPackageNames?: string[];
     matchFileNames?: string[];
     groupName?: string;
-    addLabels?: string[];
   }[];
   test("extends the shared preset at a concrete version tag and parses as JSON5", () => {
     // Renovate owns the tag; this guard owns the repository and stable version pin.
@@ -64,6 +63,12 @@ describe("Renovate configuration", () => {
       rule.matchPackageNames?.includes("typescript"),
     )?.groupName;
     expect(localGroup).toBe("typescript");
+  });
+  test("local rules leave Renovate pull requests unlabeled", () => {
+    for (const config of [renovate, ...rules]) {
+      expect(config).not.toHaveProperty("labels");
+      expect(config).not.toHaveProperty("addLabels");
+    }
   });
   test("dependency groups have distinct names", () => {
     const groups = rules.map((rule) => rule.groupName).filter(Boolean);
