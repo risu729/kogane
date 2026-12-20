@@ -8,7 +8,7 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.13.0",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/node": "26.6.12",
     "@vitest/coverage-istanbul": "5.1.2",
     "cf": "1.2.0",
