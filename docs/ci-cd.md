@@ -914,6 +914,10 @@ keeps the type packages in the shared `typescript` group. Renovate pull requests
 use `Checks` and `Processor` and native auto-merge, subject to the same
 configured branch rules.
 
+Recorded 2026-12-20 at 16:58 UTC. The owner reserves labels for issues.
+Local Renovate rules no longer add `workers` or `deployed` to pull requests.
+The Workers dependency group still updates together.
+
 The trusted workflow refuses pre-alarm release/rollback targets before checkout
 and before any production mutation. Removing the ScheduleAlarm class requires a
 separate retirement migration; it is not an ordinary old-commit rollback.

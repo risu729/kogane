@@ -24,7 +24,6 @@
       // 4.163.0, which cf 1.0.0-beta.32 cannot build with), so it moves too.
       matchPackageNames: ["wrangler", "miniflare", "@cloudflare/**", "cf"],
       groupName: "cloudflare workers",
-      addLabels: ["workers"],
     },
     {
       // The preset groups "typescript" already; keep the type packages with it.
@@ -39,10 +38,6 @@
       matchFileNames: ["package.json", "services/collector-globalpass/package.json"],
       matchPackageNames: ["typescript"],
       allowedVersions: "<7",
-    },
-    {
-      matchFileNames: ["services/**", "packages/**"],
-      addLabels: ["deployed"],
     },
   ],
 }
