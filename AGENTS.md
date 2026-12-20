@@ -57,6 +57,19 @@ in [ADR 0047](docs/adr/0047-mcp-client-connection.md).
   subagent review (facts against the code, security and permission impact)
   before it goes to the owner.
 
+## Issue labels
+
+Label each issue when you open it. When you encounter an issue missing its
+type or a relevant area, add the missing labels without asking the owner.
+Use the issue description and affected code to decide. Preserve existing
+labels and use only labels that already exist. Keep labels off pull requests.
+
+Choose one primary type from `type: bug`, `type: feature`, `type: docs`,
+`type: task`, `type: refactor` and `type: security`. For security work, add
+`type: security` alongside a more specific type when both apply.
+
+Add the relevant [area labels](docs/ci-cd.md#issue-labels).
+
 ## Decisions live in the repository
 
 - A pull request that decides or changes a design records it in the same PR:
