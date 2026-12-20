@@ -95,9 +95,9 @@ describe("G0-04 moved fixtures keep their bytes", () => {
 
   test("every formatter and linter still excludes the fixtures", () => {
     // `**/fixtures/**` matched `poc/observation-pipeline/fixtures/**` and
-    // matches `tests/fixtures/**`; these four configs are the only things in
+    // matches `tests/fixtures/**`; these three configs are the only things in
     // the repository allowed to rewrite a tracked file.
-    for (const config of ["hk.pkl", ".oxfmtrc.json", ".oxlintrc.json", "rumdl.toml"])
+    for (const config of ["hk.pkl", ".oxfmtrc.json", ".oxlintrc.json"])
       expect(readFileSync(join(REPO_ROOT, config), "utf8"), config).toContain("**/fixtures/**");
     expect(FIXTURES.split("/").includes("fixtures")).toBe(true);
   });
