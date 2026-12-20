@@ -1,6 +1,6 @@
 name: Deploy Workers
-# The serial job that uploads Workers to Cloudflare. `deploy.yml` calls it after a
-# successful CI run on main; `rollback.yml` calls it with an earlier commit
+# The serial job that uploads Workers to Cloudflare. `deploy.yml` calls it after
+# a successful CI run on main; `rollback.yml` calls it with an earlier commit
 # (unified plan 11). This inner job holds `production-deploy` on every attempt,
 # including a selected-job rerun. Both callers use this one interlock.
 #
@@ -21,20 +21,24 @@ name: Deploy Workers
   workflow_call:
     inputs:
       sha:
-        description: The exact commit to release. Must be a full 40-character sha.
+        description: >-
+          The exact commit to release. Must be a full 40-character sha.
         required: true
         type: string
       targets:
         description: >-
-          Rollback only: space- or comma-separated deploy-order names to roll back. Empty means
-          every Worker marked deploy in infra/deploy-order.json. A release refuses a non-empty
+          Rollback only: space- or comma-separated deploy-order names to roll
+          back. Empty means
+          every Worker marked deploy in infra/deploy-order.json. A release
+          refuses a non-empty
           value; it always deploys the whole set.
         required: false
         default: ''
         type: string
       mode:
         description: >-
-          release (forward, applies migrations) or rollback (backward, refuses unless the schema is
+          release (forward, applies migrations) or rollback (backward, refuses
+          unless the schema is
           compatible and never applies or restores anything).
         required: false
         default: release
@@ -70,7 +74,8 @@ jobs:
           TARGETS: ${{ inputs.targets }}
         run: |-
           if [[ ! ${SHA} =~ ^[0-9a-f]{40}$ ]]; then
-            echo "The release target must be a full commit sha, not '${SHA}'." >&2
+            echo "The release target must be a full commit sha, not '${SHA}'." \
+              >&2
             exit 1
           fi
           if [[ ${MODE} != release && ${MODE} != rollback ]]; then
@@ -83,7 +88,8 @@ jobs:
           # stayed behind (finding 2). Deploying one Worker on purpose is a
           # rollback, which records per target.
           if [[ ${MODE} == release && -n ${TARGETS//[[:space:],]/} ]]; then
-            echo "A release deploys every Worker marked deploy in infra/deploy-order.json;" \
+            echo "A release deploys every Worker marked" \
+              "deploy in infra/deploy-order.json;" \
               "'targets' is for rollback.yml." >&2
             exit 1
           fi
@@ -94,43 +100,53 @@ jobs:
         # commit *is* fetchable from this repository. The compare API answers
         # `identical` for the branch tip and `behind` once the branch has moved
         # past the commit; `ahead` and `diverged` mean it is not on the branch.
-        # `gh` is the runner's own; an API error fails the step, never passes it.
+        # `gh` is the runner's own; an API error fails the step, never passes
+        # it.
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ inputs.sha }}
           BRANCH: ${{ github.event.repository.default_branch }}
         run: |-
-          status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${BRANCH}...${SHA}" --jq '.status')
+          status=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/compare/${BRANCH}...${SHA}" \
+            --jq '.status')
           case "${status}" in
             identical | behind)
-              echo "${SHA} is on ${BRANCH} (${status})." | tee -a "${GITHUB_STEP_SUMMARY}"
+              echo "${SHA} is on ${BRANCH} (${status})." | tee -a \
+                "${GITHUB_STEP_SUMMARY}"
               ;;
             *)
-              echo "${SHA} is '${status}' relative to ${BRANCH}; only commits on ${BRANCH} are" \
+              echo "${SHA} is '${status}' relative to" \
+                "${BRANCH}; only commits on ${BRANCH} are" \
                 "released." >&2
               exit 1
               ;;
           esac
       - name: Confirm the target meets the production compatibility floor
         # This gate belongs to the current trusted workflow, before target code
-        # is checked out or run. An old target cannot enforce a newer retirement.
-        # #207 includes both #206's CORE/ingestion retirement and the public-demo
-        # retirement. Apply the floor to releases and all rollback subsets.
+        # is checked out or run. An old target cannot enforce a newer
+        # retirement. #207 includes both #206's CORE/ingestion retirement and
+        # the public-demo retirement. Apply the floor to releases and all
+        # rollback subsets.
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ inputs.sha }}
           COMPATIBILITY_FLOOR_SHA: 87da571c7aa35dd76f9b00737a886ac41e6d3491
         run: |-
-          status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${COMPATIBILITY_FLOOR_SHA}...${SHA}" \
+          compare="repos/${GITHUB_REPOSITORY}/compare"
+          status=$(gh api \
+            "${compare}/${COMPATIBILITY_FLOOR_SHA}...${SHA}" \
             --jq '.status')
           case "${status}" in
             identical | ahead)
-              echo "${SHA} includes production compatibility floor ${COMPATIBILITY_FLOOR_SHA}" \
+              echo "${SHA} includes production compatibility" \
+                "floor ${COMPATIBILITY_FLOOR_SHA}" \
                 "(${status})." | tee -a "${GITHUB_STEP_SUMMARY}"
               ;;
             *)
               echo "${SHA} is '${status}' relative to compatibility floor" \
-                "${COMPATIBILITY_FLOOR_SHA}; pre-retirement code cannot be released or rolled" \
+                "${COMPATIBILITY_FLOOR_SHA}; pre-retirement" \
+                  "code cannot be released or rolled" \
                 "back." >&2
               exit 1
               ;;
@@ -142,23 +158,31 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ inputs.sha }}
         run: |-
-          for path in config/alarm-jobs.json services/processor/src/schedule-entrypoint.ts \
+          for path in config/alarm-jobs.json \
+            services/processor/src/schedule-entrypoint.ts \
             packages/storage-d1/migrations/core/0065_alarm_schedules.sql; do
-            if ! gh api "repos/${GITHUB_REPOSITORY}/contents/${path}?ref=${SHA}" --silent; then
-              echo "The target predates the alarm architecture; no production change was made." >&2
+            if ! gh api \
+              "repos/${GITHUB_REPOSITORY}/contents/${path}?ref=${SHA}" \
+              --silent; then
+              echo "The target predates the alarm" \
+                "architecture; no production change was made." >&2
               exit 1
             fi
           done
-          # The helper moved from tasks/_lib/ci to mise-tasks/_lib/ci; a target carries one.
+          # The helper moved from tasks/_lib/ci to mise-tasks/_lib/ci; a target
+          # carries one.
           bootstrap=
-          for path in mise-tasks/_lib/ci/alarm-bootstrap.mjs tasks/_lib/ci/alarm-bootstrap.mjs; do
-            if gh api "repos/${GITHUB_REPOSITORY}/contents/${path}?ref=${SHA}" --silent; then
+          for path in mise-tasks/_lib/ci/alarm-bootstrap.mjs \
+            tasks/_lib/ci/alarm-bootstrap.mjs; do
+            if gh api "repos/${GITHUB_REPOSITORY}/contents/${path}?ref=${SHA}" \
+              --silent; then
               bootstrap=${path}
               break
             fi
           done
           if [[ -z ${bootstrap} ]]; then
-            echo "The target predates the alarm architecture; no production change was made." >&2
+            echo "The target predates the alarm" \
+              "architecture; no production change was made." >&2
             exit 1
           fi
       - name: Confirm the target writes cf Build Output v1
@@ -171,19 +195,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ inputs.sha }}
         run: |-
-          content=$(gh api "repos/${GITHUB_REPOSITORY}/contents/package.json?ref=${SHA}" \
+          content=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/contents/package.json?ref=${SHA}" \
             --jq '.content')
           manifest=$(base64 --decode <<<"${content}")
-          cf=$(jq --exit-status --raw-output '.devDependencies.cf // .dependencies.cf // ""' \
+          cf=$(jq --exit-status --raw-output \
+            '.devDependencies.cf // .dependencies.cf // ""' \
             <<<"${manifest}")
           case "${cf}" in
             0.* | 1.0.0-alpha.* | 1.0.0-beta.*)
-              echo "The target pins cf ${cf}, which writes Build Output v0; no production change" \
+              echo "The target pins cf ${cf}, which writes" \
+                "Build Output v0; no production change" \
                 "was made." >&2
               exit 1
               ;;
             *)
-              echo "The target pins cf '${cf}', which writes Build Output v1 or uses the Wrangler" \
+              echo "The target pins cf '${cf}', which writes" \
+                "Build Output v1 or uses the Wrangler" \
                 "steps." | tee -a "${GITHUB_STEP_SUMMARY}"
               ;;
           esac
@@ -195,12 +223,17 @@ jobs:
           guard="${RUNNER_TEMP}/container-tools"
           mkdir -p "${guard}/mise-tasks/_lib/ci" "${guard}/scripts"
           for path in mise-tasks/_lib/ci/cf-container-release.mjs \
-            mise-tasks/_lib/ci/cf-do-identity.mjs mise-tasks/_lib/ci/release-resume.mjs \
-            mise-tasks/_lib/ci/release-health.mjs mise-tasks/_lib/ci/github-api.mjs \
-            mise-tasks/_lib/ci/alarm-bootstrap.mjs mise-tasks/_lib/ci/alarm-cron-readback.mjs \
-            mise-tasks/_lib/ci/release-ledger.mjs mise-tasks/_lib/ci/release-manifest.mjs \
+            mise-tasks/_lib/ci/cf-do-identity.mjs \
+              mise-tasks/_lib/ci/release-resume.mjs \
+            mise-tasks/_lib/ci/release-health.mjs \
+              mise-tasks/_lib/ci/github-api.mjs \
+            mise-tasks/_lib/ci/alarm-bootstrap.mjs \
+              mise-tasks/_lib/ci/alarm-cron-readback.mjs \
+            mise-tasks/_lib/ci/release-ledger.mjs \
+              mise-tasks/_lib/ci/release-manifest.mjs \
             scripts/jsonc.ts; do
-            gh api "repos/${GITHUB_REPOSITORY}/contents/${path}?ref=${TRUSTED_SHA}" \
+            gh api \
+              "repos/${GITHUB_REPOSITORY}/contents/${path}?ref=${TRUSTED_SHA}" \
               --jq '.content' | base64 --decode > "${guard}/${path}"
             test -s "${guard}/${path}"
           done
@@ -250,11 +283,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node "${RELEASE_RESUME}" discover
-      # Older compatible rollback commits predate the automation tasks. Select their legacy
-      # entrypoint by layout only; a failed task never falls back or gets retried. The
-      # tasks are in mise-tasks/automation, or in tasks/automation before that move;
-      # both run the same `mise run` task name from the target's own mise.toml.
-      # Both paths execute the same exact commit confirmed above, never main's tip.
+      # Older compatible rollback commits predate the automation tasks. Select
+      # their legacy entrypoint by layout only; a failed task never falls back
+      # or gets retried. The tasks are in mise-tasks/automation, or in
+      # tasks/automation before that move; both run the same `mise run` task
+      # name from the target's own mise.toml. Both paths execute the same exact
+      # commit confirmed above, never main's tip.
       - name: Read the release ledger
         if: ${{ steps.resume.outputs.resume != 'true' }}
         id: ledger
@@ -322,7 +356,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: node "${RELEASE_RESUME}" restore
       - name: Normalize admitted Container rollback exports
-        if: ${{ steps.resume.outputs.resume != 'true' && steps.decide.outputs.proceed == 'true' }}
+        if: >-
+          ${{ steps.resume.outputs.resume != 'true' &&
+          steps.decide.outputs.proceed == 'true' }}
         env:
           MODE: ${{ inputs.mode }}
         run: node "${CONTAINER_GUARD}" normalize
@@ -333,7 +369,9 @@ jobs:
         # manifest is computed, so the manifest records exactly the
         # configuration that is uploaded and the re-verification below still
         # holds (unified plan 11 §6, docs/ci-cd.md § Postcheck).
-        if: ${{ steps.resume.outputs.resume != 'true' && steps.decide.outputs.proceed == 'true' }}
+        if: >-
+          ${{ steps.resume.outputs.resume != 'true' &&
+          steps.decide.outputs.proceed == 'true' }}
         env:
           SHA: ${{ inputs.sha }}
         run: |-
@@ -344,16 +382,22 @@ jobs:
           fi
           "${release_tool[@]}" --sha "${SHA}"
       - name: Build every deployable bundle
-        if: ${{ steps.resume.outputs.resume != 'true' && steps.decide.outputs.proceed == 'true' }}
+        if: >-
+          ${{ steps.resume.outputs.resume != 'true' &&
+          steps.decide.outputs.proceed == 'true' }}
         run: mise run bundle
       - name: Validate every Worker without uploading
         # No Cloudflare account or token is in scope for this step, so the
         # whole build and validation happens before any credential is used
         # (acceptance G5-09, G4-16).
-        if: ${{ steps.resume.outputs.resume != 'true' && steps.decide.outputs.proceed == 'true' }}
+        if: >-
+          ${{ steps.resume.outputs.resume != 'true' &&
+          steps.decide.outputs.proceed == 'true' }}
         run: mise run dry-run
       - name: Capture the exact local Container images
-        if: ${{ steps.resume.outputs.resume != 'true' && steps.decide.outputs.proceed == 'true' }}
+        if: >-
+          ${{ steps.resume.outputs.resume != 'true' &&
+          steps.decide.outputs.proceed == 'true' }}
         env:
           SHA: ${{ inputs.sha }}
         run: node "${CONTAINER_GUARD}" capture
@@ -382,17 +426,22 @@ jobs:
             missing+=("the production environment secret CLOUDFLARE_API_TOKEN")
           fi
           if [[ -z ${CLOUDFLARE_ACCOUNT_ID} ]]; then
-            missing+=("the production environment (or repository) variable CLOUDFLARE_ACCOUNT_ID")
+            missing+=("CLOUDFLARE_ACCOUNT_ID (production or repo variable)")
           fi
           if ((${#missing[@]} > 0)); then
             for entry in "${missing[@]}"; do
-              echo "This job cannot reach ${entry}; it resolved to an empty string." >&2
+              echo "This job cannot reach ${entry};" \
+                "it resolved to an empty string." >&2
             done
             {
-              echo "Create them under Settings -> Environments -> production, exactly as"
-              echo "docs/ci-cd.md ('Required GitHub and Cloudflare settings') describes, and"
-              echo "check that both callers of this workflow still pass 'secrets: inherit' —"
-              echo "without it an environment secret is empty inside a called workflow."
+              echo "Create them under Settings ->" \
+                "Environments -> production, exactly as"
+              echo "docs/ci-cd.md ('Required GitHub" \
+                "and Cloudflare settings') describes, and"
+              echo "check that both callers of this" \
+                "workflow still pass 'secrets: inherit' —"
+              echo "without it an environment secret" \
+                "is empty inside a called workflow."
               echo "Nothing has been applied or uploaded by this run."
             } >&2
             exit 1
@@ -405,39 +454,48 @@ jobs:
         # `doLifecycle: "exports"` would publish V Point or V Point Pay with
         # `cf deploy` without capturing and verifying their namespaces.
         if: >-
-          ${{ steps.resume.outputs.resume != 'true' && steps.decide.outputs.proceed == 'true' &&
+          ${{ steps.resume.outputs.resume != 'true' &&
+          steps.decide.outputs.proceed == 'true' &&
           inputs.mode == 'rollback' }}
         run: |-
           plan="${RUNNER_TEMP}/release-plan.json"
           for name in vpoint-worker vpoint-pay-worker; do
-            if jq -e --arg name "${name}" '.selected | index($name) != null' "${plan}" \
+            if jq -e --arg name "${name}" '.selected | index($name) != null' \
+              "${plan}" \
               > /dev/null &&
               ! jq -e \
                 --arg name "${name}" \
-                'any(.workers[]; .name == $name and .doLifecycle == "exports")' \
+                'any(.workers[]; .name == $name and
+                  .doLifecycle == "exports")' \
                 infra/deploy-order.json > /dev/null; then
-              echo "The rollback target predates the namespace check for ${name}; no production" \
-                "change was made. Roll back the other Workers with a targets subset." >&2
+              echo "The rollback target predates the" \
+                "namespace check for ${name}; no production" \
+                "change was made. Roll back the other" \
+                  "Workers with a targets subset." >&2
               exit 1
             fi
           done
       - name: Capture the existing DO namespaces and lifecycle
-        if: ${{ steps.resume.outputs.resume != 'true' && steps.decide.outputs.proceed == 'true' }}
+        if: >-
+          ${{ steps.resume.outputs.resume != 'true' &&
+          steps.decide.outputs.proceed == 'true' }}
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |-
-          # Targets before the move to mise-tasks/ keep the helper in tasks/; older
-          # targets have none.
+          # Targets before the move to mise-tasks/ keep the helper in tasks/;
+          # older targets have none.
           for dir in mise-tasks tasks; do
             if [[ -f ${dir}/_lib/ci/cf-do-identity.mjs ]]; then
-              node "${dir}"/_lib/ci/cf-do-identity.mjs capture "${RUNNER_TEMP}/cf-do-identity.json"
+              node "${dir}"/_lib/ci/cf-do-identity.mjs capture \
+                "${RUNNER_TEMP}/cf-do-identity.json"
               break
             fi
           done
       - name: Check Container rollback schema before registry upload
         if: >-
-          ${{ steps.resume.outputs.resume != 'true' && steps.decide.outputs.proceed == 'true' &&
+          ${{ steps.resume.outputs.resume != 'true' &&
+          steps.decide.outputs.proceed == 'true' &&
           inputs.mode == 'rollback' }}
         env:
           SHA: ${{ inputs.sha }}
@@ -450,23 +508,30 @@ jobs:
           "${release_tool[@]}" write --sha "${SHA}" --mode rollback \
             --out "${RUNNER_TEMP}/container-schema-manifest.json" \
             --record "${RUNNER_TEMP}/container-schema-record.json"
-          GITHUB_OUTPUT="${RUNNER_TEMP}/container-schema.outputs" "${release_tool[@]}" compare \
+          GITHUB_OUTPUT="${RUNNER_TEMP}/container-schema.outputs" \
+            "${release_tool[@]}" compare \
             --mode rollback --previous "${RUNNER_TEMP}/previous-record.json" \
             --current "${RUNNER_TEMP}/container-schema-record.json"
-          test "$(sed -n 's/^core-prefix=//p' "${RUNNER_TEMP}/container-schema.outputs")" = true
+          test "$(sed -n 's/^core-prefix=//p' \
+            "${RUNNER_TEMP}/container-schema.outputs")" = true
       - name: Capture Container identity and pin rollback images
-        if: ${{ steps.resume.outputs.resume != 'true' && steps.decide.outputs.proceed == 'true' }}
+        if: >-
+          ${{ steps.resume.outputs.resume != 'true' &&
+          steps.decide.outputs.proceed == 'true' }}
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: node "${CONTAINER_GUARD}" prepare
       - name: Compute the release manifest
-        if: ${{ steps.resume.outputs.resume != 'true' && steps.decide.outputs.proceed == 'true' }}
+        if: >-
+          ${{ steps.resume.outputs.resume != 'true' &&
+          steps.decide.outputs.proceed == 'true' }}
         env:
           SHA: ${{ inputs.sha }}
           MODE: ${{ inputs.mode }}
           RUN_URL: >-
-            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{
+            github.run_id }}
         run: |-
           release_tool=(node .github/scripts/release-manifest.mjs)
           if [[ -f mise-tasks/automation/release-manifest ||
@@ -482,10 +547,14 @@ jobs:
             --out "${RUNNER_TEMP}/release-manifest.json" \
             --record "${RUNNER_TEMP}/release-record.json"
       - name: Bind the Container image manifest to the release record
-        if: ${{ steps.resume.outputs.resume != 'true' && steps.decide.outputs.proceed == 'true' }}
+        if: >-
+          ${{ steps.resume.outputs.resume != 'true' &&
+          steps.decide.outputs.proceed == 'true' }}
         run: node "${CONTAINER_GUARD}" bind
       - name: Upload the release manifest
-        if: ${{ steps.resume.outputs.resume != 'true' && steps.decide.outputs.proceed == 'true' }}
+        if: >-
+          ${{ steps.resume.outputs.resume != 'true' &&
+          steps.decide.outputs.proceed == 'true' }}
         uses: actions/upload-artifact@v7.0.2
         with:
           name: release-manifest-${{ inputs.sha }}
@@ -516,12 +585,15 @@ jobs:
         # may know fewer migrations than the database has, but never different
         # ones. CORE is not restored from a backup by any workflow
         # (unified plan 11 §7, acceptance G5-16).
-        if: ${{ steps.decide.outputs.proceed == 'true' && inputs.mode == 'rollback' }}
+        if: >-
+          ${{ steps.decide.outputs.proceed == 'true' && inputs.mode ==
+          'rollback' }}
         env:
           PREFIX: ${{ steps.schema.outputs.core-prefix }}
         run: |-
           if [[ ${PREFIX} != true ]]; then
-            echo "The rollback target's CORE migration list is not a prefix of the deployed one;" \
+            echo "The rollback target's CORE migration" \
+              "list is not a prefix of the deployed one;" \
               "refusing." >&2
             exit 1
           fi
@@ -535,7 +607,8 @@ jobs:
         run: |-
           order=infra/deploy-order.json
           plan="${RUNNER_TEMP}/release-plan.json"
-          printf 'Deploying: %s\n' "$(jq -r '.selected | join(" ")' "${plan}")" \
+          printf 'Deploying: %s\n' \
+            "$(jq -r '.selected | join(" ")' "${plan}")" \
             | tee -a "${GITHUB_STEP_SUMMARY}"
           printf 'Left at the commit the ledger records: %s\n' "$(jq \
             -r '[.kept[] | "\(.name)@\(.sha[0:12])"] | join(" ")' \
@@ -543,19 +616,28 @@ jobs:
           {
             printf 'selected=%s\n' "$(jq -c '.selected' "${plan}")"
             printf 'cf-selected=%s\n' "$(jq \
-              -c '[.workers[] | select(.deployBackend == "cf") | .name]' "${order}")"
-            printf 'core-config=%s\n' "$(jq -r '.schema.core | "\(.path)/\(.config)"' "${order}")"
-            printf 'core-database=%s\n' "$(jq -r '.schema.core.database' "${order}")"
+              -c '[.workers[] | select(.deployBackend == "cf") | .name]' \
+                "${order}")"
+            printf 'core-config=%s\n' \
+              "$(jq -r '.schema.core | "\(.path)/\(.config)"' "${order}")"
+            printf 'core-database=%s\n' \
+              "$(jq -r '.schema.core.database' "${order}")"
             printf 'read-config=%s\n' "$(jq -r 'if .schema.read == null then ""
-              else "\(.schema.read.path)/\(.schema.read.config)" end' "${order}")"
-            printf 'read-database=%s\n' "$(jq -r '.schema.read.database // ""' "${order}")"
+              else "\(.schema.read.path)/\(.schema.read.config)" end' \
+                "${order}")"
+            printf 'read-database=%s\n' \
+              "$(jq -r '.schema.read.database // ""' "${order}")"
           } >> "${GITHUB_OUTPUT}"
       - name: Preserve the exact prepared release for a verification resume
-        if: ${{ steps.decide.outputs.proceed == 'true' && steps.resume.outputs.resume != 'true' }}
+        if: >-
+          ${{ steps.decide.outputs.proceed == 'true' &&
+          steps.resume.outputs.resume != 'true' }}
         run: node "${RELEASE_RESUME}" pack
       - name: Upload the immutable prepared release
         id: prepared
-        if: ${{ steps.decide.outputs.proceed == 'true' && steps.resume.outputs.resume != 'true' }}
+        if: >-
+          ${{ steps.decide.outputs.proceed == 'true' &&
+          steps.resume.outputs.resume != 'true' }}
         uses: actions/upload-artifact@v7.0.2
         with:
           name: release-prepared-${{ github.run_id }}-${{ github.run_attempt }}
@@ -563,7 +645,9 @@ jobs:
           compression-level: 0
           if-no-files-found: error
       - name: Bind the prepared artifact to the immutable deployment payload
-        if: ${{ steps.decide.outputs.proceed == 'true' && steps.resume.outputs.resume != 'true' }}
+        if: >-
+          ${{ steps.decide.outputs.proceed == 'true' &&
+          steps.resume.outputs.resume != 'true' }}
         env:
           ARTIFACT_ID: ${{ steps.prepared.outputs.artifact-id }}
           ARTIFACT_DIGEST: sha256:${{ steps.prepared.outputs.artifact-digest }}
@@ -577,7 +661,8 @@ jobs:
           ORIGINAL_DEPLOYMENT_ID: ${{ steps.resume.outputs.deployment-id }}
           DESCRIPTION: kogane ${{ inputs.mode }} ${{ inputs.sha }}
           RUN_URL: >-
-            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{
+            github.run_id }}
         run: |-
           release_tool=(node .github/scripts/release-ledger.mjs)
           if [[ -f mise-tasks/automation/release-ledger ||
@@ -585,7 +670,8 @@ jobs:
             release_tool=(mise run --no-deps automation:release-ledger)
           fi
           if [[ ${RESUMING} == true ]]; then
-            printf 'deployment-id=%s\n' "${ORIGINAL_DEPLOYMENT_ID}" >> "${GITHUB_OUTPUT}"
+            printf 'deployment-id=%s\n' "${ORIGINAL_DEPLOYMENT_ID}" >> \
+              "${GITHUB_OUTPUT}"
             exit 0
           fi
           "${release_tool[@]}" create \
@@ -600,7 +686,8 @@ jobs:
         # (acceptance G5-13). Wrangler reads `migrations_dir` from the same
         # configuration, so moving the directory needs no workflow change.
         if: >-
-          ${{ steps.decide.outputs.proceed == 'true' && inputs.mode == 'release' &&
+          ${{ steps.decide.outputs.proceed == 'true' && inputs.mode == 'release'
+          &&
           steps.schema.outputs.core-apply == 'true' }}
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -614,35 +701,45 @@ jobs:
           # names and the second one does not. It reads the same
           # `migrations_dir` as the apply, and answers "No migrations to
           # apply!" rather than failing when the list is empty.
-          echo "CORE migrations not yet applied, before:" | tee -a "${GITHUB_STEP_SUMMARY}"
-          ./node_modules/.bin/wrangler d1 migrations list "${DATABASE}" --remote \
+          echo "CORE migrations not yet applied, before:" | tee -a \
+            "${GITHUB_STEP_SUMMARY}"
+          ./node_modules/.bin/wrangler d1 migrations list "${DATABASE}" \
+            --remote \
             --config "${CONFIG}" | tee -a "${GITHUB_STEP_SUMMARY}"
-          ./node_modules/.bin/wrangler d1 migrations apply "${DATABASE}" --remote \
+          ./node_modules/.bin/wrangler d1 migrations apply "${DATABASE}" \
+            --remote \
             --config "${CONFIG}"
           echo "CORE migrations not yet applied, after (none is expected):" \
             | tee -a "${GITHUB_STEP_SUMMARY}"
-          ./node_modules/.bin/wrangler d1 migrations list "${DATABASE}" --remote \
+          ./node_modules/.bin/wrangler d1 migrations list "${DATABASE}" \
+            --remote \
             --config "${CONFIG}" | tee -a "${GITHUB_STEP_SUMMARY}"
       - name: Apply the READ migrations
         id: migrate-read
         # Skipped while no READ database is declared in infra/deploy-order.json.
         if: >-
-          ${{ steps.decide.outputs.proceed == 'true' && inputs.mode == 'release' &&
-          steps.schema.outputs.read-apply == 'true' && steps.select.outputs.read-config != '' }}
+          ${{ steps.decide.outputs.proceed == 'true' && inputs.mode == 'release'
+          &&
+          steps.schema.outputs.read-apply == 'true' &&
+          steps.select.outputs.read-config != '' }}
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           DATABASE: ${{ steps.select.outputs.read-database }}
           CONFIG: ${{ steps.select.outputs.read-config }}
         run: |-
-          echo "READ migrations not yet applied, before:" | tee -a "${GITHUB_STEP_SUMMARY}"
-          ./node_modules/.bin/wrangler d1 migrations list "${DATABASE}" --remote \
+          echo "READ migrations not yet applied, before:" | tee -a \
+            "${GITHUB_STEP_SUMMARY}"
+          ./node_modules/.bin/wrangler d1 migrations list "${DATABASE}" \
+            --remote \
             --config "${CONFIG}" | tee -a "${GITHUB_STEP_SUMMARY}"
-          ./node_modules/.bin/wrangler d1 migrations apply "${DATABASE}" --remote \
+          ./node_modules/.bin/wrangler d1 migrations apply "${DATABASE}" \
+            --remote \
             --config "${CONFIG}"
           echo "READ migrations not yet applied, after (none is expected):" \
             | tee -a "${GITHUB_STEP_SUMMARY}"
-          ./node_modules/.bin/wrangler d1 migrations list "${DATABASE}" --remote \
+          ./node_modules/.bin/wrangler d1 migrations list "${DATABASE}" \
+            --remote \
             --config "${CONFIG}" | tee -a "${GITHUB_STEP_SUMMARY}"
       - name: Re-verify the release manifest
         # The last check before a credential reaches Wrangler: every digest the
@@ -656,28 +753,36 @@ jobs:
             -f tasks/automation/release-manifest ]]; then
             release_tool=(mise run --no-deps automation:release-manifest)
           fi
-          "${release_tool[@]}" verify --manifest "${RUNNER_TEMP}/release-manifest.json"
+          "${release_tool[@]}" verify --manifest \
+            "${RUNNER_TEMP}/release-manifest.json"
           node "${CONTAINER_GUARD}" verify-pre
       # ADR 0039: the named RPC entrypoints must exist before the Processor
       # binds them. The acquisition/terminal protocol is unchanged. Uploads
       # execute no collection; future alarms are activated after all postchecks.
-      - name: Verify the original GlobalPass baseline immediately before publication
+      - name: >-
+          Verify the original GlobalPass baseline immediately before publication
         id: verify-publication-baseline-globalpass-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'globalpass-worker') &&
-          !contains(fromJson(steps.resume.outputs.published || '[]'), 'globalpass-worker') }}
+          contains(fromJson(steps.select.outputs.selected), 'globalpass-worker')
+          &&
+          !contains(fromJson(steps.resume.outputs.published || '[]'),
+          'globalpass-worker') }}
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: node "${RELEASE_RESUME}" verify-publication-baseline globalpass-worker
+        run: >-
+          node "${RELEASE_RESUME}" verify-publication-baseline globalpass-worker
       - name: Deploy the GlobalPass collector
         id: deploy-globalpass-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          !contains(fromJson(steps.resume.outputs.published || '[]'), 'globalpass-worker') &&
-          contains(fromJson(steps.select.outputs.selected), 'globalpass-worker') &&
-          !contains(fromJson(steps.select.outputs.cf-selected), 'globalpass-worker') }}
+          !contains(fromJson(steps.resume.outputs.published || '[]'),
+          'globalpass-worker') &&
+          contains(fromJson(steps.select.outputs.selected), 'globalpass-worker')
+          &&
+          !contains(fromJson(steps.select.outputs.cf-selected),
+          'globalpass-worker') }}
         uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
@@ -689,9 +794,12 @@ jobs:
         id: cf-deploy-globalpass-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          !contains(fromJson(steps.resume.outputs.published || '[]'), 'globalpass-worker') &&
-          contains(fromJson(steps.select.outputs.selected), 'globalpass-worker') &&
-          contains(fromJson(steps.select.outputs.cf-selected), 'globalpass-worker') }}
+          !contains(fromJson(steps.resume.outputs.published || '[]'),
+          'globalpass-worker') &&
+          contains(fromJson(steps.select.outputs.selected), 'globalpass-worker')
+          &&
+          contains(fromJson(steps.select.outputs.cf-selected),
+          'globalpass-worker') }}
         uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
@@ -705,36 +813,49 @@ jobs:
       - name: Capture the exact GlobalPass publication before waiting
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'globalpass-worker') &&
-          !contains(fromJson(steps.resume.outputs.published || '[]'), 'globalpass-worker') }}
+          contains(fromJson(steps.select.outputs.selected), 'globalpass-worker')
+          &&
+          !contains(fromJson(steps.resume.outputs.published || '[]'),
+          'globalpass-worker') }}
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           DEPLOYMENT_ID: ${{ steps.deployment.outputs.deployment-id }}
-          PUBLISHED_WORKER_VERSION: ${{ steps.cf-deploy-globalpass-worker.outputs.version-id }}
-          LEGACY_PUBLICATION: ${{ steps.deploy-globalpass-worker.outcome == 'success' }}
+          PUBLISHED_WORKER_VERSION: >-
+            ${{ steps.cf-deploy-globalpass-worker.outputs.version-id }}
+          LEGACY_PUBLICATION: >-
+            ${{ steps.deploy-globalpass-worker.outcome == 'success' }}
           STEPS_JSON: ${{ toJSON(steps) }}
         run: node "${RELEASE_RESUME}" capture globalpass-worker
       - name: Upload the immutable GlobalPass checkpoint
         id: checkpoint-globalpass-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'globalpass-worker') &&
-          !contains(fromJson(steps.resume.outputs.published || '[]'), 'globalpass-worker') }}
+          contains(fromJson(steps.select.outputs.selected), 'globalpass-worker')
+          &&
+          !contains(fromJson(steps.resume.outputs.published || '[]'),
+          'globalpass-worker') }}
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: release-checkpoint-${{ github.run_id }}-${{ github.run_attempt }}-globalpass-worker
+          name: >-
+            release-checkpoint-${{ github.run_id }}-${{ github.run_attempt
+            }}-globalpass-worker
           path: ${{ runner.temp }}/resume-receipt.json
           if-no-files-found: error
       - name: Bind the GlobalPass checkpoint to the deployment audit
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'globalpass-worker') &&
-          !contains(fromJson(steps.resume.outputs.published || '[]'), 'globalpass-worker') }}
+          contains(fromJson(steps.select.outputs.selected), 'globalpass-worker')
+          &&
+          !contains(fromJson(steps.resume.outputs.published || '[]'),
+          'globalpass-worker') }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          ARTIFACT_ID: ${{ steps.checkpoint-globalpass-worker.outputs.artifact-id }}
-          ARTIFACT_DIGEST: sha256:${{ steps.checkpoint-globalpass-worker.outputs.artifact-digest }}
+          ARTIFACT_ID: >-
+            ${{ steps.checkpoint-globalpass-worker.outputs.artifact-id }}
+          ARTIFACT_DIGEST: >-
+            sha256:${{
+            steps.checkpoint-globalpass-worker.outputs.artifact-digest }}
         run: node "${RELEASE_RESUME}" checkpoint
       - name: Verify the GlobalPass Container application and image
         id: verify-container-globalpass-worker
@@ -742,7 +863,8 @@ jobs:
         timeout-minutes: 11
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'globalpass-worker') }}
+          contains(fromJson(steps.select.outputs.selected), 'globalpass-worker')
+          }}
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -751,8 +873,10 @@ jobs:
         id: deploy-mobile-suica-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'mobile-suica-worker') &&
-          !contains(fromJson(steps.select.outputs.cf-selected), 'mobile-suica-worker') }}
+          contains(fromJson(steps.select.outputs.selected),
+          'mobile-suica-worker') &&
+          !contains(fromJson(steps.select.outputs.cf-selected),
+          'mobile-suica-worker') }}
         uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
@@ -764,8 +888,10 @@ jobs:
         id: cf-deploy-mobile-suica-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'mobile-suica-worker') &&
-          contains(fromJson(steps.select.outputs.cf-selected), 'mobile-suica-worker') }}
+          contains(fromJson(steps.select.outputs.selected),
+          'mobile-suica-worker') &&
+          contains(fromJson(steps.select.outputs.cf-selected),
+          'mobile-suica-worker') }}
         uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
@@ -780,8 +906,10 @@ jobs:
         id: deploy-moneyforward-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'moneyforward-worker') &&
-          !contains(fromJson(steps.select.outputs.cf-selected), 'moneyforward-worker') }}
+          contains(fromJson(steps.select.outputs.selected),
+          'moneyforward-worker') &&
+          !contains(fromJson(steps.select.outputs.cf-selected),
+          'moneyforward-worker') }}
         uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
@@ -793,8 +921,10 @@ jobs:
         id: cf-deploy-moneyforward-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'moneyforward-worker') &&
-          contains(fromJson(steps.select.outputs.cf-selected), 'moneyforward-worker') }}
+          contains(fromJson(steps.select.outputs.selected),
+          'moneyforward-worker') &&
+          contains(fromJson(steps.select.outputs.cf-selected),
+          'moneyforward-worker') }}
         uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
@@ -810,7 +940,8 @@ jobs:
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'myjcb-worker') &&
-          !contains(fromJson(steps.select.outputs.cf-selected), 'myjcb-worker') }}
+          !contains(fromJson(steps.select.outputs.cf-selected), 'myjcb-worker')
+          }}
         uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
@@ -823,7 +954,8 @@ jobs:
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'myjcb-worker') &&
-          contains(fromJson(steps.select.outputs.cf-selected), 'myjcb-worker') }}
+          contains(fromJson(steps.select.outputs.cf-selected), 'myjcb-worker')
+          }}
         uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
@@ -838,8 +970,10 @@ jobs:
         id: deploy-sbi-securities-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'sbi-securities-worker') &&
-          !contains(fromJson(steps.select.outputs.cf-selected), 'sbi-securities-worker') }}
+          contains(fromJson(steps.select.outputs.selected),
+          'sbi-securities-worker') &&
+          !contains(fromJson(steps.select.outputs.cf-selected),
+          'sbi-securities-worker') }}
         uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
@@ -851,8 +985,10 @@ jobs:
         id: cf-deploy-sbi-securities-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'sbi-securities-worker') &&
-          contains(fromJson(steps.select.outputs.cf-selected), 'sbi-securities-worker') }}
+          contains(fromJson(steps.select.outputs.selected),
+          'sbi-securities-worker') &&
+          contains(fromJson(steps.select.outputs.cf-selected),
+          'sbi-securities-worker') }}
         uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
@@ -863,23 +999,32 @@ jobs:
           deploy-triggers: 'true'
           cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - name: Verify the original SBI Shinsei baseline immediately before publication
+      - name: >-
+          Verify the original SBI Shinsei baseline immediately before
+          publication
         id: verify-publication-baseline-sbi-shinsei-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'sbi-shinsei-worker') &&
-          !contains(fromJson(steps.resume.outputs.published || '[]'), 'sbi-shinsei-worker') }}
+          contains(fromJson(steps.select.outputs.selected),
+          'sbi-shinsei-worker') &&
+          !contains(fromJson(steps.resume.outputs.published || '[]'),
+          'sbi-shinsei-worker') }}
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: node "${RELEASE_RESUME}" verify-publication-baseline sbi-shinsei-worker
+        run: >-
+          node "${RELEASE_RESUME}" verify-publication-baseline
+          sbi-shinsei-worker
       - name: Deploy the SBI Shinsei collector
         id: deploy-sbi-shinsei-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          !contains(fromJson(steps.resume.outputs.published || '[]'), 'sbi-shinsei-worker') &&
-          contains(fromJson(steps.select.outputs.selected), 'sbi-shinsei-worker') &&
-          !contains(fromJson(steps.select.outputs.cf-selected), 'sbi-shinsei-worker') }}
+          !contains(fromJson(steps.resume.outputs.published || '[]'),
+          'sbi-shinsei-worker') &&
+          contains(fromJson(steps.select.outputs.selected),
+          'sbi-shinsei-worker') &&
+          !contains(fromJson(steps.select.outputs.cf-selected),
+          'sbi-shinsei-worker') }}
         uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
@@ -891,9 +1036,12 @@ jobs:
         id: cf-deploy-sbi-shinsei-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          !contains(fromJson(steps.resume.outputs.published || '[]'), 'sbi-shinsei-worker') &&
-          contains(fromJson(steps.select.outputs.selected), 'sbi-shinsei-worker') &&
-          contains(fromJson(steps.select.outputs.cf-selected), 'sbi-shinsei-worker') }}
+          !contains(fromJson(steps.resume.outputs.published || '[]'),
+          'sbi-shinsei-worker') &&
+          contains(fromJson(steps.select.outputs.selected),
+          'sbi-shinsei-worker') &&
+          contains(fromJson(steps.select.outputs.cf-selected),
+          'sbi-shinsei-worker') }}
         uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
@@ -907,36 +1055,49 @@ jobs:
       - name: Capture the exact SBI Shinsei publication before waiting
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'sbi-shinsei-worker') &&
-          !contains(fromJson(steps.resume.outputs.published || '[]'), 'sbi-shinsei-worker') }}
+          contains(fromJson(steps.select.outputs.selected),
+          'sbi-shinsei-worker') &&
+          !contains(fromJson(steps.resume.outputs.published || '[]'),
+          'sbi-shinsei-worker') }}
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           DEPLOYMENT_ID: ${{ steps.deployment.outputs.deployment-id }}
-          PUBLISHED_WORKER_VERSION: ${{ steps.cf-deploy-sbi-shinsei-worker.outputs.version-id }}
-          LEGACY_PUBLICATION: ${{ steps.deploy-sbi-shinsei-worker.outcome == 'success' }}
+          PUBLISHED_WORKER_VERSION: >-
+            ${{ steps.cf-deploy-sbi-shinsei-worker.outputs.version-id }}
+          LEGACY_PUBLICATION: >-
+            ${{ steps.deploy-sbi-shinsei-worker.outcome == 'success' }}
           STEPS_JSON: ${{ toJSON(steps) }}
         run: node "${RELEASE_RESUME}" capture sbi-shinsei-worker
       - name: Upload the immutable SBI Shinsei checkpoint
         id: checkpoint-sbi-shinsei-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'sbi-shinsei-worker') &&
-          !contains(fromJson(steps.resume.outputs.published || '[]'), 'sbi-shinsei-worker') }}
+          contains(fromJson(steps.select.outputs.selected),
+          'sbi-shinsei-worker') &&
+          !contains(fromJson(steps.resume.outputs.published || '[]'),
+          'sbi-shinsei-worker') }}
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: release-checkpoint-${{ github.run_id }}-${{ github.run_attempt }}-sbi-shinsei-worker
+          name: >-
+            release-checkpoint-${{ github.run_id }}-${{ github.run_attempt
+            }}-sbi-shinsei-worker
           path: ${{ runner.temp }}/resume-receipt.json
           if-no-files-found: error
       - name: Bind the SBI Shinsei checkpoint to the deployment audit
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'sbi-shinsei-worker') &&
-          !contains(fromJson(steps.resume.outputs.published || '[]'), 'sbi-shinsei-worker') }}
+          contains(fromJson(steps.select.outputs.selected),
+          'sbi-shinsei-worker') &&
+          !contains(fromJson(steps.resume.outputs.published || '[]'),
+          'sbi-shinsei-worker') }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          ARTIFACT_ID: ${{ steps.checkpoint-sbi-shinsei-worker.outputs.artifact-id }}
-          ARTIFACT_DIGEST: sha256:${{ steps.checkpoint-sbi-shinsei-worker.outputs.artifact-digest }}
+          ARTIFACT_ID: >-
+            ${{ steps.checkpoint-sbi-shinsei-worker.outputs.artifact-id }}
+          ARTIFACT_DIGEST: >-
+            sha256:${{
+            steps.checkpoint-sbi-shinsei-worker.outputs.artifact-digest }}
         run: node "${RELEASE_RESUME}" checkpoint
       - name: Verify the SBI Shinsei Container application and image
         id: verify-container-sbi-shinsei-worker
@@ -944,7 +1105,8 @@ jobs:
         timeout-minutes: 11
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'sbi-shinsei-worker') }}
+          contains(fromJson(steps.select.outputs.selected),
+          'sbi-shinsei-worker') }}
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -953,8 +1115,10 @@ jobs:
         id: deploy-sbi-vc-trade-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'sbi-vc-trade-worker') &&
-          !contains(fromJson(steps.select.outputs.cf-selected), 'sbi-vc-trade-worker') }}
+          contains(fromJson(steps.select.outputs.selected),
+          'sbi-vc-trade-worker') &&
+          !contains(fromJson(steps.select.outputs.cf-selected),
+          'sbi-vc-trade-worker') }}
         uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
@@ -966,8 +1130,10 @@ jobs:
         id: cf-deploy-sbi-vc-trade-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'sbi-vc-trade-worker') &&
-          contains(fromJson(steps.select.outputs.cf-selected), 'sbi-vc-trade-worker') }}
+          contains(fromJson(steps.select.outputs.selected),
+          'sbi-vc-trade-worker') &&
+          contains(fromJson(steps.select.outputs.cf-selected),
+          'sbi-vc-trade-worker') }}
         uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
@@ -982,8 +1148,10 @@ jobs:
         id: deploy-smbc-direct-backfill-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'smbc-direct-backfill-worker') &&
-          !contains(fromJson(steps.select.outputs.cf-selected), 'smbc-direct-backfill-worker') }}
+          contains(fromJson(steps.select.outputs.selected),
+          'smbc-direct-backfill-worker') &&
+          !contains(fromJson(steps.select.outputs.cf-selected),
+          'smbc-direct-backfill-worker') }}
         uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
@@ -995,8 +1163,10 @@ jobs:
         id: cf-deploy-smbc-direct-backfill-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'smbc-direct-backfill-worker') &&
-          contains(fromJson(steps.select.outputs.cf-selected), 'smbc-direct-backfill-worker') }}
+          contains(fromJson(steps.select.outputs.selected),
+          'smbc-direct-backfill-worker') &&
+          contains(fromJson(steps.select.outputs.cf-selected),
+          'smbc-direct-backfill-worker') }}
         uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
@@ -1012,7 +1182,8 @@ jobs:
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'mizuho-worker') &&
-          !contains(fromJson(steps.select.outputs.cf-selected), 'mizuho-worker') }}
+          !contains(fromJson(steps.select.outputs.cf-selected), 'mizuho-worker')
+          }}
         uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
@@ -1025,7 +1196,8 @@ jobs:
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'mizuho-worker') &&
-          contains(fromJson(steps.select.outputs.cf-selected), 'mizuho-worker') }}
+          contains(fromJson(steps.select.outputs.cf-selected), 'mizuho-worker')
+          }}
         uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
@@ -1040,8 +1212,10 @@ jobs:
         id: deploy-sony-bank-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'sony-bank-worker') &&
-          !contains(fromJson(steps.select.outputs.cf-selected), 'sony-bank-worker') }}
+          contains(fromJson(steps.select.outputs.selected), 'sony-bank-worker')
+          &&
+          !contains(fromJson(steps.select.outputs.cf-selected),
+          'sony-bank-worker') }}
         uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
@@ -1053,8 +1227,10 @@ jobs:
         id: cf-deploy-sony-bank-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'sony-bank-worker') &&
-          contains(fromJson(steps.select.outputs.cf-selected), 'sony-bank-worker') }}
+          contains(fromJson(steps.select.outputs.selected), 'sony-bank-worker')
+          &&
+          contains(fromJson(steps.select.outputs.cf-selected),
+          'sony-bank-worker') }}
         uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
@@ -1065,23 +1241,30 @@ jobs:
           deploy-triggers: 'true'
           cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - name: Verify the original St.George baseline immediately before publication
+      - name: >-
+          Verify the original St.George baseline immediately before publication
         id: verify-publication-baseline-st-george-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'st-george-worker') &&
-          !contains(fromJson(steps.resume.outputs.published || '[]'), 'st-george-worker') }}
+          contains(fromJson(steps.select.outputs.selected), 'st-george-worker')
+          &&
+          !contains(fromJson(steps.resume.outputs.published || '[]'),
+          'st-george-worker') }}
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: node "${RELEASE_RESUME}" verify-publication-baseline st-george-worker
+        run: >-
+          node "${RELEASE_RESUME}" verify-publication-baseline st-george-worker
       - name: Deploy the St.George collector
         id: deploy-st-george-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          !contains(fromJson(steps.resume.outputs.published || '[]'), 'st-george-worker') &&
-          contains(fromJson(steps.select.outputs.selected), 'st-george-worker') &&
-          !contains(fromJson(steps.select.outputs.cf-selected), 'st-george-worker') }}
+          !contains(fromJson(steps.resume.outputs.published || '[]'),
+          'st-george-worker') &&
+          contains(fromJson(steps.select.outputs.selected), 'st-george-worker')
+          &&
+          !contains(fromJson(steps.select.outputs.cf-selected),
+          'st-george-worker') }}
         uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
@@ -1093,9 +1276,12 @@ jobs:
         id: cf-deploy-st-george-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          !contains(fromJson(steps.resume.outputs.published || '[]'), 'st-george-worker') &&
-          contains(fromJson(steps.select.outputs.selected), 'st-george-worker') &&
-          contains(fromJson(steps.select.outputs.cf-selected), 'st-george-worker') }}
+          !contains(fromJson(steps.resume.outputs.published || '[]'),
+          'st-george-worker') &&
+          contains(fromJson(steps.select.outputs.selected), 'st-george-worker')
+          &&
+          contains(fromJson(steps.select.outputs.cf-selected),
+          'st-george-worker') }}
         uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
@@ -1109,36 +1295,49 @@ jobs:
       - name: Capture the exact St.George publication before waiting
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'st-george-worker') &&
-          !contains(fromJson(steps.resume.outputs.published || '[]'), 'st-george-worker') }}
+          contains(fromJson(steps.select.outputs.selected), 'st-george-worker')
+          &&
+          !contains(fromJson(steps.resume.outputs.published || '[]'),
+          'st-george-worker') }}
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           DEPLOYMENT_ID: ${{ steps.deployment.outputs.deployment-id }}
-          PUBLISHED_WORKER_VERSION: ${{ steps.cf-deploy-st-george-worker.outputs.version-id }}
-          LEGACY_PUBLICATION: ${{ steps.deploy-st-george-worker.outcome == 'success' }}
+          PUBLISHED_WORKER_VERSION: >-
+            ${{ steps.cf-deploy-st-george-worker.outputs.version-id }}
+          LEGACY_PUBLICATION: >-
+            ${{ steps.deploy-st-george-worker.outcome == 'success' }}
           STEPS_JSON: ${{ toJSON(steps) }}
         run: node "${RELEASE_RESUME}" capture st-george-worker
       - name: Upload the immutable St.George checkpoint
         id: checkpoint-st-george-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'st-george-worker') &&
-          !contains(fromJson(steps.resume.outputs.published || '[]'), 'st-george-worker') }}
+          contains(fromJson(steps.select.outputs.selected), 'st-george-worker')
+          &&
+          !contains(fromJson(steps.resume.outputs.published || '[]'),
+          'st-george-worker') }}
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: release-checkpoint-${{ github.run_id }}-${{ github.run_attempt }}-st-george-worker
+          name: >-
+            release-checkpoint-${{ github.run_id }}-${{ github.run_attempt
+            }}-st-george-worker
           path: ${{ runner.temp }}/resume-receipt.json
           if-no-files-found: error
       - name: Bind the St.George checkpoint to the deployment audit
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'st-george-worker') &&
-          !contains(fromJson(steps.resume.outputs.published || '[]'), 'st-george-worker') }}
+          contains(fromJson(steps.select.outputs.selected), 'st-george-worker')
+          &&
+          !contains(fromJson(steps.resume.outputs.published || '[]'),
+          'st-george-worker') }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          ARTIFACT_ID: ${{ steps.checkpoint-st-george-worker.outputs.artifact-id }}
-          ARTIFACT_DIGEST: sha256:${{ steps.checkpoint-st-george-worker.outputs.artifact-digest }}
+          ARTIFACT_ID: >-
+            ${{ steps.checkpoint-st-george-worker.outputs.artifact-id }}
+          ARTIFACT_DIGEST: >-
+            sha256:${{ steps.checkpoint-st-george-worker.outputs.artifact-digest
+            }}
         run: node "${RELEASE_RESUME}" checkpoint
       - name: Verify the St.George Container application and image
         id: verify-container-st-george-worker
@@ -1146,7 +1345,8 @@ jobs:
         timeout-minutes: 11
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'st-george-worker') }}
+          contains(fromJson(steps.select.outputs.selected), 'st-george-worker')
+          }}
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -1155,8 +1355,10 @@ jobs:
         id: deploy-prestia-bank-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'prestia-bank-worker') &&
-          !contains(fromJson(steps.select.outputs.cf-selected), 'prestia-bank-worker') }}
+          contains(fromJson(steps.select.outputs.selected),
+          'prestia-bank-worker') &&
+          !contains(fromJson(steps.select.outputs.cf-selected),
+          'prestia-bank-worker') }}
         uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
@@ -1168,8 +1370,10 @@ jobs:
         id: cf-deploy-prestia-bank-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'prestia-bank-worker') &&
-          contains(fromJson(steps.select.outputs.cf-selected), 'prestia-bank-worker') }}
+          contains(fromJson(steps.select.outputs.selected),
+          'prestia-bank-worker') &&
+          contains(fromJson(steps.select.outputs.cf-selected),
+          'prestia-bank-worker') }}
         uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
@@ -1213,8 +1417,10 @@ jobs:
         id: deploy-vpoint-pay-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'vpoint-pay-worker') &&
-          !contains(fromJson(steps.select.outputs.cf-selected), 'vpoint-pay-worker') }}
+          contains(fromJson(steps.select.outputs.selected), 'vpoint-pay-worker')
+          &&
+          !contains(fromJson(steps.select.outputs.cf-selected),
+          'vpoint-pay-worker') }}
         uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
@@ -1226,8 +1432,10 @@ jobs:
         id: cf-deploy-vpoint-pay-worker
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'vpoint-pay-worker') &&
-          contains(fromJson(steps.select.outputs.cf-selected), 'vpoint-pay-worker') }}
+          contains(fromJson(steps.select.outputs.selected), 'vpoint-pay-worker')
+          &&
+          contains(fromJson(steps.select.outputs.cf-selected),
+          'vpoint-pay-worker') }}
         uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
@@ -1243,7 +1451,8 @@ jobs:
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'vpoint-worker') &&
-          !contains(fromJson(steps.select.outputs.cf-selected), 'vpoint-worker') }}
+          !contains(fromJson(steps.select.outputs.cf-selected), 'vpoint-worker')
+          }}
         uses: risu729/wrangler-deploy-action@v1.2.0
         with:
           mode: production
@@ -1256,7 +1465,8 @@ jobs:
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected), 'vpoint-worker') &&
-          contains(fromJson(steps.select.outputs.cf-selected), 'vpoint-worker') }}
+          contains(fromJson(steps.select.outputs.cf-selected), 'vpoint-worker')
+          }}
         uses: risu729/wrangler-deploy-action@v4.2.0
         with:
           mode: production
@@ -1337,11 +1547,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |-
-          # Targets before the move to mise-tasks/ keep the helper in tasks/; older
-          # targets have none.
+          # Targets before the move to mise-tasks/ keep the helper in tasks/;
+          # older targets have none.
           for dir in mise-tasks tasks; do
             if [[ -f ${dir}/_lib/ci/cf-do-identity.mjs ]]; then
-              node "${dir}"/_lib/ci/cf-do-identity.mjs verify "${RUNNER_TEMP}/cf-do-identity.json"
+              node "${dir}"/_lib/ci/cf-do-identity.mjs verify \
+                "${RUNNER_TEMP}/cf-do-identity.json"
               break
             fi
           done
@@ -1366,7 +1577,8 @@ jobs:
             body="${RUNNER_TEMP}/health-${name}.json"
             code=$(curl --silent --show-error --location --max-time 20 \
               --retry 5 --retry-delay 5 --retry-all-errors \
-              --output "${body}" --write-out '%{http_code}' "${url}" || echo 000)
+              --output "${body}" --write-out '%{http_code}' "${url}" || echo \
+                000)
             if [[ ${code} != 200 ]]; then
               echo "${worker}${path}: ${code}" | tee -a "${GITHUB_STEP_SUMMARY}"
               status=1
@@ -1374,13 +1586,16 @@ jobs:
             fi
             value=$(jq -r --arg field "${field}" '
               if type == "object" and (.[$field] != null) and (.[$field] != "")
-              then (.[$field] | tostring) else "" end' "${body}" 2> /dev/null || echo "")
+              then (.[$field] | tostring) else "" end' \
+                "${body}" 2> /dev/null || echo "")
             if [[ -z ${value} ]]; then
-              echo "${worker}${path}: 200 without ${field}" | tee -a "${GITHUB_STEP_SUMMARY}"
+              echo "${worker}${path}: 200 without ${field}" | tee -a \
+                "${GITHUB_STEP_SUMMARY}"
               status=1
               continue
             fi
-            echo "${worker}${path}: 200 (${field}=${value})" | tee -a "${GITHUB_STEP_SUMMARY}"
+            echo "${worker}${path}: 200 (${field}=${value})" | tee -a \
+              "${GITHUB_STEP_SUMMARY}"
           done < <(jq -r '.workers[]
             | select(.deploy and .healthPath != "" and .healthAuth == "none")
             | [.name, .worker, .healthPath, .healthIdentity] | @tsv' "${order}")
@@ -1445,7 +1660,8 @@ jobs:
             -f tasks/automation/release-ledger ]]; then
             release_tool=(mise run --no-deps automation:release-ledger)
           fi
-          # Older rollback helpers only know deploy-<name>. Never map skipped aliases.
+          # Older rollback helpers only know deploy-<name>. Never map skipped
+          # aliases.
           STEPS_JSON=$(node "${RELEASE_RESUME}" progress)
           export STEPS_JSON
           STEPS_JSON=$(node "${CONTAINER_GUARD}" progress)
@@ -1469,7 +1685,8 @@ jobs:
           DEPLOYMENT_ID: ${{ steps.deployment.outputs.deployment-id }}
           DESCRIPTION: kogane ${{ inputs.mode }} ${{ inputs.sha }}
           RUN_URL: >-
-            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{
+            github.run_id }}
         run: |-
           release_tool=(node .github/scripts/release-ledger.mjs)
           if [[ -f mise-tasks/automation/release-ledger ||
@@ -1486,15 +1703,17 @@ jobs:
         # (unified plan 11 §7, acceptance G5-16). Recovery is a decision — and
         # re-running this workflow for the same commit is one of the available
         # ones: same-run receipt-bound Containers are reverified without a new
-        # publication (ADR 0060). A fresh release uses the ordinary latest-success
-        # ledger decision; neither path treats an unchecked Worker as live.
+        # publication (ADR 0060). A fresh release uses the ordinary
+        # latest-success ledger decision; neither path treats an unchecked
+        # Worker as live.
         if: ${{ failure() && steps.deployment.outputs.deployment-id != '' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
           DEPLOYMENT_ID: ${{ steps.deployment.outputs.deployment-id }}
           DESCRIPTION: kogane ${{ inputs.mode }} ${{ inputs.sha }} failed
           RUN_URL: >-
-            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{
+            github.run_id }}
         run: |-
           release_tool=(node .github/scripts/release-ledger.mjs)
           if [[ -f mise-tasks/automation/release-ledger ||

@@ -15,7 +15,8 @@ name: CI
 # docs/ci-cd.md#continuous-deployment).
 concurrency:
   group: >-
-    ci-${{ case(github.event_name == 'pull_request', github.event.pull_request.number, github.ref)
+    ci-${{ case(github.event_name == 'pull_request',
+    github.event.pull_request.number, github.ref)
     }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions: {}
@@ -26,7 +27,8 @@ env:
   CI: 'true'
   KOGANE_TEST_COVERAGE: 'true'
   COVERAGE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-  COVERAGE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+  COVERAGE_BASE_SHA: >-
+    ${{ github.event.pull_request.base.sha || github.event.before }}
   # The standard runner these jobs use has four CPUs in a public repository
   # (docs/ci.md); avoid eight native tasks competing.
   MISE_JOBS: '4'
@@ -48,7 +50,8 @@ jobs:
           version: 2026.12.12
       - name: Verify bounded large-artifact restore
         timeout-minutes: 2
-        run: mise exec -- node mise-tasks/_lib/ci/release-resume.mjs resource-check
+        run: >-
+          mise exec -- node mise-tasks/_lib/ci/release-resume.mjs resource-check
       - name: Run repository checks and linters
         # All lint steps plus the guarded native remainder. The two processor
         # shards on separate runners complete the same local hk check graph.
@@ -58,7 +61,8 @@ jobs:
         # tests keep the local profile.
         run: |-
           lint_result=0
-          mise exec -- hk check --all --profile ci --skip-step repository --no-fail-fast \
+          mise exec -- hk check --all --profile ci --skip-step repository \
+            --no-fail-fast \
             --github-annotations || lint_result=$?
           graph_result=0
           mise run --continue-on-error ci:remainder || graph_result=$?
@@ -68,12 +72,15 @@ jobs:
           WRANGLER_SEND_METRICS: 'false'
       - name: Validate and summarize native coverage
         if: ${{ always() }}
-        run: mise exec --no-deps -- node mise-tasks/_lib/coverage-summary.mjs checks
+        run: >-
+          mise exec --no-deps -- node mise-tasks/_lib/coverage-summary.mjs
+          checks
       - name: Upload native coverage
         if: ${{ always() }}
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: coverage-checks-${{ github.sha }}-attempt-${{ github.run_attempt }}
+          name: >-
+            coverage-checks-${{ github.sha }}-attempt-${{ github.run_attempt }}
           path: |-
             coverage/
             apps/*/coverage/
@@ -104,13 +111,17 @@ jobs:
         with:
           version: 2026.12.12
       - name: Run the complete native processor shard
-        run: mise run --continue-on-error "//services/processor:test-shard-${SHARD}"
+        run: >-
+          mise run --continue-on-error
+          "//services/processor:test-shard-${SHARD}"
         env:
           SHARD: ${{ matrix.shard }}
           WRANGLER_SEND_METRICS: 'false'
       - name: Validate and summarize native coverage
         if: ${{ always() }}
-        run: mise exec --no-deps -- node mise-tasks/_lib/coverage-summary.mjs "processor-${SHARD}"
+        run: >-
+          mise exec --no-deps -- node mise-tasks/_lib/coverage-summary.mjs
+          "processor-${SHARD}"
         env:
           SHARD: ${{ matrix.shard }}
       - name: Upload native coverage
@@ -118,7 +129,8 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: >-
-            coverage-processor-${{ matrix.shard }}-${{ github.sha }}-attempt-${{ github.run_attempt
+            coverage-processor-${{ matrix.shard }}-${{ github.sha }}-attempt-${{
+            github.run_attempt
             }}
           path: |-
             coverage/
@@ -150,7 +162,8 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
-      actions: read  # Required by actions-timeline to read this workflow run's jobs.
+      # Required by actions-timeline to read this workflow run's jobs.
+      actions: read
     steps:
       - name: actions-timeline
         uses: Kesin11/actions-timeline@v4.0.0

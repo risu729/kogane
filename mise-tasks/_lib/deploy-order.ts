@@ -214,7 +214,13 @@ export function workflowSteps(text: string): { name: string; body: string }[] {
   const steps: { name: string; body: string }[] = [];
   for (const body of text.split(/\n(?=[ \t]*- name: )/u)) {
     if (!body.trimStart().startsWith("- name:")) continue;
-    steps.push({ name: (/^[ \t]*- name:[ \t]*(.+)$/mu.exec(body)?.[1] ?? "").trim(), body });
+    const name = /^[ \t]*- name:[ \t]*(.+)$/mu.exec(body)?.[1]?.trim() ?? "";
+    // Parse folded titles but keep the raw step for shell and ordering checks.
+    if (name === ">-") {
+      const [step] = Bun.YAML.parse(body) as { name: string }[];
+      if (!step?.name) throw new Error("Missing folded workflow step name");
+      steps.push({ name: step.name, body });
+    } else steps.push({ name, body });
   }
   return steps;
 }
@@ -301,7 +307,13 @@ export function credentialWiringViolations(
   const errors: string[] = [];
   for (const { file, text } of files) {
     if (file === DEPLOY_WORKFLOW) continue;
-    if (!/^[ \t]*uses:[ \t]*\.\/\.github\/workflows\/_deploy-workers\.yml\b/mu.test(text)) continue;
+    // Local callers use either $/ or ./ and can fold the path below a lint directive.
+    if (
+      !/^[ \t]*uses:[ \t]*(?:>-[^\n]*\n[ \t]+)?[.$]\/\.github\/workflows\/_deploy-workers\.yml\b/mu.test(
+        text,
+      )
+    )
+      continue;
     if (!/^[ \t]*secrets:[ \t]*inherit[ \t]*$/mu.test(text))
       errors.push(
         `${file}: calls ${DEPLOY_WORKFLOW} without "secrets: inherit"; the production environment secret would be empty`,

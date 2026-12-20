@@ -5,7 +5,8 @@ name: Container account readback
   workflow_dispatch:
     inputs:
       registry-credential-probe:
-        description: Mint and discard one five-minute managed-registry pull credential
+        description: >-
+          Mint and discard one five-minute managed-registry pull credential
         type: boolean
         required: false
         default: false
