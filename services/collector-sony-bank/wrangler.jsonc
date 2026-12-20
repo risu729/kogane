@@ -11,27 +11,27 @@
     "logs": {
       "enabled": true,
       "invocation_logs": true,
-      "head_sampling_rate": 1,
+      "head_sampling_rate": 1
     },
-    "issues": { "enabled": true },
+    "issues": { "enabled": true }
   },
   "r2_buckets": [
     {
       "binding": "DATA",
-      "bucket_name": "kogane-raw-evidence",
-    },
+      "bucket_name": "kogane-raw-evidence"
+    }
   ],
   "vars": {
-    "COLLECTOR_SCHEMA_VERSION": "sony-bank-worker-poc-v3",
+    "COLLECTOR_SCHEMA_VERSION": "sony-bank-worker-poc-v3"
   },
   "triggers": {
-    "crons": [],
+    "crons": []
   },
   "d1_databases": [
     {
       "binding": "SCHEDULE_DB",
       "database_name": "kogane-raw-evidence",
-      "database_id": "b335a887-250d-45c9-bd72-af83f35fdc60",
-    },
-  ],
+      "database_id": "b335a887-250d-45c9-bd72-af83f35fdc60"
+    }
+  ]
 }

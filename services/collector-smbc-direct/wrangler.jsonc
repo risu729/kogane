@@ -11,41 +11,41 @@
     "logs": {
       "enabled": true,
       "invocation_logs": true,
-      "head_sampling_rate": 1,
+      "head_sampling_rate": 1
     },
-    "issues": { "enabled": true },
+    "issues": { "enabled": true }
   },
   "r2_buckets": [
     {
       "binding": "DATA",
-      "bucket_name": "kogane-raw-evidence",
-    },
+      "bucket_name": "kogane-raw-evidence"
+    }
   ],
   "vpc_networks": [
     {
       "binding": "TAMIA",
       "tunnel_id": "6b0ccf30-68b2-494e-baa8-f4f9f3e46b33",
-      "remote": true,
-    },
+      "remote": true
+    }
   ],
   "vars": {
     "COLLECTOR_SCHEMA_VERSION": "smbc-direct-backfill-worker-poc-v2",
     "SMBC_DIRECT_BASE_URL": "https://direct3.smbc.co.jp",
     "SMBC_DIRECT_LOGIN_BASE_URL": "https://direct.smbc.co.jp",
-    "DEFAULT_BACKFILL_FROM": "2019-01-01",
+    "DEFAULT_BACKFILL_FROM": "2019-01-01"
   },
   "durable_objects": {
     "bindings": [
       {
         "name": "BACKFILL_SESSION",
-        "class_name": "SmbcBackfillSession",
-      },
-    ],
+        "class_name": "SmbcBackfillSession"
+      }
+    ]
   },
   "migrations": [
     {
       "tag": "v1",
-      "new_sqlite_classes": ["SmbcBackfillSession"],
-    },
-  ],
+      "new_sqlite_classes": ["SmbcBackfillSession"]
+    }
+  ]
 }

@@ -23,7 +23,7 @@
       "binding": "READ",
       "database_name": "kogane-read",
       "database_id": "320ebe31-a031-48a1-985f-0e6fabbd517a",
-      "migrations_dir": "../../packages/storage-d1/migrations/read",
-    },
-  ],
+      "migrations_dir": "../../packages/storage-d1/migrations/read"
+    }
+  ]
 }

@@ -9,8 +9,8 @@
       "binding": "DB",
       "database_name": "kogane-raw-evidence",
       "database_id": "b335a887-250d-45c9-bd72-af83f35fdc60",
-      "remote": true,
-    },
+      "remote": true
+    }
   ],
-  "r2_buckets": [{ "binding": "EVIDENCE", "bucket_name": "kogane-raw-evidence", "remote": true }],
+  "r2_buckets": [{ "binding": "EVIDENCE", "bucket_name": "kogane-raw-evidence", "remote": true }]
 }

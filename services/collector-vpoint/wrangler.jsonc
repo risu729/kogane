@@ -11,45 +11,45 @@
     "logs": {
       "enabled": true,
       "invocation_logs": true,
-      "head_sampling_rate": 1,
+      "head_sampling_rate": 1
     },
-    "issues": { "enabled": true },
+    "issues": { "enabled": true }
   },
   "exports": {
     "VPointSession": {
       "type": "durable-object",
-      "storage": "sqlite",
-    },
+      "storage": "sqlite"
+    }
   },
   "durable_objects": {
     "bindings": [
       {
         "name": "VPOINT_SESSION",
-        "class_name": "VPointSession",
-      },
-    ],
+        "class_name": "VPointSession"
+      }
+    ]
   },
   "r2_buckets": [
     {
       "binding": "DATA",
-      "bucket_name": "kogane-raw-evidence",
-    },
+      "bucket_name": "kogane-raw-evidence"
+    }
   ],
   "vars": {
     "COLLECTOR_SCHEMA_VERSION": "vpoint-worker-poc-v2",
-    "VPOINT_PAY_EMAIL_RECIPIENT": "vpointpay@takuk.me",
+    "VPOINT_PAY_EMAIL_RECIPIENT": "vpointpay@takuk.me"
   },
   "secrets": {
-    "required": ["VPOINT_MEMBER_NUMBER", "VPOINT_EMAIL_RECIPIENT", "VPOINT_EMAIL_FORWARD_TO"],
+    "required": ["VPOINT_MEMBER_NUMBER", "VPOINT_EMAIL_RECIPIENT", "VPOINT_EMAIL_FORWARD_TO"]
   },
   "triggers": {
-    "crons": [],
+    "crons": []
   },
   "d1_databases": [
     {
       "binding": "SCHEDULE_DB",
       "database_name": "kogane-raw-evidence",
-      "database_id": "b335a887-250d-45c9-bd72-af83f35fdc60",
-    },
-  ],
+      "database_id": "b335a887-250d-45c9-bd72-af83f35fdc60"
+    }
+  ]
 }
