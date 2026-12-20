@@ -1,16 +1,29 @@
-**/node_modules/
-**/.wrangler/
-**/dist/
-**/dist-evidence/
-**/dist-production/
-**/__pycache__/
-**/.ruff_cache/
-hk.local.pkl
-mise.local.toml
-mise.local.lock
-**/.cloudflare/
+node_modules/
+.wrangler/
+dist/
+dist-evidence/
+dist-production/
+__pycache__/
+.ruff_cache/
+.cloudflare/
 
 experiments/d1-conformance/src/corpus.generated.ts
-experiments/d1-conformance/worker-configuration.d.ts
+worker-configuration.d.ts
 # Native test coverage and invocation metadata (CI artifacts, not source).
-**/coverage/
+coverage/
+
+.env
+.env~
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+.dev.vars
+.dev.vars~
+.dev.vars.*
+!.dev.vars.example
+
+# Local mise and hk overrides
+mise.local.toml
+mise.local.lock
+hk.local.pkl
