@@ -136,7 +136,11 @@ fail until a step is done.
 - Map each stored artifact to its dataset in `ARTIFACT_DATASETS`
   (`descriptors.ts`, [ADR 0022](adr/0022-registration-artifact-datasets.md)).
   Guard: `scripts/artifact-datasets.test.ts` (add the collector's artifacts to
-  its samples). State in the PR whether `REGISTRATION_CONTRACT_VERSION`
+  its samples). When the parser lands before any collector writes the
+  source, record its parser name and CORE source id in `NOT_SHARED_R2` in
+  that test. The wiring PR removes those pairs and adds the real samples.
+  The guard rejects any listed source as soon as its collector registers.
+  State in the PR whether `REGISTRATION_CONTRACT_VERSION`
   changes; the comment above it says when it must.
 - A snapshot dataset needs its row in `dataset_snapshot_policies` (a
   migration, as PRESTIA's `0066_prestia_bank_snapshot_schedule.sql` does) and
