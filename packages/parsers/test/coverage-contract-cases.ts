@@ -12,6 +12,21 @@ import { authori as creditAuthori, revo as creditRevo } from "./fixtures/vpass-c
 import { readFileSync } from "node:fs";
 import { myJcbJPointHistory } from "../src/parsers/myjcb-jpoint-history.ts";
 import { syntheticJPointHistory } from "./myjcb-jpoint-history-fixture.ts";
+import {
+  eposMonthlyUsage,
+  eposPayments,
+  eposPaymentHistory,
+  eposPoints,
+  eposPrepaidBalance,
+} from "../src/parsers/epos.ts";
+import {
+  eposUsage,
+  eposEmpty,
+  eposBills,
+  eposPaid,
+  eposReward,
+  eposWallet,
+} from "./epos-fixture.ts";
 import { moneyForwardDetailBalances } from "../src/parsers/moneyforward-detail-balances.ts";
 import { join } from "node:path";
 import type { ArtifactMeta, Parser } from "../src/types.ts";
@@ -475,6 +490,60 @@ const VPASS_CREDIT: ContractParser = {
 };
 
 export const CONTRACT_PARSERS: ContractParser[] = [
+  cases(
+    eposMonthlyUsage,
+    meta("epos", "monthly-usage", {
+      artifactKey: "usage/2096-02.json",
+      fetchUnitKey: "usage:2096-02",
+      period: "2096-02",
+    }),
+    {
+      "complete-rows": json(eposUsage()),
+      "explicit-empty": json(eposEmpty()),
+      "bare-header": json({
+        ...eposEmpty(),
+        shopping: { headers: eposUsage().shopping.headers, rows: [] },
+      }),
+    },
+  ),
+  cases(
+    eposPayments,
+    meta("epos", "payments", { artifactKey: "payments.json", fetchUnitKey: "payments" }),
+    {
+      "complete-rows": json(eposBills()),
+      "missing-fields": json({}),
+    },
+  ),
+  cases(
+    eposPaymentHistory,
+    meta("epos", "payment-history", {
+      artifactKey: "payment-history.json",
+      fetchUnitKey: "payment-history",
+    }),
+    {
+      "complete-rows": json(eposPaid()),
+      "missing-fields": json({}),
+    },
+  ),
+  cases(
+    eposPoints,
+    meta("epos", "points", { artifactKey: "points.json", fetchUnitKey: "points" }),
+    {
+      "complete-rows": json(eposReward()),
+      "missing-fields": json({}),
+    },
+  ),
+  cases(
+    eposPrepaidBalance,
+    meta("epos", "prepaid-balance", {
+      artifactKey: "prepaid-balance.json",
+      fetchUnitKey: "prepaid-balance",
+    }),
+    {
+      "complete-rows": json(eposWallet()),
+      "missing-fields": json({}),
+    },
+  ),
   cases(
     sonyBankRealisedGains,
     meta("sony-bank", "realised-gains", {

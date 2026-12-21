@@ -1597,6 +1597,25 @@
         }
       ],
       "sha256": "0e0bb2b59f8f8711d2baf49d1021a1ffc1025f81c64d7551fe81395160ed1833"
+    },
+    {
+      "file": "0133_epos_snapshot_policies.sql",
+      "statementCount": 3,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "c04550a14ac2b905f33740291ed51eabc107f2b0d45ce8131638ae20a6733e39"
     }
   ],
   "tables": [
@@ -25047,7 +25066,8 @@
       "0124_card_purchase_pending_link.sql",
       "0126_card_debit_account_settings.sql",
       "0129_card_settlement_auto_cursor.sql",
-      "0132_balance_coverage_scopes.sql"
+      "0132_balance_coverage_scopes.sql",
+      "0133_epos_snapshot_policies.sql"
     ],
     "schemaSha256": "aa191616bdf979bc45b262a136be73d55291f7bfe2bb0401c940b767d42ea564"
   }

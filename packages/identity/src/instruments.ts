@@ -62,14 +62,14 @@ export function currencyIdentity(
       reason: "offshore-variant-not-iso-cny",
       details: { variant: "offshore" },
     };
-  if (code === "V_POINT")
+  if (code === "V_POINT" || code === "EPOS_POINT")
     return {
       role,
       kind: "reward",
       namespace: "reward-program",
-      scope: "v-point",
+      scope: code === "EPOS_POINT" ? "epos" : "v-point",
       value: code,
-      label: "Vポイント",
+      label: code === "EPOS_POINT" ? "エポスポイント" : "Vポイント",
       status: "identified",
       reason: "explicit-reward-program",
       details: {},

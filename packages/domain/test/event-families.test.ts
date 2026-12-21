@@ -113,7 +113,7 @@ describe("closed codes", () => {
 
 describe("registry entries", () => {
   test("every entry is valid, unique and in source/parser order", () => {
-    expect(TRANSACTION_FAMILY_REGISTRY).toHaveLength(27);
+    expect(TRANSACTION_FAMILY_REGISTRY).toHaveLength(29);
     for (const entry of TRANSACTION_FAMILY_REGISTRY)
       expect(validTransactionFamilyEntry(entry)).toBe(true);
     const keys = TRANSACTION_FAMILY_REGISTRY.map(key);
@@ -137,7 +137,7 @@ describe("registry entries", () => {
         );
         memberships += 1;
       }
-    expect(memberships).toBe(43);
+    expect(memberships).toBe(45);
   });
 
   test("only Vpass/MyJCB card purchases and SMBC and SBI Shinsei card settlement debits have writers", () => {
@@ -303,6 +303,7 @@ describe("lookups", () => {
   test("by family", () => {
     const keysOf = (family: TransactionFamily) => transactionFamilyEntries(family).map(key);
     expect(keysOf("card-settlement")).toEqual([
+      "epos/epos-payment-history",
       "sbi-shinsei-bank/sbi-shinsei-savings-activity",
       "sbi-shinsei-bank/sbi-shinsei-top-balances-and-activity",
       "smbc-bank/smbc-direct-transactions",
@@ -341,8 +342,12 @@ describe("lookups", () => {
   });
 
   test("unsupported reasons per family", () => {
-    // Every card settlement source has a writer since SBI Shinsei 0.1.3.
-    expect(familyUnsupportedReasons("card-settlement")).toEqual([]);
+    // The card-side EPOS history does not name a bank debit.
+    expect(familyUnsupportedReasons("card-settlement")).toEqual([
+      "no_event_writer",
+      "identity_fingerprint_only",
+      "counterpart_not_stated",
+    ]);
     expect(familyUnsupportedReasons("securities-order")).toEqual([
       "no_event_writer",
       "not_collected",
@@ -394,7 +399,7 @@ const ACTIVITY_KINDS: Record<TransactionFamily, readonly ActivityMeaning["kind"]
   "prepaid-funding": ["cash_movement", "notification"],
   "prepaid-notification": ["notification"],
   "card-purchase": ["card_activity", "statement_item"],
-  "card-settlement": ["cash_movement"],
+  "card-settlement": ["cash_movement", "card_activity"],
 };
 /** Transaction parsers `classifyActivity` does not classify yet (kind `unknown`). */
 const UNCLASSIFIED = [
@@ -407,6 +412,15 @@ const UNCLASSIFIED = [
 
 describe("consistency with classifyActivity", () => {
   const base = classifyActivity({ sourceId: "x", parserName: "y", status: null });
+  test("the EPOS payment stays on the card side of a settlement", () => {
+    expect(
+      classifyActivity({
+        sourceId: "epos",
+        parserName: "epos-payment-history",
+        status: "reported-payment",
+      }),
+    ).toMatchObject({ kind: "card_activity", direction: "unknown", settlementDate: null });
+  });
 
   test("every family maps onto kinds the classifier knows", () => {
     expect(Object.keys(ACTIVITY_KINDS).sort()).toEqual([...TRANSACTION_FAMILIES].sort());

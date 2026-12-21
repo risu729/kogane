@@ -271,6 +271,27 @@ const NO_LINK: readonly ProviderLinkCode[] = ["none"];
  */
 export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
   {
+    sourceId: "epos",
+    parserName: "epos-monthly-usage",
+    observationKinds: ["transaction"],
+    identity: identity("fingerprint_occurrence", "identityOrigin", "fingerprint"),
+    statuses: { kind: "closed", values: ["reported-usage", "reported-cancellation"] },
+    providerLinks: NO_LINK,
+    families: [unsupported("card-purchase", "identity_fingerprint_only", "semantics_unobserved")],
+  },
+  {
+    // Card-side payment history gives a method, with no linked bank row.
+    sourceId: "epos",
+    parserName: "epos-payment-history",
+    observationKinds: ["transaction"],
+    identity: identity("fingerprint_occurrence", "identityOrigin", "fingerprint"),
+    statuses: { kind: "closed", values: ["reported-payment"] },
+    providerLinks: NO_LINK,
+    families: [
+      unsupported("card-settlement", "identity_fingerprint_only", "counterpart_not_stated"),
+    ],
+  },
+  {
     // GLOBAL PASS debit card activity: fingerprint of all provider fields
     // (+ page) + occurrence; no status; amounts may be unsigned; whether a
     // pending row keeps its id when it is confirmed is unproven. The expanded

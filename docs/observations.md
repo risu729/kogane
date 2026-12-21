@@ -34,6 +34,13 @@ successful parse published. No migration is required. Tests in
 `packages/parsers/test/sbi-vc-refusals.test.ts` cover both directions,
 malformed labels and a disagreement after a valid historical row.
 
+## EPOS Net inquiry projections
+
+[ADR 0141](adr/0141-epos-inquiry-observations.md) documents five parsers,
+the monthly scope, the two account balances and the limits on payment
+evidence. The captured shopping lines and rolling payment history stay
+distinct from scheduled bills. They do not create economic events.
+
 ## Unobserved provider shapes no longer publish as facts (Sony gross balance 1.1.0, SBI VC position summary 0.3.0, cashflows 0.2.3, executions 0.2.3)
 
 2026-12-01. Owner decisions of 2026-11-22 in

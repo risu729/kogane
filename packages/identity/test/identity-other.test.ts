@@ -29,6 +29,37 @@ function input(
 }
 
 describe("non-SBI account identification", () => {
+  test("EPOS card, points and prepaid balances resolve only their own member reference", () => {
+    const reward = otherIdentity(
+      input("epos", "epos:member:points:total", {
+        kind: "balance",
+        currency: null,
+        instrument: "EPOS_POINT",
+      }),
+    );
+    expect(reward.account).toMatchObject({
+      key: ["epos:member:points:total"],
+      status: "provider-local",
+      role: "reward-account",
+    });
+    expect(reward.instruments).toMatchObject([
+      { scope: "epos", kind: "reward", namespace: "reward-program", value: "EPOS_POINT" },
+    ]);
+    const prepaid = otherIdentity(
+      input("epos", "epos:member:prepaid", { kind: "balance", currency: null, instrument: "JPY" }),
+    );
+    expect(prepaid.account).toMatchObject({
+      key: ["epos:member:prepaid"],
+      status: "provider-local",
+      role: "prepaid-wallet",
+    });
+    expect(otherIdentity(input("epos", "epos:member:card")).account).toMatchObject({
+      key: ["epos:member:card"],
+      status: "aggregate",
+      role: "card-statement-aggregate",
+    });
+    expect(otherIdentity(input("epos", "epos:member:other")).account.status).toBe("unresolved");
+  });
   test("PRESTIA durable native references preserve currency and term identity, not product labels", () => {
     const ref = "prestia-bank:account:synthetic-account:USD";
     const first = otherIdentity(input("prestia", ref, { kind: "balance", currency: "USD" }));

@@ -60,7 +60,23 @@ export function classifyActivity(input: {
     priceUnit: null,
   };
   const key = `${input.sourceId}/${input.parserName}`;
-  if (key === "myjcb/myjcb-credit-ledger") {
+  if (key === "epos/epos-monthly-usage") {
+    result.kind = "card_activity";
+    result.label = "エポス カード利用履歴";
+    result.amountLabel = "利用金額（元金）";
+    result.dateLabel = "利用日";
+    result.statusLabel = input.status === "reported-cancellation" ? "取消の記録" : "利用の記録";
+    result.period = text(facts.usageMonth);
+    result.reason = "利用月の表示です。取消は別の行で保持し、請求額や支払いとは合算しません。";
+  } else if (key === "epos/epos-payment-history") {
+    result.kind = "card_activity";
+    result.label = "エポス お支払履歴";
+    result.dateLabel = "お支払日";
+    result.amountLabel = "お支払額";
+    result.statusLabel = "カード会社の支払記録";
+    result.reason =
+      "口座引落の記載はカード会社の記録です。銀行の引き落としやカード利用に加算しません。";
+  } else if (key === "myjcb/myjcb-credit-ledger") {
     result.kind = "statement_item";
     result.label = "クレカ利用・請求明細";
     result.dateLabel = "利用日";

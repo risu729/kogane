@@ -230,6 +230,13 @@ record quoting the provider's terms themselves**. Otherwise
 `verification='needs-rule-verification'` and `family='unsupported'`; a migration
 CHECK enforces this pairing. Unverified rules derive no expiry.
 
+[CORE 0133](adr/0141-epos-inquiry-observations.md) records EPOS points in
+`points:epos` and its separate prepaid balance in `JPY`. Both
+`rule:epos:validity` and `rule:epos-prepaid:validity` are `unsupported`
+with `needs-rule-verification`. The [observed inquiries](sources/epos.md)
+establish units and balances only. Monthly credits and debits give no
+expiry date or lot.
+
 Migration 0033 seeds these rules:
 
 | rule                                | family        | verification            | Evidence                                                                                                                                                                                                                                                               |

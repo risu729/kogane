@@ -326,6 +326,13 @@ describe("dataset_snapshot_policies seed", () => {
       readFileSync(
         join(
           import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0133_epos_snapshot_policies.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
           "../../../packages/storage-d1/migrations/core/0096_smbc_foreign_ordinary_unit_eligibility.sql",
         ),
         "utf8",
@@ -347,7 +354,14 @@ describe("dataset_snapshot_policies seed", () => {
       expect(row.policy_version).toBe(1);
       // Only explicitly enabled independent snapshot families use unit scope.
       expect(row.unit_scope).toBe(
-        ["vpass-credit-snapshot", "myjcb-jpoint-history"].includes(row.parser_name)
+        [
+          "vpass-credit-snapshot",
+          "myjcb-jpoint-history",
+          "epos-monthly-usage",
+          "epos-payments",
+          "epos-points",
+          "epos-prepaid-balance",
+        ].includes(row.parser_name)
           ? "unit"
           : "run",
       );
@@ -745,6 +759,34 @@ test("local document policy repair preserves every operator alternative", () => 
         replaces_previous_on_complete_empty: 0,
       })),
     );
+  } finally {
+    reopened.db.close();
+  }
+});
+
+test("EPOS rolling history admits a successful unit without replacing older months", () => {
+  const store = database();
+  const policies = policyRows(store).filter((row) => row.source_id === "epos");
+  expect(policies).toHaveLength(5);
+  expect(policies.filter((row) => row.snapshot_selection === 0)).toMatchObject([
+    {
+      parser_name: "epos-payment-history",
+      dataset: "payment-history",
+      unit_scope: "unit",
+      required_parser_version: null,
+    },
+  ]);
+  store.db.exec(
+    "UPDATE dataset_snapshot_policies SET required_parser_version='9.0.0' WHERE parser_name='epos-monthly-usage'",
+  );
+  store.db.exec("DELETE FROM dataset_snapshot_policies WHERE parser_name='epos-payments'");
+  const reopened = openTestStore(join(store.blobDir, ".."));
+  try {
+    const repaired = policyRows(reopened).filter((row) => row.source_id === "epos");
+    expect(repaired).toHaveLength(5);
+    expect(
+      repaired.find((row) => row.parser_name === "epos-monthly-usage")?.required_parser_version,
+    ).toBe("9.0.0");
   } finally {
     reopened.db.close();
   }
