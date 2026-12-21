@@ -49,9 +49,9 @@ b67d629be1bb46abe1947ea99fbd6d28b8a9c927875a4b5e744340e2a8fa87f1  tests/fixtures
 2c828b50ec7ef1fb4d0f44d0e77208c2a4903aa66212b4beee5a661dbb3c5978  tests/fixtures/observation-pipeline/sbi-vc-trade/2026-09-07/run-20260907-synthetic01/account-margin.json
 b1d09d1191df12e29f81ee4d26d6d5ed5c4202f32c01c2fcef31dd3e0dac44ca  tests/fixtures/observation-pipeline/sbi-vc-trade/2026-09-07/run-20260907-synthetic01/cash-balances.json
 eb77fc4f4c60303a91456fe7e5876dd70b2b6762f5aa2bb44df2fb0e4e543d5a  tests/fixtures/observation-pipeline/sbi-vc-trade/2026-09-07/run-20260907-synthetic01/cashflows-historical-page-0001.json
-b6f5e99f146389e3646bb0ae3331336d2f43021b3afdb1a74cf67e0125515b18  tests/fixtures/observation-pipeline/sbi-vc-trade/2026-09-07/run-20260907-synthetic01/executions-historical-page-0001.json
-9d3f639483e21267a5e06bd7b8a3ad403a302e48e58b7215b65315e36148df1d  tests/fixtures/observation-pipeline/sbi-vc-trade/2026-09-07/run-20260907-synthetic01/executions-recent-page-0001.json
-af5a52624cde86fd1539748bcacad7480adb69cdfa545e20a23e87de82fa6f3f  tests/fixtures/observation-pipeline/sbi-vc-trade/2026-09-07/run-20260907-synthetic01/manifest.json
+f31182a4f91daad35fcb6bd4326af726ff2542cec295ecd00b1105cd33dc99ec  tests/fixtures/observation-pipeline/sbi-vc-trade/2026-09-07/run-20260907-synthetic01/executions-historical-page-0001.json
+6b64b99ef482f3c6bee548041be154825886bbea7a7d3d992686477db43c6833  tests/fixtures/observation-pipeline/sbi-vc-trade/2026-09-07/run-20260907-synthetic01/executions-recent-page-0001.json
+ba97caea69993651be11471d2632debc7d22c2ee734e0c7106a41ff84ee03d21  tests/fixtures/observation-pipeline/sbi-vc-trade/2026-09-07/run-20260907-synthetic01/manifest.json
 63c962db680de3d78e369203a887f3d691ac890a48eff48881cc6f4784b43afa  tests/fixtures/observation-pipeline/sbi-vc-trade/2026-09-07/run-20260907-synthetic01/position-summary.json
 e173fab01f81df0c56d419aca93a8e8da7ee70e1e932191f1954fe3b957fe0aa  tests/fixtures/observation-pipeline/smbc-direct-parser-boundaries/balance-normalized.json
 24a777b26fec754321b291e3d2d9f5a57085acfb0ab0c45bb4e6d335dee5ac6b  tests/fixtures/observation-pipeline/smbc-direct-parser-boundaries/transactions-normalized.json

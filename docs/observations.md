@@ -16,6 +16,29 @@ describes code on disk. Where the PoC is deliberately minimal, or where its
 behaviour diverges from what the schema comments claim, this document says so
 rather than describing an intention as a fact.
 
+## SBI VC Trade: spot venue and commission (executions 0.3.0)
+
+2026-12-21, [issue 1228](https://github.com/risu729/kogane/issues/1228). The
+[stored execution and report check](sources/sbi-vc-trade.md#2026-12-21-spot-execution-fields-and-leverage-coverage)
+confirms how the spot filter distinguishes venues and states commission.
+`sbi-vc-executions` now adds `executionKind: "spot"`, `venue` (`retail` or
+`exchange`) and the provider's `commission` (`text`, `scale`, `currency`) to
+`extra._kogane`. Each trade retains the same composite identity and original
+fields. The parser preserves the commission's sign and scale, without deriving a
+settlement, a second transaction or a total.
+
+An unknown kind, a non-boolean venue marker, an inexact commission or a
+commission outside the quote currency refuses the page. Leverage pages
+remain evidence only. Only this parser's digest changes. The repair lane
+re-parses stored captures without rewriting them. A refused page retains
+its earlier successful parse. No migration is required.
+
+The synthetic spot fixtures now use the observed filter codes on both
+views, including an exchange trade. The SBI VC parser and refusal suites
+cover both venues, exact signed commissions, unchanged identities and
+invalid fields. The transaction-family test checks the normalized
+commission under the existing `commission_stated` link.
+
 ## SBI VC Trade: check both direction fields (executions 0.2.4)
 
 2026-12-21, [issue 1601](https://github.com/risu729/kogane/issues/1601).
