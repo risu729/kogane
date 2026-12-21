@@ -305,6 +305,44 @@ describe("the customized walk stops on its stated numeric `total`", () => {
 });
 
 describe("the finalized walk refuses a missing, empty, or repeated cursor", () => {
+  test("the initial cursor is already used, including different digit spellings", async () => {
+    for (const repeated of [1, "1", "001"]) {
+      const { post, requests } = scripted([
+        finalizedPage(1, { allCnt: "2", nextPageRow: repeated }),
+        finalizedPage(1, { allCnt: "2", nextPageRow: "3" }),
+      ]);
+      await expect(collectMonth(post, "202609")).rejects.toThrow(
+        "202609 returned an invalid page cursor",
+      );
+      expect(requests).toEqual(topRequests(1));
+    }
+  });
+
+  test("a fresh digit spelling is sent unchanged and cannot be replayed as a number", async () => {
+    const { post, requests } = scripted([
+      finalizedPage(2, { allCnt: "5", nextPageRow: "003" }),
+      finalizedPage(1, { allCnt: "5", nextPageRow: 3 }),
+      finalizedPage(2, { allCnt: "5", nextPageRow: "6" }),
+    ]);
+    await expect(collectMonth(post, "202609")).rejects.toThrow(
+      "202609 returned an invalid page cursor",
+    );
+    expect(requests).toEqual([
+      [TOP, { p01: "202609", p03: "1" }],
+      [TOP, { p01: "202609", p03: "003" }],
+    ]);
+  });
+
+  test("an unreadable cursor cannot be sent back to the provider", async () => {
+    for (const cursor of ["2.0", " 2", "2a", -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+      const { post, requests } = scripted([finalizedPage(1, { allCnt: "2", nextPageRow: cursor })]);
+      await expect(collectMonth(post, "202609")).rejects.toThrow(
+        "202609 returned an invalid page cursor",
+      );
+      expect(requests).toEqual(topRequests(1));
+    }
+  });
+
   test("a missing or empty `nextPageRow` fails the month before another page is requested", async () => {
     // `allCnt` is a readable count and the page has rows, so the stated-total
     // and empty-page stops do not fire. The cursor check is what refuses it.
@@ -323,10 +361,10 @@ describe("the finalized walk refuses a missing, empty, or repeated cursor", () =
   });
 
   test("a `nextPageRow` that repeats an earlier cursor fails the month before another page is requested", async () => {
-    // "3" then "5" are new cursors. The third page repeats the first cursor,
-    // as a string or as the same number. A further page is scripted so a walk
+    // "3" then "5" are new cursors. The third page repeats a cursor already
+    // used. A further page is scripted so a walk
     // that continued would have to ask for it.
-    for (const repeated of ["3", 3] as const) {
+    for (const repeated of ["3", 3, "03", "0001"] as const) {
       const { post, requests } = scripted([
         finalizedPage(1, { allCnt: "9", nextPageRow: "3" }),
         finalizedPage(1, { allCnt: "9", nextPageRow: "5", pageNo: "2" }),
@@ -387,13 +425,10 @@ function answerRequests(answerCount: number): [string, Record<string, unknown>][
 
 describe("the page walk stops at 100 pages", () => {
   test("a finalized month that is still open after 100 pages fails and does not request the next scripted page", async () => {
-    // The first page is fetched before the loop. Each of the 100 iterations
-    // then fetches the following page before the bound is checked, so the
-    // failure is thrown after 101 calls. The 102nd scripted page stays unused.
-    // `allCnt` stays above every cursor, and the cursors do not repeat.
-    const { post, requests } = scripted(openFinalizedPages(102));
+    // The first cursor counts toward the same request budget as every later one.
+    const { post, requests } = scripted(openFinalizedPages(101));
     await expect(collectMonth(post, "202609")).rejects.toThrow("202609 exceeded 100 pages");
-    expect(requests).toEqual(topRequests(101));
+    expect(requests).toEqual(topRequests(100));
   });
 
   test("a finalized month that ends on the 100th page makes no further request", async () => {
