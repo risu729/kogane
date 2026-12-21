@@ -232,9 +232,12 @@ it sits in a disclosure that closed when its status changed), the page shows
 the refusal once below its head (`PlanRefreshNotice`) until the next plan is
 sent. Focus stays where it is, on the pressed button while that button is
 still there; only when the page read again removed or hid the focused
-element does focus move, to wherever the refusal is shown. The review pages'
-browser tests check each page's reads, the refusals that read nothing, and
-where the refusal and focus end up.
+element does focus move, to wherever the refusal is shown. A fast answer can
+start and finish between renders, leaving the fetching count at zero while
+the old button still has focus. The scope queues its decision behind React
+Query's observer notifications and checks for any additional reads in flight.
+The review pages' browser tests check each page's reads, the refusals that
+read nothing, and where the refusal and focus end up.
 
 ## API metadata and capabilities
 
