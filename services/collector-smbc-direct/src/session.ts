@@ -542,6 +542,9 @@ export class SmbcBackfillSession extends DurableObject<Env> {
     failureCodes: string[],
     profile?: DirectProfile,
   ): Promise<void> {
+    // Keep the acquisition failure in progress. Sign-off is recorded
+    // separately and may append its own failure to the manifest below.
+    const acquisitionError = failureCodes.at(-1) ?? "unexpected_error";
     // A completion that logged out and then exhausted its retries keeps that
     // logout's outcome: logging out a second time cannot succeed.
     let logoutSucceeded = progress.logoutSucceeded === true;
@@ -566,7 +569,7 @@ export class SmbcBackfillSession extends DurableObject<Env> {
       completedAt: new Date().toISOString(),
       nextRange: null,
       artifactCount: artifacts.length,
-      lastErrorCode: failureCodes.at(-1) ?? "unexpected_error",
+      lastErrorCode: acquisitionError,
       logoutSucceeded,
     };
     if (failed.startedAt && failed.runId) {

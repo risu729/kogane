@@ -18,7 +18,7 @@ describe("renderUi", () => {
     expect(html).toContain("取得可能な全期間");
   });
 
-  test("a saved open-day acquisition explains fresh approval recovery, then clears the warning", () => {
+  function renderScreen() {
     const html = renderUi({ nonce: "test-nonce" });
     const opening = html.indexOf('<script nonce="test-nonce">');
     const script = html.slice(html.indexOf(">", opening) + 1, html.lastIndexOf("</script>"));
@@ -37,10 +37,79 @@ describe("renderUi", () => {
         return element;
       },
     };
-    const screen = new Function("document", "fetch", script + ";return {showProgress};")(
+    const screen = new Function("document", "fetch", script + ";return {showProgress,showError};")(
       document,
       () => new Promise(() => {}),
     );
+    return { screen, elements };
+  }
+
+  test("approval, service time, partial acquisition and logout are reported independently", () => {
+    const { screen, elements } = renderScreen();
+    const text = () => elements.get("status")?.textContent;
+    screen.showProgress({
+      phase: "running",
+      completedChunks: 1,
+      totalChunks: 2,
+      lastErrorCode: "transactions_service_time_unavailable",
+    });
+    const retryMessage = text();
+    screen.showProgress({ phase: "waiting_for_approval" });
+    expect(retryMessage).toContain("サービス時間外");
+    expect(retryMessage).not.toContain("アプリで承認");
+    expect(text()).toContain("アプリ承認待ち");
+    expect(text()).not.toContain("サービス時間外");
+    screen.showProgress({
+      phase: "partial",
+      publicationStatus: "persisted",
+      completedChunks: 1,
+      totalChunks: 2,
+      lastErrorCode: "transactions_service_time_unavailable",
+      logoutSucceeded: false,
+    });
+    expect(text()).toContain("一部取得");
+    expect(text()).toContain("サービス時間外");
+    expect(text()).toContain("サービス時間内に");
+    expect(text()).toContain("アプリで承認");
+    expect(text()).toContain("ログアウトを確認できませんでした");
+    expect(elements.get("publish")?.hidden).toBeTrue();
+    screen.showProgress({
+      phase: "success",
+      publicationStatus: "persisted",
+      logoutSucceeded: false,
+    });
+    expect(text()).toContain("取得完了");
+    expect(text()).toContain("ログアウトを確認できませんでした");
+    expect(text()).not.toContain("サービス時間外");
+    expect(text()).not.toContain("アプリで承認");
+    screen.showProgress({ phase: "idle", lastErrorCode: "approval_not_completed_generate_new_qr" });
+    expect(text()).toContain("承認を確認できませんでした");
+    expect(text()).not.toContain("ログアウト");
+  });
+
+  test("temporary service failure makes no service-hours claim and unknown details remain private", () => {
+    const { screen, elements } = renderScreen();
+    const text = () => elements.get("status")?.textContent;
+    screen.showError(new Error("login_response_service_unavailable"));
+    expect(text()).toContain("一時的に利用できません");
+    expect(text()).not.toContain("サービス時間外");
+    screen.showError(new Error("synthetic_provider_detail"));
+    expect(text()).not.toContain("synthetic_provider_detail");
+    screen.showProgress({
+      phase: "failed",
+      lastErrorCode: "synthetic_provider_detail",
+      publicationErrorCode: "synthetic_storage_detail",
+      publicationStatus: "failed",
+    });
+    expect(text()).toContain("失敗");
+    expect(text()).not.toContain("synthetic_provider_detail");
+    expect(text()).not.toContain("synthetic_storage_detail");
+    expect(text()).toContain("保存済み明細の取り込みを再試行");
+    expect(elements.get("publish")?.hidden).toBeFalse();
+  });
+
+  test("a saved open-day acquisition explains fresh approval recovery, then clears the warning", () => {
+    const { screen, elements } = renderScreen();
     screen.showProgress({
       phase: "success",
       publicationStatus: "persisted",
