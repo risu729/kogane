@@ -12,7 +12,7 @@ import {
   migrationSql,
   splitSqlStatements,
 } from "../../storage-d1/src/migrations.ts";
-import { fullCoreSchema } from "./card-usage-scale-fixture.ts";
+import { fromTemplate } from "./schema-template.ts";
 import { randomSettlementStore } from "./card-settlement-random-store.ts";
 
 const MIGRATION = "0123_card_settlement_duplicate_candidates.sql";
@@ -100,23 +100,48 @@ function copy(
   return id;
 }
 
+/** Every case gets fresh bytes including all the migrated tables, triggers
+ * and that seed's candidates. Foreign key enforcement is per connection. */
+function settlementCopy(seed: number): Database {
+  const db = fromTemplate(
+    `migration-0123-settlements-${seed}`,
+    () => randomSettlementStore(seed, new Set()).db,
+  );
+  db.exec("PRAGMA foreign_keys=ON");
+  return db;
+}
+
 /** A store and one undecided candidate of it whose facts are an object, or null. */
 function storeWith(seed: number): { db: Database; first: Row } | null {
-  const { db } = randomSettlementStore(seed, new Set());
+  const db = settlementCopy(seed);
   const first = undecided(db).find((row) => {
     const facts = JSON.parse(row.facts_json) as unknown;
     return typeof facts === "object" && facts !== null && "statement" in facts;
   });
-  return first === undefined ? null : { db, first };
+  if (first !== undefined) return { db, first };
+  db.close();
+  return null;
 }
 
 describe("migration 0123 deletes repeated undecided settlement candidates", () => {
-  // Build the complete-schema template once before the first test, as the other
-  // random-store tests do: building it runs every CORE migration, which on a
-  // loaded CI runner took the first test past its 5 s timeout (main e6fb160).
+  // Each migration case starts from one of six deterministic stores. The
+  // migration itself still runs on the copies inside each case.
   beforeAll(() => {
-    fullCoreSchema().close();
+    for (const seed of SEEDS) settlementCopy(seed).close();
   }, 60_000);
+
+  test("a copy retains foreign keys and cannot change another case's starting candidates", () => {
+    const { db, first } = storeWith(SEEDS[0]!)!;
+    const original = ids(db);
+    expect(db.query("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
+    const added = copy(db, first);
+    expect(ids(db)).toContain(added);
+    db.close();
+    const fresh = settlementCopy(SEEDS[0]!);
+    expect(ids(fresh)).toEqual(original);
+    fresh.close();
+  });
+
   test("an older equal candidate goes, the newest of the pair stays", () => {
     let checked = 0;
     for (const seed of SEEDS) {
@@ -182,7 +207,7 @@ describe("migration 0123 deletes repeated undecided settlement candidates", () =
   test("decided candidates stay; an accepted or rejected one stands for its undecided copies", () => {
     let checked = 0;
     for (const seed of SEEDS) {
-      const { db } = randomSettlementStore(seed, new Set());
+      const db = settlementCopy(seed);
       const settled = [...decided(db, "accepted"), ...decided(db, "rejected")].find(
         (row) => JSON.parse(row.facts_json)?.statement !== undefined,
       );
@@ -235,7 +260,7 @@ describe("migration 0123 deletes repeated undecided settlement candidates", () =
   test("the table's newest row stays even when an accepted candidate stands for it", () => {
     let checked = 0;
     for (const seed of SEEDS) {
-      const { db } = randomSettlementStore(seed, new Set());
+      const db = settlementCopy(seed);
       const accepted = decided(db, "accepted").find(
         (row) => JSON.parse(row.facts_json)?.statement !== undefined,
       );
@@ -321,7 +346,7 @@ describe("migration 0123 deletes repeated undecided settlement candidates", () =
   test("a rejected candidate does not stand for a newer one that resolved another owner", () => {
     let checked = 0;
     for (const seed of SEEDS) {
-      const { db } = randomSettlementStore(seed, new Set());
+      const db = settlementCopy(seed);
       const rejected = decided(db, "rejected").find(
         (row) => JSON.parse(row.facts_json)?.statement !== undefined,
       );
@@ -345,7 +370,7 @@ describe("migration 0123 deletes repeated undecided settlement candidates", () =
   test("a rejected candidate does not stand, through a newer equal copy, for an older one of another owner", () => {
     let checked = 0;
     for (const seed of SEEDS) {
-      const { db } = randomSettlementStore(seed, new Set());
+      const db = settlementCopy(seed);
       const rejected = decided(db, "rejected").find(
         (row) => JSON.parse(row.facts_json)?.statement !== undefined,
       );
@@ -376,7 +401,7 @@ describe("migration 0123 deletes repeated undecided settlement candidates", () =
   test("an undecided candidate older than a withdrawn copy stays", () => {
     let checked = 0;
     for (const seed of SEEDS) {
-      const { db } = randomSettlementStore(seed, new Set());
+      const db = settlementCopy(seed);
       // A pair whose other candidates are all decided, so only the withdrawn one is newer.
       const open = undecided(db);
       const withdrawn = decided(db, "withdrawn").find(
