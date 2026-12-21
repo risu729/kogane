@@ -13,6 +13,7 @@ const LABELS: ReadonlyMap<string, string> = new Map([
   ["vpass", "Vpassカード明細"],
   ["global-pass", "GLOBAL PASSデビット明細"],
   ["prestia", "SMBC信託銀行 PRESTIA"],
+  ["epos", "エポスカード"],
   ["myjcb", "MyJCB請求口座"],
   ["smbc-bank", "三井住友銀行 円普通預金"],
   ["mizuho-bank", "みずほ銀行 普通預金"],
@@ -142,6 +143,21 @@ export function otherIdentity(input: IdentityInput): IdentityPlan {
         account("valuation-aggregate", "provider-group-not-individual-holding", "aggregate");
       else if (a === "prestia-bank:relationship")
         account("qualification-aggregate", "provider-monthly-average-qualification", "aggregate");
+      break;
+    case "epos":
+      if (a === "epos:member:card") {
+        account(
+          "card-statement-aggregate",
+          "provider-member-card-without-subcard-identity",
+          "aggregate",
+        );
+      } else if (a === "epos:member:points:total") {
+        account("reward-account", "provider-member-epos-point-total");
+        plan.account.label = "エポスポイント";
+      } else if (a === "epos:member:prepaid") {
+        account("prepaid-wallet", "provider-member-epos-prepaid-yen");
+        plan.account.label = "エポス プリペイド";
+      }
       break;
     case "myjcb":
       if (/^myjcb:[a-z0-9][a-z0-9-]{0,63}:root$/u.test(a))

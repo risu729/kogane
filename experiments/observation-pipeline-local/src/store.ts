@@ -385,6 +385,20 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
         "utf8",
       ),
     );
+  // Mirror CORE 0133's idempotent policy rows only. Reward programme
+  // references live outside this local store.
+  const eposPolicy = readFileSync(
+    join(
+      EXPERIMENT_ROOT,
+      "../../packages/storage-d1/migrations/core/0133_epos_snapshot_policies.sql",
+    ),
+    "utf8",
+  )
+    .replace(/^\s*--.*$/gm, "")
+    .split(";")
+    .find((sql) => sql.includes("INSERT OR IGNORE INTO dataset_snapshot_policies"));
+  if (eposPolicy === undefined) throw new Error("0133 names no snapshot policy rows");
+  db.exec(eposPolicy);
   if (found === 0) db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   return { db, blobDir };
 }

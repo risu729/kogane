@@ -100,6 +100,9 @@ const NOT_IN_REGISTRY = [
   "myjcb-skip-payment-schedule",
   "myjcb-jpoint-balance",
   "myjcb-jpoint-history",
+  "epos-payments",
+  "epos-points",
+  "epos-prepaid-balance",
   "myjcb-debit-other-statement",
   "prestia-bank-balances",
   "sbi-account-assets-current",
@@ -290,6 +293,8 @@ const CASES: Case[] = [
     read("paypay", "paypay-transactions-202608.csv"),
   ),
   ...contractCases([
+    "epos-monthly-usage",
+    "epos-payment-history",
     "sbi-domestic-cash-positions",
     "sbi-foreign-cash-positions",
     "sbi-shinsei-top-balances-and-activity",

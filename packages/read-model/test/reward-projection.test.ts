@@ -114,8 +114,10 @@ const UNREADABLE: TemporalValue = { kind: "unknown", reasonCode: "provider_expir
 function projection(
   ruleRows: ExpiryRuleSqlRow[] = rules,
   evaluatedAt = "2026-09-12T00:00:00.000Z",
+  additional: RewardBucketSqlRow[] = [],
 ): RewardExpiryProjectionRow[] {
   const buckets = [
+    ...additional,
     bucketRow(
       "program:v-point",
       "program:v-point:member",
@@ -183,14 +185,49 @@ const row = (rows: RewardExpiryProjectionRow[], ruleId: string, slot: string) =>
   rows.find((entry) => entry.ruleId === ruleId && entry.bucketRef.endsWith(`:${slot}`))!;
 
 describe("the stored buckets against the seeded rules", () => {
-  test("the seeded rules are the four the repository records, and only the V Point pair is verified", () => {
+  test("the seeded rules match the repository and only the V Point pair is verified", () => {
     expect(
       rules.map((rule) => [rule.rule_id, rule.version, rule.family, rule.verification]),
     ).toEqual([
+      ["rule:epos:validity", "v1", "unsupported", "needs-rule-verification"],
+      ["rule:epos-prepaid:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:mobile-suica-sf:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:v-point:fixed-expiry-lot", "v1", "fixed-lot", "verified"],
       ["rule:v-point:regular-inactivity", "v1", "inactivity", "verified"],
       ["rule:v-point-pay:prepaid-validity", "v1", "unsupported", "needs-rule-verification"],
+    ]);
+  });
+
+  test("the EPOS point and prepaid observations each remain without a verified deadline", () => {
+    const rows = projection(rules, "2096-07-01T00:00:00.000Z", [
+      bucketRow(
+        "program:epos",
+        "epos:member:points:total",
+        "total",
+        "unclassified",
+        { coefficient: "50", scale: 0 },
+        null,
+      ),
+      bucketRow(
+        "program:epos-prepaid",
+        "epos:member:prepaid",
+        "wallet",
+        "regular",
+        { coefficient: "130", scale: 0 },
+        null,
+      ),
+    ]).filter((entry) => entry.programId.startsWith("program:epos"));
+    expect(
+      rows.map((item) => [
+        item.programId,
+        item.ruleId,
+        item.bucketKind,
+        item.expiresOn,
+        item.expiryBasis.computed.reasonCode,
+      ]),
+    ).toEqual([
+      ["program:epos", "rule:epos:validity", "unclassified", null, "bucket_kind_unclassified"],
+      ["program:epos-prepaid", "rule:epos-prepaid:validity", "regular", null, "rule_not_verified"],
     ]);
   });
 

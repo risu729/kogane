@@ -628,3 +628,6 @@ for current behavior.
   unclaimed record; every other notice goes on to Fumi's rules; amendment
   2026-12-12 (accepted): PRESTIA sign-on notices from the collector's app
   sign-on are matched (manifest 1.1.0), エポスNet notices are not
+- [ADR 0141 – Separate EPOS Net inquiries from economic events](0141-epos-inquiry-observations.md)
+  — proposed until the PR merges. Keep usage months, scheduled amounts,
+  reported payments, points and prepaid balances distinct.

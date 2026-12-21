@@ -1,0 +1,277 @@
+{
+  "epos-monthly-usage": {
+    "complete-rows": {
+      "observations": [
+        {
+          "kind": "transaction",
+          "sourceAccount": "epos:member:card",
+          "externalId": "epos:monthly-usage:73c282d28a4248663853df3c807a6da2:0",
+          "status": "reported-usage",
+          "amountText": "1230",
+          "amountScale": 0,
+          "amountMinor": 1230,
+          "currency": "JPY",
+          "asOf": "2096-02-29",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "description": "合成 店舗",
+          "rawLocator": "json:$.shopping.rows[0]",
+          "extra": {
+            "_kogane": {
+              "usageMonth": "2096-02",
+              "paymentStartMonth": "2096-04",
+              "cancelledOn": null,
+              "paymentType": "1回払い",
+              "amountBasis": "usage-principal",
+              "identityOrigin": "provider-fields-and-occurrence",
+              "duplicateOccurrenceScope": "capture"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "epos:member:card",
+          "externalId": "epos:monthly-usage:73c282d28a4248663853df3c807a6da2:1",
+          "status": "reported-usage",
+          "amountText": "1230",
+          "amountScale": 0,
+          "amountMinor": 1230,
+          "currency": "JPY",
+          "asOf": "2096-02-29",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "description": "合成 店舗",
+          "rawLocator": "json:$.shopping.rows[1]",
+          "extra": {
+            "_kogane": {
+              "usageMonth": "2096-02",
+              "paymentStartMonth": "2096-04",
+              "cancelledOn": null,
+              "paymentType": "1回払い",
+              "amountBasis": "usage-principal",
+              "identityOrigin": "provider-fields-and-occurrence",
+              "duplicateOccurrenceScope": "capture"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "epos:member:card",
+          "externalId": "epos:monthly-usage:ac9a9fed49e49791ba4be7fb35731bfd:0",
+          "status": "reported-cancellation",
+          "amountText": "-1230",
+          "amountScale": 0,
+          "amountMinor": -1230,
+          "currency": "JPY",
+          "asOf": "2096-02-29",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "description": "合成 店舗",
+          "rawLocator": "json:$.shopping.rows[2]",
+          "extra": {
+            "_kogane": {
+              "usageMonth": "2096-02",
+              "paymentStartMonth": "2096-04",
+              "cancelledOn": "2096-03-01",
+              "paymentType": "1回払い",
+              "amountBasis": "usage-principal",
+              "identityOrigin": "provider-fields-and-occurrence",
+              "duplicateOccurrenceScope": "capture"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "explicit-empty": {
+      "observations": [],
+      "warnings": []
+    },
+    "bare-header": {
+      "error": true
+    }
+  },
+  "epos-payments": {
+    "complete-rows": {
+      "observations": [
+        {
+          "kind": "balance",
+          "sourceAccount": "epos:member:card",
+          "metric": "displayed_current_payment_yen",
+          "amountText": "2010",
+          "amountScale": 0,
+          "amountMinor": 2010,
+          "instrument": "JPY",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.amounts[1]",
+          "extra": {
+            "_kogane": {
+              "scheduledOn": "2096-02-28",
+              "debitOn": "2096-02-29",
+              "finality": "確定",
+              "amountBasis": "payment-inquiry"
+            }
+          }
+        },
+        {
+          "kind": "balance",
+          "sourceAccount": "epos:member:card",
+          "metric": "displayed_next_payment_yen",
+          "amountText": "0",
+          "amountScale": 0,
+          "amountMinor": 0,
+          "instrument": "JPY",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.amounts[2]",
+          "extra": {
+            "_kogane": {
+              "scheduledOn": "2096-03-28",
+              "debitOn": null,
+              "finality": "未確定",
+              "amountBasis": "payment-inquiry"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "missing-fields": {
+      "error": true
+    }
+  },
+  "epos-payment-history": {
+    "complete-rows": {
+      "observations": [
+        {
+          "kind": "transaction",
+          "sourceAccount": "epos:member:card",
+          "externalId": "epos:payment-history:5bce088e2dcb3ef246d7d9548aa6ae9e:0",
+          "status": "reported-payment",
+          "amountText": "12000",
+          "amountScale": 0,
+          "amountMinor": 12000,
+          "currency": "JPY",
+          "asOf": "2096-02-09",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "description": "口座引落",
+          "rawLocator": "json:$.rows[0]",
+          "extra": {
+            "_kogane": {
+              "paymentMethod": "口座引落",
+              "amountBasis": "card-reported-payment",
+              "identityOrigin": "provider-fields-and-occurrence",
+              "duplicateOccurrenceScope": "capture"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "epos:member:card",
+          "externalId": "epos:payment-history:baaa959e6d74f382ccbdac344e04ea6e:0",
+          "status": "reported-payment",
+          "amountText": "100",
+          "amountScale": 0,
+          "amountMinor": 100,
+          "currency": "JPY",
+          "asOf": "2095-12-09",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "description": "口座引落",
+          "rawLocator": "json:$.rows[1]",
+          "extra": {
+            "_kogane": {
+              "paymentMethod": "口座引落",
+              "amountBasis": "card-reported-payment",
+              "identityOrigin": "provider-fields-and-occurrence",
+              "duplicateOccurrenceScope": "capture"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "missing-fields": {
+      "error": true
+    }
+  },
+  "epos-points": {
+    "complete-rows": {
+      "observations": [
+        {
+          "kind": "balance",
+          "sourceAccount": "epos:member:points:total",
+          "metric": "displayed_epos_point_total",
+          "amountText": "1004",
+          "amountScale": 0,
+          "instrument": "EPOS_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.balance",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "displayed-total",
+              "monthlyMovements": [
+                {
+                  "month": "2096-06",
+                  "credit": "55",
+                  "debit": "20"
+                },
+                {
+                  "month": "2096-05",
+                  "credit": "55",
+                  "debit": "20"
+                },
+                {
+                  "month": "2096-04",
+                  "credit": "55",
+                  "debit": "20"
+                },
+                {
+                  "month": "2096-03",
+                  "credit": "55",
+                  "debit": "20"
+                },
+                {
+                  "month": "2096-02",
+                  "credit": "55",
+                  "debit": "20"
+                },
+                {
+                  "month": "2096-01",
+                  "credit": "55",
+                  "debit": "20"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "missing-fields": {
+      "error": true
+    }
+  },
+  "epos-prepaid-balance": {
+    "complete-rows": {
+      "observations": [
+        {
+          "kind": "balance",
+          "sourceAccount": "epos:member:prepaid",
+          "metric": "displayed_epos_prepaid_balance",
+          "amountText": "1200",
+          "amountScale": 0,
+          "amountMinor": 1200,
+          "instrument": "JPY",
+          "asOf": "2096-02-29",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.balance",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "displayed-prepaid-balance"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "missing-fields": {
+      "error": true
+    }
+  }
+}

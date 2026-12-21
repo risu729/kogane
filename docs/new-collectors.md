@@ -136,7 +136,11 @@ fail until a step is done.
 - Map each stored artifact to its dataset in `ARTIFACT_DATASETS`
   (`descriptors.ts`, [ADR 0022](adr/0022-registration-artifact-datasets.md)).
   Guard: `scripts/artifact-datasets.test.ts` (add the collector's artifacts to
-  its samples). State in the PR whether `REGISTRATION_CONTRACT_VERSION`
+  its samples). When the parser lands before any collector writes the
+  source, record its parser name and CORE source id in `NOT_SHARED_R2` in
+  that test. The wiring PR removes those pairs and adds the real samples.
+  The guard rejects any listed source as soon as its collector registers.
+  State in the PR whether `REGISTRATION_CONTRACT_VERSION`
   changes; the comment above it says when it must.
 - A snapshot dataset needs its row in `dataset_snapshot_policies` (a
   migration, as PRESTIA's `0066_prestia_bank_snapshot_schedule.sql` does) and
@@ -150,7 +154,9 @@ fail until a step is done.
   [ADR 0087](adr/0087-provider-data-type-catalogue.md); guard:
   `packages/application/test/provider-data-types.test.ts`) with one entry per
   data type the provider offers, `collected`, `partial` or `not_collected`,
-  naming the issue for anything not fully collected.
+  naming the issue for anything not fully collected. While a parser has
+  no collector, give its name and reason in the test's `NOT_A_DATA_TYPE`
+  instead. Remove that exception in the same PR that registers the collector.
 - Balance metrics: add the source's metrics where PRESTIA's are
   (`packages/domain/src/metrics.ts`,
   `packages/observation-shared/src/balance-semantics.ts`), list it in

@@ -237,6 +237,74 @@ export const UNKNOWN_METRIC: MetricDefinition = {
 
 // Order matters and mirrors the branch order of classifyBalance / classifyActivity.
 export const METRIC_REGISTRY: readonly RegistryEntry[] = [
+  // EPOS screens overlap. Each amount retains its own unit and role (ADR 0141).
+  ...(["current", "next"] as const).map((slot) =>
+    entry([balance("epos", "epos-payments", ["displayed_" + slot + "_payment_yen"])], {
+      metricId: "epos." + slot + "-payment-inquiry",
+      measurementKind: "obligation",
+      subjectKind: "statement",
+      unitDimension: "currency",
+      signMeaning: "provider-sign",
+      timeBasis: "point-in-time",
+      aggregationRule: "non-additive",
+      overlapGroup: "epos:card",
+      sourceAuthority: "provider-reported",
+      legacyBalance: {
+        kind: "statement",
+        measurementKind: "statement_amount",
+        assetClass: "unknown",
+        timeBasis: "reported_snapshot",
+      },
+    }),
+  ),
+  entry([balance("epos", "epos-points", ["displayed_epos_point_total"])], {
+    metricId: "epos.displayed-points",
+    measurementKind: "stock",
+    subjectKind: "program",
+    unitDimension: "reward",
+    signMeaning: "provider-sign",
+    timeBasis: "point-in-time",
+    aggregationRule: "non-additive",
+    overlapGroup: "epos:points",
+    sourceAuthority: "provider-reported",
+    legacyBalance: {
+      kind: "asset",
+      measurementKind: "balance",
+      assetClass: "reward",
+      timeBasis: "reported_snapshot",
+    },
+  }),
+  entry([balance("epos", "epos-prepaid-balance", ["displayed_epos_prepaid_balance"])], {
+    metricId: "epos.displayed-prepaid",
+    measurementKind: "stock",
+    subjectKind: "account",
+    unitDimension: "currency",
+    signMeaning: "provider-sign",
+    timeBasis: "point-in-time",
+    aggregationRule: "non-additive",
+    overlapGroup: "epos:prepaid",
+    sourceAuthority: "provider-reported",
+    legacyBalance: {
+      kind: "asset",
+      measurementKind: "balance",
+      assetClass: "prepaid",
+      timeBasis: "reported_snapshot",
+    },
+  }),
+  ...(["monthly-usage", "payment-history"] as const).map((view) =>
+    entry([transaction("epos", "epos-" + view)], {
+      metricId: "epos." + view,
+      measurementKind: "flow",
+      subjectKind: "account",
+      unitDimension: "currency",
+      signMeaning: "provider-sign",
+      timeBasis: "event-reported",
+      aggregationRule: "non-additive",
+      overlapGroup: "epos:card",
+      sourceAuthority: "provider-reported",
+      legacyActivity: { kind: "card_activity" },
+    }),
+  ),
   ...(["earned", "used", "expired"] as const).map((kind) =>
     entry([balance("myjcb", "myjcb-jpoint-history", [`jpoint_acquisition_${kind}`])], {
       metricId: `jpoint.monthly-${kind}`,

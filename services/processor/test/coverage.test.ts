@@ -172,6 +172,10 @@ test("the migration chain names every explicit policy and preserves other run-sc
     "SELECT parser_name,required_parser_version FROM dataset_snapshot_policies WHERE required_parser_version IS NOT NULL ORDER BY parser_name",
   );
   expect(pinned.map((row) => row.parser_name)).toEqual([
+    "epos-monthly-usage",
+    "epos-payments",
+    "epos-points",
+    "epos-prepaid-balance",
     "moneyforward-detail-balances",
     "myjcb-jpoint-history",
     "myjcb-statement-document-metadata",
