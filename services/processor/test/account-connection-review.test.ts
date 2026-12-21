@@ -28,7 +28,7 @@ let nextId = 100;
 beforeAll(async () => {
   ({ mf, env } = await startPipeline());
   // The card connection's related source, as in production's sources table.
-  await env.DB.prepare("INSERT INTO sources VALUES('vpass','vpass')").run();
+  await env.DB.prepare("INSERT INTO sources (id,provider) VALUES('vpass','vpass')").run();
 }, 120_000);
 afterAll(async () => {
   await mf.dispose();
@@ -65,7 +65,10 @@ async function seedRun(run: {
   const runId = nextId++;
   const now = Date.now();
   const statements: D1PreparedStatement[] = [
-    env.DB.prepare("INSERT OR IGNORE INTO sources VALUES(?,?)").bind(run.source, run.source),
+    env.DB.prepare("INSERT OR IGNORE INTO sources (id,provider) VALUES(?,?)").bind(
+      run.source,
+      run.source,
+    ),
     env.DB.prepare("INSERT OR IGNORE INTO producers VALUES(?)").bind(run.producer),
     env.DB.prepare("INSERT INTO acquisition_sessions(id,external_session_id) VALUES(?,?)").bind(
       runId,
@@ -177,7 +180,9 @@ function moneyForwardRun(smbcYen = "123456", terminal = true) {
 
 async function sourceAccount(id: string, source: string, producer: string, reference: string) {
   await env.DB.prepare("INSERT OR IGNORE INTO producers VALUES(?)").bind(producer).run();
-  await env.DB.prepare("INSERT OR IGNORE INTO sources VALUES(?,?)").bind(source, source).run();
+  await env.DB.prepare("INSERT OR IGNORE INTO sources (id,provider) VALUES(?,?)")
+    .bind(source, source)
+    .run();
   await env.DB.prepare("INSERT INTO source_accounts VALUES(?,?,?,?)")
     .bind(id, source, producer, JSON.stringify([reference]))
     .run();

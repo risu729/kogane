@@ -378,7 +378,7 @@ const evidence = () =>
 test("the sweep attaches the statement's debit account as evidence and changes nothing else", async () => {
   // A Mizuho account Kogane knows, with the prefix the page shows.
   await db.batch([
-    db.prepare("INSERT OR IGNORE INTO sources VALUES('mizuho-bank','mizuho-bank')"),
+    db.prepare("INSERT OR IGNORE INTO sources (id,provider) VALUES('mizuho-bank','mizuho-bank')"),
     db.prepare(
       `INSERT INTO source_accounts VALUES('sa-synthetic-mizuho','mizuho-bank','collector-r2-importer','["mizuho-bank:ordinary:001:1234567"]')`,
     ),

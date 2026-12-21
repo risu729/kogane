@@ -169,7 +169,7 @@ export class World {
 
   constructor() {
     this.db
-      .exec(`INSERT INTO sources VALUES('sbi-securities','synthetic'),('sbi-vc-trade','synthetic'),('${BROKER_B}','synthetic');
+      .exec(`INSERT INTO sources (id,provider) VALUES('sbi-securities','synthetic'),('sbi-vc-trade','synthetic'),('${BROKER_B}','synthetic');
       INSERT INTO producers VALUES('${PRODUCER}');`);
     const db = this.db;
     this.sql = {

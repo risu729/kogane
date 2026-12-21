@@ -23,7 +23,8 @@ export class Store {
   private sequence = 0;
 
   constructor() {
-    this.db.exec(`INSERT INTO sources VALUES('${MF}','synthetic'),('${BANK}','synthetic');
+    this.db
+      .exec(`INSERT INTO sources (id,provider) VALUES('${MF}','synthetic'),('${BANK}','synthetic');
       INSERT INTO producers VALUES('${MF_PRODUCER}'),('${MF_PRODUCER_2}'),('${DIRECT_PRODUCER}');`);
     const db = this.db;
     this.sql = {

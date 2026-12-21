@@ -17,7 +17,7 @@ const VPASS_TEMPLATES = join(
   import.meta.dir,
   "../../../tests/fixtures/observation-pipeline/vpass-parser-boundaries",
 );
-const LAYER_A = `CREATE TABLE sources(id TEXT PRIMARY KEY,provider TEXT);
+const LAYER_A = `CREATE TABLE sources(id TEXT PRIMARY KEY,provider TEXT,display_name TEXT NOT NULL DEFAULT 'Synthetic');
 CREATE TABLE ingest_clients(id TEXT PRIMARY KEY,active INTEGER);
 CREATE TABLE producers(id TEXT PRIMARY KEY);
 CREATE TABLE fetch_runs(id INTEGER PRIMARY KEY,source_id TEXT,acquisition_session_id INTEGER,producer_id TEXT,first_recorded_at_ms INTEGER,source_run_key TEXT DEFAULT 'default');
@@ -32,7 +32,7 @@ CREATE TABLE fetch_artifacts(id INTEGER PRIMARY KEY,fetch_run_id INTEGER,source_
 CREATE TABLE raw_objects(sha256 TEXT PRIMARY KEY,byte_size INTEGER,blob_key TEXT);
 CREATE TABLE fetch_run_ranges(id INTEGER PRIMARY KEY,fetch_run_id INTEGER,range_kind TEXT,start_value TEXT,end_value TEXT);
 CREATE TABLE artifact_ranges(id INTEGER PRIMARY KEY,fetch_artifact_id INTEGER,range_kind TEXT,start_value TEXT,end_value TEXT);
-INSERT INTO sources VALUES('vpass','synthetic'),('myjcb','synthetic'),('smbc-bank','synthetic');
+INSERT INTO sources (id,provider) VALUES('vpass','synthetic'),('myjcb','synthetic'),('smbc-bank','synthetic');
 INSERT INTO producers VALUES('collector-r2-importer');`;
 
 /** The importer producer: the Vpass binding view trusts no other. */
