@@ -316,11 +316,29 @@ test("a VPoint run's completeness does not publish a different pending parser on
   s.db.close();
 });
 
+// Keep one connection so SQLite can reuse prepared statements for the
+// trigger-heavy fixture and the full currentness query. Each seed still gets
+// a new store, a fresh id sequence and the original migrated database state.
+function eachCaptureStore(check: (store: QualityStore, seed: number) => void): void {
+  const db = fullCoreSchema();
+  try {
+    for (let seed = 0; seed < 8; seed++) {
+      db.exec("BEGIN");
+      try {
+        check(new QualityStore({ db }), seed);
+      } finally {
+        db.exec("ROLLBACK");
+      }
+    }
+  } finally {
+    db.close();
+  }
+}
+
 test("quality current capture is a member of the shipped selection on randomized multi-capture stores", () => {
   // Existing dataset policies are exercised separately below. Seeded policy
   // state does not opt these six parsers into container replacement.
-  for (let seed = 0; seed < 8; seed++) {
-    const s = new QualityStore();
+  eachCaptureStore((s, seed) => {
     const configs = [
       {
         source: "smbc-bank",
@@ -388,8 +406,7 @@ test("quality current capture is a member of the shipped selection on randomized
     expect(rows(s, "v-point").every((x) => x.current_run_id === chosen[0]?.fetch_run_id)).toBe(
       true,
     );
-    s.db.close();
-  }
+  });
 });
 
 test("missing coverage is distinct from complete and incomplete stored claims; publishing is not full-history coverage", () => {
