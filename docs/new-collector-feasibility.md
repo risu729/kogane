@@ -31,6 +31,21 @@ add to an existing ledger.
   or fresher data. Match scopes and reconcile overlap before considering
   removal. Read-only status checks never request a refresh or remove a link.
 
+### EPOS payment history follow-up at 15:05 UTC
+
+In the same authenticated browser, the inquiry link from current payments opened
+`/memberservice/pc/paymenthistoryreference/paymenthistoryreference_preload.do`.
+The heading `過去12ヵ月のお支払履歴照会` covers a rolling view. A single
+`table.table01` had a TH row for `お支払日`, `お支払額`, `お支払方法` and an
+empty heading. Its TD rows showed `YYYY/M/DD` or `YYYY/MM/DD`, an integer amount
+in yen, `口座引落` and a blank cell. There was no visible next link. The number
+of rows does not establish one per month. No other payment method or explicit
+empty history was observed.
+
+These are reported card payments, separate from scheduled bills, usage and
+the bank's debit. An implementation must keep them non-additive. An absent
+month does not imply a zero payment.
+
 ## Payments, accounts and member portals
 
 | Source | Assessment |
@@ -44,12 +59,13 @@ add to an existing ledger.
 | [Recruit ID #461](https://github.com/risu729/kogane/issues/461#issuecomment-7916345419) | Check the web points breakdown after passkey sign-in. Separate limited awards from shared loyalty balances. |
 | [APA Hotel #462](https://github.com/risu729/kogane/issues/462#issuecomment-7916348408) | My Page has a point history with expiry. Past password sign-ins involved a person. Verify remaining lots separately. |
 | [d POINT CLUB #463](https://github.com/risu729/kogane/issues/463#issuecomment-7916350752) | Check the two types of points independently. History spans up to 13 months. The one-year expiry view caps the number of entries. |
-| [Q-move #466](https://github.com/risu729/kogane/issues/466#issuecomment-7916353460) | Check the adjustable ride history for existing cards. A 30-day default is documented. Automated sign-in remains unverified. |
+| [Q-move #466](https://github.com/risu729/kogane/issues/466#issuecomment-7916353460) | The Chrome sign-in form showed a CAPTCHA frame. Whether solving it is required on every visit remains unknown. The adjustable ride history defaults to 30 days. |
 
 ## Banks, cards and wallets
 
-These are public documentation checks. The issue links give the evidence and
-the next test. A documented download still needs a supported way into Kogane.
+Except for EPOS, this section summarizes public documentation. The issue
+links give the evidence and the next test. A documented download still
+needs a supported way into Kogane.
 
 | Source | Assessment |
 | --- | --- |
@@ -58,7 +74,7 @@ the next test. A documented download still needs a supported way into Kogane.
 | [Bank of Kyoto #477](https://github.com/risu729/kogane/issues/477#issuecomment-7915542655) | Use Smart Passbook CSV/PDF with the holder. The [bank](https://www.kyotobank.co.jp/kojin/directb/security/) advises against storing passwords in the cloud. Web history varies by deposit type. |
 | [Westpac #478](https://github.com/risu729/kogane/issues/478#issuecomment-7915547381) | Check pending and posted rows in an [Online Banking export](https://www.westpac.com.au/faq/business-how-export-detailed-transaction-history/). A sign-in code may be required. Open Banking needs an accredited recipient. |
 | [Wise #479](https://github.com/risu729/kogane/issues/479#issuecomment-7915555497) | [Personal API tokens](https://docs.wise.com/guides/developer/auth-and-security/personal-api-token) cover business profiles. Assisted statements require password confirmation. Check the transfer list separately for externally funded payments. |
-| [EPOS #480](https://github.com/risu729/kogane/issues/480#issuecomment-7915844790) | Observed PC monthly shopping and explicit empty rows, current and next bills, points and a dated prepaid balance. Nonempty prepaid movements and unattended authentication remain open. |
+| [EPOS #480](https://github.com/risu729/kogane/issues/480#issuecomment-7915844790) | Observed PC monthly shopping and explicit empty rows, current and next bills, prior payments, points and a dated prepaid balance. Nonempty prepaid movements and unattended authentication remain open. |
 | [JP BANK Card WEB #481](https://github.com/risu729/kogane/issues/481#issuecomment-7915568035) | Check one downloaded cycle against the [statement fields](https://wwws.jp-bank.japanpost.jp/credit2/member/meisai_guide.html) after excluding Vpass overlap. A confirmed bill can change. The earlier HTTP 403 did not prove CAPTCHA. |
 | [Rakuten Card #482](https://github.com/risu729/kogane/issues/482#issuecomment-7915594604) | Compare combined and per-card [e-NAVI downloads](https://www.rakuten-card.co.jp/service/bill/) for the same month. Desktop CSV is limited to confirmed cycles and can split a purchase across lines. |
 | [Rakuten Points #483](https://github.com/risu729/kogane/issues/483#issuecomment-7915599682) | [PointClub](https://point.rakuten.co.jp/guidance/historycheck/) shows one year of mixed activity. Separate pending awards and campaign deadlines. Resolve [extraction permissions](https://corp.rakuten.co.jp/copyright/) before scheduling. |
