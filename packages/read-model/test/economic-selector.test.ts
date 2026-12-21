@@ -733,9 +733,11 @@ describe("plans on the complete CORE schema without statistics", () => {
       seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
       return seed / 2_147_483_648;
     };
+    // Only SQL rows vary across seeds. Reuse the migrated schema and discard
+    // every seed's mappings, including revisions, before the next comparison.
+    const db = new DatedStore().db;
     const mappingTable = (seed: number, sourceAccounts: number, accounts: number) => {
       const next = random(seed);
-      const db = new DatedStore().db;
       const ids = Array.from({ length: accounts }, (_, index) => `acct-${String(index)}`);
       for (const id of ids)
         db.run("INSERT INTO accounts VALUES(?,'Synthetic','synthetic','identified')", [id]);
@@ -754,34 +756,43 @@ describe("plans on the complete CORE schema without statistics", () => {
             [`${ref}-r${String(revision)}`, ref, revision, ids[Math.floor(next() * ids.length)]!],
           );
       }
-      return { db, ids, next };
+      return { ids, next };
     };
-    for (const [seed, sourceAccounts, accounts] of [
-      ...Array.from({ length: 40 }, (_, index): [number, number, number] => [
-        index + 1,
-        1 + (index % 12),
-        2 + (index % 6),
-      ]),
-      // Scaled: a mapping table far larger than the operator curates.
-      [101, 2_000, 60],
-      [102, 4_000, 25],
-    ] as [number, number, number][]) {
-      const { db, ids, next } = mappingTable(seed, sourceAccounts, accounts);
-      // A scope of one to 20 accounts, an unmapped one among them now and then.
-      const pool = [...ids, "acct-unmapped"].sort(() => next() - 0.5);
-      const scope = pool.slice(0, 1 + Math.floor(next() * Math.min(20, pool.length)));
-      const grouped = db.query(ACCOUNTS_SOURCES_SQL).all(JSON.stringify(scope)) as {
-        account_id: string;
-        source_id: string;
-      }[];
-      const legacy = [...scope]
-        .sort()
-        .flatMap((account) =>
-          (db.query(LEGACY_ACCOUNT_SOURCES_SQL).all(account) as { source_id: string }[]).map(
-            (row) => ({ account_id: account, source_id: row.source_id }),
-          ),
-        );
-      expect([seed, grouped]).toEqual([seed, legacy]);
+    try {
+      for (const [seed, sourceAccounts, accounts] of [
+        ...Array.from({ length: 40 }, (_, index): [number, number, number] => [
+          index + 1,
+          1 + (index % 12),
+          2 + (index % 6),
+        ]),
+        // Scaled: a mapping table far larger than the operator curates.
+        [101, 2_000, 60],
+        [102, 4_000, 25],
+      ] as [number, number, number][]) {
+        db.exec("SAVEPOINT mapping_seed");
+        try {
+          const { ids, next } = mappingTable(seed, sourceAccounts, accounts);
+          // A scope of one to 20 accounts, an unmapped one among them now and then.
+          const pool = [...ids, "acct-unmapped"].sort(() => next() - 0.5);
+          const scope = pool.slice(0, 1 + Math.floor(next() * Math.min(20, pool.length)));
+          const grouped = db.query(ACCOUNTS_SOURCES_SQL).all(JSON.stringify(scope)) as {
+            account_id: string;
+            source_id: string;
+          }[];
+          const legacy = [...scope]
+            .sort()
+            .flatMap((account) =>
+              (db.query(LEGACY_ACCOUNT_SOURCES_SQL).all(account) as { source_id: string }[]).map(
+                (row) => ({ account_id: account, source_id: row.source_id }),
+              ),
+            );
+          expect([seed, grouped]).toEqual([seed, legacy]);
+        } finally {
+          db.exec("ROLLBACK TO mapping_seed; RELEASE mapping_seed");
+        }
+      }
+    } finally {
+      db.close();
     }
   });
 
