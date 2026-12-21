@@ -32,8 +32,10 @@
 // scaled store with the complete CORE schema.
 //
 // Parameters: the cell read takes `?1` the CORE source id and `?2` the offset.
+import { snapshotCtes } from "../../parsers/src/snapshot-query";
 import {
   activeStateProjection,
+  SNAPSHOT_RELATIONS,
   completeSnapshotCandidates,
   evidenceExists,
   recordedParses,
@@ -381,7 +383,38 @@ const SAME_SLOT = (a: string, b: string): string =>
  * disagree about a cell. Splitting it out left the cell page's text
  * byte-identical (pinned by its digest in the test).
  */
-const CELL_RESULT_CTES = `WITH ${completeSnapshotCandidates.ctes},
+function cellResultCtes(view: "detail" | "status"): string {
+  const status = view === "status";
+  // The status caller uses current membership only when the newest
+  // capture has no publication. A published newest capture already
+  // supplies the dataset's newest possible parsed time for that cell.
+  // Keep the exact null-safe cell key, including period and current rule.
+  const members = status
+    ? `cq_cells gap CROSS JOIN cq_ordered fa ON ${SAME_CELL("gap", "fa")}
+      AND gap.dataset IS NOT NULL AND gap.published = 0`
+    : "cq_ordered fa";
+  // Both container partitions include the source. Restrict the full set
+  // of artifacts, including those without a parser, before ranking them.
+  const snapshots = status
+    ? snapshotCtes({
+        ...SNAPSHOT_RELATIONS,
+        fetchArtifacts: `(SELECT * FROM ${visibleEvidence.fetchArtifacts} WHERE source_id=?1)`,
+      })
+    : completeSnapshotCandidates.ctes;
+  // Status needs no observation or identity counts. The unused
+  // publication and claim CTEs have no plan steps in that read.
+  const publicationColumns = status
+    ? ""
+    : `       coalesce(publication.observations, 0) AS observations,
+       coalesce(publication.unresolved_identities, 0) AS unresolved_identities,
+       coalesce(publication.identity_missing, 0) AS identity_missing,
+`;
+  const publicationJoins = status
+    ? ""
+    : `  LEFT JOIN cq_publication publication ON ${SAME_CELL("publication", "c")}
+  LEFT JOIN cq_claims claims ON ${SAME_CELL("claims", "c")}
+`;
+  return `WITH ${snapshots},
 ${GLOBAL_PASS_ACTIVITY_SNAPSHOT_CTES},
 ${VPASS_STATEMENT_SNAPSHOT_CTES},
 ${MYJCB_LEDGER_SNAPSHOT_CTES},
@@ -432,7 +465,7 @@ cq_artifacts AS MATERIALIZED (
   ) WHERE capture_rank = 1
 ), cq_members AS MATERIALIZED (
   SELECT fa.*
-    FROM cq_ordered fa
+    FROM ${members}
    WHERE CASE fa.current_rule
      WHEN 'global-pass-month'
        THEN fa.id IN (SELECT fetch_artifact_id FROM current_global_pass_snapshots)
@@ -606,16 +639,11 @@ SELECT c.dataset, c.parser_name, c.fetch_unit_key, c.period_kind, c.period, c.pe
        c.latest_producer_run_id, c.artifacts, c.raw_stored, c.not_queued, c.not_eligible,
        c.published, c.pending, c.failed, c.unpublished, c.failure_codes_json,
        c.unit_failed, c.unit_failure_code,
-       claims.incomplete_coverage, claims.coverage_causes_json, c.unreported_coverage,
+       ${status ? "" : "claims.incomplete_coverage, claims.coverage_causes_json, "}c.unreported_coverage,
        cur.fetch_run_id AS current_run_id, cur.captured_at AS current_captured_at,
-       coalesce(publication.observations, 0) AS observations,
-       coalesce(publication.unresolved_identities, 0) AS unresolved_identities,
-       coalesce(publication.identity_missing, 0) AS identity_missing,
-       c.unit_outcome_unknown
+${publicationColumns}       c.unit_outcome_unknown
   FROM cq_cells c
-  LEFT JOIN cq_publication publication ON ${SAME_CELL("publication", "c")}
-  LEFT JOIN cq_claims claims ON ${SAME_CELL("claims", "c")}
-  LEFT JOIN cq_current cur ON ${SAME_CELL("cur", "c")}
+${publicationJoins}  LEFT JOIN cq_current cur ON ${SAME_CELL("cur", "c")}
  WHERE c.parser_name IS NOT NULL
     OR NOT EXISTS (SELECT 1 FROM cq_cells parsed
                     WHERE parsed.parser_name IS NOT NULL AND ${SAME_SLOT("parsed", "c")}
@@ -626,10 +654,13 @@ SELECT c.dataset, c.parser_name, c.fetch_unit_key, c.period_kind, c.period, c.pe
         0, 0, 0, 0, 0, 0, 0, 0, '[]',
         CASE WHEN outcome IS NOT NULL AND (outcome <> 'success' OR failure_code IS NOT NULL)
              THEN 1 ELSE 0 END,
-        failure_code, 0, '[]', 0, NULL, NULL, 0, 0, 0,
+        failure_code, ${status ? "" : "0, '[]', "}0, NULL, NULL,${status ? "" : " 0, 0, 0,"}
         CASE WHEN outcome IS NULL OR outcome = 'unknown' THEN 1 ELSE 0 END
    FROM cq_empty_units WHERE choice = 1
 )`;
+}
+
+const CELL_RESULT_CTES = cellResultCtes("detail");
 
 /** The cells' order, shared by the cell page and the account coverage read. */
 const CELL_ORDER = ` ORDER BY dataset, fetch_unit_key, period_kind, period DESC, period_state,
@@ -645,6 +676,25 @@ ${CELL_ORDER}
 
 /** More cells than this in one source's account coverage is refused, never cut. */
 export const ACCOUNT_COVERAGE_CELL_BOUND = 2_000;
+
+/**
+ * Inputs to the status view only. The current capture is needed only for
+ * unpublished cells. The view never reads the identity, observation or
+ * coverage counts of published cells. Unit-only rows count towards the
+ * same 2,000-cell limit as before.
+ */
+export type StatusCellRow = Omit<
+  CellQualityRow,
+  | "observations"
+  | "unresolved_identities"
+  | "identity_missing"
+  | "incomplete_coverage"
+  | "coverage_causes_json"
+>;
+export const STATUS_CELLS_SQL = `${cellResultCtes("status")}
+SELECT * FROM cq_result
+${CELL_ORDER}
+ LIMIT ${ACCOUNT_COVERAGE_CELL_BOUND + 1}`;
 
 export interface AccountCoverageRow extends CellQualityRow {
   /**

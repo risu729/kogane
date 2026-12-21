@@ -16,6 +16,31 @@ describes code on disk. Where the PoC is deliberately minimal, or where its
 behaviour diverges from what the schema comments claim, this document says so
 rather than describing an intention as a fact.
 
+## SBI VC Trade: check both direction fields (executions 0.2.4)
+
+2026-12-21, [issue 1601](https://github.com/risu729/kogane/issues/1601).
+[Stored execution pages](sources/sbi-vc-trade.md#2026-12-21-execution-direction-and-archived-parser-inputs)
+pair code `"3"` with `"buy"` and `"1"` with `"sell"`. Version 0.2.3 warned
+on both labels and would also have published a reversed pair using the
+code alone. Version 0.2.4 accepts these exact pairs and the existing
+matching Japanese labels (`買` and `売`) without a direction warning. A
+missing, malformed, unknown or contradictory label refuses the whole page
+in either view. The parser still preserves the original `buySellType` in
+each accepted observation.
+
+Only the `sbi-vc-executions` digest changes. The repair lane re-parses
+stored pages without rewriting evidence. A refusal keeps the earlier
+successful parse published. No migration is required. Tests in
+`packages/parsers/test/sbi-vc-refusals.test.ts` cover both directions,
+malformed labels and a disagreement after a valid historical row.
+
+## EPOS Net inquiry projections
+
+[ADR 0141](adr/0141-epos-inquiry-observations.md) documents five parsers,
+the monthly scope, the two account balances and the limits on payment
+evidence. The captured shopping lines and rolling payment history stay
+distinct from scheduled bills. They do not create economic events.
+
 ## Unobserved provider shapes no longer publish as facts (Sony gross balance 1.1.0, SBI VC position summary 0.3.0, cashflows 0.2.3, executions 0.2.3)
 
 2026-12-01. Owner decisions of 2026-11-22 in

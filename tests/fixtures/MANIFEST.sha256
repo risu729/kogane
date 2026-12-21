@@ -1,3 +1,4 @@
+22b2e88df116fc8436f28437ad8522848c16b1b45cc694748ae2a2e51b486d2c  tests/fixtures/observation-pipeline/coverage-contract/epos-expected.json
 b332f41d0232477a7e4902322669f22cd496ae119a7ed1db8d8a17af41466f5d  tests/fixtures/observation-pipeline/coverage-contract/expected.json
 6dfe23dc7224e468636f2822ba05014652b7c06bb169597b584abf92932c65d9  tests/fixtures/observation-pipeline/coverage-contract/moneyforward-detail-expected.json
 d691fb0143730c3388bb691708d5b2585cba876bad55ed8a7f7dba1569c352fe  tests/fixtures/observation-pipeline/coverage-contract/myjcb-jpoint-history-expected.json

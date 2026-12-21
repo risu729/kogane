@@ -18,6 +18,7 @@
 //   snapshot memo        ensureSnapshotMemo (the walk, once per snapshot-input revision)
 //   stale keys, usage    cardPurchaseSweep (STALE_CARD_PURCHASE_KEYS_SQL, currentCardUsageSql)
 //   Vpass binding insert identitySweep (the empty-parse batch)
+//   balance coverage     captureFixedInput (two claims per day added after other measurements)
 //   identity wait        captureFixedInput (unorganized candidates' publication times)
 //
 // What it asserts is a ceiling on today's growth: the ratio of rows read at 2N
@@ -65,7 +66,7 @@ import {
 } from "../../../packages/storage-d1/src/migrations.ts";
 import { planOf } from "../../../packages/storage-d1/test/plan-check.ts";
 import { fullCoreDatabase, sqliteD1 } from "../../../packages/storage-d1/test/sqlite.ts";
-import { captureFixedInput } from "../src/balance-projection-job.ts";
+import { BALANCE_COVERAGE_SQL, captureFixedInput } from "../src/balance-projection-job.ts";
 import { cardPurchaseSweep } from "../src/card-purchase-job.ts";
 import { promoteRewardClaims } from "../src/reward-claims-job.ts";
 import { captureRewardInput } from "../src/reward-read-projection.ts";
@@ -313,6 +314,7 @@ interface Measured {
   callers: Record<string, Tallies>;
   /** Per named statement: the sum over every caller that ran it. */
   named: Record<Named, Tally>;
+  balanceCoverage: Tally;
   currentBalances: number;
   currentPositions: number;
   currentRewardBuckets: number;
@@ -397,6 +399,30 @@ async function vpassBindingRead(
   return { rows: result.results, rowsRead: result.meta.rows_read };
 }
 
+/**
+ * Give each V Point balance a complete container claim, after the other
+ * measurements so that reward promotion, which also reads these claims,
+ * keeps its original fixture. Measure a fresh capture with 60 or 120
+ * published claims and the same two current parses.
+ */
+async function measureBalanceCoverage(db: D1Database, now: string): Promise<Tally> {
+  await db
+    .prepare(`INSERT INTO parse_coverage_claims(
+    parse_run_id,claim_id,scope_key,mode,completeness,membership_complete,observed_count,
+    evidence_refs_json,policy_version,failure_cause,absence_meaning,parent_run_status,parent_run_failure_count)
+    SELECT pub.parse_run_id,'claim-'||pub.parse_run_id,fa.source_id||'/'||fa.dataset,
+      'complete-container','complete',1,1,'[]','coverage-v1',NULL,'not-applicable','success',0
+    FROM published_parse_runs pub JOIN observation_fetch_artifacts fa ON fa.id=pub.fetch_artifact_id
+    WHERE fa.source_id='v-point' AND fa.dataset IN ('balance-info','smfg-point')`)
+    .run();
+  const tallies: Tallies = new Map();
+  const result = await captureFixedInput(recording(db, tallies) as never, { now: () => now });
+  if (!result.ok) throw new Error(`capture_${result.code}`);
+  const coverage = tallies.get(BALANCE_COVERAGE_SQL);
+  if (!coverage) throw new Error("balance_coverage_missing");
+  return coverage;
+}
+
 async function measure(db: D1Database, evidence: R2Bucket): Promise<Measured> {
   const callers: Record<string, Tallies> = {};
   const run = async <T>(caller: string, body: (db: D1Database) => Promise<T>): Promise<T> => {
@@ -474,6 +500,7 @@ async function measure(db: D1Database, evidence: R2Bucket): Promise<Measured> {
     callers,
     named,
     candidates,
+    balanceCoverage: await measureBalanceCoverage(db, now),
     currentBalances: balances.captured.input.content.candidates.length,
     currentPositions: named.positions.rowsReturned / Math.max(named.positions.executions, 1),
     currentRewardBuckets: rewards.captured.input.content.buckets.length,
@@ -535,6 +562,17 @@ test("the stores hold the same current balances, positions, reward buckets and s
   expect(large.currentPositions).toBe(small.currentPositions);
   expect(small.currentRewardBuckets).toBeGreaterThan(0);
   expect(large.currentRewardBuckets).toBe(small.currentRewardBuckets);
+});
+
+test("balance coverage reads only the current claims at either history size", () => {
+  console.info("balance coverage", small.balanceCoverage, large.balanceCoverage);
+  for (const measured of [small, large]) {
+    expect(measured.balanceCoverage.executions).toBe(1);
+    expect(measured.balanceCoverage.rowsReturned).toBe(2);
+    expect(measured.balanceCoverage.rowsRead).toBeGreaterThan(0);
+    expect(measured.balanceCoverage.rowsRead).toBeLessThanOrEqual(250);
+  }
+  expect(large.balanceCoverage.rowsRead).toBeLessThanOrEqual(small.balanceCoverage.rowsRead + 5);
 });
 
 test("every named statement runs through its caller on both stores", () => {

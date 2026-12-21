@@ -626,3 +626,6 @@ for current behavior.
   covers PRESTIA's app sign-on (manifest 1.1.0). The 2026-12-21 amendment
   (proposed) also recognizes MoneyForward when SBI Securities explicitly
   names it. All other notices go to Fumi's rules.
+- [ADR 0141 – Separate EPOS Net inquiries from economic events](0141-epos-inquiry-observations.md)
+  — proposed until the PR merges. Keep usage months, scheduled amounts,
+  reported payments, points and prepaid balances distinct.

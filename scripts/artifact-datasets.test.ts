@@ -838,7 +838,14 @@ const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /** Parsers of sources no shared-R2 collector writes. */
-const NOT_SHARED_R2 = new Set(["paypay-csv"]);
+const NOT_SHARED_R2 = new Map([
+  ["paypay-csv", "paypay"],
+  ["epos-monthly-usage", "epos"],
+  ["epos-payments", "epos"],
+  ["epos-payment-history", "epos"],
+  ["epos-points", "epos"],
+  ["epos-prepaid-balance", "epos"],
+]);
 
 function meta(sample: Sample, dataset: string | null, mime = sample.mediaType): ArtifactMeta {
   return {
@@ -1264,6 +1271,25 @@ describe("the registration dataset table (ADR 0022)", () => {
               : "missing";
         expect({ key, missing: how === "missing" }).toEqual({ key, missing: false });
       }
+    }
+  });
+
+  test("a parser without a shared-R2 collector must leave this list when its source registers", () => {
+    const sharedSources = new Set(Object.values(COLLECTOR_SOURCE_IDS));
+    for (const [name, source] of NOT_SHARED_R2) {
+      expect(sharedSources.has(source), name).toBe(false);
+      const artifact: ArtifactMeta = {
+        id: 1,
+        sourceId: source,
+        runStatus: "success",
+        runFailureCount: 0,
+        dataset: name.slice(source.length + 1),
+        url: null,
+        mime: source === "paypay" ? "text/csv" : "application/json",
+        fetchedAt: "2099-01-01T00:00:00.000Z",
+        sha256: "0".repeat(64),
+      };
+      expect(accepting(artifact)).toEqual([name]);
     }
   });
 

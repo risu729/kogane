@@ -29,6 +29,7 @@ type Frozen = { observations: Observation[]; warnings: string[] } | { error: tru
 const FROZEN: Record<string, Record<string, Frozen>> = {};
 for (const file of [
   "expected.json",
+  "epos-expected.json",
   "sony-realised-gains-expected.json",
   "st-george-expected.json",
   "prestia-bank-expected.json",
@@ -170,6 +171,11 @@ const partial = (
 
 /** What each case must claim. A throwing case has no claim and no entry here. */
 const CLAIMS: Record<string, Record<string, Expectation>> = {
+  "epos-monthly-usage": { "complete-rows": complete(3), "explicit-empty": complete(0) },
+  "epos-payments": { "complete-rows": complete(2) },
+  "epos-payment-history": { "complete-rows": complete(2) },
+  "epos-points": { "complete-rows": complete(1) },
+  "epos-prepaid-balance": { "complete-rows": complete(1) },
   "sony-bank-realised-gains": { "annual-summary": { ...complete(2), expected: 2 } },
   "myjcb-jpoint-history": { "complete-rows": { ...complete(12), expected: 12 } },
   "sbi-income-payments": { "complete-payments": { ...complete(15), expected: 15 } },

@@ -14,7 +14,11 @@ import {
   type CollectionStatusRow,
 } from "../../observation-shared/src/collection-quality-contract.ts";
 import type { SqlExecutor } from "../../read-model/src/reader.ts";
-import { STATUS_OCCURRENCE_WINDOW } from "../../read-model/src/collection-quality.ts";
+import {
+  ACCOUNT_COVERAGE_CELL_BOUND,
+  STATUS_CELLS_SQL,
+  STATUS_OCCURRENCE_WINDOW,
+} from "../../read-model/src/collection-quality.ts";
 import { fullCoreSchema } from "../../read-model/test/card-usage-scale-fixture.ts";
 import { QualityStore } from "../../read-model/test/collection-quality-fixture.ts";
 import {
@@ -22,7 +26,10 @@ import {
   queryCollectionQualityStatus,
   recoveryOf,
 } from "../src/query/collection-quality-status.ts";
-import { queryCollectionQualitySummary } from "../src/query/collection-quality.ts";
+import {
+  CollectionQualityLimitError,
+  queryCollectionQualitySummary,
+} from "../src/query/collection-quality.ts";
 
 const AS_OF = "2099-01-20T00:00:00.000Z";
 const DAY = 86_400_000;
@@ -495,6 +502,28 @@ describe("datasets that do not publish", () => {
     const line = await row(store, "vpass");
     expect(line.state).toBe("needs-owner");
     expect(line.notPublishing[0]!.reasons).toContain("user_action_required");
+  });
+
+  test("the status read refuses the extra cell before rendering any partial source", async () => {
+    const store = new QualityStore();
+    const sql = executor(store);
+    let reads = 0;
+    const db: SqlExecutor = {
+      ...sql,
+      all: async <T>(statement: string, params: readonly unknown[]) => {
+        if (statement !== STATUS_CELLS_SQL) return sql.all<T>(statement, params);
+        reads++;
+        return Array<T>(ACCOUNT_COVERAGE_CELL_BOUND + 1);
+      },
+    };
+    try {
+      await expect(queryCollectionQualityStatus(db, { asOf: AS_OF })).rejects.toBeInstanceOf(
+        CollectionQualityLimitError,
+      );
+      expect(reads).toBe(1);
+    } finally {
+      store.db.close();
+    }
   });
 
   test("a disabled job reads no cells", async () => {

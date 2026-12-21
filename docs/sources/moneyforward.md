@@ -241,6 +241,11 @@ payment or premium action was used.
   `負債総額：` followed by one `a.restrict-premium-text` premium link, and
   `引き落とし予定額：未定` (whitespace around the text). Its main table had
   15 rows, again all `-`.
+  On 2026-12-15 through 2026-12-21 UTC seven consecutive stored pages
+  showed a different third heading, `引き落とし予定額合計： <integer>円`.
+  The fourth cell, `td.number`, was either `-` or
+  `-<integer>円 (YYYY/MM/DD)` in plain text. The fifth remained `-`.
+  Only heading matches, structural patterns and counts were checked.
 - Two `section#portfolio_det_po.margin-top` sections share an ID and
   `table.table-bordered.table-pns`. Debt headers are
   `名称 / 残高 / 取得日`: seven rows, balance TD
@@ -259,7 +264,7 @@ payment or premium action was used.
   `input#updated-at[name="user_asset_act[updated_at]"]` belongs to manual
   transaction entry. Debt acquisition dates also do not timestamp balances.
 
-`moneyforward-detail-balances@1.0.2` parses stored matching pages under
+`moneyforward-detail-balances@1.0.3` parses stored matching pages under
 [ADR 0103](../adr/0103-moneyforward-detail-measures.md). A card page may carry
 either the single payment heading or the three-line summary; the asset total is
 checked against the published point values and is not a measure of its own. It
@@ -270,17 +275,21 @@ allow list. The existing descriptor already registers detail HTML; no new
 request or registration-contract version is needed.
 
 Closed diagnostics name `product_balance_missing`, `card_payment_undetermined`,
-`card_debt_premium_gated` and `securities_holdings_unobserved`, prefixed
-`moneyforward_detail_`. Card summaries with another heading count, order or
-wording fail as `card_summary_unobserved` (an asset amount that is not an
-integer yen value as `quantity_unparsed`); an asset total that differs from the
-point values fails as `card_asset_total_mismatch`. Unknown page kinds/headers,
-malformed units/amounts and disagreeing bank totals are rejected with closed
-parser errors. Document HTML/body and selected section closing tags must be
-present, so a truncated capture cannot replace complete membership through DOM
-repair. Securities positions remain unimplemented because no securities schema
-was observed. The catalogue is partial; production replay/publication and
-live-reader validation remain outstanding.
+`card_payment_schedule_excluded`, `card_debt_premium_gated` and
+`securities_holdings_unobserved`, prefixed `moneyforward_detail_`. The scheduled
+payment heading requires at least one dated withdrawal. Payment dates and
+amounts are excluded from balance data. A schedule under an undetermined heading
+or an unexpected payment cell fails as `card_payment_shape_unobserved`. Card
+summaries with another heading count, order or wording fail as
+`card_summary_unobserved` (an asset amount that is not an integer yen value as
+`quantity_unparsed`); an asset total that differs from the point values fails as
+`card_asset_total_mismatch`. Unknown page kinds/headers, malformed units/amounts
+and disagreeing bank totals are rejected with closed parser errors. Document
+HTML/body and selected section closing tags must be present, so a truncated
+capture cannot replace complete membership through DOM repair. Securities
+positions remain unimplemented because no securities schema was observed. The
+catalogue is partial; production replay/publication and live-reader validation
+remain outstanding.
 
 ## Link status observed on 2026-11-28
 

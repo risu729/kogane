@@ -89,6 +89,34 @@ export function classifyBalance(input: BalanceSemanticInput): BalanceSemantic {
   const matches = (source: string, parser: string, metrics: string[]) =>
     input.sourceId === source && input.parserName === parser && metrics.includes(input.metric);
   if (
+    matches("epos", "epos-payments", [
+      "displayed_current_payment_yen",
+      "displayed_next_payment_yen",
+    ])
+  )
+    return result(
+      "statement",
+      input.metric === "displayed_current_payment_yen"
+        ? "エポス 今回のお支払い予定額"
+        : "エポス 次回のお支払い予定額",
+      "照会時点の予定額です。確定の表示だけでは口座からの引き落としを確認できません。",
+      { timeBasis: "reported_snapshot" },
+    );
+  if (matches("epos", "epos-points", ["displayed_epos_point_total"]))
+    return result(
+      "asset",
+      "エポスポイント残高",
+      "月ごとの加算・減算を残高に足しません。失効月は未確認です。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
+  if (matches("epos", "epos-prepaid-balance", ["displayed_epos_prepaid_balance"]))
+    return result(
+      "asset",
+      "エポス プリペイド残高",
+      "表示された基準日の円残高です。カードの請求額やポイントと分けて表示します。",
+      { assetClass: "prepaid", timeBasis: "reported_snapshot" },
+    );
+  if (
     matches("myjcb", "myjcb-jpoint-history", [
       "jpoint_acquisition_earned",
       "jpoint_acquisition_used",

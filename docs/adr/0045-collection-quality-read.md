@@ -761,3 +761,57 @@ Synthetic stores only, no production access:
   production build: the table at the top, its failing, ok and disabled lines,
   a dataset waiting for its parse, one status request, no page-wide
   horizontal scroll, and the accessibility audit.
+
+## Status cell reads (2026-12-21)
+
+### Context
+
+Two status requests returned `catalogue_read_failed` on December 21.
+The App's terminal catalogue failures from 14:20 to 15:16 UTC were all
+classified as `overloaded`. Each enabled source had to reconstruct the
+detailed cell page, including observations, identity mappings and coverage
+claims. A second page repeated the same work. The telemetry does not
+attribute an individual overload to a specific statement.
+
+### Decision
+
+Read a source's status inputs in one statement, `STATUS_CELLS_SQL`. Keep
+the same newest capture ranking and null-safe cell key, the suppression
+of older unparsed slots, the unit-only rows, the order and the limit of
+2,000 cells. Read one extra to detect overflow. A source above the limit
+still refuses with `413 result_limit_exceeded`.
+
+For a cell whose newest capture has a publication, no current capture can
+be more recent. The newest capture already contributes its time to
+`newestParsedCapture`. Only a cell without a publication needs the current
+capture lookup or contributes reasons. Restrict that lookup to those
+cells with a dataset, joining their history by the full cell key. Both
+container snapshot rankings partition by source, so they can start from
+the source's own visible artifacts. All artifacts in that source are
+eligible for the ranking, including files without a published parse.
+
+For these unpublished cells the detailed publication and claim joins
+have no rows. Their observations, unresolved identities and missing
+identity counts are zero, and the claim aggregates are absent. Pass those
+same values to `cell` to keep the reasons identical. The status query
+does not need to walk those joins. Rows without a dataset still count
+towards the limit and have no effect on `notPublishing`. The detailed
+cell page and account coverage SQL stay unchanged. The read uses the
+existing request-time evidence and makes no writes.
+
+### Verification
+
+The frozen page is the oracle for the inputs consumed by the status view
+on the 90-day store and 24 seeded random stores. Plan checks without
+statistics cover source lookup, membership through the full cell key and
+the absence of product and identity walks. The application checks that
+the extra row refuses the source.
+
+On Miniflare D1 with the eight sources of the 90-day store in
+`packages/read-model/test/collection-quality.test.ts`, the cell reads
+totalled 169,460 rows for the detail pages and 74,365 for the status
+inputs. Adding a failed MoneyForward monthly parse and a failed St.George
+account snapshot raised the status read to 80,938 rows versus 169,651
+for the detail pages. Individual sources can cost more when a capture
+is waiting. These are synthetic measurements. After rollout, verify
+the status endpoint and the App's aggregate overload count.

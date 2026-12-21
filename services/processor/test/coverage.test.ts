@@ -122,7 +122,7 @@ test("the migration chain names every explicit policy and preserves other run-sc
   ).toEqual([
     {
       policy_id: "coverage-v1",
-      required_parser_version: "1.0.2",
+      required_parser_version: "1.0.3",
       replaces_previous_on_complete_empty: 0,
     },
   ]);
@@ -172,6 +172,10 @@ test("the migration chain names every explicit policy and preserves other run-sc
     "SELECT parser_name,required_parser_version FROM dataset_snapshot_policies WHERE required_parser_version IS NOT NULL ORDER BY parser_name",
   );
   expect(pinned.map((row) => row.parser_name)).toEqual([
+    "epos-monthly-usage",
+    "epos-payments",
+    "epos-points",
+    "epos-prepaid-balance",
     "moneyforward-detail-balances",
     "myjcb-jpoint-history",
     "myjcb-statement-document-metadata",

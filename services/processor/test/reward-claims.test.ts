@@ -97,13 +97,15 @@ const claims = async (programId: string): Promise<ClaimRow[]> =>
       .all<ClaimRow>()
   ).results;
 
-test("migration 0033 seeds only programmes with a documented unit and refuses an unverified computable rule", async () => {
+test("migrations seed only programmes with a documented unit and refuses an unverified computable rule", async () => {
   const programs = (
     await env.DB.prepare(
       "SELECT program_id,unit_ref,holding_kind FROM reward_programs ORDER BY program_id",
     ).all<{ program_id: string; unit_ref: string; holding_kind: string }>()
   ).results;
   expect(programs).toEqual([
+    { program_id: "program:epos", unit_ref: "points:epos", holding_kind: "reward-points" },
+    { program_id: "program:epos-prepaid", unit_ref: "JPY", holding_kind: "prepaid-balance" },
     { program_id: "program:j-point", unit_ref: "points:j-point", holding_kind: "reward-points" },
     {
       program_id: "program:mobile-suica-sf",
@@ -128,6 +130,18 @@ test("migration 0033 seeds only programmes with a documented unit and refuses an
     }>()
   ).results;
   expect(rules).toEqual([
+    {
+      rule_id: "rule:epos-prepaid:validity",
+      family: "unsupported",
+      verification: "needs-rule-verification",
+      deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
+    },
+    {
+      rule_id: "rule:epos:validity",
+      family: "unsupported",
+      verification: "needs-rule-verification",
+      deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
+    },
     {
       rule_id: "rule:mobile-suica-sf:validity",
       family: "unsupported",

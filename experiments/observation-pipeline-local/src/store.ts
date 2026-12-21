@@ -377,6 +377,7 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
     "0102_vpass_authori_transition_policy.sql",
     "0104_vpass_credit_card_name_policy.sql",
     "0111_moneyforward_detail_balances_policy_1_0_2.sql",
+    "0131_moneyforward_detail_balances_policy_1_0_3.sql",
   ])
     db.exec(
       readFileSync(
@@ -384,6 +385,20 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
         "utf8",
       ),
     );
+  // Mirror CORE 0133's idempotent policy rows only. Reward programme
+  // references live outside this local store.
+  const eposPolicy = readFileSync(
+    join(
+      EXPERIMENT_ROOT,
+      "../../packages/storage-d1/migrations/core/0133_epos_snapshot_policies.sql",
+    ),
+    "utf8",
+  )
+    .replace(/^\s*--.*$/gm, "")
+    .split(";")
+    .find((sql) => sql.includes("INSERT OR IGNORE INTO dataset_snapshot_policies"));
+  if (eposPolicy === undefined) throw new Error("0133 names no snapshot policy rows");
+  db.exec(eposPolicy);
   if (found === 0) db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   return { db, blobDir };
 }

@@ -1580,6 +1580,42 @@
       "statementCount": 1,
       "insertStatements": [],
       "sha256": "ce8af4a5670e89521ddf94569b2c30b3ec5f292b052c00f78c44f46007cbf05e"
+    },
+    {
+      "file": "0131_moneyforward_detail_balances_policy_1_0_3.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "7a62f7bf8d4790086944dd788befeac9f2a355ec632911afc7953f85463abdbf"
+    },
+    {
+      "file": "0132_balance_coverage_scopes.sql",
+      "statementCount": 9,
+      "insertStatements": [
+        {
+          "table": "balance_coverage_scopes",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "0e0bb2b59f8f8711d2baf49d1021a1ffc1025f81c64d7551fe81395160ed1833"
+    },
+    {
+      "file": "0133_epos_snapshot_policies.sql",
+      "statementCount": 3,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "c04550a14ac2b905f33740291ed51eabc107f2b0d45ce8131638ae20a6733e39"
     }
   ],
   "tables": [
@@ -3883,6 +3919,80 @@
       ],
       "appendOnly": true,
       "sqlSha256": "8cb2c7d5b677d90e"
+    },
+    {
+      "name": "balance_coverage_scopes",
+      "classification": "operational-mutable",
+      "planRow": "published coverage lookup for current balance candidates",
+      "strict": true,
+      "withoutRowid": true,
+      "columns": [
+        {
+          "name": "fetch_artifact_id",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "parser_name",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 2
+        },
+        {
+          "name": "parse_run_id",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "source_id",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "dataset_key",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "unit_key",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "primaryKey": [
+        "fetch_artifact_id",
+        "parser_name"
+      ],
+      "foreignKeys": [],
+      "indexes": [
+        {
+          "name": "balance_coverage_scopes_newest",
+          "unique": false,
+          "partial": false,
+          "columns": [
+            "source_id",
+            "dataset_key",
+            "unit_key",
+            "parse_run_id"
+          ]
+        }
+      ],
+      "triggers": [],
+      "noUpdateTriggers": [],
+      "noDeleteTriggers": [],
+      "appendOnly": false,
+      "sqlSha256": "9481880573bb4926"
     },
     {
       "name": "balance_observations",
@@ -9036,6 +9146,7 @@
       ],
       "indexes": [],
       "triggers": [
+        "balance_coverage_exclude",
         "fetch_run_annotations_bump_revision_delete",
         "fetch_run_annotations_bump_revision_insert",
         "fetch_run_annotations_bump_revision_update",
@@ -9446,6 +9557,7 @@
       ],
       "indexes": [],
       "triggers": [
+        "balance_coverage_seal",
         "fetch_run_seal_requires_active_route",
         "fetch_run_seal_requires_complete_inventory",
         "fetch_run_seals_bump_revision_delete",
@@ -14059,6 +14171,7 @@
         }
       ],
       "triggers": [
+        "balance_coverage_claim",
         "parse_coverage_claims_bump_revision_delete",
         "parse_coverage_claims_bump_revision_insert",
         "parse_coverage_claims_bump_revision_update",
@@ -15980,6 +16093,8 @@
         }
       ],
       "triggers": [
+        "balance_coverage_publish",
+        "balance_coverage_republish",
         "published_parse_runs_bump_revision_delete",
         "published_parse_runs_bump_revision_insert",
         "published_parse_runs_bump_revision_update",
@@ -18701,6 +18816,18 @@
       "sqlSha256": "9d162a1f37abd68d"
     },
     {
+      "name": "balance_coverage_scope_inputs",
+      "columns": [
+        "fetch_artifact_id",
+        "parser_name",
+        "parse_run_id",
+        "source_id",
+        "dataset_key",
+        "unit_key"
+      ],
+      "sqlSha256": "a81810edbd76478a"
+    },
+    {
       "name": "card_bank_debit_facts",
       "columns": [
         "id",
@@ -19914,6 +20041,41 @@
       "timing": "BEFORE",
       "event": "UPDATE",
       "sqlSha256": "4a2fad82b3a1334e"
+    },
+    {
+      "name": "balance_coverage_claim",
+      "table": "parse_coverage_claims",
+      "timing": "AFTER",
+      "event": "INSERT",
+      "sqlSha256": "0cbc38ae9f6c500a"
+    },
+    {
+      "name": "balance_coverage_exclude",
+      "table": "fetch_run_annotations",
+      "timing": "AFTER",
+      "event": "INSERT",
+      "sqlSha256": "33383c126d3d43c2"
+    },
+    {
+      "name": "balance_coverage_publish",
+      "table": "published_parse_runs",
+      "timing": "AFTER",
+      "event": "INSERT",
+      "sqlSha256": "360b0a2119444f69"
+    },
+    {
+      "name": "balance_coverage_republish",
+      "table": "published_parse_runs",
+      "timing": "AFTER",
+      "event": "UPDATE OF PARSE_RUN_ID",
+      "sqlSha256": "354025709410eb5a"
+    },
+    {
+      "name": "balance_coverage_seal",
+      "table": "fetch_run_seals",
+      "timing": "AFTER",
+      "event": "INSERT",
+      "sqlSha256": "fe86800682dcc2c0"
     },
     {
       "name": "balance_decimals_v1",
@@ -23842,6 +24004,11 @@
       "sqlSha256": "431bca47022f2627"
     },
     {
+      "name": "balance_coverage_scopes_newest",
+      "table": "balance_coverage_scopes",
+      "sqlSha256": "4ba7b989554d0171"
+    },
+    {
       "name": "balance_observations_statement_period",
       "table": "balance_observations",
       "sqlSha256": "363c0878a2293d16"
@@ -24583,10 +24750,10 @@
     }
   ],
   "summary": {
-    "tableCount": 158,
-    "viewCount": 46,
-    "triggerCount": 639,
-    "explicitIndexCount": 160,
+    "tableCount": 159,
+    "viewCount": 47,
+    "triggerCount": 644,
+    "explicitIndexCount": 161,
     "byClassification": {
       "core-keep": [
         "account_connection_reviews",
@@ -24717,6 +24884,7 @@
       "operational-mutable": [
         "account_connection_review_state",
         "audit_overflow_counters",
+        "balance_coverage_scopes",
         "card_purchase_retirement_check",
         "card_purchase_scan_cursor",
         "card_settlement_auto_cursor",
@@ -24760,6 +24928,7 @@
       "allocations",
       "approvals",
       "audit_overflow_counters",
+      "balance_coverage_scopes",
       "calculation_runs",
       "card_purchase_retirement_check",
       "card_purchase_scan_cursor",
@@ -24820,6 +24989,7 @@
     "withoutRowidTables": [
       "artifact_relations",
       "artifact_transform_steps",
+      "balance_coverage_scopes",
       "fetch_run_annotations",
       "ingest_client_producers",
       "ingest_client_routes",
@@ -24895,8 +25065,10 @@
       "0121_prestia_bank_activity.sql",
       "0124_card_purchase_pending_link.sql",
       "0126_card_debit_account_settings.sql",
-      "0129_card_settlement_auto_cursor.sql"
+      "0129_card_settlement_auto_cursor.sql",
+      "0132_balance_coverage_scopes.sql",
+      "0133_epos_snapshot_policies.sql"
     ],
-    "schemaSha256": "a4cb4331aafb96df551a74a95d3d5573eb9b5c7a71cb2be73f9eeb92c9a9ec44"
+    "schemaSha256": "aa191616bdf979bc45b262a136be73d55291f7bfe2bb0401c940b767d42ea564"
   }
 }

@@ -21,10 +21,12 @@ import {
   type RefObject,
 } from "react";
 import {
+  notifyManager,
   partialMatchKey,
   useIsFetching,
   useQueryClient,
   type Query,
+  type QueryClient,
   type QueryKey,
 } from "@tanstack/react-query";
 import { planRefusedAsStale } from "./command-api.ts";
@@ -54,6 +56,20 @@ function visible(element: Element): boolean {
 function focusLost(): boolean {
   const active = document.activeElement;
   return active === null || active === document.body || !visible(active);
+}
+
+/**
+ * A fast answer can finish before React Query delivers either change in
+ * the fetching count. Its promise then resolves while the old button is
+ * still focused. Queue the focus check behind the query observers, which
+ * use this same scheduler to tell React about the new data.
+ */
+export async function refreshPlanQueries(
+  client: QueryClient,
+  predicate: (query: Query) => boolean,
+): Promise<void> {
+  await client.invalidateQueries({ predicate });
+  await new Promise<void>((resolve) => notifyManager.schedule(resolve));
 }
 
 /**
@@ -92,9 +108,9 @@ export function PlanRefreshScope({
       if (!planRefusedAsStale(error)) return;
       latest.current = error;
       setOrphan(null);
-      void client
-        .invalidateQueries({ predicate: matches })
-        .then(() => setSettled((current) => (latest.current === error ? error : current)));
+      void refreshPlanQueries(client, matches).then(() =>
+        setSettled((current) => (latest.current === error ? error : current)),
+      );
     },
     shown: (error, element) => {
       alerts.current.set(error, element);
@@ -102,8 +118,8 @@ export function PlanRefreshScope({
   }));
 
   useEffect(() => {
-    // An answer and the end of its fetch reach the page in one render, so no
-    // matching read in flight means the page shows what it read again.
+    // The observers have seen the answers. Another matching read may
+    // have started in the meantime, so keep waiting while one is active.
     if (settled === null || fetching > 0) return;
     // oxlint-disable-next-line react/set-state-in-effect -- consumes the settled refusal once its reads are on screen
     setSettled(null);

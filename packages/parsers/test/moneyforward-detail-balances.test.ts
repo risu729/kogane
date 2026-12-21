@@ -54,6 +54,16 @@ const summaryCard = card.replace(
   cardSummary,
 );
 
+const scheduleHeading = "引き落とし予定額合計： 1,789円";
+const scheduledCard = summaryCard
+  .replace("引き落とし予定額：未定", scheduleHeading)
+  .replace(
+    "<td>-</td><td>-</td></tr>",
+    '<td class="number">-1,234円 (2099/02/18)</td><td>-</td></tr>' +
+      '<tr><td>Another</td><td>Card</td><td>Demo</td><td class="number">-</td><td>-</td></tr>' +
+      '<tr><td>Last</td><td>Card</td><td>Demo</td><td class="number">-555円 (2099/02/25)</td><td>-</td></tr>',
+  );
+
 describe("MoneyForward observed detail measures", () => {
   test("publishes one exact provider JPY aggregate, no native AUD or duplicate product balances", () => {
     const result = parse();
@@ -148,6 +158,47 @@ describe("MoneyForward observed detail measures", () => {
         ),
       ),
     ).toThrow("moneyforward_detail_account_surface_unsupported");
+  });
+  test("keeps point measures when a card reports dated scheduled withdrawals", () => {
+    const result = parse(scheduledCard);
+    const previous = parse(summaryCard);
+    expect(result.observations).toEqual(previous.observations);
+    expect(result.coverage).toEqual(previous.coverage);
+    expect(result.issues?.map((i) => i.message)).toEqual([
+      "moneyforward_detail_card_payment_schedule_excluded",
+      "moneyforward_detail_card_debt_premium_gated",
+      "moneyforward_detail_securities_holdings_unobserved",
+    ]);
+    expect(JSON.stringify(result)).not.toMatch(/1,789|1,234|2099\/02\/18/u);
+    expect(() => parse(scheduledCard.replace("資産総額：1,200円", "資産総額：1,201円"))).toThrow(
+      "moneyforward_detail_card_asset_total_mismatch",
+    );
+  });
+  test("rejects contradictory or malformed card payment displays", () => {
+    for (const html of [
+      scheduledCard.replace(scheduleHeading, "引き落とし予定額：未定"),
+      scheduledCard.replace(scheduleHeading, "引き落とし予定額：1,789円"),
+      scheduledCard.replace(scheduleHeading, "<span>" + scheduleHeading + "</span>"),
+      scheduledCard.replace(
+        cardSummary.replace("引き落とし予定額：未定", scheduleHeading),
+        '<h1 class="heading-small">' + scheduleHeading + "</h1>",
+      ),
+      scheduledCard.replace("1,789円", "1,78円"),
+      scheduledCard.replace("1,789円", "1,789USD"),
+      scheduledCard.replace("-1,234円", "1,234円"),
+      scheduledCard.replace("-1,234円", "-1,23円"),
+      scheduledCard.replace("-1,234円", "-1,234AUD"),
+      scheduledCard.replace("-1,234円", "<span>-1,234円</span>"),
+      scheduledCard.replace("2099/02/18", "2099/02/29"),
+      scheduledCard.replace("2099/02/18", "2099/15/01"),
+      scheduledCard.replace(" (2099/02/18)", ""),
+      scheduledCard.replace('class="number">-1,234円', ">-1,234円"),
+      scheduledCard.replace("<td>-</td>", "<td>1円</td>"),
+      scheduledCard.replace("<td>-</td>", "<td><span>-</span></td>"),
+      scheduledCard.replace("-1,234円 (2099/02/18)", "-").replace("-555円 (2099/02/25)", "-"),
+      scheduledCard.replace("-555円 (2099/02/25)</td>", "-555円 (2099/02/25)"),
+    ])
+      expect(() => parse(html)).toThrow(/^moneyforward_detail_/u);
   });
   test("a gated card without points is partial, never a complete empty or zero balance", () => {
     const result = parse(card.replace(points, ""));
