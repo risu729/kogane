@@ -1,5 +1,6 @@
 import {
   creditDocumentOffers,
+  creditDocumentRefusal,
   documentBudget,
   MAX_DOCUMENT_RUN_BYTES,
   type DocumentBudget,
@@ -494,6 +495,13 @@ export async function collectCredit(
               const identity = `${canonicalPeriod}:${kind}`;
               if (!capturedDocuments.has(identity)) {
                 capturedDocuments.add(identity);
+                console.warn(
+                  JSON.stringify({
+                    event: "myjcb-credit-document-skipped",
+                    kind,
+                    reason: "offer_unsupported",
+                  }),
+                );
                 documentResults.push({ period: canonicalPeriod, kind, code: "unavailable" });
               }
             }
@@ -527,14 +535,12 @@ export async function collectCredit(
                 : retained.byteLength;
             documentResults.push({ period: canonicalPeriod, kind, code: "collected" });
           } catch (error) {
+            const reason = creditDocumentRefusal(error);
+            console.warn(JSON.stringify({ event: "myjcb-credit-document-skipped", kind, reason }));
             documentResults.push({
               period: canonicalPeriod,
               kind,
-              code:
-                error instanceof Error &&
-                error.message === "myjcb_statement_export_budget_exhausted"
-                  ? "budget_exhausted"
-                  : "unavailable",
+              code: reason === "budget_exhausted" ? "budget_exhausted" : "unavailable",
             });
             const status = safeErrorDetails(error).httpStatus;
             if (

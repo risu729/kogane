@@ -142,10 +142,15 @@ const MESSAGE_READS: Readonly<Record<string, { count: number; reason: string }>>
     reason:
       "compared only with the closed SKIP_CODES list of local myjcb_statement_export_* codes; only a listed code or unavailable is logged, never the message itself",
   },
-  "services/collector-myjcb/src/credit.ts": {
+  "services/collector-myjcb/src/documents.ts": {
     count: 1,
     reason:
-      "compared only with the exact local myjcb_statement_export_budget_exhausted code; only budget_exhausted or unavailable is retained, and the message is never logged or persisted",
+      "compared only with listed local myjcb_statement_export_* codes. Logs contain the fixed reason or unclassified and omit exception text",
+  },
+  "services/collector-myjcb/src/jpoint-history.ts": {
+    count: 1,
+    reason:
+      "compared only with exact myjcb_jpoint_history_* checks in HISTORY_CHECKS. Unknown errors yield unclassified without logging exception text",
   },
   "services/collector-sbi-shinsei/container/collector-trace.mjs": {
     count: 4,
