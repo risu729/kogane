@@ -154,7 +154,9 @@ fail until a step is done.
   [ADR 0087](adr/0087-provider-data-type-catalogue.md); guard:
   `packages/application/test/provider-data-types.test.ts`) with one entry per
   data type the provider offers, `collected`, `partial` or `not_collected`,
-  naming the issue for anything not fully collected.
+  naming the issue for anything not fully collected. While a parser has
+  no collector, give its name and reason in the test's `NOT_A_DATA_TYPE`
+  instead. Remove that exception in the same PR that registers the collector.
 - Balance metrics: add the source's metrics where PRESTIA's are
   (`packages/domain/src/metrics.ts`,
   `packages/observation-shared/src/balance-semantics.ts`), list it in
