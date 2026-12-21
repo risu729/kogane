@@ -1,11 +1,45 @@
 # V Point Pay Worker PoC
 
-This independent PoC captures `VポイントPay` (V Point Pay) prepaid balances and
-usage details for every available month from the official Android app's
-first-party JSON API, storing raw responses and a manifest in private R2. The
-`Vポイント` (V Point)/`Vマネー` (V Money) Web ledger belongs to
-`services/collector-vpoint/`, and `三井住友カード` (Sumitomo Mitsui Card)
-billing statements belong to the Vpass collector; they are not mixed.
+This disabled PoC targets `VポイントPay` (V Point Pay) prepaid balances and
+usage details. The separate `Vポイント` (V Point) and `Vマネー` (V Money)
+Web ledger belongs to `services/collector-vpoint/`. The Vpass collector
+handles `三井住友カード` (Sumitomo Mitsui Card) billing statements.
+
+## Scope checked on 2026-12-21
+
+The app Worker is disabled (`email_only`). The separate
+[notification route](../collector-vpoint/README.md#v-point-pay-notification-email-import-and-reconciliation)
+accepts supported notices. A complete acquisition covers one message. The
+[admin inventory](../../packages/application/src/collection/provider-data-types.ts)
+marks balance and cash movements as partial under
+[issue 453](https://github.com/risu729/kogane/issues/453).
+
+| Notice or inquiry | Evidence the collector can keep | Remains unknown |
+| --- | --- | --- |
+| Usage | Message date, reported amount and merchant when present. Explicit points used stay separate. | Final settlement, split between points and prepaid yen |
+| Charge or balance addition | Notified amount and supplied detail | Full top-up history and source reconciliation |
+| Decline | Attempt and any stated amount, without a posted debit | Later successful payment |
+| Balance following a notice | Explicit yen at message time, including an explicit zero | Current balance in the app |
+| Transfers, cancellations and refunds | No separate supported notification format | Completeness, final value and links to earlier transactions |
+| Wallet statement | No automated app read or manual file import | Full history and missing periods |
+
+SMBC Card describes
+[SMS registration](https://www.smbc-card.com/mem/for_vpointapp/index.jsp) and an
+[in-app history inquiry](https://faq-nyukai.smbc-card.com/--69969bad4e77d06482d0336e).
+The holder can sign in on their own device, open `利用明細` (transaction
+history) from Home and check the relevant period there. This is a manual check
+only. The reviewed guidance establishes neither an export for ingestion nor a
+supported unattended refresh. Do not upload screenshots, forward app credentials
+or start a second registration. Keep the app Worker disabled until a supported
+read flow and acquisition through publication are verified.
+
+[Authorization adjustments](https://www.smbc-card.com/mem/for_vpointapp/howto/attention.jsp)
+can change the amount.
+[Refunds](https://faq-mem.smbc-card.com/--69969bad3c1df214f92ff0cc) may arrive
+later, and a
+[point-funded return](https://www.smbc-card.com/mem/for_vpointapp/howto/point_prioritize.jsp)
+can credit the prepaid balance. Leave gaps unknown and preserve each notice
+independently.
 
 ## Runtime profile
 
@@ -90,11 +124,9 @@ without changing the DO or app credentials themselves.
 
 ## Authentication and Worker execution
 
-Initial setup alone uses the official app's phone number/SMS/6-digit app
-passcode. Copy its refresh token and the random device UUID stored in Realm into
-Worker secrets once. Protected-DEX `EncryptDevice` generates `device_id` from
-only the UUID and current epoch seconds, without Android Keystore or hardware
-attestation, so it can be reproduced in a Worker.
+The historical prototype assumed a holder-provided session. There is no
+supported bootstrap or credential transfer procedure. The following describes
+the dormant code only.
 
 Each run first performs a refresh-token grant. The rotated refresh token in the
 response is saved immediately in a single SQLite Durable Object and used

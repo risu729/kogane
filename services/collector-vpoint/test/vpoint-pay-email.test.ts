@@ -21,9 +21,73 @@ describe("V Point Pay notification email", () => {
     expect(parsed?.event.eventType).toBe("usage");
     expect(parsed?.event.amountYen).toBe(1234);
     expect(parsed?.event.usedPoints).toBe(200);
+    expect(parsed?.event.balanceYen).toBe(1000);
     expect(parsed?.event.merchant).toBe("テスト加盟店");
     expect(parsed?.delivery).toBe("direct");
     expect(shouldForwardToMailbox(parsed ?? null)).toBeTrue();
+  });
+
+  test("reads one exact post-usage balance, including an explicit zero", async () => {
+    for (const [text, expected] of [
+      ["◇利用後の残高：12,345円", 12345],
+      ["＜ご利用後の残高＞\r\n　0 円　", 0],
+      ["＜ご利用後の残高＞\r\n", null],
+      ["＜ご利用後の残高＞\r\n\r\n10円", null],
+      ["＜ご利用後の残高＞\r\n◇利用金額：10円", null],
+      ["＜ご利用後の残高＞\r\n10ポイント", null],
+      ["＜ご利用後の残高＞\r\n10円と20円", null],
+      ["＜ご利用後の残高＞\r\n10円\r\n◇利用後の残高：10円", null],
+      ["＜ご利用後の残高＞\r\n10円\r\n＜ご利用後の残高＞\r\n20円", null],
+      ["◇利用後の残高：\r\n◇チャージ金額：10円", null],
+      ["◇利用先：利用後の残高：10円", null],
+    ] as const) {
+      const parsed = await parseVPointPayEmail(notification(text));
+      expect(parsed?.event.balanceYen).toBe(expected);
+    }
+  });
+
+  test("does not borrow a usage balance for any other type of notice", async () => {
+    for (const [subject, amountLabel, balanceLabel] of [
+      ["チャージ受付のお知らせ", "チャージ金額", "チャージ後の残高"],
+      ["プリペイド残高加算のお知らせ", "加算額", "加算後のプリペイド残高"],
+      ["ご利用不可のお知らせ", "利用金額", null],
+    ] as const) {
+      const text = `◇${amountLabel}：15円\r\n＜ご利用後の残高＞\r\n250円`;
+      const parsed = await parseVPointPayEmail(notification(text, subject));
+      expect(parsed?.event.amountYen).toBe(15);
+      expect(parsed?.event.balanceYen).toBeNull();
+      if (balanceLabel) {
+        const withOwnBalance = notification(`${text}\r\n◇${balanceLabel}：50円`, subject);
+        expect((await parseVPointPayEmail(withOwnBalance))?.event.balanceYen).toBe(50);
+      }
+    }
+  });
+
+  test("never guesses a number from another line or part of a malformed field", async () => {
+    for (const text of [
+      "◇利用金額：\r\n◇利用後の残高：12円",
+      "◇利用金額：前回分1円",
+      "◇利用金額：1.5円",
+      "◇利用金額：,円",
+      "◇利用金額：1,01円",
+      "◇利用金額：1,200円 12円",
+      "◇利用金額：9007199254740992円",
+      "◇利用金額：100円\r\n◇利用金額：100円",
+      "◇利用先：利用金額：10円",
+      "◇累計利用金額：1円",
+    ]) {
+      const parsed = await parseVPointPayEmail(notification(text));
+      expect(parsed?.event.amountYen).toBeNull();
+    }
+    for (const text of [
+      "（内、利用Vポイント数：1,1ポイント）",
+      "内、利用Vポイント数：\r\n別の残高：5ポイント",
+      "内、利用Ｖポイント数：1ポイント\r\n内、利用Vポイント数：2ポイント",
+    ]) {
+      expect((await parseVPointPayEmail(notification(text)))?.event.usedPoints).toBeNull();
+    }
+    const negative = await parseVPointPayEmail(notification("◇利用金額：-1,200円"));
+    expect(negative?.event.amountYen).toBe(-1200);
   });
 
   test("finds the original notification in a forwarded rfc822 attachment", async () => {
