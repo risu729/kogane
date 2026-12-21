@@ -95,8 +95,24 @@ export async function extractAccountDetails() {
   const accountKey = Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
-  const pendingCell = root.querySelector(".transaction-pending tbody > tr > td[colspan='3']");
-  const pendingState = clean(pendingCell) === "No Pending transactions found" ? "empty" : "unknown";
+  // A hidden placeholder or a second pending row cannot prove an empty
+  // table. Treat the pending view independently of the history below.
+  const sections = root.querySelectorAll(".transaction-pending");
+  const pending = sections.length === 1 ? sections[0] : null;
+  const pendingRows = pending?.querySelectorAll("tbody > tr, tfoot > tr");
+  const pendingRow = pendingRows?.length === 1 ? pendingRows[0] : null;
+  const pendingCell = pendingRow?.childElementCount === 1 ? pendingRow.firstElementChild : null;
+  const pendingState =
+    pending?.querySelectorAll("tbody").length === 1 &&
+    pendingCell?.matches("tbody > tr > td[colspan='3']") &&
+    !pendingCell.closest('[hidden], [aria-hidden="true" i]') &&
+    pendingCell.childElementCount === 0 &&
+    pendingCell.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+    pendingCell.getBoundingClientRect().width > 0 &&
+    pendingCell.getBoundingClientRect().height > 0 &&
+    clean(pendingCell) === "No Pending transactions found"
+      ? "empty"
+      : "unknown";
   const tables = root.querySelectorAll("#transaction-all table[id='txnHistoryTable']");
   let historyState = "unknown";
   let openingBalanceText = null;
