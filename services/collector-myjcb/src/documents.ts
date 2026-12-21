@@ -1,7 +1,7 @@
 import type { MyJcbExportKind } from "../../../packages/domain/src/myjcb-statement-export";
 import {
-  MYJCB_CREDIT_CSV_REFUSALS,
-  MyJcbCreditCsvRefusal,
+  MYJCB_CREDIT_CSV_HEADERS,
+  validateMyJcbCreditCsvText,
   validateMyJcbCreditExport,
 } from "../../../packages/domain/src/myjcb-statement-export";
 import { parse, type DefaultTreeAdapterMap } from "parse5";
@@ -88,16 +88,56 @@ export function creditDocumentOffers(
   };
 }
 
-/** Classify only the shared validator's closed checks and known read errors. */
+// Only inspect bytes the shared validator already refused. No diagnostic
+// can accept a file or alter the pinned document parser's validation.
+function rejectedCsvReason(bytes: Uint8Array) {
+  if (!bytes.length || bytes.length > 8 * 1024 * 1024) return "unsupported";
+  let csv: string;
+  try {
+    csv = new TextDecoder("shift_jis", { fatal: true }).decode(bytes);
+  } catch {
+    return "csv_encoding";
+  }
+  if (csv.includes("\0") || csv.charCodeAt(0) === 0xfeff) return "csv_control";
+  if (/(?<!\r)\n|\r(?!\n)/u.test(csv)) return "csv_line_ending";
+  const lines = csv.split("\r\n");
+  let header: number | undefined;
+  for (const [index, line] of lines.entries()) {
+    if (!line.includes(MYJCB_CREDIT_CSV_HEADERS[0])) continue;
+    try {
+      // A fixed preamble isolates one candidate header and reuses the
+      // validator's exact label and quoting checks.
+      validateMyJcbCreditCsvText("preamble\r\n" + line);
+    } catch {
+      continue;
+    }
+    if (header !== undefined) return "csv_header_repeated";
+    header = index;
+  }
+  if (header === undefined) return "csv_header_missing";
+  return lines.slice(0, header).some((line) => line.trim() !== "")
+    ? "unsupported"
+    : "csv_preamble_missing";
+}
+
+const EXPORT_REASONS = [
+  "budget_exhausted",
+  "too_large",
+  "headers_unsupported",
+  "unsupported",
+  "csv_encoding",
+  "csv_control",
+  "csv_line_ending",
+  "csv_header_missing",
+  "csv_header_repeated",
+  "csv_preamble_missing",
+] as const;
+
 export function creditDocumentRefusal(error: unknown): string {
   try {
-    if (error instanceof MyJcbCreditCsvRefusal)
-      return MYJCB_CREDIT_CSV_REFUSALS.find((reason) => reason === error.reason) ?? "unclassified";
     const message = error instanceof Error ? error.message : "";
     return (
-      ["budget_exhausted", "too_large", "headers_unsupported", "unsupported"].find(
-        (code) => message === `myjcb_statement_export_${code}`,
-      ) ?? "unclassified"
+      EXPORT_REASONS.find((code) => message === `myjcb_statement_export_${code}`) ?? "unclassified"
     );
   } catch {
     // An unreadable exception must not stop the remaining files.
@@ -122,7 +162,14 @@ export async function fetchCreditDocument(
   );
   if (response.body.byteLength > remainingBytes)
     throw new Error("myjcb_statement_export_budget_exhausted");
-  validateMyJcbCreditExport(kind, new Uint8Array(response.body));
+  const bytes = new Uint8Array(response.body);
+  try {
+    validateMyJcbCreditExport(kind, bytes);
+  } catch (error) {
+    if (kind === "csv")
+      throw new Error(`myjcb_statement_export_${rejectedCsvReason(bytes)}`, { cause: error });
+    throw error;
+  }
   return {
     dataset: `credit-${kind}`,
     filename,

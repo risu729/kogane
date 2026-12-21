@@ -2581,8 +2581,10 @@ does not prove an attachment header, valid encoding or the exact CSV header.
 - `myjcb-credit-document-skipped` names the kind and reason for an unsupported
   offer or failed read or validation. Check attachment/media refusal separately
   from CSV decoding, control characters, line endings, missing or repeated
-  exact headers and missing preamble. The validator reports its own check
-  without reading a rejected file again. Unknown errors are `unclassified`.
+  exact headers and missing preamble. Only after the shared validator
+  rejects a CSV does the collector inspect the rejected bytes in memory.
+  It uses the same validator to check candidate header lines individually.
+  Unknown errors are `unclassified`.
 
 Check the next scheduled run before extending any accepted shape. Retention
 of two pages does not establish a valid balance history. A rejected export

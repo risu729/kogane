@@ -15,35 +15,14 @@ export const MYJCB_CREDIT_CSV_HEADERS = [
   "備考",
 ] as const;
 
-// The rejected file is never stored. Name the failed check at the validator
-// without including field values, header text or decoder messages.
-export const MYJCB_CREDIT_CSV_REFUSALS = [
-  "csv_encoding",
-  "csv_control",
-  "csv_line_ending",
-  "csv_header_missing",
-  "csv_header_repeated",
-  "csv_preamble_missing",
-] as const;
-
-export class MyJcbCreditCsvRefusal extends Error {
-  constructor(readonly reason: (typeof MYJCB_CREDIT_CSV_REFUSALS)[number]) {
-    super("myjcb_statement_export_unsupported");
-  }
-}
-
 export function validateMyJcbCreditCsvText(csv: string): void {
-  if (csv.includes("\0") || csv.charCodeAt(0) === 0xfeff)
-    throw new MyJcbCreditCsvRefusal("csv_control");
-  if (/(?<!\r)\n|\r(?!\n)/u.test(csv)) throw new MyJcbCreditCsvRefusal("csv_line_ending");
+  if (csv.includes("\0") || csv.charCodeAt(0) === 0xfeff || /(?<!\r)\n|\r(?!\n)/u.test(csv)) fail();
   const lines = csv.split("\r\n");
   const headers = lines.flatMap((line, index) =>
     columns(line)?.join("\0") === MYJCB_CREDIT_CSV_HEADERS.join("\0") ? [index] : [],
   );
-  if (headers.length === 0) throw new MyJcbCreditCsvRefusal("csv_header_missing");
-  if (headers.length > 1) throw new MyJcbCreditCsvRefusal("csv_header_repeated");
-  if (!lines.slice(0, headers[0]!).some((line) => line.trim() !== ""))
-    throw new MyJcbCreditCsvRefusal("csv_preamble_missing");
+  if (headers.length !== 1 || !lines.slice(0, headers[0]!).some((line) => line.trim() !== ""))
+    fail();
 }
 function columns(line: string): string[] | null {
   const result: string[] = [];
@@ -75,13 +54,7 @@ export function validateMyJcbCreditExport(kind: MyJcbExportKind, bytes: Uint8Arr
     return;
   }
   if (kind === "csv") {
-    let csv: string;
-    try {
-      csv = new TextDecoder("shift_jis", { fatal: true }).decode(bytes);
-    } catch {
-      throw new MyJcbCreditCsvRefusal("csv_encoding");
-    }
-    validateMyJcbCreditCsvText(csv);
+    validateMyJcbCreditCsvText(new TextDecoder("shift_jis", { fatal: true }).decode(bytes));
     return;
   }
   const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);

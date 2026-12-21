@@ -2,7 +2,6 @@ import { expect, spyOn, test } from "bun:test";
 import { collectCredit, type CreditReadClient } from "../src/credit";
 import { creditDocumentOffers } from "../src/documents";
 import { creditMenu } from "./synthetic-myjcb";
-import { MyJcbCreditCsvRefusal } from "../../../packages/domain/src/myjcb-statement-export";
 import { creditExportBytes } from "../../../packages/parsers/test/myjcb-document-fixture";
 import { myJcbRunPlan } from "../src/shared-collection";
 import type { ReadResponse } from "../src/client";
@@ -262,10 +261,7 @@ test("refused credit files log a closed reason without file content, card, perio
       [new Uint8Array([...csv, ...csv]), "csv_header_repeated"],
       [new Error("myjcb_statement_export_headers_unsupported"), "headers_unsupported"],
       [new Error("myjcb_statement_export_private_provider_message"), "unclassified"],
-      [
-        Object.assign(new MyJcbCreditCsvRefusal("csv_header_missing"), { reason: "private" }),
-        "unclassified",
-      ],
+      [Object.assign(new Error("unknown"), { reason: "private" }), "unclassified"],
       [
         Object.defineProperty(new Error(), "message", {
           get() {

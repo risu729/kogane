@@ -34,16 +34,6 @@ successful parse published. No migration is required. Tests in
 `packages/parsers/test/sbi-vc-refusals.test.ts` cover both directions,
 malformed labels and a disagreement after a valid historical row.
 
-## MyJCB credit document refusal reasons (metadata 1.0.2)
-
-2026-12-21, [issue 1251](https://github.com/risu729/kogane/issues/1251).
-The shared credit-file validator now identifies which CSV check failed.
-`myjcb-statement-document-metadata` 1.0.2 takes the new code digest. It
-accepts the same original bytes as 1.0.1, makes the same evidence-only
-claim and emits no rows. The repair lane can re-parse retained files.
-A file the collector refused has no stored bytes and needs a later successful
-read while the provider still offers it. No other parser digest changes.
-
 ## Unobserved provider shapes no longer publish as facts (Sony gross balance 1.1.0, SBI VC position summary 0.3.0, cashflows 0.2.3, executions 0.2.3)
 
 2026-12-01. Owner decisions of 2026-11-22 in
