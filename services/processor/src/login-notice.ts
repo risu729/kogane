@@ -1,9 +1,8 @@
 // Fumi's exclusive owner for provider login notices (ADR 0140).
 //
-// A notice is `handled` only when Fumi verified the provider's DKIM domain,
-// its body says nothing that contradicts Kogane, and an unclaimed login that a
-// collector recorded before submitting it (`provider_logins`) lies in the
-// notice's window. Everything else is `not_applicable`, so Fumi's own rules
+// A notice is `handled` only when Fumi verified the provider's DKIM domain
+// and the notice explains a recorded collector login or explicitly identifies
+// a supported MoneyForward login. Everything else is `not_applicable`, so Fumi's own rules
 // decide how the owner hears of it. The owner reads the mail text in memory
 // only: what it stores and logs is the provider, closed codes, digests and
 // instants.
@@ -18,6 +17,8 @@ interface Reading {
   precision: Precision;
   /** The collector channel the notice names, when it names one. */
   channel?: string;
+  /** Set only for the exact, provider-stated combination of service and channel. */
+  reportedService?: "moneyforward";
 }
 interface Provider {
   source: string;
@@ -95,10 +96,15 @@ export const LOGIN_NOTICE_PROVIDERS: readonly Provider[] = [
       const when = /^(\d{4})\/(\d{1,2})\/(\d{1,2}) (\d{1,2}):(\d{2})$/u.exec(
         after(all, "■ログイン日時") ?? "",
       );
-      const channel = SBI_CHANNELS[after(all, "■ログインチャネル") ?? ""];
-      if (!when || !channel || after(all, "■他社提供の資産管理サービス") !== "-") return null;
+      const stated = after(all, "■ログインチャネル");
+      const service = after(all, "■他社提供の資産管理サービス");
+      if (!when || !stated) return null;
       const at = jst(when[1]!, when[2]!, when[3]!, when[4]!, when[5]!);
-      return at === null ? null : { at, precision: "minute", channel };
+      if (at === null) return null;
+      if (service === "マネーフォワード" && stated === "メインサイト")
+        return { at, precision: "minute", reportedService: "moneyforward" };
+      if (service !== "-" || !Object.hasOwn(SBI_CHANNELS, stated)) return null;
+      return { at, precision: "minute", channel: SBI_CHANNELS[stated]! };
     },
   },
   {
@@ -348,6 +354,7 @@ export function receiptOf(request: ReceiptRequest, result: OwnerResult): OwnerRe
 /** What the notice asks of the login records, or why it asks nothing. */
 export type NoticeVerdict =
   | { kind: "decline"; source: string | null; reason: string }
+  | { kind: "reported"; source: string; loginAt: number }
   | {
       kind: "match";
       source: string;
@@ -387,6 +394,13 @@ export function judgeNotice(offer: LoginNoticeOffer): NoticeVerdict {
   const received = Date.parse(offer.source.receivedAt);
   const reading = provider.read(subject, offer.input.text, received);
   if (!reading) return { kind: "decline", source, reason: "body_unsupported" };
+  if (reading.reportedService === "moneyforward") {
+    // A reported minute must be current at receipt. Do not retrospectively
+    // explain old mail, future instants or a service inferred from timing.
+    if (reading.at === undefined || reading.at > received || received - reading.at > 5 * MINUTE)
+      return { kind: "decline", source, reason: "report_outside_window" };
+    return { kind: "reported", source, loginAt: reading.at };
+  }
   const channel = reading.channel === undefined ? {} : { channel: reading.channel };
   if (reading.precision === "none" || reading.at === undefined) {
     return {
@@ -453,6 +467,12 @@ const FIND_LOGIN = `SELECT id FROM provider_logins
     attempted_at ASC
   LIMIT 1`;
 const CLAIM_LOGIN = "UPDATE provider_logins SET claimed_by = ? WHERE id = ? AND claimed_by IS NULL";
+// The provider attests this login. Store it already claimed so no collector
+// lookup can ever use it. A separate notice for the same provider minute
+// loses the claim, including when two offers raced. Avoid REPLACE (0127).
+const CLAIM_REPORT = `INSERT INTO provider_logins (id, source, channel, attempted_at, claimed_by)
+  SELECT ?1, ?2, 'moneyforward-reported', ?3, ?4
+  WHERE NOT EXISTS (SELECT 1 FROM provider_logins WHERE id = ?1)`;
 // Handled only when the claim above took the row for this operation.
 const RECORD_CLAIM = `INSERT INTO login_notice_offers
   (operation_id, request_sha256, source, result, login_at, login_id, reason_code, decided_at)
@@ -505,7 +525,9 @@ export async function loginNoticeOffer(
   }
   const verdict = judgeNotice(offer);
   let loginId: string | null = null;
-  if (verdict.kind === "match") {
+  if (verdict.kind === "reported") {
+    loginId = `mf-report:${verdict.source}:${verdict.loginAt}`;
+  } else if (verdict.kind === "match") {
     try {
       const found = await db
         .prepare(FIND_LOGIN)
@@ -539,7 +561,11 @@ export async function loginNoticeOffer(
     return receiptOf(offer, "not_applicable");
   }
   await db.batch([
-    db.prepare(CLAIM_LOGIN).bind(offer.operationId, loginId),
+    verdict.kind === "reported"
+      ? db
+          .prepare(CLAIM_REPORT)
+          .bind(loginId, verdict.source, iso(verdict.loginAt), offer.operationId)
+      : db.prepare(CLAIM_LOGIN).bind(offer.operationId, loginId),
     db
       .prepare(RECORD_CLAIM)
       .bind(

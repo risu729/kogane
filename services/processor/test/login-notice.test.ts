@@ -168,7 +168,7 @@ describe("SBI証券", () => {
     ]);
   });
 
-  test("another channel, a linked asset service or no login is left to Fumi", async () => {
+  test("another channel, a contradictory linked service or no login is left to Fumi", async () => {
     await login("sbi-securities", "foreign-kabu-app", "2026-12-10T21:00:49.000Z");
     for (const text of [
       sbiText("2026/12/11 6:00", "株アプリ"),
@@ -194,6 +194,76 @@ describe("SBI証券", () => {
     await login("sbi-securities", "kabu-app", "2026-12-10T21:00:30.000Z");
     const result = await loginNoticeOffer(db, await offer(sbi(sbiText("2026/12/11 6:00"))), clock);
     expect(result.result).toBe("not_applicable");
+  });
+});
+
+describe("a provider-stated MoneyForward login", () => {
+  const reported = (time = "2026/12/11 6:00") =>
+    sbi(sbiText(time, "メインサイト", "マネーフォワード"));
+
+  test("records a preclaimed distinct login and preserves the collector's own claim", async () => {
+    const id = await login("sbi-securities", "foreign-kabu-app", "2026-12-10T21:00:49.000Z");
+    const request = await offer(reported());
+    const receipt = await loginNoticeOffer(db, request, clock);
+    expect(receipt.result).toBe("handled");
+    expect(await loginNoticeOffer(db, request, clock)).toEqual(receipt);
+    const rows = await db
+      .prepare("SELECT channel, attempted_at, claimed_by FROM provider_logins ORDER BY rowid")
+      .all();
+    expect(rows.results).toEqual([
+      { channel: "foreign-kabu-app", attempted_at: "2026-12-10T21:00:49.000Z", claimed_by: null },
+      {
+        channel: "moneyforward-reported",
+        attempted_at: "2026-12-10T21:00:00.000Z",
+        claimed_by: request.operationId,
+      },
+    ]);
+    const direct = await offer(sbi(sbiText("2026/12/11 6:00")));
+    expect((await loginNoticeOffer(db, direct, clock)).result).toBe("handled");
+    expect(
+      await db
+        .prepare("SELECT claimed_by FROM provider_logins WHERE id=?")
+        .bind(id)
+        .first("claimed_by"),
+    ).toBe(direct.operationId);
+    expect(logged.join("")).not.toMatch(/メインサイト|マネーフォワード|2026|sbisec/u);
+  });
+
+  test("only one notice can claim a reported minute, even without any collector", async () => {
+    for (const result of ["handled", "not_applicable"] as const) {
+      expect((await loginNoticeOffer(db, await offer(reported()), clock)).result).toBe(result);
+    }
+    const next = await offer(reported("2026/12/11 5:59"));
+    expect((await loginNoticeOffer(db, next, clock)).result).toBe("handled");
+    expect(await db.prepare("SELECT count(*) AS n FROM provider_logins").first("n")).toBe(2);
+    expect(
+      (await db.prepare("SELECT reason_code FROM login_notice_offers ORDER BY rowid").all())
+        .results,
+    ).toEqual([{ reason_code: null }, { reason_code: "claimed_elsewhere" }, { reason_code: null }]);
+  });
+
+  test("requires exact authenticated, unambiguous service, channel and recent JST minute", async () => {
+    const valid = reported();
+    for (const input of [
+      { ...valid, authenticatedDomain: null },
+      { ...valid, authenticatedDomain: "other.example" },
+      { ...valid, from: "other@sbisec.co.jp" },
+      { ...valid, subject: "ログイン通知（変更）" },
+      sbi(valid.text + "\n■ログイン日時\n2026/12/11 6:00"),
+      sbi(valid.text + "\n■ログインチャネル\nメインサイト"),
+      sbi(valid.text + "\n■他社提供の資産管理サービス\n-"),
+      sbi(valid.text.replace("メインサイト", "米国株アプリ")),
+      sbi(valid.text.replace("マネーフォワード", "マネーフォワード?")),
+      sbi(valid.text.replace("マネーフォワード", "-")),
+      sbi(valid.text.replace("メインサイト", "constructor")),
+      reported("2026/12/11 5:55"),
+      reported("2026/12/11 6:01"),
+      reported("2026/02/29 6:00"),
+    ])
+      expect((await loginNoticeOffer(db, await offer(input), clock)).result).toBe("not_applicable");
+    const expired = await loginNoticeOffer(db, await offer(valid), () => NOW + 5_000);
+    expect(expired.result).toBe("retryable_error");
+    expect(await db.prepare("SELECT count(*) AS n FROM provider_logins").first("n")).toBe(0);
   });
 });
 

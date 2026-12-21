@@ -1204,10 +1204,13 @@ The Worker also exports `FumiLoginNotice`, Fumi's exclusive owner
 ([ADR 0140](adr/0140-login-notice-correlation.md)). Only Fumi's service binding
 reaches it; no HTTP route delegates to it. `manifest()` returns the manifest
 built in `src/login-notice.ts`, `offer()` decides one notice and `receipt()`
-reads the stored answer. An offer reads `login_notice_offers` by operation ID,
-one indexed range of `provider_logins` by source and time, and writes one row
-(a decline) or one batch (the claim and its row). It writes one
-`login-notice-offer` log line with the provider, the result and a closed reason
-code (`unknown_notice`, `domain_unverified`, `body_unsupported`,
-`no_recorded_login`, `claimed_elsewhere`, `attempt_expired`,
-`store_unavailable`, `manifest_mismatch`), never the mail text.
+reads the stored answer. An offer reads `login_notice_offers` by operation ID.
+It looks up a collector login in one indexed range by source and time. For an
+authenticated SBI Securities report explicitly naming MoneyForward, it instead
+inserts one already claimed `moneyforward-reported` row per provider minute by
+primary key. A decision writes one row (a decline) or one batch (the claim and
+its receipt). It writes one `login-notice-offer` log line with the provider, the
+result and a closed reason code (`unknown_notice`, `domain_unverified`,
+`body_unsupported`, `no_recorded_login`, `claimed_elsewhere`,
+`report_outside_window`, `attempt_expired`, `store_unavailable`,
+`manifest_mismatch`), never the mail text.
