@@ -1103,9 +1103,17 @@ message, `attemptId: message-<that digest>`, run window the message's own date,
 `providerOutcome: success`, `coverageStatus: complete`, one unit
 (`notification`/`message`), and one transformation (`extracted`,
 `vpoint-pay-email-parser`) from `notification.eml` to `normalized-event.json`.
-Every field is derived from the message, so a redelivery produces the same
-terminal digest and is answered `already_persisted`, which replaces the
-retired legacy duplicate check. `producerVersion` is part of that
+The event and provenance retain their v2 schemas. A corrected numeric
+extraction that changes a normalized value uses transformer version
+`vpoint-pay-email-event-v2.1`. This includes the separate post-use balance
+line and refusing a number borrowed from another field. All byte-identical
+normalizations keep the original transformation version. See the
+[notification scope and gaps](../services/collector-vpoint-pay/README.md#scope-checked-on-2026-12-21).
+
+An identical delivery under the same version produces the same terminal
+digest and is answered `already_persisted`. If the correction changes an
+existing terminal, redelivery yields `conflict`. The stored evidence is
+never silently normalized again. `producerVersion` is part of that
 digest: a mail redelivered after a `COLLECTOR_SCHEMA_VERSION` bump is a
 `conflict`, and the handler then fails the delivery rather than overwrite the
 terminal already written for that message. The same holds for a mail stored

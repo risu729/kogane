@@ -295,8 +295,9 @@ is one of:
 Original `notification.eml` and normalized `normalized-event.json` are
 content-addressed in shared DATA as 1 run per 1 notification, followed last by
 terminal `runs/v-point-pay-email/<original-sha256>/terminal.json`. The run ID is
-the original hash, so forwarding the same notification again yields
-`already_persisted` without adding another original. Notifications forwarded
+the original hash. An identical delivery with the same terminal digest yields
+`already_persisted`. A different digest for that message yields `conflict` and
+leaves the original evidence intact. Notifications forwarded
 from Gmail as `message/rfc822` attachments already exist in Gmail and are not
 sent back by the Worker. Official-sender notifications delivered directly to the
 `VPOINT_PAY_EMAIL_RECIPIENT` address are forwarded to the existing Gmail
@@ -304,6 +305,16 @@ destination after DATA storage. Other mail, such as OTPs or forwarding-address
 confirmations, is also forwarded as before. This distinction lets Gmail continue
 displaying notifications after the registered V Point Pay address changes to the
 alias, while Gmail backfill avoids forwarding loops.
+
+A numeric field must contain a single integer in the expected unit, either
+ungrouped or with three-digit groups. The usage fixture also shows
+`＜ご利用後の残高＞` (balance after use) with the yen value on the immediately
+following line. That form applies only to usage. Duplicate or malformed figures
+stay unknown. A notification missing its required amount retains the original
+mail and fails the downstream parser. A stated balance is an observation at
+message time. See the
+[scope table and holder procedure](../collector-vpoint-pay/README.md#scope-checked-on-2026-12-21)
+for gaps including current wallet balance and full statements.
 
 Existing-email backfill procedure:
 
@@ -319,8 +330,9 @@ Existing-email backfill procedure:
    request.
 
 3. Each forwarded notification is saved to DATA as a `v-point-pay-email` run.
-   Re-forwarding is safe (`already_persisted`), but forwarding only missing
-   messages is sufficient. The handler stores notifications only when the
+   Forward only missing messages. A different wrapper, provenance or revised
+   normalization can conflict with the stored terminal. The handler stores
+   notifications only when the
    envelope recipient is `VPOINT_PAY_EMAIL_RECIPIENT`; notifications forwarded
    to the `VPOINT_EMAIL_RECIPIENT` address are not stored.
 

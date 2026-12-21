@@ -229,7 +229,7 @@ export async function vPointPayEmailRunPlan(
         transformationId: "normalized-event",
         stepKind: "extracted",
         transformerId: EMAIL_PARSER_ID,
-        transformerVersion: prepared.event.schemaVersion,
+        transformerVersion: prepared.transformerVersion ?? prepared.event.schemaVersion,
         inputArtifactKeys: [eml.artifactKey],
         outputArtifactKey: normalized.artifactKey,
       },
