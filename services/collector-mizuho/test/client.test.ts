@@ -246,6 +246,48 @@ describe("direct Mizuho read transport", () => {
     expect(result.issues).toEqual(["invalid-history-period"]);
     expect(q.calls).toHaveLength(3);
   });
+  test.each([
+    '<select name="lstDateFromMonth"><option value="9">9</option><option disabled selected value="10">10</option></select>',
+    '<select name="lstDateFromMonth"><option value="9">9</option><optgroup disabled><option selected value="9">9</option></optgroup></select>',
+    '<select name="lstDateFromMonth" size="2"><option value="9">9</option><option value="10">10</option></select>',
+  ])("a month with no submittable option cannot prove the requested range", async (select) => {
+    const page = historyHtml().replace('<input name="lstDateFromMonth" value="9">', select);
+    const q = queued([html(accountHtml()), html(page)]);
+    const result = await collectWithStatements({ session: session(), fetcher: q.fetcher });
+    expect(result.partial).toBe(true);
+    expect(result.issues).toEqual(["unexpected-form-control"]);
+    expect(result.histories).toHaveLength(0);
+    expect(result.artifacts).toHaveLength(1);
+    expect(q.calls).toHaveLength(2);
+  });
+  test("a disabled fieldset excludes controls except inside its first legend", () => {
+    const choice = '<select name="lstDateFromMonth"><option value="9">9</option></select>';
+    const extract = (markup: string) => extractMizuhoForm(form("ACCHST_04110B", markup));
+    for (const markup of [
+      `<fieldset disabled>${choice}</fieldset>`,
+      `<fieldset disabled><legend>First</legend><legend>${choice}</legend></fieldset>`,
+      `<fieldset disabled><fieldset><legend>${choice}</legend></fieldset></fieldset>`,
+      `<fieldset disabled><legend><fieldset disabled>${choice}</fieldset></legend></fieldset>`,
+    ]) {
+      expect(() => extract(markup)).toThrow("unexpected-form-control");
+    }
+    for (const markup of [
+      `<fieldset>${choice}</fieldset>`,
+      `<fieldset disabled><legend>${choice}</legend></fieldset>`,
+    ]) {
+      expect(extract(markup).fields.lstDateFromMonth).toBe("9");
+    }
+  });
+  test("an ordinary dropdown defaults to its first enabled option", () => {
+    const controls = extractMizuhoForm(
+      form(
+        "ACCHST_04110B",
+        '<select name="lstDateFromMonth"><optgroup disabled><option value="7">7</option></optgroup>' +
+          '<option disabled value="8">8</option><option value="9">9</option></select>',
+      ),
+    );
+    expect(controls.fields.lstDateFromMonth).toBe("9");
+  });
   test("flags unobserved pagination without inventing a next-page request", async () => {
     const q = queued([html(accountHtml()), html(historyHtml(2))]);
     const result = await collectMizuho({ session: session(), fetcher: q.fetcher });
