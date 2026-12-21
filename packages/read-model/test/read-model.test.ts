@@ -35,6 +35,21 @@ import {
 } from "../src/index";
 import * as sql from "../src/sql";
 
+/** The rolling EPOS payment history carries eligibility only. */
+const EPOS_UNIT_POLICIES = [
+  "monthly-usage",
+  "payment-history",
+  "payments",
+  "points",
+  "prepaid-balance",
+].map((dataset) => ({
+  source_id: "epos",
+  parser_name: "epos-" + dataset,
+  dataset,
+  unit_scope: "unit",
+  snapshot_selection: dataset === "payment-history" ? 0 : 1,
+}));
+
 /** The bounded classic SBI VC datasets retain snapshot selection independently. */
 const SBI_VC_UNIT_POLICIES = [
   ...(
@@ -530,6 +545,7 @@ describe("named concepts in the final SQL", () => {
           unit_scope: "unit",
           snapshot_selection: 0,
         },
+        ...EPOS_UNIT_POLICIES,
         ...myJcbDocumentUnitPolicies,
         ...SBI_VC_UNIT_POLICIES,
         ...smbcUnitPolicies,
@@ -554,7 +570,7 @@ describe("named concepts in the final SQL", () => {
     expect(
       db
         .query(
-          "SELECT count(*) AS n FROM dataset_snapshot_policies WHERE policy_id <> 'legacy-warning-compat-v1' AND parser_name NOT IN ('st-george-balances', 'sbi-shinsei-exchange-rate', 'prestia-bank-balances', 'prestia-bank-activity', 'sbi-shinsei-monthly-report-metadata', 'moneyforward-detail-balances', 'sbi-income-payments', 'sbi-realised-gains', 'vpass-credit-snapshot', 'myjcb-jpoint-history', 'sbi-vc-document-metadata', 'sbi-delivered-document-metadata', 'myjcb-statement-document-metadata', 'smbc-direct-transactions', 'smbc-foreign-ordinary-balance', 'smbc-foreign-ordinary-history', 'sbi-shinsei-savings-activity', 'sbi-account-assets-history', 'sbi-domestic-trade-records', 'sbi-foreign-cash-history', 'sbi-foreign-trade-records', 'sbi-yen-detail-history', 'sony-bank-realised-gains', 'sony-bank-document-metadata')",
+          "SELECT count(*) AS n FROM dataset_snapshot_policies WHERE policy_id <> 'legacy-warning-compat-v1' AND parser_name NOT IN ('st-george-balances', 'sbi-shinsei-exchange-rate', 'prestia-bank-balances', 'prestia-bank-activity', 'sbi-shinsei-monthly-report-metadata', 'moneyforward-detail-balances', 'sbi-income-payments', 'sbi-realised-gains', 'vpass-credit-snapshot', 'myjcb-jpoint-history', 'epos-monthly-usage', 'epos-payment-history', 'epos-payments', 'epos-points', 'epos-prepaid-balance', 'sbi-vc-document-metadata', 'sbi-delivered-document-metadata', 'myjcb-statement-document-metadata', 'smbc-direct-transactions', 'smbc-foreign-ordinary-balance', 'smbc-foreign-ordinary-history', 'sbi-shinsei-savings-activity', 'sbi-account-assets-history', 'sbi-domestic-trade-records', 'sbi-foreign-cash-history', 'sbi-foreign-trade-records', 'sbi-yen-detail-history', 'sony-bank-realised-gains', 'sony-bank-document-metadata')",
         )
         .get(),
     ).toEqual({ n: 0 });
@@ -565,6 +581,20 @@ describe("named concepts in the final SQL", () => {
         )
         .get(),
     ).toEqual({ policy_id: "coverage-v1" });
+    expect(
+      db
+        .query(
+          "SELECT parser_name,policy_id,required_parser_version,replaces_previous_on_complete_empty FROM dataset_snapshot_policies WHERE source_id='epos' ORDER BY parser_name",
+        )
+        .all(),
+    ).toEqual(
+      EPOS_UNIT_POLICIES.map(({ parser_name, snapshot_selection }) => ({
+        parser_name,
+        policy_id: "coverage-v1",
+        required_parser_version: snapshot_selection ? "1.0.0" : null,
+        replaces_previous_on_complete_empty: 0,
+      })),
+    );
     expect(
       db
         .query(
@@ -646,6 +676,9 @@ describe("named concepts in the final SQL", () => {
         )
         .all(),
     ).toEqual([
+      ...EPOS_UNIT_POLICIES.filter((row) => row.snapshot_selection === 1).map(
+        ({ parser_name, dataset, unit_scope }) => ({ parser_name, dataset, unit_scope }),
+      ),
       { parser_name: "myjcb-jpoint-history", dataset: "jpoint-history", unit_scope: "unit" },
       {
         parser_name: "prestia-bank-balances",
@@ -751,6 +784,7 @@ describe("named concepts in the final SQL", () => {
           unit_scope: "unit",
           snapshot_selection: 0,
         },
+        ...EPOS_UNIT_POLICIES,
         ...myJcbDocumentUnitPolicies,
         ...SBI_VC_UNIT_POLICIES,
         ...smbcUnitPolicies,
