@@ -40,6 +40,48 @@ async function fixture() {
     throw error;
   }
 }
+// A scheduled failure still leaves a closed report. Show its invariant
+// before checking the envelope, without printing SQL, binds or the full
+// row. A case can stop the corpus early, or final integrity alone can fail.
+type Outcome = Pick<
+  Awaited<ReturnType<typeof runConformance>>,
+  "foreignKeyViolations" | "unloggedCount"
+> & {
+  cases: { name: string; passed: boolean; errorCode: string | null }[];
+};
+
+function outcome(report: Outcome) {
+  return {
+    completed: report.cases.length,
+    failed: report.cases
+      .filter((item) => !item.passed)
+      .map(({ name, errorCode }) => ({ name, errorCode })),
+    foreignKeyViolations: report.foreignKeyViolations,
+    unloggedCount: report.unloggedCount,
+  };
+}
+
+test("the scheduled verdict distinguishes a failed case from failed final integrity", () => {
+  const early = {
+    cases: [{ name: "race-idempotent", passed: false, errorCode: "race_replay_changed" }],
+    foreignKeyViolations: 0,
+    unloggedCount: 0,
+  };
+  expect(outcome(early)).toEqual({
+    completed: 1,
+    failed: [{ name: "race-idempotent", errorCode: "race_replay_changed" }],
+    foreignKeyViolations: 0,
+    unloggedCount: 0,
+  });
+  expect(
+    outcome({
+      cases: [{ name: "A3-alias", passed: true, errorCode: "alias_conflict" }],
+      foreignKeyViolations: 1,
+      unloggedCount: 2,
+    }),
+  ).toEqual({ completed: 1, failed: [], foreignKeyViolations: 1, unloggedCount: 2 });
+});
+
 const controller = { scheduledTime: 0, cron: "0 0 9 10 *", noRetry() {} };
 
 test("synthetic binding batches pass A1-A8, races, every-position faults and final integrity", async () => {
@@ -95,8 +137,21 @@ test("local scheduled handler has closed HTTP, disabled activation and once-only
     await worker.scheduled(controller, { DB: db, RUN_AUTHORIZATION: corpusDigest });
     const before = await db.prepare("SELECT * FROM conformance_run").all();
     expect(before.results).toHaveLength(1);
-    expect(before.results[0]!.state).toBe("passed");
     const report = JSON.parse(String(before.results[0]!.report_json));
+    // A setup failure writes only {code, corpusDigest}. Preserve this
+    // distinction from a completed run with a negative verdict.
+    expect(report.code).toBeUndefined();
+    expect(outcome(report)).toEqual({
+      completed: corpus.cases.length,
+      failed: [],
+      foreignKeyViolations: 0,
+      unloggedCount: 0,
+    });
+    expect(report.cases.map((item: Outcome["cases"][number]) => item.name)).toEqual(
+      corpus.cases.map((item) => item.name),
+    );
+    expect(report.corpusDigest).toBe(corpusDigest);
+    expect(before.results[0]!.state).toBe("passed");
     // This is a local call of the remote handler: no hosted proof is claimed.
     expect(report.passed).toBe(true);
     expect(report.remoteGateSatisfied).toBe(false);
