@@ -601,6 +601,7 @@ export class DirectProfile {
       success?: unknown;
       response?: { ajaxSavingAccountBalance?: unknown };
     };
+    if (body.success === false) throw new Error("balance_rejected");
     const displayValue = body.response?.ajaxSavingAccountBalance;
     if (typeof displayValue !== "string") throw new Error("balance_value_missing");
     return {
