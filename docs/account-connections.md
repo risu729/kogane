@@ -147,14 +147,25 @@ filter options; the reference cap can be stricter when many references share one
 raw scope. An excess fails explicitly instead of naming a partial subset. This
 does not alter the underlying observation query or persist renamed accounts.
 
-Since 2026-11-20 the connection label names the account entity, not only the
-references the review covers: a reference of another producer that a mapping
-revision moved onto the same account (production's `identity-value-rewrite`
-references) shows the same `<institution>（MoneyForward連携）（個別口座未確定）`
-label, while its `connection` object stays absent because the review does not
-name it. References whose connection labels disagree keep their own labels,
-and so does an account that also holds a reference of another source, which
-is a leaf account ([ADR 0120](adr/0120-readable-account-labels.md)).
+The connection label names an account entity across its current source
+references. Conflicting labels and entities shared with a direct source keep
+their own labels ([ADR 0120](adr/0120-readable-account-labels.md)).
+
+In the latest identity and observation views a MoneyForward reference can
+also show the existing review of another producer. The two references must
+have the same single v2 identity value and current rule mappings to the same
+provider-local aggregator mirror. The reader rechecks the target supplied by
+the page. The reference's own review takes precedence. If it has none, only
+one current chain with eligible evidence may supply the review. Manual
+mappings, previous targets, multiple chains, excluded evidence and legacy or
+multi-part references cannot supply a fallback. The `as-recorded` view keeps
+its existing producer-scoped review lookup.
+
+The review keeps its evidence, revision and status, including `unresolved`.
+Its revision dates the claim and can predate many successful collections.
+It gives no provider refresh time, leaf match or permission to add a balance.
+Direct rows continue to require the exact source, producer and pinned
+reference. See [ADR 0133](adr/0133-processor-account-connection-reviews.md).
 
 The first production dry-run found four reviewed connections, one confirmed
 connection correspondence covering 16 exact direct references, three unresolved

@@ -227,6 +227,7 @@ export async function readIdentityPage(
         source: String(row.source),
         producer: String(row.producer),
         sourceAccount: String(row.sourceAccount),
+        currentTargetId: mode === "latest" ? String(row.targetId) : undefined,
       })),
     );
     const entities = await entityAccountLabels(
@@ -319,7 +320,13 @@ export async function readIdentityAccountList(
   const shownReferences = shown.flatMap((account) => byAccount.get(account)!);
   const [entities, connections] = await Promise.all([
     entityAccountLabels(sql, shown),
-    readAccountConnections(sql, shownReferences),
+    readAccountConnections(
+      sql,
+      shownReferences.map((row) => ({
+        ...row,
+        currentTargetId: mode === "latest" ? row.targetId : undefined,
+      })),
+    ),
   ]);
   const rows: IdentityAccountListRow[] = shown.map((account) => {
     const group = byAccount.get(account)!;
