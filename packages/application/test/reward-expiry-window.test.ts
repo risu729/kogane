@@ -2,6 +2,7 @@
 // ADR 0049 amendment of 2026-11-19) over synthetic READ rows and provider
 // sections. Every programme, holding, bucket, amount and date is invented.
 import { describe, expect, test } from "bun:test";
+import type { RewardObservedLot } from "../../domain/src/reward-observed-lot.ts";
 import type { RewardProviderExpirySection } from "../../domain/src/reward-expiry-observations.ts";
 import type { Quantity } from "../../domain/src/values.ts";
 import { validApiResponse } from "../../observation-shared/src/api-validation.ts";
@@ -484,5 +485,70 @@ describe("the expiry summary", () => {
       REWARD_EXPIRY_SUMMARY_BUCKET_LINES,
     );
     expect(summary.providerDisplays).toHaveLength(REWARD_EXPIRY_SUMMARY_DISPLAY_LINES);
+  });
+});
+
+describe("provider month rows", () => {
+  function lot(month: string | null, id: number): RewardObservedLot {
+    return {
+      basis: "provider_observed_lot",
+      programId: "program:j-point",
+      holdingRef: "member",
+      bucketRef: "lot-" + id,
+      sourceFactRef: "balance:" + id,
+      quantity: exact("points:j-point", "9"),
+      expiresMonth: month,
+      reasonCode: month === null ? "lot_expiry_unreadable" : null,
+    };
+  }
+  test("overlap follows civil months, including leap years and a partial final month", () => {
+    const lots = [
+      lot("2096-03", 3),
+      lot("2096-02", 2),
+      lot("2096-01", 1),
+      lot(null, 5),
+      lot("2096-02", 4),
+    ];
+    const read = (before: string) =>
+      rewardExpirySummary(
+        [],
+        [],
+        {
+          from: "2096-02-29",
+          before,
+          fromBasis: "request",
+          today: "2096-01-01",
+          calendar: "Asia/Tokyo",
+        },
+        SNAPSHOT,
+        lots,
+      );
+    const feb = read("2096-03-01");
+    expect(feb.programs).toEqual([]);
+    expect(feb.providerDisplays).toEqual([]);
+    expect(feb.providerObservedLots?.rows.map((r) => r.bucketRef)).toEqual(["lot-2", "lot-4"]);
+    expect(feb.providerObservedLots?.counts).toEqual({
+      beforeWindow: 1,
+      inWindow: 2,
+      afterWindow: 1,
+      leftOut: [{ reasonCode: "lot_expiry_unreadable", count: 1 }],
+    });
+    expect(read("2096-03-02").providerObservedLots?.rows.map((r) => r.expiresMonth)).toEqual([
+      "2096-02",
+      "2096-02",
+      "2096-03",
+    ]);
+  });
+  test("the lot prefix has a byte bound and all rows count exactly once", () => {
+    const lots = Array.from({ length: 200 }, (_, i) => ({
+      ...lot("2099-05", i + 1),
+      holdingRef: "x".repeat(210),
+    }));
+    const answer = rewardExpirySummary([], [], null, SNAPSHOT, lots);
+    expect(answer.providerObservedLots?.counts.inWindow).toBe(200);
+    expect(answer.providerObservedLots?.rows.length).toBeGreaterThan(0);
+    expect(answer.providerObservedLots?.rows.length).toBeLessThan(20);
+    expect(answer.providerObservedLots?.truncated).toBe(true);
+    expect(new TextEncoder().encode(JSON.stringify(answer)).length).toBeLessThan(8192);
   });
 });

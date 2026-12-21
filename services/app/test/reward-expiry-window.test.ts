@@ -153,10 +153,56 @@ async function seedProviderDisplay() {
   expect(await promoteRewardClaims(env.DB as never)).toMatchObject({ promoted: 1 });
 }
 
+/** A second connection has a current history. It contributes no total
+ * display section and has no expiry rules to project. */
+async function seedObservedLots() {
+  const run = await seedRewardCapture("myjcb", ["jpoint-balance", "jpoint-history"], "lots");
+  const parse = async (dataset: string) =>
+    (await env.DB.prepare(
+      "INSERT INTO parse_runs(fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json) VALUES(?,?,'1.0.1','2026-11-20','ok','[]') RETURNING id",
+    )
+      .bind(run.artifacts.find((r) => r.dataset === dataset)!.id, "myjcb-" + dataset)
+      .first<{ id: number }>())!.id;
+  const total = await parse("jpoint-balance");
+  const history = await parse("jpoint-history");
+  const holding = "myjcb:lots:j-point:total";
+  const fact = (id: number, account: string, metric: string, value: string, metadata: unknown) =>
+    env.DB.prepare(
+      "INSERT INTO balance_observations(parse_run_id,source_account,metric,amount_text,amount_scale,instrument,observed_at,raw_locator,extra_json) VALUES(?,?,?,?,0,'J_POINT','2026-11-20T00:00:00.000Z','synthetic:lot',?)",
+    ).bind(id, account, metric, value, JSON.stringify({ _kogane: metadata }));
+  const lot = (day: string, amount: string, month: string) =>
+    fact(history, "myjcb:lots:j-point:acquired:" + day, "jpoint_acquisition_remaining", amount, {
+      jpointHoldingSourceAccount: holding,
+      reportedHistoryTotal: "50",
+      historyBucketCount: 2,
+      observedExpiry: {
+        kind: "period",
+        start: month,
+        end: month,
+        endExclusive: false,
+        granularity: "month",
+        zone: "Asia/Tokyo",
+      },
+    });
+  await env.DB.batch([
+    fact(total, holding, "displayed_jpoint_total", "50", {}),
+    lot("2026-01-15", "30", "2026-12"),
+    lot("2026-02-15", "20", "2027-01"),
+    env.DB.prepare(
+      "INSERT INTO parse_coverage_claims(parse_run_id,claim_id,scope_key,mode,completeness,membership_complete,observed_count,expected_count,evidence_refs_json,policy_version,absence_meaning,parent_run_status,parent_run_failure_count) VALUES(?,'synthetic','myjcb/jpoint-history','complete-container','complete',1,2,2,'[]','coverage-v1','not-applicable','success',0)",
+    ).bind(history),
+  ]);
+  await publishParse(total);
+  await publishParse(history);
+  const { promoteRewardClaims } = await import("../../processor/src/reward-claims-job.ts");
+  expect(await promoteRewardClaims(env.DB as never)).toMatchObject({ promoted: 3 });
+}
+
 beforeAll(async () => {
   await seedRegistry();
   await seedClaims();
   await seedProviderDisplay();
+  await seedObservedLots();
   const built = await runRewardReadProjection(
     { ...env, REWARD_READ_PROJECTION_ENABLED: "true" } as never,
     env.EVIDENCE as never,
@@ -506,4 +552,42 @@ describe("the reward expiry window and summary", () => {
       expect(refused).toMatchObject({ status: 413, code: "result_limit_exceeded" });
     }
   });
+});
+
+it("lists only overlapping J-POINT months without adding them to an estimate on HTTP and MCP", async () => {
+  at(NOON);
+  for (const detail of ["summary", "full"] as const) {
+    const served = await page.expectSameAnswer(
+      "/api/v2/rewards/expiry?program=program%3Aj-point&from=2026-12-25&before=2027-01-01&detail=" +
+        detail,
+      REWARDS,
+      {
+        collection: "expiry",
+        detail,
+        program: "program:j-point",
+        from: "2026-12-25",
+        before: "2027-01-01",
+      },
+    );
+    expect(served.status).toBe(200);
+    expect(validApiResponse("/api/v2/rewards/expiry", served.body)).toBe(true);
+    expect(served.body).toMatchObject({
+      providerObservedLots: {
+        rows: [
+          {
+            basis: "provider_observed_lot",
+            expiresMonth: "2026-12",
+            quantity: {
+              unitRef: "points:j-point",
+              value: { status: "exact", value: { coefficient: "30", scale: 0 } },
+            },
+          },
+        ],
+        counts: { inWindow: 1, beforeWindow: 0, afterWindow: 1, leftOut: [] },
+        truncated: false,
+      },
+      ...(detail === "summary" ? { programs: [], providerDisplays: [] } : { rows: [] }),
+    });
+    expect(JSON.stringify(served.body)).not.toContain("provider_expiry_unavailable");
+  }
 });

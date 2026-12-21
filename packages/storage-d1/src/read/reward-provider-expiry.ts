@@ -4,25 +4,36 @@ import {
   validRewardProviderExpirySection,
   type RewardProviderExpirySection,
 } from "../../../domain/src/reward-expiry-observations.ts";
+import {
+  validRewardObservedLot,
+  type RewardObservedLot,
+} from "../../../domain/src/reward-observed-lot.ts";
 import { runBatch, type D1Like } from "../d1.ts";
+type ProviderEvidence = RewardProviderExpirySection | RewardObservedLot;
+const key = (item: ProviderEvidence) =>
+  "bucketRef" in item ? item.bucketRef : item.parentBucketRef;
 export interface RewardProviderSectionRow {
   rowSeq: number;
   rowKey: string;
-  section: RewardProviderExpirySection;
+  section: ProviderEvidence;
   digest: string;
 }
 export async function rewardProviderSectionRows(
   sections: readonly RewardProviderExpirySection[],
+  lots: readonly RewardObservedLot[] = [],
 ): Promise<RewardProviderSectionRow[]> {
-  const ordered = [...sections].sort((a, b) =>
-    a.parentBucketRef < b.parentBucketRef ? -1 : a.parentBucketRef > b.parentBucketRef ? 1 : 0,
+  // Each selected claim contributes at most one row, under the same 200-row bound.
+  if (sections.length + lots.length > 200) throw new Error("provider_display_set_too_large");
+  if (!sections.every(validRewardProviderExpirySection) || !lots.every(validRewardObservedLot))
+    throw new Error("provider_display_invalid");
+  const ordered = [...sections, ...lots].sort((a, b) =>
+    key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0,
   );
-  if (new Set(ordered.map((section) => section.parentBucketRef)).size !== ordered.length)
+  if (new Set(ordered.map(key)).size !== ordered.length)
     throw new Error("provider_display_parent_duplicated");
   return await Promise.all(
     ordered.map(async (section, rowSeq) => {
-      if (!validRewardProviderExpirySection(section)) throw new Error("provider_display_invalid");
-      const rowKey = section.parentBucketRef;
+      const rowKey = key(section);
       return {
         rowSeq,
         rowKey,
@@ -99,11 +110,11 @@ export async function writtenRewardProviderSectionsMatch(
     rows.every((row, index) => row.row_seq === index && row.row_digest === digests[index])
   );
 }
-export async function rewardProviderSections(
+export async function rewardProviderEvidence(
   db: D1Like,
   snapshotId: string,
   programId?: string,
-): Promise<RewardProviderExpirySection[]> {
+): Promise<{ sections: RewardProviderExpirySection[]; lots: RewardObservedLot[] }> {
   const rows = (
     await db
       .prepare(
@@ -113,9 +124,21 @@ export async function rewardProviderSections(
       .all<{ payload_json: string }>()
   ).results;
   if (rows.length > 200) throw new Error("provider_display_set_too_large");
-  return rows.map((row) => {
+  const sections: RewardProviderExpirySection[] = [];
+  const lots: RewardObservedLot[] = [];
+  for (const row of rows) {
     const value: unknown = JSON.parse(row.payload_json);
-    if (!validRewardProviderExpirySection(value)) throw new Error("provider_display_invalid");
-    return value;
-  });
+    if (validRewardProviderExpirySection(value)) sections.push(value);
+    else if (validRewardObservedLot(value)) lots.push(value);
+    else throw new Error("provider_display_invalid");
+  }
+  return { sections, lots };
+}
+
+export async function rewardProviderSections(
+  db: D1Like,
+  snapshotId: string,
+  programId?: string,
+): Promise<RewardProviderExpirySection[]> {
+  return (await rewardProviderEvidence(db, snapshotId, programId)).sections;
 }

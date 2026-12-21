@@ -150,3 +150,57 @@ and the new per-unit collector-error, terminal-report and seal checks use the
 shipped keyed indexes. The plan test refuses any additional data-table scan or
 automatic index. It does not claim a scan-free query, D1 runtime timing, or
 hosted performance proof.
+
+## Amendment of 2026-12-21 — observed J-POINT acquisition months
+
+- Status: proposed
+- Date: 2026-12-21 UTC
+- Decision: option (c) in
+  [issue 1677](https://github.com/risu729/kogane/issues/1677)
+
+### Context and options
+
+The selected J-POINT acquisition lots already carry the provider's expiry
+months. Leaving those months on holdings alone omits them from expiry
+questions. Bringing back the total's display would combine two different
+facts. Inferring a calendar deadline from a month would give a precision
+the provider did not supply.
+
+### Decision
+
+The Processor derives a separate row with basis `provider_observed_lot` from
+each current J-POINT acquisition lot in the fixed projection input. It uses the
+claim's own month, quantity, unit and fact reference. The existing same-capture
+check in [ADR 0107](0107-myjcb-point-history-and-document-boundary.md) still
+selects the complete history or its fallback total. Neither the bucket claims
+nor the rule evaluation changes.
+
+The `reward-projection-v5` release writes the new rows alongside the
+total-only sections, in the same bounded and checkpointed provider
+evidence stream. Each selected bucket contributes at most one record.
+The stored input contract stays v3. The input already contains the
+selected buckets. A new build is required even when CORE is unchanged.
+An old snapshot cannot satisfy the new release check.
+
+The HTTP, MCP and web reads share `providerObservedLots`. Its rows sort by
+month, holding and bucket, independent of rule-based estimates. A month
+qualifies if it intersects the requested Tokyo day window. Adjacent
+mid-month windows may therefore both list the same lot. Neither read
+assigns a day. Dates that the provider omitted on a zero lot count under
+`lot_expiry_not_displayed`. Invalid months count under
+`lot_expiry_unreadable`. The existing total-only display codes remain
+exclusive to those sections.
+
+### Consequences and verification
+
+Each full page carries the selected snapshot's matching lots. The
+estimate cursor never changes their scope. The summary counts every lot
+and lists the earliest prefix, up to 20 rows, that fits with the rest
+of the UTF-8 answer below 8,192 bytes. `truncated` signals remaining rows.
+These quantities never enter the programme totals, conversion or an
+estimate. The full response retains its existing paging contract.
+
+Synthetic tests cover the real collection-to-READ history pipeline, an
+undated zero bucket, multiple lots in a month, leap-day boundaries, byte
+limits, route and tool parity, and the web display. A production capture
+and a deployed answer remain separate checks.

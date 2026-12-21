@@ -178,7 +178,8 @@ for current behavior.
   — accepted; read-only diagnostic, served over HTTP and MCP to a whole-store
   `records.read` grant (S0b amendment, #995); no writer activation
 - [ADR 0068: Preserve provider expiry subsets apart from reward holdings](0068-provider-reward-expiry-subsets.md)
-  — accepted; natural production reward capture verification pending
+  — accepted. The 2026-12-21 amendment (proposed) lists observed J-POINT
+  acquisition lot months separately in the expiry read.
 - [ADR 0069: Retire collector-local public admin bearer entrypoints in bounded slices](0069-collector-admin-retirement.md)
   — accepted
 - [ADR 0070: Validate observed SBI Shinsei history offline before enabling acquisition](0070-sbi-shinsei-observed-history-boundary.md)

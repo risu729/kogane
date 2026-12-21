@@ -33,7 +33,12 @@ import { sweep } from "../src/worker.ts";
 import { promoteRewardClaims } from "../src/reward-claims-job.ts";
 import { resolveIdentity } from "../../../packages/identity/src/index.ts";
 import { identitySweep } from "../src/identity-store.ts";
-import { captureRewardInput } from "../src/reward-read-projection.ts";
+import { captureRewardInput, runRewardReadProjection } from "../src/reward-read-projection.ts";
+import { rewardProviderEvidence } from "../../../packages/storage-d1/src/read/reward-provider-expiry.ts";
+import {
+  observedLotsInWindow,
+  rewardExpirySummary,
+} from "../../../packages/application/src/query/reward-expiry-window.ts";
 import { applyTestReadMigrations, applyTestSql } from "./migration-setup.ts";
 import { settledTest } from "./support/settle.ts";
 
@@ -197,6 +202,56 @@ test("real registration selects same-capture history once, falls back on a faile
   // The selected lots are not totals: none of them is a provider display
   // section, and the total they replace is not selected (ADR 0068, ADR 0107).
   expect(input.captured.input.content.providerSections).toEqual([]);
+  const projection = await runRewardReadProjection(
+    { ...env, REWARD_READ_PROJECTION_ENABLED: "true" } as Env,
+    env.DATA,
+    { now: () => "2026-10-02T00:00:00.000Z" },
+  );
+  expect(projection.status).toBe("complete");
+  const evidence = await rewardProviderEvidence(
+    env.READ,
+    projection.snapshotId!,
+    "program:j-point",
+  );
+  expect(evidence.sections).toEqual([]);
+  const window = {
+    from: "2099-05-13",
+    before: "2099-07-01",
+    fromBasis: "request",
+    today: "2099-04-01",
+    calendar: "Asia/Tokyo",
+  } as const;
+  const observed = observedLotsInWindow(evidence.lots, window);
+  expect(observed.rows.map((item) => [item.expiresMonth, item.quantity.value])).toEqual([
+    [
+      "2099-05",
+      expect.objectContaining({ status: "exact", value: { coefficient: "40", scale: 0 } }),
+    ],
+    [
+      "2099-06",
+      expect.objectContaining({ status: "exact", value: { coefficient: "60", scale: 0 } }),
+    ],
+  ]);
+  expect(observed.counts.leftOut).toEqual([{ reasonCode: "lot_expiry_not_displayed", count: 1 }]);
+  const summary = rewardExpirySummary(
+    [],
+    evidence.sections,
+    window,
+    {
+      snapshotId: projection.snapshotId!,
+      evaluatedAt: "2026-10-02T00:00:00.000Z",
+      evaluationCalendar: "Asia/Tokyo",
+      ruleSetDigest: "0".repeat(64),
+      ruleCount: 0,
+      claimsRelease: "synthetic",
+      claimsHighWater: 0,
+      release: "synthetic",
+    },
+    evidence.lots,
+  );
+  expect(summary.providerObservedLots).toEqual(observed);
+  expect(summary.programs).toEqual([]);
+  expect(summary.counts.providerDisplays.leftOut).toEqual([]);
   await capture(2, "200");
   const newer = (await jPointHoldings(reader)).rows[0]!;
   expect(newer.holding.buckets).toHaveLength(1);

@@ -18,7 +18,7 @@
 // over one fixed snapshot. Nothing in it is trusted and none of it is an
 // authorisation — every continuation is authenticated and re-scoped like the
 // first request.
-import { rewardProviderSections } from "../../../packages/storage-d1/src/read/reward-provider-expiry.ts";
+import { rewardProviderEvidence } from "../../../packages/storage-d1/src/read/reward-provider-expiry.ts";
 import { REWARD_PROJECTION_CONTRACT_VERSION } from "../../../packages/read-model/src/reward-projection.ts";
 import { canonicalDigest } from "../../../packages/domain/src/context.ts";
 import {
@@ -49,6 +49,7 @@ import {
   REWARD_EXPIRY_WINDOW_ROW_BOUND,
   type RewardExpiryDetail,
   type RewardExpiryWindowRow,
+  observedLotsInWindow,
   rewardExpirySummary,
   rowsInRewardExpiryWindow,
 } from "../../../packages/application/src/index";
@@ -400,7 +401,12 @@ export async function rewardExpiryFromRead(
     if (url.searchParams.has("cursor") || url.searchParams.has("limit"))
       throw new HttpError(400, "invalid_query");
     const rows = await snapshotRows(context, context.snapshot.snapshot_id, program);
-    return rewardExpirySummary(
+    const evidence = await rewardProviderEvidence(
+      context.read,
+      context.snapshot.snapshot_id,
+      program,
+    );
+    const summary = rewardExpirySummary(
       rows.map((row) => ({
         rowSeq: row.row_seq,
         programId: row.program_id,
@@ -411,10 +417,14 @@ export async function rewardExpiryFromRead(
         expiresOn: row.expires_on,
         quantity: estimateQuantity(row),
       })),
-      await rewardProviderSections(context.read, context.snapshot.snapshot_id, program),
+      evidence.sections,
       window,
       snapshotEnvelope(context.snapshot),
-    ) as unknown as Record<string, unknown>;
+      evidence.lots,
+    );
+    if (new TextEncoder().encode(JSON.stringify(summary)).length >= 8192)
+      throw new HttpError(413, "result_limit_exceeded");
+    return { ...summary };
   }
   const limit = pageLimit(url);
   // The window is part of the query a cursor is bound to. A read without one
@@ -457,11 +467,7 @@ export async function rewardExpiryFromRead(
         })
       : null;
   return {
-    providerDisplaySections: await rewardProviderSections(
-      context.read,
-      resolved.snapshot.snapshot_id,
-      program,
-    ),
+    ...(await providerExpiryFields(context, resolved, program, window)),
     rows: page.map(estimateDto),
     page: { limit, hasMore, nextCursor },
     ...expiryPaging(limit, page.length, nextCursor),
@@ -513,11 +519,7 @@ async function windowedExpiryPage(
         })
       : null;
   return {
-    providerDisplaySections: await rewardProviderSections(
-      context.read,
-      resolved.snapshot.snapshot_id,
-      program,
-    ),
+    ...(await providerExpiryFields(context, resolved, program, window)),
     rows: page.map(estimateDto),
     page: { limit: paging.limit, hasMore, nextCursor },
     ...expiryPaging(paging.limit, page.length, nextCursor),
@@ -564,5 +566,22 @@ export async function rewardSimulationsFromRead(
           : null,
     },
     snapshot: snapshotEnvelope(resolved.snapshot),
+  };
+}
+
+async function providerExpiryFields(
+  context: RewardReadContext,
+  resolved: Continuation,
+  program: string | undefined,
+  window: RewardExpiryWindow | null,
+) {
+  const { sections, lots } = await rewardProviderEvidence(
+    context.read,
+    resolved.snapshot.snapshot_id,
+    program,
+  );
+  return {
+    providerDisplaySections: sections,
+    ...(lots.length ? { providerObservedLots: observedLotsInWindow(lots, window) } : {}),
   };
 }
