@@ -569,3 +569,30 @@ The observed login mail states the login minute without naming the caller.
 Receipt of that mail alone cannot attribute it to a collector or Money Forward.
 [Login notice correlation](https://github.com/risu729/kogane/issues/2006) is
 separate from the card data.
+
+### Follow-up on prepaid inquiry at 14:46–14:48 UTC
+
+The same member session then reached the prepaid inquiry. The earlier limit
+on verifying the balance above now applies only to published observations.
+The `照会・チャージ` link goes to
+`prepaid/prepaid_card_reference.do`. No charge control was used. In the
+visible `table.mc37table` a single TH reads `現在の残高` followed on the
+next line by `(YYYY/MM/DD現在)`, and the adjacent TD gives integer yen.
+The registered name, card expiry and other rows are outside the capture.
+This is a separate prepaid account.
+
+The exact `利用履歴を照会する` link opened
+`prepaid/prepaid_card_reference_dispatch.do`. Its history form uses
+`monthSelectTagsDateYearPrepaid`, `monthSelectTagsDateMonthPrepaid` and
+`選択する`, reaching `prepaid/prepaid_card_movehistory_dispatch.do`.
+The selectors offer years from 2015 and all twelve months. The four
+headers are `ご利用年月日`, `内容` (two columns), `金額` and `備考`.
+Three consecutive displayed months had the explicit five-column empty row
+`対象期間のご利用履歴はございません。`. The shape of a movement, time
+of posting, extent of retention and completeness of earlier months remain
+unknown.
+
+For the card tables above, the cancellation amount starts with ASCII
+`-`. The cancellation date follows the label on a new line without a
+colon. The optional bank date uses ASCII parentheses. The point book's
+credit and debit counters are unsigned and labelled separately.
