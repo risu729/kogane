@@ -1811,3 +1811,26 @@ The catalogue's `valuation_history` stays `not_collected` for
 not the provider's valuations. Priced history exists only in the report PDFs
 and in the P&L CSV's rate and yen-amount columns. #1249 keeps those and the
 daily and annual reports.
+
+## 2026-12-21: execution direction and archived parser inputs
+
+A read-only shape check for
+[issue 1601](https://github.com/risu729/kogane/issues/1601) covered the
+stored `position-summary`, `cashflows-historical-page-NNNN` and
+`executions-{recent,historical}-page-NNNN` artifacts. For parsed pages it
+checked the preserved fields in transaction observations and the current
+parse outcomes. The cash-flow parser had no skipped-status warnings and the
+empty-only position parser accepted every parsed summary. For artifacts
+without a parse run it checked each distinct stored body directly, retaining
+only aggregate results. No provider request was needed.
+
+- Every position summary had an empty body. The direction and quantity of
+  a non-empty group remain unverified.
+- Every filtered cash-flow row had `processStatusType` `PROCESSED`.
+- The only `buySellType` pairs were `value` `"3"` with `attribute` `"buy"`
+  and `"1"` with `"sell"`. Both pairs occurred. The Japanese labels `買` and
+  `売` remain synthetic fixture inputs.
+
+[Executions 0.2.4](../observations.md#sbi-vc-trade-check-both-direction-fields-executions-024)
+requires the code and attribute to agree. This check covers the filtered
+execution pages only. It establishes no direction contract for another feed.
