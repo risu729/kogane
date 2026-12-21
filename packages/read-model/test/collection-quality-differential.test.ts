@@ -9,6 +9,7 @@
 // revision corrects. `drawn` records the states the seeds drew; the last test
 // checks that the seeds together drew each of them. The scaled store's
 // differential is in collection-quality.test.ts. Every value is synthetic.
+import { beforePublishedCaptureIndex } from "./captures-before-index";
 import { createHash } from "node:crypto";
 import { beforeAll, describe, expect, test } from "bun:test";
 import {
@@ -298,12 +299,12 @@ function cellsOf(rows: readonly AccountCoverageRow[]): CellQualityRow[] {
   return rows.map(({ accounts_json: _accounts, ...cell }) => cell);
 }
 
-test("the frozen cell page differs only in the explicit SBI legacy snapshot partition", () => {
+test("the frozen cell page differs only in the SBI partition and published capture selection", () => {
   const hash = (text: string) => createHash("sha256").update(text).digest("hex");
   expect(hash(LEGACY_CELL_QUALITY_SQL)).toBe(LEGACY_CELL_QUALITY_SQL_SHA256);
-  expect(hash(withoutSbiLegacySnapshotPartition(CELL_QUALITY_SQL))).toBe(
-    LEGACY_CELL_QUALITY_SQL_SHA256,
-  );
+  expect(
+    hash(withoutSbiLegacySnapshotPartition(beforePublishedCaptureIndex(CELL_QUALITY_SQL, 7))),
+  ).toBe(LEGACY_CELL_QUALITY_SQL_SHA256);
 });
 
 describe("the cell page and the account read equal the shipped cell page on random stores", () => {

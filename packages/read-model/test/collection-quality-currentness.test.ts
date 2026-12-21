@@ -1,4 +1,5 @@
 // Synthetic only. No provider value, production store or collector execution.
+import { beforePublishedCaptureIndex } from "./captures-before-index";
 import { createHash } from "node:crypto";
 import { beforeAll, expect, test } from "bun:test";
 import { CELL_QUALITY_SQL, type CellQualityRow } from "../src/collection-quality";
@@ -22,7 +23,7 @@ const rows = (s: QualityStore, source: string) =>
   s.all<CellQualityRow>(CELL_QUALITY_SQL, [source, 0]);
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 
-test("extraction retains the frozen base SQL apart from explicit provider history gates", () => {
+test("extraction retains the frozen base SQL apart from history gates and capture selection", () => {
   // Frozen rendered SQL digests taken from the base, before the extraction.
   // Exact bytes prove unchanged predicates/ranking/filtering/output on every
   // input, more strongly than only comparing a handful of selected rows.
@@ -38,7 +39,9 @@ test("extraction retains the frozen base SQL apart from explicit provider histor
   // proves that delta across two overlapping runs.
   // ADR 0109's exact SBI legacy partition alias is removed from the balance
   // and summary SQL too; native snapshot compatibility proves that delta.
-  const renderedTransactions = transactionsSql({}, 0).sql;
+  // ADR 0129 substitutes exactly the named publication lookups. Undo just
+  // those frozen fragments before comparing the original full SQL digests.
+  const renderedTransactions = beforePublishedCaptureIndex(transactionsSql({}, 0).sql, 6);
   expect(renderedTransactions).toContain("                           'myjcb-debit-ledger',\n");
   expect(renderedTransactions).toContain(
     "                           'sbi-foreign-cash-history',\n",
@@ -76,14 +79,17 @@ test("extraction retains the frozen base SQL apart from explicit provider histor
                            AND p.parser_name = 'sony-bank-history-csv'
                       THEN 1 ELSE 0 END DESC,
 `;
-  const balances = latestBalancesSql({}, 0, 501).sql;
+  const balances = beforePublishedCaptureIndex(latestBalancesSql({}, 0, 501).sql, 2);
   expect(balances.split(sonyHistoryOrder)).toHaveLength(2);
   expect(hash(withoutSbiLegacySnapshotPartition(balances.replace(sonyHistoryOrder, "")))).toBe(
     "8c260635f19d6028616e96fc1bc300ef3a96a5990468a3d86f60acfd2f598ba9",
   );
   // ADR 0107 adds only the three acquisition-month activity measures to
   // summaries. Strip that audited clause to retain the original SQL hash.
-  const summaries = latestBalancesSql({ source: "myjcb", measureView: "summaries" }, 0, 501).sql;
+  const summaries = beforePublishedCaptureIndex(
+    latestBalancesSql({ source: "myjcb", measureView: "summaries" }, 0, 501).sql,
+    2,
+  );
   const historySummary =
     " OR (source_id = 'myjcb' AND parser LIKE 'myjcb-jpoint-history@%' AND metric IN ('jpoint_acquisition_earned','jpoint_acquisition_used','jpoint_acquisition_expired'))";
   expect(summaries.split(historySummary)).toHaveLength(2);

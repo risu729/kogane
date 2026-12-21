@@ -26,7 +26,13 @@ import {
   STATEMENT_SLOT_UNRECOGNIZED_CARD_USAGE_COUNT_SQL,
 } from "./card-usage-legacy-sql";
 import { addedStaleKeys, expectStaleKeys } from "./card-purchase-stale-reference";
-import { currentRowsDriver, explain, perRowKeyProbes, unboundedScans } from "./card-usage-plan";
+import {
+  currentRowsDriver,
+  explain,
+  PUBLISHED_CAPTURE_SEARCH,
+  perRowKeyProbes,
+  unboundedScans,
+} from "./card-usage-plan";
 import {
   allCurrentUsage,
   CI_SCALE,
@@ -139,6 +145,14 @@ describe("current card usage on a scaled store without statistics", () => {
     ).toBe(true);
     const count = explain(db, UNRECOGNIZED_CARD_USAGE_COUNT_SQL, ALL_PAGES);
     expect(unboundedScans(count, ["usage"])).toEqual([]);
+    // Each ranking starts with that parser's published captures. A keyed
+    // search behind an automatic index could still walk an unrelated table.
+    for (const plan of [usage, stale, count]) {
+      expect(plan.filter((step) => step.detail === PUBLISHED_CAPTURE_SEARCH)).toHaveLength(2);
+      expect(
+        plan.filter((step) => /^SEARCH (?:t|a|p|fa|f) USING AUTOMATIC /u.test(step.detail)),
+      ).toEqual([]);
+    }
 
     // The checks see what the shipped plans did: on bun's SQLite, every
     // terminal report (`SCAN t USING INDEX idx_fetch_run_reports_one_terminal`)

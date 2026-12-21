@@ -43,6 +43,7 @@ import {
   ELIGIBLE_VPOINT_RUNS,
   MONEYFORWARD_SNAPSHOT_CTES,
   myjcbPastMonthsSnapshotCtes,
+  PUBLISHED_CAPTURES,
   SMBC_DIRECT_SNAPSHOT_CTES,
 } from "./current-captures";
 import {
@@ -55,7 +56,6 @@ import {
 } from "./snapshot-memo";
 
 const ACTIVE = activeStateProjection.predicate;
-const PARSE_CHAIN = activeStateProjection.parseChain;
 const SNAPSHOT_CTES = completeSnapshotCandidates.ctes;
 const CURRENT_SNAPSHOT = completeSnapshotCandidates.currentMember;
 
@@ -380,8 +380,7 @@ export const MYJCB_LEDGER_SNAPSHOT_CTES = `ranked_myjcb_snapshots AS (
                   substr(fa.artifact_key, 1, instr(fa.artifact_key, '/') - 1) AS connection,
                   fa.statement_state,
                   ${myjcbStatementSlot("fa")} AS statement_slot
-           FROM ${PARSE_CHAIN}
-           WHERE ${ACTIVE}
+           ${PUBLISHED_CAPTURES}
              AND p.parser_name = 'myjcb-credit-ledger'
              AND fa.dataset = 'credit-ledger'
          ) captures
@@ -404,8 +403,7 @@ export const VPASS_STATEMENT_SNAPSHOT_CTES = `eligible_vpass_snapshots AS (
          SELECT fa.fetch_run_id, fa.source_id, fa.fetch_unit_key,
                 ${VPASS_STATEMENT_MONTH("fa")} AS statement_month,
                 MAX(fa.fetched_at) AS fetched_at
-         FROM ${PARSE_CHAIN}
-         WHERE ${ACTIVE}
+         ${PUBLISHED_CAPTURES}
            AND p.parser_name = 'vpass-statement-page'
            AND fa.dataset = 'statement-page'
            AND fa.fetch_unit_key IS NOT NULL
@@ -452,8 +450,7 @@ export const GLOBAL_PASS_ACTIVITY_SNAPSHOT_CTES = `eligible_global_pass_snapshot
                 ${GLOBAL_PASS_MONTH("fa")} AS activity_month,
                 MAX(fa.fetched_at) AS fetched_at,
                 MAX(fa.id) AS newest_artifact_id
-         FROM ${PARSE_CHAIN}
-         WHERE ${ACTIVE}
+         ${PUBLISHED_CAPTURES}
            AND p.parser_name = 'global-pass-activity'
            AND fa.dataset = 'globalpass-activity'
          GROUP BY fa.fetch_run_id, fa.source_id, activity_month

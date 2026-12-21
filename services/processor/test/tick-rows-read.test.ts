@@ -35,6 +35,7 @@
 import type { Database } from "bun:sqlite";
 import { afterAll, beforeAll, expect } from "bun:test";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { beforePublishedCaptureIndex } from "../../../packages/read-model/test/captures-before-index.ts";
 import { resolveIdentity } from "../../../packages/identity/src/index.ts";
 import {
   scaledStore,
@@ -120,7 +121,7 @@ type Named = keyof typeof NAMED;
 /**
  * The most each statement's rows read per call may grow from N to 2N capture
  * days (docs/read-model.md, Rows read by the latest-state reads). The reads
- * that still walk history double (1.83 to 1.89: the card sweeps, and the
+ * that still walk history double (1.78 to 1.89: the card sweeps, and the
  * history parsers' parses the memo-backed reads still visit), the valuations
  * of the current positions and the Vpass binding insert, which starts from
  * its candidates (ADR 0129, decision 4; it walked every Vpass artifact once per
@@ -132,14 +133,14 @@ const GROWTH_CEILING: Record<Named, number> = {
   positionValuations: 1.1,
   rewardBuckets: 2.2,
   snapshotMemo: 1.8,
-  staleKeys: 2.4,
-  cardUsage: 2.4,
+  staleKeys: 2.0,
+  cardUsage: 2.0,
   vpassBindingInsert: 1.1,
   identityWait: 1.1,
 };
 
 /**
- * The most rows a memo-backed read (ADR 0129, slice 2) may read per call on
+ * The most rows a memo-backed read or card query may read per call on
  * the 60-day store: its measurement plus about a tenth. The inline selection
  * they replaced read 74,953, 39,791, 24,401 and 17,101 rows there, so a read
  * that falls back to it, or a memo that stops being used, fails here.
@@ -150,6 +151,10 @@ const ROWS_CEILING_LARGE: Partial<Record<Named, number>> = {
   positionValuations: 90,
   rewardBuckets: 600,
   snapshotMemo: 1_750,
+  // The indexed card rankings still visit their own published history.
+  // Returning to the whole store costs 32,606 and 27,702 respectively.
+  staleKeys: 26_500,
+  cardUsage: 25_500,
 };
 
 interface Tally {
@@ -326,6 +331,8 @@ interface Measured {
   selections: Record<string, number>;
   /** One latest-balance candidate read with the shipped inline selection, as the app composes it. */
   inlineLatestBalances: number;
+  /** The same inline read and component selections before parser-first lookup. */
+  beforeIndex: { selections: number; inline: number; same: boolean };
   /** The capture's one flagged read against the reader's three latest-balance lists. */
   candidates: CandidateComparison;
   /** The Vpass binding insert's select over every policy-2 run, by the frozen and the current text. */
@@ -481,10 +488,24 @@ async function measure(db: D1Database, evidence: R2Bucket): Promise<Measured> {
     }),
   ) as Record<Named, Tally>;
   const selections: Record<string, number> = {};
-  for (const [name, sql] of Object.entries(SELECTIONS))
-    selections[name] = (await db.prepare(sql).all()).meta.rows_read;
-  const inlineLatestBalances = (await db.prepare(LATEST_BALANCE_CANDIDATES_SQL).all()).meta
-    .rows_read;
+  const beforeIndex = { selections: 0, inline: 0, same: true };
+  for (const [name, sql] of Object.entries(SELECTIONS)) {
+    const read = await db.prepare(sql).all();
+    const prior =
+      name === "container snapshots (snapshotCtes)"
+        ? read
+        : await db.prepare(beforePublishedCaptureIndex(sql, 1)).all();
+    selections[name] = read.meta.rows_read;
+    beforeIndex.selections += prior.meta.rows_read;
+    beforeIndex.same &&= Bun.deepEquals(read.results, prior.results);
+  }
+  const inline = await db.prepare(LATEST_BALANCE_CANDIDATES_SQL).all();
+  const prior = await db
+    .prepare(beforePublishedCaptureIndex(LATEST_BALANCE_CANDIDATES_SQL, 2))
+    .all();
+  beforeIndex.inline = prior.meta.rows_read;
+  beforeIndex.same &&= Bun.deepEquals(inline.results, prior.results);
+  const inlineLatestBalances = inline.meta.rows_read;
   const scalar = async (sql: string) => (await db.prepare(sql).first<{ n: number }>())!.n;
   const policyTwo = await db
     .prepare("SELECT id, parse_run_id FROM identity_runs WHERE policy_version=2")
@@ -509,6 +530,7 @@ async function measure(db: D1Database, evidence: R2Bucket): Promise<Measured> {
     reportReuse: rowsReadBy(callers["report job (reuse)"]!),
     selections,
     inlineLatestBalances,
+    beforeIndex,
   };
 }
 
@@ -713,7 +735,7 @@ test("the Vpass binding insert selects the rows its frozen text did, reading a c
   ).toBeLessThanOrEqual(10);
 });
 
-test("the snapshot selections alone are most of an inline latest-balances read", () => {
+test("the indexed captures reduce inline reads and keep the previous answers", () => {
   const rows = Object.keys(SELECTIONS).map((name) => ({
     selection: name,
     [`rows read once, ${DAYS} days`]: small.selections[name],
@@ -728,13 +750,20 @@ test("the snapshot selections alone are most of an inline latest-balances read",
   const memo = (measured: Measured) =>
     measured.named.latestBalances.rowsRead / measured.named.latestBalances.executions;
   console.info("latest balances: selections alone vs the whole read", {
+    beforeIndex: large.beforeIndex,
     [`selections, ${2 * DAYS} days`]: once(large),
     [`whole inline read, ${2 * DAYS} days`]: Math.round(perCall(large)),
     [`memo-backed read, ${2 * DAYS} days`]: Math.round(memo(large)),
   });
   for (const measured of [small, large]) {
     for (const value of Object.values(measured.selections)) expect(value).toBeGreaterThan(0);
-    expect(once(measured)).toBeGreaterThan(0.5 * perCall(measured));
+    // The former selections alone were most of a read. Keep that baseline
+    // on the frozen chain. Require the indexed version to improve both.
+    const baseline = measured.beforeIndex;
+    expect(baseline.same).toBe(true);
+    expect(baseline.selections).toBeGreaterThan(0.5 * baseline.inline);
+    expect(once(measured)).toBeLessThan(baseline.selections);
+    expect(perCall(measured)).toBeLessThan(baseline.inline);
     expect(once(measured)).toBeLessThan(perCall(measured));
     // The memo-backed read reads less than the selections alone.
     expect(memo(measured)).toBeLessThan(once(measured));

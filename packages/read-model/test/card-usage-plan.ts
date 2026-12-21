@@ -13,6 +13,10 @@ export function explain(db: Database, sql: string, args: readonly unknown[]): Pl
   return db.query(`EXPLAIN QUERY PLAN ${sql}`).all(...(args as SQLQueryBindings[])) as PlanStep[];
 }
 
+// ADR 0129. A lookup by parser reaches only that parser's publication pointers.
+export const PUBLISHED_CAPTURE_SEARCH =
+  "SEARCH p USING COVERING INDEX idx_published_parse_runs_parser (parser_name=?)";
+
 /** The details of every step enclosing `step`, innermost first. */
 function ancestors(steps: readonly PlanStep[], step: PlanStep): string[] {
   const byId = new Map(steps.map((entry) => [entry.id, entry]));
@@ -24,7 +28,7 @@ function ancestors(steps: readonly PlanStep[], step: PlanStep): string[] {
 
 /**
  * Relations a card usage plan may scan whole: its own CTEs and subqueries
- * (each bounded by the current captures, never by the store), the
+ * (bounded by card publications and current rows), the
  * `dataset_snapshot_policies` rows (`unit_policy`, a handful of configuration
  * rows) and, for the stale-key read, the live recognition keys it checks.
  */
@@ -43,17 +47,6 @@ const BOUNDED = new Set([
 ]);
 
 /**
- * The snapshot CTEs shared with the Transactions page read every artifact
- * once per call to find each card-month's newest complete capture; the cost
- * is per artifact, not per observation, and is documented in
- * docs/read-model.md (Cost). Nothing else may scan an artifact.
- */
-const SNAPSHOT_ARTIFACT_SCANS = [
-  "MATERIALIZE eligible_vpass_snapshots",
-  "MATERIALIZE ranked_myjcb_snapshots",
-];
-
-/**
  * Every whole-relation scan the plan makes that grows with the store rather
  * than with the current captures: a base table (observations, parses, runs,
  * reports, artifacts, identity rows) read from end to end. `allowed` names the
@@ -68,15 +61,7 @@ export function unboundedScans(
     .filter((step) => step.detail.startsWith("SCAN "))
     .filter((step) => {
       const name = step.detail.slice(5).split(" ")[0]!;
-      if (bounded.has(name) || /^\(subquery-\d+\)$/u.test(name)) return false;
-      if (
-        name === "a" &&
-        ancestors(steps, step).some((detail) =>
-          SNAPSHOT_ARTIFACT_SCANS.some((snapshot) => detail === snapshot),
-        )
-      )
-        return false;
-      return true;
+      return !bounded.has(name) && !/^\(subquery-\d+\)$/u.test(name);
     })
     .map((step) => step.detail);
 }

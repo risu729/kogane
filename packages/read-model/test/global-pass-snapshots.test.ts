@@ -25,7 +25,7 @@
 import type { Database } from "bun:sqlite";
 import { beforeAll, describe, expect, test } from "bun:test";
 import { CardStore } from "./card-usage-fixture";
-import { explain, type PlanStep } from "./card-usage-plan";
+import { explain, PUBLISHED_CAPTURE_SEARCH, type PlanStep } from "./card-usage-plan";
 import { fullCoreSchema } from "./card-usage-scale-fixture";
 import { activeStateProjection, createObservationReader } from "../src/index";
 import { GLOBAL_PASS_NOTICE_LIMIT } from "../src/scope";
@@ -781,6 +781,15 @@ function newer(a: EligibleSnapshot, b: EligibleSnapshot): boolean {
   return a.at > b.at || (a.at === b.at && a.id > b.id);
 }
 
+/** The named parser lookup replaces the old whole-artifact pass (ADR 0129). */
+function expectPublicationLookup(steps: readonly PlanStep[], bounded: readonly string[]): void {
+  expect(baseTableScans(steps, bounded)).toEqual([]);
+  expect(steps.filter((step) => step.detail === PUBLISHED_CAPTURE_SEARCH)).toHaveLength(1);
+  expect(
+    steps.filter((step) => /^SEARCH (?:fa|f|a|t|p) USING AUTOMATIC /u.test(step.detail)),
+  ).toEqual([]);
+}
+
 /** Every step under `root`, the root included (steps come parent first). */
 function subtree(steps: readonly PlanStep[], root: PlanStep): PlanStep[] {
   const inside = new Set([root.id]);
@@ -908,14 +917,10 @@ describe("GLOBAL PASS activity snapshots on the complete CORE schema without sta
     expect(emptied.current(GLOBAL_PASS_ACTIVITY_SNAPSHOT_CTES)).toEqual(emptied.modelled());
   });
 
-  test("the notice plan reads the artifacts once and probes rows by run and month through the index", () => {
+  test("the notice plan seeks published captures and probes rows by run and month", () => {
     for (const db of [single.db, walked.db, emptied.db]) {
       const steps = explain(db, GLOBAL_PASS_EMPTY_MONTH_NOTICE_SQL, []);
-      // One whole pass over the artifacts, the one the snapshot CTEs make;
-      // never a scan of the observations, the parses or the runs.
-      expect(baseTableScans(steps, NOTICE_RELATIONS)).toEqual([
-        "a<MATERIALIZE eligible_global_pass_snapshots>",
-      ]);
+      expectPublicationLookup(steps, NOTICE_RELATIONS);
       // Each row probe reaches a run's pages through the run index.
       const byRun = steps.filter((step) =>
         /^SEARCH a USING (?:COVERING )?INDEX idx_fetch_artifacts_run_role \(fetch_run_id=\?/u.test(
@@ -926,18 +931,14 @@ describe("GLOBAL PASS activity snapshots on the complete CORE schema without sta
     }
   });
 
-  test("the Transactions plan reads the artifacts once and each snapshot's pages by run", () => {
+  test("the Transactions plan seeks published captures and each snapshot's pages by run", () => {
     const page = transactionsSql({}, 0);
     for (const db of [single.db, walked.db]) {
       const steps = explain(db, page.sql, page.args);
       const root = globalPassRoot(steps);
       // Computed once for the read, never per Transactions row.
       expect(root.detail.startsWith("CORRELATED ")).toBe(false);
-      // One whole pass over the artifacts, for the eligible snapshots; the
-      // expected-page count and the current pages are reached through the run.
-      expect(baseTableScans(subtree(steps, root), ["snapshot"])).toEqual([
-        "a<MATERIALIZE eligible_global_pass_snapshots>",
-      ]);
+      expectPublicationLookup(subtree(steps, root), ["snapshot"]);
       const byRun = subtree(steps, root).filter((step) =>
         /^SEARCH a USING (?:COVERING )?INDEX idx_fetch_artifacts_run_role \(fetch_run_id=\?/u.test(
           step.detail,
@@ -945,7 +946,7 @@ describe("GLOBAL PASS activity snapshots on the complete CORE schema without sta
       );
       expect(byRun.length).toBeGreaterThanOrEqual(2);
     }
-    // The shipped per-key ranking made the same single pass over the artifacts.
+    // The older per-key ranking made one whole pass over the artifacts.
     const shipped = explain(
       single.db,
       `WITH ${FROZEN_PER_KEY_CTES} SELECT fetch_artifact_id FROM current_global_pass_snapshots`,
