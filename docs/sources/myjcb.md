@@ -2291,6 +2291,24 @@ No private dates, amounts, merchant names, account identifiers, session fields,
 credentials or raw provider HTML are recorded here. Synthetic tests mirror
 only these structures. See [ADR 0101](../adr/0101-myjcb-debit-statements.md).
 
+### Separate debit menu refusals (2026-12-21)
+
+[Issue 444's aggregate check](https://github.com/risu729/kogane/issues/444#issuecomment-7916100393)
+found a recurring `debit_other_unobserved` unit with only its menu retained,
+while other units kept the menu and all fourteen offered periods. The latest
+HTTP trace recorded three menu requests and two sets of fourteen detail
+requests, all successful. An HTTP success does not identify a supported
+period selector. The retained HTML also redacts every option value.
+
+Look for `myjcb-debit-other-refused` on the next scheduled run. A rejected
+menu reports the count of `select[name=seq]` controls, their options, empty
+placeholders, unobserved latest-period options, duplicate supported sequences
+and unknown or absent values. A missing or unreadable menu, a failed detail
+read and an unsupported detail page have separate reasons. Neither a menu
+alone nor an unobserved detail page proves an empty period. The collector
+keeps each page it reached and never infers another sequence from these
+counts.
+
 ## Original credit statement exports observed on 2026-11-12
 
 This supersedes the earlier credit-download blocker above. Normal owner-machine
