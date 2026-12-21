@@ -187,8 +187,13 @@ export function parseHistoryRows(html: string, cursorDate: string): HistoryRow[]
   strictHistoryDate(cursorDate);
   let inferredYear = Number(cursorDate.slice(0, 4));
   let previousTime = Date.parse(`${cursorDate}T23:59:59+09:00`);
-  for (const cells of tableRows(html)) {
+  const checked = printControlCount(html);
+  for (const { cells, firstCell } of tableRows(html)) {
     if (cells.length !== 8 || !/^\d{1,2}\/\d{1,2}$/u.test(cells[1] ?? "")) continue;
+    // On pages with print controls, match each to its own first cell. A
+    // missing history row and a stray dated row can cancel in a total alone.
+    if (checked > 0 && printControlCount(firstCell) !== 1)
+      throw new Error("history_row_shape_invalid");
     const [monthText, dayText] = (cells[1] ?? "").split("/");
     const month = Number(monthText);
     const day = Number(dayText);
@@ -217,7 +222,6 @@ export function parseHistoryRows(html: string, cursorDate: string): HistoryRow[]
       kind: classify(typeFrom, placeFrom, typeTo),
     });
   }
-  const checked = [...html.matchAll(/<input\b[^>]*name=["']printCheck["'][^>]*>/giu)].length;
   if (checked > 0 && checked !== rows.length) throw new Error("history_row_shape_invalid");
   return rows;
 }
@@ -234,12 +238,22 @@ export function historySearchBody(baseVariable: string, date: string): string {
   ].join("&");
 }
 
-function tableRows(html: string): string[][] {
-  return [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/giu)].map((row) =>
-    [...(row[1] ?? "").matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/giu)].map((cell) =>
-      textContent(cell[1] ?? ""),
-    ),
-  );
+function printControlCount(html: string): number {
+  let count = 0;
+  for (const [tag] of html.matchAll(/<input\b[^>]*>/giu)) {
+    if (/\sname\s*=\s*(?:"printCheck"|'printCheck'|printCheck(?=[\s/>]))/iu.test(tag)) count += 1;
+  }
+  return count;
+}
+
+function tableRows(html: string): { cells: string[]; firstCell: string }[] {
+  return [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/giu)].map((row) => {
+    const raw = [...(row[1] ?? "").matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/giu)];
+    return {
+      cells: raw.map((cell) => textContent(cell[1] ?? "")),
+      firstCell: raw[0]?.[1] ?? "",
+    };
+  });
 }
 
 function textContent(html: string): string {
@@ -345,7 +359,8 @@ function isKnownEmptyPage(html: string): boolean {
     /action=["'](?:https:\/\/www\.mobilesuica\.com)?\/cm\/lb\/Message\.aspx["']/iu.test(html) &&
     /name=["']returnUrlList["']/iu.test(html) &&
     /name=["']checkScreenTransfer["']/iu.test(html) &&
-    !/<select\b|name=["']printCheck["']/iu.test(html)
+    !/<select\b/iu.test(html) &&
+    printControlCount(html) === 0
   );
 }
 
