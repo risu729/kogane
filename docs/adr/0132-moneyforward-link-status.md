@@ -104,7 +104,7 @@ provider's age is a separate field.
 
 Read surface (follow-up change): the status view's `providerLinkErrors`
 lists the links that are not `ok` in the newest accounts index with a
-published parse (`PROVIDER_LINK_ERRORS_SQL`), with that index's capture as
+published parse (`PROVIDER_LINKS_SQL`), with that index's capture as
 `providerLinksCapturedAt`; each is named by the same run's
 `account-detail-NN.html` unit when that is a v2 identity, else unattributed.
 The collection quality page shows them beside the job's state. The job's
@@ -113,6 +113,22 @@ text, still counts only the four economic observation tables, so a published
 read's cell in `view: cells` carries `published_without_observations`; the
 status view omits that reason. Counting the table there changes that frozen
 text, so it is left to its own change.
+
+### Amendment 2026-12-21 · Healthy institution updates
+
+The owner requested the last institution update for every link. The status
+view now also emits `providerLinkUpdates` for `ok` links. Each carries its
+own last fetch and Tokyo-day age. Missing dates stay unknown. The frontend
+shows them on demand below any errors. The two lists share the 64-row limit.
+Older responses without this optional list are still accepted.
+
+A same-run detail must name one v2 digest. Across importer changes that
+connection can have more than one review chain. Use the related source only
+when every current chain is eligible and they unanimously name one provider.
+A recognized heading may identify a provider while account proof is unresolved.
+This is neither permission to merge balances nor sufficient evidence to
+suppress login notices. The status view can still show an old index while a
+newer one is pending, so it cannot establish the cause of a login.
 
 ## Consequences
 

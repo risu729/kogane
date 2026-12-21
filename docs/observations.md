@@ -241,9 +241,10 @@ the collector's numbering of `account-detail-NN.html`
 (`packages/domain/src/moneyforward-account-index.ts`, shared with the
 collector), so a row names its account only through the same fetch run's detail
 artifact. Like `scheduled_payment`, the kind is declared outside `types.ts`. The
-collection status view reads it (`providerLinkErrors` on the `moneyforward-me`
-line, docs/collection.md); the frozen cell page does not count its rows, so a
-published read's cell says `published_without_observations`. The shared fixture
+collection status view reads it (`providerLinkErrors` and `providerLinkUpdates`
+on the `moneyforward-me` line, docs/collection.md). Elsewhere, the frozen cell
+page does not count its rows, so a published read's cell says
+`published_without_observations`. The shared fixture
 `tests/fixtures/observation-pipeline/moneyforward/accounts.html` now has the
 observed structure (headers without `thead`, the two-line date cell and the
 status cell). Tests: `packages/parsers/test/moneyforward-link-status.test.ts`,

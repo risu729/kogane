@@ -376,22 +376,26 @@ the code applies them:
   capture has no published parse, with their stored reasons (`unit_failed`,
   `run_not_successful`, `not_parse_eligible`, `parse_pending`, ...). A
   published parse with no observation (#450) is published and not listed.
-- `providerLinksCapturedAt` and `providerLinkErrors`, only on an enabled job
-  that collects `moneyforward-me`, read the newest accounts index with a
-  published `moneyforward-link-status` parse
+- `providerLinksCapturedAt`, `providerLinkErrors` and `providerLinkUpdates` on
+  an enabled job that collects `moneyforward-me`, read the newest accounts index
+  with a published `moneyforward-link-status` parse
   ([ADR 0132](adr/0132-moneyforward-link-status.md)): its capture time (null
-  when no index has a published read), and the links MoneyForward itself
-  shows as not updating there, by the collector's account ordinal: `state`
-  (`error` or `unrecognized`), the closed `reason`, `failedAt`, and
-  `lastFetchedAt` (when MoneyForward last fetched from the institution) with
-  its Asia/Tokyo-day age. `unit` is the fetch unit the same run's
-  `account-detail-NN.html` names, when it is a v2 identity, else null; no
-  other run is consulted. An empty list means every link reads `ok`, or no
-  index has been read. The list never changes `state` (owner decision
+  when no index has a published read), and the links MoneyForward itself shows
+  as not updating there, by the collector's account ordinal: `state` (`error` or
+  `unrecognized`), the closed `reason`, `failedAt`, and `lastFetchedAt` (when
+  MoneyForward last fetched from the institution) with its Asia/Tokyo-day age.
+  `unit` is the fetch unit the same run's `account-detail-NN.html` names, when
+  it is a v2 identity, else null; no other run contributes a unit. The error
+  list is empty when all links read `ok` or no index has been read. The updates
+  list gives each `ok` link's last fetch time and age, both null if the provider
+  omitted its date. The two lists share a bound of 64. A provider `source` is
+  shown when all current eligible reviews of that stable unit agree and no
+  review lost evidence. This identifies the institution even if the account
+  match is unresolved. Neither list changes the job's `state` (owner decision
   2026-11-29): the job keeps `ok` or `failing` from its own runs. While the
   newest index's parse is pending, the previous read index is shown, with its
-  own capture time. Each listed link adds about 270 bytes, so many failing
-  links can take the answer past the 8 KB a line set usually stays within.
+  own capture time. Each listed link adds about 270 bytes, so many failing links
+  can take the answer past the 8 KB a line set usually stays within.
 
 Limits: a recovery is seen only within the source's newest 100 runs; a
 keepalive is reported on its own line; a disabled job's datasets are not read.

@@ -603,6 +603,9 @@ describe("the aggregator's own link states (ADR 0132)", () => {
     const line = answer.sources.find((entry) => entry.job === "moneyforward-me")!;
     expect(line.state).toBe("ok");
     expect(line.providerLinksCapturedAt).toBe(at(19));
+    expect(line.providerLinkUpdates).toEqual([
+      { unit: V2(1), source: null, lastFetchedAt: at(19, "06:00:00.000"), lastFetchedAgeDays: 1 },
+    ]);
     expect(line.providerLinkErrors).toEqual([
       {
         unit: V2(2),
@@ -656,7 +659,103 @@ describe("the aggregator's own link states (ADR 0132)", () => {
     expect(await row(store, "moneyforward-me")).toMatchObject({
       providerLinksCapturedAt: null,
       providerLinkErrors: [],
+      providerLinkUpdates: [],
     });
+  });
+
+  test("only a unanimous eligible connection review names an institution, across import routes", async () => {
+    const store = new QualityStore();
+    const old = mfRun(store, 17, [[1, "ok", null, null, null]], { 1: V2(1) });
+    const review = (producer: string, source: string) => {
+      store.db.run(
+        `INSERT OR IGNORE INTO producers(id,kind,display_name)
+         SELECT ?,kind,'Synthetic route' FROM producers WHERE id='collector-r2-importer'`,
+        [producer],
+      );
+      store.db.run(
+        `INSERT INTO account_connection_reviews_v2(
+          producer_id,connection_key,revision,label,status,related_source_id,reason,reason_code,
+          verifier_version,detail_artifact_id,direct_reference_ids_json,created_at)
+         VALUES(?,?,1,'Synthetic','unresolved',?,'Synthetic','no-direct-number',
+           'mf-connection-proof-v2',?,'[]',?)`,
+        [producer, V2(1), source, old.artifacts[1]!, at(17)],
+      );
+    };
+    review("collector-moneyforward-me", "vpass");
+    // A later capture reverses ordinals and has no date for its other link.
+    mfRun(
+      store,
+      19,
+      [
+        [1, "ok", null, null, null],
+        [2, "ok", null, at(17), null],
+      ],
+      {
+        1: V2(2),
+        2: V2(1),
+      },
+    );
+    const line = await row(store, "moneyforward-me");
+    expect(line.providerLinkUpdates).toEqual([
+      { unit: V2(2), source: null, lastFetchedAt: null, lastFetchedAgeDays: null },
+      { unit: V2(1), source: "vpass", lastFetchedAt: at(17), lastFetchedAgeDays: 2 },
+    ]);
+    expect(line.providerLinkErrors).toEqual([]);
+    review("collector-r2-importer", "smbc-bank");
+    expect((await row(store, "moneyforward-me")).providerLinkUpdates?.[1]?.source).toBeNull();
+  });
+
+  test("a positional or malformed identity cannot borrow an institution from another capture", async () => {
+    const store = new QualityStore();
+    mfRun(store, 17, [[1, "ok", null, at(16), null]], { 1: V2(1) });
+    mfRun(
+      store,
+      19,
+      [
+        [1, "ok", null, at(18), null],
+        [2, "ok", null, null, null],
+      ],
+      {
+        1: "account-01",
+        2: "moneyforward-account-v2-unverified",
+      },
+    );
+    const answer = await status(store);
+    const line = answer.sources.find((entry) => entry.job === "moneyforward-me")!;
+    expect(line.providerLinkUpdates).toEqual([
+      { unit: null, source: null, lastFetchedAt: at(18), lastFetchedAgeDays: 1 },
+      { unit: null, source: null, lastFetchedAt: null, lastFetchedAgeDays: null },
+    ]);
+    const [link] = line.providerLinkUpdates!;
+    const valid = (patch: Partial<CollectionStatusRow>) =>
+      validCollectionStatus({ ...answer, sources: [{ ...line, ...patch }] });
+    expect(valid({ providerLinkUpdates: undefined })).toBe(true);
+    expect(valid({ providerLinksCapturedAt: null })).toBe(false);
+    expect(valid({ providerLinkUpdates: [{ ...link!, lastFetchedAgeDays: 0 }] })).toBe(false);
+    expect(valid({ providerLinkUpdates: [{ ...link!, lastFetchedAgeDays: null }] })).toBe(false);
+    expect(valid({ providerLinkUpdates: [{ ...link!, source: "vpass" }] })).toBe(false);
+    const unknown = {
+      unit: null,
+      state: "unrecognized",
+      reason: null,
+      failedAt: null,
+      lastFetchedAt: null,
+      lastFetchedAgeDays: null,
+    } as const;
+    expect(valid({ providerLinkErrors: [unknown] })).toBe(true);
+    expect(valid({ providerLinkErrors: [{ ...unknown, source: "vpass" }] })).toBe(false);
+    expect(
+      valid({ providerLinkErrors: [{ ...unknown, unit: "account-01", source: "vpass" }] }),
+    ).toBe(false);
+    expect(valid({ providerLinkErrors: [{ ...unknown, unit: V2(1), source: "vpass" }] })).toBe(
+      true,
+    );
+    expect(
+      valid({
+        providerLinkUpdates: Array.from({ length: 64 }, () => link!),
+        providerLinkErrors: [unknown],
+      }),
+    ).toBe(false);
   });
 
   test("a published read of the index is not listed as a dataset that does not publish", async () => {
