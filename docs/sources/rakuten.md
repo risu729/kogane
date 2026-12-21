@@ -530,3 +530,43 @@ exports/spot checks.
   signers/splits/hosts-paths-schemas/tokens-renewal/integrity-pinning/Web
   differences
 - Authenticated e-NAVI Akamai decisions/Worker-Browser Run-Container acceptance
+
+## 16. Desktop member check, 2026-12-21 17:43 UTC
+
+The owner approved ordinary login and read-only checks at 14:27 UTC. For
+[Rakuten Card](https://github.com/risu729/kogane/issues/482#issuecomment-7921196171),
+the [web statement guide](https://www.rakuten-card.co.jp/service/bill/) offered
+two distinct paths on a desktop browser.
+
+- `ご利用明細を確認する` led to an app introduction.
+- `楽天e-NAVIにログイン` opened the
+  [member route](https://www.rakuten-card.co.jp/e-navi/members/).
+  The Rakuten ID screen offered `Continue` for an existing sign-in.
+  One click led to a page showing both `ログアウト` and `明細を見る`.
+  The latter opened the
+  [statement](https://www.rakuten-card.co.jp/e-navi/members/statement/index.xhtml).
+  CSV was visible without a disabled marker, beside PDF controls. The
+  view included `お支払い金額`, `お支払い日`, `ご利用金額` and `支払方法`.
+
+No new Pateat sign-in was recorded in Cloudflare during this visit.
+Earlier Rakuten ID timing includes both password success and uncertain
+submission. There was no password, CAPTCHA or extra verification step
+on the existing sign-in path. Fresh member access from a separate
+browser remains unverified.
+
+The
+[CSV guide](https://www.rakuten-card.co.jp/e-navi/p/rc/e-navi/statement/popup2.html)
+documents a confirmed billing month. No file was downloaded or parsed. Keep the
+holder export route at E, cost 1. Verify the file layout and card scope first. A
+family card or ETC detail included in a combined statement must not also be
+counted from a separate file. No shared file intake is available yet. Do not
+schedule a browser collector without confirming permission under the
+[data use notice](https://corp.rakuten.co.jp/copyright/).
+
+Two notification formats also reach Fumi. A small template check saw
+`【速報版】カード利用のお知らせ(本人ご利用分)` and
+`カード利用のお知らせ(本人ご利用分)`. Each can contain multiple dated
+lines. The first lacks the usage description seen in the second.
+Neither subject identifies a bill or a stable transaction. Keep normal
+delivery and do not add the two formats as separate spending, match by
+date and amount alone or infer a refund from missing mail.
