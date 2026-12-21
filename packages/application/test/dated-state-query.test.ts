@@ -226,7 +226,7 @@ describe("coverage", () => {
       source: "moneyforward-me",
       dataset: "account-detail",
       parser: "moneyforward-detail-balances",
-      version: "1.0.2",
+      version: "1.0.3",
       unitKey: "synthetic-connection",
       claim: "complete",
       fetchedAt: "2026-09-10T01:00:00Z",

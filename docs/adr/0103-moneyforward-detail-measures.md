@@ -114,3 +114,29 @@ aggregates included: the next daily run is parsed under 1.0.2 by the incremental
 lane, and the repair lane re-parses the stored captures; old parse runs and
 observations stay append-only. A Worker rollback to 1.0.1 also needs the policy
 row set back to 1.0.1.
+
+## Amendment 2026-12-21 — scheduled card payments
+
+Seven consecutive stored card pages from 2026-12-15 through 2026-12-21 UTC
+failed in the detail parser. A structural check within Cloudflare matched
+the new [scheduled payment heading and rows](../sources/moneyforward.md)
+on all seven. The preceding asset and gated debt headings still apply.
+
+`moneyforward-detail-balances@1.0.3` recognizes the new third heading only
+with at least one dated payment row and the same five-cell layout. The
+existing point checks still decide whether to publish the point quantity
+and reported value. Scheduled withdrawals are outside the balance contract.
+The parser validates their format and reports `card_payment_schedule_excluded`.
+It neither reconciles those amounts nor uses their dates as a balance
+timestamp. No payment or debt observation is added.
+
+Migration 0131 advances only the shipped 0111 reader pin to 1.0.3. The local
+store applies the same guard. Existing observations remain append-only.
+Each detail container, including a bank, needs a parse of its newest capture
+under the new pin before its current snapshot is available. The incremental
+and repair lanes supply these parses. Rolling the Worker back to 1.0.2 also
+requires restoring the shipped pin to 1.0.2.
+
+Synthetic tests compare the scheduled and undetermined variants for equal
+point observations and coverage, reject malformed or contradictory payment
+displays, and verify that operator-selected policies survive both migrations.

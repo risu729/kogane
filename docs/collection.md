@@ -793,8 +793,18 @@ denial still stops reads. Registration v12 adds only these file datasets; v1–v
 mappings stay frozen. The document parser emits evidence-only claims and no
 financial rows, with migration 0101 per-file eligibility and no monetary
 snapshot selection. Debit files are kept unparsed with no dataset (ADR 0101's
-2026-12-10 amendment). Root-card switching and complete production archival
-remain unverified. The document catalogue stays partial.
+2026-12-10 amendment). Registered runs now have successful in-run card
+switches. Complete production archival remains unverified. The document
+catalogue stays partial.
+
+For `jpoint_history_unavailable` or `statement_export_unavailable`, inspect the
+[closed Worker diagnostics](sources/myjcb.md#history-and-credit-export-refusals-2026-12-21)
+for the same run. `myjcb-jpoint-history-refused` names the stage and the check.
+`myjcb-credit-document-skipped` names the file kind and reason for an
+unsupported offer or failed fetch or validation. A successful HTTP status alone
+does not prove an accepted file or normalized history. These warnings contain no
+card, period, filename, response or exception text. The existing unit outcomes
+and successful siblings are unchanged.
 
 ### Vpass (`services/collector-vpass`, `kogane-vpass-collector-poc`)
 

@@ -274,26 +274,34 @@ describe("sbi-vc executions", () => {
     );
   });
 
-  test("a buy/sell label that disagrees with its code refuses the row", () => {
-    // The fixtures carry 買 with "3" and 売 with "1"; the code alone decided
-    // the direction before 0.2.3.
-    expect(
-      (
-        executions(row({ buySellType: { attribute: "買", value: "3" } })).observations[0]!.extra[
-          "_kogane"
-        ] as Record<string, unknown>
-      )["direction"],
-    ).toBe("buy");
-    expect(
-      (
-        executions(row({ buySellType: { attribute: "売", value: "1" } })).observations[0]!.extra[
-          "_kogane"
-        ] as Record<string, unknown>
-      )["direction"],
-    ).toBe("sell");
+  test("matching provider and fixture labels publish the direction without a warning", () => {
+    for (const [value, attribute, direction] of [
+      ["3", "buy", "buy"],
+      ["1", "sell", "sell"],
+      ["3", "買", "buy"],
+      ["1", "売", "sell"],
+    ] as const) {
+      const buySellType = { attribute, value };
+      const result = executions(row({ buySellType }));
+      expect(result.warnings).toEqual([]);
+      expect(result.observations).toHaveLength(1);
+      expect(result.observations[0]!.extra).toMatchObject({ buySellType, _kogane: { direction } });
+    }
+  });
+
+  test("a contradictory, unknown, malformed or absent label refuses the execution", () => {
     for (const buySellType of [
+      { attribute: "sell", value: "3" },
+      { attribute: "buy", value: "1" },
       { attribute: "売", value: "3" },
       { attribute: "買", value: "1" },
+      { attribute: "BUY", value: "3" },
+      { attribute: "sell ", value: "1" },
+      { attribute: "", value: "3" },
+      { attribute: 3, value: "3" },
+      { attribute: ["buy"], value: "3" },
+      { attribute: null, value: "1" },
+      { value: "1" },
     ]) {
       expect(() => executions(row({ buySellType }))).toThrow(
         "buySellType: attribute label disagrees with the value code",
@@ -301,24 +309,20 @@ describe("sbi-vc executions", () => {
     }
   });
 
-  test("a buy/sell label outside the known pair is warned and the code decides", () => {
-    for (const attribute of ["BUY", "", 3, null]) {
-      const result = executions(row({ buySellType: { attribute, value: "3" } }));
-      expect(result.observations).toHaveLength(1);
-      expect(
-        (result.observations[0]!.extra["_kogane"] as Record<string, unknown>)["direction"],
-      ).toBe("buy");
-      expect(result.warnings).toContain(
-        "json:$.body.list[0].buySellType.attribute: label not recognized; direction read from value",
-      );
-    }
-    const missing = executions(row({ buySellType: { value: "1" } }));
-    expect(
-      (missing.observations[0]!.extra["_kogane"] as Record<string, unknown>)["direction"],
-    ).toBe("sell");
-    expect(missing.warnings).toContain(
-      "json:$.body.list[0].buySellType.attribute: label not recognized; direction read from value",
-    );
+  test("one contradicted historical row refuses the page and identifies the row", () => {
+    const first = row({ buySellType: { attribute: "buy", value: "3" } });
+    const second = {
+      ...first.body.list[0]!,
+      CExecutionIdSubNo: "2",
+      buySellType: { attribute: "buy", value: "1" },
+    };
+    const body = { ...first.body, list: [...first.body.list, second], totalSize: 2 };
+    expect(() =>
+      sbiVcExecutions.parse(
+        encode({ ...first, body }),
+        artifact("executions-historical-page-0001"),
+      ),
+    ).toThrow("json:$.body.list[1].buySellType: attribute label disagrees with the value code");
   });
 
   test("a recent view that spans more than its single collected page is truncated", () => {

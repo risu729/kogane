@@ -531,6 +531,7 @@ their reward claims per day), copied into Miniflare D1:
 | the memo walk (`insertMembers`)      | `ensureSnapshotMemo` |            968 |           1,448 |   1.50 | (insert)      |
 | `STALE_CARD_PURCHASE_KEYS_SQL`       | `cardPurchaseSweep`  |         17,773 |          32,606 |   1.83 | 5 / 5         |
 | `currentCardUsageSql` page           | `cardPurchaseSweep`  |         15,010 |          27,702 |   1.85 | 68 / 85       |
+| `BALANCE_COVERAGE_SQL`               | `captureFixedInput`  |            224 |             224 |   1.00 | 2 / 2         |
 | Vpass binding insert                 | `identitySweep`      |     3 (75,890) |     3 (283,740) |   1.00 | (insert)      |
 
 Rows read are per call; in brackets, the shipped inline read the lane made
@@ -552,6 +553,12 @@ to find the report it stored, and its first run now reads 6,380 and 11,780.
 The current-snapshot selections alone (container snapshots, MyJCB past months,
 V Point runs) are 45,503 of the 74,953 rows of one inline latest-balances read
 at 60 days; the memo-backed read is 12,705.
+
+The balance coverage measurement adds two V Point coverage claims per capture
+day after the other measurements, preserving the original reward fixture. A new
+capture reads two claims at both history sizes. The test bounds this statement
+at 250 rows and five more rows at twice the history. See
+[ADR 0129](adr/0129-d1-rows-read-latest-state.md#coverage-for-balance-candidates-2026-12-21).
 
 The test fails when a statement's growth exceeds its ceiling (2.2 for the
 memo-backed reads, 1.1 for the valuations, 1.8 for the walk, 2.4 for the card

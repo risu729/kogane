@@ -2561,3 +2561,31 @@ byte-identical empty page: the exact marker at
 `div.main > div.main-header > h1.heading01-01`, no table, and the site header's
 `h1.logo`
 ([ADR 0101's 2026-12-11 amendment](../adr/0101-myjcb-debit-statements.md#amendment-2026-12-11-the-empty-other-statement-page-carries-the-site-logo-heading)).
+
+## History and credit export refusals (2026-12-21)
+
+The
+[aggregate check for issue 1251](https://github.com/risu729/kogane/issues/1251#issuecomment-7916091080)
+found two retained sanitized pages for every history attempt and no normalized
+JSON. The latest Worker trace showed successful HTML reads of both routes. The
+failure was after receipt of the history page. All registered credit PDF and OFX
+attempts succeeded. Only CSV had both successful and unavailable files. The
+latest CSV requests all returned HTTP 200 with the CSV media class. The trace
+does not prove an attachment header, valid encoding or the exact CSV header.
+
+- `myjcb-jpoint-history-refused` names the stage (`balance`, `inquiry`,
+  `history`, `original` or `sanitized`) and a closed reason. In particular,
+  distinguish a failure on the original document from a difference after
+  redaction. Neither admits a history snapshot. Only a successful comparison
+  with the same run's total and between both representations can do that.
+- `myjcb-credit-document-skipped` names the kind and reason for an unsupported
+  offer or failed read or validation. Check attachment/media refusal separately
+  from CSV decoding, control characters, line endings, missing or repeated
+  exact headers and missing preamble. Only after the shared validator
+  rejects a CSV does the collector inspect the rejected bytes in memory.
+  It uses the same validator to check candidate header lines individually.
+  Unknown errors are `unclassified`.
+
+Check the next scheduled run before extending any accepted shape. Retention
+of two pages does not establish a valid balance history. A rejected export
+stays unavailable and its bytes are discarded.
