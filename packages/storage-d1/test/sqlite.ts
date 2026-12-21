@@ -93,8 +93,17 @@ class SqliteStatement implements D1StatementLike {
     return new SqliteStatement(this.db, this.sql, values);
   }
 
-  async first<T = Record<string, unknown>>(): Promise<T | null> {
-    return (this.db.query(this.sql).get(...(this.binds as never[])) as T | null) ?? null;
+  // Worker code also uses D1's column form, for example when a persisted
+  // metadata projection supplies its numeric id to the next INSERT.
+  async first<T = Record<string, unknown>>(column?: string): Promise<T | null> {
+    const row = this.db.query(this.sql).get(...(this.binds as never[])) as Record<
+      string,
+      unknown
+    > | null;
+    if (row == null) return null;
+    if (column === undefined) return row as T;
+    if (!Object.hasOwn(row, column)) throw new Error("D1_COLUMN_NOTFOUND");
+    return row[column] as T;
   }
 
   async all<T = Record<string, unknown>>(): Promise<{ results: T[] }> {
