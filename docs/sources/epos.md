@@ -473,3 +473,126 @@ unknowns as unknown.
 - Session/token lifecycle, device binding, passkeys, app pinning/attestation.
 - Family aggregate update frequency/exports.
 - Concrete Akamai WAF/Bot Manager settings and rate limits.
+
+## 2026-12-21 UTC — authenticated PC web route
+
+The owner approved normal sign-in and read-only implementation on the observed
+web surfaces at 14:27 UTC and prioritized EPOS at 14:30 UTC. This is the
+[route check for EPOS](https://github.com/risu729/kogane/issues/480#issuecomment-7915844790).
+It updates the earlier public assessment for this route only.
+
+### What performed the sign-in
+
+A tab in an established Chrome profile opened the
+[official EPOS Net sign-in](https://www.eposcard.co.jp/memberservice/pc/login/login_certify_advertised.do).
+**Pateat performed the sign-in.** The page changed from the ID and password
+form to the authenticated member home. No one typed a password in the
+investigation. The owner authorized checking the Pateat recipe and outcomes
+directly in Cloudflare at 14:38 UTC.
+
+- The active recipe used in this visit is revision 2 on
+  `https://www.eposcard.co.jp`. On the sign-in path above it prepares the
+  username field `#loginId` and the password field `#passWord`, then clicks
+  the button labelled `ログイン` once. Its completion condition is the
+  `ログアウト` control. The member home path observed here was
+  `/memberservice/pc/webservicetop/web_service_top_preload.do`.
+- The corresponding outcome was `authenticated` at 14:33 UTC with no
+  recorded wait for a person. No visible CAPTCHA or extra prompt appeared in
+  this visit. The same origin also had a previous `challenge` outcome and
+  successful runs with a recorded wait for a person. Their cause is unknown.
+  A [security code prompt](https://faq.eposcard.co.jp/faq/show/1709) is a
+  reason to stop. It is outside the ordinary ID/password submission.
+- No Pateat value, session, device registration or cookie is an input to a
+  Kogane Worker. This observation establishes an ordinary browser route on
+  an existing device. It does not establish unattended sign-in from Browser
+  Run, a reusable session lifetime, an HTTP-only route or permission to
+  submit a second time when the first submission is inconclusive.
+
+### What the PC pages showed
+
+Paths below are relative to `https://www.eposcard.co.jp/memberservice/pc/`.
+Only inquiry links and a change of displayed month were used. The browser
+decoded the history document as Shift_JIS. Capture the rendered, labelled
+cells, leaving the rest of the member page and its controls out of storage.
+
+- **Monthly usage** at `usehistoryreference/use_history_preload.do`.
+  The year and month selectors are `monthSelectTagsDateYear` and
+  `monthSelectTagsDateMonth`. Selecting a different month and following
+  `履歴照会` reached `usehistoryreference/use_history_dispatch.do` and
+  showed the selected period. Two `table.table01.narrow` tables sit inside
+  `.js-moreTblWrap` containers. Each has a TH header row, then TD cells.
+  The shopping headers, with whitespace removed, are `ご利用年月日`,
+  `ご利用場所`, `ご利用内容`, `ご利用金額（元金）`, `支払区分`,
+  `お支払開始月` and `備考`. Cash advances omit `ご利用内容`.
+  Both showed the explicit empty row `ご利用履歴はございません。` spanning
+  the table. An absent table or a bare header proves no such thing.
+- The populated shopping table had a date `YYYY/MM/DD`, a place, a
+  full-width dash `－` in the content column, an integer amount with optional
+  comma grouping and `円`, a `1回払い` classification, a first payment
+  month `YYYY/MM` and an empty remark. A cancellation was a separate
+  negative row in the usage month with `お取消日` and a date in
+  `YYYY年MM月DD日` form. The screen did not establish an immutable
+  transaction id. Do not net rows, infer a refund pair from the amount or
+  treat an authorization email as a second purchase. No nonempty cash
+  advance table, other payment class or long page was verified.
+- **Export** at `usehistoryreference/disp_use_history_preload_download.do`
+  offered a start and end month from March 2006 onward, including a single
+  month, and PDF or CSV. No download was requested. Encoding, maximum span
+  and the entries available for each month remain unverified.
+- **Payment inquiry** at
+  `paymentamountreference/payment_reference_preload.do` had an empty
+  corner, `今回お支払い分` and `次回お支払い分`. The
+  `お支払い予定日` row showed Japanese dates, optionally followed by
+  `(お引落し日 YYYY年MM月DD日)`. Keep that date separate from the scheduled
+  day. The `お支払い予定額` row showed yen amounts with explicit
+  `(確定)` or `(未確定)`. Neither status proves a debit occurred.
+- **Points** at `cardpointreference/cardpointreference_preload.do` showed
+  `現在のポイント残高` in `.refColL` and an integer with `ポイント` in
+  the adjacent `.refColR`. The floating balance repeats that quantity.
+  Six `.point-toggle-wrap .point-toggle-trigger` entries showed a year and
+  month, `加算：` and `減算：` quantities in points. Those are monthly
+  movements, not lots or an expiry schedule. The page's general statement
+  about card tiers does not assign an expiry to a lot.
+
+### Implementation boundary
+
+Use a browser for sign-in and these same inquiry screens. A scheduled run
+should remain disabled until the production path has been verified. Store
+usage by month and keep bills, usage and the reward balance distinct.
+Incomplete months, unrecognized shapes and additional authentication must be
+visible as limits. A working login does not establish prepaid holdings or
+history. No charge, payment, exchange, sign-up, card switch or settings
+change was tested. No maintenance window was established.
+
+[EPOS documents that linked services can also cause notices](https://faq.eposcard.co.jp/faq/show/844).
+The observed login mail states the login minute without naming the caller.
+Receipt of that mail alone cannot attribute it to a collector or Money Forward.
+[Login notice correlation](https://github.com/risu729/kogane/issues/2006) is
+separate from the card data.
+
+### Follow-up on prepaid inquiry at 14:46–14:48 UTC
+
+The same member session then reached the prepaid inquiry. The earlier limit
+on verifying the balance above now applies only to published observations.
+The `照会・チャージ` link goes to
+`prepaid/prepaid_card_reference.do`. No charge control was used. In the
+visible `table.mc37table` a single TH reads `現在の残高` followed on the
+next line by `(YYYY/MM/DD現在)`, and the adjacent TD gives integer yen.
+The registered name, card expiry and other rows are outside the capture.
+This is a separate prepaid account.
+
+The exact `利用履歴を照会する` link opened
+`prepaid/prepaid_card_reference_dispatch.do`. Its history form uses
+`monthSelectTagsDateYearPrepaid`, `monthSelectTagsDateMonthPrepaid` and
+`選択する`, reaching `prepaid/prepaid_card_movehistory_dispatch.do`.
+The selectors offer years from 2015 and all twelve months. The four
+headers are `ご利用年月日`, `内容` (two columns), `金額` and `備考`.
+Three consecutive displayed months had the explicit five-column empty row
+`対象期間のご利用履歴はございません。`. The shape of a movement, time
+of posting, extent of retention and completeness of earlier months remain
+unknown.
+
+For the card tables above, the cancellation amount starts with ASCII
+`-`. The cancellation date follows the label on a new line without a
+colon. The optional bank date uses ASCII parentheses. The point book's
+credit and debit counters are unsigned and labelled separately.
