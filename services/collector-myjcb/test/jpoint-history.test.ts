@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { collectJPointHistory } from "../src/jpoint-history";
 import { allowedUrl, assertAllowedRequest } from "../src/policy";
@@ -133,4 +133,63 @@ test("only exact observed GET routes are allowed; no windows, card switches or e
     ["jpoint-history", "GET", "https://evil.example/iss-pc/member/point/pointHistoryInquiry.html"],
   ] as const)
     expect(() => assertAllowedRequest(operation, method, url)).toThrow();
+});
+
+test("history refusals name the closed check and stage without provider text or totals", async () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const html = syntheticJPointHistoryHtml();
+    for (const [read, stage, reason] of [
+      [
+        client(html.replace('<div class="inner">90', '<div class="inner">91')),
+        "original",
+        "detail_total_mismatch",
+      ],
+      [
+        client(html.replace("<td>有効</td>", "<td>private unknown status</td>")),
+        "original",
+        "status_unobserved",
+      ],
+      [client(html.replace("</body>", "")), "original", "document_incomplete"],
+      [
+        {
+          get: async () => {
+            throw Object.defineProperty(new Error(), "message", {
+              get() {
+                throw new Error("private");
+              },
+            });
+          },
+        },
+        "inquiry",
+        "unclassified",
+      ],
+      [client(html.replaceAll("(2/10)", "1111 2222 3333 4444")), "sanitized", "evidence_mismatch"],
+      [client(html.replaceAll("2098/12/15", "2099/01/15")), "original", "acquisition_duplicate"],
+      [
+        client(html, "<html><body>private content</body></html>"),
+        "inquiry",
+        "history_link_missing",
+      ],
+      [
+        {
+          get: async () => {
+            throw new Error("myjcb_jpoint_history_provider_private");
+          },
+        },
+        "inquiry",
+        "unclassified",
+      ],
+    ] as const) {
+      warn.mockClear();
+      const result = await collectJPointHistory(read, page, pointArtifacts);
+      expect(result.code).toBe("unavailable");
+      expect(result.artifacts.some((a) => a.dataset === "jpoint-history")).toBe(false);
+      expect(warn.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([
+        { event: "myjcb-jpoint-history-refused", stage, reason },
+      ]);
+    }
+  } finally {
+    warn.mockRestore();
+  }
 });

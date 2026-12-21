@@ -1,7 +1,8 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { collectCredit, type CreditReadClient } from "../src/credit";
 import { creditDocumentOffers } from "../src/documents";
 import { creditMenu } from "./synthetic-myjcb";
+import { MyJcbCreditCsvRefusal } from "../../../packages/domain/src/myjcb-statement-export";
 import { creditExportBytes } from "../../../packages/parsers/test/myjcb-document-fixture";
 import { myJcbRunPlan } from "../src/shared-collection";
 import type { ReadResponse } from "../src/client";
@@ -246,4 +247,59 @@ test("a malformed CSV offer preserves independently valid PDF and OFX offers", a
   expect(reads).toContain("credit-pdf:1");
   expect(reads).toContain("credit-ofx:1");
   expect(reads).toContain("credit-detail:15");
+});
+
+test("refused credit files log a closed reason without file content, card, period or error text", async () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const csv = creditExportBytes("csv");
+    for (const [input, reason] of [
+      [new Uint8Array([0x81]), "csv_encoding"],
+      [new TextEncoder().encode("private\0text"), "csv_control"],
+      [csv.slice(csv.indexOf(10) + 1), "csv_preamble_missing"],
+      [new TextEncoder().encode("private\nvalue"), "csv_line_ending"],
+      [new TextEncoder().encode("private\r\nvalue"), "csv_header_missing"],
+      [new Uint8Array([...csv, ...csv]), "csv_header_repeated"],
+      [new Error("myjcb_statement_export_headers_unsupported"), "headers_unsupported"],
+      [new Error("myjcb_statement_export_private_provider_message"), "unclassified"],
+      [
+        Object.assign(new MyJcbCreditCsvRefusal("csv_header_missing"), { reason: "private" }),
+        "unclassified",
+      ],
+      [
+        Object.defineProperty(new Error(), "message", {
+          get() {
+            throw new Error("private");
+          },
+        }),
+        "unclassified",
+      ],
+    ] as const) {
+      warn.mockClear();
+      const { client } = syntheticClient();
+      const result = await collectCredit(
+        {
+          ...client,
+          async get(operation, query, options) {
+            if (operation === "credit-csv" && query?.get("detailMonth") === "1") {
+              if (input instanceof Error) throw input;
+              return response(input);
+            }
+            return client.get(operation, query, options);
+          },
+        },
+        "private-connection",
+        { exports: "fetch" },
+      );
+      expect(result.stop).toBeUndefined();
+      expect(result.documentResults.filter((doc) => doc.code !== "collected")).toEqual([
+        { period: "2098-02", kind: "csv", code: "unavailable" },
+      ]);
+      expect(warn.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([
+        { event: "myjcb-credit-document-skipped", kind: "csv", reason },
+      ]);
+    }
+  } finally {
+    warn.mockRestore();
+  }
 });

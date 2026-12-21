@@ -1,5 +1,9 @@
 import type { MyJcbExportKind } from "../../../packages/domain/src/myjcb-statement-export";
-import { validateMyJcbCreditExport } from "../../../packages/domain/src/myjcb-statement-export";
+import {
+  MYJCB_CREDIT_CSV_REFUSALS,
+  MyJcbCreditCsvRefusal,
+  validateMyJcbCreditExport,
+} from "../../../packages/domain/src/myjcb-statement-export";
 import { parse, type DefaultTreeAdapterMap } from "parse5";
 import type { CreditReadClient } from "./credit";
 import { assertAllowedRequest, MYJCB_ORIGIN } from "./policy";
@@ -82,6 +86,23 @@ export function creditDocumentOffers(
     kinds: [...found].filter((kind) => !unavailable.has(kind)),
     unavailableKinds: [...unavailable],
   };
+}
+
+/** Classify only the shared validator's closed checks and known read errors. */
+export function creditDocumentRefusal(error: unknown): string {
+  try {
+    if (error instanceof MyJcbCreditCsvRefusal)
+      return MYJCB_CREDIT_CSV_REFUSALS.find((reason) => reason === error.reason) ?? "unclassified";
+    const message = error instanceof Error ? error.message : "";
+    return (
+      ["budget_exhausted", "too_large", "headers_unsupported", "unsupported"].find(
+        (code) => message === `myjcb_statement_export_${code}`,
+      ) ?? "unclassified"
+    );
+  } catch {
+    // An unreadable exception must not stop the remaining files.
+    return "unclassified";
+  }
 }
 
 export async function fetchCreditDocument(
