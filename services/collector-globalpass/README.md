@@ -168,18 +168,27 @@ maximum was 20). Months exceeding it send their first 5 pages and become
 `activity_pages_unwalked`. Each page emits 1 line; page 1 is saved as
 `activity-YYYY-MM.html` and page N as `activity-YYYY-MM-pN.html`.
 
-Before storage, the Worker reads only record count (`Found N Result` /
-`検索結果 N件` ("N search results")), page number (`[p/Ppage]` / `[p/Pページ]`
-("page p of P")) and detail-block count (2 `table.tableStyle4` elements per 1
-record) from each page body. It records these in `globalpass-activity-pages`
-(month position within the run, `page`, `walkPageCount`, `statedTotal`,
-`pageIndex`, `pageCount`, `statementBlocks`). A 1-month period is complete only
-if empty (no Found line, pager or block), or if every page 1..P exists, every
-page states the same N/P and its own page number, and the sum of blocks equals
-N. Other months receive 1 `operation: "pagination"` failure:
-`activity_pages_unwalked` (missing pages), `activity_pager_unreadable`
-(inconsistent record/page counts or page numbers, or details/Found line without
-a pager), or `activity_total_mismatch` (block sum differs from N). Results go to
+Before storage, the Worker reads each page's record count (`Found N Result`
+or `検索結果 N件`), page number (`[p/Ppage]` or `[p/Pページ]`) and number of
+detail blocks (two `table.tableStyle4` elements per record). It logs only
+counts and positions in `globalpass-activity-pages` (`monthIndex`, `page`,
+`walkPageCount`, `statedTotal`, `pageIndex`, `pageCount`, `statementBlocks`).
+It also checks for elements with the five pager classes recognized by the
+[empty-month parser](../../packages/parsers/src/parsers/global-pass-activity.ts).
+The markup stays out of the log.
+
+An empty month has one page without any result count, pager part or block.
+A displayed zero with a pager is a different, unverified shape. For a paged
+month, every page 1..P must exist, state the same positive total N and page
+count P, identify its own page number and contain at least one whole block.
+The blocks must add up to N.
+
+Other months receive one `operation: "pagination"` failure.
+`activity_pages_unwalked` means pages are missing.
+`activity_pager_unreadable` covers inconsistent counts or page numbers,
+orphan pager controls, a paged zero, and details or totals without a pager.
+`activity_total_mismatch` covers missing or incomplete blocks on a paged
+month and block sums that differ from N. Results go to
 `globalpass-activity-coverage` (month position, `pagesCaptured`,
 `walkPageCount`, `errorCode`). A `success` run's `account` unit is `complete`
 and eligible for parsing. Run coverage stays `partial` because the month window

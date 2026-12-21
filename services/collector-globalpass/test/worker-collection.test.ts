@@ -653,6 +653,18 @@ describe("GLOBAL PASS months are walked page by page", () => {
     },
   ];
 
+  test("an orphan pager control keeps both captures but prevents a complete unit", async () => {
+    const broken = fixtureHtml().replace(
+      "</body>",
+      '<span class="nablarch_nextSubmit">SYNTHETIC</span></body>',
+    );
+    const r = await run([metadata, pageRecord("2099-02", 1, 1, broken), emptyMonth("2099-01")]);
+    expect(r.manifest?.artifacts).toHaveLength(2);
+    expect(r.manifest?.failures).toEqual(failureOf("activity_pager_unreadable"));
+    expect(r.manifest?.status).toBe("partial");
+    expect(r.logs.join("\n")).not.toContain("SYNTHETIC");
+  });
+
   test("pages the container did not send (a stop) leave the month unwalked", async () => {
     const r = await run([
       metadata,
