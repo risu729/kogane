@@ -726,3 +726,77 @@ The sales table can support an offline parser limited to the observed
 page format. Treat every page as partial historical evidence. Leave the
 collector, settlement, automatic cash movements and wallet ingestion
 out of scope until separately verified.
+
+## 2026-12-21 UTC — sales filters and web points
+
+A second read-only check on the established desktop session ran from
+17:19 to 17:22 UTC. It confirmed two additional inquiries. No login
+challenge appeared. These checks establish no fresh sign-in, automatic
+renewal or scheduled access.
+
+### Year selection
+
+The
+[year filter check](https://github.com/risu729/kogane/issues/459#issuecomment-7920185812)
+used the single visible `表示期間` select. Other hidden selects must be
+excluded. The active `YYYY年` option agreed with the year parameter in the
+following observed results.
+
+- One `?year=YYYY` page displayed twenty sales and only `次へ`.
+  Following it led to `?year=YYYY&page=2`, also with twenty sales,
+  and both `前へ` and `次へ`.
+- Another year opened a nonempty first page shorter than twenty rows
+  with neither direction available.
+- Every inspected `購入完了日` belonged to the selected year. All nine
+  columns and the arithmetic agreed with the all-period observations.
+  Returning to `全期間` restored the first page without a query.
+
+Reject any disagreement between the visible selection, route and
+row dates. The short page alone cannot establish complete coverage.
+An empty year, the end of a multi-page year and the last page of
+the all-period view remain unverified.
+
+### Points and expiry
+
+The
+[points check](https://github.com/risu729/kogane/issues/486#issuecomment-7920607683)
+followed the [points inquiry](https://jp.mercari.com/mypage/points). Under the
+visible `ポイント` heading, one list item contained the exact `ポイント` label
+followed by a sibling paragraph with the balance. Its text consisted of `P`
+immediately followed by unsigned digits. Exclude the separate d POINT item.
+
+The [expiry view](https://jp.mercari.com/mypage/point/expiration)
+retained the `ポイント履歴` heading. Its `有効期限` link was active
+with `aria-current="page"`. The list following the navigation held
+distinct `YYYY/M/D` dates, each in a paragraph next to a div with one
+outer quantity span showing `P` and digits. Count the outer span once.
+Its descendants can repeat the same quantity. The sum of these rows
+matched the points summary on recheck. Keep the dates with that single
+balance. No point category, expiry clock, wallet credit or proceeds
+amount was established.
+
+The [history view](https://jp.mercari.com/mypage/point/history)
+had the same heading and an active `ポイント履歴` link. It showed
+`YYYY/MM/DD HH:MM`, free text and point quantities, some preceded
+by a minus sign. Some entries had links and others did not. Defer
+history until row identity and coverage can be verified. Exclude
+titles, member details and linked records from the points snapshot.
+
+The web points view permits a separate offline parser when the summary
+and dated amounts reconcile. Stop on extra verification or a mismatch.
+No point use, link, purchase, transfer or account change was made.
+This leaves the app-only balance history and the sales table separate.
+
+### Credit-payment summary
+
+The
+[17:33 UTC member check](https://github.com/risu729/kogane/issues/488#issuecomment-7920889060)
+followed `クレジット利用分のお支払い` to the
+[credit summary](https://jp.mercari.com/mypage/merpay/smartpayment).
+The matching heading had an adjacent panel with a generic no-current-bill
+message. It showed no billing month, amount or statement link. The
+[credit guide](https://help.jp.mercari.com/guide/articles/586/) still
+directs members to the app for usage details. The empty panel cannot establish
+card ownership, zero debt, a payment or any history. Defer the credit parser
+until a populated bill can be checked. No payment, plan or setting was
+selected, and the existing session prompted for no extra verification.
