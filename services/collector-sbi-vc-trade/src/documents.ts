@@ -1,5 +1,5 @@
 import { readGateway, type Fetcher } from "./collector";
-import { inspectPnlZip, type PnlCsvCounts } from "./pnl-zip";
+import { cashflowCheckKey, inspectPnlZip, type PnlCsvCounts } from "./pnl-zip";
 import type { SharedCapture } from "./shared-collection";
 import type {
   CollectionFailure,
@@ -219,14 +219,15 @@ export async function collectSbiVcDocuments(options: {
               row.basisYmdDate.slice(0, 6),
               options.cashflowsComplete,
             );
-            counts.api = { executions: api.executionIds.size, cashflows: api.cashflows };
+            counts.api = { executions: api.executionIds.size, cashflows: api.cashflowKeys.length };
             if (
               api.executionIds.size !== csv.executions ||
               csv.executionIds.some((id) => !api.executionIds.has(id)) ||
               csv.executionIds.some(
                 (id, index) => api.executionDates.get(id) !== csv.executionDates[index],
               ) ||
-              api.cashflows !== csv.cashflows
+              api.cashflowKeys.length !== csv.cashflows ||
+              csv.cashflowKeys.some((key, index) => api.cashflowKeys[index] !== key)
             ) {
               counts.status = "mismatch";
               throw new Error("pnl_api_csv_mismatch");
@@ -310,6 +311,7 @@ function apiMonth(captures: readonly SharedCapture[], month: string, cashflowsCo
   const executions = new Map<string, string>();
   const executionTuples = new Map<string, string>();
   const cashflows = new Map<string, string>();
+  const otherMonthIds = new Set<string>();
   const required = new Set([
     "executions-recent-page-0001",
     "executions-historical-page-0001",
@@ -330,33 +332,47 @@ function apiMonth(captures: readonly SharedCapture[], month: string, cashflowsCo
       const date = row[execution ? "executionDatetime" : "eventDatetime"];
       if (typeof date !== "string" || !/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}$/u.test(date))
         throw new Error("pnl_api_date_unobserved");
-      if (date.slice(0, 7).replace("/", "") !== month) continue;
-      if (
-        execution
-          ? typeof row.CExecutionId !== "string" || typeof row.CExecutionIdSubNo !== "string"
-          : typeof row.cashflowID !== "string" || row.processStatusType !== "PROCESSED"
-      )
-        throw new Error("pnl_api_row_unobserved");
-      const identity = execution
-        ? `${row.CExecutionId}-${row.CExecutionIdSubNo}`
-        : (row.cashflowID as string);
-      const collection = execution ? executions : cashflows;
-      if (execution) {
-        const tuple = JSON.stringify([row.CExecutionId, row.CExecutionIdSubNo]);
-        if (executionTuples.has(identity) && executionTuples.get(identity) !== tuple)
-          throw new Error("pnl_api_duplicate_identity");
-        executionTuples.set(identity, tuple);
+      if (date.slice(0, 7).replace("/", "") !== month) {
+        // Filtering first would hide a conflicting ID in an overlapping view.
+        if (cashflow && typeof row.cashflowID === "string") {
+          if (cashflows.has(row.cashflowID)) throw new Error("pnl_api_duplicate_identity");
+          otherMonthIds.add(row.cashflowID);
+        }
+        continue;
       }
-      if (collection.has(identity) && collection.get(identity) !== date)
+      if (cashflow) {
+        const id = row.cashflowID;
+        if (
+          typeof id !== "string" ||
+          !id.trim() ||
+          row.processStatusType !== "PROCESSED" ||
+          typeof row.currency !== "string" ||
+          !row.currency.trim()
+        )
+          throw new Error("pnl_api_row_unobserved");
+        const key = cashflowCheckKey(date, row.currency);
+        if (otherMonthIds.has(id) || (cashflows.has(id) && cashflows.get(id) !== key))
+          throw new Error("pnl_api_duplicate_identity");
+        cashflows.set(id, key);
+        continue;
+      }
+      if (typeof row.CExecutionId !== "string" || typeof row.CExecutionIdSubNo !== "string")
+        throw new Error("pnl_api_row_unobserved");
+      const identity = `${row.CExecutionId}-${row.CExecutionIdSubNo}`;
+      const tuple = JSON.stringify([row.CExecutionId, row.CExecutionIdSubNo]);
+      if (executionTuples.has(identity) && executionTuples.get(identity) !== tuple)
         throw new Error("pnl_api_duplicate_identity");
-      collection.set(identity, date);
+      executionTuples.set(identity, tuple);
+      if (executions.has(identity) && executions.get(identity) !== date)
+        throw new Error("pnl_api_duplicate_identity");
+      executions.set(identity, date);
     }
   }
   if (required.size !== 0) throw new Error("pnl_api_incomplete");
   return {
     executionIds: new Set(executions.keys()),
     executionDates: executions,
-    cashflows: cashflows.size,
+    cashflowKeys: [...cashflows.values()].sort(),
   };
 }
 const LOCAL_REPORT_ERRORS = new Set([

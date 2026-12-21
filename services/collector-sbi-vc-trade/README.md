@@ -138,8 +138,11 @@ cron shape:
   comparison keeps other successful documents and the classic account eligible.
   CORE 0097 enables only evidence metadata for the two canonical document
   datasets, with no economic rows. CSVs are checked against the existing API
-  captures, not published again. Missing API views never mean zero rows. Annual
-  downloads, daily reports and valuation history remain unsupported; see
+  captures. The
+  [cash-flow comparison](../../docs/sources/sbi-vc-trade.md#monthly-cash-flow-comparison-2026-12-21)
+  counts every occurrence of a timestamp and currency pair. A mismatch fails
+  only the check. Missing API views never mean zero rows. Annual downloads,
+  daily reports and valuation history remain unsupported; see
   [the dated protocol evidence](../../docs/sources/sbi-vc-trade.md#18-simple-mode-documents-and-spot-execution-correspondence-2026-11-10).
 - Later trader navigation observed balance quantities via Socket.IO and daily
   report list/browser-PDF routes. Their HTTP collector compatibility, retention
