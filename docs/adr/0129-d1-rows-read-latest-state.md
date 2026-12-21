@@ -633,3 +633,62 @@ The draft's open questions, as the accepted design answers them:
   read; the ledger tests for the snapshot-input revision; the plan lint.
 - After each deploy: the Processor's `invocation_budget.lanes.*.d1RowsRead`
   per tick and the D1 daily rows read, reported in the pull request.
+
+## Coverage for balance candidates (2026-12-21)
+
+### Context
+
+The balance capture read every published coverage claim in financial views in
+descending parse order. Once this history passed 5,000 claims every capture
+refused. The active READ pointer stopped advancing on December 14 even as new
+evidence arrived in CORE. The
+[incident measurements](https://github.com/risu729/kogane/issues/1491#issuecomment-7916717210)
+show that even all historical balance parses plus the newest attempt per unit
+needed fewer claims than the bound.
+
+### Decision
+
+Read every claim of each visible candidate parse, plus every claim of the
+newest visible published parse with claims in each candidate's source,
+dataset and fetch unit. A failed attempt without a balance can mark an older
+candidate stale. The union removes duplicate parse IDs. Preserve descending
+parse ID and make the old reverse index walk's tie order explicit, descending
+scope key then row ID. This keeps the first claim used for freshness and
+the weakest completeness across all of a candidate's claims. Keep the same
+5,001-row probe and refuse above 5,000.
+
+A larger budget would only delay another refusal. An index on the claim
+scope would lose window claims and other evidence with a different key.
+Joining the newest artifacts first would order by capture instead of parse,
+which changes the result after replay. CORE 0132 therefore materializes one
+entry per visible published artifact and parser with claims. Its covering
+index supplies the greatest parse ID by artifact source, dataset and unit,
+with absent parts represented by empty strings as before.
+
+### Maintenance and rollback
+
+Apply the additive migration before deploying the Processor. It backfills
+from `balance_coverage_scope_inputs`. Transactions that publish or change a
+pointer, append a late claim, seal a run or exclude one from financial views
+maintain the same set through keyed triggers. Activation and rollback both
+change the publication pointer. A replacement without claims removes the
+old entry. The lookup is derived and has no input revision of its own.
+The underlying evidence and visibility changes still fence capture. No
+balance, claim, decision or snapshot is rewritten.
+
+After deployment compare both set differences between the view and
+`balance_coverage_scopes`, check that capture no longer refuses for
+historical coverage and verify the sealed READ pointer advances. Rolling
+back the Worker leaves the lookup current for a subsequent rollout. The
+prior reader may refuse again above its global limit and retain the last
+sealed snapshot. Corrections to the lookup can be made in a forward
+migration by rebuilding it from the view.
+
+### Verification
+
+`balance-coverage.test.ts` compares the rows consumed from the frozen
+pre-0132 query on seeded stores and tests backfill, delayed evidence,
+publication changes, exclusions, ties and both sides of the budget.
+It checks plans for the read and for lookup maintenance without statistics.
+`tick-rows-read.test.ts` measures the capture through its real caller with
+the same current balances over twice as much history.

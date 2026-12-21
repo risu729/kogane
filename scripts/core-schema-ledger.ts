@@ -449,6 +449,10 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
     classification: "operational-mutable",
     planRow: "stored current snapshot sets",
   },
+  balance_coverage_scopes: {
+    classification: "operational-mutable",
+    planRow: "published coverage lookup for current balance candidates",
+  },
   snapshot_selection_members: {
     classification: "operational-mutable",
     planRow: "stored current snapshot sets",

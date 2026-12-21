@@ -152,12 +152,6 @@ const ACCEPTED: readonly PlanEntry[] = [
     reason: "`o` is the `ranked` CTE here (FROM ranked o); identities are reached by key",
   },
   {
-    kind: "bounded",
-    statement: "FROM parse_coverage_claims c",
-    step: /^SCAN c USING INDEX parse_coverage_claims_parse_run$/u,
-    reason: "walks claims newest first and stops at its LIMIT",
-  },
-  {
     kind: "exception",
     ...SLICES_3_4,
     statement: "FROM reward_bucket_claims_v2 c",
