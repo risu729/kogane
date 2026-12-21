@@ -105,10 +105,15 @@ export async function extractAccountDetails() {
   if (tables.length === 1) {
     const table = tables[0];
     const headers = Array.from(table.querySelectorAll("thead th"), clean);
-    const rows = Array.from(table.querySelectorAll("tbody > tr"));
+    const rows = table.querySelectorAll("tbody > tr");
+    // The snapshot accepts 500 transactions. Only the two optional summary
+    // rows may extend the rendered table past that count.
+    const transactionLimit = 500;
     let valid =
-      headers.join("|") === "Date|Description|Category|Debit|Credit|Balance" && rows.length <= 502;
+      headers.join("|") === "Date|Description|Category|Debit|Credit|Balance" &&
+      rows.length <= transactionLimit + 2;
     for (const row of rows) {
+      if (!valid) break;
       const cells = Array.from(row.children)
         .filter((cell) => cell.tagName === "TD")
         .map(clean);
@@ -144,6 +149,7 @@ export async function extractAccountDetails() {
         continue;
       }
       if (
+        transactions.length >= transactionLimit ||
         !/^\d{2}\/\d{2}\/\d{4}$/.test(dateText) ||
         !description ||
         Boolean(debitText) === Boolean(creditText) ||

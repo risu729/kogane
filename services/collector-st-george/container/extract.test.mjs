@@ -77,6 +77,54 @@ test("hashes provider account identity consistently and parses only the canonica
   assert.ok(!JSON.stringify(snapshot).includes("12345678"));
 });
 
+test("summary rows never expand the limit of 500 transactions or discard valid balances", async () => {
+  const transaction =
+    "<tr><td>12/09/2026</td><td>Synthetic purchase</td><td>Other</td><td>1.00</td><td></td><td>123.45</td></tr>";
+  const opening =
+    "<tr><td></td><td>Opening Balance</td><td></td><td></td><td></td><td>124.45</td></tr>";
+  const closing =
+    "<tr><td></td><td>Closing Balance</td><td></td><td></td><td></td><td>123.45</td></tr>";
+  for (const [count, before, after] of [
+    [500, closing, opening],
+    [500, "", ""],
+    [501, "", ""],
+    [501, closing, ""],
+    [501, "", opening],
+    [502, "", ""],
+    [501, closing, opening],
+  ]) {
+    const rows = before + transaction.repeat(count) + after;
+    const table = history.replace(/<tbody>.*<\/tbody>/, "<tbody>" + rows + "</tbody>");
+    const detail = await withPage(
+      "/ibank/accountDetails.action?index=2",
+      details.replace(history, table),
+      (page) => page.evaluate(extractAccountDetails),
+    );
+    const accepted = count === 500;
+    assert.equal(detail.historyState, accepted ? "observed" : "unknown");
+    assert.equal(detail.transactions.length, accepted ? count : 0);
+    assert.equal(detail.openingBalanceText, accepted && after ? "124.45" : null);
+    assert.equal(detail.closingBalanceText, accepted && before ? "123.45" : null);
+    const { accounts } = parseStGeorgeSnapshot({
+      schema: "st-george-browser-v1",
+      observedAt: "2026-09-13T00:00:00Z",
+      currency: "AUD",
+      currencyEvidence: "source-configured",
+      accounts: [
+        {
+          ...detail,
+          label: "Synthetic account",
+          currentBalanceText: "123.45",
+          availableBalanceText: "100.00",
+        },
+      ],
+    });
+    assert.equal(accounts[0].pendingState, "empty");
+    assert.equal(accounts[0].currentBalanceText, "123.45");
+    assert.equal(accounts[0].availableBalanceText, "100.00");
+  }
+});
+
 test("masked account identity and arbitrary scripted anchor are refused", async () => {
   for (const html of [
     card.replace("12345678", "XXXX5678"),

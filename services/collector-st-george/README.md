@@ -201,7 +201,10 @@ observations. Only fixed status codes and counts enter operational responses.
 
 History collection is a bounded snapshot. The canonical `#transaction-all` table
 is used once, avoiding duplicate tables for alternate date tabs. Opening and
-closing balance summary rows are distinguished from transactions. Debit and
+closing balance summaries are optional. The reader accepts up to 500
+transactions plus those two summaries. An over-limit table leaves history
+unknown and drops its summaries together with the transactions. The account
+balances and independently observed pending status remain available. Debit and
 credit direction comes from their respective columns. No provider transaction ID
 was observed. The parser identifies repeated captures using a derived row
 fingerprint and occurrence number, keeping identical legitimate rows separate.
