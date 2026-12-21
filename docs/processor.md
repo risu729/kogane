@@ -704,7 +704,10 @@ holding's own parse run; its log line is counts only (§6.1,
 lane's log line as `cardSettlements`. It is its own lane now, with its own
 `card_settlement_sweep` log line, `card_settlement_sweep_failed` event and tick
 record ([card-settlements.md](card-settlements.md)), so a failure of either
-sweep no longer hides the other's counts.
+sweep no longer hides the other's counts. It
+[shares bank debit reads](card-settlements.md#sharing-bank-reads-for-repeated-due-dates)
+for up to 32 due dates in the same statement page while the CORE revision
+is stable. Each due date keeps its own ordered 1,000-row limit.
 
 `card_debit_account_sweep` shares the same flag and runs right before
 `card_settlement_sweep`, which reads what it writes. It reads the

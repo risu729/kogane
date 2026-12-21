@@ -2,6 +2,7 @@ import {
   CORE_REVISION_SQL,
   type CoreRevisionRow,
 } from "../../../packages/read-model/src/source-revision.ts";
+import { readSettlementWindows } from "./card-settlement-bank-windows.ts";
 import { createSettlementBankReader } from "./card-settlement-bank-cache.ts";
 import { finishSweepPass, openSweepTick } from "./sweep-pass.ts";
 import { CARD_INFORMATION_READER_VERSION } from "../../../packages/domain/src/myjcb-card-information.ts";
@@ -248,6 +249,19 @@ export async function cardSettlementSweep(db: D1Database): Promise<CardSettlemen
     async (date) =>
       (await db.prepare(CARD_SETTLEMENT_BANK_DEBITS_SQL).bind(date, date, LIMIT).all<Row>())
         .results,
+    {
+      dates: statements.results.flatMap((row) =>
+        row.value_status === "exact" &&
+        row.coefficient !== null &&
+        row.scale !== null &&
+        row.period &&
+        row.payment_date &&
+        parseLocalDate(row.payment_date)
+          ? [row.payment_date]
+          : [],
+      ),
+      read: (dates, maxRows) => readSettlementWindows<Row>(db, dates, maxRows),
+    },
   );
   // Account context is pinned to each debit; never reuse it across captures.
   for (const statement of statements.results) {

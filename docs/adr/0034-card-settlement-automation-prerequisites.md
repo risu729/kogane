@@ -12,6 +12,8 @@
   is accepted (merged 2026-12-09 in
   [#1861](https://github.com/risu729/kogane/pull/1861)); the
   [acceptance lane amendment](#amendment-2026-12-12-the-acceptance-lane)
+  is proposed until its PR merges. The
+  [shared bank windows amendment](#amendment-2026-12-21-shared-bank-windows)
   is proposed until its PR merges
 - Date: 2026-10-04
 - Related: ADR 0032, ADR 0001 INV07, card-settlements.md
@@ -355,3 +357,52 @@ fabricate a human approval receipt. That lane exists now:
 The account-number scope of the v1 assessment above is not used by the lane:
 a setting names the bank account entity, and the debit's login's connection
 review supplies the account count (ADR 0139, slice 3).
+
+## Amendment 2026-12-21 shared bank windows
+
+Proposed until the implementing PR merges.
+[Issue 1491](https://github.com/risu729/kogane/issues/1491) tracks the cost of
+reads that repeat work over the same history.
+
+### Context and alternatives
+
+The [repeated due date amendment](#read-cost-amendment-repeated-due-dates)
+avoids a second query for the same date. Each distinct date still makes the
+bank adapters rank all captures. D1 query analytics for CORE on 2026-12-20 UTC
+recorded 865 executions of the debit-window query, 77,392,953 rows read and
+93.6 seconds in aggregate. These figures include any use of that query outside
+the sweep. Reading all debits into the Worker would lose the existing memory
+bound. Restricting observations by date before ranking would allow an old debit
+to reappear when a newer capture moves it out of the window.
+
+### Decision
+
+On a cache miss with a valid CORE revision, query the requested due date and
+up to 31 other distinct uncached dates from this statement page. The two
+existing bank adapters still choose the newest provider row first. Compare
+its civil date with each inclusive seven-day interval in SQLite. Rank matches
+by debit id **within each date**, keep the same first 1,000 and resolve
+ownership once per retained observation id. Overlapping windows each contain
+their own copy. A single date or an unavailable revision uses the existing
+single-date SQL.
+
+Fetch at most 2,001 matches, in requested-date order and then id order. If a
+2,001st row exists, discard its whole date and every later one. Obtain them
+again if demanded. The first date always fits. Keep the existing limit of 32
+dates and 2,000 rows, and recheck the CORE revision before every reuse and on
+both sides of a miss. A change during the read leaves only the demanded
+window usable for its current statement.
+
+### Consequences and verification
+
+The sweep still counts each statement's logical rows. It keeps the existing
+proposal, debit-account evidence and guarded decision paths. No schedule,
+schema, revision trigger, view, ownership or adoption policy changes. To
+revert, remove the grouped reader and keep the single-date cache.
+
+The
+[cost measurements](../card-settlements.md#sharing-bank-reads-for-repeated-due-dates)
+compare both paths on the same synthetic rows. The tests compare all columns,
+ordering, overlapping and clipped windows, an empty date, the no-statistics
+plan, visibility and source changes and the resulting proposal evidence.
+Production cost after deployment remains to be measured.

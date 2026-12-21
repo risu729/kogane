@@ -114,3 +114,54 @@ test("retention is bounded by dates and rows without truncating query results", 
   expect(await oversized("a")).toHaveLength(2001);
   expect(reads).toBe(6);
 });
+
+test("only complete prefetched dates survive the revision bracketing the query", async () => {
+  let revision = initial();
+  const seen: string[][] = [];
+  const read = createSettlementBankReader<number>(
+    async () => revision,
+    async () => [0],
+    {
+      dates: ["a", "b", "b", "c", "d"],
+      async read(dates, limit) {
+        expect(limit).toBe(2000);
+        seen.push([...dates]);
+        if (seen.length === 1) revision = { ...revision, visibility_revision: 2 };
+        return new Map(dates.map((date) => [date, [seen.length]]));
+      },
+    },
+  );
+  expect(await read("a")).toEqual([1]);
+  // The other dates in that first response might have preceded the change.
+  expect(await read("b")).toEqual([2]);
+  expect(await read("c")).toEqual([2]);
+  expect(seen).toEqual([
+    ["a", "b", "c", "d"],
+    ["b", "c", "d"],
+  ]);
+  revision = { ...revision, source_revision: 8 };
+  // This date has no more upcoming neighbors. Use the normal single window.
+  expect(await read("d")).toEqual([0]);
+});
+
+test("a missing revision disables lookahead; at most 32 distinct dates are read", async () => {
+  let revision: CoreRevisionRow | null = null;
+  const dates = Array.from({ length: 35 }, (_, i) => String(i));
+  const seen: string[][] = [];
+  const read = createSettlementBankReader<number>(
+    async () => revision,
+    async () => [1],
+    {
+      dates,
+      async read(group) {
+        seen.push([...group]);
+        return new Map(group.map((date) => [date, []]));
+      },
+    },
+  );
+  expect(await read("0")).toEqual([1]);
+  expect(seen).toEqual([]);
+  revision = initial();
+  for (const date of dates.slice(1)) expect(await read(date)).toEqual([]);
+  expect(seen).toEqual([dates.slice(1, 33), dates.slice(33)]);
+});
