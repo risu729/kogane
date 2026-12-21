@@ -1013,7 +1013,12 @@ const realised = JSON.parse(
 const realisedCsv =
   "お取り引き日,商品,契約番号,明細番号,通貨,摘要,入金額,出金額,残高,適用レート,取引円換算額,特約レート,為替差損益,平均購入レート,利息円貨額\n2099/01/01,普通,synthetic-contract,synthetic-detail,USD,synthetic,10,,3,2,20,,-123,4,7\n";
 function supplementProvider(
-  options: { csvShort?: boolean; documentTotal?: number; badPdf?: boolean } = {},
+  options: {
+    csvShort?: boolean;
+    documentTotal?: number;
+    badPdf?: boolean;
+    extraDocuments?: unknown[];
+  } = {},
 ) {
   const core = provider(0);
   const requests: { path: string; body: Record<string, unknown>; event: unknown }[] = [];
@@ -1036,8 +1041,8 @@ function supplementProvider(
         return Response.json({
           errors: [],
           responseBizCommon: { bizResult: "0", exceptionRsn: [] },
-          extractionAgrCnt: options.documentTotal ?? 1,
-          returnCnt: 1,
+          extractionAgrCnt: options.documentTotal ?? 1 + (options.extraDocuments?.length ?? 0),
+          returnCnt: 1 + (options.extraDocuments?.length ?? 0),
           deliveryDocInfo: [
             {
               deliveryDocTyp: "20",
@@ -1049,6 +1054,7 @@ function supplementProvider(
               browseTyp: "0",
               deliveryDocNum: 1,
             },
+            ...(options.extraDocuments ?? []),
           ],
           currencyMst: [],
         });
@@ -1058,6 +1064,53 @@ function supplementProvider(
     },
   };
 }
+test("every document must be valid and unique before the first PDF request", async () => {
+  for (const last of [
+    { deliveryDocTyp: "20", deliveryDocNum: 1 },
+    { deliveryDocTyp: "20", deliveryDocNum: -1 },
+    { deliveryDocTyp: "20", deliveryDocNum: 2.5 },
+    { deliveryDocTyp: "20", deliveryDocNum: Number.MAX_SAFE_INTEGER + 1 },
+    { deliveryDocTyp: "20", deliveryDocNum: "3" },
+    { deliveryDocTyp: "99", deliveryDocNum: 3 },
+    null,
+    { deliveryDocTyp: "20", deliveryDocNum: 3 },
+  ]) {
+    const mock = supplementProvider({
+      extraDocuments: [{ deliveryDocTyp: "20", deliveryDocNum: 8 }, last],
+    });
+    const { value } = await capture(() =>
+      collectSonyBank({
+        credential: { branchNum: "001", accountNum: "1234567", loginPwd: privateValue },
+        from: "2099-04-01",
+        to: "2099-04-02",
+        runId,
+        fetcher: mock.fetcher,
+        includeSupplementaryData: true,
+      }),
+    );
+    const valid = last?.deliveryDocTyp === "20" && last.deliveryDocNum === 3;
+    const downloads = mock.requests.filter((request) => request.path.endsWith("/pdf-download"));
+    expect(downloads.map((request) => request.body["deliveryDocNum"])).toEqual(
+      valid ? [1, 8, 3] : [],
+    );
+    const documents = value.supplements.find((item) => item.kind === "documents")!;
+    expect(documents.failures.map((item) => item.diagnostics?.reason)).toEqual(
+      valid ? [] : ["document_list_invalid"],
+    );
+    expect(documents.artifacts.map((item) => item.filename)).toEqual(
+      valid
+        ? [
+            "delivered-documents.json",
+            "delivered-document-0001.pdf",
+            "delivered-document-0002.pdf",
+            "delivered-document-0003.pdf",
+          ]
+        : ["delivered-documents.json"],
+    );
+    expect(value.supplements.find((item) => item.kind === "realised-gains")?.failures).toEqual([]);
+  }
+});
+
 for (const options of [{}, { csvShort: true }, { documentTotal: 11 }, { badPdf: true }]) {
   test(`supplemental scheduled runs isolate core, preserve all terminal IDs and fail closed ${JSON.stringify(options)}`, async () => {
     const mock = supplementProvider(options);

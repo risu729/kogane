@@ -72,10 +72,14 @@ run with the core run's ID as `acquisitionSessionRef` and `attemptId`
   dataset (`realised-gains`); the response and CSV stay evidence.
 - Delivered documents: `delivered-documents.json` (the foreign-deposit document
   list for the five years ending yesterday) and `delivered-document-NNNN.pdf`
-  for each listed contract document. PDFs are fetched only when the list's
-  stated total equals its rows and is at most ten (one observed page); otherwise
-  the run ends with `document_list_incomplete`. Full provider retention is
-  unconfirmed, so a run that stored every listed PDF ends `success` with
+  for each listed contract document. The stated total must equal the row count
+  and be at most ten (one observed page), or the run reports
+  `document_list_incomplete`. Every entry must have the observed type and a
+  unique, nonnegative integral document number. A bad entry anywhere on the
+  page leaves the list as evidence and reports `document_list_invalid` before
+  requesting any PDF. Valid lists retain their original order.
+  Full provider retention is unconfirmed, so a run that stored every listed
+  PDF ends `success` with
   coverage `partial` and `coverageLimit: document_retention_unconfirmed` in its
   manifest
   ([ADR 0100, amendment 2026-12-18](../../docs/adr/0100-sony-realised-gains-documents.md#amendment-2026-12-18-unproved-retention-lowers-coverage-not-the-outcome)).
