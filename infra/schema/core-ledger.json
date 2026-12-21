@@ -1580,6 +1580,12 @@
       "statementCount": 1,
       "insertStatements": [],
       "sha256": "ce8af4a5670e89521ddf94569b2c30b3ec5f292b052c00f78c44f46007cbf05e"
+    },
+    {
+      "file": "0131_moneyforward_detail_balances_policy_1_0_3.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "7a62f7bf8d4790086944dd788befeac9f2a355ec632911afc7953f85463abdbf"
     }
   ],
   "tables": [

@@ -65,7 +65,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/mobile-suica-walk.ts":
       "5974f45fa83510c2f3906e91a31e6cc7d6ca0cfc7c2891b7b8c766050f32ea0b",
     "poc/observation-pipeline/src/parsers/moneyforward-detail-balances.ts":
-      "c1d4efa9d35274096a8681f4e48c9cebd8c1ab676dad9c26a6a12de1937a186d",
+      "2808f3607349717a47c6afd4e5dea1be374836821f90725730e0b34fe3dca5ae",
     "poc/observation-pipeline/src/parsers/moneyforward-link-status.ts":
       "72b62a41f8e85c417fef179c35e2350788a2cb2f1d9e2b7a38afdfbdd7234a75",
     "poc/observation-pipeline/src/parsers/moneyforward-parser.ts":
@@ -263,8 +263,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "moneyforward-detail-balances": {
-      version: "1.0.2",
-      codeDigest: "d3b128e496dc800b1f009c0ba70e19cb2df1f0aae91b5702cc22ad7c825c0669",
+      version: "1.0.3",
+      codeDigest: "a49d7af6cd8ea7f517c5dcb07c581bd93697a8573656818a7023e53582c9b64d",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
