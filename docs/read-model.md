@@ -682,15 +682,15 @@ the compatibility adapter uses. See
 holds the SQL behind `GET /api/collection-quality`,
 `GET /api/collection-quality/<sourceId>` and
 `GET /api/collection-quality/<sourceId>/accounts`
-([ADR 0088](adr/0088-collection-quality-per-account.md)), and the two bounded
+([ADR 0088](adr/0088-collection-quality-per-account.md)), and the bounded
 reads of the status view `GET /api/collection-quality?view=status`
 ([ADR 0045, amendment of 2026-11-19](adr/0045-collection-quality-read.md#amendment-2026-11-19-a-status-view-one-line-per-configured-job)):
 `STATUS_OCCURRENCES_SQL` (the newest 101 receipts per job, by
 `UNIQUE(schedule_id, nominal_at)`) and `STATUS_RUNS_SQL` (the newest 100 visible
 fetch runs per source, by `idx_fetch_runs_source`, with whether each succeeded),
-whose plans `test/collection-quality-status.test.ts` checks without statistics;
+whose plans `test/collection-quality-status.test.ts` checks without statistics.
 `packages/application/src/query/collection-quality-status.ts` composes them with
-`SCHEDULE_QUALITY_SQL` and the cell page;
+`SCHEDULE_QUALITY_SQL` and `STATUS_CELLS_SQL`.
 `packages/application/src/query/collection-quality.ts` maps its rows to the
 contract and the closed reason codes. It is not an `ObservationReader` method:
 like the dated reads it is composed by an application query over an executor.
@@ -704,6 +704,7 @@ like the dated reads it is composed by an application query over an executor.
 | `SOURCE_QUALITY_SQL`       | every visible source and its newest visible fetch run, read by id                                                                                            | 201 rows; more is refused                                               |
 | `CELL_QUALITY_SQL`         | one source's visible artifacts named by a dataset, a job or a recorded parse; their jobs, parses, publications, claims and unit outcomes; current membership | 501 cells from an offset                                                |
 | `ACCOUNT_COVERAGE_SQL`     | the cell read's CTEs unchanged, plus the accounts the newest and current captures' sealed identity observations map to                                       | 2,001 cells, unpaged; more is refused                                   |
+| `STATUS_CELLS_SQL` | the same cell keys and newest captures for one source, plus current membership for unpublished cells with a dataset | 2,001 cells, unpaged, with more than 2,000 refused |
 
 The summary and cell contract is version 5. Latest receipt terminals and
 unregistered-run groups expose nullable `failureCode` from the validated failed
@@ -765,6 +766,14 @@ carry their newest named capture's freshness
 ([ADR 0088, amendment of 2026-11-08](adr/0088-collection-quality-per-account.md#amendment-2026-11-08-freshness-per-account-data-type-and-period)).
 
 ### Cost
+
+For the status view, `STATUS_CELLS_SQL` reads each enabled source once.
+A newest capture with a publication supplies its own parsed time. A cell
+waiting for publication needs the same current-capture rule as the detail
+page. The status read skips the identity, observation and claim summaries.
+The source's unit-only rows still count towards the same limit.
+[ADR 0045](adr/0045-collection-quality-read.md#status-cell-reads-2026-12-21)
+records the equivalence and D1 measurements.
 
 D1 has no table statistics. `test/collection-quality.test.ts` checks every plan
 on a complete-CORE store with none: the summary reads are keyed by job, run and

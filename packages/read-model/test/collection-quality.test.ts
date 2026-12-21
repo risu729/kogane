@@ -12,11 +12,12 @@ import {
   LEGACY_CELL_QUALITY_SQL,
   LEGACY_CELL_QUALITY_SQL_SHA256,
 } from "./collection-quality-cells-legacy-sql";
-import { QualityStore } from "./collection-quality-fixture";
+import { QualityStore, expectedStatusCell } from "./collection-quality-fixture";
 import { withoutSbiLegacySnapshotPartition } from "../../parsers/test/snapshot-partition-compatibility";
 import {
   ACCOUNT_COVERAGE_SQL,
   CELL_QUALITY_SQL,
+  STATUS_CELLS_SQL,
   COLLECTION_QUALITY_ROW_BOUND,
   ONE_SOURCE_QUALITY_SQL,
   SCHEDULE_QUALITY_SQL,
@@ -985,6 +986,7 @@ describe("collection quality on the complete CORE schema without statistics", ()
         if (page.length <= 500) break;
       }
       expect(legacy.length).toBeGreaterThan(0);
+      expect(scaled.all(STATUS_CELLS_SQL, [source])).toEqual(legacy.map(expectedStatusCell));
       const accounts = scaled.all<CellQualityRow & { accounts_json: string }>(
         ACCOUNT_COVERAGE_SQL,
         [source],
@@ -993,6 +995,37 @@ describe("collection quality on the complete CORE schema without statistics", ()
       // The scaled store writes no identity rows: no cell names an account.
       expect(accounts.every((row) => row.accounts_json === "[]")).toBe(true);
     }
+  });
+
+  test("status computes current membership only for gaps and omits the identity and product joins", () => {
+    const steps = explain(scaled.db, STATUS_CELLS_SQL, ["vpass"]);
+    // The two additional accesses are to cq_cells (gap) and cq_ordered
+    // (fa), both already scoped to this source. No change to the shared
+    // plan guard for detailed cells.
+    expect(
+      unboundedScans(steps).filter(
+        (step) =>
+          step !== "SCAN gap" &&
+          !/^SEARCH fa USING AUTOMATIC (?:PARTIAL )?COVERING INDEX .*current_rule=/u.test(step),
+      ),
+    ).toEqual([]);
+    const details = steps.map((step) => step.detail);
+    expect(details).toContain("SCAN gap");
+    expect(details.some((step) => /^SEARCH fa USING AUTOMATIC .*current_rule=/u.test(step))).toBe(
+      true,
+    );
+    expect(
+      details.some((step) =>
+        step.includes("idx_fetch_artifacts_source_dataset_time (source_id=?)"),
+      ),
+    ).toBe(true);
+    expect(
+      details.filter((step) =>
+        /cq_publication|cq_claims|(?:transaction|balance|position|valuation|identity)_observations/u.test(
+          step,
+        ),
+      ),
+    ).toEqual([]);
   });
 
   test("the summary reads are keyed by job, run and source", () => {

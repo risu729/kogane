@@ -7,7 +7,7 @@
 //   jobs          SCHEDULE_QUALITY_SQL (every configured job);
 //   receipts      the newest STATUS_OCCURRENCE_WINDOW + 1 receipts per job;
 //   recoveries    the newest STATUS_RUN_WINDOW visible fetch runs per source;
-//   publication   the source's cells (CELL_QUALITY_SQL, paged, mapped by `cell`);
+//   publication   the source's cells (STATUS_CELLS_SQL, with `cell` for waiting reasons);
 //   links         an aggregator's own link states, from its newest read
 //                 accounts index (PROVIDER_LINK_ERRORS_SQL, ADR 0132).
 //
@@ -16,14 +16,14 @@
 import { coreSourceId } from "../collection/descriptors.ts";
 import {
   ACCOUNT_COVERAGE_CELL_BOUND,
-  CELL_QUALITY_SQL,
+  STATUS_CELLS_SQL,
   COLLECTION_QUALITY_ROW_BOUND,
   PROVIDER_LINK_ERRORS_SQL,
   SCHEDULE_QUALITY_SQL,
   STATUS_OCCURRENCE_WINDOW,
   STATUS_OCCURRENCES_SQL,
   STATUS_RUNS_SQL,
-  type CellQualityRow,
+  type StatusCellRow,
   type ProviderLinkErrorRow,
   type ScheduleQualityRow,
   type StatusOccurrenceRow,
@@ -33,7 +33,6 @@ import type { SqlExecutor } from "../../../read-model/src/reader.ts";
 import { collectionFreshness, tokyoDate } from "../../../domain/src/collection-freshness.ts";
 import {
   CELL_REASONS,
-  COLLECTION_QUALITY_PAGE,
   COLLECTION_STATUS_API_VERSION,
   COLLECTION_STATUS_VIEW,
   FAILURES_BEYOND_WINDOW,
@@ -57,7 +56,6 @@ import {
   scheduleCollectors,
   userActionRequired,
   VPOINT_SESSION_CODES,
-  type CollectionQualityCellStates,
 } from "./collection-quality.ts";
 
 /** Receipt statuses that are a failed attempt: it did not complete. */
@@ -133,6 +131,16 @@ function newestOf(values: readonly (string | null)[]): string | undefined {
     .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
 }
 
+interface StatusCell {
+  dataset: string | null;
+  parser: string | null;
+  unitKey: string | null;
+  published: boolean;
+  newestAt: string;
+  parsedAt: string | null;
+  reasons: readonly CellReason[];
+}
+
 /**
  * The source's datasets with a cell whose newest capture has no published
  * parse, from its cells: per dataset, the units of those cells, the newest
@@ -144,30 +152,24 @@ function newestOf(values: readonly (string | null)[]): string | undefined {
  * its oldest unpublished newest capture.
  */
 function notPublishing(
-  cells: readonly CollectionQualityCellStates[],
+  cells: readonly StatusCell[],
   asOfDate: string,
 ): CollectionStatusNotPublishing[] {
-  const groups = new Map<string, CollectionQualityCellStates[]>();
+  const groups = new Map<string, StatusCell[]>();
   for (const value of cells)
     if (value.dataset !== null)
       groups.set(value.dataset, [...(groups.get(value.dataset) ?? []), value]);
   return [...groups.entries()]
     .filter(
       ([, all]) =>
-        all.some((value) => value.parser !== null) &&
-        all.some((value) => value.newest.parses.published === 0),
+        all.some((value) => value.parser !== null) && all.some((value) => !value.published),
     )
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([dataset, all]) => {
-      const members = all.filter((value) => value.newest.parses.published === 0);
-      const parsed = newestOf(
-        all.flatMap((value) => [
-          value.current?.capturedAt ?? null,
-          value.newest.parses.published > 0 ? value.newest.capturedAt : null,
-        ]),
-      );
+      const members = all.filter((value) => !value.published);
+      const parsed = newestOf(all.map((value) => value.parsedAt));
       const waiting = members
-        .map((member) => member.newest.capturedAt)
+        .map((member) => member.newestAt)
         .sort((a, b) => Date.parse(a) - Date.parse(b))[0]!;
       const reasons = new Set<CellReason>(members.flatMap((member) => member.reasons));
       return {
@@ -220,18 +222,31 @@ async function providerLinks(
   };
 }
 
-/** Every cell of one CORE source, page by page; more than the account view's bound is refused. */
-async function sourceCells(
-  executor: SqlExecutor,
-  sourceId: string,
-): Promise<CollectionQualityCellStates[]> {
-  const cells: CollectionQualityCellStates[] = [];
-  for (let offset = 0; ; offset += COLLECTION_QUALITY_PAGE) {
-    const rows = await executor.all<CellQualityRow>(CELL_QUALITY_SQL, [sourceId, offset]);
-    cells.push(...rows.slice(0, COLLECTION_QUALITY_PAGE).map(cell));
-    if (cells.length > ACCOUNT_COVERAGE_CELL_BOUND) throw new CollectionQualityLimitError();
-    if (rows.length <= COLLECTION_QUALITY_PAGE) return cells;
-  }
+/** Refuse a source above the account view's bound, including unit-only cells. */
+async function sourceCells(executor: SqlExecutor, sourceId: string): Promise<StatusCell[]> {
+  const rows = await executor.all<StatusCellRow>(STATUS_CELLS_SQL, [sourceId]);
+  if (rows.length > ACCOUNT_COVERAGE_CELL_BOUND) throw new CollectionQualityLimitError();
+  return rows.map((row) => ({
+    dataset: row.dataset,
+    parser: row.parser_name,
+    unitKey: row.fetch_unit_key,
+    published: row.published > 0,
+    newestAt: row.newest_captured_at,
+    parsedAt: row.published > 0 ? row.newest_captured_at : row.current_captured_at,
+    // Reasons are consumed only for unpublished cells. No publication
+    // means the publication joins in the detailed read have no rows.
+    reasons:
+      row.published > 0
+        ? []
+        : cell({
+            ...row,
+            observations: 0,
+            unresolved_identities: 0,
+            identity_missing: 0,
+            incomplete_coverage: null,
+            coverage_causes_json: null,
+          }).reasons,
+  }));
 }
 
 /** One job's line, from its receipts (newest first), its source's successes and cells. */
@@ -239,7 +254,7 @@ function statusRow(
   job: Pick<ScheduleQualityRow, "id" | "source" | "kind" | "enabled">,
   receipts: readonly StatusOccurrenceRow[],
   successes: readonly Success[],
-  cells: readonly CollectionQualityCellStates[] | null,
+  cells: readonly StatusCell[] | null,
   asOfDate: string,
   links: ProviderLinks | null = null,
 ): CollectionStatusRow {
@@ -353,7 +368,7 @@ export async function queryCollectionQualityStatus(
   const cellSources = [
     ...new Set(jobs.filter((job) => job.enabled === 1).flatMap((job) => jobCoreSources(job))),
   ].sort();
-  const cells = new Map<string, CollectionQualityCellStates[]>();
+  const cells = new Map<string, StatusCell[]>();
   for (const source of cellSources) cells.set(source, await sourceCells(executor, source));
   const links = new Map<string, ProviderLinks>();
   for (const source of cellSources.filter((source) => LINK_STATUS_SOURCES.includes(source)))

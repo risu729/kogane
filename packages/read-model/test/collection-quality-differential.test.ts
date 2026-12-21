@@ -16,6 +16,7 @@ import {
   ACCOUNT_COVERAGE_SQL,
   type AccountCoverageRow,
   CELL_QUALITY_SQL,
+  STATUS_CELLS_SQL,
   type CellQualityRow,
 } from "../src/collection-quality";
 import { fullCoreSchema } from "./card-usage-scale-fixture";
@@ -23,7 +24,12 @@ import {
   LEGACY_CELL_QUALITY_SQL,
   LEGACY_CELL_QUALITY_SQL_SHA256,
 } from "./collection-quality-cells-legacy-sql";
-import { type ArtifactSpec, type ParseSpec, QualityStore } from "./collection-quality-fixture";
+import {
+  type ArtifactSpec,
+  type ParseSpec,
+  expectedStatusCell,
+  QualityStore,
+} from "./collection-quality-fixture";
 import { withoutSbiLegacySnapshotPartition } from "../../parsers/test/snapshot-partition-compatibility";
 
 beforeAll(() => {
@@ -312,6 +318,9 @@ describe("the cell page and the account read equal the shipped cell page on rand
             expect(world.store.all<CellQualityRow>(CELL_QUALITY_SQL, [source, offset])).toEqual(
               world.store.all<CellQualityRow>(LEGACY_CELL_QUALITY_SQL, [source, offset]),
             );
+          expect(world.store.all(STATUS_CELLS_SQL, [source])).toEqual(
+            legacy.map(expectedStatusCell),
+          );
           const accounts = world.store.all<AccountCoverageRow>(ACCOUNT_COVERAGE_SQL, [source]);
           expect(cellsOf(accounts)).toEqual(legacy);
           for (const row of accounts) {
