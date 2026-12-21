@@ -47,6 +47,49 @@ function rows(table: Node, headers: readonly string[], width = headers.length): 
     return values;
   });
 }
+// Scheduled withdrawals belong to a different scope from the reported
+// point balance. Recognize only the observed heading and payment columns.
+// Neither the schedule nor its dates are balance observations.
+function cardPayment(headings: Node[], cardRows: Node[][]): string {
+  const payment = headings.at(-1)!;
+  const heading = text(payment);
+  if (children(payment).length !== 0) fail("card_payment_shape_unobserved");
+  const undetermined = heading === "引き落とし予定額：未定";
+  if (!undetermined) {
+    const prefix = "引き落とし予定額合計： ";
+    if (headings.length !== 3 || !heading.startsWith(prefix)) fail("card_payment_shape_unobserved");
+    integer(heading.slice(prefix.length), "円");
+  }
+  let scheduled = false;
+  for (const row of cardRows) {
+    const amount = row[3]!;
+    const trailing = row[4]!;
+    if (
+      children(amount).length !== 0 ||
+      children(trailing).length !== 0 ||
+      text(trailing) !== "-" ||
+      (!undetermined && !hasClass(amount, "number"))
+    )
+      fail("card_payment_shape_unobserved");
+    const value = text(amount);
+    if (value === "-") continue;
+    const match = /^-([0-9,]+円) \((\d{4}\/\d{2}\/\d{2})\)$/u.exec(value);
+    if (undetermined || !match) fail("card_payment_shape_unobserved");
+    integer(match[1]!, "円");
+    const day = match[2]!.replaceAll("/", "-");
+    const date = new Date(day);
+    if (
+      day.startsWith("0000") ||
+      !Number.isFinite(date.getTime()) ||
+      date.toISOString().slice(0, 10) !== day
+    )
+      fail("card_payment_shape_unobserved");
+    scheduled = true;
+  }
+  if (!undetermined && !scheduled) fail("card_payment_shape_unobserved");
+  return undetermined ? "card_payment_undetermined" : "card_payment_schedule_excluded";
+}
+
 const BANK = ["名称", "種類", "番号", "残高"];
 const CARD = ["名称", "種類", "番号", "引き落とし予定額"];
 const POINTS = ["名称", "種類", "ポイント・マイル数", "換算レート", "現在の価値"];
@@ -62,7 +105,7 @@ const header = (table: Node): string =>
 
 export const moneyForwardDetailBalances: Parser = {
   name: "moneyforward-detail-balances",
-  version: "1.0.2",
+  version: "1.0.3",
   accepts: (a: ArtifactMeta) =>
     a.sourceId === "moneyforward-me" &&
     a.dataset === "account-detail" &&
@@ -171,14 +214,7 @@ export const moneyForwardDetailBalances: Parser = {
         )
           fail("card_summary_unobserved");
       } else if (headings.length !== 1) fail("card_summary_unobserved");
-      const payment = headings.at(-1)!;
-      if (
-        text(payment) !== "引き落とし予定額：未定" ||
-        children(payment).length !== 0 ||
-        cardRows.some((cells) => text(cells[3]!) !== "-" || text(cells[4]!) !== "-")
-      )
-        fail("card_payment_shape_unobserved");
-      unavailable.push("card_payment_undetermined");
+      unavailable.push(cardPayment(headings, cardRows));
     } else fail("account_kind_unobserved");
     const portfolios = elements.filter(
       (n) => n.tagName === "section" && attr(n, "id") === "portfolio_det_po",
