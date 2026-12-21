@@ -911,7 +911,9 @@ is unobserved
 The Worker and both local clients send at most 100 requests per statement
 month, including the first page. After checking the two finalized stop rules,
 they refuse a missing, malformed or repeated cursor before another request.
-The first cursor `1` is already used. Digit strings and numbers for the same
+Finalized cursors start at `1`. No continuation at `0` is established.
+This leaves a customized answer's zero offset and a stated zero total unchanged.
+Digit strings and numbers for the same
 row count as one cursor, but a new cursor retains the provider's spelling.
 `producerVersion` is `vpass-worker-card-v1`, the schema version central
 storage recorded for a card-scoped Vpass run, and `manifest.json` holds the

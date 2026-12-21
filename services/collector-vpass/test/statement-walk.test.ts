@@ -333,6 +333,16 @@ describe("the finalized walk refuses a missing, empty, or repeated cursor", () =
     ]);
   });
 
+  test("a finalized request starts at row one and cannot advance to zero", async () => {
+    for (const cursor of [0, "0", "000"]) {
+      const { post, requests } = scripted([finalizedPage(1, { allCnt: "2", nextPageRow: cursor })]);
+      await expect(collectMonth(post, "202609")).rejects.toThrow(
+        "202609 returned an invalid page cursor",
+      );
+      expect(requests).toEqual(topRequests(1));
+    }
+  });
+
   test("an unreadable cursor cannot be sent back to the provider", async () => {
     for (const cursor of ["2.0", " 2", "2a", -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
       const { post, requests } = scripted([finalizedPage(1, { allCnt: "2", nextPageRow: cursor })]);

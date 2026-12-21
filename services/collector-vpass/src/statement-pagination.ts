@@ -22,7 +22,8 @@ export function finalizedPagination() {
     )
       return { kind: "complete" };
     if (seen.size >= MAX_PAGES_PER_MONTH) return { kind: "limit" };
-    if (next === null || seen.has(next)) return { kind: "invalid" };
+    // p03 starts at 1. Zero is a customized answer offset only.
+    if (next === null || next === 0 || seen.has(next)) return { kind: "invalid" };
     // Compare by numeric row, but preserve the provider's original digits on the wire.
     seen.add(next);
     return { kind: "next", cursor: String(candidate) };
