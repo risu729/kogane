@@ -1,4 +1,4 @@
-# ADR 0140: Claim a provider's login notice only when Kogane's own login explains it
+# ADR 0140: Claim a provider's login notice only with evidence of its cause
 
 - Status: accepted (merged 2026-12-11 in
   [#1944](https://github.com/risu729/kogane/pull/1944))
@@ -245,3 +245,41 @@ signs in to エポスNet, so no record could ever explain one: the owner would
 answer `not_applicable` to every one, and matching them would only hand their
 text to this owner. How such notices are announced stays with Fumi's own
 rules.
+
+## Amendment 2026-12-21: MoneyForward named by SBI Securities
+
+- Status: proposed
+- Date: 2026-12-21 UTC
+- The owner requested attribution of MoneyForward ME logins at 14:28 UTC,
+  including for providers without a direct collector
+  ([#2006](https://github.com/risu729/kogane/issues/2006)).
+
+SBI Securities can explicitly identify the service responsible for a login.
+A notice seen in Fumi stated both `メインサイト` under `■ログインチャネル`
+and `マネーフォワード` under `■他社提供の資産管理サービス`. Requiring
+a Kogane login would leave this notice unexplained. Using only a recent
+MoneyForward run could suppress an unrelated sign-in.
+
+The existing sender, exact subject and authenticated domain checks still
+apply. Require exactly one of each heading, this exact pair of values and
+one valid `■ログイン日時` in JST. The beginning of that minute must be
+at most five minutes before Fumi received the notice and never after it.
+Missing fields, an unknown pair, contradictory or repeated headings, and
+stale or future minutes stay with Fumi. The app login path still requires
+the service to be `-`. Neither path consumes a record from the other.
+
+For this pair only, write the provider's report in `provider_logins`
+with channel `moneyforward-reported`. Its time is the reported minute,
+distinct from a collector's submission time. Its stable key covers the
+provider and minute. Insert it already claimed in the transaction that
+stores the receipt. Another operation for that minute has no claim, even
+if the requests race. This may leave a second real refresh for review.
+Neither the manifest nor its inputs change. A service that gives only
+a time still requires independent evidence. No MoneyForward request or
+provider refresh runs on receipt.
+
+The Processor's login notice tests use synthetic reports, including replay,
+a second operation, an overlapping app login, unsupported or repeated fields,
+invalid times, expired offers and unauthenticated senders. After rollout,
+check the counts of claims by channel and ensure that this channel never has
+an unclaimed row.

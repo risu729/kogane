@@ -620,14 +620,12 @@ for current behavior.
   setting covers and withdraws its own acceptances no setting covers any
   more, reading only what changed (CORE 0129 cursor, CORE 0130 statement-total
   index; proposed until its PR merges)
-- [ADR 0140: Claim a provider's login notice only when Kogane's own login explains it](0140-login-notice-correlation.md)
-  — accepted (owner approved the direction 2026-12-11; agent design; merged
-  in #1944); collectors record each provider login before submitting it, and a
-  Fumi owner `kogane-login-notice` on the Processor claims a login notice only
-  when its DKIM domain, its stated or received time and its body fit one
-  unclaimed record; every other notice goes on to Fumi's rules; amendment
-  2026-12-12 (accepted): PRESTIA sign-on notices from the collector's app
-  sign-on are matched (manifest 1.1.0), エポスNet notices are not
+- [ADR 0140: Claim a provider's login notice only with evidence of its cause](0140-login-notice-correlation.md)
+  — accepted in #1944. The Processor's Fumi owner `kogane-login-notice`
+  requires verified DKIM and a matching login. The 2026-12-12 amendment
+  covers PRESTIA's app sign-on (manifest 1.1.0). The 2026-12-21 amendment
+  (proposed) also recognizes MoneyForward when SBI Securities explicitly
+  names it. All other notices go to Fumi's rules.
 - [ADR 0141 – Separate EPOS Net inquiries from economic events](0141-epos-inquiry-observations.md)
   — proposed until the PR merges. Keep usage months, scheduled amounts,
   reported payments, points and prepaid balances distinct.
