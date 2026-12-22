@@ -619,3 +619,184 @@ Stop that route on any of these without retry/bypass.
       authenticated API host CDN/WAF.
 - [ ] Personal read-only APIs/data portability routes; Shops/merchant APIs are
       not substitutes.
+
+## 2026-12-21 UTC — desktop sales history and balance boundary
+
+The owner approved official read-only checks and implementation of
+feasible routes at 14:27 UTC. The
+[first sales check](https://github.com/risu729/kogane/issues/459#issuecomment-7916328580)
+ran from 17:00 to 17:02 UTC. The
+[table and item check](https://github.com/risu729/kogane/issues/459#issuecomment-7920185812)
+followed from 17:06 to 17:08 UTC. Both used an existing signed-in
+desktop Chrome profile. These observations qualify the earlier
+assessment of static web artifacts.
+
+### Separate screens
+
+- Under `出品した商品`,
+  [sold listings](https://jp.mercari.com/mypage/listings/completed) (`売却済み`)
+  showed transaction links, amounts and relative ages. The visible list gives no
+  proof that every sale is present.
+- The adjacent [sales history](https://jp.mercari.com/mypage/listings/sold)
+  (`販売履歴`) showed a structured table of completed sales. Prefer this view
+  for price, fees and profit. A notice says entries appear after transaction
+  completion.
+  [The printing guide](https://help.jp.mercari.com/guide/articles/97/) documents
+  a web view and no CSV export. No print or download operation was performed.
+- The `残高履歴` control opened an app-only dialog. This confirms the
+  [Merpay history boundary](https://github.com/risu729/kogane/issues/486#issuecomment-7915619780)
+  in [the usage guide](https://help.jp.mercari.com/guide/articles/746/).
+  A visible sale gives no current proceeds balance, point expiry, bank
+  transfer, wallet credit or Merpay balance history. Keep the two ledgers
+  separate even when the same account can reach both.
+
+### Sales table and pagination
+
+Require the visible `出品した商品` heading and active `販売履歴` link
+with `aria-current="page"`. The single visible `表示期間` select had
+`全期間` active and seven distinct calendar year options. The site
+states `2020年以降のデータを参照可能です`. Year-specific results,
+the earliest actual sale and a retention guarantee were not established.
+
+One table had a single header row with nine cells. After joining the
+parenthetical tax notes to their headings, the columns were as follows.
+
+1. `商品タイトル` contained one relative link to `/transaction/{opaque}`.
+   Keep the title and raw reference out of the capture.
+2. `商品価格` was the displayed gross amount.
+3. `販売手数料(税込)` held the sales fee.
+4. `送料(税込)` held the shipping amount.
+5. `他費用(税込)` showed the literal placeholder `---`.
+6. `税率` showed digits followed by `%`.
+7. `販売利益` was the displayed profit.
+8. `寄付` also showed `---`.
+9. `購入完了日` used `YYYY/MM/DD`.
+
+In the observed layout, each amount cell rendered `¥` and an ungrouped integer
+separated by whitespace. Gross less fee and shipping reconciled to profit.
+Preserve the two placeholders explicitly. They establish no numeric quantity. A
+different layout, additional fee, donation, refund or cancellation requires new
+evidence.
+[The provider's fee guide](https://help.jp.mercari.com/guide/articles/65/) does
+not justify reconstructing missing amounts.
+
+The first page had no query and showed `次へ`. Two forward clicks reached
+`?page=2` and `?page=3` with `前へ` and `次へ` available. Each page
+showed twenty rows with distinct links within that page, and its first
+link changed on navigation. No final page, empty state, cross-page
+stability, overall count or correction behavior was established.
+Never claim all sales from this limited check.
+
+### Binding a displayed item
+
+One table link opened the same transaction path on the official host.
+That detail had a visible `取引画面` heading and a `取引が完了しました`
+paragraph. Only one `取引情報` heading was rendered. Restrict checks to
+visible headings before enforcing uniqueness. Inside its parent, each
+of the following labels occurred in a span with a following div.
+
+- `商品代金`, `販売手数料`, `配送料` and `販売利益` held distinct amounts.
+  A separate `送料` described the arrangement.
+- `購入日時` used `YYYY年M月D日 HH:MM`. This minute describes purchase. Neither
+  that time nor the sales table day establishes the wallet posting time.
+  [The proceeds guide](https://help.jp.mercari.com/guide/articles/95/) describes
+  early receipt as an exception to the ordinary timing.
+- For `商品ID`, scope to the label's following div. Compare the single
+  visible `:scope > span > div > p` text to the exact transaction path
+  tail. The sampled text matched. The whole cell did not match because
+  the paragraph had a sibling button. Do not click that button or
+  remove arbitrary characters from the ID.
+
+This establishes a binding on one sample. Use the table's link for
+ordinary collection with a stable, source-scoped pseudonym. No separate
+request per row is necessary for the table quantities. Reject repeated
+references within or across pages, an unconfirmed active period,
+mixed hosts and unsupported path shapes. Never persist the
+title, raw reference, detail URL, member identity, counterparties,
+messages or shipping information.
+
+### Access and next step
+
+The established session showed no interactive challenge. No fresh
+login was attempted. The initial check had no matching Pateat timing.
+Passkey, SMS, CAPTCHA, session renewal, isolated HTTP access and
+cloud behavior remain unverified. Stop on any extra verification.
+The browser route is a [D candidate at cost 4](../new-collectors.md#2-routes).
+The sales table can support an offline parser limited to the observed
+page format. Treat every page as partial historical evidence. Leave the
+collector, settlement, automatic cash movements and wallet ingestion
+out of scope until separately verified.
+
+## 2026-12-21 UTC — sales filters and web points
+
+A second read-only check on the established desktop session ran from
+17:19 to 17:22 UTC. It confirmed two additional inquiries. No login
+challenge appeared. These checks establish no fresh sign-in, automatic
+renewal or scheduled access.
+
+### Year selection
+
+The
+[year filter check](https://github.com/risu729/kogane/issues/459#issuecomment-7920185812)
+used the single visible `表示期間` select. Other hidden selects must be
+excluded. The active `YYYY年` option agreed with the year parameter in the
+following observed results.
+
+- One `?year=YYYY` page displayed twenty sales and only `次へ`.
+  Following it led to `?year=YYYY&page=2`, also with twenty sales,
+  and both `前へ` and `次へ`.
+- Another year opened a nonempty first page shorter than twenty rows
+  with neither direction available.
+- Every inspected `購入完了日` belonged to the selected year. All nine
+  columns and the arithmetic agreed with the all-period observations.
+  Returning to `全期間` restored the first page without a query.
+
+Reject any disagreement between the visible selection, route and
+row dates. The short page alone cannot establish complete coverage.
+An empty year, the end of a multi-page year and the last page of
+the all-period view remain unverified.
+
+### Points and expiry
+
+The
+[points check](https://github.com/risu729/kogane/issues/486#issuecomment-7920607683)
+followed the [points inquiry](https://jp.mercari.com/mypage/points). Under the
+visible `ポイント` heading, one list item contained the exact `ポイント` label
+followed by a sibling paragraph with the balance. Its text consisted of `P`
+immediately followed by unsigned digits. Exclude the separate d POINT item.
+
+The [expiry view](https://jp.mercari.com/mypage/point/expiration)
+retained the `ポイント履歴` heading. Its `有効期限` link was active
+with `aria-current="page"`. The list following the navigation held
+distinct `YYYY/M/D` dates, each in a paragraph next to a div with one
+outer quantity span showing `P` and digits. Count the outer span once.
+Its descendants can repeat the same quantity. The sum of these rows
+matched the points summary on recheck. Keep the dates with that single
+balance. No point category, expiry clock, wallet credit or proceeds
+amount was established.
+
+The [history view](https://jp.mercari.com/mypage/point/history)
+had the same heading and an active `ポイント履歴` link. It showed
+`YYYY/MM/DD HH:MM`, free text and point quantities, some preceded
+by a minus sign. Some entries had links and others did not. Defer
+history until row identity and coverage can be verified. Exclude
+titles, member details and linked records from the points snapshot.
+
+The web points view permits a separate offline parser when the summary
+and dated amounts reconcile. Stop on extra verification or a mismatch.
+No point use, link, purchase, transfer or account change was made.
+This leaves the app-only balance history and the sales table separate.
+
+### Credit-payment summary
+
+The
+[17:33 UTC member check](https://github.com/risu729/kogane/issues/488#issuecomment-7920889060)
+followed `クレジット利用分のお支払い` to the
+[credit summary](https://jp.mercari.com/mypage/merpay/smartpayment).
+The matching heading had an adjacent panel with a generic no-current-bill
+message. It showed no billing month, amount or statement link. The
+[credit guide](https://help.jp.mercari.com/guide/articles/586/) still
+directs members to the app for usage details. The empty panel cannot establish
+card ownership, zero debt, a payment or any history. Defer the credit parser
+until a populated bill can be checked. No payment, plan or setting was
+selected, and the existing session prompted for no extra verification.
