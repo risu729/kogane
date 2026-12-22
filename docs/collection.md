@@ -924,6 +924,13 @@ customized month once its rows reach `total` with `pageFlg` `1` or `3` or on
 an empty answer page; it does not read `pageNo` or `lastPage`, whose meaning
 is unobserved
 ([ADR 0023's note](adr/0023-vpass-collector-card-binding.md#note-2026-09-27-both-stated-total-fields-are-on-the-live-site)).
+The Worker and both local clients send at most 100 requests per statement
+month, including the first page. After checking the two finalized stop rules,
+they refuse a missing, malformed or repeated cursor before another request.
+Finalized cursors start at `1`. No continuation at `0` is established.
+This leaves a customized answer's zero offset and a stated zero total unchanged.
+Digit strings and numbers for the same
+row count as one cursor, but a new cursor retains the provider's spelling.
 `producerVersion` is `vpass-worker-card-v1`, the schema version central
 storage recorded for a card-scoped Vpass run, and `manifest.json` holds the
 summary central storage held for one plus the per-month counts and codes

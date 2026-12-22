@@ -1,6 +1,7 @@
 import { Impit } from "impit";
 import { CookieJar } from "tough-cookie";
 import { providerCount } from "./provider-count";
+import { finalizedPagination, MAX_PAGES_PER_MONTH } from "./statement-pagination";
 
 const BASE_URL = "https://www.smbc-card.com";
 const MYPAGE_PATH = "/memx/mypage/index.html";
@@ -232,10 +233,10 @@ export class VpassClient {
   async #fetchWebMeisaiTopPages(yyyymm: string, first: RawJsonResponse): Promise<StatementMonth> {
     const pages: StatementPage[] = [];
     let current = first;
-    const seenCursors = new Set<string>();
+    const advance = finalizedPagination();
     let complete = false;
 
-    for (let pageIndex = 0; pageIndex < 100; pageIndex += 1) {
+    for (let pageIndex = 0; pageIndex < MAX_PAGES_PER_MONTH; pageIndex += 1) {
       const transactions = topTransactions(current.json);
       pages.push({
         ...current,
@@ -246,26 +247,15 @@ export class VpassClient {
 
       const bean = objectAt(current.json, "body", "content", "WebMeisaiTopDisplayServiceBean");
       const detail = objectAt(bean, "webMeisaiTopK3Vo");
-      const allCount = toInteger(detail?.["allCnt"]);
-      const nextPageRow = toInteger(detail?.["nextPageRow"]);
-      if (
-        (allCount !== null && nextPageRow !== null && allCount < nextPageRow) ||
-        (transactions.length === 0 && pageIndex > 0)
-      ) {
+      const step = advance(detail, transactions.length);
+      if (step.kind === "complete") {
         complete = true;
         break;
       }
-
-      const cursorCandidate = detail?.["nextPageRow"];
-      const cursor =
-        typeof cursorCandidate === "string" || typeof cursorCandidate === "number"
-          ? String(cursorCandidate)
-          : "";
-      if (!cursor || seenCursors.has(cursor)) {
+      if (step.kind === "limit") break;
+      if (step.kind === "invalid")
         throw new Error("Vpass normal statement pagination returned an invalid cursor");
-      }
-      seenCursors.add(cursor);
-      current = await this.#apiPost(MEISAI_TOP_PATH, { p01: yyyymm, p03: cursor });
+      current = await this.#apiPost(MEISAI_TOP_PATH, { p01: yyyymm, p03: step.cursor });
     }
     if (!complete) throw new Error("Vpass normal statement exceeded 100 pages");
 
@@ -293,6 +283,8 @@ export class VpassClient {
     let pageIndex = 1;
 
     while (start < total) {
+      if (pageIndex >= MAX_PAGES_PER_MONTH)
+        throw new Error("Vpass customized statement exceeded 100 pages");
       const current = await this.#apiPost(MEISAI_ANSWER_PATH, {
         seikyuYM: yyyymm,
         start: String(start),
@@ -310,7 +302,6 @@ export class VpassClient {
       });
       start += transactions.length;
       pageIndex += 1;
-      if (pageIndex > 100) throw new Error("Vpass customized statement exceeded 100 pages");
     }
 
     return {
