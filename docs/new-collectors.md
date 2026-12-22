@@ -9,9 +9,11 @@ work, the files a new source touches and the checks that close it. It describes
 the repository as it is today. When a step below no longer matches the code, fix
 this page in the same PR.
 
-A new-source issue starts only when the owner asks, and only after the
-coverage work on the existing collectors (owner, 2026-11-09 19:06 UTC;
-[roadmap: new sources](roadmap.md#new-sources)).
+The owner asked on 2026-12-21 UTC to investigate and implement feasible
+new sources alongside repairs to existing collectors. Start with EPOS and
+providers whose login or usage notices already arrive in Fumi. See the
+[dated feasibility checks](new-collector-feasibility.md) and the
+[roadmap](roadmap.md#new-sources).
 
 ## 1. Order of work
 
