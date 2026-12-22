@@ -833,23 +833,27 @@ class SonyBankClient {
       count > 10
     )
       throw new SonyBankError("delivered-documents", undefined, 0, "document_list_incomplete");
-    const seen = new Set<number>();
-    for (const [index, value] of rows.entries()) {
+    // Validate the whole list before the first download. The set retains
+    // the provider order used to name the artifacts and their fetch units.
+    const documentNumbers = new Set<number>();
+    for (const value of rows) {
       if (
         !isObject(value) ||
         value.deliveryDocTyp !== "20" ||
         !Number.isSafeInteger(value.deliveryDocNum) ||
         Number(value.deliveryDocNum) < 0 ||
-        seen.has(Number(value.deliveryDocNum))
+        documentNumbers.has(Number(value.deliveryDocNum))
       )
         throw new SonyBankError("delivered-documents", undefined, 0, "document_list_invalid");
-      seen.add(Number(value.deliveryDocNum));
+      documentNumbers.add(Number(value.deliveryDocNum));
+    }
+    for (const [index, deliveryDocNum] of [...documentNumbers].entries()) {
       const pdf = await this.binary(
         "/custom-web00/dbba/delivery-documents/pdf-download",
         {
           branchNumber: this.credential.branchNum,
           accountNumber: this.credential.accountNum,
-          deliveryDocNum: value.deliveryDocNum,
+          deliveryDocNum,
         },
         { ...context, eventId: "DBBA1800S1fE12" },
       );
