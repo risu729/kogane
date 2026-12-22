@@ -521,7 +521,7 @@ describe("corrected bucket interpretation", () => {
       content_key: "8".repeat(64),
       contract_version: "reward-projection-input-v2",
       claims_release: "reward-promotion-v2",
-      policy_release: "reward-projection-v4",
+      policy_release: "reward-projection-v5",
     };
     await env.READ.prepare(
       `INSERT INTO reward_expiry_snapshots(${Object.keys(legacy).join(",")}) VALUES(${Object.keys(

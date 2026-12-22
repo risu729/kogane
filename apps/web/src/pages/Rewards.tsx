@@ -519,6 +519,33 @@ export function RewardExpiryResults({ data }: { data: RewardExpiryPage }): React
         <p className="footnote">
           判定時点: {data.snapshot.evaluatedAt} ／ 暦の基準: {data.snapshot.evaluationCalendar}
         </p>
+        {data.providerObservedLots?.rows.map((lot) => (
+          <Panel
+            key={lot.bucketRef}
+            id={domId("reward-observed-lot", lot.holdingRef, lot.bucketRef)}
+            title={"J-POINT ／ 失効予定月 " + lot.expiresMonth}
+            note="取得元が獲得分ごとに表示した月です。日付は未確定です。合計残高へは加算しません。"
+          >
+            <div className="panel-body">
+              <Kv>
+                <KvRow label="失効予定のポイント">
+                  <Quantity quantity={lot.quantity} />
+                </KvRow>
+                <KvRow label="獲得分">{lot.bucketRef}</KvRow>
+                <KvRow label="元観測">{lot.sourceFactRef}</KvRow>
+              </Kv>
+            </div>
+          </Panel>
+        ))}
+        {data.providerObservedLots?.counts.leftOut.map((left) => (
+          <p key={left.reasonCode} className="footnote">
+            J-POINT ／{" "}
+            {left.reasonCode === "lot_expiry_not_displayed"
+              ? "失効予定月の表示なし"
+              : "失効予定月を確認できません"}
+            （{left.count} 件）
+          </p>
+        ))}
         {(data.providerDisplaySections ?? []).map((section) => (
           <ProviderExpirySection key={section.parentBucketRef} section={section} />
         ))}
@@ -606,7 +633,8 @@ function RewardResults({
         coverageNotice={false}
         isEmpty={(data) =>
           data.rows.length === 0 &&
-          (!("snapshot" in data) || (data.providerDisplaySections ?? []).length === 0)
+          (!("snapshot" in data) ||
+            ((data.providerDisplaySections ?? []).length === 0 && !data.providerObservedLots))
         }
         empty={<EmptyState>期限を判定できる規約がまだありません。</EmptyState>}
       >

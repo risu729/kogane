@@ -132,6 +132,14 @@ Buckets without an established expiry stay in the deadline-sorted list as
 
 ### 2.1 Displayed and computed expiry
 
+J-POINT also supplies acquisition lots outside the computed expiry rules.
+When a complete history is current, the full expiry read and its summary
+return the provider's remaining quantities and expiry months as
+`providerObservedLots.rows` with basis `provider_observed_lot`. A lot is
+listed independently even when another lot has the same month. The
+holdings total, derived amounts and provider display sections stay
+separate. See [ADR 0068](adr/0068-provider-reward-expiry-subsets.md).
+
 Each bucket's `expiryBasis` has the following 3 parts. `validBucketExpiryBasis`
 validates exact keys.
 
@@ -862,7 +870,10 @@ above.
   are counted as the page lists them, one per bucket and rule. The window is
   part of the cursor's query: a cursor read under one window is
   `400 cursor_mismatch` under another, without one, or the other way round.
-  `providerDisplaySections` stays the snapshot's complete set.
+  `providerDisplaySections` stays the snapshot's complete set. Each
+  page includes the matching observed lots from that snapshot, independently
+  of estimate paging. Partial months count when at least one day overlaps
+  the requested window. The read never estimates the exact day.
 - **Summary** (`detail=summary`, unpaged: `limit` or `cursor` is
   `400 invalid_query`): per programme and unit, the buckets inside the window,
   their total and the earliest lines (20 across programmes); the
@@ -880,6 +891,13 @@ above.
   `display_date_unknown`; a section that displayed nothing is
   `provider_expiry_not_displayed` or `provider_expiry_unavailable`. Without a
   window every dated bucket counts as inside.
+- **Observed lots** in both responses have separate counts for the
+  window and for undated lots (`lot_expiry_not_displayed` or
+  `lot_expiry_unreadable`). The summary includes up to 20 earliest lots
+  while the answer fits below 8,192 UTF-8 bytes. If
+  `providerObservedLots.truncated` is true, request the full page with
+  the same window. A summary whose other data already exceeds the budget
+  is refused with `413 result_limit_exceeded`.
 
 `detail` here is opt-in: absent is `full`, the page as it was, unlike the
 balance, schedule and collection quality reads whose absent `detail` is
@@ -1066,9 +1084,9 @@ complete acquisition history instead of its total
 carry their own observed expiry months and get no section, so no lot is listed
 as an unconfirmed provider expiry or counted as `provider_expiry_unavailable` by
 the summary; the total they replace is not selected, so that capture has no
-J-POINT section for the connection. The lots' months show in the holdings read,
-as each bucket's `observedExpiry`; J-POINT has no expiry rule, so the expiry
-read and its summary carry no estimate row for them either. The portion is not
+J-POINT section for the connection. The same observed months appear in
+the holdings read on each bucket and as independent rows in the expiry
+read and summary (§2.1). J-POINT has no expiry rule. The portion is not
 another bucket and does not enter by-kind/consumable totals, conversion or a
 computed expiry rule. The total's expiry stays unattached; no remainder is
 computed.

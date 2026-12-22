@@ -1,4 +1,7 @@
-import { captureProviderExpirySections } from "../../../packages/read-model/src/reward-provider-expiry.ts";
+import {
+  captureProviderExpirySections,
+  observedJPointLots,
+} from "../../../packages/read-model/src/reward-provider-expiry.ts";
 import {
   rewardProviderSectionRows,
   rewardProviderCheckpoint,
@@ -628,7 +631,10 @@ async function rewardBuildStep(
   const simulations: { row: RewardSimulationProjectionRow; digest: string }[] = [];
   for (const row of projection.simulations)
     simulations.push({ row, digest: await rewardSimulationDigest(row) });
-  const providerRows = await rewardProviderSectionRows(build.input.content.providerSections ?? []);
+  const providerRows = await rewardProviderSectionRows(
+    build.input.content.providerSections ?? [],
+    observedJPointLots(build.input.content.buckets),
+  );
   const fence = await rewardWriterFence(read, build.snapshotId, lease);
   if (fence === null) return halted("retryable", "writer_lease_lost", build.snapshotId);
 

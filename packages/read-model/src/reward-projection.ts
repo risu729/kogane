@@ -62,9 +62,11 @@ export const REWARD_PROJECTION_CONTRACT_VERSION = "reward-projection-input-v3";
  * apart, with the rule version, activity and membership facts the computed
  * side used or the closed reason it is unavailable (ADR 0049). v3: V Point
  * bucket inputs are confined to the latest eligible published fetch run.
- * Even without a CORE revision change, a v2 snapshot must be rebuilt.
+ * v5 adds the observed acquisition months of the selected J-POINT history
+ * to the provider evidence stream. This rebuilds the published answer from
+ * the same captured buckets even without a CORE revision change.
  */
-export const REWARD_PROJECTION_RELEASE = "reward-projection-v4";
+export const REWARD_PROJECTION_RELEASE = "reward-projection-v5";
 
 /** The zone whose day one capture is pinned to; see `REWARD_EVALUATION_CALENDAR`. */
 const EVALUATION_ZONE = "Asia/Tokyo";

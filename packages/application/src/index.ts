@@ -377,6 +377,7 @@ export {
   type RewardExpiryDetail,
   type RewardExpiryWindowRefusal,
   type RewardExpiryWindowRow,
+  observedLotsInWindow,
   rewardExpirySummary,
   rowsInRewardExpiryWindow,
   tokyoToday,

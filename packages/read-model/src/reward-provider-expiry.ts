@@ -11,7 +11,48 @@ import {
   type RewardProviderExpirySection,
 } from "../../domain/src/reward-expiry-observations.ts";
 import type { SqlExecutor } from "./reader.ts";
-import { observedAtValue, type RewardBucketSqlRow } from "./rewards.ts";
+import type { RewardObservedLot } from "../../domain/src/reward-observed-lot.ts";
+import { observedAtValue, rewardBucket, type RewardBucketSqlRow } from "./rewards.ts";
+
+/** Only the already selected, same-capture history qualifies (ADR 0107).
+ * No independent latest query, no programme rule and no new capture fields. */
+function selectedLot(row: RewardBucketSqlRow): boolean {
+  return (
+    row.program_id === "program:j-point" &&
+    row.source_id === "myjcb" &&
+    row.source_fact_kind === "balance" &&
+    row.jpoint_history_state === "current" &&
+    row.bucket_kind === "time-limited"
+  );
+}
+export function observedJPointLots(buckets: readonly RewardBucketSqlRow[]): RewardObservedLot[] {
+  return buckets.filter(selectedLot).map((row) => {
+    const { quantity, observedExpiry: expiry } = rewardBucket(row);
+    const expiresMonth =
+      expiry?.kind === "period" &&
+      expiry.granularity === "month" &&
+      expiry.start === expiry.end &&
+      !expiry.endExclusive &&
+      expiry.zone === "Asia/Tokyo"
+        ? expiry.start
+        : null;
+    return {
+      basis: "provider_observed_lot",
+      programId: "program:j-point",
+      holdingRef: row.holding_ref,
+      bucketRef: row.bucket_ref,
+      sourceFactRef: "balance:" + row.source_fact_id,
+      quantity,
+      expiresMonth,
+      reasonCode:
+        expiresMonth !== null
+          ? null
+          : expiry?.kind === "unknown" && expiry.reasonCode === "zero_bucket_expiry_not_displayed"
+            ? "lot_expiry_not_displayed"
+            : "lot_expiry_unreadable",
+    };
+  });
+}
 
 /** The metric of the J-POINT total fact a provider display section belongs to. */
 const JPOINT_TOTAL_METRIC = "displayed_jpoint_total";
@@ -27,7 +68,10 @@ export async function captureProviderExpirySections(
   buckets: readonly RewardBucketSqlRow[],
 ): Promise<RewardProviderExpirySection[]> {
   const parents = buckets.filter(
-    (row) => row.program_id === "program:j-point" && row.source_fact_kind === "balance",
+    (row) =>
+      row.program_id === "program:j-point" &&
+      row.source_fact_kind === "balance" &&
+      !selectedLot(row),
   );
   if (parents.length === 0) return [];
   const facts: ParentFact[] = [];
