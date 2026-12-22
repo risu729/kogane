@@ -941,7 +941,7 @@ test("migration 0029 on 0017-0035 with seeded rows: every legacy manual once, re
       ),
       store.prepare("UPDATE fetch_artifacts SET fetch_unit_id=1 WHERE id=1"),
       store.prepare("UPDATE fetch_artifacts SET fetch_unit_id=4 WHERE id=4"),
-      store.prepare("INSERT INTO sources VALUES('smbc-bank','synthetic')"),
+      store.prepare("INSERT INTO sources (id,provider) VALUES('smbc-bank','synthetic')"),
       store.prepare(
         `INSERT INTO source_accounts VALUES('direct-1','sbi-shinsei-bank','${PRODUCER}','["d1"]'),('direct-2','sbi-shinsei-bank','${PRODUCER}','["d2"]'),('ref-a','smbc-bank','${PRODUCER}','["a"]'),('ref-b','smbc-bank','${PRODUCER}','["b"]')`,
       ),

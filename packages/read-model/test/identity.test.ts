@@ -26,7 +26,7 @@ import {
 } from "../src/index";
 
 const MIGRATIONS = join(import.meta.dir, "../../../packages/storage-d1/migrations/core");
-const LAYER_A = `CREATE TABLE sources(id TEXT PRIMARY KEY,provider TEXT);
+const LAYER_A = `CREATE TABLE sources(id TEXT PRIMARY KEY,provider TEXT,display_name TEXT NOT NULL DEFAULT 'Synthetic');
 CREATE TABLE ingest_clients(id TEXT PRIMARY KEY,active INTEGER);
 CREATE TABLE producers(id TEXT PRIMARY KEY);
 CREATE TABLE fetch_runs(id INTEGER PRIMARY KEY,source_id TEXT,acquisition_session_id INTEGER,producer_id TEXT,first_recorded_at_ms INTEGER,source_run_key TEXT DEFAULT 'default');
@@ -41,7 +41,7 @@ CREATE TABLE fetch_artifacts(id INTEGER PRIMARY KEY,fetch_run_id INTEGER,source_
 CREATE TABLE raw_objects(sha256 TEXT PRIMARY KEY,byte_size INTEGER,blob_key TEXT);
 CREATE TABLE fetch_run_ranges(id INTEGER PRIMARY KEY,fetch_run_id INTEGER,range_kind TEXT,start_value TEXT,end_value TEXT);
 CREATE TABLE artifact_ranges(id INTEGER PRIMARY KEY,fetch_artifact_id INTEGER,range_kind TEXT,start_value TEXT,end_value TEXT);
-INSERT INTO sources VALUES('smbc-bank','synthetic');
+INSERT INTO sources (id,provider) VALUES('smbc-bank','synthetic');
 INSERT INTO producers VALUES('synthetic-producer');
 INSERT INTO acquisition_sessions(id,external_session_id) VALUES(1,'synthetic-1');
 INSERT INTO fetch_runs(id,source_id,acquisition_session_id,producer_id,first_recorded_at_ms) VALUES(1,'smbc-bank',1,'synthetic-producer',0);

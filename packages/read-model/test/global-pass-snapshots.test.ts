@@ -59,7 +59,7 @@ class GlobalPassStore {
   readonly store = new CardStore();
   private next = 10_000;
   constructor() {
-    this.store.db.run("INSERT INTO sources VALUES('global-pass','synthetic')");
+    this.store.db.run("INSERT INTO sources (id,provider) VALUES('global-pass','synthetic')");
   }
   private id(): number {
     this.next += 1;
@@ -68,7 +68,7 @@ class GlobalPassStore {
   run(outcome: "success" | "failure" = "success", source = "global-pass"): number {
     const id = this.id();
     const db = this.store.db;
-    db.run("INSERT OR IGNORE INTO sources VALUES(?,'synthetic')", [source]);
+    db.run("INSERT OR IGNORE INTO sources (id,provider) VALUES(?,'synthetic')", [source]);
     db.run(
       "INSERT INTO acquisition_sessions(id,external_session_id,producer_id,external_id_namespace) VALUES(?,?,'collector-r2-importer','synthetic-global-pass')",
       [id, `synthetic-session-${id}`],

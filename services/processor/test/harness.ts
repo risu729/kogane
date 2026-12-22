@@ -12,7 +12,7 @@ export const migrationDir = new URL(
   "../../../packages/storage-d1/migrations/core/",
   import.meta.url,
 );
-export const LAYER_A_SQL = `CREATE TABLE sources(id TEXT PRIMARY KEY,provider TEXT);
+export const LAYER_A_SQL = `CREATE TABLE sources(id TEXT PRIMARY KEY,provider TEXT,display_name TEXT NOT NULL DEFAULT 'Synthetic');
 CREATE TABLE ingest_clients(id TEXT PRIMARY KEY,active INTEGER);
 CREATE TABLE producers(id TEXT PRIMARY KEY);
 CREATE TABLE fetch_runs(id INTEGER PRIMARY KEY,source_id TEXT,acquisition_session_id INTEGER,producer_id TEXT,first_recorded_at_ms INTEGER);
@@ -205,7 +205,7 @@ export async function seedArtifact(
   await env.EVIDENCE.put(sha, bytes);
   const now = fetchedAtMs ?? Date.now();
   await env.DB.batch([
-    env.DB.prepare("INSERT OR IGNORE INTO sources VALUES(?,?)").bind(source, source),
+    env.DB.prepare("INSERT OR IGNORE INTO sources (id,provider) VALUES(?,?)").bind(source, source),
     env.DB.prepare("INSERT OR IGNORE INTO producers VALUES('collector-r2-importer')"),
     env.DB.prepare(
       "INSERT INTO acquisition_sessions(id,external_session_id,external_id_namespace) VALUES(?,?,?)",
@@ -266,7 +266,10 @@ export async function seedUnitRun(
   const now = run.fetchedAtMs ?? Date.now();
   const producer = run.producer ?? "collector-r2-importer";
   const statements: D1PreparedStatement[] = [
-    env.DB.prepare("INSERT OR IGNORE INTO sources VALUES(?,?)").bind(run.source, run.source),
+    env.DB.prepare("INSERT OR IGNORE INTO sources (id,provider) VALUES(?,?)").bind(
+      run.source,
+      run.source,
+    ),
     env.DB.prepare("INSERT OR IGNORE INTO producers VALUES(?)").bind(producer),
     env.DB.prepare("INSERT INTO acquisition_sessions(id,external_session_id) VALUES(?,?)").bind(
       run.id,

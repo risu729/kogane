@@ -54,7 +54,7 @@ afterAll(() => {
   sqlite?.close();
 });
 async function seedArtifact(id: number, source: string, dataset: string) {
-  sqlite.run("INSERT OR IGNORE INTO sources VALUES(?,?)", [source, source]);
+  sqlite.run("INSERT OR IGNORE INTO sources (id,provider) VALUES(?,?)", [source, source]);
   sqlite.run("INSERT INTO acquisition_sessions(id,external_session_id) VALUES(?,?)", [
     id,
     `synthetic-${id}`,

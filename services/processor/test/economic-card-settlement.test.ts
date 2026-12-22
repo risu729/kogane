@@ -141,7 +141,7 @@ async function seedArtifactAs(
 ): Promise<void> {
   const sha = id.toString(16).padStart(64, "0");
   await env.DB.batch([
-    env.DB.prepare("INSERT OR IGNORE INTO sources VALUES('smbc-bank','smbc-bank')"),
+    env.DB.prepare("INSERT OR IGNORE INTO sources (id,provider) VALUES('smbc-bank','smbc-bank')"),
     env.DB.prepare("INSERT OR IGNORE INTO producers VALUES(?)").bind(producer),
     env.DB.prepare(
       "INSERT INTO acquisition_sessions(id,external_session_id,producer_id,external_id_namespace) VALUES(?,?,?,?)",

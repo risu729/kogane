@@ -1191,7 +1191,7 @@ describe("replay selection against the migrated CORE schema", () => {
     ];
     for (const [id, source, dataset, sha, key] of artifacts)
       await db.batch([
-        db.prepare("INSERT OR IGNORE INTO sources VALUES(?,?)").bind(source, source),
+        db.prepare("INSERT OR IGNORE INTO sources (id,provider) VALUES(?,?)").bind(source, source),
         db
           .prepare("INSERT INTO acquisition_sessions(id,external_session_id) VALUES(?,?)")
           .bind(id, `run-${id}`),
