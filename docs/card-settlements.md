@@ -1478,8 +1478,9 @@ statement total once per request and once per sweep page (74 ms here; the scan
 of every balance observation was 4 ms of it, and neither a partial index on the
 statement metric nor an index on `metric` changed the time; since CORE 0130 the
 walk is of that migration's statement-total index), and
-`card_bank_debit_facts` ranks every adapter's rows once per statement of the
-sweep's page (51 ms here, so a full page of 100 is about 5 s of D1 time a tick).
+`card_bank_debit_facts` in that measurement ranked each adapter's history once
+per statement (51 ms per ranking). The sweep now
+[shares that ranking across due dates](#sharing-bank-reads-for-repeated-due-dates).
 Candidates accrue one per recapture of a paid bill, reached by the index. The
 rest of the purchases page is the current card usage pass
 ([read model](read-model.md#cost)).
@@ -2147,8 +2148,32 @@ while CORE's source revision, visibility revision and epoch match. A miss is
 cached only if the tuple is stable across its query. Source, publication,
 identity, mapping, ownership or visibility changes therefore cause a fresh
 bank read. No cache survives a tick. Retention is bounded to 32 dates and
-2,000 rows; results are evicted rather than truncated. The original keyed SQL,
-adapter behavior, row order, 1,000-row query limit and candidate semantics are
-unchanged. The scanned counter continues to count logical candidate rows,
-including reused rows, rather than claiming to measure D1 rows_read. The
+2,000 rows with least recently used entries evicted first. The scanned
+counter counts logical candidate rows including reused rows. The
 `unmatched` codes are decided from those rows and read nothing more.
+
+On a miss, the
+[grouped query](../services/processor/src/card-settlement-bank-windows.ts)
+shares one ranking of each bank's captures across up to 32 distinct due dates in
+the current statement page. For each date, keep the existing seven-day interval
+and the first 1,000 matching debit ids in order. A debit can belong to several
+windows. The first 2,000 matches plus one probe row identify which windows fit
+in full. Discard the entire window containing the probe and all windows after
+it. Each can be read afresh when requested. A missing revision or a single
+remaining date uses the original query. See the
+[ADR 0034 amendment](adr/0034-card-settlement-automation-prerequisites.md#amendment-2026-12-21-shared-bank-windows).
+
+On 2026-12-21 a local Miniflare D1 comparison copied the migrated synthetic
+stores through `services/processor/test/support/d1-copy.ts`. It compared all
+returned fields in order with one single-date query per distinct due date.
+The times below sum D1 statement durations. These are local measurements.
+
+| Synthetic store | Dates | Matches | Single-date reads | Grouped reads | Single-date time | Grouped time |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Random settlement store, seed 1 | 12 | 21 | 4,763 | 1,018 | 239 ms | 33 ms |
+| `STATEMENT_CI_SCALE` | 10 | 141 | 91,014 | 18,438 | 289 ms | 43 ms |
+
+On the same scaled fixture the sweep replay makes one bank query, down from
+ten with the same-date cache and fifteen without reuse. The existing-candidate
+replay writes no new candidate. Fresh proposals, debit-account evidence and
+unmatched codes remain identical on the seeded stores.

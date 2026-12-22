@@ -14,6 +14,7 @@ import {
   CARD_SETTLEMENT_UNMATCHED_CODES,
   cardSettlementSweep,
 } from "../src/card-settlement-job.ts";
+import { SETTLEMENT_BANK_WINDOWS_SQL } from "../src/card-settlement-bank-windows.ts";
 import { laneTick } from "../src/lane-ticks.ts";
 
 type Row = Record<string, string | number | null>;
@@ -75,6 +76,15 @@ const days = (date: string, offset: number): string =>
  */
 function store(statements: Row[], debits: Row[]) {
   const inserts: unknown[][] = [];
+  const windowRequests: string[][] = [];
+  const windowRows = (from: string, to: string, limit: number) =>
+    debits
+      .filter(
+        (row) =>
+          (row.debit_date as string) >= days(from, -3) && (row.debit_date as string) <= days(to, 3),
+      )
+      .sort((left, right) => Number(left.id) - Number(right.id))
+      .slice(0, limit);
   const prepare = (sql: string) => {
     let binds: unknown[] = [];
     const statementApi = {
@@ -96,15 +106,21 @@ function store(statements: Row[], debits: Row[]) {
         }
         if (sql === CARD_SETTLEMENT_BANK_DEBITS_SQL) {
           const [from, to, limit] = binds as [string, string, number];
-          return {
-            results: debits
-              .filter(
-                (row) =>
-                  (row.debit_date as string) >= days(from, -3) &&
-                  (row.debit_date as string) <= days(to, 3),
-              )
-              .slice(0, limit),
-          };
+          windowRequests.push([from]);
+          return { results: windowRows(from, to, limit) };
+        }
+        if (sql === SETTLEMENT_BANK_WINDOWS_SQL) {
+          const [encoded, limit, total] = binds as [string, number, number];
+          const dates = JSON.parse(encoded) as string[];
+          windowRequests.push(dates);
+          const results = dates.flatMap((date, slot) =>
+            windowRows(date, date, limit).map((row, index) => ({
+              ...row,
+              slot,
+              slot_row: index + 1,
+            })),
+          );
+          return { results: results.slice(0, total) };
         }
         throw new Error("unexpected read: " + sql);
       },
@@ -119,7 +135,7 @@ function store(statements: Row[], debits: Row[]) {
     };
     return statementApi;
   };
-  return { db: { prepare } as unknown as D1Database, inserts };
+  return { db: { prepare } as unknown as D1Database, inserts, windowRequests };
 }
 
 const NONE = {
@@ -228,7 +244,7 @@ test("a zero or refund total is `statement_total_refund_or_zero`, with or withou
 });
 
 test("one tick counts each statement once, and its tick row holds counts and closed codes only", async () => {
-  const { db, inserts } = store(
+  const { db, inserts, windowRequests } = store(
     [
       statement(1, "30000", DUE),
       statement(2, "30000", "2098-10-10"),
@@ -238,6 +254,8 @@ test("one tick counts each statement once, and its tick row holds counts and clo
     [debit(11, "30000", DUE), debit(12, "10000", "2098-11-09"), debit(13, "35000", "2098-11-11")],
   );
   const result = await cardSettlementSweep(db);
+  // The empty middle window keeps its slot. The repeated date adds no read.
+  expect(windowRequests).toEqual([[DUE, "2098-10-10", "2098-11-10"]]);
   expect(result).toMatchObject({
     proposed: 1,
     written: 1,
