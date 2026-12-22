@@ -6,14 +6,14 @@
     "@cloudflare/containers": "0.3.7"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.13.0",
+    "@cloudflare/vitest-plugin": "1.13.2",
     "@types/bun": "1.5.0",
     "@types/node": "26.6.12",
     "@vitest/coverage-istanbul": "5.1.2",
     "cf": "1.2.0",
     "typescript": "7.1.2",
     "vitest": "5.1.2",
-    "wrangler": "4.176.0",
+    "wrangler": "4.176.2",
     "ws": "8.23.4"
   }
 }
