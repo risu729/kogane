@@ -76,10 +76,39 @@ export async function listAccountConnections(sql: SqlExecutor): Promise<AccountC
     return presentation(row);
   });
 }
+
+// The source id and the reviewed producer's complete, single-element tuple
+// are indexed. Both rule mappings must still name the caller's mirror entity.
+// No observations or decisions take part in the lookup.
+const MIRRORS_SQL = `SELECT i.key candidate
+ FROM json_each(?1) i
+ CROSS JOIN source_accounts s ON s.id=json_extract(i.value,'$.referenceId')
+ CROSS JOIN source_accounts reviewed ON reviewed.source_id=s.source_id
+  AND reviewed.producer_id=json_extract(i.value,'$.reviewProducer')
+  AND reviewed.reference_json=s.reference_json
+ CROSS JOIN current_account_mappings m ON m.source_account_id=s.id
+ CROSS JOIN current_account_mappings proof ON proof.source_account_id=reviewed.id
+ CROSS JOIN accounts a ON a.id=m.account_id
+ WHERE s.source_id='moneyforward-me' AND s.producer_id=json_extract(i.value,'$.producer')
+  AND s.reference_json=json_array(json_extract(i.value,'$.sourceAccount'))
+  AND m.account_id=json_extract(i.value,'$.currentTargetId') AND proof.account_id=m.account_id
+  AND m.method='rule' AND proof.method='rule'
+  AND m.status='provider-local' AND proof.status='provider-local'
+  AND a.role='aggregator-mirror' AND a.status='provider-local'`;
+
+export interface ConnectionReference {
+  referenceId: string;
+  source: string;
+  producer: string;
+  sourceAccount: string;
+  /** Only current per-reference displays opt into the verified mirror lookup. */
+  currentTargetId?: string | undefined;
+}
+
 /** Exact reference IDs determine which direct accounts a retained proof covers. */
 export async function readAccountConnections(
   sql: SqlExecutor,
-  refs: { referenceId: string; source: string; producer: string; sourceAccount: string }[],
+  refs: ConnectionReference[],
 ): Promise<Map<string, AccountConnection>> {
   if (refs.length > 5501) throw new Error("connection_reference_limit");
   const parsed = (await reviews(sql)).map((row) => ({
@@ -87,6 +116,7 @@ export async function readAccountConnections(
     directReferences: connectionReferenceSet(row.direct_reference_ids_json),
   }));
   const result = new Map<string, AccountConnection>();
+  const candidates: { ref: ConnectionReference; review: ReviewRow }[] = [];
   for (const ref of refs) {
     const matches = parsed.filter(
       (row) =>
@@ -98,6 +128,20 @@ export async function readAccountConnections(
           ref.producer === row.direct_producer_id &&
           row.directReferences.has(ref.referenceId)),
     );
+    // A producer's own chain always wins, including excluded evidence.
+    // Never choose between chains or use labels to infer correspondence.
+    if (
+      matches.length === 0 &&
+      ref.currentTargetId &&
+      ref.source === "moneyforward-me" &&
+      /^moneyforward-me:moneyforward-account-v2-[0-9a-f]{64}$/u.test(ref.sourceAccount)
+    ) {
+      const sameKey = parsed.filter(
+        (row) => ref.sourceAccount === "moneyforward-me:" + row.connection_key,
+      );
+      if (sameKey.length === 1 && sameKey[0]!.evidence_eligible === 1)
+        candidates.push({ ref, review: sameKey[0]! });
+    }
     if (matches.length === 1) result.set(ref.referenceId, presentation(matches[0]!));
     if (matches.length > 1)
       result.set(ref.referenceId, {
@@ -112,6 +156,23 @@ export async function readAccountConnections(
         ],
         revision: Math.max(...matches.map((row) => row.revision)),
       });
+  }
+  if (candidates.length) {
+    const mirrors = await sql.all<{ candidate: number }>(MIRRORS_SQL, [
+      JSON.stringify(
+        candidates.map(({ ref, review }) => ({
+          referenceId: ref.referenceId,
+          producer: ref.producer,
+          sourceAccount: ref.sourceAccount,
+          currentTargetId: ref.currentTargetId,
+          reviewProducer: review.producer_id,
+        })),
+      ),
+    ]);
+    for (const { candidate } of mirrors) {
+      const { ref, review } = candidates[candidate]!;
+      if (!result.has(ref.referenceId)) result.set(ref.referenceId, presentation(review));
+    }
   }
   return result;
 }

@@ -385,3 +385,46 @@ while 0114's whole-run evidence rule would not; and 0114's CHECK keeps
   recorded and eligible; a newer capture without a selection kept; a different
   AUD number withdraws it; the store refusing a foreign artifact that is not
   an AUD balance; `latestUnit` follows the newest runs by key.
+
+## Amendment 2026-12-21: displaying one review across MoneyForward producers
+
+### Context and alternatives
+
+The
+[production inventory check](https://github.com/risu729/kogane/issues/545#issuecomment-7915950252)
+found four v2 identities with one importer reference, one collector reference
+and one shared account each. Their four reviews were all on importer chains.
+Decision 5 kept the collector's per-reference review empty even when the review
+lane had evaluated its evidence. An inventory limited to currently visible
+collector observations could also omit the connection status.
+
+Starting another chain would duplicate review history and add a second
+candidate reference. Matching only the v2 key would ignore a later mapping
+correction. The reader can instead check the current mirror on both sides.
+
+### Decision
+
+A latest-mode row with no own review may show one eligible review of exactly
+the same v2 MoneyForward connection. Require one current chain for that key,
+a single-element canonical reference tuple on each side and rule mappings
+to the same current provider-local account with role `aggregator-mirror`.
+The caller's current target must match. An existing producer-specific chain
+wins even if its evidence has become ineligible. Keep `as-recorded` reads and
+direct-source matching unchanged.
+
+### Consequences and verification
+
+The identity pages and organized observations show the existing evidence,
+status and revision. An unresolved claim stays unresolved. The review date
+has no effect on capture or provider freshness. Review creation, manual
+corrections, acceptance and withdrawal rules, totals and leaf identity are
+unchanged.
+
+One bounded batch per read with candidates checks both source references
+and current mappings by index. It scans only the supplied JSON list.
+`packages/application/test/account-connection-mirrors.test.ts` checks the
+query plan without statistics, manual and changed mappings, ambiguous
+chains, excluded evidence, legacy tuples and direct producer mismatches.
+The integration test publishes a synthetic observation from each producer,
+excludes the importer observation and verifies the latest and recorded
+reads, capture timestamp, unchanged observation count and decision history.
