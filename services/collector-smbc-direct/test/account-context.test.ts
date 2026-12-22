@@ -41,6 +41,22 @@ test("a successful balance records the account actually selected by its request"
 
 const topHtml =
   '<form name="TPALTOP"><input name="_TOKEN" value="synthetic"><input name="_FORMID" value="synthetic"></form><form name="DIRECTHEADERFORM"><input name="synthetic" value="synthetic"></form>';
+test("a rejected balance remains unavailable even with a numeric display value", async () => {
+  const profile = DirectProfile.import(
+    { baseURL: "https://direct3.smbc.co.jp", loginURL: "https://direct.smbc.co.jp" },
+    { branchNo: "123", accountNo: "0012345", password: "synthetic-only" },
+    {
+      cookies: [],
+      topPage: { url: "https://direct3.smbc.co.jp/ib/web/top/TPALTOP.smbc", html: topHtml },
+    },
+    {
+      fetch: async () =>
+        Response.json({ success: false, response: { ajaxSavingAccountBalance: "0" } }),
+    },
+  );
+  await expect(profile.getBalance()).rejects.toThrow("balance_rejected");
+});
+
 for (const accepted of [true, false]) {
   test("transactions pin the requested account; response accepted=" + accepted, async () => {
     const credentials = { branchNo: "123", accountNo: "0012345", password: "never-store-this" };
