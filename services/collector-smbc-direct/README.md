@@ -101,6 +101,14 @@ from staging without logging into the bank or capturing again. After shared
 storage completes, central registration/parsing completion is checked
 separately.
 
+The operator screen explains a provider refusal outside statement service
+hours separately from a generally unavailable login page. If the monthly
+walk has stopped with months remaining after the normal retry budget, the
+service-hours message calls for a fresh holder approval when service resumes.
+A running retry receives no such prompt. A failed sign-off remains visible
+independently of the collection result. It cannot replace the reason that a
+partial or failed acquisition stopped. The manifest keeps both failure codes.
+
 <a id="保存内容"></a>
 
 ## Stored contents

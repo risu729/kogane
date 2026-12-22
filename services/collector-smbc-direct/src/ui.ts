@@ -46,6 +46,21 @@ const request=async(path,body)=>{
   if(!response.ok)throw new Error(value.errorCode||"request_failed");
   return value;
 };
+// The screen explains only known outcomes. Never echo an exception or infer
+// a service schedule from a generic unavailability response.
+const errorText=(code)=>{
+  switch(code){
+    case "transactions_service_time_unavailable":return "明細照会のサービス時間外です。";
+    case "login_response_service_unavailable":return "銀行のサービスを一時的に利用できません。";
+    case "approval_not_completed_generate_new_qr":
+    case "challenge_missing":return "アプリの承認を確認できませんでした。新しいQRを生成して承認してください。";
+    case "balance_inventory_incomplete":return "保存済みの円預金残高データに不整合があります。確認が必要です。";
+    case "balance_rejected":
+    case "balance_value_missing":return "円預金残高を取得できませんでした。";
+    case "foreign_nonempty_unreviewed":return "外貨預金の明細は未確認の形式のため、取得できませんでした。";
+    default:return "処理中にエラーが発生しました。取得状況を確認してください。";
+  }
+};
 const showProgress=(progress)=>{
   const labels={idle:"未開始",waiting_for_approval:"アプリ承認待ち",running:"取得中",success:"取得完了",partial:"一部取得",failed:"失敗"};
   const lines=["状態: "+(labels[progress.phase]||progress.phase)];
@@ -55,9 +70,13 @@ const showProgress=(progress)=>{
   const ended=["success","partial","failed"].includes(progress.phase);
   publish.hidden=!ended||progress.publicationStatus==="persisted";
   if(ended)lines.push("共有保存: "+(progress.publicationStatus==="persisted"?"完了（Koganeへの反映状況は別途確認）":progress.publicationStatus==="failed"?"失敗":"未確認"));
-  if(progress.publicationErrorCode)lines.push("共有保存エラー: "+progress.publicationErrorCode);
+  if(progress.publicationErrorCode&&!publish.hidden)lines.push("共有保存は未完了です。保存済み明細の取り込みを再試行できます。");
   if(progress.coverageErrorCode==="coverage_day_not_finished")lines.push("取得範囲: 未完了（取得時点で終了していない日を含みます）","QRを新しく生成して承認し、backfillを開始してください。共有保存の再試行だけでは取得範囲は完了しません。");
-  if(progress.lastErrorCode)lines.push("エラー: "+progress.lastErrorCode);
+  if(progress.lastErrorCode)lines.push(errorText(progress.lastErrorCode));
+  if((progress.phase==="partial"||progress.phase==="failed")&&progress.completedChunks<progress.totalChunks&&progress.lastErrorCode==="transactions_service_time_unavailable"){
+    lines.push("再開するには、サービス時間内に新しいQRを生成してアプリで承認してください。");
+  }
+  if(progress.logoutSucceeded===false)lines.push("銀行からのログアウトを確認できませんでした。");
   if(progress.manifestKey)lines.push("Manifest: "+progress.manifestKey);
   status.textContent=lines.join("\\n");
   if(progress.phase==="running")startPolling();else stopPolling();
@@ -65,7 +84,7 @@ const showProgress=(progress)=>{
 const refresh=async()=>showProgress(await request("/api/status"));
 const startPolling=()=>{if(!timer)timer=setInterval(()=>refresh().catch(showError),3000)};
 const stopPolling=()=>{if(timer){clearInterval(timer);timer=null}};
-const showError=(error)=>{status.textContent="エラー: "+error.message};
+const showError=(error)=>{status.textContent=errorText(error?.message)};
 generate.addEventListener("click",async()=>{
   generate.disabled=true;status.textContent="QRを生成しています…";
   try{
