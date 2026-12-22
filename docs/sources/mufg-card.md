@@ -6,7 +6,74 @@
 > [schedules](../schedules.md) before using these notes as operational
 > instructions.
 
-Research date: 2026-08-26 (public information); live verification not performed.
+Initial research used public information on 2026-08-26. The member check
+below supersedes its unverified sign-in and statement display assumptions.
+
+## 2026-12-21 UTC — My Digital Connect member inquiry
+
+The owner approved ordinary logins and read-only Web implementations for
+feasible sources at 14:27 UTC. The
+[route check](https://github.com/risu729/kogane/issues/458#issuecomment-7916325955)
+ran at 16:49–16:51 UTC on an established Chrome profile.
+
+### Sign-in and scope
+
+The [issuer's guide](https://www.cr.mufg.jp/mufgcard/support/amount/index.html)
+led through `ログインする` and the Mastercard / Visa / JCB option to
+`https://www2.cr.mufg.jp/newsplus/`. Cloudflare's Pateat timing recorded
+a revision 3 password sign-in with no wait for the holder. Its active recipe
+fills the username and password by field name and clicks once. The member
+page showed `ログアウト` and `ご請求額・利用明細照会`. The latter opened
+a separate inquiry tab on `www2.mufgcard.com`. The extension supplied
+the sign-in. This check does not establish that a fresh Worker browser
+can sign in without the holder. Previous challenges and uncertain submits
+are recorded. Stop on either. No CAPTCHA appeared on this visit.
+
+The read-only browser route remains D at cost 4. Do not follow sibling
+payment or registration controls. Only the selected card's layout was
+checked. Card selection, other brands, additional holders, J-WEST, JAL,
+bank authentication and app access remain open. No identifiers, statements,
+screenshots or session data were copied as fixtures.
+
+### Summary and detail layouts
+
+At `/inet/dy/meisaisyokai/index.html`, `請求額・利用明細照会` contained
+a `請求額一覧` heading, a card label and a partially masked number.
+The number exposes internal digits and is unsuitable as a last-four key.
+Exclude the entire card table from the projection. The next table had
+distinct `未確定分` and `確定分` rows. Each showed `お支払日` in Japanese
+year, month and day notation and `お支払合計額` in yen. The mobile labels
+repeat within the cells. Read the corresponding `dd` once. A separate
+`交換可能ポイント` showed a point count. The view does not identify an
+expiry lot or establish that rewards are independent of Global Point Wallet,
+another card or a bank display.
+
+The past-month control offered 14 choices. PDF and CSV controls offered
+16 each, including current choices. This does not promise 16 closed bills.
+The [issuer](https://faq.cr.mufg.jp/mufgcard/detail?id=2212&site=NIX1EXYK)
+documents up to 15 months. No file was downloaded.
+
+The `ご利用明細` link in the confirmed row led to
+`/inet/dy/meisaisyokai/detail.html`, headed `ご利用明細の照会(確定分)`.
+The `ご利用明細` table has two header rows. The first labels usage date,
+merchant, payment count, instalment number, yen amount and notes.
+The second has overseas merchant or city, original amount, currency and
+conversion rate. A cardholder separator contained no date or amount.
+A domestic row had a slash date with four-digit year, merchant, payment
+count and yen amount. Distinguish this table from the charge breakdown.
+The tentative link reached the same detail path with an explicit
+`月のご請求はございません。` message and a month selector. No populated
+tentative detail was seen.
+
+Start with separate reported totals and exchangeable points. Keep usage
+rows distinct from the payment obligation. Do not derive a debit from
+a total, count a separator as usage or assign zero to missing data.
+Before enabling a collector, verify the card binding, date alignment,
+multiple holders, reversals, foreign and split payments, pagination and
+the relationship to any aggregator records. No private endpoint replay
+or account changes were attempted.
+
+## 2026-08-26 UTC — public research
 
 ## 1. Scope and prohibitions
 
