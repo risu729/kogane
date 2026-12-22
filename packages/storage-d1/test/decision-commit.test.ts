@@ -9,7 +9,7 @@
 // against `bun:sqlite` with every CORE migration applied, so the guards are
 // checked against the same CHECK constraints and triggers production has.
 import { Database } from "bun:sqlite";
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import {
   approvalConsumptionWrite,
   outboxWrite,
@@ -114,8 +114,24 @@ function counts(): Record<string, number> {
   };
 }
 
+// Run the full migration chain once. Every test still starts with its own
+// database, including the real constraints, triggers and empty ledgers.
+let image: Uint8Array;
+beforeAll(() => {
+  const template = coreDatabase();
+  try {
+    image = template.serialize();
+  } finally {
+    template.close();
+  }
+});
+
 beforeEach(() => {
-  db = coreDatabase();
+  db = Database.deserialize(image);
+});
+
+afterEach(() => {
+  db.close();
 });
 
 describe("the decision + receipt + outbox commit (G2-14, G2-15, G2-16)", () => {
