@@ -1731,6 +1731,13 @@ keep-alive and the daily collection — both unchanged. Terminal source id
 - A successful run declares `coverageStatus: complete`: the collector walks
   every historical execution and cash-flow page to exhaustion and verifies the
   provider's own pagination totals before finishing.
+- The classic execution filter covers retail and exchange spot trades.
+  [Executions 0.3.0](observations.md#sbi-vc-trade-spot-venue-and-commission-executions-030)
+  checks the spot flags and publishes the venue and stated commission
+  alongside direction, quantity and price. The four leverage views stay
+  separate evidence units. Empty HTTP replies still leave them partial
+  because the observed trader filters used Socket.IO
+  ([source check](sources/sbi-vc-trade.md#2026-12-21-spot-execution-fields-and-leverage-coverage)).
 - The existing JPY cash-flow dataset remains the sole publishing dataset for
   remittances. Additional `cashflows-all-recent-page-NNNN` and
   `cashflows-all-historical-page-NNNN` capture unfiltered lists with page size

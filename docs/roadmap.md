@@ -412,9 +412,12 @@ each later unit of this track closes gaps and shrinks those lists.
 SBI VC's 2026-11-10 document/API comparison confirms that its existing spot
 execution filter covers both retail and exchange venues: five CSV rows joined
 one-to-one by the composite execution ID, including one retail and four exchange
-rows. Leverage opening/closing filters remain unobserved under
-[#1228](https://github.com/risu729/kogane/issues/1228); a duplicate venue
-endpoint is unnecessary. [#1249](https://github.com/risu729/kogane/issues/1249)
+rows. The
+[spot parser](observations.md#sbi-vc-trade-spot-venue-and-commission-executions-030)
+publishes the venue and stated commission. Leverage filters have been observed
+on trader Socket.IO. Their HTTP behavior and populated rows remain unverified
+under [#1228](https://github.com/risu729/kogane/issues/1228).
+[#1249](https://github.com/risu729/kogane/issues/1249)
 adds monthly PDF/P&L ZIP evidence and explicit empty annual-index capture, with
 no second financial publication. Annual downloads, daily reports and valuation
 history remain gaps. This records implementation/observation scope, not deployed

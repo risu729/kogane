@@ -1834,3 +1834,29 @@ only aggregate results. No provider request was needed.
 [Executions 0.2.4](../observations.md#sbi-vc-trade-check-both-direction-fields-executions-024)
 requires the code and attribute to agree. This check covers the filtered
 execution pages only. It establishes no direction contract for another feed.
+
+## 2026-12-21: spot execution fields and leverage coverage
+
+The read-only check for
+[issue 1228](https://github.com/risu729/kogane/issues/1228) used the stored
+spot execution rows and distinct archived pages without a parse run.
+Each populated row had `isExOrder: { attribute: "EX", value: "true" }`,
+`isCloseOrder: { attribute: "new", value: "false" }`, a boolean
+`isAuction` and a decimal string `commissionAmount` whose
+`commissionCurrency` matched the quote of `currencyPair`. Both values of
+`isAuction` occurred. On the latest stored run, joining the monthly
+`TRADE_RECORD_LIST` rows to executions by the composite identity from
+section 18 confirmed that `現物` trades marked `販売所（自己）` corresponded
+to `false` and `取引所（委託）` to `true`. The CSV's `取引手数料` text
+matched the API's `commissionAmount` for every matched execution. Only
+aggregate checks were retained. This does not interpret a commission as
+a separate cash movement or proof of settlement.
+
+Every distinct stored leverage answer inspected had the numeric empty
+pagination of section 20. The latest fifteen registered fetches each had
+four `leverage_execution_transport_unverified` units and no other failed
+units. [SBI VC's tool guide](https://www.sbivc.co.jp/services/tools-apps)
+directs PC leverage users to trader mode. Empty HTTP responses cannot show
+whether the gateway applied the filters observed on trader Socket.IO.
+[ADR 0026](../adr/0026-collector-unit-coverage.md#amendment-leverage-execution-evidence-cannot-assert-unverified-transport-coverage-2026-11-12)
+still applies. The catalogue's `execution` capability remains partial.

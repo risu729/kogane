@@ -716,7 +716,12 @@ const LINK_FIELDS: Record<
   "sbi-vc-trade/sbi-vc-executions": {
     execution_sub_number: [["CExecutionIdSubNo"]],
     value_date: [["valueYmdDate"]],
-    commission_stated: [["commissionAmount"], ["commissionCurrency"]],
+    commission_stated: [
+      ["commissionAmount"],
+      ["commissionCurrency"],
+      ["_kogane", "commission", "text"],
+      ["_kogane", "commission", "currency"],
+    ],
   },
   "prestia/prestia-bank-activity": { exchange_rate_stated: [["exchangeRate", "quote"]] },
   "sony-bank/sony-bank-history-csv": { exchange_rate_stated: [["為替レート"]] },

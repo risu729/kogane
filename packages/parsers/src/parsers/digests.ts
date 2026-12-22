@@ -155,7 +155,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/sbi-vc-documents.ts":
       "d4d3ed503c99bcfe3ce9cee8c1362c9a0a8f93a29912da833a354df30aabf8de",
     "poc/observation-pipeline/src/parsers/sbi-vc-executions.ts":
-      "a9b4be5b1a56eb2bf5aabfd654736de3d96023d0d0680d6f4e41236d1c1c837c",
+      "5f35f0a87bfd66ca5668cecc57c38329964da77ae29a0ab4f4307cd13ae019b6",
     "poc/observation-pipeline/src/parsers/sbi-vc-position-summary.ts":
       "e0668c2bfd1a7429dae634ffb1f0530ef42656bcafd3364e10c274a866002fff",
     "poc/observation-pipeline/src/parsers/sbi-yen-detail-history.ts":
@@ -934,8 +934,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sbi-vc-executions": {
-      version: "0.2.4",
-      codeDigest: "0195e6e48af0b3b581af4ec6d911cc4b52b3877a84b712dcf62aefb3b9120128",
+      version: "0.3.0",
+      codeDigest: "0650179601890ae6edd7cea470cf3122698b16671220f77d78c011d0da827d00",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

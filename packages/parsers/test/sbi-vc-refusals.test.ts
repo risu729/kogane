@@ -339,20 +339,69 @@ describe("sbi-vc executions", () => {
     ).toHaveLength(30);
   });
 
+  test("unobserved spot flags and venues refuse the page", () => {
+    for (const fields of [
+      { isExOrder: { attribute: "EX", value: "false" } },
+      { isExOrder: { attribute: "unknown", value: "true" } },
+      { isExOrder: "true" },
+      { isExOrder: undefined },
+      { isCloseOrder: { attribute: "new", value: "true" } },
+      { isCloseOrder: { attribute: "unknown", value: "false" } },
+      { isCloseOrder: { attribute: 7, value: true } },
+      { isCloseOrder: undefined },
+      { isAuction: "false" },
+      { isAuction: 0 },
+      { isAuction: undefined },
+    ]) {
+      expect(() => executions(row(fields))).toThrow("unrecognized spot execution kind");
+    }
+  });
+
+  test("commission preserves its reported sign, scale and currency without changing identity", () => {
+    const original = executions(row({})).observations[0]!;
+    if (original.kind !== "transaction") throw new Error("expected a trade");
+    for (const text of ["0.00", "-0.00000001", "12345678901234567890.123400"]) {
+      const result = executions(row({ commissionAmount: text, isAuction: true }));
+      expect(result.warnings).toEqual([]);
+      expect(result.observations).toHaveLength(1);
+      expect(result.observations[0]!).toMatchObject({
+        externalId: original.externalId,
+        extra: {
+          commissionAmount: text,
+          commissionCurrency: "JPY",
+          _kogane: {
+            venue: "exchange",
+            commission: { text, scale: text.split(".")[1]!.length, currency: "JPY" },
+          },
+        },
+      });
+    }
+  });
+
+  test("an unverified or inexact commission is never reported as a zero fee", () => {
+    for (const fields of [
+      { commissionAmount: undefined },
+      { commissionAmount: 0 },
+      { commissionAmount: "1.5.2" },
+      { commissionAmount: "" },
+      { commissionAmount: " 1.25" },
+      { commissionAmount: "1,000" },
+      { commissionCurrency: "BTC" },
+      { commissionCurrency: undefined },
+    ]) {
+      expect(() => executions(row(fields))).toThrow("unrecognized spot commission");
+    }
+  });
+
   test("leaf type drift is warned about and preserved, never coerced", () => {
-    const result = executions(row({ isAuction: "false", markup: 0, executionNotifyId: 7 }));
+    const result = executions(row({ markup: 0, executionNotifyId: 7 }));
     expect(result.observations).toHaveLength(1);
     expect(result.warnings).toEqual(
       expect.arrayContaining([
-        "json:$.body.list[0].isAuction: expected a boolean; raw value preserved",
         "json:$.body.list[0].markup: expected a string or null; raw value preserved",
         "json:$.body.list[0].executionNotifyId: expected a string or null; raw value preserved",
       ]),
     );
-    expect(result.observations[0]?.extra["isAuction"]).toBe("false");
-    const notObject = executions(row({ isExOrder: "true" }));
-    expect(notObject.warnings).toContain(
-      "json:$.body.list[0].isExOrder: expected an object; raw value preserved",
-    );
+    expect(result.observations[0]?.extra["markup"]).toBe(0);
   });
 });
