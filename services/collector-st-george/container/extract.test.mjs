@@ -162,3 +162,55 @@ test("unrecognized populated pending rows and malformed history remain unknown",
   assert.equal(detail.historyState, "unknown");
   assert.deepEqual(detail.transactions, []);
 });
+
+test("only one visible, uncontradicted pending marker proves an empty pending table", async () => {
+  const row = '<tr><td colspan="3">No Pending transactions found</td></tr>';
+  const other = "<tr><td>Synthetic pending item</td><td>Other</td><td>1.00</td></tr>";
+  const section =
+    '<div class="transaction-pending"><table><tbody>' + row + "</tbody></table></div>";
+  await withPage("/ibank/accountDetails.action?index=2", details, async (page) => {
+    for (const [name, body] of [
+      [
+        "hidden section",
+        details.replace('class="transaction-pending"', 'class="transaction-pending" hidden'),
+      ],
+      ["hidden row", details.replace(row, row.replace("<tr>", '<tr style="visibility:hidden">'))],
+      ["transparent cell", details.replace(row, row.replace("<td ", '<td style="opacity:0" '))],
+      [
+        "hidden label",
+        details.replace(
+          "No Pending transactions found",
+          "<span hidden>No Pending transactions found</span>",
+        ),
+      ],
+      [
+        "additional cell",
+        details.replace(row, row.replace("</tr>", "<td>Synthetic pending item</td></tr>")),
+      ],
+      ["later pending row", details.replace(row, row + other)],
+      ["earlier pending row", details.replace(row, other + row)],
+      ["two empty rows", details.replace(row, row + row)],
+      ["another body", details.replace(row, row + "</tbody><tbody>" + other)],
+      ["two pending sections", details.replace(section, section + section)],
+      ["another empty body", details.replace(row, row + "</tbody><tbody>")],
+      [
+        "a populated footer",
+        details.replace(row + "</tbody>", row + "</tbody><tfoot>" + other + "</tfoot>"),
+      ],
+      [
+        "hidden from assistive technology",
+        details.replace(row, row.replace("<td ", '<td aria-hidden="true" ')),
+      ],
+      ["no marker", details.replace(section, "")],
+    ]) {
+      await page.setContent(body);
+      const detail = await page.evaluate(extractAccountDetails);
+      assert.equal(detail.pendingState, "unknown", name);
+      assert.equal(detail.historyState, "observed", name);
+      assert.equal(detail.transactions.length, 1, name);
+      assert.equal(detail.transactions[0].description, "Synthetic purchase", name);
+      assert.equal(detail.openingBalanceText, "124.45", name);
+      assert.equal(detail.closingBalanceText, "123.45", name);
+    }
+  });
+});

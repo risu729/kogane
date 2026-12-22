@@ -214,6 +214,16 @@ pagination, custom date filters and complete historical coverage are unverified.
 AUD is an explicit source configuration, not a currency label observed in the
 DOM.
 
+The pending table is empty only when its single pending section has one
+visible row with the observed empty message as its only cell. Hidden,
+repeated or contradicted markers leave the pending state unknown. This
+check is independent of the transaction history and never converts a
+pending item into a posted row.
+
+If the snapshot contract rejects a history date, amount or other field,
+the Worker refuses the whole snapshot with `invalid-snapshot`. The failed
+terminal retains that reason without publishing any account rows.
+
 ## Validation
 
 From the repository root:
