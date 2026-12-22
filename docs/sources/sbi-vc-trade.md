@@ -1414,10 +1414,10 @@ Remaining limits for
 [the cash-flow issue](https://github.com/risu729/kogane/issues/1227): no crypto
 deposit, crypto withdrawal, staking reward or lending reward response row was
 observed. Their codes and semantics remain unsupported; `asset_transfer` and
-`income` stay `not_collected` in the provider catalogue. Full-list capture is
-not proof that those typed data are collected. Counts per type matching a new
-scheduled collection, full-retention coverage and the additional parameters on
-the deployed HTTP transport remain unverified.
+`income` stay `not_collected` in the provider catalogue. The
+[scheduled HTTP captures](https://github.com/risu729/kogane/issues/1227#issuecomment-7915845486)
+include the recent and historical views. The observed rows do not establish the
+missing types, full retention or parity with every trader filter.
 
 ## 18. Simple-mode documents and spot execution correspondence (2026-11-10)
 
@@ -1512,9 +1512,31 @@ keeps the valid ZIP, while a failed download cannot borrow a previous run's
 unit. CORE 0097 opts only the two document datasets into independent-unit
 metadata parsing; raw evidence listing does not require those policy rows.
 
-[#1249](https://github.com/risu729/kogane/issues/1249) remains partial: annual
-PDF downloads, daily reports, balance/valuation history, provider retention
-limits, and a deployed scheduled run with these document calls are unverified.
+### Monthly cash-flow comparison (2026-12-21)
+
+[Scheduled runs](https://github.com/risu729/kogane/issues/1249#issuecomment-7915847015)
+now retain monthly PDFs and P&L ZIPs. An
+[aggregate check of four sampled runs](https://github.com/risu729/kogane/issues/1249#issuecomment-7916532346)
+found the same number of rows for each exact pair of CSV `日時` and
+`暗号資産/通貨` as for API `eventDatetime` and `currency` in that month.
+The CASHFLOW CSV has no observed cash-flow ID column. A monthly total alone
+could match after one row went missing and another was added in its place.
+
+The collector compares those pairs in memory, including the number of
+occurrences of each pair. An API ID present in both views contributes once
+when the date and currency agree. A disagreement, including a move across
+months, makes the affected comparison unavailable. Distinct API IDs in the
+same currency and second each count. An equal row count with different
+pairs now produces `pnl_api_csv_mismatch` in the independent comparison
+unit. The ZIP remains available. The stored comparison contains only counts
+and status. It cannot establish that monetary values agree or distinguish
+movements sharing a pair. Earlier check artifacts retain their original
+meaning.
+
+[Issue 1249](https://github.com/risu729/kogane/issues/1249) stays open for
+annual PDFs, daily reports and priced valuation history. The dated quantities
+are covered by the
+[existing balance check](#2026-12-10-balance-history-is-already-held-no-new-transport).
 
 ## 19. Intermittent keepalive refusals and recovery (2026-11-11)
 

@@ -26,9 +26,16 @@ const CASH_PREFIX_HEADERS = [
   "入出金額（円）",
 ];
 
+// The CSV has no cash-flow ID. Compare a sorted list of exact pairs so
+// distinct movements in the same currency and second each count.
+export function cashflowCheckKey(date: string, currency: string): string {
+  return JSON.stringify([date, currency]);
+}
+
 export interface PnlCsvCounts {
   executions: number;
   cashflows: number;
+  cashflowKeys: string[];
   executionIds: string[];
   executionDates: string[];
 }
@@ -159,9 +166,15 @@ export async function inspectPnlZip(bytes: Uint8Array, basisDate: string): Promi
     new Set(executionIds).size !== executionIds.length
   )
     throw new Error("pnl_csv_execution_identity_invalid");
+  const cashflowKeys = files
+    .get("cashflows")!
+    .slice(1)
+    .map((row) => cashflowCheckKey(row[0]!, row[2]!))
+    .sort();
   return {
     executions: executionIds.length,
-    cashflows: files.get("cashflows")!.length - 1,
+    cashflows: cashflowKeys.length,
+    cashflowKeys,
     executionIds,
     executionDates: files
       .get("executions")!

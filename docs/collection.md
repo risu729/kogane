@@ -1755,10 +1755,9 @@ keep-alive and the daily collection — both unchanged. Terminal source id
   remittances. Additional `cashflows-all-recent-page-NNNN` and
   `cashflows-all-historical-page-NNNN` capture unfiltered lists with page size
   20 and the same total/cardinality checks; no parser publishes these evidence
-  datasets. Crypto transfer and reward observations remain unsupported, and the
-  trader-mode observation has not yet been validated through a scheduled HTTP
-  run
-  ([source observation](sources/sbi-vc-trade.md#17-unfiltered-cash-flow-observation-2026-11-10)).
+  datasets.
+  [Scheduled HTTP runs](sources/sbi-vc-trade.md#17-unfiltered-cash-flow-observation-2026-11-10)
+  retain both views. Crypto transfer and reward observations remain unsupported.
 - A failed full-list request makes its own unit and the overall run partial.
   A completed classic `account` unit stays complete and is admitted by the
   explicit classic-dataset `unit-independent-v1` policies. A classic failure
@@ -1802,6 +1801,11 @@ keep-alive and the daily collection — both unchanged. Terminal source id
   CAS objects have MIME-neutral physical storage; terminal and CORE references
   retain the document MIME. Reacquiring identical period/hash bytes adds no
   physical object.
+- The
+  [monthly P&L check](sources/sbi-vc-trade.md#monthly-cash-flow-comparison-2026-12-21)
+  compares execution IDs and timestamps and counts every occurrence of each
+  cash-flow timestamp and currency pair. A mismatch leaves the ZIP intact and
+  the check partial. Only counts and status are kept in the check JSON.
 - Raw artifact listing/retrieval works without parsing policy. CORE 0097's two
   exact `unit_scope=unit`, `snapshot_selection=0` policies additionally admit
   successful document metadata in partial runs. They add evidence-only coverage,

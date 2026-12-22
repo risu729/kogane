@@ -43,6 +43,7 @@ const apiCaptures: SharedCapture[] = [
         list: [
           {
             cashflowID: "synthetic-flow",
+            currency: "BTC",
             processStatusType: "PROCESSED",
             eventDatetime: "2026/09/06 12:34:56",
           },
@@ -276,6 +277,81 @@ describe("SBI VC observed document reads", () => {
     }
   });
 
+  const flow = (cashflowID: string, currency: unknown, eventDatetime = "2026/09/06 12:34:56") => ({
+    cashflowID,
+    currency,
+    eventDatetime,
+    processStatusType: "PROCESSED",
+  });
+  const withFlows = (recent: unknown[], historical: unknown[] = []) =>
+    apiCaptures.map((capture) => {
+      if (!capture.dataset.startsWith("cashflows-all-")) return capture;
+      const list = capture.dataset.includes("-recent-") ? recent : historical;
+      return { ...capture, body: JSON.stringify({ body: { list } }) };
+    });
+
+  test("equal cash-flow counts cannot hide a different currency or timestamp", async () => {
+    for (const row of [flow("private", "ETH"), flow("private", "BTC", "2026/09/06 12:34:57")]) {
+      const result = await run({ captures: withFlows([row]) });
+      expect(result.failures).toEqual([
+        { operation: "reports", errorCode: "pnl_api_csv_mismatch" },
+      ]);
+      expect(result.units.find((u) => u.unitKey === "pnl-data-20260930")?.status).toBe("success");
+      expect(result.artifacts.some((a) => a.dataset === "pnl-data-zip")).toBe(true);
+      const check = result.artifacts.find((a) => a.dataset === "pnl-check-20260930")!;
+      expect(JSON.parse(String(check.body))).toEqual({
+        schema: "sbi-vc-pnl-check-v1",
+        csv: { executions: 1, cashflows: 1 },
+        api: { executions: 1, cashflows: 1 },
+        status: "mismatch",
+      });
+    }
+  });
+
+  test("cash-flow comparison ignores ordering and preserves same-second multiplicities", async () => {
+    const first = flow("first", "BTC");
+    const captures = withFlows([first, flow("second", "ETH")], [first, flow("third", "BTC")]);
+    const valid = await run({
+      captures,
+      zip: await pnlZip({ cashflowCurrencies: ["ETH", "BTC", "BTC"] }),
+    });
+    expect(valid.failures).toEqual([]);
+    const check = valid.artifacts.find((a) => a.dataset === "pnl-check-20260930")!;
+    expect(JSON.parse(String(check.body))).toEqual({
+      schema: "sbi-vc-pnl-check-v1",
+      csv: { executions: 1, cashflows: 3 },
+      api: { executions: 1, cashflows: 3 },
+      status: "matched",
+    });
+    const changed = await run({
+      captures,
+      zip: await pnlZip({ cashflowCurrencies: ["ETH", "BTC", "ETH"] }),
+    });
+    expect(changed.failures).toEqual([{ operation: "reports", errorCode: "pnl_api_csv_mismatch" }]);
+  });
+
+  test("a conflicting cash-flow ID or missing currency makes just the comparison unavailable", async () => {
+    const first = flow("first", "BTC");
+    const otherMonth = flow("first", "BTC", "2026/08/06 12:34:56");
+    for (const [captures, errorCode] of [
+      [withFlows([first], [flow("first", "ETH")]), "pnl_api_duplicate_identity"],
+      [withFlows([first], [otherMonth]), "pnl_api_duplicate_identity"],
+      [withFlows([otherMonth], [first]), "pnl_api_duplicate_identity"],
+      [withFlows([flow("first", null)]), "pnl_api_row_unobserved"],
+      [withFlows([flow("first", "")]), "pnl_api_row_unobserved"],
+    ] as const) {
+      const result = await run({ captures });
+      expect(result.failures).toEqual([{ operation: "reports", errorCode }]);
+      expect(result.units.find((u) => u.unitKey === "pnl-data-20260930")?.status).toBe("success");
+      const check = result.artifacts.find((a) => a.dataset === "pnl-check-20260930")!;
+      expect(JSON.parse(String(check.body))).toEqual({
+        schema: "sbi-vc-pnl-check-v1",
+        csv: { executions: 1, cashflows: 1 },
+        status: "unavailable",
+      });
+    }
+  });
+
   test("JSON Buffer envelopes become immutable native PDF/ZIP objects, reused on recapture", async () => {
     const output = await run();
     const bucket = new FakeR2Bucket();
@@ -354,16 +430,22 @@ describe("P&L CSV validation", () => {
   test("accepts both observed balance-header versions and explicit header-only zero rows", async () => {
     expect(
       await inspectPnlZip(
-        await pnlZip({ latestBalances: true, executionIds: [], cashflows: 0 }),
+        await pnlZip({ latestBalances: true, executionIds: [], cashflowCurrencies: [] }),
         "20260930",
       ),
-    ).toEqual({ executions: 0, cashflows: 0, executionIds: [], executionDates: [] });
+    ).toEqual({
+      executions: 0,
+      cashflows: 0,
+      cashflowKeys: [],
+      executionIds: [],
+      executionDates: [],
+    });
     expect(await inspectPnlZip(await pnlZip({ latestBalances: true }), "20260930")).toMatchObject({
       executions: 1,
       cashflows: 1,
     });
     const empty = await run({
-      zip: await pnlZip({ latestBalances: true, executionIds: [], cashflows: 0 }),
+      zip: await pnlZip({ latestBalances: true, executionIds: [], cashflowCurrencies: [] }),
       captures: apiCaptures.map((capture) => ({
         ...capture,
         body: JSON.stringify({ body: { list: [] } }),
@@ -403,6 +485,7 @@ describe("P&L CSV validation", () => {
       cashflows: 1,
       executionIds: ["synthetic-execution-1"],
       executionDates: ["2026/09/06 12:34:56"],
+      cashflowKeys: [JSON.stringify(["2026/09/06 12:34:56", "BTC"])],
     });
   });
   test("refuses corrupt archives, extra files, schema changes and impossible dates", async () => {
