@@ -157,6 +157,48 @@ describe("GLOBAL PASS month coverage", () => {
     expect(monthCoverageCode([captured(page(""), 1, 2)])).toBe("activity_pager_unreadable");
   });
 
+  test("a pager remnant on any element prevents an empty month", () => {
+    for (const name of [
+      "nablarch_paging",
+      "resultCountHeader",
+      "nablarch_currentPageNumber",
+      "nablarch_prevSubmit",
+      "nablarch_nextSubmit",
+    ]) {
+      for (const fragment of [
+        `<span CLASS='extra ${name} another'></span>`,
+        `<span title="a > b" class="${name}"></span>`,
+        `<a title='c > d' class=${name}></a>`,
+      ]) {
+        expect(monthCoverageCode([captured(page(fragment), 1, 1)])).toBe(
+          "activity_pager_unreadable",
+        );
+      }
+    }
+    const ignored = [
+      '<!-- <span class="nablarch_paging"></span> -->',
+      "<script>const sample = '<a class=\"nablarch_nextSubmit\">';</script>",
+      "<style>.nablarch_prevSubmit { display: none; }</style>",
+      '<span class="other-resultCountHeader" data-class="nablarch_currentPageNumber"></span>',
+      "<span title='See class=\"nablarch_paging\"'></span>",
+    ].join("");
+    expect(monthCoverageCode([captured(page(ignored), 1, 1)])).toBeUndefined();
+  });
+
+  test("a paged month cannot contain a page with no statement blocks", () => {
+    for (const language of ["en", "ja"] as const) {
+      expect(monthCoverageCode([captured(listPage(0, 1, 1, 0, language), 1, 1)])).toBe(
+        "activity_pager_unreadable",
+      );
+      expect(
+        monthCoverageCode([
+          captured(listPage(5, 1, 2, 0, language), 1, 2),
+          captured(listPage(5, 2, 2, 5, language), 2, 2),
+        ]),
+      ).toBe("activity_total_mismatch");
+    }
+  });
+
   test("pages missing are unwalked", () => {
     expect(monthCoverageCode([captured(listPage(16, 1, 2, 10), 1, 2)])).toBe(
       "activity_pages_unwalked",

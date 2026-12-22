@@ -27,6 +27,8 @@ export interface ActivityPageState {
 
 /** A page's stated counts plus the statement blocks it shows. */
 export interface ActivityPageRead extends ActivityPageState {
+  /** Even an unreadable pager element rules out the observed empty state. */
+  readonly pagerMarkup: boolean;
   /**
    * Statement blocks on the page: `table.tableStyle4` elements divided by
    * two (two per block, observed 2026-10-04), or null when their number is
@@ -64,8 +66,18 @@ export const ACTIVITY_PAGE_CAP = 5;
 const STATED_TOTAL = /\bFound\s+(\d{1,5})\s+Results?\b|検索結果\s*(\d{1,5})\s*件/giu;
 /** `[p/Ppage]` (English) or `[p/Pページ]` (Japanese). */
 const PAGER = /\[\s*(\d{1,4})\s*\/\s*(\d{1,4})\s*(?:pages?|ページ)\s*\]/giu;
-const TABLE = /<table\b[^>]*>/giu;
-const CLASS_ATTRIBUTE = /\sclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/iu;
+// Same pager parts as global-pass-activity@1.2.0's empty-month check.
+// The container sees the upper div. A surviving child alone also rules out
+// an empty page, even when there is no readable number.
+const PAGER_CLASSES = new Set([
+  "nablarch_paging",
+  "resultCountHeader",
+  "nablarch_currentPageNumber",
+  "nablarch_prevSubmit",
+  "nablarch_nextSubmit",
+]);
+// Match whole attribute values so a class example in a title is just text.
+const ATTRIBUTE = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/gu;
 
 export function activityPageState(html: string): ActivityPageState {
   const text = visibleText(html);
@@ -84,22 +96,34 @@ export function activityPageState(html: string): ActivityPageState {
   };
 }
 
-/** The statement blocks a page shows, from its `table.tableStyle4` elements. */
-export function statementBlockCount(html: string): number | null {
+/** The statement blocks and any pager parts in the page's markup. */
+function pageElements(html: string): Pick<ActivityPageRead, "statementBlocks" | "pagerMarkup"> {
   const markup = html
     .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/giu, " ")
     .replace(/<!--[\s\S]*?-->/gu, " ");
   let tables = 0;
-  for (const tag of markup.match(TABLE) ?? []) {
-    const match = CLASS_ATTRIBUTE.exec(tag);
-    const classes = (match?.[1] ?? match?.[2] ?? match?.[3] ?? "").split(/\s+/u);
-    if (classes.includes("tableStyle4")) tables += 1;
+  let pagerMarkup = false;
+  // A quoted comparison before class (for example title="a > b") does not
+  // end the opening tag. Consume each complete quoted value together.
+  for (const [tag] of markup.matchAll(/<[A-Za-z](?:"[^"]*"|'[^']*'|[^"'<>])*>/gu)) {
+    if (!/\sclass\s*=/iu.test(tag)) continue;
+    for (const match of tag.matchAll(ATTRIBUTE)) {
+      if (match[1]?.toLowerCase() !== "class") continue;
+      const classes = (match[2] ?? match[3] ?? match[4] ?? "").split(/\s+/u);
+      if (classes.some((name) => PAGER_CLASSES.has(name))) pagerMarkup = true;
+      if (/^<table\b/iu.test(tag) && classes.includes("tableStyle4")) tables++;
+      break;
+    }
   }
-  return tables % 2 === 0 ? tables / 2 : null;
+  return { statementBlocks: tables % 2 === 0 ? tables / 2 : null, pagerMarkup };
+}
+
+export function statementBlockCount(html: string): number | null {
+  return pageElements(html).statementBlocks;
 }
 
 export function readActivityPage(html: string): ActivityPageRead {
-  return { ...activityPageState(html), statementBlocks: statementBlockCount(html) };
+  return { ...activityPageState(html), ...pageElements(html) };
 }
 
 /**
@@ -108,7 +132,8 @@ export function readActivityPage(html: string): ActivityPageRead {
  *
  * - an empty month: one page with no Found line, no pager and no statement
  *   block;
- * - a paged month: every page states the same `N` and the same `P`, the walk
+ * - a paged month: every page has at least one block and states the same
+ *   positive `N` and the same `P`, the walk
  *   captured pages 1..P in order and each states its own index, and the
  *   statement blocks across the pages add up to `N`.
  *
@@ -126,12 +151,14 @@ export function monthCoverageCode(
       pages.length === 1 &&
       first.page === 1 &&
       first.pageCount === 1 &&
+      !first.read.pagerMarkup &&
       first.read.statementBlocks === 0;
     return empty ? undefined : "activity_pager_unreadable";
   }
   const total = first.read.statedTotal;
   const count = first.read.pageCount;
-  if (total === null || count === null || count < 1) return "activity_pager_unreadable";
+  if (total === null || total < 1 || count === null || count < 1)
+    return "activity_pager_unreadable";
   for (const [position, captured] of pages.entries()) {
     const { read } = captured;
     if (
@@ -148,7 +175,7 @@ export function monthCoverageCode(
   if (pages.length < count) return "activity_pages_unwalked";
   let blocks = 0;
   for (const { read } of pages) {
-    if (read.statementBlocks === null) return "activity_total_mismatch";
+    if (read.statementBlocks === null || read.statementBlocks < 1) return "activity_total_mismatch";
     blocks += read.statementBlocks;
   }
   return blocks === total ? undefined : "activity_total_mismatch";
