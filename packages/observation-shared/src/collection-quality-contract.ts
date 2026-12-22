@@ -477,6 +477,7 @@ const notPublishing = z.strictObject({
 
 /** At most this many links of one aggregator are listed (the parser's row bound). */
 export const PROVIDER_LINK_BOUND = 64;
+const PROVIDER_LINK_UNIT = /^moneyforward-account-v2-[a-f0-9]{64}$/u;
 
 /**
  * One link the aggregator itself shows as not updating (ADR 0132), from the
@@ -489,6 +490,7 @@ export const PROVIDER_LINK_BOUND = 64;
  */
 const providerLinkError = z
   .strictObject({
+    source: z.optional(sourceId),
     unit: z.nullable(text),
     state: z.enum(["error", "unrecognized"]),
     reason: z.nullable(z.enum(AGGREGATOR_LINK_REASONS)),
@@ -499,9 +501,27 @@ const providerLinkError = z
   .check(
     z.refine(
       (value) =>
+        (value.source === undefined ||
+          (value.unit !== null && PROVIDER_LINK_UNIT.test(value.unit))) &&
         (value.state === "error") === (value.reason !== null) &&
         (value.state === "error" || value.failedAt === null) &&
         (value.lastFetchedAt === null) === (value.lastFetchedAgeDays === null),
+    ),
+  );
+
+/** An ok MF link may have no stated last fetch. Provider and account identity are independent. */
+const providerLinkUpdate = z
+  .strictObject({
+    unit: z.nullable(z.string().check(z.regex(PROVIDER_LINK_UNIT))),
+    source: z.nullable(sourceId),
+    lastFetchedAt: z.nullable(instant),
+    lastFetchedAgeDays: z.nullable(count),
+  })
+  .check(
+    z.refine(
+      (value) =>
+        (value.lastFetchedAt === null) === (value.lastFetchedAgeDays === null) &&
+        (value.unit !== null || value.source === null),
     ),
   );
 
@@ -530,6 +550,10 @@ const statusRow = z
      * link is `ok` or no index has been read.
      */
     providerLinksCapturedAt: z.optional(z.nullable(instant)),
+    /** Optional for stored answers that predate the successful link details. */
+    providerLinkUpdates: z.optional(
+      z.array(providerLinkUpdate).check(z.maxLength(PROVIDER_LINK_BOUND)),
+    ),
     providerLinkErrors: z.optional(
       z.array(providerLinkError).check(z.maxLength(PROVIDER_LINK_BOUND)),
     ),
@@ -543,7 +567,17 @@ const statusRow = z
         (value.providerLinkErrors === undefined)
       )
         return false;
-      if (value.providerLinksCapturedAt === null && value.providerLinkErrors!.length > 0)
+      if (
+        value.providerLinkUpdates !== undefined &&
+        (value.job !== "moneyforward-me" || value.providerLinkErrors === undefined)
+      )
+        return false;
+      const linkCount =
+        (value.providerLinkUpdates?.length ?? 0) + (value.providerLinkErrors?.length ?? 0);
+      if (
+        linkCount > PROVIDER_LINK_BOUND ||
+        (value.providerLinksCapturedAt === null && linkCount > 0)
+      )
         return false;
       if (value.providerLinkErrors !== undefined && value.state === "disabled") return false;
       if ((value.state === "disabled") === value.enabled) return false;
@@ -583,7 +617,7 @@ const collectionStatus = z
                 entry.newestParsedCapture === null ||
                 ageOf(entry.newestParsedCapture, date, entry.ageDays),
             ) &&
-            (row.providerLinkErrors ?? []).every((entry) =>
+            [...(row.providerLinkErrors ?? []), ...(row.providerLinkUpdates ?? [])].every((entry) =>
               ageOf(entry.lastFetchedAt, date, entry.lastFetchedAgeDays),
             ),
         )
@@ -594,6 +628,7 @@ const collectionStatus = z
 export type CollectionStatusRun = z.output<typeof jobRun>;
 export type CollectionStatusNotPublishing = z.output<typeof notPublishing>;
 export type CollectionStatusRow = z.output<typeof statusRow>;
+export type CollectionStatusProviderLinkUpdate = z.output<typeof providerLinkUpdate>;
 export type CollectionStatusProviderLinkError = z.output<typeof providerLinkError>;
 export type CollectionStatus = z.output<typeof collectionStatus>;
 

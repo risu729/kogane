@@ -9,7 +9,7 @@
 //   recoveries    the newest STATUS_RUN_WINDOW visible fetch runs per source;
 //   publication   the source's cells (STATUS_CELLS_SQL, with `cell` for waiting reasons);
 //   links         an aggregator's own link states, from its newest read
-//                 accounts index (PROVIDER_LINK_ERRORS_SQL, ADR 0132).
+//                 accounts index (PROVIDER_LINKS_SQL, ADR 0132).
 //
 // Read-only; nothing is written, no amount or label is read, and a value the
 // read cannot know is null or `"100+"`, never a zero (INV05).
@@ -18,13 +18,13 @@ import {
   ACCOUNT_COVERAGE_CELL_BOUND,
   STATUS_CELLS_SQL,
   COLLECTION_QUALITY_ROW_BOUND,
-  PROVIDER_LINK_ERRORS_SQL,
+  PROVIDER_LINKS_SQL,
   SCHEDULE_QUALITY_SQL,
   STATUS_OCCURRENCE_WINDOW,
   STATUS_OCCURRENCES_SQL,
   STATUS_RUNS_SQL,
   type StatusCellRow,
-  type ProviderLinkErrorRow,
+  type ProviderLinkRow,
   type ScheduleQualityRow,
   type StatusOccurrenceRow,
   type StatusRunRow,
@@ -43,6 +43,7 @@ import {
   type CollectionStatus,
   type CollectionStatusNotPublishing,
   type CollectionStatusProviderLinkError,
+  type CollectionStatusProviderLinkUpdate,
   type CollectionStatusRow,
   type CollectionStatusRun,
   type CollectionStatusState,
@@ -188,13 +189,14 @@ function notPublishing(
 interface ProviderLinks {
   capturedAt: string | null;
   errors: CollectionStatusProviderLinkError[];
+  updates: CollectionStatusProviderLinkUpdate[];
 }
 
 /** CORE sources whose accounts index says which of their links update (ADR 0132). */
 const LINK_STATUS_SOURCES: readonly string[] = ["moneyforward-me"];
 
 /**
- * The links one aggregator shows as not updating, from its newest read
+ * The link states and institution update times an aggregator reports, from its newest read
  * accounts index. Closed codes and instants only; a value outside them is a
  * contract failure, never a guess.
  */
@@ -203,23 +205,32 @@ async function providerLinks(
   sourceId: string,
   asOfDate: string,
 ): Promise<ProviderLinks> {
-  const rows = await executor.all<ProviderLinkErrorRow>(PROVIDER_LINK_ERRORS_SQL, [sourceId]);
+  const rows = await executor.all<ProviderLinkRow>(PROVIDER_LINKS_SQL, [sourceId]);
   if (rows.length > PROVIDER_LINK_BOUND) throw new CollectionQualityLimitError();
-  const errors = rows.filter((row) => row.ordinal !== null);
-  return {
-    capturedAt: rows[0]?.captured_at ?? null,
-    errors: errors.map((row) => ({
+  const errors: CollectionStatusProviderLinkError[] = [];
+  const updates: CollectionStatusProviderLinkUpdate[] = [];
+  for (const row of rows) {
+    if (row.ordinal === null) continue;
+    const lastFetchedAt = row.provider_last_fetched_at;
+    const updated = {
       unit: row.unit_key,
-      state: row.link_state as CollectionStatusProviderLinkError["state"],
-      reason: row.reason as CollectionStatusProviderLinkError["reason"],
-      failedAt: row.provider_failed_at,
-      lastFetchedAt: row.provider_last_fetched_at,
+      lastFetchedAt,
       lastFetchedAgeDays:
-        row.provider_last_fetched_at === null
-          ? null
-          : collectionFreshness(row.provider_last_fetched_at, asOfDate, null).ageDays,
-    })),
-  };
+        lastFetchedAt === null ? null : collectionFreshness(lastFetchedAt, asOfDate, null).ageDays,
+    };
+    if (row.link_state === "ok") {
+      updates.push({ ...updated, source: row.related_source_id });
+    } else {
+      errors.push({
+        ...updated,
+        ...(row.related_source_id === null ? {} : { source: row.related_source_id }),
+        state: row.link_state as CollectionStatusProviderLinkError["state"],
+        reason: row.reason as CollectionStatusProviderLinkError["reason"],
+        failedAt: row.provider_failed_at,
+      });
+    }
+  }
+  return { capturedAt: rows[0]?.captured_at ?? null, errors, updates };
 }
 
 /** Refuse a source above the account view's bound, including unit-only cells. */
@@ -340,7 +351,11 @@ function statusRow(
     // 2026-11-29, ADR 0132): the job keeps `ok` or `failing` from its own runs.
     ...(links === null
       ? {}
-      : { providerLinksCapturedAt: links.capturedAt, providerLinkErrors: links.errors }),
+      : {
+          providerLinksCapturedAt: links.capturedAt,
+          providerLinkErrors: links.errors,
+          providerLinkUpdates: links.updates,
+        }),
   };
 }
 

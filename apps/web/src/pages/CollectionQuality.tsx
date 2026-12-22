@@ -569,7 +569,8 @@ function ProviderLinkErrors({ line }: { line: CollectionStatus["sources"][number
       <li>{line.providerLinksCapturedAt} 取得の一覧より</li>
       {values.map((entry, index) => (
         <li key={`${entry.unit ?? "unattributed"}-${index}`}>
-          取得元側の連携 <code>{entry.reason ?? entry.state}</code>
+          取得元側の連携 {entry.source === undefined ? null : <code>{entry.source}</code>}{" "}
+          <code>{entry.reason ?? entry.state}</code>
           {entry.failedAt === null ? "" : ` · 失敗 ${entry.failedAt}`} ·{" "}
           {entry.lastFetchedAt === null
             ? "最終取得 不明"
@@ -578,6 +579,34 @@ function ProviderLinkErrors({ line }: { line: CollectionStatus["sources"][number
         </li>
       ))}
     </ul>
+  );
+}
+
+function ProviderLinkUpdates({ line }: { line: CollectionStatus["sources"][number] }): ReactNode {
+  const updates = line.providerLinkUpdates;
+  if (!updates?.length) return null;
+  return (
+    <details>
+      <summary>正常な連携先の最終取得（{updates.length}件）</summary>
+      <p>一覧取得 {line.providerLinksCapturedAt}</p>
+      <ul aria-label="マネーフォワードの最終取得">
+        {updates.map((entry, index) => (
+          <li key={`${entry.unit ?? "unattributed"}-${index}`}>
+            <code>{entry.source ?? "連携先不明"}</code>
+            {" · "}
+            {entry.lastFetchedAt === null
+              ? "最終取得 不明"
+              : `最終取得 ${entry.lastFetchedAt}（${entry.lastFetchedAgeDays}日前）`}
+            {entry.unit === null ? null : (
+              <>
+                {" "}
+                · 取得単位 <code>{entry.unit}</code>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -622,6 +651,7 @@ function StatusTable(): ReactNode {
                     <td>
                       {STATUS_STATE_LABELS[line.state]} <code>{line.state}</code>
                       <ProviderLinkErrors line={line} />
+                      <ProviderLinkUpdates line={line} />
                     </td>
                     <td>
                       <StatusRun value={line.lastRun} />

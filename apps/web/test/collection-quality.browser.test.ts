@@ -99,8 +99,9 @@ describe.if(runnable)("collection quality browser", () => {
       `INSERT INTO aggregator_link_status_observations(parse_run_id,ordinal,link_state,reason,
          provider_last_fetched_at,provider_failed_at,observed_at,raw_locator)
        VALUES(?,1,'error','setting_error_access_expired','2098-12-01T00:00:00.000Z',
-         '2098-12-20T00:00:00.000Z','2099-01-02T00:00:00.000Z','html:accounts-index:row-1')`,
-      [linkParse],
+         '2098-12-20T00:00:00.000Z','2099-01-02T00:00:00.000Z','html:accounts-index:row-1'),
+        (?,2,'ok',NULL,'2099-01-01T07:30:00.000Z',NULL,'2099-01-02T00:00:00.000Z','html:accounts-index:row-2')`,
+      [linkParse, linkParse],
     );
     const executor: Parameters<typeof queryCollectionQualityCells>[0] = {
       all: async <T>(sql: string, args: readonly unknown[]) =>
@@ -333,6 +334,14 @@ describe.if(runnable)("collection quality browser", () => {
       expect(
         await links.getByText("2099-01-02T00:00:00.000Z 取得の一覧より", { exact: true }).count(),
       ).toBe(1);
+      const updates = region.getByRole("list", { name: "マネーフォワードの最終取得" });
+      expect(await updates.count()).toBe(0);
+      await region.getByText("正常な連携先の最終取得（1件）", { exact: true }).click();
+      expect(await updates.getByText("連携先不明", { exact: true }).count()).toBe(1);
+      expect(await updates.textContent()).toContain("最終取得 2099-01-01T07:30:00.000Z");
+      expect(await links.getByText("setting_error_access_expired", { exact: true }).count()).toBe(
+        1,
+      );
       // A disabled job says its datasets were not read, never that none is stuck.
       const disabled = region.locator('tr[data-state="disabled"]').filter({
         has: page.getByRole("rowheader", { name: "prestia-bank", exact: true }),

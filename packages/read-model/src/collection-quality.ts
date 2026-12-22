@@ -823,8 +823,8 @@ export const STATUS_RUNS_SQL = `SELECT f.source_id, f.id,
 /** The parser whose rows are an aggregator's own view of its links (ADR 0132). */
 export const LINK_STATUS_PARSER = "moneyforward-link-status";
 
-/** One link that is not `ok`; a read index whose links are all `ok` is one row of nulls but `captured_at`. */
-export interface ProviderLinkErrorRow {
+/** One indexed link. An empty published index still supplies its capture time. */
+export interface ProviderLinkRow {
   ordinal: number | null;
   link_state: string | null;
   reason: string | null;
@@ -834,19 +834,21 @@ export interface ProviderLinkErrorRow {
   captured_at: string;
   /** The same run's `account-detail-NN.html` v2 unit key, or null (unattributed). */
   unit_key: string | null;
+  /** Provider named by agreement of eligible reviews, never an account mapping. */
+  related_source_id: string | null;
 }
 
 /**
- * The links that are not `ok` in the newest accounts index of CORE source
+ * All links in the newest accounts index of CORE source
  * `?1` with a published `moneyforward-link-status` parse (ADR 0132). A row
  * names its fetch unit only through the same fetch run's
  * `account-detail-NN.html`, NN its ordinal, and only when that unit is a
  * `moneyforward-account-v2-` identity: a run that kept positional units, a
  * missing detail page or two candidates leave it null, and no older run's
  * page is ever used. A source with no such parse has no rows; one whose
- * newest read index has every link `ok` has one row with only `captured_at`.
+ * newest read index has no links has a single empty row with its capture time.
  */
-export const PROVIDER_LINK_ERRORS_SQL = `WITH newest AS (
+export const PROVIDER_LINKS_SQL = `WITH newest AS (
   -- The source's accounts indexes only, through
   -- idx_fetch_artifacts_source_dataset_time (the index is a provider
   -- response, ARTIFACT_DATASETS), of visible runs, as the
@@ -862,15 +864,29 @@ export const PROVIDER_LINK_ERRORS_SQL = `WITH newest AS (
      AND a.dataset = 'accounts-index'
    ORDER BY coalesce(a.fetched_at_ms, a.recorded_at_ms) DESC, a.id DESC
    LIMIT 1
-)
+), links AS MATERIALIZED (
 SELECT l.ordinal, l.link_state, l.reason, l.provider_last_fetched_at, l.provider_failed_at,
        newest.fetched_at AS captured_at,
        (SELECT CASE WHEN COUNT(DISTINCT d.fetch_unit_key) = 1 THEN MAX(d.fetch_unit_key) END
           FROM ${visibleEvidence.fetchArtifacts} d
          WHERE d.fetch_run_id = newest.fetch_run_id
            AND d.artifact_key = printf('account-detail-%02d.html', l.ordinal)
-           AND d.fetch_unit_key LIKE 'moneyforward-account-v2-%') AS unit_key
+           AND d.dataset = 'account-detail'
+           AND length(d.fetch_unit_key) = 88
+           AND substr(d.fetch_unit_key,1,24) = 'moneyforward-account-v2-'
+           AND substr(d.fetch_unit_key,25) NOT GLOB '*[^a-f0-9]*') AS unit_key
   FROM newest
   LEFT JOIN aggregator_link_status_observations l
-    ON l.parse_run_id = newest.parse_run_id AND l.link_state <> 'ok'
+    ON l.parse_run_id = newest.parse_run_id
+)
+SELECT l.*,
+       -- Import routes may change while a stable connection keeps the same
+       -- review chains. Every current chain must still name the same provider.
+       (SELECT CASE WHEN COUNT(*) = COUNT(c.related_source_id)
+                          AND COUNT(DISTINCT c.related_source_id) = 1
+                          AND MIN(c.evidence_eligible) = 1
+                     THEN MIN(c.related_source_id) END
+          FROM current_account_connection_reviews c
+         WHERE c.connection_key = l.unit_key) AS related_source_id
+  FROM links l
  ORDER BY l.ordinal`;
