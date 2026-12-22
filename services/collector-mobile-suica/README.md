@@ -216,7 +216,10 @@ shared DATA because other collectors and the Processor also use it.
 The normal scheduled run acquires the site's whole 26-week retention. A 100-row
 response is followed by an inclusive search on its oldest date; verified overlap
 is replaced by the newly returned complete boundary-day suffix. Equal rows
-retain their occurrence counts and a blank oldest-row amount stays unknown
+retain their occurrence counts. When a page carries print controls, each
+dated row must have one in its first cell and the page total must agree.
+A malformed row cannot be replaced in the count by a stray dated row.
+A blank oldest-row amount stays unknown
 unless a later page supplies it. A capped single day, missing/changed overlap,
 invalid response or resource limit refuses publication. Sub-100 first pages
 still use one request and the existing normalized envelope. Multi-page bundles
