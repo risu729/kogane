@@ -227,6 +227,32 @@ export async function collectDebit(
   return { periodCount: sequences.length, artifacts: [...artifacts, ...documents], unreadMonths };
 }
 
+// Menu values are redacted in the retained HTML. Count only the shapes of
+// refused options, while the original is still available. This cannot supply
+// any sequence to the reader.
+function refusedMenuShape(document: DefaultTreeAdapterMap["document"]) {
+  const shape = { selects: 0, options: 0, placeholders: 0, latest: 0, duplicates: 0, unknown: 0 };
+  const visit = (node: DefaultTreeAdapterMap["node"], seen?: Set<string>): void => {
+    if ("tagName" in node && node.tagName === "select") {
+      if (!node.attrs.some((attr) => attr.name === "name" && attr.value === "seq")) return;
+      shape.selects++;
+      seen = new Set();
+    }
+    if (seen && "tagName" in node && node.tagName === "option") {
+      shape.options++;
+      const value = node.attrs.find((attr) => attr.name === "value")?.value;
+      if (value === "") shape.placeholders++;
+      else if (value === "0") shape.latest++;
+      else if (!value || !/^(?:[1-9]|1[0-4])$/u.test(value)) shape.unknown++;
+      else if (seen.has(value)) shape.duplicates++;
+      else seen.add(value);
+    }
+    if ("childNodes" in node) for (const child of node.childNodes) visit(child, seen);
+  };
+  visit(document);
+  return shape;
+}
+
 /** The separately offered other-statement periods never replace ordinary differences. */
 export async function collectDebitOther(client: Pick<MyJcbReadClient, "get">): Promise<{
   readonly artifacts: RawArtifact[];
@@ -234,6 +260,8 @@ export async function collectDebitOther(client: Pick<MyJcbReadClient, "get">): P
 }> {
   const artifacts: RawArtifact[] = [];
   let code: "complete" | "partial" = "complete";
+  const event = "myjcb-debit-other-refused";
+  let menuPage: DefaultTreeAdapterMap["document"] | undefined;
   try {
     const menu = await client.get("debit-other-menu");
     const html = decodeMyJcbHtml(menu.body, menu.contentType);
@@ -243,7 +271,8 @@ export async function collectDebitOther(client: Pick<MyJcbReadClient, "get">): P
       body: redactedStatementHtml(html),
       mediaType: "text/html; charset=utf-8",
     });
-    const sequences = readMyJcbDebitMenu(parse(html), "other");
+    menuPage = parse(html);
+    const sequences = readMyJcbDebitMenu(menuPage, "other");
     for (const sequence of sequences) {
       try {
         const response = await client.get(
@@ -257,12 +286,23 @@ export async function collectDebitOther(client: Pick<MyJcbReadClient, "get">): P
           body: redactedStatementHtml(page),
           mediaType: "text/html; charset=utf-8",
         });
-        if (!myJcbDebitOtherIsEmpty(parse(page))) code = "partial";
+        if (!myJcbDebitOtherIsEmpty(parse(page)) && code === "complete") {
+          console.warn(JSON.stringify({ event, reason: "detail_shape_unsupported" }));
+          code = "partial";
+        }
       } catch {
+        console.warn(JSON.stringify({ event, reason: "detail_read_failed" }));
         return { artifacts, code: "partial" };
       }
     }
   } catch {
+    console.warn(
+      JSON.stringify(
+        menuPage === undefined
+          ? { event, reason: "menu_read_failed" }
+          : { event, reason: "menu_shape_unsupported", ...refusedMenuShape(menuPage) },
+      ),
+    );
     code = "partial";
   }
   return { artifacts, code };
