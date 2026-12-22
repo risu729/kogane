@@ -692,3 +692,53 @@ publication changes, exclusions, ties and both sides of the budget.
 It checks plans for the read and for lookup maintenance without statistics.
 `tick-rows-read.test.ts` measures the capture through its real caller with
 the same current balances over twice as much history.
+
+## Parser-specific capture lookups (2026-12-21)
+
+### Context
+
+The current card usage page and the stale-key pass share two capture rankings
+with Transactions and collection quality. Both rankings used to visit the
+whole evidence store. The no-statistics plan either walked all artifacts
+or built automatic indexes over the terminal reports. Other named capture
+rankings used the same chain. Most of those rows concern a different parser.
+
+### Decision
+
+Start from each requested parser's publication pointers. CORE 0026 checks the
+artifact, parser and version when it inserts or advances a pointer. CORE 0017
+preserves those fields on the referenced parse. A successful unpublished parse
+therefore cannot enter the ranking. CORE 0108's partial covering index already
+holds the three columns needed for a parser lookup. The query spells out its
+`coalesce` predicate and uses `CROSS JOIN` to look up each artifact and run by
+key through the visibility views. Keep the run or independent unit eligibility
+test, all partition keys, tie breaks, MyJCB positions and Vpass, GLOBAL PASS
+and V Point completeness checks. In particular, a sibling page that never
+published still counts toward the expected inventory.
+
+This applies to the two MyJCB rankings, Vpass statements, GLOBAL PASS activity,
+SMBC Direct history, MoneyForward monthly transactions and V Point runs. The
+generic container rankings still support unknown parsers. The Processor's
+memo, revisions, decision rules, digest inputs and schedules stay as before.
+A separate table of winners would also require invalidation on evidence
+changes, late publications and policy updates. This smaller step uses the
+existing index and needs no migration. Reverting the query restores the
+earlier read cost.
+
+### Verification and limits
+
+[The 30- and 60-day fixtures](../read-model.md#rows-read-by-the-latest-state-reads)
+measure D1 work with Miniflare. At 60 days the stale-key read went from
+32,606 to 24,089 rows per call and the current usage page went from 27,702
+to 23,137. The ceilings are 26,500 and 25,500, with growth capped at twice
+the 30-day store. The same stores returned the same inline balance candidates
+as the previous capture query. The selections at 60 days fell from
+43,927 to 26,550 rows, and the entire inline read from 73,377 to 55,101.
+
+The no-statistics plan requires two covering searches for each card read
+and seven for each collection quality read. The previous whole-artifact
+allowance is gone. Compare the inline balance rows with the previous chain
+and compare card and quality reads with their independent frozen SQL on
+scaled and seeded stores. The number of relevant published captures and
+the live recognition key inventory can still grow. This improves one part
+of [#1491](https://github.com/risu729/kogane/issues/1491).

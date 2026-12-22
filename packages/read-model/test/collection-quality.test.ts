@@ -6,7 +6,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, test } from "bun:test";
-import { explain, type PlanStep } from "./card-usage-plan";
+import { beforePublishedCaptureIndex } from "./captures-before-index";
+import { explain, PUBLISHED_CAPTURE_SEARCH, type PlanStep } from "./card-usage-plan";
 import { fullCoreSchema } from "./card-usage-scale-fixture";
 import {
   LEGACY_CELL_QUALITY_SQL,
@@ -643,9 +644,10 @@ function ancestors(steps: readonly PlanStep[], step: PlanStep): string[] {
 }
 
 /**
- * The snapshot CTEs composed unchanged: each makes the one pass over the
- * artifacts (and the automatic index over the terminal reports) the
- * Transactions, Balances and Positions reads already make.
+ * The shared snapshot CTEs have their own plan checks. Only the two
+ * generic container rankings still require a pass over all artifacts
+ * in the detail and account reads. The parser-specific rankings are
+ * checked separately below, including the status read.
  */
 const COMPOSED_SNAPSHOT_STEPS = [
   /^(?:MATERIALIZE|CO-ROUTINE) ranked_global_pass_snapshots$/u,
@@ -877,6 +879,28 @@ describe("collection quality on the complete CORE schema without statistics", ()
       expect(unboundedScans(explain(scaled.db, sql, []))).not.toEqual([]);
   });
 
+  test("all seven named capture rankings start from the parser index", () => {
+    for (const plan of [
+      explain(scaled.db, CELL_QUALITY_SQL, ["vpass", 0]),
+      explain(scaled.db, STATUS_CELLS_SQL, ["vpass"]),
+      explain(scaled.db, ACCOUNT_COVERAGE_SQL, ["vpass"]),
+    ]) {
+      expect(plan.filter((step) => step.detail === PUBLISHED_CAPTURE_SEARCH)).toHaveLength(7);
+      const namedCaptures = plan.filter((step) =>
+        ancestors(plan, step).some((parent) =>
+          /^(?:MATERIALIZE|CO-ROUTINE) (?:cq_)?ranked_(?:global_pass|myjcb|moneyforward|smbc_direct|vpass)_snapshots$|^(?:MATERIALIZE|CO-ROUTINE) ranked_vpoint_runs$/u.test(
+            parent,
+          ),
+        ),
+      );
+      expect(
+        namedCaptures.filter((step) =>
+          /^(?:SCAN (?:a|t|p|fa|f)\b|SEARCH (?:a|t|p|fa|f) USING AUTOMATIC )/u.test(step.detail),
+        ),
+      ).toEqual([]);
+    }
+  });
+
   test("the cell read reaches one source by index and scans nothing whole but the composed snapshot CTEs", () => {
     const steps = explain(scaled.db, CELL_QUALITY_SQL, ["global-pass", 0]);
     expect(unboundedScans(steps)).toEqual([]);
@@ -955,9 +979,11 @@ describe("collection quality on the complete CORE schema without statistics", ()
     ).toEqual([]);
   });
 
-  test("sharing CTEs preserves the frozen cell page apart from the explicit SBI legacy partition", () => {
-    // Keep the pre-ADR 0088 text, allowing only ADR 0109's closed partition alias.
-    const legacyPartition = withoutSbiLegacySnapshotPartition(CELL_QUALITY_SQL);
+  test("only the SBI partition and published capture selection differ from the frozen cell page", () => {
+    // ADRs 0109 and 0129 specify the two differences from pre-0088 SQL.
+    const legacyPartition = withoutSbiLegacySnapshotPartition(
+      beforePublishedCaptureIndex(CELL_QUALITY_SQL, 7),
+    );
     expect(createHash("sha256").update(legacyPartition).digest("hex")).toBe(
       LEGACY_CELL_QUALITY_SQL_SHA256,
     );

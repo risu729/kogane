@@ -424,31 +424,28 @@ events. Median wall time of the shipped plan and of the current one on
 About 300 ms of the unfiltered page on workerd is its whole-filter selection
 of all 6,517 live events crossing the D1 binding, not a card usage read.
 
-Doubling the history (360 daily captures, 522,943 observations, the same
-current rows) took the shipped first page from 584 to 791 ms and the current
-one from 411 to 462 ms. The shipped plan started `current_rows` from every
-fetch run's terminal report and walked every artifact, parse and observation of
-every source before the snapshot filter; it now starts from `card_artifacts`,
-the members of the current snapshots, and reaches the rest by key: through
-`CROSS JOIN`s, the primary keys behind `observation_fetch_artifacts` and
-`observation_fetch_runs`, `idx_parse_runs_artifact` and `idx_txn_obs_parse_run`;
-through the unchanged left joins, the decimal-v1 primary key and, after
-`current_rows`, `sqlite_autoindex_identity_observations_2`. The
-stale-key read probed each live revision's keys once per current key (quadratic
-in the live and current sets); it now names the revisions holding a current key
-once, through `card_purchase_recognition_keys_key`. No index was added: a
-partial index on the two card datasets saved about 10 ms. What still grows with
-history is the snapshot step shared with the Transactions page (about 50 ms
-here, nearly all of it the 4,869 Vpass statement pages; 40,000 unrelated
-artifacts added 4 ms). It does not read each artifact once: without statistics
-the current card usage page scans every artifact twice, for the Vpass statement
-snapshots (through `sqlite_autoindex_fetch_artifacts_1`) and for the MyJCB
-ledger ranking (through `idx_fetch_artifacts_source_dataset_time`), probing each
-scanned artifact's run, unit reports and parse; the stale-key read reaches the
-same artifacts by walking every terminal run report twice through an automatic
-index on `report_kind`. Its rows read therefore grow linearly with the history
-([rows read by the latest-state reads](#rows-read-by-the-latest-state-reads)).
-The rest grows with the current rows, ranked whole before the cursor by design.
+Doubling the history (360 daily captures, 522,943 observations, the same current
+rows) took the shipped first page from 584 to 791 ms and the current one from
+411 to 462 ms. The shipped plan started `current_rows` from every fetch run's
+terminal report and walked every artifact, parse and observation of every source
+before the snapshot filter; it now starts from `card_artifacts`, the members of
+the current snapshots, and reaches the rest by key: through `CROSS JOIN`s, the
+primary keys behind `observation_fetch_artifacts` and `observation_fetch_runs`,
+`idx_parse_runs_artifact` and `idx_txn_obs_parse_run`; through the unchanged
+left joins, the decimal-v1 primary key and, after `current_rows`,
+`sqlite_autoindex_identity_observations_2`. The stale-key read probed each live
+revision's keys once per current key (quadratic in the live and current sets);
+it now names the revisions holding a current key once, through
+`card_purchase_recognition_keys_key`. No index was added: a partial index on the
+two card datasets saved about 10 ms. The shared capture rankings now start from
+the publication pointers for the requested parsers. CORE 0108's covering index
+`idx_published_parse_runs_parser` gives MyJCB ledger captures and Vpass
+statement pages independently. The artifact and run lookups use their primary
+keys through the visibility views. The stale-key read and the unrecognised count
+use the same two indexed selections. Both rankings still visit those parsers'
+published history, including the expected pages of each candidate card month.
+The stale-key read still checks every live recognition key. See
+[ADR 0129](adr/0129-d1-rows-read-latest-state.md#parser-specific-capture-lookups-2026-12-21).
 `card-usage-scale.test.ts` compares every read with the shipped text
 (`card-usage-legacy-sql.ts`) on a smaller store and fails on a plan that scans
 observations, parses, runs, reports or identity rows whole;
@@ -478,22 +475,22 @@ read them that way, on request. The Processor's scheduled lanes read the
 without table statistics, as D1 plans them (`EXPLAIN QUERY PLAN` on every CORE
 migration):
 
-- `listLatestBalances` (`LATEST_BALANCE_CANDIDATES_SQL` in the app's form)
-  scans `fetch_artifacts` three times through
+- `listLatestBalances` (`LATEST_BALANCE_CANDIDATES_SQL` in the app's form) scans
+  `fetch_artifacts` three times through
   `idx_fetch_artifacts_source_dataset_time`: its own active chain,
-  `eligible_snapshots` and `eligible_artifact_containers`. It walks every
-  terminal fetch-run report twice more, through an automatic index on
-  `report_kind`, for the MyJCB past months and the V Point runs, and reaches
-  every artifact of each run by `fetch_run_id`. Each scanned artifact runs
-  correlated probes: the visible-run checks (annotation, seal, terminal
-  report), its unit reports, the expected-artifact count, the unit policy and
-  unit success, its parse, publication and coverage claim, and `json_each` over
-  the parse's warnings. The window functions then rank the whole set.
+  `eligible_snapshots` and `eligible_artifact_containers`. MyJCB past months and
+  V Point runs start from the named parsers in `idx_published_parse_runs_parser`
+  and look up each eligible capture's artifact and run by key. Each scanned
+  artifact runs correlated probes: the visible-run checks (annotation, seal,
+  terminal report), its unit reports, the expected-artifact count, the unit
+  policy and unit success, its parse, publication and coverage claim, and
+  `json_each` over the parse's warnings. The window functions then rank the
+  whole set.
 - `listPositions` walks every terminal report for its active chain and makes
   the two snapshot scans; its valuation pairs (`POSITION_VALUATIONS_SQL`)
   reach the positions by id and make the two snapshot scans again.
-- `CURRENT_REWARD_BUCKETS_SQL` evaluates `ELIGIBLE_VPOINT_RUNS`, the same walk
-  of every terminal report, whenever a current claim is a V Point one, and
+- `CURRENT_REWARD_BUCKETS_SQL` evaluates `ELIGIBLE_VPOINT_RUNS` from the three
+  V Point parsers whenever a current claim is a V Point one. It still
   scans every reward bucket claim (`SCAN c USING INDEX
   reward_bucket_claims_v2_holding`).
 - The card usage page and the stale-key read make the passes in
@@ -524,13 +521,13 @@ their reward claims per day), copied into Miniflare D1:
 
 | Statement                            | Caller               |        30 days |         60 days | Growth | Rows returned |
 | ------------------------------------ | -------------------- | -------------: | --------------: | -----: | ------------- |
-| `latestBalanceCandidatesSql("memo")` | `captureFixedInput`  | 6,705 (37,703) | 12,705 (74,953) |   1.89 | 20 / 20       |
-| `listPositions` on the memo          | `runReportJob`       | 3,102 (20,041) |  5,802 (39,791) |   1.87 | 3 / 3         |
+| `latestBalanceCandidatesSql("memo")` | `captureFixedInput`  | 6,711 (37,703) | 12,711 (74,953) |   1.89 | 20 / 20       |
+| `listPositions` on the memo          | `runReportJob`       | 3,108 (20,041) |  5,808 (39,791) |   1.87 | 3 / 3         |
 | `positionValuationsSql("memo")`      | `runReportJob`       |    79 (12,371) |     79 (24,401) |   1.00 | 3 / 3         |
 | `currentRewardBucketsSql("memo")`    | `captureRewardInput` |    290 (8,571) |    530 (17,101) |   1.83 | 2 / 2         |
 | the memo walk (`insertMembers`)      | `ensureSnapshotMemo` |            968 |           1,448 |   1.50 | (insert)      |
-| `STALE_CARD_PURCHASE_KEYS_SQL`       | `cardPurchaseSweep`  |         17,773 |          32,606 |   1.83 | 5 / 5         |
-| `currentCardUsageSql` page           | `cardPurchaseSweep`  |         15,010 |          27,702 |   1.85 | 68 / 85       |
+| `STALE_CARD_PURCHASE_KEYS_SQL`       | `cardPurchaseSweep`  |         13,516 |          24,089 |   1.78 | 5 / 5         |
+| `currentCardUsageSql` page           | `cardPurchaseSweep`  |         12,725 |          23,137 |   1.82 | 68 / 85       |
 | `BALANCE_COVERAGE_SQL`               | `captureFixedInput`  |            224 |             224 |   1.00 | 2 / 2         |
 | Vpass binding insert                 | `identitySweep`      |     3 (75,890) |     3 (283,740) |   1.00 | (insert)      |
 
@@ -550,9 +547,12 @@ run over unchanged inputs reads 3 rows at either size (its skip gate,
 [calculation and reports](calculation-and-reports.md)); before ADR 0129's
 first slice it read as much as its first, about 52,500 and 104,000 rows, only
 to find the report it stored, and its first run now reads 6,380 and 11,780.
-The current-snapshot selections alone (container snapshots, MyJCB past months,
-V Point runs) are 45,503 of the 74,953 rows of one inline latest-balances read
-at 60 days; the memo-backed read is 12,705.
+The current-snapshot selections (container snapshots,
+MyJCB past months and V Point runs) took 13,420 rows at
+30 days and 26,550 of 55,101 at 60 days. The 60-day memo-backed read took
+12,711 rows. This comparison runs the previous capture chain on the same
+stores as well. At 60 days the old selections cost 43,927 rows and the
+whole old inline read cost 73,377.
 
 The balance coverage measurement adds two V Point coverage claims per capture
 day after the other measurements, preserving the original reward fixture. A new

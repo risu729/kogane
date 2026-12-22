@@ -4,8 +4,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sonyBankHistoryCsv, sonyBankHistoryJson } from "../../parsers/src/parsers/sony-bank";
 import type { ArtifactMeta, Observation, TransactionObservation } from "../../parsers/src/types";
+import { withPublishedCaptureIndex } from "./captures-before-index";
 import { QualityStore } from "./collection-quality-fixture";
-import { explain } from "./card-usage-plan";
+import { explain, PUBLISHED_CAPTURE_SEARCH } from "./card-usage-plan";
 import { latestBalancesSql, transactionsSql } from "../src/sql";
 import { artifactDataset } from "../../application/src/collection/descriptors";
 import { PAGE_LIMIT, scopePredicates, type CollectionScope } from "../src/scope";
@@ -273,13 +274,12 @@ describe("Sony CSV differential on a scaled random CORE store", () => {
       store.db.query("SELECT name FROM sqlite_master WHERE name='sqlite_stat1'").all(),
     ).toEqual([]);
     const page = transactionsSql({}, 0);
-    // SQLite may reorder indexed seeks; their multiplicity and access paths stay equal.
-    expect(
-      explain(store.db, page.sql, page.args)
-        .map((step) => step.detail)
-        .sort(),
-    ).toEqual(
-      explain(store.db, LEGACY, page.args)
+    // Compare every plan step after the six explicit capture lookups in
+    // ADR 0129. The row comparison above still uses the original SQL.
+    const currentPlan = explain(store.db, page.sql, page.args).map((step) => step.detail);
+    expect(currentPlan.filter((step) => step === PUBLISHED_CAPTURE_SEARCH)).toHaveLength(6);
+    expect(currentPlan.sort()).toEqual(
+      explain(store.db, withPublishedCaptureIndex(LEGACY, 6), page.args)
         .map((step) => step.detail)
         .sort(),
     );
@@ -580,8 +580,13 @@ describe("canonical Sony balance tie differential", () => {
     ).toEqual([]);
     const query = latestBalancesSql({}, 0, PAGE_LIMIT);
     const currentPlan = explain(store.db, query.sql, query.args).map((step) => step.detail);
-    const legacyPlan = explain(store.db, LEGACY_BALANCES, query.args).map((step) => step.detail);
-    // The same existing sorter gets three Sony tie terms. No seek or scan changes.
+    expect(currentPlan.filter((step) => step === PUBLISHED_CAPTURE_SEARCH)).toHaveLength(2);
+    const legacyPlan = explain(
+      store.db,
+      withPublishedCaptureIndex(LEGACY_BALANCES, 2),
+      query.args,
+    ).map((step) => step.detail);
+    // With the same two publication lookups, only three Sony tie terms change.
     expect(currentPlan).toContain("USE TEMP B-TREE FOR LAST 11 TERMS OF ORDER BY");
     expect(legacyPlan).toContain("USE TEMP B-TREE FOR LAST 8 TERMS OF ORDER BY");
     const access = (details: string[]) =>

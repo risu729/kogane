@@ -737,6 +737,11 @@ only the pairs a provider itself linked, bounded per tick
 ([economic-events.md](economic-events.md#card-purchase-recognition)). A
 reviewed merge or split is the change lifecycle's commit, not this lane's.
 
+The current card usage page and the stale-key check both start the two card
+snapshot rankings from the named parsers' published captures. The retirement
+proof, scan cursor and recognition decisions are unchanged. See
+[row budgets and remaining history costs](read-model.md#rows-read-by-the-latest-state-reads).
+
 `observation_sweep` executes at most 12 incremental, 28 repair and 8 replay jobs
 a tick, and `identity_sweep` takes up to 40 parse runs, the incremental and
 repair budgets together, so a re-parse is identified on the tick that published
