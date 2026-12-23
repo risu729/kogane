@@ -405,3 +405,29 @@ export function expectedStatusCell(row: CellQualityRow): StatusCellRow {
   }
   return status;
 }
+
+/** Store a synthetic confirmed institution review with a real direct evidence pin. */
+export function confirmedLink(
+  store: QualityStore,
+  unit: string,
+  detail: number,
+  source: "prestia" | "smbc-bank",
+  time: string,
+) {
+  const dataset = source === "prestia" ? "prestia-bank-balance-html" : "balance-normalized";
+  const direct = store.run({ source, at: time, artifacts: [{ key: "synthetic-direct", dataset }] });
+  const ref = "direct-ref-" + direct.run;
+  store.db.run("INSERT INTO source_accounts VALUES(?,?,'collector-r2-importer',?)", [
+    ref,
+    source,
+    JSON.stringify([ref]),
+  ]);
+  store.db.run(
+    `INSERT INTO account_connection_reviews_v2(
+       producer_id, connection_key, revision, label, status, related_source_id, direct_producer_id,
+       reason, reason_code, verifier_version, detail_artifact_id, direct_artifact_id, direct_reference_ids_json, created_at)
+     VALUES('collector-r2-importer',?,1,'Synthetic','confirmed',?,'collector-r2-importer',
+       'Synthetic','number-match','mf-connection-proof-v2',?,?,?,?)`,
+    [unit, source, detail, direct.artifacts[0]!, JSON.stringify([ref]), time],
+  );
+}

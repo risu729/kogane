@@ -196,6 +196,36 @@ interface ProviderLinks {
 const LINK_STATUS_SOURCES: readonly string[] = ["moneyforward-me"];
 
 /**
+ * The one job that collects a link's institution directly (ADR 0132), named
+ * only when every current review confirms the connection. The connection may
+ * hold several accounts, so this compares jobs, never accounts. With several
+ * candidate jobs none is chosen.
+ */
+export function directJobOf(
+  row: ProviderLinkRow,
+  rows: readonly ProviderLinkRow[],
+  jobs: readonly ScheduleQualityRow[],
+): { directJob?: string } {
+  const source = row.related_source_id;
+  if (
+    row.connection_confirmed !== 1 ||
+    !source ||
+    LINK_STATUS_SOURCES.includes(source) ||
+    !row.unit_key ||
+    rows.filter((item) => item.unit_key === row.unit_key).length !== 1
+  )
+    return {};
+  const matches = jobs.filter((job) => jobCoreSources(job).includes(source));
+  const job = matches[0];
+  if (matches.length !== 1 || !job) return {};
+  // A stopped manual job keeps its earlier success, with scheduling unsupported.
+  const comparable =
+    (job.kind === "collection" && job.supported === 1) ||
+    (job.kind === "manual" && job.enabled === 0);
+  return comparable ? { directJob: job.id } : {};
+}
+
+/**
  * The link states and institution update times an aggregator reports, from its newest read
  * accounts index. Closed codes and instants only; a value outside them is a
  * contract failure, never a guess.
@@ -204,6 +234,7 @@ async function providerLinks(
   executor: SqlExecutor,
   sourceId: string,
   asOfDate: string,
+  jobs: readonly ScheduleQualityRow[],
 ): Promise<ProviderLinks> {
   const rows = await executor.all<ProviderLinkRow>(PROVIDER_LINKS_SQL, [sourceId]);
   if (rows.length > PROVIDER_LINK_BOUND) throw new CollectionQualityLimitError();
@@ -213,6 +244,7 @@ async function providerLinks(
     if (row.ordinal === null) continue;
     const lastFetchedAt = row.provider_last_fetched_at;
     const updated = {
+      ...directJobOf(row, rows, jobs),
       unit: row.unit_key,
       lastFetchedAt,
       lastFetchedAgeDays:
@@ -387,7 +419,7 @@ export async function queryCollectionQualityStatus(
   for (const source of cellSources) cells.set(source, await sourceCells(executor, source));
   const links = new Map<string, ProviderLinks>();
   for (const source of cellSources.filter((source) => LINK_STATUS_SOURCES.includes(source)))
-    links.set(source, await providerLinks(executor, source, asOfDate));
+    links.set(source, await providerLinks(executor, source, asOfDate, jobs));
   return {
     apiVersion: COLLECTION_STATUS_API_VERSION,
     view: COLLECTION_STATUS_VIEW,
