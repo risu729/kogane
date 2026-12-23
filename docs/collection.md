@@ -296,7 +296,6 @@ refresh, approval, acquisition and publication failure handling stay as before.
 | Mobile Suica   | History session retained; no provider logout. Browser bootstrap closes before history collection.                                                                  | Unchanged.                                                                                                                                                                                                                                                                                            |
 | Money Forward  | Session-based collection has no provider logout.                                                                                                                   | Unchanged.                                                                                                                                                                                                                                                                                            |
 | V Point        | Email-code session retained; no provider logout. Email ingestion has no provider session.                                                                          | Unchanged.                                                                                                                                                                                                                                                                                            |
-| V Point Pay    | App API collector is disabled (`email_only`); retained app client has no provider logout.                                                                          | Unchanged.                                                                                                                                                                                                                                                                                            |
 
 ### Terminal `source` ids and CORE source ids
 
@@ -1143,7 +1142,7 @@ extraction that changes a normalized value uses transformer version
 `vpoint-pay-email-event-v2.1`. This includes a balance under its own heading
 line and refusing a number borrowed from another field. All byte-identical
 normalizations keep the original transformation version. See the
-[notification scope and gaps](../services/collector-vpoint-pay/README.md#scope-checked-on-2026-12-21).
+[notification scope and gaps](sources/v-point-pay.md#scope-checked-on-2026-12-21).
 
 An identical delivery under the same version produces the same terminal
 digest and is answered `already_persisted`. If the correction changes an
@@ -1163,64 +1162,6 @@ and the existing `terminalKey`, and the failed delivery needs no repair.
 notification run, and the same value on the V Point run that the same delivered
 mail triggers through the email-code path. One session, two sources, two runs,
 neither merged into the other (G1-16, 03 §3).
-
-### `v-point-pay` (`services/collector-vpoint-pay`)
-
-| Artifact key               | Role                | Bytes                                            |
-| -------------------------- | ------------------- | ------------------------------------------------ |
-| `balance.json`             | `collector_derived` | the prepaid balance response text                |
-| `transactions-yyyyMM.json` | `collector_derived` | one statement month each, in month order         |
-| `collection-summary.json`  | `collector_summary` | the collector's own month and transaction counts |
-
-As for `v-point`, each `collector_derived` artifact states one `reencoded`
-step by `collector-v-point-pay` with no input (ADR 0021).
-
-Sanitizer: the refresh token, the device UUID and the access token live in the
-Durable Object and in the request headers `collectVPointPay` builds. None of
-them is an artifact, and a failure becomes a machine code
-(`credential_configuration_required`, `authentication_required`,
-`provider_protocol_failed`, `provider_http_failed`, `operation_failed`) rather
-than the redacted provider message the legacy manifest kept — a terminal
-states codes only (12 §6).
-
-Terminal: `source: v-point-pay`, `producer: collector-v-point-pay`,
-`producerVersion: COLLECTOR_SCHEMA_VERSION` (`vpoint-pay-worker-poc-v1`),
-`requestedScope: month_range` from the provider's own `inquiry_period` to the
-current JST month, one matching `requested-months` range with basis `source`,
-both stated as `YYYY-MM` (the collector's `yyyyMM` was refused by the ingest
-range contract, `invalid_start_value`, until ADR 0021),
-one unit (`account`/`collection`), and `providerOutcome` from the run status.
-The window is stated only for a run whose collection finished: a run that
-stopped before `collectVPointPay` returned, including one that stopped at a
-month request after the balance response named its first month, states the
-scope `unspecified` and no range rather than a guessed one.
-
-Run outcome and log: the Durable Object's `runCollection` returns the run's
-manifest. Its failure entry is `{operation, errorType, message}` in closed
-codes only: `errorType` is one of the collector's own error names
-(`VPointPayHttpError`, `VPointPayProtocolError`,
-`VPointPayReauthenticationRequiredError`,
-`VPointPayCredentialConfigurationError`) or of the shared set of
-`closedErrorType` (`packages/collector-diagnostics`), else `UnknownError`,
-and `message` is the failure's machine code above. Until 2026-11-22 the entry
-kept the thrown `name` as it was and a redacted provider message. The
-`vpoint-pay-collection-persisted` log line carries its
-status, month bounds, counts and closed codes (artifact and failure counts,
-terminal outcome, key and digest). `transactionMonthCount` and
-`transactionCount` are in both only when the collection finished; a finished
-run whose months hold no transaction reports a known 0. A run that stopped
-earlier (no credential, a refused token, balance or month request) never
-learned them, so they are absent, not 0 (INV05); its failure codes are the
-reason. Until 2026-11-21 such a run reported both as 0. Verified with a mocked
-`fetch` and a stub Durable Object storage in
-`services/collector-vpoint-pay/test/state.test.ts`.
-
-This collector is **stopped**: `/trigger`, `/probe` and `/reset-credentials`
-answer 410, there is no cron, and the notification mail this source is actually
-observed through is collected by `services/collector-vpoint` as
-`v-point-pay-email`. A future re-enable writes to `DATA` like every other
-collector; the Durable Object's single-collection-in-flight exclusion is
-unchanged (G3-14), and nothing here adds a scheduler.
 
 ### `mobile-suica` (`services/collector-mobile-suica`)
 

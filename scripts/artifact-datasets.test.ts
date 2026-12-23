@@ -642,7 +642,7 @@ const SAMPLES: readonly Sample[] = [
     dataset: "notification-event",
     unitKey: "notification",
   },
-  // services/collector-vpoint-pay/src/shared-run.ts (stopped; nothing it writes has a parser)
+  // The app API collector retired on 2026-12-23; nothing it wrote has a parser.
   {
     source: "v-point-pay",
     artifactKey: "balance.json",

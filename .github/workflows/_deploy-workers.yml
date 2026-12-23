@@ -448,33 +448,40 @@ jobs:
           fi
           echo "The production Cloudflare credentials are in scope." \
             | tee -a "${GITHUB_STEP_SUMMARY}"
-      - name: Refuse a V Point rollback without its namespace check
+      - name: Refuse a V Point rollback that cannot be deployed safely
         # Trusted gate before any production write. The DO identity steps run
         # the target's own check and ledger; a target that predates
-        # `doLifecycle: "exports"` would publish V Point or V Point Pay with
-        # `cf deploy` without capturing and verifying their namespaces.
+        # `doLifecycle: "exports"` would publish V Point with `cf deploy`
+        # without capturing and verifying its namespace. One that predates the
+        # V Point Pay owner offer refuses the input fumi sends since manifest
+        # 1.1.0, so sign-in codes would stop (ADR 0111). The V Point Pay Worker
+        # is retired and no step deploys it, whatever the target's ledger says.
         if: >-
           ${{ steps.resume.outputs.resume != 'true' &&
           steps.decide.outputs.proceed == 'true' &&
           inputs.mode == 'rollback' }}
         run: |-
           plan="${RUNNER_TEMP}/release-plan.json"
-          for name in vpoint-worker vpoint-pay-worker; do
-            if jq -e --arg name "${name}" '.selected | index($name) != null' \
-              "${plan}" \
-              > /dev/null &&
-              ! jq -e \
-                --arg name "${name}" \
-                'any(.workers[]; .name == $name and
-                  .doLifecycle == "exports")' \
-                infra/deploy-order.json > /dev/null; then
-              echo "The rollback target predates the" \
-                "namespace check for ${name}; no production" \
-                "change was made. Roll back the other" \
-                  "Workers with a targets subset." >&2
-              exit 1
-            fi
-          done
+          pay="$(jq '.selected | index("vpoint-pay-worker") != null' \
+            "${plan}")"
+          vpoint="$(jq '.selected | index("vpoint-worker") != null' \
+            "${plan}")"
+          exports="$(jq 'any(.workers[]; .name == "vpoint-worker" and
+            .doLifecycle == "exports")' infra/deploy-order.json)"
+          offer=services/collector-vpoint/src/vpoint-pay-offer.ts
+          reason=
+          if [[ "${pay}" == true ]]; then
+            reason="The V Point Pay Worker is retired"
+          elif [[ "${vpoint}" == true && "${exports}" != true ]]; then
+            reason="The target predates the V Point namespace check"
+          elif [[ "${vpoint}" == true && ! -f "${offer}" ]]; then
+            reason="The target predates V Point owner manifest 1.1.0"
+          fi
+          if [[ -n "${reason}" ]]; then
+            echo "${reason}; no production change was made." \
+              "Roll back the other Workers with a targets subset." >&2
+            exit 1
+          fi
       - name: Capture the existing DO namespaces and lifecycle
         if: >-
           ${{ steps.resume.outputs.resume != 'true' &&
@@ -1440,39 +1447,6 @@ jobs:
           mode: production
           working-directory: services/collector-vpass
           worker: kogane-vpass-collector-poc
-          build-mode: production
-          production-strategy: deploy
-          deploy-triggers: 'true'
-          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - name: Deploy the V Point Pay collector
-        id: deploy-vpoint-pay-worker
-        if: >-
-          ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'vpoint-pay-worker')
-          &&
-          !contains(fromJson(steps.select.outputs.cf-selected),
-          'vpoint-pay-worker') }}
-        uses: risu729/wrangler-deploy-action@v1.2.0
-        with:
-          mode: production
-          working-directory: services/collector-vpoint-pay
-          config: wrangler.jsonc
-          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - name: Deploy the V Point Pay collector with cf
-        id: cf-deploy-vpoint-pay-worker
-        if: >-
-          ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected), 'vpoint-pay-worker')
-          &&
-          contains(fromJson(steps.select.outputs.cf-selected),
-          'vpoint-pay-worker') }}
-        uses: risu729/wrangler-deploy-action@v4.2.0
-        with:
-          mode: production
-          working-directory: services/collector-vpoint-pay
-          worker: kogane-vpoint-pay-collector-poc
           build-mode: production
           production-strategy: deploy
           deploy-triggers: 'true'
