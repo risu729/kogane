@@ -31,6 +31,7 @@ import * as mobileSuica from "../services/collector-mobile-suica/src/shared-run.
 import * as moneyforward from "../services/collector-moneyforward/src/shared-collection.ts";
 import * as myjcb from "../services/collector-myjcb/src/shared-collection.ts";
 import * as prestiaBank from "../services/collector-prestia-bank/src/storage.ts";
+import * as epos from "../services/collector-epos/src/storage.ts";
 import * as sbiSecurities from "../services/collector-sbi-securities/src/shared-run.ts";
 import * as sbiShinsei from "../services/collector-sbi-shinsei/src/shared-collection.ts";
 import * as sbiShinseiHistory from "../services/collector-sbi-shinsei/src/local/history-evidence.ts";
@@ -40,7 +41,6 @@ import * as sonyBank from "../services/collector-sony-bank/src/shared-collection
 import * as stGeorge from "../services/collector-st-george/src/shared-collection.ts";
 import * as vpass from "../services/collector-vpass/src/shared-collection.ts";
 import * as vpoint from "../services/collector-vpoint/src/shared-run.ts";
-import * as vpointPay from "../services/collector-vpoint-pay/src/shared-run.ts";
 
 /** One terminal a collector writes: the module, its constants' names and values. */
 interface TerminalIdentity {
@@ -105,6 +105,15 @@ const COLLECTORS: Readonly<Record<string, readonly TerminalIdentity[]>> = {
       source: prestiaBank.PRESTIA_BANK_SOURCE,
       producerName: "PRESTIA_BANK_PRODUCER",
       producer: prestiaBank.PRESTIA_BANK_PRODUCER,
+    },
+  ],
+  "collector-epos": [
+    {
+      file: "src/storage.ts",
+      sourceName: "EPOS_SOURCE",
+      source: epos.EPOS_SOURCE,
+      producerName: "EPOS_PRODUCER",
+      producer: epos.EPOS_PRODUCER,
     },
   ],
   "collector-sbi-securities": [
@@ -191,15 +200,6 @@ const COLLECTORS: Readonly<Record<string, readonly TerminalIdentity[]>> = {
       source: vpoint.VPOINT_PAY_EMAIL_SOURCE,
       producerName: "VPOINT_PAY_EMAIL_PRODUCER",
       producer: vpoint.VPOINT_PAY_EMAIL_PRODUCER,
-    },
-  ],
-  "collector-vpoint-pay": [
-    {
-      file: "src/shared-run.ts",
-      sourceName: "VPOINT_PAY_SOURCE",
-      source: vpointPay.VPOINT_PAY_SOURCE,
-      producerName: "SHARED_PRODUCER",
-      producer: vpointPay.SHARED_PRODUCER,
     },
   ],
 };

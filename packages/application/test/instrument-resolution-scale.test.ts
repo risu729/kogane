@@ -407,7 +407,7 @@ describe("the candidate read on a scaled store without table statistics", () => 
     expect(maintenance).not.toMatch(/SCAN (s|o|u|t|n)\b/u);
     const backfill = explain(
       store.db,
-      "SELECT i.* FROM instrument_use_inputs i CROSS JOIN identity_run_seals s ON s.identity_run_id=i.identity_run_id",
+      "SELECT i.* FROM instrument_use_inputs i CROSS JOIN identity_run_seals s ON s.identity_run_id=i.identity_run_id WHERE i.identity_run_id>='ir_4' AND i.identity_run_id<'ir_8'",
       [],
     )
       .map((step) => step.detail)
@@ -415,7 +415,11 @@ describe("the candidate read on a scaled store without table statistics", () => 
     expect(backfill).toContain(
       "SEARCH s USING COVERING INDEX sqlite_autoindex_identity_run_seals_1 (identity_run_id=?)",
     );
-    expect(backfill).not.toMatch(/SCAN (s|u|t|n)\b/u);
+    // One part reads its own range of runs, not every observation.
+    expect(backfill).toContain(
+      "SEARCH o USING INDEX sqlite_autoindex_identity_observations_2 (identity_run_id>? AND identity_run_id<?)",
+    );
+    expect(backfill).not.toMatch(/SCAN (s|o|u|t|n)\b/u);
     expect(maintenance).toContain(
       "SEARCH o USING INDEX sqlite_autoindex_identity_observations_2 (identity_run_id=?)",
     );

@@ -66,8 +66,8 @@ describe("cf migration preserves the canonical Wrangler deployment contract", ()
       "mizuho-worker",
       "sony-bank-worker",
       "prestia-bank-worker",
+      "epos-worker",
       "vpass-json",
-      "vpoint-pay-worker",
       "vpoint-worker",
       "processor",
       "app",
@@ -283,13 +283,19 @@ describe("cf migration preserves the canonical Wrangler deployment contract", ()
       expect(step.body).toContain("for dir in mise-tasks tasks; do");
     // A rollback target that predates the exports lifecycle cannot publish V Point.
     const gate = steps.find(
-      (step) => step.name === "Refuse a V Point rollback without its namespace check",
+      (step) => step.name === "Refuse a V Point rollback that cannot be deployed safely",
     )!;
     expect(gate.body).toContain("inputs.mode == 'rollback'");
     for (const name of targets
       .filter((entry) => entry.doLifecycle === "exports")
       .map((entry) => entry.name))
       expect(gate.body).toContain(name);
+    // Nor one that predates owner manifest 1.1.0 (ADR 0111), and the retired
+    // V Point Pay Worker has no deploy step left to roll back with.
+    expect(gate.body).toContain("services/collector-vpoint/src/vpoint-pay-offer.ts");
+    expect(existsSync(`${REPO_ROOT}/services/collector-vpoint/src/vpoint-pay-offer.ts`)).toBe(true);
+    expect(gate.body).toContain('index("vpoint-pay-worker")');
+    expect(workflow).not.toContain("id: cf-deploy-vpoint-pay-worker");
     expect(steps.indexOf(gate)).toBeLessThan(steps.indexOf(capture));
     expect(verify.body).toContain("cf-do-identity.mjs verify");
     expect(steps.indexOf(capture)).toBeLessThan(

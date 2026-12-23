@@ -17,8 +17,7 @@
       "kogane-smbc-direct-backfill-poc",
       "kogane-sony-bank-collector-poc",
       "kogane-vpass-collector-poc",
-      "kogane-vpoint-collector-poc",
-      "kogane-vpoint-pay-collector-poc"
+      "kogane-vpoint-collector-poc"
     ],
     "buckets": [
       "kogane-raw-evidence"
@@ -530,6 +529,61 @@
             "OPS_API_ENABLED",
             "RELEASE_SHA",
             "SESSION_REFRESH_POLICY"
+          ],
+          "requiredSecretNames": [],
+          "unextractedKeys": []
+        }
+      ]
+    },
+    {
+      "directory": "services/collector-epos",
+      "workspace": "services",
+      "disposition": {
+        "source": "EPOS Net inquiries, ADR 0141",
+        "proposedAction": "promote-service",
+        "proposedTarget": "services/collector-epos",
+        "requiredVerification": "Verify the first Browser Run collection, challenge stop and registered datasets before enabling the schedule",
+        "executionStatus": "INTEGRATED_UNDEPLOYED",
+        "planLiveResourceStatus": "NOT_VERIFIED",
+        "liveResourceStatus": "LIVE(buckets=kogane-raw-evidence)"
+      },
+      "workers": [
+        {
+          "config": "services/collector-epos/wrangler.jsonc",
+          "name": "kogane-epos-collector",
+          "main": "src/schedule-entrypoint.ts",
+          "role": "not-deployed",
+          "liveWorker": false,
+          "crons": [],
+          "emailHandler": false,
+          "d1": [
+            {
+              "binding": "SCHEDULE_DB",
+              "databaseName": "kogane-raw-evidence",
+              "databaseId": "b335a887-250d-45c9-bd72-af83f35fdc60",
+              "live": true
+            }
+          ],
+          "r2": [
+            {
+              "binding": "DATA",
+              "bucket": "kogane-raw-evidence",
+              "live": true
+            }
+          ],
+          "kv": [],
+          "queueProducers": [],
+          "queueConsumers": [],
+          "durableObjects": [],
+          "durableObjectExports": [],
+          "durableObjectMigrations": [],
+          "containers": [],
+          "browserBinding": "BROWSER",
+          "vpcNetworks": [],
+          "serviceBindings": [],
+          "varNames": [
+            "COLLECTOR_SCHEMA_VERSION",
+            "RELEASE_SHA"
           ],
           "requiredSecretNames": [],
           "unextractedKeys": []
@@ -1421,65 +1475,6 @@
       ]
     },
     {
-      "directory": "services/collector-vpoint-pay",
-      "workspace": "services",
-      "disposition": {
-        "source": "poc_disposition.csv",
-        "proposedAction": "promote-service",
-        "proposedTarget": "services/collector-vpoint-pay",
-        "requiredVerification": "confirm the Email/collection entry point and the resource identity",
-        "executionStatus": "EXECUTED_U04",
-        "planLiveResourceStatus": "NOT_VERIFIED",
-        "liveResourceStatus": "LIVE(workers=kogane-vpoint-pay-collector-poc; buckets=kogane-raw-evidence)"
-      },
-      "workers": [
-        {
-          "config": "services/collector-vpoint-pay/wrangler.jsonc",
-          "name": "kogane-vpoint-pay-collector-poc",
-          "main": "src/worker.ts",
-          "role": "deployed",
-          "liveWorker": true,
-          "crons": [],
-          "emailHandler": false,
-          "d1": [],
-          "r2": [
-            {
-              "binding": "DATA",
-              "bucket": "kogane-raw-evidence",
-              "live": true
-            }
-          ],
-          "kv": [],
-          "queueProducers": [],
-          "queueConsumers": [],
-          "durableObjects": [
-            {
-              "name": "VPOINT_PAY_STATE",
-              "className": "VPointPayCredentialState"
-            }
-          ],
-          "durableObjectExports": [
-            {
-              "className": "VPointPayCredentialState",
-              "storage": "sqlite"
-            }
-          ],
-          "durableObjectMigrations": [],
-          "containers": [],
-          "vpcNetworks": [],
-          "serviceBindings": [],
-          "varNames": [
-            "COLLECTOR_SCHEMA_VERSION"
-          ],
-          "requiredSecretNames": [
-            "VPOINT_PAY_DEVICE_UUID",
-            "VPOINT_PAY_REFRESH_TOKEN"
-          ],
-          "unextractedKeys": []
-        }
-      ]
-    },
-    {
       "directory": "services/processor",
       "workspace": "services",
       "disposition": {
@@ -1643,6 +1638,10 @@
             {
               "binding": "SCHEDULE_PRESTIA_BANK",
               "service": "kogane-prestia-bank-collector"
+            },
+            {
+              "binding": "SCHEDULE_EPOS",
+              "service": "kogane-epos-collector"
             }
           ],
           "varNames": [
@@ -1726,7 +1725,7 @@
   ],
   "summary": {
     "configCount": 27,
-    "deployedWorkerCount": 14,
+    "deployedWorkerCount": 13,
     "crons": [],
     "queues": [
       {
@@ -1795,12 +1794,6 @@
         "className": "VPointSession",
         "tag": "(declared via exports)",
         "storage": "sqlite"
-      },
-      {
-        "worker": "kogane-vpoint-pay-collector-poc",
-        "className": "VPointPayCredentialState",
-        "tag": "(declared via exports)",
-        "storage": "sqlite"
       }
     ],
     "r2Buckets": [
@@ -1808,6 +1801,7 @@
         "bucket": "kogane-raw-evidence",
         "live": true,
         "readers": [
+          "kogane-epos-collector",
           "kogane-evidence-browser",
           "kogane-globalpass-collector-poc",
           "kogane-mizuho-collector",
@@ -1824,8 +1818,7 @@
           "kogane-sony-bank-collector-poc",
           "kogane-st-george-collector",
           "kogane-vpass-collector-poc",
-          "kogane-vpoint-collector-poc",
-          "kogane-vpoint-pay-collector-poc"
+          "kogane-vpoint-collector-poc"
         ]
       },
       {
@@ -1876,6 +1869,7 @@
         "databaseId": "b335a887-250d-45c9-bd72-af83f35fdc60",
         "live": true,
         "bindings": [
+          "kogane-epos-collector",
           "kogane-evidence-browser",
           "kogane-globalpass-collector-poc",
           "kogane-mizuho-collector",

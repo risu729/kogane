@@ -73,6 +73,21 @@ const v2 = (provenance: (id: string) => unknown, base: Record<string, unknown> =
   const event: Record<string, unknown> = { ...base, schemaVersion: "vpoint-pay-email-event-v2" };
   return { ...event, sourceProvenance: provenance(event["id"] as string) };
 };
+// Provenance v3: a notice Fumi offered, whose original only Fumi keeps.
+const offered: Form = (id) => ({
+  schemaVersion: "vpoint-pay-email-source-provenance-v3",
+  delivery: "fumi-offer",
+  storedMessageScope: "fumi-offer-input",
+  sourceVerification: "sender_domain_authenticated",
+  authenticationProvenance: "fumi-authenticated-domain",
+  authenticatedDomain: "prepaid.smbc-card.com",
+  envelopeFrom: "bounce@prepaid.smbc-card.com",
+  envelopeTo: RECIPIENT,
+  messageFrom: SENDER,
+  outerMessageSha256: id,
+  fumiEventId: "e".repeat(64),
+  occurredAtBasis: "fumi-received-at",
+});
 const contradicts = "sourceProvenance contradicts the Layer A contract";
 
 describe("v-point-pay notification events refuse drift", () => {
@@ -89,8 +104,8 @@ describe("v-point-pay notification events refuse drift", () => {
   };
   const NAMES = ["balance-addition", "charge", "declined", "usage"];
 
-  test("release 1.1.0 preserves every complete fixture result frozen from 1.0.1", () => {
-    expect(vPointPayNotificationEvent.version).toBe("1.1.0");
+  test("release 1.2.0 preserves every complete fixture result frozen from 1.0.1", () => {
+    expect(vPointPayNotificationEvent.version).toBe("1.2.0");
     const results = frozen("1.0.1");
     expect(Object.keys(results).sort()).toEqual(NAMES);
     for (const [name, expected] of Object.entries(results)) {
@@ -98,10 +113,10 @@ describe("v-point-pay notification events refuse drift", () => {
     }
   });
 
-  test("release 1.1.0 reads every v2 event 1.0.2 accepted exactly as 1.0.2 did", () => {
+  test("release 1.2.0 reads every v2 event 1.0.2 accepted exactly as 1.0.2 did", () => {
     // expected-1.0.2.json froze 1.0.2's complete outputs for the four fixtures
     // as v1 events and as v2 events in both forms; 1.0.2 accepted those v2
-    // events only for the deployed recipient. 1.1.0 reads the same events with
+    // events only for the deployed recipient. 1.1.0 and later read the same events with
     // any recipient, and with the provenance-v2 sender, to the same results.
     const results = frozen("1.0.2");
     expect(Object.keys(results).sort()).toEqual(
@@ -121,6 +136,34 @@ describe("v-point-pay notification events refuse drift", () => {
         );
       }
     }
+  });
+
+  test("release 1.2.0 reads a notice Fumi offered to the same result, and refuses drift in it", () => {
+    for (const name of NAMES) {
+      const base = fixture(name);
+      expect(parse(v2(offered, base)), name).toEqual(parse(base));
+    }
+    const change = (fields: Record<string, unknown>) => () =>
+      parse(v2((id) => ({ ...offered(id), ...fields })));
+    for (const fields of [
+      { delivery: "direct" },
+      { storedMessageScope: "smtp-message" },
+      { sourceVerification: "source_unverified" },
+      { authenticationProvenance: "not-exposed-by-cloudflare-email-event" },
+      { authenticatedDomain: "example.invalid" },
+      { authenticatedDomain: null },
+      { occurredAtBasis: "message-date" },
+      { outerMessageSha256: "0".repeat(64) },
+      { messageFrom: "forwarder@example.invalid" },
+      { fumiEventId: "not-a-digest" },
+    ])
+      expect(change(fields), JSON.stringify(fields)).toThrow(contradicts);
+    expect(change({ envelopeTo: "not-a-mailbox" })).toThrow("must be a mailbox");
+    expect(change({ extra: true })).toThrow("schema drift");
+    // Neither older schema may carry the v3 fields.
+    expect(change({ schemaVersion: "vpoint-pay-email-source-provenance-v2" })).toThrow(
+      "schema drift",
+    );
   });
 
   test("negative non-declined notification amounts fail the whole artifact with a closed reason", () => {
@@ -372,7 +415,7 @@ describe("v-point-pay notification events refuse drift", () => {
     expect(() => parse(v2(() => "direct"))).toThrow("sourceProvenance must be an object");
     expect(() =>
       parse(
-        v2((id) => ({ ...direct(id), schemaVersion: "vpoint-pay-email-source-provenance-v3" })),
+        v2((id) => ({ ...direct(id), schemaVersion: "vpoint-pay-email-source-provenance-v4" })),
       ),
     ).toThrow(contradicts);
   });

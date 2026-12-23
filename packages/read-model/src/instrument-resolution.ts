@@ -24,7 +24,7 @@
 //   the order they were written. The bound is on identifiers, not rows: every
 //   entry of each named identifier is returned.
 //
-// CORE 0135 retains the distinct identifier references of each sealed
+// CORE 0136 retains the distinct identifier references of each sealed
 // identity run. Look up uses through the current eligible identifiers,
 // then apply CORE 0118's publication and policy gates. The bounds and
 // denomination decisions remain in the reader (ADR 0055).

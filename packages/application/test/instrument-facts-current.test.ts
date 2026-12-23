@@ -1,4 +1,4 @@
-// Frozen-query differential and seal lifecycle for CORE 0135. All fixtures
+// Frozen-query differential and seal lifecycle for CORE 0136 to 0140. All fixtures
 // use synthetic accounts and the production identity writer.
 import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -7,10 +7,24 @@ import { INSTRUMENT_FACTS_SQL } from "../../read-model/src/instrument-resolution
 import { LEGACY_INSTRUMENT_FACTS_SQL } from "./instrument-facts-legacy-sql.ts";
 import { World, BROKER_B, stubDatabase, type Position } from "./instrument-resolution-world.ts";
 
-const migration = readFileSync(
-  new URL("../../storage-d1/migrations/core/0135_sealed_instrument_uses.sql", import.meta.url),
-  "utf8",
+const migrations = [
+  "0136_sealed_instrument_uses",
+  ...[1, 2, 3, 4].map((part) => `0${136 + part}_sealed_instrument_uses_backfill_${part}`),
+].map((name) =>
+  readFileSync(new URL(`../../storage-d1/migrations/core/${name}.sql`, import.meta.url), "utf8"),
 );
+const migration = migrations.join("\n");
+/** References of sealed runs the table lacks, and references it should not hold. */
+const difference = (w: World) => {
+  const expected = `SELECT i.* FROM instrument_use_inputs i
+    JOIN identity_run_seals s ON s.identity_run_id=i.identity_run_id`;
+  const stored =
+    "SELECT identifier_id,identity_run_id,is_security,trade_unit_id,unit_id,witness_id FROM sealed_instrument_uses";
+  return [
+    ...w.db.query(`${expected} EXCEPT ${stored}`).all(),
+    ...w.db.query(`${stored} EXCEPT ${expected}`).all(),
+  ];
+};
 const current = (w: World) => w.db.query(INSTRUMENT_FACTS_SQL).all();
 const legacy = (w: World) => w.db.query(LEGACY_INSTRUMENT_FACTS_SQL).all();
 const position = (code: string, currency: string | null = "JPY"): Position => ({
@@ -26,7 +40,7 @@ beforeAll(() => {
 
 describe("instrument references at the identity seal", () => {
   test("backfill and later seals agree, repeated uses collapse and a newer empty policy suppresses an old use", async () => {
-    const w = new World(coreDatabase("0017", "0135"));
+    const w = new World(coreDatabase("0017", "0136"));
     try {
       const pos = position("SYN0123");
       await w.capture("sbi-securities", [pos, pos]);
@@ -55,8 +69,51 @@ describe("instrument references at the identity seal", () => {
     }
   }, 60_000);
 
+  test("the four backfill parts cover every older seal, and a seal made between them is stored once", async () => {
+    const w = new World(coreDatabase("0017", "0136"));
+    try {
+      const capture = (index: number) =>
+        w.capture("sbi-securities", [position(`SYN${3000 + index}`)]);
+      for (let index = 0; index < 24; index += 1) await capture(index);
+      const parts = () =>
+        w.db
+          .query("SELECT DISTINCT substr(identity_run_id,1,4) AS part FROM identity_run_seals")
+          .all()
+          .map((row) => Math.floor(parseInt((row as { part: string }).part.at(-1)!, 16) / 4));
+      expect(new Set(parts()).size).toBe(4);
+      for (const [index, sql] of migrations.entries()) {
+        w.db.exec(sql);
+        // Each lands in some part's range, whether that part has run or not.
+        for (let extra = 0; extra < 3; extra += 1) await capture(100 + 10 * index + extra);
+      }
+      expect(difference(w)).toEqual([]);
+      expect(current(w)).toEqual(legacy(w));
+    } finally {
+      w.db.close();
+    }
+  }, 60_000);
+
+  test("a usage unit is a use that states no currency", async () => {
+    const w = new World();
+    try {
+      await w.capture("sbi-securities", [position("SYN0123")]);
+      w.db.exec(`INSERT INTO identity_runs
+      SELECT 'usage',parse_run_id,policy_version+1,created_at FROM identity_runs;
+      INSERT INTO identity_observations
+      SELECT 'usage-'||id,'usage',kind,observation_id,source_account_id,account_mapping_id,issues_json FROM identity_observations;
+      INSERT INTO identity_instrument_uses
+      SELECT 'usage-'||identity_observation_id,CASE role WHEN 'security' THEN 'usage-unit' ELSE role END,identifier_id,instrument_mapping_id FROM identity_instrument_uses;
+      INSERT INTO identity_run_seals VALUES('usage',1,'2099-01-01T00:00:00Z');`);
+      expect(current(w)).toHaveLength(1);
+      expect(current(w)).toMatchObject([{ currency: null, currencyUnconfirmed: 0 }]);
+      expect(current(w)).toEqual(legacy(w));
+    } finally {
+      w.db.close();
+    }
+  }, 60_000);
+
   test("a partial run's uses at migration appear only once, at seal", async () => {
-    const w = new World(coreDatabase("0017", "0135"));
+    const w = new World(coreDatabase("0017", "0136"));
     try {
       await w.capture("sbi-securities", [position("SYN0123")]);
       w.db.exec(`INSERT INTO identity_runs
@@ -150,6 +207,15 @@ describe("instrument references at the identity seal", () => {
       "frozen facts over mixed publication and policy histories, seed " + String(seed),
       async () => {
         const w = new World();
+        // Break a run's card pin after its seal, the only way a sealed run
+        // stops being eligible. The writer's guards refuse to create one.
+        w.db.exec("DROP TRIGGER identity_vpass_binding_provenance");
+        const unpin = (policy: "min" | "max") =>
+          w.db.run(`INSERT OR IGNORE INTO identity_vpass_bindings
+            SELECT id,999999,999999,'vpass-card-v1-'||printf('%064d',0) FROM identity_runs
+             WHERE parse_run_id=(SELECT max(parse_run_id) FROM identity_runs)
+             ORDER BY policy_version ${policy === "min" ? "ASC" : "DESC"} LIMIT 1`);
+        let unpinned = 0;
         try {
           let state = seed;
           const draw = (n: number) => {
@@ -175,7 +241,14 @@ describe("instrument references at the identity seal", () => {
                 [capture.run],
               );
             expect(current(w)).toEqual(legacy(w));
+            if (iteration > 0 && draw(3) === 0) {
+              unpin(draw(2) === 0 ? "min" : "max");
+              unpinned += 1;
+              expect(current(w)).toEqual(legacy(w));
+            }
           }
+          expect(difference(w)).toEqual([]);
+          expect(unpinned).toBeGreaterThan(0);
           expect(current(w).length).toBeGreaterThan(0);
         } finally {
           w.db.close();

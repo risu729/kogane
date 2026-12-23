@@ -1551,14 +1551,12 @@ review's observation limit does little to reduce work below that limit.
 
 ### Decision
 
-CORE 0135 stores each distinct tuple of run, identifier, security role flag
-and the security's two companion identifiers (`trade-unit`, `unit`). The
-backfill scans observations once and checks the seal after collapsing repeated
-references. Each new seal inserts the same tuples for that run in the sealing
-transaction. Unsealed work stays out of the lookup. A failed insert rolls back
-the seal, so resuming the writer can complete it. The existing source revision
-for the seal covers the change. This derived table carries no independent
-decision or evidence.
+CORE 0136 stores each distinct tuple of run, identifier, security role flag and
+the security's two companion identifiers (`trade-unit`, `unit`). Each new seal
+inserts the same tuples for that run in the sealing transaction. Unsealed work
+stays out of the lookup. A failed insert rolls back the seal, so resuming the
+writer can complete it. The existing source revision for the seal covers the
+change. This derived table carries no independent decision or evidence.
 
 Each tuple retains the least observation id witnessing it. A guard checks
 that exact observation, its roles and its seal by key. It checks membership
@@ -1570,6 +1568,14 @@ once the seal transaction commits, so a later insert either lacks a valid
 witness or duplicates a tuple. Guards also reject updates, deletes and
 replacement. The table has no rowid that could replace a different entry.
 The ledger protects these references as append-only identity inputs.
+
+CORE 0136 creates the table and the seal trigger. CORE 0137 to 0140 then add the
+references of older seals, a quarter of the run id range each, and 0140 adds the
+guard. D1 allows 30 seconds for one migration file, not for one statement. A
+seal made between two files adds its own references, and the later file skips
+them. If a file fails, nothing of it is kept and no Worker is deployed. The next
+deploy continues from that file. If the same file keeps failing, split its range
+in a new commit: no reader uses the table until all of them have run.
 
 The reader looks up current security, crypto and product identifiers.
 The primary key supplies the run ids first and then their references.
@@ -1630,12 +1636,14 @@ No owner decisions or publications need replay.
   observations and 616,634 uses. Two currency identifiers plus 55,860 security
   uses produced 132,178 references in this synthetic distribution.
   The backfill read 2,542,853 rows in 4.97 s. The whole migration took
-  5.05 s and added 34.4 MiB on this fixture. Remote D1 has a
-  [30-second statement limit](https://developers.cloudflare.com/d1/platform/limits/).
-- In production on 2026-12-23 UTC the backfill's read took 11.3 s, read
-  2,531,701 rows and gave 72,453 references. That excludes writing them; the
-  statement limit is 30 seconds. Identity rows grow every
-  day, so a later rebuild may need to work in ranges.
-- After deployment check the applied migration, aggregate rows read and
-  elapsed time, and three concurrent reads for overload. Local timings
-  cannot establish production headroom.
+  5.05 s and added 34.4 MiB on this fixture, all in one file. Remote D1 allows
+  [30 seconds for one request](https://developers.cloudflare.com/d1/platform/limits/),
+  which is one migration file.
+- In production on 2026-12-23 UTC the backfill's read in one part took 11.3 s,
+  read 2,531,701 rows and gave 72,453 references, without writing them. One
+  sixteenth of the run ids took 0.95 s and read 157,111 rows, so a quarter is
+  about 4 s.
+- After deployment check the applied migrations, that no sealed run's reference
+  is missing from the table, the rows read and elapsed time of the facts read,
+  and three concurrent reads for overload. Local timings cannot establish
+  production headroom.

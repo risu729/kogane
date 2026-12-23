@@ -61,8 +61,13 @@ import { sonyBankRunPlan } from "../../collector-sony-bank/src/shared-collection
 import { buildSharedRunPlan as stGeorgeRunPlan } from "../../collector-st-george/src/shared-collection.ts";
 import { snapshot as stGeorgeSnapshot } from "../../collector-st-george/test/fixture.ts";
 import { vpassCardRunPlan } from "../../collector-vpass/src/shared-collection.ts";
-import { vPointPayRunPlan } from "../../collector-vpoint-pay/src/shared-run.ts";
-import { vPointPayEmailRunPlan, vPointRunPlan } from "../../collector-vpoint/src/shared-run.ts";
+import {
+  vPointPayEmailRunPlan,
+  vPointPayOfferRunPlan,
+  vPointRunPlan,
+} from "../../collector-vpoint/src/shared-run.ts";
+import { prepareVPointPayOffer } from "../../collector-vpoint/src/vpoint-pay-offer.ts";
+import { vPointPayNotificationEvent } from "../../../packages/parsers/src/parsers/v-point-pay.ts";
 import type { PreparedVPointPayEmail } from "../../collector-vpoint/src/vpoint-pay-email.ts";
 
 // The first build of the migrated CORE image runs every migration; pay it
@@ -828,45 +833,6 @@ test("v-point: re-encoded API responses state their step, and the summary regist
   expect(registered.units).toEqual([{ unit_key: "account", artifacts: 5, declared: 5 }]);
 });
 
-test("v-point-pay: re-encoded responses and a YYYY-MM month range register and seal", async () => {
-  const plan = await vPointPayRunPlan({
-    runId: RUN_ID,
-    producerVersion: "vpoint-pay-worker-v1",
-    attemptId: "attempt-0000",
-    startedAt: STARTED_AT,
-    completedAt: COMPLETED_AT,
-    status: "success",
-    artifacts: [
-      {
-        dataset: "balance",
-        filename: "balance.json",
-        mediaType: "application/json",
-        body: '{"inquiry_period":"209901"}',
-      },
-      {
-        dataset: "transactions-209901",
-        filename: "transactions-209901.json",
-        mediaType: "application/json",
-        body: '{"tran_list":[]}',
-      },
-      {
-        dataset: "collection-summary",
-        filename: "collection-summary.json",
-        mediaType: "application/json",
-        body: '{"synthetic":"summary"}',
-      },
-    ],
-    earliestMonth: "209901",
-    latestMonth: "209901",
-    failureCodes: [],
-  });
-  const registered = await registerPlan(plan, 3);
-  expect(registered.roles).toEqual([
-    "collector_derived/transformed/source_bytes_not_available",
-    "collector_summary/generated/not_applicable",
-  ]);
-});
-
 // --- Sources the producer fix (ADR 0014) alone stood between -----------------
 
 test("v-point-pay-email: the message and the event extracted from it register and seal", async () => {
@@ -902,6 +868,59 @@ test("v-point-pay-email: the message and the event extracted from it register an
   expect(registered.roles).toEqual([
     "collector_derived/transformed/linked",
     "user_capture/unknown/not_applicable",
+  ]);
+});
+
+test("v-point-pay-email: a notice Fumi offered registers, seals and is read by the parser", async () => {
+  const rawSha256 = "c".repeat(64);
+  const receivedAt = "2026-12-23T01:02:03.004Z";
+  const prepared = await prepareVPointPayOffer(
+    {
+      schemaVersion: 1,
+      kind: "owner",
+      operationId: "a".repeat(64),
+      requestSha256: "d".repeat(64),
+      attempt: { generation: 1, expiresAt: 1 },
+      source: { eventId: "b".repeat(64), rawSha256, receivedAt },
+      pluginId: "kogane-vpoint-otp",
+      manifestVersion: "1.1.0",
+      manifestSha256: "e".repeat(64),
+      input: {
+        from: "info@prepaid.smbc-card.com",
+        subject: "【VポイントPay】ご利用のお知らせ",
+        text: "◇利用先：SYNTHETIC SHOP\n◇利用金額：1,200円\n\n＜ご利用後の残高＞\n\n3,400円\n",
+        envelope: {
+          from: "bounce@prepaid.smbc-card.com",
+          to: "synthetic-vpoint-pay@example.invalid",
+          receivedAt,
+        },
+        authenticatedDomain: "prepaid.smbc-card.com",
+      },
+    },
+    "usage",
+    "synthetic-vpoint-pay@example.invalid",
+  );
+  if ("declined" in prepared) throw new Error(prepared.declined);
+  const registered = await registerPlan(vPointPayOfferRunPlan(prepared, "vpoint-worker-poc-v2"), 2);
+  expect(registered.roles).toEqual([
+    "collector_derived/transformed/linked",
+    "collector_derived/transformed/source_bytes_not_available",
+  ]);
+  const parsed = vPointPayNotificationEvent.parse(prepared.normalized, {
+    id: 1,
+    sourceId: "v-point-pay",
+    runStatus: "success",
+    runFailureCount: 0,
+    dataset: "notification-event",
+    artifactKey: "normalized-event.json",
+    url: null,
+    mime: "application/json",
+    fetchedAt: receivedAt,
+    sha256: prepared.normalizedSha256,
+  });
+  expect(parsed.observations).toMatchObject([
+    { kind: "transaction", externalId: rawSha256, amountMinor: -1200, asOf: receivedAt },
+    { kind: "balance", amountMinor: 3400, asOf: receivedAt },
   ]);
 });
 
@@ -1221,7 +1240,6 @@ test("ADR 0026: a successful plan's units state what the parse gate reads", () =
     "sony-bank": "success",
     "st-george": "success",
     "v-point": "success",
-    "v-point-pay": "success",
     "v-point-pay-email": "success",
     vpass: "success",
   });

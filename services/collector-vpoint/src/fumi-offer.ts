@@ -1,17 +1,44 @@
 import { VPOINT_EMAIL_SUBJECT } from "./email";
+import { OFFERED_NOTICE_SUBJECTS, VPOINT_PAY_SENDER } from "./vpoint-pay-email";
 
 export const FUMI_PLUGIN_ID = "kogane-vpoint-otp";
-export const FUMI_MANIFEST_VERSION = "1.0.0";
-export const FUMI_MANIFEST_JSON = JSON.stringify({
+export const FUMI_MANIFEST_VERSION = "1.1.0";
+const OTP_MATCH = `subject == ${JSON.stringify(VPOINT_EMAIL_SUBJECT)}`;
+// A declined use is left to Fumi's own rules: it needs the owner's attention.
+const PAY_NOTICE_MATCH = `from == ${JSON.stringify(VPOINT_PAY_SENDER)} && (${Object.values(
+  OFFERED_NOTICE_SUBJECTS,
+)
+  .map((part) => `subject.contains(${JSON.stringify(part)})`)
+  .join(" || ")})`;
+const MANIFEST_BASE = {
   schemaVersion: 1,
   pluginId: FUMI_PLUGIN_ID,
+} as const;
+export const FUMI_MANIFEST_JSON = JSON.stringify({
+  ...MANIFEST_BASE,
   version: FUMI_MANIFEST_VERSION,
+  protocol: "fumi-offer-v1",
+  mode: "exclusive",
+  inputFields: ["subject", "from"],
+  offerInputFields: ["from", "subject", "envelope", "text", "authenticatedDomain"],
+  capabilities: ["offer"],
+  match: `(${OTP_MATCH}) || (${PAY_NOTICE_MATCH})`,
+});
+/**
+ * The exact bytes of manifest 1.0.0. Fumi pins 1.1.0 only after two of its
+ * scheduled reads, so an authentication code offered in between still carries
+ * this pin and must not be rejected.
+ */
+export const FUMI_PREVIOUS_MANIFEST_VERSION = "1.0.0";
+export const FUMI_PREVIOUS_MANIFEST_JSON = JSON.stringify({
+  ...MANIFEST_BASE,
+  version: FUMI_PREVIOUS_MANIFEST_VERSION,
   protocol: "fumi-offer-v1",
   mode: "exclusive",
   inputFields: ["subject"],
   offerInputFields: ["subject", "envelope", "text"],
   capabilities: ["offer"],
-  match: `subject == ${JSON.stringify(VPOINT_EMAIL_SUBJECT)}`,
+  match: OTP_MATCH,
 });
 
 export interface FumiOfferRequest {
@@ -31,6 +58,8 @@ export interface FumiOfferRequest {
     hasAttachments?: boolean;
     envelope?: { from: string; to: string; receivedAt: string };
     text?: string;
+    /** The From domain Fumi reports as authenticated at receipt, or null. */
+    authenticatedDomain?: string | null;
   };
 }
 export interface FumiReceiptRequest {
@@ -128,6 +157,7 @@ export async function parseFumiOffer(value: unknown): Promise<FumiOfferRequest> 
     "hasAttachments",
     "envelope",
     "text",
+    "authenticatedDomain",
   ]);
   if (
     item["kind"] !== "owner" ||
@@ -155,6 +185,8 @@ export async function parseFumiOffer(value: unknown): Promise<FumiOfferRequest> 
     (input["hasAttachments"] !== undefined && typeof input["hasAttachments"] !== "boolean")
   )
     throw invalid();
+  const domain = input["authenticatedDomain"];
+  if (domain !== undefined && domain !== null && !text(domain, 255)) throw invalid();
   if (input["envelope"] !== undefined) {
     const envelope = record(input["envelope"], ["from", "to", "receivedAt"]);
     if (
@@ -168,6 +200,22 @@ export async function parseFumiOffer(value: unknown): Promise<FumiOfferRequest> 
   const request = item as unknown as FumiOfferRequest;
   if ((await fumiRequestSha256(request)) !== request.requestSha256) throw invalid();
   return request;
+}
+/** Whether the offer is pinned to a manifest this owner published and still accepts. */
+export async function acceptedManifest(
+  request: Pick<FumiOfferRequest, "pluginId" | "manifestVersion" | "manifestSha256">,
+): Promise<boolean> {
+  const json =
+    request.manifestVersion === FUMI_MANIFEST_VERSION
+      ? FUMI_MANIFEST_JSON
+      : request.manifestVersion === FUMI_PREVIOUS_MANIFEST_VERSION
+        ? FUMI_PREVIOUS_MANIFEST_JSON
+        : null;
+  return (
+    json !== null &&
+    request.pluginId === FUMI_PLUGIN_ID &&
+    request.manifestSha256 === (await sha256(json))
+  );
 }
 export function validTime(value: unknown): value is string {
   if (typeof value !== "string" || value.length !== 24) return false;

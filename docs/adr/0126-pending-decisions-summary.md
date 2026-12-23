@@ -145,10 +145,11 @@ recorded with `kogane.reconcile.propose` (no page or tool lists them, and
 - The pending-to-posted ids cannot be passed to `kogane.purchases.explain`,
   which takes a purchase or a period, not a proposal; the candidate shows
   under its purchase.
-- The account and instrument lines cost what their reviews cost (the
-  instrument review walks the current identity observations, refused past
-  500,000); the summary is a read for a person or an agent asking, not a
-  lane.
+- The account and instrument lines cost what their reviews cost (the instrument
+  review reads the sealed references of eligible identifiers since
+  [ADR 0055's section of 2026-12-23](0055-instrument-candidates.md#sealed-instrument-references-2026-12-23),
+  and is refused past 500,000 current identity observations); the summary is a
+  read for a person or an agent asking, not a lane.
 - New published tool, route and panel: one more adapter each, mapped in the
   UI/MCP parity guard.
 
@@ -288,7 +289,9 @@ wrapper's two repeats (after about 0.5 and 2 seconds, ADR 0081 amendment
 2026-12-05) were refused too.
 
 The instrument lines' read, `INSTRUMENT_FACTS_SQL` (the instrument candidate
-review's facts), walks every current identity observation: on 2026-12-12 that
+review's facts), walked every current identity observation until
+[ADR 0055's section of 2026-12-23](0055-instrument-candidates.md#sealed-instrument-references-2026-12-23):
+on 2026-12-12 that
 was 252,911 observations, and the read took 4.5 seconds and read 2,352,011 rows
 when run alone. D1's query analytics for 14:45 to 15:00 UTC show it ran six
 times in 36.8 seconds (2.4 to 8 seconds each) and read 14.2 million rows; at

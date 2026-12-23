@@ -1,8 +1,7 @@
-import { expect, mock, test } from "bun:test";
-mock.module("cloudflare:workers", () => ({ DurableObject: class {} }));
+import { expect, test } from "vitest";
 const { default: worker } = await import("../src/worker");
 
-const retired = ["/credential-status"];
+const retired = ["/trigger"];
 // Synthetic old bearer, spoofed Access headers, and RPC-shaped URLs cannot
 // make public HTTP reach an environment binding, provider, or private RPC.
 for (const path of [...retired, "/runOperation", "/runScheduled", "/rpc", "/alarmCollection"]) {
