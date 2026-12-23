@@ -135,7 +135,9 @@ export async function prepareVPointPayEmail(options: {
   return {
     event,
     raw,
-    transformerVersion: options.parsed.transformerVersion,
+    ...(options.parsed.transformerVersion === undefined
+      ? {}
+      : { transformerVersion: options.parsed.transformerVersion }),
     rawSha256: event.id,
     rawKey,
     normalized,
@@ -328,7 +330,7 @@ async function normalize(
     JSON.stringify(previous) !==
     JSON.stringify([event.amountYen, event.usedPoints, event.balanceYen]);
   return {
-    transformerVersion: changed ? NUMERIC_REVISION : undefined,
+    ...(changed ? { transformerVersion: NUMERIC_REVISION } : {}),
     event,
     raw,
     delivery: depth === 0 ? "direct" : "forwarded-rfc822",
