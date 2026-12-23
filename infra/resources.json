@@ -17,8 +17,7 @@
       "kogane-smbc-direct-backfill-poc",
       "kogane-sony-bank-collector-poc",
       "kogane-vpass-collector-poc",
-      "kogane-vpoint-collector-poc",
-      "kogane-vpoint-pay-collector-poc"
+      "kogane-vpoint-collector-poc"
     ],
     "buckets": [
       "kogane-raw-evidence"
@@ -1478,61 +1477,8 @@
     {
       "directory": "services/collector-vpoint-pay",
       "workspace": "services",
-      "disposition": {
-        "source": "poc_disposition.csv",
-        "proposedAction": "promote-service",
-        "proposedTarget": "services/collector-vpoint-pay",
-        "requiredVerification": "confirm the Email/collection entry point and the resource identity",
-        "executionStatus": "EXECUTED_U04",
-        "planLiveResourceStatus": "NOT_VERIFIED",
-        "liveResourceStatus": "LIVE(workers=kogane-vpoint-pay-collector-poc; buckets=kogane-raw-evidence)"
-      },
-      "workers": [
-        {
-          "config": "services/collector-vpoint-pay/wrangler.jsonc",
-          "name": "kogane-vpoint-pay-collector-poc",
-          "main": "src/worker.ts",
-          "role": "deployed",
-          "liveWorker": true,
-          "crons": [],
-          "emailHandler": false,
-          "d1": [],
-          "r2": [
-            {
-              "binding": "DATA",
-              "bucket": "kogane-raw-evidence",
-              "live": true
-            }
-          ],
-          "kv": [],
-          "queueProducers": [],
-          "queueConsumers": [],
-          "durableObjects": [
-            {
-              "name": "VPOINT_PAY_STATE",
-              "className": "VPointPayCredentialState"
-            }
-          ],
-          "durableObjectExports": [
-            {
-              "className": "VPointPayCredentialState",
-              "storage": "sqlite"
-            }
-          ],
-          "durableObjectMigrations": [],
-          "containers": [],
-          "vpcNetworks": [],
-          "serviceBindings": [],
-          "varNames": [
-            "COLLECTOR_SCHEMA_VERSION"
-          ],
-          "requiredSecretNames": [
-            "VPOINT_PAY_DEVICE_UUID",
-            "VPOINT_PAY_REFRESH_TOKEN"
-          ],
-          "unextractedKeys": []
-        }
-      ]
+      "disposition": null,
+      "workers": []
     },
     {
       "directory": "services/processor",
@@ -1784,8 +1730,8 @@
     }
   ],
   "summary": {
-    "configCount": 28,
-    "deployedWorkerCount": 14,
+    "configCount": 27,
+    "deployedWorkerCount": 13,
     "crons": [],
     "queues": [
       {
@@ -1854,12 +1800,6 @@
         "className": "VPointSession",
         "tag": "(declared via exports)",
         "storage": "sqlite"
-      },
-      {
-        "worker": "kogane-vpoint-pay-collector-poc",
-        "className": "VPointPayCredentialState",
-        "tag": "(declared via exports)",
-        "storage": "sqlite"
       }
     ],
     "r2Buckets": [
@@ -1884,8 +1824,7 @@
           "kogane-sony-bank-collector-poc",
           "kogane-st-george-collector",
           "kogane-vpass-collector-poc",
-          "kogane-vpoint-collector-poc",
-          "kogane-vpoint-pay-collector-poc"
+          "kogane-vpoint-collector-poc"
         ]
       },
       {

@@ -6,6 +6,8 @@ import {
   FUMI_MANIFEST_JSON,
   FUMI_MANIFEST_VERSION,
   FUMI_PLUGIN_ID,
+  FUMI_PREVIOUS_MANIFEST_JSON,
+  FUMI_PREVIOUS_MANIFEST_VERSION,
   fumiRequestSha256,
   sha256,
   type FumiOfferRequest,
@@ -126,6 +128,15 @@ describe("private durable owner offers", () => {
     const changed = { ...request, input: { ...request.input, text: "5678" } };
     changed.requestSha256 = await fumiRequestSha256(changed);
     expect((await stub.fumiOffer(changed)).result).toBe("rejected");
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+  it("accepts a code still pinned to the previous manifest while Fumi pins the new one", async () => {
+    const { stub, request } = await fixture();
+    request.manifestVersion = FUMI_PREVIOUS_MANIFEST_VERSION;
+    request.manifestSha256 = await sha256(FUMI_PREVIOUS_MANIFEST_JSON);
+    request.requestSha256 = await fumiRequestSha256(request);
+    expect((await stub.fumiOffer(request)).result).toBe("handled");
+    await pauseAlarm(stub);
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
   it("accepts mail for a challenge requested three minutes earlier", async () => {

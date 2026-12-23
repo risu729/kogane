@@ -628,13 +628,21 @@ const SAMPLES: readonly Sample[] = [
   },
   {
     source: "v-point-pay-email",
+    artifactKey: "fumi-offer-input.json",
+    role: "collector_derived",
+    mediaType: json,
+    dataset: null,
+    unitKey: "notification",
+  },
+  {
+    source: "v-point-pay-email",
     artifactKey: "normalized-event.json",
     role: "collector_derived",
     mediaType: json,
     dataset: "notification-event",
     unitKey: "notification",
   },
-  // services/collector-vpoint-pay/src/shared-run.ts (stopped; nothing it writes has a parser)
+  // The app API collector retired on 2026-12-23; nothing it wrote has a parser.
   {
     source: "v-point-pay",
     artifactKey: "balance.json",

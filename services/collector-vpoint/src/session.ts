@@ -5,21 +5,20 @@ import {
   type VPointEmailChallengeState,
   type VPointLoginResult,
 } from "./auth";
-import { logAuthTrace, logEvent } from "./diagnostics";
+import { logAuthTrace, logEvent, logFailure } from "./diagnostics";
 import { tracedFetch, vPointTrace, type VPointTrace } from "./trace";
 import { extractVPointTextCode, isCollectorRecipient } from "./email";
 import { runCollection } from "./collection-runtime";
 import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
-import { emailSessionRef } from "./shared-run";
+import { emailSessionRef, persistVPointPayOfferRun } from "./shared-run";
+import { offeredVPointPayNotice, prepareVPointPayOffer } from "./vpoint-pay-offer";
+import type { OfferedNoticeType } from "./vpoint-pay-email";
 import {
-  FUMI_MANIFEST_JSON,
-  FUMI_MANIFEST_VERSION,
-  FUMI_PLUGIN_ID,
+  acceptedManifest,
   freshAttempt,
   parseFumiOffer,
   parseFumiReceiptRequest,
   receipt,
-  sha256,
   validTime,
   type FumiOfferRequest,
   type FumiReceipt,
@@ -48,7 +47,7 @@ type Job =
   | (JobBase & { stage: Exclude<JobStage, "queued"> });
 interface StoredReceipt {
   value: FumiReceipt;
-  state: JobStage | "complete" | "failed" | "uncertain" | "no_claim" | "accepted_alias";
+  state: JobStage | "complete" | "failed" | "uncertain" | "no_claim" | "accepted_alias" | "stored";
 }
 export interface EmailChallengeResult {
   status: "created" | "pending";
@@ -118,16 +117,16 @@ export class VPointSession extends DurableObject<Env> {
   }
   async fumiOffer(value: unknown): Promise<FumiReceipt> {
     const input = await parseFumiOffer(value);
-    const manifestSha256 = await sha256(FUMI_MANIFEST_JSON);
+    const accepted = await acceptedManifest(input);
+    const notice = accepted ? offeredVPointPayNotice(input.input) : null;
+    if (notice) return this.fumiPayNotice(input, notice);
     return this.state.storage.transaction(async (txn) => {
       const previous = await txn.get<StoredReceipt>(receiptKey(input.operationId));
       if (previous) return this.previous(previous, input);
       // Recheck after parsing/hashing and within the atomic claim transaction.
       if (!freshAttempt(input, Date.now())) return receipt(input, "retryable_error");
       if (
-        input.pluginId !== FUMI_PLUGIN_ID ||
-        input.manifestVersion !== FUMI_MANIFEST_VERSION ||
-        input.manifestSha256 !== manifestSha256 ||
+        !accepted ||
         input.input.subject === undefined ||
         input.input.text === undefined ||
         input.input.envelope === undefined
@@ -147,6 +146,84 @@ export class VPointSession extends DurableObject<Env> {
         crypto.randomUUID(),
         input.attempt,
       );
+    });
+  }
+  /**
+   * Stores one V Point Pay notice Fumi offered (ADR 0115, amendment
+   * 2026-12-23). `handled` is answered only once the run's terminal is in DATA.
+   * The run id is the message digest, so an attempt that lost its answer writes
+   * the same terminal again and `retryable_error` is always safe to repeat.
+   */
+  private async fumiPayNotice(
+    input: FumiOfferRequest,
+    eventType: OfferedNoticeType,
+  ): Promise<FumiReceipt> {
+    const previous = await this.state.storage.get<StoredReceipt>(receiptKey(input.operationId));
+    if (previous) return this.previous(previous, input);
+    const report = (result: FumiReceipt["result"], detail: Record<string, unknown>) =>
+      logEvent({ event: "vpoint-pay-notice-offer", eventType, result, ...detail });
+    if (!freshAttempt(input, Date.now())) {
+      report("retryable_error", { reason: "attempt_expired" });
+      return receipt(input, "retryable_error");
+    }
+    const prepared = await prepareVPointPayOffer(
+      input,
+      eventType,
+      this.environment.VPOINT_PAY_EMAIL_RECIPIENT,
+    );
+    if ("declined" in prepared) {
+      report("not_applicable", { reason: prepared.declined });
+      return this.recordResult(input, "not_applicable", "no_claim");
+    }
+    let persisted;
+    let storeReason: string | undefined;
+    try {
+      persisted = await persistVPointPayOfferRun(
+        this.environment.DATA,
+        prepared,
+        this.environment.COLLECTOR_SCHEMA_VERSION,
+      );
+      if ("reasonCode" in persisted) storeReason = persisted.reasonCode;
+      if (persisted.outcome === "incomplete") throw new Error("vpoint_pay_offer_incomplete");
+      // A conflict is this message already stored under another terminal, by the
+      // Email route or an offer with another pin: the notice is kept. A terminal
+      // that cannot be read is not evidence of that.
+      if (persisted.outcome === "conflict" && persisted.reasonCode !== "terminal_digest_mismatch")
+        throw new Error("vpoint_pay_offer_terminal_unreadable");
+    } catch (error) {
+      const runId = crypto.randomUUID();
+      const envelope = input.input.envelope;
+      const trace = vPointTrace(runId, [
+        envelope?.from,
+        envelope?.to,
+        this.environment.VPOINT_EMAIL_RECIPIENT,
+        this.environment.VPOINT_PAY_EMAIL_RECIPIENT,
+        this.environment.VPOINT_MEMBER_NUMBER,
+      ]);
+      trace.setStage("email-store");
+      trace.failure("email-store", error);
+      logFailure(runId, "email-store", error);
+      report("retryable_error", { reason: "store_failed", storeReason, runId });
+      return receipt(input, "retryable_error");
+    }
+    report("handled", {
+      terminalOutcome: persisted.outcome,
+      terminalKey: persisted.terminalKey,
+      terminalDigest: persisted.terminalDigest,
+    });
+    return this.recordResult(input, "handled", "stored");
+  }
+  private async recordResult(
+    input: FumiReceiptRequest,
+    result: "handled" | "not_applicable",
+    state: StoredReceipt["state"],
+  ): Promise<FumiReceipt> {
+    return this.state.storage.transaction(async (txn) => {
+      const previous = await txn.get<StoredReceipt>(receiptKey(input.operationId));
+      if (previous) return this.previous(previous, input);
+      const value = receipt(input, result);
+      await txn.put(receiptKey(input.operationId), { value, state } satisfies StoredReceipt);
+      return value;
     });
   }
   override async alarm(): Promise<void> {
