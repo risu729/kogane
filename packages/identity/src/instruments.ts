@@ -74,6 +74,18 @@ export function currencyIdentity(
       reason: "offshore-variant-not-iso-cny",
       details: { variant: "offshore" },
     };
+  if (code === "D_POINT")
+    return {
+      role,
+      kind: "reward",
+      namespace: "reward-program",
+      scope: "d-point",
+      value: code,
+      label: "dポイント",
+      status: "identified",
+      reason: "explicit-reward-program",
+      details: {},
+    };
   if (code === "V_POINT" || code === "EPOS_POINT")
     return {
       role,

@@ -45,6 +45,9 @@ import {
   myjcbPastMonthsSnapshotCtes,
   PUBLISHED_CAPTURES,
   SMBC_DIRECT_SNAPSHOT_CTES,
+  UNIT_CAPTURE_CTES,
+  UNIT_CAPTURE_MEMBER,
+  UNIT_CAPTURE_PARSER_LIST,
 } from "./current-captures";
 import {
   MEMO_CURRENT_SNAPSHOT,
@@ -549,12 +552,13 @@ export const VPASS_SNAPSHOT_MEMBER = `snapshot.fetch_run_id = fa.fetch_run_id
 export const MYJCB_LEDGER_MEMBER =
   "fa.id IN (SELECT fetch_artifact_id FROM current_myjcb_snapshots)";
 
-const TRANSACTION_CTES = `${MYJCB_LEDGER_SNAPSHOT_CTES}, ${SMBC_DIRECT_SNAPSHOT_CTES}, ${GLOBAL_PASS_ACTIVITY_SNAPSHOT_CTES}, ${MONEYFORWARD_SNAPSHOT_CTES}, ${ELIGIBLE_VPOINT_RUNS}, ${VPASS_STATEMENT_SNAPSHOT_CTES}`;
+const TRANSACTION_CTES = `${MYJCB_LEDGER_SNAPSHOT_CTES}, ${SMBC_DIRECT_SNAPSHOT_CTES}, ${GLOBAL_PASS_ACTIVITY_SNAPSHOT_CTES}, ${MONEYFORWARD_SNAPSHOT_CTES}, ${ELIGIBLE_VPOINT_RUNS}, ${VPASS_STATEMENT_SNAPSHOT_CTES}, ${UNIT_CAPTURE_CTES}`;
 
 /**
  * Current transactions: one row per provider transaction identity. Sources
  * whose exports overlap are ranked so the historical/official witness wins;
- * container datasets keep only their latest complete capture.
+ * container datasets keep only their latest complete capture, and
+ * `UNIT_CAPTURE_PARSERS` only the newest capture with rows of each unit.
  */
 const TRANSACTIONS_SQL = `WITH ${TRANSACTION_CTES}
        SELECT id, source_id, source_account, as_of, amount_minor, amount_text,
@@ -637,6 +641,10 @@ const TRANSACTIONS_SQL = `WITH ${TRANSACTION_CTES}
            AND (
              p.parser_name <> 'moneyforward-monthly-transactions'
              OR fa.id IN (SELECT fetch_artifact_id FROM current_moneyforward_snapshots)
+           )
+           AND (
+             p.parser_name NOT IN (${UNIT_CAPTURE_PARSER_LIST})
+             OR ${UNIT_CAPTURE_MEMBER}
            )
        )
        WHERE rank_in_identity = 1`;

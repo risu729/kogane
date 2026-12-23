@@ -103,6 +103,23 @@ export function classifyBalance(input: BalanceSemanticInput): BalanceSemantic {
       { assetClass: "reward", timeBasis: "reported_snapshot" },
     );
   if (
+    matches("d-point", "d-point-balance", [
+      "displayed_d_point_total",
+      "displayed_d_point_limited",
+      "derived_d_point_regular",
+    ])
+  )
+    return result(
+      "asset",
+      input.metric === "displayed_d_point_total"
+        ? "dポイント 合計"
+        : input.metric === "displayed_d_point_limited"
+          ? "dポイント 期間・用途限定（内数）"
+          : "dポイント 通常（差し引き計算）",
+      "期間・用途限定は合計に含まれます。通常分は同じ画面の合計から限定分を引いた値です。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
+  if (
     matches("epos", "epos-payments", [
       "displayed_current_payment_yen",
       "displayed_next_payment_yen",

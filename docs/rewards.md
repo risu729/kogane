@@ -238,6 +238,14 @@ record quoting the provider's terms themselves**. Otherwise
 `verification='needs-rule-verification'` and `family='unsupported'`; a migration
 CHECK enforces this pairing. Unverified rules derive no expiry.
 
+[CORE 0146](adr/0143-d-point-observations.md) registers `program:d-point`
+in `points:d-point`. [The d POINT guide](sources/d-point.md)
+distinguishes regular activity-based validity from fixed limited
+deadlines. No verified eligibility policy or complete activity window
+is available. Keep `rule:d-point:validity` unsupported with
+`needs-rule-verification`. A dated award and an unclassified future
+loss cannot establish remaining lots. No promotion is enabled.
+
 [CORE 0133](adr/0141-epos-inquiry-observations.md) records EPOS points in
 `points:epos` and its separate prepaid balance in `JPY`. Both
 `rule:epos:validity` and `rule:epos-prepaid:validity` are `unsupported`

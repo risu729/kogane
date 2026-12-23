@@ -99,6 +99,15 @@ successful parse published. No migration is required. Tests in
 `packages/parsers/test/sbi-vc-refusals.test.ts` cover both directions,
 malformed labels and a disagreement after a valid historical row.
 
+## d POINT CLUB member observations
+
+[ADR 0143](adr/0143-d-point-observations.md) defines the point details
+snapshot and monthly activity window. Two displayed quantities and one
+derived remainder describe the same membership. The one-year expiry
+preview stays with the total. A future loss never enters transaction
+history as a posted debit. Empty months require an explicit response,
+the month selector and the all filter, with completeness left unknown.
+
 ## EPOS Net inquiry projections
 
 [ADR 0141](adr/0141-epos-inquiry-observations.md) documents five parsers,

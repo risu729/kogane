@@ -12,6 +12,8 @@ export const PARSER_DIGESTS: ParserDigests = {
   sourceDigests: {
     "packages/domain/src/coverage.ts":
       "d3444ac617de5c63c31f6ee2fd9e8eda19daa3a7a28880566c2d97ed34bf8c57",
+    "packages/domain/src/d-point.ts":
+      "732593f74393265bcd07363ed31dec875d4744912d69eb241786c2dabf9cdf3a",
     "packages/domain/src/epos.ts":
       "67a0d48d9f33061c3d266586eee5900de1eb4f499955146291b897d34164a6b6",
     "packages/domain/src/guards.ts":
@@ -56,6 +58,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "abdc4ec01a822393810025e3fd2476e47d469f9ad3add42829237b2fecc1ef84",
     "poc/observation-pipeline/src/parsers/coverage.ts":
       "eb7d778cc33f2b0ce41ddcf1352dfdc1be2940b04bcbe61125fdacf911b30742",
+    "poc/observation-pipeline/src/parsers/d-point.ts":
+      "11cf14a84fce5e53db4667406dc8169b1ee423846abe625b3c281610d053bf13",
     "poc/observation-pipeline/src/parsers/epos.ts":
       "923eb7eb7073ee899213a95af12f2b948c19cea70d42919d1541be52200a2b1f",
     "poc/observation-pipeline/src/parsers/global-pass-activity-parser.ts":
@@ -198,6 +202,40 @@ export const PARSER_DIGESTS: ParserDigests = {
       "788f30258f5b92a28cd4f806d167d4bb816173e58b6103f277c9787d197e7bf7",
   },
   releases: {
+    "d-point-balance": {
+      version: "1.0.0",
+      codeDigest: "2fcd0517bceb2259ea4d3f90409afb8ea9fa46350428504003cacc5eeec150b7",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/d-point.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/d-point.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "d-point-history": {
+      version: "1.0.0",
+      codeDigest: "2fcd0517bceb2259ea4d3f90409afb8ea9fa46350428504003cacc5eeec150b7",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/d-point.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/d-point.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
     "epos-monthly-usage": {
       version: "1.0.0",
       codeDigest: "3ac71bd08f53fb52940b1fdadb1703f548f77ac9592a66415574c20bbeb30582",

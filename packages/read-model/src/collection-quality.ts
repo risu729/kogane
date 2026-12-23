@@ -18,6 +18,8 @@
 //                 the GLOBAL PASS, Vpass and MyJCB snapshot CTEs of sql.ts, and
 //                 otherwise `activeStateProjection`. The rules are composed, never
 //                 restated, so this read cannot disagree with the lists it explains.
+//                 docs/read-model.md names the two cases where a cell and the
+//                 Transactions rule for `UNIT_CAPTURE_PARSERS` differ.
 //   freshness     the capture time of a cell's current capture, as stored. No
 //                 "now minus" is computed and no age is judged here.
 //

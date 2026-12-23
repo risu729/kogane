@@ -12,6 +12,8 @@ import { authori as creditAuthori, revo as creditRevo } from "./fixtures/vpass-c
 import { readFileSync } from "node:fs";
 import { myJcbJPointHistory } from "../src/parsers/myjcb-jpoint-history.ts";
 import { syntheticJPointHistory } from "./myjcb-jpoint-history-fixture.ts";
+import { dPointBalance, dPointHistory } from "../src/parsers/d-point.ts";
+import { dPointDetails, dPointMonth, dPointEmptyMonth } from "./d-point-fixture.ts";
 import {
   eposMonthlyUsage,
   eposPayments,
@@ -492,6 +494,28 @@ const VPASS_CREDIT: ContractParser = {
 };
 
 export const CONTRACT_PARSERS: ContractParser[] = [
+  cases(
+    dPointBalance,
+    meta("d-point", "balance", { artifactKey: "balance.json", fetchUnitKey: "balance" }),
+    {
+      "with-preview": json(dPointDetails()),
+      "without-preview": json({ ...dPointDetails(), oneYearExpiry: null }),
+      "missing-field": json({}),
+    },
+  ),
+  cases(
+    dPointHistory,
+    meta("d-point", "history", {
+      artifactKey: "history/2096-02.json",
+      fetchUnitKey: "history:2096-02",
+      period: "2096-02",
+    }),
+    {
+      "window-rows": json(dPointMonth()),
+      "explicit-empty": json(dPointEmptyMonth()),
+      filtered: json({ ...dPointEmptyMonth(), filter: "失効" }),
+    },
+  ),
   cases(
     eposMonthlyUsage,
     meta("epos", "monthly-usage", {

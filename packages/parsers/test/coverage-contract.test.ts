@@ -29,6 +29,7 @@ type Frozen = { observations: Observation[]; warnings: string[] } | { error: tru
 const FROZEN: Record<string, Record<string, Frozen>> = {};
 for (const file of [
   "expected.json",
+  "d-point-expected.json",
   "epos-expected.json",
   "sony-realised-gains-expected.json",
   "recruit-point-expected.json",
@@ -144,6 +145,7 @@ const releaseRefusal = (
 };
 
 interface Expectation {
+  mode?: "window";
   completeness: Completeness;
   observed: number;
   expected?: number | null;
@@ -172,6 +174,23 @@ const partial = (
 
 /** What each case must claim. A throwing case has no claim and no entry here. */
 const CLAIMS: Record<string, Record<string, Expectation>> = {
+  "d-point-balance": { "with-preview": complete(3), "without-preview": complete(3) },
+  "d-point-history": {
+    "window-rows": {
+      mode: "window",
+      completeness: "unknown",
+      observed: 4,
+      absence: "not-applicable",
+      codes: [],
+    },
+    "explicit-empty": {
+      mode: "window",
+      completeness: "unknown",
+      observed: 0,
+      absence: "unknown",
+      codes: [],
+    },
+  },
   "epos-monthly-usage": { "complete-rows": complete(3), "explicit-empty": complete(0) },
   "epos-payments": { "complete-rows": complete(2) },
   "epos-payment-history": { "complete-rows": complete(2) },
@@ -356,9 +375,11 @@ for (const { parser, cases } of CONTRACT_PARSERS) {
         expect(validCoverageClaim(coverage)).toBe(true);
         expect(coverageClaimViolations(coverage)).toEqual([]);
         expect(coverage).toMatchObject({
-          claimId: `container:${containerScopeKey(entry.artifact)}`,
+          claimId:
+            (claim!.mode === "window" ? "window:" : "container:") +
+            containerScopeKey(entry.artifact),
           scopeKey: containerScopeKey(entry.artifact),
-          mode: "complete-container",
+          mode: claim!.mode ?? "complete-container",
           completeness: claim!.completeness,
           membershipComplete: claim!.completeness === "complete",
           observedCount: claim!.observed,

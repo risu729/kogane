@@ -271,6 +271,15 @@ const NO_LINK: readonly ProviderLinkCode[] = ["none"];
  */
 export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
   {
+    sourceId: "d-point",
+    parserName: "d-point-history",
+    observationKinds: ["transaction"],
+    identity: identity("none"),
+    statuses: { kind: "closed", values: ["reported-award", "reported-use"] },
+    providerLinks: ["value_date"],
+    families: [unsupported("reward-exchange", "identity_absent", "semantics_unobserved")],
+  },
+  {
     sourceId: "epos",
     parserName: "epos-monthly-usage",
     observationKinds: ["transaction"],

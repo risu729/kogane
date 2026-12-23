@@ -113,7 +113,7 @@ describe("closed codes", () => {
 
 describe("registry entries", () => {
   test("every entry is valid, unique and in source/parser order", () => {
-    expect(TRANSACTION_FAMILY_REGISTRY).toHaveLength(29);
+    expect(TRANSACTION_FAMILY_REGISTRY).toHaveLength(30);
     for (const entry of TRANSACTION_FAMILY_REGISTRY)
       expect(validTransactionFamilyEntry(entry)).toBe(true);
     const keys = TRANSACTION_FAMILY_REGISTRY.map(key);
@@ -137,7 +137,7 @@ describe("registry entries", () => {
         );
         memberships += 1;
       }
-    expect(memberships).toBe(45);
+    expect(memberships).toBe(46);
   });
 
   test("only Vpass/MyJCB card purchases and SMBC and SBI Shinsei card settlement debits have writers", () => {
@@ -195,6 +195,7 @@ describe("registry entries", () => {
       "v-point-pay/v-point-pay-notification-event",
     ]);
     expect(by((entry) => entry.identity.externalId === "none")).toEqual([
+      "d-point/d-point-history",
       "sbi-securities/sbi-domestic-cash-positions",
       "sbi-securities/sbi-foreign-cash-positions",
       "sbi-vc-trade/sbi-vc-position-summary",
@@ -403,6 +404,7 @@ const ACTIVITY_KINDS: Record<TransactionFamily, readonly ActivityMeaning["kind"]
 };
 /** Transaction parsers `classifyActivity` does not classify yet (kind `unknown`). */
 const UNCLASSIFIED = [
+  "d-point/d-point-history",
   "moneyforward-me/moneyforward-monthly-transactions",
   "myjcb/myjcb-debit-ledger",
   "paypay/paypay-csv",
