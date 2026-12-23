@@ -9,7 +9,8 @@ UTC. The
 [route assessment](https://github.com/risu729/kogane/issues/461#issuecomment-7917450241)
 records the browser check before implementation. The first supported scope is
 the current balance page. This investigation established no unattended login or
-production collection.
+production collection. [ADR 0142](../adr/0142-recruit-point-balances.md)
+limits parser support to that page, tested with synthetic data.
 
 ### Method and scope
 

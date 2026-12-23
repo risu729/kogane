@@ -566,7 +566,8 @@ for current behavior.
   the 0023 chains, a revision only on a changed claim, unreadable evidence never
   unconfirms; the device script is gone; rule acceptance of the candidates
   follows as an amendment; the 2026-12-07 amendment (accepted) also pins SMBC's
-  AUD account from its AUD capture (CORE 0120)
+  AUD account from its AUD capture (CORE 0120); a 2026-12-21 amendment
+  recognizes EPOS as an institution without adopting a card (gate `.4`)
 - [ADR 0134: A collector gives a copied object with no digest its digest when its bytes are proven](0134-digest-for-legacy-copied-objects.md)
   — proposed (owner-chosen 2026-12-09); `persistRun` streams and hashes an
   existing object that has no native checksum and no `sha256` metadata, and only
@@ -626,8 +627,13 @@ for current behavior.
   requires verified DKIM and a matching login. The 2026-12-12 amendment
   covers PRESTIA's app sign-on (manifest 1.1.0). The 2026-12-21 amendment
   (proposed) also recognizes MoneyForward when SBI Securities explicitly
-  names it. All other notices go to Fumi's rules.
+  names it. A second 2026-12-21 amendment (proposed) adds EPOS Net (manifest
+  1.2.0), explained by Kogane's own login or by one MoneyForward refresh of
+  EPOS in the stated minute. All other notices go to Fumi's rules.
 - [ADR 0141 – Separate EPOS Net inquiries from economic events](0141-epos-inquiry-observations.md)
   — proposed until the PR merges. Keep usage months, scheduled amounts,
   reported payments, points and prepaid balances distinct. A proposed amendment
   adds bounded EPOS Net collection and independent reward holdings.
+- [ADR 0142 – Keep Recruit Point balances separate by spending scope](0142-recruit-point-balances.md)
+  — proposed until the PR merges. Require both displayed totals to
+  reconcile and keep the five sites' earliest expiries separate from lots.

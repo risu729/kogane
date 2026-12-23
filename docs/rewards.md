@@ -422,7 +422,14 @@ off, the lane itself is skipped, leaving existing `observation_sweep` /
 - **Existing parsers are unchanged.** It only reads published
   `balance_observations` (past the publication gate) and promotes them to typed
   claims.
-- Only the 3 sources whose units are recorded in `docs/sources` are covered.
+- Promotion requires a source with a documented unit and an explicit mapping.
+  - Recruit Point [balance inquiry](adr/0142-recruit-point-balances.md)
+    recognizes only the six exact account and measure pairs in
+    `RECRUIT_POINT`. Each has a separate holding. The common row is
+    `unclassified` and retains its displayed expiry. Each site row is
+    `restricted` and names its site. The earliest date is available on the
+    original balance observation, with no quantity or deadline inferred for
+    any expiring lot. The seeded rule is unsupported pending verification.
   - V Point `available_point_bucket`: prefix `v-point:store-limited:` is
     `restricted`; common buckets are `unclassified`. Regular points also display
     expiry, so kind is not inferred from its presence. Public-UI labels for some
@@ -1035,6 +1042,10 @@ ranks slots only within the same capture selected by shared
 `ELIGIBLE_VPOINT_RUNS`, without filling slots absent from an older array. Even
 an empty array can be an eligible run when history-page-0001 is published as a
 successful parse with 0 rows. This does not prove activity-window completeness.
+
+The read finds these claims by key: the claims of the chosen V Point run, and
+for most other programmes the newest published claim of each slot
+([ADR 0129, amendment 2026-12-23](adr/0129-d1-rows-read-latest-state.md#amendment-2026-12-23-reward-claims-by-slot)).
 
 `unclassified` retains quantity, displayed expiry and source refs. Consumable
 quantity is `missing / bucket_kind_unclassified`, conversion excludes it, and

@@ -863,7 +863,10 @@ const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /** Parsers of sources no shared-R2 collector writes. */
-const NOT_SHARED_R2 = new Map([["paypay-csv", "paypay"]]);
+const NOT_SHARED_R2 = new Map([
+  ["paypay-csv", "paypay"],
+  ["recruit-point-balances", "recruit-point"],
+]);
 
 function meta(sample: Sample, dataset: string | null, mime = sample.mediaType): ArtifactMeta {
   return {

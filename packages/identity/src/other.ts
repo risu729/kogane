@@ -1,3 +1,4 @@
+import { RECRUIT_LIMITED_SITES } from "../../domain/src/recruit-point.ts";
 import { currencyIdentity } from "./instruments.ts";
 import {
   record,
@@ -21,6 +22,7 @@ const LABELS: ReadonlyMap<string, string> = new Map([
   ["sony-bank", "ソニー銀行"],
   ["sbi-shinsei-bank", "SBI新生銀行 預金口座"],
   ["sbi-vc-trade", "SBI VCトレード口座"],
+  ["recruit-point", "リクルートポイント"],
   ["v-point", "Vポイント"],
   ["v-point-pay", "VポイントPay"],
   ["mobile-suica", "モバイルSuica SF"],
@@ -242,6 +244,21 @@ export function otherIdentity(input: IdentityInput): IdentityPlan {
       if (a === "sbi-vc-trade:main")
         account("exchange-account", "provider-exchange-scope-not-securities-account");
       break;
+    case "recruit-point": {
+      if (input.kind !== "balance" || input.instrument !== "RECRUIT_POINT") break;
+      if (a === "recruit-point:member:common") {
+        account("reward-account", "provider-member-recruit-points");
+      } else {
+        const site = RECRUIT_LIMITED_SITES.find(
+          (item) => a === "recruit-point:member:limited:" + item.key,
+        );
+        if (site) {
+          account("reward-account", "provider-member-site-limited-recruit-points");
+          plan.account.label = site.label + " 限定ポイント";
+        }
+      }
+      break;
+    }
     case "v-point":
       if (/^v-point:common:bucket-\d+$/u.test(a)) {
         const type = input.extra.point_type;

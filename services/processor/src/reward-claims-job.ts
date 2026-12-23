@@ -16,6 +16,7 @@
 //     or running it while another sweep runs, adds nothing new. Any other
 //     refusal of the schema raises instead of being skipped, and `promoted`
 //     counts the rows the inserts actually wrote.
+import { RECRUIT_LIMITED_SITES } from "../../../packages/domain/src/recruit-point.ts";
 import { unitScopedEligibilitySql } from "../../../packages/parsers/src/snapshot-query.ts";
 import {
   JPOINT_PUBLISHED_COHORT_CTES,
@@ -153,6 +154,30 @@ export const PROMOTION_RULES: readonly PromotionRule[] = [
     restrictionRefs: ["restriction:v-point-pay:prepaid-usage"],
   },
   {
+    sourceId: "recruit-point",
+    parserName: "recruit-point-balances",
+    metric: "displayed_recruit_points",
+    sourceAccountEquals: "recruit-point:member:common",
+    programId: "program:recruit-point",
+    holdingRef: "program:recruit-point:member:common",
+    unitRef: "points:recruit-point",
+    // The guide describes both regular and campaign common awards. A
+    // displayed date does not identify which of those terms apply.
+    bucketKind: "unclassified",
+    restrictionRefs: [],
+  },
+  ...RECRUIT_LIMITED_SITES.map(({ key }): PromotionRule => ({
+    sourceId: "recruit-point",
+    parserName: "recruit-point-balances",
+    metric: "displayed_site_limited_points",
+    sourceAccountEquals: "recruit-point:member:limited:" + key,
+    programId: "program:recruit-point",
+    holdingRef: "program:recruit-point:member:limited:" + key,
+    unitRef: "points:recruit-point",
+    bucketKind: "restricted",
+    restrictionRefs: ["restriction:recruit-point:site:" + key],
+  })),
+  {
     sourceId: "mobile-suica",
     parserName: "mobile-suica-sf-history",
     metric: "sf_balance_after_transaction",
@@ -204,6 +229,7 @@ const candidateScope = PROMOTION_RULES.map((rule) => {
   }
   if (rule.sourceAccountEquals)
     clauses.push(`b.source_account=${parameter(rule.sourceAccountEquals)}`);
+  if (rule.sourceId === "recruit-point") clauses.push(`b.instrument=${parameter("RECRUIT_POINT")}`);
   if (rule.unitRef === "JPY") clauses.push(`b.instrument=${parameter("JPY")}`);
   if (rule.programId === "program:epos") clauses.push(`b.instrument=${parameter("EPOS_POINT")}`);
   if (rule.programId === "program:j-point") {
@@ -296,6 +322,7 @@ const CONSTRAINT_FAILURE = /constraint failed|SQLITE_CONSTRAINT/u;
 
 function matches(rule: PromotionRule, row: CandidateRow): boolean {
   if (rule.sourceId !== row.source_id || rule.metric !== row.metric) return false;
+  if (rule.sourceId === "recruit-point" && row.instrument !== "RECRUIT_POINT") return false;
   if (rule.parserName !== row.parser_name) return false;
   if (rule.programId === "program:epos" && row.instrument !== "EPOS_POINT") return false;
   if (rule.sourceAccountPrefix && !row.source_account.startsWith(rule.sourceAccountPrefix))
@@ -356,6 +383,24 @@ function koganeField(extraJson: string, field: string): unknown {
   const kogane = (parsed as Record<string, unknown>)._kogane;
   if (kogane === null || typeof kogane !== "object") return undefined;
   return (kogane as Record<string, unknown>)[field];
+}
+
+function bucketExpiry(rule: PromotionRule, row: CandidateRow): TemporalValue | null {
+  if (rule.parserName === "myjcb-jpoint-history") {
+    const expiry = koganeField(row.extra_json, "observedExpiry");
+    return validTemporalValue(expiry)
+      ? expiry
+      : { kind: "unknown", reasonCode: "provider_expiry_unparsed" };
+  }
+  if (rule.sourceId === "v-point")
+    return observedExpiry(koganeField(row.extra_json, "expiration"), "Asia/Tokyo");
+  // A restricted site's earliest expiry cannot date its entire quantity.
+  if (
+    rule.sourceId === "recruit-point" &&
+    rule.sourceAccountEquals === "recruit-point:member:common"
+  )
+    return observedExpiry(koganeField(row.extra_json, "displayedExpiry"), "Asia/Tokyo");
+  return null;
 }
 
 async function digest(input: string): Promise<string> {
@@ -436,15 +481,7 @@ export async function promoteRewardClaims(
       skipped += 1;
       continue;
     }
-    const historyExpiry = koganeField(row.extra_json, "observedExpiry");
-    const expiry =
-      rule.parserName === "myjcb-jpoint-history"
-        ? validTemporalValue(historyExpiry)
-          ? historyExpiry
-          : { kind: "unknown" as const, reasonCode: "provider_expiry_unparsed" }
-        : rule.sourceId === "v-point"
-          ? observedExpiry(koganeField(row.extra_json, "expiration"), "Asia/Tokyo")
-          : null;
+    const expiry = bucketExpiry(rule, row);
     const bucketKind: BucketKind = rule.bucketKind;
     const status = row.decimal_status ?? "unparsed";
     // The claim's quantity CHECK, decided before the write: a candidate the

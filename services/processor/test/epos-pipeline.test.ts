@@ -44,12 +44,22 @@ afterEach(() => {
   read.sqlite.close();
 });
 
-async function publish(runId: string, missing: "payment-history" | "points" | null) {
-  const results = requestedTargets(startedAt).map((target) =>
-    target.dataset === missing
-      ? { target, error: "inquiry-unsupported" as const }
-      : { target, body: capture(target, sample(target)) },
-  );
+async function publish(
+  runId: string,
+  missing: "payment-history" | "points" | null,
+  payments?: string[][],
+) {
+  const results = requestedTargets(startedAt).map((target) => {
+    if (target.dataset === missing) return { target, error: "inquiry-unsupported" as const };
+    const value = sample(target);
+    return {
+      target,
+      body: capture(
+        target,
+        target.dataset === "payment-history" && payments ? { ...value, rows: payments } : value,
+      ),
+    };
+  });
   const plan = await eposRunPlan({
     runId,
     version: "epos-collector-v1",
@@ -133,4 +143,29 @@ test("a missing EPOS point capture creates no zero and leaves prepaid usable", a
       "SELECT program_id FROM reward_bucket_claims_v2 ORDER BY id DESC LIMIT 1",
     ).first(),
   ).toEqual({ program_id: "program:epos-prepaid" });
+});
+
+test("a repeated EPOS payment history lists each payment once and keeps rows that left the view", async () => {
+  const payments = async () =>
+    (await createD1ObservationReader(env.DB).listTransactions({ source: "epos", offset: 0 }))
+      .filter((row) => row.parser.startsWith("epos-payment-history@"))
+      .map((row) => [row.as_of, row.amount_minor]);
+  await publish("epos-history-first", null);
+  expect(await payments()).toEqual([
+    ["2023-12-10", "1200"],
+    ["2023-09-10", "100"],
+  ]);
+  // The oldest row left the rolling view. Two equal payments on one day are
+  // separate lines, not a repeat.
+  await publish("epos-history-second", null, [
+    ["2023/12/27", "100円", "口座引落", ""],
+    ["2023/12/27", "100円", "口座引落", ""],
+    ["2023/12/10", "1,200円", "口座引落", ""],
+  ]);
+  expect(await payments()).toEqual([
+    ["2023-12-27", "100"],
+    ["2023-12-27", "100"],
+    ["2023-12-10", "1200"],
+    ["2023-09-10", "100"],
+  ]);
 });

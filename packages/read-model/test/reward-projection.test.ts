@@ -192,6 +192,7 @@ describe("the stored buckets against the seeded rules", () => {
       ["rule:epos:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:epos-prepaid:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:mobile-suica-sf:validity", "v1", "unsupported", "needs-rule-verification"],
+      ["rule:recruit-point:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:v-point:fixed-expiry-lot", "v1", "fixed-lot", "verified"],
       ["rule:v-point:regular-inactivity", "v1", "inactivity", "verified"],
       ["rule:v-point-pay:prepaid-validity", "v1", "unsupported", "needs-rule-verification"],

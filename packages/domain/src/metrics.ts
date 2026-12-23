@@ -324,6 +324,32 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
       },
     }),
   ),
+  ...(["common", "site-limited"] as const).map((bucket) =>
+    entry(
+      [
+        balance("recruit-point", "recruit-point-balances", [
+          bucket === "common" ? "displayed_recruit_points" : "displayed_site_limited_points",
+        ]),
+      ],
+      {
+        metricId: "recruit-point." + bucket,
+        measurementKind: "stock",
+        subjectKind: "pocket",
+        unitDimension: "reward",
+        signMeaning: "provider-sign",
+        timeBasis: "point-in-time",
+        aggregationRule: "non-additive",
+        overlapGroup: "recruit-point:member",
+        sourceAuthority: "provider-reported",
+        legacyBalance: {
+          kind: "asset",
+          measurementKind: "balance",
+          assetClass: "reward",
+          timeBasis: "reported_snapshot",
+        },
+      },
+    ),
+  ),
   entry([balance("myjcb", "myjcb-jpoint-history", ["jpoint_acquisition_remaining"])], {
     metricId: "jpoint.acquisition-balance",
     measurementKind: "stock",

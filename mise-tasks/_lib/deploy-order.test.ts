@@ -138,7 +138,7 @@ describe("the deployment ledger describes every Worker CI validates", () => {
     const checked = order.workers.filter(
       (worker) => worker.role === "producer" && worker.deploy && worker.healthPath !== "",
     );
-    expect(checked).toHaveLength(14);
+    expect(checked).toHaveLength(13);
     expect(checked.every((worker) => worker.healthAuth === "none")).toBe(true);
   });
 
@@ -220,7 +220,6 @@ describe("consumers deploy before producers (G5-14)", () => {
       "sony-bank-worker",
       "st-george-worker",
       "prestia-bank-worker",
-      "epos-worker",
       "vpass-json",
       "vpoint-worker",
       "processor",
@@ -243,7 +242,11 @@ describe("consumers deploy before producers (G5-14)", () => {
     // audit and test-harness configurations.
     const producers = order.workers.filter((worker) => worker.role === "producer");
     expect(producers.length).toBe(15);
-    expect(producers.every((worker) => worker.deploy)).toBe(true);
+    // A new Worker waits here until the release token may edit it
+    // (docs/ci-cd.md): its deploy would fail and stop every release.
+    expect(producers.filter((worker) => !worker.deploy).map((worker) => worker.name)).toEqual([
+      "epos-worker",
+    ]);
     expect(producers.every((worker) => worker.path.startsWith("services/collector-"))).toBe(true);
     expect(order.workers.filter((worker) => worker.role === "probe").length).toBeGreaterThan(0);
     expect(order.workers.some((worker) => worker.role === "probe" && worker.deploy)).toBe(false);
@@ -445,7 +448,6 @@ describe("the deploy workflow follows the ledger", () => {
       "Capture the exact St.George publication before waiting",
       "Verify the St.George Container application and image",
       "Deploy the PRESTIA bank collector",
-      "Deploy the EPOS collector",
       "Deploy the Vpass collector",
       "Deploy the V Point collector",
       "Deploy the Processor",
