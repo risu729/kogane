@@ -106,6 +106,7 @@ const NOT_IN_REGISTRY = [
   "epos-prepaid-balance",
   "myjcb-debit-other-statement",
   "recruit-point-balances",
+  "yodobashi-balance",
   "prestia-bank-balances",
   "sbi-account-assets-current",
   "sbi-account-assets-history",

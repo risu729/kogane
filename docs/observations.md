@@ -99,6 +99,17 @@ successful parse published. No migration is required. Tests in
 `packages/parsers/test/sbi-vc-refusals.test.ts` cover both directions,
 malformed labels and a disagreement after a valid historical row.
 
+## Yodobashi Gold Point member balance
+
+[ADR 0144](adr/0144-yodobashi-gold-point.md) limits this inquiry to the
+[account widget](sources/yodobashi.md#one-online-balance).
+`yodobashi-balance` reads one `balance.json` from unit and dataset
+`balance`. It emits `displayed_yodobashi_gold_points` once in
+`YODOBASHI_GOLD_POINT`, preserving the displayed through-day in
+`_kogane.displayedExpiry` and the civil date in `_kogane.validThrough`.
+Neither the fetch time nor the displayed day establishes a renewal.
+The balance stays outside net assets and activity.
+
 ## d POINT CLUB member observations
 
 [ADR 0143](adr/0143-d-point-observations.md) defines the point details

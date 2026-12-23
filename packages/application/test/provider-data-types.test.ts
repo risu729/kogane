@@ -26,6 +26,7 @@ const NOT_A_DATA_TYPE: Readonly<Record<string, string>> = {
   "myjcb-canonical-evidence-boundary":
     "keeps the menu and discovery pages as evidence, no observation",
   "recruit-point-balances": "Recruit Point has no registered collector yet (#461)",
+  "yodobashi-balance": "Yodobashi Gold Point has no registered collector yet (#508)",
   "paypay-csv": "a manual CSV import; PayPay has no collector (#455)",
 };
 

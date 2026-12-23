@@ -17,7 +17,7 @@
 // silently to `unreviewed`. v2 (ADR 0015) corrected the MoneyForward id and
 // added the Mizuho and St.George direct sources.
 
-export const AUTHORITY_POLICY_RELEASE = "source-authority-v6";
+export const AUTHORITY_POLICY_RELEASE = "source-authority-v7";
 
 export const AUTHORITY_RANKS = {
   /** The institution's own screen or API for its own accounts. */
@@ -55,6 +55,7 @@ const DIRECT_SOURCES: readonly string[] = [
   "v-point",
   "v-point-pay",
   "vpass",
+  "yodobashi",
 ];
 
 export function authorityRank(sourceId: string): AuthorityRank {

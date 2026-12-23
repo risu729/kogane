@@ -88,6 +88,13 @@ export function classifyBalance(input: BalanceSemanticInput): BalanceSemantic {
   }
   const matches = (source: string, parser: string, metrics: string[]) =>
     input.sourceId === source && input.parserName === parser && metrics.includes(input.metric);
+  if (matches("yodobashi", "yodobashi-balance", ["displayed_yodobashi_gold_points"]))
+    return result(
+      "asset",
+      "ヨドバシ ゴールドポイント",
+      "会員画面に表示された残高です。店頭のポイントカードとの共通化状況は確認できません。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
   if (matches("recruit-point", "recruit-point-balances", ["displayed_recruit_points"]))
     return result(
       "asset",

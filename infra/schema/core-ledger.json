@@ -1733,6 +1733,29 @@
         }
       ],
       "sha256": "a141dada131879b35e6a26fb27711588bb59ebce35e17cee7ee2a87c393c339c"
+    },
+    {
+      "file": "0152_yodobashi_balance.sql",
+      "statementCount": 4,
+      "insertStatements": [
+        {
+          "table": "sources",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "0955956ea0d89ef35ec641963913582cf5c07307c236b019e4e3c52ad91097f4"
     }
   ],
   "tables": [
@@ -25348,7 +25371,8 @@
       "0148_sealed_instrument_uses_backfill_1.sql",
       "0149_sealed_instrument_uses_backfill_2.sql",
       "0150_sealed_instrument_uses_backfill_3.sql",
-      "0151_sealed_instrument_uses_backfill_4.sql"
+      "0151_sealed_instrument_uses_backfill_4.sql",
+      "0152_yodobashi_balance.sql"
     ],
     "schemaSha256": "16eb179adb6e5e70d7c4612a308f550b24561342a9608757e796903f10736279"
   }

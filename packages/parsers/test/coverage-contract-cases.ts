@@ -49,6 +49,8 @@ import { smbcForeignOrdinaryBalance } from "../src/parsers/smbc-foreign-ordinary
 import { smbcForeignBalance } from "./smbc-foreign-fixture.ts";
 import { recruitPointBalances } from "../src/parsers/recruit-point.ts";
 import { recruitBalancesFixture } from "./recruit-point-fixture.ts";
+import { yodobashiBalance } from "../src/parsers/yodobashi.ts";
+import { yodobashiFixture } from "./yodobashi-fixture.ts";
 import { stGeorgeBalances } from "../src/parsers/st-george.ts";
 import { prestiaBankBalances, sanitizePrestiaBankPage } from "../src/parsers/prestia-bank-html.ts";
 import { prestiaBankHtml } from "./prestia-bank-fixture.ts";
@@ -494,6 +496,14 @@ const VPASS_CREDIT: ContractParser = {
 };
 
 export const CONTRACT_PARSERS: ContractParser[] = [
+  cases(
+    yodobashiBalance,
+    meta("yodobashi", "balance", { artifactKey: "balance.json", fetchUnitKey: "balance" }),
+    {
+      "dated-total": json(yodobashiFixture()),
+      "missing-date": json({ ...yodobashiFixture(), through: "" }),
+    },
+  ),
   cases(
     dPointBalance,
     meta("d-point", "balance", { artifactKey: "balance.json", fetchUnitKey: "balance" }),

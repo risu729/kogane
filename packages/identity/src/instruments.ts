@@ -74,6 +74,18 @@ export function currencyIdentity(
       reason: "offshore-variant-not-iso-cny",
       details: { variant: "offshore" },
     };
+  if (code === "YODOBASHI_GOLD_POINT")
+    return {
+      role,
+      kind: "reward",
+      namespace: "reward-program",
+      scope: "yodobashi",
+      value: code,
+      label: "ゴールドポイント",
+      status: "identified",
+      reason: "explicit-reward-program",
+      details: {},
+    };
   if (code === "D_POINT")
     return {
       role,

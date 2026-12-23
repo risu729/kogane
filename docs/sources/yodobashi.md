@@ -97,3 +97,35 @@ a fresh supported sign-in, an unambiguous member landing page and the
 ordinary inquiry link before [collector registration](../new-collectors.md).
 Stop at an unexpected challenge, account choice or write requirement.
 A working desktop visit gives no evidence of a deployed collection.
+
+A 16:31 UTC follow-up checked the scope of the assisted visit. Only a
+password re-entry in an established profile was confirmed. The public
+[sign-in page](https://order.yodobashi.com/yc/login/index.html) also has
+a member ID field and a new-registration option. Two anonymous page
+reads timed out before the form structure could be verified. Keep the
+Worker unregistered until an initial sign-in and return to the member
+page are independently verified.
+
+### Account inquiry projection
+
+[ADR 0144](../adr/0144-yodobashi-gold-point.md) defines a single
+`application/json` projection of the visible account widget. Require
+UTF-8, at most 8 KiB, a null URL, dataset and unit `balance`, and key
+`balance.json`. Use only the five strings shown by this synthetic example.
+
+```json
+{
+  "label": "ゴールドポイント",
+  "amount": "1200",
+  "unit": "ゴールドポイント",
+  "through": "2096年4月30日",
+  "validity": "まで有効"
+}
+```
+
+The reader accepts only a positive ungrouped integer and a valid
+Japanese calendar date with one or two digits for month and day.
+Retain the original text and its civil date without a time of day.
+Refuse an unrecognized layout, extra fields, a missing date and a partial
+or failed run. No history ingestion, claim promotion or collector
+registration is included.

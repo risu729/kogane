@@ -197,6 +197,33 @@ describe("the stored buckets against the seeded rules", () => {
       ["rule:v-point:fixed-expiry-lot", "v1", "fixed-lot", "verified"],
       ["rule:v-point:regular-inactivity", "v1", "inactivity", "verified"],
       ["rule:v-point-pay:prepaid-validity", "v1", "unsupported", "needs-rule-verification"],
+      ["rule:yodobashi:validity", "v1", "unsupported", "needs-rule-verification"],
+    ]);
+  });
+
+  test("Yodobashi computes no renewal for an unclassified holding", () => {
+    const rows = projection(rules, "2096-01-01T00:00:00.000Z", [
+      bucketRow(
+        "program:yodobashi",
+        "yodobashi:member",
+        "points",
+        "unclassified",
+        { coefficient: "1200", scale: 0 },
+        null,
+      ),
+    ]).filter((entry) => entry.programId === "program:yodobashi");
+    expect(rows).toMatchObject([
+      {
+        ruleId: "rule:yodobashi:validity",
+        expiresOn: null,
+        state: "needs-rule-verification",
+        expiryBasis: {
+          computed: {
+            reasonCode: "bucket_kind_unclassified",
+            rule: { family: "unsupported", verification: "needs-rule-verification" },
+          },
+        },
+      },
     ]);
   });
 

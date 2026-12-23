@@ -868,6 +868,7 @@ const NOT_SHARED_R2 = new Map([
   ["d-point-history", "d-point"],
   ["paypay-csv", "paypay"],
   ["recruit-point-balances", "recruit-point"],
+  ["yodobashi-balance", "yodobashi"],
 ]);
 
 function meta(sample: Sample, dataset: string | null, mime = sample.mediaType): ArtifactMeta {

@@ -24,6 +24,7 @@ const LABELS: ReadonlyMap<string, string> = new Map([
   ["sbi-shinsei-bank", "SBI新生銀行 預金口座"],
   ["sbi-vc-trade", "SBI VCトレード口座"],
   ["recruit-point", "リクルートポイント"],
+  ["yodobashi", "ヨドバシ・ドット・コム"],
   ["v-point", "Vポイント"],
   ["v-point-pay", "VポイントPay"],
   ["mobile-suica", "モバイルSuica SF"],
@@ -253,6 +254,10 @@ export function otherIdentity(input: IdentityInput): IdentityPlan {
     case "sbi-vc-trade":
       if (a === "sbi-vc-trade:main")
         account("exchange-account", "provider-exchange-scope-not-securities-account");
+      break;
+    case "yodobashi":
+      if (input.instrument === "YODOBASHI_GOLD_POINT" && a === "yodobashi:member:points")
+        account("reward-account", "provider-member-yodobashi");
       break;
     case "recruit-point": {
       if (input.kind !== "balance" || input.instrument !== "RECRUIT_POINT") break;

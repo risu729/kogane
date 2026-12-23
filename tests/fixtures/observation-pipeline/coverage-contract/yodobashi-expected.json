@@ -1,0 +1,28 @@
+{
+  "yodobashi-balance": {
+    "dated-total": {
+      "observations": [
+        {
+          "kind": "balance",
+          "sourceAccount": "yodobashi:member:points",
+          "metric": "displayed_yodobashi_gold_points",
+          "amountScale": 0,
+          "amountText": "1200",
+          "instrument": "YODOBASHI_GOLD_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.amount",
+          "extra": {
+            "_kogane": {
+              "displayedExpiry": "2096年4月30日",
+              "validThrough": "2096-04-30"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "missing-date": {
+      "error": true
+    }
+  }
+}
