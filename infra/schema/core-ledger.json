@@ -1683,6 +1683,56 @@
         }
       ],
       "sha256": "2f41a22d3fc3fc69fb85b0319ac60448790299a25b1647b8693b5a736985d192"
+    },
+    {
+      "file": "0147_sealed_instrument_uses.sql",
+      "statementCount": 6,
+      "insertStatements": [],
+      "sha256": "ca424173d06ff372adf0acc5ff17aba74dc2ecc6eacb2120503fbf28296b0f8f"
+    },
+    {
+      "file": "0148_sealed_instrument_uses_backfill_1.sql",
+      "statementCount": 1,
+      "insertStatements": [
+        {
+          "table": "sealed_instrument_uses",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "935fb7501311066bfbbef7417cd776eb444d59b7c11efcf79c391104249c6d6f"
+    },
+    {
+      "file": "0149_sealed_instrument_uses_backfill_2.sql",
+      "statementCount": 1,
+      "insertStatements": [
+        {
+          "table": "sealed_instrument_uses",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "a928ed4aa0784bad2f1d82e84d7a4352210d2db05f7ac45f8836d3f65f9f6ccb"
+    },
+    {
+      "file": "0150_sealed_instrument_uses_backfill_3.sql",
+      "statementCount": 1,
+      "insertStatements": [
+        {
+          "table": "sealed_instrument_uses",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "2e803f71d30a8687fc1301656267888a40163085594f285d823078307efe032e"
+    },
+    {
+      "file": "0151_sealed_instrument_uses_backfill_4.sql",
+      "statementCount": 2,
+      "insertStatements": [
+        {
+          "table": "sealed_instrument_uses",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "a141dada131879b35e6a26fb27711588bb59ebce35e17cee7ee2a87c393c339c"
     }
   ],
   "tables": [
@@ -10568,7 +10618,8 @@
         "identity_run_seals_no_update",
         "identity_seal_complete",
         "identity_seal_success",
-        "identity_vpass_seal_provenance"
+        "identity_vpass_seal_provenance",
+        "sealed_instrument_uses_on_seal"
       ],
       "noUpdateTriggers": [
         "identity_run_seals_no_update"
@@ -17993,6 +18044,91 @@
       "sqlSha256": "5db094ebaae5e4aa"
     },
     {
+      "name": "sealed_instrument_uses",
+      "classification": "core-keep",
+      "planRow": "identity and mappings",
+      "strict": true,
+      "withoutRowid": true,
+      "columns": [
+        {
+          "name": "identifier_id",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "identity_run_id",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 2
+        },
+        {
+          "name": "is_security",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 3
+        },
+        {
+          "name": "trade_unit_id",
+          "type": "TEXT",
+          "notNull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "unit_id",
+          "type": "TEXT",
+          "notNull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "witness_id",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 4
+        }
+      ],
+      "primaryKey": [
+        "identifier_id",
+        "identity_run_id",
+        "is_security",
+        "witness_id"
+      ],
+      "foreignKeys": [
+        {
+          "column": "identity_run_id",
+          "references": "identity_run_seals(identity_run_id)",
+          "onDelete": "NO ACTION",
+          "onUpdate": "NO ACTION"
+        },
+        {
+          "column": "witness_id",
+          "references": "identity_observations(id)",
+          "onDelete": "NO ACTION",
+          "onUpdate": "NO ACTION"
+        }
+      ],
+      "indexes": [],
+      "triggers": [
+        "sealed_instrument_uses_no_delete",
+        "sealed_instrument_uses_no_update",
+        "sealed_instrument_uses_provenance"
+      ],
+      "noUpdateTriggers": [
+        "sealed_instrument_uses_no_update"
+      ],
+      "noDeleteTriggers": [
+        "sealed_instrument_uses_no_delete"
+      ],
+      "appendOnly": true,
+      "sqlSha256": "25972c3a4c40aefd"
+    },
+    {
       "name": "settlement_relations",
       "classification": "core-keep",
       "planRow": "economic events",
@@ -19290,6 +19426,30 @@
         "policy_recorded"
       ],
       "sqlSha256": "bc692b2438e2bda5"
+    },
+    {
+      "name": "instrument_use_inputs",
+      "columns": [
+        "identifier_id",
+        "identity_run_id",
+        "is_security",
+        "trade_unit_id",
+        "unit_id",
+        "witness_id"
+      ],
+      "sqlSha256": "071c1914a1da87bf"
+    },
+    {
+      "name": "instrument_use_references",
+      "columns": [
+        "identifier_id",
+        "identity_run_id",
+        "is_security",
+        "trade_unit_id",
+        "unit_id",
+        "witness_id"
+      ],
+      "sqlSha256": "8b21cbbdb5ecb4c9"
     },
     {
       "name": "legacy_metadata_projections",
@@ -23888,6 +24048,34 @@
       "sqlSha256": "50a00c69658aea91"
     },
     {
+      "name": "sealed_instrument_uses_no_delete",
+      "table": "sealed_instrument_uses",
+      "timing": "BEFORE",
+      "event": "DELETE",
+      "sqlSha256": "657751e6b6b95ce6"
+    },
+    {
+      "name": "sealed_instrument_uses_no_update",
+      "table": "sealed_instrument_uses",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "sqlSha256": "79493ce64d994bd4"
+    },
+    {
+      "name": "sealed_instrument_uses_on_seal",
+      "table": "identity_run_seals",
+      "timing": "AFTER",
+      "event": "INSERT",
+      "sqlSha256": "8a140285f55934bd"
+    },
+    {
+      "name": "sealed_instrument_uses_provenance",
+      "table": "sealed_instrument_uses",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "sqlSha256": "75219008d904041e"
+    },
+    {
       "name": "settlement_relations_no_delete",
       "table": "settlement_relations",
       "timing": "BEFORE",
@@ -24834,9 +25022,9 @@
     }
   ],
   "summary": {
-    "tableCount": 159,
-    "viewCount": 47,
-    "triggerCount": 644,
+    "tableCount": 160,
+    "viewCount": 49,
+    "triggerCount": 648,
     "explicitIndexCount": 162,
     "byClassification": {
       "core-keep": [
@@ -24957,6 +25145,7 @@
         "run_inventories",
         "run_inventory_items",
         "scheduled_payment_observations",
+        "sealed_instrument_uses",
         "settlement_relations",
         "source_accounts",
         "source_external_ids",
@@ -25081,6 +25270,7 @@
       "pending_posted_reviewed_rows",
       "producer_sources",
       "run_inventory_items",
+      "sealed_instrument_uses",
       "snapshot_selection_containers",
       "snapshot_selection_members",
       "source_external_ids"
@@ -25154,8 +25344,12 @@
       "0133_epos_snapshot_policies.sql",
       "0134_epos_schedule.sql",
       "0135_recruit_point_balances.sql",
-      "0146_d_point_observations.sql"
+      "0146_d_point_observations.sql",
+      "0148_sealed_instrument_uses_backfill_1.sql",
+      "0149_sealed_instrument_uses_backfill_2.sql",
+      "0150_sealed_instrument_uses_backfill_3.sql",
+      "0151_sealed_instrument_uses_backfill_4.sql"
     ],
-    "schemaSha256": "5f6723024e25db9bfcdd0e3a5c464ac0007de49c458e0457011172a8278f50f5"
+    "schemaSha256": "16eb179adb6e5e70d7c4612a308f550b24561342a9608757e796903f10736279"
   }
 }
