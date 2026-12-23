@@ -99,6 +99,16 @@ successful parse published. No migration is required. Tests in
 `packages/parsers/test/sbi-vc-refusals.test.ts` cover both directions,
 malformed labels and a disagreement after a valid historical row.
 
+## JMB valid miles
+
+[ADR 0151](adr/0151-jmb-mileage-balance.md) takes one
+[member summary](sources/jal.md#jmb-balance-projection) from
+`miles-balance`. It yields one `displayed_jmb_valid_miles` in
+`JMB_MILE` and preserves the rendered count in
+`extra._kogane.displayed`. The observation time is the capture time.
+No accrual, use, cancellation or expiry rows are established. Keep
+JAL Pay, status, bookings and credit balances separate.
+
 ## Merpay points
 
 [ADR 0150](adr/0150-merpay-points-balance.md) limits the

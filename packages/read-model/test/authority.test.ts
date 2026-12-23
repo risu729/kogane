@@ -59,7 +59,8 @@ describe("source authority policy", () => {
   });
 
   test("the authority policy keeps direct witnesses separate from the aggregator", () => {
-    expect(AUTHORITY_POLICY_RELEASE).toBe("source-authority-v12");
+    expect(AUTHORITY_POLICY_RELEASE).toBe("source-authority-v13");
+    expect(authorityRank("jal")).toBe(AUTHORITY_RANKS.direct);
     expect(authorityRank("mercari-family")).toBe(AUTHORITY_RANKS.direct);
     expect(authorityRank("mufg-card")).toBe(AUTHORITY_RANKS.direct);
     expect(authorityRank("moppy")).toBe(AUTHORITY_RANKS.direct);

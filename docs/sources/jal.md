@@ -327,3 +327,29 @@ offline reader can retain the displayed valid miles at observation time. Do not
 register a Worker or schedule until a separate read-only check verifies
 reproducible access. Do not turn a login prompt, missing value or unverified
 wallet into a zero amount.
+
+### JMB balance projection
+
+[ADR 0151](../adr/0151-jmb-mileage-balance.md) accepts one UTF-8
+`application/json` projection up to 4 KiB. Require a successful run,
+a null artifact URL, dataset and unit `miles-balance` and artifact key
+`miles-balance.json`. Use the documented member route and the exact
+visible signed-in link label. Never include its destination or click it.
+Include all matching visible summary rows and require exactly one.
+Use the whole adjacent anchor text with whitespace around the unit
+removed. The following values are synthetic.
+
+```json
+{
+  "page": "https://www.jal.co.jp/ja-jp/mileage.html",
+  "signedInLink": "ログアウト",
+  "rows": [["有効マイル", "1,200マイル"]]
+}
+```
+
+A bare count, a different unit, malformed grouping or extra fields
+invalidate the projection. Refuse the guest layout even if it shows
+a number. A zero balance was not observed, so `0マイル` is refused too. The
+check did not record whether the count was grouped. The reader accepts plain
+digits and digits grouped by three. Keep the
+capture time without inventing a provider as-of time or remaining days.

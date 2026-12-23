@@ -109,6 +109,11 @@ test("migrations seed only programmes with a documented unit and refuses an unve
     { program_id: "program:epos-prepaid", unit_ref: "JPY", holding_kind: "prepaid-balance" },
     { program_id: "program:j-point", unit_ref: "points:j-point", holding_kind: "reward-points" },
     {
+      program_id: "program:jal-mileage-bank",
+      unit_ref: "miles:jal-mileage-bank",
+      holding_kind: "reward-points",
+    },
+    {
       program_id: "program:merpay-points",
       unit_ref: "points:merpay",
       holding_kind: "reward-points",
@@ -168,6 +173,12 @@ test("migrations seed only programmes with a documented unit and refuses an unve
     },
     {
       rule_id: "rule:epos:validity",
+      family: "unsupported",
+      verification: "needs-rule-verification",
+      deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
+    },
+    {
+      rule_id: "rule:jal-mileage-bank:validity",
       family: "unsupported",
       verification: "needs-rule-verification",
       deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",

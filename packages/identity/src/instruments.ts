@@ -134,6 +134,18 @@ export function currencyIdentity(
       reason: "explicit-reward-program",
       details: {},
     };
+  if (code === "JMB_MILE")
+    return {
+      role,
+      kind: "reward",
+      namespace: "reward-program",
+      scope: "jal-mileage-bank",
+      value: code,
+      label: "JALマイル",
+      status: "identified",
+      reason: "explicit-reward-program",
+      details: {},
+    };
   if (code === "D_POINT")
     return {
       role,

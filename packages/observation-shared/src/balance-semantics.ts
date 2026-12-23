@@ -140,6 +140,13 @@ export function classifyBalance(input: BalanceSemanticInput): BalanceSemantic {
       "有効期限別の内訳と照合したポイント残高です。メルペイ残高やdポイントは含みません。",
       { assetClass: "reward", timeBasis: "reported_snapshot" },
     );
+  if (matches("jal", "jal-mileage-bank-miles-balance", ["displayed_jmb_valid_miles"]))
+    return result(
+      "asset",
+      "JALマイレージバンク 有効マイル",
+      "会員ページに表示された有効マイルです。JAL Payの残高やステイタス判定用のポイントは含みません。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
   if (matches("recruit-point", "recruit-point-balances", ["displayed_recruit_points"]))
     return result(
       "asset",
