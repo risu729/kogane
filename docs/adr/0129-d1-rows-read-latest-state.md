@@ -771,6 +771,11 @@ eligibility rule to them:
   ([ADR 0107](0107-myjcb-point-history-and-document-boundary.md)), and finding
   those walks the J-POINT captures already.
 
+A read filtered to one programme skips the parts of the others. The J-POINT
+history columns are NULL for a bucket of another programme without reading the
+J-POINT captures. Before, they were read for every bucket, which cost one row
+per stored MyJCB artifact.
+
 Options not taken:
 
 - Only the V Point part, without an index. Every other claim is then read twice.
@@ -799,5 +804,8 @@ Rolling back the reader needs no migration. The index can stay.
 random, scaled and mixed-programme stores: superseded parses, other releases,
 several holdings and buckets, ties, programme filters and offsets. They also
 check the plans without statistics. `tick-rows-read.test.ts` measures the
-scheduled read in Miniflare D1 at 67 rows for both 30 and 60 capture days (290
-and 530 before), with a ceiling of 70.
+scheduled read in Miniflare D1. On a store whose only claims are V Point's it
+costs 60 rows for both 30 and 60 capture days (290 and 530 before). With one
+Mobile Suica claim more per day it costs 75 for both, and a read filtered to
+Mobile Suica 25. J-POINT claims stay in proportion: one more per day adds 433
+rows at 30 days and 853 at 60.

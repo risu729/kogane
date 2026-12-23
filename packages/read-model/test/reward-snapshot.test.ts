@@ -244,6 +244,19 @@ test("publication replacement and rollback use the current parse inside the sele
   s.db.close();
 });
 
+test("a V Point claim whose capture belongs to another source is never current", () => {
+  const s = new QualityStore();
+  capture(s, 1, [10]);
+  const at = "2099-01-02T00:00:00.000Z";
+  // Promotion never writes this; the source condition is the read's own.
+  const run = s.run({ source: "mobile-suica", at, artifacts });
+  const [info] = run.artifacts.map((id, i) => s.parse(id, parsers[i]!, { kind: "published" }));
+  claim(s, info!, 0, 20, at);
+  expect(current(s, BEFORE_RUN_LOOKUP).map((x) => x.quantity_coefficient)).not.toContain("20");
+  expect(current(s)).toEqual(current(s, BEFORE_RUN_LOOKUP));
+  s.db.close();
+});
+
 test("eligible run tie breaking and bounded promotion never fill current holes from older claims", () => {
   const s = new QualityStore();
   capture(s, 1, [10, 20]);

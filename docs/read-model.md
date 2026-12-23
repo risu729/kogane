@@ -526,7 +526,7 @@ their reward claims per day), copied into Miniflare D1:
 | `latestBalanceCandidatesSql("memo")` | `captureFixedInput`  | 6,711 (37,703) | 12,711 (74,953) |   1.89 | 20 / 20       |
 | `listPositions` on the memo          | `runReportJob`       | 3,108 (20,041) |  5,808 (39,791) |   1.87 | 3 / 3         |
 | `positionValuationsSql("memo")`      | `runReportJob`       |    79 (12,371) |     79 (24,401) |   1.00 | 3 / 3         |
-| `currentRewardBucketsSql("memo")`    | `captureRewardInput` |    67 (8,571) |    67 (17,101) |   1.00 | 2 / 2         |
+| `currentRewardBucketsSql("memo")`    | `captureRewardInput` |     60 (8,571) |     60 (17,101) |   1.00 | 2 / 2         |
 | the memo walk (`insertMembers`)      | `ensureSnapshotMemo` |            968 |           1,448 |   1.50 | (insert)      |
 | `STALE_CARD_PURCHASE_KEYS_SQL`       | `cardPurchaseSweep`  |         13,516 |          24,089 |   1.78 | 5 / 5         |
 | `currentCardUsageSql` page           | `cardPurchaseSweep`  |         12,725 |          23,137 |   1.82 | 68 / 85       |

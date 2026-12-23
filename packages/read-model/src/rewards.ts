@@ -84,6 +84,8 @@ export function page<T>(rows: T[], offset: number, limit = REWARD_PAGE_LIMIT): P
  *   that artifact published it.
  * - J-POINT: every claim. `JPOINT_REWARD_MEMBERSHIP` decides below, and its
  *   cohort reads walk the J-POINT captures anyway.
+ *
+ * A programme filter skips the parts of the other programmes.
  */
 const CURRENT_CLAIM_IDS = `reward_slots AS (
   SELECT c.program_id, c.holding_ref, c.bucket_ref
@@ -112,6 +114,7 @@ const CURRENT_CLAIM_IDS = `reward_slots AS (
   FROM reward_slots s
   UNION ALL
   SELECT c.id FROM reward_bucket_claims_v2 c WHERE c.program_id = 'program:j-point'
+    AND (?2 IS NULL OR ?2 = 'program:j-point')
   UNION ALL
   SELECT c.id FROM current_vpoint_runs chosen
   CROSS JOIN ${visibleEvidence.fetchRuns} f ON f.id = chosen.fetch_run_id
@@ -119,6 +122,7 @@ const CURRENT_CLAIM_IDS = `reward_slots AS (
   CROSS JOIN published_parse_runs published ON published.fetch_artifact_id = fa.id
   CROSS JOIN reward_bucket_claims_v2 c ON c.parse_run_id = published.parse_run_id
   WHERE fa.source_id = 'v-point' AND c.program_id = 'program:v-point'
+    AND (?2 IS NULL OR ?2 = 'program:v-point')
 )`;
 
 /**
