@@ -29,6 +29,35 @@ function input(
 }
 
 describe("non-SBI account identification", () => {
+  test("JMB mileage is local to the member and distinct from wallet and status balances", () => {
+    const slot = "jal-mileage-bank:member:miles";
+    const scope = { kind: "balance", currency: null, instrument: "JMB_MILE" } as const;
+    const reward = otherIdentity(input("jal", slot, scope));
+    expect(reward.account).toMatchObject({
+      label: "JALマイレージバンク",
+      key: [slot],
+      status: "provider-local",
+      role: "reward-account",
+    });
+    expect(reward.instruments).toMatchObject([
+      { scope: "jal-mileage-bank", kind: "reward", namespace: "reward-program", value: "JMB_MILE" },
+    ]);
+    expect(
+      otherIdentity(input("jal", slot, { ...scope, kind: "transaction" })).account.status,
+    ).toBe("unresolved");
+    for (const instrument of ["JPY", "JAL_PAY_POINT", "FLY_ON"])
+      expect(otherIdentity(input("jal", slot, { ...scope, instrument })).account.status).toBe(
+        "unresolved",
+      );
+    for (const other of [
+      "jal:member",
+      "jal-mileage-bank:member:miles:extra",
+      "jal-pay:member",
+      "jal:member:status",
+      "jal:card",
+    ])
+      expect(otherIdentity(input("jal", other, scope)).account.status).toBe("unresolved");
+  });
   test("the Merpay point member is distinct from sales, cash and linked d POINT", () => {
     const source = "mercari-family";
     const slot = "merpay:member:points";

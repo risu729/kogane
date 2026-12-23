@@ -237,6 +237,23 @@ export const UNKNOWN_METRIC: MetricDefinition = {
 
 // Order matters and mirrors the branch order of classifyBalance / classifyActivity.
 export const METRIC_REGISTRY: readonly RegistryEntry[] = [
+  entry([balance("jal", "jal-mileage-bank-miles-balance", ["displayed_jmb_valid_miles"])], {
+    metricId: "jmb.displayed-valid-miles",
+    measurementKind: "stock",
+    subjectKind: "program",
+    unitDimension: "reward",
+    signMeaning: "unsigned",
+    timeBasis: "point-in-time",
+    aggregationRule: "non-additive",
+    overlapGroup: "jal-mileage-bank:member:miles",
+    sourceAuthority: "provider-reported",
+    legacyBalance: {
+      kind: "asset",
+      measurementKind: "balance",
+      assetClass: "reward",
+      timeBasis: "reported_snapshot",
+    },
+  }),
   entry([balance("mercari-family", "merpay-points-balance", ["displayed_merpay_points"])], {
     metricId: "merpay.displayed-points",
     measurementKind: "stock",

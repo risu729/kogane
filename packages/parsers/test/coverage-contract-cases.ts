@@ -51,6 +51,8 @@ import { smbcForeignOrdinaryBalance } from "../src/parsers/smbc-foreign-ordinary
 import { smbcForeignBalance } from "./smbc-foreign-fixture.ts";
 import { recruitPointBalances } from "../src/parsers/recruit-point.ts";
 import { recruitBalancesFixture } from "./recruit-point-fixture.ts";
+import { jmbMileageBalance } from "../src/parsers/jmb.ts";
+import { jmbFixture } from "./jmb-fixture.ts";
 import { merpayPointsBalance } from "../src/parsers/merpay.ts";
 import { merpayFixture } from "./merpay-fixture.ts";
 import { mercariSalesHistory } from "../src/parsers/mercari.ts";
@@ -508,6 +510,17 @@ const VPASS_CREDIT: ContractParser = {
 };
 
 export const CONTRACT_PARSERS: ContractParser[] = [
+  cases(
+    jmbMileageBalance,
+    meta("jal", "miles-balance", {
+      artifactKey: "miles-balance.json",
+      fetchUnitKey: "miles-balance",
+    }),
+    {
+      "valid-miles": json(jmbFixture()),
+      "signed-out": json({ ...jmbFixture(), signedInLink: "ログイン" }),
+    },
+  ),
   cases(
     merpayPointsBalance,
     meta("mercari-family", "points-balance", {

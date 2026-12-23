@@ -26,6 +26,7 @@ const LABELS: ReadonlyMap<string, string> = new Map([
   ["sbi-shinsei-bank", "SBI新生銀行 預金口座"],
   ["sbi-vc-trade", "SBI VCトレード口座"],
   ["recruit-point", "リクルートポイント"],
+  ["jal", "JAL"],
   ["moppy", "モッピー"],
   ["ponta", "PontaWeb"],
   ["wester", "WESTERポイント"],
@@ -311,6 +312,16 @@ export function otherIdentity(input: IdentityInput): IdentityPlan {
       if (a === "moppy:member:held" || a === "moppy:member:pending") {
         account("reward-account", "provider-member-moppy");
         plan.account.key = ["moppy:member"];
+      }
+      break;
+    case "jal":
+      if (
+        a === "jal-mileage-bank:member:miles" &&
+        input.kind === "balance" &&
+        input.instrument === "JMB_MILE"
+      ) {
+        account("reward-account", "provider-member-jmb");
+        plan.account.label = "JALマイレージバンク";
       }
       break;
     case "recruit-point": {

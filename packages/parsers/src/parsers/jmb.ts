@@ -1,0 +1,63 @@
+import { readJmbMileageBalance } from "../../../domain/src/jmb.ts";
+import type { ArtifactMeta, Parser } from "../types.ts";
+import { containerClaim } from "./coverage.ts";
+import { decodeUtf8 } from "./util.ts";
+
+function accepts(a: ArtifactMeta) {
+  return a.sourceId === "jal" && a.dataset === "miles-balance" && a.mime === "application/json";
+}
+
+export const jmbMileageBalance: Parser = {
+  name: "jal-mileage-bank-miles-balance",
+  version: "1.0.0",
+  accepts,
+  parse(bytes, a) {
+    if (
+      !accepts(a) ||
+      bytes.length > 4 * 1024 ||
+      a.url !== null ||
+      a.fetchUnitKey !== "miles-balance" ||
+      a.artifactKey !== "miles-balance.json" ||
+      a.runWindow != null ||
+      a.period != null ||
+      (a.statementState != null && a.statementState !== "unknown") ||
+      a.runStatus !== "success" ||
+      a.runFailureCount !== 0
+    )
+      throw new Error("jmb_mileage_unit_ineligible");
+
+    let value: unknown;
+    try {
+      value = JSON.parse(decodeUtf8(bytes));
+    } catch {
+      throw new Error("jmb_mileage_json_invalid");
+    }
+    const { amount, displayed } = readJmbMileageBalance(value);
+    return {
+      observations: [
+        {
+          kind: "balance",
+          sourceAccount: "jal-mileage-bank:member:miles",
+          metric: "displayed_jmb_valid_miles",
+          instrument: "JMB_MILE",
+          amountScale: 0,
+          amountText: amount,
+          observedAt: a.fetchedAt,
+          rawLocator: "json:$.rows[0][1]",
+          extra: { _kogane: { amountBasis: "displayed-valid-miles", displayed } },
+        },
+      ],
+      warnings: [],
+      issues: [],
+      coverage: [
+        containerClaim({
+          artifact: a,
+          issues: [],
+          observedCount: 1,
+          expectedCount: 1,
+          evidenceRefs: ["json:$.rows[0]"],
+        }),
+      ],
+    };
+  },
+};

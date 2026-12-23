@@ -238,6 +238,13 @@ record quoting the provider's terms themselves**. Otherwise
 `verification='needs-rule-verification'` and `family='unsupported'`; a migration
 CHECK enforces this pairing. Unverified rules derive no expiry.
 
+[CORE 0159](adr/0151-jmb-mileage-balance.md) registers
+`program:jal-mileage-bank` in `miles:jal-mileage-bank`.
+[Programme terms and status exceptions](sources/jal.md#expiry-and-history)
+make the applicable rule depend on earning and membership information
+absent from the summary. Keep `rule:jal-mileage-bank:validity`
+unsupported with `needs-rule-verification`. No automatic claims are made.
+
 [CORE 0158](adr/0150-merpay-points-balance.md) registers
 `program:merpay-points` in `points:merpay`. The
 [displayed dates](sources/mercari-family.md#points-and-expiry) have

@@ -167,8 +167,9 @@ relations, writer fencing and captured CORE references; the contract is in
    overlap does.
 
 6. **Authority.** `packages/read-model/src/authority.ts`
-   (`source-authority-v12`, [ADR 0149](adr/0149-mercari-sales-history.md), v11
-   in [ADR 0148](adr/0148-mufg-card.md), v10 in
+   (`source-authority-v13`, [ADR 0151](adr/0151-jmb-mileage-balance.md), v12 in
+   [ADR 0149](adr/0149-mercari-sales-history.md), v11 in
+   [ADR 0148](adr/0148-mufg-card.md), v10 in
    [ADR 0147](adr/0147-moppy-balance.md), v9 in
    [ADR 0146](adr/0146-ponta-balance.md), v8 in
    [ADR 0145](adr/0145-wester-points-balance.md), v7 in
@@ -180,11 +181,11 @@ relations, writer fencing and captured CORE references; the contract is in
    [ADR 0015](adr/0015-source-authority-v2.md)) supplies the caller policy
    `selectAdoptedSet` takes. It names sources by CORE `sources.id`:
 
-   | Rank | Class      | Sources                                                                                                                                                                                                                                                                                                      |
-   | ---- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-   | 0    | direct     | `d-point`, `epos`, `global-pass`, `prestia`, `mercari-family`, `mizuho-bank`, `mobile-suica`, `moppy`, `mufg-card`, `myjcb`, `ponta`, `recruit-point`, `sbi-securities`, `sbi-shinsei-bank`, `sbi-vc-trade`, `smbc-bank`, `sony-bank`, `st-george`, `v-point`, `v-point-pay`, `vpass`, `wester`, `yodobashi` |
-   | 1    | aggregator | `moneyforward-me`                                                                                                                                                                                                                                                                                            |
-   | 2    | unreviewed | every other source id                                                                                                                                                                                                                                                                                        |
+   | Rank | Class      | Sources                                                                                                                                                                                                                                                                                                             |
+   | ---- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | 0    | direct     | `d-point`, `epos`, `global-pass`, `prestia`, `jal`, `mercari-family`, `mizuho-bank`, `mobile-suica`, `moppy`, `mufg-card`, `myjcb`, `ponta`, `recruit-point`, `sbi-securities`, `sbi-shinsei-bank`, `sbi-vc-trade`, `smbc-bank`, `sony-bank`, `st-george`, `v-point`, `v-point-pay`, `vpass`, `wester`, `yodobashi` |
+   | 1    | aggregator | `moneyforward-me`                                                                                                                                                                                                                                                                                                   |
+   | 2    | unreviewed | every other source id                                                                                                                                                                                                                                                                                               |
 
    A rank never establishes that two scopes are the same measurement; it only
    decides which side of an unproven overlap stays adopted, and equal ranks

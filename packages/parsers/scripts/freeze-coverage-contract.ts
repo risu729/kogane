@@ -47,6 +47,7 @@ function fileOf(parser: string, name: string): string {
   if (parser === "moneyforward-detail-balances") return "moneyforward-detail-expected.json";
   if (OBSERVED_SHAPES.has(`${parser}/${name}`)) return "sbi-shinsei-observed-shapes-expected.json";
   if (parser === "recruit-point-balances") return "recruit-point-expected.json";
+  if (parser === "jal-mileage-bank-miles-balance") return "jmb-expected.json";
   if (parser === "merpay-points-balance") return "merpay-expected.json";
   if (parser === "mercari-sales-history") return "mercari-expected.json";
   if (parser === "mufg-card-billing-overview" || parser === "mufg-card-confirmed-usage")

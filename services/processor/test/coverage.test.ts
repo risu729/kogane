@@ -89,6 +89,7 @@ test("the migration chain names every explicit policy and preserves other run-sc
         (row) =>
           row.unit_scope === "run" &&
           row.parser_name !== "recruit-point-balances" &&
+          row.parser_name !== "jal-mileage-bank-miles-balance" &&
           row.parser_name !== "merpay-points-balance" &&
           row.parser_name !== "moppy-balance" &&
           row.parser_name !== "ponta-balance" &&
@@ -146,6 +147,15 @@ test("the migration chain names every explicit policy and preserves other run-sc
   expect(policies.find((row) => row.parser_name === "merpay-points-balance")).toMatchObject({
     source_id: "mercari-family",
     dataset: "points-balance",
+    policy_id: "coverage-v1",
+    unit_scope: "run",
+    snapshot_selection: 1,
+  });
+  expect(
+    policies.find((row) => row.parser_name === "jal-mileage-bank-miles-balance"),
+  ).toMatchObject({
+    source_id: "jal",
+    dataset: "miles-balance",
     policy_id: "coverage-v1",
     unit_scope: "run",
     snapshot_selection: 1,
@@ -225,6 +235,7 @@ test("the migration chain names every explicit policy and preserves other run-sc
     "epos-payments",
     "epos-points",
     "epos-prepaid-balance",
+    "jal-mileage-bank-miles-balance",
     "merpay-points-balance",
     "moneyforward-detail-balances",
     "moppy-balance",

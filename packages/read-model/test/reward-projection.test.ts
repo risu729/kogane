@@ -192,6 +192,7 @@ describe("the stored buckets against the seeded rules", () => {
       ["rule:d-point:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:epos:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:epos-prepaid:validity", "v1", "unsupported", "needs-rule-verification"],
+      ["rule:jal-mileage-bank:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:merpay-points:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:mobile-suica-sf:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:moppy:validity", "v1", "unsupported", "needs-rule-verification"],
@@ -337,6 +338,32 @@ describe("the stored buckets against the seeded rules", () => {
     expect(rows).toMatchObject([
       {
         ruleId: "rule:merpay-points:validity",
+        expiresOn: null,
+        state: "needs-rule-verification",
+        expiryBasis: {
+          computed: {
+            reasonCode: "bucket_kind_unclassified",
+            rule: { family: "unsupported", verification: "needs-rule-verification" },
+          },
+        },
+      },
+    ]);
+  });
+
+  test("JMB home supplies no accrual days or member benefits for automatic expiry", () => {
+    const rows = projection(rules, "2096-01-01T00:00:00.000Z", [
+      bucketRow(
+        "program:jal-mileage-bank",
+        "jal-mileage-bank:member:miles",
+        "miles",
+        "unclassified",
+        { coefficient: "1200", scale: 0 },
+        null,
+      ),
+    ]).filter((entry) => entry.programId === "program:jal-mileage-bank");
+    expect(rows).toMatchObject([
+      {
+        ruleId: "rule:jal-mileage-bank:validity",
         expiresOn: null,
         state: "needs-rule-verification",
         expiryBasis: {

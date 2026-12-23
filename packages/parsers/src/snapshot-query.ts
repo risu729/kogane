@@ -37,6 +37,7 @@ export const SNAPSHOT_DATASETS = [
   ["smbc-direct-balance", "balance-normalized"],
   ["smbc-foreign-ordinary-balance", "foreign-ordinary-aud-balance"],
   ["recruit-point-balances", "balances"],
+  ["jal-mileage-bank-miles-balance", "miles-balance"],
   ["merpay-points-balance", "points-balance"],
   ["moppy-balance", "balance"],
   ["ponta-balance", "balance"],

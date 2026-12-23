@@ -1,4 +1,5 @@
 0989a82a25529b857da1efea9d25db6ce5a65704af8641bde5c23db2259be54f  tests/fixtures/observation-pipeline/coverage-contract/mercari-expected.json
+db960a652b6d6eb1d0b8f7194f838c74eb8bb154b831e74819faf75f4b19422d  tests/fixtures/observation-pipeline/coverage-contract/jmb-expected.json
 05f47892dcfa2a6a421c255f6330c5c32d4848499121715506e056bc0e953864  tests/fixtures/observation-pipeline/coverage-contract/merpay-expected.json
 d00d8f21e7f73ab0ee981802be648bd9fdbddbb1b885a99b6578d3cf0d8f94ec  tests/fixtures/observation-pipeline/coverage-contract/mufg-card-expected.json
 14afee3e1488fae9f5eb5059123391b9ae36aed72c6f2869a0e0d01da0e90a5f  tests/fixtures/observation-pipeline/coverage-contract/moppy-expected.json

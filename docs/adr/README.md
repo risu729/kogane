@@ -661,3 +661,6 @@ for current behavior.
 - [ADR 0150 – Keep dated Merpay points separate from sales and wallet cash](0150-merpay-points-balance.md)
   — proposed until the PR merges. Reconcile the displayed date rows
   to a single points amount in its own member scope.
+- [ADR 0151 – Preserve the JMB valid-mile summary without projecting expiry](0151-jmb-mileage-balance.md)
+  — proposed until the PR merges. Keep the displayed valid miles distinct
+  from qualification scores and wallet holdings.
