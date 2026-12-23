@@ -12,9 +12,11 @@
   is accepted (merged 2026-12-09 in
   [#1861](https://github.com/risu729/kogane/pull/1861)); the
   [acceptance lane amendment](#amendment-2026-12-12-the-acceptance-lane)
-  is proposed until its PR merges. The
+  is accepted (merged 2026-12-12 in
+  [#1965](https://github.com/risu729/kogane/pull/1965)); the
   [shared bank windows amendment](#amendment-2026-12-21-shared-bank-windows)
-  is proposed until its PR merges
+  is accepted (merged 2026-12-22 in
+  [#2111](https://github.com/risu729/kogane/pull/2111))
 - Date: 2026-10-04
 - Related: ADR 0032, ADR 0001 INV07, card-settlements.md
 
@@ -321,7 +323,8 @@ zero-padding rule above is kept only as a tolerance, not as the observed shape.
 
 ## Amendment 2026-12-12: the acceptance lane
 
-- Status: proposed until its PR merges
+- Status: accepted (merged 2026-12-12 in
+  [#1965](https://github.com/risu729/kogane/pull/1965))
 - Date: 2026-12-12
 - Decided by: the owner chose that a per-card debit-account setting
   authorizes automatic settlement (2026-12-11 16:39 UTC,
@@ -360,7 +363,8 @@ review supplies the account count (ADR 0139, slice 3).
 
 ## Amendment 2026-12-21 shared bank windows
 
-Proposed until the implementing PR merges.
+Accepted (merged 2026-12-22 in
+[#2111](https://github.com/risu729/kogane/pull/2111)).
 [Issue 1491](https://github.com/risu729/kogane/issues/1491) tracks the cost of
 reads that repeat work over the same history.
 

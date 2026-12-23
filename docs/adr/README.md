@@ -25,7 +25,7 @@ for current behavior.
   identity run that plans the subject applies the rule, and no UI or MCP text
   says the release re-applies it; 2026-12-11 (accepted, owner, #1929): a
   recorded rule may link a pending purchase to its posted twin on equal facts
-  (INV07); 2026-12-12 (proposed until its PR merges): rule
+  (INV07); 2026-12-12 (accepted, #1965): rule
   `card-settlement-auto-v1` accepts card settlements an owner setting covers
 - [ADR 0002: Recognise card purchases per provider row, one live holder per key](0002-card-purchase-recognition.md)
   — accepted; amendment 2026-11-21 (accepted, #1559): a merged event is retired
@@ -90,7 +90,7 @@ for current behavior.
   issuing currency are compared (policy v4)
 - [ADR 0033: Avoid repeated historical reads in processor maintenance](0033-processor-unchanged-read-cost.md)
 - [ADR 0034: Account evidence before automatic card settlement](0034-card-settlement-automation-prerequisites.md)
-  — amendment 2026-12-12 (proposed until its PR merges): the acceptance lane
+  — amendment 2026-12-12 (accepted, #1965): the acceptance lane
   is `card_settlement_auto`, rule `card-settlement-auto-v1` (ADR 0139)
 - [ADR 0035: Bound identity view expansion and skip unchanged reward capture](0035-identity-reward-read-cost.md)
 - [ADR 0036: Observe covered D1 costs and failures per Processor lane](0036-lane-cost-observability.md)
@@ -621,7 +621,7 @@ for current behavior.
   (accepted, #1963), and rule `card-settlement-auto-v1` accepts what a live
   setting covers and withdraws its own acceptances no setting covers any
   more, reading only what changed (CORE 0129 cursor, CORE 0130 statement-total
-  index; proposed until its PR merges)
+  index; accepted, #1965)
 - [ADR 0140: Claim a provider's login notice only with evidence of its cause](0140-login-notice-correlation.md)
   — accepted in #1944. The Processor's Fumi owner `kogane-login-notice`
   requires verified DKIM and a matching login. The 2026-12-12 amendment

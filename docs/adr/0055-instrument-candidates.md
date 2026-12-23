@@ -1525,7 +1525,8 @@ anchor-moved test now runs through `adoptInstrument`.
 
 ## Sealed instrument references (2026-12-23)
 
-- Status: proposed until the implementing PR merges
+- Status: accepted (merged 2026-12-23 in
+  [#2161](https://github.com/risu729/kogane/pull/2161))
 - Date: 2026-12-23
 - Amends the facts read and cost model of 2026-10-09
 - Related: [issue 1952](https://github.com/risu729/kogane/issues/1952)
@@ -1643,7 +1644,15 @@ No owner decisions or publications need replay.
   read 2,531,701 rows and gave 72,453 references, without writing them. One
   sixteenth of the run ids took 0.95 s and read 157,111 rows, so a quarter is
   about 4 s.
-- After deployment check the applied migrations, that no sealed run's reference
-  is missing from the table, the rows read and elapsed time of the facts read,
-  and three concurrent reads for overload. Local timings cannot establish
-  production headroom.
+- Deployed on 2026-12-23 UTC. Splitting the backfill was right for the 30-second
+  limit but not enough: D1 also refuses work past a limit on resources in ten
+  seconds (code 7429), and wrangler applies the files back to back. The first
+  part took under 7 s and the second was refused at once. Three deploys applied
+  the four parts, and a fourth released the Workers. The previous Workers kept
+  serving meanwhile.
+- Measured in production afterwards (aggregate reads). No reference of any
+  sealed run is missing, checked by set difference over all run ids. The facts
+  read up to its distinct references reads 113,333 rows in 0.09 to 0.42 s; the
+  same part of the previous query read 2,352,011 rows in 4.5 s on 2026-12-12.
+  Three concurrent reads were all answered, and so were three concurrent calls
+  of `kogane.decisions.pending`, instrument lines included.

@@ -12,9 +12,13 @@
   [2026-12-01 release amendment](#amendment-2026-12-01-a-release-removes-the-manual-decision-the-next-identity-run-applies-the-rule)
   are accepted; the
   [2026-12-12 amendment](#amendment-2026-12-12-card-settlement-auto-v1-accepts-card-settlements)
-  is proposed until its PR merges
+  is accepted (merged 2026-12-12 in
+  [#1965](https://github.com/risu729/kogane/pull/1965)); the
+  [2026-12-23 amendment](#amendment-2026-12-23-a-stgeorge-history-parse-is-not-a-balance-attempt)
+  is accepted (merged 2026-12-23 in
+  [#2154](https://github.com/risu729/kogane/pull/2154))
 - Date: 2026-09-09; amended 2026-11-06, 2026-11-18, 2026-11-20, 2026-12-01,
-  2026-12-11 and 2026-12-12
+  2026-12-11, 2026-12-12 and 2026-12-23
 - Review basis: whole-architecture addendum 00, 04 (AR01–AR18), 05, 06, 13 §1–§3
   of the design review of commit `130912af`
 
@@ -1064,7 +1068,8 @@ See
 
 ## Amendment 2026-12-12: `card-settlement-auto-v1` accepts card settlements
 
-- Status: proposed until its PR merges
+- Status: accepted (merged 2026-12-12 in
+  [#1965](https://github.com/risu729/kogane/pull/1965))
 - Date: 2026-12-12
 - Decided by: the owner, 2026-12-11 16:39 UTC (a per-card debit-account
   setting authorizes automatic settlement,
@@ -1091,7 +1096,8 @@ Verification: see
 
 ## Amendment 2026-12-23: a St.George history parse is not a balance attempt
 
-- Status: proposed until the implementing PR merges.
+- Status: accepted (merged 2026-12-23 in
+  [#2154](https://github.com/risu729/kogane/pull/2154))
 
 ### Context
 
