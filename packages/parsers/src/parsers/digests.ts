@@ -20,6 +20,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "5b40a5fb92a270668fbc3e9053e84af0d990c16d5873934e125b1e9822aa4fc9",
     "packages/domain/src/moneyforward-account-index.ts":
       "6cbf9d0c14598c455a98a4a9bb94e681f547a26a3dc0817c684b9024a1f8fdbd",
+    "packages/domain/src/moppy.ts":
+      "08a52e90c11a9199d665eea2104282dab2c027d4286321858640e2f5699b4f0a",
     "packages/domain/src/myjcb-amounts.ts":
       "072dc5fc2570fc8257343d85d53e93cf9fa9036f61a1648390a8d8845303ea3e",
     "packages/domain/src/myjcb-debit-page.ts":
@@ -88,6 +90,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "9ff15fc630314c798312a9d39872bbeb88872a03e83a464abf53446eff373108",
     "poc/observation-pipeline/src/parsers/moneyforward.ts":
       "743299901b3f796a7e53ff39db06b8cacf9039136c30fd8daeec66dbed4545aa",
+    "poc/observation-pipeline/src/parsers/moppy.ts":
+      "a1f0025217b1e055f8f4829509b65fb24f1f8eb85ccde079fb1e4ac6417d12f5",
     "poc/observation-pipeline/src/parsers/myjcb-debit.ts":
       "c55431525a42a27280dbf5c0d907118a0e673fdde627f60d144c1794c1cbca91",
     "poc/observation-pipeline/src/parsers/myjcb-documents.ts":
@@ -453,6 +457,22 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/parsers/moneyforward-parser.ts",
         "poc/observation-pipeline/src/parsers/moneyforward.ts",
         "poc/observation-pipeline/src/parsers/sbi-strict.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "moppy-balance": {
+      version: "1.0.0",
+      codeDigest: "1a96f6262abdc0304bf0f4a5b129e81ebcca8e6dacaa5297e3670494458a101d",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/moppy.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/moppy.ts",
         "poc/observation-pipeline/src/parsers/util.ts",
         "poc/observation-pipeline/src/types.ts",
       ],

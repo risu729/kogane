@@ -99,6 +99,17 @@ successful parse published. No migration is required. Tests in
 `packages/parsers/test/sbi-vc-refusals.test.ts` cover both directions,
 malformed labels and a disagreement after a valid historical row.
 
+## Moppy member summary
+
+[ADR 0147](adr/0147-moppy-balance.md) limits `moppy-balance` to the
+[two summary quantities](sources/moppy.md#two-different-quantities).
+One `balance.json` from unit and dataset `balance` yields
+`displayed_moppy_held` and `displayed_moppy_pending`, both in
+`MOPPY_POINT`. Preserve the original grouping in `_kogane.displayed`.
+Only the held observation represents reward stock. The pending figure
+is classified as other and cannot increase any held balance. The
+passbook time, approvals and yearless dates have no role in this snapshot.
+
 ## PontaWeb passbook
 
 [ADR 0146](adr/0146-ponta-balance.md) limits `ponta-balance` to the

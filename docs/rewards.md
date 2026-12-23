@@ -238,6 +238,13 @@ record quoting the provider's terms themselves**. Otherwise
 `verification='needs-rule-verification'` and `family='unsupported'`; a migration
 CHECK enforces this pairing. Unverified rules derive no expiry.
 
+[CORE 0155](adr/0147-moppy-balance.md) registers `program:moppy` in
+`points:moppy`. The
+[two inactivity tests](sources/moppy.md#authentication-and-expiry) require
+evidence of login or qualifying approved credits. The member summary gives
+neither. Keep `rule:moppy:validity` unsupported with `needs-rule-verification`
+and keep pending points outside holdings. No claim promotion is enabled.
+
 [CORE 0154](adr/0146-ponta-balance.md) registers `program:ponta` in
 `points:ponta`. [Membership and linkage](sources/ponta.md#expiry-and-history)
 can change which activity renews a balance. The displayed day alone

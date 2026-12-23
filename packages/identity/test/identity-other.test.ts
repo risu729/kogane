@@ -29,6 +29,40 @@ function input(
 }
 
 describe("non-SBI account identification", () => {
+  test("the two Moppy slots resolve to one member without inferring exchange or pay links", () => {
+    for (const slot of ["moppy:member:held", "moppy:member:pending"]) {
+      const reward = otherIdentity(
+        input("moppy", slot, { kind: "balance", currency: null, instrument: "MOPPY_POINT" }),
+      );
+      expect(
+        otherIdentity(
+          input("moppy", slot, { kind: "balance", currency: null, instrument: "PONTA_POINT" }),
+        ).account.status,
+      ).toBe("unresolved");
+      expect(
+        otherIdentity(
+          input("moppy", slot, { kind: "transaction", currency: null, instrument: "MOPPY_POINT" }),
+        ).account.status,
+      ).toBe("unresolved");
+      expect(reward.account).toMatchObject({
+        key: ["moppy:member"],
+        status: "provider-local",
+        role: "reward-account",
+      });
+      expect(reward.instruments).toMatchObject([
+        { scope: "moppy", kind: "reward", namespace: "reward-program", value: "MOPPY_POINT" },
+      ]);
+    }
+    for (const other of [
+      "moppy:member",
+      "moppy:member:pending:extra",
+      "moppy:member:coin",
+      "moppy:member:pay",
+      "ponta:member:points",
+    ])
+      expect(otherIdentity(input("moppy", other)).account.status).toBe("unresolved");
+    expect(otherIdentity(input("ponta", "moppy:member:held")).account.status).toBe("unresolved");
+  });
   test("PontaWeb resolves one member without assigning a Recruit or au account", () => {
     const slot = "ponta:member:points";
     const reward = otherIdentity(

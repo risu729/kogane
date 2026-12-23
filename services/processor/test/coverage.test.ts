@@ -89,6 +89,7 @@ test("the migration chain names every explicit policy and preserves other run-sc
         (row) =>
           row.unit_scope === "run" &&
           row.parser_name !== "recruit-point-balances" &&
+          row.parser_name !== "moppy-balance" &&
           row.parser_name !== "ponta-balance" &&
           row.parser_name !== "wester-points-balance" &&
           row.parser_name !== "yodobashi-balance" &&
@@ -129,6 +130,13 @@ test("the migration chain names every explicit policy and preserves other run-sc
   });
   expect(policies.find((row) => row.parser_name === "ponta-balance")).toMatchObject({
     source_id: "ponta",
+    dataset: "balance",
+    policy_id: "coverage-v1",
+    unit_scope: "run",
+    snapshot_selection: 1,
+  });
+  expect(policies.find((row) => row.parser_name === "moppy-balance")).toMatchObject({
+    source_id: "moppy",
     dataset: "balance",
     policy_id: "coverage-v1",
     unit_scope: "run",
@@ -210,6 +218,7 @@ test("the migration chain names every explicit policy and preserves other run-sc
     "epos-points",
     "epos-prepaid-balance",
     "moneyforward-detail-balances",
+    "moppy-balance",
     "myjcb-jpoint-history",
     "myjcb-statement-document-metadata",
     "myjcb-statement-document-metadata",

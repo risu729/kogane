@@ -119,6 +119,20 @@ export function classifyBalance(input: BalanceSemanticInput): BalanceSemantic {
       "PontaWeb で確認した残高です。リクルートポイントとサイト限定分は含みません。",
       { assetClass: "reward", timeBasis: "reported_snapshot" },
     );
+  if (matches("moppy", "moppy-balance", ["displayed_moppy_held"]))
+    return result(
+      "asset",
+      "モッピー 所有ポイント",
+      "所有ポイントです。判定中のポイントは含みません。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
+  if (matches("moppy", "moppy-balance", ["displayed_moppy_pending"]))
+    return result(
+      "other",
+      "モッピー 判定中ポイント",
+      "承認前の参考値です。保有残高や獲得済みのポイントには加算しません。",
+      { timeBasis: "reported_snapshot" },
+    );
   if (matches("recruit-point", "recruit-point-balances", ["displayed_recruit_points"]))
     return result(
       "asset",
