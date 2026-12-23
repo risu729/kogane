@@ -158,8 +158,8 @@ Cloudflare API, retrying a lagging deployment list within 30 seconds
 Since v3.2.0 it also reads the script settings back, so the declared
 `observability`, including Workers Issues, must be live
 ([risu729/wrangler-deploy-action#327](https://github.com/risu729/wrangler-deploy-action/pull/327)).
-These Container Workers, and V Point and V Point Pay (whose Durable Object
-exports also take the script upload), send `observability` with the script
+These Container Workers, and V Point (whose Durable Object exports also take
+the script upload), send `observability` with the script
 upload, where a failure fails `cf deploy`; for the other Workers, `cf deploy`
 writes it in a separate settings request whose failure is only a warning. They
 retain the default scheduling policy, existing app/namespaces and
@@ -173,17 +173,20 @@ the trusted, strict SQLite-exports/image-reference rollback adapter; actual
 production readback and controlled rollback remain verification gates. Legacy DO
 owners (SBI VC Trade, SMBC Direct, Processor) use code-only cf bindings to their
 existing self-Worker/class namespaces, with no native exports or migrations.
-Canonical migration histories remain unchanged. V Point and V Point Pay
-(`doLifecycle: "exports"`) have no migration history: each declares its one
+Canonical migration histories remain unchanged. V Point
+(`doLifecycle: "exports"`) has no migration history: it declares its one
 bound class as a SQLite export, which `cf deploy` sends with the full script
 upload. A build guard checks the actual artifacts of both kinds (no lifecycle
 payload for the legacy owners; exactly the bound SQLite exports and no
 migrations for the exports owners); before publication the live migration tag
 must match the latest canonical tag (empty for the exports owners), and after
 publication all active namespace IDs must match the captured baseline. A
-rollback whose target ledger predates the exports lifecycle is refused before
-any production write if it selects V Point or V Point Pay; the other Workers can
-still be rolled back with a `targets` subset. A refused check prints only its
+rollback is refused before any production write if it selects V Point and its
+target predates the exports lifecycle or V Point owner manifest 1.1.0
+([ADR 0111](adr/0111-fumi-vpoint-owner-offers.md)), or if it selects the V Point
+Pay Worker, which was retired on 2026-12-23. The other Workers can still be
+rolled back with a `targets` subset, so that retirement does not raise the
+compatibility floor. A refused check prints only its
 closed `cf_do_…` code, and an unexpected error prints `cf_do_internal_error`.
 Pending DO lifecycle work requires a separate Wrangler rollout. Every
 full-deploy step explicitly consents to trigger synchronization, which
@@ -191,7 +194,7 @@ full-deploy step explicitly consents to trigger synchronization, which
 declared workersDev:false, the App its declared workersDev:true and Custom
 Domain under the Action's domain guard, and the collectors workers.dev (on by
 default without routes or domains) with their checked-in previewUrls:false. All
-17 deployed Workers keep ADR 0039's order and the authenticated App/Processor
+16 deployed Workers keep ADR 0039's order and the authenticated App/Processor
 release and schema postcheck.
 
 The manual **Container account readback** workflow defaults to a read-only
@@ -815,13 +818,13 @@ and the existing branch rules.
 2. Run `Deploy` manually (`workflow_dispatch`) with the current `main` sha. It
    deploys every Worker the ledger marks `deploy` — there is no `only` input,
    because a partial release used to record the whole commit as live and leave
-   the rest behind (above). All seventeen — the five consumers and the twelve
-   collectors — are already dry-run on every commit, and
-   the run stops before its first upload if anything about the checkout, the
-   credentials or the manifest is wrong. If a smaller first blast radius is
-   wanted anyway, the honest way is a reviewed change: set `deploy: false` for
-   the others in `infra/deploy-order.json` and remove their deploy steps (the
-   ledger test requires the two to agree), release, then revert that change.
+   the rest behind (above). All sixteen, fourteen collectors and two consumers,
+   are already dry-run on every commit, and the run stops before its first
+   upload if anything about the checkout, the credentials or the manifest is
+   wrong. If a smaller first blast radius is wanted anyway, the honest way is a
+   reviewed change: set `deploy: false` for the others in
+   `infra/deploy-order.json` and remove their deploy steps (the ledger test
+   requires the two to agree), release, then revert that change.
 3. Check the run summary: the recorded release, what the ledger could and could
    not account for per Worker, the migration listings before and after the
    apply, both postcheck results, and the `N/N deployed` line. Check the

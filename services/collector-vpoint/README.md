@@ -279,9 +279,10 @@ excluded from removal.
 
 `VポイントPay` (V Point Pay) is a separate ledger for prepaid JPY balances,
 authorization, settlement, refund and charge, with `com.smbc_card.vpoint` as its
-authoritative app. This Web PoC neither obtained nor decompiled its APK. App
-polling in `services/collector-vpoint-pay` is stopped and is not re-enabled by
-this Email Worker or raw-evidence adoption. Future app analysis keeps
+authoritative app. This Web PoC neither obtained nor decompiled its APK. The app
+API collector was
+[retired on 2026-12-23](../../docs/sources/v-point-pay.md#app-collector-retired-on-2026-12-23).
+Future app analysis keeps
 binary/decompiled/decrypted artifacts in the existing private Android archive
 repository; Kogane holds only provenance, hashes, reproduction steps and
 sanitized schemas.
@@ -328,7 +329,7 @@ counts only in its own type of notice. Duplicate or malformed figures stay
 unknown. A notification missing its required amount retains the original mail
 and fails the downstream parser. A stated balance is an observation at message
 time. See the
-[scope table and holder procedure](../collector-vpoint-pay/README.md#scope-checked-on-2026-12-21)
+[scope table and holder procedure](../../docs/sources/v-point-pay.md#scope-checked-on-2026-12-21)
 for gaps including current wallet balance and full statements.
 
 Existing-email backfill procedure:

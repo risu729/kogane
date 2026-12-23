@@ -61,7 +61,6 @@ import { sonyBankRunPlan } from "../../collector-sony-bank/src/shared-collection
 import { buildSharedRunPlan as stGeorgeRunPlan } from "../../collector-st-george/src/shared-collection.ts";
 import { snapshot as stGeorgeSnapshot } from "../../collector-st-george/test/fixture.ts";
 import { vpassCardRunPlan } from "../../collector-vpass/src/shared-collection.ts";
-import { vPointPayRunPlan } from "../../collector-vpoint-pay/src/shared-run.ts";
 import {
   vPointPayEmailRunPlan,
   vPointPayOfferRunPlan,
@@ -834,45 +833,6 @@ test("v-point: re-encoded API responses state their step, and the summary regist
   expect(registered.units).toEqual([{ unit_key: "account", artifacts: 5, declared: 5 }]);
 });
 
-test("v-point-pay: re-encoded responses and a YYYY-MM month range register and seal", async () => {
-  const plan = await vPointPayRunPlan({
-    runId: RUN_ID,
-    producerVersion: "vpoint-pay-worker-v1",
-    attemptId: "attempt-0000",
-    startedAt: STARTED_AT,
-    completedAt: COMPLETED_AT,
-    status: "success",
-    artifacts: [
-      {
-        dataset: "balance",
-        filename: "balance.json",
-        mediaType: "application/json",
-        body: '{"inquiry_period":"209901"}',
-      },
-      {
-        dataset: "transactions-209901",
-        filename: "transactions-209901.json",
-        mediaType: "application/json",
-        body: '{"tran_list":[]}',
-      },
-      {
-        dataset: "collection-summary",
-        filename: "collection-summary.json",
-        mediaType: "application/json",
-        body: '{"synthetic":"summary"}',
-      },
-    ],
-    earliestMonth: "209901",
-    latestMonth: "209901",
-    failureCodes: [],
-  });
-  const registered = await registerPlan(plan, 3);
-  expect(registered.roles).toEqual([
-    "collector_derived/transformed/source_bytes_not_available",
-    "collector_summary/generated/not_applicable",
-  ]);
-});
-
 // --- Sources the producer fix (ADR 0014) alone stood between -----------------
 
 test("v-point-pay-email: the message and the event extracted from it register and seal", async () => {
@@ -1280,7 +1240,6 @@ test("ADR 0026: a successful plan's units state what the parse gate reads", () =
     "sony-bank": "success",
     "st-george": "success",
     "v-point": "success",
-    "v-point-pay": "success",
     "v-point-pay-email": "success",
     vpass: "success",
   });

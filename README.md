@@ -109,7 +109,6 @@ is in the
 - [Mobile Suica](services/collector-mobile-suica/README.md)
 - [Money Forward](services/collector-moneyforward/README.md)
 - [Vポイント](services/collector-vpoint/README.md)
-- [V Point Pay](services/collector-vpoint-pay/README.md)
 
 ## Open experiments
 

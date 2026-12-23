@@ -64,6 +64,9 @@ const ledger = buildResourceLedger(REPO_ROOT);
  * `workers_dev: true`, which is Wrangler's default without routes. Only
  * `sha256=` moved.
  *
+ * The V Point Pay line left on 2026-12-23: its disabled app API Worker was
+ * retired, not renamed.
+ *
  * The MyJCB line gained the plain variable `MYJCB_CARD_SWITCH` on 2026-12-10
  * (ADR 0137), which moves `vars=` and `sha256=`; no resource Cloudflare
  * addresses changed.
@@ -80,7 +83,6 @@ const COLLECTOR_IDENTITIES_BEFORE_THE_PROMOTIONS = [
   "kogane-sony-bank-collector-poc config=wrangler.jsonc live=true role=deployed email=false crons=- d1=SCHEDULE_DB>kogane-raw-evidence#b335a887-250d-45c9-bd72-af83f35fdc60 r2=DATA>kogane-raw-evidence kv=- queue-producers=- queue-consumers=- do=- do-migrations=- do-exports=- containers=- browser=- vpc=- services=- assets=- vars=COLLECTOR_SCHEMA_VERSION secrets=- sha256=8382d9dd7a3ed2c489e2683e73bd668f593dbada911a16981d272948e0fdff2e",
   "kogane-vpass-collector-poc config=wrangler.jsonc live=true role=deployed email=false crons=- d1=SCHEDULE_DB>kogane-raw-evidence#b335a887-250d-45c9-bd72-af83f35fdc60 r2=DATA>kogane-raw-evidence kv=- queue-producers=- queue-consumers=- do=- do-migrations=- do-exports=- containers=- browser=- vpc=- services=- assets=- vars=- secrets=- sha256=894c7ef4921b6186adec501e12e7173e02f4d88deb791d812aa9471c403cc3d9",
   "kogane-vpoint-collector-poc config=wrangler.jsonc live=true role=deployed email=true crons=- d1=SCHEDULE_DB>kogane-raw-evidence#b335a887-250d-45c9-bd72-af83f35fdc60 r2=DATA>kogane-raw-evidence kv=- queue-producers=- queue-consumers=- do=VPOINT_SESSION>VPointSession do-migrations=- do-exports=VPointSession:sqlite containers=- browser=- vpc=- services=- assets=- vars=COLLECTOR_SCHEMA_VERSION,VPOINT_PAY_EMAIL_RECIPIENT secrets=VPOINT_EMAIL_FORWARD_TO,VPOINT_EMAIL_RECIPIENT,VPOINT_MEMBER_NUMBER sha256=d568caf17ac973f1337cff7f6c1ba5865d82c2df208add308204a1d5469381b9",
-  "kogane-vpoint-pay-collector-poc config=wrangler.jsonc live=true role=deployed email=false crons=- d1=- r2=DATA>kogane-raw-evidence kv=- queue-producers=- queue-consumers=- do=VPOINT_PAY_STATE>VPointPayCredentialState do-migrations=- do-exports=VPointPayCredentialState:sqlite containers=- browser=- vpc=- services=- assets=- vars=COLLECTOR_SCHEMA_VERSION secrets=VPOINT_PAY_DEVICE_UUID,VPOINT_PAY_REFRESH_TOKEN sha256=cb89aa0e0b8d1253bc90733933b67a9fcb84979cc29cf9380e5bc575059af50e",
 ];
 
 /**
@@ -90,7 +92,8 @@ const COLLECTOR_IDENTITIES_BEFORE_THE_PROMOTIONS = [
  * promotions of chapter 07 §1, which do edit configs: the App's asset
  * directory follows the UI to `apps/web`. `kogane-read-migrations` is listed
  * because U11 added it on main while this move was in review; it is a config
- * this item neither moves nor touches.
+ * this item neither moves nor touches. `kogane-vpoint-pay-collector-poc` left
+ * on 2026-12-23, when the Worker was retired.
  */
 const WORKER_CONFIGS_BEFORE_THE_PROMOTIONS = [
   "kogane-evidence-browser wrangler.jsonc",
@@ -115,7 +118,6 @@ const WORKER_CONFIGS_BEFORE_THE_PROMOTIONS = [
   "kogane-vpass-collector-poc wrangler.jsonc",
   "kogane-vpass-runtime-probe-20260825 wrangler.jsonc",
   "kogane-vpoint-collector-poc wrangler.jsonc",
-  "kogane-vpoint-pay-collector-poc wrangler.jsonc",
 ];
 
 describe("JSONC reader", () => {
@@ -422,7 +424,6 @@ const PROMOTED_COLLECTOR_DIRECTORIES: readonly (readonly [string, string])[] = [
   ["kogane-sony-bank-collector-poc", "services/collector-sony-bank"],
   ["kogane-vpass-collector-poc", "services/collector-vpass"],
   ["kogane-vpoint-collector-poc", "services/collector-vpoint"],
-  ["kogane-vpoint-pay-collector-poc", "services/collector-vpoint-pay"],
 ];
 
 describe("G0-06/G0-07/G5-15 a moved directory keeps its resource identities", () => {
