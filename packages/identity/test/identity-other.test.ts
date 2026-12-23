@@ -29,6 +29,48 @@ function input(
 }
 
 describe("non-SBI account identification", () => {
+  test("the Merpay point member is distinct from sales, cash and linked d POINT", () => {
+    const source = "mercari-family";
+    const slot = "merpay:member:points";
+    const reward = otherIdentity(
+      input(source, slot, { kind: "balance", currency: null, instrument: "MERPAY_POINT" }),
+    );
+    expect(reward.account).toMatchObject({
+      label: "メルカリポイント",
+      key: [slot],
+      status: "provider-local",
+      role: "reward-account",
+    });
+    expect(reward.instruments).toMatchObject([
+      {
+        scope: "merpay-points",
+        kind: "reward",
+        namespace: "reward-program",
+        value: "MERPAY_POINT",
+      },
+    ]);
+    expect(
+      otherIdentity(input(source, slot, { kind: "transaction", currency: "JPY", instrument: null }))
+        .account.status,
+    ).toBe("unresolved");
+    for (const instrument of ["JPY", "D_POINT", "MOPPY_POINT"])
+      expect(
+        otherIdentity(input(source, slot, { kind: "balance", currency: null, instrument })).account
+          .status,
+      ).toBe("unresolved");
+    for (const other of [
+      "merpay:member",
+      "merpay:member:points:extra",
+      "mercari:member:sales",
+      "merpay:wallet",
+      "d-point:member",
+    ])
+      expect(
+        otherIdentity(
+          input(source, other, { kind: "balance", currency: null, instrument: "MERPAY_POINT" }),
+        ).account.status,
+      ).toBe("unresolved");
+  });
   test("Mercari sales identify only the member history without linking to a wallet", () => {
     const slot = "mercari:member:sales";
     const plan = otherIdentity(

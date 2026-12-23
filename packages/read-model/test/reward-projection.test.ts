@@ -192,6 +192,7 @@ describe("the stored buckets against the seeded rules", () => {
       ["rule:d-point:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:epos:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:epos-prepaid:validity", "v1", "unsupported", "needs-rule-verification"],
+      ["rule:merpay-points:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:mobile-suica-sf:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:moppy:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:mufg-card-exchangeable:validity", "v1", "unsupported", "needs-rule-verification"],
@@ -310,6 +311,32 @@ describe("the stored buckets against the seeded rules", () => {
     expect(rows).toMatchObject([
       {
         ruleId: "rule:moppy:validity",
+        expiresOn: null,
+        state: "needs-rule-verification",
+        expiryBasis: {
+          computed: {
+            reasonCode: "bucket_kind_unclassified",
+            rule: { family: "unsupported", verification: "needs-rule-verification" },
+          },
+        },
+      },
+    ]);
+  });
+
+  test("Merpay displayed through-days confer no renewal policy on an unclassified bucket", () => {
+    const rows = projection(rules, "2096-01-01T00:00:00.000Z", [
+      bucketRow(
+        "program:merpay-points",
+        "merpay:member:points",
+        "points",
+        "unclassified",
+        { coefficient: "1200", scale: 0 },
+        null,
+      ),
+    ]).filter((entry) => entry.programId === "program:merpay-points");
+    expect(rows).toMatchObject([
+      {
+        ruleId: "rule:merpay-points:validity",
         expiresOn: null,
         state: "needs-rule-verification",
         expiryBasis: {

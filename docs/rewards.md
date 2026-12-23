@@ -238,6 +238,13 @@ record quoting the provider's terms themselves**. Otherwise
 `verification='needs-rule-verification'` and `family='unsupported'`; a migration
 CHECK enforces this pairing. Unverified rules derive no expiry.
 
+[CORE 0158](adr/0150-merpay-points-balance.md) registers
+`program:merpay-points` in `points:merpay`. The
+[displayed dates](sources/mercari-family.md#points-and-expiry) have
+quantities but no verified deadline clock, category or grant.
+Keep `rule:merpay-points:validity` unsupported with
+`needs-rule-verification`. No claim promotion is enabled.
+
 [CORE 0155](adr/0147-moppy-balance.md) registers `program:moppy` in
 `points:moppy`. The
 [two inactivity tests](sources/moppy.md#authentication-and-expiry) require

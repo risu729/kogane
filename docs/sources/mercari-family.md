@@ -831,3 +831,40 @@ member sales route, selected period and visible notices in
 Reject unconfirmed periods and additional rows, columns or pages.
 No item details, merchant text, raw links, personal IDs, receipt dates,
 full-history claim or Merpay ledger are included.
+
+### Merpay points projection
+
+[ADR 0150](../adr/0150-merpay-points-balance.md) requires a single
+successful `points-balance` run unit with key `points-balance.json`.
+The UTF-8 `application/json` artifact is limited to 8 KiB with a null
+URL. Include only the two member route constants, exact visible labels
+and selected expiry rows from [the points check](#points-and-expiry).
+The following sample is synthetic.
+
+```json
+{
+  "summary": {
+    "page": "https://jp.mercari.com/mypage/points",
+    "heading": "ポイント",
+    "label": "ポイント",
+    "amount": "P1200"
+  },
+  "expiry": {
+    "page": "https://jp.mercari.com/mypage/point/expiration",
+    "heading": "ポイント履歴",
+    "tab": "有効期限",
+    "active": "page",
+    "rows": [["2096/3/9", "P480"], ["2096/11/30", "P720"]]
+  }
+}
+```
+
+Preserve unpadded civil days and the outer `P` quantity exactly once.
+Require a positive amount, distinct dates and an exact sum. A grouped
+amount such as `P1,200` was not observed and is refused. A linked
+d POINT item, movement, member identifier, query, empty list or missing
+label invalidates the unit. This projection cannot establish cash,
+sale credit, category, grant or a deadline time. Before future Worker
+registration, check whether a single read-only collector can share
+authentication between sales and points. Both pages used the same
+established session. The fresh login and protocol remain unverified.

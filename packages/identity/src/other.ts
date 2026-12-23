@@ -194,6 +194,15 @@ export function otherIdentity(input: IdentityInput): IdentityPlan {
       }
       break;
     case "mercari-family":
+      if (
+        a === "merpay:member:points" &&
+        input.kind === "balance" &&
+        input.instrument === "MERPAY_POINT"
+      ) {
+        account("reward-account", "provider-member-merpay-points");
+        plan.account.label = "メルカリポイント";
+        break;
+      }
       if (a === "mercari:member:sales" && input.kind === "transaction" && input.currency === "JPY")
         account("marketplace-sales", "provider-member-sales-without-wallet-link");
       break;

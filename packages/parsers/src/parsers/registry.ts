@@ -11,6 +11,7 @@ export { PARSER_CODE_DIGESTS, PARSER_DIGESTS } from "./digests.ts";
 import { prestiaBankActivity } from "./prestia-bank-activity.ts";
 import { prestiaBankBalances } from "./prestia-bank-html.ts";
 import { recruitPointBalances } from "./recruit-point.ts";
+import { merpayPointsBalance } from "./merpay.ts";
 import { mercariSalesHistory } from "./mercari.ts";
 import { mufgCardOverview, mufgCardConfirmedUsage } from "./mufg-card.ts";
 import { moppyBalance } from "./moppy.ts";
@@ -150,6 +151,7 @@ export const PARSERS: readonly Parser[] = [
   vpassStatementPage,
   vpassCreditSnapshot,
   recruitPointBalances,
+  merpayPointsBalance,
   mercariSalesHistory,
   moppyBalance,
   mufgCardOverview,

@@ -237,6 +237,23 @@ export const UNKNOWN_METRIC: MetricDefinition = {
 
 // Order matters and mirrors the branch order of classifyBalance / classifyActivity.
 export const METRIC_REGISTRY: readonly RegistryEntry[] = [
+  entry([balance("mercari-family", "merpay-points-balance", ["displayed_merpay_points"])], {
+    metricId: "merpay.displayed-points",
+    measurementKind: "stock",
+    subjectKind: "program",
+    unitDimension: "reward",
+    signMeaning: "unsigned",
+    timeBasis: "point-in-time",
+    aggregationRule: "non-additive",
+    overlapGroup: "merpay:member:points",
+    sourceAuthority: "provider-reported",
+    legacyBalance: {
+      kind: "asset",
+      measurementKind: "balance",
+      assetClass: "reward",
+      timeBasis: "reported_snapshot",
+    },
+  }),
   entry([transaction("mercari-family", "mercari-sales-history")], {
     metricId: "mercari.reported-sale-profit",
     measurementKind: "flow",

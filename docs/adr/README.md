@@ -658,3 +658,6 @@ for current behavior.
 - [ADR 0149 – Preserve Mercari sale profit without inferring a payout](0149-mercari-sales-history.md)
   — proposed until the PR merges. Keep the seller report and its costs
   separate from wallet postings, receipts and balance snapshots.
+- [ADR 0150 – Keep dated Merpay points separate from sales and wallet cash](0150-merpay-points-balance.md)
+  — proposed until the PR merges. Reconcile the displayed date rows
+  to a single points amount in its own member scope.
