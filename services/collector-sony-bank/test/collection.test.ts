@@ -42,6 +42,7 @@ function provider(
     csvBody?: Uint8Array<ArrayBuffer>;
     csvMediaType?: string;
     retainedOnlyShortCsv?: boolean;
+    extraWalletOption?: string;
   },
 ) {
   const csvCurrencies: string[] = [];
@@ -107,7 +108,7 @@ function provider(
       );
     if (path.startsWith("/statement"))
       return new Response(
-        `<form name="nablarch_form3"><select name="W131301.referenceDate"><option value="20260930">September</option></select><input type="hidden" name="session" value="${privateValue}"></form>`,
+        `<form name="nablarch_form3"><select name="W131301.referenceDate"><option disabled="disabled">Choose</option><option id="W131301_referenceDate1" value="20260930" selected="selected">September</option>${shape?.extraWalletOption ?? ""}</select><input type="hidden" name="session" value="${privateValue}"></form>`,
       );
     throw new Error(`unexpected request ${privateValue}`);
   };
@@ -729,12 +730,12 @@ describe("a core failure keeps the steps that finished (ADR 0099 amendment 2026-
       }),
       DATA: data,
     }) as unknown as Env;
-  async function run(failingPath: string) {
-    const mock = provider(2, 200, false, { currencyTotals: { JPY: 2, USD: 1 } });
+  async function run(failingPath: string | null, extraWalletOption = "") {
+    const mock = provider(2, 200, false, { currencyTotals: { JPY: 2, USD: 1 }, extraWalletOption });
     const data = new FakeR2Bucket();
     const originalFetch = globalThis.fetch;
     globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
-      new URL(String(input)).pathname.endsWith(failingPath)
+      failingPath !== null && new URL(String(input)).pathname.endsWith(failingPath)
         ? Response.json({ errors: [{ code: privateValue }] }, { status: 500 })
         : mock.fetcher(input, init)) as typeof fetch;
     try {
@@ -747,6 +748,27 @@ describe("a core failure keeps the steps that finished (ADR 0099 amendment 2026-
       globalThis.fetch = originalFetch;
     }
   }
+
+  test("a selected placeholder retains prior steps without claiming a WALLET month", async () => {
+    const { value, data, mock } = await run(null, '<option selected value="">Choose</option>');
+    const terminal = coreTerminal(data, value.terminalKey);
+    expect(value.status).toBe("partial");
+    expect(terminal.safeErrorCode).toBe("core_wallet_failed");
+    expect(terminal.ranges.map((range: { rangeKey: string }) => range.rangeKey)).toEqual([
+      "request-window",
+    ]);
+    expect(storedManifest(data, terminal).coreSteps).toMatchObject({
+      completed: ["login", "gross-balance", "monthly-history", "retained-history"],
+      failed: "wallet",
+    });
+    const keys: string[] = terminal.artifacts.map(
+      (entry: { artifactKey: string }) => entry.artifactKey,
+    );
+    expect(keys).toContain("gross-balance.json");
+    expect(keys).toContain("yen-history-page-0001.json");
+    expect(keys.some((key) => key.startsWith("wallet-history-"))).toBe(false);
+    expect(mock.requests.filter((path) => path.startsWith("/statement"))).toHaveLength(1);
+  });
 
   test("a WALLET failure keeps the balance and both validated history ranges as a partial run", async () => {
     const { value, records, data } = await run("debit-sso/login-usage-dtl-inq");

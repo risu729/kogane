@@ -77,6 +77,35 @@ function input(overrides: Partial<SharedRunInput> = {}): SharedRunInput {
 }
 
 describe("G1-02 shared mode persists every artifact and then the terminal", () => {
+  test("a terminal cannot claim a contiguous WALLET range across an omitted or duplicate month", async () => {
+    const { artifacts } = input();
+    const month = artifacts.find((entry) => entry.dataset === "wallet-history-202609")!;
+    for (const key of ["202607", "202609", "202613", "unknown"]) {
+      const extra = {
+        ...month,
+        dataset: `wallet-history-${key}`,
+        filename: `wallet-history-${key.slice(0, 4)}-${key.slice(4)}.html`,
+      };
+      await expect(sonyBankRunPlan(input({ artifacts: [...artifacts, extra] }))).rejects.toThrow(
+        "wallet_month_inventory_invalid",
+      );
+    }
+    const contiguous = await sonyBankRunPlan(
+      input({
+        artifacts: [
+          ...artifacts,
+          { ...month, dataset: "wallet-history-202608", filename: "wallet-history-2026-08.html" },
+        ],
+      }),
+    );
+    expect(contiguous.run.ranges.find((range) => range.rangeKey === "wallet-months")).toMatchObject(
+      {
+        startValue: "2026-08",
+        endValue: "2026-09",
+      },
+    );
+  });
+
   test("objects, roles and the terminal describe what is stored", async () => {
     const bucket = new FakeR2Bucket();
     const run = input();

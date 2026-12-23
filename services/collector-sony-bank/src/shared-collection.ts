@@ -19,6 +19,7 @@
 // manifest and code, and claims no complete coverage (ADR 0099, amendment
 // 2026-11-18).
 import { manifestFailure } from "./diagnostics";
+import { contiguousWalletMonths } from "./wallet-months";
 import type {
   CollectionFailure,
   CollectionManifest,
@@ -249,13 +250,13 @@ const CORE_STEP_CODES: Readonly<Record<CoreStep, string>> = {
 };
 
 function walletMonths(artifacts: readonly RawArtifact[]): string[] {
-  return artifacts
-    .flatMap((artifact) =>
-      /^wallet-history-(\d{4})(\d{2})$/u.exec(artifact.dataset) === null
-        ? []
-        : [`${artifact.dataset.slice(-6, -2)}-${artifact.dataset.slice(-2)}`],
-    )
-    .sort();
+  const keys = artifacts
+    .filter((artifact) => artifact.dataset.startsWith("wallet-history-"))
+    .map((artifact) => artifact.dataset.slice("wallet-history-".length));
+  if (keys.length > 0 && !contiguousWalletMonths(keys)) {
+    throw new Error("wallet_month_inventory_invalid");
+  }
+  return keys.sort().map((key) => `${key.slice(0, 4)}-${key.slice(4)}`);
 }
 
 function identifier(value: string | undefined, code: string): string | undefined {
@@ -533,6 +534,7 @@ const PLAN_REFUSAL_CODES: ReadonlySet<string> = new Set([
   "artifact_json_invalid",
   "artifact_secret_field_present",
   "core_partial_scope_invalid",
+  "wallet_month_inventory_invalid",
   "shared_operation_id_invalid",
   "shared_session_ref_invalid",
   "shared_attempt_id_invalid",
