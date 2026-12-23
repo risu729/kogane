@@ -59,6 +59,7 @@ const SMALL = new Set([
   "economic_identity_epochs",
   "expiry_rules",
   "price_promotion_cursor",
+  "reward_programs",
   "snapshot_selection_containers",
   "snapshot_selection_keys",
 ]);
