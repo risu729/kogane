@@ -35,7 +35,7 @@ SELECT identifier_id,identity_run_id,is_security,trade_unit_id,unit_id,
   FROM instrument_use_references
  GROUP BY identifier_id,identity_run_id,is_security,trade_unit_id,unit_id;
 
--- Every seal from here on adds its own references. 0137 to 0140 add those of
+-- Every seal from here on adds its own references. 0147 to 0150 add those of
 -- the older seals, so a seal made between two of the files is not missed.
 CREATE TRIGGER sealed_instrument_uses_on_seal AFTER INSERT ON identity_run_seals
 BEGIN

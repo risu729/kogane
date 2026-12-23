@@ -1,4 +1,4 @@
--- ADR 0055. Part 4 of 4 of the references of the seals older than 0136, by
+-- ADR 0055. Part 4 of 4 of the references of the seals older than 0146, by
 -- identity run id. D1 gives one migration file 30 seconds in all, and in one
 -- part the read alone took 11. A run with no seal yet adds its own at its seal.
 INSERT INTO sealed_instrument_uses
