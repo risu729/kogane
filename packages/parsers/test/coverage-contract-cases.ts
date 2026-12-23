@@ -45,6 +45,8 @@ import { sbiVcPositionSummary } from "../src/parsers/sbi-vc-position-summary.ts"
 import { smbcDirectBalance } from "../src/parsers/smbc-direct.ts";
 import { smbcForeignOrdinaryBalance } from "../src/parsers/smbc-foreign-ordinary.ts";
 import { smbcForeignBalance } from "./smbc-foreign-fixture.ts";
+import { recruitPointBalances } from "../src/parsers/recruit-point.ts";
+import { recruitBalancesFixture } from "./recruit-point-fixture.ts";
 import { stGeorgeBalances } from "../src/parsers/st-george.ts";
 import { prestiaBankBalances, sanitizePrestiaBankPage } from "../src/parsers/prestia-bank-html.ts";
 import { prestiaBankHtml } from "./prestia-bank-fixture.ts";
@@ -576,6 +578,17 @@ export const CONTRACT_PARSERS: ContractParser[] = [
   cases(sbiRealisedGains, meta("sbi-securities", "realised-gains"), {
     "complete-sales": json(incomeBundle("gains")),
   }),
+  cases(
+    recruitPointBalances,
+    meta("recruit-point", "balances", { artifactKey: "balances.json", fetchUnitKey: "balances" }),
+    {
+      "complete-rows": json(recruitBalancesFixture()),
+      "missing-row": json({
+        ...recruitBalancesFixture(),
+        sites: recruitBalancesFixture().sites.slice(0, 4),
+      }),
+    },
+  ),
   VPASS_CREDIT,
   cases(
     moneyForwardDetailBalances,

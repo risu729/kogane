@@ -166,7 +166,8 @@ relations, writer fencing and captured CORE references; the contract is in
    degrades to unknown, as under v2); revising a decision that forces the
    overlap does.
 
-6. **Authority.** `packages/read-model/src/authority.ts` (`source-authority-v4`,
+6. **Authority.** `packages/read-model/src/authority.ts` (`source-authority-v5`,
+   [ADR 0142](adr/0142-recruit-point-balances.md), v4 in
    [ADR 0141](adr/0141-epos-inquiry-observations.md), v3 in
    [ADR 0042](adr/0042-prestia-bank-worker.md), v2 in
    [ADR 0015](adr/0015-source-authority-v2.md)) supplies the caller policy
@@ -174,7 +175,7 @@ relations, writer fencing and captured CORE references; the contract is in
 
    | Rank | Class      | Sources                                                                                                                                                                                          |
    | ---- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-   | 0    | direct     | `epos`, `global-pass`, `prestia`, `mizuho-bank`, `mobile-suica`, `myjcb`, `sbi-securities`, `sbi-shinsei-bank`, `sbi-vc-trade`, `smbc-bank`, `sony-bank`, `st-george`, `v-point`, `v-point-pay`, `vpass` |
+   | 0    | direct     | `epos`, `global-pass`, `prestia`, `mizuho-bank`, `mobile-suica`, `myjcb`, `recruit-point`, `sbi-securities`, `sbi-shinsei-bank`, `sbi-vc-trade`, `smbc-bank`, `sony-bank`, `st-george`, `v-point`, `v-point-pay`, `vpass` |
    | 1    | aggregator | `moneyforward-me`                                                                                                                                                                                |
    | 2    | unreviewed | every other source id                                                                                                                                                                            |
 

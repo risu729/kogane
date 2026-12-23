@@ -50,6 +50,18 @@ export function currencyIdentity(
       reason: "explicit-currency-catalog",
       details: {},
     };
+  if (code === "RECRUIT_POINT")
+    return {
+      role,
+      kind: "reward",
+      namespace: "reward-program",
+      scope: "recruit-point",
+      value: code,
+      label: "リクルートポイント",
+      status: "identified",
+      reason: "explicit-reward-program",
+      details: {},
+    };
   if (code === "CNH")
     return {
       role,

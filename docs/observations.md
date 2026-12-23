@@ -35,6 +35,29 @@ Only this parser's digest changes. Events with provenance v1 or v2, and v1
 events without provenance, read exactly as under 1.1.0; the frozen 1.0.1 and
 1.0.2 results still compare unchanged. No migration.
 
+## Recruit Point balance inquiry
+
+[ADR 0142](adr/0142-recruit-point-balances.md) covers one current member
+view. The JSON projection for `recruit-point-balances` 1.0.0 keeps the
+three labeled summary cells, site header and five limited balances with
+their displayed dates and explicit zero markers. Only the
+`balances.json` artifact of the `balances` unit in a successful run is
+supported.
+Both totals must reconcile. Its six observations exclude the linked
+program, overlapping usable totals and the additional shopping section.
+The site dates identify the earliest expiries, with quantity unknown.
+
+The
+[experimental member reader](../experiments/observation-pipeline-local/src/recruit-point-inquiry.ts)
+requires an already visible approved desktop member page at the
+[documented route](sources/recruit-point.md). It returns a checked projection or
+`null`. It cannot open pages, authenticate, access browser credentials, submit
+requests, persist observations or upload files. The browser test executes in an
+offline Chromium context with an entirely synthetic page. No hosted collector,
+shared R2 route, production snapshot or history coverage is implied.
+[Issue 461](https://github.com/risu729/kogane/issues/461) tracks the remaining
+evidence.
+
 ## SBI VC Trade: spot venue and commission (executions 0.3.0)
 
 2026-12-21, [issue 1228](https://github.com/risu729/kogane/issues/1228). The

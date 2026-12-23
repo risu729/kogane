@@ -31,6 +31,7 @@ for (const file of [
   "expected.json",
   "epos-expected.json",
   "sony-realised-gains-expected.json",
+  "recruit-point-expected.json",
   "st-george-expected.json",
   "prestia-bank-expected.json",
   "sbi-shinsei-exchange-rate-expected.json",
@@ -254,6 +255,7 @@ const CLAIMS: Record<string, Record<string, Expectation>> = {
   "sony-bank-gross-balance": { "complete-rows": { ...complete(17), expected: 17 } },
   "smbc-direct-balance": { "complete-rows": { ...complete(1), expected: 1 } },
   "smbc-foreign-ordinary-balance": { "complete-rows": { ...complete(1), expected: 1 } },
+  "recruit-point-balances": { "complete-rows": { ...complete(6), expected: 6 } },
   "st-george-balances": { "complete-rows": { ...complete(2), expected: 2 } },
   "prestia-bank-balances": {
     "complete-rows": complete(12, [

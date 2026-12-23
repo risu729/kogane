@@ -88,6 +88,7 @@ test("the migration chain names every explicit policy and preserves other run-sc
       .filter(
         (row) =>
           row.unit_scope === "run" &&
+          row.parser_name !== "recruit-point-balances" &&
           row.parser_name !== "st-george-balances" &&
           row.parser_name !== "prestia-bank-balances" &&
           row.parser_name !== "sbi-shinsei-exchange-rate" &&
@@ -105,6 +106,13 @@ test("the migration chain names every explicit policy and preserves other run-sc
   ).toBe(true);
   expect(policies.find((row) => row.parser_name === "sony-bank-realised-gains")).toMatchObject({
     dataset: "realised-gains",
+    policy_id: "coverage-v1",
+    unit_scope: "run",
+    snapshot_selection: 1,
+  });
+  expect(policies.find((row) => row.parser_name === "recruit-point-balances")).toMatchObject({
+    source_id: "recruit-point",
+    dataset: "balances",
     policy_id: "coverage-v1",
     unit_scope: "run",
     snapshot_selection: 1,
@@ -182,6 +190,7 @@ test("the migration chain names every explicit policy and preserves other run-sc
     "myjcb-statement-document-metadata",
     "myjcb-statement-document-metadata",
     "prestia-bank-balances",
+    "recruit-point-balances",
     "sbi-delivered-document-metadata",
     "sbi-foreign-cash-positions",
     "sbi-income-payments",
