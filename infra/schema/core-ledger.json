@@ -1618,7 +1618,22 @@
       "sha256": "c04550a14ac2b905f33740291ed51eabc107f2b0d45ce8131638ae20a6733e39"
     },
     {
-      "file": "0134_recruit_point_balances.sql",
+      "file": "0134_epos_schedule.sql",
+      "statementCount": 2,
+      "insertStatements": [
+        {
+          "table": "collection_schedules",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "collection_schedule_revisions",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "78e74be8a43196532b2dab621ae25cc150299fe50839b3578011b234a1b27c1e"
+    },
+    {
+      "file": "0135_recruit_point_balances.sql",
       "statementCount": 4,
       "insertStatements": [
         {
@@ -25091,7 +25106,8 @@
       "0129_card_settlement_auto_cursor.sql",
       "0132_balance_coverage_scopes.sql",
       "0133_epos_snapshot_policies.sql",
-      "0134_recruit_point_balances.sql"
+      "0134_epos_schedule.sql",
+      "0135_recruit_point_balances.sql"
     ],
     "schemaSha256": "aa191616bdf979bc45b262a136be73d55291f7bfe2bb0401c940b767d42ea564"
   }

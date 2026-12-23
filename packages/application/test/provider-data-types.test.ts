@@ -18,11 +18,6 @@ import {
  * observation of a provider data type, or no collector feeds them.
  */
 const NOT_A_DATA_TYPE: Readonly<Record<string, string>> = {
-  "epos-monthly-usage": "EPOS has no registered collector yet (#480)",
-  "epos-payments": "EPOS has no registered collector yet (#480)",
-  "epos-payment-history": "EPOS has no registered collector yet (#480)",
-  "epos-points": "EPOS has no registered collector yet (#480)",
-  "epos-prepaid-balance": "EPOS has no registered collector yet (#480)",
   "moneyforward-canonical-evidence-boundary": "keeps the account pages as evidence, no observation",
   "moneyforward-link-status":
     "the aggregator's per-link update state and last fetch, not a provider data type (ADR 0132)",

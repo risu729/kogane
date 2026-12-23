@@ -192,6 +192,22 @@
     }
   },
   {
+    "id": "epos",
+    "source": "epos",
+    "workspace": "collector-epos",
+    "worker": "kogane-epos-collector",
+    "cron": "45 22 * * *",
+    "kind": "collection",
+    "enabled": false,
+    "supported": true,
+    "timezone": "Asia/Tokyo",
+    "pattern": {
+      "kind": "daily",
+      "time": "07:45",
+      "weekdays": [0, 1, 2, 3, 4, 5, 6]
+    }
+  },
+  {
     "id": "st-george",
     "source": "st-george",
     "workspace": "collector-st-george",

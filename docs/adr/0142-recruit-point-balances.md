@@ -37,7 +37,7 @@ no observations. The Recruit row needs its displayed date even at zero: a
 zero without a date was never observed, so it refuses the whole page. A later
 campaign or new site needs new evidence.
 
-CORE 0134 registers the source and pins the complete container to
+CORE 0135 registers the source and pins the complete container to
 `recruit-point-balances` 1.0.0. Only run-level success qualifies. The six
 provider-local references use stable program and site keys. Display order
 is evidence of the cell location only. All are non-additive reward stocks,

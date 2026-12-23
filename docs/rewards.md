@@ -243,7 +243,13 @@ CHECK enforces this pairing. Unverified rules derive no expiry.
 `rule:epos:validity` and `rule:epos-prepaid:validity` are `unsupported`
 with `needs-rule-verification`. The [observed inquiries](sources/epos.md)
 establish units and balances only. Monthly credits and debits give no
-expiry date or lot.
+expiry date or lot. The EPOS projection promotes only the exact member
+slots `epos:member:points:total` and `epos:member:prepaid`. Only `EPOS_POINT`
+is eligible for the former and only `JPY` for the latter. The displayed
+point total stays `unclassified`. Prepaid is a separate `regular` holding.
+Eligibility includes a successfully published independent unit even if a
+different inquiry failed. Neither scheduled card payments nor monthly
+point movements supply a reward bucket.
 
 Migration 0033 seeds these rules:
 

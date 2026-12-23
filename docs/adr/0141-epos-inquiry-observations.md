@@ -83,3 +83,34 @@ balance. Refusal tests cover malformed data and misbound units. Identity,
 metric, family and snapshot tests check the account and replacement
 boundaries. The Processor migration and reward tests verify the reference
 seeds and unverified rules.
+
+## Amendment 2026-12-21 UTC — EPOS Net collection
+
+- Status: proposed
+- Scope:
+  [card, point and prepaid inquiries](https://github.com/risu729/kogane/issues/480).
+
+The [observed sign-in](../sources/epos.md) supports a fresh browser trial.
+An HTTP implementation would assume undocumented form behavior. Copying
+a desktop session would move private credentials and would not establish
+renewal. Use Browser Run with one ordinary submission, and stop at an
+interactive check. No local sign-in state or browser HTML enters evidence.
+
+Seed the Processor schedule disabled in CORE 0134 and use only the
+existing private operation and Alarm entrypoint. Bound usage to the last
+three months including the current JST month. Project the two bill columns,
+card-side payment history, points and prepaid balance separately. Store
+only the validated JSON in seven independent units. Registration keeps
+its current version because no earlier EPOS terminal exists. The five
+parsers and unit policies from CORE 0133 keep their existing semantics.
+
+Promote only the two exact member slots with their verified units.
+Their holdings are separate, without expiry or exchange assumptions.
+No historical EPOS claim needs remapping. The promotion candidate query's
+digest changes, leaving the release of existing programmes unchanged.
+
+Offline Chromium tests exercise the form guards and visible data.
+Worker tests check the lease entrypoint and object manifests. Synthetic
+registration tests verify publication and separate rewards, including
+partial parent runs. Deployment, owner provisioning, the first provider
+read and production READ require separate verification.

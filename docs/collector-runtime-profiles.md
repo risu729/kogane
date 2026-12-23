@@ -27,10 +27,11 @@ and buckets are in [`../infra/resources.md`](../infra/resources.md).
 | [SBI VC Trade](../services/collector-sbi-vc-trade/README.md)                    | `kogane-sbi-vc-session-poc`         | **None**                       | Worker `fetch` + cryptography + Durable Object        | Not needed: passkey login and session keepalive are ordinary HTTP; the session is retained in a DO                                                    | Passkey login, 15-minute keepalive, read allowlist, R2                  |
 | [SMBC Direct](../services/collector-smbc-direct/README.md)                      | `kogane-smbc-direct-backfill-poc`   | **None**                       | Worker `fetch` over TAMIA VPC + Durable Object alarms | Not needed: a person approves the QR in the SMBC app; login and monthly reads are ordinary HTTP                                                       | QR session, monthly backfill chunks, R2                                 |
 | [St.George](../services/collector-st-george/README.md)                          | `kogane-st-george-collector`        | **Entire collection**          | **Container Playwright Chromium**                     | Submits the bank's normal login form through its own field and button handling, then reads the portfolio and history pages                            | Worker orchestration, TAMIA relay, DO serialization, R2                 |
+| [EPOS Net](../services/collector-epos/README.md) | `kogane-epos-collector` | **Entire collection** | **Browser Run** via the `BROWSER` binding | One normal form login, member checks, monthly selection and read-only DOM inquiries | Worker lease, validation, trace and R2 |
 | [V Point Pay](../services/collector-vpoint-pay/README.md)                       | `kogane-vpoint-pay-collector-poc`   | **None** (collection disabled) | Worker `fetch` + Durable Object, neither reachable    | Not needed: the disabled app-API path is ordinary HTTP, and no route runs it                                                                          | None while disabled; only `GET /health` succeeds                        |
 
 Each row summarizes the `Runtime profile` section of that collector's README.
-For the nine collectors from Mizuho Bank down, that section also records the
+For the ten collectors from Mizuho Bank down, that section also records the
 schedule, execution lease, Durable Objects, storage, retries and budgets as the
 collector's `wrangler.jsonc`, `src/schedule-entrypoint.ts`, `Dockerfile` (where
 one exists) and [`config/alarm-jobs.json`](../config/alarm-jobs.json) entry
