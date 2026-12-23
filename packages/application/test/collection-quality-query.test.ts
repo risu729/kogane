@@ -87,7 +87,8 @@ describe("which collectors a job runs, from configuration", () => {
     }
     expect(SCHEDULE_COLLECTOR_SOURCES).toEqual({
       vpoint: [declaredSource("collector-vpoint", "VPOINT_SOURCE")],
-      "vpoint-pay": [declaredSource("collector-vpoint-pay", "VPOINT_PAY_SOURCE")],
+      // The app API collector retired on 2026-12-23; its disabled job remains.
+      "vpoint-pay": ["v-point-pay"],
     });
   });
 

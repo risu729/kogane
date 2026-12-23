@@ -14,8 +14,7 @@ user's account in Kogane Capture Chrome and validated `balance_info`,
 `tpoint_history`, and `smfg_point` read-only. No values, merchants, member
 numbers, Cookies, or personal information were saved to the repository. The PoC
 is in `services/collector-vpoint/`. That day's VポイントPay (V Point Pay) app
-static analysis and independent Worker design are separate in
-`docs/sources/v-point-pay.md` and `services/collector-vpoint-pay/`.
+static analysis is separate in `docs/sources/v-point-pay.md`.
 
 ## 1. Scope and safety boundaries
 

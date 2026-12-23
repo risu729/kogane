@@ -111,3 +111,29 @@ A fresh account listing verified 17 remaining Kogane Workers and no live Worker
 without repository configuration. Both production Container applications remain.
 The probe namespace was absent from a fresh Durable Object namespace listing,
 and deleting its 15 dedicated image tags left no probe image in the registry.
+
+## Retired V Point Pay app Worker — 2026-12-23
+
+`kogane-vpoint-pay-collector-poc` (`services/collector-vpoint-pay`) leaves the
+repository and the release; the Worker is deleted once that release is live,
+because a deploy never deletes one. The owner asked for both V Point Pay Workers
+to be stopped or changed (2026-12-23 10:32 UTC). Checks on 2026-12-23:
+
+- It answered only `GET /health`; its collection routes had answered 410 since
+  2026-09-05. It had no cron, no Service Binding from another Worker and no
+  Email Routing rule. The rule `kogane-vpoint-pay` points at
+  `kogane-vpoint-collector-poc`, which stays.
+- Its Durable Object namespace listed no object. Its secrets were an unused
+  admin token and the app credentials recorded as placeholders.
+- It wrote to shared DATA only while collection was enabled. No object in DATA
+  is deleted. The `v-point-pay` collector id and its ingest route stay
+  registered, so any run it wrote remains readable.
+
+The disabled `vpoint-pay` entry in `config/alarm-jobs.json` stays, unsupported
+and without a Worker: it is the app collection job that the schedule and
+collection-quality readings name.
+
+Do not re-run a `Deploy` run from before this retirement, and do not dispatch
+`Deploy` for an older commit. A historical run uses its own workflow and could
+upload the Worker again. A new run for an older commit selects only this Worker,
+which no step deploys any more, and fails.

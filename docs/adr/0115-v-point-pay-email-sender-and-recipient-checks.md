@@ -187,3 +187,93 @@ For forwarded events stored before this change, which record no From:
 - `experiments/observation-pipeline-local/test/v-point-pay-parser.test.ts`:
   a provenance-v2 forwarded event with a synthetic recipient is read without
   propagating the provenance, and a forwarder as `messageFrom` is refused.
+
+## Amendment 2026-12-23: take the notices from Fumi's owner offer
+
+- Status: accepted
+- Date: 2026-12-23 UTC
+- Decided by: owner, 2026-12-23 10:32 UTC (Kogane acts as Fumi's owner for V
+  Point Pay instead of receiving the mail with a Worker of its own)
+- Carried by: `services/collector-vpoint/src/vpoint-pay-offer.ts`,
+  `VPointSession.fumiPayNotice`, `v-point-pay-notification-event@1.2.0`
+
+### Context
+
+The Email Routing rule `kogane-vpoint-pay` delivers V Point Pay mail to this
+collector's `email()` handler. Fumi therefore receives neither the original nor
+the owner's copy directly, although it receives every other address of the
+domain. Fumi already offers V Point authentication codes to this collector
+([ADR 0111](0111-fumi-vpoint-owner-offers.md)), and an offer carries decoded
+fields only, never the original message.
+
+### Options considered
+
+1. Keep the rule and the `email()` handler. Rejected by the owner: a second
+   mail receiver for one address.
+2. Delete the rule and stop recording the notices. Rejected by the owner: the
+   notices are the only V Point Pay evidence Kogane has.
+3. Let Fumi hand over the original message. Not chosen: it needs a new grant in
+   Fumi's protocol, and the fields the event needs are already offerable.
+4. Record the notice from the offered fields and leave the original in Fumi's
+   archive. Chosen.
+
+For the owner identity: a second owner (`kogane-vpoint-pay`) would need its own
+binding and adoption in Fumi. The existing `kogane-vpoint-otp` owner is extended
+instead, because Fumi takes up a higher manifest version by itself. The plugin
+id is an identifier and keeps its name.
+
+### Decision
+
+- **What is asked for.** Manifest 1.1.0 also matches mail whose From is the
+  official sender and whose subject is a usage, a charge or a balance-addition
+  notice. A declined use is not matched. It moves no money and may need the
+  owner to act, so Fumi's own rules decide.
+- **What is checked before anything is stored.** `authenticatedDomain` is
+  `prepaid.smbc-card.com`; the RFC 5322 From is the official sender; the
+  envelope recipient is the configured `VPOINT_PAY_EMAIL_RECIPIENT` (never the
+  `To` header, which a copy relayed by Gmail keeps); the text states an amount,
+  and every value is within the parser's bounds, so nothing is stored that the
+  parser would refuse. Otherwise the answer is `not_applicable`, and
+  Fumi's rules decide how the owner hears of the mail.
+- **What is stored.** One `v-point-pay-email` run per message, with
+  `fumi-offer-input.json` (the exact offered input, the source identity and the
+  manifest version) and `normalized-event.json`. The run id and the event id are
+  Fumi's SHA-256 of the original message, the same identity the `email()` path
+  uses. The input artifact is a `reencoded` derivation that names no input
+  ([ADR 0021](0021-collector-registration-contract.md)), and it is not called
+  `notification.eml`, because it is not the message.
+- **Provenance v3.** `vpoint-pay-email-source-provenance-v3` records
+  `delivery: fumi-offer`, `sourceVerification: sender_domain_authenticated`, the
+  authenticated domain, Fumi's event id and `occurredAtBasis: fumi-received-at`.
+  Fumi reads the domain from the authentication verdict Cloudflare wrote when it
+  received the mail, so this is the first form with an authenticated sender. An
+  offer carries no `Date` or `Message-ID`: the event is dated by Fumi's receipt
+  and `sourceMessageId` is null. Parser 1.2.0 checks these values; versions 1
+  and 2 read as before.
+- **When `handled` is answered.** Only once the terminal is in DATA. A write
+  that fails answers `retryable_error`; repeating it is safe because the run id
+  is the message digest. A terminal that already exists for the message under
+  other bytes is a conflict: the stored one stays and the answer is `handled`.
+
+### Consequences
+
+- The original `.eml` of an offered notice exists only in Fumi's archive. Kogane
+  can re-read the figures from `fumi-offer-input.json`, but not the headers.
+- Fumi does not notify the owner of a notice Kogane answered `handled`.
+- Until the rule is deleted, direct mail still takes the `email()` path. The two
+  paths cannot both record one received message, since the rule sends it to one
+  of them. The handler and its Gmail forwarding are removed in a separate change
+  once a notice has arrived through Fumi.
+- The collectors are uploaded before the Processor. An event stored in between
+  gets a 1.1.0 `error` parse run, and the repair lane reads it under 1.2.0, as
+  described for provenance v2 above.
+
+### Verification
+
+- `services/collector-vpoint/worker-test/vpoint-pay-offer.test.ts`: the stored
+  pair and terminal, every refusal, a refused write followed by a retry, a lost
+  answer, a conflicting input, an expired attempt and both manifest pins.
+- `packages/parsers/test/v-point-pay-refusals.test.ts`: provenance v3 reads to
+  the same result as v1 for all four fixtures, and any changed value is refused.
+- `services/processor/test/collector-plans.test.ts`: an offered notice registers
+  and seals, and the parser reads the collector's own bytes.

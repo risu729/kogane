@@ -133,13 +133,14 @@ public endpoint is added. The manifest's exact JSON bytes and digest come from
 Kogane's `src/fumi-offer.ts`, not an edited copy of provider rules in Fumi.
 
 Fumi pins the manifest/version/digest, grants metadata-only matching on
-`subject` and separately permits offer fields `subject`, trusted SMTP `envelope`
-and bounded decoded `text`. The owner checks its configured recipient and
-pending request. An unrelated or expired OTP returns `not_applicable` without a
-claim or provider call. A new offer's attempt expires within ten seconds and is
-checked in the claim transaction. The host must offer promptly after durable
-MIME extraction, with a short retry cadence; a five-minute repair schedule
-cannot satisfy OTP validity.
+`subject` and `from`, and separately permits offer fields `from`, `subject`,
+trusted SMTP `envelope`, bounded decoded `text` and `authenticatedDomain`. For
+an authentication code the owner checks its configured recipient and pending
+request. An unrelated or expired OTP returns `not_applicable` without a claim or
+provider call. A new offer's attempt expires within ten seconds and is checked
+in the claim transaction. The host must offer promptly after durable MIME
+extraction, with a short retry cadence; a five-minute repair schedule cannot
+satisfy OTP validity.
 
 `handled` acknowledges durable responsibility. The existing session object
 stores an immutable operation/hash receipt and a queued job before
@@ -151,6 +152,16 @@ source-deduplication markers are retained indefinitely. `not_found` is used only
 by status lookup; the host must first wait out the sending lease/attempt.
 
 Adopted offers never forward; Fumi keeps the message in its own mailbox.
+
+Since manifest 1.1.0 the same owner also takes V Point Pay usage, charge and
+balance-addition notices
+([ADR 0115](../../docs/adr/0115-v-point-pay-email-sender-and-recipient-checks.md),
+amendment 2026-12-23). They need no pending request. The owner requires the
+authenticated domain `prepaid.smbc-card.com`, the official sender, the
+`VPOINT_PAY_EMAIL_RECIPIENT` envelope recipient and a stated amount, writes the
+`v-point-pay-email` run and then answers `handled`. Anything else, a declined
+use included, stays with Fumi's own rules. Fumi pins a new manifest by itself,
+so 1.0.0 offers are still accepted.
 
 The Web screen kept the V member number masked even after login, but collection
 APIs do not require it as a request field. The member number is a Worker secret
@@ -268,9 +279,10 @@ excluded from removal.
 
 `VポイントPay` (V Point Pay) is a separate ledger for prepaid JPY balances,
 authorization, settlement, refund and charge, with `com.smbc_card.vpoint` as its
-authoritative app. This Web PoC neither obtained nor decompiled its APK. App
-polling in `services/collector-vpoint-pay` is stopped and is not re-enabled by
-this Email Worker or raw-evidence adoption. Future app analysis keeps
+authoritative app. This Web PoC neither obtained nor decompiled its APK. The app
+API collector was
+[retired on 2026-12-23](../../docs/sources/v-point-pay.md#app-collector-retired-on-2026-12-23).
+Future app analysis keeps
 binary/decompiled/decrypted artifacts in the existing private Android archive
 repository; Kogane holds only provenance, hashes, reproduction steps and
 sanitized schemas.
@@ -279,12 +291,14 @@ sanitized schemas.
 
 ## V Point Pay notification-email import and reconciliation
 
-The same Worker's V Point Pay-specific Email Routing rule also archives
-notifications. Forwarding target notifications from Gmail to the
-`VPOINT_PAY_EMAIL_RECIPIENT` address sends originals as inline `message/rfc822`
-attachments. The handler separates inner originals with `forceRfc822Attachments`
-and imports only when the inner From is `info@prepaid.smbc-card.com` and subject
-is one of:
+Notices that Fumi receives come through the owner offer described
+[above](#private-fumi-owner-adapter). This section is the older path: while the
+Email Routing rule `kogane-vpoint-pay` exists, it delivers the address to this
+Worker, which archives the notifications itself. Forwarding target notifications
+from Gmail to the `VPOINT_PAY_EMAIL_RECIPIENT` address sends originals as inline
+`message/rfc822` attachments. The handler separates inner originals with
+`forceRfc822Attachments` and imports only when the inner From is
+`info@prepaid.smbc-card.com` and subject is one of:
 
 - `ご利用のお知らせ` ("usage notification").
 - `チャージ受付のお知らせ` ("top-up acceptance notification").
@@ -295,8 +309,9 @@ is one of:
 Original `notification.eml` and normalized `normalized-event.json` are
 content-addressed in shared DATA as 1 run per 1 notification, followed last by
 terminal `runs/v-point-pay-email/<original-sha256>/terminal.json`. The run ID is
-the original hash, so forwarding the same notification again yields
-`already_persisted` without adding another original. Notifications forwarded
+the original hash. An identical delivery with the same terminal digest yields
+`already_persisted`. A different digest for that message yields `conflict` and
+leaves the original evidence intact. Notifications forwarded
 from Gmail as `message/rfc822` attachments already exist in Gmail and are not
 sent back by the Worker. Official-sender notifications delivered directly to the
 `VPOINT_PAY_EMAIL_RECIPIENT` address are forwarded to the existing Gmail
@@ -304,6 +319,18 @@ destination after DATA storage. Other mail, such as OTPs or forwarding-address
 confirmations, is also forwarded as before. This distinction lets Gmail continue
 displaying notifications after the registered V Point Pay address changes to the
 alias, while Gmail backfill avoids forwarding loops.
+
+A numeric field must contain a single integer in the expected unit, either
+ungrouped or with three-digit groups. Real usage and charge notices state the
+balance under a heading, `＜ご利用後の残高＞` (balance after use) or
+`＜チャージ後の残高＞` (balance after the charge), with a blank line and then
+the yen value. The next non-blank line must be that value alone. Each heading
+counts only in its own type of notice. Duplicate or malformed figures stay
+unknown. A notification missing its required amount retains the original mail
+and fails the downstream parser. A stated balance is an observation at message
+time. See the
+[scope table and holder procedure](../../docs/sources/v-point-pay.md#scope-checked-on-2026-12-21)
+for gaps including current wallet balance and full statements.
 
 Existing-email backfill procedure:
 
@@ -319,8 +346,9 @@ Existing-email backfill procedure:
    request.
 
 3. Each forwarded notification is saved to DATA as a `v-point-pay-email` run.
-   Re-forwarding is safe (`already_persisted`), but forwarding only missing
-   messages is sufficient. The handler stores notifications only when the
+   Forward only missing messages. A different wrapper, provenance or revised
+   normalization can conflict with the stored terminal. The handler stores
+   notifications only when the
    envelope recipient is `VPOINT_PAY_EMAIL_RECIPIENT`; notifications forwarded
    to the `VPOINT_EMAIL_RECIPIENT` address are not stored.
 

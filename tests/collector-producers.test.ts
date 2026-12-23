@@ -40,7 +40,6 @@ import * as sonyBank from "../services/collector-sony-bank/src/shared-collection
 import * as stGeorge from "../services/collector-st-george/src/shared-collection.ts";
 import * as vpass from "../services/collector-vpass/src/shared-collection.ts";
 import * as vpoint from "../services/collector-vpoint/src/shared-run.ts";
-import * as vpointPay from "../services/collector-vpoint-pay/src/shared-run.ts";
 
 /** One terminal a collector writes: the module, its constants' names and values. */
 interface TerminalIdentity {
@@ -191,15 +190,6 @@ const COLLECTORS: Readonly<Record<string, readonly TerminalIdentity[]>> = {
       source: vpoint.VPOINT_PAY_EMAIL_SOURCE,
       producerName: "VPOINT_PAY_EMAIL_PRODUCER",
       producer: vpoint.VPOINT_PAY_EMAIL_PRODUCER,
-    },
-  ],
-  "collector-vpoint-pay": [
-    {
-      file: "src/shared-run.ts",
-      sourceName: "VPOINT_PAY_SOURCE",
-      source: vpointPay.VPOINT_PAY_SOURCE,
-      producerName: "SHARED_PRODUCER",
-      producer: vpointPay.SHARED_PRODUCER,
     },
   ],
 };

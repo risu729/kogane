@@ -66,7 +66,6 @@ export const LIVE_INVENTORY = {
     "kogane-sony-bank-collector-poc",
     "kogane-vpass-collector-poc",
     "kogane-vpoint-collector-poc",
-    "kogane-vpoint-pay-collector-poc",
   ],
   /** R2 buckets that exist in the account (kogane ones only). */
   buckets: ["kogane-raw-evidence"],
@@ -314,14 +313,6 @@ export const DISPOSITIONS: Readonly<Record<string, Disposition>> = {
     proposedAction: "promote-service",
     proposedTarget: "services/collector-vpoint",
     requiredVerification: "keep the Email route and the DO class/tag/storage",
-    executionStatus: "EXECUTED_U04",
-    planLiveResourceStatus: "NOT_VERIFIED",
-  },
-  "services/collector-vpoint-pay": {
-    source: "poc_disposition.csv",
-    proposedAction: "promote-service",
-    proposedTarget: "services/collector-vpoint-pay",
-    requiredVerification: "confirm the Email/collection entry point and the resource identity",
     executionStatus: "EXECUTED_U04",
     planLiveResourceStatus: "NOT_VERIFIED",
   },

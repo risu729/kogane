@@ -26,7 +26,7 @@ function configuredRecipient(): string {
   return recipient;
 }
 
-function notification(marker: string): Uint8Array {
+function notification(marker: string, text = "◇利用金額：1円"): Uint8Array {
   const subject = btoa(
     String.fromCharCode(...new TextEncoder().encode("【VポイントPay】ご利用のお知らせ")),
   );
@@ -41,7 +41,7 @@ function notification(marker: string): Uint8Array {
       "Content-Type: text/plain; charset=UTF-8",
       "Content-Transfer-Encoding: 8bit",
       "",
-      "◇利用金額：1円",
+      text,
     ].join("\r\n"),
   );
 }
@@ -59,10 +59,10 @@ function emailEnv(): Env {
   } as unknown as Env;
 }
 
-async function deliver(to: string, raw: Uint8Array): Promise<string[]> {
+async function deliver(to: string, raw: Uint8Array, from = OFFICIAL_SENDER): Promise<string[]> {
   const forwarded: string[] = [];
   const message = {
-    from: OFFICIAL_SENDER,
+    from,
     to,
     raw: new Response(raw).body!,
     forward: async (target: string) => {
@@ -91,6 +91,37 @@ describe("the collector checks the V Point Pay recipient at receipt", () => {
     expect(read.outcome).toBe("found");
     // A direct notification is also passed on to the owner's mailbox.
     expect(forwarded).toEqual([FORWARD_TO]);
+  });
+
+  test("a post-use balance preserves direct forwarding and never loops a forwarded copy", async () => {
+    const text = "◇利用金額：1円\r\n＜ご利用後の残高＞\r\n0円";
+    const direct = notification("synthetic-direct-balance", text);
+    const inner = notification("synthetic-forwarded-balance", text);
+    const sender = "forwarder@example.invalid";
+    const wrapped = new TextEncoder().encode(
+      [
+        `From: ${sender}`,
+        "Subject: Fwd: notification",
+        "MIME-Version: 1.0",
+        'Content-Type: multipart/mixed; boundary="synthetic-envelope"',
+        "",
+        "--synthetic-envelope",
+        "Content-Type: message/rfc822",
+        "Content-Transfer-Encoding: base64",
+        "",
+        btoa(String.fromCharCode(...inner)),
+        "--synthetic-envelope--",
+      ].join("\r\n"),
+    );
+    expect(await deliver(configuredRecipient(), direct)).toEqual([FORWARD_TO]);
+    expect(await deliver(configuredRecipient(), wrapped, sender)).toEqual([]);
+    for (const raw of [direct, inner]) {
+      const read = await readTerminal(env.DATA, VPOINT_PAY_EMAIL_SOURCE, await sha256Hex(raw));
+      expect(read).toMatchObject({
+        outcome: "found",
+        manifest: { transformations: [{ transformerVersion: "vpoint-pay-email-event-v2.1" }] },
+      });
+    }
   });
 
   test("the same notification sent to another mailbox is never stored", async () => {
