@@ -158,6 +158,15 @@ a complete container observed to be empty removes the previous holdings; a
 fetch that read zero rows because a page or container was unreadable keeps
 them (and shows staleness, which is a display concern outside this PR).
 
+### St.George balance freshness
+
+Freshness compares a balance with the newest published attempt in its scope,
+whichever parser made it. The history parse of a St.George snapshot is left out
+when the snapshot's `st-george-balances` parse is published with a claim: only
+that parser can establish balance membership
+([ADR 0001, amendment 2026-12-23](adr/0001-domain-axes.md#amendment-2026-12-23-a-stgeorge-history-parse-is-not-a-balance-attempt)).
+A later failed balances parse still makes the previous balances stale.
+
 ## Persistence (migration `0025_parse_coverage.sql`)
 
 | Table                       | Rows                                                                                                                                                                                  | Mutability                  |
