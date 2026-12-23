@@ -14,8 +14,8 @@ cron expression, Email route or D1 id (acceptance tests G0-06, G0-07, G0-12).
 
 ## Summary
 
-- Wrangler configs: 27
-- Distinct Workers that exist in the account: 14
+- Wrangler configs: 26
+- Distinct Workers that exist in the account: 13
 - Live Workers with no config in this repository: —
 - Live R2 buckets no config references: —
 - Workers with an `email()` handler (Email routes are configured outside this repository): kogane-vpoint-collector-poc
@@ -34,7 +34,7 @@ cron expression, Email route or D1 id (acceptance tests G0-06, G0-07, G0-12).
 
 | bucket | live | bound by |
 | --- | --- | --- |
-| kogane-raw-evidence | yes | kogane-evidence-browser<br>kogane-globalpass-collector-poc<br>kogane-mizuho-collector<br>kogane-mobile-suica-collector-poc<br>kogane-moneyforward-collector-poc<br>kogane-myjcb-collector-poc<br>kogane-observation-pipeline<br>kogane-observation-read-diagnostic<br>kogane-prestia-bank-collector<br>kogane-sbi-collector-poc<br>kogane-sbi-shinsei-collector-poc<br>kogane-sbi-vc-session-poc<br>kogane-smbc-direct-backfill-poc<br>kogane-sony-bank-collector-poc<br>kogane-st-george-collector<br>kogane-vpass-collector-poc<br>kogane-vpoint-collector-poc<br>kogane-vpoint-pay-collector-poc |
+| kogane-raw-evidence | yes | kogane-evidence-browser<br>kogane-globalpass-collector-poc<br>kogane-mizuho-collector<br>kogane-mobile-suica-collector-poc<br>kogane-moneyforward-collector-poc<br>kogane-myjcb-collector-poc<br>kogane-observation-pipeline<br>kogane-observation-read-diagnostic<br>kogane-prestia-bank-collector<br>kogane-sbi-collector-poc<br>kogane-sbi-shinsei-collector-poc<br>kogane-sbi-vc-session-poc<br>kogane-smbc-direct-backfill-poc<br>kogane-sony-bank-collector-poc<br>kogane-st-george-collector<br>kogane-vpass-collector-poc<br>kogane-vpoint-collector-poc |
 | test | no | kogane-evidence-browser-test |
 
 ## Queues
@@ -56,7 +56,6 @@ cron expression, Email route or D1 id (acceptance tests G0-06, G0-07, G0-12).
 | kogane-st-george-collector | StGeorgeCollectorContainer | v1 | sqlite |
 | kogane-vpass-runtime-probe-20260825 | RuntimeProbeContainer | v1 | sqlite |
 | kogane-vpoint-collector-poc | VPointSession | (declared via exports) | sqlite |
-| kogane-vpoint-pay-collector-poc | VPointPayCredentialState | (declared via exports) | sqlite |
 
 ## Cron triggers
 
@@ -671,32 +670,6 @@ No wrangler config.
 - Assets: —
 - Vars (names only): COLLECTOR_SCHEMA_VERSION<br>VPOINT_PAY_EMAIL_RECIPIENT
 - Required secrets (names only): VPOINT_EMAIL_FORWARD_TO<br>VPOINT_EMAIL_RECIPIENT<br>VPOINT_MEMBER_NUMBER
-
-### `services/collector-vpoint-pay`
-
-- Disposition (poc_disposition.csv): `promote-service` → services/collector-vpoint-pay
-- Required verification: confirm the Email/collection entry point and the resource identity
-- Execution status: EXECUTED_U04 (plan recorded `NOT_VERIFIED`)
-- Live resources: LIVE(workers=kogane-vpoint-pay-collector-poc; buckets=kogane-raw-evidence)
-
-#### `kogane-vpoint-pay-collector-poc` — `services/collector-vpoint-pay/wrangler.jsonc`
-
-- Role: deployed; exists in the account: yes
-- Entry point: src/worker.ts
-- D1: —
-- R2: DATA → kogane-raw-evidence
-- KV: —
-- Queues: —
-- Durable Objects: VPOINT_PAY_STATE → VPointPayCredentialState
-- DO migration tags: —
-- Containers: —
-- Browser binding: —
-- VPC networks: —
-- Service bindings: —
-- Crons: —
-- Assets: —
-- Vars (names only): COLLECTOR_SCHEMA_VERSION
-- Required secrets (names only): VPOINT_PAY_DEVICE_UUID<br>VPOINT_PAY_REFRESH_TOKEN
 
 ### `services/processor`
 

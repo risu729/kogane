@@ -228,23 +228,6 @@
       "productionStrategy": "deploy"
     },
     {
-      "name": "vpoint-pay-worker",
-      "path": "services/collector-vpoint-pay",
-      "config": "wrangler.jsonc",
-      "worker": "kogane-vpoint-pay-collector-poc",
-      "role": "producer",
-      "deploy": true,
-      "healthPath": "/health",
-      "healthAuth": "none",
-      "healthIdentity": "schemaVersion",
-      "bundleTask": "//services/collector-vpoint-pay:bundle",
-      "bundleDir": "dist/vpoint-pay-worker",
-      "after": [],
-      "deployBackend": "cf",
-      "productionStrategy": "deploy",
-      "doLifecycle": "exports"
-    },
-    {
       "name": "vpoint-worker",
       "path": "services/collector-vpoint",
       "config": "wrangler.jsonc",
@@ -286,7 +269,6 @@
         "st-george-worker",
         "prestia-bank-worker",
         "vpass-json",
-        "vpoint-pay-worker",
         "vpoint-worker"
       ],
       "deployBackend": "cf",

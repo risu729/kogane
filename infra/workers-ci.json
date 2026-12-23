@@ -107,11 +107,6 @@
       "config": "wrangler.jsonc"
     },
     {
-      "name": "vpoint-pay-worker",
-      "path": "services/collector-vpoint-pay",
-      "config": "wrangler.jsonc"
-    },
-    {
       "name": "vpoint-worker",
       "path": "services/collector-vpoint",
       "config": "wrangler.jsonc"

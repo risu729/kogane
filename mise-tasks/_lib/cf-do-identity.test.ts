@@ -71,7 +71,7 @@ describe("code-only DO publication preserves live lifecycle and namespace", () =
         order,
         selected: order.workers.map((entry: any) => entry.name),
       }),
-    ).toHaveLength(5);
+    ).toHaveLength(4);
     expect(preservedDoTargets({ root: REPO_ROOT, order, selected: ["vpoint-worker"] })).toEqual([
       {
         name: "vpoint-worker",
