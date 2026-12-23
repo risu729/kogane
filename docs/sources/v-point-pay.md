@@ -15,12 +15,61 @@ Points)/Vマネー (V Money) My Page and Vpass. Official Play package:
 protected DEX. Binaries/all analysis outputs stay in private archive; no
 secrets/actual data/decryption keys/app distributions in Kogane.
 
+## App collector retired on 2026-12-23
+
+The app API collector `services/collector-vpoint-pay` (Worker
+`kogane-vpoint-pay-collector-poc`) had been disabled since 2026-09-05: its
+collection routes answered 410 and nothing scheduled it. Its credentials were
+recorded as placeholders, and its Durable Object namespace listed no object on
+2026-12-23. The owner asked for both V Point Pay Workers to be stopped or
+changed (2026-12-23 10:32 UTC), so its code and Worker are removed. The notices
+are the only V Point Pay source
+([ADR 0115](../adr/0115-v-point-pay-email-sender-and-recipient-checks.md)). The
+sections below about the app API are research. The client they describe is in
+the git history up to
+[357467d2](https://github.com/risu729/kogane/tree/357467d20c7d20960bdb4afad556a055e0158afb/services/collector-vpoint-pay).
+
+## Scope checked on 2026-12-21
+
+The only evidence is the
+[notification path](../../services/collector-vpoint/README.md#v-point-pay-notification-email-import-and-reconciliation),
+which accepts supported notices. A complete acquisition covers one message. The
+[admin inventory](../../packages/application/src/collection/provider-data-types.ts)
+marks balance and cash movements as partial under
+[issue 453](https://github.com/risu729/kogane/issues/453).
+
+| Notice or inquiry | Evidence the collector can keep | Remains unknown |
+| --- | --- | --- |
+| Usage | Message date, reported amount and merchant when present. Explicit points used stay separate. | Final settlement, split between points and prepaid yen |
+| Charge or balance addition | Notified amount and supplied detail | Full top-up history and source reconciliation |
+| Decline | Attempt and any stated amount, without a posted debit | Later successful payment |
+| Balance following a notice | Explicit yen at message time, including an explicit zero | Current balance in the app |
+| Transfers, cancellations and refunds | No separate supported notification format | Completeness, final value and links to earlier transactions |
+| Wallet statement | No automated app read or manual file import | Full history and missing periods |
+
+SMBC Card describes
+[SMS registration](https://www.smbc-card.com/mem/for_vpointapp/index.jsp) and an
+[in-app history inquiry](https://faq-nyukai.smbc-card.com/--69969bad4e77d06482d0336e).
+The holder can sign in on their own device, open `利用明細` (transaction
+history) from Home and check the relevant period there. This is a manual check
+only. The reviewed guidance establishes neither an export for ingestion nor a
+supported unattended refresh. Do not upload screenshots, forward app credentials
+or start a second registration.
+
+[Authorization adjustments](https://www.smbc-card.com/mem/for_vpointapp/howto/attention.jsp)
+can change the amount.
+[Refunds](https://faq-mem.smbc-card.com/--69969bad3c1df214f92ff0cc) may arrive
+later, and a
+[point-funded return](https://www.smbc-card.com/mem/for_vpointapp/howto/point_prioritize.jsp)
+can credit the prepaid balance. Leave gaps unknown and preserve each notice
+independently.
+
 ## Conclusion
 
 No need to run browsers/Android each time. If refresh tokens/random device UUIDs
 can be safely carried from initial legitimate app registration, standard Workers
 `fetch()` can renew tokens/retrieve balances/all available monthly statements.
-PoC in `services/collector-vpoint-pay/`.
+The PoC was `services/collector-vpoint-pay/` (retired, above).
 
 Established APIs:
 
@@ -122,11 +171,10 @@ historical scan/backfill scripts no longer exist. Old bucket pairs
 copied/verified in central DATA
 ([legacy-retirement.md](../legacy-retirement.md)); new notices written directly
 to shared DATA by `services/collector-vpoint` as `v-point-pay-email` runs
-([collection.md](../collection.md#v-point-pay-email-email-route-of-servicescollector-vpoint)).
+([collection.md](../collection.md#v-point-pay-email-fumi-offer-and-email-route-of-servicescollector-vpoint)).
 
-App polling in `services/collector-vpoint-pay` stopped in PR #60; this ingestion
-does not reenable it. Existing source only official notice pairs saved by
-`services/collector-vpoint`.
+App polling stopped in PR #60. Existing source only official notice pairs saved
+by `services/collector-vpoint`.
 
 - `raw/v-point-pay-email/{date}/{message-sha256}.eml`: Internet Message Format
   from EmailEvent/forwarded RFC822 parts
@@ -224,27 +272,19 @@ collector's check at receipt (the paired `notification.eml` holds the From); a
 legacy v1 event has no provenance at all; and a defect in the collector's
 recipient check is no longer caught by the parser.
 
+**Notices offered by Fumi** (ADR 0115, amendment 2026-12-23). Fumi offers usage,
+charge and balance-addition notices to the collector, which stores the offered
+input and the event with provenance `vpoint-pay-email-source-provenance-v3`.
+Here the sender is authenticated: Fumi reports the From domain from the verdict
+Cloudflare wrote at receipt, and both the collector and
+`v-point-pay-notification-event@1.2.0` require `prepaid.smbc-card.com`. The
+original message stays in Fumi's archive, and the event is dated by Fumi's
+receipt. A declined use is not offered, so new declined attempts are recorded
+only while mail still reaches the `email()` handler.
+
 `services/collector-r2-importer/scripts/audit-v-point-pay-layer-b-r2.sh` was a
 production canary running Layer B after pair validation (retired with Importer
 2026-09-13). Localhost-only Worker/remote read-only R2, returning only aggregate
 object/observation types, no
 keys/hashes/bodies/amounts/balances/points/authentication. No
 deploy/R2-write/delete paths.
-
-## Addendum: switch to shared DATA R2 (U09)
-
-`services/collector-vpoint-pay` ignores `COLLECTION_TARGET`. Only binding `DATA`
-(`kogane-raw-evidence`). Durable Object stores through `packages/collection` at
-`objects/<2hex>/<sha256>`, writing `runs/v-point-pay/<runId>/terminal.json`
-last. Result `target` only `"shared"`. Artifacts:
-`balance.json`/`transactions-yyyyMM.json` (role `collector_derived`),
-`collection-summary.json` (role `collector_summary`), bytes unchanged. Terminal
-`requestedScope`: `month_range` from `inquiry_period` through current month; if
-failures leave range unknown, use `unspecified`, no inference. No refresh
-tokens/ device UUIDs/access tokens in artifacts/logs; fixed machine failure
-codes only.
-
-App collector remains stopped; add no Cron/triggers. Durable Object in-flight
-exclusion/class-tag, Worker names, bucket bindings unchanged. Notice collection
-remains `services/collector-vpoint` `v-point-pay-email` runs. Switch
-order/rollback in `docs/collection.md`.

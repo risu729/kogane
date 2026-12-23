@@ -629,4 +629,5 @@ for current behavior.
   names it. All other notices go to Fumi's rules.
 - [ADR 0141 – Separate EPOS Net inquiries from economic events](0141-epos-inquiry-observations.md)
   — proposed until the PR merges. Keep usage months, scheduled amounts,
-  reported payments, points and prepaid balances distinct.
+  reported payments, points and prepaid balances distinct. A proposed amendment
+  adds bounded EPOS Net collection and independent reward holdings.

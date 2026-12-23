@@ -64,6 +64,9 @@ const ledger = buildResourceLedger(REPO_ROOT);
  * `workers_dev: true`, which is Wrangler's default without routes. Only
  * `sha256=` moved.
  *
+ * The V Point Pay line left on 2026-12-23: its disabled app API Worker was
+ * retired, not renamed.
+ *
  * The MyJCB line gained the plain variable `MYJCB_CARD_SWITCH` on 2026-12-10
  * (ADR 0137), which moves `vars=` and `sha256=`; no resource Cloudflare
  * addresses changed.
@@ -80,7 +83,6 @@ const COLLECTOR_IDENTITIES_BEFORE_THE_PROMOTIONS = [
   "kogane-sony-bank-collector-poc config=wrangler.jsonc live=true role=deployed email=false crons=- d1=SCHEDULE_DB>kogane-raw-evidence#b335a887-250d-45c9-bd72-af83f35fdc60 r2=DATA>kogane-raw-evidence kv=- queue-producers=- queue-consumers=- do=- do-migrations=- do-exports=- containers=- browser=- vpc=- services=- assets=- vars=COLLECTOR_SCHEMA_VERSION secrets=- sha256=8382d9dd7a3ed2c489e2683e73bd668f593dbada911a16981d272948e0fdff2e",
   "kogane-vpass-collector-poc config=wrangler.jsonc live=true role=deployed email=false crons=- d1=SCHEDULE_DB>kogane-raw-evidence#b335a887-250d-45c9-bd72-af83f35fdc60 r2=DATA>kogane-raw-evidence kv=- queue-producers=- queue-consumers=- do=- do-migrations=- do-exports=- containers=- browser=- vpc=- services=- assets=- vars=- secrets=- sha256=894c7ef4921b6186adec501e12e7173e02f4d88deb791d812aa9471c403cc3d9",
   "kogane-vpoint-collector-poc config=wrangler.jsonc live=true role=deployed email=true crons=- d1=SCHEDULE_DB>kogane-raw-evidence#b335a887-250d-45c9-bd72-af83f35fdc60 r2=DATA>kogane-raw-evidence kv=- queue-producers=- queue-consumers=- do=VPOINT_SESSION>VPointSession do-migrations=- do-exports=VPointSession:sqlite containers=- browser=- vpc=- services=- assets=- vars=COLLECTOR_SCHEMA_VERSION,VPOINT_PAY_EMAIL_RECIPIENT secrets=VPOINT_EMAIL_FORWARD_TO,VPOINT_EMAIL_RECIPIENT,VPOINT_MEMBER_NUMBER sha256=d568caf17ac973f1337cff7f6c1ba5865d82c2df208add308204a1d5469381b9",
-  "kogane-vpoint-pay-collector-poc config=wrangler.jsonc live=true role=deployed email=false crons=- d1=- r2=DATA>kogane-raw-evidence kv=- queue-producers=- queue-consumers=- do=VPOINT_PAY_STATE>VPointPayCredentialState do-migrations=- do-exports=VPointPayCredentialState:sqlite containers=- browser=- vpc=- services=- assets=- vars=COLLECTOR_SCHEMA_VERSION secrets=VPOINT_PAY_DEVICE_UUID,VPOINT_PAY_REFRESH_TOKEN sha256=cb89aa0e0b8d1253bc90733933b67a9fcb84979cc29cf9380e5bc575059af50e",
 ];
 
 /**
@@ -90,7 +92,8 @@ const COLLECTOR_IDENTITIES_BEFORE_THE_PROMOTIONS = [
  * promotions of chapter 07 §1, which do edit configs: the App's asset
  * directory follows the UI to `apps/web`. `kogane-read-migrations` is listed
  * because U11 added it on main while this move was in review; it is a config
- * this item neither moves nor touches.
+ * this item neither moves nor touches. `kogane-vpoint-pay-collector-poc` left
+ * on 2026-12-23, when the Worker was retired.
  */
 const WORKER_CONFIGS_BEFORE_THE_PROMOTIONS = [
   "kogane-evidence-browser wrangler.jsonc",
@@ -115,7 +118,6 @@ const WORKER_CONFIGS_BEFORE_THE_PROMOTIONS = [
   "kogane-vpass-collector-poc wrangler.jsonc",
   "kogane-vpass-runtime-probe-20260825 wrangler.jsonc",
   "kogane-vpoint-collector-poc wrangler.jsonc",
-  "kogane-vpoint-pay-collector-poc wrangler.jsonc",
 ];
 
 describe("JSONC reader", () => {
@@ -252,6 +254,7 @@ describe("G0-06/G0-07/G0-12 resource ledger", () => {
         databaseId: "b335a887-250d-45c9-bd72-af83f35fdc60",
         live: true,
         bindings: [
+          "kogane-epos-collector",
           "kogane-evidence-browser",
           "kogane-globalpass-collector-poc",
           "kogane-mizuho-collector",
@@ -370,7 +373,7 @@ const FROZEN_MOVED_IDENTITIES = [
   "kogane-evidence-browser config=wrangler.jsonc live=true role=deployed email=false crons=- d1=DB>kogane-raw-evidence#b335a887-250d-45c9-bd72-af83f35fdc60,READ>kogane-read#320ebe31-a031-48a1-985f-0e6fabbd517a r2=EVIDENCE>kogane-raw-evidence kv=- queue-producers=- queue-consumers=- do=- do-migrations=- do-exports=- containers=- browser=- vpc=- services=PIPELINE>kogane-observation-pipeline assets=../../apps/web/dist-production>ASSETS custom-domains=kogane-mcp.takuk.me vars=ACCESS_AUDIENCE,ACCESS_ISSUER,ACCESS_MCP_AUDIENCE,AGENT_GRANTS,COMMANDS_ENABLED,DEPLOYMENT_SCHEDULE_TOKENS,EVIDENCE_SOURCE_ID,HEALTH_PROBE_TOKENS,OPERATOR_SUBJECTS,OPS_API_ENABLED,RELEASE_SHA,SCHEDULES_ENABLED,SESSION_REFRESH_POLICY secrets=- sha256=df5fe94b7f6f03e4235d14d9337ce082abee4f8bbca0d76540c6679c30f0df94",
   "kogane-evidence-browser-test config=wrangler.test.jsonc live=false role=test-only email=false crons=- d1=DB>test#00000000-0000-0000-0000-000000000001,READ>test-read#00000000-0000-0000-0000-000000000002 r2=EVIDENCE>test kv=- queue-producers=- queue-consumers=- do=- do-migrations=- do-exports=- containers=- browser=- vpc=- services=- assets=test/assets>ASSETS vars=ACCESS_AUDIENCE,ACCESS_ISSUER,AGENT_GRANTS,COMMANDS_ENABLED,EVIDENCE_SOURCE_ID,HEALTH_PROBE_TOKENS,OPERATOR_SUBJECTS,OPS_API_ENABLED,RELEASE_SHA,SESSION_REFRESH_POLICY secrets=- sha256=d9c04b81a5232b2c80eb8815c8b684c35783f870ed964395d36c5d09b282936a",
   "kogane-observation-ops-local config=wrangler.ops.jsonc live=false role=binding-only email=false crons=- d1=- r2=- kv=- queue-producers=- queue-consumers=- do=- do-migrations=- do-exports=- containers=- browser=- vpc=- services=OBSERVATIONS>kogane-observation-pipeline assets=- vars=- secrets=- sha256=11d76c572c2a1b73c0533dbd52360ec78b93065808e6c6584c01571c21046b99",
-  "kogane-observation-pipeline config=wrangler.jsonc live=true role=deployed email=false crons=- d1=DB>kogane-raw-evidence#b335a887-250d-45c9-bd72-af83f35fdc60@../../packages/storage-d1/migrations/core,READ>kogane-read#320ebe31-a031-48a1-985f-0e6fabbd517a r2=EVIDENCE>kogane-raw-evidence,DATA>kogane-raw-evidence kv=- queue-producers=- queue-consumers=kogane-collection-terminals[dlq:kogane-collection-terminals-dlq,batch:10,retries:5,concurrency:2] do=SCHEDULE_ALARMS>ScheduleAlarm do-migrations=alarm-v1[sqlite:ScheduleAlarm] do-exports=- containers=- browser=- vpc=- services=SCHEDULE_GLOBALPASS>kogane-globalpass-collector-poc,SCHEDULE_VPASS>kogane-vpass-collector-poc,SCHEDULE_MYJCB>kogane-myjcb-collector-poc,SCHEDULE_SBI_SECURITIES>kogane-sbi-collector-poc,SCHEDULE_SBI_SHINSEI>kogane-sbi-shinsei-collector-poc,SCHEDULE_SONY_BANK>kogane-sony-bank-collector-poc,SCHEDULE_SBI_VC_TRADE>kogane-sbi-vc-session-poc,SCHEDULE_MOBILE_SUICA>kogane-mobile-suica-collector-poc,SCHEDULE_MONEYFORWARD>kogane-moneyforward-collector-poc,SCHEDULE_VPOINT>kogane-vpoint-collector-poc,SCHEDULE_MIZUHO>kogane-mizuho-collector,SCHEDULE_ST_GEORGE>kogane-st-george-collector,SCHEDULE_PRESTIA_BANK>kogane-prestia-bank-collector assets=- vars=BALANCE_PROJECTION_ENABLED,COLLECTION_ACCOUNT_ID,COLLECTION_DATA_BUCKET,COLLECTION_INGEST_CLIENT,OPS_DISPATCH_ENABLED,PURCHASE_RECOGNITION_ENABLED,RECONCILIATION_ENABLED,RELEASE_CANDIDATES_ENABLED,RELEASE_SHA,REPORTS_ENABLED,REWARD_CLAIMS_ENABLED,REWARD_READ_PROJECTION_ENABLED,SCHEDULES_ENABLED,SHARED_R2_INGEST_ENABLED secrets=- sha256=899abfb749c4ef4a0be4333278d3582e818bc06eaabfe76733c98e443468b390",
+  "kogane-observation-pipeline config=wrangler.jsonc live=true role=deployed email=false crons=- d1=DB>kogane-raw-evidence#b335a887-250d-45c9-bd72-af83f35fdc60@../../packages/storage-d1/migrations/core,READ>kogane-read#320ebe31-a031-48a1-985f-0e6fabbd517a r2=EVIDENCE>kogane-raw-evidence,DATA>kogane-raw-evidence kv=- queue-producers=- queue-consumers=kogane-collection-terminals[dlq:kogane-collection-terminals-dlq,batch:10,retries:5,concurrency:2] do=SCHEDULE_ALARMS>ScheduleAlarm do-migrations=alarm-v1[sqlite:ScheduleAlarm] do-exports=- containers=- browser=- vpc=- services=SCHEDULE_GLOBALPASS>kogane-globalpass-collector-poc,SCHEDULE_VPASS>kogane-vpass-collector-poc,SCHEDULE_MYJCB>kogane-myjcb-collector-poc,SCHEDULE_SBI_SECURITIES>kogane-sbi-collector-poc,SCHEDULE_SBI_SHINSEI>kogane-sbi-shinsei-collector-poc,SCHEDULE_SONY_BANK>kogane-sony-bank-collector-poc,SCHEDULE_SBI_VC_TRADE>kogane-sbi-vc-session-poc,SCHEDULE_MOBILE_SUICA>kogane-mobile-suica-collector-poc,SCHEDULE_MONEYFORWARD>kogane-moneyforward-collector-poc,SCHEDULE_VPOINT>kogane-vpoint-collector-poc,SCHEDULE_MIZUHO>kogane-mizuho-collector,SCHEDULE_ST_GEORGE>kogane-st-george-collector,SCHEDULE_PRESTIA_BANK>kogane-prestia-bank-collector,SCHEDULE_EPOS>kogane-epos-collector assets=- vars=BALANCE_PROJECTION_ENABLED,COLLECTION_ACCOUNT_ID,COLLECTION_DATA_BUCKET,COLLECTION_INGEST_CLIENT,OPS_DISPATCH_ENABLED,PURCHASE_RECOGNITION_ENABLED,RECONCILIATION_ENABLED,RELEASE_CANDIDATES_ENABLED,RELEASE_SHA,REPORTS_ENABLED,REWARD_CLAIMS_ENABLED,REWARD_READ_PROJECTION_ENABLED,SCHEDULES_ENABLED,SHARED_R2_INGEST_ENABLED secrets=- sha256=b67cff0f30d3d28bd856673de2a15d69c6b4dd80f085041d0eff439e4ea1fd78",
   "kogane-observation-read-diagnostic config=wrangler.diagnostic.jsonc live=false role=binding-only email=false crons=- d1=DB>kogane-raw-evidence#b335a887-250d-45c9-bd72-af83f35fdc60 r2=EVIDENCE>kogane-raw-evidence kv=- queue-producers=- queue-consumers=- do=- do-migrations=- do-exports=- containers=- browser=- vpc=- services=- assets=- vars=- secrets=- sha256=217362ccd61c7afe80d99354b372ccb1196f71ceb9759154ffc7c584935fba81",
   "kogane-read-migrations config=wrangler.read-migrations.jsonc live=false role=binding-only email=false crons=- d1=READ>kogane-read#320ebe31-a031-48a1-985f-0e6fabbd517a@../../packages/storage-d1/migrations/read r2=- kv=- queue-producers=- queue-consumers=- do=- do-migrations=- do-exports=- containers=- browser=- vpc=- services=- assets=- vars=- secrets=- sha256=47e68ecd6efcb465096b92103cb8cd336804b3014eb7cced7c2a65b2f1275118",
 ];
@@ -422,7 +425,6 @@ const PROMOTED_COLLECTOR_DIRECTORIES: readonly (readonly [string, string])[] = [
   ["kogane-sony-bank-collector-poc", "services/collector-sony-bank"],
   ["kogane-vpass-collector-poc", "services/collector-vpass"],
   ["kogane-vpoint-collector-poc", "services/collector-vpoint"],
-  ["kogane-vpoint-pay-collector-poc", "services/collector-vpoint-pay"],
 ];
 
 describe("G0-06/G0-07/G5-15 a moved directory keeps its resource identities", () => {
@@ -465,6 +467,7 @@ describe("G0-06/G0-07/G5-15 a moved directory keeps its resource identities", ()
       [
         ...WORKER_CONFIGS_BEFORE_THE_PROMOTIONS,
         // Added after the directory promotions; no historical identity changed.
+        "kogane-epos-collector wrangler.jsonc",
         "kogane-mizuho-collector wrangler.jsonc",
         "kogane-st-george-collector wrangler.jsonc",
         "kogane-prestia-bank-collector wrangler.jsonc",

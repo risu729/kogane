@@ -212,6 +212,22 @@
       "productionStrategy": "deploy"
     },
     {
+      "name": "epos-worker",
+      "path": "services/collector-epos",
+      "config": "wrangler.jsonc",
+      "worker": "kogane-epos-collector",
+      "role": "producer",
+      "deploy": true,
+      "healthPath": "/health",
+      "healthAuth": "none",
+      "healthIdentity": "releaseSha",
+      "bundleTask": "//services/collector-epos:bundle",
+      "bundleDir": "dist/epos-worker",
+      "after": [],
+      "deployBackend": "cf",
+      "productionStrategy": "deploy"
+    },
+    {
       "name": "vpass-json",
       "path": "services/collector-vpass",
       "config": "wrangler.jsonc",
@@ -226,23 +242,6 @@
       "after": [],
       "deployBackend": "cf",
       "productionStrategy": "deploy"
-    },
-    {
-      "name": "vpoint-pay-worker",
-      "path": "services/collector-vpoint-pay",
-      "config": "wrangler.jsonc",
-      "worker": "kogane-vpoint-pay-collector-poc",
-      "role": "producer",
-      "deploy": true,
-      "healthPath": "/health",
-      "healthAuth": "none",
-      "healthIdentity": "schemaVersion",
-      "bundleTask": "//services/collector-vpoint-pay:bundle",
-      "bundleDir": "dist/vpoint-pay-worker",
-      "after": [],
-      "deployBackend": "cf",
-      "productionStrategy": "deploy",
-      "doLifecycle": "exports"
     },
     {
       "name": "vpoint-worker",
@@ -285,8 +284,8 @@
         "sony-bank-worker",
         "st-george-worker",
         "prestia-bank-worker",
+        "epos-worker",
         "vpass-json",
-        "vpoint-pay-worker",
         "vpoint-worker"
       ],
       "deployBackend": "cf",

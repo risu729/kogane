@@ -57,11 +57,33 @@ interface PromotionRule {
 }
 
 /**
- * Only the three sources whose unit is documented in `docs/sources` are
+ * Only sources whose unit is documented in `docs/sources` are
  * promoted. The order matters: the store-limited prefix must be tried before
  * the general V Point bucket rule, exactly as `classifyBalance` does today.
  */
 export const PROMOTION_RULES: readonly PromotionRule[] = [
+  {
+    sourceId: "epos",
+    parserName: "epos-points",
+    metric: "displayed_epos_point_total",
+    sourceAccountEquals: "epos:member:points:total",
+    programId: "program:epos",
+    holdingRef: "program:epos:member",
+    unitRef: "points:epos",
+    bucketKind: "unclassified",
+    restrictionRefs: [],
+  },
+  {
+    sourceId: "epos",
+    parserName: "epos-prepaid-balance",
+    metric: "displayed_epos_prepaid_balance",
+    sourceAccountEquals: "epos:member:prepaid",
+    programId: "program:epos-prepaid",
+    holdingRef: "program:epos-prepaid:member",
+    unitRef: "JPY",
+    bucketKind: "regular",
+    restrictionRefs: [],
+  },
   {
     sourceId: "myjcb",
     parserName: "myjcb-jpoint-history",
@@ -183,6 +205,7 @@ const candidateScope = PROMOTION_RULES.map((rule) => {
   if (rule.sourceAccountEquals)
     clauses.push(`b.source_account=${parameter(rule.sourceAccountEquals)}`);
   if (rule.unitRef === "JPY") clauses.push(`b.instrument=${parameter("JPY")}`);
+  if (rule.programId === "program:epos") clauses.push(`b.instrument=${parameter("EPOS_POINT")}`);
   if (rule.programId === "program:j-point") {
     clauses.push(`b.instrument=${parameter("J_POINT")}`);
     // GLOB, not LIKE: LIKE ignores ASCII case, and a row this read selects but
@@ -225,7 +248,10 @@ const CANDIDATE_SQL = `WITH ${JPOINT_PUBLISHED_COHORT_CTES}
  JOIN observation_fetch_runs f ON f.id=a.fetch_run_id
  LEFT JOIN observation_decimal_values d
    ON d.kind='balance' AND d.observation_id=b.id AND d.policy_version='decimal-v1'
- WHERE ((f.status='success' AND f.failure_count=0) OR (a.source_id='myjcb' AND p.parser_name IN ('myjcb-jpoint-balance','myjcb-jpoint-history') AND a.dataset IN ('jpoint-balance','jpoint-history') AND ${unitScopedEligibilitySql("f", "a")})) AND (${candidateScope})
+ WHERE ((f.status='success' AND f.failure_count=0) OR (
+   ((a.source_id='myjcb' AND p.parser_name IN ('myjcb-jpoint-balance','myjcb-jpoint-history') AND a.dataset IN ('jpoint-balance','jpoint-history'))
+    OR (a.source_id='epos' AND ((a.dataset='points' AND p.parser_name='epos-points') OR (a.dataset='prepaid-balance' AND p.parser_name='epos-prepaid-balance'))))
+   AND ${unitScopedEligibilitySql("f", "a")})) AND (${candidateScope})
  AND NOT EXISTS (
    SELECT 1 FROM reward_bucket_claims_v2 claimed
    WHERE claimed.source_fact_kind='balance' AND claimed.source_fact_id=b.id
@@ -271,6 +297,7 @@ const CONSTRAINT_FAILURE = /constraint failed|SQLITE_CONSTRAINT/u;
 function matches(rule: PromotionRule, row: CandidateRow): boolean {
   if (rule.sourceId !== row.source_id || rule.metric !== row.metric) return false;
   if (rule.parserName !== row.parser_name) return false;
+  if (rule.programId === "program:epos" && row.instrument !== "EPOS_POINT") return false;
   if (rule.sourceAccountPrefix && !row.source_account.startsWith(rule.sourceAccountPrefix))
     return false;
   if (rule.sourceAccountEquals && row.source_account !== rule.sourceAccountEquals) return false;

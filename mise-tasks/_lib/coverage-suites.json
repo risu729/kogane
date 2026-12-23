@@ -76,6 +76,14 @@
     "suite": "vitest"
   },
   {
+    "workspace": "services/collector-epos",
+    "suite": "bun"
+  },
+  {
+    "workspace": "services/collector-epos",
+    "suite": "vitest"
+  },
+  {
     "workspace": "services/collector-globalpass",
     "suite": "bun"
   },
@@ -162,14 +170,6 @@
   {
     "workspace": "services/collector-vpass",
     "suite": "bun"
-  },
-  {
-    "workspace": "services/collector-vpoint-pay",
-    "suite": "bun"
-  },
-  {
-    "workspace": "services/collector-vpoint-pay",
-    "suite": "vitest"
   },
   {
     "workspace": "services/collector-vpoint",

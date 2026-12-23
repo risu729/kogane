@@ -1,13 +1,21 @@
-// The Workers-runtime suite: the shared-target writes go through the real
-// workerd/Miniflare R2 implementation, not an in-memory fake, because "the
-// terminal is written last and only after every object verified" is a claim
-// about R2 semantics. The bindings come from the deployed Wrangler config, so
-// the suite runs against the same `DATA` binding the Worker will have.
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
-
 export default defineConfig({
-  plugins: [cloudflareTest({ wrangler: { configPath: "./wrangler.jsonc" } })],
+  plugins: [
+    cloudflareTest({
+      miniflare: {
+        compatibilityDate: "2026-09-07",
+        compatibilityFlags: ["nodejs_compat"],
+        r2Buckets: ["DATA"],
+        bindings: {
+          RELEASE_SHA: "0000000000000000000000000000000000000000",
+          EPOS_USER_ID: "syntheticuser12",
+          EPOS_PASSWORD: "syntheticpassword",
+          COLLECTOR_SCHEMA_VERSION: "epos-collector-v1",
+        },
+      },
+    }),
+  ],
   test: {
     coverage: {
       provider: "istanbul",
