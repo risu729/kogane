@@ -855,6 +855,11 @@ moved since fails instead of reading an empty set; the lane stores the memo
 again and repeats the read, and after two attempts reads the shipped selection
 inline. The lanes' revision checks and outcomes are unchanged.
 
+The reward capture finds its claims by slot and, for V Point, by the memo's
+chosen run, so its rows read do not grow with claim history. The exceptions are
+J-POINT's claims and a slot whose newest claims were all superseded
+([ADR 0129, amendment 2026-12-23](adr/0129-d1-rows-read-latest-state.md#amendment-2026-12-23-reward-claims-by-slot)).
+
 ### 6.1 Tick records
 
 Most lanes keep no state of their own, so until migration 0049 the only trace

@@ -238,7 +238,7 @@ record quoting the provider's terms themselves**. Otherwise
 `verification='needs-rule-verification'` and `family='unsupported'`; a migration
 CHECK enforces this pairing. Unverified rules derive no expiry.
 
-[CORE 0136](adr/0143-d-point-observations.md) registers `program:d-point`
+[CORE 0146](adr/0143-d-point-observations.md) registers `program:d-point`
 in `points:d-point`. [The d POINT guide](sources/d-point.md)
 distinguishes regular activity-based validity from fixed limited
 deadlines. No verified eligibility policy or complete activity window
@@ -1050,6 +1050,10 @@ ranks slots only within the same capture selected by shared
 `ELIGIBLE_VPOINT_RUNS`, without filling slots absent from an older array. Even
 an empty array can be an eligible run when history-page-0001 is published as a
 successful parse with 0 rows. This does not prove activity-window completeness.
+
+The read finds these claims by key: the claims of the chosen V Point run, and
+for most other programmes the newest published claim of each slot
+([ADR 0129, amendment 2026-12-23](adr/0129-d1-rows-read-latest-state.md#amendment-2026-12-23-reward-claims-by-slot)).
 
 `unclassified` retains quantity, displayed expiry and source refs. Consumable
 quantity is `missing / bucket_kind_unclassified`, conversion excludes it, and

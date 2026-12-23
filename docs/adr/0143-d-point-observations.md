@@ -25,7 +25,7 @@ lack a category. An award's stated deadline gives no remaining quantity.
 
 ## Decision
 
-CORE 0136 registers `d-point` as a direct witness in
+CORE 0146 registers `d-point` as a direct witness in
 `source-authority-v6`. Bind only the fixed member reference and its
 three balance slots to the same source account. Leave displays from
 other providers and any second membership unresolved. Use `D_POINT`

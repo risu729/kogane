@@ -742,3 +742,70 @@ and compare card and quality reads with their independent frozen SQL on
 scaled and seeded stores. The number of relevant published captures and
 the live recognition key inventory can still grow. This improves one part
 of [#1491](https://github.com/risu729/kogane/issues/1491).
+
+## Amendment 2026-12-23: reward claims by slot
+
+- Status: proposed until the implementing PR merges.
+
+### Context
+
+The current reward buckets are the newest published claim of each (programme,
+holding, bucket) slot, and for V Point the claims of its newest eligible run.
+The read walked every claim of every programme to find them, and the Processor
+runs it on a schedule. In production on 2026-12-23 UTC there were 8,974 claims
+for 6 current buckets. 8,380 of the claims were Mobile Suica's, for one bucket.
+
+### Decision
+
+CORE 0145 adds the index `reward_bucket_claims_v2_slot` on (`program_id`,
+`holding_ref`, `bucket_ref`, `promotion_release`, `observed_at`). The read then
+collects candidate claims by key, and the unchanged ranking applies every
+eligibility rule to them:
+
+- For most programmes it steps from slot to slot on the index and takes the
+  newest published claim of each.
+- For V Point it starts from the visible artifacts of the chosen run and takes
+  the claims of their published parses. Only that run can hold a current bucket.
+- For J-POINT it takes every claim, as before. Which one is current depends on
+  the newest total and history
+  ([ADR 0107](0107-myjcb-point-history-and-document-boundary.md)), and finding
+  those walks the J-POINT captures already.
+
+A read filtered to one programme skips the parts of the others. The J-POINT
+history columns are NULL for a bucket of another programme without reading the
+J-POINT captures. Before, they were read for every bucket, which cost one row
+per stored MyJCB artifact.
+
+Options not taken:
+
+- Only the V Point part, without an index. Every other claim is then read twice.
+  In a production comparison of the claim reads alone, over all programmes, the
+  rows read went from 32,374 to 47,323.
+- An index that starts with `promotion_release`. SQLite then answers the
+  high-water read of a release (`CLAIMS_HIGH_WATER_SQL`) from it, by reading
+  every claim of the release instead of the last row of the table.
+- A table of winning claims. Every publication and rollback would have to
+  maintain it.
+
+### Consequences
+
+Each new claim writes one more index row. A slot whose newest claims belong to
+superseded parses costs one row and one probe per such claim until a published
+one is found. J-POINT claims, and the captures its cohort reads walk, still grow
+with history, as does the inline choice of the V Point run in on-demand reads
+([#1491](https://github.com/risu729/kogane/issues/1491)).
+
+Rolling back the reader needs no migration. The index can stay.
+
+### Verification
+
+`reward-snapshot.test.ts`, `jpoint-history-cohort.test.ts` and
+`snapshot-memo.test.ts` compare every column with the frozen previous query on
+random, scaled and mixed-programme stores: superseded parses, other releases,
+several holdings and buckets, ties, programme filters and offsets. They also
+check the plans without statistics. `tick-rows-read.test.ts` measures the
+scheduled read in Miniflare D1. On a store whose only claims are V Point's it
+costs 60 rows for both 30 and 60 capture days (290 and 530 before). With one
+Mobile Suica claim more per day it costs 75 for both, and a read filtered to
+Mobile Suica 25. J-POINT claims stay in proportion: one more per day adds 433
+rows at 30 days and 853 at 60.

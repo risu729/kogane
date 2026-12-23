@@ -1656,7 +1656,13 @@
       "sha256": "73d275c946fc96e49eb40d8229bad9eccbb8eccc9cca005aa0279f4e91fd3a85"
     },
     {
-      "file": "0136_d_point_observations.sql",
+      "file": "0145_reward_claim_slots.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "21593770f8f304ea61666d756de991443a01028f229d6a48c59d6e5b3d52d3c7"
+    },
+    {
+      "file": "0146_d_point_observations.sql",
       "statementCount": 4,
       "insertStatements": [
         {
@@ -17448,6 +17454,18 @@
           "columns": [
             "parse_run_id"
           ]
+        },
+        {
+          "name": "reward_bucket_claims_v2_slot",
+          "unique": false,
+          "partial": false,
+          "columns": [
+            "program_id",
+            "holding_ref",
+            "bucket_ref",
+            "promotion_release",
+            "observed_at"
+          ]
         }
       ],
       "triggers": [
@@ -24770,6 +24788,11 @@
       "sqlSha256": "ffb6ded37b7774ff"
     },
     {
+      "name": "reward_bucket_claims_v2_slot",
+      "table": "reward_bucket_claims_v2",
+      "sqlSha256": "12aca4d9fcce7752"
+    },
+    {
       "name": "reward_programs_source",
       "table": "reward_programs",
       "sqlSha256": "2fe5e243ea0a9dff"
@@ -24814,7 +24837,7 @@
     "tableCount": 159,
     "viewCount": 47,
     "triggerCount": 644,
-    "explicitIndexCount": 161,
+    "explicitIndexCount": 162,
     "byClassification": {
       "core-keep": [
         "account_connection_reviews",
@@ -25131,8 +25154,8 @@
       "0133_epos_snapshot_policies.sql",
       "0134_epos_schedule.sql",
       "0135_recruit_point_balances.sql",
-      "0136_d_point_observations.sql"
+      "0146_d_point_observations.sql"
     ],
-    "schemaSha256": "aa191616bdf979bc45b262a136be73d55291f7bfe2bb0401c940b767d42ea564"
+    "schemaSha256": "5f6723024e25db9bfcdd0e3a5c464ac0007de49c458e0457011172a8278f50f5"
   }
 }

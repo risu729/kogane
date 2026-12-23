@@ -19,6 +19,7 @@
 //   stale keys, usage    cardPurchaseSweep (STALE_CARD_PURCHASE_KEYS_SQL, currentCardUsageSql)
 //   Vpass binding insert identitySweep (the empty-parse batch)
 //   balance coverage     captureFixedInput (two claims per day added after other measurements)
+//   reward claims        captureRewardInput and the filtered read (claims added last)
 //   identity wait        captureFixedInput (unorganized candidates' publication times)
 //
 // What it asserts is a ceiling on today's growth: the ratio of rows read at 2N
@@ -54,6 +55,10 @@ import {
   ELIGIBLE_VPOINT_RUNS,
   myjcbPastMonthsSnapshotCtes,
 } from "../../../packages/read-model/src/current-captures.ts";
+import {
+  CURRENT_REWARD_BUCKETS_SQL,
+  REWARD_READ_RELEASE,
+} from "../../../packages/read-model/src/rewards.ts";
 import { LATEST_BALANCE_CANDIDATES_SQL } from "../../../packages/read-model/src/sql.ts";
 import {
   identitySweep,
@@ -123,15 +128,16 @@ type Named = keyof typeof NAMED;
  * days (docs/read-model.md, Rows read by the latest-state reads). The reads
  * that still walk history double (1.78 to 1.89: the card sweeps, and the
  * history parsers' parses the memo-backed reads still visit), the valuations
- * of the current positions and the Vpass binding insert, which starts from
- * its candidates (ADR 0129, decision 4; it walked every Vpass artifact once per
+ * of the current positions, the current reward buckets (found by slot and by
+ * the selected V Point run) and the Vpass binding insert, which starts from its
+ * candidates (ADR 0129, decision 4; it walked every Vpass artifact once per
  * binding artifact and nearly quadrupled, 3.74), do not grow.
  */
 const GROWTH_CEILING: Record<Named, number> = {
   latestBalances: 2.2,
   positions: 2.2,
   positionValuations: 1.1,
-  rewardBuckets: 2.2,
+  rewardBuckets: 1.1,
   snapshotMemo: 1.8,
   staleKeys: 2.0,
   cardUsage: 2.0,
@@ -149,7 +155,7 @@ const ROWS_CEILING_LARGE: Partial<Record<Named, number>> = {
   latestBalances: 14_000,
   positions: 6_400,
   positionValuations: 90,
-  rewardBuckets: 600,
+  rewardBuckets: 66,
   snapshotMemo: 1_750,
   // The indexed card rankings still visit their own published history.
   // Returning to the whole store costs 32,606 and 27,702 respectively.
@@ -320,6 +326,7 @@ interface Measured {
   /** Per named statement: the sum over every caller that ran it. */
   named: Record<Named, Tally>;
   balanceCoverage: Tally;
+  rewardClaims: RewardClaimReads;
   currentBalances: number;
   currentPositions: number;
   currentRewardBuckets: number;
@@ -430,6 +437,55 @@ async function measureBalanceCoverage(db: D1Database, now: string): Promise<Tall
   return coverage;
 }
 
+interface RewardClaimReads {
+  /** The scheduled read once Mobile Suica has a claim for every capture day. */
+  scheduled: number;
+  /** An on-demand read filtered to that programme, on the same store. */
+  filtered: number;
+  /** The scheduled read once J-POINT has as many claims too. */
+  withJpoint: number;
+}
+
+/**
+ * Add claims of two more programmes, last because they change the other reads:
+ * first one Mobile Suica claim per capture day for a single bucket, the shape
+ * of most stored claims, then the same for J-POINT, whose claims are all read.
+ */
+async function measureRewardClaims(db: D1Database, now: string): Promise<RewardClaimReads> {
+  const addClaims = (program: string) =>
+    db
+      .prepare(`INSERT INTO reward_bucket_claims_v2(claim_digest,parse_run_id,source_fact_kind,
+      source_fact_id,program_id,holding_ref,bucket_ref,bucket_kind,restriction_refs_json,unit_ref,
+      quantity_coefficient,quantity_scale,quantity_status,observed_at,promotion_release,recorded_at)
+      SELECT ?1||':'||c.claim_digest,c.parse_run_id,c.source_fact_kind,c.source_fact_id,?1,
+        ?1||':member',?1||':balance',c.bucket_kind,c.restriction_refs_json,c.unit_ref,
+        c.quantity_coefficient,c.quantity_scale,c.quantity_status,c.observed_at,
+        c.promotion_release,c.recorded_at
+      FROM reward_bucket_claims_v2 c JOIN published_parse_runs pub ON pub.parse_run_id=c.parse_run_id
+      JOIN observation_fetch_artifacts fa ON fa.id=pub.fetch_artifact_id
+      WHERE c.program_id='program:v-point' AND fa.dataset='balance-info'`)
+      .bind(program)
+      .run();
+  const scheduled = async () => {
+    const tallies: Tallies = new Map();
+    const result = await captureRewardInput(recording(db, tallies) as never, { now: () => now });
+    if (!result.ok) throw new Error(`reward_capture_${result.code}`);
+    const reads = [...tallies].filter(([sql]) => NAMED.rewardBuckets(collapsed(sql)));
+    expect(reads).toHaveLength(1);
+    expect(reads[0]![1].executions).toBe(1);
+    return reads[0]![1].rowsRead;
+  };
+  await addClaims("program:mobile-suica-sf");
+  const suica = await scheduled();
+  const filtered = await db
+    .prepare(CURRENT_REWARD_BUCKETS_SQL)
+    .bind(REWARD_READ_RELEASE, "program:mobile-suica-sf", 0)
+    .all<{ program_id: string }>();
+  expect(filtered.results.map((row) => row.program_id)).toEqual(["program:mobile-suica-sf"]);
+  await addClaims("program:j-point");
+  return { scheduled: suica, filtered: filtered.meta.rows_read, withJpoint: await scheduled() };
+}
+
 async function measure(db: D1Database, evidence: R2Bucket): Promise<Measured> {
   const callers: Record<string, Tallies> = {};
   const run = async <T>(caller: string, body: (db: D1Database) => Promise<T>): Promise<T> => {
@@ -522,6 +578,7 @@ async function measure(db: D1Database, evidence: R2Bucket): Promise<Measured> {
     named,
     candidates,
     balanceCoverage: await measureBalanceCoverage(db, now),
+    rewardClaims: await measureRewardClaims(db, now),
     currentBalances: balances.captured.input.content.candidates.length,
     currentPositions: named.positions.rowsReturned / Math.max(named.positions.executions, 1),
     currentRewardBuckets: rewards.captured.input.content.buckets.length,
@@ -597,6 +654,28 @@ test("balance coverage reads only the current claims at either history size", ()
   expect(large.balanceCoverage.rowsRead).toBeLessThanOrEqual(small.balanceCoverage.rowsRead + 5);
 });
 
+test("the current buckets do not cost more as the claims of one bucket grow", () => {
+  console.info("reward claims", small.rewardClaims, large.rewardClaims);
+  for (const read of ["scheduled", "filtered"] as const) {
+    expect(small.rewardClaims[read]).toBeGreaterThan(0);
+    expect(large.rewardClaims[read]).toBeLessThanOrEqual(small.rewardClaims[read] + 5);
+  }
+  expect(large.rewardClaims.scheduled).toBeLessThanOrEqual(83);
+  // A part of the read that ignored the filter would walk V Point's runs or
+  // the MyJCB captures behind the J-POINT columns.
+  expect(large.rewardClaims.filtered).toBeLessThanOrEqual(28);
+});
+
+// The known exception: the read takes every J-POINT claim (ADR 0129, amendment
+// 2026-12-23), so its cost may double with them but not grow faster.
+test("J-POINT claims cost the current buckets no more than in proportion", () => {
+  const added = (measured: Measured) =>
+    measured.rewardClaims.withJpoint - measured.rewardClaims.scheduled;
+  expect(added(small)).toBeGreaterThan(0);
+  expect(added(large)).toBeLessThanOrEqual(2.1 * added(small));
+});
+test.todo("J-POINT claims: rows read at 2N within a small constant of N (issue #1491)");
+
 test("every named statement runs through its caller on both stores", () => {
   for (const measured of [small, large])
     for (const name of Object.keys(NAMED) as Named[]) {
@@ -667,6 +746,7 @@ test("rows read per call grow with the history no faster than today", () => {
 // is a test; the others stay a `test.todo` until their slice.
 const CONSTANT_IN_HISTORY: readonly Named[] = [
   "positionValuations",
+  "rewardBuckets",
   "vpassBindingInsert",
   "identityWait",
 ];

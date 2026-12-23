@@ -499,10 +499,12 @@ migration):
 - `listPositions` walks every terminal report for its active chain and makes
   the two snapshot scans; its valuation pairs (`POSITION_VALUATIONS_SQL`)
   reach the positions by id and make the two snapshot scans again.
-- `CURRENT_REWARD_BUCKETS_SQL` evaluates `ELIGIBLE_VPOINT_RUNS` from the three
-  V Point parsers whenever a current claim is a V Point one. It still
-  scans every reward bucket claim (`SCAN c USING INDEX
-  reward_bucket_claims_v2_holding`).
+- `CURRENT_REWARD_BUCKETS_SQL` steps through the claim slots of most programmes
+  on `reward_bucket_claims_v2_slot`, one newest published claim each. For V
+  Point it takes the claims of the chosen run, which the scheduled read has from
+  the memo and an on-demand read evaluates from the three V Point parsers
+  (`ELIGIBLE_VPOINT_RUNS`). It still reads every J-POINT claim and the captures
+  that decide which one is current.
 - The card usage page and the stale-key read make the passes in
   [Cost](#cost) above.
 - The Vpass binding insert of `identitySweep`'s empty-parse batch
@@ -534,7 +536,7 @@ their reward claims per day), copied into Miniflare D1:
 | `latestBalanceCandidatesSql("memo")` | `captureFixedInput`  | 6,711 (37,703) | 12,711 (74,953) |   1.89 | 20 / 20       |
 | `listPositions` on the memo          | `runReportJob`       | 3,108 (20,041) |  5,808 (39,791) |   1.87 | 3 / 3         |
 | `positionValuationsSql("memo")`      | `runReportJob`       |    79 (12,371) |     79 (24,401) |   1.00 | 3 / 3         |
-| `currentRewardBucketsSql("memo")`    | `captureRewardInput` |    290 (8,571) |    530 (17,101) |   1.83 | 2 / 2         |
+| `currentRewardBucketsSql("memo")`    | `captureRewardInput` |     60 (8,571) |     60 (17,101) |   1.00 | 2 / 2         |
 | the memo walk (`insertMembers`)      | `ensureSnapshotMemo` |            968 |           1,448 |   1.50 | (insert)      |
 | `STALE_CARD_PURCHASE_KEYS_SQL`       | `cardPurchaseSweep`  |         13,516 |          24,089 |   1.78 | 5 / 5         |
 | `currentCardUsageSql` page           | `cardPurchaseSweep`  |         12,725 |          23,137 |   1.82 | 68 / 85       |
@@ -542,27 +544,28 @@ their reward claims per day), copied into Miniflare D1:
 | Vpass binding insert                 | `identitySweep`      |     3 (75,890) |     3 (283,740) |   1.00 | (insert)      |
 
 Rows read are per call; in brackets, the shipped inline read the lane made
-before ADR 0129's second slice. The memo-backed reads start from the
-memo's members: the valuations of the current positions no longer grow with
-history at all, and the walk that stores the memo runs once per
-snapshot-input revision, not per read. What still grows in the balance and
+before ADR 0129's second slice. The memo-backed reads start from the memo's
+members. On these stores doubling the history costs no extra rows for valuations
+of the current positions or for the current reward buckets. Before the
+[slot lookup](adr/0129-d1-rows-read-latest-state.md#amendment-2026-12-23-reward-claims-by-slot)
+the memo-backed bucket read cost 290 and 530 rows. The walk that stores the memo
+runs once per snapshot-input revision. What still grows in the balance and
 position reads is the history parsers' parses (MyJCB statement totals and
 ledgers, Vpass statement pages, SMBC transactions: every published row of a
 parser that no snapshot rule governs is current), which the memo-backed reads
 still visit one index probe each, and in the balance read rank; ADR 0129's
 fourth slice bounds them. The card sweeps are its third; the Vpass binding
-insert reads a constant per candidate (the table's call reaches no Vpass run;
-in brackets, the joins' order before decision 4). The report job's second
-run over unchanged inputs reads 3 rows at either size (its skip gate,
-[calculation and reports](calculation-and-reports.md)); before ADR 0129's
-first slice it read as much as its first, about 52,500 and 104,000 rows, only
-to find the report it stored, and its first run now reads 6,380 and 11,780.
-The current-snapshot selections (container snapshots,
-MyJCB past months and V Point runs) took 13,420 rows at
-30 days and 26,550 of 55,101 at 60 days. The 60-day memo-backed read took
-12,711 rows. This comparison runs the previous capture chain on the same
-stores as well. At 60 days the old selections cost 43,927 rows and the
-whole old inline read cost 73,377.
+insert reads a constant per candidate (the table's call reaches no Vpass run; in
+brackets, the joins' order before decision 4). The report job's second run over
+unchanged inputs reads 3 rows at either size (its skip gate,
+[calculation and reports](calculation-and-reports.md)); before ADR 0129's first
+slice it read as much as its first, about 52,500 and 104,000 rows, only to find
+the report it stored, and its first run now reads 6,380 and 11,780. The
+current-snapshot selections (container snapshots, MyJCB past months and V Point
+runs) took 13,420 rows at 30 days and 26,550 of 55,101 at 60 days. The 60-day
+memo-backed read took 12,711 rows. This comparison runs the previous capture
+chain on the same stores as well. At 60 days the old selections cost 43,927 rows
+and the whole old inline read cost 73,377.
 
 The balance coverage measurement adds two V Point coverage claims per capture
 day after the other measurements, preserving the original reward fixture. A new

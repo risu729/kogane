@@ -1,13 +1,16 @@
 // Synthetic captures on the full migrated CORE schema; no provider data.
+import { createHash } from "node:crypto";
 import { beforeAll, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { fullCoreSchema } from "./card-usage-scale-fixture";
 import { QualityStore, type ParseSpec } from "./collection-quality-fixture";
+import { BEFORE_RUN_LOOKUP } from "./reward-buckets-before-run";
 import { LEGACY_REWARD_BUCKETS_SQL } from "./reward-snapshot-legacy";
 import type { SQLQueryBindings } from "bun:sqlite";
 import {
   createRewardReader,
   CURRENT_REWARD_BUCKETS_SQL,
+  currentRewardBucketsSql,
   REWARD_HOLDINGS_PAGE_LIMIT,
   REWARD_READ_RELEASE,
   type RewardBucketSqlRow,
@@ -40,6 +43,8 @@ function claim(
   amount: number,
   at: string,
   holding = "program:v-point:member",
+  program = "program:v-point",
+  release = REWARD_READ_RELEASE,
 ): void {
   const fact = s.db
     .query(`INSERT INTO balance_observations
@@ -52,17 +57,18 @@ function claim(
     (claim_digest,parse_run_id,source_fact_kind,source_fact_id,program_id,holding_ref,bucket_ref,
      bucket_kind,restriction_refs_json,unit_ref,quantity_coefficient,quantity_scale,quantity_status,
      observed_expiry_json,observed_at,promotion_release,recorded_at)
-    VALUES(?,?,'balance',?,'program:v-point',?,?,
+    VALUES(?,?,'balance',?,?,?,?,
       'regular','[]','points:v-point',?,0,'exact',NULL,?,?,?)`,
     [
       `synthetic-claim-${fact.id}`,
       parse,
       fact.id,
+      program,
       holding,
       `${holding}:bucket-${slot}`,
       String(amount),
       at,
-      REWARD_READ_RELEASE,
+      release,
       at,
     ],
   );
@@ -238,6 +244,19 @@ test("publication replacement and rollback use the current parse inside the sele
   s.db.close();
 });
 
+test("a V Point claim whose capture belongs to another source is never current", () => {
+  const s = new QualityStore();
+  capture(s, 1, [10]);
+  const at = "2099-01-02T00:00:00.000Z";
+  // Promotion never writes this; the source condition is the read's own.
+  const run = s.run({ source: "mobile-suica", at, artifacts });
+  const [info] = run.artifacts.map((id, i) => s.parse(id, parsers[i]!, { kind: "published" }));
+  claim(s, info!, 0, 20, at);
+  expect(current(s, BEFORE_RUN_LOOKUP).map((x) => x.quantity_coefficient)).not.toContain("20");
+  expect(current(s)).toEqual(current(s, BEFORE_RUN_LOOKUP));
+  s.db.close();
+});
+
 test("eligible run tie breaking and bounded promotion never fill current holes from older claims", () => {
   const s = new QualityStore();
   capture(s, 1, [10, 20]);
@@ -262,6 +281,7 @@ test("seeded random shrinking and empty captures follow a snapshot-set oracle on
   for (let day = 1; day <= 24; day++) {
     const amounts = Array.from({ length: random() % 18 }, () => random() % 1000);
     const newest = capture(s, day, amounts);
+    expect(current(s)).toEqual(current(s, BEFORE_RUN_LOOKUP));
     expect(
       current(s).map((x) => [
         x.parse_run_id,
@@ -277,7 +297,18 @@ test("seeded random shrinking and empty captures follow a snapshot-set oracle on
   const plans = s.db
     .query(`EXPLAIN QUERY PLAN ${CURRENT_REWARD_BUCKETS_SQL}`)
     .all(REWARD_READ_RELEASE, "program:v-point", 0) as { detail: string }[];
-  expect(plans.some((x) => /SEARCH p USING INTEGER PRIMARY KEY/.test(x.detail))).toBe(true);
+  // The old existence probe loaded each claim's parse by rowid. The new
+  // lookup starts with the publication for the selected run's artifact.
+  const before = s.db
+    .query(`EXPLAIN QUERY PLAN ${BEFORE_RUN_LOOKUP}`)
+    .all(REWARD_READ_RELEASE, "program:v-point", 0) as { detail: string }[];
+  expect(before.some((x) => /SEARCH p USING INTEGER PRIMARY KEY/.test(x.detail))).toBe(true);
+  expect(plans.map((row) => row.detail)).toContain(
+    "SEARCH published USING INDEX sqlite_autoindex_published_parse_runs_1 (fetch_artifact_id=?)",
+  );
+  expect(plans.map((row) => row.detail)).toContain(
+    "SEARCH c USING INDEX reward_bucket_claims_v2_parse_run (parse_run_id=?)",
+  );
   expect(s.db.query("SELECT name FROM sqlite_master WHERE name='sqlite_stat1'").get()).toBeNull();
   s.db.close();
 });
@@ -390,5 +421,145 @@ test("holdings pages count whole holdings: a walk by offset lists every bucket o
     );
   } finally {
     s.db.close();
+  }
+});
+
+test("the frozen bucket read is the complete query from before the run lookup", () => {
+  expect(createHash("sha256").update(BEFORE_RUN_LOOKUP).digest("hex")).toBe(
+    "314721af937bb400a3c7d9f7d6b60001a33965f4b7220919a8423ea800c7d84a",
+  );
+});
+
+test("each programme follows its own rule beside the others, with and without a filter", () => {
+  const s = new QualityStore();
+  try {
+    // Synthetic programmes on both sides of the V Point id, each with two
+    // holdings and several buckets, so the slot walk crosses every boundary.
+    const lower = "program:fixture";
+    const upper = "program:z-fixture";
+    const vpoint = "program:v-point";
+    for (const id of [lower, upper])
+      s.db
+        .query(
+          `INSERT INTO reward_programs (
+          program_id,institution_ref,program_ref,source_id,unit_ref,
+          holding_kind,terms_evidence_refs_json,release_id,recorded_at
+         ) VALUES (?,'synthetic',?,'synthetic',?,'reward-points','[]','fixture','2099-01-01')`,
+        )
+        .run(id, id, id);
+    const older = capture(s, 1, [101, 102]);
+    const latest = capture(s, 2, [201]);
+    const sibling = s.parse(latest.artifacts[0]!, "synthetic-sibling", { kind: "published" })!;
+    claim(s, sibling, 2, 203, latest.at);
+    for (const id of [lower, upper]) {
+      claim(s, older.parses[0]!, 0, 301, older.at, id, id);
+      claim(s, older.parses[0]!, 0, 302, older.at, id, id);
+      claim(s, latest.parses[0]!, 0, 303, latest.at, id, id, "other-release");
+      claim(s, latest.parses[0]!, 1, 304, latest.at, id, id);
+      claim(s, older.parses[0]!, 1, 305, older.at, id, id);
+      claim(s, older.parses[0]!, 0, 306, older.at, `${id}:second`, id);
+      claim(s, latest.parses[0]!, 2, 307, latest.at, `${id}:second`, id, "other-release");
+    }
+    const page = (program: string | null, offset: number, sql = CURRENT_REWARD_BUCKETS_SQL) =>
+      s.db.query(sql).all(REWARD_READ_RELEASE, program, offset) as RewardBucketSqlRow[];
+    for (const program of [null, lower, upper, vpoint, "program:unknown"])
+      for (const offset of [0, 1, 4])
+        expect(page(program, offset)).toEqual(page(program, offset, BEFORE_RUN_LOOKUP));
+    expect(page(null, 0).map((row) => [row.program_id, row.quantity_coefficient])).toEqual([
+      [lower, "302"],
+      [lower, "304"],
+      [lower, "306"],
+      [vpoint, "201"],
+      [vpoint, "203"],
+      [upper, "302"],
+      [upper, "304"],
+      [upper, "306"],
+    ]);
+  } finally {
+    s.db.close();
+  }
+});
+
+test("a superseded parse's claims give way to the published ones, and a slot without any is absent", () => {
+  const s = new QualityStore();
+  try {
+    const program = "program:fixture";
+    s.db.run(
+      `INSERT INTO reward_programs (program_id,institution_ref,program_ref,source_id,unit_ref,
+        holding_kind,terms_evidence_refs_json,release_id,recorded_at)
+       VALUES (?,'synthetic',?,'synthetic',?,'reward-points','[]','fixture','2099-01-01')`,
+      [program, program, program],
+    );
+    const older = capture(s, 1, []);
+    const latest = capture(s, 2, []);
+    claim(s, older.parses[0]!, 0, 401, older.at, program, program);
+    claim(s, latest.parses[0]!, 0, 402, latest.at, program, program);
+    claim(s, latest.parses[0]!, 1, 403, latest.at, program, program);
+    const rows = (sql = CURRENT_REWARD_BUCKETS_SQL) =>
+      s.db.query(sql).all(REWARD_READ_RELEASE, program, 0) as RewardBucketSqlRow[];
+    expect(rows().map((row) => row.quantity_coefficient)).toEqual(["402", "403"]);
+    // The newest snapshot is parsed again and the new parse claims nothing.
+    const replacement = s.id();
+    s.db.run(
+      `INSERT INTO parse_runs(id,fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json)
+      VALUES(?,?,?,'1.1.0','2099-01-03','ok','[]')`,
+      [replacement, latest.artifacts[0]!, parsers[0]!],
+    );
+    s.db.run(
+      `INSERT INTO publication_events(fetch_artifact_id,parser_name,previous_parse_run_id,new_parse_run_id,kind,actor,reason,occurred_at)
+      VALUES(?,?,?,?,'normal','synthetic','synthetic_publication','2099-01-03')`,
+      [latest.artifacts[0]!, parsers[0]!, latest.parses[0]!, replacement],
+    );
+    s.db.run(
+      `UPDATE published_parse_runs SET parse_run_id=?,parser_version='1.1.0' WHERE fetch_artifact_id=? AND parser_name=?`,
+      [replacement, latest.artifacts[0]!, parsers[0]!],
+    );
+    expect(rows().map((row) => row.quantity_coefficient)).toEqual(["401"]);
+    expect(rows()).toEqual(rows(BEFORE_RUN_LOOKUP));
+  } finally {
+    s.db.close();
+  }
+});
+
+test("both reads reach claims by programme, slot or parse, never by scanning the table", () => {
+  const db = fullCoreSchema();
+  try {
+    const plan = (sql: string) =>
+      (
+        db.query("EXPLAIN QUERY PLAN " + sql).all(REWARD_READ_RELEASE, null, 0) as {
+          detail: string;
+        }[]
+      ).map((x) => x.detail);
+    expect(db.query("SELECT name FROM sqlite_master WHERE name='sqlite_stat1'").get()).toBeNull();
+    // The previous read walked every claim of every programme.
+    expect(plan(BEFORE_RUN_LOOKUP)).toContainEqual(expect.stringMatching(/^SCAN c USING INDEX /u));
+    for (const source of ["inline", "memo"] as const) {
+      const steps = plan(currentRewardBucketsSql(source));
+      for (const key of [
+        "program_id=? AND holding_ref=? AND bucket_ref>?",
+        "program_id=? AND holding_ref>?",
+      ])
+        expect(steps).toContain(
+          `SEARCH f USING COVERING INDEX reward_bucket_claims_v2_slot (${key})`,
+        );
+      expect(steps).toContain(
+        "SEARCH c USING INDEX reward_bucket_claims_v2_slot (program_id=? AND holding_ref=? AND bucket_ref=? AND promotion_release=?)",
+      );
+      expect(steps).toContain("SEARCH a USING INDEX idx_fetch_artifacts_run_role (fetch_run_id=?)");
+      expect(steps).toContain(
+        "SEARCH published USING INDEX sqlite_autoindex_published_parse_runs_1 (fetch_artifact_id=?)",
+      );
+      expect(steps).toContain(
+        "SEARCH c USING INDEX reward_bucket_claims_v2_parse_run (parse_run_id=?)",
+      );
+      expect(steps).toContain("SEARCH c USING INTEGER PRIMARY KEY (rowid=?)");
+      expect(
+        steps.filter((step) =>
+          /^(?:SCAN (?:c|f|published)\b|SEARCH (?:c|f|published) USING AUTOMATIC )/u.test(step),
+        ),
+      ).toEqual([]);
+    }
+  } finally {
+    db.close();
   }
 });

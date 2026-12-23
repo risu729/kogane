@@ -326,7 +326,7 @@ describe("dataset_snapshot_policies seed", () => {
       readFileSync(
         join(
           import.meta.dir,
-          "../../../packages/storage-d1/migrations/core/0136_d_point_observations.sql",
+          "../../../packages/storage-d1/migrations/core/0146_d_point_observations.sql",
         ),
         "utf8",
       ) +
