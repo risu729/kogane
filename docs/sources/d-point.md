@@ -124,7 +124,8 @@ A scheduled Worker cannot count on access from an existing desktop
 profile. No documented export, authenticated HTTP reader or unattended
 sign-in has been established.
 
-Proceed with narrowly scoped parsers against synthetic screen data.
+[ADR 0143](../adr/0143-d-point-observations.md) limits parser support
+to the observed views and tests them with synthetic screen data.
 Before [collector registration](../new-collectors.md), verify a normal
 fresh sign-in and renewal and the read-only boundaries in an approved
 environment. Stop at an interactive requirement, access restriction,

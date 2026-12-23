@@ -237,6 +237,40 @@ export const UNKNOWN_METRIC: MetricDefinition = {
 
 // Order matters and mirrors the branch order of classifyBalance / classifyActivity.
 export const METRIC_REGISTRY: readonly RegistryEntry[] = [
+  // All three d POINT measures describe one membership (ADR 0143).
+  ...(
+    ["displayed_d_point_total", "displayed_d_point_limited", "derived_d_point_regular"] as const
+  ).map((metric) =>
+    entry([balance("d-point", "d-point-balance", [metric])], {
+      metricId: "d-point." + metric,
+      measurementKind: "stock",
+      subjectKind: "program",
+      unitDimension: "reward",
+      signMeaning: "unsigned",
+      timeBasis: "point-in-time",
+      aggregationRule: "non-additive",
+      overlapGroup: "d-point:member",
+      sourceAuthority: metric === "derived_d_point_regular" ? "derived" : "provider-reported",
+      legacyBalance: {
+        kind: "asset",
+        measurementKind: "balance",
+        assetClass: "reward",
+        timeBasis: "reported_snapshot",
+      },
+    }),
+  ),
+  entry([transaction("d-point", "d-point-history")], {
+    metricId: "d-point.activity",
+    measurementKind: "flow",
+    subjectKind: "program",
+    unitDimension: "reward",
+    signMeaning: "provider-sign",
+    timeBasis: "event-reported",
+    aggregationRule: "non-additive",
+    overlapGroup: "d-point:member",
+    sourceAuthority: "provider-reported",
+    legacyActivity: { kind: "unknown" },
+  }),
   // EPOS screens overlap. Each amount retains its own unit and role (ADR 0141).
   ...(["current", "next"] as const).map((slot) =>
     entry([balance("epos", "epos-payments", ["displayed_" + slot + "_payment_yen"])], {

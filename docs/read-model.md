@@ -314,6 +314,16 @@ parse, whatever the family), with the membership predicates
 `MYJCB_LEDGER_MEMBER` and `VPASS_SNAPSHOT_MEMBER`. `listTransactions` composes
 them unchanged.
 
+`UNIT_CAPTURE_CTES` (`current_unit_captures`, `src/current-captures.ts`)
+covers the parsers in `UNIT_CAPTURE_PARSERS`. Each of their artifacts restates
+one whole fetch unit, such as one month, and the provider gives its rows no id
+that stays the same between captures. `listTransactions` shows only the rows of
+the unit's newest published capture that has rows. A pending, failed or empty
+capture does not replace an older one. The rule ranks every published capture of
+the listed parsers, one per unit and run, and only when Transactions is read. A
+new parser of this kind joins the list, otherwise every capture adds its rows
+again ([ADR 0143](adr/0143-d-point-observations.md)).
+
 GLOBAL PASS activity pages follow the Vpass rule:
 `GLOBAL_PASS_ACTIVITY_SNAPSHOT_CTES` (`current_global_pass_snapshots`) takes,
 per source and month (the month in `activity-YYYY-MM.html` or
@@ -741,6 +751,12 @@ decided by `current_global_pass_snapshots`, `current_vpass_snapshots`
 or the shipped SMBC request-key, MoneyForward account-month, V Point
 complete-run and MyJCB past-month connection CTEs of `src/current-captures.ts`,
 or `activeStateProjection` with `completeSnapshotCandidates.currentMember`.
+The unit-capture rule has no CTE here. Its unit is part of the cell key, so the
+cell's own rule names the same capture, with two exceptions. A `d-point-history`
+cell whose newest capture is empty names that capture
+(`published_without_observations`), while Transactions still lists the older
+rows. A parser with a container policy is pinned to a version there, so a newer
+version is current in its cell only after the policy names it.
 CTEs and partition expressions are shared unchanged with Transactions and
 Balances. Request keys and connection prefixes are opaque stored identifiers,
 not new date/account inference; the existing authenticated reader boundary is
@@ -758,8 +774,8 @@ proves an empty provider history. The GLOBAL PASS months where an empty
 capture supersedes an older one with rows are also named by
 `globalPassEmptyMonths` (the Queries table). A
 `container-snapshot` cell is current in the sense of the Balances and
-Positions reads: the Transactions read applies no snapshot selection, so the
-transactions a snapshot parser also emits
+Positions reads: outside `UNIT_CAPTURE_PARSERS` the Transactions read applies no
+snapshot selection, so the transactions a snapshot parser also emits
 (`sbi-shinsei-top-balances-and-activity`) stay listed from a capture this read
 calls not current.
 

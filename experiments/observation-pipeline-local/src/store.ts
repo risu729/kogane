@@ -387,7 +387,11 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
     );
   // These CORE migrations also write acquisition and reward reference
   // tables outside this local store. Import only their snapshot policies.
-  for (const migration of ["0133_epos_snapshot_policies.sql", "0135_recruit_point_balances.sql"]) {
+  for (const migration of [
+    "0133_epos_snapshot_policies.sql",
+    "0135_recruit_point_balances.sql",
+    "0146_d_point_observations.sql",
+  ]) {
     const policy = readFileSync(
       join(EXPERIMENT_ROOT, "../../packages/storage-d1/migrations/core", migration),
       "utf8",

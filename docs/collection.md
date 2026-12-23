@@ -390,10 +390,17 @@ the code applies them:
   omitted its date. The two lists share a bound of 64. A provider `source` is
   shown when all current eligible reviews of that stable unit agree and no
   review lost evidence. This identifies the institution even if the account
-  match is unresolved. Neither list changes the job's `state` (owner decision
+  match is unresolved. `directJob` names the row of this same answer that
+  collects the institution directly, when all those reviews confirm the
+  connection, the unit occurs once in the index, and exactly one job collects
+  that source: a supported collection job or a stopped manual job
+  ([ADR 0132](adr/0132-moneyforward-link-status.md#direct-collection-beside-a-link-2026-12-23-utc)).
+  Compare its `state` and `lastSuccessAt` with the institution's
+  `lastFetchedAt`. The job can cover several accounts, so this says nothing
+  about one account. Neither list changes the job's `state` (owner decision
   2026-11-29): the job keeps `ok` or `failing` from its own runs. While the
   newest index's parse is pending, the previous read index is shown, with its
-  own capture time. Each listed link adds about 270 bytes, so many failing links
+  own capture time. Each listed link adds about 310 bytes, so many failing links
   can take the answer past the 8 KB a line set usually stays within.
 
 Limits: a recovery is seen only within the source's newest 100 runs; a

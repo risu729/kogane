@@ -27,6 +27,7 @@ import {
 import { myJcbDocuments } from "./myjcb-documents.ts";
 import { myJcbJPointBalance } from "./myjcb-jpoint.ts";
 import { myJcbJPointHistory } from "./myjcb-jpoint-history.ts";
+import { dPointBalance, dPointHistory } from "./d-point.ts";
 import {
   eposMonthlyUsage,
   eposPayments,
@@ -94,6 +95,8 @@ export const PARSERS: readonly Parser[] = [
   myJcbJPointBalance,
   myJcbDocuments,
   myJcbJPointHistory,
+  dPointBalance,
+  dPointHistory,
   eposMonthlyUsage,
   eposPayments,
   eposPaymentHistory,

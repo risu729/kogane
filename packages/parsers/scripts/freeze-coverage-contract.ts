@@ -41,6 +41,7 @@ const OBSERVED_SHAPES = new Set([
 function fileOf(parser: string, name: string): string {
   if (parser === "smbc-foreign-ordinary-balance") return "smbc-foreign-ordinary-expected.json";
   if (parser === "myjcb-jpoint-history") return "myjcb-jpoint-history-expected.json";
+  if (parser.startsWith("d-point-")) return "d-point-expected.json";
   if (parser.startsWith("epos-")) return "epos-expected.json";
   if (parser === "vpass-credit-snapshot") return "vpass-credit-expected.json";
   if (parser === "moneyforward-detail-balances") return "moneyforward-detail-expected.json";

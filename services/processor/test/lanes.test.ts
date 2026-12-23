@@ -161,6 +161,7 @@ test("harness applies every Layer B migration in order through 0151", () => {
     "0134_epos_schedule.sql",
     "0135_recruit_point_balances.sql",
     "0145_reward_claim_slots.sql",
+    "0146_d_point_observations.sql",
     "0147_sealed_instrument_uses.sql",
     "0148_sealed_instrument_uses_backfill_1.sql",
     "0149_sealed_instrument_uses_backfill_2.sql",

@@ -39,6 +39,36 @@ export const SMBC_DIRECT_SNAPSHOT_CTES = `ranked_smbc_direct_snapshots AS (
          WHERE snapshot_rank = 1
        )`;
 
+/**
+ * Parsers whose artifact restates one whole fetch unit (such as one month) and
+ * whose rows carry no provider id that is stable between two captures. The
+ * same row in a later capture can't be recognised, so Transactions shows the
+ * rows of one capture per unit: the newest published one that has rows. An
+ * empty capture never hides rows, because none of these providers' empty
+ * views proves that an earlier row was withdrawn (docs/read-model.md).
+ */
+export const UNIT_CAPTURE_PARSERS: readonly string[] = ["d-point-history", "epos-monthly-usage"];
+
+export const UNIT_CAPTURE_PARSER_LIST = UNIT_CAPTURE_PARSERS.map((name) => `'${name}'`).join(", ");
+
+export const UNIT_CAPTURE_CTES = `ranked_unit_captures AS (
+         SELECT p.fetch_artifact_id,
+                ROW_NUMBER() OVER (
+                  PARTITION BY fa.source_id, p.parser_name, fa.fetch_unit_key
+                  ORDER BY fa.fetched_at DESC, fa.id DESC
+                ) AS capture_rank
+         ${PUBLISHED_CAPTURES}
+           AND p.parser_name IN (${UNIT_CAPTURE_PARSER_LIST})
+           AND EXISTS (SELECT 1 FROM transaction_observations unit_row
+                       WHERE unit_row.parse_run_id = p.parse_run_id)
+       ), current_unit_captures AS (
+         SELECT fetch_artifact_id
+         FROM ranked_unit_captures
+         WHERE capture_rank = 1
+       )`;
+
+export const UNIT_CAPTURE_MEMBER = "fa.id IN (SELECT fetch_artifact_id FROM current_unit_captures)";
+
 export const MONEYFORWARD_SNAPSHOT_CTES = `ranked_moneyforward_snapshots AS (
          SELECT p.fetch_artifact_id,
                 ROW_NUMBER() OVER (

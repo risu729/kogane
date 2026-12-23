@@ -1,0 +1,235 @@
+{
+  "d-point-balance": {
+    "with-preview": {
+      "observations": [
+        {
+          "kind": "balance",
+          "sourceAccount": "d-point:member:total",
+          "metric": "displayed_d_point_total",
+          "amountText": "1240",
+          "amountScale": 0,
+          "instrument": "D_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.total.amount",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "displayed-total",
+              "oneYearExpiry": {
+                "category": "unclassified",
+                "completeness": "unknown",
+                "rows": [
+                  {
+                    "through": "2096-04-30",
+                    "signedPoints": "-120",
+                    "rawLocator": "json:$.oneYearExpiry[0]"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "kind": "balance",
+          "sourceAccount": "d-point:member:limited",
+          "metric": "displayed_d_point_limited",
+          "amountText": "310",
+          "amountScale": 0,
+          "instrument": "D_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.limited.amount",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "included-limited",
+              "includedIn": "json:$.total.amount"
+            }
+          }
+        },
+        {
+          "kind": "balance",
+          "sourceAccount": "d-point:member:regular",
+          "metric": "derived_d_point_regular",
+          "amountText": "930",
+          "amountScale": 0,
+          "instrument": "D_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "total-minus-limited",
+              "inputs": [
+                "json:$.total.amount",
+                "json:$.limited.amount"
+              ]
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "without-preview": {
+      "observations": [
+        {
+          "kind": "balance",
+          "sourceAccount": "d-point:member:total",
+          "metric": "displayed_d_point_total",
+          "amountText": "1240",
+          "amountScale": 0,
+          "instrument": "D_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.total.amount",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "displayed-total",
+              "oneYearExpiry": null
+            }
+          }
+        },
+        {
+          "kind": "balance",
+          "sourceAccount": "d-point:member:limited",
+          "metric": "displayed_d_point_limited",
+          "amountText": "310",
+          "amountScale": 0,
+          "instrument": "D_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.limited.amount",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "included-limited",
+              "includedIn": "json:$.total.amount"
+            }
+          }
+        },
+        {
+          "kind": "balance",
+          "sourceAccount": "d-point:member:regular",
+          "metric": "derived_d_point_regular",
+          "amountText": "930",
+          "amountScale": 0,
+          "instrument": "D_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "total-minus-limited",
+              "inputs": [
+                "json:$.total.amount",
+                "json:$.limited.amount"
+              ]
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "missing-field": {
+      "error": true
+    }
+  },
+  "d-point-history": {
+    "window-rows": {
+      "observations": [
+        {
+          "kind": "transaction",
+          "sourceAccount": "d-point:member",
+          "status": "reported-award",
+          "currency": "D_POINT",
+          "amountText": "1200",
+          "amountScale": 0,
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "asOf": "2096-02-29",
+          "description": "合成キャンペーン",
+          "rawLocator": "json:$.rows[0]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "signed-points",
+              "dateBasis": "reflected-date",
+              "reflectedDate": "2096-02-29",
+              "usedDate": "2096-01-28",
+              "awardExpiresOn": "2096-04-30",
+              "category": "limited",
+              "providerStableId": "unavailable"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "d-point:member",
+          "status": "reported-award",
+          "currency": "D_POINT",
+          "amountText": "1200",
+          "amountScale": 0,
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "asOf": "2096-02-29",
+          "description": "合成キャンペーン",
+          "rawLocator": "json:$.rows[1]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "signed-points",
+              "dateBasis": "reflected-date",
+              "reflectedDate": "2096-02-29",
+              "usedDate": "2096-01-28",
+              "awardExpiresOn": "2096-04-30",
+              "category": "limited",
+              "providerStableId": "unavailable"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "d-point:member",
+          "status": "reported-use",
+          "currency": "D_POINT",
+          "amountText": "-10",
+          "amountScale": 0,
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "asOf": "2096-02-29",
+          "description": "合成店舗",
+          "rawLocator": "json:$.rows[2]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "signed-points",
+              "dateBasis": "reflected-date",
+              "reflectedDate": "2096-02-29",
+              "usedDate": "2096-01-28",
+              "awardExpiresOn": null,
+              "category": "limited",
+              "providerStableId": "unavailable"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "d-point:member",
+          "status": "reported-award",
+          "currency": "D_POINT",
+          "amountText": "2",
+          "amountScale": 0,
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "asOf": "2096-02-29",
+          "description": "合成キャンペーン",
+          "rawLocator": "json:$.rows[3]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "signed-points",
+              "dateBasis": "reflected-date",
+              "reflectedDate": "2096-02-29",
+              "usedDate": null,
+              "awardExpiresOn": null,
+              "category": "unclassified",
+              "providerStableId": "unavailable"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "explicit-empty": {
+      "observations": [],
+      "warnings": []
+    },
+    "filtered": {
+      "error": true
+    }
+  }
+}

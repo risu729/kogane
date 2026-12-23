@@ -18,6 +18,8 @@
 //                 the GLOBAL PASS, Vpass and MyJCB snapshot CTEs of sql.ts, and
 //                 otherwise `activeStateProjection`. The rules are composed, never
 //                 restated, so this read cannot disagree with the lists it explains.
+//                 docs/read-model.md names the two cases where a cell and the
+//                 Transactions rule for `UNIT_CAPTURE_PARSERS` differ.
 //   freshness     the capture time of a cell's current capture, as stored. No
 //                 "now minus" is computed and no age is judged here.
 //
@@ -836,6 +838,8 @@ export interface ProviderLinkRow {
   unit_key: string | null;
   /** Provider named by agreement of eligible reviews, never an account mapping. */
   related_source_id: string | null;
+  /** Every currently eligible chain confirms this provider connection. */
+  connection_confirmed: number | null;
 }
 
 /**
@@ -878,15 +882,20 @@ SELECT l.ordinal, l.link_state, l.reason, l.provider_last_fetched_at, l.provider
   FROM newest
   LEFT JOIN aggregator_link_status_observations l
     ON l.parse_run_id = newest.parse_run_id
-)
+), reviewed AS MATERIALIZED (
 SELECT l.*,
        -- Import routes may change while a stable connection keeps the same
        -- review chains. Every current chain must still name the same provider.
        (SELECT CASE WHEN COUNT(*) = COUNT(c.related_source_id)
                           AND COUNT(DISTINCT c.related_source_id) = 1
                           AND MIN(c.evidence_eligible) = 1
-                     THEN MIN(c.related_source_id) END
+                     THEN json_array(MIN(c.related_source_id), MIN(c.status = 'confirmed')) END
           FROM current_account_connection_reviews c
-         WHERE c.connection_key = l.unit_key) AS related_source_id
+         WHERE c.connection_key = l.unit_key) AS review
   FROM links l
- ORDER BY l.ordinal`;
+)
+SELECT ordinal, link_state, reason, provider_last_fetched_at, provider_failed_at,
+       captured_at, unit_key, json_extract(review, '$[0]') AS related_source_id,
+       json_extract(review, '$[1]') AS connection_confirmed
+  FROM reviewed
+ ORDER BY ordinal`;

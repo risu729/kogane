@@ -100,6 +100,7 @@ const NOT_IN_REGISTRY = [
   "myjcb-skip-payment-schedule",
   "myjcb-jpoint-balance",
   "myjcb-jpoint-history",
+  "d-point-balance",
   "epos-payments",
   "epos-points",
   "epos-prepaid-balance",
@@ -294,6 +295,7 @@ const CASES: Case[] = [
     read("paypay", "paypay-transactions-202608.csv"),
   ),
   ...contractCases([
+    "d-point-history",
     "epos-monthly-usage",
     "epos-payment-history",
     "sbi-domestic-cash-positions",
@@ -714,6 +716,7 @@ const LINK_FIELDS: Record<
   },
   "sbi-vc-trade/sbi-vc-cashflows": { value_date: [["valueYmdDate"]] },
   "v-point/v-point-history-page": { value_date: [["date_reflect"], ["_kogane", "reflectedDate"]] },
+  "d-point/d-point-history": { value_date: [["_kogane", "reflectedDate"]] },
   "sbi-vc-trade/sbi-vc-executions": {
     execution_sub_number: [["CExecutionIdSubNo"]],
     value_date: [["valueYmdDate"]],

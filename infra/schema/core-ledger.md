@@ -14,7 +14,7 @@ Schema digest: `16eb179adb6e5e70d7c4612a308f550b24561342a9608757e796903f10736279
 
 ## Summary
 
-- Migrations applied: 132
+- Migrations applied: 133
 - Tables: 160 (all `STRICT`: yes)
 - Views: 49
 - Triggers: 648
@@ -331,6 +331,7 @@ rows, listed so that the config work of 06 §3 and the backfill work of 06 §4 s
 | `0133_epos_snapshot_policies.sql` | 3 | dataset_snapshot_policies, expiry_rules, reward_programs |
 | `0134_epos_schedule.sql` | 2 | collection_schedule_revisions, collection_schedules |
 | `0135_recruit_point_balances.sql` | 4 | dataset_snapshot_policies, expiry_rules, reward_programs, sources |
+| `0146_d_point_observations.sql` | 4 | dataset_snapshot_policies, expiry_rules, reward_programs, sources |
 | `0148_sealed_instrument_uses_backfill_1.sql` | 1 | sealed_instrument_uses |
 | `0149_sealed_instrument_uses_backfill_2.sql` | 1 | sealed_instrument_uses |
 | `0150_sealed_instrument_uses_backfill_3.sql` | 1 | sealed_instrument_uses |

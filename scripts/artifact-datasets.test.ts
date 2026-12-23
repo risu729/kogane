@@ -864,6 +864,8 @@ const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
 
 /** Parsers of sources no shared-R2 collector writes. */
 const NOT_SHARED_R2 = new Map([
+  ["d-point-balance", "d-point"],
+  ["d-point-history", "d-point"],
   ["paypay-csv", "paypay"],
   ["recruit-point-balances", "recruit-point"],
 ]);

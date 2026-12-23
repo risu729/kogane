@@ -10,6 +10,7 @@
 // when the two disagree, so a new snapshot parser cannot ship without a
 // policy row.
 export const SNAPSHOT_DATASETS = [
+  ["d-point-balance", "balance"],
   ["epos-monthly-usage", "monthly-usage"],
   ["epos-payments", "payments"],
   ["epos-points", "points"],

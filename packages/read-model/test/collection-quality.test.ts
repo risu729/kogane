@@ -45,6 +45,7 @@ import {
   MONEYFORWARD_MEMBER,
   VPOINT_MEMBER,
   MYJCB_PAST_MONTHS_MEMBER,
+  UNIT_CAPTURE_PARSERS,
 } from "../src/current-captures";
 
 const JOBS = JSON.parse(
@@ -610,7 +611,13 @@ describe("collection quality: the uncomposed per-query rules are the ones the re
     // Both ways: a rule added to a read, or one dropped from it, fails until
     // the list (or the composition) follows.
     expect(narrowedParsers(reads)).toEqual(
-      [...Object.keys(COMPOSED), ...UNCOMPOSED_QUERY_RULE_PARSERS].sort(),
+      [
+        ...Object.keys(COMPOSED),
+        ...UNCOMPOSED_QUERY_RULE_PARSERS,
+        // One artifact per unit, and the unit is in the cell key, so the cells
+        // need no rule of their own (unit-captures.test.ts).
+        ...UNIT_CAPTURE_PARSERS,
+      ].sort(),
     );
     // The guard is read the way the shipped texts write it.
     expect(

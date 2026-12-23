@@ -1662,6 +1662,29 @@
       "sha256": "21593770f8f304ea61666d756de991443a01028f229d6a48c59d6e5b3d52d3c7"
     },
     {
+      "file": "0146_d_point_observations.sql",
+      "statementCount": 4,
+      "insertStatements": [
+        {
+          "table": "sources",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "2f41a22d3fc3fc69fb85b0319ac60448790299a25b1647b8693b5a736985d192"
+    },
+    {
       "file": "0147_sealed_instrument_uses.sql",
       "statementCount": 6,
       "insertStatements": [],
@@ -25321,6 +25344,7 @@
       "0133_epos_snapshot_policies.sql",
       "0134_epos_schedule.sql",
       "0135_recruit_point_balances.sql",
+      "0146_d_point_observations.sql",
       "0148_sealed_instrument_uses_backfill_1.sql",
       "0149_sealed_instrument_uses_backfill_2.sql",
       "0150_sealed_instrument_uses_backfill_3.sql",
