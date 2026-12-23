@@ -65,10 +65,11 @@ dates and select one of them. The live menu (stored pages of 2026-12-23 UTC)
 starts with one disabled option that has no value; that placeholder is not a
 month and must not be selected. Each later page must select the requested month
 and offer the same months in the same order. Anything else stops the step with
-`core_wallet_failed`: the partial run keeps the bank steps that finished and has
-no WALLET page. The terminal planner also refuses WALLET pages with a missing or
-repeated month before it declares the `wallet-months` range, which covers the
-offered months only.
+`core_wallet_failed`: the partial run keeps the bank steps that finished as
+evidence and has no WALLET page, but none of it is parsed and the supplements do
+not start, so that day publishes no Sony Bank data. The terminal planner also
+refuses WALLET pages with a missing or repeated month before it declares the
+`wallet-months` range, which covers the offered months only.
 
 The same session then reads two supplements, each persisted as its own terminal
 run with the core run's ID as `acquisitionSessionRef` and `attemptId`

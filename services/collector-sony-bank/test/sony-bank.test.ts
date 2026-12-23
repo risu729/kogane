@@ -108,7 +108,8 @@ describe("Sony Bank WALLET HTML", () => {
       '<option value="">Choose</option>' + september,
       PLACEHOLDER + PLACEHOLDER + liveMonth("20260930", 1, true),
       september + '<option selected value="unknown">Unknown</option>',
-      september + '<option value="20260231">Invalid date</option>',
+      september + '<option value="20260832">Invalid date</option>',
+      september + '<option value="20261331">Invalid month</option>',
       september + '<option value="20260901">Duplicate month</option>',
       september + '<option value="20260731">Missing middle month</option>',
       september + '<option value="20260831" disabled>Disabled month</option>',
@@ -123,6 +124,11 @@ describe("Sony Bank WALLET HTML", () => {
       '<select name="W131301.referenceDate"></select></form>',
     );
     expect(walletMonths(twoSelects)).toEqual([]);
+  });
+
+  test("without an explicit selection the first enabled option is the selected one", () => {
+    const options = PLACEHOLDER + liveMonth("20260930", 1) + liveMonth("20260831", 2);
+    expect(selectedWalletMonth(menu(options))).toBe("20260930");
   });
 
   test("accepts fifteen consecutive months including leap day but never a sixteenth", () => {

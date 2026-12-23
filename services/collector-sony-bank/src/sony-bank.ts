@@ -1098,10 +1098,11 @@ export function sanitizeWalletHtml(html: string): string {
 }
 
 // The month menu, or null when it does not state one selected month in an
-// unbroken list. The rules are the WALLET parser's (`sonyBankWalletHistory`),
-// applied before a page is stored under a month's name. The live menu starts
-// with a disabled option that has no value (stored pages, 2026-12-23); that
-// one placeholder is not a month and must not be the selected option.
+// unbroken list. It refuses the menus the WALLET parser
+// (`sonyBankWalletHistory`) refuses, and also a gap between months, a disabled
+// month, an unclosed option and a placeholder a browser would select. The live
+// menu starts with a disabled option that has no value (stored pages,
+// 2026-12-23); that one placeholder is not a month.
 function walletMenu(html: string): { months: WalletMonth[]; selected: string } | null {
   const selects = [
     ...formBlock(html, "nablarch_form3").matchAll(/<select\b([^>]*)>([\s\S]*?)<\/select>/giu),
