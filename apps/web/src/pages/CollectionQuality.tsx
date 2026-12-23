@@ -569,9 +569,20 @@ function DirectCollection({
   return (
     <div>
       同じ金融機関の直接取得 <code>{direct.job}</code> · {STATUS_STATE_LABELS[direct.state]} ·
-      最後の成功 {instant(direct.lastSuccessAt)}（個別口座の一致は未確認）
+      最後の成功 {instant(direct.lastSuccessAt)}
     </div>
   );
+}
+
+/** Said once per list: a named job covers the institution, not each account. */
+function DirectCollectionNote({
+  entries,
+}: {
+  entries: readonly { directJob?: string | undefined }[];
+}): ReactNode {
+  return entries.some((entry) => entry.directJob !== undefined) ? (
+    <li>直接取得との個別口座の一致は未確認</li>
+  ) : null;
 }
 
 /**
@@ -597,6 +608,7 @@ function ProviderLinkErrors({ line, data }: LinkProps): ReactNode {
           <DirectCollection job={entry.directJob} data={data} />
         </li>
       ))}
+      <DirectCollectionNote entries={values} />
     </ul>
   );
 }
@@ -625,6 +637,7 @@ function ProviderLinkUpdates({ line, data }: LinkProps): ReactNode {
             <DirectCollection job={entry.directJob} data={data} />
           </li>
         ))}
+        <DirectCollectionNote entries={updates} />
       </ul>
     </details>
   );

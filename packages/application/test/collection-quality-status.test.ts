@@ -760,6 +760,52 @@ describe("the aggregator's own link states (ADR 0132)", () => {
     store.db.close();
   });
 
+  test("a direct job is named only when one single-source job certainly serves the link", async () => {
+    const directJob = async (change: (store: QualityStore) => void, repeated = false) => {
+      const store = new QualityStore();
+      const first = mfRun(
+        store,
+        16,
+        [
+          [1, "ok", null, at(14), null],
+          ...(repeated ? [[2, "ok", null, at(14), null]] : []),
+        ] as Parameters<typeof mfRun>[2],
+        repeated ? { 1: V2(1), 2: V2(1) } : { 1: V2(1) },
+      );
+      confirmedLink(store, V2(1), first.artifacts[1]!, "prestia", at(13));
+      change(store);
+      const answer = await status(store);
+      store.db.close();
+      const updates = answer.sources.find(
+        (row) => row.job === "moneyforward-me",
+      )!.providerLinkUpdates!;
+      return updates.map((entry) => entry.directJob);
+    };
+    const set = (columns: string, id: string) => (store: QualityStore) =>
+      store.db.run(`UPDATE collection_schedules SET ${columns} WHERE id=?`, [id]);
+    expect(await directJob(() => {})).toEqual(["prestia-bank"]);
+    // The same unit on two rows of the index names neither.
+    expect(await directJob(() => {}, true)).toEqual([undefined, undefined]);
+    // A collection job this release cannot run, and a manual job still running.
+    expect(await directJob(set("supported=0,enabled=0", "prestia-bank"))).toEqual([undefined]);
+    expect(await directJob(set("kind='manual',enabled=1", "prestia-bank"))).toEqual([undefined]);
+    expect(await directJob(set("kind='keepalive'", "prestia-bank"))).toEqual([undefined]);
+    // A second job for the same institution: no choice is made between them.
+    expect(
+      await directJob((store) => {
+        const columns = store
+          .all<{ name: string }>("SELECT name FROM pragma_table_info('collection_schedules')")
+          .map((column) => column.name)
+          .filter((name) => name !== "id");
+        store.db.run(
+          `INSERT INTO collection_schedules(id,${columns.join(",")})
+             SELECT 'prestia-bank-second',${columns.join(",")}
+               FROM collection_schedules WHERE id='prestia-bank'`,
+        );
+      }),
+    ).toEqual([undefined]);
+  });
+
   test("a positional or malformed identity cannot borrow an institution from another capture", async () => {
     const store = new QualityStore();
     mfRun(store, 17, [[1, "ok", null, at(16), null]], { 1: V2(1) });

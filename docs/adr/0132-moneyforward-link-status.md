@@ -130,7 +130,7 @@ This is neither permission to merge balances nor sufficient evidence to
 suppress login notices. The status view can still show an old index while a
 newer one is pending, so it cannot establish the cause of a login.
 
-### Direct collection beside a link · 2026-12-21 UTC
+### Amendment 2026-12-23 · Direct collection beside a link
 
 The owner requested comparison with direct collection. Refer to a job
 already in the same status answer. Do not copy a success instant into
