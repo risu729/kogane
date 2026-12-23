@@ -1475,12 +1475,6 @@
       ]
     },
     {
-      "directory": "services/collector-vpoint-pay",
-      "workspace": "services",
-      "disposition": null,
-      "workers": []
-    },
-    {
       "directory": "services/processor",
       "workspace": "services",
       "disposition": {

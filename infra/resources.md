@@ -697,12 +697,6 @@ No wrangler config.
 - Vars (names only): COLLECTOR_SCHEMA_VERSION<br>VPOINT_PAY_EMAIL_RECIPIENT
 - Required secrets (names only): VPOINT_EMAIL_FORWARD_TO<br>VPOINT_EMAIL_RECIPIENT<br>VPOINT_MEMBER_NUMBER
 
-### `services/collector-vpoint-pay`
-
-Disposition: not listed in the plan.
-
-No wrangler config.
-
 ### `services/processor`
 
 - Disposition (plan 07 §1 + decision D1): `rename-directory` → services/processor
