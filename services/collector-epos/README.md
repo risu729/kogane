@@ -56,6 +56,12 @@ are still unverified.
 
 ## First production check
 
+0. Add the Worker to the release. The owner creates `kogane-epos-collector`
+   and gives the deploy token Editor on it
+   ([required settings](../../docs/ci-cd.md#required-github-and-cloudflare-settings)).
+   A PR then sets `deploy: true` with the bundle fields in
+   `infra/deploy-order.json`, adds the deploy steps and the Processor's `after`
+   entry, and binds `SCHEDULE_EPOS` in the Processor.
 1. Verify that the Worker, the Processor binding and the disabled schedule
    deployed. Check that the operator applied the
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql) and the owner

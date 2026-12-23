@@ -37,9 +37,14 @@ repository and the issue alone.
 3. **Parsers first.** Land the parsers with synthetic fixtures before the
    collector ([section 3.2](#32-parsers)). A parser PR can merge on its own; it
    changes nothing in production until a terminal names its dataset.
-4. **Collector and wiring.** Land the collector and every wiring file in
-   [section 3](#3-files-a-new-source-touches) in one PR, with the schedule
-   seeded disabled.
+4. **Collector and wiring.** Land the collector and the wiring files in
+   [section 3](#3-files-a-new-source-touches) in one PR, except those marked
+   _release PR_, with the schedule seeded disabled. Its
+   `infra/deploy-order.json` entry stays `deploy: false`, with no deploy steps
+   and no Processor binding, until the owner has created the Worker and the
+   deploy token has Editor on it
+   ([required settings](ci-cd.md#required-github-and-cloudflare-settings)); a
+   second PR, the _release PR_, then adds those three.
 5. **Production check.** The owner sets the Worker's secrets after the first
    deploy (the pinned CLI refuses a new Worker whose required secrets were never
    set, so that deploy declares none and the Worker reports a missing secret
@@ -192,7 +197,8 @@ fail until a step is done.
 - It serves `runOperation` for its own workspace (guard:
   `tests/collector-operation-rpc.test.ts`; add the collector's import and
   terminal source there). Add its connection to
-  `packages/collection/src/operation-rpc.ts`, and the Processor's service
+  `packages/collection/src/operation-rpc.ts`.
+- _Release PR_: the Processor's service
   binding `SCHEDULE_<NAME>` with entrypoint `ScheduledCollection` in
   `services/processor/wrangler.jsonc` and
   `services/processor/cloudflare.config.ts` (guard:
@@ -220,9 +226,12 @@ fail until a step is done.
 
 ### 3.4 Build, deploy and ledgers
 
-- `infra/workers-ci.json`, `infra/deploy-order.json` (the Worker's entry, whose
-  `bundleTask` is `//services/<workspace>:bundle`, and the Processor's `after`
-  list), `mise-tasks/_lib/coverage-suites.json`, and the deploy steps in
+- `infra/workers-ci.json`, `infra/deploy-order.json` (the Worker's entry with
+  `deploy: false` and no bundle fields) and
+  `mise-tasks/_lib/coverage-suites.json`.
+- _Release PR_: `deploy: true` in that entry with its `bundleTask`
+  (`//services/<workspace>:bundle`), `bundleDir`, `deployBackend` and
+  `productionStrategy`, the Processor's `after` list, and the deploy steps in
   `.github/workflows/_deploy-workers.yml`. Guards that list the Workers:
   `mise-tasks/_lib/deploy-order.test.ts`, `mise-tasks/_lib/cf-deploy.test.ts`.
 - Add the workspace to `DISPOSITIONS` in `scripts/resource-ledger.ts`, then
@@ -238,15 +247,17 @@ fail until a step is done.
 Per action ([production data](../AGENTS.md#production-data)): every provider
 login and every collector run by hand, the route check included; a hosted
 Container experiment; reading or changing a secret, so the owner sets the
-Worker's secrets (`wrangler secret put`). A collection requested through
-`kogane.ops.collection.request`, and the login it makes, needs no approval.
+Worker's secrets (`wrangler secret put`); creating the Worker and giving the
+deploy token Editor on it, before the PR that adds it to the release. A
+collection requested through `kogane.ops.collection.request`, and the login it
+makes, needs no approval.
 
 Merging the collector PR needs no owner approval
 ([merging](../AGENTS.md#merging)), although it adds a Worker to
-`infra/resources.json`, new secret names and deploy steps in
-`.github/workflows/`. The owner sets the new secrets in the production check
-([step 5](#1-order-of-work)); the merge waits for them only if the deploy
-refuses the Worker without them.
+`infra/resources.json` and new secret names. The release PR needs none either,
+once the Worker exists and the token covers it. The owner sets the new secrets
+in the production check ([step 5](#1-order-of-work)); the merge waits for them
+only if the deploy refuses the Worker without them.
 
 `infra/bootstrap/ingest-clients.sql` is applied to production by an operator,
 not by CD
