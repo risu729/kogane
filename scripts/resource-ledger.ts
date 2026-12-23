@@ -282,6 +282,15 @@ export const DISPOSITIONS: Readonly<Record<string, Disposition>> = {
     executionStatus: "EXECUTED_U04",
     planLiveResourceStatus: "NOT_VERIFIED",
   },
+  "services/collector-epos": {
+    source: "EPOS Net inquiries, ADR 0141",
+    proposedAction: "promote-service",
+    proposedTarget: "services/collector-epos",
+    requiredVerification:
+      "Verify the first Browser Run collection, challenge stop and registered datasets before enabling the schedule",
+    executionStatus: "INTEGRATED_UNDEPLOYED",
+    planLiveResourceStatus: "NOT_VERIFIED",
+  },
   "services/collector-prestia-bank": {
     source: "PRESTIA bank integration, ADR 0040",
     proposedAction: "promote-service",

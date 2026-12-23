@@ -1,0 +1,154 @@
+import { readInquiry } from "./page-reader";
+import { loginForm, memberState, usageForm } from "./page-controls";
+import puppeteer, { type BrowserWorker, type Page } from "@cloudflare/puppeteer";
+import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
+import { EposFailure, type Failure, type MemberSession } from "./collection";
+import { INQUIRIES, type Target } from "./inquiry";
+
+const ORIGIN = "https://www.eposcard.co.jp";
+const BASE = ORIGIN + "/memberservice/pc/";
+export const LOGIN = BASE + "login/login_certify_advertised.do";
+export const HOME = BASE + "webservicetop/web_service_top_preload.do";
+const MONTH_RESULT = BASE + "usehistoryreference/use_history_dispatch.do";
+const PREPAID_DISPLAY = BASE + "prepaid/disp_prepaid_card_reference.do";
+const NAV = { waitUntil: "domcontentloaded" as const, timeout: 20_000 };
+type Trace = ReturnType<typeof createTrace>;
+
+export interface Credentials {
+  userId: string;
+  password: string;
+  beforeLogin: () => Promise<void>;
+}
+
+export function expectedPage(target: Target): string {
+  return target.dataset === "prepaid-balance" ? PREPAID_DISPLAY : BASE + INQUIRIES[target.dataset];
+}
+
+function observedPage(url: string, target: Target): boolean {
+  return (
+    url === expectedPage(target) || (target.dataset === "monthly-usage" && url === MONTH_RESULT)
+  );
+}
+
+async function verifiedMember(page: Page, absent: Failure = "session-ended"): Promise<void> {
+  const state = await page.evaluate(memberState);
+  if (state !== "member")
+    throw new EposFailure(state === "challenge" ? "verification-required" : absent);
+}
+
+/** Untrusted page and browser exceptions are replaced before reaching
+ * diagnostics. Trace only known operation names and the allowlisted path. */
+function step<T>(trace: Trace, name: string, code: Failure, task: () => Promise<T>) {
+  return trace.op(name, async () => {
+    try {
+      return await task();
+    } catch (error) {
+      throw error instanceof EposFailure ? error : new EposFailure(code);
+    }
+  });
+}
+
+async function submitLogin(page: Page, credentials: Credentials) {
+  const response = await page.goto(LOGIN, NAV);
+  if (!response?.ok() || page.url() !== LOGIN) throw new EposFailure("login-form-unsupported");
+  const check = async (phase: Parameters<typeof loginForm>[0]) => {
+    const state = await page.evaluate(loginForm, phase);
+    if (state !== "ready")
+      throw new EposFailure(
+        state === "challenge" ? "verification-required" : "login-form-unsupported",
+      );
+  };
+  await check("empty");
+  await page.type("#loginId", credentials.userId);
+  await check("identified");
+  await page.type("#passWord", credentials.password);
+  await check("filled");
+  await credentials.beforeLogin();
+  const [result] = await Promise.all([page.waitForNavigation(NAV), check("submit")]);
+  // No session exists yet. A rejected ID or password must not read as an expiry.
+  await verifiedMember(page, "login-unconfirmed");
+  if (!result?.ok() || page.url() !== HOME) throw new EposFailure("login-unconfirmed");
+}
+
+async function toMonth(page: Page, month: string) {
+  const current = await page.evaluate(usageForm, null);
+  if (!current) throw new EposFailure("inquiry-unsupported");
+  if (current === month) return;
+  const [y, m] = month.split("-") as [string, string];
+  const selectedYear = await page.select('select[name="monthSelectTagsDateYear"]', y);
+  const selectedNumber = await page.select('select[name="monthSelectTagsDateMonth"]', m);
+  if (
+    selectedYear.length !== 1 ||
+    selectedNumber.length !== 1 ||
+    (await page.evaluate(usageForm, null)) !== month
+  )
+    throw new EposFailure("period-unavailable");
+  const [result] = await Promise.all([
+    page.waitForNavigation(NAV),
+    page.evaluate(usageForm, month).then((ok) => {
+      if (!ok) throw new EposFailure("navigation-failed");
+    }),
+  ]);
+  await verifiedMember(page);
+  if (!result?.ok() || page.url() !== MONTH_RESULT) throw new EposFailure("navigation-failed");
+}
+
+export async function openSession(
+  binding: BrowserRun,
+  credentials: Credentials,
+  trace: Trace,
+): Promise<MemberSession> {
+  if (!credentials.userId || !credentials.password) throw new EposFailure("not-configured");
+  trace.secret(credentials.userId);
+  trace.secret(credentials.password);
+  const browser = await step(trace, "browser-launch", "browser-unavailable", () =>
+    puppeteer.launch(binding as unknown as BrowserWorker),
+  );
+  const close = () => step(trace, "browser-close", "browser-unavailable", () => browser.close());
+  try {
+    const page = await step(trace, "member-tab", "browser-unavailable", () => browser.newPage());
+    await page.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
+    page.setDefaultTimeout(NAV.timeout);
+    const paths = new Set([
+      HOME,
+      LOGIN,
+      MONTH_RESULT,
+      PREPAID_DISPLAY,
+      ...Object.values(INQUIRIES).map((path) => BASE + path),
+    ]);
+    page.on("response", (response) => {
+      if (paths.has(response.url()))
+        trace.response({
+          url: response.url(),
+          method: response.request().method(),
+          status: response.status(),
+        });
+    });
+    return {
+      signIn: () =>
+        step(trace, "member-login", "login-unconfirmed", () => submitLogin(page, credentials)),
+      async read(target) {
+        const name = target.dataset;
+        await step(trace, name, "navigation-failed", async () => {
+          // Reload the inquiry for each month. A previous selector change
+          // that did not submit cannot date the table for the next target.
+          if (!paths.has(page.url())) throw new EposFailure("session-ended");
+          const link = BASE + INQUIRIES[name];
+          const response = await page.goto(link, { ...NAV, referer: page.url() });
+          await verifiedMember(page);
+          if (!response?.ok() || page.url() !== expectedPage(target))
+            throw new EposFailure("navigation-failed");
+          if (target.dataset === "monthly-usage") await toMonth(page, target.month);
+        });
+        return step(trace, "read-inquiry", "inquiry-unsupported", async () => {
+          if (!observedPage(page.url(), target)) throw new EposFailure("navigation-failed");
+          return await page.evaluate(readInquiry, target);
+        });
+      },
+      close,
+    };
+  } catch {
+    await close();
+    throw new EposFailure("browser-unavailable");
+  }
+}

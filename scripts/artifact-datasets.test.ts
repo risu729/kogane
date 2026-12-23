@@ -55,6 +55,22 @@ const html = "text/html";
 /** Artifacts as the collectors write them. */
 const SAMPLES: readonly Sample[] = [
   {
+    source: "epos",
+    artifactKey: "usage/2099-01.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "monthly-usage",
+    unitKey: "usage:2099-01",
+  },
+  ...["payments", "payment-history", "points", "prepaid-balance"].map((dataset) => ({
+    source: "epos",
+    artifactKey: dataset + ".json",
+    role: "sanitized_provider_capture" as const,
+    mediaType: json,
+    dataset,
+    unitKey: dataset,
+  })),
+  {
     source: "myjcb",
     artifactKey: "conn-a/jpoint-history.json",
     role: "collector_derived",
@@ -781,6 +797,7 @@ const UNREACHABLE: Readonly<Record<string, string>> = {
  * packages/parsers/src/parsers/*.ts). Mizuho requires none.
  */
 const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
+  epos: ["monthly-usage", "payments", "payment-history", "points", "prepaid-balance"],
   "global-pass": ["globalpass-activity"],
   "mobile-suica": ["sf-history"],
   "moneyforward-me": ["accounts-index", "account-detail", "monthly-transactions"],
@@ -846,14 +863,7 @@ const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /** Parsers of sources no shared-R2 collector writes. */
-const NOT_SHARED_R2 = new Map([
-  ["paypay-csv", "paypay"],
-  ["epos-monthly-usage", "epos"],
-  ["epos-payments", "epos"],
-  ["epos-payment-history", "epos"],
-  ["epos-points", "epos"],
-  ["epos-prepaid-balance", "epos"],
-]);
+const NOT_SHARED_R2 = new Map([["paypay-csv", "paypay"]]);
 
 function meta(sample: Sample, dataset: string | null, mime = sample.mediaType): ArtifactMeta {
   return {

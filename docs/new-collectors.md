@@ -40,9 +40,10 @@ repository and the issue alone.
 4. **Collector and wiring.** Land the collector and every wiring file in
    [section 3](#3-files-a-new-source-touches) in one PR, with the schedule
    seeded disabled.
-5. **Production check.** The owner sets the Worker's secrets (whether a deploy
-   needs them to exist first is not documented; if the deploy refuses the
-   Worker, the owner sets them before it), one collection is requested (every
+5. **Production check.** The owner sets the Worker's secrets after the first
+   deploy (the pinned CLI refuses a new Worker whose required secrets were never
+   set, so that deploy declares none and the Worker reports a missing secret
+   itself; a later PR declares them), one collection is requested (every
    connection dispatches, [section 3.3](#33-collection-schedule-and-dispatch)),
    and the result is read back over MCP
    ([section 4](#4-done-when-common-to-every-new-source)). Then the schedule is
@@ -114,13 +115,13 @@ fail until a step is done.
 - **Workspace and Worker.** `services/collector-<collector id>/`, Worker
   `kogane-<collector id>-collector`, copying the PRESTIA bank layout:
   `package.json`, `mise.toml` (tasks `types`, `typecheck`, `test`, `ci`,
-  `cf-build`, `cf-typecheck`, `dry-run`, `bundle`), `wrangler.jsonc` (the
-  `DATA` R2 binding to `kogane-raw-evidence`, `SCHEDULE_DB`, required secret
-  **names** only, an empty `crons` list), `cloudflare.config.ts`,
-  `wrangler.config.ts`, `tsconfig*.json`, `vitest.config.ts`, `src/`, `test/`
-  (bun), `worker-test/` (vitest), and a README (PRESTIA bank has none; follow
-  V Point's). Run `bun install` so the root `bun.lock` lists the workspace,
-  then `mise run ledger:deps`.
+  `cf-build`, `cf-typecheck`, `dry-run`, `bundle`), `wrangler.jsonc` (the `DATA`
+  R2 binding to `kogane-raw-evidence`, `SCHEDULE_DB`, required secret **names**
+  only and only once they are set, an empty `crons` list),
+  `cloudflare.config.ts`, `wrangler.config.ts`, `tsconfig*.json`,
+  `vitest.config.ts`, `src/`, `test/` (bun), `worker-test/` (vitest), and a
+  README (PRESTIA bank has none; follow V Point's). Run `bun install` so the
+  root `bun.lock` lists the workspace, then `mise run ledger:deps`.
 
 ### 3.2 Parsers
 
@@ -198,8 +199,8 @@ fail until a step is done.
   `scripts/service-binding-chain.test.ts` counts the bindings).
 - The schedule: an entry in `config/alarm-jobs.json` (`enabled: false`) and a
   disabled `collection_schedules` row in a migration. Guard:
-  `scripts/alarm-config.test.ts`, which pins the job counts and applies only
-  migrations `0065` and `0066`, so extend it to apply the new migration.
+  `scripts/alarm-config.test.ts`, which pins the job counts and applies
+  migrations `0065`, `0066` and `0134`, so extend it to apply the new migration.
 - Maintenance windows: `config/maintenance-research.json` is the 2026-10-04
   snapshot that migration `0065` seeded, and neither it nor
   `config/maintenance-survey.json` has a PRESTIA bank entry. Record what the

@@ -575,7 +575,8 @@ separate from the card data.
 The same member session then reached the prepaid inquiry. The earlier limit
 on verifying the balance above now applies only to published observations.
 The `照会・チャージ` link goes to
-`prepaid/prepaid_card_reference.do`. No charge control was used. In the
+`prepaid/prepaid_card_reference.do`, and the page that shows the balance is
+`prepaid/disp_prepaid_card_reference.do`. No charge control was used. In the
 visible `table.mc37table` a single TH reads `現在の残高` followed on the
 next line by `(YYYY/MM/DD現在)`, and the adjacent TD gives integer yen.
 The registered name, card expiry and other rows are outside the capture.
@@ -596,3 +597,28 @@ For the card tables above, the cancellation amount starts with ASCII
 `-`. The cancellation date follows the label on a new line without a
 colon. The optional bank date uses ASCII parentheses. The point book's
 credit and debit counters are unsigned and labelled separately.
+
+### 2026-12-21 UTC — form and Worker boundary
+
+The
+[official entry page](https://www.eposcard.co.jp/memberservice/pc/login/login_certify_advertised.do)
+has `loginForm` posting to `login/login_dispatch.do` beneath
+`/memberservice/pc/`. Its `input[type=submit]` says `ログイン`. At 15:53 UTC,
+following the normal sign-in link after a timed-out member inquiry led back to
+the member home. Pateat's Cloudflare timing records confirm two authenticated
+visits during the investigation, both on revision 2 with no recorded wait for a
+person. This does not measure a reusable session lifetime. Stop an unattended
+run on expiry.
+
+The month selector of `useHistoryPForm` posts to the usage dispatch path
+above. Its values are two digits even for single-digit months. The labels
+are unpadded, for example `01` appears as `1月`. The payment inquiry and
+history use a TH header row and TD values. The history's fourth cell is
+empty. Other settings on the payment inquiry must not be captured.
+
+The [Worker](../../services/collector-epos/README.md) takes the current
+JST month plus two prior months and the four other supported views.
+Production setup, runtime and cost remain to be measured. No official
+fixed maintenance window was established. The disabled 07:45 JST job is
+a proposed slot, not provider availability. The source is not a verified
+replacement for MoneyForward.

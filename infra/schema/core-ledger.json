@@ -1618,7 +1618,22 @@
       "sha256": "c04550a14ac2b905f33740291ed51eabc107f2b0d45ce8131638ae20a6733e39"
     },
     {
-      "file": "0134_reward_claim_slots.sql",
+      "file": "0134_epos_schedule.sql",
+      "statementCount": 2,
+      "insertStatements": [
+        {
+          "table": "collection_schedules",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "collection_schedule_revisions",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "78e74be8a43196532b2dab621ae25cc150299fe50839b3578011b234a1b27c1e"
+    },
+    {
+      "file": "0135_reward_claim_slots.sql",
       "statementCount": 1,
       "insertStatements": [],
       "sha256": "21593770f8f304ea61666d756de991443a01028f229d6a48c59d6e5b3d52d3c7"
@@ -25090,7 +25105,8 @@
       "0126_card_debit_account_settings.sql",
       "0129_card_settlement_auto_cursor.sql",
       "0132_balance_coverage_scopes.sql",
-      "0133_epos_snapshot_policies.sql"
+      "0133_epos_snapshot_policies.sql",
+      "0134_epos_schedule.sql"
     ],
     "schemaSha256": "5f6723024e25db9bfcdd0e3a5c464ac0007de49c458e0457011172a8278f50f5"
   }

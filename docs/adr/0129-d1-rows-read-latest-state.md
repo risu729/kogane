@@ -757,7 +757,7 @@ for 6 current buckets. 8,380 of the claims were Mobile Suica's, for one bucket.
 
 ### Decision
 
-CORE 0134 adds the index `reward_bucket_claims_v2_slot` on (`program_id`,
+CORE 0135 adds the index `reward_bucket_claims_v2_slot` on (`program_id`,
 `holding_ref`, `bucket_ref`, `promotion_release`, `observed_at`). The read then
 collects candidate claims by key, and the unchanged ranking applies every
 eligibility rule to them:

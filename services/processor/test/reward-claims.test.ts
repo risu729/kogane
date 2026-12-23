@@ -472,9 +472,9 @@ test("migration 0033 applies on the earlier Layer B schema with rows already pre
 }, 60000);
 
 test("migration 0077 preserves legacy claims and re-promotes their original evidence under v2", async () => {
-  // 0134 indexes the table 0077 creates, so it is applied after it below.
+  // 0135 indexes the table 0077 creates, so it is applied after it below.
   const upgrade = await startPipeline(
-    layerBMigrations().filter((name) => !name.startsWith("0077_") && !name.startsWith("0134_")),
+    layerBMigrations().filter((name) => !name.startsWith("0077_") && !name.startsWith("0135_")),
   );
   try {
     await seedArtifact(upgrade.env, 11, "v-point", "balance-info", "balance-info.json", {
@@ -510,7 +510,7 @@ test("migration 0077 preserves legacy claims and re-promotes their original evid
       "SELECT source_revision FROM core_source_revision WHERE id=1",
     ).first<number>("source_revision");
     await applyMigration(upgrade.env.DB, "0077_reward_bucket_claims_v2.sql");
-    await applyMigration(upgrade.env.DB, "0134_reward_claim_slots.sql");
+    await applyMigration(upgrade.env.DB, "0135_reward_claim_slots.sql");
     expect(
       (await upgrade.env.DB.prepare("SELECT * FROM reward_bucket_claims").all()).results,
     ).toEqual(legacyBefore.results);
