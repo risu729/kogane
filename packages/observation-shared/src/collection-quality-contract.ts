@@ -490,6 +490,8 @@ const PROVIDER_LINK_UNIT = /^moneyforward-account-v2-[a-f0-9]{64}$/u;
  */
 const providerLinkError = z
   .strictObject({
+    /** Another status row for this confirmed institution connection, never a leaf account. */
+    directJob: z.optional(sourceId),
     source: z.optional(sourceId),
     unit: z.nullable(text),
     state: z.enum(["error", "unrecognized"]),
@@ -501,6 +503,7 @@ const providerLinkError = z
   .check(
     z.refine(
       (value) =>
+        (value.directJob === undefined || value.source !== undefined) &&
         (value.source === undefined ||
           (value.unit !== null && PROVIDER_LINK_UNIT.test(value.unit))) &&
         (value.state === "error") === (value.reason !== null) &&
@@ -512,6 +515,7 @@ const providerLinkError = z
 /** An ok MF link may have no stated last fetch. Provider and account identity are independent. */
 const providerLinkUpdate = z
   .strictObject({
+    directJob: z.optional(sourceId),
     unit: z.nullable(z.string().check(z.regex(PROVIDER_LINK_UNIT))),
     source: z.nullable(sourceId),
     lastFetchedAt: z.nullable(instant),
@@ -521,6 +525,7 @@ const providerLinkUpdate = z
     z.refine(
       (value) =>
         (value.lastFetchedAt === null) === (value.lastFetchedAgeDays === null) &&
+        (value.directJob === undefined || value.source !== null) &&
         (value.unit !== null || value.source === null),
     ),
   );
@@ -617,8 +622,17 @@ const collectionStatus = z
                 entry.newestParsedCapture === null ||
                 ageOf(entry.newestParsedCapture, date, entry.ageDays),
             ) &&
-            [...(row.providerLinkErrors ?? []), ...(row.providerLinkUpdates ?? [])].every((entry) =>
-              ageOf(entry.lastFetchedAt, date, entry.lastFetchedAgeDays),
+            [...(row.providerLinkErrors ?? []), ...(row.providerLinkUpdates ?? [])].every(
+              (entry) =>
+                ageOf(entry.lastFetchedAt, date, entry.lastFetchedAgeDays) &&
+                (entry.directJob === undefined ||
+                  value.sources.some(
+                    (target) =>
+                      target.job === entry.directJob &&
+                      target.job !== row.job &&
+                      target.source !== null &&
+                      target.source !== row.source,
+                  )),
             ),
         )
       );

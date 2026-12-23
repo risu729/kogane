@@ -20,7 +20,7 @@ import {
   STATUS_OCCURRENCE_WINDOW,
 } from "../../read-model/src/collection-quality.ts";
 import { fullCoreSchema } from "../../read-model/test/card-usage-scale-fixture.ts";
-import { QualityStore } from "../../read-model/test/collection-quality-fixture.ts";
+import { confirmedLink, QualityStore } from "../../read-model/test/collection-quality-fixture.ts";
 import {
   jobCoreSources,
   queryCollectionQualityStatus,
@@ -703,6 +703,61 @@ describe("the aggregator's own link states (ADR 0132)", () => {
     expect(line.providerLinkErrors).toEqual([]);
     review("collector-r2-importer", "smbc-bank");
     expect((await row(store, "moneyforward-me")).providerLinkUpdates?.[1]?.source).toBeNull();
+  });
+
+  test("compare MF clocks with the single direct job, including a stopped manual job", async () => {
+    const store = new QualityStore();
+    const first = mfRun(
+      store,
+      16,
+      [
+        [1, "ok", null, at(14), null],
+        [2, "error", "setting_error_access_expired", at(11), at(12)],
+      ],
+      { 1: V2(1), 2: V2(2) },
+    );
+    confirmedLink(store, V2(1), first.artifacts[1]!, "smbc-bank", at(15));
+    confirmedLink(store, V2(2), first.artifacts[2]!, "prestia", at(13));
+    const answer = await status(store);
+    const mf = answer.sources.find((row) => row.job === "moneyforward-me")!;
+    expect(mf.providerLinksCapturedAt).toBe(at(16));
+    expect(mf.providerLinkUpdates).toMatchObject([
+      { source: "smbc-bank", directJob: "smbc-direct", lastFetchedAt: at(14) },
+    ]);
+    expect(mf.providerLinkErrors).toMatchObject([
+      { source: "prestia", directJob: "prestia-bank", lastFetchedAt: at(11) },
+    ]);
+    expect(answer.sources.find((row) => row.job === "smbc-direct")).toMatchObject({
+      state: "disabled",
+      lastSuccessAt: at(15),
+    });
+    expect(answer.sources.find((row) => row.job === "prestia-bank")).toMatchObject({
+      state: "disabled",
+      lastSuccessAt: at(13),
+    });
+    expect(mf.state).toBe("ok");
+    for (const directJob of ["unknown-job", "moneyforward-me", "processor-tick"]) {
+      const broken = structuredClone(answer);
+      broken.sources.find(
+        (row) => row.job === "moneyforward-me",
+      )!.providerLinkUpdates![0]!.directJob = directJob;
+      expect(validCollectionStatus(broken)).toBe(false);
+    }
+    // A second chain recognizes the institution but has no direct proof.
+    store.db.run(`INSERT INTO producers(id,kind,display_name)
+      SELECT 'synthetic-second',kind,'Second' FROM producers WHERE id='collector-r2-importer'`);
+    store.db.run(
+      `INSERT INTO account_connection_reviews_v2(
+        producer_id,connection_key,revision,label,status,related_source_id,reason,reason_code,
+        verifier_version,detail_artifact_id,direct_reference_ids_json,created_at)
+       VALUES('synthetic-second',?,1,'Synthetic','unresolved','smbc-bank','Synthetic','no-direct-number',
+         'mf-connection-proof-v2',?,'[]',?)`,
+      [V2(1), first.artifacts[1]!, at(18)],
+    );
+    const later = (await row(store, "moneyforward-me")).providerLinkUpdates![0]!;
+    expect(later.source).toBe("smbc-bank");
+    expect(later.directJob).toBeUndefined();
+    store.db.close();
   });
 
   test("a positional or malformed identity cannot borrow an institution from another capture", async () => {

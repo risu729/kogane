@@ -130,6 +130,21 @@ This is neither permission to merge balances nor sufficient evidence to
 suppress login notices. The status view can still show an old index while a
 newer one is pending, so it cannot establish the cause of a login.
 
+### Direct collection beside a link · 2026-12-21 UTC
+
+The owner requested comparison with direct collection. Refer to a job
+already in the same status answer. Do not copy a success instant into
+each link or infer a fresher account from the two clocks. A direct job
+can cover several accounts, and its state can be disabled or degraded.
+
+The provider label alone is insufficient. Require every current review
+of the v2 key to remain eligible and confirmed for one provider, with
+one occurrence of the unit and a single supported collection job or
+one disabled manual job for that CORE source. Exclude keepalives, email
+receivers and multi-source jobs. Otherwise
+omit the optional `directJob`. The link state, last fetch and capture
+remain independent. No ranking, suppression or adoption changes here.
+
 ## Consequences
 
 - Stored history is replayable: every successful run's `accounts.html` parses
