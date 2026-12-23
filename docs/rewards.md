@@ -1030,6 +1030,10 @@ ranks slots only within the same capture selected by shared
 an empty array can be an eligible run when history-page-0001 is published as a
 successful parse with 0 rows. This does not prove activity-window completeness.
 
+The read finds these claims by key: the claims of the chosen V Point run, and
+for most other programmes the newest published claim of each slot
+([ADR 0129, amendment 2026-12-23](adr/0129-d1-rows-read-latest-state.md#amendment-2026-12-23-reward-claims-by-slot)).
+
 `unclassified` retains quantity, displayed expiry and source refs. Consumable
 quantity is `missing / bucket_kind_unclassified`, conversion excludes it, and
 computed expiry is unavailable for the same reason. READ uses

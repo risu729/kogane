@@ -123,15 +123,16 @@ type Named = keyof typeof NAMED;
  * days (docs/read-model.md, Rows read by the latest-state reads). The reads
  * that still walk history double (1.78 to 1.89: the card sweeps, and the
  * history parsers' parses the memo-backed reads still visit), the valuations
- * of the current positions and the Vpass binding insert, which starts from
- * its candidates (ADR 0129, decision 4; it walked every Vpass artifact once per
+ * of the current positions, the current reward buckets (found by slot and by
+ * the selected V Point run) and the Vpass binding insert, which starts from its
+ * candidates (ADR 0129, decision 4; it walked every Vpass artifact once per
  * binding artifact and nearly quadrupled, 3.74), do not grow.
  */
 const GROWTH_CEILING: Record<Named, number> = {
   latestBalances: 2.2,
   positions: 2.2,
   positionValuations: 1.1,
-  rewardBuckets: 2.2,
+  rewardBuckets: 1.1,
   snapshotMemo: 1.8,
   staleKeys: 2.0,
   cardUsage: 2.0,
@@ -149,7 +150,7 @@ const ROWS_CEILING_LARGE: Partial<Record<Named, number>> = {
   latestBalances: 14_000,
   positions: 6_400,
   positionValuations: 90,
-  rewardBuckets: 600,
+  rewardBuckets: 70,
   snapshotMemo: 1_750,
   // The indexed card rankings still visit their own published history.
   // Returning to the whole store costs 32,606 and 27,702 respectively.
@@ -667,6 +668,7 @@ test("rows read per call grow with the history no faster than today", () => {
 // is a test; the others stay a `test.todo` until their slice.
 const CONSTANT_IN_HISTORY: readonly Named[] = [
   "positionValuations",
+  "rewardBuckets",
   "vpassBindingInsert",
   "identityWait",
 ];

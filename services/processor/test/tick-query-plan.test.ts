@@ -146,13 +146,6 @@ const ACCEPTED: readonly PlanEntry[] = [
   {
     kind: "exception",
     ...SLICES_3_4,
-    statement: "FROM reward_bucket_claims_v2 c",
-    step: /^SCAN c USING INDEX reward_bucket_claims_v2_holding$/u,
-    reason: "the reward read projection builds from every current claim (docs/rewards.md)",
-  },
-  {
-    kind: "exception",
-    ...SLICES_3_4,
     statement: "FROM membership_state_claims m",
     step: /^SCAN m USING INDEX membership_state_claims_holding$/u,
     reason: "the reward read projection builds from every current claim (docs/rewards.md)",

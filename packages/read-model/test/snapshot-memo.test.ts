@@ -20,6 +20,7 @@ import {
 } from "../src/current-captures";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { BEFORE_RUN_LOOKUP } from "./reward-buckets-before-run";
 import { currentRewardBucketsSql, REWARD_READ_RELEASE } from "../src/rewards";
 import {
   SNAPSHOT_MEMBERS_SQL,
@@ -501,6 +502,9 @@ function readers(db: Database, source: SnapshotSource): Record<string, string[]>
   const rows = (sql: string, args: readonly unknown[] = []) =>
     (db.query(sql).all(...(args as never[])) as object[]).map((row) => JSON.stringify(row)).sort();
   const page = positionsSql({}, 0, source);
+  const rewards = rows(currentRewardBucketsSql(source), [REWARD_READ_RELEASE, null, 0]);
+  if (source === "inline")
+    expect(rewards).toEqual(rows(BEFORE_RUN_LOOKUP, [REWARD_READ_RELEASE, null, 0]));
   const positionIds = JSON.stringify(
     (db.query(page.sql).all(...(page.args as never[])) as { id: number }[]).map((row) => row.id),
   );
@@ -509,7 +513,7 @@ function readers(db: Database, source: SnapshotSource): Record<string, string[]>
     positions: rows(page.sql, page.args),
     valuations: rows(positionValuationsSql(source), [positionIds]),
     cut: rows(positionCutSql(source), [positionIds]),
-    rewards: rows(currentRewardBucketsSql(source), [REWARD_READ_RELEASE, null, 0]),
+    rewards,
   };
 }
 

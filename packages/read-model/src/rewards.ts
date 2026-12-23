@@ -40,10 +40,10 @@ import {
   type ValueStatus,
 } from "../../domain/src/values";
 import type { SqlExecutor } from "./reader";
-import { ELIGIBLE_VPOINT_RUNS, VPOINT_MEMBER } from "./current-captures";
+import { ELIGIBLE_VPOINT_RUNS } from "./current-captures";
 import { MEMO_MEMBERS_CTE, MEMO_VPOINT_RUNS_CTES } from "./snapshot-memo";
 import type { SnapshotSource } from "./sql";
-import { activeStateProjection } from "./concepts";
+import { visibleEvidence } from "./concepts";
 import {
   JPOINT_CURRENT_COHORT_CTES,
   JPOINT_REWARD_MEMBERSHIP,
@@ -71,6 +71,57 @@ export function page<T>(rows: T[], offset: number, limit = REWARD_PAGE_LIMIT): P
 // ── SQL ──────────────────────────────────────────────────────────────
 
 /**
+ * The claims that can hold a current bucket, found by key instead of by a walk
+ * of the claim history (ADR 0129, amendment 2026-12-23). `ranked` below still
+ * applies every eligibility rule and picks the winner.
+ *
+ * - Most programmes: the newest published claim of each slot. `reward_slots`
+ *   steps through a programme's distinct (holding, bucket) keys on CORE 0134's
+ *   index, two seeks per slot. Within a slot and release that index is in
+ *   `observed_at` and rowid order, the ranking's.
+ * - V Point: a slot absent from the chosen run is absent, so start from that
+ *   run. A claim belongs to a visible artifact of the run, whichever parser of
+ *   that artifact published it.
+ * - J-POINT: every claim. `JPOINT_REWARD_MEMBERSHIP` decides below, and its
+ *   cohort reads walk the J-POINT captures anyway.
+ */
+const CURRENT_CLAIM_IDS = `reward_slots AS (
+  SELECT c.program_id, c.holding_ref, c.bucket_ref
+  FROM reward_programs program CROSS JOIN reward_bucket_claims_v2 c
+  WHERE program.program_id NOT IN ('program:j-point', 'program:v-point')
+    AND (?2 IS NULL OR program.program_id = ?2)
+    AND c.id = (SELECT f.id FROM reward_bucket_claims_v2 f WHERE f.program_id = program.program_id
+      ORDER BY f.holding_ref, f.bucket_ref LIMIT 1)
+  UNION ALL
+  SELECT c.program_id, c.holding_ref, c.bucket_ref
+  FROM reward_slots s CROSS JOIN reward_bucket_claims_v2 c
+  WHERE c.id = coalesce(
+    (SELECT f.id FROM reward_bucket_claims_v2 f
+     WHERE f.program_id = s.program_id AND f.holding_ref = s.holding_ref
+       AND f.bucket_ref > s.bucket_ref
+     ORDER BY f.bucket_ref LIMIT 1),
+    (SELECT f.id FROM reward_bucket_claims_v2 f
+     WHERE f.program_id = s.program_id AND f.holding_ref > s.holding_ref
+     ORDER BY f.holding_ref, f.bucket_ref LIMIT 1))
+), current_claim_ids AS (
+  SELECT (SELECT c.id FROM reward_bucket_claims_v2 c
+    WHERE c.program_id = s.program_id AND c.holding_ref = s.holding_ref
+      AND c.bucket_ref = s.bucket_ref AND c.promotion_release = ?1
+      AND EXISTS (SELECT 1 FROM published_parse_runs pub WHERE pub.parse_run_id = c.parse_run_id)
+    ORDER BY c.observed_at DESC, c.id DESC LIMIT 1) AS id
+  FROM reward_slots s
+  UNION ALL
+  SELECT c.id FROM reward_bucket_claims_v2 c WHERE c.program_id = 'program:j-point'
+  UNION ALL
+  SELECT c.id FROM current_vpoint_runs chosen
+  CROSS JOIN ${visibleEvidence.fetchRuns} f ON f.id = chosen.fetch_run_id
+  CROSS JOIN ${visibleEvidence.fetchArtifacts} fa ON fa.fetch_run_id = f.id
+  CROSS JOIN published_parse_runs published ON published.fetch_artifact_id = fa.id
+  CROSS JOIN reward_bucket_claims_v2 c ON c.parse_run_id = published.parse_run_id
+  WHERE fa.source_id = 'v-point' AND c.program_id = 'program:v-point'
+)`;
+
+/**
  * Current buckets: the newest claim per (programme, holding, bucket slot),
  * restricted to claims whose parse run is still published. V Point slots are
  * additionally confined to the latest eligible published fetch run, shared
@@ -81,20 +132,17 @@ export function page<T>(rows: T[], offset: number, limit = REWARD_PAGE_LIMIT): P
  */
 const currentRewardBucketsSelect = (
   source: SnapshotSource,
-): string => `WITH ${source === "memo" ? `${MEMO_MEMBERS_CTE}, ${MEMO_VPOINT_RUNS_CTES}` : ELIGIBLE_VPOINT_RUNS}, ${JPOINT_CURRENT_COHORT_CTES}, ranked AS (
+): string => `WITH ${source === "memo" ? `${MEMO_MEMBERS_CTE}, ${MEMO_VPOINT_RUNS_CTES}` : ELIGIBLE_VPOINT_RUNS}, ${JPOINT_CURRENT_COHORT_CTES}, ${CURRENT_CLAIM_IDS}, ranked AS (
   SELECT c.id,c.program_id,c.holding_ref,c.bucket_ref,c.bucket_kind,c.restriction_refs_json,
     c.unit_ref,c.quantity_coefficient,c.quantity_scale,c.quantity_status,c.observed_expiry_json,
     c.observed_at,c.parse_run_id,c.source_fact_kind,c.source_fact_id,
     row_number() OVER(PARTITION BY c.program_id,c.holding_ref,c.bucket_ref
       ORDER BY c.observed_at DESC,c.id DESC) AS rank
-  FROM reward_bucket_claims_v2 c
-  JOIN published_parse_runs pub ON pub.parse_run_id=c.parse_run_id
+  FROM current_claim_ids candidate
+  CROSS JOIN reward_bucket_claims_v2 c ON c.id = candidate.id
+  CROSS JOIN published_parse_runs pub ON pub.parse_run_id=c.parse_run_id
   WHERE c.promotion_release=?1 AND (?2 IS NULL OR c.program_id=?2)
     AND ${JPOINT_REWARD_MEMBERSHIP}
-    AND (c.program_id <> 'program:v-point' OR EXISTS (
-      SELECT 1 FROM ${activeStateProjection.parseChain}
-      WHERE p.id=c.parse_run_id AND fa.source_id='v-point' AND ${VPOINT_MEMBER}
-    ))
 )
 SELECT r.id,r.program_id,r.holding_ref,r.bucket_ref,r.bucket_kind,r.restriction_refs_json,
   r.unit_ref,r.quantity_coefficient,r.quantity_scale,r.quantity_status,r.observed_expiry_json,
