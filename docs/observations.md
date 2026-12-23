@@ -99,6 +99,18 @@ successful parse published. No migration is required. Tests in
 `packages/parsers/test/sbi-vc-refusals.test.ts` cover both directions,
 malformed labels and a disagreement after a valid historical row.
 
+## WESTER Points member balance
+
+[ADR 0145](adr/0145-wester-points-balance.md) covers the complete
+[three-section inquiry](sources/wester.md#balances-and-through-days).
+`wester-points-balance` reads one `points-balance.json` from unit and
+dataset `points-balance`. It emits `displayed_wester_total`,
+`displayed_wester_basic` and `displayed_wester_limited` in `WESTER_POINT`.
+All resolve to one member and stay outside net assets. The basic amount
+includes the quantities valid through each displayed day. Keep their
+original labels and civil dates in `_kogane.validThroughRows`. They carry
+no separate award, transaction time or account identity.
+
 ## Yodobashi Gold Point member balance
 
 [ADR 0144](adr/0144-yodobashi-gold-point.md) limits this inquiry to the

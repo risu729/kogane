@@ -89,6 +89,7 @@ test("the migration chain names every explicit policy and preserves other run-sc
         (row) =>
           row.unit_scope === "run" &&
           row.parser_name !== "recruit-point-balances" &&
+          row.parser_name !== "wester-points-balance" &&
           row.parser_name !== "yodobashi-balance" &&
           row.parser_name !== "st-george-balances" &&
           row.parser_name !== "prestia-bank-balances" &&
@@ -114,6 +115,13 @@ test("the migration chain names every explicit policy and preserves other run-sc
   expect(policies.find((row) => row.parser_name === "yodobashi-balance")).toMatchObject({
     source_id: "yodobashi",
     dataset: "balance",
+    policy_id: "coverage-v1",
+    unit_scope: "run",
+    snapshot_selection: 1,
+  });
+  expect(policies.find((row) => row.parser_name === "wester-points-balance")).toMatchObject({
+    source_id: "wester",
+    dataset: "points-balance",
     policy_id: "coverage-v1",
     unit_scope: "run",
     snapshot_selection: 1,
@@ -213,6 +221,7 @@ test("the migration chain names every explicit policy and preserves other run-sc
     "sony-bank-realised-gains",
     "st-george-balances",
     "vpass-credit-snapshot",
+    "wester-points-balance",
     "yodobashi-balance",
   ]);
   for (const row of pinned)

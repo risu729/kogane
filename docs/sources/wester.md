@@ -407,3 +407,35 @@ D candidate at cost 4. Start with a guarded balance parser and dated
 basic split. Defer activity until the direction, stable row association
 and next-page behavior are verified. Stop on any new challenge. A
 scheduled Worker and production capture require further evidence.
+
+### Member inquiry projection
+
+[ADR 0145](../adr/0145-wester-points-balance.md) accepts a single
+UTF-8 `application/json` projection up to 8 KiB. Use a null URL, dataset
+and unit `points-balance` and artifact key `points-balance.json` in one
+successful run. Remove the personal prefix from the first heading.
+Preserve every table and row in display order. Normalize the space before
+`までの有効ポイント` to one ASCII space and join each integer to its unit.
+
+```json
+{
+  "heading": "WESTERポイント照会",
+  "sections": [
+    { "heading": "様の現在のWESTERポイント", "rows": [["現在のポイント合計", "1200ポイント"]] },
+    {
+      "heading": "基本ポイント",
+      "rows": [
+        ["現在のポイント合計", "1200ポイント"],
+        ["2096/03/31 までの有効ポイント", "480ポイント"],
+        ["2097/03/31 までの有効ポイント", "720ポイント"]
+      ]
+    },
+    { "heading": "期間・用途限定ポイント", "rows": [["現在のポイント合計", "0ポイント"]] }
+  ]
+}
+```
+
+These synthetic quantities reconcile at both levels. Unknown headings,
+a missing or repeated date, a changed table layout or a positive limited
+subtotal stop the read. Do not fill in an absent table, infer a third
+balance or persist the header as another observation.

@@ -29,6 +29,41 @@ function input(
 }
 
 describe("non-SBI account identification", () => {
+  test("one WESTER member owns all three displayed amounts without a wallet or card link", () => {
+    const member = "wester:member:points";
+    for (const slot of ["total", "basic", "limited"]) {
+      const reward = otherIdentity(
+        input("wester", member + ":" + slot, {
+          kind: "balance",
+          currency: null,
+          instrument: "WESTER_POINT",
+        }),
+      );
+      expect(reward.account).toMatchObject({
+        key: [member],
+        status: "provider-local",
+        role: "reward-account",
+      });
+      expect(reward.instruments).toMatchObject([
+        { scope: "wester", kind: "reward", namespace: "reward-program", value: "WESTER_POINT" },
+      ]);
+    }
+    for (const other of [
+      member,
+      "wester:member:points:charge",
+      "wester:member:wallet",
+      "wester:member:points:basic:extra",
+      "icoca:card",
+      "d-point:member",
+    ])
+      expect(
+        otherIdentity(input("wester", other, { instrument: "WESTER_POINT" })).account.status,
+      ).toBe("unresolved");
+    expect(otherIdentity(input("d-point", member + ":basic")).account.status).toBe("unresolved");
+    expect(
+      otherIdentity(input("wester", member + ":basic", { instrument: "JPY" })).account.status,
+    ).toBe("unresolved");
+  });
   test("Yodobashi identifies one online membership and leaves possible linked cards unresolved", () => {
     const slot = "yodobashi:member:points";
     const reward = otherIdentity(

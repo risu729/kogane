@@ -326,6 +326,13 @@ describe("dataset_snapshot_policies seed", () => {
       readFileSync(
         join(
           import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0153_wester_points_balance.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
           "../../../packages/storage-d1/migrations/core/0152_yodobashi_balance.sql",
         ),
         "utf8",

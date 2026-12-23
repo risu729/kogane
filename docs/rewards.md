@@ -238,6 +238,14 @@ record quoting the provider's terms themselves**. Otherwise
 `verification='needs-rule-verification'` and `family='unsupported'`; a migration
 CHECK enforces this pairing. Unverified rules derive no expiry.
 
+[CORE 0153](adr/0145-wester-points-balance.md) registers
+`program:wester` in `points:wester`. The
+[observed breakdown](sources/wester.md#balances-and-through-days)
+shows remaining basic amounts by through-day. It cannot establish
+individual grants, activity order or a top-up-only balance. Keep
+`rule:wester:validity` unsupported with `needs-rule-verification`.
+No promotion of these observations is enabled.
+
 [CORE 0152](adr/0144-yodobashi-gold-point.md) registers
 `program:yodobashi` in `points:yodobashi`.
 [The membership terms](sources/yodobashi.md#expiry-terms) refer to the

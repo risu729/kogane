@@ -197,6 +197,7 @@ describe("the stored buckets against the seeded rules", () => {
       ["rule:v-point:fixed-expiry-lot", "v1", "fixed-lot", "verified"],
       ["rule:v-point:regular-inactivity", "v1", "inactivity", "verified"],
       ["rule:v-point-pay:prepaid-validity", "v1", "unsupported", "needs-rule-verification"],
+      ["rule:wester:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:yodobashi:validity", "v1", "unsupported", "needs-rule-verification"],
     ]);
   });
@@ -223,6 +224,26 @@ describe("the stored buckets against the seeded rules", () => {
             rule: { family: "unsupported", verification: "needs-rule-verification" },
           },
         },
+      },
+    ]);
+  });
+
+  test("WESTER calculates no deadline from the dated display", () => {
+    const rows = projection(rules, "2096-01-01T00:00:00.000Z", [
+      bucketRow(
+        "program:wester",
+        "wester:member:points",
+        "basic",
+        "regular",
+        { coefficient: "1200", scale: 0 },
+        null,
+      ),
+    ]).filter((entry) => entry.programId === "program:wester");
+    expect(rows).toMatchObject([
+      {
+        ruleId: "rule:wester:validity",
+        expiresOn: null,
+        expiryBasis: { computed: { reasonCode: "rule_not_verified" } },
       },
     ]);
   });

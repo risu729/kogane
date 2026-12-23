@@ -237,6 +237,26 @@ export const UNKNOWN_METRIC: MetricDefinition = {
 
 // Order matters and mirrors the branch order of classifyBalance / classifyActivity.
 export const METRIC_REGISTRY: readonly RegistryEntry[] = [
+  // Subtotals and dated rows overlap with one displayed total.
+  ...(["total", "basic", "limited"] as const).map((slot) =>
+    entry([balance("wester", "wester-points-balance", ["displayed_wester_" + slot])], {
+      metricId: "wester.displayed-" + slot,
+      measurementKind: "stock",
+      subjectKind: "program",
+      unitDimension: "reward",
+      signMeaning: "unsigned",
+      timeBasis: "point-in-time",
+      aggregationRule: "non-additive",
+      overlapGroup: "wester:member:points",
+      sourceAuthority: "provider-reported",
+      legacyBalance: {
+        kind: "asset",
+        measurementKind: "balance",
+        assetClass: "reward",
+        timeBasis: "reported_snapshot",
+      },
+    }),
+  ),
   // The online membership can include store activity after linkage.
   entry([balance("yodobashi", "yodobashi-balance", ["displayed_yodobashi_gold_points"])], {
     metricId: "yodobashi.displayed-gold-points",

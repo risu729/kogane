@@ -49,6 +49,8 @@ import { smbcForeignOrdinaryBalance } from "../src/parsers/smbc-foreign-ordinary
 import { smbcForeignBalance } from "./smbc-foreign-fixture.ts";
 import { recruitPointBalances } from "../src/parsers/recruit-point.ts";
 import { recruitBalancesFixture } from "./recruit-point-fixture.ts";
+import { westerPointsBalance } from "../src/parsers/wester.ts";
+import { westerFixture } from "./wester-fixture.ts";
 import { yodobashiBalance } from "../src/parsers/yodobashi.ts";
 import { yodobashiFixture } from "./yodobashi-fixture.ts";
 import { stGeorgeBalances } from "../src/parsers/st-george.ts";
@@ -496,6 +498,20 @@ const VPASS_CREDIT: ContractParser = {
 };
 
 export const CONTRACT_PARSERS: ContractParser[] = [
+  cases(
+    westerPointsBalance,
+    meta("wester", "points-balance", {
+      artifactKey: "points-balance.json",
+      fetchUnitKey: "points-balance",
+    }),
+    {
+      "dated-split": json(westerFixture()),
+      "missing-limited": json({
+        ...westerFixture(),
+        sections: westerFixture().sections.slice(0, 2),
+      }),
+    },
+  ),
   cases(
     yodobashiBalance,
     meta("yodobashi", "balance", { artifactKey: "balance.json", fetchUnitKey: "balance" }),

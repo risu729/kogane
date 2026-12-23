@@ -1,0 +1,73 @@
+{
+  "wester-points-balance": {
+    "dated-split": {
+      "observations": [
+        {
+          "kind": "balance",
+          "sourceAccount": "wester:member:points:total",
+          "metric": "displayed_wester_total",
+          "amountScale": 0,
+          "amountText": "1200",
+          "instrument": "WESTER_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.sections[0].rows[0][1]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "displayed-total"
+            }
+          }
+        },
+        {
+          "kind": "balance",
+          "sourceAccount": "wester:member:points:basic",
+          "metric": "displayed_wester_basic",
+          "amountScale": 0,
+          "amountText": "1200",
+          "instrument": "WESTER_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.sections[1].rows[0][1]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "included-basic",
+              "includedIn": "json:$.sections[0].rows[0][1]",
+              "validThroughRows": [
+                {
+                  "displayedExpiry": "2096/03/31 までの有効ポイント",
+                  "validThrough": "2096-03-31",
+                  "quantity": "480",
+                  "rawLocator": "json:$.sections[1].rows[1]"
+                },
+                {
+                  "displayedExpiry": "2097/03/31 までの有効ポイント",
+                  "validThrough": "2097-03-31",
+                  "quantity": "720",
+                  "rawLocator": "json:$.sections[1].rows[2]"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "kind": "balance",
+          "sourceAccount": "wester:member:points:limited",
+          "metric": "displayed_wester_limited",
+          "amountScale": 0,
+          "amountText": "0",
+          "instrument": "WESTER_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.sections[2].rows[0][1]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "included-limited",
+              "includedIn": "json:$.sections[0].rows[0][1]"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "missing-limited": {
+      "error": true
+    }
+  }
+}

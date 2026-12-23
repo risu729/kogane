@@ -1756,6 +1756,25 @@
         }
       ],
       "sha256": "0955956ea0d89ef35ec641963913582cf5c07307c236b019e4e3c52ad91097f4"
+    },
+    {
+      "file": "0153_wester_points_balance.sql",
+      "statementCount": 3,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "f34d95dbb80685ed72fdf3512debaac232ca3cff95bc97e7e41a1a80c5024b4f"
     }
   ],
   "tables": [
@@ -25372,7 +25391,8 @@
       "0149_sealed_instrument_uses_backfill_2.sql",
       "0150_sealed_instrument_uses_backfill_3.sql",
       "0151_sealed_instrument_uses_backfill_4.sql",
-      "0152_yodobashi_balance.sql"
+      "0152_yodobashi_balance.sql",
+      "0153_wester_points_balance.sql"
     ],
     "schemaSha256": "16eb179adb6e5e70d7c4612a308f550b24561342a9608757e796903f10736279"
   }

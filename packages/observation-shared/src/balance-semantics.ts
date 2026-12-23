@@ -95,6 +95,23 @@ export function classifyBalance(input: BalanceSemanticInput): BalanceSemantic {
       "会員画面に表示された残高です。店頭のポイントカードとの共通化状況は確認できません。",
       { assetClass: "reward", timeBasis: "reported_snapshot" },
     );
+  if (
+    matches("wester", "wester-points-balance", [
+      "displayed_wester_total",
+      "displayed_wester_basic",
+      "displayed_wester_limited",
+    ])
+  )
+    return result(
+      "asset",
+      input.metric === "displayed_wester_total"
+        ? "WESTERポイント 合計"
+        : input.metric === "displayed_wester_basic"
+          ? "WESTER 基本ポイント（内数）"
+          : "WESTER 期間・用途限定ポイント（内数）",
+      "基本ポイントと期間・用途限定ポイントは表示された合計に含まれます。チャージ専用ポイントは未確認です。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
   if (matches("recruit-point", "recruit-point-balances", ["displayed_recruit_points"]))
     return result(
       "asset",
