@@ -51,6 +51,8 @@ import { smbcForeignOrdinaryBalance } from "../src/parsers/smbc-foreign-ordinary
 import { smbcForeignBalance } from "./smbc-foreign-fixture.ts";
 import { recruitPointBalances } from "../src/parsers/recruit-point.ts";
 import { recruitBalancesFixture } from "./recruit-point-fixture.ts";
+import { merpayPointsBalance } from "../src/parsers/merpay.ts";
+import { merpayFixture } from "./merpay-fixture.ts";
 import { mercariSalesHistory } from "../src/parsers/mercari.ts";
 import { mercariFixture, mercariShortYear } from "./mercari-fixture.ts";
 import { moppyBalance } from "../src/parsers/moppy.ts";
@@ -506,6 +508,17 @@ const VPASS_CREDIT: ContractParser = {
 };
 
 export const CONTRACT_PARSERS: ContractParser[] = [
+  cases(
+    merpayPointsBalance,
+    meta("mercari-family", "points-balance", {
+      artifactKey: "points-balance.json",
+      fetchUnitKey: "points-balance",
+    }),
+    {
+      reconciled: json(merpayFixture()),
+      "missing-expiry": json({ summary: merpayFixture().summary }),
+    },
+  ),
   cases(
     mercariSalesHistory,
     meta("mercari-family", "sales-history", {

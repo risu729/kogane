@@ -122,6 +122,18 @@ export function currencyIdentity(
       reason: "explicit-reward-program",
       details: {},
     };
+  if (code === "MERPAY_POINT")
+    return {
+      role,
+      kind: "reward",
+      namespace: "reward-program",
+      scope: "merpay-points",
+      value: code,
+      label: "メルカリポイント",
+      status: "identified",
+      reason: "explicit-reward-program",
+      details: {},
+    };
   if (code === "D_POINT")
     return {
       role,

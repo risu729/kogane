@@ -99,6 +99,16 @@ successful parse published. No migration is required. Tests in
 `packages/parsers/test/sbi-vc-refusals.test.ts` cover both directions,
 malformed labels and a disagreement after a valid historical row.
 
+## Merpay points
+
+[ADR 0150](adr/0150-merpay-points-balance.md) limits the
+[web points inquiry](sources/mercari-family.md#merpay-points-projection)
+to a single `displayed_merpay_points` in `MERPAY_POINT`. Preserve the
+displayed day, normalized day, quantity and row locator in
+`extra._kogane.validThroughRows`. These rows explain the balance.
+They confer no extra holding, wallet credit or reward grant. The sales
+table on this source has a different dataset, parser and account.
+
 ## Mercari sales history
 
 [ADR 0149](adr/0149-mercari-sales-history.md) admits one bounded

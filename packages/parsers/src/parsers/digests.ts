@@ -20,6 +20,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "5b40a5fb92a270668fbc3e9053e84af0d990c16d5873934e125b1e9822aa4fc9",
     "packages/domain/src/mercari.ts":
       "c26d69aa7cf2ca7023920a9e12e42e1d9f9d23e81364f319a347ace280fa91ac",
+    "packages/domain/src/merpay.ts":
+      "76d52441a15e9ae75d9e459f368d73156be4e6a47a2a8c3a40fef4b371646005",
     "packages/domain/src/moneyforward-account-index.ts":
       "6cbf9d0c14598c455a98a4a9bb94e681f547a26a3dc0817c684b9024a1f8fdbd",
     "packages/domain/src/moppy.ts":
@@ -80,6 +82,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "bc7a9474cc01cdd5e11790a69a5a83b8d2a7b559f02a74be166770ece91e2631",
     "poc/observation-pipeline/src/parsers/mercari.ts":
       "4052a989affa7b442ad2dcf4d76d7ccc79ff59c54c020dd6c36a942be49c3cf6",
+    "poc/observation-pipeline/src/parsers/merpay.ts":
+      "05281e3f458836a933559d2714ff12050ce11be2da60642f1ed875eb4544973d",
     "poc/observation-pipeline/src/parsers/mizuho-html.ts":
       "cb3da7215fe2b22c0bb3168f14c0c482f89a0d8bcd861c1b5f0cd919f27e6e51",
     "poc/observation-pipeline/src/parsers/mizuho.ts":
@@ -377,6 +381,23 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/money.ts",
         "poc/observation-pipeline/src/parsers/coverage.ts",
         "poc/observation-pipeline/src/parsers/mercari.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "merpay-points-balance": {
+      version: "1.0.0",
+      codeDigest: "dc53275f9538c2a1d5393805f4d689ed27d282c144034f7aac40ea2657350515",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/merpay.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/merpay.ts",
         "poc/observation-pipeline/src/parsers/util.ts",
         "poc/observation-pipeline/src/types.ts",
       ],

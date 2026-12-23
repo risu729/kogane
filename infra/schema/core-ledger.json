@@ -1851,6 +1851,25 @@
         }
       ],
       "sha256": "6b921cdded3bdecbbc9e5dfb9fa45a5c7aa8dacdd21dc02466fe3902bfb6293e"
+    },
+    {
+      "file": "0158_merpay_points_balance.sql",
+      "statementCount": 3,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "23e9359b882aefc48b59f8062594ed930ae2514edd37b6c11776f40411075836"
     }
   ],
   "tables": [
@@ -25472,7 +25491,8 @@
       "0154_ponta_balance.sql",
       "0155_moppy_balance.sql",
       "0156_mufg_card_observations.sql",
-      "0157_mercari_sales_history.sql"
+      "0157_mercari_sales_history.sql",
+      "0158_merpay_points_balance.sql"
     ],
     "schemaSha256": "16eb179adb6e5e70d7c4612a308f550b24561342a9608757e796903f10736279"
   }

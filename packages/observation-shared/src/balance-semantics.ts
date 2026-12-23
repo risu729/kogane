@@ -133,6 +133,13 @@ export function classifyBalance(input: BalanceSemanticInput): BalanceSemantic {
       "承認前の参考値です。保有残高や獲得済みのポイントには加算しません。",
       { timeBasis: "reported_snapshot" },
     );
+  if (matches("mercari-family", "merpay-points-balance", ["displayed_merpay_points"]))
+    return result(
+      "asset",
+      "メルカリポイント",
+      "有効期限別の内訳と照合したポイント残高です。メルペイ残高やdポイントは含みません。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
   if (matches("recruit-point", "recruit-point-balances", ["displayed_recruit_points"]))
     return result(
       "asset",

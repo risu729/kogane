@@ -326,6 +326,13 @@ describe("dataset_snapshot_policies seed", () => {
       readFileSync(
         join(
           import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0158_merpay_points_balance.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
           "../../../packages/storage-d1/migrations/core/0157_mercari_sales_history.sql",
         ),
         "utf8",
@@ -880,6 +887,32 @@ test("the Mercari sales window never replaces a previous snapshot", () => {
   ).toMatchObject([
     {
       source_id: "mercari-family",
+      dataset: "sales-history",
+      unit_scope: "unit",
+      snapshot_selection: 0,
+      required_parser_version: null,
+      replaces_previous_on_complete_empty: 0,
+    },
+  ]);
+});
+
+test("only the Merpay points run can replace its complete snapshot in the shared source", () => {
+  const store = database();
+  expect(
+    policyRows(store)
+      .filter((row) => row.source_id === "mercari-family")
+      .sort((a, b) => a.dataset.localeCompare(b.dataset)),
+  ).toMatchObject([
+    {
+      parser_name: "merpay-points-balance",
+      dataset: "points-balance",
+      unit_scope: "run",
+      snapshot_selection: 1,
+      required_parser_version: "1.0.0",
+      replaces_previous_on_complete_empty: 0,
+    },
+    {
+      parser_name: "mercari-sales-history",
       dataset: "sales-history",
       unit_scope: "unit",
       snapshot_selection: 0,
