@@ -14,6 +14,7 @@ const retired = [
   "moneyforward",
   "vpoint",
   "mizuho",
+  "epos",
   "prestia-bank",
   "vpoint-pay",
   "smbc-direct",

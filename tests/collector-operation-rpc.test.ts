@@ -26,6 +26,7 @@ import * as mobileSuica from "../services/collector-mobile-suica/src/shared-run.
 import * as moneyforward from "../services/collector-moneyforward/src/shared-collection.ts";
 import * as myjcb from "../services/collector-myjcb/src/shared-collection.ts";
 import * as prestiaBank from "../services/collector-prestia-bank/src/storage.ts";
+import * as epos from "../services/collector-epos/src/storage.ts";
 import * as sbiSecurities from "../services/collector-sbi-securities/src/shared-run.ts";
 import * as sbiShinsei from "../services/collector-sbi-shinsei/src/shared-collection.ts";
 import * as sbiVcTrade from "../services/collector-sbi-vc-trade/src/shared-collection.ts";
@@ -42,6 +43,7 @@ const TERMINAL_SOURCES: Readonly<Record<string, string>> = {
   "collector-moneyforward": moneyforward.SOURCE,
   "collector-myjcb": myjcb.SOURCE,
   "collector-prestia-bank": prestiaBank.PRESTIA_BANK_SOURCE,
+  "collector-epos": epos.EPOS_SOURCE,
   "collector-sbi-securities": sbiSecurities.SBI_SECURITIES_SOURCE,
   "collector-sbi-shinsei": sbiShinsei.SHARED_SOURCE,
   "collector-sbi-vc-trade": sbiVcTrade.SHARED_SOURCE,

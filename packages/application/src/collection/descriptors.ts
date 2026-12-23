@@ -109,6 +109,7 @@ export const COLLECTOR_SOURCE_IDS: Readonly<Record<string, string>> = {
   "moneyforward-me": "moneyforward-me",
   myjcb: "myjcb",
   "prestia-globalpass": "global-pass",
+  epos: "epos",
   "prestia-bank": "prestia",
   "sbi-securities": "sbi-securities",
   "sbi-shinsei": "sbi-shinsei-bank",
@@ -217,6 +218,18 @@ const SBI_WINDOW_KEY =
   /^(domestic|foreign)-trade-records-(\d{4}-\d{2}-\d{2})-(\d{4}-\d{2}-\d{2})\.json$/u;
 
 export const ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDatasetRule[]>> = {
+  epos: [
+    {
+      key: /^usage\/\d{4}-(?:0[1-9]|1[0-2])\.json$/u,
+      role: "sanitized_provider_capture",
+      mediaTypes: JSON_TYPE,
+      dataset: "monthly-usage",
+    },
+    ...jsonByName(
+      ["payments", "payment-history", "points", "prepaid-balance"],
+      "sanitized_provider_capture",
+    ),
+  ],
   "prestia-bank": [
     {
       key: "balance.html",
