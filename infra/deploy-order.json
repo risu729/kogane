@@ -217,15 +217,11 @@
       "config": "wrangler.jsonc",
       "worker": "kogane-epos-collector",
       "role": "producer",
-      "deploy": true,
+      "deploy": false,
       "healthPath": "/health",
       "healthAuth": "none",
       "healthIdentity": "releaseSha",
-      "bundleTask": "//services/collector-epos:bundle",
-      "bundleDir": "dist/epos-worker",
-      "after": [],
-      "deployBackend": "cf",
-      "productionStrategy": "deploy"
+      "after": []
     },
     {
       "name": "vpass-json",
@@ -284,7 +280,6 @@
         "sony-bank-worker",
         "st-george-worker",
         "prestia-bank-worker",
-        "epos-worker",
         "vpass-json",
         "vpoint-worker"
       ],

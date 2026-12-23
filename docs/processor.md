@@ -1221,7 +1221,21 @@ reads the stored answer. An offer reads `login_notice_offers` by operation ID.
 It looks up a collector login in one indexed range by source and time. For an
 authenticated SBI Securities report explicitly naming MoneyForward, it instead
 inserts one already claimed `moneyforward-reported` row per provider minute by
-primary key. A decision writes one row (a decline) or one batch (the claim and
+primary key.
+
+Manifest `1.2.0` also matches the exact EPOS Net login notice. It first
+looks for a recorded `epos-net` attempt in the stated minute through
+receipt. With no such attempt it checks the latest MoneyForward run and
+the published account index in the claim transaction. A single fresh
+successful institution minute must agree with the notice and a verified
+v2 provider on the same run's detail. Missing, late, contradictory and
+ambiguous evidence stays with Fumi. A prior collector attempt in that minute
+prevents an additional `moneyforward-refresh` claim. No external service
+runs during an offer. Use the channel on the claimed row to distinguish
+this case from an explicit service report. Neither case requires a direct
+collector to be running.
+
+A decision writes one row (a decline) or one batch (the claim and
 its receipt). It writes one `login-notice-offer` log line with the provider, the
 result and a closed reason code (`unknown_notice`, `domain_unverified`,
 `body_unsupported`, `no_recorded_login`, `claimed_elsewhere`,
