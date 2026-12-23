@@ -177,7 +177,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/util.ts":
       "15ecd270250b82e4009b0b0b05469f5030849a555a9b671f7062941c90cf49dd",
     "poc/observation-pipeline/src/parsers/v-point-pay.ts":
-      "125fee1710acce715687b40d83c3b2bbc1239adbbf5be0e9418aecde438d90dd",
+      "5cca9f126be4da0422bfe1dab6407f450ca73920dee19adfd2ce94fa81db6c0d",
     "poc/observation-pipeline/src/parsers/v-point.ts":
       "67e8b851360f2da7046967231407dfe2e0c01ee87e58a670d7a1f355efe2bb7d",
     "poc/observation-pipeline/src/parsers/vpass-credit.ts":
@@ -1182,7 +1182,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     },
     "v-point-pay-notification-event": {
       version: "1.2.0",
-      codeDigest: "af0ba7b373e75f41c2b218529a5258b33c277c5bad1ff94e460b74d49c38ce8f",
+      codeDigest: "48fd3a6eb840c0a95ada576dbe0ee3477e9a5a47ecfb5c55816214d5f76a9f41",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
