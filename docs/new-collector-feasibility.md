@@ -87,6 +87,7 @@ needs a supported way into Kogane.
 ## Wallets, transport, passes and loyalty programmes
 
 The linked assessments record the public evidence checked on 2026-12-21 UTC.
+The Yu-yu Point and au PAY rows link member checks instead.
 A visible sign-in form gives no assurance that later challenges can be
 completed unattended. Existing email and download options describe what the
 provider offers. An end-to-end import still needs verification.
@@ -94,12 +95,12 @@ provider offers. An end-to-end import still needs verification.
 | Issue | Service | Route to check | Evidence and limits |
 | --- | --- | --- | --- |
 | [#467](https://github.com/risu729/kogane/issues/467#issuecomment-7915878832) | Washington Net | Member points page | Email and password form. Verification after submission is open. Stays can take 72 hours to credit. |
-| [#468](https://github.com/risu729/kogane/issues/468#issuecomment-7915882217) | Yu-yu Point | My Page with two-step login | Expiry changed on 13 November. Keep migrated points, regular grants and family transfers distinct. |
+| [#468](https://github.com/risu729/kogane/issues/468#issuecomment-7921522656) | Yu-yu Point | My Page with two-step login | The balance split was checked ([record](sources/yuyu-point.md)). Expiry changed on 13 November. Keep migrated points, regular grants and family transfers distinct. |
 | [#469](https://github.com/risu729/kogane/issues/469#issuecomment-7915885062) | AirAsia rewards | Web profile or MOVE app | A security question may apply. Confirm whether the web profile offers the expiry breakdown shown in the app. |
 | [#470](https://github.com/risu729/kogane/issues/470#issuecomment-7915887582) | LINE Points | Point Club in LINE | No independent desktop statement confirmed. Earning restarts the regular 180-day term, leaving campaign deadlines unchanged. |
 | [#471](https://github.com/risu729/kogane/issues/471#issuecomment-7915890129) | Google Store | Store account settings | Check the existing region and reauthentication. In Japan, trade-in credit lasts six months and promotional credit generally two years. |
 | [#472](https://github.com/risu729/kogane/issues/472#issuecomment-7915893229) | SHARE LOUNGE | App tickets and My Page | Check remaining uses in the app. Counter payments fall outside app receipt issuance. Booking emails cannot prove current holdings. |
-| [#489](https://github.com/risu729/kogane/issues/489#issuecomment-7915477916) | au PAY | Web history and PC download | Recheck eligibility for the current au ID. Two-step verification and CAPTCHA frequency remain open. |
+| [#489](https://github.com/risu729/kogane/issues/489#issuecomment-7921517871) | au PAY | Web history and PC download | The web pages opened for the checked account ([record](sources/au-pay.md)). Two-step verification and CAPTCHA frequency remain open. |
 | [#490](https://github.com/risu729/kogane/issues/490#issuecomment-7915482348) | J-Coin Pay | Phone only so far | Payment details are in the app. Mizuho excludes printed statements. Bank entries cover only part of the wallet. |
 | [#491](https://github.com/risu729/kogane/issues/491#issuecomment-7915485626) | AirWallet | Registered phone | Compatible apps share a COIN+ balance. Another phone requires SMS. No personal web statement was confirmed. |
 | [#492](https://github.com/risu729/kogane/issues/492#issuecomment-7915431192) | Global Point Wallet | Wallet app | Its own ID and PIN are separate from My Digital Connect. Check for an export on the configured phone. |

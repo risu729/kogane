@@ -1,6 +1,7 @@
 # ADR 0146 – Reconcile the two PontaWeb displays as one balance
 
-- Status: proposed until the PR merges
+- Status: accepted (merged 2026-12-23 in
+  [#2167](https://github.com/risu729/kogane/pull/2167))
 - Date: 2026-12-21 UTC
 - Scope: [Ponta](https://github.com/risu729/kogane/issues/501).
   The owner approved official read-only checks and implementation of

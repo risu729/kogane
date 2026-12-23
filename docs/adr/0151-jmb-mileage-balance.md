@@ -1,6 +1,7 @@
 # ADR 0151 – Preserve the JMB valid-mile summary without projecting expiry
 
-- Status: proposed until the PR merges
+- Status: accepted (merged 2026-12-23 in
+  [#2172](https://github.com/risu729/kogane/pull/2172))
 - Date: 2026-12-21 UTC
 - Scope: [JAL Mileage Bank](https://github.com/risu729/kogane/issues/497).
   The owner approved official read-only checks and implementation of

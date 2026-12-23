@@ -1,6 +1,7 @@
 # ADR 0150 – Keep dated Merpay points separate from sales and wallet cash
 
-- Status: proposed until the PR merges
+- Status: accepted (merged 2026-12-23 in
+  [#2171](https://github.com/risu729/kogane/pull/2171))
 - Date: 2026-12-21 UTC
 - Scope: [Merpay](https://github.com/risu729/kogane/issues/486).
   The owner approved official read-only checks and implementation of

@@ -1,6 +1,7 @@
 # ADR 0144 – Preserve the dated Yodobashi Gold Point balance
 
-- Status: proposed until the PR merges
+- Status: accepted (merged 2026-12-23 in
+  [#2164](https://github.com/risu729/kogane/pull/2164))
 - Date: 2026-12-21 UTC
 - Scope: [Yodobashi Gold Point](https://github.com/risu729/kogane/issues/508).
   The owner authorized official read-only checks and implementation of

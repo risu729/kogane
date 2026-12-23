@@ -1,6 +1,7 @@
 # ADR 0143 – Keep d POINT member observations separate from reward claims
 
-- Status: proposed until the PR merges
+- Status: accepted (merged 2026-12-23 in
+  [#2158](https://github.com/risu729/kogane/pull/2158))
 - Date: 2026-12-21 UTC
 - Scope: [d POINT CLUB](https://github.com/risu729/kogane/issues/463).
   At 14:27 UTC the owner authorized read-only investigation and

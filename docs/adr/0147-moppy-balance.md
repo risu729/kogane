@@ -1,6 +1,7 @@
 # ADR 0147 – Keep pending Moppy points outside member assets
 
-- Status: proposed until the PR merges
+- Status: accepted (merged 2026-12-23 in
+  [#2168](https://github.com/risu729/kogane/pull/2168))
 - Date: 2026-12-21 UTC
 - Scope: [Moppy](https://github.com/risu729/kogane/issues/506).
   The owner approved official read-only checks and implementation of
