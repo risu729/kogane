@@ -1088,3 +1088,57 @@ account pays the card. A person's decision is never superseded.
 
 Verification: see
 [ADR 0139, amendment 2026-12-12](0139-card-debit-account-settings.md#verification-3).
+
+## Amendment 2026-12-23: a St.George history parse is not a balance attempt
+
+Status: accepted.
+
+### Context
+
+Freshness compares a balance with the newest published attempt in its (source,
+dataset, fetch unit), whichever parser made it, so that a failed newer attempt
+shows. One St.George snapshot has two parsers. `st-george-balances` proves the
+portfolio complete; `st-george-transactions` can only claim partial history. The
+history parse runs second, so it was always the newest attempt, and every
+St.George balance read `stale` with `partial_membership`. On 2026-12-23 UTC this
+was so for all 4 published St.George balances. No other scope has two parsers.
+
+### Decision
+
+A history parse of a snapshot whose balances parse is published with a claim is
+not a balance attempt: the balances parse of the same artifact already states
+the outcome.
+[CORE 0046](../../packages/storage-d1/migrations/core/0046_st_george_balance_snapshot.sql)
+gives only `st-george-balances` authority over balance membership. What the
+history parse says, a failure included, stays in its own coverage. A history
+parse with no such sibling still counts, because it is the only sign of a newer
+snapshot whose balances were not read.
+
+Options not taken:
+
+- Ignore every `st-george-transactions` parse. It hides a newer snapshot whose
+  balances parse has no result.
+- Skip the history parse of the displayed balances' own snapshot only. A new
+  history parser release parses old snapshots again, and the parse of an older
+  one would then be the newest attempt and make the balances stale until the
+  next collection.
+- Take the newest attempt per parser for every source. No other scope has two
+  parsers, so nothing shows that this is right for one.
+
+### Consequences
+
+`balance-projection-v3` rebuilds the stored rows without a CORE change. The
+previous snapshot stays active until the new one is sealed. There is no
+migration, and transaction coverage does not change.
+
+The read skips one row per snapshot collected since the newest balances parse,
+normally one. After a release of the history parser alone it skips one row per
+stored snapshot until the next collection publishes a balances parse.
+
+### Verification
+
+[The replay](../../services/processor/test/st-george-balance-freshness.test.ts)
+parses one synthetic snapshot with both parsers and checks the published rows.
+[The coverage tests](../../services/processor/test/balance-coverage.test.ts)
+cover a failed history parse, a later failed balances parse, history parsed
+again, and a snapshot without a balances parse.

@@ -43,6 +43,10 @@ import { AUTHORITY_POLICY_RELEASE, AUTHORITY_RANKS } from "./authority";
 import { isStatementMonthTotal, type MeasureView } from "./scope";
 
 /**
+ * v3: the history parse of a St.George snapshot no longer counts as the
+ * newest attempt to read its balances. The bump rebuilds the stored rows even
+ * if CORE has not changed (ADR 0001's amendment of 2026-12-23).
+ *
  * v2: a statement-month total (`STATEMENT_MONTH_TOTAL`) has its statement
  * month in its adoption target (`statementMonthKey`), and the job puts the
  * month in its scope key, so each month is its own measurement; v1 put every
@@ -51,7 +55,7 @@ import { isStatementMonthTotal, type MeasureView } from "./scope";
  * instead of serving a v1 one as current (ADR 0001's amendment of
  * 2026-12-01).
  */
-export const BALANCE_PROJECTION_RELEASE = "balance-projection-v2";
+export const BALANCE_PROJECTION_RELEASE = "balance-projection-v3";
 /**
  * v2: the declared relations are the newest decision of each relation triple
  * (`projectionRelationsSql`), so a later rejection withdraws an earlier

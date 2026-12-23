@@ -86,7 +86,7 @@ relations, writer fencing and captured CORE references; the contract is in
    and contend as before, and so do two cards' totals for the same month
    (identity marks each MyJCB connection root `aggregate`, so under the
    disjointness policy below both stay `unresolved`/`overlap_unknown`).
-   The rule is projection release `balance-projection-v2`, part of the
+   The rule came with projection release `balance-projection-v2`, part of the
    build digest and the input manifest, so the first Processor tick after a
    deploy builds and publishes a new snapshot without an operator step.
 
