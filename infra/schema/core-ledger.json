@@ -1656,7 +1656,7 @@
       "sha256": "73d275c946fc96e49eb40d8229bad9eccbb8eccc9cca005aa0279f4e91fd3a85"
     },
     {
-      "file": "0136_reward_claim_slots.sql",
+      "file": "0145_reward_claim_slots.sql",
       "statementCount": 1,
       "insertStatements": [],
       "sha256": "21593770f8f304ea61666d756de991443a01028f229d6a48c59d6e5b3d52d3c7"

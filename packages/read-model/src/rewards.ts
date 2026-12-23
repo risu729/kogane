@@ -76,7 +76,7 @@ export function page<T>(rows: T[], offset: number, limit = REWARD_PAGE_LIMIT): P
  * applies every eligibility rule and picks the winner.
  *
  * - Most programmes: the newest published claim of each slot. `reward_slots`
- *   steps through a programme's distinct (holding, bucket) keys on CORE 0136's
+ *   steps through a programme's distinct (holding, bucket) keys on CORE 0145's
  *   index, two seeks per slot. Within a slot and release that index is in
  *   `observed_at` and rowid order, the ranking's.
  * - V Point: a slot absent from the chosen run is absent, so start from that
