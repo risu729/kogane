@@ -124,6 +124,7 @@ test("migrations seed only programmes with a documented unit and refuses an unve
       unit_ref: "JPY",
       holding_kind: "prepaid-balance",
     },
+    { program_id: "program:wester", unit_ref: "points:wester", holding_kind: "reward-points" },
     {
       program_id: "program:yodobashi",
       unit_ref: "points:yodobashi",
@@ -187,6 +188,12 @@ test("migrations seed only programmes with a documented unit and refuses an unve
       rule_id: "rule:v-point:regular-inactivity",
       family: "inactivity",
       verification: "verified",
+      deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
+    },
+    {
+      rule_id: "rule:wester:validity",
+      family: "unsupported",
+      verification: "needs-rule-verification",
       deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
     },
     {

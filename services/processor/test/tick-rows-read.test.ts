@@ -150,12 +150,13 @@ const GROWTH_CEILING: Record<Named, number> = {
  * the 60-day store: its measurement plus about a tenth. The inline selection
  * they replaced read 74,953, 39,791, 24,401 and 17,101 rows there, so a read
  * that falls back to it, or a memo that stops being used, fails here.
+ * `rewardBuckets` leaves out the one row it reads per registered programme.
  */
 const ROWS_CEILING_LARGE: Partial<Record<Named, number>> = {
   latestBalances: 14_000,
   positions: 6_400,
   positionValuations: 90,
-  rewardBuckets: 66,
+  rewardBuckets: 59,
   snapshotMemo: 1_750,
   // The indexed card rankings still visit their own published history.
   // Returning to the whole store costs 32,606 and 27,702 respectively.
@@ -327,6 +328,8 @@ interface Measured {
   named: Record<Named, Tally>;
   balanceCoverage: Tally;
   rewardClaims: RewardClaimReads;
+  /** Registered reward programmes: the reward reads scan them all, one row each. */
+  programmes: number;
   currentBalances: number;
   currentPositions: number;
   currentRewardBuckets: number;
@@ -579,6 +582,7 @@ async function measure(db: D1Database, evidence: R2Bucket): Promise<Measured> {
     candidates,
     balanceCoverage: await measureBalanceCoverage(db, now),
     rewardClaims: await measureRewardClaims(db, now),
+    programmes: await scalar("SELECT count(*) AS n FROM reward_programs"),
     currentBalances: balances.captured.input.content.candidates.length,
     currentPositions: named.positions.rowsReturned / Math.max(named.positions.executions, 1),
     currentRewardBuckets: rewards.captured.input.content.buckets.length,
@@ -660,10 +664,11 @@ test("the current buckets do not cost more as the claims of one bucket grow", ()
     expect(small.rewardClaims[read]).toBeGreaterThan(0);
     expect(large.rewardClaims[read]).toBeLessThanOrEqual(small.rewardClaims[read] + 5);
   }
-  expect(large.rewardClaims.scheduled).toBeLessThanOrEqual(83);
+  // Registering a programme adds one row; the ceilings hold for the rest.
+  expect(large.rewardClaims.scheduled - large.programmes).toBeLessThanOrEqual(76);
   // A part of the read that ignored the filter would walk V Point's runs or
   // the MyJCB captures behind the J-POINT columns.
-  expect(large.rewardClaims.filtered).toBeLessThanOrEqual(28);
+  expect(large.rewardClaims.filtered - large.programmes).toBeLessThanOrEqual(21);
 });
 
 // The known exception: the read takes every J-POINT claim (ADR 0129, amendment
@@ -721,9 +726,10 @@ test("rows read per call grow with the history no faster than today", () => {
   console.table(table);
   console.table(lanes);
   for (const [name, ceiling] of Object.entries(ROWS_CEILING_LARGE)) {
-    const perCall = Math.round(
-      large.named[name as Named].rowsRead / large.named[name as Named].executions,
-    );
+    const programmes = name === "rewardBuckets" ? large.programmes : 0;
+    const perCall =
+      Math.round(large.named[name as Named].rowsRead / large.named[name as Named].executions) -
+      programmes;
     expect({ statement: name, perCall, ceiling, withinCeiling: perCall <= ceiling }).toMatchObject({
       statement: name,
       withinCeiling: true,

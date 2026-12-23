@@ -50,6 +50,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "1bde32f526bd4bf2e4036cdcee83ce87b64cffb79aa4cd343f965817e91d2795",
     "packages/domain/src/values.ts":
       "8dbd56b587a436b5c6809b399e6b444e08835f89d176f3bcd0a03a170068c987",
+    "packages/domain/src/wester.ts":
+      "398e1dd4576c31e0a705087a62a48a8ce7c79a84b267e815d9a1e928f67ebcc1",
     "packages/domain/src/yodobashi.ts":
       "d18074e26c54796ea65e5c2023d67e009bacad1f05a1cf655a6ae98fab8c07d5",
     "packages/observation-shared/src/normalized-decimal.ts":
@@ -194,6 +196,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "2c2fa509b9df39c75c854adca077284ef02b34c834cfc7caf5a524eb407b62d7",
     "poc/observation-pipeline/src/parsers/vpass.ts":
       "5a1ce5cb855a7e2df17e392c957b8337d74273bdaadb074a2b77c48ad88ffa1a",
+    "poc/observation-pipeline/src/parsers/wester.ts":
+      "72074586ec25e9b4c1a803c4dd5c644b5d1ee324e6e42962354fb2817f1b2427",
     "poc/observation-pipeline/src/parsers/yodobashi.ts":
       "39c535f8d8b1d92e4d5878ebbca9c7c2c54d2a98cb43d81993f428143ce60bf2",
     "poc/observation-pipeline/src/sbi-shinsei-period-contract.ts":
@@ -1292,6 +1296,23 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/parsers/sbi-strict.ts",
         "poc/observation-pipeline/src/parsers/util.ts",
         "poc/observation-pipeline/src/parsers/vpass.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "wester-points-balance": {
+      version: "1.0.0",
+      codeDigest: "9d68007b9f1692a696d068d6fb14887cb2eeb1720e1164dbb0b5d1223682c8b1",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/domain/src/wester.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/parsers/wester.ts",
         "poc/observation-pipeline/src/types.ts",
       ],
     },
