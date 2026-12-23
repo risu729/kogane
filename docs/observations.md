@@ -16,6 +16,25 @@ describes code on disk. Where the PoC is deliberately minimal, or where its
 behaviour diverges from what the schema comments claim, this document says so
 rather than describing an intention as a fact.
 
+## V Point Pay: notices offered by Fumi (notification-event 1.2.0)
+
+2026-12-23
+([ADR 0115](adr/0115-v-point-pay-email-sender-and-recipient-checks.md),
+amendment 2026-12-23). `v-point-pay-notification-event@1.2.0` also reads events
+with provenance `vpoint-pay-email-source-provenance-v3`: a notice that Fumi
+offered to the collector. It requires the authenticated From domain
+`prepaid.smbc-card.com`, the official sender as `messageFrom`, the message
+digest as the event id and Fumi's receipt as the stated time basis. Such an
+event's `asOf` is the time Fumi received the mail, not the message's `Date`.
+
+| Parser                         | Previous | Release |
+| ------------------------------ | -------- | ------- |
+| v-point-pay-notification-event | 1.1.0    | 1.2.0   |
+
+Only this parser's digest changes. Events with provenance v1 or v2, and v1
+events without provenance, read exactly as under 1.1.0; the frozen 1.0.1 and
+1.0.2 results still compare unchanged. No migration.
+
 ## Recruit Point balance inquiry
 
 [ADR 0142](adr/0142-recruit-point-balances.md) covers one current member

@@ -175,3 +175,30 @@ store to `VPOINT_EMAIL_FORWARD_TO` without reading it. If the routing rule is
 pointed back at this Worker, the code therefore still reaches Kogane through
 Fumi's copy from Gmail, as it did before the cutover, only later. V Point Pay
 notification storage (ADR 0115) is unchanged.
+
+## Amendment 2026-12-23: manifest 1.1.0 also asks for V Point Pay notices
+
+- Status: accepted
+- Date: 2026-12-23 UTC
+
+The same owner now also takes V Point Pay usage, charge and balance-addition
+notices ([ADR 0115](0115-v-point-pay-email-sender-and-recipient-checks.md),
+amendment 2026-12-23). Matching reads `subject` and `from`; the offer adds
+`from` and `authenticatedDomain`. Nothing changes for authentication codes: the
+same subject, recipient, code and request-window checks apply.
+
+Fumi takes up a higher manifest version by itself, after two of its scheduled
+reads return the same bytes. A code offered before that still carries the 1.0.0
+pin, so the owner accepts exactly two pins: 1.1.0, and the exact bytes of 1.0.0.
+An offer that Fumi already sent under 1.0.0 and holds for a retry when the pin
+moves is not sent again: its granted fields changed, and Fumi reports an owner
+failure for it. That window is minutes, so the deploy avoids the daily
+collection at 21:15 UTC. The 1.0.0 pin can be dropped once Fumi reports 1.1.0 as
+pinned and no offer under the old pin is open.
+
+**Do not roll this Worker back past 1.1.0 once Fumi has pinned it.** An older
+Worker refuses the `authenticatedDomain` field as an unknown key, so every
+authentication code would fail until it expires, and Fumi never pins a lower
+version by itself. Roll forward with a fixed version instead. If an older Worker
+must be deployed, Fumi's configuration first needs a hand-written revision with
+the 1.0.0 manifest.
