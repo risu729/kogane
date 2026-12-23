@@ -1078,12 +1078,31 @@ are now content-addressed runs that no prefix enumerates, so the collector no
 longer produces it. Cross-source reconciliation belongs to the Processor,
 which reads terminals (03 §4).
 
-### `v-point-pay-email` (Email route of `services/collector-vpoint`)
+### `v-point-pay-email` (Fumi offer and Email route of `services/collector-vpoint`)
 
-| Artifact key            | Role                | Bytes                                          |
-| ----------------------- | ------------------- | ---------------------------------------------- |
-| `notification.eml`      | `user_capture`      | the notification message exactly as it arrived |
-| `normalized-event.json` | `collector_derived` | the parsed event with its source provenance    |
+A run has `normalized-event.json` and one source artifact, which depends on the
+path the notice took.
+
+| Artifact key            | Role                | Bytes                                                              |
+| ----------------------- | ------------------- | ------------------------------------------------------------------ |
+| `fumi-offer-input.json` | `collector_derived` | Fumi offer: the exact offered input, source identity and manifest version |
+| `notification.eml`      | `user_capture`      | Email route: the notification message exactly as it arrived        |
+| `normalized-event.json` | `collector_derived` | the parsed event with its source provenance                        |
+
+**Fumi offer**
+([ADR 0115](adr/0115-v-point-pay-email-sender-and-recipient-checks.md),
+amendment 2026-12-23). Fumi offers usage, charge and balance-addition notices to
+`FumiOffer`. The collector stores one only when the authenticated From domain is
+the provider's, the envelope recipient matches `VPOINT_PAY_EMAIL_RECIPIENT` and
+the text states an amount. The original message stays in Fumi's archive. The run
+id is Fumi's SHA-256 of it, the run window is Fumi's receipt time, and the
+provenance is `vpoint-pay-email-source-provenance-v3`. `fumi-offer-input.json`
+is a `reencoded` step with no input (ADR 0021), and `normalized-event.json` is
+extracted from it. Each offer logs `vpoint-pay-notice-offer` with the answer, a
+closed reason and the terminal key.
+
+**Email route.** The rest of this section describes mail that the
+`kogane-vpoint-pay` rule delivers to the Worker's `email()` handler.
 
 Sanitizer: the envelope recipient must match `VPOINT_PAY_EMAIL_RECIPIENT` (this
 is the only recipient check; the parser records the recipient but does not

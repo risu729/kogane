@@ -122,7 +122,7 @@ historical scan/backfill scripts no longer exist. Old bucket pairs
 copied/verified in central DATA
 ([legacy-retirement.md](../legacy-retirement.md)); new notices written directly
 to shared DATA by `services/collector-vpoint` as `v-point-pay-email` runs
-([collection.md](../collection.md#v-point-pay-email-email-route-of-servicescollector-vpoint)).
+([collection.md](../collection.md#v-point-pay-email-fumi-offer-and-email-route-of-servicescollector-vpoint)).
 
 App polling in `services/collector-vpoint-pay` stopped in PR #60; this ingestion
 does not reenable it. Existing source only official notice pairs saved by
@@ -223,6 +223,16 @@ event stored with provenance v1 records no From, so the parser accepts it on the
 collector's check at receipt (the paired `notification.eml` holds the From); a
 legacy v1 event has no provenance at all; and a defect in the collector's
 recipient check is no longer caught by the parser.
+
+**Notices offered by Fumi** (ADR 0115, amendment 2026-12-23). Fumi offers usage,
+charge and balance-addition notices to the collector, which stores the offered
+input and the event with provenance `vpoint-pay-email-source-provenance-v3`.
+Here the sender is authenticated: Fumi reports the From domain from the verdict
+Cloudflare wrote at receipt, and both the collector and
+`v-point-pay-notification-event@1.2.0` require `prepaid.smbc-card.com`. The
+original message stays in Fumi's archive, and the event is dated by Fumi's
+receipt. A declined use is not offered, so new declined attempts are recorded
+only while mail still reaches the `email()` handler.
 
 `services/collector-r2-importer/scripts/audit-v-point-pay-layer-b-r2.sh` was a
 production canary running Layer B after pair validation (retired with Importer

@@ -612,6 +612,14 @@ const SAMPLES: readonly Sample[] = [
   },
   {
     source: "v-point-pay-email",
+    artifactKey: "fumi-offer-input.json",
+    role: "collector_derived",
+    mediaType: json,
+    dataset: null,
+    unitKey: "notification",
+  },
+  {
+    source: "v-point-pay-email",
     artifactKey: "normalized-event.json",
     role: "collector_derived",
     mediaType: json,

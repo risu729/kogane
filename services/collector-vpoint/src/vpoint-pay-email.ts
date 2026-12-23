@@ -1,12 +1,12 @@
 import PostalMime, { type Email } from "postal-mime";
 import { sha256Hex } from "../../../packages/collection/src/digest";
 
-const VPOINT_PAY_SENDER = "info@prepaid.smbc-card.com";
+export const VPOINT_PAY_SENDER = "info@prepaid.smbc-card.com";
 const MAX_RFC822_DEPTH = 2;
-const EVENT_SCHEMA_V2 = "vpoint-pay-email-event-v2";
-const NUMERIC_REVISION = "vpoint-pay-email-event-v2.1";
+export const EVENT_SCHEMA_V2 = "vpoint-pay-email-event-v2";
+export const NUMERIC_REVISION = "vpoint-pay-email-event-v2.1";
 
-type VPointPayEmailEventType = "usage" | "charge" | "balance-addition" | "declined";
+export type VPointPayEmailEventType = "usage" | "charge" | "balance-addition" | "declined";
 
 interface VPointPayEmailEvent {
   schemaVersion: "vpoint-pay-email-event-v1" | typeof EVENT_SCHEMA_V2;
@@ -288,8 +288,40 @@ async function normalize(
   if (!eventType || !email.text || !email.date) return null;
   const occurredAt = new Date(email.date);
   if (!Number.isFinite(occurredAt.getTime())) return null;
-  const id = await sha256Hex(raw);
-  const text = normalizeText(email.text);
+  const { fields, changed } = readNotice(eventType, email.text);
+  const event: VPointPayEmailEvent = {
+    schemaVersion: "vpoint-pay-email-event-v1",
+    id: await sha256Hex(raw),
+    sourceMessageId: email.messageId ?? null,
+    occurredAt: occurredAt.toISOString(),
+    eventType,
+    subject,
+    ...fields,
+  };
+  return {
+    ...(changed ? { transformerVersion: NUMERIC_REVISION } : {}),
+    event,
+    raw,
+    delivery: depth === 0 ? "direct" : "forwarded-rfc822",
+    messageFrom,
+    outerMessageSha256,
+  };
+}
+
+export type VPointPayNoticeFields = Pick<
+  VPointPayEmailEvent,
+  "merchant" | "detail" | "amountYen" | "usedPoints" | "balanceYen"
+>;
+
+/**
+ * What the decoded text of one notice states. `changed` tells whether a number
+ * differs from what the frozen readers of `vpoint-pay-email-event-v2` stored.
+ */
+export function readNotice(
+  eventType: VPointPayEmailEventType,
+  decodedText: string,
+): { fields: VPointPayNoticeFields; changed: boolean } {
+  const text = normalizeText(decodedText);
   const amountLabel =
     eventType === "usage"
       ? "利用金額"
@@ -305,13 +337,7 @@ async function normalize(
         ? "加算後のプリペイド残高"
         : "利用後の残高";
   const lines = text.split("\n").map((line) => line.trim());
-  const event: VPointPayEmailEvent = {
-    schemaVersion: "vpoint-pay-email-event-v1",
-    id,
-    sourceMessageId: email.messageId ?? null,
-    occurredAt: occurredAt.toISOString(),
-    eventType,
-    subject,
+  const fields: VPointPayNoticeFields = {
     merchant: field(text, "利用先"),
     detail: field(text, eventType === "balance-addition" ? "加算方法" : "取引内容"),
     amountYen: numericField(lines, amountLabel, "yen"),
@@ -328,18 +354,11 @@ async function normalize(
   ];
   const changed =
     JSON.stringify(previous) !==
-    JSON.stringify([event.amountYen, event.usedPoints, event.balanceYen]);
-  return {
-    ...(changed ? { transformerVersion: NUMERIC_REVISION } : {}),
-    event,
-    raw,
-    delivery: depth === 0 ? "direct" : "forwarded-rfc822",
-    messageFrom,
-    outerMessageSha256,
-  };
+    JSON.stringify([fields.amountYen, fields.usedPoints, fields.balanceYen]);
+  return { fields, changed };
 }
 
-function canonicalMailbox(value: string): string | null {
+export function canonicalMailbox(value: string): string | null {
   const canonical = value.trim().toLowerCase();
   return canonical.length > 0 && canonical.length <= 320 && /^[^\s@]+@[^\s@]+$/u.test(canonical)
     ? canonical
@@ -351,12 +370,22 @@ function senderAddress(email: Email): string | null {
   return address?.trim().toLowerCase() ?? null;
 }
 
+/** The subject text of each notice Kogane asks Fumi for; declined uses are not asked for. */
+export const OFFERED_NOTICE_SUBJECTS = {
+  usage: "ご利用のお知らせ",
+  charge: "チャージ受付のお知らせ",
+  "balance-addition": "プリペイド残高加算のお知らせ",
+} as const;
+export type OfferedNoticeType = keyof typeof OFFERED_NOTICE_SUBJECTS;
+
+export function offeredNoticeType(subject: string): OfferedNoticeType | null {
+  const types = Object.keys(OFFERED_NOTICE_SUBJECTS) as OfferedNoticeType[];
+  return types.find((type) => subject.includes(OFFERED_NOTICE_SUBJECTS[type])) ?? null;
+}
+
 function classifySubject(subject: string): VPointPayEmailEventType | null {
-  if (subject.includes("ご利用のお知らせ")) return "usage";
-  if (subject.includes("チャージ受付のお知らせ")) return "charge";
-  if (subject.includes("プリペイド残高加算のお知らせ")) {
-    return "balance-addition";
-  }
+  const offered = offeredNoticeType(subject);
+  if (offered) return offered;
   if (
     subject.includes("ご利用不可のお知らせ") ||
     subject.includes("カードがご利用頂けませんでした")
