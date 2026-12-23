@@ -87,11 +87,9 @@ export const INSTRUMENT_CANDIDATES_KEYS = ["view", "offset", "identifierId"] as 
 /** An identifier id as the identity writer stores one (`ii_<sha256>`), or a test fixture's. */
 export const INSTRUMENT_IDENTIFIER_ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/u;
 /**
- * The most current identity observations the read may walk. The facts read
- * walks every one of them on every request, so its cost grows with captured
- * history; past this many the review is refused (`budget_exceeded`) before
- * the walk starts, never answered slowly or in part. Derived from the workerd
- * measurement in the ADR 0055 amendment (2026-10-09, Cost).
+ * The review keeps the observation budget introduced in ADR 0055's
+ * 2026-10-09 amendment. Refuse before reading the facts even though CORE
+ * 0135 now looks up references only for currently eligible identifiers.
  */
 export const CURRENT_IDENTITY_OBSERVATION_BOUND = 500_000;
 /** Errors of this service carry this request id: no context is opened for it. */
@@ -126,7 +124,7 @@ export interface InstrumentCandidatesManifest {
     relations: number;
     pageSize: number;
     maxOffset: number;
-    /** Current identity observations the read may walk (`CURRENT_IDENTITY_OBSERVATION_BOUND`). */
+    /** Current identity observation budget (`CURRENT_IDENTITY_OBSERVATION_BOUND`). */
     identityObservations: number;
   };
   codes: {
@@ -295,7 +293,7 @@ export function instrumentCandidateView(
 export async function boundedInstrumentResolution(
   sql: SqlExecutor,
 ): Promise<{ ok: true; resolution: InstrumentResolution } | { ok: false; bound: string }> {
-  // A count of one row per published parse, not a walk (read-model
+  // Count one row per published parse (read-model
   // `IDENTITY_OBSERVATION_COUNT_SQL`); an upper bound, so the refusal fails closed.
   if ((await readIdentityObservationCount(sql)) > CURRENT_IDENTITY_OBSERVATION_BOUND)
     return {

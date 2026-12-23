@@ -16,6 +16,7 @@
 // minutes, or KOGANE_INSTRUMENT_RESOLUTION_DAYS days of captures) and print
 // the timings the ADR 0055 amendment quotes. Every code,
 // name and account is synthetic.
+import { LEGACY_INSTRUMENT_FACTS_SQL } from "./instrument-facts-legacy-sql.ts";
 import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { beforeAll, describe, expect, test } from "bun:test";
 import { fullCoreSchema } from "../../read-model/test/card-usage-scale-fixture.ts";
@@ -361,6 +362,16 @@ describe("the candidate read on a scaled store without table statistics", () => 
     expect(store.db.query(IDENTITY_OBSERVATION_COUNT_SQL).get()).toEqual({ n: store.observations });
   });
 
+  test(
+    "distinct sealed references reproduce the frozen facts on the scaled store",
+    () => {
+      const facts = store.db.query(INSTRUMENT_FACTS_SQL).all();
+      expect(facts.length).toBeGreaterThan(0);
+      expect(facts).toEqual(store.db.query(LEGACY_INSTRUMENT_FACTS_SQL).all());
+    },
+    TIMEOUT,
+  );
+
   test("the facts read reaches uses, units and mappings by key and scans no observation table", () => {
     const steps = explain(store.db, INSTRUMENT_FACTS_SQL, []).map((step) => step.detail);
     const text = steps.join("\n");
@@ -371,16 +382,89 @@ describe("the candidate read on a scaled store without table statistics", () => 
       "valuation_observations",
     ])
       expect(text).not.toContain(table);
-    // Uses are reached from each current identity observation by primary key,
-    // never by scanning the use, identifier or mapping tables whole.
-    expect(text).not.toMatch(/SCAN (u|t|n|td|c|d)\b/u);
-    expect(text).toContain("SEARCH u USING INDEX sqlite_autoindex_identity_instrument_uses_1");
+    // The live read visits the indexed distinct uses of each eligible
+    // identifier. It never scans all publications or policy versions.
+    expect(text).not.toMatch(/SCAN (u|pub|td|c|d)\b/u);
+    expect(text).not.toMatch(/identity_instrument_uses|identity_observations/u);
+    expect(
+      steps.filter((step) => step.includes("SEARCH u USING PRIMARY KEY (identifier_id=?)")),
+    ).toHaveLength(2);
+    expect(text).toContain("SEARCH r USING AUTOMATIC COVERING INDEX (id=?)");
+    expect(text).not.toContain("MATERIALIZE uses");
+    expect(text).toContain(
+      "SEARCH pub USING COVERING INDEX published_parse_runs_run (parse_run_id=?)",
+    );
+    expect(text).toContain(
+      "SEARCH r USING INDEX sqlite_autoindex_identity_runs_2 (parse_run_id=? AND policy_version>?)",
+    );
+    const maintenance = explain(
+      store.db,
+      "SELECT * FROM instrument_use_inputs WHERE identity_run_id=?",
+      ["synthetic"],
+    )
+      .map((step) => step.detail)
+      .join("\n");
+    expect(maintenance).not.toMatch(/SCAN (s|o|u|t|n)\b/u);
+    const backfill = explain(
+      store.db,
+      "SELECT i.* FROM instrument_use_inputs i CROSS JOIN identity_run_seals s ON s.identity_run_id=i.identity_run_id",
+      [],
+    )
+      .map((step) => step.detail)
+      .join("\n");
+    expect(backfill).toContain(
+      "SEARCH s USING COVERING INDEX sqlite_autoindex_identity_run_seals_1 (identity_run_id=?)",
+    );
+    expect(backfill).not.toMatch(/SCAN (s|u|t|n)\b/u);
+    expect(maintenance).toContain(
+      "SEARCH o USING INDEX sqlite_autoindex_identity_observations_2 (identity_run_id=?)",
+    );
+    expect(maintenance).toContain(
+      "SEARCH u USING INDEX sqlite_autoindex_identity_instrument_uses_1 (identity_observation_id=?)",
+    );
     for (const alias of ["t", "n"])
-      expect(text).toContain(
-        `SEARCH ${alias} USING INDEX sqlite_autoindex_identity_instrument_uses_1 (identity_observation_id=? AND role=?) LEFT-JOIN`,
+      expect(maintenance).toContain(
+        `SEARCH ${alias} USING INDEX sqlite_autoindex_identity_instrument_uses_1 (identity_observation_id=? AND role=?)`,
       );
-    // The walk itself: every published parse, through the view's covering index.
-    expect(text).toContain("SCAN pub USING COVERING INDEX published_parse_runs_run");
+    // Explain the actual guard as a predicate on a would-be NEW row. A
+    // SEARCH by identifier alone would revisit every use of a currency.
+    const guard = (
+      store.db
+        .query(
+          "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='sealed_instrument_uses_provenance'",
+        )
+        .get() as { sql: string }
+    ).sql
+      .split("\nWHEN ")[1]!
+      .split("\nBEGIN ")[0]!;
+    const witness = explain(
+      store.db,
+      `SELECT ${guard} FROM sealed_instrument_uses AS NEW WHERE NEW.identifier_id=?`,
+      ["identifier"],
+    )
+      .map((step) => step.detail)
+      .join("\n");
+    expect(witness).toContain(
+      "SEARCH u USING INDEX sqlite_autoindex_identity_instrument_uses_1 (identity_observation_id=?)",
+    );
+    expect(witness).not.toContain("identity_instrument_uses_identifier");
+    expect(witness).toContain(
+      "SEARCH x USING PRIMARY KEY (identifier_id=? AND identity_run_id=? AND is_security=?)",
+    );
+    expect(witness).not.toMatch(/SCAN (s|o|u|t|n)\b/u);
+    expect(witness).toContain(
+      "SEARCH o USING INDEX sqlite_autoindex_identity_observations_1 (id=?)",
+    );
+    const duplicate = explain(
+      store.db,
+      "SELECT 1 FROM sealed_instrument_uses x WHERE x.identifier_id=? AND x.identity_run_id=? AND x.is_security=? AND (x.witness_id=? OR (x.trade_unit_id IS ? AND x.unit_id IS ?))",
+      ["identifier", "run", 1, "observation", null, "currency"],
+    )
+      .map((step) => step.detail)
+      .join("\n");
+    expect(duplicate).toContain(
+      "SEARCH x USING PRIMARY KEY (identifier_id=? AND identity_run_id=? AND is_security=?)",
+    );
     const listed = explain(store.db, LISTED_AS_SQL, [])
       .map((step) => step.detail)
       .join("\n");
