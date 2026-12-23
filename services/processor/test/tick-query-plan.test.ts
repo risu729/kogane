@@ -59,6 +59,7 @@ const SMALL = new Set([
   "economic_identity_epochs",
   "expiry_rules",
   "price_promotion_cursor",
+  "reward_programs",
   "snapshot_selection_containers",
   "snapshot_selection_keys",
 ]);
@@ -142,13 +143,6 @@ const ACCEPTED: readonly PlanEntry[] = [
     statement: "ranked AS MATERIALIZED ( SELECT o.*,p.id parse_run_id",
     step: /^SCAN o$/u,
     reason: "`o` is the `ranked` CTE here (FROM ranked o); identities are reached by key",
-  },
-  {
-    kind: "exception",
-    ...SLICES_3_4,
-    statement: "FROM reward_bucket_claims_v2 c",
-    step: /^SCAN c USING INDEX reward_bucket_claims_v2_holding$/u,
-    reason: "the reward read projection builds from every current claim (docs/rewards.md)",
   },
   {
     kind: "exception",

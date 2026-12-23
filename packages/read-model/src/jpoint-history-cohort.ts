@@ -57,10 +57,13 @@ export const JPOINT_REWARD_MEMBERSHIP = `(c.program_id<>'program:j-point' OR (
  OR EXISTS (SELECT 1 FROM jpoint_totals t WHERE t.total_rank=1 AND t.total_fact_id=c.source_fact_id
    AND NOT EXISTS (SELECT 1 FROM jpoint_current_history h WHERE h.holding_account=t.holding_account))
  )))`;
+/** A bucket of another programme reads none of the J-POINT cohorts: its columns are NULL. */
 export const JPOINT_HISTORY_COLUMNS = `
  CASE WHEN r.program_id<>'program:j-point' THEN NULL
    WHEN EXISTS (SELECT 1 FROM jpoint_current_history h WHERE 'program:j-point:'||h.holding_account=r.holding_ref) THEN 'current'
    WHEN EXISTS (SELECT 1 FROM jpoint_histories h WHERE h.history_rank=1 AND 'program:j-point:'||h.holding_account=r.holding_ref) THEN 'stale'
    ELSE 'unavailable' END AS jpoint_history_state,
- (SELECT h.fetched_at FROM jpoint_histories h WHERE h.history_rank=1 AND 'program:j-point:'||h.holding_account=r.holding_ref) AS jpoint_history_observed_at,
- (SELECT h.history_fact_id FROM jpoint_histories h WHERE h.history_rank=1 AND 'program:j-point:'||h.holding_account=r.holding_ref) AS jpoint_history_fact_id`;
+ CASE WHEN r.program_id='program:j-point' THEN
+   (SELECT h.fetched_at FROM jpoint_histories h WHERE h.history_rank=1 AND 'program:j-point:'||h.holding_account=r.holding_ref) END AS jpoint_history_observed_at,
+ CASE WHEN r.program_id='program:j-point' THEN
+   (SELECT h.history_fact_id FROM jpoint_histories h WHERE h.history_rank=1 AND 'program:j-point:'||h.holding_account=r.holding_ref) END AS jpoint_history_fact_id`;
