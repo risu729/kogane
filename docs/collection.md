@@ -1105,7 +1105,7 @@ message, `attemptId: message-<that digest>`, run window the message's own date,
 `vpoint-pay-email-parser`) from `notification.eml` to `normalized-event.json`.
 The event and provenance retain their v2 schemas. A corrected numeric
 extraction that changes a normalized value uses transformer version
-`vpoint-pay-email-event-v2.1`. This includes the separate post-use balance
+`vpoint-pay-email-event-v2.1`. This includes a balance under its own heading
 line and refusing a number borrowed from another field. All byte-identical
 normalizations keep the original transformation version. See the
 [notification scope and gaps](../services/collector-vpoint-pay/README.md#scope-checked-on-2026-12-21).

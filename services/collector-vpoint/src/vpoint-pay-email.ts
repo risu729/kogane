@@ -316,7 +316,7 @@ async function normalize(
     detail: field(text, eventType === "balance-addition" ? "加算方法" : "取引内容"),
     amountYen: numericField(lines, amountLabel, "yen"),
     usedPoints: numericField(lines, "内、利用Vポイント数", "points"),
-    balanceYen: numericField(lines, balanceLabel, eventType === "usage" ? "usage-balance" : "yen"),
+    balanceYen: numericField(lines, balanceLabel, "yen", BALANCE_HEADINGS[eventType]),
   };
   // The normalized fields and transformation version enter the sealed
   // terminal digest. Compare exactly what JSON would store, including null
@@ -381,19 +381,27 @@ function field(text: string, label: string): string | null {
   return value && value.length > 0 ? value : null;
 }
 
+// Usage and charge notices state the balance under a heading of its own, with a
+// blank line before the value; a balance addition uses a labelled field instead.
+const BALANCE_HEADINGS: Partial<Record<VPointPayEmailEventType, string>> = {
+  usage: "＜ご利用後の残高＞",
+  charge: "＜チャージ後の残高＞",
+};
+
 // A field has one value. Count a duplicate even when one of its values is
 // blank. A substring match can otherwise borrow the next labelled amount,
 // or turn a decimal, bad grouping or a second number into a different value.
 function numericField(
   lines: readonly string[],
   label: string,
-  kind: "yen" | "usage-balance" | "points",
+  kind: "yen" | "points",
+  heading?: string,
 ): number | null {
   let value: string | undefined;
   for (const [index, line] of lines.entries()) {
-    if (kind === "usage-balance" && line === "＜ご利用後の残高＞") {
+    if (line === heading) {
       if (value !== undefined) return null;
-      value = lines[index + 1] ?? "";
+      value = lines.slice(index + 1).find((next) => next !== "") ?? "";
       continue;
     }
     const separator = line.indexOf(":");

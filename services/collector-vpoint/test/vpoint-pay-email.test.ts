@@ -32,7 +32,9 @@ describe("V Point Pay notification email", () => {
       ["◇利用後の残高：12,345円", 12345],
       ["＜ご利用後の残高＞\r\n　0 円　", 0],
       ["＜ご利用後の残高＞\r\n", null],
-      ["＜ご利用後の残高＞\r\n\r\n10円", null],
+      ["＜ご利用後の残高＞\r\n\r\n10円\r\n\r\nなお、ご了承ください。", 10],
+      ["＜ご利用後の残高＞\r\n\r\nなお、ご了承ください。\r\n10円", null],
+      ["＜チャージ後の残高＞\r\n\r\n10円", null],
       ["＜ご利用後の残高＞\r\n◇利用金額：10円", null],
       ["＜ご利用後の残高＞\r\n10ポイント", null],
       ["＜ご利用後の残高＞\r\n10円と20円", null],
@@ -61,6 +63,19 @@ describe("V Point Pay notification email", () => {
         expect((await parseVPointPayEmail(withOwnBalance))?.event.balanceYen).toBe(50);
       }
     }
+  });
+
+  test("reads the balance a charge notice puts under its own heading", async () => {
+    const text =
+      "◇取引内容　:　入金\r\n◇チャージ金額　:　1,000円\r\n\r\n＜チャージ後の残高＞\r\n\r\n";
+    const subject = "チャージ受付のお知らせ";
+    const parsed = await parseVPointPayEmail(notification(`${text}1,500円`, subject));
+    expect(parsed?.event.amountYen).toBe(1000);
+    expect(parsed?.event.balanceYen).toBe(1500);
+    const duplicate = `${text}1,500円\r\n◇チャージ後の残高：1,500円`;
+    expect(
+      (await parseVPointPayEmail(notification(duplicate, subject)))?.event.balanceYen,
+    ).toBeNull();
   });
 
   test("never guesses a number from another line or part of a malformed field", async () => {

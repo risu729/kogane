@@ -307,12 +307,14 @@ displaying notifications after the registered V Point Pay address changes to the
 alias, while Gmail backfill avoids forwarding loops.
 
 A numeric field must contain a single integer in the expected unit, either
-ungrouped or with three-digit groups. The usage fixture also shows
-`＜ご利用後の残高＞` (balance after use) with the yen value on the immediately
-following line. That form applies only to usage. Duplicate or malformed figures
-stay unknown. A notification missing its required amount retains the original
-mail and fails the downstream parser. A stated balance is an observation at
-message time. See the
+ungrouped or with three-digit groups. Real usage and charge notices state the
+balance under a heading, `＜ご利用後の残高＞` (balance after use) or
+`＜チャージ後の残高＞` (balance after the charge), with a blank line and then
+the yen value. The next non-blank line must be that value alone. Each heading
+counts only in its own type of notice. Duplicate or malformed figures stay
+unknown. A notification missing its required amount retains the original mail
+and fails the downstream parser. A stated balance is an observation at message
+time. See the
 [scope table and holder procedure](../collector-vpoint-pay/README.md#scope-checked-on-2026-12-21)
 for gaps including current wallet balance and full statements.
 
