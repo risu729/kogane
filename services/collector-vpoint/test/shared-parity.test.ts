@@ -14,6 +14,7 @@
 import { describe, expect, test } from "bun:test";
 import { readTerminal, sha256Hex, terminalKey } from "../../../packages/collection/src/index";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
+import { vPointPayNotificationEvent } from "../../../packages/parsers/src/parsers/v-point-pay.ts";
 import { persistVPointPayEmailRun, persistVPointRun } from "../src/shared-run";
 import { storeArtifact } from "../src/storage";
 import { collectVPoint } from "../src/vpoint";
@@ -243,7 +244,124 @@ describe("v-point-pay-email: the shared target keeps the stored message, not mor
     expect(await sha256Hex(legacyJson)).toBe(json.sha256);
     expect(result.manifest.runId).toBe(stored.event.id);
     const terminal = await sharedBytes(shared, terminalKey("v-point-pay-email", stored.event.id));
-    return { legacyEml, sharedEml, sharedJson, terminal, prepared };
+    return { legacyEml, sharedEml, sharedJson, terminal, prepared, shared };
+  }
+
+  async function prepare(raw: Uint8Array) {
+    const parsed = await parseVPointPayEmail(raw);
+    if (!parsed) throw new Error("fixture_not_parsed");
+    return await prepareVPointPayEmail({
+      parsed,
+      envelopeFrom: "info@prepaid.smbc-card.com",
+      ...ENVELOPE,
+    });
+  }
+
+  test("an unchanged usage produces its original v2 terminal digest", async () => {
+    const raw = notification("◇利用金額：1円");
+    const bucket = new FakeR2Bucket();
+    const saved = await persistVPointPayEmailRun(bucket, await prepare(raw), PRODUCER_VERSION);
+    // Measured on the synthetic message before the correction.
+    expect(saved.terminalDigest).toBe(
+      "cab1f8cc7c378a933de1f4a2e6fa557bc5ed9feae7db241c30523be2769c2f99",
+    );
+    const replay = await persistVPointPayEmailRun(bucket, await prepare(raw), PRODUCER_VERSION);
+    expect(replay.outcome).toBe("already_persisted");
+    expect(bucket.putKeys).toHaveLength(3);
+  });
+
+  test("an earlier sealed pair stays immutable if re-extraction would change its balance", async () => {
+    const raw = notification("◇利用金額：1円\r\n＜ご利用後の残高＞\r\n1,000円");
+    const parsed = await parseVPointPayEmail(raw);
+    if (!parsed) throw new Error("fixture_not_parsed");
+    const previous = await prepareVPointPayEmail({
+      parsed: {
+        ...parsed,
+        transformerVersion: undefined,
+        event: { ...parsed.event, balanceYen: null },
+      },
+      envelopeFrom: "info@prepaid.smbc-card.com",
+      ...ENVELOPE,
+    });
+    const bucket = new FakeR2Bucket();
+    const original = await persistVPointPayEmailRun(bucket, previous, PRODUCER_VERSION);
+    expect(original.terminalDigest).toBe(
+      "b7bd0a521b6af1723fd076c6d75e66f988c7c583854ed862c22451e31631a4e4",
+    );
+    const replay = await persistVPointPayEmailRun(bucket, await prepare(raw), PRODUCER_VERSION);
+    expect(replay).toMatchObject({
+      outcome: "conflict",
+      reasonCode: "terminal_digest_mismatch",
+      storedDigest: original.terminalDigest,
+    });
+    expect(bucket.putKeys).toHaveLength(3);
+    expect(await readTerminal(bucket, "v-point-pay-email", parsed.event.id)).toMatchObject({
+      outcome: "found",
+      terminalDigest: original.terminalDigest,
+    });
+  });
+
+  test("new direct and forwarded notifications parse the stated balance at event time", async () => {
+    const inner = notification("◇利用金額：1円\r\n＜ご利用後の残高＞\r\n1,000円");
+    for (const [raw, sender, delivery] of [
+      [inner, "info@prepaid.smbc-card.com", "direct"],
+      [forwarded(inner), "owner@example.invalid", "forwarded-rfc822"],
+    ] as const) {
+      const { sharedEml, sharedJson, prepared, shared } = await compare(raw, sender);
+      expect(sharedEml).toEqual(inner);
+      expect(prepared.event.sourceProvenance?.delivery).toBe(delivery);
+      const replay = await persistVPointPayEmailRun(shared, prepared, PRODUCER_VERSION);
+      expect(replay.outcome).toBe("already_persisted");
+      if (replay.outcome !== "already_persisted") throw new Error("missing_terminal");
+      expect(replay.manifest.transformations[0]?.transformerVersion).toBe(
+        "vpoint-pay-email-event-v2.1",
+      );
+      expect(shared.putKeys).toHaveLength(3);
+      const { observations } = parseSaved(
+        sharedJson,
+        prepared.normalizedSha256,
+        prepared.event.occurredAt,
+      );
+      expect(observations).toHaveLength(2);
+      expect(observations[0]).toMatchObject({
+        kind: "transaction",
+        status: "notified",
+        amountMinor: -1,
+      });
+      expect(observations[1]).toMatchObject({
+        kind: "balance",
+        metric: "prepaid_balance_after_event",
+        amountMinor: 1000,
+        asOf: prepared.event.occurredAt,
+        observedAt: prepared.event.occurredAt,
+      });
+    }
+  });
+
+  test("a blank amount retains its EML but cannot publish a transaction using the balance", async () => {
+    const raw = notification("◇利用金額：\r\n◇利用後の残高：12円");
+    const { sharedEml, sharedJson, prepared } = await compare(raw, "info@prepaid.smbc-card.com");
+    expect(sharedEml).toEqual(raw);
+    expect(prepared.event.amountYen).toBeNull();
+    expect(prepared.event.balanceYen).toBe(12);
+    expect(() =>
+      parseSaved(sharedJson, prepared.normalizedSha256, prepared.event.occurredAt),
+    ).toThrow("non-declined notification amountYen must not be null");
+  });
+
+  function parseSaved(bytes: Uint8Array, sha256: string, fetchedAt: string) {
+    return vPointPayNotificationEvent.parse(bytes, {
+      id: 1,
+      sourceId: "v-point-pay",
+      runStatus: "success",
+      runFailureCount: 0,
+      dataset: "notification-event",
+      artifactKey: "normalized-event.json",
+      url: null,
+      mime: "application/json",
+      fetchedAt,
+      sha256,
+    });
   }
 
   test("a directly delivered notification is stored identically on both targets", async () => {
