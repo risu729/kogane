@@ -708,7 +708,12 @@ that predate the mise automation layout still use the legacy adapter. Historical
 workflow reruns do not acquire new workflow protections and are not a supported
 rollback procedure. Future retirements must establish an immutable compatible
 commit boundary and activate its workflow floor before irreversible production
-cleanup. Never lower the floor to make an old release pass.
+cleanup. Never lower the floor to make an old release pass. The exception is a
+retirement that takes nothing any other Worker needs: a rollback gate that
+refuses the retired Worker is then enough, and the others keep their rollback
+targets. The V Point Pay Worker
+([2026-12-23](legacy-retirement.md#retired-v-point-pay-app-worker--2026-12-23))
+is that case.
 
 Its record is per target: the Workers it rolled back are recorded at the older
 commit and the others keep the commit the previous record gave them. So the next

@@ -199,7 +199,7 @@ pinned and no offer under the old pin is open.
 **Do not roll this Worker back past 1.1.0 once Fumi has pinned it.** An older
 Worker refuses the `authenticatedDomain` field as an unknown key, so every
 authentication code would fail until it expires, and Fumi never pins a lower
-version by itself. Roll forward with a fixed version instead; the
-rollback workflow refuses such a target. If an older Worker
-must be deployed, Fumi's configuration first needs a hand-written revision with
-the 1.0.0 manifest.
+version by itself. Roll forward with a fixed version instead; the rollback
+workflow refuses such a target. Deploying an older Worker anyway needs a
+reviewed change of that gate, after a hand-written revision of Fumi's
+configuration with the 1.0.0 manifest.

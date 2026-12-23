@@ -129,5 +129,11 @@ to be stopped or changed (2026-12-23 10:32 UTC). Checks on 2026-12-23:
   is deleted. The `v-point-pay` collector id and its ingest route stay
   registered, so any run it wrote remains readable.
 
-The disabled `vpoint-pay` entry in `config/alarm-jobs.json` stays: it stands for
-the notices, not for this Worker.
+The disabled `vpoint-pay` entry in `config/alarm-jobs.json` stays, unsupported
+and without a Worker: it is the app collection job that the schedule and
+collection-quality readings name.
+
+Do not re-run a `Deploy` run from before this retirement, and do not dispatch
+`Deploy` for an older commit. A historical run uses its own workflow and could
+upload the Worker again. A new run for an older commit selects only this Worker,
+which no step deploys any more, and fails.
