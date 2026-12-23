@@ -50,6 +50,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "1bde32f526bd4bf2e4036cdcee83ce87b64cffb79aa4cd343f965817e91d2795",
     "packages/domain/src/values.ts":
       "8dbd56b587a436b5c6809b399e6b444e08835f89d176f3bcd0a03a170068c987",
+    "packages/domain/src/yodobashi.ts":
+      "d18074e26c54796ea65e5c2023d67e009bacad1f05a1cf655a6ae98fab8c07d5",
     "packages/observation-shared/src/normalized-decimal.ts":
       "2c2ffee7636e5c0be5957db53c57c439e6b125fa5428cc29c9d1814cc284cbcd",
     "poc/observation-pipeline/src/aggregator-link-status.ts":
@@ -192,6 +194,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "2c2fa509b9df39c75c854adca077284ef02b34c834cfc7caf5a524eb407b62d7",
     "poc/observation-pipeline/src/parsers/vpass.ts":
       "5a1ce5cb855a7e2df17e392c957b8337d74273bdaadb074a2b77c48ad88ffa1a",
+    "poc/observation-pipeline/src/parsers/yodobashi.ts":
+      "39c535f8d8b1d92e4d5878ebbca9c7c2c54d2a98cb43d81993f428143ce60bf2",
     "poc/observation-pipeline/src/sbi-shinsei-period-contract.ts":
       "4700253c653f928185ec45e38deb598d03b446e4dfad48427ab688c00174cf28",
     "poc/observation-pipeline/src/scheduled-payment.ts":
@@ -1288,6 +1292,23 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/parsers/sbi-strict.ts",
         "poc/observation-pipeline/src/parsers/util.ts",
         "poc/observation-pipeline/src/parsers/vpass.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "yodobashi-balance": {
+      version: "1.0.0",
+      codeDigest: "9993a81fb191252acc40ecf977be823add6643896e1763c8520eb87327816c83",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/domain/src/yodobashi.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/parsers/yodobashi.ts",
         "poc/observation-pipeline/src/types.ts",
       ],
     },

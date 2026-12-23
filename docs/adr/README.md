@@ -640,3 +640,6 @@ for current behavior.
 - [ADR 0143 – Keep d POINT member observations separate from reward claims](0143-d-point-observations.md)
   — proposed until the PR merges. Preserve one member's split, activity
   and upcoming loss dates without automatic reward claims.
+- [ADR 0144 – Preserve the dated Yodobashi Gold Point balance](0144-yodobashi-gold-point.md)
+  — proposed until the PR merges. Keep the online member total with the
+  date shown on the same page and leave renewal unverified.
