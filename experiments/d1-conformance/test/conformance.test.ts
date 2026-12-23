@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import workerThreads from "node:worker_threads";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import {
   CORE_MIGRATIONS_URL,
@@ -82,12 +83,56 @@ test("the scheduled verdict distinguishes a failed case from failed final integr
   ).toEqual({ completed: 1, failed: [], foreignKeyViolations: 1, unloggedCount: 2 });
 });
 
+test("the preload installs the Processor suite's Miniflare guards", () => {
+  // Importing a guard installs it, so look for its mark instead. Without the
+  // D1 one, a statement can be freed before its in-flight batch is read.
+  const mark = (name: string) => Symbol.for(`kogane.processor.miniflare-${name}`);
+  expect(mark("d1-lifetime") in Miniflare.prototype.getD1Database).toBe(true);
+  expect(mark("sync-proxy") in workerThreads.receiveMessageOnPort).toBe(true);
+});
+
+test("a race that loses a batch gives its caller the reason and reports only the code", async () => {
+  const { mf, db } = await fixture();
+  try {
+    // Reject the first of the two identical batches before it reaches D1.
+    const reason = new Error("synthetic transport reset");
+    let rejected = false;
+    const losing = {
+      prepare: (sql: string) => db.prepare(sql),
+      batch(statements: (D1PreparedStatement & { params?: unknown[] })[]) {
+        const race = statements.some((item) =>
+          item.params?.includes("event:synthetic-race-idempotent"),
+        );
+        if (rejected || !race) return db.batch(statements);
+        rejected = true;
+        return Promise.reject(reason);
+      },
+    } as unknown as D1Database;
+    const failures: { name: string; error: unknown }[] = [];
+    const report = await runConformance(losing, "local-miniflare", (name, error) => {
+      failures.push({ name, error });
+    });
+    expect(failures.map((item) => item.name)).toEqual(["race-idempotent"]);
+    expect((failures[0]!.error as Error).cause).toEqual([reason]);
+    expect(report.passed).toBe(false);
+    expect(outcome(report).failed).toEqual([
+      { name: "race-idempotent", errorCode: "race_success_count" },
+    ]);
+    expect(JSON.stringify(report)).not.toContain(reason.message);
+  } finally {
+    await mf.dispose();
+  }
+}, 120_000);
+
 const controller = { scheduledTime: 0, cron: "0 0 9 10 *", noRetry() {} };
 
 test("synthetic binding batches pass A1-A8, races, every-position faults and final integrity", async () => {
   const { mf, db } = await fixture();
   try {
-    const report = await runConformance(db, "local-miniflare");
+    // The corpus is synthetic, so a failed case may print its whole error here.
+    const report = await runConformance(db, "local-miniflare", (name, error) => {
+      console.error(name, error);
+    });
     expect(report.cases.filter((item) => !item.passed)).toEqual([]);
     expect(report.cases.length).toBe(corpus.cases.length);
     expect(report.passed).toBe(true);

@@ -151,6 +151,8 @@ stubs produced only by accessors are outside this temporary guard's scope.
 Synchronous `prepare`, `bind` and `withSession` results keep the same guard;
 native metadata, async results, SQL and error values are forwarded unchanged.
 R2 and bindings read through arbitrary `getBindings` calls are not wrapped.
+`experiments/d1-conformance` runs D1 batches on Miniflare too and preloads the
+same guards from its own `bunfig.toml`.
 
 This addresses the missing-heap-address failure tracked by
 [issue 1049](https://github.com/risu729/kogane/issues/1049) and upstream

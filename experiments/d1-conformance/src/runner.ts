@@ -40,8 +40,9 @@ function closedError(error: unknown, codes: readonly string[]): string | null {
  * migration 0108).
  */
 const TABLES_PER_STATEMENT = 24;
-function assert(ok: boolean, code: string): asserts ok {
-  if (!ok) throw new Error(code);
+/** `causes` is an array, so `closedError` never reads a code out of it. */
+function assert(ok: boolean, code: string, causes?: unknown[]): asserts ok {
+  if (!ok) throw new Error(code, { cause: causes });
 }
 function prepare(db: D1Database, write: SqlWrite): D1PreparedStatement {
   return db.prepare(write.sql).bind(...write.binds);
@@ -175,7 +176,7 @@ async function ordinary(db: D1Database, sql: string[], item: BatchCase): Promise
   } catch (error) {
     code = closedError(error, item.codes ?? []);
     metric = failedMetric(item.writes);
-    assert(item.expect === "reject" && code !== null, "unexpected_batch_error");
+    assert(item.expect === "reject" && code !== null, "unexpected_batch_error", [error]);
   }
   if (item.expect === "reject") {
     assert(output === undefined && code !== null, "expected_rejection_missing");
@@ -228,12 +229,17 @@ async function racing(db: D1Database, item: RaceCase): Promise<CaseReport> {
   const results = await Promise.allSettled(item.race.map((writes) => batch(db, writes)));
   const successful = results.filter((result) => result.status === "fulfilled");
   const rejected = results.filter((result) => result.status === "rejected");
-  assert(successful.length === (item.expect === "exclusive" ? 1 : 2), "race_success_count");
+  assert(
+    successful.length === (item.expect === "exclusive" ? 1 : 2),
+    "race_success_count",
+    rejected.map((result) => result.reason),
+  );
   assert(rejected.length === (item.expect === "exclusive" ? 1 : 0), "race_failure_count");
   const codes = rejected.map((result) => closedError(result.reason, item.codes ?? []));
   assert(
     codes.every((code) => code !== null),
     "race_unexpected_error",
+    rejected.map((result) => result.reason),
   );
   if (item.expect === "idempotent")
     assert(
@@ -256,7 +262,15 @@ async function racing(db: D1Database, item: RaceCase): Promise<CaseReport> {
   };
 }
 
-export async function runConformance(db: D1Database, runtime: "local-miniflare" | "remote-d1") {
+/**
+ * `onFailure` gets the error behind a failed case. The report keeps only its
+ * closed code, so a caller that may print more, such as a local test, asks here.
+ */
+export async function runConformance(
+  db: D1Database,
+  runtime: "local-miniflare" | "remote-d1",
+  onFailure?: (name: string, error: unknown) => void,
+) {
   const reports: CaseReport[] = [];
   const chunks = Math.ceil(Object.keys(corpus.baselineCounts).length / TABLES_PER_STATEMENT);
   const queryBudgetUpperBound =
@@ -296,6 +310,7 @@ export async function runConformance(db: D1Database, runtime: "local-miniflare" 
     try {
       reports.push("race" in item ? await racing(db, item) : await ordinary(db, sql, item));
     } catch (error) {
+      onFailure?.(item.name, error);
       reports.push({
         name: item.name,
         passed: false,
