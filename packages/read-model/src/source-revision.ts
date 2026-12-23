@@ -158,7 +158,7 @@ export const REVISION_EXCLUDED_TABLES = [
   // CORE 0132 materializes the coverage lookup from the already tracked
   // claims, published parses, seals and exclusions. It has no own evidence.
   "balance_coverage_scopes",
-  // CORE 0146 summarizes sealed identifier uses. Their seals already
+  // CORE 0147 summarizes sealed identifier uses. Their seals already
   // advance the revision and the derived rows have no independent input.
   "sealed_instrument_uses",
   // ADR 0129's sweep gates (migration 0109): where a cursor sweep's last

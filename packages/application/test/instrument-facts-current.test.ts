@@ -1,4 +1,4 @@
-// Frozen-query differential and seal lifecycle for CORE 0146 to 0150. All fixtures
+// Frozen-query differential and seal lifecycle for CORE 0147 to 0151. All fixtures
 // use synthetic accounts and the production identity writer.
 import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -8,8 +8,8 @@ import { LEGACY_INSTRUMENT_FACTS_SQL } from "./instrument-facts-legacy-sql.ts";
 import { World, BROKER_B, stubDatabase, type Position } from "./instrument-resolution-world.ts";
 
 const migrations = [
-  "0146_sealed_instrument_uses",
-  ...[1, 2, 3, 4].map((part) => `0${146 + part}_sealed_instrument_uses_backfill_${part}`),
+  "0147_sealed_instrument_uses",
+  ...[1, 2, 3, 4].map((part) => `0${147 + part}_sealed_instrument_uses_backfill_${part}`),
 ].map((name) =>
   readFileSync(new URL(`../../storage-d1/migrations/core/${name}.sql`, import.meta.url), "utf8"),
 );
@@ -40,7 +40,7 @@ beforeAll(() => {
 
 describe("instrument references at the identity seal", () => {
   test("backfill and later seals agree, repeated uses collapse and a newer empty policy suppresses an old use", async () => {
-    const w = new World(coreDatabase("0017", "0146"));
+    const w = new World(coreDatabase("0017", "0147"));
     try {
       const pos = position("SYN0123");
       await w.capture("sbi-securities", [pos, pos]);
@@ -70,7 +70,7 @@ describe("instrument references at the identity seal", () => {
   }, 60_000);
 
   test("the four backfill parts cover every older seal, and a seal made between them is stored once", async () => {
-    const w = new World(coreDatabase("0017", "0146"));
+    const w = new World(coreDatabase("0017", "0147"));
     try {
       const capture = (index: number) =>
         w.capture("sbi-securities", [position(`SYN${3000 + index}`)]);
@@ -113,7 +113,7 @@ describe("instrument references at the identity seal", () => {
   }, 60_000);
 
   test("a partial run's uses at migration appear only once, at seal", async () => {
-    const w = new World(coreDatabase("0017", "0146"));
+    const w = new World(coreDatabase("0017", "0147"));
     try {
       await w.capture("sbi-securities", [position("SYN0123")]);
       w.db.exec(`INSERT INTO identity_runs

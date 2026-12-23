@@ -231,7 +231,7 @@ policy, bounds and closed codes; the summary counts of the whole read.
 
 Each request counts current observations from identity run seals and refuses
 above 500,000 (`budget_exceeded`, `budget:identityObservations=500000`).
-CORE 0146 indexes distinct uses of each identifier per sealed identity run.
+CORE 0147 indexes distinct uses of each identifier per sealed identity run.
 The facts read starts with eligible identifiers and checks current publication,
 policy and source visibility for the matching runs. Repeated observations with
 the same references in one run add no lookup work. History containing many

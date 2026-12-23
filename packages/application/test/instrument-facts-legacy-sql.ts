@@ -1,4 +1,4 @@
-// Frozen before CORE 0146. Keep independent from the current query.
+// Frozen before CORE 0147. Keep independent from the current query.
 export const LEGACY_INSTRUMENT_FACTS_SQL = `WITH eligible AS MATERIALIZED (
  SELECT m.identifier_id,m.instrument_id,m.method,m.status,m.revision,m.label,i.kind,
   CASE WHEN m.method='rule' AND EXISTS(SELECT 1 FROM decision_revisions d

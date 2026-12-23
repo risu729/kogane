@@ -1551,7 +1551,7 @@ review's observation limit does little to reduce work below that limit.
 
 ### Decision
 
-CORE 0146 stores each distinct tuple of run, identifier, security role flag and
+CORE 0147 stores each distinct tuple of run, identifier, security role flag and
 the security's two companion identifiers (`trade-unit`, `unit`). Each new seal
 inserts the same tuples for that run in the sealing transaction. Unsealed work
 stays out of the lookup. A failed insert rolls back the seal, so resuming the
@@ -1569,8 +1569,8 @@ witness or duplicates a tuple. Guards also reject updates, deletes and
 replacement. The table has no rowid that could replace a different entry.
 The ledger protects these references as append-only identity inputs.
 
-CORE 0146 creates the table and the seal trigger. CORE 0147 to 0150 then add the
-references of older seals, a quarter of the run id range each, and 0150 adds the
+CORE 0147 creates the table and the seal trigger. CORE 0148 to 0151 then add the
+references of older seals, a quarter of the run id range each, and 0151 adds the
 guard. D1 allows 30 seconds for one migration file, not for one statement. A
 seal made between two files adds its own references, and the later file skips
 them. If a file fails, nothing of it is kept and no Worker is deployed. The next
