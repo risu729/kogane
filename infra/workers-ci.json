@@ -57,6 +57,11 @@
       "config": "wrangler.jsonc"
     },
     {
+      "name": "epos-worker",
+      "path": "services/collector-epos",
+      "config": "wrangler.jsonc"
+    },
+    {
       "name": "processor",
       "path": "services/processor",
       "config": "wrangler.jsonc"

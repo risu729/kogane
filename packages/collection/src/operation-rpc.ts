@@ -157,6 +157,14 @@ export const OPERATION_CONNECTIONS: readonly OperationConnection[] = [
     cron: "30 21 * * *",
   },
   {
+    connectionId: "epos",
+    workspace: "collector-epos",
+    source: "epos",
+    terminalSource: "epos",
+    action: "collect",
+    cron: "45 22 * * *",
+  },
+  {
     connectionId: "st-george",
     workspace: "collector-st-george",
     source: "st-george",

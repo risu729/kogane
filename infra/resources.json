@@ -536,6 +536,61 @@
       ]
     },
     {
+      "directory": "services/collector-epos",
+      "workspace": "services",
+      "disposition": {
+        "source": "EPOS Net inquiries, ADR 0141",
+        "proposedAction": "promote-service",
+        "proposedTarget": "services/collector-epos",
+        "requiredVerification": "Verify the first Browser Run collection, challenge stop and registered datasets before enabling the schedule",
+        "executionStatus": "INTEGRATED_UNDEPLOYED",
+        "planLiveResourceStatus": "NOT_VERIFIED",
+        "liveResourceStatus": "LIVE(buckets=kogane-raw-evidence)"
+      },
+      "workers": [
+        {
+          "config": "services/collector-epos/wrangler.jsonc",
+          "name": "kogane-epos-collector",
+          "main": "src/schedule-entrypoint.ts",
+          "role": "not-deployed",
+          "liveWorker": false,
+          "crons": [],
+          "emailHandler": false,
+          "d1": [
+            {
+              "binding": "SCHEDULE_DB",
+              "databaseName": "kogane-raw-evidence",
+              "databaseId": "b335a887-250d-45c9-bd72-af83f35fdc60",
+              "live": true
+            }
+          ],
+          "r2": [
+            {
+              "binding": "DATA",
+              "bucket": "kogane-raw-evidence",
+              "live": true
+            }
+          ],
+          "kv": [],
+          "queueProducers": [],
+          "queueConsumers": [],
+          "durableObjects": [],
+          "durableObjectExports": [],
+          "durableObjectMigrations": [],
+          "containers": [],
+          "browserBinding": "BROWSER",
+          "vpcNetworks": [],
+          "serviceBindings": [],
+          "varNames": [
+            "COLLECTOR_SCHEMA_VERSION",
+            "RELEASE_SHA"
+          ],
+          "requiredSecretNames": [],
+          "unextractedKeys": []
+        }
+      ]
+    },
+    {
       "directory": "services/collector-globalpass",
       "workspace": "services",
       "disposition": {
@@ -1583,6 +1638,10 @@
             {
               "binding": "SCHEDULE_PRESTIA_BANK",
               "service": "kogane-prestia-bank-collector"
+            },
+            {
+              "binding": "SCHEDULE_EPOS",
+              "service": "kogane-epos-collector"
             }
           ],
           "varNames": [
@@ -1665,7 +1724,7 @@
     }
   ],
   "summary": {
-    "configCount": 26,
+    "configCount": 27,
     "deployedWorkerCount": 13,
     "crons": [],
     "queues": [
@@ -1742,6 +1801,7 @@
         "bucket": "kogane-raw-evidence",
         "live": true,
         "readers": [
+          "kogane-epos-collector",
           "kogane-evidence-browser",
           "kogane-globalpass-collector-poc",
           "kogane-mizuho-collector",
@@ -1809,6 +1869,7 @@
         "databaseId": "b335a887-250d-45c9-bd72-af83f35fdc60",
         "live": true,
         "bindings": [
+          "kogane-epos-collector",
           "kogane-evidence-browser",
           "kogane-globalpass-collector-poc",
           "kogane-mizuho-collector",

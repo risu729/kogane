@@ -815,6 +815,22 @@ does not prove an accepted file or normalized history. These warnings contain no
 card, period, filename, response or exception text. The existing unit outcomes
 and successful siblings are unchanged.
 
+### EPOS Net (`services/collector-epos`, `kogane-epos-collector`)
+
+The [Worker](../services/collector-epos/README.md) reads the
+[PC member inquiries](sources/epos.md) with a fresh Browser Run session.
+CORE 0134 seeds a disabled daily job at 07:45 JST. The only login route is
+one normal form submission. A challenge or expired session stops the run.
+
+Source `epos` and producer `collector-epos` publish up to seven units.
+`usage/YYYY-MM.json` carries the current and two preceding JST months
+individually as `monthly-usage`. The remaining keys are `payments.json`,
+`payment-history.json`, `points.json` and `prepaid-balance.json`.
+All are sanitized projections of the displayed data. The role, transformation
+and UTF-8 JSON media type are checked at registration. No browser state is
+stored. See [ADR 0141](adr/0141-epos-inquiry-observations.md) for the
+independent unit policy and the limits on accounting use.
+
 ### Vpass (`services/collector-vpass`, `kogane-vpass-collector-poc`)
 
 Daily reported credit snapshots (ADR 0105) are independent
