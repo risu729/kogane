@@ -112,6 +112,13 @@ export function classifyBalance(input: BalanceSemanticInput): BalanceSemantic {
       "基本ポイントと期間・用途限定ポイントは表示された合計に含まれます。チャージ専用ポイントは未確認です。",
       { assetClass: "reward", timeBasis: "reported_snapshot" },
     );
+  if (matches("ponta", "ponta-balance", ["displayed_ponta_points"]))
+    return result(
+      "asset",
+      "Pontaポイント",
+      "PontaWeb で確認した残高です。リクルートポイントとサイト限定分は含みません。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
   if (matches("recruit-point", "recruit-point-balances", ["displayed_recruit_points"]))
     return result(
       "asset",

@@ -393,6 +393,7 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
     "0146_d_point_observations.sql",
     "0152_yodobashi_balance.sql",
     "0153_wester_points_balance.sql",
+    "0154_ponta_balance.sql",
   ]) {
     const policy = readFileSync(
       join(EXPERIMENT_ROOT, "../../packages/storage-d1/migrations/core", migration),

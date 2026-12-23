@@ -238,6 +238,12 @@ record quoting the provider's terms themselves**. Otherwise
 `verification='needs-rule-verification'` and `family='unsupported'`; a migration
 CHECK enforces this pairing. Unverified rules derive no expiry.
 
+[CORE 0154](adr/0146-ponta-balance.md) registers `program:ponta` in
+`points:ponta`. [Membership and linkage](sources/ponta.md#expiry-and-history)
+can change which activity renews a balance. The displayed day alone
+establishes no terms or qualifying history. Keep `rule:ponta:validity`
+unsupported with `needs-rule-verification`. No claim promotion is enabled.
+
 [CORE 0153](adr/0145-wester-points-balance.md) registers
 `program:wester` in `points:wester`. The
 [observed breakdown](sources/wester.md#balances-and-through-days)

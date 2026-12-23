@@ -49,6 +49,8 @@ import { smbcForeignOrdinaryBalance } from "../src/parsers/smbc-foreign-ordinary
 import { smbcForeignBalance } from "./smbc-foreign-fixture.ts";
 import { recruitPointBalances } from "../src/parsers/recruit-point.ts";
 import { recruitBalancesFixture } from "./recruit-point-fixture.ts";
+import { pontaBalance } from "../src/parsers/ponta.ts";
+import { pontaFixture } from "./ponta-fixture.ts";
 import { westerPointsBalance } from "../src/parsers/wester.ts";
 import { westerFixture } from "./wester-fixture.ts";
 import { yodobashiBalance } from "../src/parsers/yodobashi.ts";
@@ -498,6 +500,17 @@ const VPASS_CREDIT: ContractParser = {
 };
 
 export const CONTRACT_PARSERS: ContractParser[] = [
+  cases(
+    pontaBalance,
+    meta("ponta", "balance", { artifactKey: "balance.json", fetchUnitKey: "balance" }),
+    {
+      "dated-total": json(pontaFixture()),
+      "recruit-route": json({
+        ...pontaFixture(),
+        page: "https://point.recruit.co.jp/point/balanceRef/",
+      }),
+    },
+  ),
   cases(
     westerPointsBalance,
     meta("wester", "points-balance", {

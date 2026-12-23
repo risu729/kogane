@@ -29,6 +29,33 @@ function input(
 }
 
 describe("non-SBI account identification", () => {
+  test("PontaWeb resolves one member without assigning a Recruit or au account", () => {
+    const slot = "ponta:member:points";
+    const reward = otherIdentity(
+      input("ponta", slot, { kind: "balance", currency: null, instrument: "PONTA_POINT" }),
+    );
+    expect(reward.account).toMatchObject({
+      key: [slot],
+      status: "provider-local",
+      role: "reward-account",
+    });
+    expect(reward.instruments).toMatchObject([
+      { scope: "ponta", kind: "reward", namespace: "reward-program", value: "PONTA_POINT" },
+    ]);
+    for (const other of [
+      "ponta:member",
+      "ponta:member:points:extra",
+      "recruit-point:member:common",
+      "au-pay:member",
+    ])
+      expect(
+        otherIdentity(input("ponta", other, { instrument: "PONTA_POINT" })).account.status,
+      ).toBe("unresolved");
+    expect(otherIdentity(input("recruit-point", slot)).account.status).toBe("unresolved");
+    expect(otherIdentity(input("ponta", slot, { instrument: "JPY" })).account.status).toBe(
+      "unresolved",
+    );
+  });
   test("one WESTER member owns all three displayed amounts without a wallet or card link", () => {
     const member = "wester:member:points";
     for (const slot of ["total", "basic", "limited"]) {

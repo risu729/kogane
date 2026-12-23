@@ -99,6 +99,17 @@ successful parse published. No migration is required. Tests in
 `packages/parsers/test/sbi-vc-refusals.test.ts` cover both directions,
 malformed labels and a disagreement after a valid historical row.
 
+## PontaWeb passbook
+
+[ADR 0146](adr/0146-ponta-balance.md) limits `ponta-balance` to the
+[matching Ponta blocks](sources/ponta.md#balance-and-scope). A single
+`balance.json` from unit and dataset `balance` yields one
+`displayed_ponta_points` in `PONTA_POINT`. The two displays corroborate
+the same member amount. Keep the original strings in
+`_kogane.displayedExpiry` and `_kogane.detailExpiry`, and the civil day in
+`_kogane.validThrough`. No amount is attributed to an expiry lot. The
+balance remains separate from Recruit, site-limited balances and au PAY.
+
 ## WESTER Points member balance
 
 [ADR 0145](adr/0145-wester-points-balance.md) covers the complete

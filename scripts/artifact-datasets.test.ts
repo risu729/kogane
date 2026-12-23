@@ -868,6 +868,7 @@ const NOT_SHARED_R2 = new Map([
   ["d-point-history", "d-point"],
   ["paypay-csv", "paypay"],
   ["recruit-point-balances", "recruit-point"],
+  ["ponta-balance", "ponta"],
   ["wester-points-balance", "wester"],
   ["yodobashi-balance", "yodobashi"],
 ]);

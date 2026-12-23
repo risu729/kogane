@@ -38,6 +38,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "cc3b16e3df6274bb2cbaf86275a30ec2fa836fc8160052115a2ee5b1b12248ca",
     "packages/domain/src/myjcb-statement-page.ts":
       "e5f382ed90b5f133ed794b479aebb4c5e42e27477198030d2d00e64972984587",
+    "packages/domain/src/ponta.ts":
+      "ce7fc4ac1f3b12d12eafecabfaa8a5761ae328f5d59d4dec533e1005886493ae",
     "packages/domain/src/recruit-point.ts":
       "3b1ae56533fb54ddd35f1d8f9f11ab66203896ea331e8fe371532b34e240a04f",
     "packages/domain/src/reward-expiry-observations.ts":
@@ -102,6 +104,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "3a3c288828167fc15a659dee10659407f6df94a84df39fe3801cf515024dea79",
     "poc/observation-pipeline/src/parsers/paypay-csv.ts":
       "188a01df68075f13eceba9737f0b148b813eb90b4fbb2caececf8c19774703a1",
+    "poc/observation-pipeline/src/parsers/ponta.ts":
+      "daf8c6b9cbfabca4160504f9e2db589442eb50d73b7091fa8222dcc4f368d7e5",
     "poc/observation-pipeline/src/parsers/prestia-bank-activity.ts":
       "9f475ec27d66abaa46489e21db6f8e2b2524684a5f1482c6922af4e4d868fde6",
     "poc/observation-pipeline/src/parsers/prestia-bank-html.ts":
@@ -648,6 +652,23 @@ export const PARSER_DIGESTS: ParserDigests = {
         "packages/domain/src/guards.ts",
         "poc/observation-pipeline/src/money.ts",
         "poc/observation-pipeline/src/parsers/paypay-csv.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "ponta-balance": {
+      version: "1.0.0",
+      codeDigest: "001d8e2d4541c294c43a23be71811cfa65b9fa5a07b12fb7986991a111e40ddc",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/ponta.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/ponta.ts",
         "poc/observation-pipeline/src/parsers/util.ts",
         "poc/observation-pipeline/src/types.ts",
       ],
