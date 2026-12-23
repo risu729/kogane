@@ -800,3 +800,34 @@ directs members to the app for usage details. The empty panel cannot establish
 card ownership, zero debt, a payment or any history. Defer the credit parser
 until a populated bill can be checked. No payment, plan or setting was
 selected, and the existing session prompted for no extra verification.
+
+### Sales history projection
+
+[ADR 0149](../adr/0149-mercari-sales-history.md) defines a bounded UTF-8
+`application/json` projection up to 128 KiB, with a null artifact URL, dataset
+and unit `sales-history`, and key `sales-history.json`. Use the documented
+member sales route, selected period and visible notices in
+[the synthetic fixture](../../packages/parsers/test/mercari-fixture.ts).
+
+- For `全期間`, seal one to three consecutive full pages together.
+  The first has no query. The next two use `?page=2` and `?page=3`.
+  Each has twenty rows and a visible `次へ` button.
+- A [selected year](#year-selection) requires the matching route and
+  year on every row. Accept one or two consecutive full pages with
+  `次へ` or a single nonempty page under twenty rows with no controls.
+  Neither shape proves complete coverage.
+- Replace the first cell with a stable, private, source-scoped
+  `mercari-sale-v1-` token followed by 64 lowercase hexadecimal digits.
+  The future capture boundary must issue this pseudonym from the exact
+  same-origin transaction link. The parser can validate the shape and
+  reject repeats. It cannot prove the origin or secrecy of a token.
+- Keep the other eight visible fields in column order. Join `¥` to the
+  ungrouped integer and remove spacing before `(税込)` in headers.
+  The synthetic row has a price of 1,500 JPY, fee of 150 JPY,
+  shipping of 210 JPY and displayed profit of 1,140 JPY. Both other
+  costs and donation fields remain `---`. A numeric cost in either
+  field requires new evidence.
+
+Reject unconfirmed periods and additional rows, columns or pages.
+No item details, merchant text, raw links, personal IDs, receipt dates,
+full-history claim or Merpay ledger are included.

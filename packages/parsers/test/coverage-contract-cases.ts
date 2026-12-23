@@ -51,6 +51,8 @@ import { smbcForeignOrdinaryBalance } from "../src/parsers/smbc-foreign-ordinary
 import { smbcForeignBalance } from "./smbc-foreign-fixture.ts";
 import { recruitPointBalances } from "../src/parsers/recruit-point.ts";
 import { recruitBalancesFixture } from "./recruit-point-fixture.ts";
+import { mercariSalesHistory } from "../src/parsers/mercari.ts";
+import { mercariFixture, mercariShortYear } from "./mercari-fixture.ts";
 import { moppyBalance } from "../src/parsers/moppy.ts";
 import { moppyFixture } from "./moppy-fixture.ts";
 import { pontaBalance } from "../src/parsers/ponta.ts";
@@ -504,6 +506,20 @@ const VPASS_CREDIT: ContractParser = {
 };
 
 export const CONTRACT_PARSERS: ContractParser[] = [
+  cases(
+    mercariSalesHistory,
+    meta("mercari-family", "sales-history", {
+      artifactKey: "sales-history.json",
+      fetchUnitKey: "sales-history",
+      // Not before the fixture's completion day.
+      fetchedAt: "2096-03-01T00:00:00.000Z",
+    }),
+    {
+      "first-page": json(mercariFixture()),
+      "short-year": json(mercariShortYear()),
+      "empty-page": json({ pages: [{ ...mercariFixture().pages[0], rows: [] }] }),
+    },
+  ),
   cases(
     mufgCardOverview,
     meta("mufg-card", "billing-overview", {

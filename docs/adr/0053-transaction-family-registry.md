@@ -220,3 +220,12 @@ re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible instead. The
 other provider-id parsers (yen detail, SBI VC cash flows and executions, PayPay)
 are unchanged. Verified by both `event-families.test.ts` files on the synthetic
 fixtures.
+
+## 2026-12-21 amendment for marketplace sales
+
+[ADR 0149](0149-mercari-sales-history.md) adds `marketplace-sale` in
+`transaction-family-registry-v8`. The `mercari-sales-history` parser
+records `reported-sale`, a collector fingerprint and a provider-stated
+commission. Its profit is a seller report. No event writer, wallet
+counterpart or settlement is established. The display classifier
+leaves the activity kind unknown.

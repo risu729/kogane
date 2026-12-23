@@ -38,6 +38,12 @@ const policy = (
 // This expected catalogue is independent of the SQL read under test: an extra
 // source, page, parser, scope, snapshot membership or policy still fails.
 export const EXPECTED_UNIT_POLICIES: readonly Policy[] = [
+  policy("mercari-family", "sales-history", "mercari-sales-history", {
+    policy_id: "coverage-v1",
+    replaces_previous_on_complete_empty: 0,
+    snapshot_selection: 0,
+    updated_at_ms: 1797811200000,
+  }),
   ...["billing-overview", "confirmed-usage"].map((dataset) =>
     policy("mufg-card", dataset, "mufg-card-" + dataset, {
       policy_id: "coverage-v1",

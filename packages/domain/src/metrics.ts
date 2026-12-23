@@ -237,6 +237,18 @@ export const UNKNOWN_METRIC: MetricDefinition = {
 
 // Order matters and mirrors the branch order of classifyBalance / classifyActivity.
 export const METRIC_REGISTRY: readonly RegistryEntry[] = [
+  entry([transaction("mercari-family", "mercari-sales-history")], {
+    metricId: "mercari.reported-sale-profit",
+    measurementKind: "flow",
+    subjectKind: "account",
+    unitDimension: "currency",
+    signMeaning: "unsigned",
+    timeBasis: "event-reported",
+    aggregationRule: "non-additive",
+    overlapGroup: "mercari:member:sales",
+    sourceAuthority: "provider-reported",
+    legacyActivity: { kind: "unknown" },
+  }),
   // Only the first amount is held. Pending adjudication can still fail.
   entry([balance("moppy", "moppy-balance", ["displayed_moppy_held"])], {
     metricId: "moppy.displayed-held",

@@ -863,9 +863,12 @@ const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /** Parsers of sources no shared-R2 collector writes. */
-const NOT_SHARED_R2 = new Map([
+// A source shared by several products can have a different parser prefix.
+// Pin its dataset explicitly instead of slicing the CORE source name.
+const NOT_SHARED_R2 = new Map<string, string | readonly [source: string, dataset: string]>([
   ["d-point-balance", "d-point"],
   ["d-point-history", "d-point"],
+  ["mercari-sales-history", ["mercari-family", "sales-history"]],
   ["paypay-csv", "paypay"],
   ["mufg-card-billing-overview", "mufg-card"],
   ["mufg-card-confirmed-usage", "mufg-card"],
@@ -1305,14 +1308,16 @@ describe("the registration dataset table (ADR 0022)", () => {
 
   test("a parser without a shared-R2 collector must leave this list when its source registers", () => {
     const sharedSources = new Set(Object.values(COLLECTOR_SOURCE_IDS));
-    for (const [name, source] of NOT_SHARED_R2) {
+    for (const [name, target] of NOT_SHARED_R2) {
+      const [source, dataset] =
+        typeof target === "string" ? ([target, name.slice(target.length + 1)] as const) : target;
       expect(sharedSources.has(source), name).toBe(false);
       const artifact: ArtifactMeta = {
         id: 1,
         sourceId: source,
         runStatus: "success",
         runFailureCount: 0,
-        dataset: name.slice(source.length + 1),
+        dataset,
         url: null,
         mime: source === "paypay" ? "text/csv" : "application/json",
         fetchedAt: "2099-01-01T00:00:00.000Z",
