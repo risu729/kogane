@@ -18,10 +18,13 @@ const SCHEMA_V1 = "vpoint-pay-email-event-v1";
 const SCHEMA_V2 = "vpoint-pay-email-event-v2";
 const PROVENANCE_SCHEMA_V1 = "vpoint-pay-email-source-provenance-v1";
 const PROVENANCE_SCHEMA_V2 = "vpoint-pay-email-source-provenance-v2";
-// The provider's public notification sender. It is a shape check on what the
-// collector recorded, not authentication: EmailEvent exposes no trusted
-// SPF/DKIM/DMARC result (ADR 0115).
+const PROVENANCE_SCHEMA_V3 = "vpoint-pay-email-source-provenance-v3";
+// The provider's public notification sender. For provenance v1 and v2 it is a
+// shape check on what the collector recorded, not authentication: EmailEvent
+// exposes no trusted SPF/DKIM/DMARC result (ADR 0115).
 const EXPECTED_SENDER = "info@prepaid.smbc-card.com";
+// The From domain Fumi must report as authenticated for a notice it offered (v3).
+const EXPECTED_SENDER_DOMAIN = "prepaid.smbc-card.com";
 const SHA256 = /^[0-9a-f]{64}$/u;
 const CORE_KEYS = [
   "amountYen",
@@ -49,6 +52,14 @@ const PROVENANCE_V1_KEYS = [
 // Provenance v2 adds the RFC 5322 From of the stored message: the official
 // notification itself for direct delivery, the inner forwarded part otherwise.
 const PROVENANCE_V2_KEYS = [...PROVENANCE_V1_KEYS, "messageFrom"] as const;
+// Provenance v3 is a notice Fumi offered: Fumi keeps the original message and
+// states the authenticated From domain and its own receipt time.
+const PROVENANCE_V3_KEYS = [
+  ...PROVENANCE_V2_KEYS,
+  "authenticatedDomain",
+  "fumiEventId",
+  "occurredAtBasis",
+] as const;
 
 type EventType = "usage" | "charge" | "balance-addition" | "declined";
 
@@ -67,7 +78,7 @@ interface Event {
 
 export const vPointPayNotificationEvent: Parser = {
   name: "v-point-pay-notification-event",
-  version: "1.1.0",
+  version: "1.2.0",
 
   accepts(artifact: ArtifactMeta): boolean {
     return (
@@ -228,6 +239,10 @@ function parseEvent(bytes: Uint8Array): Event {
 function validateProvenance(value: unknown, id: string): void {
   if (!isObject(value)) throw new Error("V Point Pay sourceProvenance must be an object");
   const provenanceSchema = value["schemaVersion"];
+  if (provenanceSchema === PROVENANCE_SCHEMA_V3) {
+    validateOfferProvenance(value, id);
+    return;
+  }
   exactKeys(
     value,
     provenanceSchema === PROVENANCE_SCHEMA_V2 ? PROVENANCE_V2_KEYS : PROVENANCE_V1_KEYS,
@@ -261,6 +276,33 @@ function validateProvenance(value: unknown, id: string): void {
     value["authenticationProvenance"] !== "not-exposed-by-cloudflare-email-event" ||
     (messageFrom !== null && messageFrom !== EXPECTED_SENDER) ||
     (!direct && !forwarded)
+  ) {
+    throw new Error("V Point Pay sourceProvenance contradicts the Layer A contract");
+  }
+}
+
+/**
+ * Provenance v3 (ADR 0115, amendment 2026-12-23). The sender check is the From
+ * domain Fumi reports as authenticated (from Cloudflare's verdict at receipt),
+ * together with the official RFC 5322 From; the envelope sender is recorded
+ * only. The event is dated by Fumi's receipt.
+ */
+function validateOfferProvenance(value: Record<string, unknown>, id: string): void {
+  exactKeys(value, PROVENANCE_V3_KEYS, "sourceProvenance");
+  mailbox(value["envelopeFrom"], "sourceProvenance.envelopeFrom");
+  mailbox(value["envelopeTo"], "sourceProvenance.envelopeTo");
+  const messageFrom = mailbox(value["messageFrom"], "sourceProvenance.messageFrom");
+  const fumiEventId = strictString(value["fumiEventId"], "sourceProvenance.fumiEventId", 64);
+  if (
+    value["delivery"] !== "fumi-offer" ||
+    value["storedMessageScope"] !== "fumi-offer-input" ||
+    value["sourceVerification"] !== "sender_domain_authenticated" ||
+    value["authenticationProvenance"] !== "fumi-authenticated-domain" ||
+    value["authenticatedDomain"] !== EXPECTED_SENDER_DOMAIN ||
+    value["occurredAtBasis"] !== "fumi-received-at" ||
+    value["outerMessageSha256"] !== id ||
+    messageFrom !== EXPECTED_SENDER ||
+    !SHA256.test(fumiEventId)
   ) {
     throw new Error("V Point Pay sourceProvenance contradicts the Layer A contract");
   }
