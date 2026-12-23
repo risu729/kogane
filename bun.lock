@@ -254,7 +254,7 @@
         "@types/node": "26.6.12",
         "@vitest/coverage-istanbul": "5.1.2",
         "cf": "1.3.0",
-        "devtools-protocol": "0.0.1778591",
+        "devtools-protocol": "0.0.1779893",
         "typescript": "7.1.2",
         "vitest": "5.1.2",
         "wrangler": "4.176.2",
@@ -1032,7 +1032,7 @@
 
     "devlop": ["devlop@1.1.0", "", { "dependencies": { "dequal": "^2.0.0" } }, "sha512-RWmIqhcFf1lRYBvNmr7qTNuyCt/7/ns2jbpp1+PalgE/rDQcBT0fioSMUpJ93irlUhC5hrg4cYqe6U+0ImW0rA=="],
 
-    "devtools-protocol": ["devtools-protocol@0.0.1778591", "", {}, "sha512-IQYSeGC0xn+izmVtyvpNzgvsPZsT2TqFZtBTuGhhG6EDe+HBHDiMhQfHLWoRQMMz1kq2upmB5q3WIkPmL5fB+Q=="],
+    "devtools-protocol": ["devtools-protocol@0.0.1779893", "", {}, "sha512-C1nt/tGSKi+xtWE5oYn3FM0Cjx5rE3By0P0GNGB2lCN34Pz9/PXF1N/9DLGfXj86SCNKJdrjCNKZJRWkcsrEzQ=="],
 
     "dom-serializer": ["dom-serializer@2.0.0", "", { "dependencies": { "domelementtype": "^2.3.0", "domhandler": "^5.0.2", "entities": "^4.2.0" } }, "sha512-wIkAryiqt/nV5EQKqQpo3SToSOV9J0DnbJqwK7Wv/Trc92zIAYZ4FlMu+JPFW1DfGFt81ZTCGgDEabffXeLyJg=="],
 
