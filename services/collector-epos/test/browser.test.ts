@@ -14,6 +14,7 @@ const LOGIN_POST = base + "login/login_dispatch.do";
 const HOME = base + "webservicetop/web_service_top_preload.do";
 const MONTH_POST = base + "usehistoryreference/use_history_dispatch.do";
 const PREPAID = base + "prepaid/disp_prepaid_card_reference.do";
+const EXPIRED = "<p>一定時間が経過しました</p>";
 const MEMBER = "<a>ログアウト</a>";
 const FORM = `<form method="post" name="loginForm" action="/memberservice/pc/login/login_dispatch.do">
   <input name="loginId" id="loginId" type="text"><input name="passWord" id="passWord" type="password">
@@ -31,6 +32,7 @@ const lines: string[] = [];
 /** The page answering the login POST. Each test replaces what it needs. */
 let afterLogin = { path: HOME, html: MEMBER };
 let expired = false;
+let monthExpired = false;
 
 /** The provider preselects the current month on every fresh inquiry. */
 function usagePage(month: string): string {
@@ -55,6 +57,7 @@ function usagePage(month: string): string {
 function answer(method: string, url: string, body: string): { path?: string; html: string } {
   if (method === "POST" && url === LOGIN_POST) return afterLogin;
   if (method === "POST" && url === MONTH_POST) {
+    if (monthExpired) return { html: EXPIRED };
     const sent = new URLSearchParams(body);
     return {
       html: usagePage(
@@ -64,7 +67,7 @@ function answer(method: string, url: string, body: string): { path?: string; htm
   }
   if (url === LOGIN) return { html: FORM };
   if (url === afterLogin.path) return { html: afterLogin.html };
-  if (expired) return { html: "<p>一定時間が経過しました</p>" };
+  if (expired) return { html: EXPIRED };
   if (url === base + INQUIRIES["monthly-usage"]) return { html: usagePage("2024-01") };
   if (url === base + INQUIRIES["prepaid-balance"]) return { path: PREPAID, html: "" };
   if (url === PREPAID) return { html: render({ dataset: "prepaid-balance" }) + MEMBER };
@@ -85,7 +88,7 @@ await mock.module("@cloudflare/puppeteer", () => ({
             if (request.method !== "GET") posts.push(request.url);
             const { path, html } = answer(request.method, request.url, request.postData ?? "");
             const moved = path !== undefined && path !== request.url;
-            void cdp.send("Fetch.fulfillRequest", {
+            const reply = cdp.send("Fetch.fulfillRequest", {
               requestId,
               responseCode: moved ? 302 : 200,
               responseHeaders: [
@@ -97,13 +100,15 @@ await mock.module("@cloudflare/puppeteer", () => ({
                 ? ""
                 : Buffer.from("<!doctype html><meta charset=utf-8>" + html).toString("base64"),
             });
+            // Closing the session can overtake the reply to a favicon request.
+            reply.catch(() => {});
           });
           await cdp.send("Fetch.enable");
           return Object.assign(page, {
             setViewport: (size: { width: number; height: number }) => page.setViewportSize(size),
             // Puppeteer answers an unknown value at once with an empty list.
             select: (selector: string, value: string) =>
-              page.selectOption(selector, value, { timeout: 500 }).catch(() => [] as string[]),
+              page.selectOption(selector, value, { timeout: 2_000 }).catch(() => [] as string[]),
           });
         },
         close: async () => {
@@ -120,6 +125,7 @@ beforeEach(() => {
   posts = [];
   closed = 0;
   expired = false;
+  monthExpired = false;
   afterLogin = { path: HOME, html: MEMBER };
 });
 
@@ -189,6 +195,17 @@ test("an expiry after login is reported as one and never signs in again", async 
   expired = true;
   expect(await code(session.read({ dataset: "points" }))).toBe("session-ended");
   expect(posts).toEqual([LOGIN_POST]);
+  await session.close();
+});
+
+test("an expiry on the month change is not read as that month", async () => {
+  const session = await open();
+  await session.signIn();
+  monthExpired = true;
+  expect(await code(session.read({ dataset: "monthly-usage", month: "2023-12" }))).toBe(
+    "session-ended",
+  );
+  expect(posts).toEqual([LOGIN_POST, MONTH_POST]);
   await session.close();
 });
 
