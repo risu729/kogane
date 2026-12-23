@@ -33,7 +33,9 @@ exact column headings. The subtotal must equal the site amounts and the
 overall total must equal Recruit plus the subtotal. A zero site amount needs
 its empty-balance marker and a blank expiry. Missing, unknown or repeated
 sites, unrecognized fields, incomplete views and mismatched totals produce
-no observations. A later campaign or new site needs new evidence.
+no observations. The Recruit row needs its displayed date even at zero: a
+zero without a date was never observed, so it refuses the whole page. A later
+campaign or new site needs new evidence.
 
 CORE 0134 registers the source and pins the complete container to
 `recruit-point-balances` 1.0.0. Only run-level success qualifies. The six

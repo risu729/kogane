@@ -35,6 +35,8 @@ cannot prove a product is held.
 | Mobile Suica | `mobile-suica:sf`                                  | SF scope, no physical card binding inferred                                                                                                                                  |
 | MoneyForward | `moneyforward-me:moneyforward-account-v1-{64 hex}` | Verified account/service HMAC (retired importer), aggregator mirror, never mapped by name                                                                                    |
 | MoneyForward | `moneyforward-me:moneyforward-account-v2-{64 hex}` | Verified account/service unkeyed digest (ADR 0029), aggregator mirror, a different account from its v1 identity                                                              |
+| Recruit      | `recruit-point:member:common`                      | Displayed Recruit points: `reward-account`, provider-local (ADR 0142)                                                                                                        |
+| Recruit      | `recruit-point:member:limited:{site}`              | One of the five site-limited balances, each its own `reward-account`; any other slot or a unit other than `RECRUIT_POINT` stays unresolved                                   |
 | PayPay CSV   | `paypay`                                           | Export scope; does not distinguish money, money-lite or reward buckets                                                                                                       |
 
 The classifier accepts exact patterns from the checked-in parser registry.
