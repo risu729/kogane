@@ -652,3 +652,6 @@ for current behavior.
 - [ADR 0147 – Keep pending Moppy points outside member assets](0147-moppy-balance.md)
   — proposed until the PR merges. Record held points and the pending
   decision separately without inferring a credit or renewal.
+- [ADR 0148 – Keep My Digital Connect payment states and item rows apart](0148-mufg-card.md)
+  — proposed until the PR merges. Each comparison stays within an
+  independently bound card. Exchangeable points remain unclassified.

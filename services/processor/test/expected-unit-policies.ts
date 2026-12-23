@@ -38,6 +38,15 @@ const policy = (
 // This expected catalogue is independent of the SQL read under test: an extra
 // source, page, parser, scope, snapshot membership or policy still fails.
 export const EXPECTED_UNIT_POLICIES: readonly Policy[] = [
+  ...["billing-overview", "confirmed-usage"].map((dataset) =>
+    policy("mufg-card", dataset, "mufg-card-" + dataset, {
+      policy_id: "coverage-v1",
+      required_parser_version: "1.0.0",
+      replaces_previous_on_complete_empty: 0,
+      snapshot_selection: 1,
+      updated_at_ms: 1797811200000,
+    }),
+  ),
   ...["balance", "history"].map((dataset) =>
     policy("d-point", dataset, "d-point-" + dataset, {
       policy_id: "coverage-v1",

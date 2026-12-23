@@ -73,6 +73,50 @@ multiple holders, reversals, foreign and split payments, pagination and
 the relationship to any aggregator records. No private endpoint replay
 or account changes were attempted.
 
+### Projection contract
+
+[ADR 0148](../adr/0148-mufg-card.md) defines two JSON projections. Both carry
+an operator-assigned card alias (`card-` and sixteen lowercase letters) and no
+number, name or URL. The values below are invented.
+
+`overview/{alias}.json` in unit `overview:{alias}`, dataset `billing-overview`:
+
+```json
+{
+  "card": "card-syntheticfixture",
+  "heading": "請求額・利用明細照会",
+  "section": "請求額一覧",
+  "headers": ["", "お支払日", "お支払合計額", "ご利用明細", "お支払方法"],
+  "bills": [
+    ["未確定分", "2096年3月9日", "0円"],
+    ["確定分", "2096年2月9日", "2,400円"]
+  ],
+  "points": ["交換可能ポイント", "13ポイント"]
+}
+```
+
+`confirmed/{alias}/YYYY-MM.json` in unit `confirmed:{alias}:YYYY-MM`, dataset
+`confirmed-usage`, where the month is that of the payment day:
+
+```json
+{
+  "card": "card-syntheticfixture",
+  "heading": "ご利用明細の照会(確定分)",
+  "section": "ご利用明細",
+  "payment": ["お支払日", "2096年2月9日"],
+  "headers": [
+    ["ご利用日", "ご利用店名", "支払回数", "何回目", "ご利用金額（円）", "摘要"],
+    ["海外ご利用店名/海外都市名", "現地通貨額", "通貨名称", "換算レート"]
+  ],
+  "rows": [["2096/01/04", "架空ショップ", "1", "", "1,200", "", "", "", "", ""]]
+}
+```
+
+Each row holds the ten cells of the two header rows in order. Copy a cell's
+trimmed text and use `""` for a cell the row does not show. Never drop text
+from the notes or overseas cells: the reader refuses a month that has any.
+Leave out only the cardholder separator.
+
 ## 2026-08-26 UTC — public research
 
 ## 1. Scope and prohibitions

@@ -151,7 +151,7 @@ Shinsei's writer admits a row only when that row records its origin (parser
 | `reward-exchange`            | unsupported | `d-point-history`, `v-point-history-page`                                                                                                                                                                                                                           | `no_event_writer`, `identity_absent`, `not_collected`, `semantics_unobserved`                                                                                                      |
 | `prepaid-funding`            | unsupported | `mobile-suica-sf-history`, `paypay-csv`, `v-point-pay-notification-event`                                                                                                                                                                        | `no_event_writer`, `identity_fingerprint_only`, `identity_evidence_digest`, `identity_origin_unrecorded`, `counterpart_not_stated`, `semantics_unobserved`, `writer_guard_pending` |
 | `prepaid-notification`       | unsupported | `v-point-pay-notification-event`                                                                                                                                                                                                                 | `no_event_writer`, `identity_evidence_digest`, `semantics_unobserved`                                                                                                              |
-| `card-purchase`              | supported   | `epos-monthly-usage`, `global-pass-activity`, `myjcb-credit-ledger` (writer), `myjcb-debit-ledger`, `sony-bank-wallet-history`, `vpass-statement-page` (writer) | `no_event_writer`, `identity_fingerprint_only`, `counterpart_not_stated`, `semantics_unobserved`                                                                                   |
+| `card-purchase`              | supported   | `epos-monthly-usage`, `global-pass-activity`, `mufg-card-confirmed-usage`, `myjcb-credit-ledger` (writer), `myjcb-debit-ledger`, `sony-bank-wallet-history`, `vpass-statement-page` (writer) | `no_event_writer`, `identity_fingerprint_only`, `counterpart_not_stated`, `semantics_unobserved`                                                                                   |
 | `card-settlement`            | supported   | `epos-payment-history`, `sbi-shinsei-savings-activity` (writer), `sbi-shinsei-top-balances-and-activity` (writer), `smbc-direct-transactions` (writer) | `no_event_writer`, `identity_fingerprint_only`, `counterpart_not_stated` |
 
 The reasons, all closed:
@@ -1957,3 +1957,11 @@ states those cases in closed codes. Only the read-only review of statements
 without a candidate shows its answer; no lane, table or writer uses it, so a
 multi-debit statement still cannot be accepted, and partial payments and
 refunds against a statement have no model.
+
+## My Digital Connect purchase evidence
+
+[ADR 0148](adr/0148-mufg-card.md) adds confirmed one-payment usage to
+the unsupported card purchases in registry v7. Two equal rows at the same
+shop on the same day remain distinct inside one capture. The occurrence
+counter proves no cross-source identity. Neither the item nor the payment
+date authorizes a settlement or a second purchase through Money Forward.

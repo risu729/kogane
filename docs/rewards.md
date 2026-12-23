@@ -1290,3 +1290,11 @@ was not checked at all. No caller passes one today (`/offers/simulate` passes
 An instant clock is reduced to its civil day: on the day holding an instant
 deadline the result is `needs_rule_verification` even when the clock's moment is
 before the deadline's. This is a limit; no caller passes an instant clock today.
+
+## My Digital Connect exchangeable amount
+
+The exchangeable point cell has a display scope in
+[ADR 0148](adr/0148-mufg-card.md). Its program reference records the
+issuer's unit. Neither the card's underlying program nor an independent
+balance relative to a bank or wallet is established. Do not promote a
+holding, combine the amount with another source or infer an expiry.

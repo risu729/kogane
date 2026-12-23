@@ -29,6 +29,29 @@ function input(
 }
 
 describe("non-SBI account identification", () => {
+  test("My Digital Connect card aliases stay separate from the exchangeable display", () => {
+    const key = "mufg-card:card-syntheticfixture";
+    expect(
+      otherIdentity(input("mufg-card", key, { kind: "transaction", currency: "JPY" })).account,
+    ).toMatchObject({ key: [key], status: "aggregate", role: "card-statement-aggregate" });
+    const suffix = key + ":exchangeable";
+    const reward = {
+      kind: "balance" as const,
+      currency: null,
+      instrument: "MDC_EXCHANGEABLE_POINT",
+    };
+    const plan = otherIdentity(input("mufg-card", suffix, reward));
+    expect(plan.account).toMatchObject({
+      key: [suffix],
+      status: "aggregate",
+      role: "reward-display-aggregate",
+    });
+    expect(plan.instruments).toMatchObject([
+      { scope: "mufg-card", kind: "reward", status: "provider-local" },
+    ]);
+    for (const bad of [key, "mufg-card:card-00:exchangeable", "mufg-card:member:points"])
+      expect(otherIdentity(input("mufg-card", bad, reward)).account.status).toBe("unresolved");
+  });
   test("the two Moppy slots resolve to one member without inferring exchange or pay links", () => {
     for (const slot of ["moppy:member:held", "moppy:member:pending"]) {
       const reward = otherIdentity(
