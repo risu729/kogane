@@ -114,6 +114,11 @@ test("migrations seed only programmes with a documented unit and refuses an unve
       holding_kind: "prepaid-balance",
     },
     { program_id: "program:moppy", unit_ref: "points:moppy", holding_kind: "reward-points" },
+    {
+      program_id: "program:mufg-card-exchangeable",
+      unit_ref: "points:mdc-exchangeable",
+      holding_kind: "reward-points",
+    },
     { program_id: "program:ponta", unit_ref: "points:ponta", holding_kind: "reward-points" },
     {
       program_id: "program:recruit-point",
@@ -170,6 +175,12 @@ test("migrations seed only programmes with a documented unit and refuses an unve
     },
     {
       rule_id: "rule:moppy:validity",
+      family: "unsupported",
+      verification: "needs-rule-verification",
+      deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
+    },
+    {
+      rule_id: "rule:mufg-card-exchangeable:validity",
       family: "unsupported",
       verification: "needs-rule-verification",
       deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",

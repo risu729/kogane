@@ -41,6 +41,14 @@ const PARSERS: readonly UnitParser[] = [
     key: (month) => `usage/${month}.json`,
     container: true,
   },
+  {
+    source: "mufg-card",
+    parser: "mufg-card-confirmed-usage",
+    dataset: "confirmed-usage",
+    unit: (month) => `confirmed:card-syntheticfixture:${month}`,
+    key: (month) => `confirmed/card-syntheticfixture/${month}.json`,
+    container: true,
+  },
 ];
 
 test("every listed parser is covered here", () => {

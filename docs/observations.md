@@ -4084,3 +4084,12 @@ with no row under 1.2.0; the unclassified-table captures stay refused. In
 production (2026-10-05) 1.2.0 read 20 of the 22 `ok` with no row and still
 refuses 2
 ([above](#global-pass-empty-months-are-read-as-no-rows-activity-parser-120)).
+
+## My Digital Connect inquiries
+
+[ADR 0148](adr/0148-mufg-card.md) binds both projections to an opaque
+card alias. The billing overview records two labelled amounts, each
+with a due day, and one exchangeable point display. The confirmed
+detail is scoped to a payment month and preserves separate usage days.
+Neither dataset states full account history or an actual bank withdrawal.
+An empty or unrecognized shape cannot retire a prior snapshot.

@@ -102,6 +102,7 @@ const NOT_IN_REGISTRY = [
   "myjcb-jpoint-history",
   "d-point-balance",
   "epos-payments",
+  "mufg-card-billing-overview",
   "epos-points",
   "epos-prepaid-balance",
   "myjcb-debit-other-statement",
@@ -301,6 +302,7 @@ const CASES: Case[] = [
   ...contractCases([
     "d-point-history",
     "epos-monthly-usage",
+    "mufg-card-confirmed-usage",
     "epos-payment-history",
     "sbi-domestic-cash-positions",
     "sbi-foreign-cash-positions",

@@ -17,7 +17,7 @@
 // silently to `unreviewed`. v2 (ADR 0015) corrected the MoneyForward id and
 // added the Mizuho and St.George direct sources.
 
-export const AUTHORITY_POLICY_RELEASE = "source-authority-v10";
+export const AUTHORITY_POLICY_RELEASE = "source-authority-v11";
 
 export const AUTHORITY_RANKS = {
   /** The institution's own screen or API for its own accounts. */
@@ -45,6 +45,7 @@ const DIRECT_SOURCES: readonly string[] = [
   "mizuho-bank",
   "mobile-suica",
   "moppy",
+  "mufg-card",
   "myjcb",
   "ponta",
   "recruit-point",

@@ -47,7 +47,11 @@ export const SMBC_DIRECT_SNAPSHOT_CTES = `ranked_smbc_direct_snapshots AS (
  * empty capture never hides rows, because none of these providers' empty
  * views proves that an earlier row was withdrawn (docs/read-model.md).
  */
-export const UNIT_CAPTURE_PARSERS: readonly string[] = ["d-point-history", "epos-monthly-usage"];
+export const UNIT_CAPTURE_PARSERS: readonly string[] = [
+  "d-point-history",
+  "epos-monthly-usage",
+  "mufg-card-confirmed-usage",
+];
 
 export const UNIT_CAPTURE_PARSER_LIST = UNIT_CAPTURE_PARSERS.map((name) => `'${name}'`).join(", ");
 

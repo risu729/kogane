@@ -134,6 +134,18 @@ export function currencyIdentity(
       reason: "explicit-reward-program",
       details: {},
     };
+  if (code === "MDC_EXCHANGEABLE_POINT")
+    return {
+      role,
+      kind: "reward",
+      namespace: "reward-program",
+      scope: "mufg-card",
+      value: code,
+      label: "交換可能ポイント",
+      status: "provider-local",
+      reason: "issuer-display-no-program-binding",
+      details: {},
+    };
   if (code === "V_POINT" || code === "EPOS_POINT")
     return {
       role,

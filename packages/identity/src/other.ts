@@ -15,6 +15,7 @@ const LABELS: ReadonlyMap<string, string> = new Map([
   ["global-pass", "GLOBAL PASSデビット明細"],
   ["prestia", "SMBC信託銀行 PRESTIA"],
   ["d-point", "dポイントクラブ"],
+  ["mufg-card", "三菱UFJニコス 明細"],
   ["epos", "エポスカード"],
   ["myjcb", "MyJCB請求口座"],
   ["smbc-bank", "三井住友銀行 円普通預金"],
@@ -158,6 +159,22 @@ export function otherIdentity(input: IdentityInput): IdentityPlan {
       ) {
         account("reward-account", "provider-member-d-point");
         plan.account.key = ["d-point:member"];
+      }
+      break;
+    case "mufg-card":
+      if (
+        /^mufg-card:card-[a-z]{16}$/u.test(a) &&
+        ((input.kind === "balance" && input.instrument === "JPY") ||
+          (input.kind === "transaction" && input.currency === "JPY"))
+      ) {
+        account("card-statement-aggregate", "provider-bound-card-inquiry", "aggregate");
+      } else if (
+        /^mufg-card:card-[a-z]{16}:exchangeable$/u.test(a) &&
+        input.kind === "balance" &&
+        input.instrument === "MDC_EXCHANGEABLE_POINT"
+      ) {
+        account("reward-display-aggregate", "exchangeable-points-may-overlap-wallet", "aggregate");
+        plan.account.label = "My Digital Connect 交換可能ポイント";
       }
       break;
     case "epos":

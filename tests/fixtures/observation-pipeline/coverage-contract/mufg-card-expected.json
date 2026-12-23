@@ -1,0 +1,119 @@
+{
+  "mufg-card-billing-overview": {
+    "complete-rows": {
+      "observations": [
+        {
+          "kind": "balance",
+          "sourceAccount": "mufg-card:card-syntheticfixture",
+          "metric": "displayed_confirmed_payment_yen",
+          "amountText": "2400",
+          "amountScale": 0,
+          "amountMinor": 2400,
+          "instrument": "JPY",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.bills[1]",
+          "extra": {
+            "_kogane": {
+              "scheduledOn": "2096-02-09",
+              "finality": "confirmed",
+              "amountBasis": "payment-inquiry"
+            }
+          }
+        },
+        {
+          "kind": "balance",
+          "sourceAccount": "mufg-card:card-syntheticfixture",
+          "metric": "displayed_provisional_payment_yen",
+          "amountText": "0",
+          "amountScale": 0,
+          "amountMinor": 0,
+          "instrument": "JPY",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.bills[0]",
+          "extra": {
+            "_kogane": {
+              "scheduledOn": "2096-03-09",
+              "finality": "provisional",
+              "amountBasis": "payment-inquiry"
+            }
+          }
+        },
+        {
+          "kind": "balance",
+          "sourceAccount": "mufg-card:card-syntheticfixture:exchangeable",
+          "metric": "displayed_exchangeable_points",
+          "amountScale": 0,
+          "amountText": "13",
+          "instrument": "MDC_EXCHANGEABLE_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.points[1]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "displayed-exchangeable"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "missing-points": {
+      "error": true
+    }
+  },
+  "mufg-card-confirmed-usage": {
+    "complete-rows": {
+      "observations": [
+        {
+          "kind": "transaction",
+          "sourceAccount": "mufg-card:card-syntheticfixture",
+          "externalId": "mufg-card:d83f08280b7349c43b55f8aac4be97d8:0",
+          "status": "reported-usage",
+          "amountText": "1200",
+          "amountScale": 0,
+          "amountMinor": 1200,
+          "currency": "JPY",
+          "asOf": "2096-01-04",
+          "description": "架空ショップ",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.rows[0]",
+          "extra": {
+            "_kogane": {
+              "scheduledOn": "2096-02-09",
+              "amountBasis": "displayed-usage",
+              "paymentCount": 1,
+              "identityOrigin": "provider-fields-and-occurrence",
+              "duplicateOccurrenceScope": "capture"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mufg-card:card-syntheticfixture",
+          "externalId": "mufg-card:d83f08280b7349c43b55f8aac4be97d8:1",
+          "status": "reported-usage",
+          "amountText": "1200",
+          "amountScale": 0,
+          "amountMinor": 1200,
+          "currency": "JPY",
+          "asOf": "2096-01-04",
+          "description": "架空ショップ",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.rows[1]",
+          "extra": {
+            "_kogane": {
+              "scheduledOn": "2096-02-09",
+              "amountBasis": "displayed-usage",
+              "paymentCount": 1,
+              "identityOrigin": "provider-fields-and-occurrence",
+              "duplicateOccurrenceScope": "capture"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "bare-header": {
+      "error": true
+    }
+  }
+}

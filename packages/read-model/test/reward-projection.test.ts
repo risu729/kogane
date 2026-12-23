@@ -194,6 +194,7 @@ describe("the stored buckets against the seeded rules", () => {
       ["rule:epos-prepaid:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:mobile-suica-sf:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:moppy:validity", "v1", "unsupported", "needs-rule-verification"],
+      ["rule:mufg-card-exchangeable:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:ponta:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:recruit-point:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:v-point:fixed-expiry-lot", "v1", "fixed-lot", "verified"],
@@ -276,6 +277,25 @@ describe("the stored buckets against the seeded rules", () => {
     ]);
   });
 
+  test("My Digital Connect exchangeability does not verify an expiry", () => {
+    const rows = projection(rules, "2096-01-01T00:00:00.000Z", [
+      bucketRow(
+        "program:mufg-card-exchangeable",
+        "mufg-card:card-syntheticfixture:exchangeable",
+        "points",
+        "unclassified",
+        { coefficient: "10", scale: 0 },
+        null,
+      ),
+    ]).filter((e) => e.programId === "program:mufg-card-exchangeable");
+    expect(rows).toMatchObject([
+      {
+        ruleId: "rule:mufg-card-exchangeable:validity",
+        expiresOn: null,
+        state: "needs-rule-verification",
+      },
+    ]);
+  });
   test("Moppy infers no inactivity deadline from a held amount or pending earnings", () => {
     const rows = projection(rules, "2096-01-01T00:00:00.000Z", [
       bucketRow(

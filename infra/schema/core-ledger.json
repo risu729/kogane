@@ -1821,6 +1821,25 @@
         }
       ],
       "sha256": "197b62b91adaa073cdb7e5909c02971081707f1bc7129ea7c1ec0b36256567f6"
+    },
+    {
+      "file": "0156_mufg_card_observations.sql",
+      "statementCount": 3,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "582a320d56deae2b6b0b4bb25a3af6098144717d3bea0d83559ba6c0c8618096"
     }
   ],
   "tables": [
@@ -25440,7 +25459,8 @@
       "0152_yodobashi_balance.sql",
       "0153_wester_points_balance.sql",
       "0154_ponta_balance.sql",
-      "0155_moppy_balance.sql"
+      "0155_moppy_balance.sql",
+      "0156_mufg_card_observations.sql"
     ],
     "schemaSha256": "16eb179adb6e5e70d7c4612a308f550b24561342a9608757e796903f10736279"
   }

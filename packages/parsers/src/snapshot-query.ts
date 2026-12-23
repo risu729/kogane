@@ -13,6 +13,8 @@ export const SNAPSHOT_DATASETS = [
   ["d-point-balance", "balance"],
   ["epos-monthly-usage", "monthly-usage"],
   ["epos-payments", "payments"],
+  ["mufg-card-billing-overview", "billing-overview"],
+  ["mufg-card-confirmed-usage", "confirmed-usage"],
   ["epos-points", "points"],
   ["epos-prepaid-balance", "prepaid-balance"],
   ["sony-bank-realised-gains", "realised-gains"],

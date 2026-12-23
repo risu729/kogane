@@ -29,8 +29,10 @@ import { hasExactKeys, isOneOf, isRecord, isText } from "./guards.ts";
  *
  * v6 (ADR 0095): selected-period savings activity records the same provider
  * reference and origin; both parsers share its existing account-local rule.
+ *
+ * v7 (ADR 0148): confirmed My Digital Connect purchases remain evidence only.
  */
-export const TRANSACTION_FAMILY_REGISTRY_VERSION = "transaction-family-registry-v6";
+export const TRANSACTION_FAMILY_REGISTRY_VERSION = "transaction-family-registry-v7";
 
 /**
  * The closed list of economic-event families.
@@ -361,6 +363,15 @@ export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
         "semantics_unobserved",
       ),
     ],
+  },
+  {
+    sourceId: "mufg-card",
+    parserName: "mufg-card-confirmed-usage",
+    observationKinds: ["transaction"],
+    identity: identity("fingerprint_occurrence", "identityOrigin", "fingerprint"),
+    statuses: { kind: "closed", values: ["reported-usage"] },
+    providerLinks: NO_LINK,
+    families: [unsupported("card-purchase", "identity_fingerprint_only", "semantics_unobserved")],
   },
   {
     sourceId: "myjcb",

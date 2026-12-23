@@ -555,6 +555,13 @@ describe("named concepts in the final SQL", () => {
         },
         ...D_POINT_UNIT_POLICIES,
         ...EPOS_UNIT_POLICIES,
+        ...["billing-overview", "confirmed-usage"].map((dataset) => ({
+          source_id: "mufg-card",
+          parser_name: "mufg-card-" + dataset,
+          dataset,
+          unit_scope: "unit",
+          snapshot_selection: 1,
+        })),
         ...myJcbDocumentUnitPolicies,
         ...SBI_VC_UNIT_POLICIES,
         ...smbcUnitPolicies,
@@ -579,7 +586,7 @@ describe("named concepts in the final SQL", () => {
     expect(
       db
         .query(
-          "SELECT count(*) AS n FROM dataset_snapshot_policies WHERE policy_id <> 'legacy-warning-compat-v1' AND parser_name NOT IN ('st-george-balances', 'yodobashi-balance', 'wester-points-balance', 'ponta-balance', 'moppy-balance', 'recruit-point-balances', 'sbi-shinsei-exchange-rate', 'prestia-bank-balances', 'prestia-bank-activity', 'sbi-shinsei-monthly-report-metadata', 'moneyforward-detail-balances', 'sbi-income-payments', 'sbi-realised-gains', 'vpass-credit-snapshot', 'myjcb-jpoint-history', 'd-point-balance', 'd-point-history', 'epos-monthly-usage', 'epos-payment-history', 'epos-payments', 'epos-points', 'epos-prepaid-balance', 'sbi-vc-document-metadata', 'sbi-delivered-document-metadata', 'myjcb-statement-document-metadata', 'smbc-direct-transactions', 'smbc-foreign-ordinary-balance', 'smbc-foreign-ordinary-history', 'sbi-shinsei-savings-activity', 'sbi-account-assets-history', 'sbi-domestic-trade-records', 'sbi-foreign-cash-history', 'sbi-foreign-trade-records', 'sbi-yen-detail-history', 'sony-bank-realised-gains', 'sony-bank-document-metadata')",
+          "SELECT count(*) AS n FROM dataset_snapshot_policies WHERE policy_id <> 'legacy-warning-compat-v1' AND parser_name NOT IN ('st-george-balances', 'yodobashi-balance', 'wester-points-balance', 'ponta-balance', 'moppy-balance', 'recruit-point-balances', 'sbi-shinsei-exchange-rate', 'prestia-bank-balances', 'prestia-bank-activity', 'sbi-shinsei-monthly-report-metadata', 'moneyforward-detail-balances', 'sbi-income-payments', 'sbi-realised-gains', 'vpass-credit-snapshot', 'myjcb-jpoint-history', 'd-point-balance', 'd-point-history', 'mufg-card-billing-overview', 'mufg-card-confirmed-usage', 'epos-monthly-usage', 'epos-payment-history', 'epos-payments', 'epos-points', 'epos-prepaid-balance', 'sbi-vc-document-metadata', 'sbi-delivered-document-metadata', 'myjcb-statement-document-metadata', 'smbc-direct-transactions', 'smbc-foreign-ordinary-balance', 'smbc-foreign-ordinary-history', 'sbi-shinsei-savings-activity', 'sbi-account-assets-history', 'sbi-domestic-trade-records', 'sbi-foreign-cash-history', 'sbi-foreign-trade-records', 'sbi-yen-detail-history', 'sony-bank-realised-gains', 'sony-bank-document-metadata')",
         )
         .get(),
     ).toEqual({ n: 0 });
@@ -705,6 +712,12 @@ describe("named concepts in the final SQL", () => {
       ...EPOS_UNIT_POLICIES.filter((row) => row.snapshot_selection === 1).map(
         ({ parser_name, dataset, unit_scope }) => ({ parser_name, dataset, unit_scope }),
       ),
+      {
+        parser_name: "mufg-card-billing-overview",
+        dataset: "billing-overview",
+        unit_scope: "unit",
+      },
+      { parser_name: "mufg-card-confirmed-usage", dataset: "confirmed-usage", unit_scope: "unit" },
       { parser_name: "myjcb-jpoint-history", dataset: "jpoint-history", unit_scope: "unit" },
       {
         parser_name: "prestia-bank-balances",
@@ -812,6 +825,13 @@ describe("named concepts in the final SQL", () => {
         },
         ...D_POINT_UNIT_POLICIES,
         ...EPOS_UNIT_POLICIES,
+        ...["billing-overview", "confirmed-usage"].map((dataset) => ({
+          source_id: "mufg-card",
+          parser_name: "mufg-card-" + dataset,
+          dataset,
+          unit_scope: "unit",
+          snapshot_selection: 1,
+        })),
         ...myJcbDocumentUnitPolicies,
         ...SBI_VC_UNIT_POLICIES,
         ...smbcUnitPolicies,

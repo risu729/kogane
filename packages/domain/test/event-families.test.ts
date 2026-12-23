@@ -33,7 +33,7 @@ const clone = (entry: TransactionFamilyEntry) =>
 
 describe("closed codes", () => {
   test("the lists are exactly the reviewed codes", () => {
-    expect(TRANSACTION_FAMILY_REGISTRY_VERSION).toBe("transaction-family-registry-v6");
+    expect(TRANSACTION_FAMILY_REGISTRY_VERSION).toBe("transaction-family-registry-v7");
     expect(TRANSACTION_FAMILIES).toEqual([
       "bank-movement",
       "stored-value-movement",
@@ -113,7 +113,7 @@ describe("closed codes", () => {
 
 describe("registry entries", () => {
   test("every entry is valid, unique and in source/parser order", () => {
-    expect(TRANSACTION_FAMILY_REGISTRY).toHaveLength(30);
+    expect(TRANSACTION_FAMILY_REGISTRY).toHaveLength(31);
     for (const entry of TRANSACTION_FAMILY_REGISTRY)
       expect(validTransactionFamilyEntry(entry)).toBe(true);
     const keys = TRANSACTION_FAMILY_REGISTRY.map(key);
@@ -137,7 +137,7 @@ describe("registry entries", () => {
         );
         memberships += 1;
       }
-    expect(memberships).toBe(46);
+    expect(memberships).toBe(47);
   });
 
   test("only Vpass/MyJCB card purchases and SMBC and SBI Shinsei card settlement debits have writers", () => {
@@ -414,6 +414,20 @@ const UNCLASSIFIED = [
 
 describe("consistency with classifyActivity", () => {
   const base = classifyActivity({ sourceId: "x", parserName: "y", status: null });
+  test("My Digital Connect purchase observations make no settlement claim", () => {
+    expect(
+      classifyActivity({
+        sourceId: "mufg-card",
+        parserName: "mufg-card-confirmed-usage",
+        status: "reported-usage",
+      }),
+    ).toMatchObject({
+      kind: "card_activity",
+      direction: "unknown",
+      settlementDate: null,
+      dateLabel: "利用日",
+    });
+  });
   test("the EPOS payment stays on the card side of a settlement", () => {
     expect(
       classifyActivity({

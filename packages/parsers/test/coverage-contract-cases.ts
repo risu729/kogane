@@ -9,6 +9,8 @@ import { authori as creditAuthori, revo as creditRevo } from "./fixtures/vpass-c
 // fixtures/coverage-contract/expected.json; coverage-contract.test.ts asserts
 // that the converted parsers still produce exactly those observations and
 // warning strings, and additionally the typed issues and coverage claims.
+import { mufgCardOverview, mufgCardConfirmedUsage } from "../src/parsers/mufg-card.ts";
+import { cardOverview, confirmedUsage, testCard } from "./mufg-card-fixture.ts";
 import { readFileSync } from "node:fs";
 import { myJcbJPointHistory } from "../src/parsers/myjcb-jpoint-history.ts";
 import { syntheticJPointHistory } from "./myjcb-jpoint-history-fixture.ts";
@@ -502,6 +504,29 @@ const VPASS_CREDIT: ContractParser = {
 };
 
 export const CONTRACT_PARSERS: ContractParser[] = [
+  cases(
+    mufgCardOverview,
+    meta("mufg-card", "billing-overview", {
+      artifactKey: "overview/" + testCard + ".json",
+      fetchUnitKey: "overview:" + testCard,
+    }),
+    {
+      "complete-rows": json(cardOverview()),
+      "missing-points": json({ ...cardOverview(), points: [] }),
+    },
+  ),
+  cases(
+    mufgCardConfirmedUsage,
+    meta("mufg-card", "confirmed-usage", {
+      artifactKey: "confirmed/" + testCard + "/2096-02.json",
+      fetchUnitKey: "confirmed:" + testCard + ":2096-02",
+      period: "2096-02",
+    }),
+    {
+      "complete-rows": json(confirmedUsage()),
+      "bare-header": json({ ...confirmedUsage(), rows: [] }),
+    },
+  ),
   cases(
     moppyBalance,
     meta("moppy", "balance", { artifactKey: "balance.json", fetchUnitKey: "balance" }),

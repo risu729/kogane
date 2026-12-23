@@ -364,6 +364,59 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
     sourceAuthority: "provider-reported",
     legacyActivity: { kind: "unknown" },
   }),
+  // My Digital Connect exposes two distinct bill states and an exchangeable amount (ADR 0148).
+  ...(["confirmed", "provisional"] as const).map((slot) =>
+    entry(
+      [balance("mufg-card", "mufg-card-billing-overview", ["displayed_" + slot + "_payment_yen"])],
+      {
+        metricId: "mufg-card." + slot + "-payment-inquiry",
+        measurementKind: "obligation",
+        subjectKind: "statement",
+        unitDimension: "currency",
+        signMeaning: "provider-sign",
+        timeBasis: "point-in-time",
+        aggregationRule: "non-additive",
+        overlapGroup: "mufg-card:card",
+        sourceAuthority: "provider-reported",
+        legacyBalance: {
+          kind: "statement",
+          measurementKind: "statement_amount",
+          assetClass: "unknown",
+          timeBasis: "reported_snapshot",
+        },
+      },
+    ),
+  ),
+  entry([balance("mufg-card", "mufg-card-billing-overview", ["displayed_exchangeable_points"])], {
+    metricId: "mufg-card.displayed-points",
+    measurementKind: "stock",
+    subjectKind: "program",
+    unitDimension: "reward",
+    signMeaning: "provider-sign",
+    timeBasis: "point-in-time",
+    aggregationRule: "non-additive",
+    overlapGroup: "mufg-card:points",
+    sourceAuthority: "provider-reported",
+    legacyBalance: {
+      kind: "asset",
+      measurementKind: "balance",
+      assetClass: "reward",
+      timeBasis: "reported_snapshot",
+    },
+  }),
+
+  entry([transaction("mufg-card", "mufg-card-confirmed-usage")], {
+    metricId: "mufg-card.confirmed-usage",
+    measurementKind: "flow",
+    subjectKind: "account",
+    unitDimension: "currency",
+    signMeaning: "provider-sign",
+    timeBasis: "event-reported",
+    aggregationRule: "non-additive",
+    overlapGroup: "mufg-card:card",
+    sourceAuthority: "provider-reported",
+    legacyActivity: { kind: "card_activity" },
+  }),
   // EPOS screens overlap. Each amount retains its own unit and role (ADR 0141).
   ...(["current", "next"] as const).map((slot) =>
     entry([balance("epos", "epos-payments", ["displayed_" + slot + "_payment_yen"])], {

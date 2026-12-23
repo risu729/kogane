@@ -219,6 +219,8 @@ test("the migration chain names every explicit policy and preserves other run-sc
     "epos-prepaid-balance",
     "moneyforward-detail-balances",
     "moppy-balance",
+    "mufg-card-billing-overview",
+    "mufg-card-confirmed-usage",
     "myjcb-jpoint-history",
     "myjcb-statement-document-metadata",
     "myjcb-statement-document-metadata",

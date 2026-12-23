@@ -42,6 +42,7 @@ cannot prove a product is held.
 | WESTER       | `wester:member:points:{total\|basic\|limited}`     | The three displayed amounts in `WESTER_POINT` share one `reward-account`, provider-local; no Wesmo! wallet or card link (ADR 0145)                                           |
 | Ponta        | `ponta:member:points`                              | The PontaWeb passbook total in `PONTA_POINT`: `reward-account`, provider-local; no Recruit, au ID or card link (ADR 0146)                                                    |
 | Moppy        | `moppy:member:{held\|pending}`                     | Held and pending amounts in `MOPPY_POINT` share one `reward-account`, provider-local (ADR 0147)                                                                              |
+| MUFG Card    | `mufg-card:card-{16 letters}[:exchangeable]`       | Operator-bound card alias (ADR 0148): JPY bills and usage are `card-statement-aggregate`, exchangeable points are `reward-display-aggregate`, both `aggregate`               |
 | PayPay CSV   | `paypay`                                           | Export scope; does not distinguish money, money-lite or reward buckets                                                                                                       |
 
 The classifier accepts exact patterns from the checked-in parser registry.

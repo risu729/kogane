@@ -326,6 +326,13 @@ describe("dataset_snapshot_policies seed", () => {
       readFileSync(
         join(
           import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0156_mufg_card_observations.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
           "../../../packages/storage-d1/migrations/core/0155_moppy_balance.sql",
         ),
         "utf8",
@@ -402,6 +409,8 @@ describe("dataset_snapshot_policies seed", () => {
           "d-point-balance",
           "epos-monthly-usage",
           "epos-payments",
+          "mufg-card-billing-overview",
+          "mufg-card-confirmed-usage",
           "epos-points",
           "epos-prepaid-balance",
         ].includes(row.parser_name)

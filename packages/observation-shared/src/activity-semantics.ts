@@ -68,6 +68,13 @@ export function classifyActivity(input: {
     if (input.status === "reported-use") result.statusLabel = "利用の記録";
     result.reason =
       "反映日と利用日は異なる場合があります。獲得時のポイント数から現在の残高は判断できません。";
+  } else if (key === "mufg-card/mufg-card-confirmed-usage") {
+    result.kind = "card_activity";
+    result.label = "三菱UFJニコス 確定明細";
+    result.amountLabel = "利用金額";
+    result.dateLabel = "利用日";
+    result.statusLabel = "確定分の利用明細";
+    result.reason = "お支払日と利用日は別です。利用額と月の請求額を合算しません。";
   } else if (key === "epos/epos-monthly-usage") {
     result.kind = "card_activity";
     result.label = "エポス カード利用履歴";

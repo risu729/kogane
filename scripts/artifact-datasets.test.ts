@@ -867,6 +867,8 @@ const NOT_SHARED_R2 = new Map([
   ["d-point-balance", "d-point"],
   ["d-point-history", "d-point"],
   ["paypay-csv", "paypay"],
+  ["mufg-card-billing-overview", "mufg-card"],
+  ["mufg-card-confirmed-usage", "mufg-card"],
   ["recruit-point-balances", "recruit-point"],
   ["moppy-balance", "moppy"],
   ["ponta-balance", "ponta"],

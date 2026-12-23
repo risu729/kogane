@@ -165,6 +165,27 @@ export function classifyBalance(input: BalanceSemanticInput): BalanceSemantic {
       { assetClass: "reward", timeBasis: "reported_snapshot" },
     );
   if (
+    matches("mufg-card", "mufg-card-billing-overview", [
+      "displayed_confirmed_payment_yen",
+      "displayed_provisional_payment_yen",
+    ])
+  )
+    return result(
+      "statement",
+      input.metric === "displayed_confirmed_payment_yen"
+        ? "三菱UFJニコス 確定分"
+        : "三菱UFJニコス 未確定分",
+      "照会時点の請求額です。口座からの引き落としは別途確認します。",
+      { timeBasis: "reported_snapshot" },
+    );
+  if (matches("mufg-card", "mufg-card-billing-overview", ["displayed_exchangeable_points"]))
+    return result(
+      "asset",
+      "My Digital Connect 交換可能ポイント",
+      "銀行やウォレットの表示と重複する可能性があります。有効期限は未確認です。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
+  if (
     matches("epos", "epos-payments", [
       "displayed_current_payment_yen",
       "displayed_next_payment_yen",
