@@ -567,6 +567,15 @@ prewaiting, deadline resets or automatic reruns are added. Ordinary Workers and
 idempotent migrations follow the original ordered path, and every
 health/lifecycle/schedule postcheck remains required.
 
+A release that failed while applying migrations has no such checkpoint, so
+rerunning its job stops with `release_resume_checkpoint_missing`. Start a new
+`Deploy` run with the current `main` sha instead: it continues from the first
+file that is not applied. D1 can refuse a file with _"D1 DB is overloaded. Too
+many resources consumed within a 10 second window"_ (code 7429) right after a
+heavy one, because wrangler applies the files back to back. Each new run then
+applies at least the next file
+([ADR 0055](adr/0055-instrument-candidates.md#sealed-instrument-references-2026-12-23)).
+
 The resume step (`release-resume.mjs discover`) finds its own record among the
 production deployments created at the target commit (`?sha=`), a handful per
 commit, and only then reads the unfiltered list, newest first, until it reaches

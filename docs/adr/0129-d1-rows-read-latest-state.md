@@ -810,3 +810,8 @@ costs 60 rows for both 30 and 60 capture days (290 and 530 before). With one
 Mobile Suica claim more per day it costs 75 for both, and a read filtered to
 Mobile Suica 25. J-POINT claims stay in proportion: one more per day adds 433
 rows at 30 days and 853 at 60.
+
+In production on 2026-12-23 UTC, after the deploy, the scheduled form of the
+read went from 36,572 rows to 9,403 with the same six buckets. That is a
+comparison of the two queries with the newest stored V Point run, not of two
+ticks.
