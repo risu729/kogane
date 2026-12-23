@@ -188,6 +188,59 @@ describe("coverage support for a balance projection", () => {
     db.close();
   });
 
+  test("a St.George history parse is no balance attempt when its snapshot's balances parse is indexed", async () => {
+    const db = Database.deserialize(after);
+    // One snapshot artifact per run; parse ids give the attempt order.
+    const snapshot = (artifact: number) => run(db, artifact, null, "st-george", "account-snapshot");
+    const attempt = (id: number, artifact: number, parser: string, failure: boolean) => {
+      parse(db, id, artifact, parser);
+      claim(db, id, failure);
+      publish(db, id);
+    };
+    const newest = async () =>
+      (await readBalanceCoverage(sqliteD1(db), [1])).groups.get(
+        JSON.stringify(["st-george", "account-snapshot", ""]),
+      );
+    const complete = (parseRunId: number) =>
+      expect.objectContaining({ parseRunId, replacesPrevious: true });
+    const stale = (parseRunId: number) =>
+      expect.objectContaining({ parseRunId, replacesPrevious: false });
+
+    snapshot(1);
+    attempt(1, 1, "st-george-balances", false);
+    balance(db, 1);
+    // Any history outcome of the same snapshot, a failed one included.
+    attempt(2, 1, "st-george-transactions", true);
+    expect(db.query<Row, []>(LEGACY).all()[0]?.parse_run_id).toBe(2);
+    expect(await newest()).toEqual(complete(1));
+
+    // A later failed balances parse counts, also after a history parser
+    // release parses both snapshots again.
+    snapshot(3);
+    attempt(3, 3, "st-george-balances", true);
+    attempt(4, 3, "st-george-transactions", false);
+    expect(await newest()).toEqual(stale(3));
+    attempt(5, 1, "st-george-transactions", true);
+    attempt(6, 3, "st-george-transactions", true);
+    expect(await newest()).toEqual(stale(3));
+
+    // A snapshot whose balances parse is missing or claims nothing has only its
+    // history to say that a newer attempt exists.
+    snapshot(7);
+    attempt(7, 7, "st-george-transactions", true);
+    expect(await newest()).toEqual(stale(7));
+    parse(db, 8, 7, "st-george-balances");
+    publish(db, 8);
+    expect(await newest()).toEqual(stale(7));
+    claim(db, 8);
+    expect(await newest()).toEqual(complete(8));
+
+    // Any other parser in the scope still counts.
+    attempt(9, 7, "synthetic-parser", true);
+    expect(await newest()).toEqual(stale(9));
+    db.close();
+  });
+
   for (const seed of [1, 2, 3, 4])
     test("selected rows match the frozen history walk for synthetic seed " + String(seed), () => {
       const db = Database.deserialize(after);

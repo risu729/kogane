@@ -322,6 +322,11 @@ interface CoverageFacts {
 // CORE 0132 indexes those attempts by parse id. The last two sort keys
 // retain the previous reverse walk of parse_coverage_claims_parse_run
 // (scope_key, then rowid) for parses with several claims.
+//
+// Two parsers read one St.George snapshot, and CORE 0046 lets only
+// st-george-balances establish balance membership. The history parse of a
+// snapshot whose balances parse is indexed is not an attempt to read balances:
+// that sibling states the outcome (ADR 0001, amendment 2026-12-23).
 export const BALANCE_COVERAGE_SQL = `WITH origins AS MATERIALIZED (
   SELECT DISTINCT b.parse_run_id, fa.source_id, coalesce(fa.dataset,'') dataset_key,
          coalesce(fa.fetch_unit_key,'') unit_key
@@ -336,6 +341,10 @@ export const BALANCE_COVERAGE_SQL = `WITH origins AS MATERIALIZED (
   UNION
   SELECT (SELECT s.parse_run_id FROM balance_coverage_scopes s
           WHERE s.source_id=g.source_id AND s.dataset_key=g.dataset_key AND s.unit_key=g.unit_key
+            AND (s.parser_name<>'st-george-transactions'
+              OR NOT EXISTS (SELECT 1 FROM balance_coverage_scopes sibling
+                WHERE sibling.fetch_artifact_id=s.fetch_artifact_id
+                  AND sibling.parser_name='st-george-balances'))
           ORDER BY s.parse_run_id DESC LIMIT 1)
   FROM requested_groups g
 )
