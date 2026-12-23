@@ -33,7 +33,7 @@ const clone = (entry: TransactionFamilyEntry) =>
 
 describe("closed codes", () => {
   test("the lists are exactly the reviewed codes", () => {
-    expect(TRANSACTION_FAMILY_REGISTRY_VERSION).toBe("transaction-family-registry-v7");
+    expect(TRANSACTION_FAMILY_REGISTRY_VERSION).toBe("transaction-family-registry-v8");
     expect(TRANSACTION_FAMILIES).toEqual([
       "bank-movement",
       "stored-value-movement",
@@ -47,6 +47,7 @@ describe("closed codes", () => {
       "reward-exchange",
       "prepaid-funding",
       "prepaid-notification",
+      "marketplace-sale",
       "card-purchase",
       "card-settlement",
     ]);
@@ -113,7 +114,7 @@ describe("closed codes", () => {
 
 describe("registry entries", () => {
   test("every entry is valid, unique and in source/parser order", () => {
-    expect(TRANSACTION_FAMILY_REGISTRY).toHaveLength(31);
+    expect(TRANSACTION_FAMILY_REGISTRY).toHaveLength(32);
     for (const entry of TRANSACTION_FAMILY_REGISTRY)
       expect(validTransactionFamilyEntry(entry)).toBe(true);
     const keys = TRANSACTION_FAMILY_REGISTRY.map(key);
@@ -137,7 +138,7 @@ describe("registry entries", () => {
         );
         memberships += 1;
       }
-    expect(memberships).toBe(47);
+    expect(memberships).toBe(48);
   });
 
   test("only Vpass/MyJCB card purchases and SMBC and SBI Shinsei card settlement debits have writers", () => {
@@ -399,12 +400,14 @@ const ACTIVITY_KINDS: Record<TransactionFamily, readonly ActivityMeaning["kind"]
   "reward-exchange": [],
   "prepaid-funding": ["cash_movement", "notification"],
   "prepaid-notification": ["notification"],
+  "marketplace-sale": [],
   "card-purchase": ["card_activity", "statement_item"],
   "card-settlement": ["cash_movement", "card_activity"],
 };
 /** Transaction parsers `classifyActivity` does not classify yet (kind `unknown`). */
 const UNCLASSIFIED = [
   "d-point/d-point-history",
+  "mercari-family/mercari-sales-history",
   "moneyforward-me/moneyforward-monthly-transactions",
   "myjcb/myjcb-debit-ledger",
   "paypay/paypay-csv",
@@ -442,6 +445,7 @@ describe("consistency with classifyActivity", () => {
     expect(Object.keys(ACTIVITY_KINDS).sort()).toEqual([...TRANSACTION_FAMILIES].sort());
     expect(TRANSACTION_FAMILIES.filter((family) => ACTIVITY_KINDS[family].length === 0)).toEqual([
       "reward-exchange",
+      "marketplace-sale",
     ]);
     for (const kinds of Object.values(ACTIVITY_KINDS)) {
       for (const kind of kinds) {

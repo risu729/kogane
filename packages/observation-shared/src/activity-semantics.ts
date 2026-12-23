@@ -60,7 +60,13 @@ export function classifyActivity(input: {
     priceUnit: null,
   };
   const key = `${input.sourceId}/${input.parserName}`;
-  if (key === "d-point/d-point-history") {
+  if (key === "mercari-family/mercari-sales-history") {
+    result.label = "メルカリ 販売履歴";
+    result.amountLabel = "販売利益";
+    result.dateLabel = "購入完了日";
+    result.statusLabel = "販売の記録";
+    result.reason = "販売利益と購入完了日は、残高への入金額や入金日を示すものではありません。";
+  } else if (key === "d-point/d-point-history") {
     result.label = "dポイント 獲得・利用履歴";
     result.amountLabel = "ポイント数";
     result.dateLabel = "反映日";

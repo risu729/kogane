@@ -396,6 +396,7 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
     "0154_ponta_balance.sql",
     "0155_moppy_balance.sql",
     "0156_mufg_card_observations.sql",
+    "0157_mercari_sales_history.sql",
   ]) {
     const policy = readFileSync(
       join(EXPERIMENT_ROOT, "../../packages/storage-d1/migrations/core", migration),

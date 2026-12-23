@@ -1,0 +1,633 @@
+{
+  "mercari-sales-history": {
+    "first-page": {
+      "observations": [
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-0000000000000000000000000000000000000000000000000000000000000001",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[0]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": null,
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-0000000000000000000000000000000000000000000000000000000000000002",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[1]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": null,
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-0000000000000000000000000000000000000000000000000000000000000003",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[2]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": null,
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-0000000000000000000000000000000000000000000000000000000000000004",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[3]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": null,
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-0000000000000000000000000000000000000000000000000000000000000005",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[4]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": null,
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-0000000000000000000000000000000000000000000000000000000000000006",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[5]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": null,
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-0000000000000000000000000000000000000000000000000000000000000007",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[6]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": null,
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-0000000000000000000000000000000000000000000000000000000000000008",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[7]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": null,
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-0000000000000000000000000000000000000000000000000000000000000009",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[8]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": null,
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-000000000000000000000000000000000000000000000000000000000000000a",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[9]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": null,
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-000000000000000000000000000000000000000000000000000000000000000b",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[10]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": null,
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-000000000000000000000000000000000000000000000000000000000000000c",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[11]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": null,
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-000000000000000000000000000000000000000000000000000000000000000d",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[12]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": null,
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-000000000000000000000000000000000000000000000000000000000000000e",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[13]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": null,
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-000000000000000000000000000000000000000000000000000000000000000f",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[14]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": null,
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-0000000000000000000000000000000000000000000000000000000000000010",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[15]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": null,
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-0000000000000000000000000000000000000000000000000000000000000011",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[16]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": null,
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-0000000000000000000000000000000000000000000000000000000000000012",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[17]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": null,
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-0000000000000000000000000000000000000000000000000000000000000013",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[18]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": null,
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-0000000000000000000000000000000000000000000000000000000000000014",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[19]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": null,
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "short-year": {
+      "observations": [
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-0000000000000000000000000000000000000000000000000000000000000001",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[0]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": "2096",
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mercari:member:sales",
+          "externalId": "mercari-sale-v1-0000000000000000000000000000000000000000000000000000000000000002",
+          "status": "reported-sale",
+          "amountText": "1140",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 1140,
+          "asOf": "2096-02-29",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "rawLocator": "json:$.pages[0].rows[1]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "collector-fingerprint",
+              "amountBasis": "displayed-sale-profit",
+              "dateBasis": "purchase-completion-day",
+              "selectedYear": "2096",
+              "grossYen": "1500",
+              "salesFeeYen": "150",
+              "shippingYen": "210",
+              "otherCosts": "---",
+              "taxRate": "10%",
+              "donation": "---",
+              "purchaseCompletionDay": "2096-02-29"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "empty-page": {
+      "error": true
+    }
+  }
+}

@@ -301,6 +301,7 @@ const CASES: Case[] = [
   ),
   ...contractCases([
     "d-point-history",
+    "mercari-sales-history",
     "epos-monthly-usage",
     "mufg-card-confirmed-usage",
     "epos-payment-history",
@@ -723,6 +724,7 @@ const LINK_FIELDS: Record<
   "sbi-vc-trade/sbi-vc-cashflows": { value_date: [["valueYmdDate"]] },
   "v-point/v-point-history-page": { value_date: [["date_reflect"], ["_kogane", "reflectedDate"]] },
   "d-point/d-point-history": { value_date: [["_kogane", "reflectedDate"]] },
+  "mercari-family/mercari-sales-history": { commission_stated: [["_kogane", "salesFeeYen"]] },
   "sbi-vc-trade/sbi-vc-executions": {
     execution_sub_number: [["CExecutionIdSubNo"]],
     value_date: [["valueYmdDate"]],
@@ -766,6 +768,8 @@ const LINK_LIKE =
 /** Case-sensitive: a provider `…Rt` (rate) suffix, not every word ending in "rt". */
 const RATE_SUFFIX = /[a-z]Rt$/u;
 const NOT_LINK_FIELDS: Record<string, readonly string[]> = {
+  // The statutory tax percentage describes this sale. It identifies no currency conversion.
+  "mercari-family/mercari-sales-history": ["_kogane.taxRate"],
   // A valuation percentage of a holding.
   "sbi-securities/sbi-domestic-cash-positions": ["profitLossRateText"],
   // Settled profit and loss of a position, not the trade's cash or fee.

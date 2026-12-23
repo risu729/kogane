@@ -34,6 +34,7 @@ for (const file of [
   "mufg-card-expected.json",
   "sony-realised-gains-expected.json",
   "recruit-point-expected.json",
+  "mercari-expected.json",
   "moppy-expected.json",
   "ponta-expected.json",
   "wester-expected.json",
@@ -180,6 +181,22 @@ const partial = (
 /** What each case must claim. A throwing case has no claim and no entry here. */
 const CLAIMS: Record<string, Record<string, Expectation>> = {
   "d-point-balance": { "with-preview": complete(3), "without-preview": complete(3) },
+  "mercari-sales-history": {
+    "short-year": {
+      mode: "window",
+      completeness: "unknown",
+      observed: 2,
+      absence: "not-applicable",
+      codes: [],
+    },
+    "first-page": {
+      mode: "window",
+      completeness: "unknown",
+      observed: 20,
+      absence: "not-applicable",
+      codes: [],
+    },
+  },
   "d-point-history": {
     "window-rows": {
       mode: "window",

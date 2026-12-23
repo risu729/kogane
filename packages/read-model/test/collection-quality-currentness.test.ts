@@ -43,6 +43,8 @@ test("extraction retains the frozen base SQL apart from history gates and captur
   // and summary SQL too; native snapshot compatibility proves that delta.
   // ADR 0129 substitutes exactly the named publication lookups. Undo just
   // those frozen fragments before comparing the original full SQL digests.
+  // ADR 0149 adds Mercari sales to the event identity allowlist;
+  // services/processor/test/mercari-pipeline.test.ts proves that delta.
   // ADR 0143 adds the unit-capture rule for parsers without a stable row id;
   // unit-captures.test.ts proves that delta.
   const renderedTransactions = beforePublishedCaptureIndex(
@@ -60,6 +62,7 @@ test("extraction retains the frozen base SQL apart from history gates and captur
     .replace("                           'sbi-shinsei-savings-activity',\n", "")
     .replace("                           'prestia-bank-activity',\n", "")
     .replace("                           'epos-payment-history',\n", "")
+    .replace(",\n                           'mercari-sales-history'\n", "\n")
     .replace(
       ") THEN 'sony-bank-deposit-history'\n                        WHEN p.parser_name = 'sbi-shinsei-savings-activity' THEN 'sbi-shinsei-top-balances-and-activity' ELSE p.parser_name END,",
       ") THEN 'sony-bank-deposit-history' ELSE p.parser_name END,",

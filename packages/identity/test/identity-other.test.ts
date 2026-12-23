@@ -29,6 +29,36 @@ function input(
 }
 
 describe("non-SBI account identification", () => {
+  test("Mercari sales identify only the member history without linking to a wallet", () => {
+    const slot = "mercari:member:sales";
+    const plan = otherIdentity(
+      input("mercari-family", slot, { kind: "transaction", currency: "JPY", instrument: null }),
+    );
+    expect(plan.account).toMatchObject({
+      key: [slot],
+      role: "marketplace-sales",
+      status: "provider-local",
+    });
+    expect(plan.instruments).toMatchObject([{ kind: "money", value: "JPY" }]);
+    for (const name of [
+      "mercari:member",
+      "mercari:member:sales:extra",
+      "merpay:wallet",
+      "mercari:member:card",
+    ])
+      expect(
+        otherIdentity(input("mercari-family", name, { kind: "transaction", currency: "JPY" }))
+          .account.status,
+      ).toBe("unresolved");
+    expect(
+      otherIdentity(input("mercari-family", slot, { kind: "balance", currency: "JPY" })).account
+        .status,
+    ).toBe("unresolved");
+    expect(
+      otherIdentity(input("mercari-family", slot, { kind: "transaction", currency: "USD" })).account
+        .status,
+    ).toBe("unresolved");
+  });
   test("My Digital Connect card aliases stay separate from the exchangeable display", () => {
     const key = "mufg-card:card-syntheticfixture";
     expect(

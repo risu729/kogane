@@ -326,6 +326,13 @@ describe("dataset_snapshot_policies seed", () => {
       readFileSync(
         join(
           import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0157_mercari_sales_history.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
           "../../../packages/storage-d1/migrations/core/0156_mufg_card_observations.sql",
         ),
         "utf8",
@@ -858,6 +865,22 @@ test("d POINT history stays outside balance snapshot membership", () => {
     {
       parser_name: "d-point-history",
       dataset: "history",
+      unit_scope: "unit",
+      snapshot_selection: 0,
+      required_parser_version: null,
+      replaces_previous_on_complete_empty: 0,
+    },
+  ]);
+});
+
+test("the Mercari sales window never replaces a previous snapshot", () => {
+  const store = database();
+  expect(
+    policyRows(store).filter((row) => row.parser_name === "mercari-sales-history"),
+  ).toMatchObject([
+    {
+      source_id: "mercari-family",
+      dataset: "sales-history",
       unit_scope: "unit",
       snapshot_selection: 0,
       required_parser_version: null,

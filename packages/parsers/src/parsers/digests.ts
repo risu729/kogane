@@ -18,6 +18,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "67a0d48d9f33061c3d266586eee5900de1eb4f499955146291b897d34164a6b6",
     "packages/domain/src/guards.ts":
       "5b40a5fb92a270668fbc3e9053e84af0d990c16d5873934e125b1e9822aa4fc9",
+    "packages/domain/src/mercari.ts":
+      "c26d69aa7cf2ca7023920a9e12e42e1d9f9d23e81364f319a347ace280fa91ac",
     "packages/domain/src/moneyforward-account-index.ts":
       "6cbf9d0c14598c455a98a4a9bb94e681f547a26a3dc0817c684b9024a1f8fdbd",
     "packages/domain/src/moppy.ts":
@@ -76,6 +78,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "3d7af7b4650168811c424f69c7a76cf21ee2c2a04d278064a80a9c7f2e8df74a",
     "poc/observation-pipeline/src/parsers/global-pass-activity.ts":
       "bc7a9474cc01cdd5e11790a69a5a83b8d2a7b559f02a74be166770ece91e2631",
+    "poc/observation-pipeline/src/parsers/mercari.ts":
+      "4052a989affa7b442ad2dcf4d76d7ccc79ff59c54c020dd6c36a942be49c3cf6",
     "poc/observation-pipeline/src/parsers/mizuho-html.ts":
       "cb3da7215fe2b22c0bb3168f14c0c482f89a0d8bcd861c1b5f0cd919f27e6e51",
     "poc/observation-pipeline/src/parsers/mizuho.ts":
@@ -356,6 +360,23 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/parsers/global-pass-activity-parser.ts",
         "poc/observation-pipeline/src/parsers/global-pass-activity.ts",
         "poc/observation-pipeline/src/parsers/sbi-strict.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "mercari-sales-history": {
+      version: "1.0.0",
+      codeDigest: "21316c8984e7ca43c38f4296952d786c398adb73285813a54a328ba47c769822",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/mercari.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/mercari.ts",
         "poc/observation-pipeline/src/parsers/util.ts",
         "poc/observation-pipeline/src/types.ts",
       ],

@@ -1840,6 +1840,17 @@
         }
       ],
       "sha256": "582a320d56deae2b6b0b4bb25a3af6098144717d3bea0d83559ba6c0c8618096"
+    },
+    {
+      "file": "0157_mercari_sales_history.sql",
+      "statementCount": 1,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "6b921cdded3bdecbbc9e5dfb9fa45a5c7aa8dacdd21dc02466fe3902bfb6293e"
     }
   ],
   "tables": [
@@ -25460,7 +25471,8 @@
       "0153_wester_points_balance.sql",
       "0154_ponta_balance.sql",
       "0155_moppy_balance.sql",
-      "0156_mufg_card_observations.sql"
+      "0156_mufg_card_observations.sql",
+      "0157_mercari_sales_history.sql"
     ],
     "schemaSha256": "16eb179adb6e5e70d7c4612a308f550b24561342a9608757e796903f10736279"
   }

@@ -99,6 +99,17 @@ successful parse published. No migration is required. Tests in
 `packages/parsers/test/sbi-vc-refusals.test.ts` cover both directions,
 malformed labels and a disagreement after a valid historical row.
 
+## Mercari sales history
+
+[ADR 0149](adr/0149-mercari-sales-history.md) admits one bounded
+[sales table](sources/mercari-family.md#sales-history-projection) from
+a successful `sales-history` unit. A row is a `reported-sale` on
+`mercari:member:sales`. Keep the displayed profit in JPY and the
+purchase completion day. Store the price, fee, shipping, other costs,
+tax rate, donation and selected year in `extra._kogane`. The two
+placeholders remain literal. An all-period selection has a null year.
+No balance, cash flow, event or settlement follows from this window.
+
 ## Moppy member summary
 
 [ADR 0147](adr/0147-moppy-balance.md) limits `moppy-balance` to the

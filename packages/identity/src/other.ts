@@ -17,6 +17,7 @@ const LABELS: ReadonlyMap<string, string> = new Map([
   ["d-point", "dポイントクラブ"],
   ["mufg-card", "三菱UFJニコス 明細"],
   ["epos", "エポスカード"],
+  ["mercari-family", "メルカリ 販売履歴"],
   ["myjcb", "MyJCB請求口座"],
   ["smbc-bank", "三井住友銀行 円普通預金"],
   ["mizuho-bank", "みずほ銀行 普通預金"],
@@ -191,6 +192,10 @@ export function otherIdentity(input: IdentityInput): IdentityPlan {
         account("prepaid-wallet", "provider-member-epos-prepaid-yen");
         plan.account.label = "エポス プリペイド";
       }
+      break;
+    case "mercari-family":
+      if (a === "mercari:member:sales" && input.kind === "transaction" && input.currency === "JPY")
+        account("marketplace-sales", "provider-member-sales-without-wallet-link");
       break;
     case "myjcb":
       if (/^myjcb:[a-z0-9][a-z0-9-]{0,63}:root$/u.test(a))
