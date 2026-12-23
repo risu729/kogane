@@ -30,10 +30,10 @@ function observedPage(url: string, target: Target): boolean {
   );
 }
 
-async function verifiedMember(page: Page): Promise<void> {
+async function verifiedMember(page: Page, absent: Failure = "session-ended"): Promise<void> {
   const state = await page.evaluate(memberState);
   if (state !== "member")
-    throw new EposFailure(state === "challenge" ? "verification-required" : "session-ended");
+    throw new EposFailure(state === "challenge" ? "verification-required" : absent);
 }
 
 /** Untrusted page and browser exceptions are replaced before reaching
@@ -65,7 +65,8 @@ async function submitLogin(page: Page, credentials: Credentials) {
   await check("filled");
   await credentials.beforeLogin();
   const [result] = await Promise.all([page.waitForNavigation(NAV), check("submit")]);
-  await verifiedMember(page);
+  // No session exists yet. A rejected ID or password must not read as an expiry.
+  await verifiedMember(page, "login-unconfirmed");
   if (!result?.ok() || page.url() !== HOME) throw new EposFailure("login-unconfirmed");
 }
 

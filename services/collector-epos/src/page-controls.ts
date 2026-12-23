@@ -117,7 +117,7 @@ export function usageForm(request: string | null): string | null {
   if (
     links.length !== 1 ||
     links[0]!.target ||
-    !links[0]!.getAttribute("href")?.startsWith("javascript:")
+    !/^javascript:/u.test(links[0]!.getAttribute("href") ?? "")
   )
     return null;
   links[0]!.click();

@@ -575,7 +575,8 @@ separate from the card data.
 The same member session then reached the prepaid inquiry. The earlier limit
 on verifying the balance above now applies only to published observations.
 The `照会・チャージ` link goes to
-`prepaid/prepaid_card_reference.do`. No charge control was used. In the
+`prepaid/prepaid_card_reference.do`, and the page that shows the balance is
+`prepaid/disp_prepaid_card_reference.do`. No charge control was used. In the
 visible `table.mc37table` a single TH reads `現在の残高` followed on the
 next line by `(YYYY/MM/DD現在)`, and the adjacent TD gives integer yen.
 The registered name, card expiry and other rows are outside the capture.
