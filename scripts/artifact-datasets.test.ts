@@ -845,6 +845,7 @@ const NOT_SHARED_R2 = new Map([
   ["epos-payment-history", "epos"],
   ["epos-points", "epos"],
   ["epos-prepaid-balance", "epos"],
+  ["recruit-point-balances", "recruit-point"],
 ]);
 
 function meta(sample: Sample, dataset: string | null, mime = sample.mediaType): ArtifactMeta {

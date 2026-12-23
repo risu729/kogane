@@ -1616,6 +1616,29 @@
         }
       ],
       "sha256": "c04550a14ac2b905f33740291ed51eabc107f2b0d45ce8131638ae20a6733e39"
+    },
+    {
+      "file": "0134_recruit_point_balances.sql",
+      "statementCount": 4,
+      "insertStatements": [
+        {
+          "table": "sources",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "73d275c946fc96e49eb40d8229bad9eccbb8eccc9cca005aa0279f4e91fd3a85"
     }
   ],
   "tables": [
@@ -25067,7 +25090,8 @@
       "0126_card_debit_account_settings.sql",
       "0129_card_settlement_auto_cursor.sql",
       "0132_balance_coverage_scopes.sql",
-      "0133_epos_snapshot_policies.sql"
+      "0133_epos_snapshot_policies.sql",
+      "0134_recruit_point_balances.sql"
     ],
     "schemaSha256": "aa191616bdf979bc45b262a136be73d55291f7bfe2bb0401c940b767d42ea564"
   }

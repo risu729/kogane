@@ -112,6 +112,11 @@ test("migrations seed only programmes with a documented unit and refuses an unve
       unit_ref: "JPY",
       holding_kind: "prepaid-balance",
     },
+    {
+      program_id: "program:recruit-point",
+      unit_ref: "points:recruit-point",
+      holding_kind: "reward-points",
+    },
     { program_id: "program:v-point", unit_ref: "points:v-point", holding_kind: "reward-points" },
     {
       program_id: "program:v-point-pay",
@@ -144,6 +149,12 @@ test("migrations seed only programmes with a documented unit and refuses an unve
     },
     {
       rule_id: "rule:mobile-suica-sf:validity",
+      family: "unsupported",
+      verification: "needs-rule-verification",
+      deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
+    },
+    {
+      rule_id: "rule:recruit-point:validity",
       family: "unsupported",
       verification: "needs-rule-verification",
       deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
@@ -607,6 +618,34 @@ test("an ineligible page cannot starve later reward claims and each batch stays 
   expect(await promoteRewardClaims(env.DB, { limit: 1 })).toMatchObject({
     scanned: 0,
     promoted: 0,
+  });
+});
+
+test("unsupported Recruit slots and units cannot block the first eligible claim", async () => {
+  const parse = await seedParse(971, "recruit-point", "recruit-point-balances", "balances");
+  const metric = "displayed_site_limited_points";
+  const slot = "recruit-point:member:limited:jalan";
+  await seedBalance(parse, slot, metric, 1, "JPY", {});
+  await seedBalance(parse, slot, "displayed_recruit_points", 2, "RECRUIT_POINT", {});
+  await seedBalance(parse, slot + ":other", metric, 3, "RECRUIT_POINT", {});
+  await seedBalance(parse, "recruit-point:member:limited:ponta", metric, 4, "RECRUIT_POINT", {});
+  const eligible = await seedBalance(parse, slot, metric, 5, "RECRUIT_POINT", {
+    _kogane: { earliestExpiry: "2099-12-31", displayedExpiry: "2099-12-31" },
+  });
+  await publishParse(env.DB, parse);
+  expect(await promoteRewardClaims(env.DB, { limit: 1 })).toMatchObject({
+    scanned: 1,
+    promoted: 1,
+    skipped: 0,
+    cursor: eligible,
+  });
+  expect(await rewardPromotionPending(env.DB)).toBe(false);
+  const rows = await claims("program:recruit-point");
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({
+    bucket_kind: "restricted",
+    quantity_coefficient: "5",
+    observed_expiry_json: null,
   });
 });
 

@@ -60,6 +60,55 @@ describe("non-SBI account identification", () => {
     });
     expect(otherIdentity(input("epos", "epos:member:other")).account.status).toBe("unresolved");
   });
+
+  test("Recruit common and restricted balances identify six independent reward slots", () => {
+    const view = (slot: string, instrument = "RECRUIT_POINT") =>
+      otherIdentity(
+        input("recruit-point", "recruit-point:member:" + slot, {
+          kind: "balance",
+          currency: null,
+          instrument,
+        }),
+      );
+    const slots = [
+      "common",
+      "limited:jalan",
+      "limited:hot-pepper-gourmet",
+      "limited:hot-pepper-beauty",
+      "limited:oisix",
+      "limited:jalan-golf",
+    ];
+    const labels = new Set<string>();
+    for (const slot of slots) {
+      const plan = view(slot);
+      expect(plan.account).toMatchObject({
+        key: ["recruit-point:member:" + slot],
+        role: "reward-account",
+        status: "provider-local",
+      });
+      expect(plan.instruments[0]).toMatchObject({
+        kind: "reward",
+        scope: "recruit-point",
+        value: "RECRUIT_POINT",
+        status: "identified",
+      });
+      labels.add(plan.account.label);
+    }
+    expect(labels.size).toBe(6);
+    for (const slot of [
+      "limited",
+      "limited:jalan:other",
+      "limited:constructor",
+      "total",
+      "ponta",
+    ]) {
+      expect(view(slot).account.status).toBe("unresolved");
+    }
+    expect(view("common", "JPY").account.status).toBe("unresolved");
+    expect(otherIdentity(input("myjcb", "recruit-point:member:common")).account.status).toBe(
+      "unresolved",
+    );
+  });
   test("PRESTIA durable native references preserve currency and term identity, not product labels", () => {
     const ref = "prestia-bank:account:synthetic-account:USD";
     const first = otherIdentity(input("prestia", ref, { kind: "balance", currency: "USD" }));

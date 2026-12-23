@@ -290,15 +290,22 @@ function randomStore(seed: number, visibleTarget: number, mayStop: boolean) {
 const drawn = new Set<string>();
 
 describe("differential against the overview window it replaces for coverage", () => {
-  /** CI draws seeds 1–8 of each shape. */
+  /** Both sides of the window retain all eight random seeds. */
   const SEEDS = Array.from({ length: 8 }, (_, index) => index + 1);
 
-  for (const seed of SEEDS)
+  // Each registered source consumes a random draw before the run bursts.
+  // Keep both window shapes covered as the source inventory changes. The
+  // final burst can overshoot the target by up to three visible runs.
+  for (const { seed, target, mayStop } of [
+    ...SEEDS.map((seed) => ({ seed, target: 467, mayStop: true })),
+    { seed: 9, target: 30, mayStop: false },
+    { seed: 10, target: PAGE_LIMIT - 3, mayStop: false },
+  ])
     test(`seed ${String(seed)}: inside the window both reads count every scope alike`, async () => {
-      // At most 470 visible runs: always inside the 501-run window.
-      const { store, scopes } = randomStore(seed, 467, true);
+      const { store, scopes } = randomStore(seed, target, mayStop);
       const exact = exactCounts(store.db);
       const total = [...exact.values()].reduce((sum, count) => sum + count, 0);
+      if (!mayStop) expect(total).toBeGreaterThanOrEqual(target);
       expect(total).toBeLessThanOrEqual(PAGE_LIMIT);
       drawn.add(total > 400 ? "window-nearly-full" : "window-sparse");
       for (const scope of scopes) {

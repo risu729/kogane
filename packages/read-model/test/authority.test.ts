@@ -58,8 +58,9 @@ describe("source authority policy", () => {
     expect(collected.filter((id) => authorityRank(id) === AUTHORITY_RANKS.unreviewed)).toEqual([]);
   });
 
-  test("v4 keeps the aggregator distinct from EPOS and the banks", () => {
-    expect(AUTHORITY_POLICY_RELEASE).toBe("source-authority-v4");
+  test("v5 ranks Recruit Point and EPOS as direct sources and MoneyForward as an aggregator", () => {
+    expect(AUTHORITY_POLICY_RELEASE).toBe("source-authority-v5");
+    expect(authorityRank("recruit-point")).toBe(AUTHORITY_RANKS.direct);
     expect(authorityRank("epos")).toBe(AUTHORITY_RANKS.direct);
     expect(authorityRank("moneyforward-me")).toBe(AUTHORITY_RANKS.aggregator);
     expect(authorityRank("mizuho-bank")).toBe(AUTHORITY_RANKS.direct);

@@ -630,3 +630,6 @@ for current behavior.
 - [ADR 0141 – Separate EPOS Net inquiries from economic events](0141-epos-inquiry-observations.md)
   — proposed until the PR merges. Keep usage months, scheduled amounts,
   reported payments, points and prepaid balances distinct.
+- [ADR 0142 – Keep Recruit Point balances separate by spending scope](0142-recruit-point-balances.md)
+  — proposed until the PR merges. Require both displayed totals to
+  reconcile and keep the five sites' earliest expiries separate from lots.
