@@ -48,3 +48,45 @@ export function withPublishedCaptureIndex(sql: string, selections: number): stri
     throw new Error("capture selection replacement changed other SQL");
   return indexed;
 }
+
+// ADR 0143 adds one more capture selection to Transactions, for parsers no
+// frozen query knew. Both fragments are written out here, so a change to the
+// rule fails the frozen comparisons. unit-captures.test.ts proves the delta.
+const UNIT_PARSERS = "'[a-z0-9-]+'(?:, '[a-z0-9-]+')*";
+const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+const UNIT_CAPTURES = new RegExp(
+  escaped(`, ranked_unit_captures AS (
+         SELECT p.fetch_artifact_id,
+                ROW_NUMBER() OVER (
+                  PARTITION BY fa.source_id, p.parser_name, fa.fetch_unit_key
+                  ORDER BY fa.fetched_at DESC, fa.id DESC
+                ) AS capture_rank
+         ${PUBLISHED_CAPTURE}
+           AND p.parser_name IN (<parsers>)
+           AND EXISTS (SELECT 1 FROM transaction_observations unit_row
+                       WHERE unit_row.parse_run_id = p.parse_run_id)
+       ), current_unit_captures AS (
+         SELECT fetch_artifact_id
+         FROM ranked_unit_captures
+         WHERE capture_rank = 1
+       )`).replace("<parsers>", UNIT_PARSERS),
+  "u",
+);
+const UNIT_GUARD = new RegExp(
+  escaped(`           AND (
+             p.parser_name NOT IN (<parsers>)
+             OR fa.id IN (SELECT fetch_artifact_id FROM current_unit_captures)
+           )
+`).replace("<parsers>", UNIT_PARSERS),
+  "u",
+);
+
+/** The Transactions text without the unit-capture rule. */
+export function beforeUnitCaptures(sql: string): string {
+  let text = sql;
+  for (const fragment of [UNIT_CAPTURES, UNIT_GUARD]) {
+    if (text.split(fragment).length !== 2) throw new Error("unit capture rule changed");
+    text = text.replace(fragment, "");
+  }
+  return text;
+}

@@ -42,6 +42,7 @@ import { openTestStore } from "./test-store.ts";
  */
 export const EXPLICIT_COVERAGE: ReadonlyMap<string, string> = new Map([
   ["myjcb-jpoint-history", "1.0.1"],
+  ["d-point-balance", "1.0.0"],
   ["epos-monthly-usage", "1.0.0"],
   ["epos-payments", "1.0.0"],
   ["epos-points", "1.0.0"],

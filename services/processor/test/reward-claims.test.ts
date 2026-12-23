@@ -104,6 +104,7 @@ test("migrations seed only programmes with a documented unit and refuses an unve
     ).all<{ program_id: string; unit_ref: string; holding_kind: string }>()
   ).results;
   expect(programs).toEqual([
+    { program_id: "program:d-point", unit_ref: "points:d-point", holding_kind: "reward-points" },
     { program_id: "program:epos", unit_ref: "points:epos", holding_kind: "reward-points" },
     { program_id: "program:epos-prepaid", unit_ref: "JPY", holding_kind: "prepaid-balance" },
     { program_id: "program:j-point", unit_ref: "points:j-point", holding_kind: "reward-points" },
@@ -135,6 +136,12 @@ test("migrations seed only programmes with a documented unit and refuses an unve
     }>()
   ).results;
   expect(rules).toEqual([
+    {
+      rule_id: "rule:d-point:validity",
+      family: "unsupported",
+      verification: "needs-rule-verification",
+      deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
+    },
     {
       rule_id: "rule:epos-prepaid:validity",
       family: "unsupported",

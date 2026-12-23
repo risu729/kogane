@@ -60,7 +60,15 @@ export function classifyActivity(input: {
     priceUnit: null,
   };
   const key = `${input.sourceId}/${input.parserName}`;
-  if (key === "epos/epos-monthly-usage") {
+  if (key === "d-point/d-point-history") {
+    result.label = "dポイント 獲得・利用履歴";
+    result.amountLabel = "ポイント数";
+    result.dateLabel = "反映日";
+    if (input.status === "reported-award") result.statusLabel = "獲得の記録";
+    if (input.status === "reported-use") result.statusLabel = "利用の記録";
+    result.reason =
+      "反映日と利用日は異なる場合があります。獲得時のポイント数から現在の残高は判断できません。";
+  } else if (key === "epos/epos-monthly-usage") {
     result.kind = "card_activity";
     result.label = "エポス カード利用履歴";
     result.amountLabel = "利用金額（元金）";

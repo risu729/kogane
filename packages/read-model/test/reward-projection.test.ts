@@ -189,6 +189,7 @@ describe("the stored buckets against the seeded rules", () => {
     expect(
       rules.map((rule) => [rule.rule_id, rule.version, rule.family, rule.verification]),
     ).toEqual([
+      ["rule:d-point:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:epos:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:epos-prepaid:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:mobile-suica-sf:validity", "v1", "unsupported", "needs-rule-verification"],
@@ -197,6 +198,33 @@ describe("the stored buckets against the seeded rules", () => {
       ["rule:v-point:regular-inactivity", "v1", "inactivity", "verified"],
       ["rule:v-point-pay:prepaid-validity", "v1", "unsupported", "needs-rule-verification"],
     ]);
+  });
+
+  test("d POINT never projects expiry from an unverified activity window", () => {
+    const rows = projection(rules, "2096-07-01T00:00:00.000Z", [
+      bucketRow(
+        "program:d-point",
+        "d-point:member",
+        "regular",
+        "regular",
+        { coefficient: "34", scale: 0 },
+        null,
+      ),
+      bucketRow(
+        "program:d-point",
+        "d-point:member",
+        "limited",
+        "restricted",
+        { coefficient: "16", scale: 0 },
+        null,
+      ),
+    ]).filter((entry) => entry.programId === "program:d-point");
+    expect(rows).toHaveLength(2);
+    for (const entry of rows) {
+      expect(entry.ruleId).toBe("rule:d-point:validity");
+      expect(entry.expiresOn).toBeNull();
+      expect(entry.expiryBasis.computed.reasonCode).toBe("rule_not_verified");
+    }
   });
 
   test("the EPOS point and prepaid observations each remain without a verified deadline", () => {

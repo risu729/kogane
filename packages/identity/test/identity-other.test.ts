@@ -29,6 +29,39 @@ function input(
 }
 
 describe("non-SBI account identification", () => {
+  test("d POINT measures and history identify one membership, never a linked bank view", () => {
+    for (const suffix of ["", ":total", ":limited", ":regular"]) {
+      const reward = otherIdentity(
+        input(
+          "d-point",
+          "d-point:member" + suffix,
+          suffix
+            ? { kind: "balance", currency: null, instrument: "D_POINT" }
+            : { kind: "transaction", currency: "D_POINT" },
+        ),
+      );
+      expect(reward.account).toMatchObject({
+        key: ["d-point:member"],
+        status: "provider-local",
+        role: "reward-account",
+      });
+      expect(reward.instruments).toMatchObject([
+        { scope: "d-point", kind: "reward", namespace: "reward-program", value: "D_POINT" },
+      ]);
+    }
+    for (const other of [
+      "d-point:member:extra",
+      "d-point:member:total:other",
+      "linked-bank",
+      "recruit:member",
+    ])
+      expect(otherIdentity(input("d-point", other, { currency: "D_POINT" })).account.status).toBe(
+        "unresolved",
+      );
+    expect(
+      otherIdentity(input("d-point", "d-point:member", { currency: "JPY" })).account.status,
+    ).toBe("unresolved");
+  });
   test("EPOS card, points and prepaid balances resolve only their own member reference", () => {
     const reward = otherIdentity(
       input("epos", "epos:member:points:total", {

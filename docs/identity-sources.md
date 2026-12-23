@@ -37,6 +37,7 @@ cannot prove a product is held.
 | MoneyForward | `moneyforward-me:moneyforward-account-v2-{64 hex}` | Verified account/service unkeyed digest (ADR 0029), aggregator mirror, a different account from its v1 identity                                                              |
 | Recruit      | `recruit-point:member:common`                      | Displayed Recruit points: `reward-account`, provider-local (ADR 0142)                                                                                                        |
 | Recruit      | `recruit-point:member:limited:{site}`              | One of the five site-limited balances, each its own `reward-account`; any other slot or a unit other than `RECRUIT_POINT` stays unresolved                                   |
+| d POINT CLUB | `d-point:member[:total\|regular\|limited]`         | The member and its three balance slots, in `D_POINT`, share one `reward-account`, provider-local (ADR 0143)                                                                  |
 | PayPay CSV   | `paypay`                                           | Export scope; does not distinguish money, money-lite or reward buckets                                                                                                       |
 
 The classifier accepts exact patterns from the checked-in parser registry.

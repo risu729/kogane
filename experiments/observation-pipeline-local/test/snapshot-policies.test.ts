@@ -326,6 +326,13 @@ describe("dataset_snapshot_policies seed", () => {
       readFileSync(
         join(
           import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0136_d_point_observations.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
           "../../../packages/storage-d1/migrations/core/0133_epos_snapshot_policies.sql",
         ),
         "utf8",
@@ -364,6 +371,7 @@ describe("dataset_snapshot_policies seed", () => {
         [
           "vpass-credit-snapshot",
           "myjcb-jpoint-history",
+          "d-point-balance",
           "epos-monthly-usage",
           "epos-payments",
           "epos-points",
@@ -797,4 +805,26 @@ test("EPOS rolling history admits a successful unit without replacing older mont
   } finally {
     reopened.db.close();
   }
+});
+
+test("d POINT history stays outside balance snapshot membership", () => {
+  const store = database();
+  expect(policyRows(store).filter((row) => row.source_id === "d-point")).toMatchObject([
+    {
+      parser_name: "d-point-balance",
+      dataset: "balance",
+      unit_scope: "unit",
+      snapshot_selection: 1,
+      required_parser_version: "1.0.0",
+      replaces_previous_on_complete_empty: 0,
+    },
+    {
+      parser_name: "d-point-history",
+      dataset: "history",
+      unit_scope: "unit",
+      snapshot_selection: 0,
+      required_parser_version: null,
+      replaces_previous_on_complete_empty: 0,
+    },
+  ]);
 });
