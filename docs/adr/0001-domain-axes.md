@@ -1091,7 +1091,7 @@ Verification: see
 
 ## Amendment 2026-12-23: a St.George history parse is not a balance attempt
 
-Status: accepted.
+- Status: proposed until the implementing PR merges.
 
 ### Context
 
@@ -1099,9 +1099,10 @@ Freshness compares a balance with the newest published attempt in its (source,
 dataset, fetch unit), whichever parser made it, so that a failed newer attempt
 shows. One St.George snapshot has two parsers. `st-george-balances` proves the
 portfolio complete; `st-george-transactions` can only claim partial history. The
-history parse runs second, so it was always the newest attempt, and every
-St.George balance read `stale` with `partial_membership`. On 2026-12-23 UTC this
-was so for all 4 published St.George balances. No other scope has two parsers.
+history parse normally runs second, so it was the newest attempt and the
+balances read `stale` with `partial_membership`. On 2026-12-23 UTC this was so
+for all 4 published St.George balances. No other scope has two parsers that
+publish coverage claims.
 
 ### Decision
 
@@ -1123,7 +1124,7 @@ Options not taken:
   one would then be the newest attempt and make the balances stale until the
   next collection.
 - Take the newest attempt per parser for every source. No other scope has two
-  parsers, so nothing shows that this is right for one.
+  parsers that publish claims, so nothing shows that this is right for one.
 
 ### Consequences
 
@@ -1131,9 +1132,13 @@ Options not taken:
 previous snapshot stays active until the new one is sealed. There is no
 migration, and transaction coverage does not change.
 
-The read skips one row per snapshot collected since the newest balances parse,
-normally one. After a release of the history parser alone it skips one row per
-stored snapshot until the next collection publishes a balances parse.
+The read skips each history parse newer than the newest attempt that counts,
+normally one, and each skip adds one primary-key probe. The two parsers share a
+version, so a release parses both again. If the history parser were ever
+released alone, the read would skip one row per stored snapshot until the next
+collection.
+
+The `definitionRelease` a balance read returns becomes `balance-projection-v3`.
 
 ### Verification
 
@@ -1141,4 +1146,4 @@ stored snapshot until the next collection publishes a balances parse.
 parses one synthetic snapshot with both parsers and checks the published rows.
 [The coverage tests](../../services/processor/test/balance-coverage.test.ts)
 cover a failed history parse, a later failed balances parse, history parsed
-again, and a snapshot without a balances parse.
+again, and a snapshot whose balances parse is missing or has no claim.

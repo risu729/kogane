@@ -224,12 +224,15 @@ describe("coverage support for a balance projection", () => {
     attempt(6, 3, "st-george-transactions", true);
     expect(await newest()).toEqual(stale(3));
 
-    // A snapshot whose balances parse is not published has only its history
-    // to say that a newer attempt exists.
+    // A snapshot whose balances parse is missing or claims nothing has only its
+    // history to say that a newer attempt exists.
     snapshot(7);
     attempt(7, 7, "st-george-transactions", true);
     expect(await newest()).toEqual(stale(7));
-    attempt(8, 7, "st-george-balances", false);
+    parse(db, 8, 7, "st-george-balances");
+    publish(db, 8);
+    expect(await newest()).toEqual(stale(7));
+    claim(db, 8);
     expect(await newest()).toEqual(complete(8));
 
     // Any other parser in the scope still counts.
