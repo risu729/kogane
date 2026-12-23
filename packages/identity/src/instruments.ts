@@ -98,6 +98,18 @@ export function currencyIdentity(
       reason: "explicit-reward-program",
       details: {},
     };
+  if (code === "PONTA_POINT")
+    return {
+      role,
+      kind: "reward",
+      namespace: "reward-program",
+      scope: "ponta",
+      value: code,
+      label: "Pontaポイント",
+      status: "identified",
+      reason: "explicit-reward-program",
+      details: {},
+    };
   if (code === "D_POINT")
     return {
       role,

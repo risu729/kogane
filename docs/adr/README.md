@@ -646,3 +646,6 @@ for current behavior.
 - [ADR 0145 – Keep the WESTER Points split with its displayed total](0145-wester-points-balance.md)
   — proposed until the PR merges. Reconcile the two through-day rows
   with the basic subtotal and both subtotals with the member total.
+- [ADR 0146 – Reconcile the two PontaWeb displays as one balance](0146-ponta-balance.md)
+  — proposed until the PR merges. Require both Ponta blocks to agree
+  and exclude the other programs shown on the same host.

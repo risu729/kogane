@@ -1,0 +1,30 @@
+{
+  "ponta-balance": {
+    "dated-total": {
+      "observations": [
+        {
+          "kind": "balance",
+          "sourceAccount": "ponta:member:points",
+          "metric": "displayed_ponta_points",
+          "amountScale": 0,
+          "amountText": "1200",
+          "instrument": "PONTA_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.summary.amount",
+          "extra": {
+            "_kogane": {
+              "displayedExpiry": "（2096/4/30まで）",
+              "detailExpiry": "2096/4/30まで",
+              "validThrough": "2096-04-30",
+              "corroboratedBy": "json:$.detail"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "recruit-route": {
+      "error": true
+    }
+  }
+}

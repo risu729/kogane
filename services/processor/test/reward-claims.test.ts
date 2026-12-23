@@ -113,6 +113,7 @@ test("migrations seed only programmes with a documented unit and refuses an unve
       unit_ref: "JPY",
       holding_kind: "prepaid-balance",
     },
+    { program_id: "program:ponta", unit_ref: "points:ponta", holding_kind: "reward-points" },
     {
       program_id: "program:recruit-point",
       unit_ref: "points:recruit-point",
@@ -162,6 +163,12 @@ test("migrations seed only programmes with a documented unit and refuses an unve
     },
     {
       rule_id: "rule:mobile-suica-sf:validity",
+      family: "unsupported",
+      verification: "needs-rule-verification",
+      deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
+    },
+    {
+      rule_id: "rule:ponta:validity",
       family: "unsupported",
       verification: "needs-rule-verification",
       deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",

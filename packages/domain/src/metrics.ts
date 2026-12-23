@@ -237,6 +237,24 @@ export const UNKNOWN_METRIC: MetricDefinition = {
 
 // Order matters and mirrors the branch order of classifyBalance / classifyActivity.
 export const METRIC_REGISTRY: readonly RegistryEntry[] = [
+  // The two displayed totals corroborate one PontaWeb balance.
+  entry([balance("ponta", "ponta-balance", ["displayed_ponta_points"])], {
+    metricId: "ponta.displayed-points",
+    measurementKind: "stock",
+    subjectKind: "program",
+    unitDimension: "reward",
+    signMeaning: "unsigned",
+    timeBasis: "point-in-time",
+    aggregationRule: "non-additive",
+    overlapGroup: "ponta:member",
+    sourceAuthority: "provider-reported",
+    legacyBalance: {
+      kind: "asset",
+      measurementKind: "balance",
+      assetClass: "reward",
+      timeBasis: "reported_snapshot",
+    },
+  }),
   // Subtotals and dated rows overlap with one displayed total.
   ...(["total", "basic", "limited"] as const).map((slot) =>
     entry([balance("wester", "wester-points-balance", ["displayed_wester_" + slot])], {

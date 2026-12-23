@@ -76,3 +76,26 @@ candidate at cost 4. A new login, extra check or registration prompt
 stops the read. Before scheduling, verify supported authentication,
 the capture boundary with Recruit and new layouts, including a zero
 or missing expiry. No account data or cookies are needed for tests.
+
+### Ponta balance projection
+
+[ADR 0146](../adr/0146-ponta-balance.md) accepts one UTF-8
+`application/json` projection up to 8 KiB in a successful run. Use a
+null artifact URL, dataset and unit `balance` and key `balance.json`.
+Only the exact public page constant below can identify the inquiry.
+Never include an actual redirect, query, member reference or other service.
+Use the labelled blocks in their original order, removing surrounding
+whitespace and joining each positive ungrouped count to its unit.
+
+```json
+{
+  "page": "https://point.recruit.co.jp/point/pwbBalanceRef/",
+  "heading": "ポイント通帳",
+  "summary": { "label": "Pontaポイント", "amount": "1200ポイント", "through": "（2096/4/30まで）" },
+  "detail": { "label": "Pontaポイント", "amount": "1200ポイント", "through": "2096/4/30まで" }
+}
+```
+
+These synthetic witnesses have the same amount and civil day. The parser
+accepts one or two month and day digits. Refuse unverified zero, missing
+or conflicting values, a changed layout or another route.

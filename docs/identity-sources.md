@@ -40,6 +40,7 @@ cannot prove a product is held.
 | d POINT CLUB | `d-point:member[:total\|regular\|limited]`         | The member and its three balance slots, in `D_POINT`, share one `reward-account`, provider-local (ADR 0143)                                                                  |
 | Yodobashi    | `yodobashi:member:points`                          | The online membership in `YODOBASHI_GOLD_POINT`: `reward-account`, provider-local; linked store cards stay unresolved (ADR 0144)                                             |
 | WESTER       | `wester:member:points:{total\|basic\|limited}`     | The three displayed amounts in `WESTER_POINT` share one `reward-account`, provider-local; no Wesmo! wallet or card link (ADR 0145)                                           |
+| Ponta        | `ponta:member:points`                              | The PontaWeb passbook total in `PONTA_POINT`: `reward-account`, provider-local; no Recruit, au ID or card link (ADR 0146)                                                    |
 | PayPay CSV   | `paypay`                                           | Export scope; does not distinguish money, money-lite or reward buckets                                                                                                       |
 
 The classifier accepts exact patterns from the checked-in parser registry.

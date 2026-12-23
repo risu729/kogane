@@ -1775,6 +1775,29 @@
         }
       ],
       "sha256": "f34d95dbb80685ed72fdf3512debaac232ca3cff95bc97e7e41a1a80c5024b4f"
+    },
+    {
+      "file": "0154_ponta_balance.sql",
+      "statementCount": 4,
+      "insertStatements": [
+        {
+          "table": "sources",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "d4916a083662756296951cc342a0fc263c2ef67132abb58777ded9b05ad841b7"
     }
   ],
   "tables": [
@@ -25392,7 +25415,8 @@
       "0150_sealed_instrument_uses_backfill_3.sql",
       "0151_sealed_instrument_uses_backfill_4.sql",
       "0152_yodobashi_balance.sql",
-      "0153_wester_points_balance.sql"
+      "0153_wester_points_balance.sql",
+      "0154_ponta_balance.sql"
     ],
     "schemaSha256": "16eb179adb6e5e70d7c4612a308f550b24561342a9608757e796903f10736279"
   }

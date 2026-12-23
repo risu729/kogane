@@ -193,6 +193,7 @@ describe("the stored buckets against the seeded rules", () => {
       ["rule:epos:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:epos-prepaid:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:mobile-suica-sf:validity", "v1", "unsupported", "needs-rule-verification"],
+      ["rule:ponta:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:recruit-point:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:v-point:fixed-expiry-lot", "v1", "fixed-lot", "verified"],
       ["rule:v-point:regular-inactivity", "v1", "inactivity", "verified"],
@@ -244,6 +245,32 @@ describe("the stored buckets against the seeded rules", () => {
         ruleId: "rule:wester:validity",
         expiresOn: null,
         expiryBasis: { computed: { reasonCode: "rule_not_verified" } },
+      },
+    ]);
+  });
+
+  test("Ponta infers no renewal from an aggregate display or assumed membership linkage", () => {
+    const rows = projection(rules, "2096-01-01T00:00:00.000Z", [
+      bucketRow(
+        "program:ponta",
+        "ponta:member",
+        "points",
+        "unclassified",
+        { coefficient: "1200", scale: 0 },
+        null,
+      ),
+    ]).filter((entry) => entry.programId === "program:ponta");
+    expect(rows).toMatchObject([
+      {
+        ruleId: "rule:ponta:validity",
+        expiresOn: null,
+        state: "needs-rule-verification",
+        expiryBasis: {
+          computed: {
+            reasonCode: "bucket_kind_unclassified",
+            rule: { family: "unsupported", verification: "needs-rule-verification" },
+          },
+        },
       },
     ]);
   });
