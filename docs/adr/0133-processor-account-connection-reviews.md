@@ -114,12 +114,12 @@ ids that the 0029 backfilled relations name
      account reference.
    - PRESTIA: both numbers zero-padded to 8 digits; pins every direct row of
      the matched number (each currency and term deposit).
-   - Vpass has no direct number (`no-direct-number`); any other provider has
-     no direct source (`no-direct-source`).
-     A number that differs gives `numbers-differ` and turns a confirmed review
-     unresolved. Evidence that is missing, unreadable or of an unknown shape
-     (an MF name or number of a format no verifier knows, a direct capture
-     whose sections disagree) never does: the confirmed review is kept.
+   - Vpass and EPOS have no comparable direct number (`no-direct-number`). Any
+     other provider has no direct source (`no-direct-source`). A number that
+     differs gives `numbers-differ` and turns a confirmed review unresolved.
+     Evidence that is missing, unreadable or of an unknown shape (an MF name or
+     number of a format no verifier knows, a direct capture whose sections
+     disagree) never does: the confirmed review is kept.
 5. **Revision only on a changed claim.** The claim is the label, status,
    related source, direct producer, reason and pinned references; artifact ids
    are left out, so a newer capture of the same fact appends nothing. A current
@@ -428,3 +428,20 @@ chains, excluded evidence, legacy tuples and direct producer mismatches.
 The integration test publishes a synthetic observation from each producer,
 excludes the importer observation and verifies the latest and recorded
 reads, capture timestamp, unchanged observation count and decision history.
+
+## Amendment 2026-12-21 · Recognize only the EPOS card provider
+
+[The notice request](https://github.com/risu729/kogane/issues/2006) needs
+institution attribution without a direct account. Gate release `.4` accepts
+the exact `エポスカード` service name in
+[MoneyForward's directory](https://moneyforward.com/active_services)
+only as the sole H1 of a detail with the existing summary structure.
+Its review is unresolved, has no direct references and cannot adopt any
+card, prepaid amount or containment relation. A product row, similar name,
+prepaid heading or business-card heading cannot establish this provider.
+
+The public directory establishes the name. An EPOS detail in an actual
+MoneyForward Web capture remains unverified. The synthetic case exercises
+the accepted shape and the refusal paths. The separate notice rule
+([ADR 0140](0140-login-notice-correlation.md)) requires a fresh institution
+minute and other checks beyond this provider label.

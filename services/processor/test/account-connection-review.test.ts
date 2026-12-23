@@ -656,6 +656,44 @@ describe("account connection review lane", () => {
       env.DB.prepare("UPDATE account_connection_reviews_v2 SET reason='x'").run(),
     ).rejects.toThrow("append-only");
   });
+  test("a listed EPOS institution supplies no direct card or account relation", async () => {
+    await env.DB.prepare("INSERT OR IGNORE INTO sources(id,provider) VALUES('epos','epos')").run();
+    const key = `moneyforward-account-v2-${"e".repeat(64)}`;
+    await seedRun({
+      source: "moneyforward-me",
+      producer: MF,
+      units: [
+        {
+          key: "accounts-index",
+          artifacts: [{ dataset: "accounts-index", text: "<html></html>" }],
+        },
+        {
+          key,
+          artifacts: [
+            {
+              dataset: "account-detail",
+              text: detailPage("エポスカード", [["", "架空カード", ""]]),
+            },
+          ],
+        },
+      ],
+    });
+    expect(await accountConnectionReviewLane(env.DB, env.EVIDENCE)).toMatchObject({
+      confirmed: 0,
+      unresolved: 1,
+      accepted: 0,
+      withdrawn: 0,
+      written: 1,
+    });
+    expect((await v2Rows()).filter((row) => row.connection_key === key)).toMatchObject([
+      {
+        related_source_id: "epos",
+        status: "unresolved",
+        reason_code: "no-direct-number",
+        direct_reference_ids_json: "[]",
+      },
+    ]);
+  });
 });
 
 describe("the lane's reads on the whole CORE schema without statistics", () => {

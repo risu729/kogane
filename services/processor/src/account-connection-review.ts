@@ -67,9 +67,9 @@ const CONNECTION_REVIEW_VERIFIER = "mf-connection-proof-v2";
  * Part of the gate's key: a new verifier or acceptance release evaluates
  * again (`.2`: rule `account-connection-auto-v1`, so its first deploy decides
  * the reviews already stored; `.3`: SMBC's AUD account, so its first deploy
- * pins it).
+ * pins it. Release `.4` recognizes the EPOS institution without adopting a card).
  */
-const POLICY = `${CONNECTION_REVIEW_VERIFIER}.3+${ACCOUNT_CONNECTION_AUTO_POLICY}`;
+const POLICY = `${CONNECTION_REVIEW_VERIFIER}.4+${ACCOUNT_CONNECTION_AUTO_POLICY}`;
 /** Rule decisions one evaluation writes; more wait for the next MoneyForward run. */
 const DECISIONS_PER_EVALUATION = 100;
 /** Stored `connection_contains` rows one probe (one reference) reads; more are refused. */
@@ -534,6 +534,7 @@ async function verify(evidence: ConnectionEvidence, detail: ConnectionDetail): P
         const match = verifyPrestiaConnection(detail, parsed);
         return await confirmedByNumber(evidence, detail, "prestia", page, match, "number-match");
       }
+      case "epos":
       case "vpass":
         return unresolved(detail, "no-direct-number", detail.reason);
       default:
