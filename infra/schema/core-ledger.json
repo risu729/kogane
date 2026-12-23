@@ -1798,6 +1798,29 @@
         }
       ],
       "sha256": "d4916a083662756296951cc342a0fc263c2ef67132abb58777ded9b05ad841b7"
+    },
+    {
+      "file": "0155_moppy_balance.sql",
+      "statementCount": 4,
+      "insertStatements": [
+        {
+          "table": "sources",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "197b62b91adaa073cdb7e5909c02971081707f1bc7129ea7c1ec0b36256567f6"
     }
   ],
   "tables": [
@@ -25416,7 +25439,8 @@
       "0151_sealed_instrument_uses_backfill_4.sql",
       "0152_yodobashi_balance.sql",
       "0153_wester_points_balance.sql",
-      "0154_ponta_balance.sql"
+      "0154_ponta_balance.sql",
+      "0155_moppy_balance.sql"
     ],
     "schemaSha256": "16eb179adb6e5e70d7c4612a308f550b24561342a9608757e796903f10736279"
   }

@@ -193,6 +193,7 @@ describe("the stored buckets against the seeded rules", () => {
       ["rule:epos:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:epos-prepaid:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:mobile-suica-sf:validity", "v1", "unsupported", "needs-rule-verification"],
+      ["rule:moppy:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:ponta:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:recruit-point:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:v-point:fixed-expiry-lot", "v1", "fixed-lot", "verified"],
@@ -263,6 +264,32 @@ describe("the stored buckets against the seeded rules", () => {
     expect(rows).toMatchObject([
       {
         ruleId: "rule:ponta:validity",
+        expiresOn: null,
+        state: "needs-rule-verification",
+        expiryBasis: {
+          computed: {
+            reasonCode: "bucket_kind_unclassified",
+            rule: { family: "unsupported", verification: "needs-rule-verification" },
+          },
+        },
+      },
+    ]);
+  });
+
+  test("Moppy infers no inactivity deadline from a held amount or pending earnings", () => {
+    const rows = projection(rules, "2096-01-01T00:00:00.000Z", [
+      bucketRow(
+        "program:moppy",
+        "moppy:member",
+        "points",
+        "unclassified",
+        { coefficient: "1200", scale: 0 },
+        null,
+      ),
+    ]).filter((entry) => entry.programId === "program:moppy");
+    expect(rows).toMatchObject([
+      {
+        ruleId: "rule:moppy:validity",
         expiresOn: null,
         state: "needs-rule-verification",
         expiryBasis: {

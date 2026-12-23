@@ -74,3 +74,25 @@ Keep the [browser route](../new-collectors.md#2-routes) holder-assisted
 at E, cost 2. A fresh login could change the inactivity clock. Before
 scheduling any access, establish whether a recurring read changes that
 clock. Stop if sign-in or additional verification is required.
+
+### My Page summary projection
+
+[ADR 0147](../adr/0147-moppy-balance.md) accepts a single UTF-8
+`application/json` projection up to 8 KiB in a successful run. Use a
+null artifact URL, dataset and unit `balance` and key `balance.json`.
+Require the exact public route. Keep the two children of the observed
+summary in order and join each count with its single `P` suffix.
+The strict shape below uses synthetic values.
+
+```json
+{
+  "page": "https://pc.moppy.jp/mypage/",
+  "summary": ["1,200P", { "label": "判定中ポイント", "amount": "300P" }]
+}
+```
+
+Accept integers with either no grouping or three-digit comma groups. The held
+amount must be positive. The pending amount may be an explicit `0P`. Never
+append a second unit from a nested span. Additional or missing quantities, the
+wrong order, a different label or passbook details invalidate this projection.
+Only the first figure is held.

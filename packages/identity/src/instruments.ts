@@ -110,6 +110,18 @@ export function currencyIdentity(
       reason: "explicit-reward-program",
       details: {},
     };
+  if (code === "MOPPY_POINT")
+    return {
+      role,
+      kind: "reward",
+      namespace: "reward-program",
+      scope: "moppy",
+      value: code,
+      label: "モッピーポイント",
+      status: "identified",
+      reason: "explicit-reward-program",
+      details: {},
+    };
   if (code === "D_POINT")
     return {
       role,

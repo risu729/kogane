@@ -59,7 +59,8 @@ describe("source authority policy", () => {
   });
 
   test("the authority policy keeps direct witnesses separate from the aggregator", () => {
-    expect(AUTHORITY_POLICY_RELEASE).toBe("source-authority-v9");
+    expect(AUTHORITY_POLICY_RELEASE).toBe("source-authority-v10");
+    expect(authorityRank("moppy")).toBe(AUTHORITY_RANKS.direct);
     expect(authorityRank("ponta")).toBe(AUTHORITY_RANKS.direct);
     expect(authorityRank("wester")).toBe(AUTHORITY_RANKS.direct);
     expect(authorityRank("yodobashi")).toBe(AUTHORITY_RANKS.direct);

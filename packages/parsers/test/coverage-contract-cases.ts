@@ -49,6 +49,8 @@ import { smbcForeignOrdinaryBalance } from "../src/parsers/smbc-foreign-ordinary
 import { smbcForeignBalance } from "./smbc-foreign-fixture.ts";
 import { recruitPointBalances } from "../src/parsers/recruit-point.ts";
 import { recruitBalancesFixture } from "./recruit-point-fixture.ts";
+import { moppyBalance } from "../src/parsers/moppy.ts";
+import { moppyFixture } from "./moppy-fixture.ts";
 import { pontaBalance } from "../src/parsers/ponta.ts";
 import { pontaFixture } from "./ponta-fixture.ts";
 import { westerPointsBalance } from "../src/parsers/wester.ts";
@@ -500,6 +502,14 @@ const VPASS_CREDIT: ContractParser = {
 };
 
 export const CONTRACT_PARSERS: ContractParser[] = [
+  cases(
+    moppyBalance,
+    meta("moppy", "balance", { artifactKey: "balance.json", fetchUnitKey: "balance" }),
+    {
+      "held-and-pending": json(moppyFixture()),
+      "missing-pending": json({ ...moppyFixture(), summary: ["1,200P"] }),
+    },
+  ),
   cases(
     pontaBalance,
     meta("ponta", "balance", { artifactKey: "balance.json", fetchUnitKey: "balance" }),

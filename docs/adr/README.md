@@ -649,3 +649,6 @@ for current behavior.
 - [ADR 0146 – Reconcile the two PontaWeb displays as one balance](0146-ponta-balance.md)
   — proposed until the PR merges. Require both Ponta blocks to agree
   and exclude the other programs shown on the same host.
+- [ADR 0147 – Keep pending Moppy points outside member assets](0147-moppy-balance.md)
+  — proposed until the PR merges. Record held points and the pending
+  decision separately without inferring a credit or renewal.

@@ -50,6 +50,7 @@ export const EXPLICIT_COVERAGE: ReadonlyMap<string, string> = new Map([
   ["vpass-credit-snapshot", "1.1.0"],
   ["moneyforward-detail-balances", "1.0.3"],
   ["recruit-point-balances", "1.0.0"],
+  ["moppy-balance", "1.0.0"],
   ["ponta-balance", "1.0.0"],
   ["wester-points-balance", "1.0.0"],
   ["yodobashi-balance", "1.0.0"],

@@ -237,6 +237,43 @@ export const UNKNOWN_METRIC: MetricDefinition = {
 
 // Order matters and mirrors the branch order of classifyBalance / classifyActivity.
 export const METRIC_REGISTRY: readonly RegistryEntry[] = [
+  // Only the first amount is held. Pending adjudication can still fail.
+  entry([balance("moppy", "moppy-balance", ["displayed_moppy_held"])], {
+    metricId: "moppy.displayed-held",
+    measurementKind: "stock",
+    subjectKind: "program",
+    unitDimension: "reward",
+    signMeaning: "unsigned",
+    timeBasis: "point-in-time",
+    aggregationRule: "non-additive",
+    overlapGroup: "moppy:member",
+    sourceAuthority: "provider-reported",
+    legacyBalance: {
+      kind: "asset",
+      measurementKind: "balance",
+      assetClass: "reward",
+      timeBasis: "reported_snapshot",
+    },
+  }),
+  // "qualification" is the closest kind: the quantity may still be refused,
+  // so it is neither a stock nor a flow.
+  entry([balance("moppy", "moppy-balance", ["displayed_moppy_pending"])], {
+    metricId: "moppy.displayed-pending",
+    measurementKind: "qualification",
+    subjectKind: "program",
+    unitDimension: "reward",
+    signMeaning: "unsigned",
+    timeBasis: "point-in-time",
+    aggregationRule: "non-additive",
+    overlapGroup: "moppy:member",
+    sourceAuthority: "provider-reported",
+    legacyBalance: {
+      kind: "other",
+      measurementKind: "unknown",
+      assetClass: "unknown",
+      timeBasis: "reported_snapshot",
+    },
+  }),
   // The two displayed totals corroborate one PontaWeb balance.
   entry([balance("ponta", "ponta-balance", ["displayed_ponta_points"])], {
     metricId: "ponta.displayed-points",
