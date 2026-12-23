@@ -130,20 +130,34 @@ This is neither permission to merge balances nor sufficient evidence to
 suppress login notices. The status view can still show an old index while a
 newer one is pending, so it cannot establish the cause of a login.
 
-### Amendment 2026-12-23 · Direct collection beside a link
+### Direct collection beside a link (2026-12-23 UTC)
 
-The owner requested comparison with direct collection. Refer to a job
-already in the same status answer. Do not copy a success instant into
-each link or infer a fresher account from the two clocks. A direct job
-can cover several accounts, and its state can be disabled or degraded.
+- Status: proposed until the implementing PR merges.
 
-The provider label alone is insufficient. Require every current review
-of the v2 key to remain eligible and confirmed for one provider, with
-one occurrence of the unit and a single supported collection job or
-one disabled manual job for that CORE source. Exclude keepalives, email
-receivers and multi-source jobs. Otherwise
-omit the optional `directJob`. The link state, last fetch and capture
-remain independent. No ranking, suppression or adoption changes here.
+The owner wants to compare each link with Kogane's own collection of the same
+institution. `directJob` names the job that collects it. That job is a row of
+the same status answer, so its state and last success are read there and are not
+copied into the link.
+
+The provider label alone is not enough. `directJob` is present only when:
+
+- every current review of the link's v2 key is eligible, confirmed, and names
+  the same provider,
+- the key occurs once in the accounts index,
+- exactly one job collects that CORE source,
+- that job is a supported scheduled collection, or a manual job that is stopped.
+
+Reviews can confirm only SBI Shinsei Bank, SMBC and PRESTIA today (CORE 0114),
+so a link to any other institution names no job even when Kogane collects it.
+Keepalives and email receivers are never named. A stopped job is named with its
+`disabled` state, because its earlier success still shows how old the direct
+data is.
+
+One job can cover several accounts, so the two times do not say which account is
+fresher. `lastSuccessAt` counts only runs in which every unit succeeded, so a
+partial run with a good balance does not move it. The link's own state, last
+fetch and capture time do not change, and nothing is ranked, suppressed or
+adopted from the comparison.
 
 ## Consequences
 

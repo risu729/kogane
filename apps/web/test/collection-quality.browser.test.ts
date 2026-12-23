@@ -100,7 +100,7 @@ describe.if(runnable)("collection quality browser", () => {
         { key: "account-detail-01.html", dataset: "account-detail", unit: mfUnit },
       ],
     });
-    confirmedLink(store, mfUnit, index.artifacts[1]!, "prestia", "2098-12-25T03:20:00.000Z");
+    confirmedLink(store, mfUnit, index.artifacts[1]!, "smbc-bank", "2098-12-25T03:20:00.000Z");
     const linkParse = store.parse(index.artifacts[0]!, "moneyforward-link-status", {
       kind: "published",
     })!;
@@ -210,7 +210,10 @@ describe.if(runnable)("collection quality browser", () => {
       expect(await listed("vpass")).toBe("2日前の取得");
       expect(await listed("global-pass")).toBe("1日前の取得");
       expect(
-        await page.locator('.freshness[data-state="human-required"]').first().textContent(),
+        await page
+          .locator('.freshness[data-state="human-required"]:not(nav *)')
+          .first()
+          .textContent(),
       ).toBe("本人操作待ち（取得なし）");
       expect(
         await page.locator('nav .freshness[data-state="human-required"]').count(),
@@ -343,7 +346,7 @@ describe.if(runnable)("collection quality browser", () => {
       expect(
         await links.getByText("2099-01-02T00:00:00.000Z 取得の一覧より", { exact: true }).count(),
       ).toBe(1);
-      expect(await links.getByText("prestia-bank", { exact: true }).count()).toBe(1);
+      expect(await links.getByText("smbc-direct", { exact: true }).count()).toBe(1);
       expect(await links.textContent()).toContain("定期実行を停止中");
       expect(await links.textContent()).toContain("最後の成功 2098-12-25T03:20:00.000Z");
       expect(await links.textContent()).toContain("個別口座の一致は未確認");

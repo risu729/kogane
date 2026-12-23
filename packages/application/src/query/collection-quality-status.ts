@@ -195,10 +195,13 @@ interface ProviderLinks {
 /** CORE sources whose accounts index says which of their links update (ADR 0132). */
 const LINK_STATUS_SOURCES: readonly string[] = ["moneyforward-me"];
 
-// Compare provider clocks at job scope only. A confirmed connection may
-// contain several direct accounts. Do not choose between jobs or use a
-// maintenance receipt as a collection success.
-function directJob(
+/**
+ * The one job that collects a link's institution directly (ADR 0132), named
+ * only when every current review confirms the connection. The connection may
+ * hold several accounts, so this compares jobs, never accounts. With several
+ * candidate jobs none is chosen.
+ */
+export function directJobOf(
   row: ProviderLinkRow,
   rows: readonly ProviderLinkRow[],
   jobs: readonly ScheduleQualityRow[],
@@ -214,14 +217,12 @@ function directJob(
     return {};
   const matches = jobs.filter((job) => jobCoreSources(job).includes(source));
   const job = matches[0];
-  if (matches.length !== 1 || !job || jobCoreSources(job).length !== 1) return {};
-  // A manual job can retain historical success with scheduling unsupported.
-  if (
+  if (matches.length !== 1 || !job) return {};
+  // A stopped manual job keeps its earlier success, with scheduling unsupported.
+  const comparable =
     (job.kind === "collection" && job.supported === 1) ||
-    (job.kind === "manual" && job.enabled === 0)
-  )
-    return { directJob: job.id };
-  return {};
+    (job.kind === "manual" && job.enabled === 0);
+  return comparable ? { directJob: job.id } : {};
 }
 
 /**
@@ -243,7 +244,7 @@ async function providerLinks(
     if (row.ordinal === null) continue;
     const lastFetchedAt = row.provider_last_fetched_at;
     const updated = {
-      ...directJob(row, rows, jobs),
+      ...directJobOf(row, rows, jobs),
       unit: row.unit_key,
       lastFetchedAt,
       lastFetchedAgeDays:

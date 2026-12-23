@@ -18,10 +18,13 @@ import {
   ACCOUNT_COVERAGE_CELL_BOUND,
   STATUS_CELLS_SQL,
   STATUS_OCCURRENCE_WINDOW,
+  type ProviderLinkRow,
+  type ScheduleQualityRow,
 } from "../../read-model/src/collection-quality.ts";
 import { fullCoreSchema } from "../../read-model/test/card-usage-scale-fixture.ts";
 import { confirmedLink, QualityStore } from "../../read-model/test/collection-quality-fixture.ts";
 import {
+  directJobOf,
   jobCoreSources,
   queryCollectionQualityStatus,
   recoveryOf,
@@ -736,6 +739,16 @@ describe("the aggregator's own link states (ADR 0132)", () => {
       lastSuccessAt: at(13),
     });
     expect(mf.state).toBe("ok");
+    // A job is only named for a link whose institution is known.
+    const unknown = structuredClone(answer);
+    for (const entry of unknown.sources) {
+      for (const update of entry.providerLinkUpdates ?? []) update.source = null;
+    }
+    expect(validCollectionStatus(unknown)).toBe(false);
+    const unnamed = structuredClone(answer);
+    for (const entry of unnamed.sources)
+      for (const error of entry.providerLinkErrors ?? []) delete error.source;
+    expect(validCollectionStatus(unnamed)).toBe(false);
     for (const directJob of ["unknown-job", "moneyforward-me", "processor-tick"]) {
       const broken = structuredClone(answer);
       broken.sources.find(
@@ -760,50 +773,73 @@ describe("the aggregator's own link states (ADR 0132)", () => {
     store.db.close();
   });
 
-  test("a direct job is named only when one single-source job certainly serves the link", async () => {
-    const directJob = async (change: (store: QualityStore) => void, repeated = false) => {
-      const store = new QualityStore();
-      const first = mfRun(
-        store,
-        16,
-        [
-          [1, "ok", null, at(14), null],
-          ...(repeated ? [[2, "ok", null, at(14), null]] : []),
-        ] as Parameters<typeof mfRun>[2],
-        repeated ? { 1: V2(1), 2: V2(1) } : { 1: V2(1) },
-      );
-      confirmedLink(store, V2(1), first.artifacts[1]!, "prestia", at(13));
-      change(store);
-      const answer = await status(store);
-      store.db.close();
-      const updates = answer.sources.find(
-        (row) => row.job === "moneyforward-me",
-      )!.providerLinkUpdates!;
-      return updates.map((entry) => entry.directJob);
-    };
-    const set = (columns: string, id: string) => (store: QualityStore) =>
-      store.db.run(`UPDATE collection_schedules SET ${columns} WHERE id=?`, [id]);
-    expect(await directJob(() => {})).toEqual(["prestia-bank"]);
-    // The same unit on two rows of the index names neither.
-    expect(await directJob(() => {}, true)).toEqual([undefined, undefined]);
-    // A collection job this release cannot run, and a manual job still running.
-    expect(await directJob(set("supported=0,enabled=0", "prestia-bank"))).toEqual([undefined]);
-    expect(await directJob(set("kind='manual',enabled=1", "prestia-bank"))).toEqual([undefined]);
-    expect(await directJob(set("kind='keepalive'", "prestia-bank"))).toEqual([undefined]);
-    // A second job for the same institution: no choice is made between them.
-    expect(
-      await directJob((store) => {
-        const columns = store
-          .all<{ name: string }>("SELECT name FROM pragma_table_info('collection_schedules')")
-          .map((column) => column.name)
-          .filter((name) => name !== "id");
-        store.db.run(
-          `INSERT INTO collection_schedules(id,${columns.join(",")})
-             SELECT 'prestia-bank-second',${columns.join(",")}
-               FROM collection_schedules WHERE id='prestia-bank'`,
+  describe("which job collects a link's institution directly", () => {
+    const link = (over: object = {}) =>
+      ({
+        ordinal: 1,
+        unit_key: V2(1),
+        related_source_id: "sbi-shinsei-bank",
+        connection_confirmed: 1,
+        ...over,
+      }) as unknown as ProviderLinkRow;
+    const job = (over: object = {}) =>
+      ({
+        id: "shinsei",
+        source: "sbi-shinsei",
+        kind: "collection",
+        enabled: 1,
+        supported: 1,
+        ...over,
+      }) as unknown as ScheduleQualityRow;
+    const cases: [string, ProviderLinkRow, ProviderLinkRow[], ScheduleQualityRow[], boolean][] = [
+      ["an enabled collection job", link(), [], [job()], true],
+      ["a disabled collection job", link(), [], [job({ enabled: 0 })], true],
+      [
+        "a stopped manual job",
+        link(),
+        [],
+        [job({ kind: "manual", enabled: 0, supported: 0 })],
+        true,
+      ],
+      [
+        "a job beside its keepalive",
+        link(),
+        [],
+        [job(), job({ id: "k", kind: "keepalive" })],
+        true,
+      ],
+      [
+        "a job beside another source's",
+        link(),
+        [],
+        [job(), job({ id: "v", source: "vpass" })],
+        true,
+      ],
+      ["an unsupported collection job", link(), [], [job({ supported: 0 })], false],
+      ["an enabled manual job", link(), [], [job({ kind: "manual" })], false],
+      ["an email receiver", link(), [], [job({ kind: "email" })], false],
+      ["only a keepalive", link(), [], [job({ kind: "keepalive" })], false],
+      ["two jobs on the source", link(), [], [job(), job({ id: "second" })], false],
+      ["a job and an email receiver", link(), [], [job(), job({ id: "e", kind: "email" })], false],
+      ["no job on the source", link(), [], [job({ source: "vpass" })], false],
+      ["an unconfirmed connection", link({ connection_confirmed: 0 }), [], [job()], false],
+      ["no reviewed provider", link({ related_source_id: null }), [], [job()], false],
+      ["a link without a unit", link({ unit_key: null }), [], [job()], false],
+      ["a unit listed twice", link(), [link({ ordinal: 2 })], [job()], false],
+      [
+        "the aggregator's own job",
+        link({ related_source_id: "moneyforward-me" }),
+        [],
+        [job({ source: "moneyforward-me" })],
+        false,
+      ],
+    ];
+    for (const [name, row, others, jobs, named] of cases)
+      test(`${name}: ${named ? "named" : "not named"}`, () => {
+        expect(directJobOf(row, [row, ...others], jobs)).toEqual(
+          named ? { directJob: "shinsei" } : {},
         );
-      }),
-    ).toEqual([undefined]);
+      });
   });
 
   test("a positional or malformed identity cannot borrow an institution from another capture", async () => {
