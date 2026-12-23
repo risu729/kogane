@@ -46,10 +46,10 @@ const job = (id: number) =>
     .bind(id)
     .first<{ lane: string; status: string; replay_plan_id: number | null }>();
 
-test("harness applies every Layer B migration in order through 0134", () => {
+test("harness applies every Layer B migration in order through 0135", () => {
   const names = layerBMigrations();
   expect(names[0]).toBe("0017_observation_pipeline.sql");
-  expect(names.at(-1)).toBe("0134_epos_schedule.sql");
+  expect(names.at(-1)).toBe("0135_recruit_point_balances.sql");
   expect(names).toEqual([
     "0017_observation_pipeline.sql",
     "0018_identity.sql",
@@ -159,6 +159,7 @@ test("harness applies every Layer B migration in order through 0134", () => {
     "0132_balance_coverage_scopes.sql",
     "0133_epos_snapshot_policies.sql",
     "0134_epos_schedule.sql",
+    "0135_recruit_point_balances.sql",
   ]);
   expect([...names].sort()).toEqual(names);
 });

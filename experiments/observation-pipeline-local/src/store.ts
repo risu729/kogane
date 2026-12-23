@@ -385,20 +385,19 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
         "utf8",
       ),
     );
-  // Mirror CORE 0133's idempotent policy rows only. Reward programme
-  // references live outside this local store.
-  const eposPolicy = readFileSync(
-    join(
-      EXPERIMENT_ROOT,
-      "../../packages/storage-d1/migrations/core/0133_epos_snapshot_policies.sql",
-    ),
-    "utf8",
-  )
-    .replace(/^\s*--.*$/gm, "")
-    .split(";")
-    .find((sql) => sql.includes("INSERT OR IGNORE INTO dataset_snapshot_policies"));
-  if (eposPolicy === undefined) throw new Error("0133 names no snapshot policy rows");
-  db.exec(eposPolicy);
+  // These CORE migrations also write acquisition and reward reference
+  // tables outside this local store. Import only their snapshot policies.
+  for (const migration of ["0133_epos_snapshot_policies.sql", "0135_recruit_point_balances.sql"]) {
+    const policy = readFileSync(
+      join(EXPERIMENT_ROOT, "../../packages/storage-d1/migrations/core", migration),
+      "utf8",
+    )
+      .replace(/^\s*--.*$/gm, "")
+      .split(";")
+      .find((sql) => sql.includes("INSERT OR IGNORE INTO dataset_snapshot_policies"));
+    if (policy === undefined) throw new Error(migration + " names no snapshot policy rows");
+    db.exec(policy);
+  }
   if (found === 0) db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   return { db, blobDir };
 }

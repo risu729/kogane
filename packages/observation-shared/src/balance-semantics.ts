@@ -88,6 +88,20 @@ export function classifyBalance(input: BalanceSemanticInput): BalanceSemantic {
   }
   const matches = (source: string, parser: string, metrics: string[]) =>
     input.sourceId === source && input.parserName === parser && metrics.includes(input.metric);
+  if (matches("recruit-point", "recruit-point-balances", ["displayed_recruit_points"]))
+    return result(
+      "asset",
+      "リクルートポイント残高",
+      "連携中の他社ポイントやサイト限定分は含みません。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
+  if (matches("recruit-point", "recruit-point-balances", ["displayed_site_limited_points"]))
+    return result(
+      "asset",
+      "サイト限定ポイント残高",
+      "サイト別の期間限定分です。最短の有効期限に失効する数量は未確認です。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
   if (
     matches("epos", "epos-payments", [
       "displayed_current_payment_yen",
