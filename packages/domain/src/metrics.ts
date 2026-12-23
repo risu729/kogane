@@ -237,6 +237,24 @@ export const UNKNOWN_METRIC: MetricDefinition = {
 
 // Order matters and mirrors the branch order of classifyBalance / classifyActivity.
 export const METRIC_REGISTRY: readonly RegistryEntry[] = [
+  // The online membership can include store activity after linkage.
+  entry([balance("yodobashi", "yodobashi-balance", ["displayed_yodobashi_gold_points"])], {
+    metricId: "yodobashi.displayed-gold-points",
+    measurementKind: "stock",
+    subjectKind: "program",
+    unitDimension: "reward",
+    signMeaning: "unsigned",
+    timeBasis: "point-in-time",
+    aggregationRule: "non-additive",
+    overlapGroup: "yodobashi:member",
+    sourceAuthority: "provider-reported",
+    legacyBalance: {
+      kind: "asset",
+      measurementKind: "balance",
+      assetClass: "reward",
+      timeBasis: "reported_snapshot",
+    },
+  }),
   // All three d POINT measures describe one membership (ADR 0143).
   ...(
     ["displayed_d_point_total", "displayed_d_point_limited", "derived_d_point_regular"] as const

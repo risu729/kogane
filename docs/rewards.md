@@ -238,6 +238,13 @@ record quoting the provider's terms themselves**. Otherwise
 `verification='needs-rule-verification'` and `family='unsupported'`; a migration
 CHECK enforces this pairing. Unverified rules derive no expiry.
 
+[CORE 0152](adr/0144-yodobashi-gold-point.md) registers
+`program:yodobashi` in `points:yodobashi`.
+[The membership terms](sources/yodobashi.md#expiry-terms) refer to the
+last addition. The member view supplies a date without establishing that
+event or any future renewal. Keep `rule:yodobashi:validity` unsupported
+with `needs-rule-verification`. No claim promotion is enabled.
+
 [CORE 0146](adr/0143-d-point-observations.md) registers `program:d-point`
 in `points:d-point`. [The d POINT guide](sources/d-point.md)
 distinguishes regular activity-based validity from fixed limited

@@ -38,6 +38,7 @@ cannot prove a product is held.
 | Recruit      | `recruit-point:member:common`                      | Displayed Recruit points: `reward-account`, provider-local (ADR 0142)                                                                                                        |
 | Recruit      | `recruit-point:member:limited:{site}`              | One of the five site-limited balances, each its own `reward-account`; any other slot or a unit other than `RECRUIT_POINT` stays unresolved                                   |
 | d POINT CLUB | `d-point:member[:total\|regular\|limited]`         | The member and its three balance slots, in `D_POINT`, share one `reward-account`, provider-local (ADR 0143)                                                                  |
+| Yodobashi    | `yodobashi:member:points`                          | The online membership in `YODOBASHI_GOLD_POINT`: `reward-account`, provider-local; linked store cards stay unresolved (ADR 0144)                                             |
 | PayPay CSV   | `paypay`                                           | Export scope; does not distinguish money, money-lite or reward buckets                                                                                                       |
 
 The classifier accepts exact patterns from the checked-in parser registry.

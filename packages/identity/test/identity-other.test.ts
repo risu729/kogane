@@ -29,6 +29,43 @@ function input(
 }
 
 describe("non-SBI account identification", () => {
+  test("Yodobashi identifies one online membership and leaves possible linked cards unresolved", () => {
+    const slot = "yodobashi:member:points";
+    const reward = otherIdentity(
+      input("yodobashi", slot, {
+        kind: "balance",
+        currency: null,
+        instrument: "YODOBASHI_GOLD_POINT",
+      }),
+    );
+    expect(reward.account).toMatchObject({
+      key: [slot],
+      status: "provider-local",
+      role: "reward-account",
+    });
+    expect(reward.instruments).toMatchObject([
+      {
+        scope: "yodobashi",
+        kind: "reward",
+        namespace: "reward-program",
+        value: "YODOBASHI_GOLD_POINT",
+      },
+    ]);
+    for (const other of [
+      "yodobashi:member",
+      "yodobashi:member:points:extra",
+      "store:card",
+      "d-point:member",
+    ])
+      expect(
+        otherIdentity(input("yodobashi", other, { instrument: "YODOBASHI_GOLD_POINT" })).account
+          .status,
+      ).toBe("unresolved");
+    expect(otherIdentity(input("yodobashi", slot, { instrument: "JPY" })).account.status).toBe(
+      "unresolved",
+    );
+    expect(otherIdentity(input("d-point", slot)).account.status).toBe("unresolved");
+  });
   test("d POINT measures and history identify one membership, never a linked bank view", () => {
     for (const suffix of ["", ":total", ":limited", ":regular"]) {
       const reward = otherIdentity(
