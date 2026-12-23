@@ -745,7 +745,8 @@ of [#1491](https://github.com/risu729/kogane/issues/1491).
 
 ## Amendment 2026-12-23: reward claims by slot
 
-- Status: proposed until the implementing PR merges.
+- Status: accepted (merged 2026-12-23 in
+  [#2157](https://github.com/risu729/kogane/pull/2157))
 
 ### Context
 

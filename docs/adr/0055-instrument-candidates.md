@@ -1525,7 +1525,8 @@ anchor-moved test now runs through `adoptInstrument`.
 
 ## Sealed instrument references (2026-12-23)
 
-- Status: proposed until the implementing PR merges
+- Status: accepted (merged 2026-12-23 in
+  [#2161](https://github.com/risu729/kogane/pull/2161))
 - Date: 2026-12-23
 - Amends the facts read and cost model of 2026-10-09
 - Related: [issue 1952](https://github.com/risu729/kogane/issues/1952)

@@ -213,7 +213,8 @@ once a claim is recorded, the same payload is refused alike on both paths
 
 ## Amendment 2026-12-12: a debit-account setting applies it too
 
-- Status: proposed until its PR merges
+- Status: accepted (merged 2026-12-12 in
+  [#1948](https://github.com/risu729/kogane/pull/1948))
 - Date: 2026-12-12
 - Replaces: decision point 4's "Whoever may plan and approve a
   `relation.accept`" as the only way to apply the default

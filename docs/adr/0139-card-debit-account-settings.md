@@ -10,7 +10,8 @@
   is accepted (merged 2026-12-11 in
   [#1941](https://github.com/risu729/kogane/pull/1941)); the
   [rule amendment](#amendment-2026-12-12-rule-card-settlement-auto-v1-accepts-what-a-setting-covers)
-  is proposed until its PR merges
+  is accepted (merged 2026-12-12 in
+  [#1965](https://github.com/risu729/kogane/pull/1965))
 - Date: 2026-12-11
 - Decided by: the owner, 2026-12-11 15:19 UTC (asked for it), 16:39 UTC (chose
   the recommended design: a setting authorizes automatic settlement and stands
@@ -547,7 +548,8 @@ readiness the read takes gives the answer reading every candidate's would.
 
 ## Amendment 2026-12-12: rule `card-settlement-auto-v1` accepts what a setting covers
 
-- Status: proposed until its PR merges
+- Status: accepted (merged 2026-12-12 in
+  [#1965](https://github.com/risu729/kogane/pull/1965))
 - Date: 2026-12-12
 - Decided by: slice 3 above (the owner chose that a setting authorizes
   automatic settlement, 2026-12-11 16:39 UTC, and that the account count is

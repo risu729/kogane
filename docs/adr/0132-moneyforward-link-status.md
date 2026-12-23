@@ -132,7 +132,8 @@ newer one is pending, so it cannot establish the cause of a login.
 
 ### Direct collection beside a link (2026-12-23 UTC)
 
-- Status: proposed until the implementing PR merges.
+- Status: accepted (merged 2026-12-23 in
+  [#2156](https://github.com/risu729/kogane/pull/2156))
 
 The owner wants to compare each link with Kogane's own collection of the same
 institution. `directJob` names the job that collects it. That job is a row of
