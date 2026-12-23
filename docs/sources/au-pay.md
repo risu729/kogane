@@ -21,6 +21,11 @@
   card/bank information, cookies, tokens, OTPs, etc. No logged-in live
   verification performed.
 
+The
+[member check of 2026-12-21](#2026-12-21-utc--wallet-balance-and-monthly-inquiry)
+below was done later with a signed-in browser and supersedes the statements here
+about web access.
+
 ## Conclusion
 
 au PAY is not entirely app-only. The official
@@ -452,3 +457,77 @@ not rely on historical ofxproxy/public store-search.
   lot schema.
 - Deep link/session boundary between card summaries and dedicated card sources;
   public reconciliation reference for the same top-up.
+
+## 2026-12-21 UTC — wallet balance and monthly inquiry
+
+The owner approved official read-only checks and implementation of feasible
+routes at 14:27 UTC. The
+[desktop check](https://github.com/risu729/kogane/issues/489#issuecomment-7921517871)
+at 17:48–17:51 UTC used a dedicated Chrome tab. It reached the
+[au PAY home](https://wallet.auone.jp/) with an existing signed-in profile and
+followed the visible `履歴照会` link. This establishes web access for the
+checked account without collecting the subscription or au ID. The layout
+details below come from the notes of that session, beyond the linked summary.
+
+### One wallet amount
+
+The home page showed one `ログアウト` link. A definition list contained
+one direct `dt` labelled `au PAY 残高`. Its immediate `dd` contained a
+paragraph with a whole yen amount and a `円` span. The same list had
+other cells including a funding action. A separate list showed
+`au PAY（auかんたん決済）`. Points appeared separately.
+
+Project only the labelled wallet amount with the signed-in and navigation
+markers. Require a unique match for each. A repeated widget in history
+must never supply a second balance. No provider timestamp or breakdown was
+verified. Use capture time and leave the components unknown. The
+[balance guide](https://aupay.auone.jp/contents/sp/guide/moneytransfer.html)
+distinguishes Money from Money Lite and their different withdrawal rights.
+A total alone cannot establish a bank balance, withdrawable amount, top-up
+or purchase. Keep this snapshot non-additive and separate from
+[Ponta](https://github.com/risu729/kogane/issues/501), carrier billing and
+the au PAY Card credit ledger.
+
+### Monthly statement limits
+
+The [history inquiry](https://wallet.auone.jp/menu/history.html) showed
+`取引履歴` and six consecutive descending `YYYY年MM月` options.
+One selection showed
+`全てのお支払い方法において当月のご利用はございません`.
+A different month had activity. Check the selected option and displayed
+row dates. The URL flag `isYearMonth` did not identify that month.
+
+- In the populated month, separate tabs distinguished wallet and carrier
+  billing. The current wallet tab offered `すべて`, `入金` and `出金`.
+- Each visible list item had a `YYYY/MM/DD` day, text and an unsigned yen
+  amount, then a category and `詳細を見る`. Both `チャージ` under inflows and
+  `支払い` under outflows displayed unsigned amounts. Another outflow
+  category remains unclassified.
+- Expanding details in place showed `利用日時` down to the minute on the
+  matching day, `種別` and sometimes `備考`. No stable reference, row limit,
+  paging boundary, correction lifecycle or full-month coverage was proven.
+- The PC control `全てのサービスの明細をダウンロードする` was visible.
+  No file was requested. File type, columns, periods, page limits and the
+  separation of multiple ledgers in the export remain open.
+
+The
+[history FAQ](https://www.au.com/support/faq/details/00/0000/000001/pg00000150/)
+web instructions updated 2026-11-27 no longer state the line restriction
+recorded above. Test the actual capability per account. The same FAQ describes
+older app history, changing merchant labels and provisional carrier amounts. Six
+options do not establish the full retention window. Do not infer transaction
+identity from day, amount or a mutable description.
+
+### Automation boundary
+
+Only the home, history, local filters and row details were inspected.
+No funding, payment, transfer, download or account change was requested.
+No corresponding Pateat login or interactive challenge occurred during
+the read. Earlier assisted sign-ins and inconclusive submissions cannot
+establish renewal on a fresh profile. Stop at any additional verification.
+Session lifetime, raw HTTP access, read-only request boundaries, cloud
+egress, maintenance and cost remain unverified.
+
+Start with an offline parser and sealed replay of a minimal home projection.
+Keep live collection disabled pending a verified unattended read. Defer
+history until direction, identity, paging and corrections can be validated.

@@ -1,6 +1,7 @@
 # ADR 0148 – Keep My Digital Connect payment states and item rows apart
 
-- Status: proposed until the PR merges
+- Status: accepted (merged 2026-12-23 in
+  [#2169](https://github.com/risu729/kogane/pull/2169))
 - Date: 2026-12-21 UTC
 - Scope: [MUFG Card](https://github.com/risu729/kogane/issues/458).
   The owner approved official read-only checks and implementation at

@@ -1,6 +1,7 @@
 # ADR 0145 – Keep the WESTER Points split with its displayed total
 
-- Status: proposed until the PR merges
+- Status: accepted (merged 2026-12-23 in
+  [#2166](https://github.com/risu729/kogane/pull/2166))
 - Date: 2026-12-21 UTC
 - Scope: [WESTER Points](https://github.com/risu729/kogane/issues/498).
   The owner approved official read-only checks and implementation of

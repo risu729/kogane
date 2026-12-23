@@ -103,7 +103,8 @@ fail until a step is done.
   `mufg-card`, `opal`, `paypay`, `rakuten`, `smart-ex`, `sumishin-sbi-bank`,
   `wester`, `westpac`, `wise`, `yucho-bank`. Use that id. A source without a row
   gets one in a new additive migration (next free number in
-  `packages/storage-d1/migrations/core/`; then `mise run ledger:schema` and the
+  `packages/storage-d1/migrations/core/`, in
+  [merge order](../AGENTS.md#toolchain); then `mise run ledger:schema` and the
   migration pin in `services/processor/test/lanes.test.ts`). Several issues
   share one CORE id (for example Mercari, Merpay, Mercoin and Mercard under
   `mercari-family`); each still gets its own collector id below when its login
