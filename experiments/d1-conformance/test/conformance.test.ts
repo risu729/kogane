@@ -83,6 +83,11 @@ test("the scheduled verdict distinguishes a failed case from failed final integr
   ).toEqual({ completed: 1, failed: [], foreignKeyViolations: 1, unloggedCount: 2 });
 });
 
+// Bun does not print a `cause` that is an array, so name it. The corpus is
+// synthetic, so a local run may print its errors whole.
+const failureText = (name: string, error: unknown) =>
+  Bun.inspect({ name, error, causes: error instanceof Error ? error.cause : undefined });
+
 test("the preload installs the Processor suite's Miniflare guards", () => {
   // Importing a guard installs it, so look for its mark instead. Without the
   // D1 one, a statement can be freed before its in-flight batch is read.
@@ -114,6 +119,7 @@ test("a race that loses a batch gives its caller the reason and reports only the
     });
     expect(failures.map((item) => item.name)).toEqual(["race-idempotent"]);
     expect((failures[0]!.error as Error).cause).toEqual([reason]);
+    expect(failureText(failures[0]!.name, failures[0]!.error)).toContain(reason.message);
     expect(report.passed).toBe(false);
     expect(outcome(report).failed).toEqual([
       { name: "race-idempotent", errorCode: "race_success_count" },
@@ -129,9 +135,8 @@ const controller = { scheduledTime: 0, cron: "0 0 9 10 *", noRetry() {} };
 test("synthetic binding batches pass A1-A8, races, every-position faults and final integrity", async () => {
   const { mf, db } = await fixture();
   try {
-    // The corpus is synthetic, so a failed case may print its whole error here.
     const report = await runConformance(db, "local-miniflare", (name, error) => {
-      console.error(name, error);
+      console.error(failureText(name, error));
     });
     expect(report.cases.filter((item) => !item.passed)).toEqual([]);
     expect(report.cases.length).toBe(corpus.cases.length);
