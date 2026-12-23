@@ -58,6 +58,8 @@ cancelled. No capture proves all historical activity or pagination.
 Within each transaction table, use a fingerprint of the normalized
 provider fields plus a duplicate occurrence. This distinguishes two
 identical lines and survives reordering of different lines. The
+Transactions read uses it to list a payment once when a later capture of
+the rolling history repeats it. A row that left the view stays. The
 [family registry](../economic-events.md) keeps EPOS purchases and
 card-side settlements unsupported by event writers. No netting, matching,
 automatic adoption or addition to bank balances follows.

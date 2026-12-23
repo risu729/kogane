@@ -37,6 +37,8 @@ test("extraction retains the frozen base SQL apart from history gates and captur
   // ADR 0042's 2026-12-10 amendment adds PRESTIA activity to the event
   // identity allowlist; services/processor/test/prestia-bank-pipeline.test.ts
   // proves that delta across two overlapping runs.
+  // ADR 0141 adds the EPOS payment history to the same allowlist;
+  // services/processor/test/epos-pipeline.test.ts proves that delta.
   // ADR 0109's exact SBI legacy partition alias is removed from the balance
   // and summary SQL too; native snapshot compatibility proves that delta.
   // ADR 0129 substitutes exactly the named publication lookups. Undo just
@@ -52,6 +54,7 @@ test("extraction retains the frozen base SQL apart from history gates and captur
     .replace("                           'sbi-foreign-cash-history',\n", "")
     .replace("                           'sbi-shinsei-savings-activity',\n", "")
     .replace("                           'prestia-bank-activity',\n", "")
+    .replace("                           'epos-payment-history',\n", "")
     .replace(
       ") THEN 'sony-bank-deposit-history'\n                        WHEN p.parser_name = 'sbi-shinsei-savings-activity' THEN 'sbi-shinsei-top-balances-and-activity' ELSE p.parser_name END,",
       ") THEN 'sony-bank-deposit-history' ELSE p.parser_name END,",
