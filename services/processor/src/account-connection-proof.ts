@@ -39,6 +39,12 @@ const providers = [
       "照合できるPRESTIA預金の直接取得の口座番号がありません。GLOBAL PASSのデビット利用は預金口座とは別の対象です。",
   },
   {
+    heading: "エポスカード",
+    label: "エポスカード（MoneyForward連携）",
+    source: "epos",
+    reason: "連携先の名称だけでは、直接取得したカードやプリペイド残高との対応を確認できません。",
+  },
+  {
     heading: "三井住友カード (VpassID)",
     label: "三井住友カード（MoneyForward連携）",
     source: "vpass",
@@ -59,7 +65,10 @@ export function readConnectionDetail(html: string): ConnectionDetail {
   const all = nodes(parse(html));
   const headings = all.filter((n) => tag(n, "h1")).map((n) => normalize(content(n)));
   const provider = providers.filter((p) => headings.includes(p.heading));
-  if (provider.length !== 1) throw new Error("connection_provider_heading_ambiguous");
+  // The public EPOS service name is distinct from prepaid and business
+  // cards. Allow it only as the sole heading, never as an alias or substring.
+  if (provider.length !== 1 || (provider[0]?.source === "epos" && headings.length !== 1))
+    throw new Error("connection_provider_heading_ambiguous");
   const tables = all.filter((n) => tag(n, "table") && attr(n, "class") === "table table-bordered");
   if (tables.length !== 1) throw new Error("connection_summary_ambiguous");
   const rows = nodes(tables[0]!)
