@@ -16,7 +16,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { coreSourceId } from "../packages/application/src/collection/descriptors.ts";
 import { OPERATION_CONNECTIONS } from "../packages/collection/src/operation-rpc.ts";
-import { readDeployOrder } from "../mise-tasks/_lib/deploy-order.ts";
 import { REPO_ROOT } from "../scripts/config-bootstrap.ts";
 import { parseJsonc } from "../scripts/jsonc.ts";
 import { collectorBindingName } from "../services/processor/src/collector-binding.ts";
@@ -87,16 +86,7 @@ describe("operation connections", () => {
       readFileSync(join(REPO_ROOT, "services/processor/wrangler.jsonc"), "utf8"),
       "wrangler.jsonc",
     ) as { services: { binding: string; entrypoint: string }[] };
-    // Not bound until its Worker is in the release (docs/ci-cd.md); a dispatch
-    // reads the missing binding as no collector (`collectorBinding`).
-    const undeployed = readDeployOrder()
-      .workers.filter((worker) => worker.role === "producer" && !worker.deploy)
-      .map((worker) => worker.path.replace("services/", ""));
-    expect(undeployed).toEqual(["collector-epos"]);
-    const bound = config.services.map((service) => service.binding);
-    for (const workspace of undeployed)
-      expect(bound).not.toContain(collectorBindingName(workspace));
-    for (const workspace of workspaces.filter((name) => !undeployed.includes(name)))
+    for (const workspace of workspaces)
       expect(config.services).toContainEqual(
         expect.objectContaining({
           binding: collectorBindingName(workspace),
