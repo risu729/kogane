@@ -280,3 +280,25 @@ avoiding double counting of individual account events.
 rotation; device/integrity/pinning; AMC statement periods/counts/official
 export; session lifetimes; passkey/Bitwarden compatibility; family redemption
 allocation; and consistency between Web/app schemas.
+
+## Mileage statement page, 2026-12-24 UTC
+
+An agent opened the page in the owner's Chrome, where a session was already
+open. No award, transfer or setting control was used, and no value was recorded.
+
+`https://cam.ana.co.jp/psz/amcj/jsp/renew/mile/reference.jsp` (ご利用実績照会)
+shows:
+
+- the valid balance and its four mileage account groups: normal, limited-time,
+  limited-use with limited time, and airline services with limited time;
+- premium points and lifetime miles, which are not a balance;
+- `table.ffp_2021_table_mileage-expiration-date`, the miles that expire in the
+  next three months, one column per month and one row per account group;
+- `table.w2k_up_tbl`, one year of activity. Its columns are ご利用日, 便名,
+  内容, クラス, 運賃種別, 加算マイル, ボーナス, 減算マイル, 合計 and プレミアム
+  ポイント. A select offers 30, 50, 100 or all rows.
+
+Only the header row was present, so the shape of an activity row is unknown, and
+so is a balance above zero. From Cloudflare's Browser Rendering API the same
+address showed the member login form without CAPTCHA code. A fresh sign-in was
+not tried.
