@@ -70,8 +70,9 @@ Option 3.
 
 ## Consequences
 
-- A check covers what the collector's own login shows. A new institution, or a
-  service with no collector, is not seen by any of them.
+- A check covers what the collector's own login shows. A provider without a
+  collector is seen by none of them, so the daily review looks for account
+  opening and enrolment mail and compares it with the sources and issues.
 - A check named in the table before its collector reports it makes the job
   `degraded` until the next run, so both belong in one PR.
 - A check that runs less often than every 35 days cannot keep up.
