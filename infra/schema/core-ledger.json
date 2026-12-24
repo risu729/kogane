@@ -2025,6 +2025,21 @@
         }
       ],
       "sha256": "f359a7e1b338b60257db272c5de85f40c0c3f4bee69b52bddb4448f8576a1026"
+    },
+    {
+      "file": "0173_jmb_mileage_detail.sql",
+      "statementCount": 3,
+      "insertStatements": [
+        {
+          "table": "collection_schedules",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "collection_schedule_revisions",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "c8cab612f8975a751e76713ad5eb912dfb738f031feb9cff3aad8120b2d39e83"
     }
   ],
   "tables": [
@@ -26000,7 +26015,8 @@
       "0168_own_transfer_auto.sql",
       "0169_wester_points_schedule.sql",
       "0170_recruit_schedules.sql",
-      "0172_yodobashi_schedule.sql"
+      "0172_yodobashi_schedule.sql",
+      "0173_jmb_mileage_detail.sql"
     ],
     "schemaSha256": "c9b319e7331e57af330122c0bd50612cfada5ae858442db54efa32aed0ff94b1"
   }

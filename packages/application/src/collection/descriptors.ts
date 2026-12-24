@@ -107,6 +107,7 @@ const EXTERNAL_ID_NAMESPACE = "shared-r2";
 export const COLLECTOR_SOURCE_IDS: Readonly<Record<string, string>> = {
   "kogane-synthetic": "kogane-synthetic",
   "mizuho-bank": "mizuho-bank",
+  "jal-mileage-bank": "jal",
   "mobile-suica": "mobile-suica",
   "moneyforward-me": "moneyforward-me",
   myjcb: "myjcb",
@@ -236,6 +237,7 @@ export const ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDataset
       "sanitized_provider_capture",
     ),
   ],
+  "jal-mileage-bank": jsonByName(["miles-balance"], "sanitized_provider_capture"),
   "recruit-point": jsonByName(["balances"], "sanitized_provider_capture"),
   ponta: jsonByName(["balance"], "sanitized_provider_capture"),
   "wester-points": jsonByName(["points-balance"], "sanitized_provider_capture"),

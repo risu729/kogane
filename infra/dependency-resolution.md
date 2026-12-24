@@ -112,7 +112,7 @@ resolves from its own `package-lock.json`. Aligning them is a separate change.
 
 | dependency | resolved versions | by package (declared range → resolved) |
 | --- | --- | --- |
-| `typescript` | 6.0.3, 7.1.2 | apps/web: `7.1.2` → 7.1.2<br>experiments/cloudflare-browser-run: `7.1.2` → 7.1.2<br>experiments/cloudflare-runtime-probe: `7.1.2` → 7.1.2<br>experiments/d1-conformance: `7.1.2` → 7.1.2<br>experiments/observation-pipeline-local: `7.1.2` → 7.1.2<br>experiments/st-george-automation: `7.1.2` → 7.1.2<br>experiments/tamia-tcp-bridge: `7.1.2` → 7.1.2<br>packages/application: `7.1.2` → 7.1.2<br>packages/collection: `7.1.2` → 7.1.2<br>packages/collector-diagnostics: `7.1.2` → 7.1.2<br>packages/domain: `7.1.2` → 7.1.2<br>packages/evidence-contract: `7.1.2` → 7.1.2<br>packages/identity: `7.1.2` → 7.1.2<br>packages/observation-shared: `7.1.2` → 7.1.2<br>packages/parsers: `7.1.2` → 7.1.2<br>packages/read-model: `7.1.2` → 7.1.2<br>packages/sbi-vc-trade-client: `7.1.2` → 7.1.2<br>packages/storage-d1: `7.1.2` → 7.1.2<br>services/app: `7.1.2` → 7.1.2<br>services/collector-epos: `7.1.2` → 7.1.2<br>services/collector-globalpass: `6.0.3` → 6.0.3<br>services/collector-mizuho: `7.1.2` → 7.1.2<br>services/collector-mobile-suica: `7.1.2` → 7.1.2<br>services/collector-moneyforward: `7.1.2` → 7.1.2<br>services/collector-myjcb: `7.1.2` → 7.1.2<br>services/collector-prestia-bank: `7.1.2` → 7.1.2<br>services/collector-recruit: `7.1.2` → 7.1.2<br>services/collector-sbi-securities: `7.1.2` → 7.1.2<br>services/collector-sbi-shinsei: `7.1.2` → 7.1.2<br>services/collector-sbi-vc-trade: `7.1.2` → 7.1.2<br>services/collector-smbc-direct: `7.1.2` → 7.1.2<br>services/collector-sony-bank: `7.1.2` → 7.1.2<br>services/collector-st-george: `7.1.2` → 7.1.2<br>services/collector-vpass: `7.1.2` → 7.1.2<br>services/collector-vpoint: `7.1.2` → 7.1.2<br>services/collector-wester-points: `7.1.2` → 7.1.2<br>services/collector-yodobashi: `7.1.2` → 7.1.2<br>services/processor: `7.1.2` → 7.1.2 |
+| `typescript` | 6.0.3, 7.1.2 | apps/web: `7.1.2` → 7.1.2<br>experiments/cloudflare-browser-run: `7.1.2` → 7.1.2<br>experiments/cloudflare-runtime-probe: `7.1.2` → 7.1.2<br>experiments/d1-conformance: `7.1.2` → 7.1.2<br>experiments/observation-pipeline-local: `7.1.2` → 7.1.2<br>experiments/st-george-automation: `7.1.2` → 7.1.2<br>experiments/tamia-tcp-bridge: `7.1.2` → 7.1.2<br>packages/application: `7.1.2` → 7.1.2<br>packages/collection: `7.1.2` → 7.1.2<br>packages/collector-diagnostics: `7.1.2` → 7.1.2<br>packages/domain: `7.1.2` → 7.1.2<br>packages/evidence-contract: `7.1.2` → 7.1.2<br>packages/identity: `7.1.2` → 7.1.2<br>packages/observation-shared: `7.1.2` → 7.1.2<br>packages/parsers: `7.1.2` → 7.1.2<br>packages/read-model: `7.1.2` → 7.1.2<br>packages/sbi-vc-trade-client: `7.1.2` → 7.1.2<br>packages/storage-d1: `7.1.2` → 7.1.2<br>services/app: `7.1.2` → 7.1.2<br>services/collector-epos: `7.1.2` → 7.1.2<br>services/collector-globalpass: `6.0.3` → 6.0.3<br>services/collector-jal-mileage-bank: `7.1.2` → 7.1.2<br>services/collector-mizuho: `7.1.2` → 7.1.2<br>services/collector-mobile-suica: `7.1.2` → 7.1.2<br>services/collector-moneyforward: `7.1.2` → 7.1.2<br>services/collector-myjcb: `7.1.2` → 7.1.2<br>services/collector-prestia-bank: `7.1.2` → 7.1.2<br>services/collector-recruit: `7.1.2` → 7.1.2<br>services/collector-sbi-securities: `7.1.2` → 7.1.2<br>services/collector-sbi-shinsei: `7.1.2` → 7.1.2<br>services/collector-sbi-vc-trade: `7.1.2` → 7.1.2<br>services/collector-smbc-direct: `7.1.2` → 7.1.2<br>services/collector-sony-bank: `7.1.2` → 7.1.2<br>services/collector-st-george: `7.1.2` → 7.1.2<br>services/collector-vpass: `7.1.2` → 7.1.2<br>services/collector-vpoint: `7.1.2` → 7.1.2<br>services/collector-wester-points: `7.1.2` → 7.1.2<br>services/collector-yodobashi: `7.1.2` → 7.1.2<br>services/processor: `7.1.2` → 7.1.2 |
 
 ## Declared dependencies and resolved versions
 
@@ -375,6 +375,24 @@ Lockfile: `package-lock.json`.
 | `patchright` | dependencies | `1.66.1` | 1.66.1 |
 | `playwright` | dependencies | `1.66.1` | 1.66.1 |
 | `ws` | dependencies | `8.23.4` | 8.23.4 |
+
+### `services/collector-jal-mileage-bank` — `@kogane/collector-jal-mileage-bank`
+
+Lockfile: `bun.lock`.
+
+| dependency | kind | declared | resolved |
+| --- | --- | --- | --- |
+| `@cloudflare/puppeteer` | dependencies | `3.0.0` | 3.0.0 |
+| `@cloudflare/vitest-plugin` | devDependencies | `1.13.2` | 1.13.2 |
+| `@types/bun` | devDependencies | `1.5.0` | 1.5.0 |
+| `@types/node` | devDependencies | `26.6.12` | 26.6.12 |
+| `@vitest/coverage-istanbul` | devDependencies | `5.1.2` | 5.1.2 |
+| `cf` | devDependencies | `1.4.0` | 1.4.0 |
+| `devtools-protocol` | devDependencies | `0.0.1781000` | 0.0.1781000 |
+| `playwright` | devDependencies | `1.66.1` | 1.66.1 |
+| `typescript` | devDependencies | `7.1.2` | 7.1.2 |
+| `vitest` | devDependencies | `5.1.2` | 5.1.2 |
+| `wrangler` | devDependencies | `4.177.0` | 4.177.0 |
 
 ### `services/collector-mizuho` — `@kogane/collector-mizuho`
 
@@ -680,7 +698,7 @@ resolves its own from its `package-lock.json`.
 
 | package | versions | resolved by |
 | --- | --- | --- |
-| `@jridgewell/trace-mapping` | 0.3.31, 0.3.9 | experiments/cloudflare-browser-run: 0.3.9<br>experiments/cloudflare-runtime-probe: 0.3.9<br>experiments/d1-conformance: 0.3.9<br>experiments/tamia-tcp-bridge: 0.3.9<br>packages/collection: 0.3.31<br>services/app: 0.3.9<br>services/collector-epos: 0.3.9<br>services/collector-globalpass: 0.3.9<br>services/collector-mizuho: 0.3.9<br>services/collector-mobile-suica: 0.3.9<br>services/collector-moneyforward: 0.3.9<br>services/collector-myjcb: 0.3.9<br>services/collector-prestia-bank: 0.3.9<br>services/collector-recruit: 0.3.9<br>services/collector-sbi-securities: 0.3.9<br>services/collector-sbi-shinsei: 0.3.9<br>services/collector-sbi-vc-trade: 0.3.9<br>services/collector-smbc-direct: 0.3.9<br>services/collector-sony-bank: 0.3.9<br>services/collector-st-george: 0.3.9<br>services/collector-vpass: 0.3.9<br>services/collector-vpoint: 0.3.9<br>services/collector-wester-points: 0.3.9<br>services/collector-yodobashi: 0.3.9<br>services/processor: 0.3.9 |
+| `@jridgewell/trace-mapping` | 0.3.31, 0.3.9 | experiments/cloudflare-browser-run: 0.3.9<br>experiments/cloudflare-runtime-probe: 0.3.9<br>experiments/d1-conformance: 0.3.9<br>experiments/tamia-tcp-bridge: 0.3.9<br>packages/collection: 0.3.31<br>services/app: 0.3.9<br>services/collector-epos: 0.3.9<br>services/collector-globalpass: 0.3.9<br>services/collector-jal-mileage-bank: 0.3.9<br>services/collector-mizuho: 0.3.9<br>services/collector-mobile-suica: 0.3.9<br>services/collector-moneyforward: 0.3.9<br>services/collector-myjcb: 0.3.9<br>services/collector-prestia-bank: 0.3.9<br>services/collector-recruit: 0.3.9<br>services/collector-sbi-securities: 0.3.9<br>services/collector-sbi-shinsei: 0.3.9<br>services/collector-sbi-vc-trade: 0.3.9<br>services/collector-smbc-direct: 0.3.9<br>services/collector-sony-bank: 0.3.9<br>services/collector-st-george: 0.3.9<br>services/collector-vpass: 0.3.9<br>services/collector-vpoint: 0.3.9<br>services/collector-wester-points: 0.3.9<br>services/collector-yodobashi: 0.3.9<br>services/processor: 0.3.9 |
 | `entities` | 6.0.1, 9.0.0 | packages/parsers: 9.0.0<br>services/collector-mizuho: 9.0.0<br>services/collector-moneyforward: 9.0.0<br>services/collector-myjcb: 9.0.0<br>services/collector-prestia-bank: 9.0.0<br>services/collector-sbi-securities: 9.0.0<br>services/collector-smbc-direct: 9.0.0<br>services/collector-vpoint: 6.0.1<br>services/processor: 9.0.0 |
 
 ## Closure digest per package
@@ -714,6 +732,7 @@ closure; a changed one means a package in that closure changed version, appeared
 | `services/collector-epos` | bun.lock | 210 | `e86d31ba5f241020f8a97887bfe43d3c0fd4660a35ed9b3822282ab3b6ec47a1` |
 | `services/collector-globalpass` | bun.lock | 182 | `bbac7d0da478c0ccb6ca7a16769304e371dcf32bff934a45108759c74f72aa4e` |
 | `services/collector-globalpass/container` | package-lock.json | 5 | `acaf955cf2cacfe8b6f31a00d74be04a392a794f07513671ac1b2fa7ef06569b` |
+| `services/collector-jal-mileage-bank` | bun.lock | 210 | `d20ff0b1075ef12dc927fefeae9c5358e0ffbe33523164978b025d106f5d09bb` |
 | `services/collector-mizuho` | bun.lock | 206 | `43fe2514d57f060d7a08bdea2511154e114347e07b10325c280e91076615578d` |
 | `services/collector-mobile-suica` | bun.lock | 210 | `cbecc848afd561a434999eaf9729abd193815313c45306acee14efb8261c6bd5` |
 | `services/collector-moneyforward` | bun.lock | 131 | `7fc249b4265886cd8712c01b058b2af7ec2a0c4120b5f5b7d4af626003673b4a` |

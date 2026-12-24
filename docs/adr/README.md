@@ -681,8 +681,9 @@ for current behavior.
   — proposed until the PR merges. Reconcile the displayed date rows
   to a single points amount in its own member scope.
 - [ADR 0151 – Preserve the JMB valid-mile summary without projecting expiry](0151-jmb-mileage-balance.md)
-  — proposed until the PR merges. Keep the displayed valid miles distinct
-  from qualification scores and wallet holdings.
+  — accepted. Keep the displayed valid miles distinct from qualification scores
+  and wallet holdings. A proposed amendment reads the detail page and adds the
+  collector.
 - [ADR 0152 – Scheduled runs report when the owner starts to use something Kogane does not collect](0152-usage-checks.md)
   — a terminal report per check, a table of the newest answers, and a `degraded`
   job when one reads `in_use` or can no longer tell.

@@ -8,6 +8,7 @@
       "active": true,
       "routes": [
         { "source": "epos", "producer": "collector-epos", "active": true },
+        { "source": "jal", "producer": "collector-jal-mileage-bank", "active": true },
         { "source": "ponta", "producer": "collector-ponta", "active": true },
         { "source": "recruit-point", "producer": "collector-recruit-point", "active": true },
         { "source": "wester", "producer": "collector-wester-points", "active": true },

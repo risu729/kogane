@@ -226,6 +226,18 @@
       "after": []
     },
     {
+      "name": "jal-mileage-bank-worker",
+      "path": "services/collector-jal-mileage-bank",
+      "config": "wrangler.jsonc",
+      "worker": "kogane-jal-mileage-bank-collector",
+      "role": "producer",
+      "deploy": false,
+      "healthPath": "/health",
+      "healthAuth": "none",
+      "healthIdentity": "releaseSha",
+      "after": []
+    },
+    {
       "name": "recruit-worker",
       "path": "services/collector-recruit",
       "config": "wrangler.jsonc",
