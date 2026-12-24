@@ -467,6 +467,12 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
     classification: "operational-mutable",
     planRow: "position parser registry",
   },
+  // ADR 0152 (0164): the newest answer of each usage check. The terminals that
+  // gave it stay in R2.
+  usage_check_state: {
+    classification: "operational-mutable",
+    planRow: "usage check answers",
+  },
   balance_coverage_scopes: {
     classification: "operational-mutable",
     planRow: "published coverage lookup for current balance candidates",

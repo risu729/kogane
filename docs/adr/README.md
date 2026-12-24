@@ -673,6 +673,9 @@ for current behavior.
 - [ADR 0151 – Preserve the JMB valid-mile summary without projecting expiry](0151-jmb-mileage-balance.md)
   — proposed until the PR merges. Keep the displayed valid miles distinct
   from qualification scores and wallet holdings.
+- [ADR 0152 – Scheduled runs report when the owner starts to use something Kogane does not collect](0152-usage-checks.md)
+  — a terminal report per check, a table of the newest answers, and a `degraded`
+  job when one reads `in_use` or can no longer tell.
 - [ADR 0153 – Read EX points as one membership with dated parts](0153-smart-ex-points.md)
   — proposed until the PR merges. Reconcile the total, its two parts and
   their dated rows, and refuse a month with an action not seen before.

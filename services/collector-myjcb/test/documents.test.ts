@@ -256,7 +256,7 @@ test("refused credit files log a closed reason without file content, card, perio
       [new Uint8Array([0x81]), "csv_encoding"],
       [new TextEncoder().encode("private\0text"), "csv_control"],
       [csv.slice(csv.indexOf(10) + 1), "csv_preamble_missing"],
-      [new TextEncoder().encode("private\nvalue"), "csv_line_ending"],
+      [new TextEncoder().encode("private\nvalue"), "csv_header_missing"],
       [new TextEncoder().encode("private\r\nvalue"), "csv_header_missing"],
       [new Uint8Array([...csv, ...csv]), "csv_header_repeated"],
       [new Error("myjcb_statement_export_headers_unsupported"), "headers_unsupported"],

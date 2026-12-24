@@ -1,4 +1,5 @@
 import { MoneyForwardHttpError, MoneyForwardProtocolError, type Stage } from "./diagnostics";
+import { isLedgerlessDetail } from "./account-identity";
 import { CookieJar } from "./cookies";
 import type { MoneyForwardCredential, RawArtifact } from "./types";
 import { createAssertion } from "./webauthn";
@@ -183,6 +184,8 @@ export async function collectMoneyForward(options: {
       mediaType: "text/html; charset=utf-8",
       body: detailHtml,
     });
+    // A securities account has no transactions to ask for (ADR 0027, amendment 2026-12-24).
+    if (isLedgerlessDetail(detailHtml)) continue;
     const context = extractAccountContext(detailHtml);
     for (const month of months) {
       onStage("monthly-detail");

@@ -170,7 +170,7 @@ stated order.
   keys. More pages give `sbi-provider-income-history-v2`, which adds
   `nextRowsTexts`; each page is its own source artifact
   (`...-rows-page-NNNN-source.json`). Parsers 0.1.4 read both, and migration
-  0164 moves the two snapshot-policy pins.
+  0167 moves the two snapshot-policy pins.
 - Realised gains use the same walk. Only one sale exists, so the meaning of
   their offset is not observed; a different meaning fails the checks above and
   keeps the last complete history.

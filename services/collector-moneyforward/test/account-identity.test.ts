@@ -29,6 +29,9 @@ const TOKEN_A =
   "moneyforward-account-v2-2dc934287d14c0bcfbf95309174a182fdf4eb7d1d674b601c079390fea687aae";
 const TOKEN_B =
   "moneyforward-account-v2-8b1264e5db14410381e1d9d571928ee58827f48773254d1e335a8c49febd10d8";
+/** `ledgerless(2)` as `synthetic-account-b`: `printf '%s' '["moneyforward-account-v2","synthetic-account-b"]' | sha256sum`. */
+const TOKEN_B_LEDGERLESS =
+  "moneyforward-account-v2-fa2f47330022b4abede81883cae0579aa9ed903250f1c99999a8cdede8079101";
 const TOKEN = /^moneyforward-account-v2-[0-9a-f]{64}$/u;
 
 const HTML = "text/html; charset=utf-8";
@@ -57,6 +60,14 @@ function detail(ordinal: number, account: string, service: string) {
     body: detailBody(
       `<input name="account[id_hash]" value="${account}"><input name="service[id]" value="${service}">`,
     ),
+  };
+}
+
+/** A securities account's page: the account section, and no transaction ledger. */
+function ledgerless(ordinal: number, extra = "") {
+  return {
+    ...detail(ordinal, "x", "y"),
+    body: detailBody(`<section class="accounts-form"><h1>synthetic</h1></section>${extra}`),
   };
 }
 
@@ -231,6 +242,29 @@ describe("ADR 0029 the unit key is the unkeyed v2 account identity", () => {
   });
 });
 
+describe("ADR 0027 amendment 2026-12-24: an account without a transaction ledger", () => {
+  test("its identity is the digest of the index's account id, and the other accounts keep theirs", async () => {
+    const run = input([
+      index(["synthetic-account-a", "synthetic-account-b"]),
+      detail(1, "synthetic-account-a", "synthetic-service-1"),
+      month(1, "2026-09"),
+      ledgerless(2),
+    ]);
+    const plan = await moneyForwardRunPlan(run);
+    expect(
+      plan.artifacts.map((artifact) => [artifact.artifactKey, artifact.unitKey] as const),
+    ).toEqual([
+      ["accounts.html", undefined],
+      ["account-detail-01.html", TOKEN_A],
+      ["account-01-month-2026-09.html", TOKEN_A],
+      ["account-detail-02.html", TOKEN_B_LEDGERLESS],
+      ["manifest.json", undefined],
+    ]);
+    // No month was captured for it, so no range claims one.
+    expect(plan.run.ranges.map((range) => range.unitKey)).toEqual([TOKEN_A]);
+  });
+});
+
 describe("ADR 0027 no identity: the run keeps positional units and logs one code", () => {
   const cases: [string, SharedRunInput, MoneyForwardIdentityState][] = [
     [
@@ -241,6 +275,52 @@ describe("ADR 0027 no identity: the run keeps positional units and logs one code
           body: detailBody(`<input name="account[id_hash]" value="synthetic-account-a">`),
         },
       ]),
+      "identity_tuple_absent",
+    ],
+    [
+      "a page without the account section",
+      input([index(["a"]), { ...detail(1, "x", "y"), body: detailBody("<p>synthetic error</p>") }]),
+      "identity_tuple_absent",
+    ],
+    [
+      "a ledger table without the inputs",
+      input([index(["a"]), ledgerless(1, `<table id="cf-detail-table"></table>`)]),
+      "identity_tuple_absent",
+    ],
+    [
+      "an account section with only one of the inputs",
+      input([index(["a"]), ledgerless(1, `<input name="service[id]" value="s">`)]),
+      "identity_tuple_absent",
+    ],
+    [
+      "a page cut short after its account section",
+      input([
+        index(["a"]),
+        { ...detail(1, "x", "y"), body: `<html><body><section class="accounts-form"></section>` },
+      ]),
+      "identity_tuple_absent",
+    ],
+    [
+      "a page cut short inside its account section",
+      input([
+        index(["a"]),
+        { ...detail(1, "x", "y"), body: `<html><body><section class="accounts-form"><h1>x</h1>` },
+      ]),
+      "identity_tuple_absent",
+    ],
+    [
+      "a page without a ledger when the index links to more accounts than the run read",
+      input([index(["a", "b"]), ledgerless(1)]),
+      "identity_tuple_absent",
+    ],
+    [
+      "a page without a ledger in a run without its index",
+      input([ledgerless(1)]),
+      "identity_tuple_absent",
+    ],
+    [
+      "a page without a ledger beyond the index's accounts",
+      input([index(["a"]), detail(1, "a", "s"), ledgerless(2)]),
       "identity_tuple_absent",
     ],
     [

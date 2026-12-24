@@ -8,12 +8,12 @@ import {
 } from "../../parsers/src/parsers/sbi-income-history.ts";
 
 const sql = readFileSync(
-  new URL("../migrations/core/0164_sbi_income_policy_version_0_1_4.sql", import.meta.url),
+  new URL("../migrations/core/0167_sbi_income_policy_version_0_1_4.sql", import.meta.url),
   "utf8",
 );
 let image: Uint8Array;
 beforeAll(() => {
-  const db = coreDatabase("0017", "0164");
+  const db = coreDatabase("0017", "0167");
   image = db.serialize();
   db.close();
 }, 60_000);

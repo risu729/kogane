@@ -128,16 +128,17 @@ export const EXPECTED_UNIT_POLICIES: readonly Policy[] = [
   ...(["credit-csv", "credit-ofx", "credit-pdf"] as const).map((dataset) =>
     policy("myjcb", dataset, "myjcb-statement-document-metadata", {
       policy_id: "coverage-v1",
-      required_parser_version: "1.0.1",
+      required_parser_version: "1.0.2",
       replaces_previous_on_complete_empty: 0,
       snapshot_selection: 0,
+      updated_at_ms: 1798070400000,
     }),
   ),
   policy("myjcb", "jpoint-history", "myjcb-jpoint-history", {
     policy_id: "coverage-v1",
-    required_parser_version: "1.0.1",
+    required_parser_version: "1.0.2",
     replaces_previous_on_complete_empty: 0,
-    updated_at_ms: 1794268800000,
+    updated_at_ms: 1798070400000,
   }),
   // 0104 (ADR 0120) advances the reader to the one that keeps the card name.
   policy("vpass", "credit-snapshot", "vpass-credit-snapshot", {

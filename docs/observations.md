@@ -31,7 +31,7 @@ also add up to the category totals.
 | sbi-income-payments | 0.1.3    | 0.1.4   |
 | sbi-realised-gains  | 0.1.3    | 0.1.4   |
 
-Migration 0164 moves the two snapshot-policy pins to 0.1.4. The stored captures
+Migration 0167 moves the two snapshot-policy pins to 0.1.4. The stored captures
 are re-parsed by the repair lane.
 
 ## SBI Securities: USD cash is the current day's row and enters current reads (cash balances 0.2.3)
