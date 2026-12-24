@@ -213,14 +213,19 @@ interface CandidateRow {
 // Otherwise an all-ineligible page never writes a claim and the derived cursor
 // cannot advance. Values come from the mapping rules and remain SQL bindings.
 const candidateBindings: string[] = [];
+/** Each rule parser's own binding, once: the parsers the candidate walk starts from. */
+const candidateParsers = new Map<string, string>();
 const candidateScope = PROMOTION_RULES.map((rule) => {
   const parameter = (value: string) => {
     candidateBindings.push(value);
     return `?${candidateBindings.length + 2}`;
   };
+  const source = parameter(rule.sourceId);
+  const parser = parameter(rule.parserName);
+  if (!candidateParsers.has(rule.parserName)) candidateParsers.set(rule.parserName, parser);
   const clauses = [
-    `a.source_id=${parameter(rule.sourceId)}`,
-    `p.parser_name=${parameter(rule.parserName)}`,
+    `a.source_id=${source}`,
+    `p.parser_name=${parser}`,
     `b.metric=${parameter(rule.metric)}`,
   ];
   if (rule.sourceAccountPrefix) {
@@ -263,18 +268,28 @@ const candidateScope = PROMOTION_RULES.map((rule) => {
   return `(${clauses.join(" AND ")})`;
 }).join(" OR ");
 
+// The walk starts from the published parses of the rules' own parsers and
+// probes each one's balance rows, instead of walking every balance row ever
+// stored to keep the few a rule maps. `candidateScope` still decides: a
+// publication names its parse run's own parser (the triggers of migration
+// 0026), so the parser list drops only rows no rule can match. The `coalesce`
+// predicate is always true and matches the partial index of migration 0108,
+// which keeps that index out of the plans of other statements. The read still
+// grows with the rule parsers' own history (ADR 0129, amendment 2026-12-24).
 const CANDIDATE_SQL = `WITH ${JPOINT_PUBLISHED_COHORT_CTES}
  SELECT b.id,b.parse_run_id,a.source_id,p.parser_name,b.source_account,b.metric,
  b.instrument,b.observed_at,b.as_of,b.extra_json,
  d.status AS decimal_status,d.coefficient,d.scale
- FROM balance_observations b
- JOIN published_parse_runs pub ON pub.parse_run_id=b.parse_run_id
+ FROM published_parse_runs pub
+ CROSS JOIN balance_observations b ON b.parse_run_id=pub.parse_run_id
  JOIN parse_runs p ON p.id=b.parse_run_id
  JOIN observation_fetch_artifacts a ON a.id=p.fetch_artifact_id
  JOIN observation_fetch_runs f ON f.id=a.fetch_run_id
  LEFT JOIN observation_decimal_values d
    ON d.kind='balance' AND d.observation_id=b.id AND d.policy_version='decimal-v1'
- WHERE ((f.status='success' AND f.failure_count=0) OR (
+ WHERE coalesce(pub.parser_name,pub.parse_run_id) IS NOT NULL
+ AND pub.parser_name IN (${[...candidateParsers.values()].join(",")})
+ AND ((f.status='success' AND f.failure_count=0) OR (
    ((a.source_id='myjcb' AND p.parser_name IN ('myjcb-jpoint-balance','myjcb-jpoint-history') AND a.dataset IN ('jpoint-balance','jpoint-history'))
     OR (a.source_id='epos' AND ((a.dataset='points' AND p.parser_name='epos-points') OR (a.dataset='prepaid-balance' AND p.parser_name='epos-prepaid-balance'))))
    AND ${unitScopedEligibilitySql("f", "a")})) AND (${candidateScope})
@@ -578,9 +593,10 @@ export async function rewardClaimsPolicy(): Promise<string> {
 /**
  * The scheduled lane. `runScheduled` skips it entirely while the flag is off.
  *
- * The candidate read is one statement over every published balance row, so
- * with nothing to promote it still read about 187k rows a tick in production
- * (2026-11-27). It is a one-page pass of `src/sweep-pass.ts` (migration 0110):
+ * The candidate read visits every published balance row of the rule parsers,
+ * so with nothing to promote it still costs their whole history (and before
+ * ADR 0129's amendment of 2026-12-24 it visited every parser's rows: about
+ * 187k a tick in production on 2026-11-27). It is a one-page pass of `src/sweep-pass.ts` (migration 0110):
  * a tick whose read returned no candidate marks the CORE revision it started
  * at clean, and later ticks read only the gate row while the revision and the
  * policy stay the same. Everything the read depends on is on the CORE ledger

@@ -131,14 +131,6 @@ const ACCEPTED: readonly PlanEntry[] = [
       "card_statement_facts ranks every statement total once a tick (docs/card-settlements.md, Cost)",
   },
   {
-    kind: "exception",
-    ...SLICES_3_4,
-    statement: "SELECT b.id,b.parse_run_id,a.source_id,p.parser_name,b.source_account,b.metric",
-    step: /^SCAN b$/u,
-    reason:
-      "the reward candidate page walks balance ids from the first row; an open limit (docs/observation-lanes.md, Lanes)",
-  },
-  {
     kind: "bounded",
     statement: "ranked AS MATERIALIZED ( SELECT o.*,p.id parse_run_id",
     step: /^SCAN o$/u,

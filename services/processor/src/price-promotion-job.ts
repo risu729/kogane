@@ -116,10 +116,15 @@ const VALUATION_CANDIDATES_SQL = `SELECT v.id,v.parse_run_id,a.source_id,p.parse
  * parse that is still `pending`. The parse writer inserts observations before
  * the batch that marks the run `ok` (worker.ts), so a cursor that passed such
  * a row would miss it for good; this bound waits for it instead.
+ *
+ * The walk starts from the pending runs (`parse_runs_pending`, migration 0083)
+ * and probes each run's rows: CROSS JOIN fixes that order, because without
+ * statistics SQLite otherwise reads every observation of the table to look up
+ * its run (ADR 0129, amendment 2026-12-24).
  */
-const upperBoundSql = (table: string): string => `SELECT min(
+export const upperBoundSql = (table: string): string => `SELECT min(
  coalesce((SELECT max(id) FROM ${table}),0),
- coalesce((SELECT min(o.id)-1 FROM parse_runs p JOIN ${table} o ON o.parse_run_id=p.id
+ coalesce((SELECT min(o.id)-1 FROM parse_runs p CROSS JOIN ${table} o ON o.parse_run_id=p.id
    WHERE p.status='pending'),9007199254740991)) AS max_id`;
 const VALUATION_MAX_SQL = upperBoundSql("valuation_observations");
 

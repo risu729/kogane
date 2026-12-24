@@ -144,7 +144,9 @@ previous/current claim releases, missing/unparsed/conflicting decimals and
 disabled unit policy.
 
 The unanalysed seeded query plan retains the shipped ordered outer `SCAN b`;
-this extension does not remove that inherited balance-driver cost. Its one added
+this extension does not remove that inherited balance-driver cost (the
+[ADR 0129 amendment of 2026-12-24](0129-d1-rows-read-latest-state.md#amendment-2026-12-24-reads-that-start-from-the-rows-that-can-match)
+removed it later). Its one added
 scan, `unit_policy`, visits the small shared policy configuration table. Claims
 and the new per-unit collector-error, terminal-report and seal checks use the
 shipped keyed indexes. The plan test refuses any additional data-table scan or
