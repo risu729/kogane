@@ -531,5 +531,65 @@ collector does not read the points page. The response fields were not compared.
   host. Cloudflare's Browser Rendering API got the home page. The Vpass
   collector's plain requests may therefore not work here.
 
-Not checked: the responses' fields, the CSV, a refund, and whether the sign-in
-works from Cloudflare.
+Not checked: the CSV and a refund. The response fields and the route from
+Cloudflare are in the next section.
+
+## Route check, 2026-12-24 UTC
+
+### Sign-in from Cloudflare: refused before any login
+
+Checked at about 14:52 UTC through Cloudflare's Browser Rendering API, without
+credentials and without changing how the browser presents itself:
+
+- `/memx/mypage/index.html` answered 200. A same-origin call to
+  `dropdownlist_init/v1` answered 403 (Akamai "Access Denied"), at once and
+  again 12 seconds after the page had loaded.
+- After the page's Akamai script had sent its report, the host also refused
+  its own static scripts and templates with 403. The page stayed empty.
+- The same call answers 200 in the owner's Chrome, signed in.
+
+No login was attempted. A browser there cannot use the member calls, so
+Browser Run is not a route. Plain requests were refused from a cloud session;
+from a deployed Worker they are untested. The Vpass web login on the same
+platform was refused in the same way
+([authenticated collectors](../authenticated-collectors.md)), and the Android
+API that the Vpass collector uses instead has no known counterpart here. Hiding
+the automation would bypass a protection mechanism and is not done.
+
+### Response fields
+
+Read in the owner's Chrome; shapes and counts only.
+
+- `web_meisai_top/v1` lists 16 months. 6 had a finalized bill
+  (`WebMeisaiTopDisplayServiceBean`, 8 purchase rows in all) and 10 were the
+  customized shape with `total` 0.
+- The rows are the Vpass row kinds `45`, `4K/005` (11 columns), `4K/007` (14)
+  and `4C`, and `allCnt` equals the rows without `45` and `4C`. Two key sets
+  differ from what `vpass-statement-page` accepts: the header has no
+  `siteCatalystSessionBean`; the finalized bean has `cardInfoList` and
+  `financialHpUrl`, and no `prMsg11`.
+- `dropdownlist_init/v1` returns one card and no `multiCardInfoList`.
+- `xt_wpc_shokai/v1` (`WpcShokaiAnsDisplayServiceBean`), by the page template:
+  `upCnt` 獲得・調整ポイント累計残高, `bpPpCnt`
+  プレミアム・ボーナスポイント残高, `totalCnt` their sum as ご利用可能ポイント,
+  and `nextLostPoint` expiring at the end of `pointLimitYear`/`pointLimitMon`.
+  `month` and `day` date the balance.
+
+### Mail notices
+
+Both kinds come from `statement-y2@pc1.jp-bank-card.jp`.
+
+| Subject | Fields |
+| --- | --- |
+| お支払い金額のお知らせ | Payment day (month and day, no year), card name, bill total, usable points, bonus points within them |
+| ご利用のお知らせ【ゆうちょ銀行】 | Card name, date and time, merchant, kind (買物), amount in yen, foreign amount when there is one |
+
+- All 6 finalized bills have a bill notice, sent on the 12th of the month.
+- Only 4 usage notices were found for the 8 purchase rows. The cause is unknown.
+- Neither notice shows when points expire. No refund notice was seen.
+
+### Route
+
+No collector is built on the member site for now. The owner was asked on
+2026-12-24 whether to collect this card from its mail notices or to leave it
+uncollected; the answer is recorded here when it is given.
