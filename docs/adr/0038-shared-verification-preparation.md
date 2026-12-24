@@ -133,7 +133,10 @@ Decision:
   of two workers, because each worker also drives a workerd process and more of
   them left some cases little room inside their deadline. A `wait_for` chain
   keeps two heavy suites from running at once in one graph, so a suite never
-  shares its CPUs with another.
+  shares its CPUs with another. The suites whose files share a workerd or a
+  Chromium add `--no-isolate` (since 2026-12-24, after a hosted case that timed
+  out also failed the five cases after it): with a fresh global per file, Bun
+  kills those shared processes at the first timeout.
 - Test stores start from a copy of a migrated database instead of applying every
   migration again ([ci.md](../ci.md#native-monorepo-tasks)). The template is
   built by the real migrations, through D1 for the processor and through

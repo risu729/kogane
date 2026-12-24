@@ -316,6 +316,15 @@ export const DISPOSITIONS: Readonly<Record<string, Disposition>> = {
     executionStatus: "INTEGRATED_UNDEPLOYED",
     planLiveResourceStatus: "NOT_VERIFIED",
   },
+  "services/collector-yodobashi": {
+    source: "Yodobashi Gold Point, ADR 0144",
+    proposedAction: "promote-service",
+    proposedTarget: "services/collector-yodobashi",
+    requiredVerification:
+      "Verify the first Browser Run sign-in, its single submit and the stored balance before enabling the schedule",
+    executionStatus: "INTEGRATED_UNDEPLOYED",
+    planLiveResourceStatus: "NOT_VERIFIED",
+  },
   "services/collector-prestia-bank": {
     source: "PRESTIA bank integration, ADR 0040",
     proposedAction: "promote-service",

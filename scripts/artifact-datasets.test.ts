@@ -97,6 +97,14 @@ const SAMPLES: readonly Sample[] = [
     }),
   ),
   {
+    source: "yodobashi",
+    artifactKey: "balance.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "balance",
+    unitKey: "balance",
+  },
+  {
     source: "myjcb",
     artifactKey: "conn-a/jpoint-history.json",
     role: "collector_derived",
@@ -848,6 +856,7 @@ const UNREACHABLE: Readonly<Record<string, string>> = {
  */
 const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
   jal: ["miles-balance"],
+  yodobashi: ["balance"],
   epos: ["monthly-usage", "payments", "payment-history", "points", "prepaid-balance"],
   "recruit-point": ["balances"],
   ponta: ["balance"],
@@ -930,7 +939,6 @@ const NOT_SHARED_R2 = new Map<string, string | readonly [source: string, dataset
   ["moppy-balance", "moppy"],
   ["smart-ex-points-balance", "smart-ex"],
   ["smart-ex-points-history", "smart-ex"],
-  ["yodobashi-balance", "yodobashi"],
 ]);
 
 function meta(sample: Sample, dataset: string | null, mime = sample.mediaType): ArtifactMeta {

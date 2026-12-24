@@ -88,9 +88,9 @@ CI uses the same `hk check` entry point, and what to do when adding a workspace.
 
 Each source implementation lives under `services/collector-<source>`. Twelve
 have daily automatic jobs; SMBC Direct and V Point Pay automatic login remain
-unsupported, and the PRESTIA bank, EPOS, WESTER Points, two Recruit ID and JAL
-Mileage Bank jobs are seeded disabled. Their presence below does not claim
-unattended collection. The runtime each of them needs, and why, is in the
+unsupported, and the PRESTIA bank, EPOS, WESTER Points, Yodobashi, two Recruit
+ID and JAL Mileage Bank jobs are seeded disabled. Their presence below does not
+claim unattended collection. The runtime each of them needs, and why, is in the
 [collector runtime inventory](docs/collector-runtime-profiles.md).
 
 - [SMCC Vpass](services/collector-vpass/README.md)
@@ -106,6 +106,7 @@ unattended collection. The runtime each of them needs, and why, is in the
 - [JAL Mileage Bank](services/collector-jal-mileage-bank/README.md)
 - [Recruit ID](services/collector-recruit/README.md) (Recruit points and Ponta)
 - [WESTER Points](services/collector-wester-points/README.md)
+- [Yodobashi Gold Point](services/collector-yodobashi/README.md)
 - [PRESTIA GLOBAL PASS](services/collector-globalpass/README.md)
 - [PRESTIA bank](services/collector-prestia-bank/README.md) (see
   [ADR 0042](docs/adr/0042-prestia-bank-worker.md))

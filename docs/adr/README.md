@@ -569,7 +569,8 @@ for current behavior.
   — accepted; `moneyforward-link-status` emits closed `aggregator_link_status`
   rows (migration 0113), joined to the account within the same fetch run only;
   owner decision 2026-11-29: a link error is listed on the status view without
-  changing the job state
+  changing the job state; the 2026-12-24 amendment (proposed) presses
+  MoneyForward's 更新 for every healthy link once a day before the collection
 - [ADR 0133: The Processor reviews every MoneyForward connection against the direct captures by account number](0133-processor-account-connection-reviews.md)
   — accepted (part of #545; owner-chosen 2026-11-29); lane
   `account_connection_review` gated once per complete MoneyForward run, SBI
@@ -635,13 +636,15 @@ for current behavior.
   more, reading only what changed (CORE 0129 cursor, CORE 0130 statement-total
   index; accepted, #1965)
 - [ADR 0140: Claim a provider's login notice only with evidence of its cause](0140-login-notice-correlation.md)
-  — accepted in #1944. The Processor's Fumi owner `kogane-login-notice`
-  requires verified DKIM and a matching login. The 2026-12-12 amendment
-  covers PRESTIA's app sign-on (manifest 1.1.0). The 2026-12-21 amendment
-  (proposed) also recognizes MoneyForward when SBI Securities explicitly
-  names it. A second 2026-12-21 amendment (proposed) adds EPOS Net (manifest
-  1.2.0), explained by Kogane's own login or by one MoneyForward refresh of
-  EPOS in the stated minute. All other notices go to Fumi's rules.
+  — accepted in #1944. The Processor's Fumi owner `kogane-login-notice` requires
+  verified DKIM and a matching login. The 2026-12-12 amendment covers PRESTIA's
+  app sign-on (manifest 1.1.0). The 2026-12-21 amendment (proposed) also
+  recognizes MoneyForward when SBI Securities explicitly names it. A second
+  2026-12-21 amendment (proposed) adds EPOS Net (manifest 1.2.0), explained by
+  Kogane's own login or by one MoneyForward refresh of EPOS in the stated
+  minute. The 2026-12-24 amendment (proposed) explains an EPOS notice by the
+  press of MoneyForward's 更新 that Kogane recorded up to four minutes earlier.
+  All other notices go to Fumi's rules.
 - [ADR 0141 – Separate EPOS Net inquiries from economic events](0141-epos-inquiry-observations.md)
   — proposed until the PR merges. Keep usage months, scheduled amounts,
   reported payments, points and prepaid balances distinct. A proposed amendment
@@ -655,7 +658,8 @@ for current behavior.
   and upcoming loss dates without automatic reward claims.
 - [ADR 0144 – Preserve the dated Yodobashi Gold Point balance](0144-yodobashi-gold-point.md)
   — proposed until the PR merges. Keep the online member total with the
-  date shown on the same page and leave renewal unverified.
+  date shown on the same page and leave renewal unverified. A proposed amendment
+  adds the collector, one submit per run, and the reward holding.
 - [ADR 0145 – Keep the WESTER Points split with its displayed total](0145-wester-points-balance.md)
   — proposed until the PR merges. Reconcile the two through-day rows
   with the basic subtotal and both subtotals with the member total.
@@ -684,7 +688,7 @@ for current behavior.
 - [ADR 0153 – Read EX points as one membership with dated parts](0153-smart-ex-points.md)
   — proposed until the PR merges. Reconcile the total, its two parts and
   their dated rows, and refuse a month with an action not seen before.
-- [ADR 0154 – A rule adopts a transfer between the owner's own SBI Shinsei accounts when both rows name each other](0154-own-transfer-auto-rule.md)
+- [ADR 0154 – A rule adopts a transfer between the owner's own accounts when both banks' rows name each other](0154-own-transfer-auto-rule.md)
   — accepted. The bank's text names the other account on
   both sides; the withdrawal is a reviewed command, and the reconstructed state
   applies each side to its own account.

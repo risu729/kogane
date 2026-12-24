@@ -173,6 +173,14 @@ export const OPERATION_CONNECTIONS: readonly OperationConnection[] = [
     cron: "10 23 * * *",
   },
   {
+    connectionId: "yodobashi",
+    workspace: "collector-yodobashi",
+    source: "yodobashi",
+    terminalSource: "yodobashi",
+    action: "collect",
+    cron: "5 23 * * *",
+  },
+  {
     connectionId: "recruit-point",
     workspace: "collector-recruit",
     source: "recruit-point",

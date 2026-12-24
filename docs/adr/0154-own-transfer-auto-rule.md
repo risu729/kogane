@@ -1,4 +1,4 @@
-# ADR 0154: A rule adopts a transfer between the owner's own SBI Shinsei accounts when both rows name each other
+# ADR 0154: A rule adopts a transfer between the owner's own accounts when both banks' rows name each other
 
 - Status: accepted (owner, 2026-12-24 14:13 UTC)
 - Date: 2026-12-24
@@ -176,3 +176,107 @@ everything else held), `services/processor/test/own-transfer-auto.test.ts`
 (adoption, the skip reasons, a race on ownership, mapping, publication and
 another run, a failing batch, the cap, withdrawal and no re-adoption, and the
 read cost). Synthetic values only.
+
+## Amendment 2026-12-24: transfers between SMBC and SBI Shinsei
+
+- Status: accepted (owner, 2026-12-24 14:13 UTC)
+- Decided by: the owner, 2026-12-24 14:13 UTC, on the same proposal: 「これも
+  クレカとかと同様に同じと判断できそうならいいと思う？」 ("like the card
+  settlements, this is fine too if the rows can be judged to be the same?"); the
+  details were decided by an agent on merit
+
+### What the rows say
+
+A transfer between the owner's SMBC and SBI Shinsei accounts carries no account
+number and no shared reference. Each row does print the holder on the other
+side, after a fixed text: the debit names the receiver and the credit the
+sender. Read in production on 2026-12-24, as counts only:
+
+| Groups of one day, one amount and one identical holder text, both sides present | Count |
+| ------------------------------------------------------------------------------- | ----- |
+| one SMBC debit and one SBI Shinsei credit                                       | 6     |
+| one SBI Shinsei debit and one SMBC credit                                       | 3     |
+| one SMBC debit and six SBI Shinsei credits                                      | 1     |
+| rows of SMBC only                                                               | 2     |
+
+In all nine unique pairs both texts state the same route (a bank transfer, or
+Kotora), and all nine name one and the same holder. The two banks' rows name 16
+holders in total.
+
+### Decision
+
+The same rule (`rule:own-transfer-auto-v1`, same lane) also adopts a pair under
+the policy `own-transfer-holder-v1` when all of these hold:
+
+1. one row is SMBC's and the other SBI Shinsei's, each from its direct
+   collector, published, with every capture agreeing;
+2. both print the **identical** holder after a known text of one route
+   (`statedHolder`, `HOLDER_TEXTS`);
+3. over both banks they are the only debit and the only credit of that day,
+   currency, amount, holder and route, counting rows an event already claimed
+   and rows no capture has published yet;
+4. both banks were read on a later day (Japan time) than the rows were posted,
+   so no further row of that day can appear and break point 3. One SBI Shinsei
+   run reads every account, so there it takes a run that ended without a failure
+   and whose account histories are all published. SMBC's collector reads one yen
+   account, so there the row's own capture is enough;
+5. the holder is **established as the owner**: pairs that meet points 1 to 4, or
+   were recorded and not withdrawn, exist in both directions, from SMBC to SBI
+   Shinsei and back;
+6. both accounts have one recorded owner, and no event ever claimed either row.
+
+Point 5 is there because the texts do not say whose name it is. The debit names
+the receiver and the credit the sender. If the owner pays another person from
+one bank and is paid back the same amount into the other on the same day, both
+rows name that person. Such a pair exists in one direction only
+(`holder_not_established`), unless the same coincidence also happens the other
+way round.
+
+This is not the amount-and-date match INV07 forbids: each bank states who is on
+the other side. Where a holder moved one amount twice in a day, point 3 leaves
+all of those rows alone (`candidate_not_unique`), and no rule chooses among
+them.
+
+Rejected:
+
+- **Asking the owner to confirm the name.** It needs a new stored setting with a
+  personal name in it, for a doubt the stored rows already settle.
+- **Any holder** (this amendment's first draft). An independent review showed
+  that it adopts the paid-back case.
+
+### Its date
+
+Both rows give the same day. SBI Shinsei's is a posting date
+([ADR 0058](0058-knowledge-selector-and-reconstruction-adapter.md#amendment-2026-11-12-sbi-shinsei-settlement-posting-dates)).
+SMBC's row date is the day the balance moved: the stored rows, in date order,
+each carry the balance after them, and all 1,141 consecutive pairs of 1,142 rows
+add up
+([SMBC](../sources/smbc-bank.md#the-row-date-is-the-day-the-balance-moved-2026-12-24)).
+So the event carries a posting time and the reconstructed state applies it.
+
+### What a run reads
+
+The same cursor, which also notes that a pair was left waiting for point 4. Of
+the newly sealed parses it asks whether one holds a holder
+row that no event ever claimed and that was posted in the last 45 days, or that
+no earlier published capture of the same collector holds. Only then, or while a
+pair waits, it walks the
+transactions of both banks once, one index seek per provider reference and never
+per capture, because uniqueness and point 5 need all of them.
+
+### Limits
+
+- A transfer that passes through a third bank of the owner's on the same day
+  (SMBC to it, from it to SBI Shinsei) is recorded as one from SMBC to SBI
+  Shinsei. Both balances are right; the third bank's two rows stay unexplained.
+- A pair waits (`day_not_complete`) until SMBC's next collection, which needs
+  the owner's approval in the bank's app. If SMBC ever reads a second yen
+  account, point 4 needs SBI Shinsei's stricter test there too.
+- Withdrawing one pair does not stop the rule for that holder while another pair
+  in the same direction remains. If a holder turns out not to be the owner,
+  every recorded pair of one direction has to be withdrawn.
+- An older row whose identity was sealed before its publication is found at its
+  next capture only within the 45 days.
+- Yen to US dollar transfers inside SBI Shinsei stay out: the two rows name each
+  other, but one event with two amounts needs a kind that is not a plain
+  transfer.

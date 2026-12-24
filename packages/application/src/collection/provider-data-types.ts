@@ -73,6 +73,13 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     missing("reward_activity", 501),
     partial("reward_expiry", ["ponta-balance"], 501),
   ],
+  // One online membership's displayed total and its through-day. The history
+  // page is opened only to notice activity; its rows were never observed.
+  yodobashi: [
+    collected("reward_balance", ["yodobashi-balance"]),
+    missing("reward_activity", 508),
+    collected("reward_expiry", ["yodobashi-balance"]),
+  ],
   // PRESTIA GLOBAL PASS (Visa debit): 15 months of shopping and ATM activity
   // (docs/sources/prestia.md "GLOBAL PASS activity").
   "global-pass": [collected("card_usage", ["global-pass-activity"])],

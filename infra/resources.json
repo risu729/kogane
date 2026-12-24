@@ -887,7 +887,8 @@
           "vpcNetworks": [],
           "serviceBindings": [],
           "varNames": [
-            "COLLECTOR_SCHEMA_VERSION"
+            "COLLECTOR_SCHEMA_VERSION",
+            "LINK_REFRESH_ENABLED"
           ],
           "requiredSecretNames": [],
           "unextractedKeys": []
@@ -1638,6 +1639,61 @@
       ]
     },
     {
+      "directory": "services/collector-yodobashi",
+      "workspace": "services",
+      "disposition": {
+        "source": "Yodobashi Gold Point, ADR 0144",
+        "proposedAction": "promote-service",
+        "proposedTarget": "services/collector-yodobashi",
+        "requiredVerification": "Verify the first Browser Run sign-in, its single submit and the stored balance before enabling the schedule",
+        "executionStatus": "INTEGRATED_UNDEPLOYED",
+        "planLiveResourceStatus": "NOT_VERIFIED",
+        "liveResourceStatus": "LIVE(buckets=kogane-raw-evidence)"
+      },
+      "workers": [
+        {
+          "config": "services/collector-yodobashi/wrangler.jsonc",
+          "name": "kogane-yodobashi-collector",
+          "main": "src/schedule-entrypoint.ts",
+          "role": "not-deployed",
+          "liveWorker": false,
+          "crons": [],
+          "emailHandler": false,
+          "d1": [
+            {
+              "binding": "SCHEDULE_DB",
+              "databaseName": "kogane-raw-evidence",
+              "databaseId": "b335a887-250d-45c9-bd72-af83f35fdc60",
+              "live": true
+            }
+          ],
+          "r2": [
+            {
+              "binding": "DATA",
+              "bucket": "kogane-raw-evidence",
+              "live": true
+            }
+          ],
+          "kv": [],
+          "queueProducers": [],
+          "queueConsumers": [],
+          "durableObjects": [],
+          "durableObjectExports": [],
+          "durableObjectMigrations": [],
+          "containers": [],
+          "browserBinding": "BROWSER",
+          "vpcNetworks": [],
+          "serviceBindings": [],
+          "varNames": [
+            "COLLECTOR_SCHEMA_VERSION",
+            "RELEASE_SHA"
+          ],
+          "requiredSecretNames": [],
+          "unextractedKeys": []
+        }
+      ]
+    },
+    {
       "directory": "services/processor",
       "workspace": "services",
       "disposition": {
@@ -1887,7 +1943,7 @@
     }
   ],
   "summary": {
-    "configCount": 30,
+    "configCount": 31,
     "deployedWorkerCount": 13,
     "crons": [],
     "queues": [
@@ -1984,7 +2040,8 @@
           "kogane-st-george-collector",
           "kogane-vpass-collector-poc",
           "kogane-vpoint-collector-poc",
-          "kogane-wester-collector"
+          "kogane-wester-collector",
+          "kogane-yodobashi-collector"
         ]
       },
       {
@@ -2054,7 +2111,8 @@
           "kogane-st-george-collector",
           "kogane-vpass-collector-poc",
           "kogane-vpoint-collector-poc",
-          "kogane-wester-collector"
+          "kogane-wester-collector",
+          "kogane-yodobashi-collector"
         ]
       }
     ],

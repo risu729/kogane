@@ -28,6 +28,7 @@ export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
   jal: [{ check: "expiring-miles", type: "reward_expiry", issue: 497 }],
   // The reader takes only a zero here, so a first point also fails the run.
   wester: [{ check: "limited-points", type: "reward_balance", issue: 498 }],
+  yodobashi: [{ check: "point-history", type: "reward_activity", issue: 508 }],
 };
 
 /**

@@ -18,6 +18,7 @@ const retired = [
   "jal-mileage-bank",
   "recruit",
   "wester-points",
+  "yodobashi",
   "prestia-bank",
   "smbc-direct",
   // The last two, retired 2026-11-08 (ADR 0069 amendment).

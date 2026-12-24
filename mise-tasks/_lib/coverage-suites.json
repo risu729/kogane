@@ -255,6 +255,16 @@
     "partition": "checks"
   },
   {
+    "workspace": "services/collector-yodobashi",
+    "suite": "bun",
+    "partition": "checks"
+  },
+  {
+    "workspace": "services/collector-yodobashi",
+    "suite": "vitest",
+    "partition": "checks"
+  },
+  {
     "workspace": "services/processor",
     "suite": "bun",
     "partition": "processor"

@@ -59,7 +59,7 @@ produce the complete economic event or its balance effect.
 | Merging a pair the provider itself linked                        | The purchase lane, **still** as recorded `rule` decisions                                                                       |
 | Merging a retired pending event into its one posted twin         | The purchase lane's rule `card-purchase-pending-link-v1`, as recorded `rule` decisions                                          |
 | Anything from amount + date closeness, a heuristic, or AI        | Proposal only. Never accepted without a decision (INV07)                                                                        |
-| Pairing two SBI Shinsei rows that name each other (own transfer) | The rule `own-transfer-auto-v1`, as recorded `rule` decisions ([below](#automatic-own-transfers))                               |
+| Pairing two bank rows that name each other (own transfer)        | The rule `own-transfer-auto-v1`, as recorded `rule` decisions ([below](#automatic-own-transfers))                               |
 | Any other own transfer                                           | Not proposed or adopted today ([below](#own-transfer-proposals-migration-0072))                                                 |
 | Allocating several bank debits to one card statement             | A pure planner ([ADR 0074](adr/0074-card-statement-allocation-planner.md)); one review reads it                                 |
 | Accepting a card statement settlement an owner setting covers    | The rule `card-settlement-auto-v1`, as recorded `rule` decisions ([card settlements](card-settlements.md#automatic-acceptance)) |
@@ -516,6 +516,11 @@ name each other's account number and to carry consecutive references, one owner
 on both accounts, and one date, currency and amount
 ([what the bank's rows say](sources/sbi-shinsei-bank.md#transfers-between-own-accounts-observed-2026-12-24)).
 
+- **Between SMBC and SBI Shinsei** the rows name the holder on the other side,
+  not the account. The rule adopts a pair that is the only debit and the only
+  credit of its day, amount, holder and route, once every account was captured
+  on a later day, and only for a holder seen in both directions
+  ([amendment](adr/0154-own-transfer-auto-rule.md#amendment-2026-12-24-transfers-between-smbc-and-sbi-shinsei)).
 - **What it writes**: one `transfer` event with a decrease on one account and
   an increase on the other, as a `rule` decision with no operation. The
   [reconstructed state](reconstructed-state.md) applies each side.
@@ -523,7 +528,8 @@ on both accounts, and one date, currency and amount
   `counterpart_missing`, `counterpart_not_stated`, `duplicate_unresolved`,
   `economic_claim_held`, `ownership_unresolved`, `owner_not_self`,
   `same_account`, `currency_differs`, `date_outside_window`,
-  `amount_outside_policy`, `other`.
+  `amount_outside_policy`, `candidate_not_unique`, `day_not_complete`,
+  `holder_not_established`, `other`.
 - **What a run reads**: `own_transfer_auto_cursor` (one row) holds the last
   identity seal, ownership relation and account mapping read, and what that
   release looked for (another value: every row is read once). With nothing new
