@@ -196,10 +196,19 @@ export async function runReadProjection(
   if (instance.contract_version !== READ_CONTRACT_VERSION)
     return halted("refused", "read_contract_mismatch");
 
+  const buildDigest = await deps.buildDigest();
   // 1. An unfinished build continues from its own fixed input, never from CORE.
   const building = await (async (): Promise<ReadBuild | BalanceProjectionResult | null> => {
     const unfinished = await oldestBuildingSnapshot(read);
     if (!unfinished) return null;
+    if (unfinished.build_digest !== buildDigest) {
+      // It was started under other releases (the build digest names them). The
+      // current ones may make other rows of the same input: then the rows
+      // already written never verify and the build stays the oldest unfinished
+      // one for good.
+      await abandonSnapshot(read, unfinished.snapshot_id);
+      return halted("retryable", "projection_build_release_changed", unfinished.snapshot_id);
+    }
     const record = await readInputRecord(db, unfinished.input_digest);
     if (!record) {
       // Its input is not on record: it can only be rebuilt from a fresh
@@ -221,7 +230,6 @@ export async function runReadProjection(
   let build: ReadBuild;
   if (building !== null) build = building;
   else {
-    const buildDigest = await deps.buildDigest();
     // Resume unfinished work first. Only a complete, published build under the
     // same releases/contract and the exact CORE watermark may skip capture.
     // The test-only capture hook explicitly asks to exercise capture itself.

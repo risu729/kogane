@@ -61,6 +61,7 @@ import { cardSettlementOwnershipCtes } from "../../../read-model/src/card-settle
 import type { SqlExecutor } from "../../../read-model/src/reader.ts";
 import { financialError } from "../errors.ts";
 import { type Grant, wholeStoreReadRefusal } from "../grants.ts";
+import { readAccountLabels } from "./account-labels.ts";
 import { statementTotal, type StatementTotalRow } from "./card-statement-total.ts";
 import { pageBeyondBudget } from "./page-budget.ts";
 
@@ -85,7 +86,16 @@ type CardDebitAccountSource = "vpass" | "myjcb";
 const STATED_READER_SOURCES: readonly CardDebitAccountSource[] = ["myjcb"];
 
 export interface CardDebitAccountCard {
-  card: { sourceId: CardDebitAccountSource; sourceAccount: string; accountId: string | null };
+  card: {
+    sourceId: CardDebitAccountSource;
+    sourceAccount: string;
+    accountId: string | null;
+    /**
+     * The account's name by the account list's rule (`readAccountLabels`, ADR
+     * 0120); null when the card has no account, or `answersOnly` skipped it.
+     */
+    label: string | null;
+  };
   /**
    * The card's newest current statement total (by period, then due date), so
    * a reader sees how old the answer is beside it; null when the card has
@@ -167,6 +177,7 @@ export interface CardDebitAccountsReview {
 /** A deposit account a setting can name. */
 export interface CardDebitBankAccount {
   accountId: string;
+  /** Its name by the account list's rule (`readAccountLabels`, ADR 0120). */
   label: string;
   references: DebitBankAccount[];
 }
@@ -514,12 +525,14 @@ export async function reviewCardDebitAccounts(input: {
   grant: Grant;
   sql: SqlExecutor;
   /**
-   * False skips the bank choices (`bankAccounts` empty, not truncated), for
-   * a caller that only uses the answers (the upcoming-bills view).
+   * True skips what only the full review shows, the bank choices
+   * (`bankAccounts` empty, not truncated) and the card labels (null), for a
+   * caller that only uses the answers (the upcoming-bills view, which names
+   * the accounts it shows itself).
    */
-  bankChoices?: boolean;
+  answersOnly?: boolean;
 }): Promise<CardDebitAccountsOutcome> {
-  const { grant, sql, bankChoices = true } = input;
+  const { grant, sql, answersOnly = false } = input;
   const refused = wholeStoreReadRefusal(grant, "records.read", REQUEST_ID);
   if (refused) return { ok: false, error: refused };
   if (pageBeyondBudget(0, CARD_DEBIT_ACCOUNTS_CARDS_MAX, grant))
@@ -598,7 +611,7 @@ export async function reviewCardDebitAccounts(input: {
   const listed = sorted
     .filter((card) => cut === null || cardKey(card.sourceId, card.sourceAccount) <= cut)
     .slice(0, CARD_DEBIT_ACCOUNTS_CARDS_MAX);
-  const items = listed.map((card) => {
+  const items = listed.map((card): CardDebitAccountCard => {
     const settled = [...card.settled].sort(compareMatchedDebitAccounts);
     const proposed = [...card.proposed].sort(compareMatchedDebitAccounts);
     const stated = statedDebitAccount(
@@ -613,7 +626,8 @@ export async function reviewCardDebitAccounts(input: {
       card: {
         sourceId: card.sourceId,
         sourceAccount: card.sourceAccount,
-        accountId: row?.account_id ?? null,
+        accountId,
+        label: null,
       },
       latestStatement:
         row === null || due === null
@@ -642,19 +656,19 @@ export async function reviewCardDebitAccounts(input: {
       proposed,
       settings,
       answer: answerCardDebitAccount(stated, settled, proposed, settings, due?.paymentDate ?? null),
-    } satisfies CardDebitAccountCard;
+    };
   });
   const answered = new Set(
     items.flatMap((item) => (item.card.accountId === null ? [] : [item.card.accountId])),
   );
-  const bankRows = bankChoices
-    ? await sql.all<{
+  const bankRows = answersOnly
+    ? []
+    : await sql.all<{
         account_id: unknown;
         label: unknown;
         source_id: unknown;
         reference: unknown;
-      }>(CARD_DEBIT_BANK_ACCOUNTS_SQL, [CARD_DEBIT_BANK_REFERENCES_MAX + 1])
-    : [];
+      }>(CARD_DEBIT_BANK_ACCOUNTS_SQL, [CARD_DEBIT_BANK_REFERENCES_MAX + 1]);
   const bankAccountsTruncated = bankRows.length > CARD_DEBIT_BANK_REFERENCES_MAX;
   const bankAccounts: CardDebitBankAccount[] = [];
   if (!bankAccountsTruncated)
@@ -672,6 +686,15 @@ export async function reviewCardDebitAccounts(input: {
       else
         bankAccounts.push({ accountId: row.account_id, label: row.label, references: [reference] });
     }
+  if (!answersOnly) {
+    const labels = await readAccountLabels(sql, [
+      ...answered,
+      ...bankAccounts.map((bank) => bank.accountId),
+    ]);
+    for (const { card } of items)
+      card.label = card.accountId === null ? null : (labels.get(card.accountId) ?? null);
+    for (const bank of bankAccounts) bank.label = labels.get(bank.accountId) ?? bank.label;
+  }
   const otherSettings = [...settingsByCard.entries()]
     .filter(([cardAccountId]) => !answered.has(cardAccountId))
     .flatMap(([cardAccountId, settings]) =>

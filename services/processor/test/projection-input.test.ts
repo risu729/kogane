@@ -290,6 +290,33 @@ test("G2-05: a build that spans invocations resumes from its stored input, not f
   ).toBe(1);
 }, 120000);
 
+test("a build another release left unfinished is given up, and the next tick builds afresh", async () => {
+  // A deploy can land between two ticks of a build that takes several. The new
+  // code makes other rows of the same input, so it must not add to the old ones.
+  await seedBalances(env, ["smbc:release-1", "smbc:release-2", "smbc:release-3"]);
+  const old = await runBalanceProjection(on(), { buildDigest: "d".repeat(64), writeBudget: 1 });
+  expect(old).toMatchObject({ status: "building", written: 1 });
+
+  expect(await runBalanceProjection(on())).toMatchObject({
+    status: "retryable",
+    reasonCode: "projection_build_release_changed",
+    snapshotId: old.snapshotId,
+    written: 0,
+  });
+  expect(await buildingSnapshots()).toBe(0);
+  expect(
+    await env.READ.prepare(
+      "SELECT count(*) AS n FROM current_balance_projection WHERE snapshot_id=?1",
+    )
+      .bind(old.snapshotId)
+      .first<{ n: number }>(),
+  ).toEqual({ n: 0 });
+
+  const fresh = await runBalanceProjection(on());
+  expect(fresh).toMatchObject({ status: "complete", active: true, inputDigest: old.inputDigest });
+  expect(fresh.snapshotId).not.toBe(old.snapshotId);
+}, 120000);
+
 test("G2-05: the same input under a new build digest builds a new snapshot from the shared record", async () => {
   // A deploy that changes what the code makes of an input changes the build
   // digest and therefore the snapshot id, while the input digest is the same.
