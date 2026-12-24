@@ -7,11 +7,13 @@
 // The two containers hold the same file, because an image is built from its
 // service folder alone; `tests/container-single-submit.test.ts` compares them.
 
-const address = (url) => url.split(/[?#]/u, 1)[0];
+/** Without the query, fragment and path parameters such as `;jsessionid=`. */
+const address = (url) => url.split(/[?#;]/u, 1)[0];
 
 /**
- * Lets the first POST navigation to an address that starts with
- * `loginPostPrefix` through and aborts every later one. Install it before the
+ * Lets the page's first POST navigation to an address that starts with
+ * `loginPostPrefix` through and aborts every later POST to that same address.
+ * A POST to another address, such as a sign-out, passes. Install it before the
  * login click. It stays until the browser closes and cannot be released: the
  * page may reload at any later moment, also after the run gave up on it.
  * `repeats()` is how many were stopped; `onRepeat` runs for the first.
@@ -20,7 +22,7 @@ const address = (url) => url.split(/[?#]/u, 1)[0];
  * once, and its address is then guarded as well. CDP Fetch pauses such hops,
  * which a Playwright route does not. A service worker would send the POST
  * where the page cannot stop it, so the page's requests bypass one. Requests
- * of page scripts (XHR, fetch) are not navigations and pass.
+ * of page scripts (XHR, fetch) and of other tabs are not seen here.
  */
 export async function guardSingleSubmit(page, loginPostPrefix, onRepeat = () => {}) {
   const session = await page.context().newCDPSession(page);
@@ -29,12 +31,12 @@ export async function guardSingleSubmit(page, loginPostPrefix, onRepeat = () => 
   let repeats = 0;
   session.on("Fetch.requestPaused", ({ requestId, redirectedRequestId, request }) => {
     const url = address(request.url);
-    const toLogin = url.startsWith(loginPostPrefix);
+    const posts = request.method === "POST";
+    const repeated = posts && sent.has(url);
     const submits =
-      request.method === "POST" && (toLogin || sent.has(url) || sentIds.has(redirectedRequestId));
-    const repeated = submits && (sent.has(url) || (toLogin && sent.size > 0));
+      (sent.size === 0 && url.startsWith(loginPostPrefix)) || sentIds.has(redirectedRequestId);
     if (repeated) repeats += 1;
-    else if (submits) {
+    else if (posts && submits) {
       sent.add(url);
       sentIds.add(requestId);
     }

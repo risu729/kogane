@@ -1694,10 +1694,11 @@ Processor maps it to the CORE source `global-pass`), producer
   credential POST per run; the cron is the only re-attempt. A login answer
   that reloads itself would make Chromium repeat that POST without another
   click (2,251 POSTs in 45 s on a synthetic site), so
-  `container/single-submit.mjs` lets one POST navigation to the login address
-  through and aborts every later one. Such a run fails with
-  `globalpass_login_submit_failed` and logs one failed `login-repeat` line. No
-  production run has shown a repeat.
+  `container/single-submit.mjs` lets the page's first POST navigation to the
+  login address through and aborts every later one to the same address. The
+  run logs one failed `login-repeat` line, and a repeat within the login step
+  fails it with `globalpass_login_submit_failed` unless the answer already
+  read as denied or rejected. No production run has shown a repeat.
 - The shared persist is reported under the existing `central-import`
   diagnostics stage; the `globalpass-collection-stored` log line carries
   `collectionTarget` (always `shared`), `sharedOutcome`, `terminalKey` and

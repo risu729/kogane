@@ -99,6 +99,15 @@ test("a 307 redirect back to the login address is stopped", async () => {
   assert.equal(result.repeats, 1);
 });
 
+test("a session id in the path does not hide a repeat", async () => {
+  const result = await submit(() => ({
+    status: 307,
+    headers: { location: "/login;jsessionid=synthetic" },
+  }));
+  assert.equal(result.posts.length, 1);
+  assert.equal(result.repeats, 1);
+});
+
 test("a 307 hop to another address passes once and is then guarded", async () => {
   const result = await submit((count) =>
     count === 1 ? { status: 307, headers: { location: "/moved" } } : { body: RELOAD },
@@ -113,13 +122,13 @@ test("a service worker cannot send the login again", async () => {
   assert.ok(result.repeats >= 1);
 });
 
-test("a later POST navigation to another address passes", async () => {
+test("a later POST to another address passes, also below the login prefix", async () => {
   const next =
-    '<form method="post" action="/activity"></form><script>document.forms[0].submit()</script>';
-  const result = await submit((count) => ({ body: count === 1 ? next : "<p>activity</p>" }));
+    '<form method="post" action="/login-out"></form><script>document.forms[0].submit()</script>';
+  const result = await submit((count) => ({ body: count === 1 ? next : "<p>signed out</p>" }));
   assert.deepEqual(
     result.posts.map((post) => post.split(" ")[0]),
-    ["/login", "/activity"],
+    ["/login", "/login-out"],
   );
   assert.equal(result.repeats, 0);
 });
