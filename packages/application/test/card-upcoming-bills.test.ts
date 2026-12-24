@@ -1403,7 +1403,7 @@ describe("the bank's total from MoneyForward (2026-12-24 amendment)", () => {
     expect(await bankB(store)).not.toHaveProperty("institutionTotal");
   });
 
-  test("nothing is shown unless one confirmed, working connection holds the account", async () => {
+  describe("nothing is shown unless one confirmed, working connection holds the account", () => {
     const link = { unit: V2("a"), total: 200_000 };
     const cases: [string, (store: DatedStore) => void][] = [
       ["no review", (store) => void moneyForward(store, AT, [link])],
@@ -1470,17 +1470,15 @@ describe("the bank's total from MoneyForward (2026-12-24 amendment)", () => {
           connection(store, changed.unit, moneyForward(store, AT, [changed])[0]!, [BANK_B]),
       ]),
     ];
-    for (const [name, arrange] of cases) {
+    // One test per case: each builds a store of its own.
+    test.each(cases)("%s", async (_name, arrange) => {
       const store = staleBankB();
       arrange(store);
       const line = await bankB(store);
-      expect({ name, reasons: line.reasons, total: line.institutionTotal }).toEqual({
-        name,
-        reasons: ["balance_before_previous_debit"],
-        total: undefined,
-      });
+      expect(line.reasons).toEqual(["balance_before_previous_debit"]);
+      expect(line.institutionTotal).toBeUndefined();
       store.db.close();
-    }
+    });
   });
 
   test("ten cards on four lines, each with a total, stay under 8 KB", async () => {
