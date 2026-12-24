@@ -29,6 +29,7 @@ const EXACT: OwnTransferPolicy = {
   currencyRule: "same-currency",
   window: { minDaysAfterDebit: 0, maxDaysAfterDebit: 2 },
   difference: { rule: "exact" },
+  link: { rule: "none" },
 };
 const FEE: OwnTransferPolicy = {
   ...EXACT,
@@ -78,6 +79,7 @@ function smbc(spec: RowSpec): OwnTransferRowInput {
     amount: spec.amount,
     currency: spec.currency ?? "JPY",
     postingDate: spec.date === undefined ? "2030-01-10" : spec.date,
+    link: null,
   };
 }
 /**
@@ -95,6 +97,7 @@ function shinsei(id: number, amount: string): OwnTransferRowInput {
     amount,
     currency: "JPY",
     postingDate: "2030-01-10",
+    link: null,
   };
 }
 
@@ -145,6 +148,9 @@ describe("the policy is explicit and versioned", () => {
       { ...EXACT, window: { minDaysAfterDebit: 0, maxDaysAfterDebit: 32 } },
       { ...EXACT, window: { minDaysAfterDebit: 0, maxDaysAfterDebit: 1.5 } },
       { ...EXACT, difference: { rule: "fx" } },
+      { ...EXACT, link: undefined },
+      { ...EXACT, link: { rule: "name" } },
+      { ...EXACT, link: { rule: "none", extra: 1 } },
       { ...EXACT, difference: { rule: "fee-within", maxByCurrency: [] } },
       {
         ...EXACT,

@@ -27,8 +27,9 @@ export type PendingDecisionKind = (typeof PENDING_DECISION_KINDS)[number];
  * (ADR 0126): nobody can decide them yet, or no list reads them.
  */
 export const PENDING_DECISIONS_NOT_COVERED = [
-  // Own-transfer and economic-event proposals: no planner is registered
-  // (`ECONOMIC_EVENT_PLANNERS` is empty), so no one can decide them yet.
+  // Own-transfer and economic-event proposals: the rule stores a proposal only
+  // with its adoption, and no adoption planner is registered in
+  // `ECONOMIC_EVENT_PLANNERS`, so no one can decide one.
   { kind: "economic-event.proposal", reason: "no_decision_path" },
   // Card purchase reviews (exclude, refund, installment): refused until a
   // planner exists; nothing proposes them.

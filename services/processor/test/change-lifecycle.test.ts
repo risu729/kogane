@@ -1545,12 +1545,17 @@ test("the card purchase review kinds have a writer slot but are refused at plan 
   expect(await count()).toBe(before);
 });
 
-test("the economic-event kinds are refused at every command route for every principal, writing nothing", async () => {
-  // ADR 0054, G2 (CORE 0071): vocabulary only. Each kind has a writer slot
+test("the economic-event kinds but the withdrawal are refused at every command route for every principal, writing nothing", async () => {
+  // ADR 0054, G2 (CORE 0071): vocabulary only, except the withdrawal of an own
+  // transfer (ADR 0154, own-transfer-auto.test.ts). Each kind has a writer slot
   // that answers null and no planner, so the processor's command API refuses
   // it at plan, simulate, approve and commit for a human and for an agent.
-  for (const kind of ECONOMIC_EVENT_COMMAND_KINDS)
+  const refusedKinds = ECONOMIC_EVENT_COMMAND_KINDS.filter(
+    (kind) => kind !== "economic-event.withdraw",
+  );
+  for (const kind of refusedKinds)
     expect(changeMutationPlanners(db)[kind]).toBe(economicEventMutation);
+  expect(changeMutationPlanners(db)["economic-event.withdraw"]).not.toBe(economicEventMutation);
   expect(await economicEventMutation({} as MutationInput)).toBeNull();
   const reason = "route test";
   const key = (row: string) => [
@@ -1643,7 +1648,7 @@ test("the economic-event kinds are refused at every command route for every prin
       }),
     );
   };
-  for (const [index, kind] of ECONOMIC_EVENT_COMMAND_KINDS.entries()) {
+  for (const [index, kind] of refusedKinds.entries()) {
     const refused = { status: 400, json: { error: "unsupported_semantics", refs: [kind] } };
     const before = await counts();
     for (const headers of [human, asAgent])

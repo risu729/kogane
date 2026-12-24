@@ -1963,6 +1963,17 @@
       "statementCount": 1,
       "insertStatements": [],
       "sha256": "6eb4b9dd3ede4931b9572838839201162e6e72913dd6faa2b28b65dd4d2c526a"
+    },
+    {
+      "file": "0168_own_transfer_auto.sql",
+      "statementCount": 4,
+      "insertStatements": [
+        {
+          "table": "own_transfer_auto_cursor",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "e74f71aca3ee4143b4e722f2add0cb6889757d915fccb22658c0e72ada3a2272"
     }
   ],
   "tables": [
@@ -14218,6 +14229,60 @@
       "sqlSha256": "9e015a3a35d46018"
     },
     {
+      "name": "own_transfer_auto_cursor",
+      "classification": "operational-mutable",
+      "planRow": "bounded own-transfer scan progress",
+      "strict": true,
+      "withoutRowid": false,
+      "columns": [
+        {
+          "name": "singleton",
+          "type": "INTEGER",
+          "notNull": false,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "seals",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "owners",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "mappings",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "reads",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "primaryKey": [
+        "singleton"
+      ],
+      "foreignKeys": [],
+      "indexes": [],
+      "triggers": [],
+      "noUpdateTriggers": [],
+      "noDeleteTriggers": [],
+      "appendOnly": false,
+      "sqlSha256": "200dceaa2fb77cbb"
+    },
+    {
       "name": "own_transfer_proposal_retirements",
       "classification": "core-keep",
       "planRow": "economic events",
@@ -23295,7 +23360,7 @@
       "table": "own_transfer_proposals",
       "timing": "BEFORE",
       "event": "INSERT",
-      "sqlSha256": "1fa7396f7e78c58a"
+      "sqlSha256": "d33149007e030f09"
     },
     {
       "name": "own_transfer_proposals_no_delete",
@@ -25528,7 +25593,7 @@
     }
   ],
   "summary": {
-    "tableCount": 164,
+    "tableCount": 165,
     "viewCount": 49,
     "triggerCount": 652,
     "explicitIndexCount": 164,
@@ -25681,6 +25746,7 @@
         "observation_replay_plans",
         "observation_work_items",
         "ops_collector_dispatches",
+        "own_transfer_auto_cursor",
         "position_parsers",
         "price_promotion_cursor",
         "processor_lane_ticks",
@@ -25746,6 +25812,7 @@
       "ops_request_stages",
       "ops_requests",
       "origin_template_policies",
+      "own_transfer_auto_cursor",
       "parse_run_candidates",
       "parse_runs",
       "position_parsers",
@@ -25878,8 +25945,9 @@
       "0160_vpass_statement_slots.sql",
       "0161_balance_history_slots.sql",
       "0163_smart_ex_points.sql",
-      "0166_prestia_bank_statement.sql"
+      "0166_prestia_bank_statement.sql",
+      "0168_own_transfer_auto.sql"
     ],
-    "schemaSha256": "3969ac99c4c686cfac19f8cb2cca689278d45c2b74cf7ad078119ab2a347ac47"
+    "schemaSha256": "c6d4d19a571fa69a83abcf3f584d579be0919550f97d6945c2ae6f473a536888"
   }
 }
