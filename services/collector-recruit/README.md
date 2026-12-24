@@ -10,10 +10,10 @@
 One Worker, `kogane-recruit-collector`, reads two member pages of
 `point.recruit.co.jp` with one Recruit ID. Each page is its own connection.
 
-| Connection      | Page                    | Unit and key                | Daily job (JST) |
-| --------------- | ----------------------- | --------------------------- | --------------- |
-| `recruit-point` | `/point/balanceRef/`    | `balances`, `balances.json` | 07:50           |
-| `ponta`         | `/point/pwbBalanceRef/` | `balance`, `balance.json`   | 08:05           |
+| Connection | Page | Unit and key | Daily job (JST) |
+| --- | --- | --- | --- |
+| `recruit-point` | `/point/balanceRef/` | `balances`, `balances.json` | 07:50 |
+| `ponta` | `/point/pwbBalanceRef/` | `balance`, `balance.json` | 08:05 |
 
 They are separate connections because each page starts its own login request,
 and each parser reads a run only when the whole run succeeded. One run for both
@@ -34,7 +34,9 @@ stops the run before launch.
    field and again before one submit. It records the `recruit-id` sign-in just
    before the submit. The shared `guardSingleSubmit` lets one login POST leave
    the browser: a page that reloads itself after the submit would otherwise make
-   Chromium send the password again without end. A stopped repeat ends the run.
+   Chromium send the password again without end. It also
+   stops one the page sends by itself before the submit, or one that would leave
+   after the run has ended.
 3. It waits up to four seconds for the provider to forward itself to the page.
    It clicks nothing else. A CAPTCHA, a code request, a notice to accept or any
    other page ends the run. Nothing is retried.
@@ -70,16 +72,17 @@ address without its query and its title, both redacted
 A failed run stores one of these codes and no artifact, and the job shows as
 failing:
 
-| Code                     | Meaning                                                                                                                            |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `not-configured`         | A secret is missing. No browser was started.                                                                                       |
-| `browser-unavailable`    | Browser Run did not start.                                                                                                         |
-| `login-form-unsupported` | The login page is not the checked form. Nothing was submitted.                                                                     |
-| `verification-required`  | The provider asks for a CAPTCHA, a code or an identity check.                                                                      |
-| `login-unconfirmed`      | The submit did not lead to the member page.                                                                                        |
-| `inquiry-unsupported`    | The page does not show the known cells, or its totals do not agree. The trace counts the known elements.                           |
-| `unlisted-balance`       | The Recruit page shows a site or a kind of point outside the known ones: the owner started to hold something Kogane does not read. |
-| `run-deadline`           | The run took too long.                                                                                                             |
+| Code | Meaning |
+| --- | --- |
+| `not-configured` | A secret is missing or contains a control character such as a line break. No browser was started. |
+| `browser-unavailable` | Browser Run did not start. |
+| `login-form-unsupported` | The login page is not the checked form. Nothing was submitted. |
+| `login-not-submitted` | The login page did not open or could not be filled. Nothing was submitted. |
+| `verification-required` | The provider asks for a CAPTCHA, a code or an identity check. |
+| `login-unconfirmed` | The submit did not lead to the member page. |
+| `inquiry-unsupported` | The page does not show the known cells, or its totals do not agree. The trace counts the known elements. |
+| `unlisted-balance` | The Recruit page shows a site or a kind of point outside the known ones: the owner started to hold something Kogane does not read. |
+| `run-deadline` | The run took too long. This alone does not say whether the login was submitted; a `login-posts` count in the trace does. |
 
 Not collected: history, scheduled additions, how many points expire on a
 displayed date, and the other programs both pages show.

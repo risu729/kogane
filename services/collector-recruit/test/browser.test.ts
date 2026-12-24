@@ -20,6 +20,8 @@ const chrome = await chromium.launchPersistentContext(profile, {
   offline: true,
   args: ["--remote-debugging-port=0"],
 });
+// Playwright would answer a dialog before the collector does.
+chrome.on("page", (page) => page.on("dialog", () => {}));
 const [port, path] = (await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n");
 const endpoint = `ws://127.0.0.1:${port}${path}`;
 afterAll(async () => {
@@ -29,6 +31,7 @@ afterAll(async () => {
 
 let posts: string[] = [];
 let closed = 0;
+let closeDelay = 0;
 let signedIn = false;
 /** The login answers its POST with a page that reloads itself. */
 let repeat = false;
@@ -99,6 +102,7 @@ await mock.module("@cloudflare/puppeteer", () => ({
         },
         close: async () => {
           closed++;
+          await Bun.sleep(closeDelay);
           await browser.disconnect();
           await page.close();
           await network.disconnect();
@@ -112,6 +116,7 @@ const { openSession } = await import("../src/browser");
 beforeEach(() => {
   posts = [];
   closed = 0;
+  closeDelay = 0;
   signedIn = false;
   repeat = false;
   lines = [];
@@ -183,7 +188,38 @@ test("a page that reloads itself after the submit cannot send the password again
   expect(await code(session.signIn())).toBe("login-unconfirmed");
   await session.close();
   expect(posts).toEqual([LOGIN_POST]);
-  expect(lines.join("\n")).toContain("login-repeats-blocked");
+  expect(lines.join("\n")).toContain("login-posts-stopped");
+}, 60_000);
+
+test("a page that submits a half-typed password by itself sends nothing", async () => {
+  pages[LOGIN] =
+    FORM +
+    `<script>document.querySelector("#passwordText").addEventListener("input", (e) => {
+      if (e.target.value.length === 3) e.target.form.submit();
+    })</script>`;
+  const session = await open("ponta", async () => {
+    throw new Error("must not be recorded");
+  });
+  expect(await code(session.signIn())).toBe("login-form-unsupported");
+  await session.close();
+  expect(posts).toEqual([]);
+}, 60_000);
+
+test("a run that ends while the form is filled submits nothing afterwards", async () => {
+  closeDelay = 2_000;
+  let finish = () => {};
+  const filled = Promise.withResolvers<void>();
+  const session = await open("ponta", () => {
+    filled.resolve();
+    return new Promise((resolve) => (finish = resolve));
+  });
+  const signIn = code(session.signIn());
+  await filled.promise;
+  const close = session.close();
+  finish();
+  expect(await signIn).toBe("login-not-submitted");
+  await close;
+  expect(posts).toEqual([]);
 }, 60_000);
 
 test("a login page that asks before it is left still submits once", async () => {

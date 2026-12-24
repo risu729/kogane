@@ -91,16 +91,17 @@ keep their semantics.
 One submit is not one POST: when the page that answers a login POST reloads
 itself, Chromium repeats the POST with the password. A synthetic page caused
 about 2,000 POSTs before the run gave up. The Worker therefore intercepts
-requests, lets one login POST through after the guarded submit and stops any
-other.
+requests, lets one login POST through at the guarded submit and stops any other,
+before it or after it.
 
 The Worker does not hide that its browser is automated. If the provider answers
 the sign-in with a check, the run ends and the jobs stay disabled.
 
-A row for an unknown site, or a third kind of point, fails the run with
-`unlisted-balance`. The parser refuses such a page anyway, because the totals
-would no longer reconcile with the known cells. The separate code tells the
-owner that a new balance is in use, which a changed page would not.
+A row for an unknown site that holds points, or a third kind of point, fails the
+run with `unlisted-balance`. The parser refuses such a page anyway, because the
+totals would no longer reconcile with the known cells. An unknown site that
+shows an explicit zero is left out, as nothing is held there. The separate code
+tells the owner that a new balance is in use, which a changed page would not.
 
 Offline Chromium tests exercise the form guards, the single submit and both page
 readers. A synthetic test takes both connections from the terminal to READ. A

@@ -76,27 +76,21 @@ async function landed(page: Page, inquiry: string) {
   }
 }
 
-/** One login POST per run. A repeat the page starts by itself is stopped and
- * ends the sign-in without waiting for a navigation that cannot come. */
+/** One login POST per run, and only while `armed`: the page can submit its form
+ * by itself, before the run does or after the run has ended. */
 async function guardLogin(page: Page, trace: Trace) {
-  let refuse = () => {};
-  const repeated = new Promise<never>((_, reject) => {
-    refuse = () => reject(new RecruitFailure("login-unconfirmed"));
-  });
-  // Nobody may be waiting for it.
-  repeated.catch(() => {});
+  const login = { armed: false, stopped: 0 };
   await guardSingleSubmit(page, LOGIN_POST, {
+    allowed: () => login.armed,
     onSubmit: (sent) => trace.count("login-posts", sent),
-    onRepeat: (blocked) => {
-      trace.count("login-repeats-blocked", blocked);
-      refuse();
-    },
+    onRepeat: (stopped) => trace.count("login-posts-stopped", (login.stopped = stopped)),
   });
-  return { repeated };
+  return login;
 }
+type LoginGuard = Awaited<ReturnType<typeof guardLogin>>;
 
 /** Everything before the submit. A failure here has used no sign-in. */
-async function fillLogin(page: Page, inquiry: string, credentials: Credentials) {
+async function fillLogin(page: Page, inquiry: string, credentials: Credentials, login: LoginGuard) {
   // The member page sends a signed-out browser to the login form, with the
   // request that brings it back.
   const response = await page.goto(inquiry, { ...NAV, waitUntil: "load" });
@@ -107,6 +101,8 @@ async function fillLogin(page: Page, inquiry: string, credentials: Credentials) 
   await checkLogin(page, "identified");
   await page.type("#passwordText", credentials.password);
   await checkLogin(page, "filled");
+  // A page that tried to submit by itself is not the checked form.
+  if (login.stopped) throw new RecruitFailure("login-form-unsupported");
   await credentials.beforeLogin();
 }
 
@@ -118,12 +114,12 @@ async function checkLogin(page: Page, phase: Parameters<typeof loginForm>[0]) {
     );
 }
 
-async function submitLogin(page: Page, inquiry: string, repeated: Promise<never>) {
-  const submitted = Promise.all([
+async function submitLogin(page: Page, inquiry: string) {
+  await Promise.all([
     page.waitForNavigation({ ...NAV, waitUntil: "domcontentloaded" }),
     checkLogin(page, "submit"),
-  ]).then(() => landed(page, inquiry));
-  const state = await Promise.race([submitted, repeated]);
+  ]);
+  const state = await landed(page, inquiry);
   // A rejected password, a second check, a notice to accept or any other page
   // ends the run here.
   if (state !== "member")
@@ -188,7 +184,8 @@ export async function openSession(
       const answer = dialog.type() === "beforeunload" ? dialog.accept() : dialog.dismiss();
       answer.catch(() => {});
     });
-    const { repeated } = await guardLogin(page, trace);
+    const login = await guardLogin(page, trace);
+    let closing = false;
     const where = () => readPageContext(page);
     return {
       signIn: async () => {
@@ -197,14 +194,17 @@ export async function openSession(
           trace,
           "login-form",
           "login-not-submitted",
-          () => fillLogin(page, inquiry, credentials),
+          () => fillLogin(page, inquiry, credentials, login),
           where,
         );
+        // The run can have ended while the form was being filled.
+        if (closing) throw new RecruitFailure("login-not-submitted");
+        login.armed = true;
         await step(
           trace,
           "member-login",
           "login-unconfirmed",
-          () => submitLogin(page, inquiry, repeated),
+          () => submitLogin(page, inquiry),
           where,
         );
       },
@@ -226,7 +226,12 @@ export async function openSession(
           },
           where,
         ),
-      close,
+      close: () => {
+        // From here on, a sign-in that is still going cannot submit.
+        closing = true;
+        login.armed = false;
+        return close();
+      },
     };
   } catch {
     await close();
