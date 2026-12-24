@@ -378,6 +378,33 @@ recorded.
   ([ADR 0027, amendment 2026-12-24](../adr/0027-moneyforward-collector-account-identity.md#amendment-2026-12-24-an-account-without-a-transaction-ledger)).
   No parser reads the holdings.
 
+## A bank's new product is noticed by its kind (2026-12-24)
+
+A bank's table names each product's kind in `種類`. Kogane publishes only the
+bank's total, so a term deposit or a loan there would change one number and
+nothing else. Each run therefore reports the usage check `bank-product`
+([ADR 0152](../adr/0152-usage-checks.md),
+`services/collector-moneyforward/src/usage-check.ts`), read from the detail
+pages it already holds:
+
+- `unused`: every row is an ordinary deposit (`普通`, `…普通預金`, `外貨`) or
+  shows `0円`.
+- `in_use`: a row has another kind, with an amount or `-`, or the bank's page
+  has a `portfolio_det_…` section other than the deposits.
+- `unreadable`: a page has another shape, or the run did not finish and what it
+  read shows nothing new.
+
+PRESTIA's `外貨定期預金` is known on PRESTIA's page only. Securities and card
+pages are left to those providers' own collectors. The kinds come from the
+newest stored page of each linked account, counted on 2026-12-24.
+
+The answer is one for the run, because the run reads every linked account. So a
+bank that is no longer linked is no longer watched. This matters for SMBC, whose
+own collector has no scheduled run: while it is linked here, this check is the
+only daily sight of a new product there. The label MoneyForward gives an SMBC
+term deposit has not been seen, and a deposit it folds into the `外貨` row would
+not show.
+
 ## Runtime feasibility and recommendation
 
 | Route                                     | Assessment          | Purpose                                                   |

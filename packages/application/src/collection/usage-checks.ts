@@ -24,7 +24,11 @@ export interface UsageCheck {
 }
 
 /** CORE source id → its checks, by name. */
-export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {};
+export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
+  // The kinds of product each linked bank lists. It is also the only daily
+  // sight of a new product at SMBC, whose own collector is run by hand.
+  "moneyforward-me": [{ check: "bank-product", type: "balance", issue: 452 }],
+};
 
 /**
  * Why an uncollected data type, or a part of it, has no check. `to_build`: none is written yet.
@@ -53,10 +57,9 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     reward_expiry: "to_build",
   },
   "moneyforward-me": {
-    balance: "to_build",
-    cash_movement: "to_build",
-    position: "to_build",
-    reward_balance: "to_build",
+    cash_movement: "in_use",
+    position: "in_use",
+    reward_balance: "in_use",
   },
   myjcb: {
     card_usage: "to_build",
@@ -84,10 +87,12 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     valuation_history: "to_build",
     document: "to_build",
   },
+  // No scheduled run signs in (each sign-in needs the owner's phone); Money
+  // Forward's `bank-product` check sees a new product here.
   "smbc-bank": {
-    balance: "to_build",
-    cash_movement: "to_build",
-    term_deposit: "to_build",
+    balance: "no_page",
+    cash_movement: "no_page",
+    term_deposit: "no_page",
   },
   "sony-bank": {
     valuation_history: "to_build",
@@ -100,8 +105,8 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     document: "to_build",
   },
   "v-point-pay": {
-    balance: "to_build",
-    cash_movement: "to_build",
+    balance: "in_use",
+    cash_movement: "in_use",
   },
   vpass: {
     balance: "to_build",

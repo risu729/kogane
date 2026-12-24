@@ -57,7 +57,12 @@ function executor(store: QualityStore): SqlExecutor {
 }
 
 async function status(store: QualityStore): Promise<CollectionStatus> {
-  const answer = await queryCollectionQualityStatus(executor(store), { asOf: AS_OF });
+  // The real sources' usage checks are left out: each would be overdue in a
+  // store no run answered. Their own tests are below.
+  const answer = await queryCollectionQualityStatus(executor(store), {
+    asOf: AS_OF,
+    checksOf: () => [],
+  });
   // Every answer meets the wire contract, on the path the route serves it.
   expect(validCollectionStatus(answer)).toBe(true);
   expect(validApiResponse("/api/collection-quality", answer)).toBe(true);

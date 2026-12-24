@@ -18,6 +18,7 @@ import {
   type MoneyForwardAccountIdentities,
   type MoneyForwardIdentityUnavailable,
 } from "./account-identity";
+import { bankProductReports } from "./usage-check";
 import {
   objectKey,
   persistRun,
@@ -285,6 +286,7 @@ async function moneyForwardRunPlanWithIdentity(
       outcome,
       ...(errorCode === undefined ? {} : { safeErrorCode: errorCode }),
     },
+    ...bankProductReports(input.status, sources),
   ];
 
   const operationId = identifier(input.operationId, "shared_operation_id_invalid");

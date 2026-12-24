@@ -610,7 +610,9 @@ account. One contiguous interval retains `months-<unit>`; gaps split it into
 `months-<unit>-<start-month>` intervals. A missing month inside the outer bounds
 is not declared captured. These manifest-based ranges do not prove the
 aggregator's underlying provider data is fresh or its full history is retained;
-one `terminal` report carries the outcome;
+one `terminal` report carries the outcome, and a run with a detail page adds the
+[usage check](#usage-checks-adr-0152) `bank-product`
+([source notes](sources/moneyforward.md#a-banks-new-product-is-noticed-by-its-kind-2026-12-24));
 `requestedScope.scopeKind = full_snapshot` (the run asks for whatever the
 aggregator currently shows) listing the accounts as `unitKeys`. Every account is
 asked for the same 12 JST calendar months, computed once from the run's
