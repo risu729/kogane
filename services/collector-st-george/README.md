@@ -68,12 +68,13 @@ the user's WARP settings are not reconfigured.
 
 The container is destroyed in a `finally` block, at once when the run loses its
 lease, and has a 30-second idle sleep fallback (on `SIGTERM` the server answers
-the request under way and exits). If the object driving it stops, the container
-ends the browser at its own limit of 180 seconds, before anyone may free the
-lease (ADR 0085). A Durable Object serializes collection, records interrupted
-attempts, and retains only a validated financial snapshot while its storage is
-incomplete. A later run (alarm or operations request) retries storing that same
-snapshot rather than logging in again.
+the request under way and exits). An image rollout ends the browser too, so it
+leaves a container alone for its first 300 seconds. If the object driving it
+stops, the container ends the browser at its own limit of 180 seconds, before
+anyone may free the lease (ADR 0085). A Durable Object serializes collection,
+records interrupted attempts, and retains only a validated financial snapshot
+while its storage is incomplete. A later run (alarm or operations request)
+retries storing that same snapshot rather than logging in again.
 
 A failed run keeps what the browser saw in its R2 manifest
 (`failures[0].diagnostic`, 2026-11-08 UTC), because Worker logs last only 7

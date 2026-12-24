@@ -194,7 +194,7 @@ full-deploy step explicitly consents to trigger synchronization, which
 declared workersDev:false, the App its declared workersDev:true and Custom
 Domain under the Action's domain guard, and the collectors workers.dev (on by
 default without routes or domains) with their checked-in previewUrls:false. All
-17 deployed Workers keep ADR 0039's order and the authenticated App/Processor
+22 deployed Workers keep ADR 0039's order and the authenticated App/Processor
 release and schema postcheck.
 
 The manual **Container account readback** workflow defaults to a read-only
@@ -784,7 +784,7 @@ The integrator cannot create any of these. The repository owner must, once:
    has nothing to do.
 
 2. **Environment secret** `CLOUDFLARE_API_TOKEN` — a token with **Editor on
-   the 17 individual deployed Workers** named by `infra/deploy-order.json`
+   the 22 individual deployed Workers** named by `infra/deploy-order.json`
    (`deploy: true`), plus these account permissions:
    - `D1: Edit` — apply CORE and READ migrations;
    - `Queues: Edit` — update the Processor's existing queue consumer
@@ -871,7 +871,7 @@ and the existing branch rules.
 2. Run `Deploy` manually (`workflow_dispatch`) with the current `main` sha. It
    deploys every Worker the ledger marks `deploy` — there is no `only` input,
    because a partial release used to record the whole commit as live and leave
-   the rest behind (above). All seventeen, fifteen collectors and two consumers,
+   the rest behind (above). All twenty-two, twenty collectors and two consumers,
    are already dry-run on every commit, and the run stops before its first
    upload if anything about the checkout, the credentials or the manifest is
    wrong. If a smaller first blast radius is wanted anyway, the honest way is a
