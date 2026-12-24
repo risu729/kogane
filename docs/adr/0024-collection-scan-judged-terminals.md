@@ -12,7 +12,9 @@
   [#1314](https://github.com/risu729/kogane/pull/1314)); the
   [amendment of 2026-11-19](#amendment-2026-11-19-a-continuation-answered-from-its-row-spends-no-continuation)
   is accepted (merged 2026-11-20 in
-  [#1443](https://github.com/risu729/kogane/pull/1443))
+  [#1443](https://github.com/risu729/kogane/pull/1443)); the
+  [amendment of 2026-12-24](#amendment-2026-12-24-an-oversized-terminal-is-hashed-once-per-object-and-only-up-to-64-mib)
+  is proposed
 - Date: 2026-09-26
 - Amends: [ADR 0010](0010-terminal-registration-budget.md) (how the scan's
   per-tick registration count is spent; the operation budget is unchanged)
@@ -695,3 +697,91 @@ never continued.
   (it failed before the change).
 
 The existing collection scan suites pass unchanged.
+
+## Amendment 2026-12-24: an oversized terminal is hashed once per object, and only up to 64 MiB
+
+- Status: proposed
+- Decided in: [#1629](https://github.com/risu729/kogane/issues/1629) (the order
+  of the steps); the cap and the forms below by an agent
+
+### Context
+
+A terminal over 8 MiB is refused unread, and its block was recorded under the
+SHA-256 of its bytes. Computing that read the whole object, on every walk, also
+when the block was already recorded, and with no limit: R2 stores objects up to
+5 TiB, and the Processor's CPU limit is 300 seconds. One such object could end
+the invocation at `collection_scan` on every tick. No collector writes a
+terminal that large, and on 2026-12-24 CORE held no block of an unvalidated
+terminal at all, so this closes a hole and repairs no data.
+
+### Decision
+
+For a terminal refused as `terminal_too_large`, in this order:
+
+1. **Recorded before.** When the run has a blocked row, under the current
+   contract version, whose `persisted` stage names this object by size and etag,
+   that row answers. It costs the terminal read and one statement.
+2. **R2 has the digest.** When R2 returns `checksums.sha256`, that is recorded.
+   R2 checked it against the bytes on upload.
+3. **Up to 64 MiB** (`MAX_HASHED_TERMINAL_BYTES`) the body is hashed as it
+   streams.
+4. **Over 64 MiB** the digest is the SHA-256 of the text
+   `r2-metadata-v1:<size>:<etag>`.
+
+The `persisted` `blocked` stage's `evidence_ref` states what the digest is:
+`r2-object-v1:<size>:<etag>` for a SHA-256 of the content (2 and 3) and
+`r2-metadata-v1:<size>:<etag>` for 4.
+
+**A metadata digest never proves content.** It identifies one stored object, so
+that a walk finds its row again. Two objects with the same bytes can have two
+metadata digests. The stage tells the two kinds apart, not the 64 hexadecimal
+digits in `terminal_digest`. The check for two manifests under one run id does
+compare them, and rightly finds them different: an object over the cap is never
+the same bytes as a valid terminal.
+
+**The cap.** A tick attempts at most 55 terminals: 25 pending runs, one page of
+25 and five import requests. The five registrations of a tick do not bound the
+hashing, because an object that finds its row again and a body that fails midway
+spend none. So a tick hashes at most 3.5 GiB. Hashing took about 0.8 seconds of
+CPU per GiB locally, so that is about 3 of the 300 seconds, with room for a much
+slower rate in production, which is not measured. A valid terminal is at most 8
+MiB, so nothing is lost by a low cap.
+
+A terminal under 8 MiB that is refused for what it says is now recorded under
+the SHA-256 the reader computed, without reading the object a second time.
+
+### Options considered
+
+- **A column for the kind of digest, or a prefix in `terminal_digest`.** The
+  prefix breaks the column's CHECK, which only a rebuild of the table can
+  change. A column needs a migration and its own immutability trigger for a case
+  that has never occurred; the append-only stage already carries the evidence of
+  a verdict.
+- **The SHA-256 of the first bytes plus the size.** Two objects that differ
+  later would share one identity.
+- **Looking the etag up before the reader reads a small terminal.** Refused
+  terminals under 8 MiB are still read on every walk. A lookup would cost every
+  valid terminal a statement to save a bounded read of a rare one.
+
+### Consequences
+
+- The same bytes stored again under another etag are read once more. Up to the
+  cap they find their row, which gets a second stage naming the new object; over
+  it they are a new row.
+- An object replaced between the refusal and the hash is not recorded: the call
+  throws and the next attempt judges the object that is there.
+- Two deliveries of one object at the same moment can both hash it, and leave
+  one row with two equal stages.
+- No migration. A later change of the cap does not judge an object again,
+  because step 1 accepts either form.
+
+### Verification
+
+`services/processor/test/collection-oversized-terminal.test.ts` counts every
+byte pulled from generated bodies: a second walk pulls none; a checksum from R2
+is recorded with none, below and above the cap; an object one byte over the cap
+is recorded under the metadata digest with none, and one at the cap is hashed;
+another etag and an object replaced midway behave as stated.
+`packages/collection/worker-test/r2-terminal.test.ts` checks on workerd's R2
+that a declared SHA-256 comes back with the object and an undeclared one does
+not.

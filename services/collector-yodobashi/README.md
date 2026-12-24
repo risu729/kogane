@@ -34,7 +34,7 @@ followed there once with the same form.
 It stops at a refused page (403 or 429), a CAPTCHA or code request, another form
 or an unconfirmed sign-in. It answers none of them and never retries.
 
-The Processor owns the schedule. CORE 0164 seeds a **disabled** daily job at
+The Processor owns the schedule. CORE 0170 seeds a **disabled** daily job at
 08:05 JST (`5 23 * * *` in UTC). Requests use the same `ScheduledCollection`
 entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is public. A navigation
 has 30 seconds. No sign-in or history visit starts 120 seconds after the start
@@ -60,17 +60,18 @@ differently or shown elsewhere on the page is not noticed.
 
 No populated history row has been observed, so there is no reader for one
 ([ADR 0144](../../docs/adr/0144-yodobashi-gold-point.md)). Each successful run
-reports the state of the history page as the run-level report `point-history`
-and as `history` in the `yodobashi-scheduled-collection` log line. It does not
-change the outcome of the balance.
+answers the [usage check](../../docs/collection.md#usage-checks-adr-0152)
+`point-history` from the history page and writes the state it saw as `history`
+in the `yodobashi-scheduled-collection` log line. The answer does not change the
+outcome of the balance.
 
-| State | Meaning |
-| --- | --- |
-| `empty` | The page says that there is no history in its three-month window |
-| `activity` | The page shows a row with a date: points were added or used |
-| `sign-in-required` | The page asked for the password again, so the state is unknown |
-| `unknown` | Neither of the two within three seconds, another page or an error |
-| `not-attempted` | The run failed first or reached its deadline |
+| State | Answer | Meaning |
+| --- | --- | --- |
+| `empty` | `unused` | The page says that there is no history in its three-month window |
+| `activity` | `in_use` | The page shows a row with a date: points were added or used |
+| `sign-in-required` | `unreadable` | The page asked for the password again |
+| `unknown` | `unreadable` | Neither of the first two within three seconds, another page or an error |
+| `not-attempted` | `unreadable` | The run failed first or reached its deadline |
 
 ## First production check
 
@@ -90,7 +91,9 @@ change the outcome of the balance.
    `login-unconfirmed`, read the `collector-trace` lines of the run before any
    second attempt.
 4. Check the published balance and its reward holding. Then declare the secrets
-   in `wrangler.jsonc` and `cloudflare.config.ts` and enable the schedule.
+   in `wrangler.jsonc` and `cloudflare.config.ts` and enable the schedule. If
+   the history asked for the password again, replace the check with the reason
+   `no_page` in `WITHOUT_USAGE_CHECK`, or it reads overdue after 35 days.
 
 ## Local verification
 

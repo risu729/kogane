@@ -1,4 +1,8 @@
 import { expect, test } from "bun:test";
+import {
+  usageCheckAnswers,
+  type UsageCheckResult,
+} from "../../../packages/collection/src/usage-check";
 import { yodobashiFixture } from "../../../packages/parsers/test/yodobashi-fixture";
 import {
   capture,
@@ -48,17 +52,18 @@ test("one run signs in once, keeps the balance and then looks at the history", a
   expect(plan.artifacts.map((artifact) => [artifact.artifactKey, artifact.role])).toEqual([
     ["balance.json", "sanitized_provider_capture"],
   ]);
-  expect(plan.run.reports.find((report) => report.reportRef === "point-history")).toEqual({
-    reportRef: "point-history",
-    reportKind: "uncollected-activity",
-    scope: "run",
-    outcome: "success",
-  });
+  expect(usageCheckAnswers(plan.run)).toEqual([
+    { check: "point-history", scope: "", result: "unused" },
+  ]);
 });
 
 test("uncollected or unreadable history is reported without hiding the balance", async () => {
-  const states: History[] = ["activity", "sign-in-required", "unknown"];
-  for (const state of states) {
+  const states: [History, UsageCheckResult][] = [
+    ["activity", "in_use"],
+    ["sign-in-required", "unreadable"],
+    ["unknown", "unreadable"],
+  ];
+  for (const [state, result] of states) {
     const data = await collect(
       startedAt,
       async () => member([], { readHistory: async () => state }),
@@ -67,10 +72,7 @@ test("uncollected or unreadable history is reported without hiding the balance",
     const { run, artifacts } = await yodobashiRunPlan({ ...props, ...data });
     expect(run.providerOutcome).toBe("success");
     expect(artifacts).toHaveLength(1);
-    expect(run.reports.find((report) => report.reportRef === "point-history")).toMatchObject({
-      outcome: "partial",
-      safeErrorCode: "point-history-" + state,
-    });
+    expect(usageCheckAnswers(run)).toMatchObject([{ check: "point-history", result }]);
     // Parser admission reads the terminal reports only.
     expect(
       run.reports.filter((report) => report.reportKind === "terminal").map((r) => r.outcome),

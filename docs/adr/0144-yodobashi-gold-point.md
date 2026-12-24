@@ -82,11 +82,12 @@ Use Browser Run with at most one submit per run and stop at any refusal,
 challenge or second password request. The limit is enforced on the browser's
 requests, because an answer that reloads itself makes Chromium post the form
 again. A 307 or 308 answer to another address is followed once. Seed the
-schedule disabled in CORE 0164. Store only the validated projection above.
+schedule disabled in CORE 0170. Store only the validated projection above.
 
 Open the history page after the balance and report whether it still says that
-there is no history. The report is not a terminal report, so the parser still
-accepts the balance. Rows stay unread until one has been observed.
+there is no history, as the usage check `point-history`
+([ADR 0152](0152-usage-checks.md)). The parser still accepts the balance. Rows
+stay unread until one has been observed.
 
 Promote the one member slot to an `unclassified` reward holding of
 `program:yodobashi`. The date is shown for the whole total, so it is the

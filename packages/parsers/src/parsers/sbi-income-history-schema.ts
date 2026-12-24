@@ -4,13 +4,19 @@ import {
   decimalFromString,
   decimalToString,
   normalizeDecimal,
+  sumDecimals,
   DECIMAL_DIGIT_LIMIT,
 } from "../../../domain/src/values.ts";
 
 export type IncomeHistoryKind = "income" | "gains";
+/** One page of rows, or with `nextRowsTexts` every page in order (v2). */
 export const INCOME_HISTORY_SCHEMA = "sbi-provider-income-history-v1";
+export const INCOME_HISTORY_PAGED_SCHEMA = "sbi-provider-income-history-v2";
 export const INCOME_HISTORY_START = "2021-08-01";
 export const INCOME_HISTORY_PAGE_SIZE = 30;
+/** A bound on the walk, far above the retained history: 3,000 rows. */
+export const INCOME_HISTORY_MAX_PAGES = 100;
+/** `sbi_income_history_pagination_unobserved` is a history over the page bound. */
 export type IncomeHistoryCode =
   | "sbi_income_history_schema"
   | "sbi_income_history_money"
@@ -130,7 +136,7 @@ function object(value: unknown, keys: readonly string[]): Record<string, unknown
   return result;
 }
 function rows(value: unknown): Record<string, unknown>[] {
-  if (!Array.isArray(value) || value.length > 30)
+  if (!Array.isArray(value) || value.length > INCOME_HISTORY_PAGE_SIZE)
     throw new IncomeHistoryError("sbi_income_history_schema");
   return value as Record<string, unknown>[];
 }
@@ -269,17 +275,20 @@ function code(value: unknown, allowed: readonly unknown[]): void {
 }
 
 export interface IncomeHistoryBundle {
-  schemaVersion: typeof INCOME_HISTORY_SCHEMA;
+  schemaVersion: typeof INCOME_HISTORY_SCHEMA | typeof INCOME_HISTORY_PAGED_SCHEMA;
   kind: IncomeHistoryKind;
   requestedRange: { from: string; to: string };
   /** Exact source texts ensure the parser rechecks ORIGINAL numeric tokens. */
   summaryText: string;
   rowsText: string;
+  /** The pages after `rowsText`; present, and never empty, only in v2. */
+  nextRowsTexts?: readonly string[];
   allSummaryText: string | null;
 }
 export interface IncomeHistoryData {
   bundle: IncomeHistoryBundle;
-  records: Record<string, unknown>[];
+  /** Every row in provider order, with its place in the bundle. */
+  records: { row: Record<string, unknown>; locator: string }[];
   totalCount: number;
 }
 
@@ -333,31 +342,73 @@ function checkedSummary(text: string, kind: IncomeHistoryKind) {
   const categoryKey = kind === "income" ? "category" : "assetsBalanceCategory";
   const seen = new Set<string>();
   const counts = new Map<string, number>();
+  const totals = new Map<string, unknown>();
   for (const row of categories) {
     const key = String(row[categoryKey]);
     if (seen.has(key)) throw new IncomeHistoryError("sbi_income_history_count");
     seen.add(key);
     counts.set(key, count(row[kind === "income" ? "count" : "total"]));
+    totals.set(key, row[kind === "income" ? `receivedTotal${currencySuffix(key)}` : "profitLoss"]);
   }
   if ([...counts.values()].reduce((sum, n) => sum + n, 0) !== total)
     throw new IncomeHistoryError("sbi_income_history_count");
-  if (total > INCOME_HISTORY_PAGE_SIZE)
+  const pageCount = Math.max(1, Math.ceil(total / INCOME_HISTORY_PAGE_SIZE));
+  if (pageCount > INCOME_HISTORY_MAX_PAGES)
     throw new IncomeHistoryError("sbi_income_history_pagination_unobserved");
-  return { total, counts };
+  return { total, pageCount, counts, totals };
+}
+
+/** The row pages the summary's count asks for. */
+export function incomeHistoryPageCount(summaryText: string, kind: IncomeHistoryKind): number {
+  return checkedSummary(summaryText, kind).pageCount;
+}
+
+/** A US row is stated in USD in its `Lc` fields, a domestic one in yen. */
+function currencySuffix(category: string): "Lc" | "" {
+  return category === "FOREIGN_STOCK_US" ? "Lc" : "";
+}
+
+/**
+ * Rows of one day have no stated order, and a row can appear between two
+ * requests, so a full page can hold a row twice or push one out while every
+ * count still agrees. Then the category's own total differs. A page that is not
+ * full holds every row its count asks for and needs no such check.
+ */
+function checkRowTotals(
+  records: readonly Record<string, unknown>[],
+  totals: ReadonlyMap<string, unknown>,
+  kind: IncomeHistoryKind,
+): void {
+  const exact = (value: unknown) => {
+    const parsed = decimalFromString(incomeDecimal(value));
+    if (!parsed.ok) throw new IncomeHistoryError("sbi_income_history_money");
+    return parsed.value;
+  };
+  for (const [category, total] of totals) {
+    const field = kind === "income" ? `receivedAmount${currencySuffix(category)}` : "profitLoss";
+    const sum = sumDecimals(
+      records.filter((row) => row["category"] === category).map((row) => exact(row[field])),
+    );
+    if (decimalToString(sum) !== decimalToString(exact(total)))
+      throw new IncomeHistoryError("sbi_income_history_count");
+  }
 }
 
 /** Coverage and semantic checks are identical in collection and parsing. */
 export function validateIncomeHistory(input: unknown, kind: IncomeHistoryKind): IncomeHistoryData {
   try {
+    const paged =
+      strictObject(input, "income history")["schemaVersion"] === INCOME_HISTORY_PAGED_SCHEMA;
     const body = object(input, [
       "schemaVersion",
       "kind",
       "requestedRange",
       "summaryText",
       "rowsText",
+      ...(paged ? ["nextRowsTexts"] : []),
       "allSummaryText",
     ]);
-    if (body["schemaVersion"] !== INCOME_HISTORY_SCHEMA || body["kind"] !== kind)
+    if ((!paged && body["schemaVersion"] !== INCOME_HISTORY_SCHEMA) || body["kind"] !== kind)
       throw new IncomeHistoryError("sbi_income_history_schema");
     const range = object(body["requestedRange"], ["from", "to"]);
     const to = normalizedDate(range["to"], "income range");
@@ -375,16 +426,33 @@ export function validateIncomeHistory(input: unknown, kind: IncomeHistoryKind): 
       if (all.total !== summary.total) throw new IncomeHistoryError("sbi_income_history_count");
     } else if (body["allSummaryText"] !== null)
       throw new IncomeHistoryError("sbi_income_history_schema");
-    const parsed = readIncomeJson(
-      strictString(body["rowsText"], "income rows", { max: 16 * 1024 * 1024 }),
-    );
-    auditIncomeJson(parsed, kind, "rows");
-    const records = (parsed.exact as Record<string, unknown>)[
-      kind === "income" ? "dividends" : "profitLosses"
-    ] as Record<string, unknown>[];
-    if (records.length !== summary.total) throw new IncomeHistoryError("sbi_income_history_count");
+    const nextPages = paged ? body["nextRowsTexts"] : [];
+    if (!Array.isArray(nextPages) || (paged && nextPages.length === 0))
+      throw new IncomeHistoryError("sbi_income_history_schema");
+    if (nextPages.length + 1 !== summary.pageCount)
+      throw new IncomeHistoryError("sbi_income_history_count");
+    const rowsKey = kind === "income" ? "dividends" : "profitLosses";
+    const records: IncomeHistoryData["records"] = [];
+    for (const [page, text] of [body["rowsText"], ...(nextPages as unknown[])].entries()) {
+      const parsed = readIncomeJson(strictString(text, "income rows", { max: 16 * 1024 * 1024 }));
+      auditIncomeJson(parsed, kind, "rows");
+      const pageRows = (parsed.exact as Record<string, unknown>)[rowsKey] as Record<
+        string,
+        unknown
+      >[];
+      // Every page but the last is full, so a short page never balances against
+      // another one; `checkRowTotals` finds a repeated one.
+      if (
+        pageRows.length !==
+        Math.min(INCOME_HISTORY_PAGE_SIZE, summary.total - page * INCOME_HISTORY_PAGE_SIZE)
+      )
+        throw new IncomeHistoryError("sbi_income_history_count");
+      const container = page === 0 ? "rowsText" : `nextRowsTexts[${page - 1}]`;
+      for (const [index, row] of pageRows.entries())
+        records.push({ row, locator: `json:$.${container}.${rowsKey}[${index}]` });
+    }
     const counts = new Map<string, number>();
-    for (const row of records) {
+    for (const { row } of records) {
       const category = String(row["category"]);
       code(
         category,
@@ -448,6 +516,12 @@ export function validateIncomeHistory(input: unknown, kind: IncomeHistoryKind): 
       [...counts].some(([category]) => !summary.counts.has(category))
     )
       throw new IncomeHistoryError("sbi_income_history_count");
+    if (summary.total >= INCOME_HISTORY_PAGE_SIZE)
+      checkRowTotals(
+        records.map(({ row }) => row),
+        summary.totals,
+        kind,
+      );
     return { bundle: body as unknown as IncomeHistoryBundle, records, totalCount: summary.total };
   } catch (cause) {
     if (cause instanceof IncomeHistoryError) throw cause;

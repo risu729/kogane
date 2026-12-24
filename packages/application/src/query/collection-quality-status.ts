@@ -9,11 +9,14 @@
 //   recoveries    the newest STATUS_RUN_WINDOW visible fetch runs per source;
 //   publication   the source's cells (STATUS_CELLS_SQL, with `cell` for waiting reasons);
 //   links         an aggregator's own link states, from its newest read
-//                 accounts index (PROVIDER_LINKS_SQL, ADR 0132).
+//                 accounts index (PROVIDER_LINKS_SQL, ADR 0132);
+//   usage         the held answers of the source's usage checks
+//                 (USAGE_CHECKS_SQL, ADR 0152).
 //
 // Read-only; nothing is written, no amount or label is read, and a value the
 // read cannot know is null or `"100+"`, never a zero (INV05).
 import { coreSourceId } from "../collection/descriptors.ts";
+import { usageChecks, type UsageCheck } from "../collection/usage-checks.ts";
 import {
   ACCOUNT_COVERAGE_CELL_BOUND,
   STATUS_CELLS_SQL,
@@ -23,11 +26,13 @@ import {
   STATUS_OCCURRENCE_WINDOW,
   STATUS_OCCURRENCES_SQL,
   STATUS_RUNS_SQL,
+  USAGE_CHECKS_SQL,
   type StatusCellRow,
   type ProviderLinkRow,
   type ScheduleQualityRow,
   type StatusOccurrenceRow,
   type StatusRunRow,
+  type UsageCheckRow,
 } from "../../../read-model/src/collection-quality.ts";
 import type { SqlExecutor } from "../../../read-model/src/reader.ts";
 import { collectionFreshness, tokyoDate } from "../../../domain/src/collection-freshness.ts";
@@ -39,6 +44,9 @@ import {
   NOT_PUBLISHING_OMITTED_REASONS,
   PROVIDER_LINK_BOUND,
   STATUS_DEGRADED_AFTER_DAYS,
+  USAGE_CHECK_GONE_DAYS,
+  USAGE_CHECK_OVERDUE_DAYS,
+  usageCheckDegrades,
   type CellReason,
   type CollectionStatus,
   type CollectionStatusNotPublishing,
@@ -47,6 +55,7 @@ import {
   type CollectionStatusRow,
   type CollectionStatusRun,
   type CollectionStatusState,
+  type CollectionStatusUncollectedUse,
   type OccurrenceStatus,
 } from "../../../observation-shared/src/collection-quality-contract.ts";
 import {
@@ -265,6 +274,45 @@ async function providerLinks(
   return { capturedAt: rows[0]?.captured_at ?? null, errors, updates };
 }
 
+/**
+ * A source's usage checks that do not read `unused` (ADR 0152), by name. A
+ * scope that stopped answering while others still do is overdue like any other
+ * check, or still in use, until USAGE_CHECK_GONE_DAYS: by then it is a card or
+ * connection that was closed, and says nothing. Of the rest one in use is enough, whatever the others or a later unreadable run
+ * say; it ends when a run reads that scope as unused.
+ */
+function uncollectedUse(
+  checks: readonly UsageCheck[],
+  rows: readonly UsageCheckRow[],
+  asOfDate: string,
+): CollectionStatusUncollectedUse[] {
+  return checks.flatMap(({ check, type, issue }) => {
+    const entry = (state: CollectionStatusUncollectedUse["state"], checkedAt: string | null) => [
+      { check, type, issue, state, checkedAt },
+    ];
+    const scopes = rows.filter((row) => row.check_name === check);
+    const newest = newestOf(scopes.map((row) => row.answered_at));
+    if (newest === undefined) return entry("overdue", null);
+    const current = scopes.filter(
+      (row) =>
+        ageDays(row.answered_at, asOfDate) - ageDays(newest, asOfDate) <= USAGE_CHECK_GONE_DAYS,
+    );
+    const used = current.filter((row) => row.conclusive_answer === "in_use");
+    if (used.length > 0) return entry("in_use", newestOf(used.map((row) => row.conclusive_at))!);
+    const silent = current.filter(
+      (row) =>
+        row.conclusive_at === null ||
+        ageDays(row.conclusive_at, asOfDate) > USAGE_CHECK_OVERDUE_DAYS,
+    );
+    if (silent.length > 0)
+      return entry("overdue", newestOf(silent.map((row) => row.conclusive_at)) ?? null);
+    const unread = current.filter((row) => row.answer === "unreadable");
+    if (unread.length > 0)
+      return entry("unreadable", newestOf(unread.map((row) => row.answered_at))!);
+    return [];
+  });
+}
+
 /** Refuse a source above the account view's bound, including unit-only cells. */
 async function sourceCells(executor: SqlExecutor, sourceId: string): Promise<StatusCell[]> {
   const rows = await executor.all<StatusCellRow>(STATUS_CELLS_SQL, [sourceId]);
@@ -300,6 +348,7 @@ function statusRow(
   cells: readonly StatusCell[] | null,
   asOfDate: string,
   links: ProviderLinks | null = null,
+  uses: readonly CollectionStatusUncollectedUse[] | null = null,
 ): CollectionStatusRow {
   const sources = jobCoreSources(job);
   // Every receipt read, the edge one included: a success there still makes
@@ -366,7 +415,8 @@ function statusRow(
         ? "needs-owner"
         : failures > 0
           ? "failing"
-          : datasets.some((entry) => entry.ageDays > STATUS_DEGRADED_AFTER_DAYS)
+          : datasets.some((entry) => entry.ageDays > STATUS_DEGRADED_AFTER_DAYS) ||
+              uses?.some(usageCheckDegrades)
             ? "degraded"
             : "ok";
   return {
@@ -379,6 +429,7 @@ function statusRow(
     failureCode,
     state,
     notPublishing: datasets,
+    ...(uses === null ? {} : { uncollectedUse: [...uses] }),
     // Listed beside the state, never folded into it (owner decision
     // 2026-11-29, ADR 0132): the job keeps `ok` or `failing` from its own runs.
     ...(links === null
@@ -394,7 +445,7 @@ function statusRow(
 /** `GET /api/collection-quality?view=status`, counted to `asOf` (an instant). */
 export async function queryCollectionQualityStatus(
   executor: SqlExecutor,
-  input: { asOf: string },
+  input: { asOf: string; checksOf?: (sourceId: string) => readonly UsageCheck[] },
 ): Promise<CollectionStatus> {
   const asOfDate = tokyoDate(input.asOf);
   if (asOfDate === null) throw new Error("invalid_as_of");
@@ -420,6 +471,25 @@ export async function queryCollectionQualityStatus(
   const links = new Map<string, ProviderLinks>();
   for (const source of cellSources.filter((source) => LINK_STATUS_SOURCES.includes(source)))
     links.set(source, await providerLinks(executor, source, asOfDate, jobs));
+  const checksOf = input.checksOf ?? usageChecks;
+  const checkedSources = sources.filter((source) => checksOf(source).length > 0);
+  const answers =
+    checkedSources.length === 0
+      ? []
+      : await executor.all<UsageCheckRow>(USAGE_CHECKS_SQL, [JSON.stringify(checkedSources)]);
+  const usesOf = (own: readonly string[]): CollectionStatusUncollectedUse[] | null => {
+    const watched = own.filter((source) => checkedSources.includes(source));
+    if (watched.length === 0) return null;
+    return watched
+      .flatMap((source) =>
+        uncollectedUse(
+          checksOf(source),
+          answers.filter((row) => row.source_id === source),
+          asOfDate,
+        ),
+      )
+      .sort((a, b) => (a.check < b.check ? -1 : a.check > b.check ? 1 : 0));
+  };
   return {
     apiVersion: COLLECTION_STATUS_API_VERSION,
     view: COLLECTION_STATUS_VIEW,
@@ -439,6 +509,7 @@ export async function queryCollectionQualityStatus(
         own.length === 0 ? null : own.flatMap((source) => cells.get(source) ?? []),
         asOfDate,
         job.enabled === 1 ? (own.map((source) => links.get(source)).find(Boolean) ?? null) : null,
+        usesOf(own),
       );
     }),
   };

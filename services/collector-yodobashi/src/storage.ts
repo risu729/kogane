@@ -4,12 +4,25 @@ import {
   type PersistRunPlan,
   type R2BucketLike,
 } from "../../../packages/collection/src/index";
-import { capture, type Collection } from "./collection";
+import {
+  usageCheckReport,
+  type UsageCheckResult,
+} from "../../../packages/collection/src/usage-check";
+import { capture, type Collection, type History } from "./collection";
 
 export const YODOBASHI_SOURCE = "yodobashi";
 export const YODOBASHI_PRODUCER = "collector-yodobashi";
 const UNIT = "balance";
 const ARTIFACT = "balance.json";
+
+/** What a run says about the point history, which nothing collects yet (ADR 0152). */
+const HISTORY_USE: Record<History, UsageCheckResult> = {
+  empty: "unused",
+  activity: "in_use",
+  "sign-in-required": "unreadable",
+  unknown: "unreadable",
+  "not-attempted": "unreadable",
+};
 
 export interface YodobashiRun extends Collection {
   runId: string;
@@ -65,14 +78,7 @@ export async function yodobashiRunPlan(input: YodobashiRun): Promise<PersistRunP
           outcome,
           ...error,
         },
-        // Not a terminal report: it never decides whether the balance counts.
-        {
-          reportRef: "point-history",
-          reportKind: "uncollected-activity",
-          scope: "run",
-          outcome: history === "empty" ? "success" : "partial",
-          ...(history === "empty" ? {} : { safeErrorCode: "point-history-" + history }),
-        },
+        usageCheckReport("point-history", HISTORY_USE[history]),
         ...(input.closeFailed
           ? [
               {
