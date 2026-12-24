@@ -1590,6 +1590,16 @@ provider; another human-required reauthentication failure needs the existing
 operations recovery path. The underlying cause of the intermittent 403s is
 still unverified and this issue must not claim it has been diagnosed.
 
+**2026-12-24: a sign-in in a browser seems to end the collector's session.** The
+account was signed in to twice from a browser to look at the reports. The first
+keepalive after each sign-in was refused with HTTP 403 (14:45 and 15:30 UTC);
+every other one since 11:00 UTC had succeeded. The collector logged in again by
+itself at 15:15, and after the second refusal its six-hour cooldown would have
+lasted past the daily run at 21:05. So after looking at SBI VC in a browser,
+sign out, then request one `session-refresh` for `sbi-vc-trade` and check that
+the next keepalive completes. This is a correlation of two cases; what the
+provider does with a second session is not documented.
+
 ## 20. Trader leverage execution filters (2026-11-11)
 
 Normal authenticated trader navigation selected `販売所：レバレッジ` →
