@@ -253,7 +253,9 @@ Rules that hold for every collector below:
   `operationId` into the terminal on that path. Acceptance is not execution: a
   request is started by the Processor's dispatch lane, and it collects the job's
   daily scope (for PRESTIA also every statement PDF,
-  [ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement)),
+  [ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement);
+  for GLOBAL PASS every offered month,
+  [ADR 0026](adr/0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month)),
   not the requested window. See [current status](current-status.md) and
   [schedules](schedules.md).
 
@@ -1627,18 +1629,23 @@ Processor maps it to the CORE source `global-pass`), producer
   (ADR 0021 — it named the unit without being counted, which CORE refuses at
   the seal with `run_inventory_incomplete`). `ranges`: one `requested` range
   plus one `declared_coverage` month range per month with a stored page.
-- **The page walk** (`paginationStatus: pages_walked`). After selecting a
-  month, the container reads the top pager (`div.nablarch_paging`) and, while
-  its Next is an enabled `a.nablarch_nextSubmit`, clicks it, waits for the
-  POST to `/p/statementInquiry/RW1313010201`, and checks that the new page
-  states the next index, the same page count and the same total and shows a
-  statement block; a click that produced no POST is retried once, and a
-  failed check throws, which ends the run as a container error. It sends one
+- **The months.** The newest two offered months, and every offered month, up to
+  15 of them, on the scheduled runs of the 1st and 15th (JST) and on a requested
+  run
+  ([ADR 0026 amendment](adr/0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month)).
+- **The page walk** (`paginationStatus: pages_walked`). After selecting a month,
+  the container waits until the document is parsed to its end (and again after
+  each Next), reads the top pager (`div.nablarch_paging`) and, while its Next is
+  an enabled `a.nablarch_nextSubmit`, clicks it, waits for the POST to
+  `/p/statementInquiry/RW1313010201`, and checks that the new page states the
+  next index, the same page count and the same total and shows a statement
+  block; a click that produced no POST is retried once, and a failed check
+  throws, which ends the run as a container error. It sends one
   `{type: "artifact", month, page, pageCount, html}` line per page, page 1
   first, at most five pages a month (`ACTIVITY_PAGE_CAP`); a month without a
-  pager is one page with `pageCount: 1`. The Worker accepts the pages of a
-  month only as 1..min(`pageCount`, 5) in order, with one `pageCount`, before
-  the next month starts; anything else is `container_contract_invalid`.
+  pager is one page with `pageCount: 1`. The Worker accepts the pages of a month
+  only as 1..min(`pageCount`, 5) in order, with one `pageCount`, before the next
+  month starts; anything else is `container_contract_invalid`.
 - **Coverage.** The `account` unit is `complete` when the run is `success`,
   and the run is `success` only when every selected month is proven whole
   (`monthCoverageCode` in `src/pagination.ts`): either a page with no Found
