@@ -370,13 +370,20 @@ the code applies them:
   counted code is `human_required…`, `manual_agreement_required`, or an
   unrecovered V Point session code; or a dataset's cells say
   `user_action_required`), `failing` (any counted receipt), `degraded` (a
-  dataset's newest parsed capture is more than 3 Asia/Tokyo days old while
-  newer captures are not published) and `ok`. A maintenance window defers a
-  job's next receipt; it writes no failed receipt, so it is none of these.
+  dataset's newest parsed capture is more than 3 Asia/Tokyo days old while newer
+  captures are not published, or a usage check reads `in_use` or `overdue`) and
+  `ok`. A maintenance window defers a job's next receipt; it writes no failed
+  receipt, so it is none of these.
 - `notPublishing` lists, per dataset some parser reads, the cells whose newest
   capture has no published parse, with their stored reasons (`unit_failed`,
   `run_not_successful`, `not_parse_eligible`, `parse_pending`, ...). A
   published parse with no observation (#450) is published and not listed.
+- `uncollectedUse`, on a job whose source has
+  [usage checks](#usage-checks-adr-0152), lists those that do not read unused:
+  `in_use` (until a run reads it as unused), `unreadable` (the newest run could
+  not tell), or `overdue` (none could tell for more than 35 Asia/Tokyo days, or
+  ever), with `checkedAt` and the issue to take up. A disabled job lists them
+  and stays `disabled`.
 - `providerLinksCapturedAt`, `providerLinkErrors` and `providerLinkUpdates` on
   an enabled job that collects `moneyforward-me`, read the newest accounts index
   with a published `moneyforward-link-status` parse
@@ -407,6 +414,36 @@ the code applies them:
 
 Limits: a recovery is seen only within the source's newest 100 runs; a
 keepalive is reported on its own line; a disabled job's datasets are not read.
+
+### Usage checks (ADR 0152)
+
+A provider offers data Kogane does not collect because the owner holds or uses
+none of it, or because no page with content was ever seen. Each scheduled run
+checks whether that is still so and adds one report per check to its terminal's
+`reports[]`, with `usageCheckReport(check, result, scope?)` from
+`packages/collection/src/usage-check.ts`:
+
+| `result`     | Meaning                                                        | Report outcome |
+| ------------ | -------------------------------------------------------------- | -------------- |
+| `unused`     | The page was read and shows nothing held or used               | `success`      |
+| `in_use`     | It shows something Kogane does not collect                     | `partial`      |
+| `unreadable` | It could not be read, or its shape is neither of the above two | `failed`       |
+
+For example, `usageCheckReport("term-deposit", "in_use")` is
+`{ reportRef: "usage-check.term-deposit", reportKind: "usage-check", scope:
+"run", outcome: "partial" }`. A source whose runs each see one card or
+connection passes an opaque, stable `scope`, which becomes the end of
+`reportRef`. The report changes nothing else about the run: its outcome, units
+and data are stored and published as without it.
+
+Registration keeps the newest answer per source, check and scope in
+`usage_check_state`, ordered by the run's completion. The checks are listed by
+CORE source in `USAGE_CHECKS`
+(`packages/application/src/collection/usage-checks.ts`), each with its catalogue
+data type and issue; what no check watches gives its reason in
+`WITHOUT_USAGE_CHECK`. A scope that stops answering while others go on is
+`overdue`, or still `in_use`, until it is 70 days behind; then it counts as
+closed.
 
 ### Artifact datasets at registration (ADR 0022)
 

@@ -18,11 +18,15 @@ import {
   ACCOUNT_COVERAGE_CELL_BOUND,
   STATUS_CELLS_SQL,
   STATUS_OCCURRENCE_WINDOW,
+  USAGE_CHECKS_SQL,
   type ProviderLinkRow,
   type ScheduleQualityRow,
 } from "../../read-model/src/collection-quality.ts";
 import { fullCoreSchema } from "../../read-model/test/card-usage-scale-fixture.ts";
 import { confirmedLink, QualityStore } from "../../read-model/test/collection-quality-fixture.ts";
+import { recordUsageCheckAnswers } from "../../storage-d1/src/core/usage-checks.ts";
+import { sqliteD1 } from "../../storage-d1/test/sqlite.ts";
+import type { UsageCheck } from "../src/collection/usage-checks.ts";
 import {
   directJobOf,
   jobCoreSources,
@@ -1016,5 +1020,176 @@ describe("the answer stays small", () => {
     expect(store.all("SELECT status, failure_code FROM collection_schedule_occurrences")).toEqual([
       { status: "failed", failure_code: "collection_failed" },
     ]);
+  });
+});
+
+describe("usage checks (ADR 0152)", () => {
+  const CHECKS: Record<string, readonly UsageCheck[]> = {
+    myjcb: [
+      { check: "card-loan", type: "balance", issue: 444 },
+      { check: "gift-card", type: "reward_balance", issue: 1251 },
+    ],
+  };
+  const line = async (
+    store: QualityStore,
+    job = "myjcb",
+    checks: Record<string, readonly UsageCheck[]> = CHECKS,
+  ) => {
+    const result = await queryCollectionQualityStatus(executor(store), {
+      asOf: AS_OF,
+      checksOf: (source) => checks[source] ?? [],
+    });
+    expect(validCollectionStatus(result)).toBe(true);
+    return result.sources.find((entry) => entry.job === job)!;
+  };
+  /** One run's answers, by check or `check/scope`. */
+  const answered = (
+    store: QualityStore,
+    time: string,
+    answers: Record<string, "unused" | "in_use" | "unreadable">,
+    source = "myjcb",
+  ) =>
+    recordUsageCheckAnswers(
+      sqliteD1(store.db),
+      source,
+      time,
+      Object.entries(answers).map(([key, result]) => {
+        const [check, scope = ""] = key.split("/") as [string, string?];
+        return { check, scope, result };
+      }),
+    );
+  /** A store in which `gift-card` was read as unused, so only `card-loan` varies. */
+  const storeWith = async () => {
+    const store = new QualityStore();
+    await answered(store, at(19), { "gift-card": "unused" });
+    return store;
+  };
+
+  test("a check no run ever answered degrades the job; a source without checks has no list", async () => {
+    const store = await storeWith();
+    expect(await line(store)).toMatchObject({
+      state: "degraded",
+      uncollectedUse: [
+        { check: "card-loan", type: "balance", issue: 444, state: "overdue", checkedAt: null },
+      ],
+    });
+    expect((await line(store, "sony-bank")).uncollectedUse).toBeUndefined();
+  });
+
+  test("an unused answer lists nothing; one in use degrades the job until a run reads unused", async () => {
+    const store = await storeWith();
+    await answered(store, at(10), { "card-loan": "unused" });
+    expect(await line(store)).toMatchObject({ state: "ok", uncollectedUse: [] });
+    await answered(store, at(11), { "card-loan": "in_use" });
+    expect(await line(store)).toMatchObject({
+      state: "degraded",
+      uncollectedUse: [{ check: "card-loan", state: "in_use", checkedAt: at(11) }],
+    });
+    await answered(store, at(12), { "card-loan": "unused" });
+    expect(await line(store)).toMatchObject({ state: "ok", uncollectedUse: [] });
+  });
+
+  test("an unreadable answer is listed alone, and does not take back one in use", async () => {
+    const store = await storeWith();
+    await answered(store, at(10), { "card-loan": "unused" });
+    await answered(store, at(11), { "card-loan": "unreadable" });
+    expect(await line(store)).toMatchObject({
+      state: "ok",
+      uncollectedUse: [{ check: "card-loan", state: "unreadable", checkedAt: at(11) }],
+    });
+    await answered(store, at(12), { "card-loan": "in_use" });
+    await answered(store, at(13), { "card-loan": "unreadable" });
+    expect(await line(store)).toMatchObject({
+      state: "degraded",
+      uncollectedUse: [{ check: "card-loan", state: "in_use", checkedAt: at(12) }],
+    });
+  });
+
+  test("the newest completed run decides, whatever order the runs are registered in", async () => {
+    const store = await storeWith();
+    await answered(store, at(12), { "card-loan": "in_use" });
+    await answered(store, at(10), { "card-loan": "unused" });
+    await answered(store, at(11), { "card-loan": "unreadable" });
+    expect((await line(store)).uncollectedUse).toMatchObject([
+      { state: "in_use", checkedAt: at(12) },
+    ]);
+    // Registered late, an answer between the two held ones still counts.
+    await answered(store, at(15), { "card-loan": "unreadable" });
+    await answered(store, at(14), { "card-loan": "unused" });
+    expect((await line(store)).uncollectedUse).toMatchObject([
+      { state: "unreadable", checkedAt: at(15) },
+    ]);
+  });
+
+  test("a check that cannot tell for 35 days is overdue; one in use does not age", async () => {
+    const store = await storeWith();
+    const last = "2098-12-15T21:00:00.000Z"; // 2098-12-16 in Tokyo, 35 days before
+    await answered(store, last, { "card-loan": "unused" });
+    await answered(store, at(18), { "card-loan": "unreadable" });
+    expect((await line(store)).uncollectedUse).toMatchObject([{ state: "unreadable" }]);
+    const older = await storeWith();
+    const before = "2098-12-14T21:00:00.000Z";
+    await answered(older, before, { "card-loan": "unused" });
+    await answered(older, at(18), { "card-loan": "unreadable" });
+    expect(await line(older)).toMatchObject({
+      state: "degraded",
+      uncollectedUse: [{ check: "card-loan", state: "overdue", checkedAt: before }],
+    });
+    const used = await storeWith();
+    await answered(used, before, { "card-loan": "in_use" });
+    expect((await line(used)).uncollectedUse).toMatchObject([
+      { state: "in_use", checkedAt: before },
+    ]);
+  });
+
+  test("scopes are kept apart, one in use is enough, and a scope that stops is noticed before it is dropped", async () => {
+    const store = await storeWith();
+    await answered(store, at(11), { "card-loan/card-1": "in_use" });
+    await answered(store, at(12), { "card-loan/card-2": "unused" });
+    expect((await line(store)).uncollectedUse).toMatchObject([
+      { check: "card-loan", state: "in_use", checkedAt: at(11) },
+    ]);
+    // card-2 answered at Tokyo 2099-01-13; 2098-11-04 is 70 days before it.
+    const day70 = "2098-11-03T21:00:00.000Z";
+    const day71 = "2098-11-02T21:00:00.000Z";
+    for (const [last, result, expected] of [
+      [day70, "unused", [{ state: "overdue", checkedAt: day70 }]],
+      [day70, "in_use", [{ state: "in_use", checkedAt: day70 }]],
+      [day71, "unused", []],
+      [day71, "in_use", []],
+    ] as const) {
+      const stopped = await storeWith();
+      await answered(stopped, last, { "card-loan/card-1": result });
+      await answered(stopped, at(12), { "card-loan/card-2": "unused" });
+      expect(await line(stopped)).toMatchObject({
+        state: expected.length > 0 ? "degraded" : "ok",
+        uncollectedUse: expected,
+      });
+    }
+  });
+
+  test("failures outrank it, and a disabled job keeps its list and its state", async () => {
+    const store = await storeWith();
+    await answered(store, at(11), { "card-loan": "in_use" });
+    store.occurrence("myjcb", {
+      nominalAt: at(12),
+      status: "failed",
+      failureCode: "collection_failed",
+    });
+    expect((await line(store)).state).toBe("failing");
+    store.db.query("UPDATE collection_schedules SET enabled = 0 WHERE id = 'myjcb'").run();
+    expect(await line(store)).toMatchObject({
+      state: "disabled",
+      uncollectedUse: [{ check: "card-loan", state: "in_use" }],
+    });
+  });
+
+  test("the read searches the held answers by source", () => {
+    const plan = new QualityStore().db
+      .query(`EXPLAIN QUERY PLAN ${USAGE_CHECKS_SQL}`)
+      .all('["myjcb"]') as { detail: string }[];
+    expect(plan.map((row) => row.detail).join("\n")).toMatch(
+      /SEARCH state USING PRIMARY KEY \(source_id=\?\)/u,
+    );
   });
 });
