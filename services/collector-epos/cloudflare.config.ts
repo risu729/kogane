@@ -21,8 +21,7 @@ export default defineConfig({
       RELEASE_SHA: bindings.text(legacyConfig.vars.RELEASE_SHA),
       COLLECTOR_SCHEMA_VERSION: bindings.text("epos-collector-v1"),
       BROWSER: bindings.browser({}),
-      EPOS_USER_ID: bindings.secret(),
-      EPOS_PASSWORD: bindings.secret(),
+      // Add both secret bindings after the owner provisions the disabled Worker.
       DATA: bindings.r2({ name: "kogane-raw-evidence" }),
       SCHEDULE_DB: bindings.d1({
         name: "kogane-raw-evidence",

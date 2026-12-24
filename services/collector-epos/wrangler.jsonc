@@ -6,7 +6,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "account_id": "59ea63cc00914b30ca410b062ae2bb7f",
   "preview_urls": false,
-  "secrets": { "required": ["EPOS_USER_ID", "EPOS_PASSWORD"] },
+  // The initial disabled Worker has no secrets. See the activation steps in README.md.
   "triggers": { "crons": [] },
   "observability": { "enabled": true, "issues": { "enabled": true } },
   "browser": { "binding": "BROWSER" },

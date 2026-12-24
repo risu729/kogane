@@ -25,7 +25,7 @@ function createExecutor(overrides: Partial<Dependencies>) {
       const data = await collect(
         startedAt,
         () => {
-          // The deployment requires both names. It does not check for an empty value.
+          // A new Worker is deployed disabled before the owner provisions either secret.
           const { EPOS_USER_ID: userId, EPOS_PASSWORD: password } = env;
           if (!userId || !password) throw new EposFailure("not-configured");
           return launch(

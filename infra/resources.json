@@ -585,10 +585,7 @@
             "COLLECTOR_SCHEMA_VERSION",
             "RELEASE_SHA"
           ],
-          "requiredSecretNames": [
-            "EPOS_PASSWORD",
-            "EPOS_USER_ID"
-          ],
+          "requiredSecretNames": [],
           "unextractedKeys": []
         }
       ]
