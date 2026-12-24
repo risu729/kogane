@@ -1,6 +1,6 @@
 # ADR 0154: A rule adopts a transfer between the owner's own SBI Shinsei accounts when both rows name each other
 
-- Status: proposed until the PR merges
+- Status: accepted (owner, 2026-12-24 14:13 UTC)
 - Date: 2026-12-24
 - Issue: [#549](https://github.com/risu729/kogane/issues/549) (own-account
   transfers)
