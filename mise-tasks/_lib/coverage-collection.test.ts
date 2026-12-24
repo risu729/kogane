@@ -116,8 +116,23 @@ test("summary refuses failed, missing, stale and truncated native reports", () =
     writeFileSync(join(directory, "lcov.info"), lcov);
     expect(run().exitCode).toBe(0);
     // A partition that names no suite never passes as an empty collection.
-    for (const unknown of ["checks", "processor", "undefined"])
+    for (const unknown of ["checks", "processor", "processor-0", "processor-4", "undefined"])
       expect(run(unknown).exitCode).toBe(1);
+    // Every shard the workflow runs has a report the summary accepts.
+    const workflow = Bun.YAML.parse(
+      readFileSync(join(REPO_ROOT, ".github/workflows/ci.yml"), "utf8"),
+    ) as { jobs: { processor: { strategy: { matrix: { shard: number[] } } } } };
+    const shards = workflow.jobs.processor.strategy.matrix.shard;
+    for (const shard of shards) {
+      const own = join(root, `services/processor/coverage/bun/${shard}-of-${shards.length}`);
+      mkdirSync(own, { recursive: true });
+      writeFileSync(
+        join(own, "metadata.json"),
+        JSON.stringify({ ...metadata, shard: `${shard}/${shards.length}` }),
+      );
+      writeFileSync(join(own, "lcov.info"), lcov);
+      expect([shard, run(`processor-${shard}`).exitCode]).toEqual([shard, 0]);
+    }
     const collection = JSON.parse(
       readFileSync(join(root, "coverage/processor-1/collection.json"), "utf8"),
     );
