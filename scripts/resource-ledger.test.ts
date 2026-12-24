@@ -271,6 +271,7 @@ describe("G0-06/G0-07/G0-12 resource ledger", () => {
           "kogane-st-george-collector",
           "kogane-vpass-collector-poc",
           "kogane-vpoint-collector-poc",
+          "kogane-wester-collector",
         ],
       },
     ]);
@@ -471,6 +472,7 @@ describe("G0-06/G0-07/G5-15 a moved directory keeps its resource identities", ()
         "kogane-mizuho-collector wrangler.jsonc",
         "kogane-st-george-collector wrangler.jsonc",
         "kogane-prestia-bank-collector wrangler.jsonc",
+        "kogane-wester-collector wrangler.jsonc",
         // Prepared only: disabled synthetic conformance, not a live deployment.
         "kogane-d1-conformance-20261009 wrangler.jsonc",
       ].sort(),

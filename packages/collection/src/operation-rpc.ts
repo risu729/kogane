@@ -165,6 +165,14 @@ export const OPERATION_CONNECTIONS: readonly OperationConnection[] = [
     cron: "45 22 * * *",
   },
   {
+    connectionId: "wester-points",
+    workspace: "collector-wester-points",
+    source: "wester-points",
+    terminalSource: "wester-points",
+    action: "collect",
+    cron: "50 22 * * *",
+  },
+  {
     connectionId: "st-george",
     workspace: "collector-st-george",
     source: "st-george",

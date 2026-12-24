@@ -263,6 +263,14 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     collected("card_usage", ["vpass-statement-page"]),
     collected("card_statement", ["vpass-statement-page"]),
   ],
+  // WESTER Points: the member inquiry's total, basic points by through-day and
+  // the zero limited subtotal. A positive limited subtotal, its own dates and
+  // the 13 months of history are not read (docs/sources/wester.md §13).
+  wester: [
+    partial("reward_balance", ["wester-points-balance"], 498),
+    missing("reward_activity", 498),
+    partial("reward_expiry", ["wester-points-balance"], 498),
+  ],
 };
 
 /** A source's catalogued data types, or null when the catalogue does not describe it. */

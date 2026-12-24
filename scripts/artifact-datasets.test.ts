@@ -55,6 +55,14 @@ const html = "text/html";
 /** Artifacts as the collectors write them. */
 const SAMPLES: readonly Sample[] = [
   {
+    source: "wester-points",
+    artifactKey: "points-balance.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "points-balance",
+    unitKey: "points-balance",
+  },
+  {
     source: "epos",
     artifactKey: "usage/2099-01.json",
     role: "sanitized_provider_capture",
@@ -876,6 +884,7 @@ const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
   "v-point": ["balance-info", "smfg-point", "history-page-0001"],
   "v-point-pay": ["notification-event"],
   vpass: ["statement-page", "credit-snapshot"],
+  wester: ["points-balance"],
 };
 
 /** Parsers of sources no shared-R2 collector writes. */
@@ -895,7 +904,6 @@ const NOT_SHARED_R2 = new Map<string, string | readonly [source: string, dataset
   ["ponta-balance", "ponta"],
   ["smart-ex-points-balance", "smart-ex"],
   ["smart-ex-points-history", "smart-ex"],
-  ["wester-points-balance", "wester"],
   ["yodobashi-balance", "yodobashi"],
 ]);
 
