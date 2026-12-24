@@ -231,11 +231,15 @@ function provider(hook: Hook = () => undefined) {
   };
   return { calls, fetcher };
 }
-const collect = (hook?: Hook, now = NOW) => {
+const collect = (hook?: Hook, now = NOW, everyStatement?: boolean) => {
   const server = provider(hook);
   return {
     server,
-    run: collectPrestiaBank(credentials, server.fetcher, () => now),
+    run: collectPrestiaBank(
+      { ...credentials, ...(everyStatement === undefined ? {} : { everyStatement }) },
+      server.fetcher,
+      () => now,
+    ),
   };
 };
 /** 2040-02-01 10:00 JST: the first day of a JST month, a full statement walk. */
@@ -613,6 +617,14 @@ describe("PRESTIA statement PDFs", () => {
     expect(plan.run.transformations).toHaveLength(1 + collection.activity.length);
   });
 
+  test("a requested run walks every year on any day of the month", async () => {
+    const collection = await collect(undefined, NOW, true).run;
+    expect(collection.statementError).toBeUndefined();
+    expect(collection.statementFullWalk).toBe(true);
+    expect(collection.statements).toHaveLength(72);
+    expect((await collect(undefined, NOW, false).run).statementFullWalk).toBe(false);
+  });
+
   test("a wrong file, a provider message or an HTTP error stops the walk, keeps what was read and the rest of the run", async () => {
     let pdfs = 0;
     const cases: [Hook, PrestiaStatementErrorCode, number][] = [
@@ -830,6 +842,9 @@ describe("PRESTIA statement PDFs", () => {
       2039, 2038,
     ]);
     expect(statementPlan("2040/02/01").years([2040], [])).toEqual([]);
+    // A requested run walks every year on any day.
+    expect(statementPlan("2040/01/23", true).full).toBe(true);
+    expect(statementPlan("2040/01/23", true).years([2040, 2039], ["2039-12"])).toEqual([2039]);
     expect(safePrestiaStatementError(new PrestiaStatementError("statement-too-large"))).toBe(
       "statement-too-large",
     );

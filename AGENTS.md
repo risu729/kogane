@@ -298,6 +298,11 @@ Logging in to a provider yourself, a hosted Container experiment, and reading
 or changing a secret each need the owner's approval for that action. Never ask
 the owner for passwords, codes or HAR captures.
 
+Run a new or changed collector as soon as it is deployed, after the checks
+below, and check what it stored; do not wait for its schedule (owner,
+2026-12-24 13:33 UTC). This holds for any part that a schedule starts later,
+such as a monthly walk: give it a way to run on request.
+
 Running a collector needs no approval, and neither does the login it makes
 (owner, 2026-12-24 08:33 UTC). A collector whose login the owner has to
 complete, such as the SMBC Direct QR, still waits for them. Prefer
