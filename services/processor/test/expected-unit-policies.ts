@@ -33,7 +33,7 @@ const policy = (
 });
 
 // The closed default opt-ins of migrations 0080, 0088, 0090, 0092, 0094, 0095, 0096,
-// 0097, 0098, 0099, 0100, 0101, 0102, 0121, 0133, 0146, 0163 and 0164, plus Sony 0089 and the SBI income
+// 0097, 0098, 0099, 0100, 0101, 0102, 0121, 0133, 0146, 0163 and 0166, plus Sony 0089 and the SBI income
 // parser pin moved by 0104.
 // This expected catalogue is independent of the SQL read under test: an extra
 // source, page, parser, scope, snapshot membership or policy still fails.
@@ -216,7 +216,7 @@ export const EXPECTED_UNIT_POLICIES: readonly Policy[] = [
     snapshot_selection: 0,
     updated_at_ms: 1796860800000,
   }),
-  // 0164: each PRESTIA statement PDF is its own unit.
+  // 0166: each PRESTIA statement PDF is its own unit.
   policy("prestia", "prestia-bank-statement-pdf", "prestia-bank-statement", {
     policy_id: "coverage-v1",
     replaces_previous_on_complete_empty: 0,
