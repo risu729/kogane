@@ -29,6 +29,376 @@ function input(
 }
 
 describe("non-SBI account identification", () => {
+  test("JMB mileage is local to the member and distinct from wallet and status balances", () => {
+    const slot = "jal-mileage-bank:member:miles";
+    const scope = { kind: "balance", currency: null, instrument: "JMB_MILE" } as const;
+    const reward = otherIdentity(input("jal", slot, scope));
+    expect(reward.account).toMatchObject({
+      label: "JALマイレージバンク",
+      key: [slot],
+      status: "provider-local",
+      role: "reward-account",
+    });
+    expect(reward.instruments).toMatchObject([
+      { scope: "jal-mileage-bank", kind: "reward", namespace: "reward-program", value: "JMB_MILE" },
+    ]);
+    expect(
+      otherIdentity(input("jal", slot, { ...scope, kind: "transaction" })).account.status,
+    ).toBe("unresolved");
+    for (const instrument of ["JPY", "JAL_PAY_POINT", "FLY_ON"])
+      expect(otherIdentity(input("jal", slot, { ...scope, instrument })).account.status).toBe(
+        "unresolved",
+      );
+    for (const other of [
+      "jal:member",
+      "jal-mileage-bank:member:miles:extra",
+      "jal-pay:member",
+      "jal:member:status",
+      "jal:card",
+    ])
+      expect(otherIdentity(input("jal", other, scope)).account.status).toBe("unresolved");
+  });
+  test("the Merpay point member is distinct from sales, cash and linked d POINT", () => {
+    const source = "mercari-family";
+    const slot = "merpay:member:points";
+    const reward = otherIdentity(
+      input(source, slot, { kind: "balance", currency: null, instrument: "MERPAY_POINT" }),
+    );
+    expect(reward.account).toMatchObject({
+      label: "メルカリポイント",
+      key: [slot],
+      status: "provider-local",
+      role: "reward-account",
+    });
+    expect(reward.instruments).toMatchObject([
+      {
+        scope: "merpay-points",
+        kind: "reward",
+        namespace: "reward-program",
+        value: "MERPAY_POINT",
+      },
+    ]);
+    expect(
+      otherIdentity(input(source, slot, { kind: "transaction", currency: "JPY", instrument: null }))
+        .account.status,
+    ).toBe("unresolved");
+    for (const instrument of ["JPY", "D_POINT", "MOPPY_POINT"])
+      expect(
+        otherIdentity(input(source, slot, { kind: "balance", currency: null, instrument })).account
+          .status,
+      ).toBe("unresolved");
+    for (const other of [
+      "merpay:member",
+      "merpay:member:points:extra",
+      "mercari:member:sales",
+      "merpay:wallet",
+      "d-point:member",
+    ])
+      expect(
+        otherIdentity(
+          input(source, other, { kind: "balance", currency: null, instrument: "MERPAY_POINT" }),
+        ).account.status,
+      ).toBe("unresolved");
+  });
+  test("Mercari sales identify only the member history without linking to a wallet", () => {
+    const slot = "mercari:member:sales";
+    const plan = otherIdentity(
+      input("mercari-family", slot, { kind: "transaction", currency: "JPY", instrument: null }),
+    );
+    expect(plan.account).toMatchObject({
+      key: [slot],
+      role: "marketplace-sales",
+      status: "provider-local",
+    });
+    expect(plan.instruments).toMatchObject([{ kind: "money", value: "JPY" }]);
+    for (const name of [
+      "mercari:member",
+      "mercari:member:sales:extra",
+      "merpay:wallet",
+      "mercari:member:card",
+    ])
+      expect(
+        otherIdentity(input("mercari-family", name, { kind: "transaction", currency: "JPY" }))
+          .account.status,
+      ).toBe("unresolved");
+    expect(
+      otherIdentity(input("mercari-family", slot, { kind: "balance", currency: "JPY" })).account
+        .status,
+    ).toBe("unresolved");
+    expect(
+      otherIdentity(input("mercari-family", slot, { kind: "transaction", currency: "USD" })).account
+        .status,
+    ).toBe("unresolved");
+  });
+  test("My Digital Connect card aliases stay separate from the exchangeable display", () => {
+    const key = "mufg-card:card-syntheticfixture";
+    expect(
+      otherIdentity(input("mufg-card", key, { kind: "transaction", currency: "JPY" })).account,
+    ).toMatchObject({ key: [key], status: "aggregate", role: "card-statement-aggregate" });
+    const suffix = key + ":exchangeable";
+    const reward = {
+      kind: "balance" as const,
+      currency: null,
+      instrument: "MDC_EXCHANGEABLE_POINT",
+    };
+    const plan = otherIdentity(input("mufg-card", suffix, reward));
+    expect(plan.account).toMatchObject({
+      key: [suffix],
+      status: "aggregate",
+      role: "reward-display-aggregate",
+    });
+    expect(plan.instruments).toMatchObject([
+      { scope: "mufg-card", kind: "reward", status: "provider-local" },
+    ]);
+    for (const bad of [key, "mufg-card:card-00:exchangeable", "mufg-card:member:points"])
+      expect(otherIdentity(input("mufg-card", bad, reward)).account.status).toBe("unresolved");
+  });
+  test("the two Moppy slots resolve to one member without inferring exchange or pay links", () => {
+    for (const slot of ["moppy:member:held", "moppy:member:pending"]) {
+      const reward = otherIdentity(
+        input("moppy", slot, { kind: "balance", currency: null, instrument: "MOPPY_POINT" }),
+      );
+      expect(
+        otherIdentity(
+          input("moppy", slot, { kind: "balance", currency: null, instrument: "PONTA_POINT" }),
+        ).account.status,
+      ).toBe("unresolved");
+      expect(
+        otherIdentity(
+          input("moppy", slot, { kind: "transaction", currency: null, instrument: "MOPPY_POINT" }),
+        ).account.status,
+      ).toBe("unresolved");
+      expect(reward.account).toMatchObject({
+        key: ["moppy:member"],
+        status: "provider-local",
+        role: "reward-account",
+      });
+      expect(reward.instruments).toMatchObject([
+        { scope: "moppy", kind: "reward", namespace: "reward-program", value: "MOPPY_POINT" },
+      ]);
+    }
+    for (const other of [
+      "moppy:member",
+      "moppy:member:pending:extra",
+      "moppy:member:coin",
+      "moppy:member:pay",
+      "ponta:member:points",
+    ])
+      expect(otherIdentity(input("moppy", other)).account.status).toBe("unresolved");
+    expect(otherIdentity(input("ponta", "moppy:member:held")).account.status).toBe("unresolved");
+  });
+  test("PontaWeb resolves one member without assigning a Recruit or au account", () => {
+    const slot = "ponta:member:points";
+    const reward = otherIdentity(
+      input("ponta", slot, { kind: "balance", currency: null, instrument: "PONTA_POINT" }),
+    );
+    expect(reward.account).toMatchObject({
+      key: [slot],
+      status: "provider-local",
+      role: "reward-account",
+    });
+    expect(reward.instruments).toMatchObject([
+      { scope: "ponta", kind: "reward", namespace: "reward-program", value: "PONTA_POINT" },
+    ]);
+    for (const other of [
+      "ponta:member",
+      "ponta:member:points:extra",
+      "recruit-point:member:common",
+      "au-pay:member",
+    ])
+      expect(
+        otherIdentity(input("ponta", other, { instrument: "PONTA_POINT" })).account.status,
+      ).toBe("unresolved");
+    expect(otherIdentity(input("recruit-point", slot)).account.status).toBe("unresolved");
+    expect(otherIdentity(input("ponta", slot, { instrument: "JPY" })).account.status).toBe(
+      "unresolved",
+    );
+  });
+  test("one WESTER member owns all three displayed amounts without a wallet or card link", () => {
+    const member = "wester:member:points";
+    for (const slot of ["total", "basic", "limited"]) {
+      const reward = otherIdentity(
+        input("wester", member + ":" + slot, {
+          kind: "balance",
+          currency: null,
+          instrument: "WESTER_POINT",
+        }),
+      );
+      expect(reward.account).toMatchObject({
+        key: [member],
+        status: "provider-local",
+        role: "reward-account",
+      });
+      expect(reward.instruments).toMatchObject([
+        { scope: "wester", kind: "reward", namespace: "reward-program", value: "WESTER_POINT" },
+      ]);
+    }
+    for (const other of [
+      member,
+      "wester:member:points:charge",
+      "wester:member:wallet",
+      "wester:member:points:basic:extra",
+      "icoca:card",
+      "d-point:member",
+    ])
+      expect(
+        otherIdentity(input("wester", other, { instrument: "WESTER_POINT" })).account.status,
+      ).toBe("unresolved");
+    expect(otherIdentity(input("d-point", member + ":basic")).account.status).toBe("unresolved");
+    expect(
+      otherIdentity(input("wester", member + ":basic", { instrument: "JPY" })).account.status,
+    ).toBe("unresolved");
+  });
+  test("Yodobashi identifies one online membership and leaves possible linked cards unresolved", () => {
+    const slot = "yodobashi:member:points";
+    const reward = otherIdentity(
+      input("yodobashi", slot, {
+        kind: "balance",
+        currency: null,
+        instrument: "YODOBASHI_GOLD_POINT",
+      }),
+    );
+    expect(reward.account).toMatchObject({
+      key: [slot],
+      status: "provider-local",
+      role: "reward-account",
+    });
+    expect(reward.instruments).toMatchObject([
+      {
+        scope: "yodobashi",
+        kind: "reward",
+        namespace: "reward-program",
+        value: "YODOBASHI_GOLD_POINT",
+      },
+    ]);
+    for (const other of [
+      "yodobashi:member",
+      "yodobashi:member:points:extra",
+      "store:card",
+      "d-point:member",
+    ])
+      expect(
+        otherIdentity(input("yodobashi", other, { instrument: "YODOBASHI_GOLD_POINT" })).account
+          .status,
+      ).toBe("unresolved");
+    expect(otherIdentity(input("yodobashi", slot, { instrument: "JPY" })).account.status).toBe(
+      "unresolved",
+    );
+    expect(otherIdentity(input("d-point", slot)).account.status).toBe("unresolved");
+  });
+  test("d POINT measures and history identify one membership, never a linked bank view", () => {
+    for (const suffix of ["", ":total", ":limited", ":regular"]) {
+      const reward = otherIdentity(
+        input(
+          "d-point",
+          "d-point:member" + suffix,
+          suffix
+            ? { kind: "balance", currency: null, instrument: "D_POINT" }
+            : { kind: "transaction", currency: "D_POINT" },
+        ),
+      );
+      expect(reward.account).toMatchObject({
+        key: ["d-point:member"],
+        status: "provider-local",
+        role: "reward-account",
+      });
+      expect(reward.instruments).toMatchObject([
+        { scope: "d-point", kind: "reward", namespace: "reward-program", value: "D_POINT" },
+      ]);
+    }
+    for (const other of [
+      "d-point:member:extra",
+      "d-point:member:total:other",
+      "linked-bank",
+      "recruit:member",
+    ])
+      expect(otherIdentity(input("d-point", other, { currency: "D_POINT" })).account.status).toBe(
+        "unresolved",
+      );
+    expect(
+      otherIdentity(input("d-point", "d-point:member", { currency: "JPY" })).account.status,
+    ).toBe("unresolved");
+  });
+  test("EPOS card, points and prepaid balances resolve only their own member reference", () => {
+    const reward = otherIdentity(
+      input("epos", "epos:member:points:total", {
+        kind: "balance",
+        currency: null,
+        instrument: "EPOS_POINT",
+      }),
+    );
+    expect(reward.account).toMatchObject({
+      key: ["epos:member:points:total"],
+      status: "provider-local",
+      role: "reward-account",
+    });
+    expect(reward.instruments).toMatchObject([
+      { scope: "epos", kind: "reward", namespace: "reward-program", value: "EPOS_POINT" },
+    ]);
+    const prepaid = otherIdentity(
+      input("epos", "epos:member:prepaid", { kind: "balance", currency: null, instrument: "JPY" }),
+    );
+    expect(prepaid.account).toMatchObject({
+      key: ["epos:member:prepaid"],
+      status: "provider-local",
+      role: "prepaid-wallet",
+    });
+    expect(otherIdentity(input("epos", "epos:member:card")).account).toMatchObject({
+      key: ["epos:member:card"],
+      status: "aggregate",
+      role: "card-statement-aggregate",
+    });
+    expect(otherIdentity(input("epos", "epos:member:other")).account.status).toBe("unresolved");
+  });
+
+  test("Recruit common and restricted balances identify six independent reward slots", () => {
+    const view = (slot: string, instrument = "RECRUIT_POINT") =>
+      otherIdentity(
+        input("recruit-point", "recruit-point:member:" + slot, {
+          kind: "balance",
+          currency: null,
+          instrument,
+        }),
+      );
+    const slots = [
+      "common",
+      "limited:jalan",
+      "limited:hot-pepper-gourmet",
+      "limited:hot-pepper-beauty",
+      "limited:oisix",
+      "limited:jalan-golf",
+    ];
+    const labels = new Set<string>();
+    for (const slot of slots) {
+      const plan = view(slot);
+      expect(plan.account).toMatchObject({
+        key: ["recruit-point:member:" + slot],
+        role: "reward-account",
+        status: "provider-local",
+      });
+      expect(plan.instruments[0]).toMatchObject({
+        kind: "reward",
+        scope: "recruit-point",
+        value: "RECRUIT_POINT",
+        status: "identified",
+      });
+      labels.add(plan.account.label);
+    }
+    expect(labels.size).toBe(6);
+    for (const slot of [
+      "limited",
+      "limited:jalan:other",
+      "limited:constructor",
+      "total",
+      "ponta",
+    ]) {
+      expect(view(slot).account.status).toBe("unresolved");
+    }
+    expect(view("common", "JPY").account.status).toBe("unresolved");
+    expect(otherIdentity(input("myjcb", "recruit-point:member:common")).account.status).toBe(
+      "unresolved",
+    );
+  });
   test("PRESTIA durable native references preserve currency and term identity, not product labels", () => {
     const ref = "prestia-bank:account:synthetic-account:USD";
     const first = otherIdentity(input("prestia", ref, { kind: "balance", currency: "USD" }));

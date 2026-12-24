@@ -9,9 +9,28 @@ import { authori as creditAuthori, revo as creditRevo } from "./fixtures/vpass-c
 // fixtures/coverage-contract/expected.json; coverage-contract.test.ts asserts
 // that the converted parsers still produce exactly those observations and
 // warning strings, and additionally the typed issues and coverage claims.
+import { mufgCardOverview, mufgCardConfirmedUsage } from "../src/parsers/mufg-card.ts";
+import { cardOverview, confirmedUsage, testCard } from "./mufg-card-fixture.ts";
 import { readFileSync } from "node:fs";
 import { myJcbJPointHistory } from "../src/parsers/myjcb-jpoint-history.ts";
 import { syntheticJPointHistory } from "./myjcb-jpoint-history-fixture.ts";
+import { dPointBalance, dPointHistory } from "../src/parsers/d-point.ts";
+import { dPointDetails, dPointMonth, dPointEmptyMonth } from "./d-point-fixture.ts";
+import {
+  eposMonthlyUsage,
+  eposPayments,
+  eposPaymentHistory,
+  eposPoints,
+  eposPrepaidBalance,
+} from "../src/parsers/epos.ts";
+import {
+  eposUsage,
+  eposEmpty,
+  eposBills,
+  eposPaid,
+  eposReward,
+  eposWallet,
+} from "./epos-fixture.ts";
 import { moneyForwardDetailBalances } from "../src/parsers/moneyforward-detail-balances.ts";
 import { join } from "node:path";
 import type { ArtifactMeta, Parser } from "../src/types.ts";
@@ -30,6 +49,22 @@ import { sbiVcPositionSummary } from "../src/parsers/sbi-vc-position-summary.ts"
 import { smbcDirectBalance } from "../src/parsers/smbc-direct.ts";
 import { smbcForeignOrdinaryBalance } from "../src/parsers/smbc-foreign-ordinary.ts";
 import { smbcForeignBalance } from "./smbc-foreign-fixture.ts";
+import { recruitPointBalances } from "../src/parsers/recruit-point.ts";
+import { recruitBalancesFixture } from "./recruit-point-fixture.ts";
+import { jmbMileageBalance } from "../src/parsers/jmb.ts";
+import { jmbFixture } from "./jmb-fixture.ts";
+import { merpayPointsBalance } from "../src/parsers/merpay.ts";
+import { merpayFixture } from "./merpay-fixture.ts";
+import { mercariSalesHistory } from "../src/parsers/mercari.ts";
+import { mercariFixture, mercariShortYear } from "./mercari-fixture.ts";
+import { moppyBalance } from "../src/parsers/moppy.ts";
+import { moppyFixture } from "./moppy-fixture.ts";
+import { pontaBalance } from "../src/parsers/ponta.ts";
+import { pontaFixture } from "./ponta-fixture.ts";
+import { westerPointsBalance } from "../src/parsers/wester.ts";
+import { westerFixture } from "./wester-fixture.ts";
+import { yodobashiBalance } from "../src/parsers/yodobashi.ts";
+import { yodobashiFixture } from "./yodobashi-fixture.ts";
 import { stGeorgeBalances } from "../src/parsers/st-george.ts";
 import { prestiaBankBalances, sanitizePrestiaBankPage } from "../src/parsers/prestia-bank-html.ts";
 import { prestiaBankHtml } from "./prestia-bank-fixture.ts";
@@ -476,6 +511,182 @@ const VPASS_CREDIT: ContractParser = {
 
 export const CONTRACT_PARSERS: ContractParser[] = [
   cases(
+    jmbMileageBalance,
+    meta("jal", "miles-balance", {
+      artifactKey: "miles-balance.json",
+      fetchUnitKey: "miles-balance",
+    }),
+    {
+      "valid-miles": json(jmbFixture()),
+      "signed-out": json({ ...jmbFixture(), signedInLink: "ログイン" }),
+    },
+  ),
+  cases(
+    merpayPointsBalance,
+    meta("mercari-family", "points-balance", {
+      artifactKey: "points-balance.json",
+      fetchUnitKey: "points-balance",
+    }),
+    {
+      reconciled: json(merpayFixture()),
+      "missing-expiry": json({ summary: merpayFixture().summary }),
+    },
+  ),
+  cases(
+    mercariSalesHistory,
+    meta("mercari-family", "sales-history", {
+      artifactKey: "sales-history.json",
+      fetchUnitKey: "sales-history",
+      // Not before the fixture's completion day.
+      fetchedAt: "2096-03-01T00:00:00.000Z",
+    }),
+    {
+      "first-page": json(mercariFixture()),
+      "short-year": json(mercariShortYear()),
+      "empty-page": json({ pages: [{ ...mercariFixture().pages[0], rows: [] }] }),
+    },
+  ),
+  cases(
+    mufgCardOverview,
+    meta("mufg-card", "billing-overview", {
+      artifactKey: "overview/" + testCard + ".json",
+      fetchUnitKey: "overview:" + testCard,
+    }),
+    {
+      "complete-rows": json(cardOverview()),
+      "missing-points": json({ ...cardOverview(), points: [] }),
+    },
+  ),
+  cases(
+    mufgCardConfirmedUsage,
+    meta("mufg-card", "confirmed-usage", {
+      artifactKey: "confirmed/" + testCard + "/2096-02.json",
+      fetchUnitKey: "confirmed:" + testCard + ":2096-02",
+      period: "2096-02",
+    }),
+    {
+      "complete-rows": json(confirmedUsage()),
+      "bare-header": json({ ...confirmedUsage(), rows: [] }),
+    },
+  ),
+  cases(
+    moppyBalance,
+    meta("moppy", "balance", { artifactKey: "balance.json", fetchUnitKey: "balance" }),
+    {
+      "held-and-pending": json(moppyFixture()),
+      "missing-pending": json({ ...moppyFixture(), summary: ["1,200P"] }),
+    },
+  ),
+  cases(
+    pontaBalance,
+    meta("ponta", "balance", { artifactKey: "balance.json", fetchUnitKey: "balance" }),
+    {
+      "dated-total": json(pontaFixture()),
+      "recruit-route": json({
+        ...pontaFixture(),
+        page: "https://point.recruit.co.jp/point/balanceRef/",
+      }),
+    },
+  ),
+  cases(
+    westerPointsBalance,
+    meta("wester", "points-balance", {
+      artifactKey: "points-balance.json",
+      fetchUnitKey: "points-balance",
+    }),
+    {
+      "dated-split": json(westerFixture()),
+      "missing-limited": json({
+        ...westerFixture(),
+        sections: westerFixture().sections.slice(0, 2),
+      }),
+    },
+  ),
+  cases(
+    yodobashiBalance,
+    meta("yodobashi", "balance", { artifactKey: "balance.json", fetchUnitKey: "balance" }),
+    {
+      "dated-total": json(yodobashiFixture()),
+      "missing-date": json({ ...yodobashiFixture(), through: "" }),
+    },
+  ),
+  cases(
+    dPointBalance,
+    meta("d-point", "balance", { artifactKey: "balance.json", fetchUnitKey: "balance" }),
+    {
+      "with-preview": json(dPointDetails()),
+      "without-preview": json({ ...dPointDetails(), oneYearExpiry: null }),
+      "missing-field": json({}),
+    },
+  ),
+  cases(
+    dPointHistory,
+    meta("d-point", "history", {
+      artifactKey: "history/2096-02.json",
+      fetchUnitKey: "history:2096-02",
+      period: "2096-02",
+    }),
+    {
+      "window-rows": json(dPointMonth()),
+      "explicit-empty": json(dPointEmptyMonth()),
+      filtered: json({ ...dPointEmptyMonth(), filter: "失効" }),
+    },
+  ),
+  cases(
+    eposMonthlyUsage,
+    meta("epos", "monthly-usage", {
+      artifactKey: "usage/2096-02.json",
+      fetchUnitKey: "usage:2096-02",
+      period: "2096-02",
+    }),
+    {
+      "complete-rows": json(eposUsage()),
+      "explicit-empty": json(eposEmpty()),
+      "bare-header": json({
+        ...eposEmpty(),
+        shopping: { headers: eposUsage().shopping.headers, rows: [] },
+      }),
+    },
+  ),
+  cases(
+    eposPayments,
+    meta("epos", "payments", { artifactKey: "payments.json", fetchUnitKey: "payments" }),
+    {
+      "complete-rows": json(eposBills()),
+      "missing-fields": json({}),
+    },
+  ),
+  cases(
+    eposPaymentHistory,
+    meta("epos", "payment-history", {
+      artifactKey: "payment-history.json",
+      fetchUnitKey: "payment-history",
+    }),
+    {
+      "complete-rows": json(eposPaid()),
+      "missing-fields": json({}),
+    },
+  ),
+  cases(
+    eposPoints,
+    meta("epos", "points", { artifactKey: "points.json", fetchUnitKey: "points" }),
+    {
+      "complete-rows": json(eposReward()),
+      "missing-fields": json({}),
+    },
+  ),
+  cases(
+    eposPrepaidBalance,
+    meta("epos", "prepaid-balance", {
+      artifactKey: "prepaid-balance.json",
+      fetchUnitKey: "prepaid-balance",
+    }),
+    {
+      "complete-rows": json(eposWallet()),
+      "missing-fields": json({}),
+    },
+  ),
+  cases(
     sonyBankRealisedGains,
     meta("sony-bank", "realised-gains", {
       artifactKey: "realised-gains-2099.json",
@@ -507,6 +718,17 @@ export const CONTRACT_PARSERS: ContractParser[] = [
   cases(sbiRealisedGains, meta("sbi-securities", "realised-gains"), {
     "complete-sales": json(incomeBundle("gains")),
   }),
+  cases(
+    recruitPointBalances,
+    meta("recruit-point", "balances", { artifactKey: "balances.json", fetchUnitKey: "balances" }),
+    {
+      "complete-rows": json(recruitBalancesFixture()),
+      "missing-row": json({
+        ...recruitBalancesFixture(),
+        sites: recruitBalancesFixture().sites.slice(0, 4),
+      }),
+    },
+  ),
   VPASS_CREDIT,
   cases(
     moneyForwardDetailBalances,

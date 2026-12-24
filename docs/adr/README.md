@@ -25,7 +25,7 @@ for current behavior.
   identity run that plans the subject applies the rule, and no UI or MCP text
   says the release re-applies it; 2026-12-11 (accepted, owner, #1929): a
   recorded rule may link a pending purchase to its posted twin on equal facts
-  (INV07); 2026-12-12 (proposed until its PR merges): rule
+  (INV07); 2026-12-12 (accepted, #1965): rule
   `card-settlement-auto-v1` accepts card settlements an owner setting covers
 - [ADR 0002: Recognise card purchases per provider row, one live holder per key](0002-card-purchase-recognition.md)
   — accepted; amendment 2026-11-21 (accepted, #1559): a merged event is retired
@@ -90,7 +90,7 @@ for current behavior.
   issuing currency are compared (policy v4)
 - [ADR 0033: Avoid repeated historical reads in processor maintenance](0033-processor-unchanged-read-cost.md)
 - [ADR 0034: Account evidence before automatic card settlement](0034-card-settlement-automation-prerequisites.md)
-  — amendment 2026-12-12 (proposed until its PR merges): the acceptance lane
+  — amendment 2026-12-12 (accepted, #1965): the acceptance lane
   is `card_settlement_auto`, rule `card-settlement-auto-v1` (ADR 0139)
 - [ADR 0035: Bound identity view expansion and skip unchanged reward capture](0035-identity-reward-read-cost.md)
 - [ADR 0036: Observe covered D1 costs and failures per Processor lane](0036-lane-cost-observability.md)
@@ -178,7 +178,8 @@ for current behavior.
   — accepted; read-only diagnostic, served over HTTP and MCP to a whole-store
   `records.read` grant (S0b amendment, #995); no writer activation
 - [ADR 0068: Preserve provider expiry subsets apart from reward holdings](0068-provider-reward-expiry-subsets.md)
-  — accepted; natural production reward capture verification pending
+  — accepted. The 2026-12-21 amendment (proposed) lists observed J-POINT
+  acquisition lot months separately in the expiry read.
 - [ADR 0069: Retire collector-local public admin bearer entrypoints in bounded slices](0069-collector-admin-retirement.md)
   — accepted
 - [ADR 0070: Validate observed SBI Shinsei history offline before enabling acquisition](0070-sbi-shinsei-observed-history-boundary.md)
@@ -565,7 +566,8 @@ for current behavior.
   the 0023 chains, a revision only on a changed claim, unreadable evidence never
   unconfirms; the device script is gone; rule acceptance of the candidates
   follows as an amendment; the 2026-12-07 amendment (accepted) also pins SMBC's
-  AUD account from its AUD capture (CORE 0120)
+  AUD account from its AUD capture (CORE 0120); a 2026-12-21 amendment
+  recognizes EPOS as an institution without adopting a card (gate `.4`)
 - [ADR 0134: A collector gives a copied object with no digest its digest when its bytes are proven](0134-digest-for-legacy-copied-objects.md)
   — proposed (owner-chosen 2026-12-09); `persistRun` streams and hashes an
   existing object that has no native checksum and no `sha256` metadata, and only
@@ -619,12 +621,46 @@ for current behavior.
   (accepted, #1963), and rule `card-settlement-auto-v1` accepts what a live
   setting covers and withdraws its own acceptances no setting covers any
   more, reading only what changed (CORE 0129 cursor, CORE 0130 statement-total
-  index; proposed until its PR merges)
-- [ADR 0140: Claim a provider's login notice only when Kogane's own login explains it](0140-login-notice-correlation.md)
-  — accepted (owner approved the direction 2026-12-11; agent design; merged
-  in #1944); collectors record each provider login before submitting it, and a
-  Fumi owner `kogane-login-notice` on the Processor claims a login notice only
-  when its DKIM domain, its stated or received time and its body fit one
-  unclaimed record; every other notice goes on to Fumi's rules; amendment
-  2026-12-12 (accepted): PRESTIA sign-on notices from the collector's app
-  sign-on are matched (manifest 1.1.0), エポスNet notices are not
+  index; accepted, #1965)
+- [ADR 0140: Claim a provider's login notice only with evidence of its cause](0140-login-notice-correlation.md)
+  — accepted in #1944. The Processor's Fumi owner `kogane-login-notice`
+  requires verified DKIM and a matching login. The 2026-12-12 amendment
+  covers PRESTIA's app sign-on (manifest 1.1.0). The 2026-12-21 amendment
+  (proposed) also recognizes MoneyForward when SBI Securities explicitly
+  names it. A second 2026-12-21 amendment (proposed) adds EPOS Net (manifest
+  1.2.0), explained by Kogane's own login or by one MoneyForward refresh of
+  EPOS in the stated minute. All other notices go to Fumi's rules.
+- [ADR 0141 – Separate EPOS Net inquiries from economic events](0141-epos-inquiry-observations.md)
+  — proposed until the PR merges. Keep usage months, scheduled amounts,
+  reported payments, points and prepaid balances distinct. A proposed amendment
+  adds bounded EPOS Net collection and independent reward holdings.
+- [ADR 0142 – Keep Recruit Point balances separate by spending scope](0142-recruit-point-balances.md)
+  — proposed until the PR merges. Require both displayed totals to
+  reconcile and keep the five sites' earliest expiries separate from lots.
+- [ADR 0143 – Keep d POINT member observations separate from reward claims](0143-d-point-observations.md)
+  — proposed until the PR merges. Preserve one member's split, activity
+  and upcoming loss dates without automatic reward claims.
+- [ADR 0144 – Preserve the dated Yodobashi Gold Point balance](0144-yodobashi-gold-point.md)
+  — proposed until the PR merges. Keep the online member total with the
+  date shown on the same page and leave renewal unverified.
+- [ADR 0145 – Keep the WESTER Points split with its displayed total](0145-wester-points-balance.md)
+  — proposed until the PR merges. Reconcile the two through-day rows
+  with the basic subtotal and both subtotals with the member total.
+- [ADR 0146 – Reconcile the two PontaWeb displays as one balance](0146-ponta-balance.md)
+  — proposed until the PR merges. Require both Ponta blocks to agree
+  and exclude the other programs shown on the same host.
+- [ADR 0147 – Keep pending Moppy points outside member assets](0147-moppy-balance.md)
+  — proposed until the PR merges. Record held points and the pending
+  decision separately without inferring a credit or renewal.
+- [ADR 0148 – Keep My Digital Connect payment states and item rows apart](0148-mufg-card.md)
+  — proposed until the PR merges. Each comparison stays within an
+  independently bound card. Exchangeable points remain unclassified.
+- [ADR 0149 – Preserve Mercari sale profit without inferring a payout](0149-mercari-sales-history.md)
+  — proposed until the PR merges. Keep the seller report and its costs
+  separate from wallet postings, receipts and balance snapshots.
+- [ADR 0150 – Keep dated Merpay points separate from sales and wallet cash](0150-merpay-points-balance.md)
+  — proposed until the PR merges. Reconcile the displayed date rows
+  to a single points amount in its own member scope.
+- [ADR 0151 – Preserve the JMB valid-mile summary without projecting expiry](0151-jmb-mileage-balance.md)
+  — proposed until the PR merges. Keep the displayed valid miles distinct
+  from qualification scores and wallet holdings.

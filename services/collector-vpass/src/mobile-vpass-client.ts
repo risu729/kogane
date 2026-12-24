@@ -8,6 +8,7 @@ import {
   buildFirstLoginAuth,
 } from "./mobile-auth";
 import { providerCount } from "./provider-count";
+import { finalizedPagination, MAX_PAGES_PER_MONTH } from "./statement-pagination";
 import {
   adler32,
   extractAvailableMonths,
@@ -173,30 +174,24 @@ export class MobileVpassClient {
 
   async #fetchFinalized(yyyymm: string, first: RawJsonResponse): Promise<StatementMonth> {
     const pages: StatementPage[] = [];
-    const seen = new Set<string>();
+    const advance = finalizedPagination();
     let current = first;
-    for (let pageIndex = 0; pageIndex < 100; pageIndex += 1) {
+    for (let pageIndex = 0; pageIndex < MAX_PAGES_PER_MONTH; pageIndex += 1) {
       const bean = objectAt(current.json, "body", "content", "WebMeisaiTopDisplayServiceBean");
       const rows = arrayAt(bean, "meisaiList");
       pages.push({ ...current, kind: "top", pageIndex, transactionCount: rows.length });
       const detail = objectAt(bean, "webMeisaiTopK3Vo");
-      const allCount = integer(detail?.["allCnt"]);
-      const nextRow = integer(detail?.["nextPageRow"]);
-      if (
-        (allCount !== null && nextRow !== null && allCount < nextRow) ||
-        (rows.length === 0 && pageIndex > 0)
-      ) {
+      const step = advance(detail, rows.length);
+      if (step.kind === "complete") {
         return {
           kind: "web-meisai-top",
           pages,
           transactionCount: pages.reduce((sum, page) => sum + page.transactionCount, 0),
         };
       }
-      const cursor = detail?.["nextPageRow"];
-      const next = typeof cursor === "string" || typeof cursor === "number" ? String(cursor) : "";
-      if (!next || seen.has(next)) throw new Error(`${yyyymm} returned an invalid page cursor`);
-      seen.add(next);
-      current = await this.#memberPost(MEISAI_TOP_PATH, { p01: yyyymm, p03: next });
+      if (step.kind === "limit") break;
+      if (step.kind === "invalid") throw new Error(`${yyyymm} returned an invalid page cursor`);
+      current = await this.#memberPost(MEISAI_TOP_PATH, { p01: yyyymm, p03: step.cursor });
     }
     throw new Error(`${yyyymm} exceeded 100 finalized pages`);
   }
@@ -217,7 +212,7 @@ export class MobileVpassClient {
     const pageSize = Math.max(1, integer(firstBean?.["pageSize"]) ?? 100);
     let pageIndex = 1;
     let shouldFetch = rowCount === 0 || rowCount < total;
-    while (shouldFetch && pageIndex < 100) {
+    while (shouldFetch && pageIndex < MAX_PAGES_PER_MONTH) {
       const current = await this.#memberPost(MEISAI_ANSWER_PATH, {
         seikyuYM: yyyymm,
         start: String(rowCount),
@@ -238,7 +233,8 @@ export class MobileVpassClient {
       shouldFetch = rowCount < total || (pageFlag !== "1" && pageFlag !== "3");
       pageIndex += 1;
     }
-    if (shouldFetch && pageIndex >= 100) throw new Error(`${yyyymm} exceeded 100 usage pages`);
+    if (shouldFetch && pageIndex >= MAX_PAGES_PER_MONTH)
+      throw new Error(`${yyyymm} exceeded 100 usage pages`);
     return { kind: "customized-meisai", pages, transactionCount: rowCount };
   }
 

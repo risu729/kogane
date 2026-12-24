@@ -21,6 +21,7 @@
 //     units are ever added (INV03);
 //   * a bucket or display with no date is never in or out of a window: it is
 //     counted under a closed reason.
+import type { RewardObservedLot } from "../../../domain/src/reward-observed-lot.ts";
 import type { RewardProviderExpirySection } from "../../../domain/src/reward-expiry-observations.ts";
 import { parseLocalDate } from "../../../domain/src/time.ts";
 import {
@@ -39,6 +40,7 @@ import type {
   RewardExpirySummaryTotal,
   RewardExpiryWindow,
   RewardExpiryWindowCounts,
+  RewardObservedLotList,
 } from "../../../observation-shared/src/reward-contract.ts";
 import { REWARD_EXPIRY_LEFT_OUT_REASONS } from "../../../observation-shared/src/reward-contract.ts";
 
@@ -242,6 +244,7 @@ export function rewardExpirySummary(
   sections: readonly RewardProviderExpirySection[],
   window: RewardExpiryWindow | null,
   snapshot: RewardExpirySummary["snapshot"],
+  lots: readonly RewardObservedLot[] = [],
 ): RewardExpirySummary {
   // One bucket, its rows in snapshot order.
   const buckets = new Map<string, RewardExpiryWindowRow[]>();
@@ -364,7 +367,7 @@ export function rewardExpirySummary(
         : 1,
   );
 
-  return {
+  const summary: RewardExpirySummary = {
     detail: "summary",
     window,
     programs,
@@ -376,4 +379,50 @@ export function rewardExpirySummary(
     },
     snapshot,
   };
+  if (lots.length === 0) return summary;
+  const constrained = observedLotsInWindow(lots, window);
+  summary.providerObservedLots = constrained;
+  // Count every lot but print the earliest prefix that fits alongside the
+  // existing bucket and display answer. A full page has all the dated lots.
+  const count = constrained.rows.length;
+  constrained.rows = constrained.rows.slice(0, REWARD_EXPIRY_SUMMARY_BUCKET_LINES);
+  constrained.truncated = true;
+  const utf8 = new TextEncoder();
+  while (constrained.rows.length && utf8.encode(JSON.stringify(summary)).length >= 8191)
+    constrained.rows.pop();
+  constrained.truncated = constrained.rows.length < count;
+  return summary;
+}
+
+/** A provider month intersects a day window if they have any civil day in
+ * common. A mid-month cutoff can include that month on either side. Never
+ * substitute the first or last day as a fabricated deadline. */
+export function observedLotsInWindow(
+  lots: readonly RewardObservedLot[],
+  window: RewardExpiryWindow | null,
+): RewardObservedLotList {
+  const counts = tally();
+  const rows: RewardObservedLot[] = [];
+  for (const lot of lots) {
+    if (lot.expiresMonth === null) {
+      counts.leave(lot.reasonCode ?? "lot_expiry_unreadable");
+      continue;
+    }
+    const month = lot.expiresMonth;
+    const end = window?.before;
+    const place =
+      window && month < window.from.slice(0, 7)
+        ? "before-window"
+        : end && (month > end.slice(0, 7) || (month === end.slice(0, 7) && end.endsWith("-01")))
+          ? "after-window"
+          : "in-window";
+    counts.place(place);
+    if (place === "in-window") rows.push(lot);
+  }
+  rows.sort((a, b) => {
+    const left = [a.expiresMonth, a.holdingRef, a.bucketRef].join("\0");
+    const right = [b.expiresMonth, b.holdingRef, b.bucketRef].join("\0");
+    return left < right ? -1 : left > right ? 1 : 0;
+  });
+  return { rows, counts: counts.done(), truncated: false };
 }

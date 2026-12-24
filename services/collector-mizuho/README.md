@@ -141,7 +141,13 @@ that query day, both deposits and withdrawals, with no keyword filter. If the
 initial page does not already echo those controls, the client posts the observed
 `/servlet/ACCHST0411009B.do` read with fresh form state. It refuses invalid or
 clipped periods as `invalid-history-period` and does not publish the refused
-history. The account-list evidence is retained in the partial run.
+history. A selected disabled option, including one in a disabled option
+group, and an unselected multi-row list have no submitted value. A disabled
+fieldset also excludes controls outside its first legend.
+The collector refuses these controls as `unexpected-form-control` before
+keeping the history or downloading its statement files. A dropdown without
+an explicit selection defaults to its first enabled option. The account-list
+evidence is retained in the partial run.
 
 The owner-session check for
 [#1229](https://github.com/risu729/kogane/issues/1229) was empty even for the

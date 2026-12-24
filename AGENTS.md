@@ -321,7 +321,11 @@ one forced passkey login per hour.
   `mise run //<workspace>:ci`, `mise run ci:root`, `mise run fix`,
   `mise run ledger:schema`, `mise run //packages/parsers:digests`. Bun is the
   version mise pins.
-- Migrations are additive and take the next free number; regenerate the
+- Migrations are additive and take the next free number. If another migration
+  reaches `main` first, renumber yours above it before the merge, with every
+  reference to the file name, so that numbers follow merge order: a rollback
+  is refused unless the target's CORE migration list is a prefix of the
+  deployed one ([CI/CD](docs/ci-cd.md#rollback-plan-11-7)). Regenerate the
   schema ledger, classify every new table and update the migration pin in
   `services/processor/test/lanes.test.ts`
   ([infra ledgers](docs/infra-ledgers.md)).

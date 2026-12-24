@@ -18,6 +18,8 @@
 //   snapshot memo        ensureSnapshotMemo (the walk, once per snapshot-input revision)
 //   stale keys, usage    cardPurchaseSweep (STALE_CARD_PURCHASE_KEYS_SQL, currentCardUsageSql)
 //   Vpass binding insert identitySweep (the empty-parse batch)
+//   balance coverage     captureFixedInput (two claims per day added after other measurements)
+//   reward claims        captureRewardInput and the filtered read (claims added last)
 //   identity wait        captureFixedInput (unorganized candidates' publication times)
 //
 // What it asserts is a ceiling on today's growth: the ratio of rows read at 2N
@@ -34,6 +36,7 @@
 import type { Database } from "bun:sqlite";
 import { afterAll, beforeAll, expect } from "bun:test";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { beforePublishedCaptureIndex } from "../../../packages/read-model/test/captures-before-index.ts";
 import { resolveIdentity } from "../../../packages/identity/src/index.ts";
 import {
   scaledStore,
@@ -52,6 +55,10 @@ import {
   ELIGIBLE_VPOINT_RUNS,
   myjcbPastMonthsSnapshotCtes,
 } from "../../../packages/read-model/src/current-captures.ts";
+import {
+  CURRENT_REWARD_BUCKETS_SQL,
+  REWARD_READ_RELEASE,
+} from "../../../packages/read-model/src/rewards.ts";
 import { LATEST_BALANCE_CANDIDATES_SQL } from "../../../packages/read-model/src/sql.ts";
 import {
   identitySweep,
@@ -65,7 +72,7 @@ import {
 } from "../../../packages/storage-d1/src/migrations.ts";
 import { planOf } from "../../../packages/storage-d1/test/plan-check.ts";
 import { fullCoreDatabase, sqliteD1 } from "../../../packages/storage-d1/test/sqlite.ts";
-import { captureFixedInput } from "../src/balance-projection-job.ts";
+import { BALANCE_COVERAGE_SQL, captureFixedInput } from "../src/balance-projection-job.ts";
 import { cardPurchaseSweep } from "../src/card-purchase-job.ts";
 import { promoteRewardClaims } from "../src/reward-claims-job.ts";
 import { captureRewardInput } from "../src/reward-read-projection.ts";
@@ -119,36 +126,42 @@ type Named = keyof typeof NAMED;
 /**
  * The most each statement's rows read per call may grow from N to 2N capture
  * days (docs/read-model.md, Rows read by the latest-state reads). The reads
- * that still walk history double (1.83 to 1.89: the card sweeps, and the
+ * that still walk history double (1.78 to 1.89: the card sweeps, and the
  * history parsers' parses the memo-backed reads still visit), the valuations
- * of the current positions and the Vpass binding insert, which starts from
- * its candidates (ADR 0129, decision 4; it walked every Vpass artifact once per
+ * of the current positions, the current reward buckets (found by slot and by
+ * the selected V Point run) and the Vpass binding insert, which starts from its
+ * candidates (ADR 0129, decision 4; it walked every Vpass artifact once per
  * binding artifact and nearly quadrupled, 3.74), do not grow.
  */
 const GROWTH_CEILING: Record<Named, number> = {
   latestBalances: 2.2,
   positions: 2.2,
   positionValuations: 1.1,
-  rewardBuckets: 2.2,
+  rewardBuckets: 1.1,
   snapshotMemo: 1.8,
-  staleKeys: 2.4,
-  cardUsage: 2.4,
+  staleKeys: 2.0,
+  cardUsage: 2.0,
   vpassBindingInsert: 1.1,
   identityWait: 1.1,
 };
 
 /**
- * The most rows a memo-backed read (ADR 0129, slice 2) may read per call on
+ * The most rows a memo-backed read or card query may read per call on
  * the 60-day store: its measurement plus about a tenth. The inline selection
  * they replaced read 74,953, 39,791, 24,401 and 17,101 rows there, so a read
  * that falls back to it, or a memo that stops being used, fails here.
+ * `rewardBuckets` leaves out the one row it reads per registered programme.
  */
 const ROWS_CEILING_LARGE: Partial<Record<Named, number>> = {
   latestBalances: 14_000,
   positions: 6_400,
   positionValuations: 90,
-  rewardBuckets: 600,
+  rewardBuckets: 59,
   snapshotMemo: 1_750,
+  // The indexed card rankings still visit their own published history.
+  // Returning to the whole store costs 32,606 and 27,702 respectively.
+  staleKeys: 26_500,
+  cardUsage: 25_500,
 };
 
 interface Tally {
@@ -313,6 +326,10 @@ interface Measured {
   callers: Record<string, Tallies>;
   /** Per named statement: the sum over every caller that ran it. */
   named: Record<Named, Tally>;
+  balanceCoverage: Tally;
+  rewardClaims: RewardClaimReads;
+  /** Registered reward programmes: the reward reads scan them all, one row each. */
+  programmes: number;
   currentBalances: number;
   currentPositions: number;
   currentRewardBuckets: number;
@@ -324,6 +341,8 @@ interface Measured {
   selections: Record<string, number>;
   /** One latest-balance candidate read with the shipped inline selection, as the app composes it. */
   inlineLatestBalances: number;
+  /** The same inline read and component selections before parser-first lookup. */
+  beforeIndex: { selections: number; inline: number; same: boolean };
   /** The capture's one flagged read against the reader's three latest-balance lists. */
   candidates: CandidateComparison;
   /** The Vpass binding insert's select over every policy-2 run, by the frozen and the current text. */
@@ -397,6 +416,79 @@ async function vpassBindingRead(
   return { rows: result.results, rowsRead: result.meta.rows_read };
 }
 
+/**
+ * Give each V Point balance a complete container claim, after the other
+ * measurements so that reward promotion, which also reads these claims,
+ * keeps its original fixture. Measure a fresh capture with 60 or 120
+ * published claims and the same two current parses.
+ */
+async function measureBalanceCoverage(db: D1Database, now: string): Promise<Tally> {
+  await db
+    .prepare(`INSERT INTO parse_coverage_claims(
+    parse_run_id,claim_id,scope_key,mode,completeness,membership_complete,observed_count,
+    evidence_refs_json,policy_version,failure_cause,absence_meaning,parent_run_status,parent_run_failure_count)
+    SELECT pub.parse_run_id,'claim-'||pub.parse_run_id,fa.source_id||'/'||fa.dataset,
+      'complete-container','complete',1,1,'[]','coverage-v1',NULL,'not-applicable','success',0
+    FROM published_parse_runs pub JOIN observation_fetch_artifacts fa ON fa.id=pub.fetch_artifact_id
+    WHERE fa.source_id='v-point' AND fa.dataset IN ('balance-info','smfg-point')`)
+    .run();
+  const tallies: Tallies = new Map();
+  const result = await captureFixedInput(recording(db, tallies) as never, { now: () => now });
+  if (!result.ok) throw new Error(`capture_${result.code}`);
+  const coverage = tallies.get(BALANCE_COVERAGE_SQL);
+  if (!coverage) throw new Error("balance_coverage_missing");
+  return coverage;
+}
+
+interface RewardClaimReads {
+  /** The scheduled read once Mobile Suica has a claim for every capture day. */
+  scheduled: number;
+  /** An on-demand read filtered to that programme, on the same store. */
+  filtered: number;
+  /** The scheduled read once J-POINT has as many claims too. */
+  withJpoint: number;
+}
+
+/**
+ * Add claims of two more programmes, last because they change the other reads:
+ * first one Mobile Suica claim per capture day for a single bucket, the shape
+ * of most stored claims, then the same for J-POINT, whose claims are all read.
+ */
+async function measureRewardClaims(db: D1Database, now: string): Promise<RewardClaimReads> {
+  const addClaims = (program: string) =>
+    db
+      .prepare(`INSERT INTO reward_bucket_claims_v2(claim_digest,parse_run_id,source_fact_kind,
+      source_fact_id,program_id,holding_ref,bucket_ref,bucket_kind,restriction_refs_json,unit_ref,
+      quantity_coefficient,quantity_scale,quantity_status,observed_at,promotion_release,recorded_at)
+      SELECT ?1||':'||c.claim_digest,c.parse_run_id,c.source_fact_kind,c.source_fact_id,?1,
+        ?1||':member',?1||':balance',c.bucket_kind,c.restriction_refs_json,c.unit_ref,
+        c.quantity_coefficient,c.quantity_scale,c.quantity_status,c.observed_at,
+        c.promotion_release,c.recorded_at
+      FROM reward_bucket_claims_v2 c JOIN published_parse_runs pub ON pub.parse_run_id=c.parse_run_id
+      JOIN observation_fetch_artifacts fa ON fa.id=pub.fetch_artifact_id
+      WHERE c.program_id='program:v-point' AND fa.dataset='balance-info'`)
+      .bind(program)
+      .run();
+  const scheduled = async () => {
+    const tallies: Tallies = new Map();
+    const result = await captureRewardInput(recording(db, tallies) as never, { now: () => now });
+    if (!result.ok) throw new Error(`reward_capture_${result.code}`);
+    const reads = [...tallies].filter(([sql]) => NAMED.rewardBuckets(collapsed(sql)));
+    expect(reads).toHaveLength(1);
+    expect(reads[0]![1].executions).toBe(1);
+    return reads[0]![1].rowsRead;
+  };
+  await addClaims("program:mobile-suica-sf");
+  const suica = await scheduled();
+  const filtered = await db
+    .prepare(CURRENT_REWARD_BUCKETS_SQL)
+    .bind(REWARD_READ_RELEASE, "program:mobile-suica-sf", 0)
+    .all<{ program_id: string }>();
+  expect(filtered.results.map((row) => row.program_id)).toEqual(["program:mobile-suica-sf"]);
+  await addClaims("program:j-point");
+  return { scheduled: suica, filtered: filtered.meta.rows_read, withJpoint: await scheduled() };
+}
+
 async function measure(db: D1Database, evidence: R2Bucket): Promise<Measured> {
   const callers: Record<string, Tallies> = {};
   const run = async <T>(caller: string, body: (db: D1Database) => Promise<T>): Promise<T> => {
@@ -455,10 +547,24 @@ async function measure(db: D1Database, evidence: R2Bucket): Promise<Measured> {
     }),
   ) as Record<Named, Tally>;
   const selections: Record<string, number> = {};
-  for (const [name, sql] of Object.entries(SELECTIONS))
-    selections[name] = (await db.prepare(sql).all()).meta.rows_read;
-  const inlineLatestBalances = (await db.prepare(LATEST_BALANCE_CANDIDATES_SQL).all()).meta
-    .rows_read;
+  const beforeIndex = { selections: 0, inline: 0, same: true };
+  for (const [name, sql] of Object.entries(SELECTIONS)) {
+    const read = await db.prepare(sql).all();
+    const prior =
+      name === "container snapshots (snapshotCtes)"
+        ? read
+        : await db.prepare(beforePublishedCaptureIndex(sql, 1)).all();
+    selections[name] = read.meta.rows_read;
+    beforeIndex.selections += prior.meta.rows_read;
+    beforeIndex.same &&= Bun.deepEquals(read.results, prior.results);
+  }
+  const inline = await db.prepare(LATEST_BALANCE_CANDIDATES_SQL).all();
+  const prior = await db
+    .prepare(beforePublishedCaptureIndex(LATEST_BALANCE_CANDIDATES_SQL, 2))
+    .all();
+  beforeIndex.inline = prior.meta.rows_read;
+  beforeIndex.same &&= Bun.deepEquals(inline.results, prior.results);
+  const inlineLatestBalances = inline.meta.rows_read;
   const scalar = async (sql: string) => (await db.prepare(sql).first<{ n: number }>())!.n;
   const policyTwo = await db
     .prepare("SELECT id, parse_run_id FROM identity_runs WHERE policy_version=2")
@@ -474,6 +580,9 @@ async function measure(db: D1Database, evidence: R2Bucket): Promise<Measured> {
     callers,
     named,
     candidates,
+    balanceCoverage: await measureBalanceCoverage(db, now),
+    rewardClaims: await measureRewardClaims(db, now),
+    programmes: await scalar("SELECT count(*) AS n FROM reward_programs"),
     currentBalances: balances.captured.input.content.candidates.length,
     currentPositions: named.positions.rowsReturned / Math.max(named.positions.executions, 1),
     currentRewardBuckets: rewards.captured.input.content.buckets.length,
@@ -482,6 +591,7 @@ async function measure(db: D1Database, evidence: R2Bucket): Promise<Measured> {
     reportReuse: rowsReadBy(callers["report job (reuse)"]!),
     selections,
     inlineLatestBalances,
+    beforeIndex,
   };
 }
 
@@ -537,6 +647,40 @@ test("the stores hold the same current balances, positions, reward buckets and s
   expect(large.currentRewardBuckets).toBe(small.currentRewardBuckets);
 });
 
+test("balance coverage reads only the current claims at either history size", () => {
+  console.info("balance coverage", small.balanceCoverage, large.balanceCoverage);
+  for (const measured of [small, large]) {
+    expect(measured.balanceCoverage.executions).toBe(1);
+    expect(measured.balanceCoverage.rowsReturned).toBe(2);
+    expect(measured.balanceCoverage.rowsRead).toBeGreaterThan(0);
+    expect(measured.balanceCoverage.rowsRead).toBeLessThanOrEqual(250);
+  }
+  expect(large.balanceCoverage.rowsRead).toBeLessThanOrEqual(small.balanceCoverage.rowsRead + 5);
+});
+
+test("the current buckets do not cost more as the claims of one bucket grow", () => {
+  console.info("reward claims", small.rewardClaims, large.rewardClaims);
+  for (const read of ["scheduled", "filtered"] as const) {
+    expect(small.rewardClaims[read]).toBeGreaterThan(0);
+    expect(large.rewardClaims[read]).toBeLessThanOrEqual(small.rewardClaims[read] + 5);
+  }
+  // Registering a programme adds one row; the ceilings hold for the rest.
+  expect(large.rewardClaims.scheduled - large.programmes).toBeLessThanOrEqual(76);
+  // A part of the read that ignored the filter would walk V Point's runs or
+  // the MyJCB captures behind the J-POINT columns.
+  expect(large.rewardClaims.filtered - large.programmes).toBeLessThanOrEqual(21);
+});
+
+// The known exception: the read takes every J-POINT claim (ADR 0129, amendment
+// 2026-12-23), so its cost may double with them but not grow faster.
+test("J-POINT claims cost the current buckets no more than in proportion", () => {
+  const added = (measured: Measured) =>
+    measured.rewardClaims.withJpoint - measured.rewardClaims.scheduled;
+  expect(added(small)).toBeGreaterThan(0);
+  expect(added(large)).toBeLessThanOrEqual(2.1 * added(small));
+});
+test.todo("J-POINT claims: rows read at 2N within a small constant of N (issue #1491)");
+
 test("every named statement runs through its caller on both stores", () => {
   for (const measured of [small, large])
     for (const name of Object.keys(NAMED) as Named[]) {
@@ -582,9 +726,10 @@ test("rows read per call grow with the history no faster than today", () => {
   console.table(table);
   console.table(lanes);
   for (const [name, ceiling] of Object.entries(ROWS_CEILING_LARGE)) {
-    const perCall = Math.round(
-      large.named[name as Named].rowsRead / large.named[name as Named].executions,
-    );
+    const programmes = name === "rewardBuckets" ? large.programmes : 0;
+    const perCall =
+      Math.round(large.named[name as Named].rowsRead / large.named[name as Named].executions) -
+      programmes;
     expect({ statement: name, perCall, ceiling, withinCeiling: perCall <= ceiling }).toMatchObject({
       statement: name,
       withinCeiling: true,
@@ -607,6 +752,7 @@ test("rows read per call grow with the history no faster than today", () => {
 // is a test; the others stay a `test.todo` until their slice.
 const CONSTANT_IN_HISTORY: readonly Named[] = [
   "positionValuations",
+  "rewardBuckets",
   "vpassBindingInsert",
   "identityWait",
 ];
@@ -675,7 +821,7 @@ test("the Vpass binding insert selects the rows its frozen text did, reading a c
   ).toBeLessThanOrEqual(10);
 });
 
-test("the snapshot selections alone are most of an inline latest-balances read", () => {
+test("the indexed captures reduce inline reads and keep the previous answers", () => {
   const rows = Object.keys(SELECTIONS).map((name) => ({
     selection: name,
     [`rows read once, ${DAYS} days`]: small.selections[name],
@@ -690,13 +836,20 @@ test("the snapshot selections alone are most of an inline latest-balances read",
   const memo = (measured: Measured) =>
     measured.named.latestBalances.rowsRead / measured.named.latestBalances.executions;
   console.info("latest balances: selections alone vs the whole read", {
+    beforeIndex: large.beforeIndex,
     [`selections, ${2 * DAYS} days`]: once(large),
     [`whole inline read, ${2 * DAYS} days`]: Math.round(perCall(large)),
     [`memo-backed read, ${2 * DAYS} days`]: Math.round(memo(large)),
   });
   for (const measured of [small, large]) {
     for (const value of Object.values(measured.selections)) expect(value).toBeGreaterThan(0);
-    expect(once(measured)).toBeGreaterThan(0.5 * perCall(measured));
+    // The former selections alone were most of a read. Keep that baseline
+    // on the frozen chain. Require the indexed version to improve both.
+    const baseline = measured.beforeIndex;
+    expect(baseline.same).toBe(true);
+    expect(baseline.selections).toBeGreaterThan(0.5 * baseline.inline);
+    expect(once(measured)).toBeLessThan(baseline.selections);
+    expect(perCall(measured)).toBeLessThan(baseline.inline);
     expect(once(measured)).toBeLessThan(perCall(measured));
     // The memo-backed read reads less than the selections alone.
     expect(memo(measured)).toBeLessThan(once(measured));

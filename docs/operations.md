@@ -476,7 +476,7 @@ production runs of the adopting collectors and not asserted here.
 
 It does not cover a collector run that catches its failure and only returns or
 `console.log`s a result: Mizuho (`mizuho-collection-result`), PRESTIA, SBI
-Shinsei, Sony Bank, Money Forward, V Point and V Point Pay. Every collector runs
+Shinsei, Sony Bank, Money Forward and V Point. Every collector runs
 from the Processor's alarm RPC (`crons: []`), and the Processor logs each result
 as the `console.log` line `schedule_dispatch_result`, so those failures are not
 issues either.
@@ -608,8 +608,7 @@ next to its coarse `collector-diagnostic` stage lines. Today:
   history) stays under the default cap. In the Durable Object's alarm, a
   queued code that expired before its submission, or a storage failure after
   a successful login, writes no line (the closed `vpoint-owner-job` record
-  says `failed`). The
-  V Point Pay app API collector is disabled and has no lines.
+  says `failed`).
 
 A failed transactions request looks like this (synthetic values):
 

@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { captureProviderExpirySections } from "../src/reward-provider-expiry.ts";
+import {
+  captureProviderExpirySections,
+  observedJPointLots,
+} from "../src/reward-provider-expiry.ts";
+import { jpointExpiry } from "../../domain/src/myjcb-jpoint-history.ts";
 import type { RewardBucketSqlRow } from "../src/rewards.ts";
 import type { SqlExecutor } from "../src/reader.ts";
 test("more than100 selected parents use bounded queries and exact samefact metadata", async () => {
@@ -148,6 +152,46 @@ test("an acquisition-history lot is not a total and gets no provider display sec
     },
   };
   expect(await captureProviderExpirySections(sql, lots)).toEqual([]);
+  const current = lots.map((lot, i) => ({
+    ...lot,
+    jpoint_history_state: "current" as const,
+    observed_expiry_json: JSON.stringify(jpointExpiry({ expiryMonth: i === 0 ? "2101-01" : null })),
+    quantity_coefficient: i === 0 ? "40" : "0",
+  }));
+  // Read the exact same selected rows, even when a stored month is unreadable.
+  // An unselected, stale or unrelated row cannot supply a missing month.
+  expect(
+    observedJPointLots([
+      ...lots,
+      total,
+      ...current,
+      { ...current[0]!, jpoint_history_state: "stale" },
+      { ...current[0]!, source_id: "other" },
+      { ...current[0]!, bucket_kind: "unclassified" },
+    ]),
+  ).toMatchObject([
+    {
+      sourceFactRef: "balance:11",
+      quantity: { value: { status: "exact", value: { coefficient: "40" } } },
+      expiresMonth: "2101-01",
+      reasonCode: null,
+    },
+    {
+      sourceFactRef: "balance:12",
+      quantity: { value: { status: "exact", value: { coefficient: "0" } } },
+      expiresMonth: null,
+      reasonCode: "lot_expiry_not_displayed",
+    },
+  ]);
+  expect(observedJPointLots([{ ...current[0]!, observed_expiry_json: "{" }])).toMatchObject([
+    {
+      sourceFactRef: "balance:11",
+      quantity: { value: { status: "exact", value: { coefficient: "40" } } },
+      expiresMonth: null,
+      reasonCode: "lot_expiry_unreadable",
+    },
+  ]);
+  expect(await captureProviderExpirySections(sql, current)).toEqual([]);
   const sections = await captureProviderExpirySections(sql, [...lots, total]);
   expect(sections.map((section) => section.parentBucketRef)).toEqual([total.bucket_ref]);
   expect(sections[0]!.coverage).toBe("not-displayed");

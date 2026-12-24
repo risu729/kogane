@@ -366,6 +366,39 @@ test("provider subset sections render separately, including not-displayed and un
     providerDisplaySections: [section],
   };
   expect(validApiResponse("/api/v2/rewards/expiry", displayPage)).toBe(true);
+  const lotPage: RewardReadExpiryPage = {
+    ...page,
+    rows: [],
+    providerDisplaySections: [],
+    providerObservedLots: {
+      rows: [
+        {
+          basis: "provider_observed_lot",
+          programId: "program:j-point",
+          holdingRef: "member",
+          bucketRef: "lot-a",
+          quantity: section.displays[0]!.quantity,
+          expiresMonth: "2099-08",
+          reasonCode: null,
+          sourceFactRef: "balance:1",
+        },
+      ],
+      counts: {
+        beforeWindow: 0,
+        afterWindow: 0,
+        inWindow: 1,
+        leftOut: [{ reasonCode: "lot_expiry_not_displayed", count: 1 }],
+      },
+      truncated: false,
+    },
+  };
+  expect(validApiResponse("/api/v2/rewards/expiry", lotPage)).toBe(true);
+  const lotHtml = renderToStaticMarkup(<RewardExpiryResults data={lotPage} />);
+  expect(lotHtml).toContain("失効予定月 2099-08");
+  expect(lotHtml).toContain("失効予定月の表示なし");
+  expect(lotHtml).toContain("200");
+  expect(lotHtml).not.toContain("2099-08-");
+  expect(lotHtml).not.toContain("失効予定の部分量");
   const html = renderToStaticMarkup(<RewardExpiryResults data={displayPage} />);
   expect(html).toContain("失効予定の部分量");
   expect(html).toContain("200");

@@ -54,17 +54,46 @@ const ITEM_FIELDS = [
   "tradePrice",
   "valueYmdDate",
 ] as const;
-/**
- * `buySellType.value` code -> direction, and the label that code carries in
- * the repository's fixtures. A label of the other direction contradicts the
- * code and refuses the row; a label outside this table is not evidence
- * either way (see the release note), so it is warned and the code decides.
- */
-const DIRECTIONS: Readonly<Record<string, { direction: "buy" | "sell"; label: string }>> = {
-  "3": { direction: "buy", label: "買" },
-  "1": { direction: "sell", label: "売" },
+// The gateway pairs each code with the lowercase direction. The existing
+// Japanese labels express the same directions (docs/sources/sbi-vc-trade.md).
+const DIRECTIONS: Readonly<Record<string, { direction: "buy" | "sell"; japanese: string }>> = {
+  "3": { direction: "buy", japanese: "買" },
+  "1": { direction: "sell", japanese: "売" },
 };
-const KNOWN_LABELS = new Set(Object.values(DIRECTIONS).map(({ label }) => label));
+
+// Both retail and exchange spot trades use the same execution filter.
+// The report-to-API correspondence is in docs/sources/sbi-vc-trade.md §18.
+function spotDetails(
+  row: Record<string, unknown>,
+  quote: string,
+  locator: string,
+  diagnostics: ParseDiagnostics,
+) {
+  const ex = row["isExOrder"];
+  const close = row["isCloseOrder"];
+  const auction = row["isAuction"];
+  if (
+    !warnAttributeValueObject(ex, `${locator}.isExOrder`, diagnostics) ||
+    ex["attribute"] !== "EX" ||
+    ex["value"] !== "true" ||
+    !warnAttributeValueObject(close, `${locator}.isCloseOrder`, diagnostics) ||
+    close["attribute"] !== "new" ||
+    close["value"] !== "false" ||
+    typeof auction !== "boolean"
+  ) {
+    throw new Error(`${locator}: unrecognized spot execution kind`);
+  }
+  const amount = row["commissionAmount"];
+  const commission = typeof amount === "string" ? decimalText(amount) : undefined;
+  if (!commission || commission.text !== amount || row["commissionCurrency"] !== quote) {
+    throw new Error(`${locator}: unrecognized spot commission`);
+  }
+  return {
+    executionKind: "spot",
+    venue: auction ? "exchange" : "retail",
+    commission: { ...commission, currency: quote },
+  };
+}
 
 export const sbiVcExecutions: Parser = {
   name: "sbi-vc-executions",
@@ -73,7 +102,9 @@ export const sbiVcExecutions: Parser = {
   // every timestamp that exists reads exactly as in 0.2.0.
   // 0.2.3: a row whose `buySellType.attribute` is the label of the other
   // direction than its `value` code is refused (issue 1601).
-  version: "0.2.3",
+  // 0.2.4: require a matching direction label on every execution (issue 1601).
+  // 0.3.0: validate spot trade kind and expose venue and stated commission (issue 1228).
+  version: "0.3.0",
 
   accepts(artifact: ArtifactMeta): boolean {
     return (
@@ -127,10 +158,10 @@ export const sbiVcExecutions: Parser = {
         locator,
         diagnostics,
       );
-      for (const field of ["isAuction", "isCorrectedOrderExec"] as const) {
-        if (typeof entry[field] !== "boolean") {
-          diagnostics.warnings.push(`${locator}.${field}: expected a boolean; raw value preserved`);
-        }
+      if (typeof entry["isCorrectedOrderExec"] !== "boolean") {
+        diagnostics.warnings.push(
+          `${locator}.isCorrectedOrderExec: expected a boolean; raw value preserved`,
+        );
       }
       for (const field of ["executionNotifyId", "markup"] as const) {
         if (entry[field] !== null && typeof entry[field] !== "string") {
@@ -139,8 +170,6 @@ export const sbiVcExecutions: Parser = {
           );
         }
       }
-      warnAttributeValueObject(entry["isCloseOrder"], `${locator}.isCloseOrder`, diagnostics);
-      warnAttributeValueObject(entry["isExOrder"], `${locator}.isExOrder`, diagnostics);
       const executionId = requireNonEmptyString(entry, "CExecutionId", locator);
       const executionSubNumber = requireNonEmptyString(entry, "CExecutionIdSubNo", locator);
       const productId = requireNonEmptyString(entry, "productId", locator);
@@ -149,6 +178,7 @@ export const sbiVcExecutions: Parser = {
       if (!pairMatch) {
         throw new Error(`${locator}.currencyPair: expected the audited BASE/QUOTE form`);
       }
+      const spot = spotDetails(entry, pairMatch[2]!, locator, diagnostics);
       const quantity = decimalText(entry["executionAmount"]);
       const price = decimalText(entry["executionPrice"]);
       if (!quantity) {
@@ -169,12 +199,8 @@ export const sbiVcExecutions: Parser = {
       if (coded === undefined)
         throw new Error(`${locator}.buySellType.value: unknown execution direction`);
       const buySellLabel = buySellObject?.["attribute"];
-      if (buySellLabel !== coded.label) {
-        if (typeof buySellLabel === "string" && KNOWN_LABELS.has(buySellLabel))
-          throw new Error(`${locator}.buySellType: attribute label disagrees with the value code`);
-        diagnostics.warnings.push(
-          `${locator}.buySellType.attribute: label not recognized; direction read from value`,
-        );
+      if (buySellLabel !== coded.direction && buySellLabel !== coded.japanese) {
+        throw new Error(`${locator}.buySellType: attribute label disagrees with the value code`);
       }
       const direction = coded.direction;
       const asOf = providerTimestamp(entry["executionDatetime"]);
@@ -198,6 +224,7 @@ export const sbiVcExecutions: Parser = {
           sourceView,
           externalIdComponents: [executionId, executionSubNumber],
           direction,
+          ...spot,
           quantity: { ...quantity, currency: pairMatch[1] },
           price: { ...price, currency: pairMatch[2] },
           currencyPair: { base: pairMatch[1], quote: pairMatch[2] },

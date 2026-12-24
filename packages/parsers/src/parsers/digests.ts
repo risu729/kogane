@@ -12,10 +12,24 @@ export const PARSER_DIGESTS: ParserDigests = {
   sourceDigests: {
     "packages/domain/src/coverage.ts":
       "d3444ac617de5c63c31f6ee2fd9e8eda19daa3a7a28880566c2d97ed34bf8c57",
+    "packages/domain/src/d-point.ts":
+      "732593f74393265bcd07363ed31dec875d4744912d69eb241786c2dabf9cdf3a",
+    "packages/domain/src/epos.ts":
+      "67a0d48d9f33061c3d266586eee5900de1eb4f499955146291b897d34164a6b6",
     "packages/domain/src/guards.ts":
       "5b40a5fb92a270668fbc3e9053e84af0d990c16d5873934e125b1e9822aa4fc9",
+    "packages/domain/src/jmb.ts":
+      "91c84a9225ef099a639084bce0c95178311369bcc638966ce4da3e96a84a5766",
+    "packages/domain/src/mercari.ts":
+      "c26d69aa7cf2ca7023920a9e12e42e1d9f9d23e81364f319a347ace280fa91ac",
+    "packages/domain/src/merpay.ts":
+      "76d52441a15e9ae75d9e459f368d73156be4e6a47a2a8c3a40fef4b371646005",
     "packages/domain/src/moneyforward-account-index.ts":
       "6cbf9d0c14598c455a98a4a9bb94e681f547a26a3dc0817c684b9024a1f8fdbd",
+    "packages/domain/src/moppy.ts":
+      "08a52e90c11a9199d665eea2104282dab2c027d4286321858640e2f5699b4f0a",
+    "packages/domain/src/mufg-card.ts":
+      "0cb6f820034123e5fc3b41aff7aecd482d984155a9bd4612a09e77303765bd21",
     "packages/domain/src/myjcb-amounts.ts":
       "072dc5fc2570fc8257343d85d53e93cf9fa9036f61a1648390a8d8845303ea3e",
     "packages/domain/src/myjcb-debit-page.ts":
@@ -34,6 +48,10 @@ export const PARSER_DIGESTS: ParserDigests = {
       "cc3b16e3df6274bb2cbaf86275a30ec2fa836fc8160052115a2ee5b1b12248ca",
     "packages/domain/src/myjcb-statement-page.ts":
       "e5f382ed90b5f133ed794b479aebb4c5e42e27477198030d2d00e64972984587",
+    "packages/domain/src/ponta.ts":
+      "ce7fc4ac1f3b12d12eafecabfaa8a5761ae328f5d59d4dec533e1005886493ae",
+    "packages/domain/src/recruit-point.ts":
+      "3b1ae56533fb54ddd35f1d8f9f11ab66203896ea331e8fe371532b34e240a04f",
     "packages/domain/src/reward-expiry-observations.ts":
       "975495c7701f055d355bfa0ea2d625149d9ff328174296d71c76541cb6210024",
     "packages/domain/src/smbc-account-context.ts":
@@ -44,6 +62,10 @@ export const PARSER_DIGESTS: ParserDigests = {
       "1bde32f526bd4bf2e4036cdcee83ce87b64cffb79aa4cd343f965817e91d2795",
     "packages/domain/src/values.ts":
       "8dbd56b587a436b5c6809b399e6b444e08835f89d176f3bcd0a03a170068c987",
+    "packages/domain/src/wester.ts":
+      "398e1dd4576c31e0a705087a62a48a8ce7c79a84b267e815d9a1e928f67ebcc1",
+    "packages/domain/src/yodobashi.ts":
+      "d18074e26c54796ea65e5c2023d67e009bacad1f05a1cf655a6ae98fab8c07d5",
     "packages/observation-shared/src/normalized-decimal.ts":
       "2c2ffee7636e5c0be5957db53c57c439e6b125fa5428cc29c9d1814cc284cbcd",
     "poc/observation-pipeline/src/aggregator-link-status.ts":
@@ -52,10 +74,20 @@ export const PARSER_DIGESTS: ParserDigests = {
       "abdc4ec01a822393810025e3fd2476e47d469f9ad3add42829237b2fecc1ef84",
     "poc/observation-pipeline/src/parsers/coverage.ts":
       "eb7d778cc33f2b0ce41ddcf1352dfdc1be2940b04bcbe61125fdacf911b30742",
+    "poc/observation-pipeline/src/parsers/d-point.ts":
+      "11cf14a84fce5e53db4667406dc8169b1ee423846abe625b3c281610d053bf13",
+    "poc/observation-pipeline/src/parsers/epos.ts":
+      "923eb7eb7073ee899213a95af12f2b948c19cea70d42919d1541be52200a2b1f",
     "poc/observation-pipeline/src/parsers/global-pass-activity-parser.ts":
       "3d7af7b4650168811c424f69c7a76cf21ee2c2a04d278064a80a9c7f2e8df74a",
     "poc/observation-pipeline/src/parsers/global-pass-activity.ts":
       "bc7a9474cc01cdd5e11790a69a5a83b8d2a7b559f02a74be166770ece91e2631",
+    "poc/observation-pipeline/src/parsers/jmb.ts":
+      "fe908da82c4402fada856f0b4934a4b13d818ffe70b19611704eae2295315d1b",
+    "poc/observation-pipeline/src/parsers/mercari.ts":
+      "4052a989affa7b442ad2dcf4d76d7ccc79ff59c54c020dd6c36a942be49c3cf6",
+    "poc/observation-pipeline/src/parsers/merpay.ts":
+      "05281e3f458836a933559d2714ff12050ce11be2da60642f1ed875eb4544973d",
     "poc/observation-pipeline/src/parsers/mizuho-html.ts":
       "cb3da7215fe2b22c0bb3168f14c0c482f89a0d8bcd861c1b5f0cd919f27e6e51",
     "poc/observation-pipeline/src/parsers/mizuho.ts":
@@ -65,13 +97,17 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/mobile-suica-walk.ts":
       "5974f45fa83510c2f3906e91a31e6cc7d6ca0cfc7c2891b7b8c766050f32ea0b",
     "poc/observation-pipeline/src/parsers/moneyforward-detail-balances.ts":
-      "c1d4efa9d35274096a8681f4e48c9cebd8c1ab676dad9c26a6a12de1937a186d",
+      "2808f3607349717a47c6afd4e5dea1be374836821f90725730e0b34fe3dca5ae",
     "poc/observation-pipeline/src/parsers/moneyforward-link-status.ts":
       "72b62a41f8e85c417fef179c35e2350788a2cb2f1d9e2b7a38afdfbdd7234a75",
     "poc/observation-pipeline/src/parsers/moneyforward-parser.ts":
       "9ff15fc630314c798312a9d39872bbeb88872a03e83a464abf53446eff373108",
     "poc/observation-pipeline/src/parsers/moneyforward.ts":
       "743299901b3f796a7e53ff39db06b8cacf9039136c30fd8daeec66dbed4545aa",
+    "poc/observation-pipeline/src/parsers/moppy.ts":
+      "a1f0025217b1e055f8f4829509b65fb24f1f8eb85ccde079fb1e4ac6417d12f5",
+    "poc/observation-pipeline/src/parsers/mufg-card.ts":
+      "127a55c327abe1e56543e205ea1087cbb52f5b13f25f62d041856de2520f3f8a",
     "poc/observation-pipeline/src/parsers/myjcb-debit.ts":
       "c55431525a42a27280dbf5c0d907118a0e673fdde627f60d144c1794c1cbca91",
     "poc/observation-pipeline/src/parsers/myjcb-documents.ts":
@@ -88,10 +124,14 @@ export const PARSER_DIGESTS: ParserDigests = {
       "3a3c288828167fc15a659dee10659407f6df94a84df39fe3801cf515024dea79",
     "poc/observation-pipeline/src/parsers/paypay-csv.ts":
       "188a01df68075f13eceba9737f0b148b813eb90b4fbb2caececf8c19774703a1",
+    "poc/observation-pipeline/src/parsers/ponta.ts":
+      "daf8c6b9cbfabca4160504f9e2db589442eb50d73b7091fa8222dcc4f368d7e5",
     "poc/observation-pipeline/src/parsers/prestia-bank-activity.ts":
       "9f475ec27d66abaa46489e21db6f8e2b2524684a5f1482c6922af4e4d868fde6",
     "poc/observation-pipeline/src/parsers/prestia-bank-html.ts":
       "ad7466be0bd1bbd0151855443e32ce53b70fa9a82bf96bfd53ee3e51a5daa6f0",
+    "poc/observation-pipeline/src/parsers/recruit-point.ts":
+      "dc91eafac222daa50b0383ce5a15a2c06ac0fa9ceb78957b5f708d4e4a40c0bf",
     "poc/observation-pipeline/src/parsers/sbi-account-assets-current.ts":
       "7ab988c41f52eece2d71b046ce27885bb73456d08782a2037fe9ecafdee73405",
     "poc/observation-pipeline/src/parsers/sbi-account-assets-history.ts":
@@ -151,7 +191,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/sbi-vc-documents.ts":
       "d4d3ed503c99bcfe3ce9cee8c1362c9a0a8f93a29912da833a354df30aabf8de",
     "poc/observation-pipeline/src/parsers/sbi-vc-executions.ts":
-      "d77aed985f7fb82b770044141ea6a992ea24a9090fb25c69c51de6469b23dae5",
+      "5f35f0a87bfd66ca5668cecc57c38329964da77ae29a0ab4f4307cd13ae019b6",
     "poc/observation-pipeline/src/parsers/sbi-vc-position-summary.ts":
       "e0668c2bfd1a7429dae634ffb1f0530ef42656bcafd3364e10c274a866002fff",
     "poc/observation-pipeline/src/parsers/sbi-yen-detail-history.ts":
@@ -173,13 +213,17 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/util.ts":
       "15ecd270250b82e4009b0b0b05469f5030849a555a9b671f7062941c90cf49dd",
     "poc/observation-pipeline/src/parsers/v-point-pay.ts":
-      "6172716b502851b6cc91af63f040236365dac9e6466368f9b3cd5135f6e684a9",
+      "5cca9f126be4da0422bfe1dab6407f450ca73920dee19adfd2ce94fa81db6c0d",
     "poc/observation-pipeline/src/parsers/v-point.ts":
       "67e8b851360f2da7046967231407dfe2e0c01ee87e58a670d7a1f355efe2bb7d",
     "poc/observation-pipeline/src/parsers/vpass-credit.ts":
       "2c2fa509b9df39c75c854adca077284ef02b34c834cfc7caf5a524eb407b62d7",
     "poc/observation-pipeline/src/parsers/vpass.ts":
       "5a1ce5cb855a7e2df17e392c957b8337d74273bdaadb074a2b77c48ad88ffa1a",
+    "poc/observation-pipeline/src/parsers/wester.ts":
+      "72074586ec25e9b4c1a803c4dd5c644b5d1ee324e6e42962354fb2817f1b2427",
+    "poc/observation-pipeline/src/parsers/yodobashi.ts":
+      "39c535f8d8b1d92e4d5878ebbca9c7c2c54d2a98cb43d81993f428143ce60bf2",
     "poc/observation-pipeline/src/sbi-shinsei-period-contract.ts":
       "4700253c653f928185ec45e38deb598d03b446e4dfad48427ab688c00174cf28",
     "poc/observation-pipeline/src/scheduled-payment.ts":
@@ -190,6 +234,130 @@ export const PARSER_DIGESTS: ParserDigests = {
       "788f30258f5b92a28cd4f806d167d4bb816173e58b6103f277c9787d197e7bf7",
   },
   releases: {
+    "d-point-balance": {
+      version: "1.0.0",
+      codeDigest: "2fcd0517bceb2259ea4d3f90409afb8ea9fa46350428504003cacc5eeec150b7",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/d-point.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/d-point.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "d-point-history": {
+      version: "1.0.0",
+      codeDigest: "2fcd0517bceb2259ea4d3f90409afb8ea9fa46350428504003cacc5eeec150b7",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/d-point.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/d-point.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "epos-monthly-usage": {
+      version: "1.0.0",
+      codeDigest: "3ac71bd08f53fb52940b1fdadb1703f548f77ac9592a66415574c20bbeb30582",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/epos.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/epos.ts",
+        "poc/observation-pipeline/src/parsers/sbi-strict.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "epos-payment-history": {
+      version: "1.0.0",
+      codeDigest: "3ac71bd08f53fb52940b1fdadb1703f548f77ac9592a66415574c20bbeb30582",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/epos.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/epos.ts",
+        "poc/observation-pipeline/src/parsers/sbi-strict.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "epos-payments": {
+      version: "1.0.0",
+      codeDigest: "3ac71bd08f53fb52940b1fdadb1703f548f77ac9592a66415574c20bbeb30582",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/epos.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/epos.ts",
+        "poc/observation-pipeline/src/parsers/sbi-strict.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "epos-points": {
+      version: "1.0.0",
+      codeDigest: "3ac71bd08f53fb52940b1fdadb1703f548f77ac9592a66415574c20bbeb30582",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/epos.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/epos.ts",
+        "poc/observation-pipeline/src/parsers/sbi-strict.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "epos-prepaid-balance": {
+      version: "1.0.0",
+      codeDigest: "3ac71bd08f53fb52940b1fdadb1703f548f77ac9592a66415574c20bbeb30582",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/epos.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/epos.ts",
+        "poc/observation-pipeline/src/parsers/sbi-strict.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
     "global-pass-activity": {
       version: "1.2.1",
       codeDigest: "deb88ed210da55de7f074ff756d22e952ca6c380037eaa741642429bf5e4bfd8",
@@ -200,6 +368,56 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/parsers/global-pass-activity-parser.ts",
         "poc/observation-pipeline/src/parsers/global-pass-activity.ts",
         "poc/observation-pipeline/src/parsers/sbi-strict.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "jal-mileage-bank-miles-balance": {
+      version: "1.0.0",
+      codeDigest: "b284e4965c6482546b3c29a59e00c0af74e7740b40516e5c6704d4f0802705ee",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/jmb.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/jmb.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "mercari-sales-history": {
+      version: "1.0.0",
+      codeDigest: "21316c8984e7ca43c38f4296952d786c398adb73285813a54a328ba47c769822",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/mercari.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/mercari.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "merpay-points-balance": {
+      version: "1.0.0",
+      codeDigest: "dc53275f9538c2a1d5393805f4d689ed27d282c144034f7aac40ea2657350515",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/merpay.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/merpay.ts",
         "poc/observation-pipeline/src/parsers/util.ts",
         "poc/observation-pipeline/src/types.ts",
       ],
@@ -263,8 +481,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "moneyforward-detail-balances": {
-      version: "1.0.2",
-      codeDigest: "d3b128e496dc800b1f009c0ba70e19cb2df1f0aae91b5702cc22ad7c825c0669",
+      version: "1.0.3",
+      codeDigest: "a49d7af6cd8ea7f517c5dcb07c581bd93697a8573656818a7023e53582c9b64d",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -304,6 +522,58 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/money.ts",
         "poc/observation-pipeline/src/parsers/moneyforward-parser.ts",
         "poc/observation-pipeline/src/parsers/moneyforward.ts",
+        "poc/observation-pipeline/src/parsers/sbi-strict.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "moppy-balance": {
+      version: "1.0.0",
+      codeDigest: "1a96f6262abdc0304bf0f4a5b129e81ebcca8e6dacaa5297e3670494458a101d",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/moppy.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/moppy.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "mufg-card-billing-overview": {
+      version: "1.0.0",
+      codeDigest: "f1a8393f78f319a3cd61beae1e2a7bbd4af2a2c8e4fed06cac9ae5b88e10bc08",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/mufg-card.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/mufg-card.ts",
+        "poc/observation-pipeline/src/parsers/sbi-strict.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "mufg-card-confirmed-usage": {
+      version: "1.0.0",
+      codeDigest: "f1a8393f78f319a3cd61beae1e2a7bbd4af2a2c8e4fed06cac9ae5b88e10bc08",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/mufg-card.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/mufg-card.ts",
         "poc/observation-pipeline/src/parsers/sbi-strict.ts",
         "poc/observation-pipeline/src/parsers/util.ts",
         "poc/observation-pipeline/src/types.ts",
@@ -508,6 +778,23 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/types.ts",
       ],
     },
+    "ponta-balance": {
+      version: "1.0.0",
+      codeDigest: "001d8e2d4541c294c43a23be71811cfa65b9fa5a07b12fb7986991a111e40ddc",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/ponta.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/ponta.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
     "prestia-bank-activity": {
       version: "1.0.0",
       codeDigest: "ab21dbe139517cb56fac5686247f70bfaea891ebe6f0210f032cb8360070503a",
@@ -531,6 +818,23 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/money.ts",
         "poc/observation-pipeline/src/parsers/coverage.ts",
         "poc/observation-pipeline/src/parsers/prestia-bank-html.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "recruit-point-balances": {
+      version: "1.0.0",
+      codeDigest: "0260dc2c1b79e13ae1464978f83f970904454b19349859ef815890bd9d3224f4",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/recruit-point.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/recruit-point.ts",
         "poc/observation-pipeline/src/parsers/util.ts",
         "poc/observation-pipeline/src/types.ts",
       ],
@@ -840,8 +1144,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sbi-vc-executions": {
-      version: "0.2.3",
-      codeDigest: "d04adf1d377af9bfa6cae68ca42a00d5c28439fcb8a34138be583ae399f181d3",
+      version: "0.3.0",
+      codeDigest: "0650179601890ae6edd7cea470cf3122698b16671220f77d78c011d0da827d00",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -1087,8 +1391,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "v-point-pay-notification-event": {
-      version: "1.1.0",
-      codeDigest: "a2e217d2af44cd7756abee7d6e7afabc934093350b429994c485f2e6a9241495",
+      version: "1.2.0",
+      codeDigest: "48fd3a6eb840c0a95ada576dbe0ee3477e9a5a47ecfb5c55816214d5f76a9f41",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -1135,6 +1439,40 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/parsers/sbi-strict.ts",
         "poc/observation-pipeline/src/parsers/util.ts",
         "poc/observation-pipeline/src/parsers/vpass.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "wester-points-balance": {
+      version: "1.0.0",
+      codeDigest: "9d68007b9f1692a696d068d6fb14887cb2eeb1720e1164dbb0b5d1223682c8b1",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/domain/src/wester.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/parsers/wester.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "yodobashi-balance": {
+      version: "1.0.0",
+      codeDigest: "9993a81fb191252acc40ecf977be823add6643896e1763c8520eb87327816c83",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/domain/src/yodobashi.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/parsers/yodobashi.ts",
         "poc/observation-pipeline/src/types.ts",
       ],
     },

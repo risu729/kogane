@@ -1,0 +1,112 @@
+{
+  "recruit-point-balances": {
+    "complete-rows": {
+      "observations": [
+        {
+          "kind": "balance",
+          "amountScale": 0,
+          "instrument": "RECRUIT_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "sourceAccount": "recruit-point:member:common",
+          "metric": "displayed_recruit_points",
+          "amountText": "1000",
+          "rawLocator": "json:$.common",
+          "extra": {
+            "_kogane": {
+              "displayedExpiry": "2099-12-31"
+            }
+          }
+        },
+        {
+          "kind": "balance",
+          "amountScale": 0,
+          "instrument": "RECRUIT_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "sourceAccount": "recruit-point:member:limited:jalan",
+          "metric": "displayed_site_limited_points",
+          "amountText": "180",
+          "rawLocator": "json:$.sites[0]",
+          "extra": {
+            "_kogane": {
+              "site": "jalan",
+              "earliestExpiry": "2099-08-24",
+              "expiringPoints": null
+            }
+          }
+        },
+        {
+          "kind": "balance",
+          "amountScale": 0,
+          "instrument": "RECRUIT_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "sourceAccount": "recruit-point:member:limited:hot-pepper-gourmet",
+          "metric": "displayed_site_limited_points",
+          "amountText": "130",
+          "rawLocator": "json:$.sites[1]",
+          "extra": {
+            "_kogane": {
+              "site": "hot-pepper-gourmet",
+              "earliestExpiry": "2099-08-31",
+              "expiringPoints": null
+            }
+          }
+        },
+        {
+          "kind": "balance",
+          "amountScale": 0,
+          "instrument": "RECRUIT_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "sourceAccount": "recruit-point:member:limited:hot-pepper-beauty",
+          "metric": "displayed_site_limited_points",
+          "amountText": "0",
+          "rawLocator": "json:$.sites[2]",
+          "extra": {
+            "_kogane": {
+              "site": "hot-pepper-beauty",
+              "earliestExpiry": null,
+              "expiringPoints": null
+            }
+          }
+        },
+        {
+          "kind": "balance",
+          "amountScale": 0,
+          "instrument": "RECRUIT_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "sourceAccount": "recruit-point:member:limited:oisix",
+          "metric": "displayed_site_limited_points",
+          "amountText": "70",
+          "rawLocator": "json:$.sites[3]",
+          "extra": {
+            "_kogane": {
+              "site": "oisix",
+              "earliestExpiry": "2099-10-01",
+              "expiringPoints": null
+            }
+          }
+        },
+        {
+          "kind": "balance",
+          "amountScale": 0,
+          "instrument": "RECRUIT_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "sourceAccount": "recruit-point:member:limited:jalan-golf",
+          "metric": "displayed_site_limited_points",
+          "amountText": "0",
+          "rawLocator": "json:$.sites[4]",
+          "extra": {
+            "_kogane": {
+              "site": "jalan-golf",
+              "earliestExpiry": null,
+              "expiringPoints": null
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "missing-row": {
+      "error": true
+    }
+  }
+}

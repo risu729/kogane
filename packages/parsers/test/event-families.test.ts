@@ -100,7 +100,19 @@ const NOT_IN_REGISTRY = [
   "myjcb-skip-payment-schedule",
   "myjcb-jpoint-balance",
   "myjcb-jpoint-history",
+  "d-point-balance",
+  "epos-payments",
+  "mufg-card-billing-overview",
+  "epos-points",
+  "epos-prepaid-balance",
   "myjcb-debit-other-statement",
+  "recruit-point-balances",
+  "jal-mileage-bank-miles-balance",
+  "merpay-points-balance",
+  "moppy-balance",
+  "ponta-balance",
+  "wester-points-balance",
+  "yodobashi-balance",
   "prestia-bank-balances",
   "sbi-account-assets-current",
   "sbi-account-assets-history",
@@ -290,6 +302,11 @@ const CASES: Case[] = [
     read("paypay", "paypay-transactions-202608.csv"),
   ),
   ...contractCases([
+    "d-point-history",
+    "mercari-sales-history",
+    "epos-monthly-usage",
+    "mufg-card-confirmed-usage",
+    "epos-payment-history",
     "sbi-domestic-cash-positions",
     "sbi-foreign-cash-positions",
     "sbi-shinsei-top-balances-and-activity",
@@ -708,10 +725,17 @@ const LINK_FIELDS: Record<
   },
   "sbi-vc-trade/sbi-vc-cashflows": { value_date: [["valueYmdDate"]] },
   "v-point/v-point-history-page": { value_date: [["date_reflect"], ["_kogane", "reflectedDate"]] },
+  "d-point/d-point-history": { value_date: [["_kogane", "reflectedDate"]] },
+  "mercari-family/mercari-sales-history": { commission_stated: [["_kogane", "salesFeeYen"]] },
   "sbi-vc-trade/sbi-vc-executions": {
     execution_sub_number: [["CExecutionIdSubNo"]],
     value_date: [["valueYmdDate"]],
-    commission_stated: [["commissionAmount"], ["commissionCurrency"]],
+    commission_stated: [
+      ["commissionAmount"],
+      ["commissionCurrency"],
+      ["_kogane", "commission", "text"],
+      ["_kogane", "commission", "currency"],
+    ],
   },
   "prestia/prestia-bank-activity": { exchange_rate_stated: [["exchangeRate", "quote"]] },
   "sony-bank/sony-bank-history-csv": { exchange_rate_stated: [["為替レート"]] },
@@ -746,6 +770,8 @@ const LINK_LIKE =
 /** Case-sensitive: a provider `…Rt` (rate) suffix, not every word ending in "rt". */
 const RATE_SUFFIX = /[a-z]Rt$/u;
 const NOT_LINK_FIELDS: Record<string, readonly string[]> = {
+  // The statutory tax percentage describes this sale. It identifies no currency conversion.
+  "mercari-family/mercari-sales-history": ["_kogane.taxRate"],
   // A valuation percentage of a holding.
   "sbi-securities/sbi-domestic-cash-positions": ["profitLossRateText"],
   // Settled profit and loss of a position, not the trade's cash or fee.

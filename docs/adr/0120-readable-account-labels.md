@@ -83,15 +83,16 @@ label: a disagreement is never resolved by a pick. Captures are ordered by
 fetch artifact, not by observation id, so a later re-parse of an old capture
 never stands in for the newest one.
 
-`displayAccountLabel` applies it to a row: a `manual` mapping keeps the
-owner's label; any other row shows the account's label when there is one,
-else its own. The observation and balance organization
-(`observationOrganizations`), the identity `accounts` page and the filter
-options (`organizedFilterOptions`) all use it, so `kogane.balances.read`,
-`kogane.observations.*`, `kogane.identity.read` and the screens show one name
-for one account. The per-reference `connection` object is unchanged: a
-reference the review does not name gets the account's label but not the
-review.
+`displayAccountLabel` applies it to a row: a `manual` mapping keeps the owner's
+label; any other row shows the account's label when there is one, else its own.
+The observation and balance organization (`observationOrganizations`), the
+identity `accounts` page and the filter options (`organizedFilterOptions`) all
+use it, so `kogane.balances.read`, `kogane.observations.*`,
+`kogane.identity.read` and the screens show one name for one account. The
+per-reference `connection` object is unchanged: a reference the review does not
+name gets the account's label but not the review. The
+[2026-12-21 amendment to ADR 0133](0133-processor-account-connection-reviews.md#amendment-2026-12-21-displaying-one-review-across-moneyforward-producers)
+extends review display for an exact v2 mirror on current reads.
 
 ### The card name (`vpass-credit-snapshot` 1.1.0)
 

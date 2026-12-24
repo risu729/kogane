@@ -97,24 +97,55 @@ const claims = async (programId: string): Promise<ClaimRow[]> =>
       .all<ClaimRow>()
   ).results;
 
-test("migration 0033 seeds only programmes with a documented unit and refuses an unverified computable rule", async () => {
+test("migrations seed only programmes with a documented unit and refuses an unverified computable rule", async () => {
   const programs = (
     await env.DB.prepare(
       "SELECT program_id,unit_ref,holding_kind FROM reward_programs ORDER BY program_id",
     ).all<{ program_id: string; unit_ref: string; holding_kind: string }>()
   ).results;
   expect(programs).toEqual([
+    { program_id: "program:d-point", unit_ref: "points:d-point", holding_kind: "reward-points" },
+    { program_id: "program:epos", unit_ref: "points:epos", holding_kind: "reward-points" },
+    { program_id: "program:epos-prepaid", unit_ref: "JPY", holding_kind: "prepaid-balance" },
     { program_id: "program:j-point", unit_ref: "points:j-point", holding_kind: "reward-points" },
+    {
+      program_id: "program:jal-mileage-bank",
+      unit_ref: "miles:jal-mileage-bank",
+      holding_kind: "reward-points",
+    },
+    {
+      program_id: "program:merpay-points",
+      unit_ref: "points:merpay",
+      holding_kind: "reward-points",
+    },
     {
       program_id: "program:mobile-suica-sf",
       unit_ref: "JPY",
       holding_kind: "prepaid-balance",
+    },
+    { program_id: "program:moppy", unit_ref: "points:moppy", holding_kind: "reward-points" },
+    {
+      program_id: "program:mufg-card-exchangeable",
+      unit_ref: "points:mdc-exchangeable",
+      holding_kind: "reward-points",
+    },
+    { program_id: "program:ponta", unit_ref: "points:ponta", holding_kind: "reward-points" },
+    {
+      program_id: "program:recruit-point",
+      unit_ref: "points:recruit-point",
+      holding_kind: "reward-points",
     },
     { program_id: "program:v-point", unit_ref: "points:v-point", holding_kind: "reward-points" },
     {
       program_id: "program:v-point-pay",
       unit_ref: "JPY",
       holding_kind: "prepaid-balance",
+    },
+    { program_id: "program:wester", unit_ref: "points:wester", holding_kind: "reward-points" },
+    {
+      program_id: "program:yodobashi",
+      unit_ref: "points:yodobashi",
+      holding_kind: "reward-points",
     },
   ]);
   const rules = (
@@ -129,7 +160,61 @@ test("migration 0033 seeds only programmes with a documented unit and refuses an
   ).results;
   expect(rules).toEqual([
     {
+      rule_id: "rule:d-point:validity",
+      family: "unsupported",
+      verification: "needs-rule-verification",
+      deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
+    },
+    {
+      rule_id: "rule:epos-prepaid:validity",
+      family: "unsupported",
+      verification: "needs-rule-verification",
+      deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
+    },
+    {
+      rule_id: "rule:epos:validity",
+      family: "unsupported",
+      verification: "needs-rule-verification",
+      deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
+    },
+    {
+      rule_id: "rule:jal-mileage-bank:validity",
+      family: "unsupported",
+      verification: "needs-rule-verification",
+      deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
+    },
+    {
+      rule_id: "rule:merpay-points:validity",
+      family: "unsupported",
+      verification: "needs-rule-verification",
+      deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
+    },
+    {
       rule_id: "rule:mobile-suica-sf:validity",
+      family: "unsupported",
+      verification: "needs-rule-verification",
+      deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
+    },
+    {
+      rule_id: "rule:moppy:validity",
+      family: "unsupported",
+      verification: "needs-rule-verification",
+      deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
+    },
+    {
+      rule_id: "rule:mufg-card-exchangeable:validity",
+      family: "unsupported",
+      verification: "needs-rule-verification",
+      deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
+    },
+    {
+      rule_id: "rule:ponta:validity",
+      family: "unsupported",
+      verification: "needs-rule-verification",
+      deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
+    },
+    {
+      rule_id: "rule:recruit-point:validity",
       family: "unsupported",
       verification: "needs-rule-verification",
       deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
@@ -150,6 +235,18 @@ test("migration 0033 seeds only programmes with a documented unit and refuses an
       rule_id: "rule:v-point:regular-inactivity",
       family: "inactivity",
       verification: "verified",
+      deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
+    },
+    {
+      rule_id: "rule:wester:validity",
+      family: "unsupported",
+      verification: "needs-rule-verification",
+      deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
+    },
+    {
+      rule_id: "rule:yodobashi:validity",
+      family: "unsupported",
+      verification: "needs-rule-verification",
       deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
     },
   ]);
@@ -458,8 +555,9 @@ test("migration 0033 applies on the earlier Layer B schema with rows already pre
 }, 60000);
 
 test("migration 0077 preserves legacy claims and re-promotes their original evidence under v2", async () => {
+  // 0145 indexes the table 0077 creates, so it is applied after it below.
   const upgrade = await startPipeline(
-    layerBMigrations().filter((name) => !name.startsWith("0077_")),
+    layerBMigrations().filter((name) => !name.startsWith("0077_") && !name.startsWith("0145_")),
   );
   try {
     await seedArtifact(upgrade.env, 11, "v-point", "balance-info", "balance-info.json", {
@@ -495,6 +593,7 @@ test("migration 0077 preserves legacy claims and re-promotes their original evid
       "SELECT source_revision FROM core_source_revision WHERE id=1",
     ).first<number>("source_revision");
     await applyMigration(upgrade.env.DB, "0077_reward_bucket_claims_v2.sql");
+    await applyMigration(upgrade.env.DB, "0145_reward_claim_slots.sql");
     expect(
       (await upgrade.env.DB.prepare("SELECT * FROM reward_bucket_claims").all()).results,
     ).toEqual(legacyBefore.results);
@@ -593,6 +692,34 @@ test("an ineligible page cannot starve later reward claims and each batch stays 
   expect(await promoteRewardClaims(env.DB, { limit: 1 })).toMatchObject({
     scanned: 0,
     promoted: 0,
+  });
+});
+
+test("unsupported Recruit slots and units cannot block the first eligible claim", async () => {
+  const parse = await seedParse(971, "recruit-point", "recruit-point-balances", "balances");
+  const metric = "displayed_site_limited_points";
+  const slot = "recruit-point:member:limited:jalan";
+  await seedBalance(parse, slot, metric, 1, "JPY", {});
+  await seedBalance(parse, slot, "displayed_recruit_points", 2, "RECRUIT_POINT", {});
+  await seedBalance(parse, slot + ":other", metric, 3, "RECRUIT_POINT", {});
+  await seedBalance(parse, "recruit-point:member:limited:ponta", metric, 4, "RECRUIT_POINT", {});
+  const eligible = await seedBalance(parse, slot, metric, 5, "RECRUIT_POINT", {
+    _kogane: { earliestExpiry: "2099-12-31", displayedExpiry: "2099-12-31" },
+  });
+  await publishParse(env.DB, parse);
+  expect(await promoteRewardClaims(env.DB, { limit: 1 })).toMatchObject({
+    scanned: 1,
+    promoted: 1,
+    skipped: 0,
+    cursor: eligible,
+  });
+  expect(await rewardPromotionPending(env.DB)).toBe(false);
+  const rows = await claims("program:recruit-point");
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({
+    bucket_kind: "restricted",
+    quantity_coefficient: "5",
+    observed_expiry_json: null,
   });
 });
 

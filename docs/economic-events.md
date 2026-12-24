@@ -107,15 +107,15 @@ purchases and card settlement. The only event writers are the
 card settlement review acceptance ([card settlements](card-settlements.md), bank
 debits from the SMBC and SBI Shinsei adapters). Bank movements, stored-value
 movements, FX, remittances, securities and crypto trades, reward exchanges and
-stored-value funding are observed and shown, but no event, leg, allocation or
-settlement is written from them.
+stored-value funding and seller reports are observed and shown. No event, leg,
+allocation or settlement is written from them.
 
 `packages/domain/src/event-families.ts`
 ([ADR 0053](adr/0053-transaction-family-registry.md)) states this as closed
 codes. `TRANSACTION_FAMILY_REGISTRY` has one entry per parser whose rows are
-transactions or positions (23 today): the families its rows belong to, the
-observation kinds, what the row's external id is and under which `_kogane` key
-the parser records its origin (and how stage A reads it: `provider`,
+transactions or positions. Each entry states the families its rows belong to,
+the observation kinds, what the row's external id is and under which `_kogane`
+key the parser records its origin (and how stage A reads it: `provider`,
 `fingerprint` or `unknown`), the status vocabulary, the provider-stated link
 fields (`execution_sub_number`, `value_date`, `settlement_amount`,
 `commission_stated`, `exchange_rate_stated`, or `none`), and per family whether
@@ -148,11 +148,12 @@ Shinsei's writer admits a row only when that row records its origin (parser
 | `securities-settlement-cash` | unsupported | `sbi-foreign-cash-history`, `sbi-yen-detail-history`                                                                                                                                                                                             | `no_event_writer`, `identity_fingerprint_only`, `identity_origin_unrecorded`, `counterpart_not_stated`, `writer_guard_pending`                                                     |
 | `crypto-execution`           | unsupported | `sbi-vc-executions`, `sbi-vc-position-summary`                                                                                                                                                                                                   | `no_event_writer`, `identity_origin_unrecorded`, `cash_amount_not_stated`, `snapshot_only`, `writer_guard_pending`                                                                 |
 | `crypto-fiat-remittance`     | unsupported | `sbi-vc-cashflows`                                                                                                                                                                                                                               | `no_event_writer`, `identity_origin_unrecorded`, `counterpart_not_stated`, `writer_guard_pending`                                                                                  |
-| `reward-exchange`            | unsupported | `v-point-history-page`                                                                                                                                                                                                                           | `no_event_writer`, `identity_absent`, `not_collected`, `semantics_unobserved`                                                                                                      |
+| `reward-exchange`            | unsupported | `d-point-history`, `v-point-history-page`                                                                                                                                                                                                                           | `no_event_writer`, `identity_absent`, `not_collected`, `semantics_unobserved`                                                                                                      |
 | `prepaid-funding`            | unsupported | `mobile-suica-sf-history`, `paypay-csv`, `v-point-pay-notification-event`                                                                                                                                                                        | `no_event_writer`, `identity_fingerprint_only`, `identity_evidence_digest`, `identity_origin_unrecorded`, `counterpart_not_stated`, `semantics_unobserved`, `writer_guard_pending` |
 | `prepaid-notification`       | unsupported | `v-point-pay-notification-event`                                                                                                                                                                                                                 | `no_event_writer`, `identity_evidence_digest`, `semantics_unobserved`                                                                                                              |
-| `card-purchase`              | supported   | `global-pass-activity`, `myjcb-credit-ledger` (writer), `myjcb-debit-ledger`, `sony-bank-wallet-history`, `vpass-statement-page` (writer)                                                                                                        | `no_event_writer`, `identity_fingerprint_only`, `counterpart_not_stated`, `semantics_unobserved`                                                                                   |
-| `card-settlement`            | supported   | `sbi-shinsei-savings-activity` (writer), `sbi-shinsei-top-balances-and-activity` (writer), `smbc-direct-transactions` (writer)                                                                                                                   | —                                                                                                                                                                                  |
+| `marketplace-sale` | unsupported | `mercari-sales-history` | `no_event_writer`, `identity_fingerprint_only`, `writer_guard_pending` |
+| `card-purchase`              | supported   | `epos-monthly-usage`, `global-pass-activity`, `mufg-card-confirmed-usage`, `myjcb-credit-ledger` (writer), `myjcb-debit-ledger`, `sony-bank-wallet-history`, `vpass-statement-page` (writer) | `no_event_writer`, `identity_fingerprint_only`, `counterpart_not_stated`, `semantics_unobserved`                                                                                   |
+| `card-settlement`            | supported   | `epos-payment-history`, `sbi-shinsei-savings-activity` (writer), `sbi-shinsei-top-balances-and-activity` (writer), `smbc-direct-transactions` (writer) | `no_event_writer`, `identity_fingerprint_only`, `counterpart_not_stated` |
 
 The reasons, all closed:
 
@@ -171,7 +172,7 @@ The reasons, all closed:
   (none at all, or an origin under another key), so stage A reads the origin as
   unknown whatever the id is
   ([which sources supply a provider link id](#which-sources-supply-a-provider-link-id)).
-- `identity_absent` — the row has no external id (V Point history).
+- `identity_absent` — the row has no external id (d POINT and V Point history).
 - `direction_code_unmapped` — the trade direction is a provider code or raw text
   nobody has mapped (SBI Securities `tradeRecordTypeCode`, domestic
   `tradeType`); it is never guessed
@@ -741,9 +742,9 @@ fixtures):
 | SBI Shinsei (`txnReferenceNo`) as parser 0.1.2 stored it, SBI Securities yen detail history (the provider `did`), SBI VC Trade cash flows (`cashflowID`) and executions (`CExecutionId` + `CExecutionIdSubNo`), PayPay (`transactionNumber`) | A provider row id; the parser records no `_kogane.identityOrigin`                                                                                                   | Stage A reads the origin as unknown and pairs nothing. Does not link pending to posted.                                                                                                                                                                                                                                      |
 | V Point Pay                                                                                                                                                                                                                                  | The SHA-256 of the stored notification message, recorded as `_kogane.identityOrigin: "normalized-event-id"`                                                         | One notification, not an id the provider issued; stage A currently reads that text as provider-issued, a limit until a parser release records its origin (no effect today: V Point Pay is in no reconciliation slice). No pending/posted link. A human-adopted writer refuses it (`identity_digest_not_provider`, ADR 0054). |
 | MyJCB                                                                                                                                                                                                                                        | A third-party column survey mentions an approval number on the debit sections                                                                                       | Not read by the deployed ledger parser.                                                                                                                                                                                                                                                                                      |
-| Vpass, MyJCB, Sony Bank (deposit JSON and CSV histories, WALLET), Mizuho, MoneyForward, Mobile Suica, GLOBAL PASS, St.George, SBI Securities foreign trade records                                                                           | External ids derived from a fingerprint of the row's fields plus an occurrence, recorded in `_kogane.identityOrigin`                                                | Not a provider identifier at all.                                                                                                                                                                                                                                                                                            |
+| EPOS, Vpass, MyJCB, Sony Bank (deposit JSON and CSV histories, WALLET), Mizuho, MoneyForward, Mobile Suica, GLOBAL PASS, St.George, SBI Securities foreign trade records                                                                           | External ids derived from a fingerprint of the row's fields plus an occurrence, recorded in `_kogane.identityOrigin`                                                | Not a provider identifier at all.                                                                                                                                                                                                                                                                                            |
 | SBI Securities domestic trade records                                                                                                                                                                                                        | The collector's fingerprint of the table cells plus an occurrence, recorded under `_kogane.externalIdOrigin: "collector-fingerprint"`, not `_kogane.identityOrigin` | Not a provider identifier; stage A, which reads only `identityOrigin`, sees no origin.                                                                                                                                                                                                                                       |
-| V Point history                                                                                                                                                                                                                              | No external id (`_kogane.providerStableId: "unavailable"`)                                                                                                          | Nothing to pair.                                                                                                                                                                                                                                                                                                             |
+| d POINT and V Point histories                                                                                                                                                                                                                              | No external id (`_kogane.providerStableId: "unavailable"`)                                                                                                          | Nothing to pair.                                                                                                                                                                                                                                                                                                             |
 
 So **no source currently supplies a pending-to-posted link id**, and every
 proposal this job writes stays `proposed` until a decision accepts it (a
@@ -1957,3 +1958,11 @@ states those cases in closed codes. Only the read-only review of statements
 without a candidate shows its answer; no lane, table or writer uses it, so a
 multi-debit statement still cannot be accepted, and partial payments and
 refunds against a statement have no model.
+
+## My Digital Connect purchase evidence
+
+[ADR 0148](adr/0148-mufg-card.md) adds confirmed one-payment usage to
+the unsupported card purchases in registry v7. Two equal rows at the same
+shop on the same day remain distinct inside one capture. The occurrence
+counter proves no cross-source identity. Neither the item nor the payment
+date authorizes a settlement or a second purchase through Money Forward.

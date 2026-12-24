@@ -1,3 +1,4 @@
+import { RECRUIT_LIMITED_SITES } from "../../domain/src/recruit-point.ts";
 import { currencyIdentity } from "./instruments.ts";
 import {
   record,
@@ -13,6 +14,10 @@ const LABELS: ReadonlyMap<string, string> = new Map([
   ["vpass", "Vpassカード明細"],
   ["global-pass", "GLOBAL PASSデビット明細"],
   ["prestia", "SMBC信託銀行 PRESTIA"],
+  ["d-point", "dポイントクラブ"],
+  ["mufg-card", "三菱UFJニコス 明細"],
+  ["epos", "エポスカード"],
+  ["mercari-family", "メルカリ 販売履歴"],
   ["myjcb", "MyJCB請求口座"],
   ["smbc-bank", "三井住友銀行 円普通預金"],
   ["mizuho-bank", "みずほ銀行 普通預金"],
@@ -20,6 +25,12 @@ const LABELS: ReadonlyMap<string, string> = new Map([
   ["sony-bank", "ソニー銀行"],
   ["sbi-shinsei-bank", "SBI新生銀行 預金口座"],
   ["sbi-vc-trade", "SBI VCトレード口座"],
+  ["recruit-point", "リクルートポイント"],
+  ["jal", "JAL"],
+  ["moppy", "モッピー"],
+  ["ponta", "PontaWeb"],
+  ["wester", "WESTERポイント"],
+  ["yodobashi", "ヨドバシ・ドット・コム"],
   ["v-point", "Vポイント"],
   ["v-point-pay", "VポイントPay"],
   ["mobile-suica", "モバイルSuica SF"],
@@ -143,6 +154,59 @@ export function otherIdentity(input: IdentityInput): IdentityPlan {
       else if (a === "prestia-bank:relationship")
         account("qualification-aggregate", "provider-monthly-average-qualification", "aggregate");
       break;
+    case "d-point":
+      if (
+        (input.instrument ?? input.currency) === "D_POINT" &&
+        /^d-point:member(?::(?:total|regular|limited))?$/u.test(a)
+      ) {
+        account("reward-account", "provider-member-d-point");
+        plan.account.key = ["d-point:member"];
+      }
+      break;
+    case "mufg-card":
+      if (
+        /^mufg-card:card-[a-z]{16}$/u.test(a) &&
+        ((input.kind === "balance" && input.instrument === "JPY") ||
+          (input.kind === "transaction" && input.currency === "JPY"))
+      ) {
+        account("card-statement-aggregate", "provider-bound-card-inquiry", "aggregate");
+      } else if (
+        /^mufg-card:card-[a-z]{16}:exchangeable$/u.test(a) &&
+        input.kind === "balance" &&
+        input.instrument === "MDC_EXCHANGEABLE_POINT"
+      ) {
+        account("reward-display-aggregate", "exchangeable-points-may-overlap-wallet", "aggregate");
+        plan.account.label = "My Digital Connect 交換可能ポイント";
+      }
+      break;
+    case "epos":
+      if (a === "epos:member:card") {
+        account(
+          "card-statement-aggregate",
+          "provider-member-card-without-subcard-identity",
+          "aggregate",
+        );
+      } else if (a === "epos:member:points:total") {
+        account("reward-account", "provider-member-epos-point-total");
+        plan.account.label = "エポスポイント";
+      } else if (a === "epos:member:prepaid") {
+        account("prepaid-wallet", "provider-member-epos-prepaid-yen");
+        plan.account.label = "エポス プリペイド";
+      }
+      break;
+    case "mercari-family":
+      if (
+        a === "merpay:member:points" &&
+        input.kind === "balance" &&
+        input.instrument === "MERPAY_POINT"
+      ) {
+        account("reward-account", "provider-member-merpay-points");
+        plan.account.label = "メルカリポイント";
+        break;
+      }
+      if (a === "mercari:member:sales" && input.kind === "transaction" && input.currency === "JPY")
+        account("marketplace-sales", "provider-member-sales-without-wallet-link");
+      break;
     case "myjcb":
       if (/^myjcb:[a-z0-9][a-z0-9-]{0,63}:root$/u.test(a))
         account(
@@ -226,6 +290,55 @@ export function otherIdentity(input: IdentityInput): IdentityPlan {
       if (a === "sbi-vc-trade:main")
         account("exchange-account", "provider-exchange-scope-not-securities-account");
       break;
+    case "yodobashi":
+      if (input.instrument === "YODOBASHI_GOLD_POINT" && a === "yodobashi:member:points")
+        account("reward-account", "provider-member-yodobashi");
+      break;
+    case "wester":
+      if (
+        input.instrument === "WESTER_POINT" &&
+        /^wester:member:points:(?:total|basic|limited)$/u.test(a)
+      ) {
+        account("reward-account", "provider-member-wester-points");
+        plan.account.key = ["wester:member:points"];
+      }
+      break;
+    case "ponta":
+      if (input.instrument === "PONTA_POINT" && a === "ponta:member:points")
+        account("reward-account", "provider-member-ponta");
+      break;
+    case "moppy":
+      if (input.kind !== "balance" || input.instrument !== "MOPPY_POINT") break;
+      if (a === "moppy:member:held" || a === "moppy:member:pending") {
+        account("reward-account", "provider-member-moppy");
+        plan.account.key = ["moppy:member"];
+      }
+      break;
+    case "jal":
+      if (
+        a === "jal-mileage-bank:member:miles" &&
+        input.kind === "balance" &&
+        input.instrument === "JMB_MILE"
+      ) {
+        account("reward-account", "provider-member-jmb");
+        plan.account.label = "JALマイレージバンク";
+      }
+      break;
+    case "recruit-point": {
+      if (input.kind !== "balance" || input.instrument !== "RECRUIT_POINT") break;
+      if (a === "recruit-point:member:common") {
+        account("reward-account", "provider-member-recruit-points");
+      } else {
+        const site = RECRUIT_LIMITED_SITES.find(
+          (item) => a === "recruit-point:member:limited:" + item.key,
+        );
+        if (site) {
+          account("reward-account", "provider-member-site-limited-recruit-points");
+          plan.account.label = site.label + " 限定ポイント";
+        }
+      }
+      break;
+    }
     case "v-point":
       if (/^v-point:common:bucket-\d+$/u.test(a)) {
         const type = input.extra.point_type;

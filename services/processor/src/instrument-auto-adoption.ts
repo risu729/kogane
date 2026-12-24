@@ -9,12 +9,11 @@
 //    identifier catalogue and the current mappings only: index seeks, no
 //    observation is read. Zero pairs ends the tick.
 // 2. Otherwise the full candidate read (`queryInstrumentAutoAdoptions`), which
-//    walks every current identity observation once, decides which pairs the
+//    checks sealed uses of eligible identifiers, decides which pairs the
 //    rule adopts. It runs at most once per `EVALUATION_INTERVAL_MS`, judged by
 //    this lane's own tick records, and never past the identity-observation
 //    bound the candidate page enforces: a pair the gate keeps finding but the
-//    rule declines (an unconfirmed currency, say) costs one walk an hour, not
-//    one a tick.
+//    rule declines (an unconfirmed currency, say) costs one read an hour.
 // 3. Each adoption is an `assign` identity command with method `rule` under
 //    the rule's actor, guarded on the subject's mapping revision it was
 //    computed on, on the anchor's mapping as read, and on no `listed_as`
@@ -145,8 +144,7 @@ export async function instrumentAutoAdoptionLane(
   if (recent) return result;
 
   const sql = d1Executor(db);
-  // The candidate page's bound, before the walk: past it the lane fails with
-  // a code rather than walking a store nobody measured.
+  // Apply the candidate page's observation budget before reading facts.
   if ((await readIdentityObservationCount(sql)) > CURRENT_IDENTITY_OBSERVATION_BOUND)
     throw new IdentityObservationBoundExceeded();
   const adoptions = await queryInstrumentAutoAdoptions(sql);
@@ -222,7 +220,7 @@ export function adoptInstrument(
 }
 
 /**
- * More current identity observations than the candidate read may walk. The
+ * The store exceeds the candidate page's observation budget. The
  * scheduler records this class, matched by identity, as the lane's failure
  * code `IdentityObservationBoundExceeded` (`LANE_ERROR_CLASSES`, worker.ts).
  */

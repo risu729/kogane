@@ -18,11 +18,23 @@ import {
  * observation of a provider data type, or no collector feeds them.
  */
 const NOT_A_DATA_TYPE: Readonly<Record<string, string>> = {
+  "d-point-balance": "d POINT CLUB has no registered collector yet (#463)",
+  "d-point-history": "d POINT CLUB has no registered collector yet (#463)",
+  "mercari-sales-history": "Mercari has no registered collector yet (#459)",
+  "mufg-card-billing-overview": "My Digital Connect has no registered collector yet (#458)",
+  "mufg-card-confirmed-usage": "My Digital Connect has no registered collector yet (#458)",
   "moneyforward-canonical-evidence-boundary": "keeps the account pages as evidence, no observation",
   "moneyforward-link-status":
     "the aggregator's per-link update state and last fetch, not a provider data type (ADR 0132)",
   "myjcb-canonical-evidence-boundary":
     "keeps the menu and discovery pages as evidence, no observation",
+  "recruit-point-balances": "Recruit Point has no registered collector yet (#461)",
+  "jal-mileage-bank-miles-balance": "JMB has no registered collector yet (#497)",
+  "merpay-points-balance": "Merpay has no registered collector yet (#486)",
+  "moppy-balance": "Moppy has no registered collector yet (#506)",
+  "ponta-balance": "Ponta has no registered collector yet (#501)",
+  "wester-points-balance": "WESTER Points has no registered collector yet (#498)",
+  "yodobashi-balance": "Yodobashi Gold Point has no registered collector yet (#508)",
   "paypay-csv": "a manual CSV import; PayPay has no collector (#455)",
 };
 
@@ -51,6 +63,7 @@ describe("the provider data-type catalogue", () => {
   test("names only registered parsers, and every other registered parser is named", () => {
     const named = new Set(catalogued.flatMap(([, entries]) => entries.flatMap((e) => e.parsers)));
     for (const parser of named) expect(names, parser).toContain(parser);
+    for (const parser of Object.keys(NOT_A_DATA_TYPE)) expect(names, parser).toContain(parser);
     for (const parser of names)
       expect(named.has(parser) !== Object.hasOwn(NOT_A_DATA_TYPE, parser), parser).toBe(true);
   });

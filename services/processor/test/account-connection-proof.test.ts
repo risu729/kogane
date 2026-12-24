@@ -78,6 +78,25 @@ test("rejects inconsistent principal, duplicate leaf accounts, changed product s
     "connection_direct_response_failed",
   );
 });
+test("only the EPOS card service name as the sole heading identifies this institution", () => {
+  const page = html("").replace("SBI新生銀行", "エポスカード");
+  expect(readConnectionDetail(page)).toMatchObject({ relatedSource: "epos" });
+  for (const heading of [
+    "エポスVisaプリペイドカード",
+    "エポスオーナーカード",
+    "エポスカード（別サービス）",
+    "エポスカード</h1><h1>エポスカード",
+    "エポスカード</h1><h1>別サービス",
+  ]) {
+    expect(() => readConnectionDetail(page.replace("エポスカード", heading))).toThrow(
+      "connection_provider_heading_ambiguous",
+    );
+  }
+  expect(() => readConnectionDetail(page.replace("番号", "名義"))).toThrow(
+    "connection_summary_shape",
+  );
+});
+
 test("rejects ambiguous institution or summary evidence", () => {
   expect(() => readConnectionDetail(html().replace("</h1>", "</h1><h1>三井住友銀行</h1>"))).toThrow(
     "connection_provider_heading_ambiguous",

@@ -70,6 +70,83 @@ describe("Sony Bank WALLET HTML", () => {
     expect(walletMonths(html)[0]?.label).toBe("A&quot;B");
   });
 
+  // The live menu's shape on 2026-12-23: a disabled option without a value,
+  // then each month with an id and one explicit selection.
+  const menu = (options: string) =>
+    `<form name="nablarch_form3"><select name="W131301.referenceDate">${options}</select></form>`;
+  const liveMonth = (value: string, position: number, selected = false) =>
+    `<option id="W131301_referenceDate${position}" value="${value}"${selected ? ' selected="selected"' : ""}>${value}</option>`;
+  const PLACEHOLDER = '<option disabled="disabled">Choose</option>';
+
+  test("reads the live menu across a year boundary and binds later pages to it", () => {
+    const initial = menu(PLACEHOLDER + liveMonth("20270131", 1, true) + liveMonth("20261231", 2));
+    const next = menu(PLACEHOLDER + liveMonth("20270131", 1) + liveMonth("20261231", 2, true));
+    const months = walletMonths(initial);
+    expect(months.map(({ value, submitName }) => [value, submitName])).toEqual([
+      ["20270131", "nablarch_form3_1"],
+      ["20261231", "nablarch_form3_2"],
+    ]);
+    expect(selectedWalletMonth(initial, months)).toBe("20270131");
+    expect(selectedWalletMonth(next, months)).toBe("20261231");
+    // The same months under another date, or a menu that moved on by a month.
+    expect(selectedWalletMonth(next.replaceAll("20270131", "20270130"), months)).toBeNull();
+    expect(
+      selectedWalletMonth(
+        menu(PLACEHOLDER + liveMonth("20270228", 1) + liveMonth("20270131", 2, true)),
+        months,
+      ),
+    ).toBeNull();
+  });
+
+  test("refuses ambiguous selections, invalid options and gaps before claiming any months", () => {
+    const september = liveMonth("20260930", 1);
+    for (const options of [
+      "",
+      PLACEHOLDER,
+      september + '<option selected value="">Choose</option>',
+      PLACEHOLDER.replace("<option ", '<option selected="selected" ') + september,
+      '<option value="">Choose</option>' + september,
+      PLACEHOLDER + PLACEHOLDER + liveMonth("20260930", 1, true),
+      september + '<option selected value="unknown">Unknown</option>',
+      september + '<option value="20260832">Invalid date</option>',
+      september + '<option value="20261331">Invalid month</option>',
+      september + '<option value="20260901">Duplicate month</option>',
+      september + '<option value="20260731">Missing middle month</option>',
+      september + '<option value="20260831" disabled>Disabled month</option>',
+      september + '<option value="20260831">Missing end tag',
+      liveMonth("20260930", 1, true) + liveMonth("20260831", 2, true),
+    ]) {
+      expect(walletMonths(menu(options))).toEqual([]);
+      expect(selectedWalletMonth(menu(options))).toBeNull();
+    }
+    const twoSelects = menu(september).replace(
+      "</form>",
+      '<select name="W131301.referenceDate"></select></form>',
+    );
+    expect(walletMonths(twoSelects)).toEqual([]);
+  });
+
+  test("without an explicit selection the first enabled option is the selected one", () => {
+    const options = PLACEHOLDER + liveMonth("20260930", 1) + liveMonth("20260831", 2);
+    expect(selectedWalletMonth(menu(options))).toBe("20260930");
+  });
+
+  test("accepts fifteen consecutive months including leap day but never a sixteenth", () => {
+    const html = (count: number) => {
+      const options = Array.from({ length: count }, (_, index) => {
+        const value = new Date(Date.UTC(2025, 4 - index, 0))
+          .toISOString()
+          .slice(0, 10)
+          .replaceAll("-", "");
+        return `<option value="${value}">Month</option>`;
+      });
+      return menu(options.join(""));
+    };
+    expect(walletMonths(html(15))).toHaveLength(15);
+    expect(walletMonths(html(15)).at(-1)?.value).toBe("20240229");
+    expect(walletMonths(html(16))).toEqual([]);
+  });
+
   test("identifies the actual selected month, including HTML default selection", () => {
     const explicit = `
       <form name="nablarch_form3"><select name="W131301.referenceDate">

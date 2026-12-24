@@ -19,11 +19,11 @@
 // does not read them (ADR 0004). Whether a month is whole is decided after the
 // walk, from the stored pages, by `monthCheck` in `./shared-collection`.
 import { providerCount } from "./provider-count";
+import { finalizedPagination, MAX_PAGES_PER_MONTH } from "./statement-pagination";
 import type { VpassMonthCapture } from "./shared-collection";
 
 const MEISAI_TOP_PATH = "/memapi/jaxrs/web_meisai/web_meisai_top/v1";
 const MEISAI_ANSWER_PATH = "/memapi/jaxrs/meisai/meisai_ans/v1";
-const MAX_PAGES_PER_MONTH = 100;
 
 type JsonObject = Record<string, unknown>;
 
@@ -67,7 +67,7 @@ export async function collectMonth(post: MemberPost, month: string): Promise<Vpa
   if (!content) throw new Error(`${month} response has no content`);
   if (objectAt(content, "WebMeisaiTopDisplayServiceBean")) {
     let transactions = 0;
-    const seen = new Set<string>();
+    const advance = finalizedPagination();
     const pages: PageCapture[] = [];
     for (let page = 0; page < MAX_PAGES_PER_MONTH; page += 1) {
       pages.push({ kind: "top", index: page, rawJson: current.rawText });
@@ -75,20 +75,11 @@ export async function collectMonth(post: MemberPost, month: string): Promise<Vpa
       const rowCount = arrayAt(bean, "meisaiList").length;
       transactions += rowCount;
       const detail = objectAt(bean, "webMeisaiTopK3Vo");
-      const allCount = integer(detail?.["allCnt"]);
-      const nextPageRow = integer(detail?.["nextPageRow"]);
-      if (
-        (allCount !== null && nextPageRow !== null && allCount < nextPageRow) ||
-        (rowCount === 0 && page > 0)
-      ) {
-        return { pages, transactionCount: transactions };
-      }
-      const candidate = detail?.["nextPageRow"];
-      const cursor =
-        typeof candidate === "string" || typeof candidate === "number" ? String(candidate) : "";
-      if (!cursor || seen.has(cursor)) throw new Error(`${month} returned an invalid page cursor`);
-      seen.add(cursor);
-      current = await post(MEISAI_TOP_PATH, { p01: month, p03: cursor });
+      const step = advance(detail, rowCount);
+      if (step.kind === "complete") return { pages, transactionCount: transactions };
+      if (step.kind === "limit") break;
+      if (step.kind === "invalid") throw new Error(`${month} returned an invalid page cursor`);
+      current = await post(MEISAI_TOP_PATH, { p01: month, p03: step.cursor });
     }
     throw new Error(`${month} exceeded ${MAX_PAGES_PER_MONTH} pages`);
   }

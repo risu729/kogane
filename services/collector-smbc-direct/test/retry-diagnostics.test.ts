@@ -354,6 +354,7 @@ test.each([true, false])(
     // Only completed acquisition ignores cleanup as a cause of failure.
     expect(progress).toMatchObject({
       phase: complete ? "success" : "failed",
+      lastErrorCode: complete ? null : "transactions_service_time_unavailable",
       completedChunks: complete ? 1 : 0,
       totalChunks: 1,
       logoutSucceeded: false,

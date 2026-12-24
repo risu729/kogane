@@ -317,3 +317,125 @@ periods/counts/exports/all statuses; points-wallet
 hosts/paths/schemas/pagination/token renewal-revocation/device
 keys/pinning-integrity/Bitwarden compatibility/app-portal schema
 consistency/event deduplication keys/Cloudflare-OCI replay suitability.
+
+## 13. 2026-12-21 UTC — WESTER Points member inquiry
+
+The owner approved official read-only checks and implementation of feasible
+routes at 14:27 UTC. The
+[WESTER Points inquiry](https://github.com/risu729/kogane/issues/498#issuecomment-7919354587)
+ran in an established desktop Chrome profile between 16:35 and 16:38 UTC. This
+updates the earlier uncertainty about the history window and columns. It does
+not establish a route to the
+[Wesmo! wallet](https://github.com/risu729/kogane/issues/499#issuecomment-7915566599).
+
+### Access and scope
+
+[Member support](https://wester.jr-odekake.net/member/entrylog/) displayed
+WESTER ID and password sign-in with a passkey option. Pateat completed a
+password sign-in without manual interaction. An earlier challenge required
+human action. No interactive verification was visible during this visit.
+First access in a fresh browser, session duration, renewal and standalone
+HTTP reads remain unverified. Any additional verification stops collection.
+
+From the signed-in portal, `マイページへ戻る` opened
+[My Page](https://wester.jr-odekake.net/mypage). Its `ポイント履歴` link
+opened `WESTERポイント照会` at `icoca.jr-odekake.net/pc/pointref.do`.
+The portal header shows an as-of time and points. Do not copy this
+additional witness or invoke `ポイント更新`. The member inquiry supplied
+the split and dates directly. No wallet, card, booking, linkage, exchange,
+top-up or account control was used.
+
+### Balances and through-days
+
+The inquiry showed these sections inside one `div.content`. Each balance
+table was a `table.typeP.widthFix`. Its first row paired a
+`現在のポイント合計` header with a `td.point_count.yourPoint` containing
+integer digits and `ポイント`. No grouped value was observed.
+
+- The first heading ended in `様の現在のWESTERポイント`. Discard the
+  personal prefix before capture. The overall total reconciled to the
+  two displayed subtotals.
+- The `基本ポイント` section contained two further rows. Each paired
+  `YYYY/MM/DD までの有効ポイント` with a quantity in `td.point_count`.
+  The dated quantities summed to the basic subtotal. These are remaining
+  balances by displayed day. An activity entry with the same expiry
+  would be a separate observation of an earlier change.
+- The `期間・用途限定ポイント` heading preceded a
+  `div.tableWrap.js-accordionWrap` containing the subtotal. Only the
+  explicit zero layout with no dated rows was verified. A missing table
+  cannot establish zero. A positive limited subtotal, its use restrictions
+  and a possible breakdown need a new observation.
+
+No `チャージ専用` label appeared. Do not infer an amount, a linkage to
+an ICOCA card or a balance for the wallet. Both the two categories and
+the dated basic amounts are components of displayed totals.
+
+[Article 3 of the terms](https://wester.jr-odekake.net/terms/point-kiyaku/)
+sets the ordinary cutoff at `その翌年の3月末日まで` for an April–March
+accrual year, subject to exceptions. It directs members to the display
+for limited points. [The comparison table](https://wester.jr-odekake.net/point/)
+lists the three respective rules as `ポイント獲得年度の翌年度末（3月末）`,
+`キャンペーンにより異なる` and `無期限`. Keep actual through-days.
+This inquiry supplies no basis for reconstructing grant dates, running
+the consumption order or assigning a time of day.
+
+### Monthly search
+
+The heading was `WESTERポイント履歴（当月を含め過去13ヶ月）`.
+A `table.typeB` held one selector with 13 consecutive `YYYY/MM` options
+in reverse order. The notice states `1ページにつき最大100件まで表示できます。`
+The `検索` control opened `/pc/pointref_search.do` on the same host.
+The initial inquiry did not run the search. Changing the selected month
+left the previous result visible until another search completed.
+
+- An empty search displayed `データが1件も検索されませんでした。` with a
+  diagnostic suffix in `div.noData`. An absent table alone is insufficient.
+- Another month showed `div.detailTableWrap` with a `table.typeE` and
+  the columns `日付`, `サービス箇所`, `内容`, `ポイント数`, `備考` and
+  `内訳`. A displayed date used `YYYY/MM/DD` within the requested month.
+  The quantity was unsigned digits followed by `P`. A remark could be blank.
+- Opening `開く` exposed a sibling `div.js-accordionTarget` with a
+  `table.typeDetail` labelled `ポイント種別`, `ポイント数`, `有効期限`.
+  A `基本` quantity matched the parent row and carried its own slash date.
+  Do not add the two quantities. No active paging link, download,
+  use, expiry, cancellation or unambiguous movement sign was established.
+
+### Route decision
+
+The demonstrated [browser route](../new-collectors.md#2-routes) is a
+D candidate at cost 4. Start with a guarded balance parser and dated
+basic split. Defer activity until the direction, stable row association
+and next-page behavior are verified. Stop on any new challenge. A
+scheduled Worker and production capture require further evidence.
+
+### Member inquiry projection
+
+[ADR 0145](../adr/0145-wester-points-balance.md) accepts a single
+UTF-8 `application/json` projection up to 8 KiB. Use a null URL, dataset
+and unit `points-balance` and artifact key `points-balance.json` in one
+successful run. Remove the personal prefix from the first heading.
+Preserve every table and row in display order. Normalize the space before
+`までの有効ポイント` to one ASCII space and join each integer to its unit.
+
+```json
+{
+  "heading": "WESTERポイント照会",
+  "sections": [
+    { "heading": "様の現在のWESTERポイント", "rows": [["現在のポイント合計", "1200ポイント"]] },
+    {
+      "heading": "基本ポイント",
+      "rows": [
+        ["現在のポイント合計", "1200ポイント"],
+        ["2096/03/31 までの有効ポイント", "480ポイント"],
+        ["2097/03/31 までの有効ポイント", "720ポイント"]
+      ]
+    },
+    { "heading": "期間・用途限定ポイント", "rows": [["現在のポイント合計", "0ポイント"]] }
+  ]
+}
+```
+
+These synthetic quantities reconcile at both levels. Unknown headings,
+a missing or repeated date, a changed table layout or a positive limited
+subtotal stop the read. Do not fill in an absent table, infer a third
+balance or persist the header as another observation.

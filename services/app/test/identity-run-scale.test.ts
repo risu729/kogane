@@ -243,6 +243,13 @@ it("representative parse/run/pin cardinalities preserve current identity eligibi
       "SELECT count(DISTINCT card_token) n FROM identity_vpass_bindings",
     ).first<number>("n"),
   ).toBe(6);
+  // Unit and trade-unit uses of the same identifier collapse to one per
+  // sealed run. Policy 3 is still unsealed and contributes none.
+  expect(
+    await env.DB.prepare(
+      "SELECT count(*) AS n FROM sealed_instrument_uses WHERE identifier_id='scale-money'",
+    ).first<number>("n"),
+  ).toBe(8692);
   let started = performance.now();
   expect(
     await env.DB.prepare("SELECT count(*) n FROM current_identity_observations").first<number>("n"),

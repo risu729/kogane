@@ -1414,10 +1414,10 @@ Remaining limits for
 [the cash-flow issue](https://github.com/risu729/kogane/issues/1227): no crypto
 deposit, crypto withdrawal, staking reward or lending reward response row was
 observed. Their codes and semantics remain unsupported; `asset_transfer` and
-`income` stay `not_collected` in the provider catalogue. Full-list capture is
-not proof that those typed data are collected. Counts per type matching a new
-scheduled collection, full-retention coverage and the additional parameters on
-the deployed HTTP transport remain unverified.
+`income` stay `not_collected` in the provider catalogue. The
+[scheduled HTTP captures](https://github.com/risu729/kogane/issues/1227#issuecomment-7915845486)
+include the recent and historical views. The observed rows do not establish the
+missing types, full retention or parity with every trader filter.
 
 ## 18. Simple-mode documents and spot execution correspondence (2026-11-10)
 
@@ -1512,9 +1512,31 @@ keeps the valid ZIP, while a failed download cannot borrow a previous run's
 unit. CORE 0097 opts only the two document datasets into independent-unit
 metadata parsing; raw evidence listing does not require those policy rows.
 
-[#1249](https://github.com/risu729/kogane/issues/1249) remains partial: annual
-PDF downloads, daily reports, balance/valuation history, provider retention
-limits, and a deployed scheduled run with these document calls are unverified.
+### Monthly cash-flow comparison (2026-12-21)
+
+[Scheduled runs](https://github.com/risu729/kogane/issues/1249#issuecomment-7915847015)
+now retain monthly PDFs and P&L ZIPs. An
+[aggregate check of four sampled runs](https://github.com/risu729/kogane/issues/1249#issuecomment-7916532346)
+found the same number of rows for each exact pair of CSV `日時` and
+`暗号資産/通貨` as for API `eventDatetime` and `currency` in that month.
+The CASHFLOW CSV has no observed cash-flow ID column. A monthly total alone
+could match after one row went missing and another was added in its place.
+
+The collector compares those pairs in memory, including the number of
+occurrences of each pair. An API ID present in both views contributes once
+when the date and currency agree. A disagreement, including a move across
+months, makes the affected comparison unavailable. Distinct API IDs in the
+same currency and second each count. An equal row count with different
+pairs now produces `pnl_api_csv_mismatch` in the independent comparison
+unit. The ZIP remains available. The stored comparison contains only counts
+and status. It cannot establish that monetary values agree or distinguish
+movements sharing a pair. Earlier check artifacts retain their original
+meaning.
+
+[Issue 1249](https://github.com/risu729/kogane/issues/1249) stays open for
+annual PDFs, daily reports and priced valuation history. The dated quantities
+are covered by the
+[existing balance check](#2026-12-10-balance-history-is-already-held-no-new-transport).
 
 ## 19. Intermittent keepalive refusals and recovery (2026-11-11)
 
@@ -1811,3 +1833,52 @@ The catalogue's `valuation_history` stays `not_collected` for
 not the provider's valuations. Priced history exists only in the report PDFs
 and in the P&L CSV's rate and yen-amount columns. #1249 keeps those and the
 daily and annual reports.
+
+## 2026-12-21: execution direction and archived parser inputs
+
+A read-only shape check for
+[issue 1601](https://github.com/risu729/kogane/issues/1601) covered the
+stored `position-summary`, `cashflows-historical-page-NNNN` and
+`executions-{recent,historical}-page-NNNN` artifacts. For parsed pages it
+checked the preserved fields in transaction observations and the current
+parse outcomes. The cash-flow parser had no skipped-status warnings and the
+empty-only position parser accepted every parsed summary. For artifacts
+without a parse run it checked each distinct stored body directly, retaining
+only aggregate results. No provider request was needed.
+
+- Every position summary had an empty body. The direction and quantity of
+  a non-empty group remain unverified.
+- Every filtered cash-flow row had `processStatusType` `PROCESSED`.
+- The only `buySellType` pairs were `value` `"3"` with `attribute` `"buy"`
+  and `"1"` with `"sell"`. Both pairs occurred. The Japanese labels `買` and
+  `売` remain synthetic fixture inputs.
+
+[Executions 0.2.4](../observations.md#sbi-vc-trade-check-both-direction-fields-executions-024)
+requires the code and attribute to agree. This check covers the filtered
+execution pages only. It establishes no direction contract for another feed.
+
+## 2026-12-21: spot execution fields and leverage coverage
+
+The read-only check for
+[issue 1228](https://github.com/risu729/kogane/issues/1228) used the stored
+spot execution rows and distinct archived pages without a parse run.
+Each populated row had `isExOrder: { attribute: "EX", value: "true" }`,
+`isCloseOrder: { attribute: "new", value: "false" }`, a boolean
+`isAuction` and a decimal string `commissionAmount` whose
+`commissionCurrency` matched the quote of `currencyPair`. Both values of
+`isAuction` occurred. On the latest stored run, joining the monthly
+`TRADE_RECORD_LIST` rows to executions by the composite identity from
+section 18 confirmed that `現物` trades marked `販売所（自己）` corresponded
+to `false` and `取引所（委託）` to `true`. The CSV's `取引手数料` text
+matched the API's `commissionAmount` for every matched execution. Only
+aggregate checks were retained. This does not interpret a commission as
+a separate cash movement or proof of settlement.
+
+Every distinct stored leverage answer inspected had the numeric empty
+pagination of section 20. The latest fifteen registered fetches each had
+four `leverage_execution_transport_unverified` units and no other failed
+units. [SBI VC's tool guide](https://www.sbivc.co.jp/services/tools-apps)
+directs PC leverage users to trader mode. Empty HTTP responses cannot show
+whether the gateway applied the filters observed on trader Socket.IO.
+[ADR 0026](../adr/0026-collector-unit-coverage.md#amendment-leverage-execution-evidence-cannot-assert-unverified-transport-coverage-2026-11-12)
+still applies. The catalogue's `execution` capability remains partial.

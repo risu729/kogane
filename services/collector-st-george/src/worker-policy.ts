@@ -69,7 +69,14 @@ export function parseCollectionOutput(value: unknown): CollectionOutput {
   }
   if (input.status !== "success" || Object.keys(input).sort().join(",") !== "snapshot,status")
     throw new Error("invalid-snapshot");
-  const snapshot = parseStGeorgeSnapshot(input.snapshot);
+  // A rejected payload is an invalid snapshot, including when only a
+  // history field is malformed. Never salvage part of a refused account.
+  let snapshot: StGeorgeSnapshot;
+  try {
+    snapshot = parseStGeorgeSnapshot(input.snapshot);
+  } catch {
+    throw new Error("invalid-snapshot");
+  }
   // Bound the complete projection; durable storage splits it into 64 KiB chunks.
   if (new TextEncoder().encode(JSON.stringify(snapshot)).byteLength > 2 * 1024 * 1024)
     throw new Error("invalid-snapshot");

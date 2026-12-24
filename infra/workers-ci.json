@@ -57,6 +57,11 @@
       "config": "wrangler.jsonc"
     },
     {
+      "name": "epos-worker",
+      "path": "services/collector-epos",
+      "config": "wrangler.jsonc"
+    },
+    {
       "name": "processor",
       "path": "services/processor",
       "config": "wrangler.jsonc"
@@ -104,11 +109,6 @@
     {
       "name": "vpass-json",
       "path": "services/collector-vpass",
-      "config": "wrangler.jsonc"
-    },
-    {
-      "name": "vpoint-pay-worker",
-      "path": "services/collector-vpoint-pay",
       "config": "wrangler.jsonc"
     },
     {

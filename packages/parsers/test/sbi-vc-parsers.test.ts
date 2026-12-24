@@ -287,6 +287,20 @@ describe("SBI VC Trade execution pages", () => {
       currency: "JPY",
     });
 
+    expect(buyKogane).toMatchObject({
+      executionKind: "spot",
+      venue: "retail",
+      commission: { text: "10", scale: 0, currency: "JPY" },
+    });
+    expect(sellKogane).toMatchObject({
+      executionKind: "spot",
+      venue: "exchange",
+      commission: { text: "5", scale: 0, currency: "JPY" },
+    });
+    // The reported commission does not turn this trade into a cash movement.
+    expect(buy.amountText).toBeUndefined();
+    expect(sell.amountMinor).toBeUndefined();
+
     const sameTupleHistorical = sbiVcExecutions.parse(
       fixture("executions-recent-page-0001"),
       artifact("executions-historical-page-0001"),
@@ -359,16 +373,13 @@ describe("SBI VC Trade execution pages", () => {
     expect(() =>
       sbiVcExecutions.parse(encode(stringPage), artifact("executions-recent-page-0001")),
     ).not.toThrow();
-    original.body.list[0]!["isCloseOrder"] = { attribute: 7, value: true };
+    original.body.list[0]!["isCorrectedOrderExec"] = "false";
     const result = sbiVcExecutions.parse(encode(original), artifact("executions-recent-page-0001"));
     expect(result.observations).toHaveLength(1);
-    expect(result.warnings.some((warning) => warning.includes("isCloseOrder.attribute"))).toBe(
-      true,
+    expect(result.warnings).toContain(
+      "json:$.body.list[0].isCorrectedOrderExec: expected a boolean; raw value preserved",
     );
-    expect(transaction(result.observations[0]).extra["isCloseOrder"]).toEqual({
-      attribute: 7,
-      value: true,
-    });
+    expect(transaction(result.observations[0]).extra["isCorrectedOrderExec"]).toBe("false");
   });
 
   test("throws on incomplete execution rows and same-page duplicate identities", () => {

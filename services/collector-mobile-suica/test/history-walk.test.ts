@@ -124,6 +124,50 @@ test("changed overlap, missing overlap, repeated capped pages and unknown messag
     fetchMock!.mockRestore();
   }
 });
+test("an unreadable row cannot turn a capped page into a complete 99-row history", async () => {
+  const broken = historyRow("08/28")
+    .replace('name="printCheck"', 'name = "printCheck"')
+    .replace("<td>-100</td>", "");
+  responses([historyPage(historyRow("08/29").repeat(99) + broken)]);
+  const result = await collect().catch((error: unknown) => error);
+  expect(result).toBeInstanceOf(HistoryCollectionError);
+  if (!(result instanceof HistoryCollectionError)) throw new Error("expected history refusal");
+  expect(result.message).toBe("history_row_shape_invalid");
+  expect(result.artifacts.map((artifact) => artifact.dataset)).toEqual(["sf-history-html"]);
+  expect(decode(result.artifacts[0]!.body as Uint8Array, "shift_jis")).not.toContain(
+    "synthetic-private-state",
+  );
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+test("print controls must correspond to their own rows even when page totals agree", () => {
+  const good = historyRow("08/29");
+  const unmarked = historyRow("08/28").replace('<input name="printCheck">', "");
+  const missing = historyRow("08/28").replace("<td>-100</td>", "");
+  const duplicate = good.replace(
+    '<input name="printCheck">',
+    '<input name="printCheck">'.repeat(2),
+  );
+  for (const rows of [good + missing + unmarked, duplicate + unmarked]) {
+    expect(() => parseHistoryRows(historyPage(rows), "2026-08-30")).toThrow(
+      "history_row_shape_invalid",
+    );
+  }
+});
+
+test("spaced print controls still identify the dated rows", () => {
+  const page = historyPage(
+    historyRow("08/29") + historyRow("08/28").replace('name="printCheck"', "name = 'printCheck'"),
+  );
+  expect(parseHistoryRows(page, "2026-08-30")).toHaveLength(2);
+});
+
+test("a print control contradicts the known empty form even with a spaced name", async () => {
+  responses([emptyPage + '<input name = "printCheck">']);
+  await expect(collect()).rejects.toThrow("history_response_invalid");
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
 test("strict dates reject calendar normalization and unsupported monetary text", () => {
   expect(() => parseHistoryRows(historyPage(historyRow("02/30")), "2026-08-30")).toThrow(
     "history_date_invalid",

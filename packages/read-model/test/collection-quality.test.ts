@@ -6,17 +6,19 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, test } from "bun:test";
-import { explain, type PlanStep } from "./card-usage-plan";
+import { beforePublishedCaptureIndex } from "./captures-before-index";
+import { explain, PUBLISHED_CAPTURE_SEARCH, type PlanStep } from "./card-usage-plan";
 import { fullCoreSchema } from "./card-usage-scale-fixture";
 import {
   LEGACY_CELL_QUALITY_SQL,
   LEGACY_CELL_QUALITY_SQL_SHA256,
 } from "./collection-quality-cells-legacy-sql";
-import { QualityStore } from "./collection-quality-fixture";
+import { QualityStore, expectedStatusCell } from "./collection-quality-fixture";
 import { withoutSbiLegacySnapshotPartition } from "../../parsers/test/snapshot-partition-compatibility";
 import {
   ACCOUNT_COVERAGE_SQL,
   CELL_QUALITY_SQL,
+  STATUS_CELLS_SQL,
   COLLECTION_QUALITY_ROW_BOUND,
   ONE_SOURCE_QUALITY_SQL,
   SCHEDULE_QUALITY_SQL,
@@ -43,6 +45,7 @@ import {
   MONEYFORWARD_MEMBER,
   VPOINT_MEMBER,
   MYJCB_PAST_MONTHS_MEMBER,
+  UNIT_CAPTURE_PARSERS,
 } from "../src/current-captures";
 
 const JOBS = JSON.parse(
@@ -608,7 +611,13 @@ describe("collection quality: the uncomposed per-query rules are the ones the re
     // Both ways: a rule added to a read, or one dropped from it, fails until
     // the list (or the composition) follows.
     expect(narrowedParsers(reads)).toEqual(
-      [...Object.keys(COMPOSED), ...UNCOMPOSED_QUERY_RULE_PARSERS].sort(),
+      [
+        ...Object.keys(COMPOSED),
+        ...UNCOMPOSED_QUERY_RULE_PARSERS,
+        // One artifact per unit, and the unit is in the cell key, so the cells
+        // need no rule of their own (unit-captures.test.ts).
+        ...UNIT_CAPTURE_PARSERS,
+      ].sort(),
     );
     // The guard is read the way the shipped texts write it.
     expect(
@@ -642,9 +651,10 @@ function ancestors(steps: readonly PlanStep[], step: PlanStep): string[] {
 }
 
 /**
- * The snapshot CTEs composed unchanged: each makes the one pass over the
- * artifacts (and the automatic index over the terminal reports) the
- * Transactions, Balances and Positions reads already make.
+ * The shared snapshot CTEs have their own plan checks. Only the two
+ * generic container rankings still require a pass over all artifacts
+ * in the detail and account reads. The parser-specific rankings are
+ * checked separately below, including the status read.
  */
 const COMPOSED_SNAPSHOT_STEPS = [
   /^(?:MATERIALIZE|CO-ROUTINE) ranked_global_pass_snapshots$/u,
@@ -876,6 +886,28 @@ describe("collection quality on the complete CORE schema without statistics", ()
       expect(unboundedScans(explain(scaled.db, sql, []))).not.toEqual([]);
   });
 
+  test("all seven named capture rankings start from the parser index", () => {
+    for (const plan of [
+      explain(scaled.db, CELL_QUALITY_SQL, ["vpass", 0]),
+      explain(scaled.db, STATUS_CELLS_SQL, ["vpass"]),
+      explain(scaled.db, ACCOUNT_COVERAGE_SQL, ["vpass"]),
+    ]) {
+      expect(plan.filter((step) => step.detail === PUBLISHED_CAPTURE_SEARCH)).toHaveLength(7);
+      const namedCaptures = plan.filter((step) =>
+        ancestors(plan, step).some((parent) =>
+          /^(?:MATERIALIZE|CO-ROUTINE) (?:cq_)?ranked_(?:global_pass|myjcb|moneyforward|smbc_direct|vpass)_snapshots$|^(?:MATERIALIZE|CO-ROUTINE) ranked_vpoint_runs$/u.test(
+            parent,
+          ),
+        ),
+      );
+      expect(
+        namedCaptures.filter((step) =>
+          /^(?:SCAN (?:a|t|p|fa|f)\b|SEARCH (?:a|t|p|fa|f) USING AUTOMATIC )/u.test(step.detail),
+        ),
+      ).toEqual([]);
+    }
+  });
+
   test("the cell read reaches one source by index and scans nothing whole but the composed snapshot CTEs", () => {
     const steps = explain(scaled.db, CELL_QUALITY_SQL, ["global-pass", 0]);
     expect(unboundedScans(steps)).toEqual([]);
@@ -954,9 +986,11 @@ describe("collection quality on the complete CORE schema without statistics", ()
     ).toEqual([]);
   });
 
-  test("sharing CTEs preserves the frozen cell page apart from the explicit SBI legacy partition", () => {
-    // Keep the pre-ADR 0088 text, allowing only ADR 0109's closed partition alias.
-    const legacyPartition = withoutSbiLegacySnapshotPartition(CELL_QUALITY_SQL);
+  test("only the SBI partition and published capture selection differ from the frozen cell page", () => {
+    // ADRs 0109 and 0129 specify the two differences from pre-0088 SQL.
+    const legacyPartition = withoutSbiLegacySnapshotPartition(
+      beforePublishedCaptureIndex(CELL_QUALITY_SQL, 7),
+    );
     expect(createHash("sha256").update(legacyPartition).digest("hex")).toBe(
       LEGACY_CELL_QUALITY_SQL_SHA256,
     );
@@ -985,6 +1019,7 @@ describe("collection quality on the complete CORE schema without statistics", ()
         if (page.length <= 500) break;
       }
       expect(legacy.length).toBeGreaterThan(0);
+      expect(scaled.all(STATUS_CELLS_SQL, [source])).toEqual(legacy.map(expectedStatusCell));
       const accounts = scaled.all<CellQualityRow & { accounts_json: string }>(
         ACCOUNT_COVERAGE_SQL,
         [source],
@@ -993,6 +1028,37 @@ describe("collection quality on the complete CORE schema without statistics", ()
       // The scaled store writes no identity rows: no cell names an account.
       expect(accounts.every((row) => row.accounts_json === "[]")).toBe(true);
     }
+  });
+
+  test("status computes current membership only for gaps and omits the identity and product joins", () => {
+    const steps = explain(scaled.db, STATUS_CELLS_SQL, ["vpass"]);
+    // The two additional accesses are to cq_cells (gap) and cq_ordered
+    // (fa), both already scoped to this source. No change to the shared
+    // plan guard for detailed cells.
+    expect(
+      unboundedScans(steps).filter(
+        (step) =>
+          step !== "SCAN gap" &&
+          !/^SEARCH fa USING AUTOMATIC (?:PARTIAL )?COVERING INDEX .*current_rule=/u.test(step),
+      ),
+    ).toEqual([]);
+    const details = steps.map((step) => step.detail);
+    expect(details).toContain("SCAN gap");
+    expect(details.some((step) => /^SEARCH fa USING AUTOMATIC .*current_rule=/u.test(step))).toBe(
+      true,
+    );
+    expect(
+      details.some((step) =>
+        step.includes("idx_fetch_artifacts_source_dataset_time (source_id=?)"),
+      ),
+    ).toBe(true);
+    expect(
+      details.filter((step) =>
+        /cq_publication|cq_claims|(?:transaction|balance|position|valuation|identity)_observations/u.test(
+          step,
+        ),
+      ),
+    ).toEqual([]);
   });
 
   test("the summary reads are keyed by job, run and source", () => {

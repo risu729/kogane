@@ -1,3 +1,4 @@
+import { BEFORE_RUN_LOOKUP } from "./reward-buckets-before-run";
 import { expect, test } from "bun:test";
 import type { SQLQueryBindings } from "bun:sqlite";
 import { QualityStore } from "./collection-quality-fixture";
@@ -183,6 +184,7 @@ test("same-capture complete bucket membership replaces total once; newer total e
   const s = new QualityStore();
   try {
     const old = captured(s, 1, "100", syntheticJPointHistory());
+    expect(current(s)).toEqual(current(s, BEFORE_RUN_LOOKUP));
     expect(current(s).map((r) => r.quantity_coefficient)).toEqual(["0", "40", "60"]);
     expect(current(s).every((r) => r.jpoint_history_state === "current")).toBe(true);
     const reader = createRewardReader({
@@ -251,6 +253,7 @@ test("scaled seeded captures without history equal the frozen reader and use ind
       seed = (seed * 1664525 + 1013904223) >>> 0;
       captured(s, i, String(seed % 10000), undefined, { conn: `synthetic-${seed % 17}` });
     }
+    expect(current(s)).toEqual(current(s, BEFORE_RUN_LOOKUP));
     expect(withoutCohort(current(s))).toEqual(current(s, LEGACY_PRE_JPOINT_REWARD_SQL));
     const plan = s.db
       .query("EXPLAIN QUERY PLAN " + CURRENT_REWARD_BUCKETS_SQL)

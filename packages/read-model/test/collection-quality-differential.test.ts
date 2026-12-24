@@ -9,6 +9,7 @@
 // revision corrects. `drawn` records the states the seeds drew; the last test
 // checks that the seeds together drew each of them. The scaled store's
 // differential is in collection-quality.test.ts. Every value is synthetic.
+import { beforePublishedCaptureIndex } from "./captures-before-index";
 import { createHash } from "node:crypto";
 import { beforeAll, describe, expect, test } from "bun:test";
 import {
@@ -16,6 +17,7 @@ import {
   ACCOUNT_COVERAGE_SQL,
   type AccountCoverageRow,
   CELL_QUALITY_SQL,
+  STATUS_CELLS_SQL,
   type CellQualityRow,
 } from "../src/collection-quality";
 import { fullCoreSchema } from "./card-usage-scale-fixture";
@@ -23,7 +25,12 @@ import {
   LEGACY_CELL_QUALITY_SQL,
   LEGACY_CELL_QUALITY_SQL_SHA256,
 } from "./collection-quality-cells-legacy-sql";
-import { type ArtifactSpec, type ParseSpec, QualityStore } from "./collection-quality-fixture";
+import {
+  type ArtifactSpec,
+  type ParseSpec,
+  expectedStatusCell,
+  QualityStore,
+} from "./collection-quality-fixture";
 import { withoutSbiLegacySnapshotPartition } from "../../parsers/test/snapshot-partition-compatibility";
 
 beforeAll(() => {
@@ -292,12 +299,12 @@ function cellsOf(rows: readonly AccountCoverageRow[]): CellQualityRow[] {
   return rows.map(({ accounts_json: _accounts, ...cell }) => cell);
 }
 
-test("the frozen cell page differs only in the explicit SBI legacy snapshot partition", () => {
+test("the frozen cell page differs only in the SBI partition and published capture selection", () => {
   const hash = (text: string) => createHash("sha256").update(text).digest("hex");
   expect(hash(LEGACY_CELL_QUALITY_SQL)).toBe(LEGACY_CELL_QUALITY_SQL_SHA256);
-  expect(hash(withoutSbiLegacySnapshotPartition(CELL_QUALITY_SQL))).toBe(
-    LEGACY_CELL_QUALITY_SQL_SHA256,
-  );
+  expect(
+    hash(withoutSbiLegacySnapshotPartition(beforePublishedCaptureIndex(CELL_QUALITY_SQL, 7))),
+  ).toBe(LEGACY_CELL_QUALITY_SQL_SHA256);
 });
 
 describe("the cell page and the account read equal the shipped cell page on random stores", () => {
@@ -312,6 +319,9 @@ describe("the cell page and the account read equal the shipped cell page on rand
             expect(world.store.all<CellQualityRow>(CELL_QUALITY_SQL, [source, offset])).toEqual(
               world.store.all<CellQualityRow>(LEGACY_CELL_QUALITY_SQL, [source, offset]),
             );
+          expect(world.store.all(STATUS_CELLS_SQL, [source])).toEqual(
+            legacy.map(expectedStatusCell),
+          );
           const accounts = world.store.all<AccountCoverageRow>(ACCOUNT_COVERAGE_SQL, [source]);
           expect(cellsOf(accounts)).toEqual(legacy);
           for (const row of accounts) {

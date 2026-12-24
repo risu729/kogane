@@ -60,6 +60,17 @@ read-only login above did not need them.
   page/record counts and cookie names.
 - `manifest.json`: R2 key, SHA-256, bytes and success/failure per artifact.
 
+The WALLET month menu must offer 1–15 distinct, consecutive months with valid
+dates and select one of them. The live menu (stored pages of 2026-12-23 UTC)
+starts with one disabled option that has no value; that placeholder is not a
+month and must not be selected. Each later page must select the requested month
+and offer the same months in the same order. Anything else stops the step with
+`core_wallet_failed`: the partial run keeps the bank steps that finished as
+evidence and has no WALLET page, but none of it is parsed and the supplements do
+not start, so that day publishes no Sony Bank data. The terminal planner also
+refuses WALLET pages with a missing or repeated month before it declares the
+`wallet-months` range, which covers the offered months only.
+
 The same session then reads two supplements, each persisted as its own terminal
 run with the core run's ID as `acquisitionSessionRef` and `attemptId`
 (`collectSonyBank` and `runSharedCollection`, `src/sony-bank.ts` and
@@ -72,10 +83,14 @@ run with the core run's ID as `acquisitionSessionRef` and `attemptId`
   dataset (`realised-gains`); the response and CSV stay evidence.
 - Delivered documents: `delivered-documents.json` (the foreign-deposit document
   list for the five years ending yesterday) and `delivered-document-NNNN.pdf`
-  for each listed contract document. PDFs are fetched only when the list's
-  stated total equals its rows and is at most ten (one observed page); otherwise
-  the run ends with `document_list_incomplete`. Full provider retention is
-  unconfirmed, so a run that stored every listed PDF ends `success` with
+  for each listed contract document. The stated total must equal the row count
+  and be at most ten (one observed page), or the run reports
+  `document_list_incomplete`. Every entry must have the observed type and a
+  unique, nonnegative integral document number. A bad entry anywhere on the
+  page leaves the list as evidence and reports `document_list_invalid` before
+  requesting any PDF. Valid lists retain their original order.
+  Full provider retention is unconfirmed, so a run that stored every listed
+  PDF ends `success` with
   coverage `partial` and `coverageLimit: document_retention_unconfirmed` in its
   manifest
   ([ADR 0100, amendment 2026-12-18](../../docs/adr/0100-sony-realised-gains-documents.md#amendment-2026-12-18-unproved-retention-lowers-coverage-not-the-outcome)).

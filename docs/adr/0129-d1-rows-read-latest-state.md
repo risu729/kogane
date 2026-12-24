@@ -633,3 +633,185 @@ The draft's open questions, as the accepted design answers them:
   read; the ledger tests for the snapshot-input revision; the plan lint.
 - After each deploy: the Processor's `invocation_budget.lanes.*.d1RowsRead`
   per tick and the D1 daily rows read, reported in the pull request.
+
+## Coverage for balance candidates (2026-12-21)
+
+### Context
+
+The balance capture read every published coverage claim in financial views in
+descending parse order. Once this history passed 5,000 claims every capture
+refused. The active READ pointer stopped advancing on December 14 even as new
+evidence arrived in CORE. The
+[incident measurements](https://github.com/risu729/kogane/issues/1491#issuecomment-7916717210)
+show that even all historical balance parses plus the newest attempt per unit
+needed fewer claims than the bound.
+
+### Decision
+
+Read every claim of each visible candidate parse, plus every claim of the
+newest visible published parse with claims in each candidate's source,
+dataset and fetch unit. A failed attempt without a balance can mark an older
+candidate stale. The union removes duplicate parse IDs. Preserve descending
+parse ID and make the old reverse index walk's tie order explicit, descending
+scope key then row ID. This keeps the first claim used for freshness and
+the weakest completeness across all of a candidate's claims. Keep the same
+5,001-row probe and refuse above 5,000.
+
+A larger budget would only delay another refusal. An index on the claim
+scope would lose window claims and other evidence with a different key.
+Joining the newest artifacts first would order by capture instead of parse,
+which changes the result after replay. CORE 0132 therefore materializes one
+entry per visible published artifact and parser with claims. Its covering
+index supplies the greatest parse ID by artifact source, dataset and unit,
+with absent parts represented by empty strings as before.
+
+### Maintenance and rollback
+
+Apply the additive migration before deploying the Processor. It backfills
+from `balance_coverage_scope_inputs`. Transactions that publish or change a
+pointer, append a late claim, seal a run or exclude one from financial views
+maintain the same set through keyed triggers. Activation and rollback both
+change the publication pointer. A replacement without claims removes the
+old entry. The lookup is derived and has no input revision of its own.
+The underlying evidence and visibility changes still fence capture. No
+balance, claim, decision or snapshot is rewritten.
+
+After deployment compare both set differences between the view and
+`balance_coverage_scopes`, check that capture no longer refuses for
+historical coverage and verify the sealed READ pointer advances. Rolling
+back the Worker leaves the lookup current for a subsequent rollout. The
+prior reader may refuse again above its global limit and retain the last
+sealed snapshot. Corrections to the lookup can be made in a forward
+migration by rebuilding it from the view.
+
+### Verification
+
+`balance-coverage.test.ts` compares the rows consumed from the frozen
+pre-0132 query on seeded stores and tests backfill, delayed evidence,
+publication changes, exclusions, ties and both sides of the budget.
+It checks plans for the read and for lookup maintenance without statistics.
+`tick-rows-read.test.ts` measures the capture through its real caller with
+the same current balances over twice as much history.
+
+## Parser-specific capture lookups (2026-12-21)
+
+### Context
+
+The current card usage page and the stale-key pass share two capture rankings
+with Transactions and collection quality. Both rankings used to visit the
+whole evidence store. The no-statistics plan either walked all artifacts
+or built automatic indexes over the terminal reports. Other named capture
+rankings used the same chain. Most of those rows concern a different parser.
+
+### Decision
+
+Start from each requested parser's publication pointers. CORE 0026 checks the
+artifact, parser and version when it inserts or advances a pointer. CORE 0017
+preserves those fields on the referenced parse. A successful unpublished parse
+therefore cannot enter the ranking. CORE 0108's partial covering index already
+holds the three columns needed for a parser lookup. The query spells out its
+`coalesce` predicate and uses `CROSS JOIN` to look up each artifact and run by
+key through the visibility views. Keep the run or independent unit eligibility
+test, all partition keys, tie breaks, MyJCB positions and Vpass, GLOBAL PASS
+and V Point completeness checks. In particular, a sibling page that never
+published still counts toward the expected inventory.
+
+This applies to the two MyJCB rankings, Vpass statements, GLOBAL PASS activity,
+SMBC Direct history, MoneyForward monthly transactions and V Point runs. The
+generic container rankings still support unknown parsers. The Processor's
+memo, revisions, decision rules, digest inputs and schedules stay as before.
+A separate table of winners would also require invalidation on evidence
+changes, late publications and policy updates. This smaller step uses the
+existing index and needs no migration. Reverting the query restores the
+earlier read cost.
+
+### Verification and limits
+
+[The 30- and 60-day fixtures](../read-model.md#rows-read-by-the-latest-state-reads)
+measure D1 work with Miniflare. At 60 days the stale-key read went from
+32,606 to 24,089 rows per call and the current usage page went from 27,702
+to 23,137. The ceilings are 26,500 and 25,500, with growth capped at twice
+the 30-day store. The same stores returned the same inline balance candidates
+as the previous capture query. The selections at 60 days fell from
+43,927 to 26,550 rows, and the entire inline read from 73,377 to 55,101.
+
+The no-statistics plan requires two covering searches for each card read
+and seven for each collection quality read. The previous whole-artifact
+allowance is gone. Compare the inline balance rows with the previous chain
+and compare card and quality reads with their independent frozen SQL on
+scaled and seeded stores. The number of relevant published captures and
+the live recognition key inventory can still grow. This improves one part
+of [#1491](https://github.com/risu729/kogane/issues/1491).
+
+## Amendment 2026-12-23: reward claims by slot
+
+- Status: accepted (merged 2026-12-23 in
+  [#2157](https://github.com/risu729/kogane/pull/2157))
+
+### Context
+
+The current reward buckets are the newest published claim of each (programme,
+holding, bucket) slot, and for V Point the claims of its newest eligible run.
+The read walked every claim of every programme to find them, and the Processor
+runs it on a schedule. In production on 2026-12-23 UTC there were 8,974 claims
+for 6 current buckets. 8,380 of the claims were Mobile Suica's, for one bucket.
+
+### Decision
+
+CORE 0145 adds the index `reward_bucket_claims_v2_slot` on (`program_id`,
+`holding_ref`, `bucket_ref`, `promotion_release`, `observed_at`). The read then
+collects candidate claims by key, and the unchanged ranking applies every
+eligibility rule to them:
+
+- For most programmes it steps from slot to slot on the index and takes the
+  newest published claim of each.
+- For V Point it starts from the visible artifacts of the chosen run and takes
+  the claims of their published parses. Only that run can hold a current bucket.
+- For J-POINT it takes every claim, as before. Which one is current depends on
+  the newest total and history
+  ([ADR 0107](0107-myjcb-point-history-and-document-boundary.md)), and finding
+  those walks the J-POINT captures already.
+
+A read filtered to one programme skips the parts of the others. The J-POINT
+history columns are NULL for a bucket of another programme without reading the
+J-POINT captures. Before, they were read for every bucket, which cost one row
+per stored MyJCB artifact.
+
+Options not taken:
+
+- Only the V Point part, without an index. Every other claim is then read twice.
+  In a production comparison of the claim reads alone, over all programmes, the
+  rows read went from 32,374 to 47,323.
+- An index that starts with `promotion_release`. SQLite then answers the
+  high-water read of a release (`CLAIMS_HIGH_WATER_SQL`) from it, by reading
+  every claim of the release instead of the last row of the table.
+- A table of winning claims. Every publication and rollback would have to
+  maintain it.
+
+### Consequences
+
+Each new claim writes one more index row. A slot whose newest claims belong to
+superseded parses costs one row and one probe per such claim until a published
+one is found. J-POINT claims, and the captures its cohort reads walk, still grow
+with history, as does the inline choice of the V Point run in on-demand reads
+([#1491](https://github.com/risu729/kogane/issues/1491)).
+
+Rolling back the reader needs no migration. The index can stay.
+
+### Verification
+
+`reward-snapshot.test.ts`, `jpoint-history-cohort.test.ts` and
+`snapshot-memo.test.ts` compare every column with the frozen previous query on
+random, scaled and mixed-programme stores: superseded parses, other releases,
+several holdings and buckets, ties, programme filters and offsets. They also
+check the plans without statistics. `tick-rows-read.test.ts` measures the
+scheduled read in Miniflare D1. On a store whose only claims are V Point's it
+costs 60 rows for both 30 and 60 capture days (290 and 530 before). With one
+Mobile Suica claim more per day it costs 75 for both, and a read filtered to
+Mobile Suica 25. J-POINT claims stay in proportion: one more per day adds 433
+rows at 30 days and 853 at 60.
+
+In production on 2026-12-23 UTC, after the deploy, the scheduled form of the
+read went from 36,572 rows to 9,403 with the same six buckets. That is a
+comparison of the two queries with the newest stored V Point run, not of two
+ticks.

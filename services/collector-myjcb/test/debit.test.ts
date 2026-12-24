@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { collectDebit, collectDebitOther } from "../src/debit";
 import { myJcbRunPlan } from "../src/shared-collection";
 import {
@@ -304,4 +304,97 @@ test("the other-statement empty page is admitted with the site header's logo hea
     header,
   ])
     expect(page(changed)).toBe(false);
+});
+
+test("other-statement refusals distinguish menu shape from failed reads and unobserved detail pages", async () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const validMenu = '<select name="seq"><option value="1">synthetic</option></select>';
+    const malformed =
+      '<select name="seq"><option value="">private</option><option value="1">one</option><option value="1">duplicate</option><option value="0">latest</option><option value="private-value">private</option><option>missing</option></select>';
+    for (const [menu, detail, expected, kept] of [
+      [null, null, { reason: "menu_read_failed" }, 0],
+      [
+        "<h1>private notice</h1>",
+        null,
+        {
+          reason: "menu_shape_unsupported",
+          selects: 0,
+          options: 0,
+          placeholders: 0,
+          latest: 0,
+          duplicates: 0,
+          unknown: 0,
+        },
+        1,
+      ],
+      [
+        malformed,
+        null,
+        {
+          reason: "menu_shape_unsupported",
+          selects: 1,
+          options: 6,
+          placeholders: 1,
+          latest: 1,
+          duplicates: 1,
+          unknown: 2,
+        },
+        1,
+      ],
+      [validMenu, null, { reason: "detail_read_failed" }, 1],
+      [validMenu, "<h1>private detail</h1>", { reason: "detail_shape_unsupported" }, 2],
+    ] as const) {
+      warn.mockClear();
+      let reads = 0;
+      const result = await collectDebitOther({
+        async get(operation) {
+          reads++;
+          const text = operation === "debit-other-menu" ? menu : detail;
+          if (text === null) throw new Error("private provider details");
+          return {
+            url: new URL("https://my.jcb.co.jp/"),
+            status: 200,
+            contentType: "text/html; charset=utf-8",
+            body: new TextEncoder().encode(text).buffer,
+          };
+        },
+      });
+      expect(result.code).toBe("partial");
+      expect(result.artifacts).toHaveLength(kept);
+      expect(reads).toBe(menu === validMenu ? 2 : 1);
+      expect(warn.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([
+        { event: "myjcb-debit-other-refused", ...expected },
+      ]);
+    }
+  } finally {
+    warn.mockRestore();
+  }
+});
+
+test("an unsupported detail warns once and leaves later offered debit periods readable", async () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const result = await collectDebitOther({
+      async get(operation) {
+        const text =
+          operation === "debit-other-menu"
+            ? '<select name="seq"><option value="1">one</option><option value="2">two</option></select>'
+            : "<h1>private page</h1>";
+        return {
+          url: new URL("https://my.jcb.co.jp/"),
+          status: 200,
+          contentType: "text/html; charset=utf-8",
+          body: new TextEncoder().encode(text).buffer,
+        };
+      },
+    });
+    expect(result.code).toBe("partial");
+    expect(result.artifacts).toHaveLength(3);
+    expect(warn.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([
+      { event: "myjcb-debit-other-refused", reason: "detail_shape_unsupported" },
+    ]);
+  } finally {
+    warn.mockRestore();
+  }
 });

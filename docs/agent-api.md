@@ -754,21 +754,23 @@ grant's `maxRows` refuses says `paging.stoppedBy: "budget"` with `hasMore:
 true` and `next: null`, where `nextOffset` alone is null as on the last page.
 `nextOffset` is deprecated in their favour and kept for one release.
 
-Each call walks every current identity observation, linear in captured
-history (ADR 0055 amendment, Cost). Routine polling of this tool needs a
-written bound (a rate, or a cached or projected candidate set) before it is
-configured.
+Each call checks current eligibility for the sealed references of security,
+crypto and product identifiers
+([ADR 0055](adr/0055-instrument-candidates.md#sealed-instrument-references-2026-12-23)).
+Its cost still grows with their history. Routine polling of this tool needs
+a written bound before it is configured.
 
 Authorization, in order, after the Access check and the grant lookup:
 `records.read`, else `403 unauthorized`; sources and accounts both `"*"`, else
 `403 evidence_restricted` (`scope:source`, `scope:account`), because pairs span
 sources; `offset + 50` within `maxRows`, else `413 budget_exceeded`. All three
 are decided before the store is read. A store holding more than 500,000 current
-identity observations (counted from the identity run seals before the walk) is
-`413 budget_exceeded` (`budget:identityObservations=500000`); a store past the
-read's own bounds is `413 budget_exceeded` (`budget:instrumentResolution`); an
-`identifierId` the read does not hold is `403 evidence_restricted`; an unknown
-key is `400 unsupported_semantics` and a malformed value `400 invalid_query`.
+identity observations (counted from the identity run seals before reading facts)
+is `413 budget_exceeded` (`budget:identityObservations=500000`); a store past
+the read's own bounds is `413 budget_exceeded` (`budget:instrumentResolution`);
+an `identifierId` the read does not hold is `403 evidence_restricted`; an
+unknown key is `400 unsupported_semantics` and a malformed value
+`400 invalid_query`.
 
 It reads and never writes. A proposed candidate carries `commands`: the
 `identity.assign` (adopt; absent while the candidate is held) and
@@ -1061,20 +1063,18 @@ the `idArgument` an id goes in (or null), the tool's fixed `arguments`, and
 | `maintenance-survey.proposal`        | re-survey proposals no decision names, of the grant's `scheduleSources` (the survey read's `attention`)                                     | proposal ids in id order                                  | `kogane.schedules.survey.read`; decided by `kogane.schedules.survey.decide`                         |
 | `change-plan.open`                   | plans `planned` or `approved` whose `expires_at` is after now                                                                               | plan ids, oldest first                                    | `kogane.command.simulate` with `planId`, page `/confirm/{id}`; approved by `kogane.command.approve` |
 
-A line whose page the deployment does not serve (the card settlement views,
-card purchase recognition, `SCHEDULES_ENABLED`, `COMMANDS_ENABLED`) is
-`not_served`; a line whose handler's read tool needs a capability the grant
-lacks is `unauthorized` and its table is not read (the survey line without
+A line whose page the deployment does not serve (the card settlement views, card
+purchase recognition, `SCHEDULES_ENABLED`, `COMMANDS_ENABLED`) is `not_served`;
+a line whose handler's read tool needs a capability the grant lacks is
+`unauthorized` and its table is not read (the survey line without
 `schedules.read`, the plans line without `interpretation.propose`, which
 `kogane.command.simulate` needs; so the HTTP agent route's reader grant sees no
-plan id); an
-account or instrument line whose review's own read is refused past its bounds
-is `budget_exceeded`; a line whose read D1 refused as overloaded (its
+plan id); an account or instrument line whose review's own read is refused past
+its bounds is `budget_exceeded`; a line whose read D1 refused as overloaded (its
 ten-second resource limit, or a full queue) is `store_overloaded`, and a later
-read may count it. The instrument lines' read walks every current identity
-observation, so it runs after every other line's read. The other lines still
-answer. `notCovered` names the
-queues it leaves out, with a closed reason: `economic-event.proposal` and
+read may count it. The instrument lines still run last so their read of eligible
+identifier references cannot delay the other lines' reads. `notCovered` names
+the queues it leaves out, with a closed reason: `economic-event.proposal` and
 `card-purchase.review` (`no_decision_path`: no planner is registered),
 `relation.agent-proposal` (`no_list`: no page or tool lists relations an agent
 proposed) and `identity.unresolved-mapping` (`no_proposal`: nothing proposes a
@@ -1265,9 +1265,10 @@ tool only to a grant holding `summary.read` over the whole store; a grant it
 is not listed to that calls it anyway with a valid input gets the refusal
 above, never an answer or `unknown_tool`.
 
-Each call walks every current identity observation, as a page load does
-(ADR 0055 amendment, Cost); routine polling needs a written bound first. It
-reads and never writes; its audit record (operation `instruments.coverage`,
+Each call uses the same sealed identifier references as the candidate page
+([ADR 0055](adr/0055-instrument-candidates.md#sealed-instrument-references-2026-12-23)).
+Routine polling needs a written bound first. The tool reads and never writes.
+Its audit record (operation `instruments.coverage`,
 R0 `read`) carries the number of source rows only.
 
 Every MCP client holds the whole-store grant (ADR 0084), so this tool (and

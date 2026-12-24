@@ -28,7 +28,7 @@ let nextId = 100;
 beforeAll(async () => {
   ({ mf, env } = await startPipeline());
   // The card connection's related source, as in production's sources table.
-  await env.DB.prepare("INSERT INTO sources VALUES('vpass','vpass')").run();
+  await env.DB.prepare("INSERT INTO sources (id,provider) VALUES('vpass','vpass')").run();
 }, 120_000);
 afterAll(async () => {
   await mf.dispose();
@@ -65,7 +65,10 @@ async function seedRun(run: {
   const runId = nextId++;
   const now = Date.now();
   const statements: D1PreparedStatement[] = [
-    env.DB.prepare("INSERT OR IGNORE INTO sources VALUES(?,?)").bind(run.source, run.source),
+    env.DB.prepare("INSERT OR IGNORE INTO sources (id,provider) VALUES(?,?)").bind(
+      run.source,
+      run.source,
+    ),
     env.DB.prepare("INSERT OR IGNORE INTO producers VALUES(?)").bind(run.producer),
     env.DB.prepare("INSERT INTO acquisition_sessions(id,external_session_id) VALUES(?,?)").bind(
       runId,
@@ -177,7 +180,9 @@ function moneyForwardRun(smbcYen = "123456", terminal = true) {
 
 async function sourceAccount(id: string, source: string, producer: string, reference: string) {
   await env.DB.prepare("INSERT OR IGNORE INTO producers VALUES(?)").bind(producer).run();
-  await env.DB.prepare("INSERT OR IGNORE INTO sources VALUES(?,?)").bind(source, source).run();
+  await env.DB.prepare("INSERT OR IGNORE INTO sources (id,provider) VALUES(?,?)")
+    .bind(source, source)
+    .run();
   await env.DB.prepare("INSERT INTO source_accounts VALUES(?,?,?,?)")
     .bind(id, source, producer, JSON.stringify([reference]))
     .run();
@@ -650,6 +655,44 @@ describe("account connection review lane", () => {
     await expect(
       env.DB.prepare("UPDATE account_connection_reviews_v2 SET reason='x'").run(),
     ).rejects.toThrow("append-only");
+  });
+  test("a listed EPOS institution supplies no direct card or account relation", async () => {
+    await env.DB.prepare("INSERT OR IGNORE INTO sources(id,provider) VALUES('epos','epos')").run();
+    const key = `moneyforward-account-v2-${"e".repeat(64)}`;
+    await seedRun({
+      source: "moneyforward-me",
+      producer: MF,
+      units: [
+        {
+          key: "accounts-index",
+          artifacts: [{ dataset: "accounts-index", text: "<html></html>" }],
+        },
+        {
+          key,
+          artifacts: [
+            {
+              dataset: "account-detail",
+              text: detailPage("エポスカード", [["", "架空カード", ""]]),
+            },
+          ],
+        },
+      ],
+    });
+    expect(await accountConnectionReviewLane(env.DB, env.EVIDENCE)).toMatchObject({
+      confirmed: 0,
+      unresolved: 1,
+      accepted: 0,
+      withdrawn: 0,
+      written: 1,
+    });
+    expect((await v2Rows()).filter((row) => row.connection_key === key)).toMatchObject([
+      {
+        related_source_id: "epos",
+        status: "unresolved",
+        reason_code: "no-direct-number",
+        direct_reference_ids_json: "[]",
+      },
+    ]);
   });
 });
 

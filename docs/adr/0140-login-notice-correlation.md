@@ -1,4 +1,4 @@
-# ADR 0140: Claim a provider's login notice only when Kogane's own login explains it
+# ADR 0140: Claim a provider's login notice only with evidence of its cause
 
 - Status: accepted (merged 2026-12-11 in
   [#1944](https://github.com/risu729/kogane/pull/1944))
@@ -240,8 +240,102 @@ read `スマホアプリ`, and only the missing record tells it apart.
    rejects them (`manifest_mismatch`) for every provider, as for any manifest
    bump; Fumi re-reads the manifest within five minutes of the deploy.
 
-エポスNet login notices (`info@01epos.jp`) are not matched. No Kogane collector
-signs in to エポスNet, so no record could ever explain one: the owner would
-answer `not_applicable` to every one, and matching them would only hand their
-text to this owner. How such notices are announced stays with Fumi's own
-rules.
+At that time エポスNet login notices (`info@01epos.jp`) were outside the
+manifest because no Kogane submission could explain one. The December 21
+EPOS amendment below changes that decision.
+
+## Amendment 2026-12-21: MoneyForward named by SBI Securities
+
+- Status: proposed
+- Date: 2026-12-21 UTC
+- The owner requested attribution of MoneyForward ME logins at 14:28 UTC,
+  including for providers without a direct collector
+  ([#2006](https://github.com/risu729/kogane/issues/2006)).
+
+SBI Securities can explicitly identify the service responsible for a login.
+A notice seen in Fumi stated both `メインサイト` under `■ログインチャネル`
+and `マネーフォワード` under `■他社提供の資産管理サービス`. Requiring
+a Kogane login would leave this notice unexplained. Using only a recent
+MoneyForward run could suppress an unrelated sign-in.
+
+The existing sender, exact subject and authenticated domain checks still
+apply. Require exactly one of each heading, this exact pair of values and
+one valid `■ログイン日時` in JST. The beginning of that minute must be
+at most five minutes before Fumi received the notice and never after it.
+Missing fields, an unknown pair, contradictory or repeated headings, and
+stale or future minutes stay with Fumi. The app login path still requires
+the service to be `-`. Neither path consumes a record from the other.
+
+For this pair only, write the provider's report in `provider_logins`
+with channel `moneyforward-reported`. Its time is the reported minute,
+distinct from a collector's submission time. Its stable key covers the
+provider and minute. Insert it already claimed in the transaction that
+stores the receipt. Another operation for that minute has no claim, even
+if the requests race. This may leave a second real refresh for review.
+Neither the manifest nor its inputs change. A service that gives only
+a time still requires independent evidence. No MoneyForward request or
+provider refresh runs on receipt.
+
+The Processor's login notice tests use synthetic reports, including replay,
+a second operation, an overlapping app login, unsupported or repeated fields,
+invalid times, expired offers and unauthenticated senders. After rollout,
+check the counts of claims by channel and ensure that this channel never has
+an unclaimed row.
+
+## Amendment 2026-12-21 · EPOS Net and MoneyForward institution minutes
+
+- Status: proposed
+- [Notice correlation](https://github.com/risu729/kogane/issues/2006)
+- [EPOS Net inquiries](https://github.com/risu729/kogane/issues/480)
+
+The owner requested EPOS support and attribution of MoneyForward refreshes
+even for a service with no direct Kogane collector. Ten recent authenticated
+samples each contained one JST minute and arrived within five minutes of
+the start of that minute. They did not identify a specific service. Generic
+references to household accounting apps do not explain a login.
+
+Manifest `1.2.0` adds exactly `info@01epos.jp` and
+`エポスＮｅｔより「ログインのお知らせ」`. Require Fumi's verified
+`01epos.jp` domain and one valid `ログイン日時：YYYY年M月D日 HH:MM` line.
+Do not match card usage notices. Offer the same four input fields. Fumi
+pins the new version on its next manifest refresh. Until then an offer
+bearing an older digest is rejected for every provider, as with the
+2026-12-12 amendment.
+
+1. The reported minute must have started by receipt and be at most five
+   minutes old then. Prefer an unclaimed `epos-net` record for this source
+   in that minute, through receipt. The owner signing in separately,
+   including through Pateat, does not create a Kogane login record.
+2. Otherwise consider only the latest registered MoneyForward run.
+   Require a visible successful run with zero failures, a published
+   `moneyforward-link-status` read and exactly one link at the exact
+   institution minute. The index capture must follow the start of that
+   minute and be available by the decision. Both capture and decision
+   must be within five minutes of the stated minute's start. The
+   link must be healthy with no failure reason or time. A newer failed
+   run or pending index blocks any older evidence.
+3. Match the index ordinal to one same-run v2 detail. Require all current review
+   chains for its key to identify EPOS with eligible v2 evidence. A verified
+   institution without a direct number or source can qualify. An unidentified
+   institution, contradictory numbers or an excluded witness cannot. Only the
+   exact provider and detail shape in
+   [ADR 0133](0133-processor-account-connection-reviews.md) qualify. No actual
+   EPOS Web detail has been verified. This creates no account mapping. A link
+   visible only on another screen or without a supported provider review cannot
+   be explained by this route.
+4. Insert one already claimed `moneyforward-refresh` row keyed by provider
+   and minute. The proof, insert and receipt are in one D1 batch. Any
+   existing submission for that source in that minute blocks the insert,
+   even when already claimed. A second offer cannot reuse the refresh.
+   This is an inference from institution and time, distinct from the
+   service explicitly named by SBI Securities. Its remaining risk: if the
+   refresh itself sent no notice, or one stating a neighbouring minute, a
+   sign-in by someone else in the refresh minute would be handled.
+
+The collector currently reads a periodic index. The notice can precede
+publication, and the Web index covers only the links it displays. No
+evidence by decision time means `not_applicable`. Never log in, request
+a refresh, wait for another collection, or silence a historical notice
+on a later match. The test cases use synthetic notices and the migrated
+schema. No mail body, account number, link key or balance is added to the
+receipt or logs.

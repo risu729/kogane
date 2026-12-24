@@ -556,12 +556,41 @@ function StatusRun({ value }: { value: CollectionStatusRun | null }): ReactNode 
     </>
   );
 }
+type LinkProps = { line: CollectionStatus["sources"][number]; data: CollectionStatus };
+function DirectCollection({
+  job,
+  data,
+}: {
+  job: string | undefined;
+  data: CollectionStatus;
+}): ReactNode {
+  const direct = job === undefined ? undefined : data.sources.find((row) => row.job === job);
+  if (!direct) return null;
+  return (
+    <div>
+      同じ金融機関の直接取得 <code>{direct.job}</code> · {STATUS_STATE_LABELS[direct.state]} ·
+      最後の成功 {instant(direct.lastSuccessAt)}
+    </div>
+  );
+}
+
+/** Said once per list: a named job covers the institution, not each account. */
+function DirectCollectionNote({
+  entries,
+}: {
+  entries: readonly { directJob?: string | undefined }[];
+}): ReactNode {
+  return entries.some((entry) => entry.directJob !== undefined) ? (
+    <li>直接取得との個別口座の一致は未確認</li>
+  ) : null;
+}
+
 /**
  * The aggregator's own links that are not updating (ADR 0132), beside the
  * job's state: they never change it. The capture they were read from is
  * shown, so an older index read while a newer one waits is not taken as now.
  */
-function ProviderLinkErrors({ line }: { line: CollectionStatus["sources"][number] }): ReactNode {
+function ProviderLinkErrors({ line, data }: LinkProps): ReactNode {
   const values = line.providerLinkErrors;
   if (values === undefined || values.length === 0) return null;
   return (
@@ -569,15 +598,48 @@ function ProviderLinkErrors({ line }: { line: CollectionStatus["sources"][number
       <li>{line.providerLinksCapturedAt} 取得の一覧より</li>
       {values.map((entry, index) => (
         <li key={`${entry.unit ?? "unattributed"}-${index}`}>
-          取得元側の連携 <code>{entry.reason ?? entry.state}</code>
+          取得元側の連携 {entry.source === undefined ? null : <code>{entry.source}</code>}{" "}
+          <code>{entry.reason ?? entry.state}</code>
           {entry.failedAt === null ? "" : ` · 失敗 ${entry.failedAt}`} ·{" "}
           {entry.lastFetchedAt === null
             ? "最終取得 不明"
             : `最終取得 ${entry.lastFetchedAt}（${entry.lastFetchedAgeDays}日前）`}{" "}
           · 取得単位 {entry.unit === null ? "不明" : <code>{entry.unit}</code>}
+          <DirectCollection job={entry.directJob} data={data} />
         </li>
       ))}
+      <DirectCollectionNote entries={values} />
     </ul>
+  );
+}
+
+function ProviderLinkUpdates({ line, data }: LinkProps): ReactNode {
+  const updates = line.providerLinkUpdates;
+  if (!updates?.length) return null;
+  return (
+    <details>
+      <summary>正常な連携先の最終取得（{updates.length}件）</summary>
+      <p>一覧取得 {line.providerLinksCapturedAt}</p>
+      <ul aria-label="マネーフォワードの最終取得">
+        {updates.map((entry, index) => (
+          <li key={`${entry.unit ?? "unattributed"}-${index}`}>
+            <code>{entry.source ?? "連携先不明"}</code>
+            {" · "}
+            {entry.lastFetchedAt === null
+              ? "最終取得 不明"
+              : `最終取得 ${entry.lastFetchedAt}（${entry.lastFetchedAgeDays}日前）`}
+            {entry.unit === null ? null : (
+              <>
+                {" "}
+                · 取得単位 <code>{entry.unit}</code>
+              </>
+            )}
+            <DirectCollection job={entry.directJob} data={data} />
+          </li>
+        ))}
+        <DirectCollectionNote entries={updates} />
+      </ul>
+    </details>
   );
 }
 
@@ -621,7 +683,8 @@ function StatusTable(): ReactNode {
                     </th>
                     <td>
                       {STATUS_STATE_LABELS[line.state]} <code>{line.state}</code>
-                      <ProviderLinkErrors line={line} />
+                      <ProviderLinkErrors line={line} data={data} />
+                      <ProviderLinkUpdates line={line} data={data} />
                     </td>
                     <td>
                       <StatusRun value={line.lastRun} />

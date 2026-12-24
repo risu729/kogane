@@ -12,9 +12,13 @@
   [2026-12-01 release amendment](#amendment-2026-12-01-a-release-removes-the-manual-decision-the-next-identity-run-applies-the-rule)
   are accepted; the
   [2026-12-12 amendment](#amendment-2026-12-12-card-settlement-auto-v1-accepts-card-settlements)
-  is proposed until its PR merges
+  is accepted (merged 2026-12-12 in
+  [#1965](https://github.com/risu729/kogane/pull/1965)); the
+  [2026-12-23 amendment](#amendment-2026-12-23-a-stgeorge-history-parse-is-not-a-balance-attempt)
+  is accepted (merged 2026-12-23 in
+  [#2154](https://github.com/risu729/kogane/pull/2154))
 - Date: 2026-09-09; amended 2026-11-06, 2026-11-18, 2026-11-20, 2026-12-01,
-  2026-12-11 and 2026-12-12
+  2026-12-11, 2026-12-12 and 2026-12-23
 - Review basis: whole-architecture addendum 00, 04 (AR01–AR18), 05, 06, 13 §1–§3
   of the design review of commit `130912af`
 
@@ -1064,7 +1068,8 @@ See
 
 ## Amendment 2026-12-12: `card-settlement-auto-v1` accepts card settlements
 
-- Status: proposed until its PR merges
+- Status: accepted (merged 2026-12-12 in
+  [#1965](https://github.com/risu729/kogane/pull/1965))
 - Date: 2026-12-12
 - Decided by: the owner, 2026-12-11 16:39 UTC (a per-card debit-account
   setting authorizes automatic settlement,
@@ -1088,3 +1093,63 @@ account pays the card. A person's decision is never superseded.
 
 Verification: see
 [ADR 0139, amendment 2026-12-12](0139-card-debit-account-settings.md#verification-3).
+
+## Amendment 2026-12-23: a St.George history parse is not a balance attempt
+
+- Status: accepted (merged 2026-12-23 in
+  [#2154](https://github.com/risu729/kogane/pull/2154))
+
+### Context
+
+Freshness compares a balance with the newest published attempt in its (source,
+dataset, fetch unit), whichever parser made it, so that a failed newer attempt
+shows. One St.George snapshot has two parsers. `st-george-balances` proves the
+portfolio complete; `st-george-transactions` can only claim partial history. The
+history parse normally runs second, so it was the newest attempt and the
+balances read `stale` with `partial_membership`. On 2026-12-23 UTC this was so
+for all 4 published St.George balances. No other scope has two parsers that
+publish coverage claims.
+
+### Decision
+
+A history parse of a snapshot whose balances parse is published with a claim is
+not a balance attempt: the balances parse of the same artifact already states
+the outcome.
+[CORE 0046](../../packages/storage-d1/migrations/core/0046_st_george_balance_snapshot.sql)
+gives only `st-george-balances` authority over balance membership. What the
+history parse says, a failure included, stays in its own coverage. A history
+parse with no such sibling still counts, because it is the only sign of a newer
+snapshot whose balances were not read.
+
+Options not taken:
+
+- Ignore every `st-george-transactions` parse. It hides a newer snapshot whose
+  balances parse has no result.
+- Skip the history parse of the displayed balances' own snapshot only. A new
+  history parser release parses old snapshots again, and the parse of an older
+  one would then be the newest attempt and make the balances stale until the
+  next collection.
+- Take the newest attempt per parser for every source. No other scope has two
+  parsers that publish claims, so nothing shows that this is right for one.
+
+### Consequences
+
+`balance-projection-v3` rebuilds the stored rows without a CORE change. The
+previous snapshot stays active until the new one is sealed. There is no
+migration, and transaction coverage does not change.
+
+The read skips each history parse newer than the newest attempt that counts,
+normally one, and each skip adds one primary-key probe. The two parsers share a
+version, so a release parses both again. If the history parser were ever
+released alone, the read would skip one row per stored snapshot until the next
+collection.
+
+The `definitionRelease` a balance read returns becomes `balance-projection-v3`.
+
+### Verification
+
+[The replay](../../services/processor/test/st-george-balance-freshness.test.ts)
+parses one synthetic snapshot with both parsers and checks the published rows.
+[The coverage tests](../../services/processor/test/balance-coverage.test.ts)
+cover a failed history parse, a later failed balances parse, history parsed
+again, and a snapshot whose balances parse is missing or has no claim.

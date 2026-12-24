@@ -14,15 +14,25 @@ import {
   type CollectionStatusRow,
 } from "../../observation-shared/src/collection-quality-contract.ts";
 import type { SqlExecutor } from "../../read-model/src/reader.ts";
-import { STATUS_OCCURRENCE_WINDOW } from "../../read-model/src/collection-quality.ts";
-import { fullCoreSchema } from "../../read-model/test/card-usage-scale-fixture.ts";
-import { QualityStore } from "../../read-model/test/collection-quality-fixture.ts";
 import {
+  ACCOUNT_COVERAGE_CELL_BOUND,
+  STATUS_CELLS_SQL,
+  STATUS_OCCURRENCE_WINDOW,
+  type ProviderLinkRow,
+  type ScheduleQualityRow,
+} from "../../read-model/src/collection-quality.ts";
+import { fullCoreSchema } from "../../read-model/test/card-usage-scale-fixture.ts";
+import { confirmedLink, QualityStore } from "../../read-model/test/collection-quality-fixture.ts";
+import {
+  directJobOf,
   jobCoreSources,
   queryCollectionQualityStatus,
   recoveryOf,
 } from "../src/query/collection-quality-status.ts";
-import { queryCollectionQualitySummary } from "../src/query/collection-quality.ts";
+import {
+  CollectionQualityLimitError,
+  queryCollectionQualitySummary,
+} from "../src/query/collection-quality.ts";
 
 const AS_OF = "2099-01-20T00:00:00.000Z";
 const DAY = 86_400_000;
@@ -497,6 +507,28 @@ describe("datasets that do not publish", () => {
     expect(line.notPublishing[0]!.reasons).toContain("user_action_required");
   });
 
+  test("the status read refuses the extra cell before rendering any partial source", async () => {
+    const store = new QualityStore();
+    const sql = executor(store);
+    let reads = 0;
+    const db: SqlExecutor = {
+      ...sql,
+      all: async <T>(statement: string, params: readonly unknown[]) => {
+        if (statement !== STATUS_CELLS_SQL) return sql.all<T>(statement, params);
+        reads++;
+        return Array<T>(ACCOUNT_COVERAGE_CELL_BOUND + 1);
+      },
+    };
+    try {
+      await expect(queryCollectionQualityStatus(db, { asOf: AS_OF })).rejects.toBeInstanceOf(
+        CollectionQualityLimitError,
+      );
+      expect(reads).toBe(1);
+    } finally {
+      store.db.close();
+    }
+  });
+
   test("a disabled job reads no cells", async () => {
     const store = new QualityStore();
     store.run({
@@ -574,6 +606,9 @@ describe("the aggregator's own link states (ADR 0132)", () => {
     const line = answer.sources.find((entry) => entry.job === "moneyforward-me")!;
     expect(line.state).toBe("ok");
     expect(line.providerLinksCapturedAt).toBe(at(19));
+    expect(line.providerLinkUpdates).toEqual([
+      { unit: V2(1), source: null, lastFetchedAt: at(19, "06:00:00.000"), lastFetchedAgeDays: 1 },
+    ]);
     expect(line.providerLinkErrors).toEqual([
       {
         unit: V2(2),
@@ -627,7 +662,237 @@ describe("the aggregator's own link states (ADR 0132)", () => {
     expect(await row(store, "moneyforward-me")).toMatchObject({
       providerLinksCapturedAt: null,
       providerLinkErrors: [],
+      providerLinkUpdates: [],
     });
+  });
+
+  test("only a unanimous eligible connection review names an institution, across import routes", async () => {
+    const store = new QualityStore();
+    const old = mfRun(store, 17, [[1, "ok", null, null, null]], { 1: V2(1) });
+    const review = (producer: string, source: string) => {
+      store.db.run(
+        `INSERT OR IGNORE INTO producers(id,kind,display_name)
+         SELECT ?,kind,'Synthetic route' FROM producers WHERE id='collector-r2-importer'`,
+        [producer],
+      );
+      store.db.run(
+        `INSERT INTO account_connection_reviews_v2(
+          producer_id,connection_key,revision,label,status,related_source_id,reason,reason_code,
+          verifier_version,detail_artifact_id,direct_reference_ids_json,created_at)
+         VALUES(?,?,1,'Synthetic','unresolved',?,'Synthetic','no-direct-number',
+           'mf-connection-proof-v2',?,'[]',?)`,
+        [producer, V2(1), source, old.artifacts[1]!, at(17)],
+      );
+    };
+    review("collector-moneyforward-me", "vpass");
+    // A later capture reverses ordinals and has no date for its other link.
+    mfRun(
+      store,
+      19,
+      [
+        [1, "ok", null, null, null],
+        [2, "ok", null, at(17), null],
+      ],
+      {
+        1: V2(2),
+        2: V2(1),
+      },
+    );
+    const line = await row(store, "moneyforward-me");
+    expect(line.providerLinkUpdates).toEqual([
+      { unit: V2(2), source: null, lastFetchedAt: null, lastFetchedAgeDays: null },
+      { unit: V2(1), source: "vpass", lastFetchedAt: at(17), lastFetchedAgeDays: 2 },
+    ]);
+    expect(line.providerLinkErrors).toEqual([]);
+    review("collector-r2-importer", "smbc-bank");
+    expect((await row(store, "moneyforward-me")).providerLinkUpdates?.[1]?.source).toBeNull();
+  });
+
+  test("compare MF clocks with the single direct job, including a stopped manual job", async () => {
+    const store = new QualityStore();
+    const first = mfRun(
+      store,
+      16,
+      [
+        [1, "ok", null, at(14), null],
+        [2, "error", "setting_error_access_expired", at(11), at(12)],
+      ],
+      { 1: V2(1), 2: V2(2) },
+    );
+    confirmedLink(store, V2(1), first.artifacts[1]!, "smbc-bank", at(15));
+    confirmedLink(store, V2(2), first.artifacts[2]!, "prestia", at(13));
+    const answer = await status(store);
+    const mf = answer.sources.find((row) => row.job === "moneyforward-me")!;
+    expect(mf.providerLinksCapturedAt).toBe(at(16));
+    expect(mf.providerLinkUpdates).toMatchObject([
+      { source: "smbc-bank", directJob: "smbc-direct", lastFetchedAt: at(14) },
+    ]);
+    expect(mf.providerLinkErrors).toMatchObject([
+      { source: "prestia", directJob: "prestia-bank", lastFetchedAt: at(11) },
+    ]);
+    expect(answer.sources.find((row) => row.job === "smbc-direct")).toMatchObject({
+      state: "disabled",
+      lastSuccessAt: at(15),
+    });
+    expect(answer.sources.find((row) => row.job === "prestia-bank")).toMatchObject({
+      state: "disabled",
+      lastSuccessAt: at(13),
+    });
+    expect(mf.state).toBe("ok");
+    // A job is only named for a link whose institution is known.
+    const unknown = structuredClone(answer);
+    for (const entry of unknown.sources) {
+      for (const update of entry.providerLinkUpdates ?? []) update.source = null;
+    }
+    expect(validCollectionStatus(unknown)).toBe(false);
+    const unnamed = structuredClone(answer);
+    for (const entry of unnamed.sources)
+      for (const error of entry.providerLinkErrors ?? []) delete error.source;
+    expect(validCollectionStatus(unnamed)).toBe(false);
+    for (const directJob of ["unknown-job", "moneyforward-me", "processor-tick"]) {
+      const broken = structuredClone(answer);
+      broken.sources.find(
+        (row) => row.job === "moneyforward-me",
+      )!.providerLinkUpdates![0]!.directJob = directJob;
+      expect(validCollectionStatus(broken)).toBe(false);
+    }
+    // A second chain recognizes the institution but has no direct proof.
+    store.db.run(`INSERT INTO producers(id,kind,display_name)
+      SELECT 'synthetic-second',kind,'Second' FROM producers WHERE id='collector-r2-importer'`);
+    store.db.run(
+      `INSERT INTO account_connection_reviews_v2(
+        producer_id,connection_key,revision,label,status,related_source_id,reason,reason_code,
+        verifier_version,detail_artifact_id,direct_reference_ids_json,created_at)
+       VALUES('synthetic-second',?,1,'Synthetic','unresolved','smbc-bank','Synthetic','no-direct-number',
+         'mf-connection-proof-v2',?,'[]',?)`,
+      [V2(1), first.artifacts[1]!, at(18)],
+    );
+    const later = (await row(store, "moneyforward-me")).providerLinkUpdates![0]!;
+    expect(later.source).toBe("smbc-bank");
+    expect(later.directJob).toBeUndefined();
+    store.db.close();
+  });
+
+  describe("which job collects a link's institution directly", () => {
+    const link = (over: object = {}) =>
+      ({
+        ordinal: 1,
+        unit_key: V2(1),
+        related_source_id: "sbi-shinsei-bank",
+        connection_confirmed: 1,
+        ...over,
+      }) as unknown as ProviderLinkRow;
+    const job = (over: object = {}) =>
+      ({
+        id: "shinsei",
+        source: "sbi-shinsei",
+        kind: "collection",
+        enabled: 1,
+        supported: 1,
+        ...over,
+      }) as unknown as ScheduleQualityRow;
+    const cases: [string, ProviderLinkRow, ProviderLinkRow[], ScheduleQualityRow[], boolean][] = [
+      ["an enabled collection job", link(), [], [job()], true],
+      ["a disabled collection job", link(), [], [job({ enabled: 0 })], true],
+      [
+        "a stopped manual job",
+        link(),
+        [],
+        [job({ kind: "manual", enabled: 0, supported: 0 })],
+        true,
+      ],
+      [
+        "a job beside its keepalive",
+        link(),
+        [],
+        [job(), job({ id: "k", kind: "keepalive" })],
+        true,
+      ],
+      [
+        "a job beside another source's",
+        link(),
+        [],
+        [job(), job({ id: "v", source: "vpass" })],
+        true,
+      ],
+      ["an unsupported collection job", link(), [], [job({ supported: 0 })], false],
+      ["an enabled manual job", link(), [], [job({ kind: "manual" })], false],
+      ["an email receiver", link(), [], [job({ kind: "email" })], false],
+      ["only a keepalive", link(), [], [job({ kind: "keepalive" })], false],
+      ["two jobs on the source", link(), [], [job(), job({ id: "second" })], false],
+      ["a job and an email receiver", link(), [], [job(), job({ id: "e", kind: "email" })], false],
+      ["no job on the source", link(), [], [job({ source: "vpass" })], false],
+      ["an unconfirmed connection", link({ connection_confirmed: 0 }), [], [job()], false],
+      ["no reviewed provider", link({ related_source_id: null }), [], [job()], false],
+      ["a link without a unit", link({ unit_key: null }), [], [job()], false],
+      ["a unit listed twice", link(), [link({ ordinal: 2 })], [job()], false],
+      [
+        "the aggregator's own job",
+        link({ related_source_id: "moneyforward-me" }),
+        [],
+        [job({ source: "moneyforward-me" })],
+        false,
+      ],
+    ];
+    for (const [name, row, others, jobs, named] of cases)
+      test(`${name}: ${named ? "named" : "not named"}`, () => {
+        expect(directJobOf(row, [row, ...others], jobs)).toEqual(
+          named ? { directJob: "shinsei" } : {},
+        );
+      });
+  });
+
+  test("a positional or malformed identity cannot borrow an institution from another capture", async () => {
+    const store = new QualityStore();
+    mfRun(store, 17, [[1, "ok", null, at(16), null]], { 1: V2(1) });
+    mfRun(
+      store,
+      19,
+      [
+        [1, "ok", null, at(18), null],
+        [2, "ok", null, null, null],
+      ],
+      {
+        1: "account-01",
+        2: "moneyforward-account-v2-unverified",
+      },
+    );
+    const answer = await status(store);
+    const line = answer.sources.find((entry) => entry.job === "moneyforward-me")!;
+    expect(line.providerLinkUpdates).toEqual([
+      { unit: null, source: null, lastFetchedAt: at(18), lastFetchedAgeDays: 1 },
+      { unit: null, source: null, lastFetchedAt: null, lastFetchedAgeDays: null },
+    ]);
+    const [link] = line.providerLinkUpdates!;
+    const valid = (patch: Partial<CollectionStatusRow>) =>
+      validCollectionStatus({ ...answer, sources: [{ ...line, ...patch }] });
+    expect(valid({ providerLinkUpdates: undefined })).toBe(true);
+    expect(valid({ providerLinksCapturedAt: null })).toBe(false);
+    expect(valid({ providerLinkUpdates: [{ ...link!, lastFetchedAgeDays: 0 }] })).toBe(false);
+    expect(valid({ providerLinkUpdates: [{ ...link!, lastFetchedAgeDays: null }] })).toBe(false);
+    expect(valid({ providerLinkUpdates: [{ ...link!, source: "vpass" }] })).toBe(false);
+    const unknown = {
+      unit: null,
+      state: "unrecognized",
+      reason: null,
+      failedAt: null,
+      lastFetchedAt: null,
+      lastFetchedAgeDays: null,
+    } as const;
+    expect(valid({ providerLinkErrors: [unknown] })).toBe(true);
+    expect(valid({ providerLinkErrors: [{ ...unknown, source: "vpass" }] })).toBe(false);
+    expect(
+      valid({ providerLinkErrors: [{ ...unknown, unit: "account-01", source: "vpass" }] }),
+    ).toBe(false);
+    expect(valid({ providerLinkErrors: [{ ...unknown, unit: V2(1), source: "vpass" }] })).toBe(
+      true,
+    );
+    expect(
+      valid({
+        providerLinkUpdates: Array.from({ length: 64 }, () => link!),
+        providerLinkErrors: [unknown],
+      }),
+    ).toBe(false);
   });
 
   test("a published read of the index is not listed as a dataset that does not publish", async () => {

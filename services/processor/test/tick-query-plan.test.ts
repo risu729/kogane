@@ -59,6 +59,7 @@ const SMALL = new Set([
   "economic_identity_epochs",
   "expiry_rules",
   "price_promotion_cursor",
+  "reward_programs",
   "snapshot_selection_containers",
   "snapshot_selection_keys",
 ]);
@@ -114,18 +115,10 @@ const ACCEPTED: readonly PlanEntry[] = [
   {
     kind: "exception",
     ...SLICES_3_4,
-    statement: "WITH ranked_myjcb_snapshots AS",
-    step: /^SCAN a USING INDEX (idx_fetch_artifacts_source_dataset_time|sqlite_autoindex_fetch_artifacts_1)$/u,
-    reason:
-      "not once per artifact: the card usage read scans every artifact twice (Vpass statement eligibility, MyJCB ledger ranking), probing each one's run, units and parse, so rows read grow linearly with history (docs/read-model.md, Rows read by the latest-state reads; tick-rows-read.test.ts)",
-  },
-  {
-    kind: "exception",
-    ...SLICES_3_4,
     statement: "WITH current_keys AS MATERIALIZED",
     step: /^SCAN k USING INDEX sqlite_autoindex_card_purchase_recognition_keys_1$/u,
     reason:
-      "the stale-key read runs only while the retirement proof is dirty (ADR 0037, docs/economic-events.md), and every move of the CORE revision and every new capture dirties it (migration 0064); besides this walk of every live key, the card usage CTEs it composes walk every terminal run report twice through an automatic index, so rows read grow linearly with history (docs/read-model.md, Rows read by the latest-state reads; tick-rows-read.test.ts)",
+      "the stale-key read runs only while the retirement proof is dirty (ADR 0037, docs/economic-events.md), and every move of the CORE revision and every new capture dirties it (migration 0064). It still visits every live key once to detect a missing deciding row. The card snapshot rankings start from published captures of each named parser (docs/read-model.md, Rows read by the latest-state reads)",
   },
   {
     kind: "exception",
@@ -150,19 +143,6 @@ const ACCEPTED: readonly PlanEntry[] = [
     statement: "ranked AS MATERIALIZED ( SELECT o.*,p.id parse_run_id",
     step: /^SCAN o$/u,
     reason: "`o` is the `ranked` CTE here (FROM ranked o); identities are reached by key",
-  },
-  {
-    kind: "bounded",
-    statement: "FROM parse_coverage_claims c",
-    step: /^SCAN c USING INDEX parse_coverage_claims_parse_run$/u,
-    reason: "walks claims newest first and stops at its LIMIT",
-  },
-  {
-    kind: "exception",
-    ...SLICES_3_4,
-    statement: "FROM reward_bucket_claims_v2 c",
-    step: /^SCAN c USING INDEX reward_bucket_claims_v2_holding$/u,
-    reason: "the reward read projection builds from every current claim (docs/rewards.md)",
   },
   {
     kind: "exception",

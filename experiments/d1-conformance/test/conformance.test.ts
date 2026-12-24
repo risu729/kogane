@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import workerThreads from "node:worker_threads";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import {
   CORE_MIGRATIONS_URL,
@@ -40,12 +41,103 @@ async function fixture() {
     throw error;
   }
 }
+// A scheduled failure still leaves a closed report. Show its invariant
+// before checking the envelope, without printing SQL, binds or the full
+// row. A case can stop the corpus early, or final integrity alone can fail.
+type Outcome = Pick<
+  Awaited<ReturnType<typeof runConformance>>,
+  "foreignKeyViolations" | "unloggedCount"
+> & {
+  cases: { name: string; passed: boolean; errorCode: string | null }[];
+};
+
+function outcome(report: Outcome) {
+  return {
+    completed: report.cases.length,
+    failed: report.cases
+      .filter((item) => !item.passed)
+      .map(({ name, errorCode }) => ({ name, errorCode })),
+    foreignKeyViolations: report.foreignKeyViolations,
+    unloggedCount: report.unloggedCount,
+  };
+}
+
+test("the scheduled verdict distinguishes a failed case from failed final integrity", () => {
+  const early = {
+    cases: [{ name: "race-idempotent", passed: false, errorCode: "race_replay_changed" }],
+    foreignKeyViolations: 0,
+    unloggedCount: 0,
+  };
+  expect(outcome(early)).toEqual({
+    completed: 1,
+    failed: [{ name: "race-idempotent", errorCode: "race_replay_changed" }],
+    foreignKeyViolations: 0,
+    unloggedCount: 0,
+  });
+  expect(
+    outcome({
+      cases: [{ name: "A3-alias", passed: true, errorCode: "alias_conflict" }],
+      foreignKeyViolations: 1,
+      unloggedCount: 2,
+    }),
+  ).toEqual({ completed: 1, failed: [], foreignKeyViolations: 1, unloggedCount: 2 });
+});
+
+// Bun does not print a `cause` that is an array, so name it. The corpus is
+// synthetic, so a local run may print its errors whole.
+const failureText = (name: string, error: unknown) =>
+  Bun.inspect({ name, error, causes: error instanceof Error ? error.cause : undefined });
+
+test("the preload installs the Processor suite's Miniflare guards", () => {
+  // Importing a guard installs it, so look for its mark instead. Without the
+  // D1 one, a statement can be freed before its in-flight batch is read.
+  const mark = (name: string) => Symbol.for(`kogane.processor.miniflare-${name}`);
+  expect(mark("d1-lifetime") in Miniflare.prototype.getD1Database).toBe(true);
+  expect(mark("sync-proxy") in workerThreads.receiveMessageOnPort).toBe(true);
+});
+
+test("a race that loses a batch gives its caller the reason and reports only the code", async () => {
+  const { mf, db } = await fixture();
+  try {
+    // Reject the first of the two identical batches before it reaches D1.
+    const reason = new Error("synthetic transport reset");
+    let rejected = false;
+    const losing = {
+      prepare: (sql: string) => db.prepare(sql),
+      batch(statements: (D1PreparedStatement & { params?: unknown[] })[]) {
+        const race = statements.some((item) =>
+          item.params?.includes("event:synthetic-race-idempotent"),
+        );
+        if (rejected || !race) return db.batch(statements);
+        rejected = true;
+        return Promise.reject(reason);
+      },
+    } as unknown as D1Database;
+    const failures: { name: string; error: unknown }[] = [];
+    const report = await runConformance(losing, "local-miniflare", (name, error) => {
+      failures.push({ name, error });
+    });
+    expect(failures.map((item) => item.name)).toEqual(["race-idempotent"]);
+    expect((failures[0]!.error as Error).cause).toEqual([reason]);
+    expect(failureText(failures[0]!.name, failures[0]!.error)).toContain(reason.message);
+    expect(report.passed).toBe(false);
+    expect(outcome(report).failed).toEqual([
+      { name: "race-idempotent", errorCode: "race_success_count" },
+    ]);
+    expect(JSON.stringify(report)).not.toContain(reason.message);
+  } finally {
+    await mf.dispose();
+  }
+}, 120_000);
+
 const controller = { scheduledTime: 0, cron: "0 0 9 10 *", noRetry() {} };
 
 test("synthetic binding batches pass A1-A8, races, every-position faults and final integrity", async () => {
   const { mf, db } = await fixture();
   try {
-    const report = await runConformance(db, "local-miniflare");
+    const report = await runConformance(db, "local-miniflare", (name, error) => {
+      console.error(failureText(name, error));
+    });
     expect(report.cases.filter((item) => !item.passed)).toEqual([]);
     expect(report.cases.length).toBe(corpus.cases.length);
     expect(report.passed).toBe(true);
@@ -95,8 +187,21 @@ test("local scheduled handler has closed HTTP, disabled activation and once-only
     await worker.scheduled(controller, { DB: db, RUN_AUTHORIZATION: corpusDigest });
     const before = await db.prepare("SELECT * FROM conformance_run").all();
     expect(before.results).toHaveLength(1);
-    expect(before.results[0]!.state).toBe("passed");
     const report = JSON.parse(String(before.results[0]!.report_json));
+    // A setup failure writes only {code, corpusDigest}. Preserve this
+    // distinction from a completed run with a negative verdict.
+    expect(report.code).toBeUndefined();
+    expect(outcome(report)).toEqual({
+      completed: corpus.cases.length,
+      failed: [],
+      foreignKeyViolations: 0,
+      unloggedCount: 0,
+    });
+    expect(report.cases.map((item: Outcome["cases"][number]) => item.name)).toEqual(
+      corpus.cases.map((item) => item.name),
+    );
+    expect(report.corpusDigest).toBe(corpusDigest);
+    expect(before.results[0]!.state).toBe("passed");
     // This is a local call of the remote handler: no hosted proof is claimed.
     expect(report.passed).toBe(true);
     expect(report.remoteGateSatisfied).toBe(false);

@@ -3,10 +3,8 @@
 //
 // - `INSTRUMENT_FACTS_SQL`: every identifier whose current mapping targets a
 //   security, crypto or product instrument and that a currently published,
-//   sealed identity observation uses (`current_identity_observations` is
-//   driven by `published_parse_runs` since CORE 0026, so it is not checked
-//   again here), one row per (identifier, source, stated currency,
-//   unconfirmed). A use as `security` is denominated by the unit
+//   sealed identity observation uses, one row per (identifier, source,
+//   stated currency, unconfirmed). A use as `security` is denominated by the unit
 //   the same identity observation names as its `trade-unit`; by its `unit`
 //   only when it names no trade unit or the trade unit is a crypto asset
 //   code (`provider-asset-code`, an exchange product's base). A denominating
@@ -26,16 +24,11 @@
 //   the order they were written. The bound is on identifiers, not rows: every
 //   entry of each named identifier is returned.
 //
-// The facts read walks every current identity observation once, as the
-// identity catalogue's instrument list already does, and reaches each
-// observation's uses by the primary key (identity_observation_id, role). The
-// unary `+` on `u.identifier_id` keeps it off the identifier index CORE 0119
-// added for the preferred-name read: from the eligible identifiers, that
-// index reaches every use of every run, current or not, and measured slower
-// on the scaled store. Its cost is measured on `bun:sqlite` and workerd, not
-// remote D1, and the review service refuses before the walk above a count of
-// current identity observations (`IDENTITY_OBSERVATION_COUNT_SQL`; ADR 0055
-// amendment 2026-10-09, Cost).
+// CORE 0147 retains the distinct identifier references of each sealed
+// identity run. Look up uses through the current eligible identifiers,
+// then apply CORE 0118's publication and policy gates. The bounds and
+// denomination decisions remain in the reader (ADR 0055).
+import { unitParseable, visibleEvidence } from "./concepts";
 import type { SqlExecutor } from "./reader";
 import type { DecisionOrigin } from "../../domain/src/decision-origin.ts";
 import { decisionOriginSql, mappingDecisionOriginSql } from "./decision-origin.ts";
@@ -54,25 +47,48 @@ export const INSTRUMENT_FACTS_SQL = `WITH eligible AS MATERIALIZED (
     AND d.revision=m.revision AND d.decision_kind='assign' AND d.method='rule') THEN 1 ELSE 0 END AS rule_adopted
  FROM current_instrument_mappings m JOIN instruments i ON i.id=m.instrument_id
  WHERE i.kind IN ('security','crypto','product')
-), used AS MATERIALIZED (
- SELECT u.identifier_id,u.role,u.identity_observation_id,s.source_id
- FROM identity_instrument_uses u
- JOIN current_identity_observations o ON o.id=u.identity_observation_id
- JOIN source_accounts s ON s.id=o.source_account_id
- WHERE +u.identifier_id IN (SELECT identifier_id FROM eligible)
+), uses AS NOT MATERIALIZED (
+ -- Both probes use the primary key. The wanted set needs just run
+ -- ids, so avoid copying all denomination references into a temp table.
+ SELECT u.identifier_id,u.identity_run_id,u.is_security,u.trade_unit_id,u.unit_id
+ FROM eligible e CROSS JOIN sealed_instrument_uses u ON u.identifier_id=e.identifier_id
+), wanted AS MATERIALIZED (
+ SELECT DISTINCT identity_run_id FROM uses
+), current_runs AS MATERIALIZED (
+ -- CORE 0118's publication, visibility and unit gates. Test newer policies
+ -- against every eligible seal, including runs with no matching uses.
+ -- CORE 0026 permits publication only for a successful parse of this
+ -- artifact. The observation provenance trigger pins the account source.
+ SELECT r.id,a.source_id
+ FROM wanted w
+ CROSS JOIN eligible_identity_runs r ON r.id=w.identity_run_id
+ CROSS JOIN identity_run_seals seal ON seal.identity_run_id=r.id
+ CROSS JOIN published_parse_runs pub ON pub.parse_run_id=r.parse_run_id
+ CROSS JOIN parse_runs p ON p.id=pub.parse_run_id
+ CROSS JOIN ${visibleEvidence.fetchArtifacts} a ON a.id=p.fetch_artifact_id
+ CROSS JOIN ${visibleEvidence.fetchRuns} f ON f.id=a.fetch_run_id
+ WHERE ${unitParseable.policyPredicate("f", "a")}
+   AND NOT EXISTS (
+     SELECT 1 FROM eligible_identity_runs newer
+     CROSS JOIN identity_run_seals ns ON ns.identity_run_id=newer.id
+     WHERE newer.parse_run_id=r.parse_run_id AND newer.policy_version>r.policy_version
+   )
+), distinct_refs AS MATERIALIZED (
+ -- Index the smaller current-run set for the second probe. Collapse
+ -- repeated references across captures before resolving their units.
+ SELECT DISTINCT x.identifier_id,r.source_id,x.is_security,x.trade_unit_id,x.unit_id
+ FROM uses x CROSS JOIN current_runs r ON r.id=x.identity_run_id
 ), denominated AS (
- SELECT x.identifier_id,x.source_id,x.role,
-  CASE WHEN x.role<>'security' THEN NULL
-   WHEN t.identifier_id IS NOT NULL AND td.namespace<>'provider-asset-code' THEN t.identifier_id
-   ELSE n.identifier_id END AS unit_id
- FROM used x
- LEFT JOIN identity_instrument_uses t ON t.identity_observation_id=x.identity_observation_id AND t.role='trade-unit'
- LEFT JOIN instrument_identifiers td ON td.id=t.identifier_id
- LEFT JOIN identity_instrument_uses n ON n.identity_observation_id=x.identity_observation_id AND n.role='unit'
+ SELECT x.identifier_id,x.source_id,x.is_security,
+  CASE WHEN x.is_security=0 THEN NULL
+   WHEN x.trade_unit_id IS NOT NULL AND td.namespace<>'provider-asset-code' THEN x.trade_unit_id
+   ELSE x.unit_id END AS unit_id
+ FROM distinct_refs x
+ LEFT JOIN instrument_identifiers td ON td.id=x.trade_unit_id
 ), stated AS (
  SELECT DISTINCT y.identifier_id,y.source_id,
   CASE WHEN c.namespace IN ('iso4217','currency-variant') THEN c.value END AS currency,
-  CASE WHEN y.role='security' AND (c.id IS NULL OR c.namespace NOT IN ('iso4217','currency-variant'))
+  CASE WHEN y.is_security=1 AND (c.id IS NULL OR c.namespace NOT IN ('iso4217','currency-variant'))
    THEN 1 ELSE 0 END AS unconfirmed
  FROM denominated y LEFT JOIN instrument_identifiers c ON c.id=y.unit_id
 )
@@ -85,9 +101,9 @@ ORDER BY e.identifier_id,s.source_id,s.currency,s.unconfirmed
 LIMIT ${INSTRUMENT_FACTS_ROW_BOUND + 1}`;
 
 /**
- * The number of identity observations `INSTRUMENT_FACTS_SQL` walks, read
- * without walking them: for every published parse, the observation count of
- * its sealed identity runs (`identity_seal_complete` makes that count equal
+ * The candidate review's existing observation budget. For every
+ * published parse, read the observation count of its sealed identity
+ * runs (`identity_seal_complete` makes that count equal
  * to the parse's observations, so every sealed run of one parse states the
  * same number). It reads one row per published parse, never an observation.
  * It is exact when every such run is eligible and an upper bound otherwise

@@ -12,7 +12,11 @@ import {
   interpretationContext,
   organizationSql,
 } from "../../../read-model/src/index";
-import { connectionAccountLabel, readAccountConnections } from "./account-connections.ts";
+import {
+  type ConnectionReference,
+  connectionAccountLabel,
+  readAccountConnections,
+} from "./account-connections.ts";
 import { displayAccountLabel, entityAccountLabels } from "./account-labels.ts";
 import {
   preferredInstrumentNames,
@@ -96,10 +100,7 @@ export async function observationOrganizations(
   if (unique.size > 5501) throw new Error("organization_reference_limit");
   const output = new Map([...unique.keys()].map((key) => [key, unavailable()]));
   const refs = [...unique.values()];
-  const accountRefs = new Map<
-    string,
-    { referenceId: string; source: string; producer: string; sourceAccount: string }
-  >();
+  const accountRefs = new Map<string, ConnectionReference>();
   const sql = organizationSql(mode);
   for (let start = 0; start < refs.length; start += 500) {
     const rows = await reads.all<OrganizationRow>(sql, [
@@ -111,6 +112,7 @@ export async function observationOrganizations(
         source: row.source,
         producer: row.producer,
         sourceAccount: row.source_account,
+        currentTargetId: mode === "latest" ? row.account_target : undefined,
       });
       const key = organizationKey({ kind: row.kind, id: row.observation_id });
       let organization = output.get(key);

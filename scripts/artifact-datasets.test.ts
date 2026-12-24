@@ -55,6 +55,22 @@ const html = "text/html";
 /** Artifacts as the collectors write them. */
 const SAMPLES: readonly Sample[] = [
   {
+    source: "epos",
+    artifactKey: "usage/2099-01.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "monthly-usage",
+    unitKey: "usage:2099-01",
+  },
+  ...["payments", "payment-history", "points", "prepaid-balance"].map((dataset) => ({
+    source: "epos",
+    artifactKey: dataset + ".json",
+    role: "sanitized_provider_capture" as const,
+    mediaType: json,
+    dataset,
+    unitKey: dataset,
+  })),
+  {
     source: "myjcb",
     artifactKey: "conn-a/jpoint-history.json",
     role: "collector_derived",
@@ -612,13 +628,21 @@ const SAMPLES: readonly Sample[] = [
   },
   {
     source: "v-point-pay-email",
+    artifactKey: "fumi-offer-input.json",
+    role: "collector_derived",
+    mediaType: json,
+    dataset: null,
+    unitKey: "notification",
+  },
+  {
+    source: "v-point-pay-email",
     artifactKey: "normalized-event.json",
     role: "collector_derived",
     mediaType: json,
     dataset: "notification-event",
     unitKey: "notification",
   },
-  // services/collector-vpoint-pay/src/shared-run.ts (stopped; nothing it writes has a parser)
+  // The app API collector retired on 2026-12-23; nothing it wrote has a parser.
   {
     source: "v-point-pay",
     artifactKey: "balance.json",
@@ -773,6 +797,7 @@ const UNREACHABLE: Readonly<Record<string, string>> = {
  * packages/parsers/src/parsers/*.ts). Mizuho requires none.
  */
 const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
+  epos: ["monthly-usage", "payments", "payment-history", "points", "prepaid-balance"],
   "global-pass": ["globalpass-activity"],
   "mobile-suica": ["sf-history"],
   "moneyforward-me": ["accounts-index", "account-detail", "monthly-transactions"],
@@ -838,7 +863,23 @@ const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /** Parsers of sources no shared-R2 collector writes. */
-const NOT_SHARED_R2 = new Set(["paypay-csv"]);
+// A source shared by several products can have a different parser prefix.
+// Pin its dataset explicitly instead of slicing the CORE source name.
+const NOT_SHARED_R2 = new Map<string, string | readonly [source: string, dataset: string]>([
+  ["d-point-balance", "d-point"],
+  ["d-point-history", "d-point"],
+  ["mercari-sales-history", ["mercari-family", "sales-history"]],
+  ["paypay-csv", "paypay"],
+  ["mufg-card-billing-overview", "mufg-card"],
+  ["mufg-card-confirmed-usage", "mufg-card"],
+  ["recruit-point-balances", "recruit-point"],
+  ["jal-mileage-bank-miles-balance", ["jal", "miles-balance"]],
+  ["merpay-points-balance", ["mercari-family", "points-balance"]],
+  ["moppy-balance", "moppy"],
+  ["ponta-balance", "ponta"],
+  ["wester-points-balance", "wester"],
+  ["yodobashi-balance", "yodobashi"],
+]);
 
 function meta(sample: Sample, dataset: string | null, mime = sample.mediaType): ArtifactMeta {
   return {
@@ -1264,6 +1305,27 @@ describe("the registration dataset table (ADR 0022)", () => {
               : "missing";
         expect({ key, missing: how === "missing" }).toEqual({ key, missing: false });
       }
+    }
+  });
+
+  test("a parser without a shared-R2 collector must leave this list when its source registers", () => {
+    const sharedSources = new Set(Object.values(COLLECTOR_SOURCE_IDS));
+    for (const [name, target] of NOT_SHARED_R2) {
+      const [source, dataset] =
+        typeof target === "string" ? ([target, name.slice(target.length + 1)] as const) : target;
+      expect(sharedSources.has(source), name).toBe(false);
+      const artifact: ArtifactMeta = {
+        id: 1,
+        sourceId: source,
+        runStatus: "success",
+        runFailureCount: 0,
+        dataset,
+        url: null,
+        mime: source === "paypay" ? "text/csv" : "application/json",
+        fetchedAt: "2099-01-01T00:00:00.000Z",
+        sha256: "0".repeat(64),
+      };
+      expect(accepting(artifact)).toEqual([name]);
     }
   });
 

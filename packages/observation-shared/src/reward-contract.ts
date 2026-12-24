@@ -1,4 +1,5 @@
 // Wire contract shared by runtime validation and the rewards screen.
+import type { RewardObservedLot } from "../../domain/src/reward-observed-lot.ts";
 import type { RewardProviderExpirySection } from "../../domain/src/reward-expiry-observations.ts";
 import type { Quantity } from "../../domain/src/values.ts";
 import type { TemporalValue } from "../../domain/src/time.ts";
@@ -127,6 +128,7 @@ export function validRewardExpiryBasis(value: unknown): value is RewardExpiryBas
 
 export interface RewardReadExpiryPage extends PagedWireFields {
   providerDisplaySections?: RewardProviderExpirySection[];
+  providerObservedLots?: RewardObservedLotList;
   rows: RewardReadExpiryRow[];
   page: { limit: number; hasMore: boolean; nextCursor: string | null };
   snapshot: {
@@ -170,6 +172,8 @@ export const REWARD_EXPIRY_LEFT_OUT_REASONS = [
   // A provider section that displayed no portion (ADR 0068).
   "provider_expiry_not_displayed",
   "provider_expiry_unavailable",
+  "lot_expiry_not_displayed",
+  "lot_expiry_unreadable",
 ] as const;
 export type RewardExpiryLeftOutReason = (typeof REWARD_EXPIRY_LEFT_OUT_REASONS)[number];
 
@@ -234,6 +238,7 @@ export interface RewardExpirySummaryDisplay {
 /** `GET /api/v2/rewards/expiry?detail=summary`. */
 export interface RewardExpirySummary {
   detail: "summary";
+  providerObservedLots?: RewardObservedLotList;
   window: RewardExpiryWindow | null;
   programs: RewardExpirySummaryProgram[];
   providerDisplays: RewardExpirySummaryDisplay[];
@@ -241,4 +246,11 @@ export interface RewardExpirySummary {
   /** The most lines a summary lists: bucket lines across programmes, and provider displays. */
   lineLimit: { buckets: number; providerDisplays: number };
   snapshot: RewardReadExpiryPage["snapshot"];
+}
+
+/** One row per selected lot with a displayed month. Neither a sum nor a rule. */
+export interface RewardObservedLotList {
+  rows: RewardObservedLot[];
+  counts: RewardExpiryWindowCounts;
+  truncated: boolean;
 }

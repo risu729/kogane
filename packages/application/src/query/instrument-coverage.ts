@@ -16,7 +16,7 @@
 //   either axis would be given counts shaped by sources it may not see; it is
 //   refused before anything is read (SC18), as the candidate review is.
 // - Bounded exactly as the candidate review: the observation count is checked
-//   before the walk, and a read past its own bounds is refused whole
+//   before reading facts. A read past its own bounds is refused whole
 //   (`budget_exceeded`), never answered in part or as zero.
 import {
   IDENTIFIER_RESOLUTION_STATES,

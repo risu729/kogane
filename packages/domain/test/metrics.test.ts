@@ -57,6 +57,32 @@ describe("metric registry seeded from the current PoC rules", () => {
       expect(additivityVerdict(definition, definition).additive).toBe(false);
     }
   });
+  test("Recruit common and limited balances are distinct non-additive reward stocks", () => {
+    const lookup = (metric: string, sourceAccount: string) =>
+      resolveMetric({
+        family: "balance",
+        sourceId: "recruit-point",
+        parserName: "recruit-point-balances",
+        sourceAccount,
+        metric,
+        amountBasis: null,
+      });
+    const common = lookup("displayed_recruit_points", "recruit-point:member:common");
+    const limited = lookup("displayed_site_limited_points", "recruit-point:member:limited:jalan");
+    expect(common.metricId).toBe("recruit-point.common");
+    expect(limited.metricId).toBe("recruit-point.site-limited");
+    for (const definition of [common, limited]) {
+      expect(definition).toMatchObject({
+        measurementKind: "stock",
+        unitDimension: "reward",
+        aggregationRule: "non-additive",
+        sourceAuthority: "provider-reported",
+        netAssetEligible: false,
+      });
+    }
+    expect(additivityVerdict(common, limited).additive).toBe(false);
+    expect(lookup("displayed_total", "recruit-point:member:total")).toBe(UNKNOWN_METRIC);
+  });
   test("J-POINT total is a non-additive reward stock with frozen legacy fallback", () => {
     const definition = resolveMetric({
       family: "balance",

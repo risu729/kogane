@@ -339,6 +339,26 @@ function validateForm(form: MizuhoFormState): void {
     fail("invalid-form-state");
   if (JSON.stringify(form.fields).length > 64 * 1024) fail("invalid-form-state");
 }
+/** A disabled fieldset excludes controls outside its first legend. A
+ * nested fieldset can still disable a control within that legend. */
+function disabledByFieldset(control: Node): boolean {
+  let child = control;
+  while ("parentNode" in child && child.parentNode) {
+    const parent: Node = child.parentNode;
+    if (tag(parent) === "fieldset" && attr(parent, "disabled") !== undefined) {
+      const firstLegend =
+        "childNodes" in parent ? parent.childNodes.find((n) => tag(n) === "legend") : undefined;
+      if (child !== firstLegend) return true;
+    }
+    child = parent;
+  }
+  return false;
+}
+function enabledOption(option: Node): boolean {
+  if (attr(option, "disabled") !== undefined) return false;
+  const parent = "parentNode" in option ? option.parentNode : null;
+  return !parent || tag(parent) !== "optgroup" || attr(parent, "disabled") === undefined;
+}
 /** Extract only successful controls needed to reproduce an already observed read event. */
 export function extractMizuhoForm(html: string): MizuhoFormState {
   if (html.length > MAX_BYTES) fail("response-too-large");
@@ -363,16 +383,19 @@ export function extractMizuhoForm(html: string): MizuhoFormState {
     if (!FIELDS.has(key) || type === "password" || type === "file" || fieldTag === "textarea")
       fail("unexpected-form-control");
     if ((type === "radio" || type === "checkbox") && attr(field, "checked") === undefined) continue;
+    if (disabledByFieldset(field)) fail("unexpected-form-control");
     let value = attr(field, "value") ?? (type === "radio" || type === "checkbox" ? "on" : "");
     if (fieldTag === "select") {
       if (attr(field, "multiple") !== undefined) fail("unexpected-form-control");
-      const options = descendants(field).filter(
-        (n) => tag(n) === "option" && attr(n, "disabled") === undefined,
-      );
+      const options = descendants(field).filter((n) => tag(n) === "option");
       const selected = options.filter((n) => attr(n, "selected") !== undefined);
       if (selected.length > 1) fail("unexpected-form-control");
-      const option = selected[0] ?? options[0];
-      if (!option || attr(option, "value") === undefined) fail("unexpected-form-control");
+      // A disabled choice is still the selection, but yields no field on
+      // submission. Only a dropdown with no selection defaults to an option.
+      const list = Number.parseInt(attr(field, "size") ?? "1", 10) > 1;
+      const option = selected[0] ?? (list ? undefined : options.find(enabledOption));
+      if (!option || !enabledOption(option) || attr(option, "value") === undefined)
+        fail("unexpected-form-control");
       value = attr(option, "value")!;
     }
     if (Object.hasOwn(fields, key)) fail("duplicate-form-control");

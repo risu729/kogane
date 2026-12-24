@@ -2291,6 +2291,24 @@ No private dates, amounts, merchant names, account identifiers, session fields,
 credentials or raw provider HTML are recorded here. Synthetic tests mirror
 only these structures. See [ADR 0101](../adr/0101-myjcb-debit-statements.md).
 
+### Separate debit menu refusals (2026-12-21)
+
+[Issue 444's aggregate check](https://github.com/risu729/kogane/issues/444#issuecomment-7916100393)
+found a recurring `debit_other_unobserved` unit with only its menu retained,
+while other units kept the menu and all fourteen offered periods. The latest
+HTTP trace recorded three menu requests and two sets of fourteen detail
+requests, all successful. An HTTP success does not identify a supported
+period selector. The retained HTML also redacts every option value.
+
+Look for `myjcb-debit-other-refused` on the next scheduled run. A rejected
+menu reports the count of `select[name=seq]` controls, their options, empty
+placeholders, unobserved latest-period options, duplicate supported sequences
+and unknown or absent values. A missing or unreadable menu, a failed detail
+read and an unsupported detail page have separate reasons. Neither a menu
+alone nor an unobserved detail page proves an empty period. The collector
+keeps each page it reached and never infers another sequence from these
+counts.
+
 ## Original credit statement exports observed on 2026-11-12
 
 This supersedes the earlier credit-download blocker above. Normal owner-machine
@@ -2561,3 +2579,31 @@ byte-identical empty page: the exact marker at
 `div.main > div.main-header > h1.heading01-01`, no table, and the site header's
 `h1.logo`
 ([ADR 0101's 2026-12-11 amendment](../adr/0101-myjcb-debit-statements.md#amendment-2026-12-11-the-empty-other-statement-page-carries-the-site-logo-heading)).
+
+## History and credit export refusals (2026-12-21)
+
+The
+[aggregate check for issue 1251](https://github.com/risu729/kogane/issues/1251#issuecomment-7916091080)
+found two retained sanitized pages for every history attempt and no normalized
+JSON. The latest Worker trace showed successful HTML reads of both routes. The
+failure was after receipt of the history page. All registered credit PDF and OFX
+attempts succeeded. Only CSV had both successful and unavailable files. The
+latest CSV requests all returned HTTP 200 with the CSV media class. The trace
+does not prove an attachment header, valid encoding or the exact CSV header.
+
+- `myjcb-jpoint-history-refused` names the stage (`balance`, `inquiry`,
+  `history`, `original` or `sanitized`) and a closed reason. In particular,
+  distinguish a failure on the original document from a difference after
+  redaction. Neither admits a history snapshot. Only a successful comparison
+  with the same run's total and between both representations can do that.
+- `myjcb-credit-document-skipped` names the kind and reason for an unsupported
+  offer or failed read or validation. Check attachment/media refusal separately
+  from CSV decoding, control characters, line endings, missing or repeated
+  exact headers and missing preamble. Only after the shared validator
+  rejects a CSV does the collector inspect the rejected bytes in memory.
+  It uses the same validator to check candidate header lines individually.
+  Unknown errors are `unclassified`.
+
+Check the next scheduled run before extending any accepted shape. Retention
+of two pages does not establish a valid balance history. A rejected export
+stays unavailable and its bytes are discarded.

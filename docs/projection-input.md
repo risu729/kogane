@@ -186,6 +186,15 @@ Every one of them is fail-closed: the build seals nothing and the outbox row is
 it were complete (G2-06). The supporting sets are read with one row over the
 bound so the overflow is detected instead of being cut to size.
 
+The coverage budget applies to the union of the candidate parses and the
+newest published parse with claims for each candidate's source, dataset and
+fetch unit. A newer attempt can have no balance and still mark the previous
+one stale. Count every visible claim for those parses exactly once, even if
+several candidates share a parse. Missing coverage stays unknown. A parse
+outside this union cannot affect the captured content. See
+[ADR 0129](adr/0129-d1-rows-read-latest-state.md#coverage-for-balance-candidates-2026-12-21)
+for the lookup and its maintenance.
+
 ## Snapshot identity
 
 ```text

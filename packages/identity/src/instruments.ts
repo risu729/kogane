@@ -50,6 +50,18 @@ export function currencyIdentity(
       reason: "explicit-currency-catalog",
       details: {},
     };
+  if (code === "RECRUIT_POINT")
+    return {
+      role,
+      kind: "reward",
+      namespace: "reward-program",
+      scope: "recruit-point",
+      value: code,
+      label: "リクルートポイント",
+      status: "identified",
+      reason: "explicit-reward-program",
+      details: {},
+    };
   if (code === "CNH")
     return {
       role,
@@ -62,14 +74,110 @@ export function currencyIdentity(
       reason: "offshore-variant-not-iso-cny",
       details: { variant: "offshore" },
     };
-  if (code === "V_POINT")
+  if (code === "YODOBASHI_GOLD_POINT")
     return {
       role,
       kind: "reward",
       namespace: "reward-program",
-      scope: "v-point",
+      scope: "yodobashi",
       value: code,
-      label: "Vポイント",
+      label: "ゴールドポイント",
+      status: "identified",
+      reason: "explicit-reward-program",
+      details: {},
+    };
+  if (code === "WESTER_POINT")
+    return {
+      role,
+      kind: "reward",
+      namespace: "reward-program",
+      scope: "wester",
+      value: code,
+      label: "WESTERポイント",
+      status: "identified",
+      reason: "explicit-reward-program",
+      details: {},
+    };
+  if (code === "PONTA_POINT")
+    return {
+      role,
+      kind: "reward",
+      namespace: "reward-program",
+      scope: "ponta",
+      value: code,
+      label: "Pontaポイント",
+      status: "identified",
+      reason: "explicit-reward-program",
+      details: {},
+    };
+  if (code === "MOPPY_POINT")
+    return {
+      role,
+      kind: "reward",
+      namespace: "reward-program",
+      scope: "moppy",
+      value: code,
+      label: "モッピーポイント",
+      status: "identified",
+      reason: "explicit-reward-program",
+      details: {},
+    };
+  if (code === "MERPAY_POINT")
+    return {
+      role,
+      kind: "reward",
+      namespace: "reward-program",
+      scope: "merpay-points",
+      value: code,
+      label: "メルカリポイント",
+      status: "identified",
+      reason: "explicit-reward-program",
+      details: {},
+    };
+  if (code === "JMB_MILE")
+    return {
+      role,
+      kind: "reward",
+      namespace: "reward-program",
+      scope: "jal-mileage-bank",
+      value: code,
+      label: "JALマイル",
+      status: "identified",
+      reason: "explicit-reward-program",
+      details: {},
+    };
+  if (code === "D_POINT")
+    return {
+      role,
+      kind: "reward",
+      namespace: "reward-program",
+      scope: "d-point",
+      value: code,
+      label: "dポイント",
+      status: "identified",
+      reason: "explicit-reward-program",
+      details: {},
+    };
+  if (code === "MDC_EXCHANGEABLE_POINT")
+    return {
+      role,
+      kind: "reward",
+      namespace: "reward-program",
+      scope: "mufg-card",
+      value: code,
+      label: "交換可能ポイント",
+      status: "provider-local",
+      reason: "issuer-display-no-program-binding",
+      details: {},
+    };
+  if (code === "V_POINT" || code === "EPOS_POINT")
+    return {
+      role,
+      kind: "reward",
+      namespace: "reward-program",
+      scope: code === "EPOS_POINT" ? "epos" : "v-point",
+      value: code,
+      label: code === "EPOS_POINT" ? "エポスポイント" : "Vポイント",
       status: "identified",
       reason: "explicit-reward-program",
       details: {},

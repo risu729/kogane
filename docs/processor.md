@@ -704,7 +704,10 @@ holding's own parse run; its log line is counts only (§6.1,
 lane's log line as `cardSettlements`. It is its own lane now, with its own
 `card_settlement_sweep` log line, `card_settlement_sweep_failed` event and tick
 record ([card-settlements.md](card-settlements.md)), so a failure of either
-sweep no longer hides the other's counts.
+sweep no longer hides the other's counts. It
+[shares bank debit reads](card-settlements.md#sharing-bank-reads-for-repeated-due-dates)
+for up to 32 due dates in the same statement page while the CORE revision
+is stable. Each due date keeps its own ordered 1,000-row limit.
 
 `card_debit_account_sweep` shares the same flag and runs right before
 `card_settlement_sweep`, which reads what it writes. It reads the
@@ -733,6 +736,11 @@ then writes the pending-to-posted candidates of the groups it read and merges
 only the pairs a provider itself linked, bounded per tick
 ([economic-events.md](economic-events.md#card-purchase-recognition)). A
 reviewed merge or split is the change lifecycle's commit, not this lane's.
+
+The current card usage page and the stale-key check both start the two card
+snapshot rankings from the named parsers' published captures. The retirement
+proof, scan cursor and recognition decisions are unchanged. See
+[row budgets and remaining history costs](read-model.md#rows-read-by-the-latest-state-reads).
 
 `observation_sweep` executes at most 12 incremental, 28 repair and 8 replay jobs
 a tick, and `identity_sweep` takes up to 40 parse runs, the incremental and
@@ -846,6 +854,11 @@ stores, once per revision). A memo-backed statement that finds the revision
 moved since fails instead of reading an empty set; the lane stores the memo
 again and repeats the read, and after two attempts reads the shipped selection
 inline. The lanes' revision checks and outcomes are unchanged.
+
+The reward capture finds its claims by slot and, for V Point, by the memo's
+chosen run, so its rows read do not grow with claim history. The exceptions are
+J-POINT's claims and a slot whose newest claims were all superseded
+([ADR 0129, amendment 2026-12-23](adr/0129-d1-rows-read-latest-state.md#amendment-2026-12-23-reward-claims-by-slot)).
 
 ### 6.1 Tick records
 
@@ -1204,10 +1217,27 @@ The Worker also exports `FumiLoginNotice`, Fumi's exclusive owner
 ([ADR 0140](adr/0140-login-notice-correlation.md)). Only Fumi's service binding
 reaches it; no HTTP route delegates to it. `manifest()` returns the manifest
 built in `src/login-notice.ts`, `offer()` decides one notice and `receipt()`
-reads the stored answer. An offer reads `login_notice_offers` by operation ID,
-one indexed range of `provider_logins` by source and time, and writes one row
-(a decline) or one batch (the claim and its row). It writes one
-`login-notice-offer` log line with the provider, the result and a closed reason
-code (`unknown_notice`, `domain_unverified`, `body_unsupported`,
-`no_recorded_login`, `claimed_elsewhere`, `attempt_expired`,
-`store_unavailable`, `manifest_mismatch`), never the mail text.
+reads the stored answer. An offer reads `login_notice_offers` by operation ID.
+It looks up a collector login in one indexed range by source and time. For an
+authenticated SBI Securities report explicitly naming MoneyForward, it instead
+inserts one already claimed `moneyforward-reported` row per provider minute by
+primary key.
+
+Manifest `1.2.0` also matches the exact EPOS Net login notice. It first
+looks for a recorded `epos-net` attempt in the stated minute through
+receipt. With no such attempt it checks the latest MoneyForward run and
+the published account index in the claim transaction. A single fresh
+successful institution minute must agree with the notice and a verified
+v2 provider on the same run's detail. Missing, late, contradictory and
+ambiguous evidence stays with Fumi. A prior collector attempt in that minute
+prevents an additional `moneyforward-refresh` claim. No external service
+runs during an offer. Use the channel on the claimed row to distinguish
+this case from an explicit service report. Neither case requires a direct
+collector to be running.
+
+A decision writes one row (a decline) or one batch (the claim and
+its receipt). It writes one `login-notice-offer` log line with the provider, the
+result and a closed reason code (`unknown_notice`, `domain_unverified`,
+`body_unsupported`, `no_recorded_login`, `claimed_elsewhere`,
+`report_outside_window`, `attempt_expired`, `store_unavailable`,
+`manifest_mismatch`), never the mail text.

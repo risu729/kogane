@@ -33,7 +33,7 @@ const CONTAINERS = [
     source: MF,
     dataset: "account-detail",
     parser: "moneyforward-detail-balances",
-    version: "1.0.2",
+    version: "1.0.3",
     units: ["mf-conn-a", "mf-conn-b"],
     metric: "reported_account_value_jpy",
   },

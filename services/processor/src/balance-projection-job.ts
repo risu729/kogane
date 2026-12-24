@@ -82,7 +82,7 @@ const CANDIDATE_BOUND = 5000;
 const PROJECTION_WRITE_BUDGET = 1000;
 const ORGANIZATION_CHUNK = 500;
 const DECIMAL_CHUNK = 80;
-/** Coverage claims read per build; enough for every published container dataset. */
+/** Coverage claims supporting the current candidates and the newest attempts in their groups. */
 const COVERAGE_CLAIM_LIMIT = 5000;
 /** Declared relations read per build, and derived relations stored per build. */
 const RELATION_ROW_BOUND = 5000;
@@ -317,15 +317,47 @@ interface CoverageFacts {
   byParseRun: Map<number, { completeness: "complete" | "partial" | "unknown"; reasonCode: string }>;
 }
 
-const COVERAGE_SQL = `SELECT c.parse_run_id, c.claim_id, c.scope_key, c.mode, c.completeness,
+// A candidate needs its own claims and the newest published attempt in
+// its (source, dataset, unit), including a failed attempt with no balance.
+// CORE 0132 indexes those attempts by parse id. The last two sort keys
+// retain the previous reverse walk of parse_coverage_claims_parse_run
+// (scope_key, then rowid) for parses with several claims.
+//
+// Two parsers read one St.George snapshot, and CORE 0046 lets only
+// st-george-balances establish balance membership. The history parse of a
+// snapshot whose balances parse is indexed is not an attempt to read balances:
+// that sibling states the outcome (ADR 0001, amendment 2026-12-23).
+export const BALANCE_COVERAGE_SQL = `WITH origins AS MATERIALIZED (
+  SELECT DISTINCT b.parse_run_id, fa.source_id, coalesce(fa.dataset,'') dataset_key,
+         coalesce(fa.fetch_unit_key,'') unit_key
+  FROM json_each(?1) requested
+  CROSS JOIN balance_observations b ON b.id=requested.value
+  CROSS JOIN parse_runs p ON p.id=b.parse_run_id
+  CROSS JOIN observation_fetch_artifacts fa ON fa.id=p.fetch_artifact_id
+), requested_groups AS (
+  SELECT DISTINCT source_id,dataset_key,unit_key FROM origins
+), needed AS MATERIALIZED (
+  SELECT parse_run_id FROM origins
+  UNION
+  SELECT (SELECT s.parse_run_id FROM balance_coverage_scopes s
+          WHERE s.source_id=g.source_id AND s.dataset_key=g.dataset_key AND s.unit_key=g.unit_key
+            AND (s.parser_name<>'st-george-transactions'
+              OR NOT EXISTS (SELECT 1 FROM balance_coverage_scopes sibling
+                WHERE sibling.fetch_artifact_id=s.fetch_artifact_id
+                  AND sibling.parser_name='st-george-balances'))
+          ORDER BY s.parse_run_id DESC LIMIT 1)
+  FROM requested_groups g
+)
+SELECT c.parse_run_id, c.claim_id, c.scope_key, c.mode, c.completeness,
     c.membership_complete, c.observed_count, c.expected_count, c.evidence_refs_json,
     c.policy_version, c.failure_cause, c.absence_meaning,
     fa.source_id, coalesce(fa.dataset,'') AS dataset, coalesce(fa.fetch_unit_key,'') AS unit
-  FROM parse_coverage_claims c
-  JOIN published_parse_runs pub ON pub.parse_run_id = c.parse_run_id
-  JOIN parse_runs p ON p.id = c.parse_run_id
-  JOIN observation_fetch_artifacts fa ON fa.id = p.fetch_artifact_id
-  ORDER BY c.parse_run_id DESC LIMIT ${COVERAGE_CLAIM_LIMIT + 1}`;
+  FROM needed n
+  CROSS JOIN parse_coverage_claims c ON c.parse_run_id=n.parse_run_id
+  CROSS JOIN published_parse_runs pub ON pub.parse_run_id=c.parse_run_id
+  CROSS JOIN parse_runs p ON p.id=c.parse_run_id
+  CROSS JOIN observation_fetch_artifacts fa ON fa.id=p.fetch_artifact_id
+  ORDER BY c.parse_run_id DESC,c.scope_key DESC,c.id DESC LIMIT ${COVERAGE_CLAIM_LIMIT + 1}`;
 
 interface CoverageRow {
   parse_run_id: number;
@@ -345,8 +377,14 @@ interface CoverageRow {
   unit: string;
 }
 
-async function readCoverage(db: D1Like): Promise<CoverageFacts> {
-  const result = await db.prepare(COVERAGE_SQL).all<CoverageRow>();
+export async function readBalanceCoverage(
+  db: D1Like,
+  ids: readonly number[],
+): Promise<CoverageFacts> {
+  const result = await db
+    .prepare(BALANCE_COVERAGE_SQL)
+    .bind(JSON.stringify(ids))
+    .all<CoverageRow>();
   // One row over the bound: a supporting set that does not fit is refused
   // like the candidate set, never silently cut to size (05 §3).
   if (result.results.length > COVERAGE_CLAIM_LIMIT)
@@ -518,7 +556,7 @@ async function collectCandidates(db: D1Like): Promise<ProjectionCandidate[]> {
     readOrganization(db, ids),
     readOrigins(db, ids),
     readDecimals(db, ids),
-    readCoverage(db),
+    readBalanceCoverage(db, ids),
   ]);
   const groups = projectBalanceRows(
     rows.map((row) => projectionInput(row, organization.get(row.id))),

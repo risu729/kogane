@@ -114,12 +114,12 @@ ids that the 0029 backfilled relations name
      account reference.
    - PRESTIA: both numbers zero-padded to 8 digits; pins every direct row of
      the matched number (each currency and term deposit).
-   - Vpass has no direct number (`no-direct-number`); any other provider has
-     no direct source (`no-direct-source`).
-     A number that differs gives `numbers-differ` and turns a confirmed review
-     unresolved. Evidence that is missing, unreadable or of an unknown shape
-     (an MF name or number of a format no verifier knows, a direct capture
-     whose sections disagree) never does: the confirmed review is kept.
+   - Vpass and EPOS have no comparable direct number (`no-direct-number`). Any
+     other provider has no direct source (`no-direct-source`). A number that
+     differs gives `numbers-differ` and turns a confirmed review unresolved.
+     Evidence that is missing, unreadable or of an unknown shape (an MF name or
+     number of a format no verifier knows, a direct capture whose sections
+     disagree) never does: the confirmed review is kept.
 5. **Revision only on a changed claim.** The claim is the label, status,
    related source, direct producer, reason and pinned references; artifact ids
    are left out, so a newer capture of the same fact appends nothing. A current
@@ -385,3 +385,63 @@ while 0114's whole-run evidence rule would not; and 0114's CHECK keeps
   recorded and eligible; a newer capture without a selection kept; a different
   AUD number withdraws it; the store refusing a foreign artifact that is not
   an AUD balance; `latestUnit` follows the newest runs by key.
+
+## Amendment 2026-12-21: displaying one review across MoneyForward producers
+
+### Context and alternatives
+
+The
+[production inventory check](https://github.com/risu729/kogane/issues/545#issuecomment-7915950252)
+found four v2 identities with one importer reference, one collector reference
+and one shared account each. Their four reviews were all on importer chains.
+Decision 5 kept the collector's per-reference review empty even when the review
+lane had evaluated its evidence. An inventory limited to currently visible
+collector observations could also omit the connection status.
+
+Starting another chain would duplicate review history and add a second
+candidate reference. Matching only the v2 key would ignore a later mapping
+correction. The reader can instead check the current mirror on both sides.
+
+### Decision
+
+A latest-mode row with no own review may show one eligible review of exactly
+the same v2 MoneyForward connection. Require one current chain for that key,
+a single-element canonical reference tuple on each side and rule mappings
+to the same current provider-local account with role `aggregator-mirror`.
+The caller's current target must match. An existing producer-specific chain
+wins even if its evidence has become ineligible. Keep `as-recorded` reads and
+direct-source matching unchanged.
+
+### Consequences and verification
+
+The identity pages and organized observations show the existing evidence,
+status and revision. An unresolved claim stays unresolved. The review date
+has no effect on capture or provider freshness. Review creation, manual
+corrections, acceptance and withdrawal rules, totals and leaf identity are
+unchanged.
+
+One bounded batch per read with candidates checks both source references
+and current mappings by index. It scans only the supplied JSON list.
+`packages/application/test/account-connection-mirrors.test.ts` checks the
+query plan without statistics, manual and changed mappings, ambiguous
+chains, excluded evidence, legacy tuples and direct producer mismatches.
+The integration test publishes a synthetic observation from each producer,
+excludes the importer observation and verifies the latest and recorded
+reads, capture timestamp, unchanged observation count and decision history.
+
+## Amendment 2026-12-21 · Recognize only the EPOS card provider
+
+[The notice request](https://github.com/risu729/kogane/issues/2006) needs
+institution attribution without a direct account. Gate release `.4` accepts
+the exact `エポスカード` service name in
+[MoneyForward's directory](https://moneyforward.com/active_services)
+only as the sole H1 of a detail with the existing summary structure.
+Its review is unresolved, has no direct references and cannot adopt any
+card, prepaid amount or containment relation. A product row, similar name,
+prepaid heading or business-card heading cannot establish this provider.
+
+The public directory establishes the name. An EPOS detail in an actual
+MoneyForward Web capture remains unverified. The synthetic case exercises
+the accepted shape and the refusal paths. The separate notice rule
+([ADR 0140](0140-login-notice-correlation.md)) requires a fresh institution
+minute and other checks beyond this provider label.

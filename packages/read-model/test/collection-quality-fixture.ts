@@ -4,6 +4,7 @@
 // are the registered ids; every key, unit, run id and time is invented, and no
 // amount, merchant or provider text is written anywhere.
 import type { Database, SQLQueryBindings } from "bun:sqlite";
+import type { CellQualityRow, StatusCellRow } from "../src/collection-quality.ts";
 import { fullCoreSchema } from "./card-usage-scale-fixture";
 
 const CLIENT = "synthetic-quality";
@@ -383,4 +384,50 @@ export class QualityStore {
   all<T>(sql: string, args: readonly (string | number | null)[] = []): T[] {
     return this.db.query(sql).all(...args) as T[];
   }
+}
+
+/** The part of a frozen detailed cell consumed by the status view. */
+export function expectedStatusCell(row: CellQualityRow): StatusCellRow {
+  const {
+    observations: _observations,
+    unresolved_identities: _unresolved,
+    identity_missing: _missing,
+    incomplete_coverage: _incomplete,
+    coverage_causes_json: _causes,
+    ...status
+  } = row;
+  if (row.published > 0 || row.dataset === null) {
+    // A published newest capture always supplies a time at least as
+    // recent as its current capture. Null datasets are counted only.
+    if (row.current_captured_at !== null && row.current_captured_at > row.newest_captured_at)
+      throw new Error("current_after_newest");
+    return { ...status, current_captured_at: null, current_run_id: null };
+  }
+  return status;
+}
+
+/** Store a synthetic confirmed institution review with a real direct evidence pin. */
+export function confirmedLink(
+  store: QualityStore,
+  unit: string,
+  detail: number,
+  source: "prestia" | "smbc-bank",
+  time: string,
+) {
+  const dataset = source === "prestia" ? "prestia-bank-balance-html" : "balance-normalized";
+  const direct = store.run({ source, at: time, artifacts: [{ key: "synthetic-direct", dataset }] });
+  const ref = "direct-ref-" + direct.run;
+  store.db.run("INSERT INTO source_accounts VALUES(?,?,'collector-r2-importer',?)", [
+    ref,
+    source,
+    JSON.stringify([ref]),
+  ]);
+  store.db.run(
+    `INSERT INTO account_connection_reviews_v2(
+       producer_id, connection_key, revision, label, status, related_source_id, direct_producer_id,
+       reason, reason_code, verifier_version, detail_artifact_id, direct_artifact_id, direct_reference_ids_json, created_at)
+     VALUES('collector-r2-importer',?,1,'Synthetic','confirmed',?,'collector-r2-importer',
+       'Synthetic','number-match','mf-connection-proof-v2',?,?,?,?)`,
+    [unit, source, detail, direct.artifacts[0]!, JSON.stringify([ref]), time],
+  );
 }

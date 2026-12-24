@@ -18,6 +18,8 @@
 //                 the GLOBAL PASS, Vpass and MyJCB snapshot CTEs of sql.ts, and
 //                 otherwise `activeStateProjection`. The rules are composed, never
 //                 restated, so this read cannot disagree with the lists it explains.
+//                 docs/read-model.md names the two cases where a cell and the
+//                 Transactions rule for `UNIT_CAPTURE_PARSERS` differ.
 //   freshness     the capture time of a cell's current capture, as stored. No
 //                 "now minus" is computed and no age is judged here.
 //
@@ -32,8 +34,10 @@
 // scaled store with the complete CORE schema.
 //
 // Parameters: the cell read takes `?1` the CORE source id and `?2` the offset.
+import { snapshotCtes } from "../../parsers/src/snapshot-query";
 import {
   activeStateProjection,
+  SNAPSHOT_RELATIONS,
   completeSnapshotCandidates,
   evidenceExists,
   recordedParses,
@@ -381,7 +385,38 @@ const SAME_SLOT = (a: string, b: string): string =>
  * disagree about a cell. Splitting it out left the cell page's text
  * byte-identical (pinned by its digest in the test).
  */
-const CELL_RESULT_CTES = `WITH ${completeSnapshotCandidates.ctes},
+function cellResultCtes(view: "detail" | "status"): string {
+  const status = view === "status";
+  // The status caller uses current membership only when the newest
+  // capture has no publication. A published newest capture already
+  // supplies the dataset's newest possible parsed time for that cell.
+  // Keep the exact null-safe cell key, including period and current rule.
+  const members = status
+    ? `cq_cells gap CROSS JOIN cq_ordered fa ON ${SAME_CELL("gap", "fa")}
+      AND gap.dataset IS NOT NULL AND gap.published = 0`
+    : "cq_ordered fa";
+  // Both container partitions include the source. Restrict the full set
+  // of artifacts, including those without a parser, before ranking them.
+  const snapshots = status
+    ? snapshotCtes({
+        ...SNAPSHOT_RELATIONS,
+        fetchArtifacts: `(SELECT * FROM ${visibleEvidence.fetchArtifacts} WHERE source_id=?1)`,
+      })
+    : completeSnapshotCandidates.ctes;
+  // Status needs no observation or identity counts. The unused
+  // publication and claim CTEs have no plan steps in that read.
+  const publicationColumns = status
+    ? ""
+    : `       coalesce(publication.observations, 0) AS observations,
+       coalesce(publication.unresolved_identities, 0) AS unresolved_identities,
+       coalesce(publication.identity_missing, 0) AS identity_missing,
+`;
+  const publicationJoins = status
+    ? ""
+    : `  LEFT JOIN cq_publication publication ON ${SAME_CELL("publication", "c")}
+  LEFT JOIN cq_claims claims ON ${SAME_CELL("claims", "c")}
+`;
+  return `WITH ${snapshots},
 ${GLOBAL_PASS_ACTIVITY_SNAPSHOT_CTES},
 ${VPASS_STATEMENT_SNAPSHOT_CTES},
 ${MYJCB_LEDGER_SNAPSHOT_CTES},
@@ -432,7 +467,7 @@ cq_artifacts AS MATERIALIZED (
   ) WHERE capture_rank = 1
 ), cq_members AS MATERIALIZED (
   SELECT fa.*
-    FROM cq_ordered fa
+    FROM ${members}
    WHERE CASE fa.current_rule
      WHEN 'global-pass-month'
        THEN fa.id IN (SELECT fetch_artifact_id FROM current_global_pass_snapshots)
@@ -606,16 +641,11 @@ SELECT c.dataset, c.parser_name, c.fetch_unit_key, c.period_kind, c.period, c.pe
        c.latest_producer_run_id, c.artifacts, c.raw_stored, c.not_queued, c.not_eligible,
        c.published, c.pending, c.failed, c.unpublished, c.failure_codes_json,
        c.unit_failed, c.unit_failure_code,
-       claims.incomplete_coverage, claims.coverage_causes_json, c.unreported_coverage,
+       ${status ? "" : "claims.incomplete_coverage, claims.coverage_causes_json, "}c.unreported_coverage,
        cur.fetch_run_id AS current_run_id, cur.captured_at AS current_captured_at,
-       coalesce(publication.observations, 0) AS observations,
-       coalesce(publication.unresolved_identities, 0) AS unresolved_identities,
-       coalesce(publication.identity_missing, 0) AS identity_missing,
-       c.unit_outcome_unknown
+${publicationColumns}       c.unit_outcome_unknown
   FROM cq_cells c
-  LEFT JOIN cq_publication publication ON ${SAME_CELL("publication", "c")}
-  LEFT JOIN cq_claims claims ON ${SAME_CELL("claims", "c")}
-  LEFT JOIN cq_current cur ON ${SAME_CELL("cur", "c")}
+${publicationJoins}  LEFT JOIN cq_current cur ON ${SAME_CELL("cur", "c")}
  WHERE c.parser_name IS NOT NULL
     OR NOT EXISTS (SELECT 1 FROM cq_cells parsed
                     WHERE parsed.parser_name IS NOT NULL AND ${SAME_SLOT("parsed", "c")}
@@ -626,10 +656,13 @@ SELECT c.dataset, c.parser_name, c.fetch_unit_key, c.period_kind, c.period, c.pe
         0, 0, 0, 0, 0, 0, 0, 0, '[]',
         CASE WHEN outcome IS NOT NULL AND (outcome <> 'success' OR failure_code IS NOT NULL)
              THEN 1 ELSE 0 END,
-        failure_code, 0, '[]', 0, NULL, NULL, 0, 0, 0,
+        failure_code, ${status ? "" : "0, '[]', "}0, NULL, NULL,${status ? "" : " 0, 0, 0,"}
         CASE WHEN outcome IS NULL OR outcome = 'unknown' THEN 1 ELSE 0 END
    FROM cq_empty_units WHERE choice = 1
 )`;
+}
+
+const CELL_RESULT_CTES = cellResultCtes("detail");
 
 /** The cells' order, shared by the cell page and the account coverage read. */
 const CELL_ORDER = ` ORDER BY dataset, fetch_unit_key, period_kind, period DESC, period_state,
@@ -645,6 +678,25 @@ ${CELL_ORDER}
 
 /** More cells than this in one source's account coverage is refused, never cut. */
 export const ACCOUNT_COVERAGE_CELL_BOUND = 2_000;
+
+/**
+ * Inputs to the status view only. The current capture is needed only for
+ * unpublished cells. The view never reads the identity, observation or
+ * coverage counts of published cells. Unit-only rows count towards the
+ * same 2,000-cell limit as before.
+ */
+export type StatusCellRow = Omit<
+  CellQualityRow,
+  | "observations"
+  | "unresolved_identities"
+  | "identity_missing"
+  | "incomplete_coverage"
+  | "coverage_causes_json"
+>;
+export const STATUS_CELLS_SQL = `${cellResultCtes("status")}
+SELECT * FROM cq_result
+${CELL_ORDER}
+ LIMIT ${ACCOUNT_COVERAGE_CELL_BOUND + 1}`;
 
 export interface AccountCoverageRow extends CellQualityRow {
   /**
@@ -773,8 +825,8 @@ export const STATUS_RUNS_SQL = `SELECT f.source_id, f.id,
 /** The parser whose rows are an aggregator's own view of its links (ADR 0132). */
 export const LINK_STATUS_PARSER = "moneyforward-link-status";
 
-/** One link that is not `ok`; a read index whose links are all `ok` is one row of nulls but `captured_at`. */
-export interface ProviderLinkErrorRow {
+/** One indexed link. An empty published index still supplies its capture time. */
+export interface ProviderLinkRow {
   ordinal: number | null;
   link_state: string | null;
   reason: string | null;
@@ -784,19 +836,23 @@ export interface ProviderLinkErrorRow {
   captured_at: string;
   /** The same run's `account-detail-NN.html` v2 unit key, or null (unattributed). */
   unit_key: string | null;
+  /** Provider named by agreement of eligible reviews, never an account mapping. */
+  related_source_id: string | null;
+  /** Every currently eligible chain confirms this provider connection. */
+  connection_confirmed: number | null;
 }
 
 /**
- * The links that are not `ok` in the newest accounts index of CORE source
+ * All links in the newest accounts index of CORE source
  * `?1` with a published `moneyforward-link-status` parse (ADR 0132). A row
  * names its fetch unit only through the same fetch run's
  * `account-detail-NN.html`, NN its ordinal, and only when that unit is a
  * `moneyforward-account-v2-` identity: a run that kept positional units, a
  * missing detail page or two candidates leave it null, and no older run's
  * page is ever used. A source with no such parse has no rows; one whose
- * newest read index has every link `ok` has one row with only `captured_at`.
+ * newest read index has no links has a single empty row with its capture time.
  */
-export const PROVIDER_LINK_ERRORS_SQL = `WITH newest AS (
+export const PROVIDER_LINKS_SQL = `WITH newest AS (
   -- The source's accounts indexes only, through
   -- idx_fetch_artifacts_source_dataset_time (the index is a provider
   -- response, ARTIFACT_DATASETS), of visible runs, as the
@@ -812,15 +868,34 @@ export const PROVIDER_LINK_ERRORS_SQL = `WITH newest AS (
      AND a.dataset = 'accounts-index'
    ORDER BY coalesce(a.fetched_at_ms, a.recorded_at_ms) DESC, a.id DESC
    LIMIT 1
-)
+), links AS MATERIALIZED (
 SELECT l.ordinal, l.link_state, l.reason, l.provider_last_fetched_at, l.provider_failed_at,
        newest.fetched_at AS captured_at,
        (SELECT CASE WHEN COUNT(DISTINCT d.fetch_unit_key) = 1 THEN MAX(d.fetch_unit_key) END
           FROM ${visibleEvidence.fetchArtifacts} d
          WHERE d.fetch_run_id = newest.fetch_run_id
            AND d.artifact_key = printf('account-detail-%02d.html', l.ordinal)
-           AND d.fetch_unit_key LIKE 'moneyforward-account-v2-%') AS unit_key
+           AND d.dataset = 'account-detail'
+           AND length(d.fetch_unit_key) = 88
+           AND substr(d.fetch_unit_key,1,24) = 'moneyforward-account-v2-'
+           AND substr(d.fetch_unit_key,25) NOT GLOB '*[^a-f0-9]*') AS unit_key
   FROM newest
   LEFT JOIN aggregator_link_status_observations l
-    ON l.parse_run_id = newest.parse_run_id AND l.link_state <> 'ok'
- ORDER BY l.ordinal`;
+    ON l.parse_run_id = newest.parse_run_id
+), reviewed AS MATERIALIZED (
+SELECT l.*,
+       -- Import routes may change while a stable connection keeps the same
+       -- review chains. Every current chain must still name the same provider.
+       (SELECT CASE WHEN COUNT(*) = COUNT(c.related_source_id)
+                          AND COUNT(DISTINCT c.related_source_id) = 1
+                          AND MIN(c.evidence_eligible) = 1
+                     THEN json_array(MIN(c.related_source_id), MIN(c.status = 'confirmed')) END
+          FROM current_account_connection_reviews c
+         WHERE c.connection_key = l.unit_key) AS review
+  FROM links l
+)
+SELECT ordinal, link_state, reason, provider_last_fetched_at, provider_failed_at,
+       captured_at, unit_key, json_extract(review, '$[0]') AS related_source_id,
+       json_extract(review, '$[1]') AS connection_confirmed
+  FROM reviewed
+ ORDER BY ordinal`;

@@ -1580,6 +1580,315 @@
       "statementCount": 1,
       "insertStatements": [],
       "sha256": "ce8af4a5670e89521ddf94569b2c30b3ec5f292b052c00f78c44f46007cbf05e"
+    },
+    {
+      "file": "0131_moneyforward_detail_balances_policy_1_0_3.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "7a62f7bf8d4790086944dd788befeac9f2a355ec632911afc7953f85463abdbf"
+    },
+    {
+      "file": "0132_balance_coverage_scopes.sql",
+      "statementCount": 9,
+      "insertStatements": [
+        {
+          "table": "balance_coverage_scopes",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "0e0bb2b59f8f8711d2baf49d1021a1ffc1025f81c64d7551fe81395160ed1833"
+    },
+    {
+      "file": "0133_epos_snapshot_policies.sql",
+      "statementCount": 3,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "c04550a14ac2b905f33740291ed51eabc107f2b0d45ce8131638ae20a6733e39"
+    },
+    {
+      "file": "0134_epos_schedule.sql",
+      "statementCount": 2,
+      "insertStatements": [
+        {
+          "table": "collection_schedules",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "collection_schedule_revisions",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "78e74be8a43196532b2dab621ae25cc150299fe50839b3578011b234a1b27c1e"
+    },
+    {
+      "file": "0135_recruit_point_balances.sql",
+      "statementCount": 4,
+      "insertStatements": [
+        {
+          "table": "sources",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "73d275c946fc96e49eb40d8229bad9eccbb8eccc9cca005aa0279f4e91fd3a85"
+    },
+    {
+      "file": "0145_reward_claim_slots.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "21593770f8f304ea61666d756de991443a01028f229d6a48c59d6e5b3d52d3c7"
+    },
+    {
+      "file": "0146_d_point_observations.sql",
+      "statementCount": 4,
+      "insertStatements": [
+        {
+          "table": "sources",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "2f41a22d3fc3fc69fb85b0319ac60448790299a25b1647b8693b5a736985d192"
+    },
+    {
+      "file": "0147_sealed_instrument_uses.sql",
+      "statementCount": 6,
+      "insertStatements": [],
+      "sha256": "ca424173d06ff372adf0acc5ff17aba74dc2ecc6eacb2120503fbf28296b0f8f"
+    },
+    {
+      "file": "0148_sealed_instrument_uses_backfill_1.sql",
+      "statementCount": 1,
+      "insertStatements": [
+        {
+          "table": "sealed_instrument_uses",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "935fb7501311066bfbbef7417cd776eb444d59b7c11efcf79c391104249c6d6f"
+    },
+    {
+      "file": "0149_sealed_instrument_uses_backfill_2.sql",
+      "statementCount": 1,
+      "insertStatements": [
+        {
+          "table": "sealed_instrument_uses",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "a928ed4aa0784bad2f1d82e84d7a4352210d2db05f7ac45f8836d3f65f9f6ccb"
+    },
+    {
+      "file": "0150_sealed_instrument_uses_backfill_3.sql",
+      "statementCount": 1,
+      "insertStatements": [
+        {
+          "table": "sealed_instrument_uses",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "2e803f71d30a8687fc1301656267888a40163085594f285d823078307efe032e"
+    },
+    {
+      "file": "0151_sealed_instrument_uses_backfill_4.sql",
+      "statementCount": 2,
+      "insertStatements": [
+        {
+          "table": "sealed_instrument_uses",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "a141dada131879b35e6a26fb27711588bb59ebce35e17cee7ee2a87c393c339c"
+    },
+    {
+      "file": "0152_yodobashi_balance.sql",
+      "statementCount": 4,
+      "insertStatements": [
+        {
+          "table": "sources",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "0955956ea0d89ef35ec641963913582cf5c07307c236b019e4e3c52ad91097f4"
+    },
+    {
+      "file": "0153_wester_points_balance.sql",
+      "statementCount": 3,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "f34d95dbb80685ed72fdf3512debaac232ca3cff95bc97e7e41a1a80c5024b4f"
+    },
+    {
+      "file": "0154_ponta_balance.sql",
+      "statementCount": 4,
+      "insertStatements": [
+        {
+          "table": "sources",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "d4916a083662756296951cc342a0fc263c2ef67132abb58777ded9b05ad841b7"
+    },
+    {
+      "file": "0155_moppy_balance.sql",
+      "statementCount": 4,
+      "insertStatements": [
+        {
+          "table": "sources",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "197b62b91adaa073cdb7e5909c02971081707f1bc7129ea7c1ec0b36256567f6"
+    },
+    {
+      "file": "0156_mufg_card_observations.sql",
+      "statementCount": 3,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "582a320d56deae2b6b0b4bb25a3af6098144717d3bea0d83559ba6c0c8618096"
+    },
+    {
+      "file": "0157_mercari_sales_history.sql",
+      "statementCount": 1,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "6b921cdded3bdecbbc9e5dfb9fa45a5c7aa8dacdd21dc02466fe3902bfb6293e"
+    },
+    {
+      "file": "0158_merpay_points_balance.sql",
+      "statementCount": 3,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "23e9359b882aefc48b59f8062594ed930ae2514edd37b6c11776f40411075836"
+    },
+    {
+      "file": "0159_jmb_mileage_balance.sql",
+      "statementCount": 3,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "53329cb4da80d6168f682a720d255fc28677775412545e538ae35a6552cb4eda"
     }
   ],
   "tables": [
@@ -3883,6 +4192,80 @@
       ],
       "appendOnly": true,
       "sqlSha256": "8cb2c7d5b677d90e"
+    },
+    {
+      "name": "balance_coverage_scopes",
+      "classification": "operational-mutable",
+      "planRow": "published coverage lookup for current balance candidates",
+      "strict": true,
+      "withoutRowid": true,
+      "columns": [
+        {
+          "name": "fetch_artifact_id",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "parser_name",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 2
+        },
+        {
+          "name": "parse_run_id",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "source_id",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "dataset_key",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "unit_key",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "primaryKey": [
+        "fetch_artifact_id",
+        "parser_name"
+      ],
+      "foreignKeys": [],
+      "indexes": [
+        {
+          "name": "balance_coverage_scopes_newest",
+          "unique": false,
+          "partial": false,
+          "columns": [
+            "source_id",
+            "dataset_key",
+            "unit_key",
+            "parse_run_id"
+          ]
+        }
+      ],
+      "triggers": [],
+      "noUpdateTriggers": [],
+      "noDeleteTriggers": [],
+      "appendOnly": false,
+      "sqlSha256": "9481880573bb4926"
     },
     {
       "name": "balance_observations",
@@ -9036,6 +9419,7 @@
       ],
       "indexes": [],
       "triggers": [
+        "balance_coverage_exclude",
         "fetch_run_annotations_bump_revision_delete",
         "fetch_run_annotations_bump_revision_insert",
         "fetch_run_annotations_bump_revision_update",
@@ -9446,6 +9830,7 @@
       ],
       "indexes": [],
       "triggers": [
+        "balance_coverage_seal",
         "fetch_run_seal_requires_active_route",
         "fetch_run_seal_requires_complete_inventory",
         "fetch_run_seals_bump_revision_delete",
@@ -10389,7 +10774,8 @@
         "identity_run_seals_no_update",
         "identity_seal_complete",
         "identity_seal_success",
-        "identity_vpass_seal_provenance"
+        "identity_vpass_seal_provenance",
+        "sealed_instrument_uses_on_seal"
       ],
       "noUpdateTriggers": [
         "identity_run_seals_no_update"
@@ -14059,6 +14445,7 @@
         }
       ],
       "triggers": [
+        "balance_coverage_claim",
         "parse_coverage_claims_bump_revision_delete",
         "parse_coverage_claims_bump_revision_insert",
         "parse_coverage_claims_bump_revision_update",
@@ -15980,6 +16367,8 @@
         }
       ],
       "triggers": [
+        "balance_coverage_publish",
+        "balance_coverage_republish",
         "published_parse_runs_bump_revision_delete",
         "published_parse_runs_bump_revision_insert",
         "published_parse_runs_bump_revision_update",
@@ -17272,6 +17661,18 @@
           "columns": [
             "parse_run_id"
           ]
+        },
+        {
+          "name": "reward_bucket_claims_v2_slot",
+          "unique": false,
+          "partial": false,
+          "columns": [
+            "program_id",
+            "holding_ref",
+            "bucket_ref",
+            "promotion_release",
+            "observed_at"
+          ]
         }
       ],
       "triggers": [
@@ -17797,6 +18198,91 @@
       ],
       "appendOnly": true,
       "sqlSha256": "5db094ebaae5e4aa"
+    },
+    {
+      "name": "sealed_instrument_uses",
+      "classification": "core-keep",
+      "planRow": "identity and mappings",
+      "strict": true,
+      "withoutRowid": true,
+      "columns": [
+        {
+          "name": "identifier_id",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "identity_run_id",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 2
+        },
+        {
+          "name": "is_security",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 3
+        },
+        {
+          "name": "trade_unit_id",
+          "type": "TEXT",
+          "notNull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "unit_id",
+          "type": "TEXT",
+          "notNull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "witness_id",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 4
+        }
+      ],
+      "primaryKey": [
+        "identifier_id",
+        "identity_run_id",
+        "is_security",
+        "witness_id"
+      ],
+      "foreignKeys": [
+        {
+          "column": "identity_run_id",
+          "references": "identity_run_seals(identity_run_id)",
+          "onDelete": "NO ACTION",
+          "onUpdate": "NO ACTION"
+        },
+        {
+          "column": "witness_id",
+          "references": "identity_observations(id)",
+          "onDelete": "NO ACTION",
+          "onUpdate": "NO ACTION"
+        }
+      ],
+      "indexes": [],
+      "triggers": [
+        "sealed_instrument_uses_no_delete",
+        "sealed_instrument_uses_no_update",
+        "sealed_instrument_uses_provenance"
+      ],
+      "noUpdateTriggers": [
+        "sealed_instrument_uses_no_update"
+      ],
+      "noDeleteTriggers": [
+        "sealed_instrument_uses_no_delete"
+      ],
+      "appendOnly": true,
+      "sqlSha256": "25972c3a4c40aefd"
     },
     {
       "name": "settlement_relations",
@@ -18701,6 +19187,18 @@
       "sqlSha256": "9d162a1f37abd68d"
     },
     {
+      "name": "balance_coverage_scope_inputs",
+      "columns": [
+        "fetch_artifact_id",
+        "parser_name",
+        "parse_run_id",
+        "source_id",
+        "dataset_key",
+        "unit_key"
+      ],
+      "sqlSha256": "a81810edbd76478a"
+    },
+    {
       "name": "card_bank_debit_facts",
       "columns": [
         "id",
@@ -19084,6 +19582,30 @@
         "policy_recorded"
       ],
       "sqlSha256": "bc692b2438e2bda5"
+    },
+    {
+      "name": "instrument_use_inputs",
+      "columns": [
+        "identifier_id",
+        "identity_run_id",
+        "is_security",
+        "trade_unit_id",
+        "unit_id",
+        "witness_id"
+      ],
+      "sqlSha256": "071c1914a1da87bf"
+    },
+    {
+      "name": "instrument_use_references",
+      "columns": [
+        "identifier_id",
+        "identity_run_id",
+        "is_security",
+        "trade_unit_id",
+        "unit_id",
+        "witness_id"
+      ],
+      "sqlSha256": "8b21cbbdb5ecb4c9"
     },
     {
       "name": "legacy_metadata_projections",
@@ -19914,6 +20436,41 @@
       "timing": "BEFORE",
       "event": "UPDATE",
       "sqlSha256": "4a2fad82b3a1334e"
+    },
+    {
+      "name": "balance_coverage_claim",
+      "table": "parse_coverage_claims",
+      "timing": "AFTER",
+      "event": "INSERT",
+      "sqlSha256": "0cbc38ae9f6c500a"
+    },
+    {
+      "name": "balance_coverage_exclude",
+      "table": "fetch_run_annotations",
+      "timing": "AFTER",
+      "event": "INSERT",
+      "sqlSha256": "33383c126d3d43c2"
+    },
+    {
+      "name": "balance_coverage_publish",
+      "table": "published_parse_runs",
+      "timing": "AFTER",
+      "event": "INSERT",
+      "sqlSha256": "360b0a2119444f69"
+    },
+    {
+      "name": "balance_coverage_republish",
+      "table": "published_parse_runs",
+      "timing": "AFTER",
+      "event": "UPDATE OF PARSE_RUN_ID",
+      "sqlSha256": "354025709410eb5a"
+    },
+    {
+      "name": "balance_coverage_seal",
+      "table": "fetch_run_seals",
+      "timing": "AFTER",
+      "event": "INSERT",
+      "sqlSha256": "fe86800682dcc2c0"
     },
     {
       "name": "balance_decimals_v1",
@@ -23647,6 +24204,34 @@
       "sqlSha256": "50a00c69658aea91"
     },
     {
+      "name": "sealed_instrument_uses_no_delete",
+      "table": "sealed_instrument_uses",
+      "timing": "BEFORE",
+      "event": "DELETE",
+      "sqlSha256": "657751e6b6b95ce6"
+    },
+    {
+      "name": "sealed_instrument_uses_no_update",
+      "table": "sealed_instrument_uses",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "sqlSha256": "79493ce64d994bd4"
+    },
+    {
+      "name": "sealed_instrument_uses_on_seal",
+      "table": "identity_run_seals",
+      "timing": "AFTER",
+      "event": "INSERT",
+      "sqlSha256": "8a140285f55934bd"
+    },
+    {
+      "name": "sealed_instrument_uses_provenance",
+      "table": "sealed_instrument_uses",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "sqlSha256": "75219008d904041e"
+    },
+    {
       "name": "settlement_relations_no_delete",
       "table": "settlement_relations",
       "timing": "BEFORE",
@@ -23840,6 +24425,11 @@
       "name": "audit_records_idempotency",
       "table": "audit_records",
       "sqlSha256": "431bca47022f2627"
+    },
+    {
+      "name": "balance_coverage_scopes_newest",
+      "table": "balance_coverage_scopes",
+      "sqlSha256": "4ba7b989554d0171"
     },
     {
       "name": "balance_observations_statement_period",
@@ -24542,6 +25132,11 @@
       "sqlSha256": "ffb6ded37b7774ff"
     },
     {
+      "name": "reward_bucket_claims_v2_slot",
+      "table": "reward_bucket_claims_v2",
+      "sqlSha256": "12aca4d9fcce7752"
+    },
+    {
       "name": "reward_programs_source",
       "table": "reward_programs",
       "sqlSha256": "2fe5e243ea0a9dff"
@@ -24583,10 +25178,10 @@
     }
   ],
   "summary": {
-    "tableCount": 158,
-    "viewCount": 46,
-    "triggerCount": 639,
-    "explicitIndexCount": 160,
+    "tableCount": 160,
+    "viewCount": 49,
+    "triggerCount": 648,
+    "explicitIndexCount": 162,
     "byClassification": {
       "core-keep": [
         "account_connection_reviews",
@@ -24706,6 +25301,7 @@
         "run_inventories",
         "run_inventory_items",
         "scheduled_payment_observations",
+        "sealed_instrument_uses",
         "settlement_relations",
         "source_accounts",
         "source_external_ids",
@@ -24717,6 +25313,7 @@
       "operational-mutable": [
         "account_connection_review_state",
         "audit_overflow_counters",
+        "balance_coverage_scopes",
         "card_purchase_retirement_check",
         "card_purchase_scan_cursor",
         "card_settlement_auto_cursor",
@@ -24760,6 +25357,7 @@
       "allocations",
       "approvals",
       "audit_overflow_counters",
+      "balance_coverage_scopes",
       "calculation_runs",
       "card_purchase_retirement_check",
       "card_purchase_scan_cursor",
@@ -24820,6 +25418,7 @@
     "withoutRowidTables": [
       "artifact_relations",
       "artifact_transform_steps",
+      "balance_coverage_scopes",
       "fetch_run_annotations",
       "ingest_client_producers",
       "ingest_client_routes",
@@ -24827,6 +25426,7 @@
       "pending_posted_reviewed_rows",
       "producer_sources",
       "run_inventory_items",
+      "sealed_instrument_uses",
       "snapshot_selection_containers",
       "snapshot_selection_members",
       "source_external_ids"
@@ -24895,8 +25495,25 @@
       "0121_prestia_bank_activity.sql",
       "0124_card_purchase_pending_link.sql",
       "0126_card_debit_account_settings.sql",
-      "0129_card_settlement_auto_cursor.sql"
+      "0129_card_settlement_auto_cursor.sql",
+      "0132_balance_coverage_scopes.sql",
+      "0133_epos_snapshot_policies.sql",
+      "0134_epos_schedule.sql",
+      "0135_recruit_point_balances.sql",
+      "0146_d_point_observations.sql",
+      "0148_sealed_instrument_uses_backfill_1.sql",
+      "0149_sealed_instrument_uses_backfill_2.sql",
+      "0150_sealed_instrument_uses_backfill_3.sql",
+      "0151_sealed_instrument_uses_backfill_4.sql",
+      "0152_yodobashi_balance.sql",
+      "0153_wester_points_balance.sql",
+      "0154_ponta_balance.sql",
+      "0155_moppy_balance.sql",
+      "0156_mufg_card_observations.sql",
+      "0157_mercari_sales_history.sql",
+      "0158_merpay_points_balance.sql",
+      "0159_jmb_mileage_balance.sql"
     ],
-    "schemaSha256": "a4cb4331aafb96df551a74a95d3d5573eb9b5c7a71cb2be73f9eeb92c9a9ec44"
+    "schemaSha256": "16eb179adb6e5e70d7c4612a308f550b24561342a9608757e796903f10736279"
   }
 }

@@ -88,6 +88,145 @@ export function classifyBalance(input: BalanceSemanticInput): BalanceSemantic {
   }
   const matches = (source: string, parser: string, metrics: string[]) =>
     input.sourceId === source && input.parserName === parser && metrics.includes(input.metric);
+  if (matches("yodobashi", "yodobashi-balance", ["displayed_yodobashi_gold_points"]))
+    return result(
+      "asset",
+      "ヨドバシ ゴールドポイント",
+      "会員画面に表示された残高です。店頭のポイントカードとの共通化状況は確認できません。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
+  if (
+    matches("wester", "wester-points-balance", [
+      "displayed_wester_total",
+      "displayed_wester_basic",
+      "displayed_wester_limited",
+    ])
+  )
+    return result(
+      "asset",
+      input.metric === "displayed_wester_total"
+        ? "WESTERポイント 合計"
+        : input.metric === "displayed_wester_basic"
+          ? "WESTER 基本ポイント（内数）"
+          : "WESTER 期間・用途限定ポイント（内数）",
+      "基本ポイントと期間・用途限定ポイントは表示された合計に含まれます。チャージ専用ポイントは未確認です。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
+  if (matches("ponta", "ponta-balance", ["displayed_ponta_points"]))
+    return result(
+      "asset",
+      "Pontaポイント",
+      "PontaWeb で確認した残高です。リクルートポイントとサイト限定分は含みません。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
+  if (matches("moppy", "moppy-balance", ["displayed_moppy_held"]))
+    return result(
+      "asset",
+      "モッピー 所有ポイント",
+      "所有ポイントです。判定中のポイントは含みません。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
+  if (matches("moppy", "moppy-balance", ["displayed_moppy_pending"]))
+    return result(
+      "other",
+      "モッピー 判定中ポイント",
+      "承認前の参考値です。保有残高や獲得済みのポイントには加算しません。",
+      { timeBasis: "reported_snapshot" },
+    );
+  if (matches("mercari-family", "merpay-points-balance", ["displayed_merpay_points"]))
+    return result(
+      "asset",
+      "メルカリポイント",
+      "有効期限別の内訳と照合したポイント残高です。メルペイ残高やdポイントは含みません。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
+  if (matches("jal", "jal-mileage-bank-miles-balance", ["displayed_jmb_valid_miles"]))
+    return result(
+      "asset",
+      "JALマイレージバンク 有効マイル",
+      "会員ページに表示された有効マイルです。JAL Payの残高やステイタス判定用のポイントは含みません。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
+  if (matches("recruit-point", "recruit-point-balances", ["displayed_recruit_points"]))
+    return result(
+      "asset",
+      "リクルートポイント残高",
+      "連携中の他社ポイントやサイト限定分は含みません。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
+  if (matches("recruit-point", "recruit-point-balances", ["displayed_site_limited_points"]))
+    return result(
+      "asset",
+      "サイト限定ポイント残高",
+      "サイト別の期間限定分です。最短の有効期限に失効する数量は未確認です。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
+  if (
+    matches("d-point", "d-point-balance", [
+      "displayed_d_point_total",
+      "displayed_d_point_limited",
+      "derived_d_point_regular",
+    ])
+  )
+    return result(
+      "asset",
+      input.metric === "displayed_d_point_total"
+        ? "dポイント 合計"
+        : input.metric === "displayed_d_point_limited"
+          ? "dポイント 期間・用途限定（内数）"
+          : "dポイント 通常（差し引き計算）",
+      "期間・用途限定は合計に含まれます。通常分は同じ画面の合計から限定分を引いた値です。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
+  if (
+    matches("mufg-card", "mufg-card-billing-overview", [
+      "displayed_confirmed_payment_yen",
+      "displayed_provisional_payment_yen",
+    ])
+  )
+    return result(
+      "statement",
+      input.metric === "displayed_confirmed_payment_yen"
+        ? "三菱UFJニコス 確定分"
+        : "三菱UFJニコス 未確定分",
+      "照会時点の請求額です。口座からの引き落としは別途確認します。",
+      { timeBasis: "reported_snapshot" },
+    );
+  if (matches("mufg-card", "mufg-card-billing-overview", ["displayed_exchangeable_points"]))
+    return result(
+      "asset",
+      "My Digital Connect 交換可能ポイント",
+      "銀行やウォレットの表示と重複する可能性があります。有効期限は未確認です。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
+  if (
+    matches("epos", "epos-payments", [
+      "displayed_current_payment_yen",
+      "displayed_next_payment_yen",
+    ])
+  )
+    return result(
+      "statement",
+      input.metric === "displayed_current_payment_yen"
+        ? "エポス 今回のお支払い予定額"
+        : "エポス 次回のお支払い予定額",
+      "照会時点の予定額です。確定の表示だけでは口座からの引き落としを確認できません。",
+      { timeBasis: "reported_snapshot" },
+    );
+  if (matches("epos", "epos-points", ["displayed_epos_point_total"]))
+    return result(
+      "asset",
+      "エポスポイント残高",
+      "月ごとの加算・減算を残高に足しません。失効月は未確認です。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
+  if (matches("epos", "epos-prepaid-balance", ["displayed_epos_prepaid_balance"]))
+    return result(
+      "asset",
+      "エポス プリペイド残高",
+      "表示された基準日の円残高です。カードの請求額やポイントと分けて表示します。",
+      { assetClass: "prepaid", timeBasis: "reported_snapshot" },
+    );
   if (
     matches("myjcb", "myjcb-jpoint-history", [
       "jpoint_acquisition_earned",

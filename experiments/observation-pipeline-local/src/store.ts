@@ -377,6 +377,7 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
     "0102_vpass_authori_transition_policy.sql",
     "0104_vpass_credit_card_name_policy.sql",
     "0111_moneyforward_detail_balances_policy_1_0_2.sql",
+    "0131_moneyforward_detail_balances_policy_1_0_3.sql",
   ])
     db.exec(
       readFileSync(
@@ -384,6 +385,31 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
         "utf8",
       ),
     );
+  // These CORE migrations also write acquisition and reward reference
+  // tables outside this local store. Import only their snapshot policies.
+  for (const migration of [
+    "0133_epos_snapshot_policies.sql",
+    "0135_recruit_point_balances.sql",
+    "0146_d_point_observations.sql",
+    "0152_yodobashi_balance.sql",
+    "0153_wester_points_balance.sql",
+    "0154_ponta_balance.sql",
+    "0155_moppy_balance.sql",
+    "0156_mufg_card_observations.sql",
+    "0157_mercari_sales_history.sql",
+    "0158_merpay_points_balance.sql",
+    "0159_jmb_mileage_balance.sql",
+  ]) {
+    const policy = readFileSync(
+      join(EXPERIMENT_ROOT, "../../packages/storage-d1/migrations/core", migration),
+      "utf8",
+    )
+      .replace(/^\s*--.*$/gm, "")
+      .split(";")
+      .find((sql) => sql.includes("INSERT OR IGNORE INTO dataset_snapshot_policies"));
+    if (policy === undefined) throw new Error(migration + " names no snapshot policy rows");
+    db.exec(policy);
+  }
   if (found === 0) db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   return { db, blobDir };
 }

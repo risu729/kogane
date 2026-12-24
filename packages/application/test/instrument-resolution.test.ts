@@ -675,15 +675,17 @@ describe("cost", () => {
       "valuation_observations",
     ])
       expect(facts).not.toContain(table);
-    // Identifier uses are reached from each current identity observation by
-    // its primary key, never by scanning the use table.
-    expect(facts).not.toMatch(/SCAN u\b/u);
-    expect(facts).toContain("SEARCH u USING INDEX sqlite_autoindex_identity_instrument_uses_1");
-    // A use's trade unit and unit are reached by the same primary key.
-    for (const alias of ["t", "n"])
-      expect(facts).toContain(
-        `SEARCH ${alias} USING INDEX sqlite_autoindex_identity_instrument_uses_1 (identity_observation_id=? AND role=?) LEFT-JOIN`,
-      );
+    // The fact read starts at the eligible identifier and only visits
+    // those runs. The seal trigger alone reaches individual use rows.
+    expect(facts).not.toMatch(/SCAN (u|pub)\b/u);
+    expect(facts).not.toMatch(/(?:identity_instrument_uses|identity_observations)/u);
+    expect(facts).toContain("SEARCH u USING PRIMARY KEY (identifier_id=?)");
+    expect(facts).toContain(
+      "SEARCH pub USING COVERING INDEX published_parse_runs_run (parse_run_id=?)",
+    );
+    expect(facts).toContain(
+      "SEARCH r USING INDEX sqlite_autoindex_identity_runs_2 (parse_run_id=? AND policy_version>?)",
+    );
     const listed = plan(LISTED_AS_SQL);
     expect(listed).toMatch(/SEARCH r USING INDEX entity_relations_(from|to)\b/u);
     expect(listed).not.toMatch(/SCAN r\b/u);

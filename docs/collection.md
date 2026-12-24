@@ -296,7 +296,6 @@ refresh, approval, acquisition and publication failure handling stay as before.
 | Mobile Suica   | History session retained; no provider logout. Browser bootstrap closes before history collection.                                                                  | Unchanged.                                                                                                                                                                                                                                                                                            |
 | Money Forward  | Session-based collection has no provider logout.                                                                                                                   | Unchanged.                                                                                                                                                                                                                                                                                            |
 | V Point        | Email-code session retained; no provider logout. Email ingestion has no provider session.                                                                          | Unchanged.                                                                                                                                                                                                                                                                                            |
-| V Point Pay    | App API collector is disabled (`email_only`); retained app client has no provider logout.                                                                          | Unchanged.                                                                                                                                                                                                                                                                                            |
 
 ### Terminal `source` ids and CORE source ids
 
@@ -376,22 +375,33 @@ the code applies them:
   capture has no published parse, with their stored reasons (`unit_failed`,
   `run_not_successful`, `not_parse_eligible`, `parse_pending`, ...). A
   published parse with no observation (#450) is published and not listed.
-- `providerLinksCapturedAt` and `providerLinkErrors`, only on an enabled job
-  that collects `moneyforward-me`, read the newest accounts index with a
-  published `moneyforward-link-status` parse
+- `providerLinksCapturedAt`, `providerLinkErrors` and `providerLinkUpdates` on
+  an enabled job that collects `moneyforward-me`, read the newest accounts index
+  with a published `moneyforward-link-status` parse
   ([ADR 0132](adr/0132-moneyforward-link-status.md)): its capture time (null
-  when no index has a published read), and the links MoneyForward itself
-  shows as not updating there, by the collector's account ordinal: `state`
-  (`error` or `unrecognized`), the closed `reason`, `failedAt`, and
-  `lastFetchedAt` (when MoneyForward last fetched from the institution) with
-  its Asia/Tokyo-day age. `unit` is the fetch unit the same run's
-  `account-detail-NN.html` names, when it is a v2 identity, else null; no
-  other run is consulted. An empty list means every link reads `ok`, or no
-  index has been read. The list never changes `state` (owner decision
+  when no index has a published read), and the links MoneyForward itself shows
+  as not updating there, by the collector's account ordinal: `state` (`error` or
+  `unrecognized`), the closed `reason`, `failedAt`, and `lastFetchedAt` (when
+  MoneyForward last fetched from the institution) with its Asia/Tokyo-day age.
+  `unit` is the fetch unit the same run's `account-detail-NN.html` names, when
+  it is a v2 identity, else null; no other run contributes a unit. The error
+  list is empty when all links read `ok` or no index has been read. The updates
+  list gives each `ok` link's last fetch time and age, both null if the provider
+  omitted its date. The two lists share a bound of 64. A provider `source` is
+  shown when all current eligible reviews of that stable unit agree and no
+  review lost evidence. This identifies the institution even if the account
+  match is unresolved. `directJob` names the row of this same answer that
+  collects the institution directly, when all those reviews confirm the
+  connection, the unit occurs once in the index, and exactly one job collects
+  that source: a supported collection job or a stopped manual job
+  ([ADR 0132](adr/0132-moneyforward-link-status.md#direct-collection-beside-a-link-2026-12-23-utc)).
+  Compare its `state` and `lastSuccessAt` with the institution's
+  `lastFetchedAt`. The job can cover several accounts, so this says nothing
+  about one account. Neither list changes the job's `state` (owner decision
   2026-11-29): the job keeps `ok` or `failing` from its own runs. While the
   newest index's parse is pending, the previous read index is shown, with its
-  own capture time. Each listed link adds about 270 bytes, so many failing
-  links can take the answer past the 8 KB a line set usually stays within.
+  own capture time. Each listed link adds about 310 bytes, so many failing links
+  can take the answer past the 8 KB a line set usually stays within.
 
 Limits: a recovery is seen only within the source's newest 100 runs; a
 keepalive is reported on its own line; a disabled job's datasets are not read.
@@ -778,6 +788,12 @@ G1-08, G1-09, G1-15, G1-16, G3-08, G3-11) and
 the collector's redacted pages unchanged and keeps the manifest facts). No
 provider was contacted and no production bucket was read or written.
 
+For a separate debit unit with `debit_other_unobserved`, check the
+[menu and detail warnings](sources/myjcb.md#separate-debit-menu-refusals-2026-12-21).
+The `myjcb-debit-other-refused` event distinguishes failed reads from
+unrecognized menu and detail layouts. Refused menus report counts before
+option values are redacted. No option text or value goes to the log.
+
 The 2026-11-12 amendment to
 [ADR 0107](adr/0107-myjcb-point-history-and-document-boundary.md) supersedes the
 earlier credit export failure boundary above. Production now fetches exact
@@ -793,8 +809,34 @@ denial still stops reads. Registration v12 adds only these file datasets; v1–v
 mappings stay frozen. The document parser emits evidence-only claims and no
 financial rows, with migration 0101 per-file eligibility and no monetary
 snapshot selection. Debit files are kept unparsed with no dataset (ADR 0101's
-2026-12-10 amendment). Root-card switching and complete production archival
-remain unverified. The document catalogue stays partial.
+2026-12-10 amendment). Registered runs now have successful in-run card
+switches. Complete production archival remains unverified. The document
+catalogue stays partial.
+
+For `jpoint_history_unavailable` or `statement_export_unavailable`, inspect the
+[closed Worker diagnostics](sources/myjcb.md#history-and-credit-export-refusals-2026-12-21)
+for the same run. `myjcb-jpoint-history-refused` names the stage and the check.
+`myjcb-credit-document-skipped` names the file kind and reason for an
+unsupported offer or failed fetch or validation. A successful HTTP status alone
+does not prove an accepted file or normalized history. These warnings contain no
+card, period, filename, response or exception text. The existing unit outcomes
+and successful siblings are unchanged.
+
+### EPOS Net (`services/collector-epos`, `kogane-epos-collector`)
+
+The [Worker](../services/collector-epos/README.md) reads the
+[PC member inquiries](sources/epos.md) with a fresh Browser Run session.
+CORE 0134 seeds a disabled daily job at 07:45 JST. The only login route is
+one normal form submission. A challenge or expired session stops the run.
+
+Source `epos` and producer `collector-epos` publish up to seven units.
+`usage/YYYY-MM.json` carries the current and two preceding JST months
+individually as `monthly-usage`. The remaining keys are `payments.json`,
+`payment-history.json`, `points.json` and `prepaid-balance.json`.
+All are sanitized projections of the displayed data. The role, transformation
+and UTF-8 JSON media type are checked at registration. No browser state is
+stored. See [ADR 0141](adr/0141-epos-inquiry-observations.md) for the
+independent unit policy and the limits on accounting use.
 
 ### Vpass (`services/collector-vpass`, `kogane-vpass-collector-poc`)
 
@@ -908,6 +950,13 @@ customized month once its rows reach `total` with `pageFlg` `1` or `3` or on
 an empty answer page; it does not read `pageNo` or `lastPage`, whose meaning
 is unobserved
 ([ADR 0023's note](adr/0023-vpass-collector-card-binding.md#note-2026-09-27-both-stated-total-fields-are-on-the-live-site)).
+The Worker and both local clients send at most 100 requests per statement
+month, including the first page. After checking the two finalized stop rules,
+they refuse a missing, malformed or repeated cursor before another request.
+Finalized cursors start at `1`. No continuation at `0` is established.
+This leaves a customized answer's zero offset and a stated zero total unchanged.
+Digit strings and numbers for the same
+row count as one cursor, but a new cursor retains the provider's spelling.
 `producerVersion` is `vpass-worker-card-v1`, the schema version central
 storage recorded for a card-scoped Vpass run, and `manifest.json` holds the
 summary central storage held for one plus the per-month counts and codes
@@ -1051,12 +1100,31 @@ are now content-addressed runs that no prefix enumerates, so the collector no
 longer produces it. Cross-source reconciliation belongs to the Processor,
 which reads terminals (03 §4).
 
-### `v-point-pay-email` (Email route of `services/collector-vpoint`)
+### `v-point-pay-email` (Fumi offer and Email route of `services/collector-vpoint`)
 
-| Artifact key            | Role                | Bytes                                          |
-| ----------------------- | ------------------- | ---------------------------------------------- |
-| `notification.eml`      | `user_capture`      | the notification message exactly as it arrived |
-| `normalized-event.json` | `collector_derived` | the parsed event with its source provenance    |
+A run has `normalized-event.json` and one source artifact, which depends on the
+path the notice took.
+
+| Artifact key            | Role                | Bytes                                                              |
+| ----------------------- | ------------------- | ------------------------------------------------------------------ |
+| `fumi-offer-input.json` | `collector_derived` | Fumi offer: the exact offered input, source identity and manifest version |
+| `notification.eml`      | `user_capture`      | Email route: the notification message exactly as it arrived        |
+| `normalized-event.json` | `collector_derived` | the parsed event with its source provenance                        |
+
+**Fumi offer**
+([ADR 0115](adr/0115-v-point-pay-email-sender-and-recipient-checks.md),
+amendment 2026-12-23). Fumi offers usage, charge and balance-addition notices to
+`FumiOffer`. The collector stores one only when the authenticated From domain is
+the provider's, the envelope recipient matches `VPOINT_PAY_EMAIL_RECIPIENT` and
+the text states an amount. The original message stays in Fumi's archive. The run
+id is Fumi's SHA-256 of it, the run window is Fumi's receipt time, and the
+provenance is `vpoint-pay-email-source-provenance-v3`. `fumi-offer-input.json`
+is a `reencoded` step with no input (ADR 0021), and `normalized-event.json` is
+extracted from it. Each offer logs `vpoint-pay-notice-offer` with the answer, a
+closed reason and the terminal key.
+
+**Email route.** The rest of this section describes mail that the
+`kogane-vpoint-pay` rule delivers to the Worker's `email()` handler.
 
 Sanitizer: the envelope recipient must match `VPOINT_PAY_EMAIL_RECIPIENT` (this
 is the only recipient check; the parser records the recipient but does not
@@ -1076,9 +1144,17 @@ message, `attemptId: message-<that digest>`, run window the message's own date,
 `providerOutcome: success`, `coverageStatus: complete`, one unit
 (`notification`/`message`), and one transformation (`extracted`,
 `vpoint-pay-email-parser`) from `notification.eml` to `normalized-event.json`.
-Every field is derived from the message, so a redelivery produces the same
-terminal digest and is answered `already_persisted`, which replaces the
-retired legacy duplicate check. `producerVersion` is part of that
+The event and provenance retain their v2 schemas. A corrected numeric
+extraction that changes a normalized value uses transformer version
+`vpoint-pay-email-event-v2.1`. This includes a balance under its own heading
+line and refusing a number borrowed from another field. All byte-identical
+normalizations keep the original transformation version. See the
+[notification scope and gaps](sources/v-point-pay.md#scope-checked-on-2026-12-21).
+
+An identical delivery under the same version produces the same terminal
+digest and is answered `already_persisted`. If the correction changes an
+existing terminal, redelivery yields `conflict`. The stored evidence is
+never silently normalized again. `producerVersion` is part of that
 digest: a mail redelivered after a `COLLECTOR_SCHEMA_VERSION` bump is a
 `conflict`, and the handler then fails the delivery rather than overwrite the
 terminal already written for that message. The same holds for a mail stored
@@ -1093,64 +1169,6 @@ and the existing `terminalKey`, and the failed delivery needs no repair.
 notification run, and the same value on the V Point run that the same delivered
 mail triggers through the email-code path. One session, two sources, two runs,
 neither merged into the other (G1-16, 03 §3).
-
-### `v-point-pay` (`services/collector-vpoint-pay`)
-
-| Artifact key               | Role                | Bytes                                            |
-| -------------------------- | ------------------- | ------------------------------------------------ |
-| `balance.json`             | `collector_derived` | the prepaid balance response text                |
-| `transactions-yyyyMM.json` | `collector_derived` | one statement month each, in month order         |
-| `collection-summary.json`  | `collector_summary` | the collector's own month and transaction counts |
-
-As for `v-point`, each `collector_derived` artifact states one `reencoded`
-step by `collector-v-point-pay` with no input (ADR 0021).
-
-Sanitizer: the refresh token, the device UUID and the access token live in the
-Durable Object and in the request headers `collectVPointPay` builds. None of
-them is an artifact, and a failure becomes a machine code
-(`credential_configuration_required`, `authentication_required`,
-`provider_protocol_failed`, `provider_http_failed`, `operation_failed`) rather
-than the redacted provider message the legacy manifest kept — a terminal
-states codes only (12 §6).
-
-Terminal: `source: v-point-pay`, `producer: collector-v-point-pay`,
-`producerVersion: COLLECTOR_SCHEMA_VERSION` (`vpoint-pay-worker-poc-v1`),
-`requestedScope: month_range` from the provider's own `inquiry_period` to the
-current JST month, one matching `requested-months` range with basis `source`,
-both stated as `YYYY-MM` (the collector's `yyyyMM` was refused by the ingest
-range contract, `invalid_start_value`, until ADR 0021),
-one unit (`account`/`collection`), and `providerOutcome` from the run status.
-The window is stated only for a run whose collection finished: a run that
-stopped before `collectVPointPay` returned, including one that stopped at a
-month request after the balance response named its first month, states the
-scope `unspecified` and no range rather than a guessed one.
-
-Run outcome and log: the Durable Object's `runCollection` returns the run's
-manifest. Its failure entry is `{operation, errorType, message}` in closed
-codes only: `errorType` is one of the collector's own error names
-(`VPointPayHttpError`, `VPointPayProtocolError`,
-`VPointPayReauthenticationRequiredError`,
-`VPointPayCredentialConfigurationError`) or of the shared set of
-`closedErrorType` (`packages/collector-diagnostics`), else `UnknownError`,
-and `message` is the failure's machine code above. Until 2026-11-22 the entry
-kept the thrown `name` as it was and a redacted provider message. The
-`vpoint-pay-collection-persisted` log line carries its
-status, month bounds, counts and closed codes (artifact and failure counts,
-terminal outcome, key and digest). `transactionMonthCount` and
-`transactionCount` are in both only when the collection finished; a finished
-run whose months hold no transaction reports a known 0. A run that stopped
-earlier (no credential, a refused token, balance or month request) never
-learned them, so they are absent, not 0 (INV05); its failure codes are the
-reason. Until 2026-11-21 such a run reported both as 0. Verified with a mocked
-`fetch` and a stub Durable Object storage in
-`services/collector-vpoint-pay/test/state.test.ts`.
-
-This collector is **stopped**: `/trigger`, `/probe` and `/reset-credentials`
-answer 410, there is no cron, and the notification mail this source is actually
-observed through is collected by `services/collector-vpoint` as
-`v-point-pay-email`. A future re-enable writes to `DATA` like every other
-collector; the Durable Object's single-collection-in-flight exclusion is
-unchanged (G3-14), and nothing here adds a scheduler.
 
 ### `mobile-suica` (`services/collector-mobile-suica`)
 
@@ -1721,14 +1739,20 @@ keep-alive and the daily collection — both unchanged. Terminal source id
 - A successful run declares `coverageStatus: complete`: the collector walks
   every historical execution and cash-flow page to exhaustion and verifies the
   provider's own pagination totals before finishing.
+- The classic execution filter covers retail and exchange spot trades.
+  [Executions 0.3.0](observations.md#sbi-vc-trade-spot-venue-and-commission-executions-030)
+  checks the spot flags and publishes the venue and stated commission
+  alongside direction, quantity and price. The four leverage views stay
+  separate evidence units. Empty HTTP replies still leave them partial
+  because the observed trader filters used Socket.IO
+  ([source check](sources/sbi-vc-trade.md#2026-12-21-spot-execution-fields-and-leverage-coverage)).
 - The existing JPY cash-flow dataset remains the sole publishing dataset for
   remittances. Additional `cashflows-all-recent-page-NNNN` and
   `cashflows-all-historical-page-NNNN` capture unfiltered lists with page size
   20 and the same total/cardinality checks; no parser publishes these evidence
-  datasets. Crypto transfer and reward observations remain unsupported, and the
-  trader-mode observation has not yet been validated through a scheduled HTTP
-  run
-  ([source observation](sources/sbi-vc-trade.md#17-unfiltered-cash-flow-observation-2026-11-10)).
+  datasets.
+  [Scheduled HTTP runs](sources/sbi-vc-trade.md#17-unfiltered-cash-flow-observation-2026-11-10)
+  retain both views. Crypto transfer and reward observations remain unsupported.
 - A failed full-list request makes its own unit and the overall run partial.
   A completed classic `account` unit stays complete and is admitted by the
   explicit classic-dataset `unit-independent-v1` policies. A classic failure
@@ -1772,6 +1796,11 @@ keep-alive and the daily collection — both unchanged. Terminal source id
   CAS objects have MIME-neutral physical storage; terminal and CORE references
   retain the document MIME. Reacquiring identical period/hash bytes adds no
   physical object.
+- The
+  [monthly P&L check](sources/sbi-vc-trade.md#monthly-cash-flow-comparison-2026-12-21)
+  compares execution IDs and timestamps and counts every occurrence of each
+  cash-flow timestamp and currency pair. A mismatch leaves the ZIP intact and
+  the check partial. Only counts and status are kept in the check JSON.
 - Raw artifact listing/retrieval works without parsing policy. CORE 0097's two
   exact `unit_scope=unit`, `snapshot_selection=0` policies additionally admit
   successful document metadata in partial runs. They add evidence-only coverage,

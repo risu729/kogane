@@ -16,6 +16,181 @@ describes code on disk. Where the PoC is deliberately minimal, or where its
 behaviour diverges from what the schema comments claim, this document says so
 rather than describing an intention as a fact.
 
+## V Point Pay: notices offered by Fumi (notification-event 1.2.0)
+
+2026-12-23
+([ADR 0115](adr/0115-v-point-pay-email-sender-and-recipient-checks.md),
+amendment 2026-12-23). `v-point-pay-notification-event@1.2.0` also reads events
+with provenance `vpoint-pay-email-source-provenance-v3`: a notice that Fumi
+offered to the collector. It requires the authenticated From domain
+`prepaid.smbc-card.com`, the official sender as `messageFrom`, the message
+digest as the event id and Fumi's receipt as the stated time basis. Such an
+event's `asOf` is the time Fumi received the mail, not the message's `Date`.
+
+| Parser                         | Previous | Release |
+| ------------------------------ | -------- | ------- |
+| v-point-pay-notification-event | 1.1.0    | 1.2.0   |
+
+Only this parser's digest changes. Events with provenance v1 or v2, and v1
+events without provenance, read exactly as under 1.1.0; the frozen 1.0.1 and
+1.0.2 results still compare unchanged. No migration.
+
+## Recruit Point balance inquiry
+
+[ADR 0142](adr/0142-recruit-point-balances.md) covers one current member
+view. The JSON projection for `recruit-point-balances` 1.0.0 keeps the
+three labeled summary cells, site header and five limited balances with
+their displayed dates and explicit zero markers. Only the
+`balances.json` artifact of the `balances` unit in a successful run is
+supported.
+Both totals must reconcile. Its six observations exclude the linked
+program, overlapping usable totals and the additional shopping section.
+The site dates identify the earliest expiries, with quantity unknown.
+
+The
+[experimental member reader](../experiments/observation-pipeline-local/src/recruit-point-inquiry.ts)
+requires an already visible approved desktop member page at the
+[documented route](sources/recruit-point.md). It returns a checked projection or
+`null`. It cannot open pages, authenticate, access browser credentials, submit
+requests, persist observations or upload files. The browser test executes in an
+offline Chromium context with an entirely synthetic page. No hosted collector,
+shared R2 route, production snapshot or history coverage is implied.
+[Issue 461](https://github.com/risu729/kogane/issues/461) tracks the remaining
+evidence.
+
+## SBI VC Trade: spot venue and commission (executions 0.3.0)
+
+2026-12-21, [issue 1228](https://github.com/risu729/kogane/issues/1228). The
+[stored execution and report check](sources/sbi-vc-trade.md#2026-12-21-spot-execution-fields-and-leverage-coverage)
+confirms how the spot filter distinguishes venues and states commission.
+`sbi-vc-executions` now adds `executionKind: "spot"`, `venue` (`retail` or
+`exchange`) and the provider's `commission` (`text`, `scale`, `currency`) to
+`extra._kogane`. Each trade retains the same composite identity and original
+fields. The parser preserves the commission's sign and scale, without deriving a
+settlement, a second transaction or a total.
+
+An unknown kind, a non-boolean venue marker, an inexact commission or a
+commission outside the quote currency refuses the page. Leverage pages
+remain evidence only. Only this parser's digest changes. The repair lane
+re-parses stored captures without rewriting them. A refused page retains
+its earlier successful parse. No migration is required.
+
+The synthetic spot fixtures now use the observed filter codes on both
+views, including an exchange trade. The SBI VC parser and refusal suites
+cover both venues, exact signed commissions, unchanged identities and
+invalid fields. The transaction-family test checks the normalized
+commission under the existing `commission_stated` link.
+
+## SBI VC Trade: check both direction fields (executions 0.2.4)
+
+2026-12-21, [issue 1601](https://github.com/risu729/kogane/issues/1601).
+[Stored execution pages](sources/sbi-vc-trade.md#2026-12-21-execution-direction-and-archived-parser-inputs)
+pair code `"3"` with `"buy"` and `"1"` with `"sell"`. Version 0.2.3 warned
+on both labels and would also have published a reversed pair using the
+code alone. Version 0.2.4 accepts these exact pairs and the existing
+matching Japanese labels (`買` and `売`) without a direction warning. A
+missing, malformed, unknown or contradictory label refuses the whole page
+in either view. The parser still preserves the original `buySellType` in
+each accepted observation.
+
+Only the `sbi-vc-executions` digest changes. The repair lane re-parses
+stored pages without rewriting evidence. A refusal keeps the earlier
+successful parse published. No migration is required. Tests in
+`packages/parsers/test/sbi-vc-refusals.test.ts` cover both directions,
+malformed labels and a disagreement after a valid historical row.
+
+## JMB valid miles
+
+[ADR 0151](adr/0151-jmb-mileage-balance.md) takes one
+[member summary](sources/jal.md#jmb-balance-projection) from
+`miles-balance`. It yields one `displayed_jmb_valid_miles` in
+`JMB_MILE` and preserves the rendered count in
+`extra._kogane.displayed`. The observation time is the capture time.
+No accrual, use, cancellation or expiry rows are established. Keep
+JAL Pay, status, bookings and credit balances separate.
+
+## Merpay points
+
+[ADR 0150](adr/0150-merpay-points-balance.md) limits the
+[web points inquiry](sources/mercari-family.md#merpay-points-projection)
+to a single `displayed_merpay_points` in `MERPAY_POINT`. Preserve the
+displayed day, normalized day, quantity and row locator in
+`extra._kogane.validThroughRows`. These rows explain the balance.
+They confer no extra holding, wallet credit or reward grant. The sales
+table on this source has a different dataset, parser and account.
+
+## Mercari sales history
+
+[ADR 0149](adr/0149-mercari-sales-history.md) admits one bounded
+[sales table](sources/mercari-family.md#sales-history-projection) from
+a successful `sales-history` unit. A row is a `reported-sale` on
+`mercari:member:sales`. Keep the displayed profit in JPY and the
+purchase completion day. Store the price, fee, shipping, other costs,
+tax rate, donation and selected year in `extra._kogane`. The two
+placeholders remain literal. An all-period selection has a null year.
+No balance, cash flow, event or settlement follows from this window.
+
+## Moppy member summary
+
+[ADR 0147](adr/0147-moppy-balance.md) limits `moppy-balance` to the
+[two summary quantities](sources/moppy.md#two-different-quantities).
+One `balance.json` from unit and dataset `balance` yields
+`displayed_moppy_held` and `displayed_moppy_pending`, both in
+`MOPPY_POINT`. Preserve the original grouping in `_kogane.displayed`.
+Only the held observation represents reward stock. The pending figure
+is classified as other and cannot increase any held balance. The
+passbook time, approvals and yearless dates have no role in this snapshot.
+
+## PontaWeb passbook
+
+[ADR 0146](adr/0146-ponta-balance.md) limits `ponta-balance` to the
+[matching Ponta blocks](sources/ponta.md#balance-and-scope). A single
+`balance.json` from unit and dataset `balance` yields one
+`displayed_ponta_points` in `PONTA_POINT`. The two displays corroborate
+the same member amount. Keep the original strings in
+`_kogane.displayedExpiry` and `_kogane.detailExpiry`, and the civil day in
+`_kogane.validThrough`. No amount is attributed to an expiry lot. The
+balance remains separate from Recruit, site-limited balances and au PAY.
+
+## WESTER Points member balance
+
+[ADR 0145](adr/0145-wester-points-balance.md) covers the complete
+[three-section inquiry](sources/wester.md#balances-and-through-days).
+`wester-points-balance` reads one `points-balance.json` from unit and
+dataset `points-balance`. It emits `displayed_wester_total`,
+`displayed_wester_basic` and `displayed_wester_limited` in `WESTER_POINT`.
+All resolve to one member and stay outside net assets. The basic amount
+includes the quantities valid through each displayed day. Keep their
+original labels and civil dates in `_kogane.validThroughRows`. They carry
+no separate award, transaction time or account identity.
+
+## Yodobashi Gold Point member balance
+
+[ADR 0144](adr/0144-yodobashi-gold-point.md) limits this inquiry to the
+[account widget](sources/yodobashi.md#one-online-balance).
+`yodobashi-balance` reads one `balance.json` from unit and dataset
+`balance`. It emits `displayed_yodobashi_gold_points` once in
+`YODOBASHI_GOLD_POINT`, preserving the displayed through-day in
+`_kogane.displayedExpiry` and the civil date in `_kogane.validThrough`.
+Neither the fetch time nor the displayed day establishes a renewal.
+The balance stays outside net assets and activity.
+
+## d POINT CLUB member observations
+
+[ADR 0143](adr/0143-d-point-observations.md) defines the point details
+snapshot and monthly activity window. Two displayed quantities and one
+derived remainder describe the same membership. The one-year expiry
+preview stays with the total. A future loss never enters transaction
+history as a posted debit. Empty months require an explicit response,
+the month selector and the all filter, with completeness left unknown.
+
+## EPOS Net inquiry projections
+
+[ADR 0141](adr/0141-epos-inquiry-observations.md) documents five parsers,
+the monthly scope, the two account balances and the limits on payment
+evidence. The captured shopping lines and rolling payment history stay
+distinct from scheduled bills. They do not create economic events.
+
 ## Unobserved provider shapes no longer publish as facts (Sony gross balance 1.1.0, SBI VC position summary 0.3.0, cashflows 0.2.3, executions 0.2.3)
 
 2026-12-01. Owner decisions of 2026-11-22 in
@@ -216,9 +391,10 @@ the collector's numbering of `account-detail-NN.html`
 (`packages/domain/src/moneyforward-account-index.ts`, shared with the
 collector), so a row names its account only through the same fetch run's detail
 artifact. Like `scheduled_payment`, the kind is declared outside `types.ts`. The
-collection status view reads it (`providerLinkErrors` on the `moneyforward-me`
-line, docs/collection.md); the frozen cell page does not count its rows, so a
-published read's cell says `published_without_observations`. The shared fixture
+collection status view reads it (`providerLinkErrors` and `providerLinkUpdates`
+on the `moneyforward-me` line, docs/collection.md). Elsewhere, the frozen cell
+page does not count its rows, so a published read's cell says
+`published_without_observations`. The shared fixture
 `tests/fixtures/observation-pipeline/moneyforward/accounts.html` now has the
 observed structure (headers without `thead`, the two-line date cell and the
 status cell). Tests: `packages/parsers/test/moneyforward-link-status.test.ts`,
@@ -3939,3 +4115,12 @@ with no row under 1.2.0; the unclassified-table captures stay refused. In
 production (2026-10-05) 1.2.0 read 20 of the 22 `ok` with no row and still
 refuses 2
 ([above](#global-pass-empty-months-are-read-as-no-rows-activity-parser-120)).
+
+## My Digital Connect inquiries
+
+[ADR 0148](adr/0148-mufg-card.md) binds both projections to an opaque
+card alias. The billing overview records two labelled amounts, each
+with a due day, and one exchangeable point display. The confirmed
+detail is scoped to a payment month and preserves separate usage days.
+Neither dataset states full account history or an actual bank withdrawal.
+An empty or unrecognized shape cannot retire a prior snapshot.

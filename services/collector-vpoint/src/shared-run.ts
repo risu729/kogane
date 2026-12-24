@@ -26,6 +26,7 @@ import {
 } from "../../../packages/collection/src/index";
 import type { RawArtifact } from "./types";
 import type { PreparedVPointPayEmail } from "./vpoint-pay-email";
+import type { PreparedVPointPayOffer } from "./vpoint-pay-offer";
 
 export const VPOINT_SOURCE = "v-point";
 /** Local identity distinguishes only writer exceptions, never provider text. */
@@ -186,6 +187,61 @@ export async function vPointPayEmailRunPlan(
     unitKey: EMAIL_UNIT_KEY,
     body: { kind: "bytes", bytes: prepared.raw },
   };
+  return notificationRunPlan({
+    source: eml,
+    // The message is stored as it arrived; nothing derived it.
+    sourceTransformations: [],
+    prepared,
+    outerMessageSha256: prepared.outerMessageSha256,
+    transformerVersion: prepared.transformerVersion ?? prepared.event.schemaVersion,
+    producerVersion,
+    ...(identity?.operationId === undefined ? {} : { operationId: identity.operationId }),
+  });
+}
+
+/**
+ * One notice Fumi offered is one run of `v-point-pay-email` too (ADR 0115,
+ * amendment 2026-12-23). Fumi holds the original message, so the source
+ * artifact is the offered input, re-encoded by this collector from what Fumi
+ * decoded: its step names no input, as for a V Point response (ADR 0021).
+ */
+export function vPointPayOfferRunPlan(
+  prepared: PreparedVPointPayOffer,
+  producerVersion: string,
+): PersistRunPlan {
+  const offerInput: PersistArtifact = {
+    artifactKey: "fumi-offer-input.json",
+    sha256: prepared.offerInputSha256,
+    byteSize: prepared.offerInput.byteLength,
+    mediaType: "application/json",
+    role: "collector_derived",
+    unitKey: EMAIL_UNIT_KEY,
+    body: { kind: "bytes", bytes: prepared.offerInput },
+  };
+  return notificationRunPlan({
+    source: offerInput,
+    sourceTransformations: [reencoding(offerInput.artifactKey, producerVersion)],
+    prepared,
+    outerMessageSha256: prepared.event.id,
+    transformerVersion: prepared.transformerVersion,
+    producerVersion,
+  });
+}
+
+function notificationRunPlan(options: {
+  readonly source: PersistArtifact;
+  readonly sourceTransformations: readonly TerminalTransformation[];
+  readonly prepared: {
+    readonly event: { readonly id: string; readonly occurredAt: string };
+    readonly normalized: Uint8Array;
+    readonly normalizedSha256: string;
+  };
+  readonly outerMessageSha256: string;
+  readonly transformerVersion: string;
+  readonly producerVersion: string;
+  readonly operationId?: string;
+}): PersistRunPlan {
+  const { source, prepared } = options;
   const normalized: PersistArtifact = {
     artifactKey: "normalized-event.json",
     sha256: prepared.normalizedSha256,
@@ -198,11 +254,11 @@ export async function vPointPayEmailRunPlan(
   const fields: TerminalRunFields = {
     source: VPOINT_PAY_EMAIL_SOURCE,
     producer: VPOINT_PAY_EMAIL_PRODUCER,
-    producerVersion,
+    producerVersion: options.producerVersion,
     runId: prepared.event.id,
     attemptId: `message-${prepared.event.id}`,
-    ...(identity?.operationId === undefined ? {} : { operationId: identity.operationId }),
-    acquisitionSessionRef: emailSessionRef(prepared.outerMessageSha256),
+    ...(options.operationId === undefined ? {} : { operationId: options.operationId }),
+    acquisitionSessionRef: emailSessionRef(options.outerMessageSha256),
     requestedScope: {
       scopeKind: "unspecified",
       startValue: null,
@@ -225,17 +281,18 @@ export async function vPointPayEmailRunPlan(
     ranges: [],
     reports: [],
     transformations: [
+      ...options.sourceTransformations,
       {
         transformationId: "normalized-event",
         stepKind: "extracted",
         transformerId: EMAIL_PARSER_ID,
-        transformerVersion: prepared.event.schemaVersion,
-        inputArtifactKeys: [eml.artifactKey],
+        transformerVersion: options.transformerVersion,
+        inputArtifactKeys: [source.artifactKey],
         outputArtifactKey: normalized.artifactKey,
       },
     ],
   };
-  return { run: fields, artifacts: [eml, normalized] };
+  return { run: fields, artifacts: [source, normalized] };
 }
 
 export async function persistVPointPayEmailRun(
@@ -245,6 +302,14 @@ export async function persistVPointPayEmailRun(
   identity?: { readonly operationId?: string },
 ): Promise<PersistRunResult> {
   return await persistRun(bucket, await vPointPayEmailRunPlan(prepared, producerVersion, identity));
+}
+
+export async function persistVPointPayOfferRun(
+  bucket: R2BucketLike,
+  prepared: PreparedVPointPayOffer,
+  producerVersion: string,
+): Promise<PersistRunResult> {
+  return await persistRun(bucket, vPointPayOfferRunPlan(prepared, producerVersion));
 }
 
 /**

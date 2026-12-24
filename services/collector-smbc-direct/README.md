@@ -62,6 +62,17 @@ session expires mid-period, generating/approving a new QR resumes the same Run
 from its uncaptured month. `QRを生成` returns the same QR while valid, so
 generate after expiry.
 
+If the first yen balance request failed before storing either artifact, the
+next holder-approved continuation reads the missing balance before scheduling
+monthly queries. It uses the request time for `observedAt` and keeps the
+original history window, completed months and AUD results. An existing raw and
+normalized balance pair is reused without another request. A mismatched or
+incomplete pair stops the continuation with `balance_inventory_incomplete` to
+protect prior evidence. An explicit rejection from the balance inquiry
+(`success: false`) fails with `balance_rejected`, even if the response includes
+a number. A failed balance acquisition leaves the run incomplete and does not
+start another login.
+
 Foreign HTML is parsed structurally with the existing parse5 8.1.1 library; only
 reviewed fields become JSON. Entities are decoded once and never reparsed as
 markup. Financial context requires the unique visible main/account heading;
@@ -89,6 +100,14 @@ storage") separately. If shared storage failed or is unconfirmed,
 from staging without logging into the bank or capturing again. After shared
 storage completes, central registration/parsing completion is checked
 separately.
+
+The operator screen explains a provider refusal outside statement service
+hours separately from a generally unavailable login page. If the monthly
+walk has stopped with months remaining after the normal retry budget, the
+service-hours message calls for a fresh holder approval when service resumes.
+A running retry receives no such prompt. A failed sign-off remains visible
+independently of the collection result. It cannot replace the reason that a
+partial or failed acquisition stopped. The manifest keeps both failure codes.
 
 <a id="保存内容"></a>
 

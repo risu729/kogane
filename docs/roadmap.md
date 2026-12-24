@@ -412,9 +412,12 @@ each later unit of this track closes gaps and shrinks those lists.
 SBI VC's 2026-11-10 document/API comparison confirms that its existing spot
 execution filter covers both retail and exchange venues: five CSV rows joined
 one-to-one by the composite execution ID, including one retail and four exchange
-rows. Leverage opening/closing filters remain unobserved under
-[#1228](https://github.com/risu729/kogane/issues/1228); a duplicate venue
-endpoint is unnecessary. [#1249](https://github.com/risu729/kogane/issues/1249)
+rows. The
+[spot parser](observations.md#sbi-vc-trade-spot-venue-and-commission-executions-030)
+publishes the venue and stated commission. Leverage filters have been observed
+on trader Socket.IO. Their HTTP behavior and populated rows remain unverified
+under [#1228](https://github.com/risu729/kogane/issues/1228).
+[#1249](https://github.com/risu729/kogane/issues/1249)
 adds monthly PDF/P&L ZIP evidence and explicit empty annual-index capture, with
 no second financial publication. Annual downloads, daily reports and valuation
 history remain gaps. This records implementation/observation scope, not deployed
@@ -423,10 +426,12 @@ acceptance; see
 
 New collectors
 ([#455](https://github.com/risu729/kogane/issues/455)–[#510](https://github.com/risu729/kogane/issues/510)
-under [#440](https://github.com/risu729/kogane/issues/440)) start only when the
-owner asks (owner, 2026-11-09 19:06 UTC). Before any of them, the data that
-existing collectors' sites already offer but Kogane does not collect comes first
-(owner, 2026-11-09 19:06 UTC): the `partial` and `not_collected` entries of the
+under [#440](https://github.com/risu729/kogane/issues/440)) start when the owner
+asks. On 2026-12-21 UTC the owner requested
+[feasibility checks](new-collector-feasibility.md) and implementation alongside
+existing repairs. The owner prioritized EPOS and providers sending login or
+usage notices to Fumi at 14:30 UTC. This updates the 2026-11-09 sequencing
+decision. Continue work on the `partial` and `not_collected` entries of the
 provider data-type catalogue
 ([ADR 0087](adr/0087-provider-data-type-catalogue.md)), tracked under the
 per-source issues
@@ -436,9 +441,7 @@ The [existing-collector gaps plan](plans/2026-11-existing-collector-gaps.md)
 per item. Each new-source issue holds its target data, the questions to answer
 with the owner before any code, and its acceptance criteria;
 [adding a new collector](new-collectors.md) holds the order of work, the files a
-new source touches and the checks common to all of them. Until 2026-11-09 the
-rule read "when the owner asks, or after Phase 3"; Phase 3 is done, and this
-order replaces the second condition.
+new source touches and the checks common to all of them.
 
 ## Current position
 

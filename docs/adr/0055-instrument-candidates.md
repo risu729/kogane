@@ -1522,3 +1522,137 @@ relation kind naming the pair, does not. The guard's plan without table
 statistics is key searches only, of `entity_relations_to`,
 `entity_relations_from` and the mappings' `(identifier_id, revision)` key. The
 anchor-moved test now runs through `adoptInstrument`.
+
+## Sealed instrument references (2026-12-23)
+
+- Status: accepted (merged 2026-12-23 in
+  [#2161](https://github.com/risu729/kogane/pull/2161))
+- Date: 2026-12-23
+- Amends the facts read and cost model of 2026-10-09
+- Related: [issue 1952](https://github.com/risu729/kogane/issues/1952)
+
+### Context
+
+In December the first part of the facts read alone took 4.5 seconds and
+read 2,352,011 rows on CORE. Candidate review, coverage and pending decisions
+can request these facts together, exhausting D1's shared budget. Keeping the
+review's observation limit does little to reduce work below that limit.
+
+### Options
+
+1. Start from eligible identifiers in the original uses table. The join to
+   observations alone took 1.7 seconds on CORE before checking publication,
+   policy and currency.
+2. Index the references carried by each sealed identity run. The identity
+   seal is already atomic and immutable. The lookup can avoid unrelated uses
+   while retaining every input to the existing rules. Chosen.
+3. Maintain current facts in READ. This needs freshness and invalidation
+   across publication, visibility, eligibility, policy, mappings and relations.
+   An outdated fact could affect a candidate immediately after a decision.
+
+### Decision
+
+CORE 0147 stores each distinct tuple of run, identifier, security role flag and
+the security's two companion identifiers (`trade-unit`, `unit`). Each new seal
+inserts the same tuples for that run in the sealing transaction. Unsealed work
+stays out of the lookup. A failed insert rolls back the seal, so resuming the
+writer can complete it. The existing source revision for the seal covers the
+change. This derived table carries no independent decision or evidence.
+
+Each tuple retains the least observation id witnessing it. A guard checks
+that exact observation, its roles and its seal by key. It checks membership
+in the witness's at most four non-null identifiers. Putting the identifier
+equality inside the lookup let a planner without statistics choose every
+historical use of a currency for each seal. Another observation with the same
+tuple cannot add a duplicate. Every valid tuple is present
+once the seal transaction commits, so a later insert either lacks a valid
+witness or duplicates a tuple. Guards also reject updates, deletes and
+replacement. The table has no rowid that could replace a different entry.
+The ledger protects these references as append-only identity inputs.
+
+CORE 0147 creates the table and the seal trigger. CORE 0148 to 0151 then add the
+references of older seals, a quarter of the run id range each, and 0151 adds the
+guard. D1 allows 30 seconds for one migration file, not for one statement. A
+seal made between two files adds its own references, and the later file skips
+them. If a file fails, nothing of it is kept and no Worker is deployed. The next
+deploy continues from that file. If the same file keeps failing, split its range
+in a new commit: no reader uses the table until all of them have run.
+
+The reader looks up current security, crypto and product identifiers.
+The primary key supplies the run ids first and then their references.
+An automatic index on the smaller set of current runs helps avoid a large
+temporary index over every matching reference. Collapse duplicate reference
+tuples per source before resolving unit namespaces.
+Only runs containing them need publication and visibility checks. For each
+parse, a newer eligible seal supersedes the older run even when that newer
+run has no uses. Apply the visibility, successful-unit and run policy of
+CORE 0118 at read time. The source comes from the artifact as guaranteed
+by CORE 0018's observation provenance guard. Resolve the trade-unit namespace,
+currency fallback and mapping decisions on each request. Retain the same
+ordered distinct facts, overflow refusal and 500,000-observation guard.
+
+### Consequences
+
+The reader still visits historical references to eligible identifiers.
+Many versions or distinct references in one portfolio can increase cost.
+An unrelated identifier adds no seek to the facts query, though published
+parse counts still affect the separate observation guard. Each seal pays for
+the identifier references it adds. Rolling back the reader can leave the
+table and triggers in place. If a backfill needs repair, switch the reader
+back first, build a replacement from the immutable uses joined to seals in
+a forward migration and verify both set differences before restoring the
+reader.
+No owner decisions or publications need replay.
+
+### Verification
+
+- `instrument-facts-current.test.ts` compares the frozen read on six seeded
+  histories, partial runs, late seals, superseding policies with no uses,
+  publication changes, exclusion and successful versus failed units.
+  It also checks forged, duplicate, unsealed and replacement writes and
+  direct update and delete attempts.
+  `instrument-resolution-scale.test.ts` checks ordered equality and key
+  searches for eligible references, publication, newer policies and the
+  per-run seal and provenance checks without table statistics. It explains
+  the actual trigger predicate against a proposed row. The App scale test
+  keeps the original bulk writes and checks that two uses of one currency for
+  each identity observation collapse to 8,692 sealed references across the
+  two policies. No unsealed policy contributes a reference.
+- On the two-broker 12-day fixture with 720 observations, Miniflare D1 read
+  7,039 rows for the frozen query and 4,431 for the replacement. Adding
+  24 runs of 250 currency-only transactions each raised the former to
+  31,543. The latter stayed at 4,431. Both returned the same 86 facts.
+  Three simultaneous replacement reads finished in 41 and 57 ms overall.
+  Re-identifying one 40-observation portfolio and one 250-observation
+  transaction run preserved the result. The seal statements, including
+  existing guards, read 713 and 1,524 rows and each took 7 ms.
+- A separate Miniflare load check substituted an identically keyed synthetic
+  table with 40 eligible identifiers on each of 2,339 current runs. This
+  exercises 93,560 references independently of seal validation. One call
+  read 412,669 rows in 173 ms. Three concurrent calls completed in 540 ms
+  overall. Excluding alternate runs reduced the read to 316,759 rows
+  in 137 ms.
+- A separate local Miniflare migration used hash-shaped synthetic keys and
+  the three input tables at the December 21 counts of 76,318 seals, 560,774
+  observations and 616,634 uses. Two currency identifiers plus 55,860 security
+  uses produced 132,178 references in this synthetic distribution.
+  The backfill read 2,542,853 rows in 4.97 s. The whole migration took
+  5.05 s and added 34.4 MiB on this fixture, all in one file. Remote D1 allows
+  [30 seconds for one request](https://developers.cloudflare.com/d1/platform/limits/),
+  which is one migration file.
+- In production on 2026-12-23 UTC the backfill's read in one part took 11.3 s,
+  read 2,531,701 rows and gave 72,453 references, without writing them. One
+  sixteenth of the run ids took 0.95 s and read 157,111 rows, so a quarter is
+  about 4 s.
+- Deployed on 2026-12-23 UTC. Splitting the backfill was right for the 30-second
+  limit but not enough: D1 also refuses work past a limit on resources in ten
+  seconds (code 7429), and wrangler applies the files back to back. The first
+  part took under 7 s and the second was refused at once. Three deploys applied
+  the four parts, and a fourth released the Workers. The previous Workers kept
+  serving meanwhile.
+- Measured in production afterwards (aggregate reads). No reference of any
+  sealed run is missing, checked by set difference over all run ids. The facts
+  read up to its distinct references reads 113,333 rows in 0.09 to 0.42 s; the
+  same part of the previous query read 2,352,011 rows in 4.5 s on 2026-12-12.
+  Three concurrent reads were all answered, and so were three concurrent calls
+  of `kogane.decisions.pending`, instrument lines included.

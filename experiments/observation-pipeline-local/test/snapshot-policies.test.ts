@@ -326,6 +326,83 @@ describe("dataset_snapshot_policies seed", () => {
       readFileSync(
         join(
           import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0159_jmb_mileage_balance.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0158_merpay_points_balance.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0157_mercari_sales_history.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0156_mufg_card_observations.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0155_moppy_balance.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0154_ponta_balance.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0153_wester_points_balance.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0152_yodobashi_balance.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0146_d_point_observations.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0133_epos_snapshot_policies.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0135_recruit_point_balances.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
           "../../../packages/storage-d1/migrations/core/0096_smbc_foreign_ordinary_unit_eligibility.sql",
         ),
         "utf8",
@@ -347,7 +424,17 @@ describe("dataset_snapshot_policies seed", () => {
       expect(row.policy_version).toBe(1);
       // Only explicitly enabled independent snapshot families use unit scope.
       expect(row.unit_scope).toBe(
-        ["vpass-credit-snapshot", "myjcb-jpoint-history"].includes(row.parser_name)
+        [
+          "vpass-credit-snapshot",
+          "myjcb-jpoint-history",
+          "d-point-balance",
+          "epos-monthly-usage",
+          "epos-payments",
+          "mufg-card-billing-overview",
+          "mufg-card-confirmed-usage",
+          "epos-points",
+          "epos-prepaid-balance",
+        ].includes(row.parser_name)
           ? "unit"
           : "run",
       );
@@ -748,4 +835,96 @@ test("local document policy repair preserves every operator alternative", () => 
   } finally {
     reopened.db.close();
   }
+});
+
+test("EPOS rolling history admits a successful unit without replacing older months", () => {
+  const store = database();
+  const policies = policyRows(store).filter((row) => row.source_id === "epos");
+  expect(policies).toHaveLength(5);
+  expect(policies.filter((row) => row.snapshot_selection === 0)).toMatchObject([
+    {
+      parser_name: "epos-payment-history",
+      dataset: "payment-history",
+      unit_scope: "unit",
+      required_parser_version: null,
+    },
+  ]);
+  store.db.exec(
+    "UPDATE dataset_snapshot_policies SET required_parser_version='9.0.0' WHERE parser_name='epos-monthly-usage'",
+  );
+  store.db.exec("DELETE FROM dataset_snapshot_policies WHERE parser_name='epos-payments'");
+  const reopened = openTestStore(join(store.blobDir, ".."));
+  try {
+    const repaired = policyRows(reopened).filter((row) => row.source_id === "epos");
+    expect(repaired).toHaveLength(5);
+    expect(
+      repaired.find((row) => row.parser_name === "epos-monthly-usage")?.required_parser_version,
+    ).toBe("9.0.0");
+  } finally {
+    reopened.db.close();
+  }
+});
+
+test("d POINT history stays outside balance snapshot membership", () => {
+  const store = database();
+  expect(policyRows(store).filter((row) => row.source_id === "d-point")).toMatchObject([
+    {
+      parser_name: "d-point-balance",
+      dataset: "balance",
+      unit_scope: "unit",
+      snapshot_selection: 1,
+      required_parser_version: "1.0.0",
+      replaces_previous_on_complete_empty: 0,
+    },
+    {
+      parser_name: "d-point-history",
+      dataset: "history",
+      unit_scope: "unit",
+      snapshot_selection: 0,
+      required_parser_version: null,
+      replaces_previous_on_complete_empty: 0,
+    },
+  ]);
+});
+
+test("the Mercari sales window never replaces a previous snapshot", () => {
+  const store = database();
+  expect(
+    policyRows(store).filter((row) => row.parser_name === "mercari-sales-history"),
+  ).toMatchObject([
+    {
+      source_id: "mercari-family",
+      dataset: "sales-history",
+      unit_scope: "unit",
+      snapshot_selection: 0,
+      required_parser_version: null,
+      replaces_previous_on_complete_empty: 0,
+    },
+  ]);
+});
+
+test("only the Merpay points run can replace its complete snapshot in the shared source", () => {
+  const store = database();
+  expect(
+    policyRows(store)
+      .filter((row) => row.source_id === "mercari-family")
+      .sort((a, b) => a.dataset.localeCompare(b.dataset)),
+  ).toMatchObject([
+    {
+      parser_name: "merpay-points-balance",
+      dataset: "points-balance",
+      unit_scope: "run",
+      snapshot_selection: 1,
+      required_parser_version: "1.0.0",
+      replaces_previous_on_complete_empty: 0,
+    },
+    {
+      parser_name: "mercari-sales-history",
+      dataset: "sales-history",
+      unit_scope: "unit",
+      snapshot_selection: 0,
+      required_parser_version: null,
+      replaces_previous_on_complete_empty: 0,
+    },
+  ]);
 });

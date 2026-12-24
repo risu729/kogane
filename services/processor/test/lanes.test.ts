@@ -46,10 +46,10 @@ const job = (id: number) =>
     .bind(id)
     .first<{ lane: string; status: string; replay_plan_id: number | null }>();
 
-test("harness applies every Layer B migration in order through 0130", () => {
+test("harness applies every Layer B migration in order through 0159", () => {
   const names = layerBMigrations();
   expect(names[0]).toBe("0017_observation_pipeline.sql");
-  expect(names.at(-1)).toBe("0130_balance_statement_period_index.sql");
+  expect(names.at(-1)).toBe("0159_jmb_mileage_balance.sql");
   expect(names).toEqual([
     "0017_observation_pipeline.sql",
     "0018_identity.sql",
@@ -155,6 +155,26 @@ test("harness applies every Layer B migration in order through 0130", () => {
     "0128_transaction_provider_row_index.sql",
     "0129_card_settlement_auto_cursor.sql",
     "0130_balance_statement_period_index.sql",
+    "0131_moneyforward_detail_balances_policy_1_0_3.sql",
+    "0132_balance_coverage_scopes.sql",
+    "0133_epos_snapshot_policies.sql",
+    "0134_epos_schedule.sql",
+    "0135_recruit_point_balances.sql",
+    "0145_reward_claim_slots.sql",
+    "0146_d_point_observations.sql",
+    "0147_sealed_instrument_uses.sql",
+    "0148_sealed_instrument_uses_backfill_1.sql",
+    "0149_sealed_instrument_uses_backfill_2.sql",
+    "0150_sealed_instrument_uses_backfill_3.sql",
+    "0151_sealed_instrument_uses_backfill_4.sql",
+    "0152_yodobashi_balance.sql",
+    "0153_wester_points_balance.sql",
+    "0154_ponta_balance.sql",
+    "0155_moppy_balance.sql",
+    "0156_mufg_card_observations.sql",
+    "0157_mercari_sales_history.sql",
+    "0158_merpay_points_balance.sql",
+    "0159_jmb_mileage_balance.sql",
   ]);
   expect([...names].sort()).toEqual(names);
 });

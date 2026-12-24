@@ -88,6 +88,13 @@ test("the migration chain names every explicit policy and preserves other run-sc
       .filter(
         (row) =>
           row.unit_scope === "run" &&
+          row.parser_name !== "recruit-point-balances" &&
+          row.parser_name !== "jal-mileage-bank-miles-balance" &&
+          row.parser_name !== "merpay-points-balance" &&
+          row.parser_name !== "moppy-balance" &&
+          row.parser_name !== "ponta-balance" &&
+          row.parser_name !== "wester-points-balance" &&
+          row.parser_name !== "yodobashi-balance" &&
           row.parser_name !== "st-george-balances" &&
           row.parser_name !== "prestia-bank-balances" &&
           row.parser_name !== "sbi-shinsei-exchange-rate" &&
@@ -109,6 +116,57 @@ test("the migration chain names every explicit policy and preserves other run-sc
     unit_scope: "run",
     snapshot_selection: 1,
   });
+  expect(policies.find((row) => row.parser_name === "yodobashi-balance")).toMatchObject({
+    source_id: "yodobashi",
+    dataset: "balance",
+    policy_id: "coverage-v1",
+    unit_scope: "run",
+    snapshot_selection: 1,
+  });
+  expect(policies.find((row) => row.parser_name === "wester-points-balance")).toMatchObject({
+    source_id: "wester",
+    dataset: "points-balance",
+    policy_id: "coverage-v1",
+    unit_scope: "run",
+    snapshot_selection: 1,
+  });
+  expect(policies.find((row) => row.parser_name === "ponta-balance")).toMatchObject({
+    source_id: "ponta",
+    dataset: "balance",
+    policy_id: "coverage-v1",
+    unit_scope: "run",
+    snapshot_selection: 1,
+  });
+  expect(policies.find((row) => row.parser_name === "moppy-balance")).toMatchObject({
+    source_id: "moppy",
+    dataset: "balance",
+    policy_id: "coverage-v1",
+    unit_scope: "run",
+    snapshot_selection: 1,
+  });
+  expect(policies.find((row) => row.parser_name === "merpay-points-balance")).toMatchObject({
+    source_id: "mercari-family",
+    dataset: "points-balance",
+    policy_id: "coverage-v1",
+    unit_scope: "run",
+    snapshot_selection: 1,
+  });
+  expect(
+    policies.find((row) => row.parser_name === "jal-mileage-bank-miles-balance"),
+  ).toMatchObject({
+    source_id: "jal",
+    dataset: "miles-balance",
+    policy_id: "coverage-v1",
+    unit_scope: "run",
+    snapshot_selection: 1,
+  });
+  expect(policies.find((row) => row.parser_name === "recruit-point-balances")).toMatchObject({
+    source_id: "recruit-point",
+    dataset: "balances",
+    policy_id: "coverage-v1",
+    unit_scope: "run",
+    snapshot_selection: 1,
+  });
   expect(policies.find((row) => row.parser_name === "st-george-balances")?.policy_id).toBe(
     "coverage-v1",
   );
@@ -122,7 +180,7 @@ test("the migration chain names every explicit policy and preserves other run-sc
   ).toEqual([
     {
       policy_id: "coverage-v1",
-      required_parser_version: "1.0.2",
+      required_parser_version: "1.0.3",
       replaces_previous_on_complete_empty: 0,
     },
   ]);
@@ -172,12 +230,24 @@ test("the migration chain names every explicit policy and preserves other run-sc
     "SELECT parser_name,required_parser_version FROM dataset_snapshot_policies WHERE required_parser_version IS NOT NULL ORDER BY parser_name",
   );
   expect(pinned.map((row) => row.parser_name)).toEqual([
+    "d-point-balance",
+    "epos-monthly-usage",
+    "epos-payments",
+    "epos-points",
+    "epos-prepaid-balance",
+    "jal-mileage-bank-miles-balance",
+    "merpay-points-balance",
     "moneyforward-detail-balances",
+    "moppy-balance",
+    "mufg-card-billing-overview",
+    "mufg-card-confirmed-usage",
     "myjcb-jpoint-history",
     "myjcb-statement-document-metadata",
     "myjcb-statement-document-metadata",
     "myjcb-statement-document-metadata",
+    "ponta-balance",
     "prestia-bank-balances",
+    "recruit-point-balances",
     "sbi-delivered-document-metadata",
     "sbi-foreign-cash-positions",
     "sbi-income-payments",
@@ -191,6 +261,8 @@ test("the migration chain names every explicit policy and preserves other run-sc
     "sony-bank-realised-gains",
     "st-george-balances",
     "vpass-credit-snapshot",
+    "wester-points-balance",
+    "yodobashi-balance",
   ]);
   for (const row of pinned)
     expect(

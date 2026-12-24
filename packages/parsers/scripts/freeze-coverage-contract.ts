@@ -41,9 +41,21 @@ const OBSERVED_SHAPES = new Set([
 function fileOf(parser: string, name: string): string {
   if (parser === "smbc-foreign-ordinary-balance") return "smbc-foreign-ordinary-expected.json";
   if (parser === "myjcb-jpoint-history") return "myjcb-jpoint-history-expected.json";
+  if (parser.startsWith("d-point-")) return "d-point-expected.json";
+  if (parser.startsWith("epos-")) return "epos-expected.json";
   if (parser === "vpass-credit-snapshot") return "vpass-credit-expected.json";
   if (parser === "moneyforward-detail-balances") return "moneyforward-detail-expected.json";
   if (OBSERVED_SHAPES.has(`${parser}/${name}`)) return "sbi-shinsei-observed-shapes-expected.json";
+  if (parser === "recruit-point-balances") return "recruit-point-expected.json";
+  if (parser === "jal-mileage-bank-miles-balance") return "jmb-expected.json";
+  if (parser === "merpay-points-balance") return "merpay-expected.json";
+  if (parser === "mercari-sales-history") return "mercari-expected.json";
+  if (parser === "mufg-card-billing-overview" || parser === "mufg-card-confirmed-usage")
+    return "mufg-card-expected.json";
+  if (parser === "moppy-balance") return "moppy-expected.json";
+  if (parser === "ponta-balance") return "ponta-expected.json";
+  if (parser === "wester-points-balance") return "wester-expected.json";
+  if (parser === "yodobashi-balance") return "yodobashi-expected.json";
   if (parser === "st-george-balances") return "st-george-expected.json";
   if (parser === "sbi-shinsei-exchange-rate") return "sbi-shinsei-exchange-rate-expected.json";
   return "expected.json";

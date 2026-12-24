@@ -32,11 +32,9 @@
 //   of ids per line, so the answer stays under `PENDING_DECISIONS_MAX_BYTES`.
 // - A busy store costs one line, not the answer. A line whose read D1
 //   refuses as overloaded is `unavailable` with `store_overloaded`; the other
-//   lines still answer. The instrument lines' read walks every current
-//   identity observation (seconds, millions of rows on production), enough
-//   on its own to trip D1's ten-second resource limit, so it runs last: the
-//   light reads never run in the window it opens (ADR 0126 amendment
-//   2026-12-12).
+//   lines still answer. The instrument lines still run last. Their cost grows
+//   with sealed uses of eligible identifiers, so avoid exposing lighter reads
+//   to their resource window (ADR 0126 amendment 2026-12-12, ADR 0055).
 import type { FinancialError } from "../../../domain/src/result.ts";
 import {
   PENDING_DECISION_HANDLERS,

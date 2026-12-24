@@ -12,7 +12,7 @@ const csvCell = (text: string) =>
 export async function pnlZip(
   options: {
     executionIds?: string[];
-    cashflows?: number;
+    cashflowCurrencies?: readonly string[];
     date?: string;
     badHeader?: boolean;
     corruptCrc?: boolean;
@@ -40,11 +40,11 @@ export async function pnlZip(
   const cash =
     [
       cashHeader,
-      ...Array.from({ length: options.cashflows ?? 1 }, () => {
+      ...(options.cashflowCurrencies ?? ["BTC"]).map((currency) => {
         const row = Array<string>(cashHeader.split(",").length).fill("");
         row[0] = date;
         row[1] = "synthetic movement";
-        row[2] = "BTC";
+        row[2] = currency;
         row[3] = "0.1";
         row[row.length - 1] = 'synthetic note,\r\n"quoted"';
         return row.map(csvCell).join(",");

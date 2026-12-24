@@ -132,6 +132,14 @@ Buckets without an established expiry stay in the deadline-sorted list as
 
 ### 2.1 Displayed and computed expiry
 
+J-POINT also supplies acquisition lots outside the computed expiry rules.
+When a complete history is current, the full expiry read and its summary
+return the provider's remaining quantities and expiry months as
+`providerObservedLots.rows` with basis `provider_observed_lot`. A lot is
+listed independently even when another lot has the same month. The
+holdings total, derived amounts and provider display sections stay
+separate. See [ADR 0068](adr/0068-provider-reward-expiry-subsets.md).
+
 Each bucket's `expiryBasis` has the following 3 parts. `validBucketExpiryBasis`
 validates exact keys.
 
@@ -229,6 +237,69 @@ become 0.
 record quoting the provider's terms themselves**. Otherwise
 `verification='needs-rule-verification'` and `family='unsupported'`; a migration
 CHECK enforces this pairing. Unverified rules derive no expiry.
+
+[CORE 0159](adr/0151-jmb-mileage-balance.md) registers
+`program:jal-mileage-bank` in `miles:jal-mileage-bank`.
+[Programme terms and status exceptions](sources/jal.md#expiry-and-history)
+make the applicable rule depend on earning and membership information
+absent from the summary. Keep `rule:jal-mileage-bank:validity`
+unsupported with `needs-rule-verification`. No automatic claims are made.
+
+[CORE 0158](adr/0150-merpay-points-balance.md) registers
+`program:merpay-points` in `points:merpay`. The
+[displayed dates](sources/mercari-family.md#points-and-expiry) have
+quantities but no verified deadline clock, category or grant.
+Keep `rule:merpay-points:validity` unsupported with
+`needs-rule-verification`. No claim promotion is enabled.
+
+[CORE 0155](adr/0147-moppy-balance.md) registers `program:moppy` in
+`points:moppy`. The
+[two inactivity tests](sources/moppy.md#authentication-and-expiry) require
+evidence of login or qualifying approved credits. The member summary gives
+neither. Keep `rule:moppy:validity` unsupported with `needs-rule-verification`
+and keep pending points outside holdings. No claim promotion is enabled.
+
+[CORE 0154](adr/0146-ponta-balance.md) registers `program:ponta` in
+`points:ponta`. [Membership and linkage](sources/ponta.md#expiry-and-history)
+can change which activity renews a balance. The displayed day alone
+establishes no terms or qualifying history. Keep `rule:ponta:validity`
+unsupported with `needs-rule-verification`. No claim promotion is enabled.
+
+[CORE 0153](adr/0145-wester-points-balance.md) registers
+`program:wester` in `points:wester`. The
+[observed breakdown](sources/wester.md#balances-and-through-days)
+shows remaining basic amounts by through-day. It cannot establish
+individual grants, activity order or a top-up-only balance. Keep
+`rule:wester:validity` unsupported with `needs-rule-verification`.
+No promotion of these observations is enabled.
+
+[CORE 0152](adr/0144-yodobashi-gold-point.md) registers
+`program:yodobashi` in `points:yodobashi`.
+[The membership terms](sources/yodobashi.md#expiry-terms) refer to the
+last addition. The member view supplies a date without establishing that
+event or any future renewal. Keep `rule:yodobashi:validity` unsupported
+with `needs-rule-verification`. No claim promotion is enabled.
+
+[CORE 0146](adr/0143-d-point-observations.md) registers `program:d-point`
+in `points:d-point`. [The d POINT guide](sources/d-point.md)
+distinguishes regular activity-based validity from fixed limited
+deadlines. No verified eligibility policy or complete activity window
+is available. Keep `rule:d-point:validity` unsupported with
+`needs-rule-verification`. A dated award and an unclassified future
+loss cannot establish remaining lots. No promotion is enabled.
+
+[CORE 0133](adr/0141-epos-inquiry-observations.md) records EPOS points in
+`points:epos` and its separate prepaid balance in `JPY`. Both
+`rule:epos:validity` and `rule:epos-prepaid:validity` are `unsupported`
+with `needs-rule-verification`. The [observed inquiries](sources/epos.md)
+establish units and balances only. Monthly credits and debits give no
+expiry date or lot. The EPOS projection promotes only the exact member
+slots `epos:member:points:total` and `epos:member:prepaid`. Only `EPOS_POINT`
+is eligible for the former and only `JPY` for the latter. The displayed
+point total stays `unclassified`. Prepaid is a separate `regular` holding.
+Eligibility includes a successfully published independent unit even if a
+different inquiry failed. Neither scheduled card payments nor monthly
+point movements supply a reward bucket.
 
 Migration 0033 seeds these rules:
 
@@ -401,7 +472,14 @@ off, the lane itself is skipped, leaving existing `observation_sweep` /
 - **Existing parsers are unchanged.** It only reads published
   `balance_observations` (past the publication gate) and promotes them to typed
   claims.
-- Only the 3 sources whose units are recorded in `docs/sources` are covered.
+- Promotion requires a source with a documented unit and an explicit mapping.
+  - Recruit Point [balance inquiry](adr/0142-recruit-point-balances.md)
+    recognizes only the six exact account and measure pairs in
+    `RECRUIT_POINT`. Each has a separate holding. The common row is
+    `unclassified` and retains its displayed expiry. Each site row is
+    `restricted` and names its site. The earliest date is available on the
+    original balance observation, with no quantity or deadline inferred for
+    any expiring lot. The seeded rule is unsupported pending verification.
   - V Point `available_point_bucket`: prefix `v-point:store-limited:` is
     `restricted`; common buckets are `unclassified`. Regular points also display
     expiry, so kind is not inferred from its presence. Public-UI labels for some
@@ -855,7 +933,10 @@ above.
   are counted as the page lists them, one per bucket and rule. The window is
   part of the cursor's query: a cursor read under one window is
   `400 cursor_mismatch` under another, without one, or the other way round.
-  `providerDisplaySections` stays the snapshot's complete set.
+  `providerDisplaySections` stays the snapshot's complete set. Each
+  page includes the matching observed lots from that snapshot, independently
+  of estimate paging. Partial months count when at least one day overlaps
+  the requested window. The read never estimates the exact day.
 - **Summary** (`detail=summary`, unpaged: `limit` or `cursor` is
   `400 invalid_query`): per programme and unit, the buckets inside the window,
   their total and the earliest lines (20 across programmes); the
@@ -873,6 +954,13 @@ above.
   `display_date_unknown`; a section that displayed nothing is
   `provider_expiry_not_displayed` or `provider_expiry_unavailable`. Without a
   window every dated bucket counts as inside.
+- **Observed lots** in both responses have separate counts for the
+  window and for undated lots (`lot_expiry_not_displayed` or
+  `lot_expiry_unreadable`). The summary includes up to 20 earliest lots
+  while the answer fits below 8,192 UTF-8 bytes. If
+  `providerObservedLots.truncated` is true, request the full page with
+  the same window. A summary whose other data already exceeds the budget
+  is refused with `413 result_limit_exceeded`.
 
 `detail` here is opt-in: absent is `full`, the page as it was, unlike the
 balance, schedule and collection quality reads whose absent `detail` is
@@ -1005,6 +1093,10 @@ ranks slots only within the same capture selected by shared
 an empty array can be an eligible run when history-page-0001 is published as a
 successful parse with 0 rows. This does not prove activity-window completeness.
 
+The read finds these claims by key: the claims of the chosen V Point run, and
+for most other programmes the newest published claim of each slot
+([ADR 0129, amendment 2026-12-23](adr/0129-d1-rows-read-latest-state.md#amendment-2026-12-23-reward-claims-by-slot)).
+
 `unclassified` retains quantity, displayed expiry and source refs. Consumable
 quantity is `missing / bucket_kind_unclassified`, conversion excludes it, and
 computed expiry is unavailable for the same reason. READ uses
@@ -1059,9 +1151,9 @@ complete acquisition history instead of its total
 carry their own observed expiry months and get no section, so no lot is listed
 as an unconfirmed provider expiry or counted as `provider_expiry_unavailable` by
 the summary; the total they replace is not selected, so that capture has no
-J-POINT section for the connection. The lots' months show in the holdings read,
-as each bucket's `observedExpiry`; J-POINT has no expiry rule, so the expiry
-read and its summary carry no estimate row for them either. The portion is not
+J-POINT section for the connection. The same observed months appear in
+the holdings read on each bucket and as independent rows in the expiry
+read and summary (§2.1). J-POINT has no expiry rule. The portion is not
 another bucket and does not enter by-kind/consumable totals, conversion or a
 computed expiry rule. The total's expiry stays unattached; no remainder is
 computed.
@@ -1212,3 +1304,11 @@ was not checked at all. No caller passes one today (`/offers/simulate` passes
 An instant clock is reduced to its civil day: on the day holding an instant
 deadline the result is `needs_rule_verification` even when the clock's moment is
 before the deadline's. This is a limit; no caller passes an instant clock today.
+
+## My Digital Connect exchangeable amount
+
+The exchangeable point cell has a display scope in
+[ADR 0148](adr/0148-mufg-card.md). Its program reference records the
+issuer's unit. Neither the card's underlying program nor an independent
+balance relative to a bank or wallet is established. Do not promote a
+holding, combine the amount with another source or infer an expiry.

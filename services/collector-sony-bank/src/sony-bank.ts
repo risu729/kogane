@@ -1,3 +1,5 @@
+import { normalizedDate } from "../../../packages/parsers/src/parsers/sbi-strict";
+import { contiguousWalletMonths } from "./wallet-months";
 import { decodeSonyCsv, SonyCsvDecodeError } from "../../../packages/parsers/src/parsers/sony-csv";
 import { decodeUtf8, parseCsv, type CsvWarning } from "../../../packages/parsers/src/parsers/util";
 import { failure, SonyBankDiagnostics, SonyBankError } from "./diagnostics";
@@ -833,23 +835,27 @@ class SonyBankClient {
       count > 10
     )
       throw new SonyBankError("delivered-documents", undefined, 0, "document_list_incomplete");
-    const seen = new Set<number>();
-    for (const [index, value] of rows.entries()) {
+    // Validate the whole list before the first download. The set retains
+    // the provider order used to name the artifacts and their fetch units.
+    const documentNumbers = new Set<number>();
+    for (const value of rows) {
       if (
         !isObject(value) ||
         value.deliveryDocTyp !== "20" ||
         !Number.isSafeInteger(value.deliveryDocNum) ||
         Number(value.deliveryDocNum) < 0 ||
-        seen.has(Number(value.deliveryDocNum))
+        documentNumbers.has(Number(value.deliveryDocNum))
       )
         throw new SonyBankError("delivered-documents", undefined, 0, "document_list_invalid");
-      seen.add(Number(value.deliveryDocNum));
+      documentNumbers.add(Number(value.deliveryDocNum));
+    }
+    for (const [index, deliveryDocNum] of [...documentNumbers].entries()) {
       const pdf = await this.binary(
         "/custom-web00/dbba/delivery-documents/pdf-download",
         {
           branchNumber: this.credential.branchNum,
           accountNumber: this.credential.accountNum,
-          deliveryDocNum: value.deliveryDocNum,
+          deliveryDocNum,
         },
         { ...context, eventId: "DBBA1800S1fE12" },
       );
@@ -951,7 +957,7 @@ class SonyBankClient {
     let walletPageUrl = page.url || new URL(action, WALLET_CARD_ORIGIN).href;
 
     const months = walletMonths(html);
-    if (months.length === 0 || months.length > 15) {
+    if (months.length === 0) {
       throw new Error("Sony Bank WALLET returned an invalid month list");
     }
     const artifacts: Array<WalletMonth & { html: string }> = [];
@@ -981,7 +987,7 @@ class SonyBankClient {
         walletPageUrl = page.url || new URL(state.action, WALLET_CARD_ORIGIN).href;
         assertWalletPage(page.status, html);
       }
-      if (selectedWalletMonth(html) !== month.value) {
+      if (selectedWalletMonth(html, months) !== month.value) {
         throw new Error("Sony Bank WALLET selected month mismatch");
       }
       artifacts.push({ ...month, html: sanitizeWalletHtml(html) });
@@ -1091,40 +1097,74 @@ export function sanitizeWalletHtml(html: string): string {
   });
 }
 
-export function walletMonths(html: string): WalletMonth[] {
-  const form = formBlock(html, "nablarch_form3");
-  const select = form.match(
-    /<select\b[^>]*\bname\s*=\s*["']W131301\.referenceDate["'][^>]*>([\s\S]*?)<\/select>/iu,
-  )?.[1];
-  if (!select) return [];
-  return [
-    ...select.matchAll(/<option\b[^>]*\bvalue\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/option>/giu),
-  ]
-    .map((match, index) => ({
-      value: decodeHtml(match[1] ?? ""),
-      label: stripTags(decodeHtml(match[2] ?? "")),
+// The month menu, or null when it does not state one selected month in an
+// unbroken list. It refuses the menus the WALLET parser
+// (`sonyBankWalletHistory`) refuses, and also a gap between months, a disabled
+// month, an unclosed option and a placeholder a browser would select. The live
+// menu starts with a disabled option that has no value (stored pages,
+// 2026-12-23); that one placeholder is not a month.
+function walletMenu(html: string): { months: WalletMonth[]; selected: string } | null {
+  const selects = [
+    ...formBlock(html, "nablarch_form3").matchAll(/<select\b([^>]*)>([\s\S]*?)<\/select>/giu),
+  ].filter((match) => attributeValue(match[1]!, "name") === "W131301.referenceDate");
+  if (selects.length !== 1) return null;
+  const content = selects[0]![2]!;
+  const tags = [...content.matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/giu)];
+  if (tags.length !== content.match(/<option\b/giu)?.length) return null;
+  const options = tags.map((match) => ({
+    value: decodeHtml(attributeValue(match[1]!, "value")),
+    label: stripTags(decodeHtml(match[2]!)),
+    selected: /\bselected(?:\s*=|\s|$)/iu.test(match[1]!),
+    disabled: /\bdisabled(?:\s*=|\s|$)/iu.test(match[1]!),
+  }));
+  const months = options.filter((option) => option.value !== "");
+  if (options.length - months.length > 1 || months.some((month) => month.disabled)) return null;
+  for (const { value } of months) {
+    if (!/^\d{8}$/u.test(value)) return null;
+    try {
+      normalizedDate(
+        `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6)}`,
+        "Sony WALLET month option",
+      );
+    } catch {
+      return null;
+    }
+  }
+  if (!contiguousWalletMonths(months.map((month) => month.value.slice(0, 6)))) return null;
+  // Without an explicit selection a browser shows the first enabled option.
+  const explicit = options.filter((option) => option.selected);
+  const selected = explicit[0] ?? options.find((option) => !option.disabled);
+  if (explicit.length > 1 || !selected || selected.value === "") return null;
+  return {
+    // The provider numbers its month actions from the first month.
+    months: months.map(({ value, label }, index) => ({
+      value,
+      label,
       submitName: `nablarch_form3_${index + 1}`,
-    }))
-    .filter((month) => /^\d{8}$/u.test(month.value));
+    })),
+    selected: selected.value,
+  };
 }
 
-export function selectedWalletMonth(html: string): string | null {
-  const form = formBlock(html, "nablarch_form3");
-  const select = form.match(
-    /<select\b[^>]*\bname\s*=\s*["']W131301\.referenceDate["'][^>]*>([\s\S]*?)<\/select>/iu,
-  )?.[1];
-  if (!select) return null;
-  const options = [
-    ...select.matchAll(/<option\b([^>]*)\bvalue\s*=\s*["'](\d{8})["']([^>]*)>/giu),
-  ].map((match) => ({
-    value: match[2]!,
-    selected: /(?:^|\s)selected(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?(?=\s|$)/iu.test(
-      `${match[1] ?? ""} ${match[3] ?? ""}`,
-    ),
-  }));
-  const selected = options.filter((option) => option.selected);
-  if (selected.length > 1) return null;
-  return (selected[0] ?? options[0])?.value ?? null;
+export function walletMonths(html: string): WalletMonth[] {
+  return walletMenu(html)?.months ?? [];
+}
+
+export function selectedWalletMonth(
+  html: string,
+  expected?: readonly WalletMonth[],
+): string | null {
+  const menu = walletMenu(html);
+  if (!menu) return null;
+  // Each request names its month by position in the first menu, so a later
+  // page must still offer the same months in the same order.
+  if (
+    expected &&
+    (menu.months.length !== expected.length ||
+      menu.months.some((month, index) => month.value !== expected[index]?.value))
+  )
+    return null;
+  return menu.selected;
 }
 
 function walletMonthRequest(

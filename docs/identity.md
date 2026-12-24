@@ -229,14 +229,15 @@ policy, bounds and closed codes; the summary counts of the whole read.
   page then says that this page lists nothing, shows the view's total and
   keeps 先頭に戻る, and says the view is empty only when its total is zero.
 
-Each request walks every current identity observation once, so its cost is
-linear in captured history (about 0.8 to 0.95 s per 100,000 on workerd and 0.65
-to 0.7 s on `bun:sqlite` on the synthetic scaled store; the amendment has the
-figures). Before the walk the service counts them from the identity run seals,
-in milliseconds, and refuses above 500,000 (`budget_exceeded`,
-`budget:identityObservations=500000`). That is acceptable today for one owner
-reading the page behind Access; routine agent polling needs a written bound
-first. A reader pages to offset 950 of a view (no `nextOffset` past it; the 950
+Each request counts current observations from identity run seals and refuses
+above 500,000 (`budget_exceeded`, `budget:identityObservations=500000`).
+CORE 0147 indexes distinct uses of each identifier per sealed identity run.
+The facts read starts with eligible identifiers and checks current publication,
+policy and source visibility for the matching runs. Repeated observations with
+the same references in one run add no lookup work. History containing many
+different eligible references can still be costly
+([ADR 0055](adr/0055-instrument-candidates.md#sealed-instrument-references-2026-12-23)).
+A reader pages to offset 950 of a view (no `nextOffset` past it; the 950
 page's `paging` says `stoppedBy: "budget"` when items follow, ADR 0128, and the
 page says under its pager that items follow which it cannot show);
 `identifierId` narrows a larger one. The page re-reads a candidate before it
@@ -273,11 +274,7 @@ product identifiers, so cross-broker candidates need a second source whose
 identity rule records a code and country, an ISIN or a RIC. No rule records
 ISIN, share class or product class. Valuation and the report job still key
 holdings by the provider-local `instrument:<source>:<market>:<code>`, so no
-candidate moves a price, quantity or cost. The facts read walks every current
-identity observation once, like the instrument catalogue. Its D1 cost had to be
-measured before a route served it; as amended on 2026-10-09 that is replaced by
-the plan check without statistics, `bun:sqlite` and workerd measurements and the
-observation bound above, and remote D1 remains unmeasured. An equal country and
+candidate moves a price, quantity or cost. An equal country and
 code is proposed with no period comparison, so a code reassigned after a
 delisting still pairs, and nothing names that as a gap. The status read ignores
 a `listed_as` relation's `valid_from` and `valid_to`, so a rejection limited to

@@ -1,0 +1,28 @@
+{
+  "jal-mileage-bank-miles-balance": {
+    "valid-miles": {
+      "observations": [
+        {
+          "kind": "balance",
+          "sourceAccount": "jal-mileage-bank:member:miles",
+          "metric": "displayed_jmb_valid_miles",
+          "instrument": "JMB_MILE",
+          "amountScale": 0,
+          "amountText": "1200",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.rows[0][1]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "displayed-valid-miles",
+              "displayed": "1,200マイル"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "signed-out": {
+      "error": true
+    }
+  }
+}

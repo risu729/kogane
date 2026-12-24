@@ -36,6 +36,7 @@ async function harness(
   const values = new Map<string, unknown>();
   const alarms: number[] = [];
   const requested: DateRange[] = [];
+  let yenReads = 0;
   const foreignRequested: DateRange[] = [];
   const artifacts: StoredArtifact[] = [];
   if (saved) {
@@ -67,6 +68,7 @@ async function harness(
   const profile = {
     continueSession: async () => undefined,
     getBalance: async () => {
+      yenReads++;
       if (yenBalanceFailure) throw new Error(yenBalanceFailure);
       return {
         rawBytes: encoder.encode('{"balance":0}'),
@@ -132,7 +134,20 @@ async function harness(
     COLLECTOR_SCHEMA_VERSION: "smbc-direct-backfill-worker-poc-v2",
     DATA: bucket,
   } as unknown as Env);
-  return { session, values, bucket, requested, foreignRequested, artifacts, alarms, challenge };
+  return {
+    session,
+    values,
+    bucket,
+    requested,
+    foreignRequested,
+    artifacts,
+    alarms,
+    challenge,
+    allowYenBalance: () => {
+      yenBalanceFailure = undefined;
+    },
+    yenReads: () => yenReads,
+  };
 }
 
 test("10:00 JST approval completes only closed days, then the next backfill includes the newly closed day", async () => {
@@ -202,6 +217,128 @@ test("an unreviewed nonempty AUD response keeps the run partial and never turns 
       artifact.artifactKey.startsWith("foreign-ordinary-aud/history/"),
     ),
   ).toHaveLength(0);
+});
+
+test("a resumed run cannot finish with monthly history but no yen balance", async () => {
+  setSystemTime(new Date("2099-03-02T01:00:00.000Z"));
+  const h = await harness(undefined, undefined, "balance_value_missing");
+  await expect(h.session.finishAndStart()).rejects.toThrow("balance_value_missing");
+  const failed = await h.session.getStatus();
+  expect(failed.phase).toBe("partial");
+  const firstForeign = [...h.foreignRequested];
+  const retained = [...(h.values.get("artifacts") as StoredArtifact[])];
+  expect(retained.some((a) => a.dataset === "balance-normalized")).toBe(false);
+  expect(h.requested).toEqual([]);
+
+  // An additional approval is supplied by the fixture. The provider's next
+  // balance reading is successful. The original month and AUD data stay fixed.
+  setSystemTime(new Date("2099-03-03T01:00:00.000Z"));
+  h.values.set("challenge", h.challenge);
+  h.allowYenBalance();
+  const resumed = await h.session.finishAndStart();
+  expect(resumed.progress.runId).toBe(failed.runId);
+  await h.session.alarm();
+  expect(await h.session.getStatus()).toMatchObject({
+    phase: "success",
+    publicationStatus: "persisted",
+  });
+  expect(h.requested).toEqual([{ start: "2099-03-01", end: "2099-03-01" }]);
+  expect(h.foreignRequested).toEqual(firstForeign);
+  const artifacts = h.values.get("artifacts") as StoredArtifact[];
+  expect(artifacts).toEqual(expect.arrayContaining(retained));
+  expect(artifacts.filter((a) => a.dataset === "balance-raw")).toHaveLength(1);
+  expect(artifacts.filter((a) => a.dataset === "balance-normalized")).toHaveLength(1);
+  const stored = await h.bucket.get(
+    `${runPrefix(failed.startedAt!, failed.runId!)}/balance.normalized.json`,
+  );
+  expect(JSON.parse(new TextDecoder().decode(await stored!.arrayBuffer()))).toMatchObject({
+    observedAt: "2099-03-03T01:00:00.000Z",
+  });
+  expect(h.yenReads()).toBe(2);
+  const original = await readTerminal(h.bucket, "smbc-direct", failed.runId!);
+  if (original.outcome !== "found") throw new Error("missing synthetic partial terminal");
+  expect(original.manifest.coverageStatus).toBe("partial");
+  const continuations = await h.bucket.list({
+    prefix: `runs/smbc-direct/${failed.runId!}-continuation-`,
+  });
+  expect(continuations.objects).toHaveLength(1);
+  const completion = await readTerminal(
+    h.bucket,
+    "smbc-direct",
+    continuations.objects[0]!.key.split("/")[2]!,
+  );
+  if (completion.outcome !== "found") throw new Error("missing synthetic completion");
+  expect(completion.manifest.coverageStatus).toBe("complete");
+  expect(completion.manifest.artifacts.map((a) => a.artifactKey)).toEqual(
+    expect.arrayContaining([
+      "balance.raw.json.sjis",
+      "balance.normalized.json",
+      "transactions/20990301-20990301.normalized.json",
+    ]),
+  );
+});
+
+test("another failed yen balance leaves the approved continuation incomplete without collecting history", async () => {
+  setSystemTime(new Date("2099-03-02T01:00:00.000Z"));
+  const h = await harness(undefined, undefined, "balance_value_missing");
+  await expect(h.session.finishAndStart()).rejects.toThrow("balance_value_missing");
+  const first = await h.session.getStatus();
+  const before = [...(h.values.get("artifacts") as StoredArtifact[])];
+  h.values.set("challenge", h.challenge);
+  await expect(h.session.finishAndStart()).rejects.toThrow("balance_value_missing");
+  expect(await h.session.getStatus()).toMatchObject({
+    phase: "partial",
+    runId: first.runId,
+    completedChunks: 0,
+    lastErrorCode: "balance_value_missing",
+  });
+  expect(h.values.get("artifacts")).toEqual(before);
+  expect(h.requested).toEqual([]);
+  expect(h.alarms).toEqual([]);
+  expect(h.values.has("challenge")).toBe(false);
+});
+
+test("a staged yen balance pair is reused and an incomplete pair is never overwritten", async () => {
+  setSystemTime(new Date("2099-03-02T01:00:00.000Z"));
+  const h = await harness();
+  const { progress } = await h.session.finishAndStart();
+  const initial = [...(h.values.get("artifacts") as StoredArtifact[])];
+  const pair = initial.filter(
+    (a) => a.dataset === "balance-raw" || a.dataset === "balance-normalized",
+  );
+  expect(pair).toHaveLength(2);
+  const stopped = { ...progress, phase: "partial" };
+  setSystemTime(new Date("2099-03-03T01:00:00.000Z"));
+  h.values.set("progress", stopped);
+  h.values.set("challenge", h.challenge);
+  await h.session.finishAndStart();
+  expect(h.values.get("artifacts")).toEqual(initial);
+  expect(h.yenReads()).toBe(1);
+
+  for (const incomplete of [
+    ...pair.map((missing) => initial.filter((a) => a !== missing)),
+    [...initial, pair[0]!],
+    // The staging writer addresses artifacts by key even if their recorded
+    // dataset is wrong. Neither a leftover key nor an alias may be replaced.
+    initial.map((a) => (pair.includes(a) ? { ...a, dataset: "transactions-raw" as const } : a)),
+    [...initial, { ...pair[1]!, dataset: "transactions-normalized" as const }],
+    initial.map((a) => (a === pair[0] ? { ...a, collectedAt: "2099-03-01T01:00:00.000Z" } : a)),
+    initial.map((a) =>
+      a === pair[1] ? { ...a, key: "different-prefix/balance.normalized.json" } : a,
+    ),
+  ]) {
+    h.values.set("artifacts", incomplete);
+    h.values.set("progress", stopped);
+    h.values.set("challenge", h.challenge);
+    await expect(h.session.finishAndStart()).rejects.toThrow("balance_inventory_incomplete");
+    expect(h.values.get("artifacts")).toEqual(incomplete);
+    expect(await h.session.getStatus()).toMatchObject({
+      phase: "partial",
+      lastErrorCode: "balance_inventory_incomplete",
+    });
+    expect(h.yenReads()).toBe(1);
+    expect(h.requested).toEqual([]);
+  }
 });
 
 test("a yen balance failure preserves independently complete AUD balance and history units", async () => {

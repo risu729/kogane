@@ -251,3 +251,105 @@ states, API/token renewal/device binding/ pinning/attestation, JMB statement
 periods/counts/official exports, Bitwarden credential compatibility, family
 redemption allocation, Global WALLET member Web/current JAL Pay scope, Web/app
 schema consistency.
+
+## 2026-12-21 UTC — one JMB summary and a separate JAL Pay entry
+
+The owner approved read-only checks and implementation of feasible
+routes at 14:27 UTC. A dedicated desktop Chrome tab reached a signed-in
+mileage summary from 17:35 to 17:36 UTC. An independent tab checked
+the public wallet entry at 17:36 UTC. No sign-in form was submitted.
+
+### Mileage home
+
+The
+[member check](https://github.com/risu729/kogane/issues/497#issuecomment-7921039735)
+followed `JALマイレージバンク` from the
+[statement guide](https://www.jal.co.jp/jp/ja/121/jr/mile_results/)
+through the [JMB entry](https://www.jal.co.jp/jmb/) to the
+[Japanese mileage home](https://www.jal.co.jp/ja-jp/mileage.html).
+The browser displayed one `ログアウト` link and one visible
+`有効マイル` (valid miles) label in the main content.
+
+The label was a div and its next sibling was an anchor. Together they
+were the two visible children of a div. The anchor rendered an integer
+followed by `マイル`. It included two spans, one with a numeric value.
+The unit was visible in the whole anchor text. Read the rendered text
+once. Require a unique label, adjacent value and unit. Discard the
+anchor destination, member number, customer name and surrounding
+qualification displays. The summary provides no verified provider
+timestamp. Keep the observation time distinct from any accrual date.
+
+Following that anchor opened a new authentication requirement on
+`jallogin.jal.co.jp` with passkey and password options. The check
+stopped there. Earlier browser-assisted logins include successful
+attempts without a holder prompt and a challenge that required one.
+The current summary establishes neither independent fresh access nor
+a reliable session lifetime. CAPTCHA, OTP, isolated HTTP requests and
+cloud access remain unverified. Stop on any request for additional
+verification. Do not interact with login, booking or redemption
+controls during a balance read.
+
+### Expiry and history
+
+[JMB's terms](https://www.jal.co.jp/jalmile/kiyaku/kiyaku_content.html)
+state `36カ月後の月末（日本時間基準）`, the end of the month 36 months
+after the applicable flight or use in Japan time. The
+[ordinary validity guide](https://www.jal.co.jp/jp/ja/jmb/validity/)
+describes this default.
+[FLY ON status](https://www.jal.co.jp/jp/ja/jalmile/flyon/status-service/miles/)
+can suspend expiry.
+[Card-specific benefits](https://jalcardfaq.jal.co.jp/--68fb5e94ca3b28c0addaa003)
+can change it too. A single balance carries neither the earning dates nor the
+applicability of those rules. Leave expiry unknown.
+
+The statement guide describes a one-year view and a refund that can
+revise the original redemption. This check did not reach those rows.
+Pagination, retention beyond the selected period, export, cancellation
+and accrual labels remain unverified. A qualifying
+[monthly email](https://www.jal.co.jp/jp/ja/jmb/mail/jcf/) is a
+separate possible source. No delivery or email format was checked.
+
+### Wallet boundary and next step
+
+The
+[wallet check](https://github.com/risu729/kogane/issues/496#issuecomment-7915542007)
+followed the [JAL Pay menu](https://www.jal.co.jp/jp/ja/jmb/jalpay/) to
+[My JAL Pay](https://www.member.jal-globalwallet.com/). It displayed an
+independent JMB customer-number input. No balances, movement rows or point
+breakdown were established there. The
+[wallet notice](https://www.jal.co.jp/jp/ja/jmb/jalpay/pay/notice/240628/)
+describes additional verification. Keep wallet funds, points, card
+bills, bookings and mileage separate.
+
+The JMB summary alone is a
+[route D candidate at cost 4](../new-collectors.md#2-routes). A narrowly scoped
+offline reader can retain the displayed valid miles at observation time. Do not
+register a Worker or schedule until a separate read-only check verifies
+reproducible access. Do not turn a login prompt, missing value or unverified
+wallet into a zero amount.
+
+### JMB balance projection
+
+[ADR 0151](../adr/0151-jmb-mileage-balance.md) accepts one UTF-8
+`application/json` projection up to 4 KiB. Require a successful run,
+a null artifact URL, dataset and unit `miles-balance` and artifact key
+`miles-balance.json`. Use the documented member route and the exact
+visible signed-in link label. Never include its destination or click it.
+Include all matching visible summary rows and require exactly one.
+Use the whole adjacent anchor text with whitespace around the unit
+removed. The following values are synthetic.
+
+```json
+{
+  "page": "https://www.jal.co.jp/ja-jp/mileage.html",
+  "signedInLink": "ログアウト",
+  "rows": [["有効マイル", "1,200マイル"]]
+}
+```
+
+A bare count, a different unit, malformed grouping or extra fields
+invalidate the projection. Refuse the guest layout even if it shows
+a number. A zero balance was not observed, so `0マイル` is refused too. The
+check did not record whether the count was grouped. The reader accepts plain
+digits and digits grouped by three. Keep the
+capture time without inventing a provider as-of time or remaining days.

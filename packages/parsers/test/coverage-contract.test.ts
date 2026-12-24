@@ -29,7 +29,18 @@ type Frozen = { observations: Observation[]; warnings: string[] } | { error: tru
 const FROZEN: Record<string, Record<string, Frozen>> = {};
 for (const file of [
   "expected.json",
+  "d-point-expected.json",
+  "epos-expected.json",
+  "mufg-card-expected.json",
   "sony-realised-gains-expected.json",
+  "recruit-point-expected.json",
+  "jmb-expected.json",
+  "merpay-expected.json",
+  "mercari-expected.json",
+  "moppy-expected.json",
+  "ponta-expected.json",
+  "wester-expected.json",
+  "yodobashi-expected.json",
   "st-george-expected.json",
   "prestia-bank-expected.json",
   "sbi-shinsei-exchange-rate-expected.json",
@@ -142,6 +153,7 @@ const releaseRefusal = (
 };
 
 interface Expectation {
+  mode?: "window";
   completeness: Completeness;
   observed: number;
   expected?: number | null;
@@ -170,6 +182,46 @@ const partial = (
 
 /** What each case must claim. A throwing case has no claim and no entry here. */
 const CLAIMS: Record<string, Record<string, Expectation>> = {
+  "d-point-balance": { "with-preview": complete(3), "without-preview": complete(3) },
+  "mercari-sales-history": {
+    "short-year": {
+      mode: "window",
+      completeness: "unknown",
+      observed: 2,
+      absence: "not-applicable",
+      codes: [],
+    },
+    "first-page": {
+      mode: "window",
+      completeness: "unknown",
+      observed: 20,
+      absence: "not-applicable",
+      codes: [],
+    },
+  },
+  "d-point-history": {
+    "window-rows": {
+      mode: "window",
+      completeness: "unknown",
+      observed: 4,
+      absence: "not-applicable",
+      codes: [],
+    },
+    "explicit-empty": {
+      mode: "window",
+      completeness: "unknown",
+      observed: 0,
+      absence: "unknown",
+      codes: [],
+    },
+  },
+  "epos-monthly-usage": { "complete-rows": complete(3), "explicit-empty": complete(0) },
+  "epos-payments": { "complete-rows": complete(2) },
+  "mufg-card-billing-overview": { "complete-rows": complete(3) },
+  "mufg-card-confirmed-usage": { "complete-rows": complete(2) },
+  "epos-payment-history": { "complete-rows": complete(2) },
+  "epos-points": { "complete-rows": complete(1) },
+  "epos-prepaid-balance": { "complete-rows": complete(1) },
   "sony-bank-realised-gains": { "annual-summary": { ...complete(2), expected: 2 } },
   "myjcb-jpoint-history": { "complete-rows": { ...complete(12), expected: 12 } },
   "sbi-income-payments": { "complete-payments": { ...complete(15), expected: 15 } },
@@ -248,6 +300,13 @@ const CLAIMS: Record<string, Record<string, Expectation>> = {
   "sony-bank-gross-balance": { "complete-rows": { ...complete(17), expected: 17 } },
   "smbc-direct-balance": { "complete-rows": { ...complete(1), expected: 1 } },
   "smbc-foreign-ordinary-balance": { "complete-rows": { ...complete(1), expected: 1 } },
+  "recruit-point-balances": { "complete-rows": { ...complete(6), expected: 6 } },
+  "jal-mileage-bank-miles-balance": { "valid-miles": { ...complete(1), expected: 1 } },
+  "merpay-points-balance": { reconciled: { ...complete(1), expected: 1 } },
+  "moppy-balance": { "held-and-pending": { ...complete(2), expected: 2 } },
+  "ponta-balance": { "dated-total": { ...complete(1), expected: 1 } },
+  "wester-points-balance": { "dated-split": { ...complete(3), expected: 3 } },
+  "yodobashi-balance": { "dated-total": { ...complete(1), expected: 1 } },
   "st-george-balances": { "complete-rows": { ...complete(2), expected: 2 } },
   "prestia-bank-balances": {
     "complete-rows": complete(12, [
@@ -348,9 +407,11 @@ for (const { parser, cases } of CONTRACT_PARSERS) {
         expect(validCoverageClaim(coverage)).toBe(true);
         expect(coverageClaimViolations(coverage)).toEqual([]);
         expect(coverage).toMatchObject({
-          claimId: `container:${containerScopeKey(entry.artifact)}`,
+          claimId:
+            (claim!.mode === "window" ? "window:" : "container:") +
+            containerScopeKey(entry.artifact),
           scopeKey: containerScopeKey(entry.artifact),
-          mode: "complete-container",
+          mode: claim!.mode ?? "complete-container",
           completeness: claim!.completeness,
           membershipComplete: claim!.completeness === "complete",
           observedCount: claim!.observed,

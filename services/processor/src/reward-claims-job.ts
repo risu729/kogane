@@ -16,6 +16,7 @@
 //     or running it while another sweep runs, adds nothing new. Any other
 //     refusal of the schema raises instead of being skipped, and `promoted`
 //     counts the rows the inserts actually wrote.
+import { RECRUIT_LIMITED_SITES } from "../../../packages/domain/src/recruit-point.ts";
 import { unitScopedEligibilitySql } from "../../../packages/parsers/src/snapshot-query.ts";
 import {
   JPOINT_PUBLISHED_COHORT_CTES,
@@ -57,11 +58,33 @@ interface PromotionRule {
 }
 
 /**
- * Only the three sources whose unit is documented in `docs/sources` are
+ * Only sources whose unit is documented in `docs/sources` are
  * promoted. The order matters: the store-limited prefix must be tried before
  * the general V Point bucket rule, exactly as `classifyBalance` does today.
  */
 export const PROMOTION_RULES: readonly PromotionRule[] = [
+  {
+    sourceId: "epos",
+    parserName: "epos-points",
+    metric: "displayed_epos_point_total",
+    sourceAccountEquals: "epos:member:points:total",
+    programId: "program:epos",
+    holdingRef: "program:epos:member",
+    unitRef: "points:epos",
+    bucketKind: "unclassified",
+    restrictionRefs: [],
+  },
+  {
+    sourceId: "epos",
+    parserName: "epos-prepaid-balance",
+    metric: "displayed_epos_prepaid_balance",
+    sourceAccountEquals: "epos:member:prepaid",
+    programId: "program:epos-prepaid",
+    holdingRef: "program:epos-prepaid:member",
+    unitRef: "JPY",
+    bucketKind: "regular",
+    restrictionRefs: [],
+  },
   {
     sourceId: "myjcb",
     parserName: "myjcb-jpoint-history",
@@ -131,6 +154,30 @@ export const PROMOTION_RULES: readonly PromotionRule[] = [
     restrictionRefs: ["restriction:v-point-pay:prepaid-usage"],
   },
   {
+    sourceId: "recruit-point",
+    parserName: "recruit-point-balances",
+    metric: "displayed_recruit_points",
+    sourceAccountEquals: "recruit-point:member:common",
+    programId: "program:recruit-point",
+    holdingRef: "program:recruit-point:member:common",
+    unitRef: "points:recruit-point",
+    // The guide describes both regular and campaign common awards. A
+    // displayed date does not identify which of those terms apply.
+    bucketKind: "unclassified",
+    restrictionRefs: [],
+  },
+  ...RECRUIT_LIMITED_SITES.map(({ key }): PromotionRule => ({
+    sourceId: "recruit-point",
+    parserName: "recruit-point-balances",
+    metric: "displayed_site_limited_points",
+    sourceAccountEquals: "recruit-point:member:limited:" + key,
+    programId: "program:recruit-point",
+    holdingRef: "program:recruit-point:member:limited:" + key,
+    unitRef: "points:recruit-point",
+    bucketKind: "restricted",
+    restrictionRefs: ["restriction:recruit-point:site:" + key],
+  })),
+  {
     sourceId: "mobile-suica",
     parserName: "mobile-suica-sf-history",
     metric: "sf_balance_after_transaction",
@@ -182,7 +229,9 @@ const candidateScope = PROMOTION_RULES.map((rule) => {
   }
   if (rule.sourceAccountEquals)
     clauses.push(`b.source_account=${parameter(rule.sourceAccountEquals)}`);
+  if (rule.sourceId === "recruit-point") clauses.push(`b.instrument=${parameter("RECRUIT_POINT")}`);
   if (rule.unitRef === "JPY") clauses.push(`b.instrument=${parameter("JPY")}`);
+  if (rule.programId === "program:epos") clauses.push(`b.instrument=${parameter("EPOS_POINT")}`);
   if (rule.programId === "program:j-point") {
     clauses.push(`b.instrument=${parameter("J_POINT")}`);
     // GLOB, not LIKE: LIKE ignores ASCII case, and a row this read selects but
@@ -225,7 +274,10 @@ const CANDIDATE_SQL = `WITH ${JPOINT_PUBLISHED_COHORT_CTES}
  JOIN observation_fetch_runs f ON f.id=a.fetch_run_id
  LEFT JOIN observation_decimal_values d
    ON d.kind='balance' AND d.observation_id=b.id AND d.policy_version='decimal-v1'
- WHERE ((f.status='success' AND f.failure_count=0) OR (a.source_id='myjcb' AND p.parser_name IN ('myjcb-jpoint-balance','myjcb-jpoint-history') AND a.dataset IN ('jpoint-balance','jpoint-history') AND ${unitScopedEligibilitySql("f", "a")})) AND (${candidateScope})
+ WHERE ((f.status='success' AND f.failure_count=0) OR (
+   ((a.source_id='myjcb' AND p.parser_name IN ('myjcb-jpoint-balance','myjcb-jpoint-history') AND a.dataset IN ('jpoint-balance','jpoint-history'))
+    OR (a.source_id='epos' AND ((a.dataset='points' AND p.parser_name='epos-points') OR (a.dataset='prepaid-balance' AND p.parser_name='epos-prepaid-balance'))))
+   AND ${unitScopedEligibilitySql("f", "a")})) AND (${candidateScope})
  AND NOT EXISTS (
    SELECT 1 FROM reward_bucket_claims_v2 claimed
    WHERE claimed.source_fact_kind='balance' AND claimed.source_fact_id=b.id
@@ -270,7 +322,9 @@ const CONSTRAINT_FAILURE = /constraint failed|SQLITE_CONSTRAINT/u;
 
 function matches(rule: PromotionRule, row: CandidateRow): boolean {
   if (rule.sourceId !== row.source_id || rule.metric !== row.metric) return false;
+  if (rule.sourceId === "recruit-point" && row.instrument !== "RECRUIT_POINT") return false;
   if (rule.parserName !== row.parser_name) return false;
+  if (rule.programId === "program:epos" && row.instrument !== "EPOS_POINT") return false;
   if (rule.sourceAccountPrefix && !row.source_account.startsWith(rule.sourceAccountPrefix))
     return false;
   if (rule.sourceAccountEquals && row.source_account !== rule.sourceAccountEquals) return false;
@@ -329,6 +383,24 @@ function koganeField(extraJson: string, field: string): unknown {
   const kogane = (parsed as Record<string, unknown>)._kogane;
   if (kogane === null || typeof kogane !== "object") return undefined;
   return (kogane as Record<string, unknown>)[field];
+}
+
+function bucketExpiry(rule: PromotionRule, row: CandidateRow): TemporalValue | null {
+  if (rule.parserName === "myjcb-jpoint-history") {
+    const expiry = koganeField(row.extra_json, "observedExpiry");
+    return validTemporalValue(expiry)
+      ? expiry
+      : { kind: "unknown", reasonCode: "provider_expiry_unparsed" };
+  }
+  if (rule.sourceId === "v-point")
+    return observedExpiry(koganeField(row.extra_json, "expiration"), "Asia/Tokyo");
+  // A restricted site's earliest expiry cannot date its entire quantity.
+  if (
+    rule.sourceId === "recruit-point" &&
+    rule.sourceAccountEquals === "recruit-point:member:common"
+  )
+    return observedExpiry(koganeField(row.extra_json, "displayedExpiry"), "Asia/Tokyo");
+  return null;
 }
 
 async function digest(input: string): Promise<string> {
@@ -409,15 +481,7 @@ export async function promoteRewardClaims(
       skipped += 1;
       continue;
     }
-    const historyExpiry = koganeField(row.extra_json, "observedExpiry");
-    const expiry =
-      rule.parserName === "myjcb-jpoint-history"
-        ? validTemporalValue(historyExpiry)
-          ? historyExpiry
-          : { kind: "unknown" as const, reasonCode: "provider_expiry_unparsed" }
-        : rule.sourceId === "v-point"
-          ? observedExpiry(koganeField(row.extra_json, "expiration"), "Asia/Tokyo")
-          : null;
+    const expiry = bucketExpiry(rule, row);
     const bucketKind: BucketKind = rule.bucketKind;
     const status = row.decimal_status ?? "unparsed";
     // The claim's quantity CHECK, decided before the write: a candidate the

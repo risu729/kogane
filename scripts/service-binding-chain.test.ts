@@ -55,6 +55,11 @@ test("the registration path makes no Service Binding call", () => {
     binding: "SCHEDULE_PRESTIA_BANK",
     service: "kogane-prestia-bank-collector",
   });
+  // A binding to a Worker that was never deployed fails the Processor's own
+  // deploy, so EPOS is bound in the PR that adds it to the release.
+  expect(processor[0]!.serviceBindings.map((binding) => binding.binding)).not.toContain(
+    "SCHEDULE_EPOS",
+  );
   expect(
     processor[0]!.serviceBindings.every((binding) => binding.binding.startsWith("SCHEDULE_")),
   ).toBe(true);

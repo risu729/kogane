@@ -48,6 +48,15 @@ const missing = (type: ProviderDataTypeEntry["type"], issue: number): ProviderDa
 export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   Record<string, readonly ProviderDataTypeEntry[]>
 > = {
+  // EPOS Net only exposes the selected usage months and the visible first
+  // points/history pages. There is no proof of an exhaustive transaction feed.
+  epos: [
+    partial("card_usage", ["epos-monthly-usage"], 480),
+    partial("card_statement", ["epos-payments", "epos-payment-history"], 480),
+    partial("reward_balance", ["epos-points", "epos-prepaid-balance"], 480),
+    partial("reward_activity", ["epos-points"], 480),
+    missing("reward_expiry", 480),
+  ],
   // PRESTIA GLOBAL PASS (Visa debit): 15 months of shopping and ATM activity
   // (docs/sources/prestia.md "GLOBAL PASS activity").
   "global-pass": [collected("card_usage", ["global-pass-activity"])],

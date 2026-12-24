@@ -210,6 +210,8 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
   // gave its source account, append-only like the revisions.
   account_mapping_roles: { classification: "core-keep", planRow: "identity and mappings" },
   accounts: { classification: "core-keep", planRow: "identity and mappings" },
+  // CORE 0147 writes one immutable witness for each distinct use at seal.
+  sealed_instrument_uses: { classification: "core-keep", planRow: "identity and mappings" },
   identity_instrument_uses: { classification: "core-keep", planRow: "identity and mappings" },
   identity_observations: { classification: "core-keep", planRow: "identity and mappings" },
   identity_run_policies: { classification: "core-keep", planRow: "identity and mappings" },
@@ -448,6 +450,10 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
   snapshot_selection_keys: {
     classification: "operational-mutable",
     planRow: "stored current snapshot sets",
+  },
+  balance_coverage_scopes: {
+    classification: "operational-mutable",
+    planRow: "published coverage lookup for current balance candidates",
   },
   snapshot_selection_members: {
     classification: "operational-mutable",

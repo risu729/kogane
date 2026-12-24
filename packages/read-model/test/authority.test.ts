@@ -58,8 +58,18 @@ describe("source authority policy", () => {
     expect(collected.filter((id) => authorityRank(id) === AUTHORITY_RANKS.unreviewed)).toEqual([]);
   });
 
-  test("v2 ranks MoneyForward as the aggregator and Mizuho and St.George as direct", () => {
-    expect(AUTHORITY_POLICY_RELEASE).toBe("source-authority-v3");
+  test("the authority policy keeps direct witnesses separate from the aggregator", () => {
+    expect(AUTHORITY_POLICY_RELEASE).toBe("source-authority-v13");
+    expect(authorityRank("jal")).toBe(AUTHORITY_RANKS.direct);
+    expect(authorityRank("mercari-family")).toBe(AUTHORITY_RANKS.direct);
+    expect(authorityRank("mufg-card")).toBe(AUTHORITY_RANKS.direct);
+    expect(authorityRank("moppy")).toBe(AUTHORITY_RANKS.direct);
+    expect(authorityRank("ponta")).toBe(AUTHORITY_RANKS.direct);
+    expect(authorityRank("wester")).toBe(AUTHORITY_RANKS.direct);
+    expect(authorityRank("yodobashi")).toBe(AUTHORITY_RANKS.direct);
+    expect(authorityRank("d-point")).toBe(AUTHORITY_RANKS.direct);
+    expect(authorityRank("recruit-point")).toBe(AUTHORITY_RANKS.direct);
+    expect(authorityRank("epos")).toBe(AUTHORITY_RANKS.direct);
     expect(authorityRank("moneyforward-me")).toBe(AUTHORITY_RANKS.aggregator);
     expect(authorityRank("mizuho-bank")).toBe(AUTHORITY_RANKS.direct);
     expect(authorityRank("st-george")).toBe(AUTHORITY_RANKS.direct);

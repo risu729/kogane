@@ -4,7 +4,10 @@ import { join } from "node:path";
 import { chromium, type Browser } from "playwright";
 import { auditView } from "./a11y-audit.ts";
 import type { SQLQueryBindings } from "bun:sqlite";
-import { QualityStore } from "../../../packages/read-model/test/collection-quality-fixture.ts";
+import {
+  confirmedLink,
+  QualityStore,
+} from "../../../packages/read-model/test/collection-quality-fixture.ts";
 import {
   queryAccountCoverage,
   queryCollectionQualityCells,
@@ -87,11 +90,17 @@ describe.if(runnable)("collection quality browser", () => {
     );
     store.db.run("INSERT INTO identity_run_seals VALUES('synthetic-identity',1,'2099-01-01')");
     // One MoneyForward link the aggregator shows in a setting error (ADR 0132).
+    const mfUnit = "moneyforward-account-v2-" + "e".repeat(64);
     const index = store.run({
       source: "moneyforward-me",
       at: "2099-01-02T00:00:00Z",
-      artifacts: [{ key: "accounts.html", dataset: "accounts-index" }],
+      units: { [mfUnit]: { outcome: "success" } },
+      artifacts: [
+        { key: "accounts.html", dataset: "accounts-index" },
+        { key: "account-detail-01.html", dataset: "account-detail", unit: mfUnit },
+      ],
     });
+    confirmedLink(store, mfUnit, index.artifacts[1]!, "smbc-bank", "2098-12-25T03:20:00.000Z");
     const linkParse = store.parse(index.artifacts[0]!, "moneyforward-link-status", {
       kind: "published",
     })!;
@@ -99,8 +108,9 @@ describe.if(runnable)("collection quality browser", () => {
       `INSERT INTO aggregator_link_status_observations(parse_run_id,ordinal,link_state,reason,
          provider_last_fetched_at,provider_failed_at,observed_at,raw_locator)
        VALUES(?,1,'error','setting_error_access_expired','2098-12-01T00:00:00.000Z',
-         '2098-12-20T00:00:00.000Z','2099-01-02T00:00:00.000Z','html:accounts-index:row-1')`,
-      [linkParse],
+         '2098-12-20T00:00:00.000Z','2099-01-02T00:00:00.000Z','html:accounts-index:row-1'),
+        (?,2,'ok',NULL,'2099-01-01T07:30:00.000Z',NULL,'2099-01-02T00:00:00.000Z','html:accounts-index:row-2')`,
+      [linkParse, linkParse],
     );
     const executor: Parameters<typeof queryCollectionQualityCells>[0] = {
       all: async <T>(sql: string, args: readonly unknown[]) =>
@@ -200,7 +210,10 @@ describe.if(runnable)("collection quality browser", () => {
       expect(await listed("vpass")).toBe("2日前の取得");
       expect(await listed("global-pass")).toBe("1日前の取得");
       expect(
-        await page.locator('.freshness[data-state="human-required"]').first().textContent(),
+        await page
+          .locator('.freshness[data-state="human-required"]:not(nav *)')
+          .first()
+          .textContent(),
       ).toBe("本人操作待ち（取得なし）");
       expect(
         await page.locator('nav .freshness[data-state="human-required"]').count(),
@@ -333,6 +346,19 @@ describe.if(runnable)("collection quality browser", () => {
       expect(
         await links.getByText("2099-01-02T00:00:00.000Z 取得の一覧より", { exact: true }).count(),
       ).toBe(1);
+      expect(await links.getByText("smbc-direct", { exact: true }).count()).toBe(1);
+      expect(await links.textContent()).toContain("定期実行を停止中");
+      expect(await links.textContent()).toContain("最後の成功 2098-12-25T03:20:00.000Z");
+      expect(await links.textContent()).toContain("個別口座の一致は未確認");
+      const updates = region.getByRole("list", { name: "マネーフォワードの最終取得" });
+      expect(await updates.count()).toBe(0);
+      await region.getByText("正常な連携先の最終取得（1件）", { exact: true }).click();
+      expect(await updates.getByText("連携先不明", { exact: true }).count()).toBe(1);
+      expect(await updates.textContent()).not.toContain("直接取得");
+      expect(await updates.textContent()).toContain("最終取得 2099-01-01T07:30:00.000Z");
+      expect(await links.getByText("setting_error_access_expired", { exact: true }).count()).toBe(
+        1,
+      );
       // A disabled job says its datasets were not read, never that none is stuck.
       const disabled = region.locator('tr[data-state="disabled"]').filter({
         has: page.getByRole("rowheader", { name: "prestia-bank", exact: true }),

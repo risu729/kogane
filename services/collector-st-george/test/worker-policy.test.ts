@@ -10,7 +10,8 @@ import {
   parseCredential,
   type StateStorage,
 } from "../src/worker-policy";
-import { persistSharedRun } from "../src/shared-collection";
+import { persistSharedRun, type SharedRunInput } from "../src/shared-collection";
+import { stGeorgeScheduledResult } from "../src/result";
 import { snapshot } from "./fixture";
 import { RUN_STAGES, type RunDiagnostic } from "../src/run-diagnostic";
 
@@ -489,6 +490,31 @@ describe("durable collection policy", () => {
       });
     } finally {
       warn.mockRestore();
+    }
+  });
+  test("the snapshot contract refuses a malformed history as invalid-snapshot without retaining rows", async () => {
+    for (const invalid of [{ dateText: "31/02/2026" }, { debitText: "1.0" }]) {
+      const state = new Storage();
+      const candidate = snapshot();
+      Object.assign(candidate.accounts[0]!.transactions[0]!, invalid);
+      const output = { status: "success", snapshot: candidate } as const;
+      const saved: SharedRunInput[] = [];
+      const coordinator = new CollectionCoordinator(
+        state,
+        async () => output,
+        (run) => {
+          saved.push(run);
+          return persistSharedRun(new FakeR2Bucket(), run);
+        },
+      );
+      const result = await coordinator.trigger();
+      expect(result).toMatchObject({ status: "failed", reason: "invalid-snapshot" });
+      expect(stGeorgeScheduledResult(result).failureCode).toBe("st_george_invalid_snapshot");
+      expect(saved).toHaveLength(1);
+      expect(saved[0]?.reason).toBe("invalid-snapshot");
+      expect(saved[0]?.snapshot).toBeUndefined();
+      expect(state.values.size).toBe(0);
+      expect(() => parseCollectionOutput(output)).toThrow("invalid-snapshot");
     }
   });
   test("any other failure is a failed run and the next trigger tries again", async () => {

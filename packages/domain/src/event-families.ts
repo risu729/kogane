@@ -29,8 +29,11 @@ import { hasExactKeys, isOneOf, isRecord, isText } from "./guards.ts";
  *
  * v6 (ADR 0095): selected-period savings activity records the same provider
  * reference and origin; both parsers share its existing account-local rule.
+ *
+ * v7 (ADR 0148): confirmed My Digital Connect purchases remain evidence only.
+ * v8 (ADR 0149) records Mercari seller reports without a cash or wallet event.
  */
-export const TRANSACTION_FAMILY_REGISTRY_VERSION = "transaction-family-registry-v6";
+export const TRANSACTION_FAMILY_REGISTRY_VERSION = "transaction-family-registry-v8";
 
 /**
  * The closed list of economic-event families.
@@ -53,6 +56,7 @@ export const TRANSACTION_FAMILY_REGISTRY_VERSION = "transaction-family-registry-
  * - `reward-exchange`: points earned, used, or exchanged into another program.
  * - `prepaid-funding`: stored value charged from a card, bank or other balance.
  * - `prepaid-notification`: a provider notice of stored-value use or charge.
+ * - `marketplace-sale`: a seller report of price, costs and profit without proof of payout.
  * - `card-purchase`, `card-settlement`: the card families that have writers.
  */
 export const TRANSACTION_FAMILIES = [
@@ -68,6 +72,7 @@ export const TRANSACTION_FAMILIES = [
   "reward-exchange",
   "prepaid-funding",
   "prepaid-notification",
+  "marketplace-sale",
   "card-purchase",
   "card-settlement",
 ] as const;
@@ -234,6 +239,10 @@ export const FAMILY_SUPPORT: Readonly<Record<TransactionFamily, FamilySupport>> 
     writer: "unsupported",
     reasons: ["no_event_writer", "semantics_unobserved"],
   },
+  "marketplace-sale": {
+    writer: "unsupported",
+    reasons: ["no_event_writer", "writer_guard_pending"],
+  },
   "card-purchase": { writer: "supported", reasons: [] },
   "card-settlement": { writer: "supported", reasons: [] },
 };
@@ -271,6 +280,36 @@ const NO_LINK: readonly ProviderLinkCode[] = ["none"];
  */
 export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
   {
+    sourceId: "d-point",
+    parserName: "d-point-history",
+    observationKinds: ["transaction"],
+    identity: identity("none"),
+    statuses: { kind: "closed", values: ["reported-award", "reported-use"] },
+    providerLinks: ["value_date"],
+    families: [unsupported("reward-exchange", "identity_absent", "semantics_unobserved")],
+  },
+  {
+    sourceId: "epos",
+    parserName: "epos-monthly-usage",
+    observationKinds: ["transaction"],
+    identity: identity("fingerprint_occurrence", "identityOrigin", "fingerprint"),
+    statuses: { kind: "closed", values: ["reported-usage", "reported-cancellation"] },
+    providerLinks: NO_LINK,
+    families: [unsupported("card-purchase", "identity_fingerprint_only", "semantics_unobserved")],
+  },
+  {
+    // Card-side payment history gives a method, with no linked bank row.
+    sourceId: "epos",
+    parserName: "epos-payment-history",
+    observationKinds: ["transaction"],
+    identity: identity("fingerprint_occurrence", "identityOrigin", "fingerprint"),
+    statuses: { kind: "closed", values: ["reported-payment"] },
+    providerLinks: NO_LINK,
+    families: [
+      unsupported("card-settlement", "identity_fingerprint_only", "counterpart_not_stated"),
+    ],
+  },
+  {
     // GLOBAL PASS debit card activity: fingerprint of all provider fields
     // (+ page) + occurrence; no status; amounts may be unsigned; whether a
     // pending row keeps its id when it is confirmed is unproven. The expanded
@@ -287,6 +326,15 @@ export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
       unsupported("card-purchase", "identity_fingerprint_only", "semantics_unobserved"),
       unsupported("fx-exchange", "identity_fingerprint_only", "semantics_unobserved"),
     ],
+  },
+  {
+    sourceId: "mercari-family",
+    parserName: "mercari-sales-history",
+    observationKinds: ["transaction"],
+    identity: identity("collector_fingerprint", "identityOrigin", "fingerprint"),
+    statuses: { kind: "closed", values: ["reported-sale"] },
+    providerLinks: ["commission_stated"],
+    families: [unsupported("marketplace-sale", "identity_fingerprint_only")],
   },
   {
     sourceId: "mizuho-bank",
@@ -331,6 +379,15 @@ export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
         "semantics_unobserved",
       ),
     ],
+  },
+  {
+    sourceId: "mufg-card",
+    parserName: "mufg-card-confirmed-usage",
+    observationKinds: ["transaction"],
+    identity: identity("fingerprint_occurrence", "identityOrigin", "fingerprint"),
+    statuses: { kind: "closed", values: ["reported-usage"] },
+    providerLinks: NO_LINK,
+    families: [unsupported("card-purchase", "identity_fingerprint_only", "semantics_unobserved")],
   },
   {
     sourceId: "myjcb",

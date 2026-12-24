@@ -8,6 +8,7 @@ import {
   INSTRUMENT_COVERAGE_PATH,
   validInstrumentCoverage,
 } from "./instrument-coverage-contract.ts";
+import { validRewardObservedLot } from "../../domain/src/reward-observed-lot.ts";
 import { validRewardProviderExpirySection } from "../../domain/src/reward-expiry-observations.ts";
 import { validQuantity } from "../../domain/src/values.ts";
 import { validTemporalValue, validInstantText, validLocalDateText } from "../../domain/src/time.ts";
@@ -27,6 +28,7 @@ import type {
   RewardExpirySummaryTotal,
   RewardExpiryWindow,
   RewardExpiryWindowCounts,
+  RewardObservedLotList,
 } from "./reward-contract.ts";
 import {
   REWARD_EXPIRY_LEFT_OUT_REASONS,
@@ -1538,7 +1540,15 @@ const rewardSummaryTotal: Check<RewardExpirySummaryTotal> = (
       value["value"] === null &&
       array(text)(value["reasonCodes"]) &&
       (value["reasonCodes"] as string[]).length > 0);
+const providerObservedLots = optional(
+  object<RewardObservedLotList>({
+    rows: array(validRewardObservedLot),
+    counts: rewardWindowCounts,
+    truncated: boolean,
+  }),
+);
 const rewardExpirySummary = object<RewardExpirySummary>({
+  providerObservedLots,
   detail: literal("summary"),
   window: nullable(rewardExpiryWindow),
   programs: array(
@@ -1583,6 +1593,7 @@ const rewardExpirySummary = object<RewardExpirySummary>({
 const rewardReadPage = object<Omit<RewardReadExpiryPage, "next" | "paging"> & { window?: unknown }>(
   {
     providerDisplaySections: optional(array(validRewardProviderExpirySection)),
+    providerObservedLots,
     rows: array(rewardReadExpiry),
     page: object<RewardReadExpiryPage["page"]>({
       limit: identifier,

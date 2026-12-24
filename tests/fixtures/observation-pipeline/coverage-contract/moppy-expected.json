@@ -1,0 +1,44 @@
+{
+  "moppy-balance": {
+    "held-and-pending": {
+      "observations": [
+        {
+          "kind": "balance",
+          "amountScale": 0,
+          "instrument": "MOPPY_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "sourceAccount": "moppy:member:held",
+          "metric": "displayed_moppy_held",
+          "amountText": "1200",
+          "rawLocator": "json:$.summary[0]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "displayed-held",
+              "displayed": "1,200P"
+            }
+          }
+        },
+        {
+          "kind": "balance",
+          "amountScale": 0,
+          "instrument": "MOPPY_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "sourceAccount": "moppy:member:pending",
+          "metric": "displayed_moppy_pending",
+          "amountText": "300",
+          "rawLocator": "json:$.summary[1].amount",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "pending-decision",
+              "displayed": "300P"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "missing-pending": {
+      "error": true
+    }
+  }
+}

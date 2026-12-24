@@ -2,7 +2,19 @@
 // Miniflare D1: which notices are claimed, which are left to Fumi's rules, and
 // that one recorded login explains one notice. Every notice is synthetic,
 // shaped like the 2026-12 samples; no value is copied from a real mail.
-import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { QualityStore } from "../../../packages/read-model/test/collection-quality-fixture.ts";
+import { fullCoreSchema } from "../../../packages/read-model/test/card-usage-scale-fixture.ts";
+import { sqliteD1 } from "../../../packages/storage-d1/test/sqlite.ts";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  spyOn,
+  test,
+} from "bun:test";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { applyMigration } from "./harness.ts";
 import {
@@ -101,7 +113,7 @@ const sbi = (text: string) => ({
 });
 
 describe("the manifest", () => {
-  test("matches the six senders on from and subject and is offered four fields", () => {
+  test("matches the seven senders on from and subject and is offered four fields", () => {
     const manifest = JSON.parse(LOGIN_NOTICE_MANIFEST_JSON) as Record<string, unknown>;
     expect(manifest["mode"]).toBe("exclusive");
     expect(manifest["inputFields"]).toEqual(["subject", "from"]);
@@ -114,6 +126,7 @@ describe("the manifest", () => {
     const match = manifest["match"] as string;
     for (const from of [
       "info@sbisec.co.jp",
+      "info@01epos.jp",
       "no-reply@sbivc.co.jp",
       "noreply@id.jreast.co.jp",
       "do_not_reply@moneyforward.com",
@@ -122,7 +135,8 @@ describe("the manifest", () => {
     ])
       expect(match).toContain(`from == "${from}"`);
     expect(match).toContain('subject == "[SMBC信託銀行] サインオン認証成功のお知らせ"');
-    expect(match).not.toContain("epos");
+    expect(match).toContain('subject == "エポスＮｅｔより「ログインのお知らせ」"');
+    expect(match).not.toContain("カードご利用");
     expect(match).toContain('subject.startsWith("Vポイントサイトログインのお知らせ")');
     expect(new TextEncoder().encode(LOGIN_NOTICE_MANIFEST_JSON).byteLength).toBeLessThan(8192);
   });
@@ -168,7 +182,7 @@ describe("SBI証券", () => {
     ]);
   });
 
-  test("another channel, a linked asset service or no login is left to Fumi", async () => {
+  test("another channel, a contradictory linked service or no login is left to Fumi", async () => {
     await login("sbi-securities", "foreign-kabu-app", "2026-12-10T21:00:49.000Z");
     for (const text of [
       sbiText("2026/12/11 6:00", "株アプリ"),
@@ -194,6 +208,76 @@ describe("SBI証券", () => {
     await login("sbi-securities", "kabu-app", "2026-12-10T21:00:30.000Z");
     const result = await loginNoticeOffer(db, await offer(sbi(sbiText("2026/12/11 6:00"))), clock);
     expect(result.result).toBe("not_applicable");
+  });
+});
+
+describe("a provider-stated MoneyForward login", () => {
+  const reported = (time = "2026/12/11 6:00") =>
+    sbi(sbiText(time, "メインサイト", "マネーフォワード"));
+
+  test("records a preclaimed distinct login and preserves the collector's own claim", async () => {
+    const id = await login("sbi-securities", "foreign-kabu-app", "2026-12-10T21:00:49.000Z");
+    const request = await offer(reported());
+    const receipt = await loginNoticeOffer(db, request, clock);
+    expect(receipt.result).toBe("handled");
+    expect(await loginNoticeOffer(db, request, clock)).toEqual(receipt);
+    const rows = await db
+      .prepare("SELECT channel, attempted_at, claimed_by FROM provider_logins ORDER BY rowid")
+      .all();
+    expect(rows.results).toEqual([
+      { channel: "foreign-kabu-app", attempted_at: "2026-12-10T21:00:49.000Z", claimed_by: null },
+      {
+        channel: "moneyforward-reported",
+        attempted_at: "2026-12-10T21:00:00.000Z",
+        claimed_by: request.operationId,
+      },
+    ]);
+    const direct = await offer(sbi(sbiText("2026/12/11 6:00")));
+    expect((await loginNoticeOffer(db, direct, clock)).result).toBe("handled");
+    expect(
+      await db
+        .prepare("SELECT claimed_by FROM provider_logins WHERE id=?")
+        .bind(id)
+        .first("claimed_by"),
+    ).toBe(direct.operationId);
+    expect(logged.join("")).not.toMatch(/メインサイト|マネーフォワード|2026|sbisec/u);
+  });
+
+  test("only one notice can claim a reported minute, even without any collector", async () => {
+    for (const result of ["handled", "not_applicable"] as const) {
+      expect((await loginNoticeOffer(db, await offer(reported()), clock)).result).toBe(result);
+    }
+    const next = await offer(reported("2026/12/11 5:59"));
+    expect((await loginNoticeOffer(db, next, clock)).result).toBe("handled");
+    expect(await db.prepare("SELECT count(*) AS n FROM provider_logins").first("n")).toBe(2);
+    expect(
+      (await db.prepare("SELECT reason_code FROM login_notice_offers ORDER BY rowid").all())
+        .results,
+    ).toEqual([{ reason_code: null }, { reason_code: "claimed_elsewhere" }, { reason_code: null }]);
+  });
+
+  test("requires exact authenticated, unambiguous service, channel and recent JST minute", async () => {
+    const valid = reported();
+    for (const input of [
+      { ...valid, authenticatedDomain: null },
+      { ...valid, authenticatedDomain: "other.example" },
+      { ...valid, from: "other@sbisec.co.jp" },
+      { ...valid, subject: "ログイン通知（変更）" },
+      sbi(valid.text + "\n■ログイン日時\n2026/12/11 6:00"),
+      sbi(valid.text + "\n■ログインチャネル\nメインサイト"),
+      sbi(valid.text + "\n■他社提供の資産管理サービス\n-"),
+      sbi(valid.text.replace("メインサイト", "米国株アプリ")),
+      sbi(valid.text.replace("マネーフォワード", "マネーフォワード?")),
+      sbi(valid.text.replace("マネーフォワード", "-")),
+      sbi(valid.text.replace("メインサイト", "constructor")),
+      reported("2026/12/11 5:55"),
+      reported("2026/12/11 6:01"),
+      reported("2026/02/29 6:00"),
+    ])
+      expect((await loginNoticeOffer(db, await offer(input), clock)).result).toBe("not_applicable");
+    const expired = await loginNoticeOffer(db, await offer(valid), () => NOW + 5_000);
+    expect(expired.result).toBe("retryable_error");
+    expect(await db.prepare("SELECT count(*) AS n FROM provider_logins").first("n")).toBe(0);
   });
 });
 
@@ -492,5 +576,302 @@ describe("the protocol", () => {
     expect(
       (await loginNoticeOffer(broken, await offer(sbi(sbiText("2026/12/11 6:00"))), clock)).result,
     ).toBe("retryable_error");
+  });
+});
+
+describe("EPOS Net and its independently witnessed MoneyForward minute", () => {
+  const minute = "2026-12-10T21:00:00.000Z";
+  const text = "ログイン日時：2026年12月11日 06:00";
+  const epos = {
+    from: "info@01epos.jp",
+    authenticatedDomain: "01epos.jp",
+    subject: "エポスＮｅｔより「ログインのお知らせ」",
+    text,
+  };
+  const unit = (n: number) => "moneyforward-account-v2-" + String(n).repeat(64);
+  let store: QualityStore;
+  beforeAll(() => {
+    fullCoreSchema().close();
+  }, 60_000);
+  beforeEach(() => {
+    store = new QualityStore();
+    db = sqliteD1(store.db) as unknown as D1Database;
+  });
+  afterEach(() => {
+    store.db.close();
+  });
+
+  function capture(
+    options: {
+      at?: string;
+      fetched?: string | null;
+      source?: string | null;
+      error?: boolean;
+      duplicate?: boolean;
+      pending?: boolean;
+      positional?: boolean;
+      contradicted?: boolean;
+      partial?: boolean;
+      /** The review rests on a detail of an older run that was excluded later. */
+      excluded?: boolean;
+      /** Another producer's current review of the same key names another provider. */
+      disputed?: boolean;
+      /** The links in index order, instead of one EPOS link. */
+      links?: readonly { source: string; fetched: string }[];
+    } = {},
+  ) {
+    const at = options.at ?? "2026-12-10T21:00:45.000Z";
+    const key = options.positional ? "account-01" : unit(1);
+    const keys = options.links
+      ? options.links.map((_, index) => unit(index + 1))
+      : options.duplicate
+        ? [key, unit(2)]
+        : [key];
+    // A review can only be stored on complete evidence.
+    const older =
+      options.excluded || options.partial
+        ? store.run({
+            source: "moneyforward-me",
+            at: "2026-12-10T20:00:00.000Z",
+            units: { [key]: { outcome: "success" } },
+            artifacts: [{ key: "account-detail-01.html", dataset: "account-detail", unit: key }],
+          })
+        : null;
+    const run = store.run({
+      source: "moneyforward-me",
+      at,
+      outcome: options.partial ? "partial" : "success",
+      units: Object.fromEntries(keys.map((id) => [id, { outcome: "success" as const }])),
+      artifacts: [
+        { key: "accounts.html", dataset: "accounts-index" },
+        ...keys.map((id, index) => ({
+          key: `account-detail-0${index + 1}.html`,
+          dataset: "account-detail",
+          unit: id,
+        })),
+      ],
+    });
+    const parse = store.parse(
+      run.artifacts[0]!,
+      "moneyforward-link-status",
+      options.pending ? { kind: "pending" } : { kind: "published" },
+    );
+    if (parse === null) return;
+    for (const [index, id] of keys.entries()) {
+      store.db.run(
+        `INSERT INTO aggregator_link_status_observations(parse_run_id,ordinal,link_state,
+          reason,provider_last_fetched_at,provider_failed_at,observed_at,raw_locator)
+         VALUES(?,?,?,?,?,?,?,?)`,
+        [
+          parse,
+          index + 1,
+          options.error ? "error" : "ok",
+          options.error ? "error_other" : null,
+          options.links?.[index]?.fetched ??
+            (options.fetched === undefined ? minute : options.fetched),
+          options.error ? at : null,
+          at,
+          "row-" + index,
+        ],
+      );
+      if (options.source !== null)
+        store.db.run(
+          `INSERT INTO account_connection_reviews_v2(producer_id,connection_key,revision,label,status,
+          related_source_id,reason,reason_code,verifier_version,detail_artifact_id,
+          direct_reference_ids_json,created_at)
+         VALUES('collector-r2-importer',?,1,'Synthetic','unresolved',?,'Synthetic',?,
+           'mf-connection-proof-v2',?,'[]',?)`,
+          [
+            id,
+            options.links?.[index]?.source ?? options.source ?? "epos",
+            options.contradicted ? "numbers-differ" : "no-direct-number",
+            older?.artifacts[0] ?? run.artifacts[index + 1]!,
+            at,
+          ],
+        );
+      if (options.disputed) {
+        store.db.run(
+          "INSERT INTO producers(id,kind,display_name) VALUES('synthetic-producer','collector','Synthetic')",
+        );
+        store.db.run(
+          `INSERT INTO account_connection_reviews_v2(producer_id,connection_key,revision,label,status,
+          related_source_id,reason,reason_code,verifier_version,detail_artifact_id,
+          direct_reference_ids_json,created_at)
+         VALUES('synthetic-producer',?,1,'Synthetic','unresolved','vpass','Synthetic',
+           'no-direct-number','mf-connection-proof-v2',?,'[]',?)`,
+          [id, run.artifacts[index + 1]!, at],
+        );
+      }
+      if (options.excluded)
+        store.db.run(
+          "INSERT INTO fetch_run_annotations VALUES(?,'exclude_from_financial_views','synthetic',0)",
+          [older!.run],
+        );
+    }
+  }
+
+  test("only the exact channel in the stated minute at or before receipt is eligible", async () => {
+    await login("epos", "epos-net", "2026-12-10T20:59:59.999Z");
+    await login("epos", "epos-net", "2026-12-10T21:00:54.000Z");
+    await login("epos", "other", "2026-12-10T21:00:51.000Z");
+    expect((await loginNoticeOffer(db, await offer(epos), clock)).result).toBe("not_applicable");
+    const id = await login("epos", "epos-net", "2026-12-10T21:00:12.000Z");
+    const request = await offer(epos);
+    expect((await loginNoticeOffer(db, request, clock)).result).toBe("handled");
+    expect(
+      store.db.query("SELECT id FROM provider_logins WHERE claimed_by=?").get(request.operationId),
+    ).toEqual({ id });
+    expect(logged.join("")).not.toMatch(/ログイン日時|2026|01epos/u);
+  });
+
+  test("a matching refresh cannot acknowledge another notice for a claimed direct attempt", async () => {
+    capture();
+    await login("epos", "epos-net", "2026-12-10T21:00:04.000Z");
+    expect((await loginNoticeOffer(db, await offer(epos), clock)).result).toBe("handled");
+    expect((await loginNoticeOffer(db, await offer(epos), clock)).result).toBe("not_applicable");
+    expect(store.db.query("SELECT count(*) n FROM provider_logins").get()).toEqual({ n: 1 });
+  });
+
+  test("one same-provider refresh covers one offer even with no direct login or collector", async () => {
+    capture();
+    const request = await offer(epos);
+    const response = await loginNoticeOffer(db, request, clock);
+    expect(response.result).toBe("handled");
+    expect(await loginNoticeOffer(db, request, clock)).toEqual(response);
+    expect((await loginNoticeOffer(db, await offer(epos), clock)).result).toBe("not_applicable");
+    expect(
+      store.db.query("SELECT source, channel, attempted_at, claimed_by FROM provider_logins").all(),
+    ).toEqual([
+      {
+        source: "epos",
+        channel: "moneyforward-refresh",
+        attempted_at: minute,
+        claimed_by: request.operationId,
+      },
+    ]);
+  });
+
+  for (const [name, params] of [
+    ["another provider", { source: "vpass" }],
+    ["unreviewed", { source: null }],
+    ["contradictory proof", { contradicted: true }],
+    ["two links in that minute", { duplicate: true }],
+    ["positional key", { positional: true }],
+    ["unknown refresh date", { fetched: null }],
+    ["an older update", { fetched: "2026-12-10T20:59:00.000Z" }],
+    ["a failed institution", { error: true }],
+    ["future capture", { at: "2026-12-10T21:02:00.000Z" }],
+    ["a run that did not complete", { partial: true }],
+    ["a review resting on excluded evidence", { excluded: true }],
+    ["reviews that disagree on the provider", { disputed: true }],
+    [
+      "another provider listed after EPOS",
+      {
+        links: [
+          { source: "epos", fetched: "2026-12-10T20:30:00.000Z" },
+          { source: "vpass", fetched: minute },
+        ],
+      },
+    ],
+    ["capture before refresh", { at: "2026-12-10T20:59:58.000Z" }],
+  ] as const) {
+    test(`leaves ${name} to Fumi`, async () => {
+      capture(params);
+      expect((await loginNoticeOffer(db, await offer(epos), clock)).result).toBe("not_applicable");
+      expect(store.db.query("SELECT * FROM provider_logins").all()).toEqual([]);
+    });
+  }
+
+  test("the index position selects the detail whose review names the provider", async () => {
+    capture({
+      links: [
+        { source: "vpass", fetched: "2026-12-10T20:30:00.000Z" },
+        { source: "epos", fetched: minute },
+      ],
+    });
+    expect((await loginNoticeOffer(db, await offer(epos), clock)).result).toBe("handled");
+  });
+
+  test("the refresh proof follows the newest run by key, never the fetch history", async () => {
+    capture();
+    const prepared: string[] = [];
+    const recording = new Proxy(db, {
+      get(target, property) {
+        if (property === "prepare")
+          return (sql: string) => {
+            prepared.push(sql);
+            return target.prepare(sql);
+          };
+        const value = Reflect.get(target, property) as unknown;
+        return typeof value === "function"
+          ? (value as (...args: unknown[]) => unknown).bind(target)
+          : value;
+      },
+    });
+    expect((await loginNoticeOffer(recording, await offer(epos), clock)).result).toBe("handled");
+    const claim = prepared.filter((sql) => sql.includes("'moneyforward-refresh'"));
+    expect(claim).toHaveLength(1);
+    const plan = (
+      store.db
+        .query(`EXPLAIN QUERY PLAN ${claim[0]!}`)
+        .all("id", "epos", minute, "operation", minute, minute, minute) as { detail: string }[]
+    ).map((step) => step.detail);
+    expect(plan.join("\n")).not.toMatch(
+      /MATERIALIZE observation_|SCAN (?:t|l|a|r|pub|fetch_\w+|aggregator_\w+)\b/u,
+    );
+    expect(plan.join("\n")).toMatch(/SEARCH l USING/u);
+  });
+
+  for (const pending of [true, false]) {
+    test(`does not look through a newer ${pending ? "pending index" : "failed run"}`, async () => {
+      capture();
+      const at = "2026-12-10T21:00:50.000Z";
+      if (pending) capture({ at, pending, source: null });
+      else store.run({ source: "moneyforward-me", at, outcome: "failed", artifacts: [] });
+      expect((await loginNoticeOffer(db, await offer(epos), clock)).result).toBe("not_applicable");
+      expect(store.db.query("SELECT * FROM provider_logins").all()).toEqual([]);
+    });
+  }
+
+  test("an old receipt offered from the backlog cannot turn an old refresh into a fresh one", async () => {
+    capture({ at: "2026-12-10T20:55:30.000Z", fetched: "2026-12-10T20:55:00.000Z" });
+    const offerAfterDelay = await offer(
+      { ...epos, text: text.replace("06:00", "05:55") },
+      { receivedAt: "2026-12-10T20:55:45.000Z" },
+    );
+    expect((await loginNoticeOffer(db, offerAfterDelay, clock)).result).toBe("not_applicable");
+    expect(store.db.query("SELECT * FROM provider_logins").all()).toEqual([]);
+  });
+
+  test("two competing operations cannot each claim the same refresh", async () => {
+    capture();
+    const requests = await Promise.all([offer(epos), offer(epos)]);
+    const results = await Promise.all(
+      requests.map((request) => loginNoticeOffer(db, request, clock)),
+    );
+    expect(results.map((item) => item.result).sort()).toEqual(["handled", "not_applicable"]);
+    expect(
+      store.db.query("SELECT count(*) n FROM provider_logins WHERE claimed_by IS NOT NULL").get(),
+    ).toEqual({ n: 1 });
+  });
+
+  test("a usage alert, unauthenticated sender or ambiguous or old minute never explains a login", async () => {
+    capture();
+    for (const patch of [
+      { subject: "エポスカードより「カードご利用のお知らせ」" },
+      { from: "other@01epos.jp" },
+      { authenticatedDomain: "other.test" },
+      { text: "" },
+      { text: text + "\n" + text },
+      { text: text + " extra" },
+      { text: text.replace("12月11日", "02月31日") },
+      { text: text.replace("06:00", "05:55") },
+      { text: text.replace("06:00", "06:01") },
+    ]) {
+      expect((await loginNoticeOffer(db, await offer({ ...epos, ...patch }), clock)).result).toBe(
+        "not_applicable",
+      );
+    }
+    expect(store.db.query("SELECT * FROM provider_logins").all()).toEqual([]);
   });
 });

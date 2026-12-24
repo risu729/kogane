@@ -10,6 +10,15 @@ import { moneyForwardLinkStatus } from "./moneyforward-link-status.ts";
 export { PARSER_CODE_DIGESTS, PARSER_DIGESTS } from "./digests.ts";
 import { prestiaBankActivity } from "./prestia-bank-activity.ts";
 import { prestiaBankBalances } from "./prestia-bank-html.ts";
+import { recruitPointBalances } from "./recruit-point.ts";
+import { jmbMileageBalance } from "./jmb.ts";
+import { merpayPointsBalance } from "./merpay.ts";
+import { mercariSalesHistory } from "./mercari.ts";
+import { mufgCardOverview, mufgCardConfirmedUsage } from "./mufg-card.ts";
+import { moppyBalance } from "./moppy.ts";
+import { pontaBalance } from "./ponta.ts";
+import { westerPointsBalance } from "./wester.ts";
+import { yodobashiBalance } from "./yodobashi.ts";
 import { paypayCsv } from "./paypay-csv.ts";
 import { mobileSuicaSfHistory } from "./mobile-suica-sf-history.ts";
 import { mizuhoAccountList, mizuhoOrdinaryHistory } from "./mizuho.ts";
@@ -26,6 +35,14 @@ import {
 import { myJcbDocuments } from "./myjcb-documents.ts";
 import { myJcbJPointBalance } from "./myjcb-jpoint.ts";
 import { myJcbJPointHistory } from "./myjcb-jpoint-history.ts";
+import { dPointBalance, dPointHistory } from "./d-point.ts";
+import {
+  eposMonthlyUsage,
+  eposPayments,
+  eposPaymentHistory,
+  eposPoints,
+  eposPrepaidBalance,
+} from "./epos.ts";
 import { myJcbDebitLedger, myJcbDebitOtherStatement } from "./myjcb-debit.ts";
 import { myJcbSkipPaymentSchedule } from "./myjcb-skip-payment-schedule.ts";
 import {
@@ -86,6 +103,13 @@ export const PARSERS: readonly Parser[] = [
   myJcbJPointBalance,
   myJcbDocuments,
   myJcbJPointHistory,
+  dPointBalance,
+  dPointHistory,
+  eposMonthlyUsage,
+  eposPayments,
+  eposPaymentHistory,
+  eposPoints,
+  eposPrepaidBalance,
   myJcbDebitLedger,
   myJcbDebitOtherStatement,
   sonyBankGrossBalance,
@@ -127,5 +151,15 @@ export const PARSERS: readonly Parser[] = [
   vPointPayNotificationEvent,
   vpassStatementPage,
   vpassCreditSnapshot,
+  recruitPointBalances,
+  jmbMileageBalance,
+  merpayPointsBalance,
+  mercariSalesHistory,
+  moppyBalance,
+  mufgCardOverview,
+  mufgCardConfirmedUsage,
+  pontaBalance,
+  westerPointsBalance,
+  yodobashiBalance,
   paypayCsv,
 ];

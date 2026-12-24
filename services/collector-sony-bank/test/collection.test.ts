@@ -32,6 +32,10 @@ const HISTORY_PATH = "/custom-web00/eaba/cust-web/ordinary-deposit-transaction-h
 const HISTORY_PAGER_PATH =
   "/custom-web00/eaba/cust-web/ordinary-deposit-transaction-histories-pager";
 
+function walletMonth(value: string, selected: boolean): string {
+  return `<option value="${value}"${selected ? ' selected="selected"' : ""}>${value}</option>`;
+}
+
 function provider(
   total: number,
   csvStatus = 200,
@@ -42,9 +46,12 @@ function provider(
     csvBody?: Uint8Array<ArrayBuffer>;
     csvMediaType?: string;
     retainedOnlyShortCsv?: boolean;
+    /** The WALLET month options of the n-th statement page, first page 0. */
+    walletOptions?: (page: number) => string;
   },
 ) {
   const csvCurrencies: string[] = [];
+  let walletPages = 0;
   const requests: string[] = [];
   const historyRequests: { path: string; body: Record<string, unknown> }[] = [];
   const historyPages: { currency: string; countCnt: number; rows: number }[] = [];
@@ -107,7 +114,7 @@ function provider(
       );
     if (path.startsWith("/statement"))
       return new Response(
-        `<form name="nablarch_form3"><select name="W131301.referenceDate"><option value="20260930">September</option></select><input type="hidden" name="session" value="${privateValue}"></form>`,
+        `<form name="nablarch_form3"><select name="W131301.referenceDate"><option disabled="disabled">Choose</option>${(shape?.walletOptions ?? (() => walletMonth("20260930", true)))(walletPages++)}</select><input type="hidden" name="session" value="${privateValue}"></form><script>var actions={"nablarch_form3_2":{"action":"/statement/2"}};</script>`,
       );
     throw new Error(`unexpected request ${privateValue}`);
   };
@@ -729,12 +736,19 @@ describe("a core failure keeps the steps that finished (ADR 0099 amendment 2026-
       }),
       DATA: data,
     }) as unknown as Env;
-  async function run(failingPath: string) {
-    const mock = provider(2, 200, false, { currencyTotals: { JPY: 2, USD: 1 } });
+  async function run(failingPath: string | null, walletOptions?: (page: number) => string) {
+    const mock = provider(2, 200, false, {
+      currencyTotals: { JPY: 2, USD: 1 },
+      ...(walletOptions && { walletOptions }),
+    });
     const data = new FakeR2Bucket();
     const originalFetch = globalThis.fetch;
+    // The collector waits 10.25 s between WALLET months; no other wait here.
+    const originalSetTimeout = globalThis.setTimeout;
+    globalThis.setTimeout = ((callback: () => void) =>
+      originalSetTimeout(callback, 0)) as unknown as typeof setTimeout;
     globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
-      new URL(String(input)).pathname.endsWith(failingPath)
+      failingPath !== null && new URL(String(input)).pathname.endsWith(failingPath)
         ? Response.json({ errors: [{ code: privateValue }] }, { status: 500 })
         : mock.fetcher(input, init)) as typeof fetch;
     try {
@@ -745,8 +759,57 @@ describe("a core failure keeps the steps that finished (ADR 0099 amendment 2026-
       return { value, records, data, mock };
     } finally {
       globalThis.fetch = originalFetch;
+      globalThis.setTimeout = originalSetTimeout;
     }
   }
+
+  test("a later WALLET page must select the requested month of the first page's menu", async () => {
+    const september = (selected: boolean) => walletMonth("20260930", selected);
+    const august = (selected: boolean) => walletMonth("20260831", selected);
+    const first = september(true) + august(false);
+    const pages = (second: string) => (page: number) => (page === 0 ? first : second);
+    const good = await run(null, pages(september(false) + august(true)));
+    const complete = coreTerminal(good.data, good.value.terminalKey);
+    expect(complete.safeErrorCode).toBeUndefined();
+    expect(
+      complete.ranges.find((range: { rangeKey: string }) => range.rangeKey === "wallet-months"),
+    ).toMatchObject({ startValue: "2026-08", endValue: "2026-09" });
+    for (const second of [
+      first,
+      // August is selected each time, but the menu is not the first page's.
+      august(true),
+      walletMonth("20260929", false) + august(true),
+      september(false) + august(true) + walletMonth("20260731", false),
+    ]) {
+      const { value, data } = await run(null, pages(second));
+      expect(value.status).toBe("partial");
+      expect(coreTerminal(data, value.terminalKey).safeErrorCode).toBe("core_wallet_failed");
+    }
+  });
+
+  test("a selected placeholder retains prior steps without claiming a WALLET month", async () => {
+    const { value, data, mock } = await run(
+      null,
+      () => '<option selected value="">Choose</option>' + walletMonth("20260930", false),
+    );
+    const terminal = coreTerminal(data, value.terminalKey);
+    expect(value.status).toBe("partial");
+    expect(terminal.safeErrorCode).toBe("core_wallet_failed");
+    expect(terminal.ranges.map((range: { rangeKey: string }) => range.rangeKey)).toEqual([
+      "request-window",
+    ]);
+    expect(storedManifest(data, terminal).coreSteps).toMatchObject({
+      completed: ["login", "gross-balance", "monthly-history", "retained-history"],
+      failed: "wallet",
+    });
+    const keys: string[] = terminal.artifacts.map(
+      (entry: { artifactKey: string }) => entry.artifactKey,
+    );
+    expect(keys).toContain("gross-balance.json");
+    expect(keys).toContain("yen-history-page-0001.json");
+    expect(keys.some((key) => key.startsWith("wallet-history-"))).toBe(false);
+    expect(mock.requests.filter((path) => path.startsWith("/statement"))).toHaveLength(1);
+  });
 
   test("a WALLET failure keeps the balance and both validated history ranges as a partial run", async () => {
     const { value, records, data } = await run("debit-sso/login-usage-dtl-inq");
@@ -1013,7 +1076,12 @@ const realised = JSON.parse(
 const realisedCsv =
   "お取り引き日,商品,契約番号,明細番号,通貨,摘要,入金額,出金額,残高,適用レート,取引円換算額,特約レート,為替差損益,平均購入レート,利息円貨額\n2099/01/01,普通,synthetic-contract,synthetic-detail,USD,synthetic,10,,3,2,20,,-123,4,7\n";
 function supplementProvider(
-  options: { csvShort?: boolean; documentTotal?: number; badPdf?: boolean } = {},
+  options: {
+    csvShort?: boolean;
+    documentTotal?: number;
+    badPdf?: boolean;
+    extraDocuments?: unknown[];
+  } = {},
 ) {
   const core = provider(0);
   const requests: { path: string; body: Record<string, unknown>; event: unknown }[] = [];
@@ -1036,8 +1104,8 @@ function supplementProvider(
         return Response.json({
           errors: [],
           responseBizCommon: { bizResult: "0", exceptionRsn: [] },
-          extractionAgrCnt: options.documentTotal ?? 1,
-          returnCnt: 1,
+          extractionAgrCnt: options.documentTotal ?? 1 + (options.extraDocuments?.length ?? 0),
+          returnCnt: 1 + (options.extraDocuments?.length ?? 0),
           deliveryDocInfo: [
             {
               deliveryDocTyp: "20",
@@ -1049,6 +1117,7 @@ function supplementProvider(
               browseTyp: "0",
               deliveryDocNum: 1,
             },
+            ...(options.extraDocuments ?? []),
           ],
           currencyMst: [],
         });
@@ -1058,6 +1127,53 @@ function supplementProvider(
     },
   };
 }
+test("every document must be valid and unique before the first PDF request", async () => {
+  for (const last of [
+    { deliveryDocTyp: "20", deliveryDocNum: 1 },
+    { deliveryDocTyp: "20", deliveryDocNum: -1 },
+    { deliveryDocTyp: "20", deliveryDocNum: 2.5 },
+    { deliveryDocTyp: "20", deliveryDocNum: Number.MAX_SAFE_INTEGER + 1 },
+    { deliveryDocTyp: "20", deliveryDocNum: "3" },
+    { deliveryDocTyp: "99", deliveryDocNum: 3 },
+    null,
+    { deliveryDocTyp: "20", deliveryDocNum: 3 },
+  ]) {
+    const mock = supplementProvider({
+      extraDocuments: [{ deliveryDocTyp: "20", deliveryDocNum: 8 }, last],
+    });
+    const { value } = await capture(() =>
+      collectSonyBank({
+        credential: { branchNum: "001", accountNum: "1234567", loginPwd: privateValue },
+        from: "2099-04-01",
+        to: "2099-04-02",
+        runId,
+        fetcher: mock.fetcher,
+        includeSupplementaryData: true,
+      }),
+    );
+    const valid = last?.deliveryDocTyp === "20" && last.deliveryDocNum === 3;
+    const downloads = mock.requests.filter((request) => request.path.endsWith("/pdf-download"));
+    expect(downloads.map((request) => request.body["deliveryDocNum"])).toEqual(
+      valid ? [1, 8, 3] : [],
+    );
+    const documents = value.supplements.find((item) => item.kind === "documents")!;
+    expect(documents.failures.map((item) => item.diagnostics?.reason)).toEqual(
+      valid ? [] : ["document_list_invalid"],
+    );
+    expect(documents.artifacts.map((item) => item.filename)).toEqual(
+      valid
+        ? [
+            "delivered-documents.json",
+            "delivered-document-0001.pdf",
+            "delivered-document-0002.pdf",
+            "delivered-document-0003.pdf",
+          ]
+        : ["delivered-documents.json"],
+    );
+    expect(value.supplements.find((item) => item.kind === "realised-gains")?.failures).toEqual([]);
+  }
+});
+
 for (const options of [{}, { csvShort: true }, { documentTotal: 11 }, { badPdf: true }]) {
   test(`supplemental scheduled runs isolate core, preserve all terminal IDs and fail closed ${JSON.stringify(options)}`, async () => {
     const mock = supplementProvider(options);

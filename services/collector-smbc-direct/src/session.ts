@@ -195,8 +195,30 @@ export class SmbcBackfillSession extends DurableObject<Env> {
           sessionRef: `session-${crypto.randomUUID()}`,
         });
         await this.ctx.storage.delete("challenge");
-        await this.ctx.storage.setAlarm(Date.now());
-        return { phase: resumed.phase, progress: resumed };
+        try {
+          const prefix = runPrefix(current.startedAt!, current.runId!);
+          const diagnostic = createDiagnostics("smbc-direct", current.runId!, {
+            onStage: trace.setStage,
+          });
+          await this.#ensureYenBalance(
+            profile,
+            prefix,
+            resumed,
+            artifacts,
+            retainedForeignFailures,
+            diagnostic,
+          );
+          await this.ctx.storage.setAlarm(Date.now());
+          return { phase: resumed.phase, progress: resumed };
+        } catch (error) {
+          await this.#fail(
+            resumed,
+            artifacts,
+            [...retainedForeignFailures, classifyError(error)],
+            profile,
+          );
+          throw error;
+        }
       }
       const startedAt = new Date().toISOString();
       const runId = freshRunId;
@@ -239,46 +261,14 @@ export class SmbcBackfillSession extends DurableObject<Env> {
           diagnostic,
         );
         const foreignFailures = foreignFailureCodes(progress.foreignOrdinary);
-        await profile.continueSession();
-        const balance = await diagnostic.step("balance-collection", () => profile.getBalance());
-        upsertArtifact(
-          artifacts,
-          await storeBytes({
-            bucket: this.env.DATA,
-            key: `${prefix}/balance.raw.json.sjis`,
-            bytes: balance.rawBytes,
-            mediaType: balance.rawContentType,
-            artifact: { dataset: "balance-raw" },
-          }),
-        );
-        upsertArtifact(
-          artifacts,
-          await storeJson({
-            bucket: this.env.DATA,
-            key: `${prefix}/balance.normalized.json`,
-            value: {
-              observedAt: startedAt,
-              ...(balance.account === null || balance.account === undefined
-                ? {}
-                : { account: balance.account }),
-              currency: balance.currency,
-              amount: balance.amount,
-            },
-            artifact: { dataset: "balance-normalized" },
-          }),
-        );
-        progress.artifactCount = artifacts.length;
-        progress.manifestKey = await storeManifest(
-          this.env.DATA,
+        await this.#ensureYenBalance(
+          profile,
           prefix,
-          this.#manifest(progress, artifacts, foreignFailures),
-        );
-        await this.ctx.storage.put({
           progress,
           artifacts,
-          failureCodes: foreignFailures,
-          session: await encryptJson(profile.export(), this.env.SESSION_ENCRYPTION_KEY),
-        });
+          foreignFailures,
+          diagnostic,
+        );
         await this.ctx.storage.setAlarm(Date.now());
         return { phase: progress.phase, progress };
       } catch (error) {
@@ -292,6 +282,58 @@ export class SmbcBackfillSession extends DurableObject<Env> {
       }
     });
   }
+  async #ensureYenBalance(
+    profile: DirectProfile,
+    prefix: string,
+    progress: BackfillProgress,
+    artifacts: StoredArtifact[],
+    foreignFailures: string[],
+    diagnostic: ReturnType<typeof createDiagnostics>,
+  ): Promise<void> {
+    if (hasYenBalance(artifacts, prefix)) return;
+    await profile.continueSession();
+    const observedAt = new Date().toISOString();
+    const balance = await diagnostic.step("balance-collection", () => profile.getBalance());
+    upsertArtifact(
+      artifacts,
+      await storeBytes({
+        bucket: this.env.DATA,
+        key: `${prefix}/balance.raw.json.sjis`,
+        bytes: balance.rawBytes,
+        mediaType: balance.rawContentType,
+        artifact: { dataset: "balance-raw", collectedAt: observedAt },
+      }),
+    );
+    upsertArtifact(
+      artifacts,
+      await storeJson({
+        bucket: this.env.DATA,
+        key: `${prefix}/balance.normalized.json`,
+        value: {
+          observedAt,
+          ...(balance.account === null || balance.account === undefined
+            ? {}
+            : { account: balance.account }),
+          currency: balance.currency,
+          amount: balance.amount,
+        },
+        artifact: { dataset: "balance-normalized", collectedAt: observedAt },
+      }),
+    );
+    progress.artifactCount = artifacts.length;
+    progress.manifestKey = await storeManifest(
+      this.env.DATA,
+      prefix,
+      this.#manifest(progress, artifacts, foreignFailures),
+    );
+    await this.ctx.storage.put({
+      progress,
+      artifacts,
+      failureCodes: foreignFailures,
+      session: await encryptJson(profile.export(), this.env.SESSION_ENCRYPTION_KEY),
+    });
+  }
+
   async #collectForeign(
     profile: DirectProfile,
     prefix: string,
@@ -542,6 +584,9 @@ export class SmbcBackfillSession extends DurableObject<Env> {
     failureCodes: string[],
     profile?: DirectProfile,
   ): Promise<void> {
+    // Keep the acquisition failure in progress. Sign-off is recorded
+    // separately and may append its own failure to the manifest below.
+    const acquisitionError = failureCodes.at(-1) ?? "unexpected_error";
     // A completion that logged out and then exhausted its retries keeps that
     // logout's outcome: logging out a second time cannot succeed.
     let logoutSucceeded = progress.logoutSucceeded === true;
@@ -566,7 +611,7 @@ export class SmbcBackfillSession extends DurableObject<Env> {
       completedAt: new Date().toISOString(),
       nextRange: null,
       artifactCount: artifacts.length,
-      lastErrorCode: failureCodes.at(-1) ?? "unexpected_error",
+      lastErrorCode: acquisitionError,
       logoutSucceeded,
     };
     if (failed.startedAt && failed.runId) {
@@ -747,6 +792,30 @@ export class SmbcBackfillSession extends DurableObject<Env> {
     }
   }
 }
+// A continuation may start after the very first balance request failed.
+// Keep a complete stored pair byte-for-byte. Never join a later response to
+// one half of an earlier capture or overwrite an inconsistent inventory.
+function hasYenBalance(artifacts: StoredArtifact[], prefix: string): boolean {
+  const rawKey = `${prefix}/balance.raw.json.sjis`;
+  const normalizedKey = `${prefix}/balance.normalized.json`;
+  const raw = artifacts.filter((a) => a.dataset === "balance-raw" || a.key === rawKey);
+  const normalized = artifacts.filter(
+    (a) => a.dataset === "balance-normalized" || a.key === normalizedKey,
+  );
+  if (raw.length === 0 && normalized.length === 0) return false;
+  if (
+    raw.length !== 1 ||
+    normalized.length !== 1 ||
+    raw[0]?.dataset !== "balance-raw" ||
+    raw[0].key !== rawKey ||
+    normalized[0]?.dataset !== "balance-normalized" ||
+    normalized[0].key !== normalizedKey ||
+    raw[0].collectedAt !== normalized[0].collectedAt
+  )
+    throw new Error("balance_inventory_incomplete");
+  return true;
+}
+
 const FIXED_COLLECTION_FAILURE_CODES = new Set([
   "foreign_account_selection_unreviewed",
   "foreign_collection_failed",
@@ -786,6 +855,8 @@ const FIXED_COLLECTION_FAILURE_CODES = new Set([
   "balance_body_missing",
   "balance_body_too_large",
   "balance_invalid",
+  "balance_inventory_incomplete",
+  "balance_rejected",
   "balance_value_missing",
   "continue_session_body_missing",
   "continue_session_body_too_large",

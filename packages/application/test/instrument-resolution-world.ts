@@ -163,15 +163,15 @@ export function stubDatabase(): Database {
 }
 
 export class World {
-  readonly db: Database = stubDatabase();
+  readonly db: Database;
   readonly sql: SqlExecutor;
   private sequence = 0;
 
-  constructor() {
+  constructor(db: Database = stubDatabase()) {
+    this.db = db;
     this.db
-      .exec(`INSERT INTO sources VALUES('sbi-securities','synthetic'),('sbi-vc-trade','synthetic'),('${BROKER_B}','synthetic');
+      .exec(`INSERT INTO sources (id,provider) VALUES('sbi-securities','synthetic'),('sbi-vc-trade','synthetic'),('${BROKER_B}','synthetic');
       INSERT INTO producers VALUES('${PRODUCER}');`);
-    const db = this.db;
     this.sql = {
       all: async <T>(text: string, args: readonly unknown[]) =>
         db.query(text).all(...(args as never[])) as T[],
@@ -195,7 +195,7 @@ export class World {
     source: string,
     positions: Position[],
     trades: Trade[] = [],
-    options: { publish?: boolean; reparseOf?: Capture } = {},
+    options: { publish?: boolean; reparseOf?: Capture; partialUnit?: "success" | "failed" } = {},
   ): Promise<Capture> {
     let run: number;
     let artifact: number;
@@ -210,13 +210,34 @@ export class World {
         "INSERT INTO fetch_runs(id,source_id,acquisition_session_id,producer_id,first_recorded_at_ms) VALUES(?,?,?,?,0)",
         [run, source, run, PRODUCER],
       );
-      this.db.run("INSERT INTO fetch_run_reports VALUES(?,'terminal','success',0,0)", [run]);
+      this.db.run("INSERT INTO fetch_run_reports VALUES(?,'terminal',?,0,0)", [
+        run,
+        options.partialUnit ? "partial" : "success",
+      ]);
+      if (options.partialUnit) {
+        this.db.run("INSERT INTO fetch_units VALUES(?,?,?,'account')", [
+          run,
+          run,
+          "synthetic-unit",
+        ]);
+        this.db.run("INSERT INTO fetch_unit_reports VALUES(?,'terminal',?,NULL)", [
+          run,
+          options.partialUnit,
+        ]);
+      }
       this.db.run("INSERT INTO fetch_run_seals(fetch_run_id) VALUES(?)", [run]);
       artifact = this.id();
       this.db.run(
-        `INSERT INTO fetch_artifacts(id,fetch_run_id,source_id,dataset,artifact_key,fetched_at_ms,recorded_at_ms,sha256,artifact_role)
-         VALUES(?,?,?,'synthetic','synthetic.json',0,0,?,'provider_response')`,
-        [artifact, run, source, artifact.toString(16).padStart(64, "0")],
+        `INSERT INTO fetch_artifacts(id,fetch_run_id,source_id,dataset,artifact_key,fetch_unit_id,fetched_at_ms,recorded_at_ms,sha256,artifact_role)
+         VALUES(?,?,?,?,'synthetic.json',?,0,0,?,'provider_response')`,
+        [
+          artifact,
+          run,
+          source,
+          options.partialUnit ? "domestic-cash-positions" : "synthetic",
+          options.partialUnit ? run : null,
+          artifact.toString(16).padStart(64, "0"),
+        ],
       );
     }
     const parse = this.id();

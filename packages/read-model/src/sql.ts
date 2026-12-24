@@ -43,7 +43,11 @@ import {
   ELIGIBLE_VPOINT_RUNS,
   MONEYFORWARD_SNAPSHOT_CTES,
   myjcbPastMonthsSnapshotCtes,
+  PUBLISHED_CAPTURES,
   SMBC_DIRECT_SNAPSHOT_CTES,
+  UNIT_CAPTURE_CTES,
+  UNIT_CAPTURE_MEMBER,
+  UNIT_CAPTURE_PARSER_LIST,
 } from "./current-captures";
 import {
   MEMO_CURRENT_SNAPSHOT,
@@ -55,7 +59,6 @@ import {
 } from "./snapshot-memo";
 
 const ACTIVE = activeStateProjection.predicate;
-const PARSE_CHAIN = activeStateProjection.parseChain;
 const SNAPSHOT_CTES = completeSnapshotCandidates.ctes;
 const CURRENT_SNAPSHOT = completeSnapshotCandidates.currentMember;
 
@@ -380,8 +383,7 @@ export const MYJCB_LEDGER_SNAPSHOT_CTES = `ranked_myjcb_snapshots AS (
                   substr(fa.artifact_key, 1, instr(fa.artifact_key, '/') - 1) AS connection,
                   fa.statement_state,
                   ${myjcbStatementSlot("fa")} AS statement_slot
-           FROM ${PARSE_CHAIN}
-           WHERE ${ACTIVE}
+           ${PUBLISHED_CAPTURES}
              AND p.parser_name = 'myjcb-credit-ledger'
              AND fa.dataset = 'credit-ledger'
          ) captures
@@ -404,8 +406,7 @@ export const VPASS_STATEMENT_SNAPSHOT_CTES = `eligible_vpass_snapshots AS (
          SELECT fa.fetch_run_id, fa.source_id, fa.fetch_unit_key,
                 ${VPASS_STATEMENT_MONTH("fa")} AS statement_month,
                 MAX(fa.fetched_at) AS fetched_at
-         FROM ${PARSE_CHAIN}
-         WHERE ${ACTIVE}
+         ${PUBLISHED_CAPTURES}
            AND p.parser_name = 'vpass-statement-page'
            AND fa.dataset = 'statement-page'
            AND fa.fetch_unit_key IS NOT NULL
@@ -452,8 +453,7 @@ export const GLOBAL_PASS_ACTIVITY_SNAPSHOT_CTES = `eligible_global_pass_snapshot
                 ${GLOBAL_PASS_MONTH("fa")} AS activity_month,
                 MAX(fa.fetched_at) AS fetched_at,
                 MAX(fa.id) AS newest_artifact_id
-         FROM ${PARSE_CHAIN}
-         WHERE ${ACTIVE}
+         ${PUBLISHED_CAPTURES}
            AND p.parser_name = 'global-pass-activity'
            AND fa.dataset = 'globalpass-activity'
          GROUP BY fa.fetch_run_id, fa.source_id, activity_month
@@ -552,12 +552,13 @@ export const VPASS_SNAPSHOT_MEMBER = `snapshot.fetch_run_id = fa.fetch_run_id
 export const MYJCB_LEDGER_MEMBER =
   "fa.id IN (SELECT fetch_artifact_id FROM current_myjcb_snapshots)";
 
-const TRANSACTION_CTES = `${MYJCB_LEDGER_SNAPSHOT_CTES}, ${SMBC_DIRECT_SNAPSHOT_CTES}, ${GLOBAL_PASS_ACTIVITY_SNAPSHOT_CTES}, ${MONEYFORWARD_SNAPSHOT_CTES}, ${ELIGIBLE_VPOINT_RUNS}, ${VPASS_STATEMENT_SNAPSHOT_CTES}`;
+const TRANSACTION_CTES = `${MYJCB_LEDGER_SNAPSHOT_CTES}, ${SMBC_DIRECT_SNAPSHOT_CTES}, ${GLOBAL_PASS_ACTIVITY_SNAPSHOT_CTES}, ${MONEYFORWARD_SNAPSHOT_CTES}, ${ELIGIBLE_VPOINT_RUNS}, ${VPASS_STATEMENT_SNAPSHOT_CTES}, ${UNIT_CAPTURE_CTES}`;
 
 /**
  * Current transactions: one row per provider transaction identity. Sources
  * whose exports overlap are ranked so the historical/official witness wins;
- * container datasets keep only their latest complete capture.
+ * container datasets keep only their latest complete capture, and
+ * `UNIT_CAPTURE_PARSERS` only the newest capture with rows of each unit.
  */
 const TRANSACTIONS_SQL = `WITH ${TRANSACTION_CTES}
        SELECT id, source_id, source_account, as_of, amount_minor, amount_text,
@@ -587,7 +588,9 @@ const TRANSACTIONS_SQL = `WITH ${TRANSACTION_CTES}
                            'prestia-bank-activity',
                            'sbi-shinsei-top-balances-and-activity',
                            'sbi-shinsei-savings-activity',
-                           'v-point-pay-notification-event'
+                           'epos-payment-history',
+                           'v-point-pay-notification-event',
+                           'mercari-sales-history'
                          ) AND t.external_id IS NOT NULL
                       THEN json_array(fa.source_id, t.source_account,
                         CASE WHEN p.parser_name IN (
@@ -639,6 +642,10 @@ const TRANSACTIONS_SQL = `WITH ${TRANSACTION_CTES}
            AND (
              p.parser_name <> 'moneyforward-monthly-transactions'
              OR fa.id IN (SELECT fetch_artifact_id FROM current_moneyforward_snapshots)
+           )
+           AND (
+             p.parser_name NOT IN (${UNIT_CAPTURE_PARSER_LIST})
+             OR ${UNIT_CAPTURE_MEMBER}
            )
        )
        WHERE rank_in_identity = 1`;

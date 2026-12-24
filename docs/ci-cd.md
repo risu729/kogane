@@ -158,8 +158,8 @@ Cloudflare API, retrying a lagging deployment list within 30 seconds
 Since v3.2.0 it also reads the script settings back, so the declared
 `observability`, including Workers Issues, must be live
 ([risu729/wrangler-deploy-action#327](https://github.com/risu729/wrangler-deploy-action/pull/327)).
-These Container Workers, and V Point and V Point Pay (whose Durable Object
-exports also take the script upload), send `observability` with the script
+These Container Workers, and V Point (whose Durable Object exports also take
+the script upload), send `observability` with the script
 upload, where a failure fails `cf deploy`; for the other Workers, `cf deploy`
 writes it in a separate settings request whose failure is only a warning. They
 retain the default scheduling policy, existing app/namespaces and
@@ -173,17 +173,20 @@ the trusted, strict SQLite-exports/image-reference rollback adapter; actual
 production readback and controlled rollback remain verification gates. Legacy DO
 owners (SBI VC Trade, SMBC Direct, Processor) use code-only cf bindings to their
 existing self-Worker/class namespaces, with no native exports or migrations.
-Canonical migration histories remain unchanged. V Point and V Point Pay
-(`doLifecycle: "exports"`) have no migration history: each declares its one
+Canonical migration histories remain unchanged. V Point
+(`doLifecycle: "exports"`) has no migration history: it declares its one
 bound class as a SQLite export, which `cf deploy` sends with the full script
 upload. A build guard checks the actual artifacts of both kinds (no lifecycle
 payload for the legacy owners; exactly the bound SQLite exports and no
 migrations for the exports owners); before publication the live migration tag
 must match the latest canonical tag (empty for the exports owners), and after
 publication all active namespace IDs must match the captured baseline. A
-rollback whose target ledger predates the exports lifecycle is refused before
-any production write if it selects V Point or V Point Pay; the other Workers can
-still be rolled back with a `targets` subset. A refused check prints only its
+rollback is refused before any production write if it selects V Point and its
+target predates the exports lifecycle or V Point owner manifest 1.1.0
+([ADR 0111](adr/0111-fumi-vpoint-owner-offers.md)), or if it selects the V Point
+Pay Worker, which was retired on 2026-12-23. The other Workers can still be
+rolled back with a `targets` subset, so that retirement does not raise the
+compatibility floor. A refused check prints only its
 closed `cf_do_…` code, and an unexpected error prints `cf_do_internal_error`.
 Pending DO lifecycle work requires a separate Wrangler rollout. Every
 full-deploy step explicitly consents to trigger synchronization, which
@@ -191,7 +194,7 @@ full-deploy step explicitly consents to trigger synchronization, which
 declared workersDev:false, the App its declared workersDev:true and Custom
 Domain under the Action's domain guard, and the collectors workers.dev (on by
 default without routes or domains) with their checked-in previewUrls:false. All
-17 deployed Workers keep ADR 0039's order and the authenticated App/Processor
+16 deployed Workers keep ADR 0039's order and the authenticated App/Processor
 release and schema postcheck.
 
 The manual **Container account readback** workflow defaults to a read-only
@@ -564,6 +567,15 @@ prewaiting, deadline resets or automatic reruns are added. Ordinary Workers and
 idempotent migrations follow the original ordered path, and every
 health/lifecycle/schedule postcheck remains required.
 
+A release that failed while applying migrations has no such checkpoint, so
+rerunning its job stops with `release_resume_checkpoint_missing`. Start a new
+`Deploy` run with the current `main` sha instead: it continues from the first
+file that is not applied. D1 can refuse a file with _"D1 DB is overloaded. Too
+many resources consumed within a 10 second window"_ (code 7429) right after a
+heavy one, because wrangler applies the files back to back. Each new run then
+applies at least the next file
+([ADR 0055](adr/0055-instrument-candidates.md#sealed-instrument-references-2026-12-23)).
+
 The resume step (`release-resume.mjs discover`) finds its own record among the
 production deployments created at the target commit (`?sha=`), a handful per
 commit, and only then reads the unfiltered list, newest first, until it reaches
@@ -705,7 +717,12 @@ that predate the mise automation layout still use the legacy adapter. Historical
 workflow reruns do not acquire new workflow protections and are not a supported
 rollback procedure. Future retirements must establish an immutable compatible
 commit boundary and activate its workflow floor before irreversible production
-cleanup. Never lower the floor to make an old release pass.
+cleanup. Never lower the floor to make an old release pass. The exception is a
+retirement that takes nothing any other Worker needs: a rollback gate that
+refuses the retired Worker is then enough, and the others keep their rollback
+targets. The V Point Pay Worker
+([2026-12-23](legacy-retirement.md#retired-v-point-pay-app-worker--2026-12-23))
+is that case.
 
 Its record is per target: the Workers it rolled back are recorded at the older
 commit and the others keep the commit the previous record gave them. So the next
@@ -738,8 +755,8 @@ The integrator cannot create any of these. The repository owner must, once:
    has nothing to do.
 
 2. **Environment secret** `CLOUDFLARE_API_TOKEN` — a token with **Editor on
-   the 16 individual deployed Workers** named by `infra/deploy-order.json`, plus
-   these account permissions:
+   the 16 individual deployed Workers** named by `infra/deploy-order.json`
+   (`deploy: true`), plus these account permissions:
    - `D1: Edit` — apply CORE and READ migrations;
    - `Queues: Edit` — update the Processor's existing queue consumer
      configuration;
@@ -760,6 +777,14 @@ The integrator cannot create any of these. The repository owner must, once:
 
    Direct Tunnel bindings require Admin rather than Bind
    ([Cloudflare VPC roles](https://developers.cloudflare.com/workers-vpc/api/#required-roles)).
+   The token cannot create a Worker. Deploying a name it has no Editor role on
+   answers 403 and stops the release before the Workers that follow, so a new
+   Worker enters the release in this order: the owner creates an empty Worker
+   with that name, the token gets Editor on it, and only then does a PR set
+   `deploy: true`, add its deploy steps and bind it to the Processor. A binding
+   to a Worker that does not exist fails the Processor's deploy too. On
+   2026-12-23 the EPOS Worker was merged without the first two steps and every
+   release stopped at it until it was taken out.
    No Workers Previews, KV, Tail, zone, R2 object or account-settings permission
    is granted by this setup. A Worker's runtime secrets remain out of band;
    workflows never synchronize them.
@@ -815,13 +840,13 @@ and the existing branch rules.
 2. Run `Deploy` manually (`workflow_dispatch`) with the current `main` sha. It
    deploys every Worker the ledger marks `deploy` — there is no `only` input,
    because a partial release used to record the whole commit as live and leave
-   the rest behind (above). All seventeen — the five consumers and the twelve
-   collectors — are already dry-run on every commit, and
-   the run stops before its first upload if anything about the checkout, the
-   credentials or the manifest is wrong. If a smaller first blast radius is
-   wanted anyway, the honest way is a reviewed change: set `deploy: false` for
-   the others in `infra/deploy-order.json` and remove their deploy steps (the
-   ledger test requires the two to agree), release, then revert that change.
+   the rest behind (above). All sixteen, fourteen collectors and two consumers,
+   are already dry-run on every commit, and the run stops before its first
+   upload if anything about the checkout, the credentials or the manifest is
+   wrong. If a smaller first blast radius is wanted anyway, the honest way is a
+   reviewed change: set `deploy: false` for the others in
+   `infra/deploy-order.json` and remove their deploy steps (the ledger test
+   requires the two to agree), release, then revert that change.
 3. Check the run summary: the recorded release, what the ledger could and could
    not account for per Worker, the migration listings before and after the
    apply, both postcheck results, and the `N/N deployed` line. Check the

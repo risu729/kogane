@@ -1,4 +1,8 @@
 [test]
+# These tests hold D1 batches in flight on Miniflare, as the Processor tests do,
+# and need the same guards: without them a statement can be freed before its
+# batch is read, which rejects the batch (docs/ci.md, issue 1049).
+preload = ["../../services/processor/test/miniflare-sync-proxy.ts"]
 # The generated synthetic corpus is runtime input, not tracked source code.
 # Keep its statements in the tests but exclude it from native coverage reports.
 coveragePathIgnorePatterns = ["src/corpus.generated.ts"]

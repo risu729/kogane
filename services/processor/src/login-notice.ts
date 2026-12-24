@@ -1,15 +1,14 @@
 // Fumi's exclusive owner for provider login notices (ADR 0140).
 //
-// A notice is `handled` only when Fumi verified the provider's DKIM domain,
-// its body says nothing that contradicts Kogane, and an unclaimed login that a
-// collector recorded before submitting it (`provider_logins`) lies in the
-// notice's window. Everything else is `not_applicable`, so Fumi's own rules
-// decide how the owner hears of it. The owner reads the mail text in memory
+// A notice is `handled` only when Fumi verified the provider's DKIM domain
+// and either a collector login, an explicit service report or a matching
+// reviewed MoneyForward refresh explains the notice. In other cases Fumi's
+// own rules decide how the owner hears of it. The owner reads the mail text in memory
 // only: what it stores and logs is the provider, closed codes, digests and
 // instants.
 
 export const LOGIN_NOTICE_PLUGIN_ID = "kogane-login-notice";
-export const LOGIN_NOTICE_MANIFEST_VERSION = "1.1.0";
+export const LOGIN_NOTICE_MANIFEST_VERSION = "1.2.0";
 
 type Precision = "seconds" | "minute" | "none";
 interface Reading {
@@ -18,6 +17,8 @@ interface Reading {
   precision: Precision;
   /** The collector channel the notice names, when it names one. */
   channel?: string;
+  /** Set only for the exact, provider-stated combination of service and channel. */
+  reportedService?: "moneyforward";
 }
 interface Provider {
   source: string;
@@ -95,10 +96,32 @@ export const LOGIN_NOTICE_PROVIDERS: readonly Provider[] = [
       const when = /^(\d{4})\/(\d{1,2})\/(\d{1,2}) (\d{1,2}):(\d{2})$/u.exec(
         after(all, "■ログイン日時") ?? "",
       );
-      const channel = SBI_CHANNELS[after(all, "■ログインチャネル") ?? ""];
-      if (!when || !channel || after(all, "■他社提供の資産管理サービス") !== "-") return null;
+      const stated = after(all, "■ログインチャネル");
+      const service = after(all, "■他社提供の資産管理サービス");
+      if (!when || !stated) return null;
       const at = jst(when[1]!, when[2]!, when[3]!, when[4]!, when[5]!);
-      return at === null ? null : { at, precision: "minute", channel };
+      if (at === null) return null;
+      if (service === "マネーフォワード" && stated === "メインサイト")
+        return { at, precision: "minute", reportedService: "moneyforward" };
+      if (service !== "-" || !Object.hasOwn(SBI_CHANNELS, stated)) return null;
+      return { at, precision: "minute", channel: SBI_CHANNELS[stated]! };
+    },
+  },
+  {
+    source: "epos",
+    from: "info@01epos.jp",
+    subject: { equals: "エポスＮｅｔより「ログインのお知らせ」" },
+    domain: "01epos.jp",
+    read(_subject, text) {
+      if (text === undefined) return null;
+      const stated = lines(text).filter((line) => line.startsWith("ログイン日時"));
+      if (stated.length !== 1) return null;
+      const when = /^ログイン日時：(\d{4})年(\d{1,2})月(\d{1,2})日 (\d{1,2}):(\d{2})$/u.exec(
+        stated[0]!,
+      );
+      if (!when) return null;
+      const at = jst(when[1]!, when[2]!, when[3]!, when[4]!, when[5]!);
+      return at === null ? null : { at, precision: "minute", channel: "epos-net" };
     },
   },
   {
@@ -348,6 +371,7 @@ export function receiptOf(request: ReceiptRequest, result: OwnerResult): OwnerRe
 /** What the notice asks of the login records, or why it asks nothing. */
 export type NoticeVerdict =
   | { kind: "decline"; source: string | null; reason: string }
+  | { kind: "reported"; source: string; loginAt: number }
   | {
       kind: "match";
       source: string;
@@ -387,6 +411,29 @@ export function judgeNotice(offer: LoginNoticeOffer): NoticeVerdict {
   const received = Date.parse(offer.source.receivedAt);
   const reading = provider.read(subject, offer.input.text, received);
   if (!reading) return { kind: "decline", source, reason: "body_unsupported" };
+  if (reading.reportedService === "moneyforward") {
+    // A reported minute must be current at receipt. Do not retrospectively
+    // explain old mail, future instants or a service inferred from timing.
+    if (reading.at === undefined || reading.at > received || received - reading.at > 5 * MINUTE)
+      return { kind: "decline", source, reason: "report_outside_window" };
+    return { kind: "reported", source, loginAt: reading.at };
+  }
+  if (source === "epos") {
+    // No app or service is identified in this template. Never borrow the
+    // neighbouring minutes or claim a submission made after receipt.
+    if (reading.at === undefined || reading.at > received || received - reading.at > 5 * MINUTE)
+      return { kind: "decline", source, reason: "report_outside_window" };
+    const latest = Math.min(received, reading.at + MINUTE - 1);
+    return {
+      kind: "match",
+      source,
+      channel: "epos-net",
+      loginAt: reading.at,
+      from: reading.at,
+      to: latest,
+      latest,
+    };
+  }
   const channel = reading.channel === undefined ? {} : { channel: reading.channel };
   if (reading.precision === "none" || reading.at === undefined) {
     return {
@@ -423,6 +470,7 @@ export function judgeNotice(offer: LoginNoticeOffer): NoticeVerdict {
 interface StoredOffer {
   request_sha256: string;
   result: "handled" | "not_applicable";
+  reason_code: string | null;
 }
 
 /** Fresh: Fumi's attempt is still open and no further than its own deadline ahead. */
@@ -440,7 +488,8 @@ function previous(stored: StoredOffer, request: ReceiptRequest): OwnerReceipt {
     : receiptOf(request, "rejected");
 }
 
-const READ_OFFER = "SELECT request_sha256, result FROM login_notice_offers WHERE operation_id = ?";
+const READ_OFFER =
+  "SELECT request_sha256, result, reason_code FROM login_notice_offers WHERE operation_id = ?";
 // The latest unclaimed record not after the latest instant the notice's login
 // can be at (?5: the stated second, the end of the stated minute, or Fumi's
 // receipt), else the earliest after it (clock skew); one indexed range by
@@ -453,13 +502,77 @@ const FIND_LOGIN = `SELECT id FROM provider_logins
     attempted_at ASC
   LIMIT 1`;
 const CLAIM_LOGIN = "UPDATE provider_logins SET claimed_by = ? WHERE id = ? AND claimed_by IS NULL";
+// The provider attests this login. Store it already claimed so no collector
+// lookup can ever use it. A separate notice for the same provider minute
+// loses the claim, including when two offers raced. Avoid REPLACE (0127).
+const CLAIM_REPORT = `INSERT INTO provider_logins (id, source, channel, attempted_at, claimed_by)
+  SELECT ?1, ?2, 'moneyforward-reported', ?3, ?4
+  WHERE NOT EXISTS (SELECT 1 FROM provider_logins WHERE id = ?1)`;
+// The newest registered MF run is authoritative here. Unlike the status
+// screen, a failed run or a pending parse must never fall back to older
+// evidence. Match only a fresh, published institution minute. The security
+// notice itself is never evidence of a refresh.
+//
+// ?1 id, ?2 institution, ?3 UTC start of the reported minute, ?4 operation,
+// ?5 decision instant, ?6 receipt, ?7 end of the reported minute.
+const CLAIM_MF_REFRESH = `INSERT INTO provider_logins(id, source, channel, attempted_at, claimed_by)
+WITH latest AS (
+  SELECT id FROM fetch_runs WHERE source_id='moneyforward-me' ORDER BY id DESC LIMIT 1
+), confirmed_index AS MATERIALIZED (
+  SELECT a.fetch_run_id, pub.parse_run_id
+    FROM latest
+    JOIN observation_fetch_runs r ON r.id=latest.id
+    JOIN observation_fetch_artifacts a ON a.fetch_run_id=r.id
+    JOIN published_parse_runs pub ON pub.fetch_artifact_id=a.id
+     AND pub.parser_name='moneyforward-link-status'
+   WHERE r.status='success' AND r.failure_count=0
+     AND a.dataset='accounts-index' AND a.artifact_key='accounts.html'
+     AND strftime('%Y-%m-%dT%H:%M:%fZ',a.fetched_at) BETWEEN ?3 AND ?5
+     AND ?5 <= strftime('%Y-%m-%dT%H:%M:%fZ',?3,'+5 minutes')
+), matching AS MATERIALIZED (
+  -- A correlated lookup by run and key. Joining the artifact view here would
+  -- materialize every stored run.
+  SELECT l.link_state, l.reason, l.provider_failed_at,
+         (SELECT CASE WHEN count(*)=1 THEN max(d.fetch_unit_key) END
+            FROM observation_fetch_artifacts d
+           WHERE d.fetch_run_id=i.fetch_run_id
+             AND d.artifact_key=printf('account-detail-%02d.html',l.ordinal)
+             AND d.dataset='account-detail') AS connection_key
+    FROM confirmed_index i
+    CROSS JOIN aggregator_link_status_observations l ON l.parse_run_id=i.parse_run_id
+   WHERE l.provider_last_fetched_at=?3
+), attributable AS (
+  SELECT m.connection_key
+    FROM matching m
+    CROSS JOIN current_account_connection_reviews c ON c.connection_key=m.connection_key
+    LEFT JOIN account_connection_reviews_v2 proof ON proof.id=-c.id AND c.id<0
+   WHERE m.link_state='ok' AND m.reason IS NULL AND m.provider_failed_at IS NULL
+     AND length(m.connection_key)=88 AND substr(m.connection_key,1,24)='moneyforward-account-v2-'
+     AND substr(m.connection_key,25) NOT GLOB '*[^a-f0-9]*'
+   GROUP BY m.connection_key
+  HAVING MIN(CASE WHEN c.evidence_eligible=1 AND c.related_source_id=?2
+                   AND c.verifier_version='mf-connection-proof-v2'
+                   AND (c.status='confirmed' OR
+                     (c.status='unresolved' AND proof.reason_code IN ('no-direct-source','no-direct-number')))
+                  THEN 1 ELSE 0 END)=1
+)
+SELECT ?1, ?2, 'moneyforward-refresh', ?3, ?4
+ WHERE ?3 <= ?6 AND ?6 <= ?5
+   AND (SELECT count(*) FROM confirmed_index)=1
+   AND (SELECT count(*) FROM matching)=1
+   AND EXISTS (SELECT 1 FROM attributable)
+   AND NOT EXISTS (SELECT 1 FROM provider_logins WHERE id=?1)
+   AND NOT EXISTS (SELECT 1 FROM provider_logins
+                    WHERE source=?2 AND attempted_at BETWEEN ?3 AND ?7)`;
 // Handled only when the claim above took the row for this operation.
 const RECORD_CLAIM = `INSERT INTO login_notice_offers
   (operation_id, request_sha256, source, result, login_at, login_id, reason_code, decided_at)
   SELECT ?1, ?2, ?3,
     CASE WHEN claimed THEN 'handled' ELSE 'not_applicable' END, ?4,
     CASE WHEN claimed THEN ?5 END,
-    CASE WHEN claimed THEN NULL ELSE 'claimed_elsewhere' END, ?6
+    CASE WHEN claimed THEN NULL
+      WHEN EXISTS(SELECT 1 FROM provider_logins WHERE id=?5) THEN 'claimed_elsewhere'
+      ELSE 'no_recorded_login' END, ?6
   FROM (SELECT EXISTS(SELECT 1 FROM provider_logins WHERE id = ?5 AND claimed_by = ?1) AS claimed)`;
 const RECORD_DECLINE = `INSERT INTO login_notice_offers
   (operation_id, request_sha256, source, result, login_at, login_id, reason_code, decided_at)
@@ -505,7 +618,9 @@ export async function loginNoticeOffer(
   }
   const verdict = judgeNotice(offer);
   let loginId: string | null = null;
-  if (verdict.kind === "match") {
+  if (verdict.kind === "reported") {
+    loginId = `mf-report:${verdict.source}:${verdict.loginAt}`;
+  } else if (verdict.kind === "match") {
     try {
       const found = await db
         .prepare(FIND_LOGIN)
@@ -528,6 +643,8 @@ export async function loginNoticeOffer(
     return receiptOf(offer, "retryable_error");
   }
   const decidedAt = iso(now());
+  const refresh = verdict.kind === "match" && verdict.source === "epos" && loginId === null;
+  if (refresh) loginId = `mf-refresh:${verdict.source}:${verdict.loginAt}`;
   if (verdict.kind === "decline" || loginId === null) {
     const reason = verdict.kind === "decline" ? verdict.reason : "no_recorded_login";
     const loginAt = verdict.kind === "match" ? iso(verdict.loginAt) : null;
@@ -538,8 +655,27 @@ export async function loginNoticeOffer(
     log(verdict.source, "not_applicable", reason);
     return receiptOf(offer, "not_applicable");
   }
+  // The proof, one-use claim and decision share one transaction. In
+  // particular a previously claimed direct attempt still blocks a second
+  // notice from being explained as an MF refresh in the same minute.
   await db.batch([
-    db.prepare(CLAIM_LOGIN).bind(offer.operationId, loginId),
+    refresh
+      ? db
+          .prepare(CLAIM_MF_REFRESH)
+          .bind(
+            loginId,
+            verdict.source,
+            iso(verdict.loginAt),
+            offer.operationId,
+            decidedAt,
+            iso(Date.parse(offer.source.receivedAt)),
+            iso(verdict.loginAt + MINUTE - 1),
+          )
+      : verdict.kind === "reported"
+        ? db
+            .prepare(CLAIM_REPORT)
+            .bind(loginId, verdict.source, iso(verdict.loginAt), offer.operationId)
+        : db.prepare(CLAIM_LOGIN).bind(offer.operationId, loginId),
     db
       .prepare(RECORD_CLAIM)
       .bind(
@@ -553,6 +689,6 @@ export async function loginNoticeOffer(
   ]);
   const after = await db.prepare(READ_OFFER).bind(offer.operationId).first<StoredOffer>();
   if (!after) throw new Error("login_notice_offer_unrecorded");
-  log(verdict.source, after.result, after.result === "handled" ? null : "claimed_elsewhere");
+  log(verdict.source, after.result, after.reason_code);
   return previous(after, offer);
 }

@@ -1,0 +1,41 @@
+{
+  "merpay-points-balance": {
+    "reconciled": {
+      "observations": [
+        {
+          "kind": "balance",
+          "sourceAccount": "merpay:member:points",
+          "metric": "displayed_merpay_points",
+          "instrument": "MERPAY_POINT",
+          "amountText": "1200",
+          "amountScale": 0,
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.summary.amount",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "displayed-merpay-points",
+              "validThroughRows": [
+                {
+                  "displayedExpiry": "2096/3/9",
+                  "validThrough": "2096-03-09",
+                  "quantity": "480",
+                  "rawLocator": "json:$.expiry.rows[0]"
+                },
+                {
+                  "displayedExpiry": "2096/11/30",
+                  "validThrough": "2096-11-30",
+                  "quantity": "720",
+                  "rawLocator": "json:$.expiry.rows[1]"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "missing-expiry": {
+      "error": true
+    }
+  }
+}

@@ -60,7 +60,44 @@ export function classifyActivity(input: {
     priceUnit: null,
   };
   const key = `${input.sourceId}/${input.parserName}`;
-  if (key === "myjcb/myjcb-credit-ledger") {
+  if (key === "mercari-family/mercari-sales-history") {
+    result.label = "メルカリ 販売履歴";
+    result.amountLabel = "販売利益";
+    result.dateLabel = "購入完了日";
+    result.statusLabel = "販売の記録";
+    result.reason = "販売利益と購入完了日は、残高への入金額や入金日を示すものではありません。";
+  } else if (key === "d-point/d-point-history") {
+    result.label = "dポイント 獲得・利用履歴";
+    result.amountLabel = "ポイント数";
+    result.dateLabel = "反映日";
+    if (input.status === "reported-award") result.statusLabel = "獲得の記録";
+    if (input.status === "reported-use") result.statusLabel = "利用の記録";
+    result.reason =
+      "反映日と利用日は異なる場合があります。獲得時のポイント数から現在の残高は判断できません。";
+  } else if (key === "mufg-card/mufg-card-confirmed-usage") {
+    result.kind = "card_activity";
+    result.label = "三菱UFJニコス 確定明細";
+    result.amountLabel = "利用金額";
+    result.dateLabel = "利用日";
+    result.statusLabel = "確定分の利用明細";
+    result.reason = "お支払日と利用日は別です。利用額と月の請求額を合算しません。";
+  } else if (key === "epos/epos-monthly-usage") {
+    result.kind = "card_activity";
+    result.label = "エポス カード利用履歴";
+    result.amountLabel = "利用金額（元金）";
+    result.dateLabel = "利用日";
+    result.statusLabel = input.status === "reported-cancellation" ? "取消の記録" : "利用の記録";
+    result.period = text(facts.usageMonth);
+    result.reason = "利用月の表示です。取消は別の行で保持し、請求額や支払いとは合算しません。";
+  } else if (key === "epos/epos-payment-history") {
+    result.kind = "card_activity";
+    result.label = "エポス お支払履歴";
+    result.dateLabel = "お支払日";
+    result.amountLabel = "お支払額";
+    result.statusLabel = "カード会社の支払記録";
+    result.reason =
+      "口座引落の記載はカード会社の記録です。銀行の引き落としやカード利用に加算しません。";
+  } else if (key === "myjcb/myjcb-credit-ledger") {
     result.kind = "statement_item";
     result.label = "クレカ利用・請求明細";
     result.dateLabel = "利用日";

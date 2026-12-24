@@ -1771,7 +1771,7 @@ test("migration 0031 applies on a seeded 0017-0035 schema and touches no existin
       ),
     );
     await local1.batch([
-      local1.prepare("INSERT INTO sources VALUES('smbc-bank','synthetic')"),
+      local1.prepare("INSERT INTO sources (id,provider) VALUES('smbc-bank','synthetic')"),
       local1.prepare(`INSERT INTO producers VALUES('${PRODUCER}')`),
       local1.prepare(
         `INSERT INTO source_accounts VALUES('ref-x','smbc-bank','${PRODUCER}','["x"]')`,

@@ -10,6 +10,13 @@
 // when the two disagree, so a new snapshot parser cannot ship without a
 // policy row.
 export const SNAPSHOT_DATASETS = [
+  ["d-point-balance", "balance"],
+  ["epos-monthly-usage", "monthly-usage"],
+  ["epos-payments", "payments"],
+  ["mufg-card-billing-overview", "billing-overview"],
+  ["mufg-card-confirmed-usage", "confirmed-usage"],
+  ["epos-points", "points"],
+  ["epos-prepaid-balance", "prepaid-balance"],
   ["sony-bank-realised-gains", "realised-gains"],
   ["myjcb-jpoint-history", "jpoint-history"],
   ["sbi-income-payments", "income-payments"],
@@ -29,6 +36,13 @@ export const SNAPSHOT_DATASETS = [
   ["sony-bank-gross-balance", "gross-balance"],
   ["smbc-direct-balance", "balance-normalized"],
   ["smbc-foreign-ordinary-balance", "foreign-ordinary-aud-balance"],
+  ["recruit-point-balances", "balances"],
+  ["jal-mileage-bank-miles-balance", "miles-balance"],
+  ["merpay-points-balance", "points-balance"],
+  ["moppy-balance", "balance"],
+  ["ponta-balance", "balance"],
+  ["wester-points-balance", "points-balance"],
+  ["yodobashi-balance", "balance"],
   ["st-george-balances", "account-snapshot"],
   ["prestia-bank-balances", "prestia-bank-balance-html"],
 ] as const;

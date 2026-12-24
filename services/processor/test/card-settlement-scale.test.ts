@@ -1,4 +1,8 @@
 import { CARD_INFORMATION_READER_VERSION } from "../../../packages/domain/src/myjcb-card-information.ts";
+import {
+  SETTLEMENT_BANK_WINDOWS_SQL,
+  readSettlementWindows,
+} from "../src/card-settlement-bank-windows.ts";
 import { CORE_REVISION_SQL } from "../../../packages/read-model/src/source-revision.ts";
 // The settlement sweep's statement and bank reads (src/card-settlement-job.ts)
 // on the scaled store with statement history of
@@ -82,7 +86,11 @@ function d1(store: Database, probe?: { bankReads: number; disableCache?: boolean
           ? null
           : (store.query(sql).get(...binds) ?? null),
       all: async () => {
-        if (probe && sql === CARD_SETTLEMENT_BANK_DEBITS_SQL) probe.bankReads++;
+        if (
+          probe &&
+          (sql === CARD_SETTLEMENT_BANK_DEBITS_SQL || sql === SETTLEMENT_BANK_WINDOWS_SQL)
+        )
+          probe.bankReads++;
         return { results: store.query(sql).all(...binds) };
       },
       run: async () => ({ meta: { changes: store.query(sql).run(...binds).changes } }),
@@ -145,7 +153,9 @@ function sameReads(
       expect(found).toEqual(rows(store, LEGACY_CARD_SETTLEMENT_STATEMENTS_SQL, [cursor, limit]));
       statements += found.length;
     }
-  for (const [index, date] of dueDates(store).entries())
+  const dates = dueDates(store);
+  const single: unknown[][] = [];
+  for (const [index, date] of dates.entries())
     for (const limit of index === 0 ? [1, BANK_LIMIT] : [BANK_LIMIT]) {
       const found = rows(store, CARD_SETTLEMENT_BANK_DEBITS_SQL, [date, date, limit]);
       const shipped = rows(store, LEGACY_CARD_SETTLEMENT_BANK_DEBITS_SQL, [date, date, -1]) as {
@@ -155,8 +165,27 @@ function sameReads(
       expect(found).toEqual(shipped.filter(datable).slice(0, limit));
       for (const row of found as { adapter: string; as_of: string; debit_date: string }[])
         expect(row.debit_date).toBe(SWEEP_DATE[row.adapter]!.exec(row.as_of)![1]!);
+      if (limit === BANK_LIMIT) single.push(found);
       banks += found.length;
     }
+  // Compare every field, including ownership and the order within each
+  // window, with the frozen single-date read checked above. Exercise a
+  // deliberately small per-date limit as well as the shipped one.
+  for (let start = 0; start < dates.length; start += 32) {
+    const group = dates.slice(start, start + 32);
+    for (const limit of [1, BANK_LIMIT]) {
+      const expected = single
+        .slice(start, start + 32)
+        .flatMap((list, slot) =>
+          list
+            .slice(0, limit)
+            .map((row, index) => ({ ...(row as object), slot, slot_row: index + 1 })),
+        );
+      expect(
+        rows(store, SETTLEMENT_BANK_WINDOWS_SQL, [JSON.stringify(group), limit, 2001]),
+      ).toEqual(expected.slice(0, 2001));
+    }
+  }
   return { statements, banks };
 }
 
@@ -239,8 +268,43 @@ describe("the settlement sweep's reads on a scaled store without statistics", ()
     TIMEOUT,
   );
 
+  test("overlapping windows are independent and a partial last window is not cached", async () => {
+    const [sample] = db
+      .query(`SELECT debit_date AS due,date(debit_date,'+1 day') AS adjacent
+      FROM card_bank_debit_facts WHERE debit_date IS NOT NULL ORDER BY id LIMIT 1`)
+      .all() as { due: string; adjacent: string }[];
+    const { due, adjacent } = sample!;
+    const empty = "2000-01-01";
+    const dates = [empty, due, adjacent, "2000-01-02"];
+    const ids = (date: string) =>
+      (rows(db, CARD_SETTLEMENT_BANK_DEBITS_SQL, [date, date, BANK_LIMIT]) as { id: number }[]).map(
+        (r) => r.id,
+      );
+    const first = ids(due),
+      second = ids(adjacent);
+    expect(second.some((id) => first.includes(id))).toBe(true);
+    expect(second.length).toBeGreaterThan(1);
+    const clipped = await readSettlementWindows(d1(db), dates, first.length + 1);
+    expect([...clipped.keys()]).toEqual([empty, due]);
+    expect(clipped.get(empty)).toEqual([]);
+    expect(clipped.get(due)?.map((row) => row.id)).toEqual(first);
+    const whole = await readSettlementWindows(d1(db), dates, first.length + second.length);
+    expect([...whole.keys()]).toEqual(dates);
+    expect(whole.get(adjacent)?.map((row) => row.id)).toEqual(second);
+  });
+
   test("no read walks the owners of the whole store", () => {
     const [date] = dueDates(db);
+    const grouped = explain(db, SETTLEMENT_BANK_WINDOWS_SQL, [
+      JSON.stringify(dueDates(db).slice(0, 32)),
+      BANK_LIMIT,
+      2001,
+    ]);
+    // Only the caller's dates, their matching windows and the distinct
+    // observations on the bounded page are new scan targets.
+    expect(statementPlanProblems(grouped, ["requested", "windowed", "observed"])).toEqual([]);
+    for (const adapter of ["ranked", "sbi_shinsei_ranked"])
+      expect(grouped.filter((step) => step.detail === "SCAN " + adapter)).toHaveLength(1);
     const reads: [string, string, unknown[]][] = [
       [CARD_SETTLEMENT_STATEMENTS_SQL, LEGACY_CARD_SETTLEMENT_STATEMENTS_SQL, [0, PAGE]],
       [
