@@ -371,7 +371,7 @@ Vitest suites live in directories no list names (`worker-test/`, and
 - ShellCheck and shfmt check and format the shell scripts: `*.sh` files and
   extensionless bash scripts such as `mise-tasks/automation/*`. Hadolint checks
   the Dockerfiles.
-- Ruff checks Python without executing probes; hk-config's whole
+- Ruff checks Python without executing probes; the whole repo-checks
   `hygiene` group covers whitespace, line endings, byte-order marks,
   smart quotes, merge markers, case conflicts, symlinks, submodules and
   shebangs matching executable bits in both directions. One synthetic bank
