@@ -252,12 +252,8 @@ Rules that hold for every collector below:
   [ops-api.md](ops-api.md#collector-execution-adr-0048)); no collector writes
   `operationId` into the terminal on that path. Acceptance is not execution: a
   request is started by the Processor's dispatch lane, and it collects the job's
-  daily scope (for PRESTIA also every statement PDF,
-  [ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement);
-  for GLOBAL PASS every offered month,
-  [ADR 0026](adr/0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month);
-  for SBI VC Trade every offered report document,
-  [ADR 0155](adr/0155-recent-months-daily.md)),
+  daily scope, and for some sources the whole history as well
+  ([ADR 0155](adr/0155-recent-months-daily.md#what-a-requested-run-reads)),
   not the requested window. See [current status](current-status.md) and
   [schedules](schedules.md).
 

@@ -290,9 +290,8 @@ export async function runCollectorOperation(
     /**
      * The accepted request itself. A collector may treat it as the operator's
      * explicit decision where its alarm would wait for one (St George's
-     * login block, SBI VC's login cooldown). On one, PRESTIA reads every
-     * statement PDF (ADR 0042), GLOBAL PASS every offered month (ADR 0026) and
-     * SBI VC every offered report document (ADR 0155); the alarm never passes it.
+     * login block, SBI VC's login cooldown), or read more than the
+     * alarm's run does (ADR 0155); the alarm never passes it.
      */
     request: CollectorOperationRequest,
   ) => Promise<ScheduledResult>,

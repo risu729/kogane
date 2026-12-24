@@ -187,8 +187,7 @@ describe("collector entrypoints", () => {
         `return runCollectorOperation(request, "${workspace}", (cron, time`,
       );
       // Two collectors treat an accepted request as the operator's decision
-      // (ADR 0069, 2026-11-08 amendment), PRESTIA reads every statement,
-      // GLOBAL PASS every month and SBI VC every report document (ADR 0155).
+      // (ADR 0069, 2026-11-08 amendment), and some read more on one (ADR 0155).
       // The rest run exactly as the alarm.
       expect(entrypoint).toContain(REQUESTED_RUN[workspace] ?? "this.runScheduled(cron, time)");
       const worker = readFileSync(join(REPO_ROOT, "services", workspace, "src/worker.ts"), "utf8");

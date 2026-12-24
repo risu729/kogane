@@ -5,9 +5,8 @@
 - Date: 2026-12-24 UTC
 - Scope: [#1978](https://github.com/risu729/kogane/issues/1978). SBI VC Trade
   first; Money Forward, SBI Securities and Sony Bank follow with their own
-  amendments here. GLOBAL PASS reads everything on the same days by its own
-  rule
-  ([ADR 0026](0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month)).
+  amendments here. GLOBAL PASS already does the same by its own rule
+  (`collectionModeFor`).
 
 ## Context
 
@@ -39,6 +38,17 @@ changed in 35 of 436, the previous in 22 of 452, the one before in 1 of 452.
   offers are read whole every day.
 - A run records only what it read. It has no unit for a document or month it
   skipped, and its terminal does not ask for a `full_snapshot`.
+
+### What a requested run reads
+
+Beyond its connection's daily scope. The schedules page says the same in
+Japanese (`READ_WHOLE_ON_REQUEST`, `apps/web/src/pages/Schedules.tsx`).
+
+| Source       | A requested run reads                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| PRESTIA      | every statement PDF ([ADR 0042](0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement))                   |
+| GLOBAL PASS  | every offered month ([ADR 0026](0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month)) |
+| SBI VC Trade | every offered report document                                                                                                              |
 
 ## Consequences
 
