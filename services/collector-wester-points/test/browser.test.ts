@@ -24,14 +24,13 @@ afterAll(() => chrome.close());
 
 interface Reply {
   path?: string;
-  /** Repeats a POST at `path`, as 307 does. */
-  keep?: boolean;
   html?: string;
   status?: number;
 }
 let posts: { url: string; body: URLSearchParams }[] = [];
 let closed = 0;
 let tabFails = false;
+let interceptable = true;
 let tab: Page;
 const lines: string[] = [];
 /** Each test replaces the answers it needs. */
@@ -49,7 +48,7 @@ await mock.module("@cloudflare/puppeteer", () => ({
           // Fetch pauses each redirect hop again. A Playwright route does not.
           const cdp = await context.newCDPSession(page);
           let intercept: ((request: object) => void) | undefined;
-          cdp.on("Fetch.requestPaused", ({ requestId, request, resourceType }) => {
+          cdp.on("Fetch.requestPaused", ({ requestId, request }) => {
             // Closing the session can overtake the reply to a favicon request.
             const refuse = () =>
               cdp.send("Fetch.failRequest", { requestId, errorReason: "Aborted" }).catch(() => {});
@@ -57,11 +56,11 @@ await mock.module("@cloudflare/puppeteer", () => ({
               const url = request.url.split("?")[0]!;
               if (request.method !== "GET")
                 posts.push({ url, body: new URLSearchParams(request.postData ?? "") });
-              const { path, keep, html = "", status = 200 } = answers[url] ?? { status: 404 };
+              const { path, html = "", status = 200 } = answers[url] ?? { status: 404 };
               await cdp
                 .send("Fetch.fulfillRequest", {
                   requestId,
-                  responseCode: path === undefined ? status : keep ? 307 : 302,
+                  responseCode: path === undefined ? status : 302,
                   responseHeaders: [
                     path === undefined
                       ? { name: "content-type", value: "text/html; charset=utf-8" }
@@ -73,13 +72,12 @@ await mock.module("@cloudflare/puppeteer", () => ({
                 })
                 .catch(() => {});
             };
-            if (!intercept) return void respond();
+            if (!intercepting) return void respond();
             // Puppeteer's request, as far as the guard uses it.
-            intercept({
+            intercept!({
               url: () => request.url,
               method: () => request.method,
-              postData: () => request.postData,
-              isNavigationRequest: () => resourceType === "Document",
+              redirectChain: () => [],
               continue: respond,
               abort: refuse,
             });
@@ -90,10 +88,12 @@ await mock.module("@cloudflare/puppeteer", () => ({
           let intercepting = false;
           return Object.assign(page, {
             setBypassServiceWorker: async () => {},
-            setRequestInterception: async (value: boolean) => void (intercepting = value),
+            setRequestInterception: async (value: boolean) => {
+              if (!interceptable) throw new Error("synthetic");
+              intercepting = value;
+            },
             on: (event: string, task: (request: object) => void) => {
               if (event !== "request") return on(event, task);
-              if (!intercepting) throw new Error("request handler without interception");
               intercept = task;
             },
             setViewport: (size: { width: number; height: number }) => page.setViewportSize(size),
@@ -116,6 +116,7 @@ beforeEach(() => {
   posts = [];
   closed = 0;
   tabFails = false;
+  interceptable = true;
   lines.length = 0;
   answers = {
     [ENTRY]: { html: hop(AUTHORIZE + "?code_challenge=one-time-value") },
@@ -127,15 +128,11 @@ beforeEach(() => {
   };
 });
 
-function open(beforeLogin = async () => {}) {
+function open(beforeLogin = async () => {}, password = "synthetic") {
   const trace = createTrace("wester-points", "synthetic", {
     sink: { log: (line) => void lines.push(line), warn: (line) => void lines.push(line) },
   });
-  return openSession(
-    {} as BrowserRun,
-    { westerId: "900000000001", password: "synthetic", beforeLogin },
-    trace,
-  );
+  return openSession({} as BrowserRun, { westerId: "900000000001", password, beforeLogin }, trace);
 }
 
 const code = (task: Promise<unknown>) =>
@@ -183,33 +180,34 @@ describe("a sign-in that does not reach the inquiry stops after one submit with 
   });
 });
 
-describe("the password leaves once, to the sign-in address", () => {
-  const reload = "<script>location.reload();</script>";
-  const again = `<form id="f" method="post" action="/web/v1/login/do_login"><input name="password" value="x"></form>
-    <script>document.getElementById("f").submit();</script>`;
+describe("the sign-in is sent once, whatever the answer does", () => {
   test.each([
-    ["a reload", { [LOGIN_POST]: { html: reload } }, [LOGIN_POST]],
-    ["a second form", { [LOGIN_POST]: { html: again } }, [LOGIN_POST]],
+    ["a reload", "<script>location.reload();</script>"],
     [
-      "a reload after a changed body",
-      {
-        [LOGIN]: { html: FORM.replace("f.submit()", 'f.enctype = "text/plain"; f.submit()') },
-        [LOGIN_POST]: { html: reload },
-      },
-      [LOGIN_POST],
+      "a second form",
+      `<form id="f" method="post" action="/web/v1/login/do_login?again"><input name="password" value="x"></form>
+      <script>document.getElementById("f").submit();</script>`,
     ],
-    ["a repeating redirect", { [LOGIN_POST]: { path: ACCEPT, keep: true } }, [LOGIN_POST]],
-    [
-      "another address",
-      { [LOGIN]: { html: FORM.replace('"/web/v1/login/do_login"', '"https://other.invalid/"') } },
-      [],
-    ],
-  ] as [string, Record<string, Reply>, string[]][])("%s", async (_, change, sent) => {
-    answers = { ...answers, ...change };
+  ])("%s", async (_, html) => {
+    answers = { ...answers, [LOGIN_POST]: { html } };
     const session = await open();
     expect(await code(session.signIn())).toBe("login-unconfirmed");
-    expect(posts.map((post) => post.url)).toEqual(sent);
+    expect(posts.map((post) => post.url)).toEqual([LOGIN_POST]);
+    expect(lines.join("\n")).toContain("login-repeats-blocked");
     await session.close();
+  });
+
+  test("a browser that cannot hold a request back posts nothing", async () => {
+    interceptable = false;
+    const session = await open();
+    expect(await code(session.signIn())).toBe("login-form-unsupported");
+    expect(posts).toEqual([]);
+    await session.close();
+  });
+
+  test("a secret with a line break starts no browser", async () => {
+    expect(await code(open(undefined, "synthetic\n"))).toBe("not-configured");
+    expect(closed).toBe(0);
   });
 });
 

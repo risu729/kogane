@@ -6,11 +6,12 @@
 
 ## Runtime profile
 
-The `kogane-wester-collector` Worker opens a fresh desktop browser with
-the `BROWSER` binding for the whole collection: one sign-in and one read-only
-page. There is no Container, Durable Object, saved login or stored browser
-state. The owner supplies `WESTER_ID` and `WESTER_PASSWORD` as Worker secrets;
-without them a run stops before the browser starts.
+The `kogane-wester-collector` Worker opens a fresh desktop browser with the
+`BROWSER` binding for the whole collection: one sign-in and one read-only page.
+There is no Container, Durable Object, saved login or stored browser state. The
+owner supplies `WESTER_ID` and `WESTER_PASSWORD` as Worker secrets; without
+them, or with a line break or another control character in one, a run stops
+before the browser starts.
 
 The run opens the address behind the `ポイント履歴` link of
 [My Page](https://wester.jr-odekake.net/mypage). Its redirects end at the
@@ -21,12 +22,10 @@ step, records the `wester-web` sign-in attempt and presses the button once. A
 verification request, a rejected sign-in or any other page ends the run. Nothing
 is retried, and no control on the points page is pressed.
 
-From the sign-in form on, the run intercepts the tab's requests. One request to
-`/web/v1/login/do_login` passes, the navigation of the button. A page that
-repeats it by itself, for example with `location.reload()` or a 307 redirect, is
-stopped and the sign-in ends with `login-unconfirmed`. A second tab, or a script
-that sends the password in another form, would not be seen. Neither was
-observed.
+A page that answers the sign-in with `location.reload()` would make the browser
+send it again. Every later POST to that address is stopped before it leaves
+([guard](../../packages/collection/src/single-submit.ts)), and the run ends with
+`login-unconfirmed`. The guard covers this tab and this address only.
 
 The Processor owns the schedule. CORE 0164 seeds a **disabled** daily job at
 07:50 JST (`50 22 * * *` in UTC). Requests use the same `ScheduledCollection`

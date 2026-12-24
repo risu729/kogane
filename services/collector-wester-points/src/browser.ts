@@ -1,4 +1,5 @@
 import puppeteer, { type BrowserWorker, type Page } from "@cloudflare/puppeteer";
+import { guardSingleSubmit } from "../../../packages/collection/src/single-submit";
 import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { FAILURES, WesterFailure, type Failure, type MemberSession } from "./collection";
 import { arrival, loginForm, readInquiry } from "./page";
@@ -41,43 +42,27 @@ async function settle(page: Page) {
   return state;
 }
 
-async function openForm(page: Page) {
+/** Opens the form with its one submission guarded. `repeated` rejects when the
+ * browser was stopped from sending it again: the page then stays where it is. */
+async function openForm(page: Page, trace: Trace): Promise<{ repeated: Promise<never> }> {
+  let reject: (error: WesterFailure) => void = () => {};
+  const repeated = new Promise<never>((_, no) => (reject = no));
+  // It can reject while nothing waits for it.
+  repeated.catch(() => {});
+  await guardSingleSubmit(page, LOGIN_POST, {
+    onSubmit: (sent) => trace.count("login-posts", sent),
+    onRepeat: (blocked) => {
+      trace.count("login-repeats-blocked", blocked);
+      reject(new WesterFailure("login-unconfirmed"));
+    },
+  });
   const response = await page.goto(ENTRY, NAV);
   if (!response?.ok() || (await settle(page)) !== "login" || page.url() !== LOGIN)
     throw new WesterFailure("login-form-unsupported");
+  return { repeated };
 }
 
-/** A page that answers the sign-in can make Chromium send it again, with
- * `location.reload()` or a 307 redirect. Let the password leave once, to the
- * one address the button posts to. `refused` rejects when it would leave
- * otherwise, because the page then stays where it is. */
-async function sendPasswordOnce(page: Page): Promise<{ refused: Promise<never> }> {
-  let sent = false;
-  let reject: (error: WesterFailure) => void = () => {};
-  const refused = new Promise<never>((_, no) => (reject = no));
-  // It can reject while nothing waits for it.
-  refused.catch(() => {});
-  // A service worker's own requests would not be seen below.
-  await page.setBypassServiceWorker(true);
-  await page.setRequestInterception(true);
-  page.on("request", (request) => {
-    // Known by its address too, whatever the body looks like. A navigation
-    // whose body is not reported could hold it.
-    const body = request.postData() ?? (request.isNavigationRequest() ? "password=" : "");
-    const holds =
-      request.method() !== "GET" &&
-      (request.url() === LOGIN_POST || /(?:^|&)password=/u.test(body));
-    const allowed =
-      !holds || (!sent && request.isNavigationRequest() && request.url() === LOGIN_POST);
-    if (holds) sent = true;
-    if (!allowed) reject(new WesterFailure("login-unconfirmed"));
-    // Closing the browser can overtake the answer.
-    (allowed ? request.continue() : request.abort("aborted")).catch(() => {});
-  });
-  return { refused };
-}
-
-async function submitLogin(page: Page, credentials: Credentials, refused: Promise<never>) {
+async function submitLogin(page: Page, credentials: Credentials, repeated: Promise<never>) {
   const check = async (phase: Parameters<typeof loginForm>[0]) => {
     const state = await page.evaluate(loginForm, phase);
     if (state !== "ready")
@@ -91,7 +76,7 @@ async function submitLogin(page: Page, credentials: Credentials, refused: Promis
   await page.type("#textPassword", credentials.password);
   await check("filled");
   await credentials.beforeLogin();
-  await Promise.race([Promise.all([page.waitForNavigation(NAV), check("submit")]), refused]);
+  await Promise.race([Promise.all([page.waitForNavigation(NAV), check("submit")]), repeated]);
 }
 
 /** A page still on the sign-in host means the login itself was not accepted. */
@@ -113,7 +98,9 @@ export async function openSession(
   credentials: Credentials,
   trace: Trace,
 ): Promise<MemberSession> {
-  if (!credentials.westerId || !credentials.password) throw new WesterFailure("not-configured");
+  // Puppeteer types a line break as Enter, which would submit a half-filled form.
+  if ([credentials.westerId, credentials.password].some((value) => !value || /\p{Cc}/u.test(value)))
+    throw new WesterFailure("not-configured");
   trace.secret(credentials.westerId);
   trace.secret(credentials.password);
   const browser = await step(trace, "browser-launch", "browser-unavailable", () =>
@@ -136,15 +123,14 @@ export async function openSession(
     });
     return {
       async signIn() {
-        await step(trace, "login-page", "login-form-unsupported", () => openForm(page));
-        const { refused } = await step(trace, "login-guard", "login-form-unsupported", () =>
-          sendPasswordOnce(page),
+        const { repeated } = await step(trace, "login-page", "login-form-unsupported", () =>
+          openForm(page, trace),
         );
         await step(trace, "member-login", "login-unconfirmed", () =>
-          submitLogin(page, credentials, refused),
+          submitLogin(page, credentials, repeated),
         );
         await step(trace, "login-return", "login-unconfirmed", () =>
-          Promise.race([reachInquiry(page), refused]),
+          Promise.race([reachInquiry(page), repeated]),
         );
       },
       read: () =>
