@@ -48,12 +48,13 @@ repository and the issue alone.
 5. **Production check.** The owner sets the Worker's secrets after the first
    deploy (the pinned CLI refuses a new Worker whose required secrets were never
    set, so that deploy declares none and the Worker reports a missing secret
-   itself; a later PR declares them), one collection is requested (every
-   connection dispatches, [section 3.3](#33-collection-schedule-and-dispatch)),
-   and the result is read back over MCP
-   ([section 4](#4-done-when-common-to-every-new-source)). Then the schedule is
-   enabled and the issue is closed with a comment that links the PRs and states
-   what the read showed (counts and closed codes only).
+   itself; a later PR declares them; a secret saved in the dashboard
+   [stops the next release](ci-cd.md#a-worker-last-edited-in-the-dashboard)),
+   one collection is requested (every connection dispatches,
+   [section 3.3](#33-collection-schedule-and-dispatch)), and the result is read
+   back over MCP ([section 4](#4-done-when-common-to-every-new-source)). Then
+   the schedule is enabled and the issue is closed with a comment that links the
+   PRs and states what the read showed (counts and closed codes only).
 
 Stop and ask the owner, instead of going on, when: the only working route
 needs a write operation (charge, transfer, exchange, booking, setting change)
