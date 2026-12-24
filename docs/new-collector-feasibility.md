@@ -122,3 +122,35 @@ provider offers. An end-to-end import still needs verification.
 | [#508](https://github.com/risu729/kogane/issues/508#issuecomment-7915748344) | Yodobashi Gold Point | Web account | The initial form showed no visible CAPTCHA. Unlinked store points are absent. Confirm history coverage after login. |
 | [#509](https://github.com/risu729/kogane/issues/509#issuecomment-7915751443) | Ikyu.com | My Ikyu points history | A new environment can trigger SMS. Check expiry per grant and keep other loyalty programmes separate. |
 | [#510](https://github.com/risu729/kogane/issues/510#issuecomment-7915440182) | Kuroneko Members | Web member card menu | The service is still offered. The menu depends on card issuance and shows the latest 20 entries. Check for gaps. |
+
+## Entry pages from cloud networks, 2026-12-24 UTC
+
+Between 14:00 and 14:04 UTC an agent opened public entry pages once per
+network without signing in: with headless Chromium in a cloud session, and
+through Cloudflare's Browser Rendering API. No form was submitted. A form that
+loads proves neither a fresh sign-in nor a later challenge-free visit, and one
+refusal does not prove a permanent block. The Browser Run binding a collector
+uses was not tested itself.
+
+| Source | Cloud session | Browser Rendering API |
+| --- | --- | --- |
+| My Digital Connect [#458](https://github.com/risu729/kogane/issues/458) | Entry page loaded | Brand selection page loaded; the login form was not opened |
+| WESTER Points [#498](https://github.com/risu729/kogane/issues/498) | ID and password form | ID and password form |
+| Recruit [#461](https://github.com/risu729/kogane/issues/461) | Email and password form | Email and password form |
+| Ponta [#501](https://github.com/risu729/kogane/issues/501) | Same form as Recruit | Not opened |
+| Yodobashi [#508](https://github.com/risu729/kogane/issues/508) | Timed out | Member and password form |
+| Smart EX [#460](https://github.com/risu729/kogane/issues/460) | Member and password form | Member and password form |
+| JAL Mileage Bank [#497](https://github.com/risu729/kogane/issues/497) | 403 | Mileage home loaded; the login form was not opened |
+| Mercari and Merpay [#459](https://github.com/risu729/kogane/issues/459), [#486](https://github.com/risu729/kogane/issues/486) | Login page with reCAPTCHA code | Login page with reCAPTCHA code |
+| au PAY [#489](https://github.com/risu729/kogane/issues/489) | Login form with CAPTCHA code | Login form with CAPTCHA code |
+| d POINT [#463](https://github.com/risu729/kogane/issues/463) | 405 and a human check | HTTP 422 from the API, no page |
+| Q-move [#466](https://github.com/risu729/kogane/issues/466) | 403 | 403 |
+| Moppy [#506](https://github.com/risu729/kogane/issues/506) | 403 | Not opened |
+| APA Hotel [#462](https://github.com/risu729/kogane/issues/462) | 403 on the home page | Not opened |
+| SBI Sumishin [#456](https://github.com/risu729/kogane/issues/456) | 403 on the tried address | Not opened |
+
+My Digital Connect, WESTER, Recruit with Ponta, and Yodobashi are the first
+collectors to build: each has a merged reader and an observed member page.
+Recruit and Ponta share one host and login form, so one collector is planned
+for both. The others wait for a member check, a route without a challenge, or
+the owner's answer.
