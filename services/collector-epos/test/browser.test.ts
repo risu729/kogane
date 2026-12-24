@@ -124,6 +124,7 @@ const { openSession } = await import("../src/browser");
 beforeEach(() => {
   posts = [];
   closed = 0;
+  lines.length = 0;
   expired = false;
   monthExpired = false;
   afterLogin = { path: HOME, html: MEMBER };
@@ -178,6 +179,72 @@ test("an unconfirmed login stops after one submit with its own reason", async ()
     expect(posts).toEqual([LOGIN_POST]);
     await session.close();
   }
+});
+
+test("a refused login leaves the answer, the page and the notice in the trace", async () => {
+  afterLogin = {
+    path: base + "login/other.do",
+    html:
+      FORM +
+      "<title>ログイン</title><p>ログインできませんか？</p>" +
+      "<p>test-identity または synthetic に誤りがあります</p>",
+  };
+  const session = await open();
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  await session.close();
+  const records = lines.map((line) => JSON.parse(line));
+  expect(records).toContainEqual(
+    expect.objectContaining({ kind: "count", name: "login-posts", value: 1 }),
+  );
+  expect(records).toContainEqual(
+    expect.objectContaining({
+      kind: "http",
+      method: "POST",
+      path: "/memberservice/pc/login/login_dispatch.do",
+      status: 302,
+    }),
+  );
+  expect(records.find((r) => r.op === "login-submit" && r.outcome === "failed")).toMatchObject({
+    message: "login-unconfirmed",
+    page: {
+      path: "/memberservice/pc/login/other.do",
+      title: "ログイン",
+      notice: "<secret> または <secret> に誤りがあります",
+    },
+  });
+  expect(lines.join("\n")).not.toMatch(/test-identity|または synthetic/u);
+});
+
+test("an unexpected member page leaves only its path in the trace", async () => {
+  afterLogin = {
+    path: base + "login/other.do",
+    html: MEMBER + "<title>SYNTHETIC NAME</title><p>SYNTHETIC STORE のご利用が制限されています</p>",
+  };
+  const session = await open();
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  await session.close();
+  const failed = lines
+    .map((line) => JSON.parse(line))
+    .filter((r) => r.outcome === "failed" && r.page);
+  expect(failed.map((r) => [r.op, r.page])).toEqual(
+    ["login-submit", "member-login"].map((op) => [
+      op,
+      { host: "www.eposcard.co.jp", path: "/memberservice/pc/login/other.do" },
+    ]),
+  );
+});
+
+test("a dialog on the login page is dismissed and counted", async () => {
+  afterLogin = {
+    path: base + "login/other.do",
+    html: "<script>alert('synthetic')</script>" + FORM,
+  };
+  const session = await open();
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  await session.close();
+  expect(lines.map((line) => JSON.parse(line))).toContainEqual(
+    expect.objectContaining({ kind: "count", name: "dialogs", value: 1 }),
+  );
 });
 
 test("no login is posted when its attempt cannot be recorded", async () => {

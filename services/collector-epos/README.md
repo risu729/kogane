@@ -24,9 +24,14 @@ closed on both success and failure. Failure to close has a separate report.
 The Processor owns the schedule. CORE 0134 seeds a **disabled** daily job
 at 07:45 JST (`45 22 * * *` in UTC). Manual requests use the same
 `ScheduledCollection` entrypoint and `SCHEDULE_DB` lease. Only `GET /health`
-is public. Each navigation has a 20-second timeout. No new inquiry starts
-after 150 seconds from the start of the run. The Worker inherits account
-limits. Logs contain counts, codes and a redacted trace of named operations.
+is public. Each navigation has a 20-second timeout, except the login
+submission, which has 45 seconds. No new inquiry starts after 150 seconds
+from the start of the run. The Worker inherits account limits. Logs contain
+counts, codes and a redacted trace of named operations. The trace has a line
+for each document, XHR and fetch response from `www.eposcard.co.jp`, the
+number of login submissions and dismissed dialogs, and, when a login fails,
+the page it stopped on. Its title and first refusal line are added only when
+the page is not a member page.
 
 ## What gets stored
 

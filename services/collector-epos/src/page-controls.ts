@@ -57,6 +57,30 @@ export function loginForm(
   return "ready";
 }
 
+/** The title of an unconfirmed sign-in page and its first visible line that
+ * reads as a refusal, for the trace, which redacts both. Null on a member
+ * page. Never input contents. */
+export function loginNotice(): { title: string; notice?: string } | null {
+  if (
+    location.pathname.startsWith("/memberservice/pc/webservicetop/") ||
+    Array.from(document.querySelectorAll<HTMLElement>("a,button")).some(
+      (el) => el.innerText.trim() === "ログアウト",
+    )
+  )
+    return null;
+  const notice = document.body.innerText
+    .split("\n")
+    .map((line) => line.trim())
+    .find(
+      (line) =>
+        line.length <= 200 &&
+        /誤り|正しく|一致し|ロックされ|制限され|できません(?!か)|エラー|メンテナンス|Access Denied/u.test(
+          line,
+        ),
+    );
+  return { title: document.title, ...(notice ? { notice } : {}) };
+}
+
 export function memberState(): "member" | "challenge" | "absent" {
   if (
     Array.from(

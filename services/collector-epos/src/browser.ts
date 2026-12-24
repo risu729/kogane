@@ -1,7 +1,8 @@
 import { readInquiry } from "./page-reader";
-import { loginForm, memberState, usageForm } from "./page-controls";
+import { loginForm, loginNotice, memberState, usageForm } from "./page-controls";
 import puppeteer, { type BrowserWorker, type Page } from "@cloudflare/puppeteer";
-import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
+import { observePage } from "../../../packages/collector-diagnostics/src/page";
+import type { createTrace, PageContext } from "../../../packages/collector-diagnostics/src/trace";
 import { EposFailure, type Failure, type MemberSession } from "./collection";
 import { INQUIRIES, type Target } from "./inquiry";
 
@@ -9,9 +10,13 @@ const ORIGIN = "https://www.eposcard.co.jp";
 const BASE = ORIGIN + "/memberservice/pc/";
 export const LOGIN = BASE + "login/login_certify_advertised.do";
 export const HOME = BASE + "webservicetop/web_service_top_preload.do";
+const LOGIN_POST = BASE + "login/login_dispatch.do";
 const MONTH_RESULT = BASE + "usehistoryreference/use_history_dispatch.do";
 const PREPAID_DISPLAY = BASE + "prepaid/disp_prepaid_card_reference.do";
 const NAV = { waitUntil: "domcontentloaded" as const, timeout: 20_000 };
+/** The first production sign-in ended without a member page. Give the one
+ * submission longer than an inquiry, so that a slow answer is not a failure. */
+const LOGIN_NAV = { ...NAV, timeout: 45_000 };
 type Trace = ReturnType<typeof createTrace>;
 
 export interface Credentials {
@@ -36,19 +41,43 @@ async function verifiedMember(page: Page, absent: Failure = "session-ended"): Pr
     throw new EposFailure(state === "challenge" ? "verification-required" : absent);
 }
 
-/** Untrusted page and browser exceptions are replaced before reaching
- * diagnostics. Trace only known operation names and the allowlisted path. */
-function step<T>(trace: Trace, name: string, code: Failure, task: () => Promise<T>) {
-  return trace.op(name, async () => {
-    try {
-      return await task();
-    } catch (error) {
-      throw error instanceof EposFailure ? error : new EposFailure(code);
-    }
-  });
+/** Untrusted page and browser exceptions become a closed code here. Only the
+ * `login-submit` wait inside a sign-in traces one itself, redacted. */
+function step<T>(
+  trace: Trace,
+  name: string,
+  code: Failure,
+  task: () => Promise<T>,
+  page?: () => Promise<PageContext | undefined>,
+) {
+  return trace.op(
+    name,
+    async () => {
+      try {
+        return await task();
+      } catch (error) {
+        throw error instanceof EposFailure ? error : new EposFailure(code);
+      }
+    },
+    page ? { page } : {},
+  );
 }
 
-async function submitLogin(page: Page, credentials: Credentials) {
+/** Where a failed sign-in stopped. The title and the notice are read only
+ * outside a member page, whose text can name the member or a purchase. */
+async function loginContext(page: Page): Promise<PageContext | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const text = await Promise.race([
+    page.evaluate(loginNotice).catch(() => null),
+    new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), 2_000);
+    }),
+  ]);
+  clearTimeout(timer);
+  return { url: page.url(), ...text };
+}
+
+async function submitLogin(page: Page, credentials: Credentials, trace: Trace) {
   const response = await page.goto(LOGIN, NAV);
   if (!response?.ok() || page.url() !== LOGIN) throw new EposFailure("login-form-unsupported");
   const check = async (phase: Parameters<typeof loginForm>[0]) => {
@@ -64,10 +93,16 @@ async function submitLogin(page: Page, credentials: Credentials) {
   await page.type("#passWord", credentials.password);
   await check("filled");
   await credentials.beforeLogin();
-  const [result] = await Promise.all([page.waitForNavigation(NAV), check("submit")]);
-  // No session exists yet. A rejected ID or password must not read as an expiry.
-  await verifiedMember(page, "login-unconfirmed");
-  if (!result?.ok() || page.url() !== HOME) throw new EposFailure("login-unconfirmed");
+  await trace.op(
+    "login-submit",
+    async () => {
+      const [result] = await Promise.all([page.waitForNavigation(LOGIN_NAV), check("submit")]);
+      // No session exists yet. A rejected ID or password must not read as an expiry.
+      await verifiedMember(page, "login-unconfirmed");
+      if (!result?.ok() || page.url() !== HOME) throw new EposFailure("login-unconfirmed");
+    },
+    { kind: "wait", timeoutMs: LOGIN_NAV.timeout, page: () => loginContext(page) },
+  );
 }
 
 async function toMonth(page: Page, month: string) {
@@ -109,6 +144,8 @@ export async function openSession(
     const page = await step(trace, "member-tab", "browser-unavailable", () => browser.newPage());
     await page.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
     page.setDefaultTimeout(NAV.timeout);
+    let loginPosts = 0;
+    let dialogs = 0;
     const paths = new Set([
       HOME,
       LOGIN,
@@ -116,17 +153,26 @@ export async function openSession(
       PREPAID_DISPLAY,
       ...Object.values(INQUIRIES).map((path) => BASE + path),
     ]);
-    page.on("response", (response) => {
-      if (paths.has(response.url()))
-        trace.response({
-          url: response.url(),
-          method: response.request().method(),
-          status: response.status(),
-        });
+    observePage(page, trace, { hosts: new Set([new URL(ORIGIN).hostname]) });
+    // An answer that never comes writes no line of its own.
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.url() === LOGIN_POST)
+        trace.count("login-posts", ++loginPosts);
+    });
+    // An open dialog stops every script in the page.
+    page.on("dialog", (dialog) => {
+      trace.count("dialogs", ++dialogs);
+      dialog.dismiss().catch(() => {});
     });
     return {
       signIn: () =>
-        step(trace, "member-login", "login-unconfirmed", () => submitLogin(page, credentials)),
+        step(
+          trace,
+          "member-login",
+          "login-unconfirmed",
+          () => submitLogin(page, credentials, trace),
+          () => loginContext(page),
+        ),
       async read(target) {
         const name = target.dataset;
         await step(trace, name, "navigation-failed", async () => {
