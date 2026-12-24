@@ -398,6 +398,17 @@ describe("link refresh", () => {
     expect(stored).toEqual(["link-list-before.json 2020", "link-list-after.json 2039"]);
   });
 
+  test("stores the last list read while waiting, not the first after the press", async () => {
+    const stored: string[] = [];
+    let polls = 0;
+    await run(
+      (route, pressed) => healthy(route, pressed && route.endsWith("/accounts") && ++polls > 1),
+      { stored },
+    );
+    expect(polls).toBe(2);
+    expect(stored).toEqual(["link-list-before.json 2020", "link-list-after.json 2039"]);
+  });
+
   test("a refresh that fails or gets no answer leaves the collection as it was", async () => {
     for (const answer of [
       () => new Response("denied", { status: 403 }),
