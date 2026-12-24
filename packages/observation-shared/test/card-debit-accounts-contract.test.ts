@@ -178,8 +178,8 @@ test("an answer its evidence does not carry, or an unknown code, is refused", ()
       },
     }),
     card({ card: { sourceId: "smbc-bank", sourceAccount: "x", accountId: null, label: null } }),
-    // A label is absent only as null, and names an account.
-    ...[undefined, "", 1].map((label) => card({ card: { ...card().card, label } })),
+    // A card has a label exactly when it has an account.
+    ...[undefined, null, "", 1].map((label) => card({ card: { ...card().card, label } })),
     card({ card: { ...card().card, accountId: null } }),
     // A named status whose newest reading is not the one that names the account.
     card({

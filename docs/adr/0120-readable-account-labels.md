@@ -270,8 +270,8 @@ product name.
 - The answer reads the labels of at most 100 cards and the bank accounts of at
   most 500 references, with the reads the upcoming view already makes. The
   upcoming view, which names its own accounts, skips them (`answersOnly`).
-- A malformed connection review now fails this answer too, as it fails the
-  upcoming view and the account list.
+- Past the label read's own bounds, or on a malformed connection review, this
+  answer now fails too, as the upcoming view and the account list do.
 
 ### Verification
 

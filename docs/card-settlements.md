@@ -512,10 +512,11 @@ Limits:
   owner's setting or an accepted settlement, and cards Kogane does not collect
   are not listed.
 - A card is named by the account list's label
-  ([ADR 0120](adr/0120-readable-account-labels.md)): a Vpass card by the card
-  name of its newest credit capture (`<card name>（card-00N）`), a card without
-  one by its mapping's label. `card.label` is null exactly when the card has no
-  resolved account, and the source account is always shown beside it.
+  ([ADR 0120](adr/0120-readable-account-labels.md)): the owner's manual label,
+  else a Vpass card's name from its newest credit capture
+  (`<card name>（card-00N）`), else its mapping's label. `card.label` is null
+  exactly when the card has no resolved account, which is always so for a card
+  without a current statement. The source account is always shown beside it.
 - A stated answer is the ADR 0032 rule's proposal over the bank accounts
   Kogane knows; an uncollected account at the same bank cannot be named.
 - A stated answer from an older reading (`newer_reading_unresolved`) is the
@@ -1583,9 +1584,12 @@ cited reading found by its primary key, and one scan of the candidates with each
 latest decision found by `card_settlement_decisions`' key
 (`(proposal_id, revision)`); the evidence returned is that of at most two
 readings per card, and the candidates one row per card, bank account and
-decision state. The settled statement keys and card months (`settled`,
-`settled_month`) are each built once from the scanned candidates, and each
-proposed candidate probes the months through an automatic index on
+decision state. The answer without a view also reads the bank choices (at most
+`CARD_DEBIT_BANK_REFERENCES_MAX`, 500, references and one more) and the account
+labels of its cards and those banks (`readAccountLabels`, below); the upcoming
+view skips both here (`answersOnly`). The settled statement keys and card months
+(`settled`, `settled_month`) are each built once from the scanned candidates,
+and each proposed candidate probes the months through an automatic index on
 `(source, account, period)`.
 `services/processor/test/card-debit-accounts.test.ts` checks without table
 statistics on D1 that readings, decisions and settled months are reached by key,
@@ -1599,21 +1603,21 @@ stores, where some seeds draw such proposals and the guard refuses each one
 (`allocation_available` is 0), and the scale test on the scaled store, which
 draws none, so the two texts agree there. Not timed on the scale store or on D1.
 
-Upcoming bills cost that read, the reported state for the date without the count
-and the scheduled payments (four reads: positions, balances and statements, each
-bounded by `DATED_STATE_ROW_BOUND`, the snapshots, one row per perimeter
-container and chosen snapshot and not bounded, and its settlement read), and the
-account labels (`readAccountLabels`: `ACCOUNT_LABELS_SQL`, one primary-key
-lookup per account entity named, one pass over the current account mappings, the
-connection reviews and, with a Vpass card, its credit captures), and
-`EARLIER_STATEMENT_DUE_SQL` once per card with a statement whose debit account
-is answered (at most `CARD_DEBIT_ACCOUNTS_CARDS_MAX`, 100, issued together): the
-card's source and source account are partition columns of
-`card_statement_facts`' ranking, so SQLite pushes them into it and ranks only
-that card's statement totals, found through
-`idx_bal_obs_account (source_account, metric)`, with every other table by key;
-it returns one row. When the balance alone keeps a line `unknown`, one more read
-follows, `INSTITUTION_TOTALS_SQL`
+Upcoming bills cost that read without the bank choices and labels, the reported
+state for the date without the count and the scheduled payments (four reads:
+positions, balances and statements, each bounded by `DATED_STATE_ROW_BOUND`, the
+snapshots, one row per perimeter container and chosen snapshot and not bounded,
+and its settlement read), and the account labels (`readAccountLabels`:
+`ACCOUNT_LABELS_SQL`, one primary-key lookup per account entity named, one pass
+over the current account mappings, the connection reviews and, with a Vpass
+card, its credit captures), and `EARLIER_STATEMENT_DUE_SQL` once per card with a
+statement whose debit account is answered (at most
+`CARD_DEBIT_ACCOUNTS_CARDS_MAX`, 100, issued together): the card's source and
+source account are partition columns of `card_statement_facts`' ranking, so
+SQLite pushes them into it and ranks only that card's statement totals, found
+through `idx_bal_obs_account (source_account, metric)`, with every other table
+by key; it returns one row. When the balance alone keeps a line `unknown`, one
+more read follows, `INSTITUTION_TOTALS_SQL`
 (`packages/read-model/src/institution-totals.ts`): the newest accounts index
 through `idx_fetch_artifacts_source_dataset_time` (one row per stored accounts
 index, sorted), its links (at most 64), each link's page by run and key, and the
