@@ -12,7 +12,7 @@ import {
   explainLate,
   PROVISIONAL_EVENT_CONTRACT,
   RECONSTRUCTION_BUDGET,
-  RECONSTRUCTION_FOLD_V1,
+  RECONSTRUCTION_FOLD_V2,
   reconstructState,
   reconstructStateWithLate,
   selectKnowledge,
@@ -203,7 +203,7 @@ function run(input: {
   const state = ok(
     reconstructState({
       request: asked,
-      policy: RECONSTRUCTION_FOLD_V1,
+      policy: RECONSTRUCTION_FOLD_V2,
       start: input.start ?? side(asked.startDate, [balance()]),
       end: input.end ?? side(asked.endDate, [endBalance("10000")]),
       selection: select(input.set, asked.knowledgeCut.commitSeq),
@@ -527,6 +527,57 @@ describe("leg effects", () => {
       expect(row.reconstructed.value.status).toBe("missing");
     }
     expect(disposition(state, "event:test:1@1#2")).toBe("breakdown_attribution");
+  });
+
+  test("a whole transfer between two own accounts moves each side on its own account", () => {
+    const transfer = (
+      credit: Partial<Parameters<typeof leg>[0]> = {},
+      extra: ReturnType<typeof leg>[] = [],
+    ) =>
+      run({
+        set: eventSet([
+          rev({
+            kind: "transfer",
+            state: "credited",
+            legs: [
+              leg({ quantity: q("JPY", "100") }),
+              leg({
+                legIndex: 1,
+                accountId: B,
+                role: "increase",
+                ...credit,
+                quantity: credit.quantity ?? q("JPY", "100"),
+              }),
+              ...extra,
+            ],
+          }),
+        ]),
+        request: { accountIds: [A, B] },
+        start: side(START_DATE, [balance(), balance({ ref: "balance:test:b", accountId: B })]),
+        end: side(END_DATE, [
+          endBalance("9900"),
+          endBalance("10100", { ref: "balance:test:b-end", accountId: B }),
+        ]),
+      });
+    const state = transfer();
+    expect(cell(state, A).applied.refs).toEqual(["event:test:1@1#0"]);
+    expect(cell(state, B).applied.refs).toEqual(["event:test:1@1#1"]);
+    expect(text(cell(state, A).reconstructed)).toBe("9900");
+    expect(text(cell(state, B).reconstructed)).toBe("10100");
+    for (const accountId of [A, B]) {
+      expect(cell(state, accountId).gaps).not.toContain("own_transfer_held");
+      expect(cell(state, accountId).explanation.status).toBe("reconciled");
+    }
+    // Unequal sides, two units, two movements the same way, or a third movement stay held.
+    for (const held of [
+      transfer({ quantity: q("JPY", "99") }),
+      transfer({ quantity: q("USD", "100") }),
+      transfer({ role: "decrease" }),
+      transfer({}, [leg({ legIndex: 2, quantity: q("JPY", "1") })]),
+    ]) {
+      expect(cell(held, A).gaps).toContain("own_transfer_held");
+      expect(cell(held, A).applied.count).toBe(0);
+    }
   });
 
   test("a settlement's obligation correspondence stays on its own basis and is never added", () => {
@@ -1208,13 +1259,13 @@ describe("refusals, determinism and the manifest", () => {
     const selection = select(eventSet([debit("event:test:1", "1", "2026-03-15")]), CUT);
     const base = {
       request: request(),
-      policy: RECONSTRUCTION_FOLD_V1,
+      policy: RECONSTRUCTION_FOLD_V2,
       start: side(START_DATE, [balance()]),
       end: side(END_DATE, [endBalance("10000")]),
       selection,
       baseline: null,
     };
-    const changedPolicy = structuredClone(RECONSTRUCTION_FOLD_V1);
+    const changedPolicy = structuredClone(RECONSTRUCTION_FOLD_V2);
     (changedPolicy.stateEffects.purchase as Record<string, string>).authorized = "applied";
     const policyRefusal = reconstructState({ ...base, policy: changedPolicy });
     expect(!policyRefusal.ok && policyRefusal.error.code).toBe("invalid_policy");
@@ -1270,9 +1321,9 @@ describe("refusals, determinism and the manifest", () => {
     expect(await sha256Hex(canonicalReconstructionManifest(first.manifest))).toBe(contextId);
     expect(first.manifest).toMatchObject({
       schemaVersion: "reconstructed-state-v1",
-      engineRelease: "reconstruction-engine-v1",
+      engineRelease: "reconstruction-engine-v2",
       inputContract: "provisional-adopted-events-v1",
-      policies: ["reconstruction-fold-v1"],
+      policies: ["reconstruction-fold-v2"],
       accountIds: [A, B],
       knowledgeCut: { coreEpoch: EPOCH, commitSeq: CUT },
       baselineCut: { coreEpoch: EPOCH, commitSeq: 50 },
@@ -1512,7 +1563,7 @@ describe("the manifest pins coverage", () => {
 
 describe("the policy constant", () => {
   test("is deeply frozen, and a mutated copy is refused", () => {
-    const effects = RECONSTRUCTION_FOLD_V1.stateEffects.purchase as Record<string, string>;
+    const effects = RECONSTRUCTION_FOLD_V2.stateEffects.purchase as Record<string, string>;
     let threw = false;
     try {
       effects.authorized = "applied";
@@ -1522,14 +1573,14 @@ describe("the policy constant", () => {
       if (effects.authorized !== "pending-apart") effects.authorized = "pending-apart";
     }
     expect(threw).toBe(true);
-    expect(Object.isFrozen(RECONSTRUCTION_FOLD_V1.bases.cash)).toBe(true);
+    expect(Object.isFrozen(RECONSTRUCTION_FOLD_V2.bases.cash)).toBe(true);
     // The type refuses the assignment too; the closure is never called.
     const typed = () => {
       // @ts-expect-error every level of the policy is read-only
-      RECONSTRUCTION_FOLD_V1.bases.cash.timeRole = "usage";
+      RECONSTRUCTION_FOLD_V2.bases.cash.timeRole = "usage";
     };
     expect(typeof typed).toBe("function");
-    const copy = structuredClone(RECONSTRUCTION_FOLD_V1) as {
+    const copy = structuredClone(RECONSTRUCTION_FOLD_V2) as {
       bases: { cash: { timeRole: string } };
     };
     copy.bases.cash.timeRole = "usage";
@@ -1557,7 +1608,7 @@ describe("a baseline is of the same set", () => {
     expect(!late.ok && late.error.code).toBe("baseline_mismatch");
     const refused = reconstructState({
       request: request(),
-      policy: RECONSTRUCTION_FOLD_V1,
+      policy: RECONSTRUCTION_FOLD_V2,
       start: side(START_DATE, [balance()]),
       end: side(END_DATE, [endBalance("10000")]),
       selection: select(second, CUT),
@@ -1666,7 +1717,7 @@ describe("time placement as documented", () => {
 describe("refusals and comparisons the first round left untested", () => {
   const base = () => ({
     request: request(),
-    policy: RECONSTRUCTION_FOLD_V1,
+    policy: RECONSTRUCTION_FOLD_V2,
     start: side(START_DATE, [balance()]),
     end: side(END_DATE, [endBalance("10000")]),
     selection: select(eventSet([]), CUT),
@@ -1862,7 +1913,7 @@ describe("the validated fold and late explanation together", () => {
     ]);
     return {
       request: request(),
-      policy: RECONSTRUCTION_FOLD_V1,
+      policy: RECONSTRUCTION_FOLD_V2,
       start: side(START_DATE, [balance()]),
       end: side(END_DATE, [endBalance("9997")]),
       selection: select(set, CUT),

@@ -130,13 +130,13 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   ],
   // PRESTIA bank: account summary (native balances, term principal) and the
   // last 180 days of yen and foreign savings activity; product details are not
-  // collected (docs/sources/prestia.md, #454). The statement PDFs are kept
-  // unchanged as evidence but not parsed, so `document` names no parser (ADR
-  // 0042 amendment 2026-12-10, statement PDFs).
+  // collected (docs/sources/prestia.md, #454). The statement PDFs add the
+  // savings activity before those 180 days (ADR 0042 amendment 2026-12-24);
+  // no parser publishes a row for the documents, so `document` names none.
   prestia: [
     collected("balance", ["prestia-bank-balances"]),
-    collected("cash_movement", ["prestia-bank-activity"]),
-    partial("term_deposit", ["prestia-bank-balances"], 454),
+    collected("cash_movement", ["prestia-bank-activity", "prestia-bank-statement"]),
+    partial("term_deposit", ["prestia-bank-balances", "prestia-bank-statement"], 454),
     missing("document", 454),
   ],
   // SBI証券: domestic and US positions and trades, retained yen and observed
@@ -204,8 +204,9 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   // dated quantities are already held in those lists (checked 2026-12-09) and
   // in the daily cash-balance snapshots; the provider's own valuation history
   // exists only in report PDFs and the P&L CSV, so `valuation_history` stays
-  // open. Crypto transfers and rewards and annual/daily reports remain
-  // uncollected. Monthly PDFs and P&L ZIPs are archived as evidence only (#1249).
+  // open. Crypto transfers and rewards remain uncollected. Monthly PDFs, P&L
+  // ZIPs and annual PDFs are archived as evidence only; no annual PDF has been
+  // offered yet, and the gateway returns daily PDFs damaged (#1249).
   "sbi-vc-trade": [
     collected("position", ["sbi-vc-cash-balances", "sbi-vc-position-summary"]),
     partial("execution", ["sbi-vc-executions"], 1228),
@@ -271,6 +272,14 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     partial("balance", ["vpass-credit-snapshot"], 1256),
     collected("card_usage", ["vpass-statement-page"]),
     collected("card_statement", ["vpass-statement-page"]),
+  ],
+  // WESTER Points: the member inquiry's total, basic points by through-day and
+  // the zero limited subtotal. A positive limited subtotal, its own dates and
+  // the 13 months of history are not read (docs/sources/wester.md §13).
+  wester: [
+    partial("reward_balance", ["wester-points-balance"], 498),
+    missing("reward_activity", 498),
+    partial("reward_expiry", ["wester-points-balance"], 498),
   ],
 };
 

@@ -24,7 +24,7 @@ requests to JAL's login API. A third one, or a repeated form post such as a page
 that reloads itself causes, is stopped before it leaves the browser, and the log
 then has `repeat-stopped` among its `loginAnswers`.
 
-The Processor owns the schedule. CORE 0165 seeds a **disabled** daily job at
+The Processor owns the schedule. CORE 0170 seeds a **disabled** daily job at
 08:10 JST (`10 23 * * *` in UTC). Requests use the same `ScheduledCollection`
 entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait
 is limited to 30 seconds, and after 150 seconds neither the passkey is sent nor

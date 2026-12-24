@@ -67,8 +67,8 @@ import {
 export const PROVISIONAL_EVENT_CONTRACT = "provisional-adopted-events-v1";
 export const RECONSTRUCTED_STATE_SCHEMA = "reconstructed-state-v1";
 /** The release of this module's selection and fold mechanics; pinned in every manifest. */
-export const RECONSTRUCTION_ENGINE_RELEASE = "reconstruction-engine-v1";
-export const RECONSTRUCTION_FOLD_POLICY_ID = "reconstruction-fold-v1";
+export const RECONSTRUCTION_ENGINE_RELEASE = "reconstruction-engine-v2";
+export const RECONSTRUCTION_FOLD_POLICY_ID = "reconstruction-fold-v2";
 /** The civil zone every capture and event time is projected into before placement. */
 export const RECONSTRUCTION_ZONE = "Asia/Tokyo";
 const ZONE_OFFSET_SECONDS = 9 * 3600;
@@ -91,6 +91,7 @@ export const RECONSTRUCTION_BUDGET = {
 export const PROVISIONAL_WRITERS = [
   "card-purchase-recognition-v1",
   "card-settlement-review",
+  "own-transfer-v1",
 ] as const;
 export type ProvisionalWriter = (typeof PROVISIONAL_WRITERS)[number];
 
@@ -326,9 +327,15 @@ export interface FoldPolicy {
   >;
   /** A movement adds when it is an `increase` and subtracts when a `decrease`. */
   readonly legEffects: Readonly<Record<ProvisionalLegEffect, LegEffectRule>>;
+  /**
+   * A revision that moves two own accounts (`ownTransferLegs`): each side is
+   * applied to its own account, by the revision's one time. Any other revision
+   * moving two own accounts is held (`own_transfer_held`).
+   */
+  readonly ownTransfers: "each-side-on-its-own-account";
 }
 
-const STATE_EFFECT_V1: Partial<Record<EventState, StateEffect>> = {
+const STATE_EFFECTS_BY_STATE: Partial<Record<EventState, StateEffect>> = {
   captured: "applied",
   debited: "applied",
   credited: "applied",
@@ -342,12 +349,12 @@ const STATE_EFFECT_V1: Partial<Record<EventState, StateEffect>> = {
   unknown: "no-effect",
 };
 
-function stateEffectsV1(): FoldPolicy["stateEffects"] {
+function stateEffectsOf(): FoldPolicy["stateEffects"] {
   const out = {} as Record<EconomicEventKind, Partial<Record<EventState, StateEffect>>>;
   for (const kind of ECONOMIC_EVENT_KINDS) {
     const row: Partial<Record<EventState, StateEffect>> = {};
     for (const state of EVENT_STATE_FAMILIES[kind] as readonly EventState[]) {
-      const effect = STATE_EFFECT_V1[state];
+      const effect = STATE_EFFECTS_BY_STATE[state];
       if (effect !== undefined) row[state] = effect;
     }
     out[kind] = row;
@@ -356,7 +363,7 @@ function stateEffectsV1(): FoldPolicy["stateEffects"] {
 }
 
 /**
- * `reconstruction-fold-v1`. Callers pass it explicitly; the fold refuses any
+ * `reconstruction-fold-v2`. Callers pass it explicitly; the fold refuses any
  * other content under this id. `observed`, `issued` and `revised` (charges)
  * have no entry, so their effect is unknown.
  */
@@ -368,7 +375,7 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-export const RECONSTRUCTION_FOLD_V1: FoldPolicy = deepFreeze({
+export const RECONSTRUCTION_FOLD_V2: FoldPolicy = deepFreeze({
   policyId: RECONSTRUCTION_FOLD_POLICY_ID,
   zone: RECONSTRUCTION_ZONE,
   bases: {
@@ -376,15 +383,16 @@ export const RECONSTRUCTION_FOLD_V1: FoldPolicy = deepFreeze({
     "trade-date": { legBasis: "trade-date", timeRole: "trade" },
     "settlement-date": { legBasis: "settlement-date", timeRole: "settlement" },
   },
-  stateEffects: stateEffectsV1(),
+  stateEffects: stateEffectsOf(),
   legEffects: {
     movement: "apply-by-direction",
     breakdown: "attribution-never-added",
     correspondence: "link-never-added",
   },
+  ownTransfers: "each-side-on-its-own-account",
 } satisfies FoldPolicy);
-/** The canonical text of v1, captured when the module loads. */
-const FOLD_V1_TEXT = canonicalJson(RECONSTRUCTION_FOLD_V1);
+/** The canonical text of v2, captured when the module loads. */
+const FOLD_V2_TEXT = canonicalJson(RECONSTRUCTION_FOLD_V2);
 
 // ---------------------------------------------------------------------------
 // Closed codes
@@ -1043,10 +1051,10 @@ function sameCanonical(a: unknown, b: unknown): boolean {
   }
 }
 
-/** Only the exact `reconstruction-fold-v1` content is accepted. */
+/** Only the exact `reconstruction-fold-v2` content is accepted. */
 export function validFoldPolicy(value: unknown): value is FoldPolicy {
   try {
-    return canonicalJson(value) === FOLD_V1_TEXT;
+    return canonicalJson(value) === FOLD_V2_TEXT;
   } catch {
     return false;
   }
@@ -1505,13 +1513,40 @@ function classifyLeg(
         : [],
     ),
   );
-  if (ownAccounts.size > 1) return classified("unknown_effect", "own_transfer_held", placement);
+  if (ownAccounts.size > 1 && !ownTransferLegs(row, legBasis))
+    return classified("unknown_effect", "own_transfer_held", placement);
   if (placement === "unknown") return classified("unknown_effect", "event_time_unknown", placement);
   if (leg.quantity.value.status !== "exact")
     return classified("unknown_effect", "leg_value_not_exact", placement);
   if (negative(leg.quantity)) return classified("unknown_effect", "leg_sign_unknown", placement);
   if (placement !== "inside") return classified("boundary_same_day", null, placement);
   return classified(effect === "applied" ? "applied" : "pending_shown_apart", null, placement);
+}
+
+/**
+ * Whether a revision is one whole transfer between two own accounts on a leg
+ * basis: kind `transfer` with exactly two movements there, a decrease and an
+ * increase of one exact quantity on two known accounts. Then neither side
+ * depends on the other, and each is an ordinary movement of its account. A
+ * revision with a fee, a third movement, two units or unequal sides says more
+ * than that, and stays held.
+ */
+function ownTransferLegs(row: ProvisionalEventRevision, legBasis: RecognitionBasis): boolean {
+  if (row.kind !== "transfer") return false;
+  const [a, b, ...rest] = row.legs.filter(
+    (leg) => leg.effect === "movement" && leg.basis === legBasis,
+  );
+  return (
+    a !== undefined &&
+    b !== undefined &&
+    rest.length === 0 &&
+    a.accountId !== null &&
+    b.accountId !== null &&
+    a.accountId !== b.accountId &&
+    [a.role, b.role].sort().join() === "decrease,increase" &&
+    a.quantity.value.status === "exact" &&
+    equalQuantities(a.quantity, b.quantity)
+  );
 }
 
 /**

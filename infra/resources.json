@@ -1530,6 +1530,61 @@
       ]
     },
     {
+      "directory": "services/collector-wester-points",
+      "workspace": "services",
+      "disposition": {
+        "source": "WESTER Points inquiry, ADR 0145",
+        "proposedAction": "promote-service",
+        "proposedTarget": "services/collector-wester-points",
+        "requiredVerification": "Verify the first Browser Run collection, challenge stop and registered dataset before enabling the schedule",
+        "executionStatus": "INTEGRATED_UNDEPLOYED",
+        "planLiveResourceStatus": "NOT_VERIFIED",
+        "liveResourceStatus": "LIVE(buckets=kogane-raw-evidence)"
+      },
+      "workers": [
+        {
+          "config": "services/collector-wester-points/wrangler.jsonc",
+          "name": "kogane-wester-collector",
+          "main": "src/schedule-entrypoint.ts",
+          "role": "not-deployed",
+          "liveWorker": false,
+          "crons": [],
+          "emailHandler": false,
+          "d1": [
+            {
+              "binding": "SCHEDULE_DB",
+              "databaseName": "kogane-raw-evidence",
+              "databaseId": "b335a887-250d-45c9-bd72-af83f35fdc60",
+              "live": true
+            }
+          ],
+          "r2": [
+            {
+              "binding": "DATA",
+              "bucket": "kogane-raw-evidence",
+              "live": true
+            }
+          ],
+          "kv": [],
+          "queueProducers": [],
+          "queueConsumers": [],
+          "durableObjects": [],
+          "durableObjectExports": [],
+          "durableObjectMigrations": [],
+          "containers": [],
+          "browserBinding": "BROWSER",
+          "vpcNetworks": [],
+          "serviceBindings": [],
+          "varNames": [
+            "COLLECTOR_SCHEMA_VERSION",
+            "RELEASE_SHA"
+          ],
+          "requiredSecretNames": [],
+          "unextractedKeys": []
+        }
+      ]
+    },
+    {
       "directory": "services/processor",
       "workspace": "services",
       "disposition": {
@@ -1779,7 +1834,7 @@
     }
   ],
   "summary": {
-    "configCount": 28,
+    "configCount": 29,
     "deployedWorkerCount": 13,
     "crons": [],
     "queues": [
@@ -1874,7 +1929,8 @@
           "kogane-sony-bank-collector-poc",
           "kogane-st-george-collector",
           "kogane-vpass-collector-poc",
-          "kogane-vpoint-collector-poc"
+          "kogane-vpoint-collector-poc",
+          "kogane-wester-collector"
         ]
       },
       {
@@ -1942,7 +1998,8 @@
           "kogane-sony-bank-collector-poc",
           "kogane-st-george-collector",
           "kogane-vpass-collector-poc",
-          "kogane-vpoint-collector-poc"
+          "kogane-vpoint-collector-poc",
+          "kogane-wester-collector"
         ]
       }
     ],

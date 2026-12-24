@@ -47,7 +47,9 @@ change in the number of dated rows, which the 31 March deadline can cause, a
 grouped amount or a positive limited balance requires new evidence. Until then
 such an inquiry is refused and the last accepted snapshot stays current with its
 older capture time. No expiry calculation, reward promotion, history, collector
-or scheduled account access follows from this registration.
+or scheduled account access follows from this registration. The
+[amendment of 2026-12-24](#amendment-2026-12-24-utc--collection) adds the
+collector.
 
 ## Verification
 
@@ -56,3 +58,64 @@ mismatched sums above the safe integer range, invalid dates and duplicate
 days. A sealed-run test verifies one resolved member, the three published
 amounts, stored through-day metadata and retention after an incomplete
 inquiry. No transaction or reward claim is promoted.
+
+## Amendment 2026-12-24 UTC — collection
+
+- Status: proposed
+- Scope: [WESTER Points](https://github.com/risu729/kogane/issues/498), after
+  the owner asked at about 14:00 UTC to move the open issues forward.
+
+**Context.** The reader has no collector. The
+[sign-in and redirects](../sources/wester.md#14-2026-12-24-utc--sign-in-form-and-redirects)
+were observed on 2026-12-24. The owner also asked at 14:02 UTC that what a
+collector leaves out because it is not used or was never seen is noticed by a
+scheduled run once that changes.
+
+**Options considered.**
+
+- Replay the sign-in over plain HTTP. The pages set a one-time token and move on
+  by script, and nothing shows that a session made that way is accepted.
+- Sign in at the portal and follow its link. The link asks for a second sign-in
+  on another host, so each run would submit the password twice.
+- Open the address behind that link directly in Browser Run. It leads through
+  one sign-in to the inquiry.
+
+**Decision.** The third option, in `kogane-wester-collector`, with one
+submission and no retry. Request interception stops the browser from repeating
+it, as it otherwise does when the answer to the sign-in reloads itself.
+Collector id `wester-points` registers under CORE source `wester`, because the
+[wallet](https://github.com/risu729/kogane/issues/499) shares that source and
+gets its own collector. CORE 0169 seeds the daily job disabled. Only the
+projection above is stored, after the page and the Worker have both checked it.
+
+An amount above zero in the limited section fails the run with `limited-points`.
+Every heading, table and text in the main content has to be a known one;
+anything else fails it with `unknown-section`. A new notice or a reworded
+sentence therefore also fails the run, which is preferred to a balance that
+silently lacks a part. Only text is checked: an amount outside the main content,
+or one shown only as an image, a form value or generated content, would go
+unnoticed. The two codes stand apart from `inquiry-unsupported`, which means
+that the known sections changed, a limited section without an amount and without
+the observed zero included. The page is not stored in any of these cases,
+because the text of an unknown section may hold personal details.
+
+Each stored run also answers the [usage check](0152-usage-checks.md)
+`limited-points`: `unused` from the explicit zero, `in_use` with the failure of
+that name, and `unreadable` after any other failure. A usage check alone does
+not fail a run; here the run fails because no balance with a limited part can be
+stored yet. Top-up-only points and the dates of limited points have no check,
+because no page with them was ever seen; their first appearance fails the run.
+The history is in use already, and issue 498 is the work.
+
+**Consequences.** The first campaign point stops the balance from updating until
+the reader learns that layout; the last accepted balance stays, with its older
+capture time. The same holds, under `inquiry-unsupported`, for the consequences
+listed above, such as a different number of dated basic rows after 31 March. No
+reward claim is promoted, so the through-days stay on the basic observation. The
+sign-in from a new browser remains unproven until the first production run.
+
+**Verification.** Offline Chromium tests drive the real browser module through
+the three hosts, the form guards, a rejected sign-in, a verification request and
+the layouts listed in the test as unread. Worker tests check the terminal, its
+codes and the log. A Processor test registers and publishes a run of this
+collector.

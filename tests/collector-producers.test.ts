@@ -33,6 +33,7 @@ import * as myjcb from "../services/collector-myjcb/src/shared-collection.ts";
 import * as prestiaBank from "../services/collector-prestia-bank/src/storage.ts";
 import * as epos from "../services/collector-epos/src/storage.ts";
 import * as jalMileageBank from "../services/collector-jal-mileage-bank/src/storage.ts";
+import * as westerPoints from "../services/collector-wester-points/src/storage.ts";
 import * as sbiSecurities from "../services/collector-sbi-securities/src/shared-run.ts";
 import * as sbiShinsei from "../services/collector-sbi-shinsei/src/shared-collection.ts";
 import * as sbiShinseiHistory from "../services/collector-sbi-shinsei/src/local/history-evidence.ts";
@@ -124,6 +125,15 @@ const COLLECTORS: Readonly<Record<string, readonly TerminalIdentity[]>> = {
       source: jalMileageBank.JAL_MILEAGE_BANK_SOURCE,
       producerName: "JAL_MILEAGE_BANK_PRODUCER",
       producer: jalMileageBank.JAL_MILEAGE_BANK_PRODUCER,
+    },
+  ],
+  "collector-wester-points": [
+    {
+      file: "src/storage.ts",
+      sourceName: "WESTER_POINTS_SOURCE",
+      source: westerPoints.WESTER_POINTS_SOURCE,
+      producerName: "WESTER_POINTS_PRODUCER",
+      producer: westerPoints.WESTER_POINTS_PRODUCER,
     },
   ],
   "collector-sbi-securities": [

@@ -63,6 +63,14 @@ const SAMPLES: readonly Sample[] = [
     unitKey: "miles-balance",
   },
   {
+    source: "wester-points",
+    artifactKey: "points-balance.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "points-balance",
+    unitKey: "points-balance",
+  },
+  {
     source: "epos",
     artifactKey: "usage/2099-01.json",
     role: "sanitized_provider_capture",
@@ -163,6 +171,14 @@ const SAMPLES: readonly Sample[] = [
     dataset: "prestia-bank-activity-html",
     unitKey: "deposit-activity:24682468:EUR",
   },
+  {
+    source: "prestia-bank",
+    artifactKey: "statement/2026-09.pdf",
+    role: "provider_export",
+    mediaType: "application/pdf",
+    dataset: "prestia-bank-statement-pdf",
+    unitKey: "statement:2026-09",
+  },
   // services/collector-moneyforward/src/shared-collection.ts
   {
     source: "moneyforward-me",
@@ -185,6 +201,14 @@ const SAMPLES: readonly Sample[] = [
     role: "provider_response",
     mediaType: html,
     dataset: "monthly-transactions",
+    unitKey: "account-01",
+  },
+  {
+    source: "moneyforward-me",
+    artifactKey: "account-01-asset-history.js",
+    role: "provider_response",
+    mediaType: "text/javascript",
+    dataset: null,
     unitKey: "account-01",
   },
   {
@@ -428,6 +452,14 @@ const SAMPLES: readonly Sample[] = [
     mediaType: "application/zip",
     dataset: "pnl-data-zip",
     unitKey: "pnl-data-20260930",
+  },
+  {
+    source: "sbi-vc-trade",
+    artifactKey: `annual-report-20251231-${"c".repeat(64)}.pdf`,
+    role: "provider_document",
+    mediaType: "application/pdf",
+    dataset: null,
+    unitKey: "annual-report-20251231",
   },
   ...[
     "cash-balances",
@@ -869,6 +901,7 @@ const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
   "v-point": ["balance-info", "smfg-point", "history-page-0001"],
   "v-point-pay": ["notification-event"],
   vpass: ["statement-page", "credit-snapshot"],
+  wester: ["points-balance"],
 };
 
 /** Parsers of sources no shared-R2 collector writes. */
@@ -887,7 +920,6 @@ const NOT_SHARED_R2 = new Map<string, string | readonly [source: string, dataset
   ["ponta-balance", "ponta"],
   ["smart-ex-points-balance", "smart-ex"],
   ["smart-ex-points-history", "smart-ex"],
-  ["wester-points-balance", "wester"],
   ["yodobashi-balance", "yodobashi"],
 ]);
 
@@ -964,8 +996,9 @@ describe("the registration dataset table (ADR 0022)", () => {
       "terminal-registration-v10",
       "terminal-registration-v11",
       "terminal-registration-v12",
+      "terminal-registration-v13",
     ]);
-    expect(REGISTRATION_CONTRACT_VERSION).toBe("terminal-registration-v12");
+    expect(REGISTRATION_CONTRACT_VERSION).toBe("terminal-registration-v13");
     const vpass = (await allSamples()).filter((sample) => sample.source === "vpass");
     expect(vpass.filter((sample) => sample.dataset === "statement-page").length).toBe(2);
     for (const sample of vpass) {
@@ -1431,10 +1464,26 @@ test("v12 maps only original MyJCB exports and leaves prior versions unchanged",
     const prior = artifactDataset(sample.source, sample, "terminal-registration-v11");
     const current = artifactDataset(sample.source, sample, "terminal-registration-v12");
     if (sample.source === "myjcb" && /^credit-(csv|pdf|ofx)$/u.test(sample.dataset ?? "")) {
-      for (const version of REGISTRATION_CONTRACT_VERSIONS.slice(0, -1))
+      for (const version of REGISTRATION_CONTRACT_VERSIONS.slice(
+        0,
+        REGISTRATION_CONTRACT_VERSIONS.indexOf("terminal-registration-v12"),
+      ))
         expect(artifactDataset(sample.source, sample, version)).toBeNull();
       expect(current).toBe(sample.dataset);
       expect(artifactDataset(sample.source, { ...sample, role: "collector_derived" })).toBeNull();
+    } else expect(current).toBe(prior);
+  }
+});
+
+test("v13 maps only the PRESTIA statement PDFs and leaves prior versions unchanged", () => {
+  for (const sample of SAMPLES) {
+    const prior = artifactDataset(sample.source, sample, "terminal-registration-v12");
+    const current = artifactDataset(sample.source, sample, "terminal-registration-v13");
+    if (sample.dataset === "prestia-bank-statement-pdf") {
+      for (const version of REGISTRATION_CONTRACT_VERSIONS.slice(0, -1))
+        expect(artifactDataset(sample.source, sample, version)).toBeNull();
+      expect(current).toBe(sample.dataset);
+      expect(artifactDataset(sample.source, { ...sample, role: "provider_document" })).toBeNull();
     } else expect(current).toBe(prior);
   }
 });

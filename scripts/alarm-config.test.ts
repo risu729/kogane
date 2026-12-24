@@ -8,7 +8,7 @@ import { parseJsonc } from "./jsonc";
 describe("alarm activation configuration", () => {
   test("all 14 prior jobs are preserved, manual/email sources stay disabled", () => {
     expect(jobs.filter((j) => j.enabled)).toHaveLength(14);
-    expect(new Set(jobs.map((j) => j.id)).size).toBe(19);
+    expect(new Set(jobs.map((j) => j.id)).size).toBe(20);
     for (const job of jobs) {
       expect(validPattern(job.pattern)).toBe(true);
       if (!job.supported) expect(job.enabled).toBe(false);
@@ -35,6 +35,11 @@ describe("alarm activation configuration", () => {
       supported: true,
       pattern: { time: "08:10" },
     });
+    expect(jobs.find((j) => j.id === "wester-points")).toMatchObject({
+      enabled: false,
+      supported: true,
+      pattern: { time: "07:50" },
+    });
     expect(jobs.find((j) => j.id === "st-george")?.pattern).toMatchObject({ time: "06:35" });
   });
   test("migration seeds exactly the reviewed jobs and provenance without arming", () => {
@@ -51,7 +56,10 @@ describe("alarm activation configuration", () => {
     );
     db.exec(readFileSync("packages/storage-d1/migrations/core/0134_epos_schedule.sql", "utf8"));
     db.exec(
-      readFileSync("packages/storage-d1/migrations/core/0165_jmb_mileage_detail.sql", "utf8"),
+      readFileSync("packages/storage-d1/migrations/core/0170_jmb_mileage_detail.sql", "utf8"),
+    );
+    db.exec(
+      readFileSync("packages/storage-d1/migrations/core/0169_wester_points_schedule.sql", "utf8"),
     );
     const seeded = db
       .query(
