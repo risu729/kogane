@@ -195,8 +195,9 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   // dated quantities are already held in those lists (checked 2026-12-09) and
   // in the daily cash-balance snapshots; the provider's own valuation history
   // exists only in report PDFs and the P&L CSV, so `valuation_history` stays
-  // open. Crypto transfers and rewards and annual/daily reports remain
-  // uncollected. Monthly PDFs and P&L ZIPs are archived as evidence only (#1249).
+  // open. Crypto transfers and rewards remain uncollected. Monthly PDFs, P&L
+  // ZIPs and annual PDFs are archived as evidence only; no annual PDF has been
+  // offered yet, and the gateway returns daily PDFs damaged (#1249).
   "sbi-vc-trade": [
     collected("position", ["sbi-vc-cash-balances", "sbi-vc-position-summary"]),
     partial("execution", ["sbi-vc-executions"], 1228),

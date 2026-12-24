@@ -1866,16 +1866,18 @@ keep-alive and the daily collection — both unchanged. Terminal source id
   is not retained. Each PDF/ZIP document states an `extracted` step instead.
 - Report evidence adds independent year-index, annual-index, per-document and
   CSV-check units. Monthly and P&L indices cover 2018 through the capture's
-  Tokyo year; annual zero is explicit complete-empty index evidence. Unknown
-  annual downloads, daily reports and valuation history remain
-  partial/uncollected. `report-month-list-YYYY-page-NNNN`,
-  `report-pnl-list-YYYY`, `report-annual-list-page-0001` and the P&L comparison
-  JSON stay raw evidence. The document datasets are `monthly-report-pdf` and
-  `pnl-data-zip`, with eight-digit period and hash keys. Native bytes are an
-  `extracted` transformation, never a JSON object mislabeled as PDF/ZIP. Shared
-  CAS objects have MIME-neutral physical storage; terminal and CORE references
-  retain the document MIME. Reacquiring identical period/hash bytes adds no
-  physical object.
+  Tokyo year; annual zero is explicit complete-empty index evidence. Each listed
+  annual report is stored in its own unit under the key
+  `annual-report-YYYYMMDD-<sha256>.pdf`, registered without a dataset or parser.
+  Daily reports and valuation history remain uncollected.
+  `report-month-list-YYYY-page-NNNN`, `report-pnl-list-YYYY`,
+  `report-annual-list-page-0001` and the P&L comparison JSON stay raw evidence.
+  The document datasets are `monthly-report-pdf` and `pnl-data-zip`, with
+  eight-digit period and hash keys. Native bytes are an `extracted`
+  transformation, never a JSON object mislabeled as PDF/ZIP. Shared CAS objects
+  have MIME-neutral physical storage; terminal and CORE references retain the
+  document MIME. Reacquiring identical period/hash bytes adds no physical
+  object.
 - The
   [monthly P&L check](sources/sbi-vc-trade.md#monthly-cash-flow-comparison-2026-12-21)
   compares execution IDs and timestamps and counts every occurrence of each

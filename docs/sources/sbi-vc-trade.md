@@ -1461,9 +1461,9 @@ calculation script. MONTH walks at most 100 size-30 pages with stable totals,
 cardinality and unique report identities. TRADE_DATA has no pagination proof:
 a list reaching 30 rows is retained but refused as potentially truncated.
 Unknown response shapes fail closed. YEAR is requested once without bounds;
-its explicit zero is recorded as complete-empty raw index evidence. A future
-nonempty annual index is retained as partial; no annual download event is
-inferred. Daily reports and valuation history remain unobserved.
+its explicit zero is recorded as complete-empty raw index evidence. The annual
+download, daily reports and valuation history were unobserved then; see
+[2026-12-24](#2026-12-24-reports-lending-and-wrap-in-the-simple-mode).
 
 The ordinary ZIP has two deflated UTF-8 CSV entries, named with
 `TRADE_RECORD_LIST` and `CASHFLOW` prefixes. CSV parsing handles quoted fields,
@@ -1882,3 +1882,53 @@ directs PC leverage users to trader mode. Empty HTTP responses cannot show
 whether the gateway applied the filters observed on trader Socket.IO.
 [ADR 0026](../adr/0026-collector-unit-coverage.md#amendment-leverage-execution-evidence-cannot-assert-unverified-transport-coverage-2026-11-12)
 still applies. The catalogue's `execution` capability remains partial.
+
+## 2026-12-24: reports, lending and wrap in the simple mode
+
+Observed in the owner's signed-in browser at `https://simple.sbivc.co.jp`, on
+the gateway of section 18 (`POST /api/cccmdipresen/gw/trade`,
+`{event, data}`). Only read events were sent. No value, date or count of the
+account is recorded.
+
+**Annual report (`年間損益報告書`).** `tradeReportList` with `YEAR` is still an
+empty list. The public bundle downloads a row with event `yearlyPlReport` and
+`data` `{secureKey, basisYear}`, where `basisYear` is the first four digits of
+the row's `basisYmdDate`. It decodes the answer with the same code as
+`monthlyTradeReport`, so the collector expects the same JSON Buffer envelope
+with `application/pdf`. After the monthly and P&L files it now requests the
+file of every listed year. Neither a row nor a file has been seen: another row
+shape leaves the index `partial` with no download, another file shape that
+year's unit.
+
+**Daily reports are not collected.** `tradeReportList` accepts
+`statementType: "DAY"` on this gateway, with the request of section 22 or with
+year bounds. The download does not work here:
+
+| Request | Answer |
+| ------- | ------ |
+| `dailyTradeReport`, `basisYmdDate` | 200 `text/html`; starts with `%PDF-` and ends with `%%EOF`, but the bytes were passed through UTF-8 and hold U+FFFD, so no compressed stream can be read. The `Accept` header changes nothing |
+| `dailyTradeReport`, `basisYmDate` | `VALIDATION_ERROR` |
+| `monthlyTradeReport` with a day's date | the file of that month, byte for byte the same as for the month's own date |
+
+A signature check alone would have accepted the damaged file. The intact file
+exists only in the trader mode, which needs a second session. Every listed day
+was in a month that has a monthly report, and the monthly report lists that
+month's trades and cash movements, so the daily file should add no trade; its
+content could not be compared.
+
+**The monthly report states month-end values.** Its section `口座残高（現物）`
+is a text table of currency, `評価レート` (rate), `残高` (balance) and
+`日本円換算額（円）` (yen value), under one `総資産円換算額` (total in yen). It
+also lists currencies with no balance. This is the provider's own valuation
+history, one point a month, and the stored files already hold it. Reading it
+needs a PDF text reader
+([#1249](https://github.com/risu729/kogane/issues/1249)). The files are from
+iText 2.1.7: text in `UniJIS-UCS2-H` without a ToUnicode map, and in Identity-H
+with one.
+
+**Lending (`貸コイン`) and wrap (`ラップ・デリゲート`).** Both pages read
+`lendingStatusList` with `dalType` `["LENDING"]` or `["WRAP"]`, `status`,
+`historical`, `pageSize` and `pageNumber`. The answer has numeric `pageSize`,
+`pageNumber`, `totalSize`, `totalNumOfPages` and `list`. Both kinds were
+queried with both `historical` values, and each answer was an empty list.
+`lendingRequest` and `cancelLendingRequest` on the same path are writes.
