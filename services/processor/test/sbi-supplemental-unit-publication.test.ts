@@ -96,7 +96,9 @@ const core = (): Artifact[] => [
             currencyCashBalances: [
               {
                 currencyCode: "USD",
-                foreignScheduleCashBalances: [{ businessDate: "2099-09-03", keepCash: "10.00" }],
+                foreignScheduleCashBalances: [
+                  { businessDate: "2099-09-03", daysLater: 0, keepCash: "10.00" },
+                ],
               },
             ],
           },

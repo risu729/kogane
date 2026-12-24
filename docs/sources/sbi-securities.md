@@ -235,7 +235,7 @@ provider values:
   inferred. The fields and their closed shape class are the named remaining
   provider limitation. (Since 2026-12-24 a blank in these two fields no longer
   makes the capture partial; see
-  [below](#2026-12-24-blank-usd-cash-metrics-do-not-hide-the-cash-balance).)
+  [below](#2026-12-24-the-usd-cash-balance-of-the-current-business-day).)
 
 This was diagnosis of stored evidence, with no collector invocation or SBI
 login. It does not establish deployed parser version, publication of corrected
@@ -1748,7 +1748,7 @@ rows then has not been observed. Every stored trade's id changes once to the
 rewritten
 ([release note](../observations.md#sbi-securities-a-foreign-trade-keeps-its-external-id-when-its-security-is-renamed-or-delisted-trade-records-110)).
 
-## 2026-12-24: blank USD cash metrics do not hide the cash balance
+## 2026-12-24: the USD cash balance of the current business day
 
 Collection quality showed `foreign-cash-balances` without a current capture on
 any day, so the USD cash (`keep_cash`) was in no current read although every
@@ -1759,11 +1759,28 @@ string on all five, `amountPayValue` an empty string on the first row only.
 `keepCash`, `buyPossibleAmount` and `remainingBuyPossibleAmount` were exact
 decimals on every row.
 
+An aggregate over the stored parses (counts of
+`daysLater`, day offsets and equalities, no values) found:
+
+- Every capture has exactly one row with `daysLater` 0. On a weekday it is
+  dated the capture's day in Tokyo; on a weekend or holiday it is dated the
+  next business day. The other rows are the following business days.
+- `keepCash` of a later day differs from the current day's in a minority of the
+  captures, so the last row is not today's balance.
+- `buyPossibleAmount` differs from `remainingBuyPossibleAmount` in a few.
+
+The site's own page (口座管理, 外貨建 買付余力, read in the browser the same
+day) lists the days as 当日 and `N営業日後`, up to ten dates. It leaves 預り金,
+支払額・出金額 and 受取額・入金額 as `-` for 当日 and gives only 残高合計額 and
+買付余力 there. 残高合計額 on every date, and 預り金 where shown, equalled the
+account summary's USD deposit, so that day could not tell the columns apart.
+
 What the two blanks mean is still unobserved, and neither becomes zero. But the
-row itself was read, and the provider states no value in those two cells, so
-the capture lacks nothing. Parser `sbi-foreign-cash-balances` 0.2.3 records each
-as an `info` issue of impact `field` and leaves the capture complete. An empty
-string in any other metric, or any other text that is not a decimal, still
-makes it partial
-([release note](../observations.md#sbi-securities-blank-usd-cash-metrics-leave-the-capture-complete-cash-balances-023),
-[ADR 0094](../adr/0094-sbi-foreign-unit-price-precision.md#amendment-2026-12-24-blank-cash-metrics-are-field-gaps)).
+row itself was read, and the provider states no value in those cells, so the
+capture lacks nothing. Parser `sbi-foreign-cash-balances` 0.2.3 therefore
+publishes the current day's row only, keeps the later rows in `extra.laterDays`,
+and records each blank as an `info` issue of impact `field`. An empty string in
+any other metric, or any other text that is not a decimal, still makes the
+capture partial
+([release note](../observations.md#sbi-securities-usd-cash-is-the-current-days-row-and-enters-current-reads-cash-balances-023),
+[ADR 0094](../adr/0094-sbi-foreign-unit-price-precision.md#amendment-2026-12-24-the-usd-cash-balance-is-the-current-days-row)).

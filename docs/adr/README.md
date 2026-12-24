@@ -333,7 +333,8 @@ for current behavior.
   transaction identity, closed replay diagnostics; amendment 2026-12-01
   (accepted, #1603): the external id is built from the trade's own fields, not
   the security's name, RIC or listing status; amendment 2026-12-24 (accepted):
-  the two cash metrics SBI leaves blank are field gaps, not a partial capture
+  the USD cash balance is the current business day's row, and the two metrics
+  SBI leaves blank are field gaps, not a partial capture
 - [ADR 0095: SBI Shinsei selected-period savings history](0095-sbi-shinsei-selected-period-history.md)
   — accepted; whole-retention account units, request-bound empty claims and
   shared transaction identity

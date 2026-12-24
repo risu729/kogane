@@ -12,6 +12,7 @@ import { sbiDocumentFixture } from "../../../packages/parsers/test/sbi-documents
 import { registerCollectionRun } from "../src/collection/index.ts";
 import { parseJob } from "../src/worker.ts";
 import { createD1ObservationReader } from "../../../packages/read-model/src/d1.ts";
+import { PAGE_LIMIT } from "../../../packages/read-model/src/scope.ts";
 import { sbiDocuments } from "../../../packages/parsers/src/parsers/sbi-documents.ts";
 import { persistSbiAcquisition } from "../../collector-sbi-securities/src/acquisition.ts";
 import { sbiForeignCashBalances } from "../../../packages/parsers/src/parsers/sbi-foreign-cash-balances.ts";
@@ -79,8 +80,23 @@ test("separate mailbox terminals preserve healthy financial publication and neve
                   currencyCashBalances: [
                     {
                       currencyCode: "USD",
+                      // The observed shape: the current business day and a
+                      // later one, blank in the metrics SBI leaves out.
                       foreignScheduleCashBalances: [
-                        { businessDate: "2020-01-02", keepCash: "10.00" },
+                        {
+                          businessDate: "2020-01-02",
+                          daysLater: 0,
+                          keepCash: "10.00",
+                          transferPossibleAmount: "",
+                          amountPayValue: "",
+                        },
+                        {
+                          businessDate: "2020-01-06",
+                          daysLater: 1,
+                          keepCash: "4.00",
+                          transferPossibleAmount: "",
+                          amountPayValue: "0.00",
+                        },
                       ],
                     },
                   ],
@@ -211,6 +227,18 @@ test("separate mailbox terminals preserve healthy financial publication and neve
       .bind(financial!.id)
       .first<{ n: number }>();
     expect(published?.n).toBe(rejectedCore ? 0 : 1);
+    // The blanks leave the capture current, and the balance read is today's,
+    // not the later day's (ADR 0094, amendment 2026-12-24).
+    if (!rejectedCore)
+      expect(
+        (
+          await createD1ObservationReader(env.DB).listLatestBalances({
+            source: "sbi-securities",
+            offset: 0,
+            limit: PAGE_LIMIT,
+          })
+        ).map((row) => [row.metric, row.amount_text, row.as_of]),
+      ).toEqual([["keep_cash", "10.00", "2020-01-02"]]);
     if (rejectedCore) {
       const document = await env.DB.prepare(
         "SELECT a.id FROM fetch_artifacts a JOIN fetch_runs r ON r.id=a.fetch_run_id WHERE r.source_run_key=? AND a.dataset='delivered-document-pdf'",
