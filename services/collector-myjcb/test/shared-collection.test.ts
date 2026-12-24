@@ -1034,8 +1034,9 @@ describe("a scheduled bonus payment is noticed per card (ADR 0152)", () => {
     redactedStatementHtml(
       `<html><body><h1>${h1}</h1><div class="detail-list-01"><div class="head">ご利用日 ご利用先など 支払区分 ご利用金額</div>${rows}</div></body></html>`,
     );
-  const empty =
-    '<div class="content"><div class="item-cell"><div class="cell w-100per">ご利用明細はございません。</div></div></div>';
+  const notice =
+    '<div class="item-cell"><div class="cell w-100per">ご利用明細はございません。</div></div>';
+  const empty = `<div class="content"><div class="item">${notice}</div></div>`;
   const usage = async (
     body: string | null,
     code: "scheduled_payments_page" | "schedule_page_fetch" = "scheduled_payments_page",
@@ -1078,5 +1079,35 @@ describe("a scheduled bonus payment is noticed per card (ADR 0152)", () => {
   test("a page that was not fetched, or of another heading, is unreadable", async () => {
     expect(await usage(null, "schedule_page_fetch")).toEqual([[ref, "failed"]]);
     expect(await usage(page(empty, "架空のご利用明細"))).toEqual([[ref, "failed"]]);
+  });
+
+  test("only the observed notice alone in the only ledger reads unused", async () => {
+    for (const body of [
+      page(""),
+      page(`<div>${row}</div>`),
+      page("<table><tr><td>1,000円</td></tr></table>"),
+      page(empty + "<table><tr><td>1,000円</td></tr></table>"),
+      page(`${empty}</div><div class="detail-list-01"><table><tr><td>1,000円</td></tr></table>`),
+    ])
+      expect(await usage(body)).toEqual([[ref, "failed"]]);
+    expect(await usage(page(empty + row))).toEqual([[ref, "partial"]]);
+  });
+
+  test("a credit card that stopped before the page is unreadable, not silent", async () => {
+    const stopped = connection("account-one", "human-required");
+    const plan = async (stopCode: ConnectionStopCode) =>
+      (
+        await myJcbRunPlan(
+          input({
+            status: "partial",
+            connections: [
+              { ...stopped, summary: { ...stopped.summary, stopCode } },
+              connection("account-two"),
+            ],
+          }),
+        )
+      ).run.reports.filter((report) => report.reportKind === "usage-check");
+    expect(await plan("credit_menu")).toMatchObject([{ reportRef: ref, outcome: "failed" }]);
+    expect(await plan("debit")).toEqual([]);
   });
 });

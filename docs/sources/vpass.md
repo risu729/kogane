@@ -217,4 +217,4 @@ whose rows are hidden. The exact amount of an installment debt, stated here in
 steps of 1,000 JPY, can't be observed until there is one. Each card's daily
 credit run answers two usage checks ([ADR 0152](../adr/0152-usage-checks.md))
 from the same answer: `installment-balance` and `cashing-balance`, `in_use` when
-a balance is not zero.
+a balance is not zero. A debt under 1,000 JPY may read as zero there.

@@ -72,6 +72,9 @@ describe("Mizuho typed HTML readers", () => {
     const page = parseAccountPage(mizuhoAccountHtml(mizuhoAccountCard() + other));
     expect(page.accounts.map((account) => account.sourceIndex)).toEqual(["000"]);
     expect(page.otherAccountCount).toBe(1);
+    // Listed outside the observed kind of card.
+    const elsewhere = mizuhoAccountCard() + '<div><span id="txtAccType_001">定期預金</span></div>';
+    expect(parseAccountPage(mizuhoAccountHtml(elsewhere)).otherAccountCount).toBe(1);
     const parsed = run(mizuhoAccountList, mizuhoAccountHtml(mizuhoAccountCard() + other), meta());
     expect(parsed.observations).toHaveLength(2);
     expect(parsed.warnings).toEqual(["mizuho_other_account_kind_not_read"]);

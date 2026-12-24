@@ -342,6 +342,12 @@ function assertStoppedCoreScope(
 const COLLECTED_PRODUCTS: ReadonlySet<unknown> = new Set(["001", "003"]);
 
 /**
+ * Funds and FX margin: with neither account opened, their hidden rows always
+ * say that no balance was obtained.
+ */
+const UNOPENED_PRODUCTS: ReadonlySet<unknown> = new Set(["008", "010"]);
+
+/**
  * Whether the overall balance shows a product Kogane does not collect (ADR
  * 0152): a time, installment or structured deposit, a fund, FX or a loan. The
  * bank's page shows the rows whose display flag is `"1"` and no others; the
@@ -364,16 +370,23 @@ function otherProductUsage(artifacts: readonly RawArtifact[]): UsageCheckResult 
     ...(assets as Record<string, unknown>[]).map((row) => ({
       type: row["assetGrsBalanceAccountType"],
       shown: row["assetItmDispFlg"],
+      obtained: row["assetAcqRsltFlg"],
       balance: row["assetBalance"],
     })),
     ...(loans as Record<string, unknown>[]).map((row) => ({
       type: row["loanGrsBalanceAccountType"],
       shown: row["loanItmDispFlg"],
+      obtained: row["loanAcqRsltFlg"],
       balance: row["loanBalance"],
     })),
   ].filter((row) => !COLLECTED_PRODUCTS.has(row.type));
   if (products.some((row) => row.shown === "1")) return "in_use";
-  return products.every((row) => row.shown === "0" && row.balance === "0")
+  return products.every(
+    (row) =>
+      row.shown === "0" &&
+      row.balance === "0" &&
+      (row.obtained === "1" || UNOPENED_PRODUCTS.has(row.type)),
+  )
     ? "unused"
     : "unreadable";
 }

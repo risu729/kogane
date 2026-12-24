@@ -24,7 +24,7 @@ import { readJPointHistory } from "../../../packages/domain/src/myjcb-jpoint-his
 // The collector manifest records a stopped connection as a closed stop code, a
 // month position and a count of the months it kept (ADR 0005's amendment), so
 // the free text of an upstream error never reaches the shared bucket either.
-import { bonusPaymentRowCount } from "./parsers";
+import { bonusPaymentPage } from "./parsers";
 import { assertRedactedHtml } from "./redaction";
 import {
   CONNECTION_STOP_CODES,
@@ -831,17 +831,24 @@ function switchOutcome(
  * Whether a card has bonus payments scheduled (ADR 0152). No parser reads the
  * ボーナス払い page, stored as `credit-schedule-NN.html` with any page whose
  * heading was never observed, because it has never been seen with rows. Null
- * for a connection whose menu lists no schedule page (a debit card).
+ * for a connection whose menu lists no schedule page (a debit card), and for
+ * one that stopped before it was known to be a credit card.
  */
-function bonusPaymentUsage(connection: SharedConnectionRun): UsageCheckResult | null {
-  if (!connection.summary.schedulePages?.length) return null;
-  if (connection.summary.schedulePages.some((page) => page.code === "schedule_page_fetch"))
-    return "unreadable";
-  const rows = connection.artifacts
+function bonusPaymentUsage({ summary, artifacts }: SharedConnectionRun): UsageCheckResult | null {
+  const credit = artifacts.some((artifact) => artifact.dataset === "credit-menu");
+  if (!summary.schedulePages?.length)
+    return summary.stopCode !== undefined && (credit || summary.stopCode.startsWith("credit_"))
+      ? "unreadable"
+      : null;
+  const pages = artifacts
     .filter((artifact) => artifact.filename.startsWith("credit-schedule-"))
-    .map(({ body }) => (typeof body === "string" ? bonusPaymentRowCount(body) : undefined));
-  if (rows.some((count) => count !== undefined && count > 0)) return "in_use";
-  return rows.length > 0 && rows.every((count) => count === 0) ? "unused" : "unreadable";
+    .map(({ body }) => (typeof body === "string" ? bonusPaymentPage(body) : undefined));
+  if (pages.includes("rows")) return "in_use";
+  return pages.length > 0 &&
+    pages.every((page) => page === "empty") &&
+    summary.schedulePages.every((page) => page.code !== "schedule_page_fetch")
+    ? "unused"
+    : "unreadable";
 }
 
 function pointUnitKey(connectionId: string): string {

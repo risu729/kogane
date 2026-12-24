@@ -948,8 +948,8 @@ The account list is the page every product's balance entry leads to
 foreign-currency or Global Account deposit would show there as a further card.
 Until now such a card failed the whole run with `unsupported-account-kind`. The
 collector and `mizuho-account-list` 1.1.0 now read the ordinary accounts and
-count the cards that state another kind (`txtAccType_NNN` other than
+count what else states a kind (`txtAccType_NNN` other than an ordinary card's
 `普通預金`). The count is the usage check `other-accounts`
-([ADR 0152](../adr/0152-usage-checks.md)). Such a card has not been observed: a
-card that states no kind, and a list without an ordinary account, are still
-refused.
+([ADR 0152](../adr/0152-usage-checks.md)). Such an entry has not been observed.
+A card that states no kind, an ordinary deposit in a currency other than yen and
+a list without an ordinary account are still refused, which fails the run.

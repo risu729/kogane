@@ -559,6 +559,13 @@ function vpassFailedRunPlan(run: VpassFailedRun): PersistRunPlan {
           outcome: "failed",
           safeErrorCode: "collector_failed",
         },
+        // The card's credit answer was not read; its scope still answers.
+        ...(run.runKind === "credit"
+          ? [
+              usageCheckReport("installment-balance", "unreadable", run.unitKey),
+              usageCheckReport("cashing-balance", "unreadable", run.unitKey),
+            ]
+          : []),
       ],
       transformations: [],
     },
@@ -664,6 +671,7 @@ const CASHING_FIELDS = [
  * does not collect (ADR 0152): installments, which it states only in steps of
  * 1,000 JPY, and cashing, whose rows are not published. A hidden row's zero is
  * no balance (ADR 0105), but a card with no such debt has nothing to collect.
+ * A debt under 1,000 JPY may read as zero.
  */
 function creditUsage(authoriRawJson: string, fields: readonly string[]): UsageCheckResult {
   let parsed: unknown;
@@ -676,8 +684,12 @@ function creditUsage(authoriRawJson: string, fields: readonly string[]): UsageCh
     objectField(objectField(parsed, "body"), "content"),
     "AuthoriShokaiDisplayServiceBean",
   );
-  const values = fields.map((field) => objectField(objectField(bean, "authoriShokaiVo"), field));
-  if (!values.every((value) => typeof value === "string" && /^[+-]?\d{1,16}$/u.test(value)))
+  const vo = objectField(bean, "authoriShokaiVo");
+  const values = fields.map((field) => objectField(vo, field));
+  if (
+    objectField(vo, "dataNotFindFlag") !== false ||
+    !values.every((value) => typeof value === "string" && /^[+-]?\d{1,16}$/u.test(value))
+  )
     return "unreadable";
   return values.every((value) => /^[+-]?0+$/u.test(value as string)) ? "unused" : "in_use";
 }

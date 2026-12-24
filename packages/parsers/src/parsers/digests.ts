@@ -105,7 +105,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/merpay.ts":
       "05281e3f458836a933559d2714ff12050ce11be2da60642f1ed875eb4544973d",
     "poc/observation-pipeline/src/parsers/mizuho-html.ts":
-      "0fc495201aa1cec27d8e5566c5efdf78a9286be0a24d3614f928b8da371a98fe",
+      "5f5397e9f8cc438d9baadf607d7d420f3720fdadffb428c8239a7dce87cb35bc",
     "poc/observation-pipeline/src/parsers/mizuho.ts":
       "e3146222061bf0b154917804c2030983166b0120bca2dfe3e3002667100976bc",
     "poc/observation-pipeline/src/parsers/mobile-suica-sf-history.ts":
@@ -485,7 +485,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     },
     "mizuho-account-list": {
       version: "1.1.0",
-      codeDigest: "e04d51229c79d403ea9db94d45f7f51ee6e9f7b44ae8ab2d54c23f2efb76c3e0",
+      codeDigest: "64eccb911772b2086f7fa802e4d5bed3fcb6cb9a449e5a4c62360a888375a9b3",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -500,7 +500,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     },
     "mizuho-ordinary-history": {
       version: "1.2.1",
-      codeDigest: "e04d51229c79d403ea9db94d45f7f51ee6e9f7b44ae8ab2d54c23f2efb76c3e0",
+      codeDigest: "64eccb911772b2086f7fa802e4d5bed3fcb6cb9a449e5a4c62360a888375a9b3",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

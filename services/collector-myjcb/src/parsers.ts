@@ -647,13 +647,27 @@ export function schedulePageKind(html: string): MyJcbSchedulePageKind {
 }
 
 /**
- * The rows of a ボーナス払い page (amendment j), an empty ledger's notice not
- * counted, or undefined for a page that is not one or shows no ledger.
+ * Whether a ボーナス払い page (amendment j) shows scheduled payments: `empty`
+ * only for the observed shape, one ledger whose one content block says nothing
+ * but 「ご利用明細はございません。」; `rows` when a ledger holds a readable row;
+ * otherwise undefined. The page has never been seen with rows, so any other
+ * shape is not taken for empty.
  */
-export function bonusPaymentRowCount(html: string): number | undefined {
+export function bonusPaymentPage(html: string): "empty" | "rows" | undefined {
   if (schedulePageKind(html) !== "bonus") return undefined;
-  const page = readMyJcbStatementPage(parse(html));
-  return page.ledgerCount === 0 ? undefined : page.rowCount;
+  const document = parse(html);
+  if (readMyJcbStatementPage(document).rowCount > 0) return "rows";
+  const ledgers = findElements(document, (element) => hasClass(element, "detail-list-01"));
+  const blocks = ledgers.flatMap((ledger) =>
+    findElements(ledger, (element) => element !== ledger && element.parentNode === ledger),
+  );
+  return ledgers.length === 1 &&
+    blocks.length === 2 &&
+    hasClass(blocks[0]!, "head") &&
+    hasClass(blocks[1]!, "content") &&
+    compactText(blocks[1]!) === "ご利用明細はございません。"
+    ? "empty"
+    : undefined;
 }
 
 /**

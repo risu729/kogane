@@ -2734,6 +2734,8 @@ answers were taken.
 
 The ボーナス払い page is stored but not parsed, because it has only been seen
 empty. Each credit card's stored page now answers the usage check
-`bonus-payment` ([ADR 0152](../adr/0152-usage-checks.md)): `unused` for its
-empty ledger, `in_use` once it shows a row, `unreadable` when it could not be
-fetched or has another heading.
+`bonus-payment` ([ADR 0152](../adr/0152-usage-checks.md)): `unused` only when
+its one ledger holds nothing but `ご利用明細はございません。` (no usage details;
+the shape of both cards' pages on 2026-12-23), `in_use` once it shows a row, and
+`unreadable` for any other shape or heading, a failed fetch, or a credit card
+that stopped before the page.

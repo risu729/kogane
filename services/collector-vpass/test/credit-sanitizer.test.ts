@@ -92,8 +92,9 @@ test("snapshot run keeps the existing card-NNN plus durable-binding unit shape",
     [installment]: "partial",
     [cashing]: "partial",
   });
-  expect(await usage({ divisionBalance: "", cashingBalance: null })).toEqual({
-    [installment]: "failed",
-    [cashing]: "failed",
-  });
+  for (const unread of [
+    { divisionBalance: "", cashingBalance: null },
+    { divisionBalance: "0", dataNotFindFlag: true },
+  ])
+    expect(await usage(unread)).toEqual({ [installment]: "failed", [cashing]: "failed" });
 });

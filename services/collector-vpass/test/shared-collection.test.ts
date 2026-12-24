@@ -519,6 +519,24 @@ describe("G1-09 a card that collected nothing stays a failure", () => {
     expect([...bucket.entries.keys()]).toEqual([terminalKey("vpass", `${sessionRunId}-card-001`)]);
   });
 
+  test("a failed credit run answers the card's usage checks as unreadable", async () => {
+    const bucket = new FakeR2Bucket();
+    await persistFailedRun(bucket, {
+      sessionRunId,
+      unitKey: "card-001",
+      runKind: "credit",
+      startedAt: "2026-09-11T21:00:00.000Z",
+      failedAt: "2026-09-11T21:00:30.000Z",
+    });
+    const read = await readTerminal(bucket, "vpass", `${sessionRunId}-credit-card-001`);
+    if (read.outcome !== "found") throw new Error("unreachable");
+    expect(read.manifest.reports.map((report) => [report.reportRef, report.outcome])).toEqual([
+      ["terminal", "failed"],
+      ["usage-check.cashing-balance.card-001", "failed"],
+      ["usage-check.installment-balance.card-001", "failed"],
+    ]);
+  });
+
   test("a session that failed before a card was selected is its own unit", async () => {
     const bucket = new FakeR2Bucket();
     await persistFailedRun(bucket, {

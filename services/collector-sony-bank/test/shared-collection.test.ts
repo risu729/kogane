@@ -631,7 +631,7 @@ describe("a product Kogane does not collect is noticed (ADR 0152)", () => {
       return {
         assetGrsBalanceAccountType: key,
         assetItmDispFlg: key === "001" || key === "003" ? "1" : "0",
-        assetAcqRsltFlg: key === "008" ? "0" : "1",
+        assetAcqRsltFlg: key === "008" || key === "010" ? "0" : "1",
         assetBalance: key === "001" ? "1000" : "0",
         ...(key === type ? row : {}),
       };
@@ -656,6 +656,8 @@ describe("a product Kogane does not collect is noticed (ADR 0152)", () => {
   test("a hidden row with a balance, another shape or no balance page is unreadable", async () => {
     expect(await usage(gross("005", { assetBalance: "5" }))).toBe("failed");
     expect(await usage(gross("005", { assetItmDispFlg: "2" }))).toBe("failed");
+    // Hidden, but only because its balance may not have been read.
+    expect(await usage(gross("002", { assetAcqRsltFlg: "0" }))).toBe("failed");
     for (const body of ['{"synthetic":"balance"}', "null"])
       expect(await usage(body)).toBe("failed");
     expect(await usage(gross(), { status: "failed", artifacts: [] })).toBe("failed");
