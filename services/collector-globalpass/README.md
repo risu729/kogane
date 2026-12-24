@@ -84,12 +84,12 @@ configuration.
 
 ## Capture and storage plan
 
-- `daily`: recaptures the current and previous months. Every Worker entry point
-  (`alarmCollection` behind `runScheduled` and `runOperation`, and the unused
-  `scheduled` handler) runs `daily` only (`src/worker.ts`).
-- `backfill` (captures every selector-offered month in 1 session) remains in the
-  container contract (`src/model.ts`, `container/server.mjs`), but no Worker
-  entry point requests it since the manual routes were retired.
+- `daily`: recaptures the current and previous months. The scheduled run uses it
+  on every day but the 1st and 15th (JST).
+- `backfill`: captures every selector-offered month in 1 session. The scheduled
+  runs of the 1st and 15th (JST) and every requested run (`runOperation`) use it
+  (`collectionModeFor` in `src/model.ts`,
+  [ADR 0026 amendment](../../docs/adr/0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month)).
 - Shared DATA (`kogane-raw-evidence`): saves each page to
   `objects/<2 hex>/<sha256>`, writing terminal
   `runs/prestia-globalpass/<run-id>/terminal.json` last.
@@ -230,9 +230,13 @@ No Queue is introduced: a `daily` run has at most 10 HTML pages (2 months × the
 5-page cap, `ACTIVITY_PAGE_CAP` in `container/server.mjs`) + 1 manifest. The
 daily runs whose durations are recorded here (one page per month) fit the
 15-minute window; no duration of a run near the page cap is recorded. A
-`backfill` could hold up to 75 pages (15 months × 5); the 15-month backfill of
-2026-08-30 predates page walking, a multi-page backfill has not been measured,
-and no Worker entry point requests one. Queue splitting would repeat browser
+`backfill` could hold up to 75 pages (15 months × 5). In the daily runs of
+2026-12-18 to 2026-12-23 one month took 1.7 to 2.5 seconds and everything else,
+the challenge included, at most 151 seconds, so 75 pages at 2.5 seconds would
+end after about 6 minutes, inside the 13-minute execution deadline
+(`packages/collection/src/schedule-lease.ts`). The 15-month backfill of
+2026-08-30 predates page walking and a multi-page backfill has not been
+measured. Queue splitting would repeat browser
 login and Turnstile each month and complicate completeness boundaries.
 Reconsider only after measuring a time-limit overrun.
 

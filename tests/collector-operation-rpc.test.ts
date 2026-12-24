@@ -104,6 +104,8 @@ const REQUESTED_RUN: Readonly<Record<string, string>> = {
   "collector-st-george": "this.#run(cron, time, true)",
   // Not a login decision: a requested run reads every statement (ADR 0042).
   "collector-prestia-bank": "this.#run(cron, time, true)",
+  // A requested run reads every offered month (ADR 0026).
+  "collector-globalpass": "this.#run(cron, time, true)",
   "collector-sbi-vc-trade": 'this.#run(cron, time, accepted.action === "refresh-session")',
 };
 
@@ -121,6 +123,17 @@ describe("collector entrypoints", () => {
     );
   });
 
+  test("GLOBAL PASS's alarm decides by the day, and a request reaches the run", () => {
+    const entrypoint = readFileSync(
+      join(REPO_ROOT, "services/collector-globalpass/src/schedule-entrypoint.ts"),
+      "utf8",
+    );
+    expect(entrypoint).toContain("return this.#run(cron, scheduledTime, false)");
+    expect(entrypoint).toContain(
+      "return alarmCollection(this.env, cron, scheduledTime, requested)",
+    );
+  });
+
   for (const workspace of workspaces)
     test(`${workspace} serves runOperation for its own workspace`, () => {
       const entrypoint = readFileSync(
@@ -132,8 +145,8 @@ describe("collector entrypoints", () => {
         `return runCollectorOperation(request, "${workspace}", (cron, time`,
       );
       // Two collectors treat an accepted request as the operator's decision
-      // (ADR 0069, 2026-11-08 amendment) and PRESTIA reads every statement;
-      // the rest run exactly as the alarm.
+      // (ADR 0069, 2026-11-08 amendment) PRESTIA reads every statement
+      // and GLOBAL PASS every month; the rest run exactly as the alarm.
       expect(entrypoint).toContain(REQUESTED_RUN[workspace] ?? "this.runScheduled(cron, time)");
       const worker = readFileSync(join(REPO_ROOT, "services", workspace, "src/worker.ts"), "utf8");
       // V Point shares its collection runtime between scheduled RPC and durable owner jobs.
