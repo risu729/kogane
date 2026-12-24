@@ -202,6 +202,13 @@ describe("PRESTIA bank Worker shared DATA acquisition", () => {
       releaseSha: "0000000000000000000000000000000000000000",
     });
   });
+  it("asks for every statement only when the caller does", async () => {
+    const collect = vi.fn(async (_input: { everyStatement?: boolean }) => collection()),
+      handler = createHandler({ collect });
+    await handler.alarmCollection(env);
+    await handler.alarmCollection(env, true);
+    expect(collect.mock.calls.map(([input]) => input.everyStatement)).toEqual([false, true]);
+  });
   it("collects once and persists a terminal-last sanitized bank snapshot, not credentials", async () => {
     const collect = vi.fn(async () => collection()),
       handler = createCollection({ collect, persist: persistPrestiaBankRun });

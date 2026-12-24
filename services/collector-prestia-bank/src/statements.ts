@@ -149,21 +149,25 @@ export function readStatementRows(
 }
 
 /**
- * Which statements a run downloads, with no stored state (ADR 0042 amendment
- * 2026-12-10, statements). On the first day of a JST month: every offered
- * year up to the newest year the menu lists (a newer year has no statement
- * yet, and an empty year list was never observed). On other days: only the
- * menu's rows for the current and previous issue months, so a new statement
- * is kept within a day of appearing.
+ * Which statements a run downloads, with no stored state (ADR 0042 amendments
+ * 2026-12-10, statements, and 2026-12-24). On the first day of a JST month, or
+ * when the caller asks for every statement: every offered year up to the
+ * newest year the menu lists (a newer year has no statement yet, and an empty
+ * year list was never observed). Otherwise: only the menu's rows for the
+ * current and previous issue months, so a new statement is kept within a day
+ * of appearing.
  */
-export function statementPlan(today: string): {
+export function statementPlan(
+  today: string,
+  everyStatement = false,
+): {
   full: boolean;
   years: (offered: readonly number[], menuMonths: readonly string[]) => number[];
   wanted: (issueMonth: string) => boolean;
 } {
   const year = Number(today.slice(0, 4)),
     month = Number(today.slice(5, 7));
-  const full = today.slice(8, 10) === "01";
+  const full = everyStatement || today.slice(8, 10) === "01";
   const previous = month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, "0")}`;
   return {
     full,

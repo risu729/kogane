@@ -253,8 +253,8 @@ function refusal(failureCode: string): ScheduledResult {
  * The collector side, called from each collector's `ScheduledCollection`
  * entrypoint with its own workspace name and its own `runScheduled`. The
  * request is checked against the connection table *before* anything runs; a
- * valid request runs the connection's job exactly as its alarm would, through
- * the same lease, so an operation and the alarm can never run one source twice
+ * valid request runs the connection's job as its alarm would (see `request`
+ * for the collectors that do more), through the same lease, so an operation and the alarm can never run one source twice
  * at once. A refusal contacts nobody.
  */
 export async function runCollectorOperation(
@@ -266,7 +266,8 @@ export async function runCollectorOperation(
     /**
      * The accepted request itself. A collector may treat it as the operator's
      * explicit decision where its alarm would wait for one (St George's
-     * login block, SBI VC's login cooldown); the alarm never passes it.
+     * login block, SBI VC's login cooldown), and PRESTIA reads every statement
+     * PDF on one (ADR 0042); the alarm never passes it.
      */
     request: CollectorOperationRequest,
   ) => Promise<ScheduledResult>,
