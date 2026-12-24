@@ -39,6 +39,7 @@ async function settle(page: Page, wanted: "login" | "passkey" | "detail", other:
  * passkey's answer. A page that reloads itself makes Chromium repeat a form
  * POST, and a script can loop, so anything beyond that is stopped before it
  * leaves the browser. Other requests, such as the site's own checks, pass.
+ * `guardSingleSubmit` allows one request per address and does not fit here.
  */
 async function limitLogin(page: Page, onRepeat: () => void) {
   const client = await page.createCDPSession();
@@ -57,6 +58,9 @@ async function limitLogin(page: Page, onRepeat: () => void) {
     if (count > limit) onRepeat();
   });
   const patterns = [...HOSTS].map((host) => ({ urlPattern: `https://${host}/*` }));
+  // A service worker would send requests where this session can't stop them.
+  await client.send("Network.enable");
+  await client.send("Network.setBypassServiceWorker", { bypass: true });
   await client.send("Fetch.enable", { patterns });
 }
 
