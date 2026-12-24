@@ -489,19 +489,19 @@ period: the old name is refused, never kept beside the new one.
 
 - One word, `view`, picks what a tool answers, and `measure` names the measure,
   on every tool.
-- A client that sends `collection`, `page` or the old `view` meaning gets an
-  `invalid_request` naming the argument, and re-reads the tool list.
+- A client that sends `collection`, `page` or the old `view` meaning is refused
+  (how, under [decision 1 as implemented](#decision-1-as-implemented)), and
+  re-reads the tool list.
 
 ### Decision 1 as implemented
 
-- **Tools.** `view` and `measure` are renamed as decided. The shared query spec
-  carries the same measure, so `filters.view` of `kogane.financial.query` and
-  `kogane.context.open` is `filters.measure` too, and so is the body of
-  `POST /api/v2/query`, which reads that spec. No screen sent it.
+- **Tools.** `view` and `measure` are renamed as decided. The query spec carries
+  the same measure, so `filters.view` of `kogane.financial.query` and
+  `query.filters.view` of `kogane.context.open` are `filters.measure` too.
 - **Routes.** Every path segment and query parameter is as it was: a tool's
-  `measure` is the route's `view` parameter. `mustMatch` names the tool's
-  arguments on both, so a route's `cursor_mismatch` says `view` for its path and
-  `measure` for its `view`.
+  `measure` is the route's `view` parameter, on `GET /api/v2/query` as well.
+  `mustMatch` names the tool's arguments on both, so a route's `cursor_mismatch`
+  says `view` for its path and `measure` for its `view`.
 - **Refusals.** A page read answers an old name with `400 invalid_request`. Its
   refs name `view` when that is missing or holds a measure, and an unknown key
   only as `(body)`, because this refusal never repeats the caller's own text.

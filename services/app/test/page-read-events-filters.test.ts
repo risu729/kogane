@@ -9,7 +9,7 @@
 import { env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { CHANGES_SINCE_HANDLERS } from "../../../packages/domain/src/changes-since";
-import { ACTIVITY_CURSOR_INPUTS, filteredPaging } from "../src/events-api";
+import { filteredPaging } from "../src/events-api";
 import { pageReadMcpTools, pageReadStore } from "../src/page-read-tools";
 import { seedRegistry, seedRun } from "./fixtures";
 import { pageReadHarness, RECORDS_GRANT, tableCounts } from "./page-read-harness";
@@ -245,7 +245,7 @@ describe("the filtered activity list", () => {
       expect(refused.status, query).toBe(400);
       expect(refused.body, query).toMatchObject({
         error: "cursor_mismatch",
-        mustMatch: [...ACTIVITY_CURSOR_INPUTS],
+        mustMatch: ["view", "basis", "since", "before", "account", "source"],
       });
     }
     // The same filters spelled another way are the same filters.

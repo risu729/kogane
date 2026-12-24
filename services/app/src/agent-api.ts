@@ -420,7 +420,9 @@ export async function agentApi(
 
 /**
  * `GET /api/v2/query`: the same service the agent calls, for the human UI.
- * Parameters are the query spec's own fields; nothing else is accepted.
+ * Parameters are the query spec's own fields, except that the measure is `view`
+ * here, as on the UI's other routes (ADR 0128, amendment 2026-11-22); nothing
+ * else is accepted, the spec's `measure` included.
  */
 export async function sharedQueryApi(
   request: Request,
@@ -443,7 +445,8 @@ export async function sharedQueryApi(
     else if (key === "limit") {
       if (!/^[1-9][0-9]{0,3}$/u.test(value)) throw new HttpError(400, "invalid_query");
       limit = Number(value);
-    } else filters.push([key, value]);
+    } else if (key === "measure") throw new HttpError(400, "unsupported_semantics");
+    else filters.push([key === "view" ? "measure" : key, value]);
   }
   if (intent === null) throw new HttpError(400, "invalid_query");
   const parsed = parseQueryRequest({

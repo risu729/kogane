@@ -272,12 +272,12 @@ and other MCP clients' included (owner, 2026-11-08 04:21 UTC;
 
 ### Intents
 
-| Intent           | Answers                                                 | Filters                                             | Requires       |
-| ---------------- | ------------------------------------------------------- | --------------------------------------------------- | -------------- |
-| `coverage`       | What the granted perimeter covers, and where nothing is | `source`                                            | `summary.read` |
-| `holdings`       | Adopted holdings per unit                               | `source`, `account`                                 | `summary.read` |
+| Intent           | Answers                                                 | Filters                                                | Requires       |
+| ---------------- | ------------------------------------------------------- | ------------------------------------------------------ | -------------- |
+| `coverage`       | What the granted perimeter covers, and where nothing is | `source`                                               | `summary.read` |
+| `holdings`       | Adopted holdings per unit                               | `source`, `account`                                    | `summary.read` |
 | `reported-state` | What the provider reported                              | `source`, `account`, `instrument`, `metric`, `measure` | `records.read` |
-| `activity`       | Adopted events in a period                              | `source`, `account`, `from`, `to`, `q`              | `records.read` |
+| `activity`       | Adopted events in a period                              | `source`, `account`, `from`, `to`, `q`                 | `records.read` |
 
 `activity`'s `from` and `to` are calendar days (`YYYY-MM-DD`; `2026-02-30` is
 not one) and `from` is not after `to`, as the v1 activity route reads them;
