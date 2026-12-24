@@ -434,7 +434,7 @@ No wrangler config.
 - Service bindings: —
 - Crons: —
 - Assets: —
-- Vars (names only): COLLECTOR_SCHEMA_VERSION
+- Vars (names only): COLLECTOR_SCHEMA_VERSION<br>LINK_REFRESH_ENABLED
 - Required secrets (names only): —
 
 ### `services/collector-myjcb`
