@@ -41,12 +41,13 @@ rows by through-day, and the zero limited subtotal, in the
 ## What a failed run says
 
 The run, its unit and its report carry the same `safeErrorCode`. The first two
-mean that the page shows a kind of point this collector does not read yet, so a
-scheduled run reports the change instead of storing a partial balance:
+mean that the page shows something this collector does not know, such as a kind
+of point that was never used before, so a scheduled run reports the change
+instead of storing a partial balance:
 
 | Code                                                    | Meaning                                                                                                                                                    |
 | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `limited-points`                                        | `期間・用途限定ポイント` is no longer the one observed zero row                                                                                            |
+| `limited-points`                                        | The table of `期間・用途限定ポイント` shows something other than the one zero row                                                                          |
 | `unknown-section`                                       | The main content has a heading, a table or a text other than the known ones, for example `チャージ専用`, `30P` or a new notice                             |
 | `inquiry-unsupported`                                   | The known sections changed: for example one or three dated basic rows, a zero, or a grouped amount such as `1,200ポイント`, none of which was observed yet |
 | `verification-required`                                 | The provider asked for a code or showed a CAPTCHA                                                                                                          |

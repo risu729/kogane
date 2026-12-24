@@ -226,11 +226,13 @@
   },
   {
     "workspace": "services/collector-wester-points",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-wester-points",
-    "suite": "vitest"
+    "suite": "vitest",
+    "partition": "checks"
   },
   {
     "workspace": "services/processor",

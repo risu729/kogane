@@ -850,8 +850,8 @@ the run.
 
 Terminal source `wester-points` registers under CORE source `wester`. Producer
 `collector-wester-points` publishes one unit, `points-balance`, with one
-sanitized JSON projection, `points-balance.json`. When the page shows a kind of
-point the collector does not read, the run fails with `limited-points` or
+sanitized JSON projection, `points-balance.json`. When the page shows
+something the collector does not know, the run fails with `limited-points` or
 `unknown-section`, so a scheduled run reports it
 ([ADR 0145](adr/0145-wester-points-balance.md#amendment-2026-12-24-utc--collection)).
 

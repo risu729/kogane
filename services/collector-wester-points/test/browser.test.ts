@@ -1,7 +1,7 @@
 // Drives the real browser module against synthetic pages in an offline
 // Chromium. Only the Browser Run launch and two Puppeteer names differ.
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
-import { chromium } from "playwright";
+import { chromium, type Page } from "playwright";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import type { WesterFailure } from "../src/collection";
 import { ERROR_PAGE, FORM, inquiryPage, westerFixture } from "./markup";
@@ -30,6 +30,7 @@ interface Reply {
 let posts: { url: string; body: URLSearchParams }[] = [];
 let closed = 0;
 let tabFails = false;
+let tab: Page;
 const lines: string[] = [];
 /** Each test replaces the answers it needs. */
 let answers: Record<string, Reply> = {};
@@ -42,6 +43,7 @@ await mock.module("@cloudflare/puppeteer", () => ({
         newPage: async () => {
           if (tabFails) throw new Error("synthetic");
           const page = await context.newPage();
+          tab = page;
           // Fetch pauses each redirect hop again. A Playwright route does not.
           const cdp = await context.newCDPSession(page);
           cdp.on("Fetch.requestPaused", ({ requestId, request }) => {
@@ -132,8 +134,8 @@ test("one sign-in crosses the three hosts and reads the balances without the nam
   expect(log).not.toMatch(/900000000001|one-time-value|架空|1200/u);
 });
 
-test("a sign-in that does not reach the inquiry stops after one submit with its reason", async () => {
-  for (const [change, reason] of [
+describe("a sign-in that does not reach the inquiry stops after one submit with its reason", () => {
+  test.each([
     [{ [LOGIN_POST]: { html: FORM + "<p>IDまたはパスワードが違います</p>" } }, "login-unconfirmed"],
     [{ [LOGIN_POST]: { html: "<p>認証コードを入力してください</p>" } }, "verification-required"],
     [{ [LOGIN_POST]: { html: '<input autocomplete="one-time-code">' } }, "verification-required"],
@@ -143,62 +145,72 @@ test("a sign-in that does not reach the inquiry stops after one submit with its 
     ],
     [{ [ACCEPT]: { html: ERROR_PAGE } }, "navigation-failed"],
     [{ [INQUIRY]: { html: ERROR_PAGE } }, "navigation-failed"],
-  ] as [Record<string, Reply>, string][]) {
-    posts = [];
-    const kept = answers;
+  ] as [Record<string, Reply>, string][])("answer %#", async (change, reason) => {
     answers = { ...answers, ...change };
     const session = await open();
     expect(await code(session.signIn())).toBe(reason);
     expect(posts).toHaveLength(1);
     await session.close();
-    answers = kept;
-  }
+  });
 });
 
-test("an unfamiliar form, a refused page or an unrecorded attempt posts nothing", async () => {
-  for (const [entry, form] of [
-    [{ html: hop(AUTHORIZE) }, FORM.replace('type="password"', 'type="text"')],
-    [{ html: hop(AUTHORIZE) }, FORM.replace('"loginAction()"', '"otherAction()"')],
-    [{ html: hop(AUTHORIZE) }, FORM.replace('action="/"', 'action="https://other.invalid/"')],
-    [{ html: "", status: 403 }, FORM],
-  ] as [Reply, string][]) {
-    answers = { ...answers, [ENTRY]: entry, [LOGIN]: { html: form } };
-    const session = await open();
-    expect(await code(session.signIn())).toBe("login-form-unsupported");
-    await session.close();
-  }
+describe("an unfamiliar form, a refused page, a challenge or an unrecorded attempt posts nothing", () => {
   const captcha = '<iframe title="reCAPTCHA" width="300" height="80"></iframe>';
-  // A challenge that loads late is seen by the check before the button.
-  for (const html of [
-    captcha + FORM,
-    FORM +
-      `<script>document.getElementById("textPassword").addEventListener("input", () => {
-        if (!document.querySelector("iframe")) document.body.insertAdjacentHTML("beforeend", '${captcha}');
-      });</script>`,
-  ]) {
-    answers = { ...answers, [ENTRY]: { html: hop(AUTHORIZE) }, [LOGIN]: { html } };
-    const session = await open();
+  const typed = `<script>document.getElementById("textPassword").addEventListener("input", () => {
+    if (!document.querySelector("iframe")) document.body.insertAdjacentHTML("beforeend", '${captcha}');
+  });</script>`;
+  test.each([
+    [
+      { [LOGIN]: { html: FORM.replace('type="password"', 'type="text"') } },
+      "login-form-unsupported",
+    ],
+    [
+      { [LOGIN]: { html: FORM.replace('"loginAction()"', '"otherAction()"') } },
+      "login-form-unsupported",
+    ],
+    [
+      { [LOGIN]: { html: FORM.replace('action="/"', 'action="https://other.invalid/"') } },
+      "login-form-unsupported",
+    ],
+    [{ [ENTRY]: { html: "", status: 403 } }, "login-form-unsupported"],
+    [{ [LOGIN]: { html: captcha + FORM } }, "verification-required"],
+    [{ [LOGIN]: { html: FORM + typed } }, "verification-required"],
+  ] as [Record<string, Reply>, string][])("page %#", async (change, reason) => {
+    answers = { ...answers, ...change };
+    const session = await open(async () => {
+      throw new Error("the attempt must not be recorded");
+    });
+    expect(await code(session.signIn())).toBe(reason);
+    await session.close();
+    expect(posts).toEqual([]);
+  });
+
+  test("a challenge that appears while the attempt is recorded", async () => {
+    let recorded = 0;
+    const session = await open(async () => {
+      recorded++;
+      // Known by its address only: it has no title.
+      await tab.evaluate(() =>
+        document.body.insertAdjacentHTML(
+          "beforeend",
+          '<iframe src="https://challenges.cloudflare.com/x" width="300" height="80"></iframe>',
+        ),
+      );
+    });
     expect(await code(session.signIn())).toBe("verification-required");
     await session.close();
-  }
-  // The iframe without a title appears while the attempt is recorded.
-  const LATE =
-    FORM +
-    `<script>document.getElementById("textPassword").addEventListener("input", (event) => {
-    if (event.target.value.length === 9 && !document.querySelector("iframe")) setTimeout(() => document.body.insertAdjacentHTML(
-      "beforeend", '<iframe src="https://challenges.cloudflare.com/x" width="300" height="80"></iframe>'), 300);
-  });</script>`;
-  answers = { ...answers, [LOGIN]: { html: LATE } };
-  const late = await open(() => new Promise((resolve) => setTimeout(resolve, 600)));
-  expect(await code(late.signIn())).toBe("verification-required");
-  await late.close();
-  answers = { ...answers, [ENTRY]: { html: hop(AUTHORIZE) }, [LOGIN]: { html: FORM } };
-  const session = await open(async () => {
-    throw new Error("synthetic");
+    expect(recorded).toBe(1);
+    expect(posts).toEqual([]);
   });
-  expect(await code(session.signIn())).toBe("login-unconfirmed");
-  await session.close();
-  expect(posts).toEqual([]);
+
+  test("an attempt that could not be recorded", async () => {
+    const session = await open(async () => {
+      throw new Error("synthetic");
+    });
+    expect(await code(session.signIn())).toBe("login-unconfirmed");
+    await session.close();
+    expect(posts).toEqual([]);
+  });
 });
 
 describe("what this collector does not read yet has a reason of its own", () => {

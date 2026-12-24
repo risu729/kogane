@@ -91,9 +91,10 @@ A limited section that is not the one observed zero fails the run with
 `limited-points`. Every heading, table and text in the main content has to be a
 known one; anything else fails it with `unknown-section`. A new notice or a
 reworded sentence therefore also fails the run, which is preferred to a balance
-that silently lacks a part. What is shown outside the main content is not
-checked. The two codes stand apart from `inquiry-unsupported`, which means that
-the known sections changed. The page is not stored in any of these cases,
+that silently lacks a part. Only text is checked: an amount outside the main
+content, or one shown only as an image, a form value or generated content, would
+go unnoticed. The two codes stand apart from `inquiry-unsupported`, which means
+that the known sections changed. The page is not stored in any of these cases,
 because the text of an unknown section may hold personal details.
 
 **Consequences.** The first campaign point stops the balance from updating until
