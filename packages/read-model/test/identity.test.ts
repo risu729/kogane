@@ -2,10 +2,8 @@
 // minimal synthetic Layer A). Proves AT63 at the query level: a correction
 // changes `latest` and never `as-recorded`, and the context says which was read.
 import { Database } from "bun:sqlite";
-import { fromTemplate } from "./schema-template";
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { migratedImage, stubCoreScripts } from "../../storage-d1/test/migrated-sqlite.ts";
 import {
   IDENTITY_READ_MODES,
   type InterpretationContext,
@@ -25,7 +23,6 @@ import {
   organizationSql,
 } from "../src/index";
 
-const MIGRATIONS = join(import.meta.dir, "../../../packages/storage-d1/migrations/core");
 const LAYER_A = `CREATE TABLE sources(id TEXT PRIMARY KEY,provider TEXT,display_name TEXT NOT NULL DEFAULT 'Synthetic');
 CREATE TABLE ingest_clients(id TEXT PRIMARY KEY,active INTEGER);
 CREATE TABLE producers(id TEXT PRIMARY KEY);
@@ -48,30 +45,13 @@ INSERT INTO fetch_runs(id,source_id,acquisition_session_id,producer_id,first_rec
 INSERT INTO fetch_run_reports VALUES(1,'terminal','success',0,0);
 INSERT INTO fetch_run_seals(fetch_run_id) VALUES(1);
 INSERT INTO fetch_artifacts(id,fetch_run_id,source_id,dataset,artifact_key) VALUES(1,1,'smbc-bank','synthetic','a.json');`;
+// The Layer A stub and the CORE migrations from 0017.
+const stubImage = migratedImage([LAYER_A, ...stubCoreScripts()], false);
 
 /** Layer B/C schema with one sealed parse whose observation was organized at revision 1. */
 function seededDatabase(): Database {
-  const db = fromTemplate("identity-stub", stubSchema);
+  const db = Database.deserialize(stubImage);
   seed(db);
-  return db;
-}
-
-/** The Layer A stub and the CORE migrations from 0017, built once per process. */
-function stubSchema(): Database {
-  const db = new Database(":memory:");
-  db.exec(LAYER_A);
-  for (const name of readdirSync(MIGRATIONS)
-    // 0043 only removes historical bootstrap rows from the full Layer A
-    // schema; this deliberately minimal stub has neither those rows nor
-    // the registry and append-only guards that the cleanup touches.
-    .filter(
-      (entry) =>
-        entry.endsWith(".sql") &&
-        entry >= "0017" &&
-        entry !== "0043_remove_synthetic_bootstrap.sql",
-    )
-    .sort())
-    db.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
   return db;
 }
 

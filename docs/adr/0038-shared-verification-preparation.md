@@ -114,3 +114,43 @@ visible as a skipped task, while retaining its successful dependency edge.
 Tests, typechecks and builds remain in the full graph; this does not cache test
 results or change browser provisioning policy. Verification exercises unset,
 false and true CI with empty and nonempty browser paths.
+
+## Amendment: parallel files and one runner per heavy suite (2026-12-24)
+
+Status: proposed in [#2190](https://github.com/risu729/kogane/pull/2190).
+
+risu asked on 2026-12-24 for faster pull request CI, by any means, so that pull
+requests get through sooner. The suites had grown from 633 to 1,488 processor
+cases since the decision above, and a pull request waited 14 to 18 minutes.
+
+Decision:
+
+- Every heavy Bun suite runs with `bun test --parallel`: one worker process per
+  CPU, one file at a time in each. A `wait_for` chain keeps two heavy suites
+  from running at once in one graph, so a suite never shares its CPUs with
+  another.
+- Processor stores start from a copy of a migrated database instead of applying
+  every migration again ([ci.md](../ci.md#native-monorepo-tasks)). The template
+  is built by the real migrations through D1, and a test compares a copy with a
+  store migrated in place.
+- The remainder is split over four runners: `Repository`, and `Suite (app)`,
+  `Suite (browser)` and `Suite (packages)`. `Checks` becomes a guard over them,
+  like `Processor` over its shards, so the ruleset keeps its two names.
+- The exact leaf-union guard, the coverage collection of every suite, all test
+  deadlines and the absence of retries are unchanged.
+
+The two-worker attempt of 2026-10-04 failed a storage deadline. It ran two
+processor workers beside every other task of the graph on one runner; here a
+heavy suite overlaps with light tasks at most.
+
+Running only the tests a diff affects was considered and rejected again. Tests
+read migrations, fixtures, documents, workflows and Worker configurations by
+path, which an import graph (`bun test --changed`) does not see, so a change
+could break a test that was not run. With the full run at about the length of
+the CodeQL check, selection would save little.
+
+Consequences: a pull request uses six runners instead of three, for less total
+runner time, because each runner's CPUs are now busy. A case that starts a
+runtime takes longer beside three others than alone, so new cases should stay
+well inside their deadline. Measurements are in
+[ci.md](../ci.md#waiting-time-baseline-and-limits).
