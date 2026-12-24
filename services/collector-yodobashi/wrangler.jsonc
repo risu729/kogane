@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kogane-yodobashi-collector",
+  "main": "src/schedule-entrypoint.ts",
+  "compatibility_date": "2026-09-07",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "59ea63cc00914b30ca410b062ae2bb7f",
+  "preview_urls": false,
+  // The initial disabled Worker has no secrets. See the activation steps in README.md.
+  "triggers": { "crons": [] },
+  "observability": { "enabled": true, "issues": { "enabled": true } },
+  "browser": { "binding": "BROWSER" },
+  "r2_buckets": [{ "binding": "DATA", "bucket_name": "kogane-raw-evidence" }],
+  "d1_databases": [
+    {
+      "binding": "SCHEDULE_DB",
+      "database_name": "kogane-raw-evidence",
+      "database_id": "b335a887-250d-45c9-bd72-af83f35fdc60",
+    },
+  ],
+  "vars": {
+    "RELEASE_SHA": "",
+    "COLLECTOR_SCHEMA_VERSION": "yodobashi-collector-v1",
+  },
+}

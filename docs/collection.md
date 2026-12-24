@@ -922,6 +922,20 @@ something the collector does not know, the run fails with `limited-points` or
 `unknown-section`, so a scheduled run reports it
 ([ADR 0145](adr/0145-wester-points-balance.md#amendment-2026-12-24-utc--collection)).
 
+### Yodobashi Gold Point (`services/collector-yodobashi`, `kogane-yodobashi-collector`)
+
+The [Worker](../services/collector-yodobashi/README.md) signs in once with a
+fresh Browser Run session and reads the
+[account page](sources/yodobashi.md#one-online-balance). CORE 0172 seeds a
+disabled daily job at 08:05 JST. A challenge, a refused page or an unconfirmed
+sign-in stops the run, and the form is never submitted a second time.
+
+Source `yodobashi` and producer `collector-yodobashi` publish one unit and
+artifact, `balance` and `balance.json`. The
+[usage check](#usage-checks-adr-0152) `point-history` says whether the history
+page still shows no activity. Its rows are not collected
+([ADR 0144](adr/0144-yodobashi-gold-point.md)).
+
 ### Vpass (`services/collector-vpass`, `kogane-vpass-collector-poc`)
 
 Daily reported credit snapshots (ADR 0105) are independent

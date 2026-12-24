@@ -276,6 +276,7 @@ describe("G0-06/G0-07/G0-12 resource ledger", () => {
           "kogane-vpass-collector-poc",
           "kogane-vpoint-collector-poc",
           "kogane-wester-collector",
+          "kogane-yodobashi-collector",
         ],
       },
     ]);
@@ -474,6 +475,7 @@ describe("G0-06/G0-07/G5-15 a moved directory keeps its resource identities", ()
         // Added after the directory promotions; no historical identity changed.
         "kogane-epos-collector wrangler.jsonc",
         "kogane-recruit-collector wrangler.jsonc",
+        "kogane-yodobashi-collector wrangler.jsonc",
         "kogane-mizuho-collector wrangler.jsonc",
         "kogane-st-george-collector wrangler.jsonc",
         "kogane-prestia-bank-collector wrangler.jsonc",

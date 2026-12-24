@@ -67,7 +67,7 @@ import {
 export const PROVISIONAL_EVENT_CONTRACT = "provisional-adopted-events-v1";
 export const RECONSTRUCTED_STATE_SCHEMA = "reconstructed-state-v1";
 /** The release of this module's selection and fold mechanics; pinned in every manifest. */
-export const RECONSTRUCTION_ENGINE_RELEASE = "reconstruction-engine-v2";
+export const RECONSTRUCTION_ENGINE_RELEASE = "reconstruction-engine-v3";
 export const RECONSTRUCTION_FOLD_POLICY_ID = "reconstruction-fold-v2";
 /** The civil zone every capture and event time is projected into before placement. */
 export const RECONSTRUCTION_ZONE = "Asia/Tokyo";
@@ -250,6 +250,8 @@ export interface ReconstructionReportedBalance {
   ref: string;
   accountId: string;
   metricId: string;
+  /** The provider's own name of the list or field, one level below `metricId`. */
+  providerMetric: string;
   measurementKind: MeasurementKind;
   signMeaning: SignMeaning;
   /** As reported: exact, or absent with its reason. */
@@ -940,6 +942,7 @@ function validReportedBalance(value: unknown): value is ReconstructionReportedBa
       "ref",
       "accountId",
       "metricId",
+      "providerMetric",
       "measurementKind",
       "signMeaning",
       "quantity",
@@ -949,6 +952,7 @@ function validReportedBalance(value: unknown): value is ReconstructionReportedBa
     isText(value.ref, 512) &&
     isText(value.accountId, 256) &&
     isText(value.metricId, 256) &&
+    isText(value.providerMetric, 256) &&
     isOneOf(MEASUREMENT_KINDS)(value.measurementKind) &&
     isOneOf(SIGN_MEANINGS)(value.signMeaning) &&
     validQuantity(value.quantity) &&
@@ -1418,8 +1422,33 @@ function positionRow(row: ReconstructionReportedPosition): ReconstructionStart {
 }
 
 /**
- * One start (or end) per cell: one stock balance with a known sign, or one
- * identified position. A chosen row may still be absent-valued; the caller
+ * True when every row states one figure: the same metric and sign, read by the
+ * same capture, with equal exact amounts, each from another list. A provider
+ * shows one deposit on several of its lists (SBI Shinsei), and a run reads them
+ * all. Two rows of one list are two things, however equal.
+ */
+function restatesOneFigure(rows: readonly ReconstructionReportedBalance[]): boolean {
+  const [first, ...rest] = rows;
+  const lists = new Set(rows.map((row) => JSON.stringify([row.snapshotRef, row.providerMetric])));
+  return (
+    first !== undefined &&
+    lists.size === rows.length &&
+    rest.every((row) => {
+      const compared = compareQuantities(row.quantity, first.quantity);
+      return (
+        row.metricId === first.metricId &&
+        row.signMeaning === first.signMeaning &&
+        row.capturedAt === first.capturedAt &&
+        compared.ok &&
+        compared.order === 0
+      );
+    })
+  );
+}
+
+/**
+ * One start (or end) per cell: one stock balance with a known sign (or several
+ * that restate it, the first by reference), or one identified position. A chosen row may still be absent-valued; the caller
  * names that (`start_value_not_exact`, `reported_end_not_exact`).
  */
 function pickRow(
@@ -1434,8 +1463,10 @@ function pickRow(
   const eligible = balances.filter(
     (row) => row.measurementKind === "stock" && STOCK_SIGNS.includes(row.signMeaning),
   );
-  if (eligible.length > 1) return { kind: "gap", gap: "start_ambiguous_metrics" };
-  if (eligible.length === 1) return { kind: "row", start: balanceRow(eligible[0]!) };
+  if (eligible.length > 1 && !restatesOneFigure(eligible))
+    return { kind: "gap", gap: "start_ambiguous_metrics" };
+  if (eligible.length > 0)
+    return { kind: "row", start: balanceRow(eligible.sort((a, b) => cmp(a.ref, b.ref))[0]!) };
   return balances.some((row) => row.measurementKind === "stock")
     ? { kind: "gap", gap: "start_sign_unknown" }
     : { kind: "gap", gap: "start_metric_not_stock" };
@@ -2125,10 +2156,10 @@ export function reconstructStateWithLate(input: ReconstructionInput): Reconstruc
     } else if (
       startRow !== null &&
       endRow !== null &&
-      startRow.snapshotRef === endRow.snapshotRef &&
       compareInstants(startRow.capturedAt, endRow.capturedAt) === 0
     ) {
-      // No capture after the start: the end would compare a snapshot with itself.
+      // No capture after the start: the end would compare a run with itself, also
+      // when each side's first row is another list of it.
       status = "not_comparable";
       reasonCode = "same_capture_as_start";
     } else if (

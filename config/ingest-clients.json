@@ -11,6 +11,7 @@
         { "source": "ponta", "producer": "collector-ponta", "active": true },
         { "source": "recruit-point", "producer": "collector-recruit-point", "active": true },
         { "source": "wester", "producer": "collector-wester-points", "active": true },
+        { "source": "yodobashi", "producer": "collector-yodobashi", "active": true },
         { "source": "prestia", "producer": "collector-prestia-bank", "active": true },
         { "source": "global-pass", "producer": "collector-prestia-globalpass", "active": true },
         { "source": "mizuho-bank", "producer": "collector-mizuho-bank", "active": true },
