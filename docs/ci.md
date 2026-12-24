@@ -3,7 +3,7 @@
 `hk check --all` is the complete local verification entrypoint. It runs lint
 and formatting checks, repository guards, Knip, every workspace's typechecks,
 tests and builds, and every Worker dry run. GitHub Actions runs the same full
-coverage as a guarded native partition union across three validation runners.
+coverage as a guarded native partition union across six validation runners.
 The required statuses are `Checks` and `Processor`.
 
 The optional `Audit mise tools` job runs on PRs that change mise TOML
@@ -94,38 +94,59 @@ mise run dry-run                      # every validated Worker configuration
 
 Local `checks` composes `ci:workspaces` and `dry-run` in one native graph.
 `ci:workspaces` includes `ci:root` and every workspace `ci` task. The complete
-processor suite retains serial `bun test`. Shared type/client preparation runs
-once; Docker-building dry-run bodies wait for selected workspace checks.
-Standalone deployment validation does not select CI tests: native `wait_for`
-only orders tasks already selected.
+processor suite runs `bun test --parallel` over every file. Shared type/client
+preparation runs once; Docker-building dry-run bodies wait for selected
+workspace checks. Standalone deployment validation does not select CI tests:
+native `wait_for` only orders tasks already selected.
 
-Hosted CI uses three validation runners. `Checks` runs every hk lint step and
-native `ci:remainder`, while two separate `Processor` jobs run native Bun
-`--shard=1/2` and `--shard=2/2`. Each shard runs serially in the processor
-workspace, with its existing preload and deadlines. Bun discovers all default
-test files, sorts paths, and distributes them by index modulo two. There are no
-changed-path filters, test-name selectors, retries or new test exclusions.
+The heavy suites are `services/app`, `apps/web`,
+`experiments/observation-pipeline-local`, `packages/application`,
+`packages/read-model`, `packages/storage-d1` and the processor. Each starts one
+worker per CPU, so `wait_for` runs them one after another in that order when a
+graph selects several. A failed suite does not stop the next one.
 
-`ci:remainder:workspaces` includes repository guards and all other workspace
-checks, plus processor/storage typechecks. The full storage test task waits for
-that selected aggregate; Docker dry-run bodies wait for storage as well. All
-three stages share one native graph, so the remainder reuses its preparation. A
-new workspace or executable CI leaf must also be accounted for in the hosted
-partition; a root guard compares the exact executable leaf union with local
-`checks` and fails on omitted or extra leaves. It treats the two native
-processor shards as the complete processor test leaf and tests Bun's
-discovery/disjoint union on an executed fixture, including every default suffix
-and ignored paths.
+Hosted CI uses six validation runners:
+
+- `Repository` runs every hk lint step and native `ci:remainder`: the repository
+  guards, the light workspaces, every typecheck of the packages and the
+  processor, and the Worker dry runs.
+- `Suite (app)`, `Suite (browser)` and `Suite (packages)` run native
+  `ci:suite:app`, `ci:suite:browser` and `ci:suite:packages`: the full `test`
+  tasks of the heavy workspaces.
+- `Processor (1/2)` and `Processor (2/2)` run native Bun `--shard=1/2` and
+  `--shard=2/2`. Bun discovers all default test files, sorts paths, and
+  distributes them by index modulo two.
+
+There are no changed-path filters, test-name selectors, retries or new test
+exclusions. [ADR 0038](adr/0038-shared-verification-preparation.md) records why
+a pull request does not run only the tests its diff affects.
+
+`bun test --parallel` runs the test files of one suite in one worker process per
+CPU, each with its workspace's preload. It implies `--isolate`: every file gets
+a fresh global and module registry, so a file cannot depend on another file
+having run before it. The cases of one file still run one after another. Bun
+collects one coverage report over all workers.
+
+`ci:remainder:workspaces` lists the workspaces of the `Repository` job, and the
+Docker dry-run bodies wait for them. A new workspace or executable CI leaf must
+also be accounted for in the hosted partition; a root guard compares the exact
+executable leaf union with local `checks` and fails on omitted or extra leaves.
+It also fails when two runners would execute the same `test` task, or when a
+suite's `partition` in `mise-tasks/_lib/coverage-suites.json` is not the runner
+that executes it. It treats the two native processor shards as the complete
+processor test leaf and tests Bun's discovery/disjoint union on an executed
+fixture, including every default suffix and ignored paths.
 
 The local command remains `mise exec -- hk check --all --no-fail-fast`. Hosted
-`Checks` replaces hk's repository step with the guarded native remainder and
+`Repository` replaces hk's repository step with the guarded native remainder and
 adds `--profile ci`, so arbitre looks up actions online, and
 `--github-annotations`, so hk's findings show on the PR and in the job summary;
-the ruleset requires that job directly and a separate guard for both shards.
-Matrix fail-fast is disabled so one failing shard does not cancel the other.
+the ruleset requires one guard for that job and the suites, and another for both
+shards. Matrix fail-fast is disabled so one failing job does not cancel the
+others.
 Unexpected skipped/cancelled results fail the required gate. The workflow caps
-native mise concurrency at four on the documented four-CPU public Ubuntu runner;
-each processor runner uses one serial Bun test process.
+native mise concurrency at four on the documented four-CPU public Ubuntu runner,
+where a heavy suite also starts four test workers.
 
 The processor tests read Miniflare's synchronous Node-side proxy through
 `services/processor/test/miniflare-sync-proxy.ts`, preloaded by
@@ -187,8 +208,9 @@ reports by itself. The wait is bounded by
 its case at the hook and goes on running while the next case reads the store.
 `settledTest()` refuses `test.concurrent`, since it keeps one body at a time;
 `services/processor/test/settled-test.test.ts` pins its behaviour on a fixture.
-Bun loads, runs and finishes one test file before it loads the next, so a
-runtime started at load is disposed before the next file starts its own. Files
+A worker loads, runs and finishes one test file before it loads the next, so a
+runtime started at load is disposed before that worker's next file starts its
+own. Files
 that start a runtime per case, in `beforeEach` or in the case itself
 (`unit-scope.test.ts`, `sbi-supplemental-snapshot-compatibility.test.ts`, the
 card purchase worlds), lose only that case's runtime at a timeout.
@@ -216,10 +238,12 @@ default 5 s deadline: a body that has not settled by then fails its case at the
 hook and goes on driving the browser while the next case runs.
 `activity-semantics.browser.test.ts` and `synthetic-display.browser.test.ts`
 launch Chromium inside their only case, which a timeout fails alone.
-`bun test` loads and runs one file at a time, and each file closes its browser
-before the next one loads, so a workspace's test run holds at most one
-Chromium; with the three browser workspaces' `ci` tasks run in parallel, as
-CI's `MISE_JOBS` allows, at most three are alive at once.
+A worker of `bun test --parallel` loads and runs one file at a time, and each
+file closes its browser before the worker's next one loads, so a run holds at
+most one Chromium per worker. The `apps/web` and
+`experiments/observation-pipeline-local` suites wait for each other; the
+St.George probe is one more, so at most five are alive at once on a four-CPU
+runner.
 
 hk's `repository` check invokes this graph, never `check` or `verify`, avoiding
 recursion. Selected root aliases for old operational `<short>:<verb>` names keep
@@ -237,6 +261,20 @@ foreign keys, append-only trigger refusal and a failed file's rollback. Explicit
 upgrade tests still choose the migration subset and apply later files at their
 own boundary. Production migrations, statement text and existing hook deadlines
 are not changed.
+
+Most processor files need the same schema, so they start their Miniflare with
+`startMigratedMiniflare()` from `services/processor/test/migrated-miniflare.ts`.
+The first caller of a list of migration files applies it through D1 as above and
+keeps the resulting SQLite files under
+`services/processor/node_modules/.cache/migrated-miniflare/`; every later store
+with the same list starts from a copy (about 0.2 instead of 3 seconds). The
+cache key is the text of the statements and the Miniflare version, so a changed
+migration builds a new template. A template holds the schema and what the
+migrations insert, never a test's rows, and each store has its own copy.
+`migration-setup.test.ts` compares a copied store with one migrated in place:
+schema, rows, enforced constraints, and that writing to one store leaves the
+next one empty. A database that is not named in the second argument starts
+empty.
 
 The Vpass credit-snapshot pipeline fixture fixes the clock separately for each
 collection and restores it afterward. Its captured timestamps must precede the
@@ -260,8 +298,10 @@ Operational tasks are not dependencies of the check graph.
 2. Add a workspace `mise.toml` under the matching monorepo config-root glob.
    Declare a `ci` aggregate with its typechecks, tests and required builds.
 3. Use `//<workspace>:<task>` for dependencies, including cross-workspace ones.
-4. Add the workspace to `ci:remainder:workspaces` unless it is an explicitly
-   isolated processor test leaf. The exact union guard rejects omissions.
+4. Add the workspace to `ci:remainder:workspaces`. If its tests are heavy, list
+   its other `ci` tasks there instead and add its `test` task to a
+   `ci:suite:<name>` task, a value of the `suites` matrix in `ci.yml`. The exact
+   union guard rejects omissions.
 5. For a Worker, list each deployable configuration in `infra/workers-ci.json`
    and provide a `dry-run` task for those same configurations. Record any
    build preparation dependency in the task graph. Configurations that cannot
@@ -344,36 +384,41 @@ installation still needs network access.
 
 ## Jobs and the required merge guard
 
-| job                         | responsibility                                                                          |
-| --------------------------- | --------------------------------------------------------------------------------------- |
-| `Checks`                    | Every hk linter and the complete native remainder, storage suite and Worker validations |
-| `Processor (1/2)`           | First native processor file shard, serial on its own runner                             |
-| `Processor (2/2)`           | Second native processor file shard, serial on its own runner                            |
-| `Processor`                 | Fail if the processor matrix fails, times out or unexpectedly skips                     |
-| `Generate Actions Timeline` | Publish the run timeline                                                                |
+| job                         | responsibility                                                                   |
+| --------------------------- | -------------------------------------------------------------------------------- |
+| `Repository`                | Every hk linter and the native remainder with the Worker dry runs                |
+| `Suite (app)`               | The `services/app` Workers suite                                                 |
+| `Suite (browser)`           | The `apps/web`, local observation pipeline and St.George automation suites       |
+| `Suite (packages)`          | The `application`, `read-model` and `storage-d1` package suites                  |
+| `Checks`                    | Fail if `Repository` or a suite fails, times out or unexpectedly skips           |
+| `Processor (1/2)`           | First native processor file shard                                                |
+| `Processor (2/2)`           | Second native processor file shard                                               |
+| `Processor`                 | Fail if the processor matrix fails, times out or unexpectedly skips              |
+| `Generate Actions Timeline` | Publish the run timeline                                                         |
 
 The workflow runs for every pull request and every push to `main`, including
 documentation-only changes, and supports manual/reusable invocation. It has no
 path filters: skipping the entire workflow would leave a required check pending.
-The matrix splits processor files only; it does not repeat complete workspace
-checks. The same complete partition union runs on `main` and pull requests.
-Three runners repeat checkout, tool/dependency setup, and processor type
-generation across machines. This trades additional runner work for isolation
-and shorter critical-path capacity; sum actual job durations as well as elapsed
+Each test task runs on one runner; only preparation (checkout, tools,
+dependencies, generated types and the built web client) repeats. The same
+complete partition union runs on `main` and pull requests. More runners shorten
+the wait and add runner time, so compare summed job durations as well as elapsed
 time before claiming a benefit.
 
-The `Processor` guard skips on success. Inspect the shards when reviewing
-a run. A cancelled workflow can cancel the guard itself. Successful CI on a push
-to this repository's `main` can start the separate release workflow; a pull
-request check never gains production credentials.
+The `Checks` and `Processor` guards skip on success. Inspect `Repository`, the
+suites and the shards when reviewing a run. A cancelled workflow can cancel the
+guard itself. Successful CI on a push to this repository's `main` can start the
+separate release workflow; a pull request check never gains production
+credentials.
 
 The model follows the official [hk CI guide](https://hk.jdx.dev/ci.html) and
 [mise monorepo tasks](https://mise.jdx.dev/tasks/monorepo.html).
 
 ## Waiting-time baseline and limits
 
-All measurements below are from 2026-10-04. Processor durations are Bun suite
-elapsed times; summed job durations include the required gate and timeline.
+The measurements in this table are from 2026-10-04. Processor durations are Bun
+suite elapsed times; summed job durations include the required gate and
+timeline.
 
 | Run                                                                              | Result | Checks seconds | Processor seconds | Processor tests/files | Sum job seconds |
 | -------------------------------------------------------------------------------- | ------ | -------------: | ----------------: | --------------------- | --------------: |
@@ -399,27 +444,20 @@ output; hk repeats failed-step output in its final diagnostics. Direct base's
 unchanged suite was itself much slower than recent main, demonstrating timing
 variation.
 
-The final design isolates two native processor shards and the complete
-remainder. Sorted modulo assignment of the latest 68 file-header intervals
-suggests about 402/469 seconds per shard; those intervals are planning
-estimates, not a measured speedup or guaranteed 2x gain. Automatic discovery and
-exact leaf-union guards protect full coverage, including newly added
-files/workspace checks.
+The first partitioned design (2026-10-04) ran the complete remainder on one
+runner and two serial processor shards on two others.
+
+By 2026-12-24 the suites had grown to 1,489 processor cases in 178 files, and a
+pull request waited 14 to 18 minutes. Two causes stood out: the runners had four
+CPUs but each suite ran one file at a time, and every processor file spent about
+three seconds applying the same migrations. @@NUMBERS@@
 
 [Standard public Ubuntu runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 provide four CPUs and 16 GB RAM; this repository is public. Mise defaults to
 [eight concurrent tasks](https://mise.jdx.dev/configuration/settings.html#jobs),
-so CI explicitly uses four. Three runners add two checkout/tool/dependency
-setups and repeat processor type preparation across machines (21 type-generation
-commands in total, versus 19 in one local graph). Elapsed waiting
-can fall while summed runner durations rise; measure both without inferring a
-financial cost from the durations.
-
-The partitioned PR and merged `main` graphs must pass with the complete expanded
-coverage. Record actual elapsed and summed job durations against these baselines
-before claiming the latency goal achieved. Hosted variation remains a
-confounder. CodeQL, signature verification, release gates and merged-result
-validation remain in force.
+so CI explicitly uses four. Hosted durations vary between runs of the same
+commit, so compare several. CodeQL, signature verification, release gates and
+merged-result validation remain in force.
 
 ## Native test coverage
 
@@ -428,4 +466,5 @@ Vitest/Istanbul reports, without changing the native shard union or required
 checks. Reports are separate by suite/runtime/shard and actual checkout
 SHA/attempt; failed or missing collections stay failures. No numerical threshold
 or merged repository rate is enforced. See [Test coverage](coverage.md) for
-scopes, limitations, artifacts and the separate full serial Processor baseline.
+scopes, limitations, artifacts and the separate full Processor baseline, which
+still runs one file at a time.

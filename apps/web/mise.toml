@@ -10,10 +10,14 @@ description = "Build the local observation browser client."
 run = "./node_modules/.bin/vite build"
 
 [tasks."build-evidence"]
+# Vite refuses a second build of one project at the same time.
+wait_for = ["//apps/web:build"]
 description = "Build the evidence-browser client bundle."
 run = "./node_modules/.bin/vite build --mode evidence --outDir dist-evidence"
 
 [tasks."build-production"]
+# Vite refuses a second build of one project at the same time.
+wait_for = ["//apps/web:build", "//apps/web:build-evidence"]
 description = "Build the production evidence-browser client bundle."
 run = "./node_modules/.bin/vite build --mode production --outDir dist-production"
 

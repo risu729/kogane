@@ -108,8 +108,9 @@ Add the relevant [area labels](docs/ci-cd.md#issue-labels).
 
 ## CI
 
-- The ruleset requires `Checks` and `Processor`. The latter skips when both
-  shards succeed. Check both shard results and investigate unexpected skips
+- The ruleset requires `Checks` and `Processor`. Both are guards that skip when
+  the jobs they need succeed. Check the results of `Repository`, the three
+  `Suite` jobs and both `Processor` shards, and investigate unexpected skips
   ([ci](docs/ci.md#jobs-and-the-required-merge-guard)). The ruleset also blocks
   a merge on every new CodeQL alert the PR introduces, of any severity or level,
   from [codeql.yml](.github/workflows/codeql.yml).

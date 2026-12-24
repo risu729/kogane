@@ -447,10 +447,12 @@ test("PRESTIA activity: a failed account leaves the balance and the other accoun
       ).all()
     ).results,
   ).toEqual([{ completeness: "complete", observed_count: 3, parent_run_status: "partial" }]);
+});
 
-  // The next day's run reads an overlapping window: the same rows keep their
-  // identities, so current transactions list each row once (ADR 0042
-  // amendment 2026-12-10), while both captures stay as evidence.
+// Continues from the run above. The next day's run reads an overlapping window:
+// the same rows keep their identities, so current transactions list each row
+// once (ADR 0042 amendment 2026-12-10), while both captures stay as evidence.
+test("PRESTIA activity: the next day's overlapping run keeps both captures and lists each row once", async () => {
   const next = await prestiaBankRunPlan({
     runId: "prestia-bank-synthetic-activity-2",
     startedAt: "2026-10-02T06:00:00.000Z",
