@@ -1780,7 +1780,33 @@ row itself was read, and the provider states no value in those cells, so the
 capture lacks nothing. Parser `sbi-foreign-cash-balances` 0.2.3 therefore
 publishes the current day's row only, keeps the later rows in `extra.laterDays`,
 and records each blank as an `info` issue of impact `field`. An empty string in
-any other metric, or any other text that is not a decimal, still makes the
-capture partial
+any other metric, any other text that is not a decimal, and a current day
+without a `keepCash` still make the capture partial
 ([release note](../observations.md#sbi-securities-usd-cash-is-the-current-days-row-and-enters-current-reads-cash-balances-023),
 [ADR 0094](../adr/0094-sbi-foreign-unit-price-precision.md#amendment-2026-12-24-the-usd-cash-balance-is-the-current-days-row)).
+
+## 2026-12-24: My Assets rows continue by row offset
+
+A read-only check in the owner's signed-in Chrome (the dividends menu, the same
+filters as above; counts, order and equalities only, no values copied) found:
+
+- `GET /account/api/assets/dividends` now has 25 rows since `2021/08/01`: 20
+  domestic and 5 US, as the summary counts.
+- `offset` is the 1-based number of the first row, not a page number. With
+  `limit=10`, offsets 1, 11 and 21 gave rows 1 to 10, 11 to 20 and 21 to 25 of
+  the whole list; offset 2 started at the second row.
+- An offset past the end answers 200 with `dividends: null`. `limit=100` was
+  answered with all rows.
+- Rows are ordered by `dispositionDate`, newest first. Rows of one day carry no
+  order of their own; two was the most on one day.
+- Per category, `receivedTotal`, `dividendTotal` and `taxTotal` equal the sums
+  of the domestic rows, and the three `Lc` totals those of the US rows. The US
+  yen `receivedTotal` does not equal its rows' sum.
+- Narrower date ranges include both ends and split the rows exactly. A range
+  without rows gives `countTotal` 0, `receivedTotal` null, no category and
+  `dividends: null`.
+- `GET /account/api/assets/profit-loss` still has one sale. Offset 2 gave an
+  empty array, which does not tell a row number from a page number.
+
+The collector reads the next pages by this offset
+([ADR 0106](../adr/0106-sbi-reported-income-and-gains.md#amendment-2026-12-24-a-history-over-30-rows-is-read-page-by-page)).

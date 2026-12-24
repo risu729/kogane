@@ -832,7 +832,9 @@ G1-08, G1-09, G1-15, G1-16, G3-08, G3-11) and
 the collector's redacted pages unchanged and keeps the manifest facts). No
 provider was contacted and no production bucket was read or written.
 
-For a separate debit unit with `debit_other_unobserved`, check the
+A `:debit-other` unit that is complete with one artifact is a card the site says
+cannot use that service. For a separate debit unit with
+`debit_other_unobserved`, check the
 [menu and detail warnings](sources/myjcb.md#separate-debit-menu-refusals-2026-12-21).
 The `myjcb-debit-other-refused` event distinguishes failed reads from
 unrecognized menu and detail layouts. Refused menus report counts before
@@ -887,7 +889,7 @@ independent unit policy and the limits on accounting use.
 The [Worker](../services/collector-wester-points/README.md) signs in once with a
 fresh Browser Run session and reads the
 [member inquiry](sources/wester.md#13-2026-12-21-utc--wester-points-member-inquiry).
-CORE 0165 seeds a disabled daily job at 07:50 JST. A verification request stops
+CORE 0168 seeds a disabled daily job at 07:50 JST. A verification request stops
 the run.
 
 Terminal source `wester-points` registers under CORE source `wester`. Producer
@@ -1319,10 +1321,12 @@ refused
 | `account-assets-history-<year>.json`         | `collector_derived` | `weekly-assets`         |
 | `income-payments-summary-source.json`        | `provider_response` | `income-history-income` |
 | `income-payments-rows-source.json`           | `provider_response` | `income-history-income` |
+| `income-payments-rows-page-NNNN-source.json` | `provider_response` | `income-history-income` |
 | `income-payments.json`                       | `collector_derived` | `income-history-income` |
 | `realised-gains-all-summary-source.json`     | `provider_response` | `income-history-gains`  |
 | `realised-gains-summary-source.json`         | `provider_response` | `income-history-gains`  |
 | `realised-gains-rows-source.json`            | `provider_response` | `income-history-gains`  |
+| `realised-gains-rows-page-NNNN-source.json`  | `provider_response` | `income-history-gains`  |
 | `realised-gains.json`                        | `collector_derived` | `income-history-gains`  |
 | `yen-detail-history.json`                    | `collector_derived` | `cash-history-yen`      |
 | `yen-detail-history-page-NNNN-source.json`   | `provider_response` | `cash-history-yen`      |

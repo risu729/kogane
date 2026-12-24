@@ -28,7 +28,7 @@ send it again. Every later POST to that address is stopped before it leaves
 `login-unconfirmed`. A 307 or 308 answer still carries the sign-in on to its
 next address, once. The guard covers this tab and this address only.
 
-The Processor owns the schedule. CORE 0165 seeds a **disabled** daily job at
+The Processor owns the schedule. CORE 0168 seeds a **disabled** daily job at
 07:50 JST (`50 22 * * *` in UTC). Requests use the same `ScheduledCollection`
 entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait
 is limited to 20 seconds, and after 120 seconds neither the sign-in nor the

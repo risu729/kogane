@@ -121,13 +121,13 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   ],
   // PRESTIA bank: account summary (native balances, term principal) and the
   // last 180 days of yen and foreign savings activity; product details are not
-  // collected (docs/sources/prestia.md, #454). The statement PDFs are kept
-  // unchanged as evidence but not parsed, so `document` names no parser (ADR
-  // 0042 amendment 2026-12-10, statement PDFs).
+  // collected (docs/sources/prestia.md, #454). The statement PDFs add the
+  // savings activity before those 180 days (ADR 0042 amendment 2026-12-24);
+  // no parser publishes a row for the documents, so `document` names none.
   prestia: [
     collected("balance", ["prestia-bank-balances"]),
-    collected("cash_movement", ["prestia-bank-activity"]),
-    partial("term_deposit", ["prestia-bank-balances"], 454),
+    collected("cash_movement", ["prestia-bank-activity", "prestia-bank-statement"]),
+    partial("term_deposit", ["prestia-bank-balances", "prestia-bank-statement"], 454),
     missing("document", 454),
   ],
   // SBI証券: domestic and US positions and trades, retained yen and observed

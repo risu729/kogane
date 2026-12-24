@@ -1,10 +1,11 @@
-import { afterEach, expect, mock, test } from "bun:test";
+import { afterEach, expect, mock, setSystemTime, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { collectMainSiteArtifacts, fetchAssetHistory } from "../src/main-site";
 import { safeFailureCode, sbiRunPlan } from "../src/shared-run";
 import type { Artifact } from "../src/types";
 import { assetHistoryError } from "../../../packages/parsers/src/parsers/sbi-asset-history-schema";
 import { assetHistoryArtifacts, assetHistoryInventoryComplete } from "../src/asset-history";
+import { pagedIncomeBundle } from "../../../packages/parsers/test/fixtures/sbi-income.ts";
 
 const fixture = JSON.parse(
   readFileSync(
@@ -18,6 +19,7 @@ const fixture = JSON.parse(
 const originalFetch = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = originalFetch;
+  setSystemTime();
 });
 
 test("the observed all-period request has no guessed window, body or CSRF header", async () => {
@@ -273,6 +275,60 @@ test("supplement transport failures retain their cash and income kinds through m
     "cash-foreign",
     "core-history",
   ]);
+});
+
+test("the main-site walk sends the next row offset and seals a dividend history over 30 rows", async () => {
+  const header = Buffer.alloc(70, " ");
+  header.write("F1132", 34);
+  header.write("000000", 45);
+  const signIn = [
+    new Response(Buffer.concat([header, Buffer.from("SYNTHETIC_LINK")])),
+    new Response('<form action="/switch"><input name="synthetic" value="fixture"></form>'),
+    new Response(null, { status: 302, headers: { location: "https://site.invalid/sso" } }),
+    new Response(null, { status: 302, headers: { location: "/account/assets" } }),
+    new Response("<html></html>"),
+    Response.json({}),
+  ];
+  const bundle = pagedIncomeBundle();
+  setSystemTime(new Date(`${bundle.requestedRange.to}T00:00:00Z`));
+  const pages: Record<string, string> = { "1": bundle.rowsText, "31": bundle.nextRowsTexts![0]! };
+  const offsets: (string | null)[] = [];
+  globalThis.fetch = mock(async (input: RequestInfo | URL) => {
+    const next = signIn.shift();
+    if (next !== undefined) return next;
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.pathname === "/account/api/assets/dividends/category/summary")
+      return new Response(bundle.summaryText);
+    if (url.pathname !== "/account/api/assets/dividends")
+      return new Response(null, { status: 503 });
+    const offset = url.searchParams.get("offset");
+    offsets.push(offset);
+    return new Response(pages[offset ?? ""] ?? null);
+  }) as unknown as typeof fetch;
+  const failures: string[] = [];
+  const result = await collectMainSiteArtifacts({
+    session: {
+      sessionId: "synthetic",
+      branchCode: "001",
+      accountNumber: "1234567",
+      accountHash: "synthetic",
+      mtsBaseUrl: "https://mts.invalid",
+    },
+    mainSiteBaseUrl: "https://main.invalid",
+    from: "2026-01-01",
+    to: "2026-01-01",
+    onAssetHistoryError: () => {},
+    onIncomeHistoryError: (_, kind) => failures.push(kind),
+    onCashHistoryError: () => {},
+    onHistoryError: () => {},
+    deferMailbox: () => {},
+  });
+  expect(offsets).toEqual(["1", "31"]);
+  expect(failures).toEqual(["gains"]);
+  expect(result.find((artifact) => artifact.dataset === "income-payments")?.body).toMatchObject({
+    schemaVersion: bundle.schemaVersion,
+    nextRowsTexts: bundle.nextRowsTexts,
+  });
 });
 
 test("the deferred mailbox signs in to the classic site and opens the report link on its host", async () => {

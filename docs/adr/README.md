@@ -78,6 +78,9 @@ for current behavior.
 - [ADR 0022: Give registered shared-R2 artifacts their parser dataset](0022-registration-artifact-datasets.md)
 - [ADR 0023: Do not trust a card binding for collector-vpass runs until the collector writes one](0023-vpass-collector-card-binding.md)
 - [ADR 0024: The collection scan does not spend registrations on terminals already judged](0024-collection-scan-judged-terminals.md)
+  — amendment 2026-12-24 (proposed): an oversized terminal is hashed once
+  per stored object, and over 64 MiB it is recorded under a digest of its size
+  and etag
 - [ADR 0025: The MyJCB metadata extractor reads both manifest shapes](0025-myjcb-shared-manifest-metadata.md)
 - [ADR 0026: A collector's unit coverage is a claim about what the run set out to collect](0026-collector-unit-coverage.md)
 - [ADR 0027: The MoneyForward collector derives the account identity the parser requires](0027-moneyforward-collector-account-identity.md)
@@ -378,7 +381,8 @@ for current behavior.
 - [ADR 0106: Preserve reported SBI payments and sales as complete retained containers](0106-sbi-reported-income-and-gains.md)
   — accepted; observed JPY/USD payments and domestic sales, exact raw numeric
   tokens, checked full-retention counts, complete-container current membership
-  and registration v9
+  and registration v9; amendment 2026-12-24 (accepted): a history over 30
+  rows is read page by page and checked against the stated totals
 - [ADR 0107: MyJCB acquisition-month points and statement document boundary](0107-myjcb-point-history-and-document-boundary.md)
   — accepted; J-POINT history from the observed history pages, checked across
   its three tabs and the run's total, non-additive measures; amended 2026-11-12

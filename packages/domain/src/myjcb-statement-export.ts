@@ -16,8 +16,10 @@ export const MYJCB_CREDIT_CSV_HEADERS = [
 ] as const;
 
 export function validateMyJcbCreditCsvText(csv: string): void {
-  if (csv.includes("\0") || csv.charCodeAt(0) === 0xfeff || /(?<!\r)\n|\r(?!\n)/u.test(csv)) fail();
-  const lines = csv.split("\r\n");
+  if (csv.includes("\0") || csv.charCodeAt(0) === 0xfeff) fail();
+  // Some files hold a line break that is not CRLF. The original is stored as it
+  // came and no row is read from it, so any break may end a line here.
+  const lines = csv.split(/\r\n|\n|\r/u);
   const headers = lines.flatMap((line, index) =>
     columns(line)?.join("\0") === MYJCB_CREDIT_CSV_HEADERS.join("\0") ? [index] : [],
   );

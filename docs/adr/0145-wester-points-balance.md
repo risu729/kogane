@@ -85,7 +85,7 @@ submission and no retry. Request interception stops the browser from repeating
 it, as it otherwise does when the answer to the sign-in reloads itself.
 Collector id `wester-points` registers under CORE source `wester`, because the
 [wallet](https://github.com/risu729/kogane/issues/499) shares that source and
-gets its own collector. CORE 0165 seeds the daily job disabled. Only the
+gets its own collector. CORE 0168 seeds the daily job disabled. Only the
 projection above is stored, after the page and the Worker have both checked it.
 
 An amount above zero in the limited section fails the run with `limited-points`.
