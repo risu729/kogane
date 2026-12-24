@@ -34,7 +34,7 @@ run = 'for file in *.mjs *.cjs *.js; do if [ -e "$file" ]; then node --check "$f
 
 [tasks."dry-run"]
 # Wait only when full verification already schedules workspace checks.
-wait_for = ["//:ci:workspaces", "//:ci:remainder:workspaces", "//packages/storage-d1:test"]
+wait_for = ["//:ci:workspaces", "//:ci:remainder:workspaces"]
 description = "Validate the services/collector-globalpass deployment without uploading it."
 depends = ["//services/collector-globalpass:cf-build", "//services/collector-globalpass:types"]
 run = [

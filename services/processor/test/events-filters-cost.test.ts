@@ -8,7 +8,6 @@
 // answer on D1 equals the answer on bun:sqlite for the same rows. Every value
 // is synthetic.
 import { afterAll, expect } from "bun:test";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import {
   ACTIVITY_FILTER_WALK,
   createEventsReader,
@@ -21,13 +20,8 @@ import {
   EventsWorld,
   transactionRef,
 } from "../../../packages/read-model/test/events-filter-world.ts";
-import {
-  CORE_MIGRATIONS_URL,
-  migrationFiles,
-  migrationSql,
-  splitSqlStatements,
-} from "../../../packages/storage-d1/src/migrations.ts";
 import { settledTest } from "./support/settle.ts";
+import { coreScripts, startMigratedMiniflare } from "./migrated-miniflare.ts";
 
 const NONE: ActivityFilters = { since: null, before: null, account: null, source: null };
 const SINCE = "2099-03-01T00:00:00.000Z";
@@ -45,13 +39,14 @@ const FILTERS: Record<string, ActivityFilters> = {
 };
 
 // Started while the module loads, never in a hook (test/support/settle.ts).
-const mf = new Miniflare(
-  convertV4MiniflareOptions({
+const mf = await startMigratedMiniflare(
+  {
     modules: true,
     script: "export default {fetch(){return new Response('local')}}",
     compatibilityDate: "2026-09-07",
     d1Databases: ["SMALL", "LARGE", "PLANS"],
-  }),
+  },
+  { SMALL: coreScripts(), LARGE: coreScripts(), PLANS: coreScripts() },
 );
 const test = settledTest();
 afterAll(async () => {
@@ -100,17 +95,8 @@ function history(size: number, parse: number): string[] {
   ];
 }
 
-async function migrated(binding: string): Promise<D1Database> {
-  const db = await mf.getD1Database(binding);
-  for (const file of migrationFiles(CORE_MIGRATIONS_URL)) {
-    const statements = splitSqlStatements(migrationSql(CORE_MIGRATIONS_URL, file));
-    await db.batch(statements.map((sql) => db.prepare(sql)));
-  }
-  return db;
-}
-
 async function store(binding: string, size: number) {
-  const db = await migrated(binding);
+  const db = await mf.getD1Database(binding);
   const built = world();
   const statements = built.world.statements;
   for (let offset = 0; offset < statements.length; offset += 80)
@@ -223,7 +209,7 @@ test("a first filtered page reads the same rows over a history three times large
 }, 600_000);
 
 test("D1 plans the walk as one index range and every filter by key, with no table statistics", async () => {
-  const db = await migrated("PLANS");
+  const db = await mf.getD1Database("PLANS");
   expect(
     await db
       .prepare("SELECT count(*) AS n FROM sqlite_master WHERE name LIKE 'sqlite_stat%'")

@@ -279,7 +279,8 @@ function Execution({ execution }: { execution: OperationRecordExecutionWire }): 
     >
       {execution.scope === "collector_default" ? (
         <Notice tone="warn" role="note">
-          依頼で指定した期間は保存されるだけで、収集には使われません。収集は接続先の定期実行と同じ既定の範囲で行われます。
+          依頼で指定した期間は保存されるだけで、収集には使われません。収集は接続先の定期実行と同じ既定の範囲で行われます(PRESTIA
+          の取引明細書の PDF だけは全期間分を取得します)。
         </Notice>
       ) : null}
       {execution.currentResult ? (

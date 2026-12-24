@@ -9,15 +9,8 @@
 import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { afterAll, beforeAll, expect } from "bun:test";
 import { readFileSync } from "node:fs";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { PARSERS } from "../../../packages/parsers/src/parsers/registry.ts";
 import { QualityStore } from "../../../packages/read-model/test/collection-quality-fixture.ts";
-import {
-  CORE_MIGRATIONS_URL,
-  migrationFiles,
-  migrationSql,
-  splitSqlStatements,
-} from "../../../packages/storage-d1/src/migrations.ts";
 import { fullCoreDatabase } from "../../../packages/storage-d1/test/sqlite.ts";
 import { retireReplacedJobsSql } from "../src/job-retirement-sql.ts";
 import { PARSE_MAX_ATTEMPTS } from "../src/lane-budgets.ts";
@@ -29,6 +22,7 @@ import {
   rewardCandidateQuery,
 } from "../src/reward-claims-job.ts";
 import { copyIntoD1 } from "./support/d1-copy.ts";
+import { coreScripts, startMigratedMiniflare } from "./migrated-miniflare.ts";
 import { settledTest } from "./support/settle.ts";
 
 const frozen = (name: string) =>
@@ -322,13 +316,14 @@ const WRONG: readonly [string, Partial<Reads>][] = [
   ],
 ];
 
-const mf = new Miniflare(
-  convertV4MiniflareOptions({
+const mf = await startMigratedMiniflare(
+  {
     modules: true,
     script: "export default {fetch(){return new Response('local')}}",
     compatibilityDate: "2026-09-07",
     d1Databases: ["SMALL", "LARGE", "CANDIDATES"],
-  }),
+  },
+  { SMALL: coreScripts(), LARGE: coreScripts(), CANDIDATES: coreScripts() },
 );
 await mf.ready;
 const test = settledTest();
@@ -480,10 +475,6 @@ test("rows read do not grow with history that cannot match, and fall below the t
       ] as const
     ).map(async ([name, days, candidates]) => {
       const db = await mf.getD1Database(name);
-      for (const file of migrationFiles(CORE_MIGRATIONS_URL))
-        await db.batch(
-          splitSqlStatements(migrationSql(CORE_MIGRATIONS_URL, file)).map((sql) => db.prepare(sql)),
-        );
       const source = historyStore(days, candidates);
       await copyIntoD1(source, db);
       source.close();

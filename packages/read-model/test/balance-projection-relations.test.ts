@@ -19,8 +19,6 @@
 import { Database } from "bun:sqlite";
 import { beforeAll, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import {
   projectionRelationsSql,
   scopeRelationsFromEntityRelations,
@@ -30,9 +28,8 @@ import {
   LEGACY_PROJECTION_RELATIONS_SQL,
   LEGACY_PROJECTION_RELATIONS_SQL_SHA256,
 } from "./balance-projection-relations-legacy-sql";
-import { fromTemplate } from "./schema-template";
+import { migratedDatabase } from "./schema-template";
 
-const MIGRATIONS = join(import.meta.dir, "../../../packages/storage-d1/migrations/core");
 /** The bound the processor passes (`RELATION_ROW_BOUND`). */
 const BOUND = 5000;
 const CURRENT_SQL = projectionRelationsSql(BOUND);
@@ -45,17 +42,6 @@ const PROJECTION_KINDS = [
 /** Kinds the projection never reads; present so a filter mistake would show. */
 const OTHER_KINDS = ["listed_as", "liable_party", "beneficial_owner", "pending_to_posted"] as const;
 const STATUSES = ["proposed", "accepted", "rejected", "released"] as const;
-
-function migratedDatabase(): Database {
-  return fromTemplate("core", () => {
-    const db = new Database(":memory:");
-    for (const name of readdirSync(MIGRATIONS)
-      .filter((entry) => entry.endsWith(".sql"))
-      .sort())
-      db.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
-    return db;
-  });
-}
 
 // The first build of the migrated template runs every CORE migration; pay it
 // here under its own budget (see ./schema-template).

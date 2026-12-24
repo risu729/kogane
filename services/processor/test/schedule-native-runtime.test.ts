@@ -1,11 +1,11 @@
 // Real workerd Durable Object alarms, named service RPC and ctx.exports loopback.
 // Provider service is synthetic and cannot reach an external account.
 import { afterAll, beforeAll, expect } from "bun:test";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { Miniflare } from "miniflare";
 import jobs from "../../../config/alarm-jobs.json";
-import { LAYER_A_SQL, layerBMigrations, applyMigration } from "./harness";
-import { applyTestReadMigrations } from "./migration-setup.ts";
+import { harnessScripts } from "./harness.ts";
 import { settledTest } from "./support/settle.ts";
+import { readScripts, startMigratedMiniflare } from "./migrated-miniflare.ts";
 let mf: Miniflare, db: D1Database, alarms: Env["SCHEDULE_ALARMS"];
 // Started while the module loads, never in a hook (test/support/settle.ts).
 const bundle = await Bun.build({
@@ -23,8 +23,8 @@ const serviceBindings = Object.fromEntries(
       { name: "provider", entrypoint: "ScheduledCollection" },
     ]),
 );
-mf = new Miniflare(
-  convertV4MiniflareOptions({
+mf = await startMigratedMiniflare(
+  {
     workers: [
       {
         name: "processor",
@@ -49,17 +49,13 @@ mf = new Miniflare(
         compatibilityDate: "2026-09-07",
       },
     ],
-  }),
+  },
+  { DB: harnessScripts(), READ: readScripts() },
 );
 await mf.ready;
 const test = settledTest();
 beforeAll(async () => {
   db = (await mf.getD1Database("DB", "processor")) as unknown as D1Database;
-  await db.exec(LAYER_A_SQL);
-  for (const name of layerBMigrations()) await applyMigration(db, name);
-  await applyTestReadMigrations(
-    (await mf.getD1Database("READ", "processor")) as unknown as D1Database,
-  );
   await db.prepare("UPDATE collection_schedules SET enabled=0").run();
   await db
     .prepare(

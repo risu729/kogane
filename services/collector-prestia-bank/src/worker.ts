@@ -16,7 +16,7 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
     persist: persistPrestiaBankRun,
     ...overrides,
   };
-  async function execute(env: Env) {
+  async function execute(env: Env, options: { everyStatement?: boolean } = {}) {
     const result = await withCollectionLease(env, "prestia-bank", async () => {
       const runId = crypto.randomUUID(),
         startedAt = new Date().toISOString();
@@ -33,6 +33,7 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
               password: env.PRESTIA_BANK_PASSWORD,
               userAgent: env.PRESTIA_BANK_USER_AGENT,
               beforeLogin: () => recordProviderLogin(env.SCHEDULE_DB, "prestia-bank", "mobile-app"),
+              everyStatement: options.everyStatement ?? false,
             },
             trace.fetch((input, init) => fetch(input, init)),
           ),
@@ -142,8 +143,8 @@ export function createHandler(overrides: Partial<Dependencies> = {}) {
         });
       return Response.json({ error: "Not found" }, { status: 404 });
     },
-    async alarmCollection(env: Env): Promise<ScheduledResult> {
-      const result = await execute(env);
+    async alarmCollection(env: Env, everyStatement = false): Promise<ScheduledResult> {
+      const result = await execute(env, { everyStatement });
       return scheduledResult(result.body);
     },
     async scheduled(controller: ScheduledController, env: Env): Promise<void> {
@@ -151,16 +152,19 @@ export function createHandler(overrides: Partial<Dependencies> = {}) {
       const result = await execute(env);
       if (result.httpStatus !== 200) throw new Error("prestia-bank-scheduled-collection-failed");
     },
-  } satisfies ExportedHandler<Env> & { alarmCollection(env: Env): Promise<ScheduledResult> };
+  } satisfies ExportedHandler<Env> & {
+    alarmCollection(env: Env, everyStatement?: boolean): Promise<ScheduledResult>;
+  };
 }
 export default createHandler();
 export async function alarmCollection(
   env: Env,
   _cron: string,
   _scheduledTime: number,
+  everyStatement = false,
 ): Promise<ScheduledResult> {
   try {
-    return await createHandler().alarmCollection(env);
+    return await createHandler().alarmCollection(env, everyStatement);
   } catch (error) {
     return scheduledFailure(error);
   }
