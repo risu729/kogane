@@ -11,9 +11,13 @@
 //     colour alone never carries the meaning.
 import { displayLabel } from "../labels.ts";
 import type { RewardProviderExpirySection } from "../../../../packages/domain/src/reward-expiry-observations.ts";
+import type {
+  ExchangeCandidate,
+  ExchangeCondition,
+} from "../../../../packages/domain/src/reward-exchange.ts";
 import { type ReactNode } from "react";
 import { useFeatures } from "../api.ts";
-import { formatDecimal } from "../money.ts";
+import { formatDecimal, formatDecimalText } from "../money.ts";
 import { Badge, EmptyState, Kv, KvRow, Loading, Nullable, Panel, QueryBoundary } from "../ui.tsx";
 import {
   useRewardExpiry,
@@ -23,6 +27,7 @@ import {
   type RewardExpiryRow,
   type RewardReadExpiryRow,
   type RewardExpiryPage,
+  type RewardExchange,
   type RewardHoldingRow,
   type RewardQuantity,
   type RewardTime,
@@ -106,8 +111,51 @@ const REASON_LABELS: Record<string, string> = {
   provider_expiry_unparsed: "取得元の期限表示を読み取れませんでした",
   provider_expiry_not_a_calendar_date: "取得元の期限表示が暦日として成立しません",
   stored_expiry_invalid: "保存された期限の形式を読み取れませんでした",
+  below_minimum: "最低交換数に届きません",
+  capped_by_maximum: "1回に交換できる上限までの量です",
+  rounded_down_to_increment: "交換単位に満たない分は残ります",
+  bucket_kind_assumed_regular: "種類が未確認の分を、通常のポイントとみなして計算しています",
+  some_buckets_excluded: "交換に使えない分と、種類が未確認の分は含めていません",
+  no_eligible_bucket: "この交換に使えるポイントを確認できません",
+  displayed_expiry_unknown: "期限の表示がない分を含みます",
+  offer_not_valid_at_clock: "この交換条件の適用期間外です",
+  application_deadline_passed: "申込期限を過ぎています",
+  offer_period_unknown: "この交換条件の適用期間を確認できません",
+  quota_use_unknown: "期間あたりの上限をすでにどれだけ使ったかは分かりません",
+  fee_applies: "手数料がかかります",
+  quantity_not_exact: "保有量を読み取れないため計算できません",
+  no_stored_offer: "このポイントの交換条件はまだ登録していません",
+  offer_set_too_large: "登録された交換条件が多すぎるため計算していません",
+  offer_terms_unreadable: "読み取れない交換条件があり、その分は表示していません",
   holding_cut_by_page:
     "この残高の内訳がページの上限で途中までしか読めていないため、合計を出していません",
+};
+
+/** What each exchange gives, by its unit; a unit with no entry shows its reference. */
+const UNIT_LABELS: Record<string, string> = {
+  "miles:ana-mileage-club": "ANA マイル",
+  "miles:delta-skymiles": "デルタ スカイマイル",
+  "miles:jal-mileage-bank": "JAL マイル",
+  "points:bic-camera": "ビックポイント",
+  "points:d-point": "dポイント",
+  "points:joshin": "ジョーシンポイント",
+  "points:nanaco": "nanaco ポイント",
+  "points:paypay": "PayPay ポイント",
+  "points:ponta": "Ponta ポイント（au）",
+  "points:rakuten": "楽天ポイント",
+  "points:waon-point": "WAON POINT",
+};
+/** What the provider asks for and Kogane cannot check, to be read before applying. */
+const CONDITION_LABELS: Record<ExchangeCondition, string> = {
+  destination_member_number_required: "交換先の会員番号が必要",
+  au_mobile_contract_required: "au・UQ mobile（5G）・povo1.0 の契約が必要",
+  corporate_card_excluded: "法人カードは対象外",
+  airline_card_points_excluded: "他の航空会社提携カードでためた分は対象外",
+  receipt_step_required: "交換後に、店頭などでの受け取り操作が必要",
+  account_link_required: "PayPay と V会員の連携（同じ電話番号）が必要",
+  once_a_day: "1日1回まで",
+  smbc_ana_card_uses_another_route: "三井住友カードが発行する ANA カードは別の手続き",
+  conditions_not_recorded: "申込条件は未登録",
 };
 
 function reasonText(code: string): string {
@@ -270,12 +318,142 @@ function Holding({ holding }: { holding: RewardHoldingRow }): ReactNode {
             </ul>
           )}
         </section>
+        {holding.exchange === undefined ? null : (
+          <Exchange
+            exchange={holding.exchange}
+            caption={`${holding.programRef}（${holding.holdingRef}）の交換の見込み`}
+          />
+        )}
         <p className="footnote">
           表示されている量を円などへ換算した金額は出していません。換金の目安は、条件・手数料・期限を伴う
           個別の交換条件を指定したときにだけ算出できます。
         </p>
       </div>
     </Panel>
+  );
+}
+
+/** One exchange, one row; the page that states its terms is linked by its name. */
+function ExchangeRow({
+  candidate,
+  shared,
+}: {
+  candidate: ExchangeCandidate;
+  shared: ReadonlySet<string>;
+}): ReactNode {
+  const name = displayLabel(UNIT_LABELS, candidate.toUnitRef);
+  const terms = candidate.evidenceRefs.find((ref) => ref.startsWith("https://"));
+  const reasons = candidate.reasonCodes.filter((code) => !shared.has(code));
+  const minimum = `${formatDecimalText(candidate.minimum)} から ${formatDecimalText(candidate.increment)} 単位`;
+  const maximum =
+    candidate.maximumPerRequest === null
+      ? ""
+      : `、最大 ${formatDecimalText(candidate.maximumPerRequest)}`;
+  return (
+    <tr>
+      <th scope="row">
+        {terms === undefined ? (
+          name
+        ) : (
+          <a href={terms} target="_blank" rel="noreferrer">
+            {name}
+          </a>
+        )}
+      </th>
+      <td>
+        {formatDecimalText(candidate.ratio.from)} → {formatDecimalText(candidate.ratio.to)}
+        <div className="reward-unit">
+          {minimum}
+          {maximum}
+        </div>
+      </td>
+      {candidate.use === null || candidate.receive === null || candidate.remainder === null ? (
+        <td colSpan={3}>
+          <Badge tone="warn">
+            {candidate.state === "not-possible" ? "交換できません" : "計算できません"}
+          </Badge>
+        </td>
+      ) : (
+        <>
+          <td className="amount">{formatDecimalText(candidate.use)}</td>
+          <td className="amount">{formatDecimalText(candidate.receive)}</td>
+          <td className="amount">{formatDecimalText(candidate.remainder)}</td>
+        </>
+      )}
+      <td>
+        <Nullable value={candidate.creditExpectedBy} placeholder="—" />
+      </td>
+      <td>
+        <ul className="plain-list">
+          {reasons.map((code) => (
+            <li key={code}>{reasonText(code)}</li>
+          ))}
+          {candidate.conditions.map((code) => (
+            <li key={code}>{displayLabel(CONDITION_LABELS, code)}</li>
+          ))}
+        </ul>
+      </td>
+    </tr>
+  );
+}
+
+/**
+ * What the holding would become if all of it that can be exchanged went to one
+ * destination today. Rows are alternatives over one balance, never a sum.
+ */
+function Exchange({ exchange, caption }: { exchange: RewardExchange; caption: string }): ReactNode {
+  const { candidates, reasonCode } = exchange;
+  // Said once below the table instead of on every row.
+  const shared = new Set(
+    candidates.length < 2
+      ? []
+      : candidates[0]!.reasonCodes.filter((code) =>
+          candidates.every((candidate) => candidate.reasonCodes.includes(code)),
+        ),
+  );
+  const expiry = candidates.find((candidate) => candidate.earliestDisplayedExpiry !== null);
+  return (
+    <section className="reward-block">
+      <h3>{exchange.appliedOn} に全部を1つの交換先へ申し込んだ場合の見込み</h3>
+      {candidates.length === 0 ? null : (
+        <div className="table-scroll" role="region" aria-label={caption} tabIndex={0}>
+          <table className="reward-exchange-table">
+            <caption className="visually-hidden">{caption}</caption>
+            <thead>
+              <tr>
+                <th scope="col">交換先</th>
+                <th scope="col">交換比率と単位</th>
+                <th scope="col">使う量</th>
+                <th scope="col">受け取る量</th>
+                <th scope="col">残る量</th>
+                <th scope="col">届く日の目安（遅い場合）</th>
+                <th scope="col">確認すること</th>
+              </tr>
+            </thead>
+            <tbody>
+              {candidates.map((candidate) => (
+                <ExchangeRow
+                  key={`${candidate.offerId}@${candidate.version}`}
+                  candidate={candidate}
+                  shared={shared}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {expiry === undefined ? null : (
+        <p className="reward-block-text">
+          取得元が表示する最も早い期限: <Time time={expiry.earliestDisplayedExpiry} />
+        </p>
+      )}
+      <Codes codes={[...(reasonCode === null ? [] : [reasonCode]), ...shared]} />
+      {candidates.length === 0 ? null : (
+        <p className="footnote">
+          各行は同じ残高を使う別々の選択肢で、足し合わせられません。この画面から交換は申し込めません。
+        </p>
+      )}
+    </section>
   );
 }
 

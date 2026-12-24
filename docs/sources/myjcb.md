@@ -2148,6 +2148,48 @@ unknown and do not alter history coverage. Authentication structure and
 synthetic tests establish this implementation's basis; they do not prove a
 collector run against the provider or a post-deployment live capture.
 
+## J-POINT exchange offers
+
+Public pages read signed out on 2026-12-24 UTC, starting from
+[the exchange index](https://www.jcb.co.jp/point/transfer/index.html). Each
+page states its rate (`交換レート`), unit (`ポイント移行単位`) and arrival
+(`移行期間`). CORE 0163 stores the ten below as
+`offer:j-point:<destination>` version `2026-12-24`
+([rewards](../rewards.md#seeded-exchange-offers)).
+
+| Destination                                                                 | Rate for 1 J-POINT | Unit as stated                    | Arrival as stated                                       | Stored latest arrival (days) |
+| --------------------------------------------------------------------------- | ------------------ | --------------------------------- | ------------------------------------------------------- | ---------------------------- |
+| [ANA miles](https://www.jcb.co.jp/point/transfer/ana-mileage.html)          | 0.6                | `2,500ポイント以上1ポイント単位`  | `受付後、約1週間`                                       | 7                            |
+| [Delta SkyMiles](https://www.jcb.co.jp/point/transfer/delta.html)           | 0.6                | `2,500ポイント以上1ポイント単位`  | `受付後、約1～4週間`                                    | 28                           |
+| [JAL miles](https://www.jcb.co.jp/point/transfer/jal-mileage.html)          | 0.6                | `2,500ポイント以上1ポイント単位`  | `受付後、約2～3週間`                                    | 21                           |
+| [ビックポイント](https://www.jcb.co.jp/point/transfer/bic.html)             | 0.7                | `1,000ポイント以上1ポイント単位`  | `受付後、約2～3週間`                                    | 21                           |
+| [dポイント](https://www.jcb.co.jp/point/transfer/docomo.html)               | 0.7                | `1,000ポイント以上1ポイント単位`  | `毎月15日頃（※）までの受付で、25日頃より利用できます。` | 40                           |
+| [ジョーシンポイント](https://www.jcb.co.jp/point/transfer/joshin.html)      | 0.7                | `1,000ポイント以上1ポイント単位`  | `受付後、約2～3週間`                                    | 21                           |
+| [nanacoポイント](https://www.jcb.co.jp/point/transfer/nanaco.html)          | 0.7                | `1,000ポイント以上1ポイント単位`  | `受付後約1週間`                                         | 7                            |
+| [Pontaポイント(au)](https://www.jcb.co.jp/point/transfer/wallet-auone.html) | 0.7                | `1,000ポイント以上1ポイント単位`  | `毎月15日までの受付で、翌月1日ごろより利用可能`         | 47                           |
+| [楽天ポイント](https://www.jcb.co.jp/point/transfer/rakuten.html)           | 0.7                | `1,000ポイント以上1ポイント単位`  | `受付後、約1～2週間`                                    | 14                           |
+| [WAON POINT](https://www.jcb.co.jp/point/transfer/waon.html)                | 0.7                | `1,000ポイント以上10ポイント単位` | `受付後、約2～3週間`                                    | 21                           |
+
+- Fractions are rounded up: `小数点が発生した場合は、ポイント数を切り上げます。`
+  (`マイル数` for miles).
+- The two monthly schedules store the wait from the worst day, the 16th: to the
+  25th of the next month, and to the 1st of the month after the next one.
+- The ANA page says both acquisition kinds are exchangeable:
+  `ポイントは「通常獲得ポイント」、「ボーナスポイント」にかかわらず失効予定日に近いポイントからの減算となります。`
+- No page states a maximum, an end date or an application deadline. Every page
+  says `掲載内容は予告なく変更となる場合があります。`
+- Conditions Kogane cannot check: a member number at the destination; no
+  corporate card; for miles, points earned on another airline's co-branded card
+  are excluded (ANA excepts Peach Card, JAL excepts JAL・JCB). Ponta needs an
+  au, UQ mobile (5G) or povo1.0 contract. nanaco needs the member to receive the
+  points at a till or ATM, and WAON POINT is credited to a WAON card
+  ([FAQ 5370](https://faq.jcb.co.jp/faqs/5370)).
+- ANA, JAL and other airline co-branded JCB cards have their own courses; none
+  is stored. Not stored either: ANA SKY コイン, ベルメゾン, セシール, and
+  MyJCB Pay, Amazon, JCB travel and cashback, whose
+  [index page](https://www.jcb.co.jp/point/) gives a value per point without a
+  minimum and unit.
+
 ## J-POINT history and statement-file observation, 2026-11-09/10
 
 An owner-authenticated, read-only session exposed

@@ -942,3 +942,36 @@ acceptance condition in \#1301 that a scheduled receipt succeeds after refresh
 is not established by these production observations; the verified success was
 the separate email follow-up. The issue remains open for that distinction and
 any required later scheduled-success observation.
+
+## Exchange offers
+
+Public pages read signed out on 2026-12-24 UTC. CORE 0163 stores two offers,
+version `2026-12-24` ([rewards](../rewards.md#seeded-exchange-offers)).
+
+- `offer:v-point:paypay-points`, from
+  [the V Point page](https://t-point.tsite.jp/store/list/paypay/):
+  `Vポイント1pt → PayPayポイント 1pt`, `交換回数：1日1回`,
+  `最低交換ポイント数：100pt`, `交換上限：30,000pt/月`,
+  `有効期限が近いVポイントから利用されます`, `年中受付`,
+  `交換完了後のキャンセルはできません`.
+  [PayPay's help](https://paypay.ne.jp/help/c0521/) gives the same terms and an
+  arrival of `即時`. No page states a unit; the member types the number of
+  points, so the stored unit is 1. The monthly cap is stored as the maximum of
+  one request and as a shared quota. How much of it is used is not observed.
+- `offer:v-point:ana-mileage-club`, from
+  [the V Point page](https://t-point.tsite.jp/store/list/ana/):
+  `500ポイント→ANA250マイル`,
+  `500ポイント以上から、500ポイント単位で交換できます`, `年中受付`,
+  `一度ANAのマイルに交換したポイントはVポイントに戻すことはできません`.
+  [FAQ 42194](https://ssl.help.tsite.jp/faq/show/42194?site_domain=qa-tsite)
+  gives the arrival: `2～3日程度かかります`. Holders of an ANA card issued by
+  三井住友カード use that company's own route instead.
+  [Its page](https://www.smbc-card.com/mem/cardinfo/pop/cardinfo4010442.jsp)
+  states `1P→0.6マイル` and `5ポイント以上5ポイント単位`; that offer is not
+  stored, because Kogane does not know whether the member holds such a card.
+
+Store-limited points (`ストア限定`) have their own places of use, so neither
+offer accepts them. Not stored: V Point to V Point Pay, whose
+[page](https://www.smbc-card.com/mem/for_vpointapp/howto/exchangepoints.jsp)
+states `1P=1円` but no minimum, unit or maximum, and WESTER points, for which no
+official page with the terms was found.

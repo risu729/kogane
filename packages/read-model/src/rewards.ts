@@ -566,6 +566,7 @@ export interface WithheldOffer {
   offerRef: string;
   offerId: string;
   version: string;
+  sourceProgramRef: string;
   reasonCode: typeof OFFER_TERMS_UNREADABLE;
 }
 
@@ -626,6 +627,7 @@ export function conversionOffer(row: ConversionOfferSqlRow): StoredConversionOff
         offerRef: `${row.offer_id}@${row.version}`,
         offerId: row.offer_id,
         version: row.version,
+        sourceProgramRef: row.source_program_ref,
         reasonCode: OFFER_TERMS_UNREADABLE,
       },
     };

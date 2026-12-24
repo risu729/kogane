@@ -1915,6 +1915,17 @@
         }
       ],
       "sha256": "c11478408bbbe35797d721b7a2e4414fda1ba8c275c8f0d7c107df0b3f22de90"
+    },
+    {
+      "file": "0163_point_exchange_offers.sql",
+      "statementCount": 1,
+      "insertStatements": [
+        {
+          "table": "conversion_offers",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "b08887c6b216e31fa05eb28f8c383e41cd419fa283052f4134347e0027612344"
     }
   ],
   "tables": [
@@ -25748,7 +25759,8 @@
       "0158_merpay_points_balance.sql",
       "0159_jmb_mileage_balance.sql",
       "0160_vpass_statement_slots.sql",
-      "0161_balance_history_slots.sql"
+      "0161_balance_history_slots.sql",
+      "0163_point_exchange_offers.sql"
     ],
     "schemaSha256": "6604d8435b2ff1dce8457e70d54d2903273893e46056d3a0e2f90fb8d7e05ee5"
   }
