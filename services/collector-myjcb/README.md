@@ -167,7 +167,9 @@ is a user-defined R2-key pseudonym; use neither MyJCB ID, card number nor
 personal name. Public `POST /trigger` is retired (404).
 
 `bootstrapMode=password` executes the official password form and
-login-protection script through Browser Run. `bootstrapMode=passkey`
+login-protection script through Browser Run. One login POST leaves the browser;
+a repeat, as when the answer reloads itself, is stopped and counted in the trace
+as `login-repeats-blocked`. `bootstrapMode=passkey`
 synchronizes the P-256 PKCS#8 key, credential ID and user handle from a single
 Bitwarden JSON `fido2Credentials` entry into one secret per connection,
 temporarily injects it into Browser Run's CDP virtual authenticator and invokes
