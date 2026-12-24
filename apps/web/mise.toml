@@ -26,10 +26,12 @@ description = "Start the local Vite development server."
 run = "./node_modules/.bin/vite"
 
 [tasks."browser"]
+# No `--with-deps`: the hosted runner image already has Chromium's libraries, and
+# the fonts that flag adds through apt once took 19 minutes (docs/ci.md).
 description = "Install the locked Playwright Chromium in CI; never downloads locally."
 hide = true
 skip_if = '[ "${CI:-}" != "true" ] || [ -n "${CHROMIUM_PATH:-}" ]'
-run = "node node_modules/playwright/cli.js install --with-deps chromium"
+run = "node node_modules/playwright/cli.js install chromium"
 
 [tasks."test"]
 description = "Run the web client's unit and browser tests."
