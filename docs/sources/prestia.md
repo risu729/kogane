@@ -1395,7 +1395,8 @@ current and previous issue months only. Each PDF is stored unchanged as
 `statement/<YYYY-MM>.pdf` (unit `statement:<YYYY-MM>`). A year whose list can't
 be read is recorded (`statementError`, `statementMessageCodes`) and the walk
 goes on with the next year; `ACESLST01` alone means a year without statements
-and is no error.
+and is no error, unless the page links a statement or the newest list shows one
+in that year.
 
 ## Statement PDF contents (2026-12-24)
 
