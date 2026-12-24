@@ -175,6 +175,9 @@ export const REVISION_EXCLUDED_TABLES = [
   // observation, for the same purpose and under the same rule.
   "balance_history_slots",
   "position_parsers",
+  // The newest answer of each usage check (CORE 0164, ADR 0152): whether data
+  // Kogane does not collect is in use, which no projection reads.
+  "usage_check_state",
 ] as const;
 
 export type LedgerTable =

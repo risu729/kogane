@@ -283,4 +283,4 @@ The refusal reasons added on 2026-12-21 named three causes in the runs of
   files keep the CRLF rule of ADR 0101: none has been refused for it.
 
 `myjcb-jpoint-history` and `myjcb-statement-document-metadata` become 1.0.2, and
-migration 0164 moves their two exact pins.
+migration 0165 moves their two exact pins.
