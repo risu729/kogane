@@ -43,7 +43,8 @@ const address = (url: string) => url.split(/[?#]/u, 1)[0]!;
  *
  * The page's other requests go on unchanged, but no longer through a service
  * worker, which would send the POST where the page can't stop it. Nothing else
- * may intercept requests on this page.
+ * may intercept requests on this page. It covers this page only: the login form
+ * must be in its main frame and submit in the same tab.
  *
  * The guard ends with the connection to the browser. Close the browser, and do
  * not only disconnect from it, when a sign-in fails.

@@ -33,7 +33,7 @@ which has 45 seconds. No new inquiry starts after 150 seconds from the start of
 the run. The Worker inherits account limits. Logs contain counts, codes and a
 redacted trace of named operations. The trace has a line for each document, XHR
 and fetch response from `www.eposcard.co.jp`, the number of login submissions,
-stopped repeats and dismissed dialogs, and, when a login fails, the page it
+stopped repeats and dialogs, and, when a login fails, the page it
 stopped on. If that is the login form, its title and first
 refusal line are added. Of any other page, only the word that reads as a
 refusal is.

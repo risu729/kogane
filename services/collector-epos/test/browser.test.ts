@@ -34,6 +34,7 @@ let afterLogin = { path: HOME, html: MEMBER };
 let expired = false;
 let monthExpired = false;
 let interceptable = true;
+let loginPage = FORM;
 
 /** The provider preselects the current month on every fresh inquiry. */
 function usagePage(month: string): string {
@@ -66,7 +67,7 @@ function answer(method: string, url: string, body: string): { path?: string; htm
       ),
     };
   }
-  if (url === LOGIN) return { html: FORM };
+  if (url === LOGIN) return { html: loginPage };
   if (url === afterLogin.path) return { html: afterLogin.html };
   if (expired) return { html: EXPIRED };
   if (url === base + INQUIRIES["monthly-usage"]) return { html: usagePage("2024-01") };
@@ -157,6 +158,7 @@ beforeEach(() => {
   expired = false;
   monthExpired = false;
   interceptable = true;
+  loginPage = FORM;
   afterLogin = { path: HOME, html: MEMBER };
 });
 
@@ -305,6 +307,17 @@ test("a dialog on the login page is dismissed and counted", async () => {
   const session = await open();
   expect(await code(session.signIn())).toBe("login-unconfirmed");
   await session.close();
+  expect(lines.map((line) => JSON.parse(line))).toContainEqual(
+    expect.objectContaining({ kind: "count", name: "dialogs", value: 1 }),
+  );
+});
+
+test("a login page that asks before it is left still sends the login", async () => {
+  loginPage = FORM + "<script>addEventListener('beforeunload', (e) => e.preventDefault())</script>";
+  const session = await open();
+  await session.signIn();
+  await session.close();
+  expect(posts).toEqual([LOGIN_POST]);
   expect(lines.map((line) => JSON.parse(line))).toContainEqual(
     expect.objectContaining({ kind: "count", name: "dialogs", value: 1 }),
   );
