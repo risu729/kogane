@@ -996,18 +996,18 @@ test("tamper and interrupted streams remove quarantine without promotion or raw 
 
 test("native Node refuses oversized incoming chunks without touching or materializing them", () => {
   const { spawnSync } = require("node:child_process");
+  // Its own peak memory (VmHWM, in KiB). `maxRSS` starts at the peak of the
+  // process that executed it, so this test process's other tests would count.
   const code = `import {streamArtifact} from ${JSON.stringify(resolve(REPO_ROOT, "mise-tasks/_lib/ci/release-resume.mjs"))};
-    import {mkdtempSync,readdirSync,rmSync} from 'node:fs'; import {tmpdir} from 'node:os';
+    import {mkdtempSync,readdirSync,readFileSync,rmSync} from 'node:fs'; import {tmpdir} from 'node:os';
     const directory=mkdtempSync(tmpdir()+'/kogane-hash-limit-');
     try {
       try { await streamArtifact((async function*(){yield Buffer.allocUnsafe(2**31);})(),'sha256:'+'a'.repeat(64),directory); throw Error('unexpected acceptance'); }
       catch(error){if(error.message!=='release_resume_artifact_chunk')throw error;}
-      if(readdirSync(directory).length || process.resourceUsage().maxRSS>256*1024)throw Error('resource boundary');
+      const peak=Number(/VmHWM:[^0-9]*([0-9]+) kB/.exec(readFileSync('/proc/self/status','utf8'))[1]);
+      if(readdirSync(directory).length || !(peak<=256*1024))throw Error('resource boundary');
     } finally {rmSync(directory,{recursive:true,force:true});}`;
-  // Linux starts a program's peak RSS at that of the process that executed it:
-  // here a small shell, not this test process, whose other tests would count.
-  const args = ["-c", 'node "$@"; exit $?', "sh", "--input-type=module", "-e", code];
-  const result = spawnSync("sh", args, {
+  const result = spawnSync("node", ["--input-type=module", "-e", code], {
     encoding: "utf8",
     env: nodeEnv,
   });
