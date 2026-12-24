@@ -2,8 +2,8 @@
 
 - Status: accepted (merged 2026-10-09 in #594)
 - Date: 2026-10-09
-- Issue: #556 (ロット・取得原価・処分配分), the C adapter slice; the issue stays
-  open
+- Issue: #556 (lots, acquisition cost and allocation on disposal), the C adapter
+  slice; the issue stays open
 - Builds on: [ADR 0051](0051-provisional-lot-engine.md) (the engine; dated note
   there), [ADR 0058](0058-knowledge-selector-and-reconstruction-adapter.md) (the
   knowledge selector and the B adapter, the pattern mirrored here)

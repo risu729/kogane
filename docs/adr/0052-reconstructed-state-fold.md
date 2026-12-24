@@ -2,8 +2,8 @@
 
 - Status: accepted (merged 2026-10-08 in #579)
 - Date: 2026-10-08
-- Issue: #550 (指定日状態: 採用イベントから残高・保有数量を再構成する), first PR
-  (engine only)
+- Issue: #550 (state at a date: reconstruct balances and
+  holdings from adopted events), first PR (engine only)
 - Carried by: [reconstructed state](../reconstructed-state.md),
   `packages/domain/src/reconstruction.ts`,
   `packages/domain/test/reconstruction.test.ts`

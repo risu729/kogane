@@ -328,7 +328,8 @@ remote D1; see the [amendment's Cost](#cost).]
 - Status: accepted (merged 2026-10-09 in #608)
 - Date: 2026-10-09
 - Issue: part of #546; the owner approved this slice on 2026-10-09
-  ("候補confirm/reject UI・既存service接続")
+  ("候補confirm/reject UI・既存service接続", "the UI to confirm or reject
+  candidates, connected to the existing service")
 - Carried by: `reviewInstrumentCandidates` and
   `parseInstrumentCandidatesRequest` in
   `packages/application/src/query/instrument-candidates-review.ts`;

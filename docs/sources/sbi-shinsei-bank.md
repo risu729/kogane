@@ -6,7 +6,8 @@
 > [schedules](../schedules.md) before using these notes as operational
 > instructions.
 
-調査日: 2026-08-31（公式資料・公開コード・未認証edge probeを再確認）
+Research date: 2026-08-31 (official material, public code and the
+unauthenticated edge probe checked again)
 
 ## Scope and safety boundary
 
