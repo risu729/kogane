@@ -642,7 +642,7 @@ for current behavior.
   recognizes MoneyForward when SBI Securities explicitly names it. A second
   2026-12-21 amendment (proposed) adds EPOS Net (manifest 1.2.0), explained by
   Kogane's own login or by one MoneyForward refresh of EPOS in the stated
-  minute. The 2026-12-24 amendment (proposed) explains an EPOS notice by the
+  minute. The 2026-12-24 amendment explains an EPOS notice by the
   press of MoneyForward's 更新 that Kogane recorded up to four minutes earlier.
   All other notices go to Fumi's rules.
 - [ADR 0141 – Separate EPOS Net inquiries from economic events](0141-epos-inquiry-observations.md)
