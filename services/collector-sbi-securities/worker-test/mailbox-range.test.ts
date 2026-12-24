@@ -1,4 +1,4 @@
-// Which delivered documents each kind of run asks for (ADR 0154), from the two
+// Which delivered documents each kind of run asks for (ADR 0155), from the two
 // service-binding methods down to the mailbox terminal. Provider modules are
 // replaced, so nothing is contacted.
 import { createExecutionContext, env } from "cloudflare:test";

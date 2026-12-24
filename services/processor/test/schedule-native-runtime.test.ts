@@ -10,7 +10,7 @@ let mf: Miniflare, db: D1Database, alarms: Env["SCHEDULE_ALARMS"];
 // Started while the module loads, never in a hook (test/support/settle.ts).
 const bundle = await Bun.build({
   entrypoints: [new URL("../src/schedule-entrypoint.ts", import.meta.url).pathname],
-  target: "browser",
+  target: "node",
   format: "esm",
   external: ["cloudflare:workers"],
 });

@@ -90,12 +90,15 @@ artifact, with its own immutable period/hash key and MIME reference. A JSON
 wrapper is never published as a native document. Provider PDF retrieval marks a
 report read, an intrinsic side effect authorized by the requested collection.
 
-Indices, individual downloads and derived CSV comparisons have separate units.
-A failed comparison cannot discard a valid file; a new report failure cannot
+Indices, individual downloads and derived CSV comparisons have separate units. A
+failed comparison cannot discard a valid file; a new report failure cannot
 invalidate the completed classic account. The collector walks 2018 through its
 capture's Tokyo calendar year as an operational window (observed UI years were
 2018..2026, not a retention guarantee). Annual empty-index evidence is retained;
 unknown annual downloads and unobserved daily/valuation events are refused.
+(Since 2026-12-24 a listed annual report is downloaded in its own unit, without
+a parser:
+[observation](../sources/sbi-vc-trade.md#2026-12-24-reports-lending-and-wrap-in-the-simple-mode).)
 
 Raw evidence readers already expose reachable files without a parse policy.
 Publishing metadata coverage from a partial parent additionally requires two
@@ -1675,3 +1678,89 @@ The parser, its version and its code digest are unchanged.
   comparisons on it; `latestOkCapture` found no other capture of the same key
   with a published parse, so its row comparison is unverified on real data
   (above).
+
+## Amendment 2026-12-24: GLOBAL PASS reads every offered month twice a month
+
+- Status: proposed (#443)
+- Date: 2026-12-24
+- Carried by: `collectionModeFor` in
+  `services/collector-globalpass/src/model.ts`, `alarmCollection` in
+  `services/collector-globalpass/src/worker.ts`, `ScheduledCollection` in
+  `services/collector-globalpass/src/schedule-entrypoint.ts` and
+  `readActivityPager` in `services/collector-globalpass/container/server.mjs`
+
+### Context
+
+Every run read the newest two of the 15 offered months. The older months were
+captured only by the runs of 2026-08-29 and 2026-08-30, before the collector
+walked pages. A comparison of the stored pages on 2026-12-24 (counts only) found
+five months that state more results than Kogane holds:
+
+- Four have a complete page 1 of two and no page 2. Three of them are still
+  offered; the fourth has left the 15-month window.
+- One has no readable page at all. Its page 1 is the page the activity parser
+  refuses with ten records and nine detail pairs. The stored page is cut off: it
+  stops inside the tenth record's detail table, without the second pager and the
+  footer that every complete page has, so the collector had read a document that
+  had not arrived whole
+  ([observations](../observations.md#global-pass-the-refused-page-was-read-before-it-had-arrived)).
+  This month is offered until the end of December 2026.
+
+No scheduled or requested run would have read these months again, and a
+statement added to a month after it left the newest two would be missed the same
+way.
+
+### Decision
+
+- The scheduled runs of the 1st and 15th of a JST month read every offered month
+  (`backfill`), and so does every requested run. Other days read the newest two
+  (`daily`) as before. The day is taken from the scheduled time, so a run that
+  starts late keeps its scope.
+- The owner approved this rhythm on 2026-12-24 at 14:45 UTC for incremental
+  collection (#1978): recent months daily, everything on the 1st and 15th and on
+  request.
+- Before it reads a page's pager, the container waits until the document is
+  parsed to its end (`document.readyState` is no longer `loading`), at most 15
+  seconds; a page that never finishes ends the run as a container error. The
+  other container steps, the page cap and the rule for a whole month do not
+  change.
+
+Options considered: every month every day (rejected: about 20 page loads instead
+of two or three on each of 30 days, for months that rarely change); a single
+backfill (rejected: it recovers these months and leaves the next gap); and
+publishing the good months of a full run when another month is not whole
+(rejected for now: eligibility is per run and the only known unreadable month
+was a cut page, not a page the site renders that way).
+
+### Consequences
+
+- A month is offered for 15 months, so it is read about 30 times before it
+  leaves the window, and one failed full run costs half a month, not the data.
+  If an outage lasts past the 1st or 15th, that full read is not repeated on its
+  own; a requested run replaces it.
+- A full run is `success`, and is parsed, only when every offered month is
+  whole. One month that is not makes the whole run `partial`: on the 1st and
+  15th the newest months then wait for the next daily run, and a requested run
+  publishes nothing while that month stays offered. A month refused by the
+  sanitizer or the coverage check is named by the run's failure; a page that
+  never finishes arriving is a `browser-collection` failure at the stage
+  `statement-read`, and the months after it are not read. If a month is refused
+  for its real shape, change this rule rather than drop the full read.
+- An older month that a full run reads with fewer rows replaces its stored rows,
+  as a recent month already could. `/api/meta` reports only a month that became
+  empty
+  ([amendment](#amendment-2026-10-08-global-pass-empty-months-that-supersede-rows-are-reported)).
+  Whether the site ever shortens an old month is not known; compare the row
+  counts after the first full run.
+- One month of one page took 1.7 to 2.5 seconds in the daily runs of 2026-12-18
+  to 2026-12-23, and everything else at most 151 seconds. At that speed the
+  largest possible walk, 75 pages, ends after about 6 minutes, inside the
+  13-minute execution deadline. A full run of the current collector has not been
+  measured in production yet.
+
+Verification: a model test of the days and of a requested run; a Worker test
+that the mode reaches the container and every selected month reaches the
+terminal; a container test that both modes walk the right months in order; the
+operation RPC test of the entrypoint. The wait for the document was tried
+locally with a Chromium on a synthetic page sent in two halves; no test in CI
+covers it.

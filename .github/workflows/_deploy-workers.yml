@@ -268,7 +268,7 @@ jobs:
         # its mise configuration and the scripts below are reviewed code.
         uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.15
+          version: 2026.12.16
           # No tool cache anywhere in this job: its cache scope is shared with
           # pull request CI, which runs pull request code, so a restored archive
           # is not a trusted source of the interpreter that decides whether this
@@ -343,7 +343,7 @@ jobs:
         if: ${{ steps.decide.outputs.proceed == 'true' }}
         uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.15
+          version: 2026.12.16
           cache: false
       - name: Install the locked dependencies
         if: ${{ steps.decide.outputs.proceed == 'true' }}
@@ -1390,6 +1390,16 @@ jobs:
           deploy-triggers: 'true'
           cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Remove the cf build of the EPOS collector
+        # Every Worker is built for both CLIs. Wrangler refuses to deploy beside
+        # a cf build. Nothing after this step reads the one of EPOS.
+        if: >-
+          ${{ steps.decide.outputs.proceed == 'true' &&
+          contains(fromJson(steps.select.outputs.selected),
+          'epos-worker') &&
+          !contains(fromJson(steps.select.outputs.cf-selected),
+          'epos-worker') }}
+        run: rm -rf services/collector-epos/.cloudflare/output
       - name: Deploy the EPOS collector
         id: deploy-epos-worker
         if: >-

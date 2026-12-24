@@ -57,6 +57,22 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     partial("reward_activity", ["epos-points"], 480),
     missing("reward_expiry", 480),
   ],
+  // The Recruit ID balance page: the common points and the five site-limited
+  // balances. The page dates the common points and each site's earliest expiry
+  // but not how many points expire then; scheduled additions and the history are
+  // on other pages (docs/sources/recruit-point.md).
+  "recruit-point": [
+    collected("reward_balance", ["recruit-point-balances"]),
+    missing("reward_activity", 461),
+    partial("reward_expiry", ["recruit-point-balances"], 461),
+  ],
+  // The PontaWeb passbook: one balance and the day it is valid through. The
+  // history does not mark which rows are Ponta's (docs/sources/ponta.md).
+  ponta: [
+    collected("reward_balance", ["ponta-balance"]),
+    missing("reward_activity", 501),
+    partial("reward_expiry", ["ponta-balance"], 501),
+  ],
   // PRESTIA GLOBAL PASS (Visa debit): 15 months of shopping and ATM activity
   // (docs/sources/prestia.md "GLOBAL PASS activity").
   "global-pass": [collected("card_usage", ["global-pass-activity"])],
@@ -121,13 +137,13 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   ],
   // PRESTIA bank: account summary (native balances, term principal) and the
   // last 180 days of yen and foreign savings activity; product details are not
-  // collected (docs/sources/prestia.md, #454). The statement PDFs are kept
-  // unchanged as evidence but not parsed, so `document` names no parser (ADR
-  // 0042 amendment 2026-12-10, statement PDFs).
+  // collected (docs/sources/prestia.md, #454). The statement PDFs add the
+  // savings activity before those 180 days (ADR 0042 amendment 2026-12-24);
+  // no parser publishes a row for the documents, so `document` names none.
   prestia: [
     collected("balance", ["prestia-bank-balances"]),
-    collected("cash_movement", ["prestia-bank-activity"]),
-    partial("term_deposit", ["prestia-bank-balances"], 454),
+    collected("cash_movement", ["prestia-bank-activity", "prestia-bank-statement"]),
+    partial("term_deposit", ["prestia-bank-balances", "prestia-bank-statement"], 454),
     missing("document", 454),
   ],
   // SBI証券: domestic and US positions and trades, retained yen and observed
@@ -158,8 +174,9 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
       1236,
     ),
     // Scheduled runs archive the current e-delivery mailbox since 2026-12-02
-    // (#1248, ADR 0108): recent rows daily, every row twice a month (ADR 0154). The legacy archive for documents on or
-    // before 2022-04-22 is out of scope (owner, 2026-12-04 15:26 UTC).
+    // (#1248, ADR 0108): recent rows daily, every row twice a month (ADR 0155).
+    // The legacy archive for documents on or before 2022-04-22 is out of scope
+    // (owner, 2026-12-04 15:26 UTC).
     // Multi-file, non-PDF, unknown-kind and multi-group details, never seen on
     // the current list, are refused per document and leave that unit partial,
     // and lists over 999 rows are refused; these are unobserved shapes, not
@@ -195,8 +212,9 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   // dated quantities are already held in those lists (checked 2026-12-09) and
   // in the daily cash-balance snapshots; the provider's own valuation history
   // exists only in report PDFs and the P&L CSV, so `valuation_history` stays
-  // open. Crypto transfers and rewards and annual/daily reports remain
-  // uncollected. Monthly PDFs and P&L ZIPs are archived as evidence only (#1249).
+  // open. Crypto transfers and rewards remain uncollected. Monthly PDFs, P&L
+  // ZIPs and annual PDFs are archived as evidence only; no annual PDF has been
+  // offered yet, and the gateway returns daily PDFs damaged (#1249).
   "sbi-vc-trade": [
     collected("position", ["sbi-vc-cash-balances", "sbi-vc-position-summary"]),
     partial("execution", ["sbi-vc-executions"], 1228),
@@ -262,6 +280,14 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     partial("balance", ["vpass-credit-snapshot"], 1256),
     collected("card_usage", ["vpass-statement-page"]),
     collected("card_statement", ["vpass-statement-page"]),
+  ],
+  // WESTER Points: the member inquiry's total, basic points by through-day and
+  // the zero limited subtotal. A positive limited subtotal, its own dates and
+  // the 13 months of history are not read (docs/sources/wester.md §13).
+  wester: [
+    partial("reward_balance", ["wester-points-balance"], 498),
+    missing("reward_activity", 498),
+    partial("reward_expiry", ["wester-points-balance"], 498),
   ],
 };
 

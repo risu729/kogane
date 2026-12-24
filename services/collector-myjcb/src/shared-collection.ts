@@ -28,6 +28,7 @@ import { assertRedactedHtml } from "./redaction";
 import {
   CONNECTION_STOP_CODES,
   JPOINT_COLLECTION_CODES,
+  DEBIT_OTHER_CODES,
   MAX_DETAIL_POSITION,
   SCHEDULE_PAGE_CODES,
   UNREAD_MONTH_CODES,
@@ -35,6 +36,7 @@ import {
   type CollectionManifest,
   type ConnectionStopCode,
   type ConnectionSummary,
+  type DebitOtherCode,
   type ExportOffer,
   type RawArtifact,
   type SchedulePage,
@@ -160,9 +162,10 @@ function coverage(status: ConnectionSummary["status"]): CoverageStatus {
   return status === "partial" ? "partial" : "unknown";
 }
 
-function debitOtherCode(code: string): "complete" | "partial" {
-  if (code !== "complete" && code !== "partial") throw new Error("debit_other_code_invalid");
-  return code;
+function debitOtherCode(code: string): DebitOtherCode {
+  const known = DEBIT_OTHER_CODES.find((value) => value === code);
+  if (known === undefined) throw new Error("debit_other_code_invalid");
+  return known;
 }
 
 /**
@@ -598,13 +601,15 @@ export async function myJcbRunPlan(input: SharedRunInput): Promise<PersistRunPla
     ).length;
     const otherCode = connection.summary.debitOtherCode;
     if (otherCode !== undefined) {
-      debitOtherCode(otherCode);
+      // A card without the service has nothing left to read. Its menu, the
+      // unit's one artifact, says so.
+      const read = !failed && debitOtherCode(otherCode) !== "partial";
       units.push({
         unitKey: `${unitKey}:debit-other`,
         unitKind: "debit-other-statements",
         artifactCount: otherArtifacts,
-        coverageStatus: !failed && otherCode === "complete" ? "complete" : "partial",
-        ...(!failed && otherCode === "complete" ? {} : { safeErrorCode: "debit_other_unobserved" }),
+        coverageStatus: read ? "complete" : "partial",
+        ...(read ? {} : { safeErrorCode: "debit_other_unobserved" }),
       });
     } else if (otherArtifacts !== 0) throw new Error("debit_other_outcome_missing");
     const pointArtifacts = kept.filter((artifact) => artifact.dataset === "jpoint-balance").length;

@@ -223,9 +223,31 @@
       "healthIdentity": "releaseSha",
       "bundleTask": "//services/collector-epos:bundle",
       "bundleDir": "dist/epos-worker",
-      "after": [],
-      "deployBackend": "cf",
-      "productionStrategy": "deploy"
+      "after": []
+    },
+    {
+      "name": "recruit-worker",
+      "path": "services/collector-recruit",
+      "config": "wrangler.jsonc",
+      "worker": "kogane-recruit-collector",
+      "role": "producer",
+      "deploy": false,
+      "healthPath": "/health",
+      "healthAuth": "none",
+      "healthIdentity": "releaseSha",
+      "after": []
+    },
+    {
+      "name": "wester-points-worker",
+      "path": "services/collector-wester-points",
+      "config": "wrangler.jsonc",
+      "worker": "kogane-wester-collector",
+      "role": "producer",
+      "deploy": false,
+      "healthPath": "/health",
+      "healthAuth": "none",
+      "healthIdentity": "releaseSha",
+      "after": []
     },
     {
       "name": "vpass-json",

@@ -466,7 +466,7 @@ admitted by CORE 0071, refused by the change lifecycle until a planner exists
   explains the difference against the reported end with closed codes;
   `explainLate` diffs two selections.
 - The event input (`provisional-adopted-events-v1`) is provisional and is
-  replaced by the hand-off contract. The policy `reconstruction-fold-v1` is a
+  replaced by the hand-off contract. The policy `reconstruction-fold-v2` is a
   required parameter and any other content under its id is refused. Absent
   stays absent, nothing is totalled across accounts, and an input over the
   budget is refused, never cut. Stored rows reach it only through the

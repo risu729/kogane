@@ -137,12 +137,17 @@ const unsupported = (kind: string) => ({
   refs: [kind],
 });
 
-describe("the economic-event kinds are vocabulary only", () => {
-  test("they are change kinds, the reserved resolution kind is not, and no planner is registered", () => {
+/** The kinds no planner is registered for; a transfer is adopted by rule only (ADR 0154). */
+const UNPLANNED_KINDS = ECONOMIC_EVENT_COMMAND_KINDS.filter(
+  (kind) => kind !== "economic-event.withdraw",
+);
+
+describe("the economic-event kinds but the withdrawal are vocabulary only", () => {
+  test("they are change kinds, the reserved resolution kind is not, and only the withdrawal has a planner", () => {
     expect(CHANGE_KINDS.slice(13, 17)).toEqual([...ECONOMIC_EVENT_COMMAND_KINDS]);
     for (const kind of ECONOMIC_EVENT_COMMAND_KINDS) expect(isChangeKind(kind)).toBe(true);
     expect(isChangeKind(IDENTITY_RESOLUTION_KIND)).toBe(false);
-    expect(Object.keys(ECONOMIC_EVENT_PLANNERS)).toEqual([]);
+    expect(Object.keys(ECONOMIC_EVENT_PLANNERS)).toEqual(["economic-event.withdraw"]);
     for (const kind of ECONOMIC_EVENT_COMMAND_KINDS)
       expect(validPayload(kind, PAYLOADS[kind])).toBe(true);
   });
@@ -181,7 +186,7 @@ describe("the economic-event kinds are vocabulary only", () => {
     }
   });
 
-  for (const kind of ECONOMIC_EVENT_COMMAND_KINDS)
+  for (const kind of UNPLANNED_KINDS)
     test(`${kind}: no principal can plan it, and a malformed payload is still invalid_command`, async () => {
       const db = migratedDatabase();
       try {
@@ -217,7 +222,7 @@ describe("the economic-event kinds are vocabulary only", () => {
       }
     });
 
-  for (const [index, kind] of ECONOMIC_EVENT_COMMAND_KINDS.entries())
+  for (const [index, kind] of UNPLANNED_KINDS.entries())
     test(`${kind}: a plan row that reached the table any other way is never approved or committed`, async () => {
       const db = migratedDatabase();
       try {

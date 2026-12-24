@@ -57,6 +57,24 @@ export function loginForm(
   return "ready";
 }
 
+/** What an unconfirmed sign-in page says, for the trace, which redacts it: the
+ * title and the first visible line that reads as a refusal. Only the login form
+ * itself is read that far. Any other page can name the member or a purchase, so
+ * of it only the matching word is returned. Never input contents. */
+export function loginNotice(): { title?: string; notice?: string } {
+  const refusal =
+    /誤り|正しく|一致し|ロックされ|制限され|できません(?!か)|エラー|メンテナンス|Access Denied/u;
+  const notice = document.body.innerText
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line.length <= 200 && refusal.test(line));
+  if (!document.querySelector('form[name="loginForm"] #passWord')) {
+    const word = notice && refusal.exec(notice)?.[0];
+    return word ? { notice: word } : {};
+  }
+  return { title: document.title, ...(notice ? { notice } : {}) };
+}
+
 export function memberState(): "member" | "challenge" | "absent" {
   if (
     Array.from(

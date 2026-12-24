@@ -247,7 +247,7 @@ export function defaultWindow(now: Date): {
   const to = new Date(now.getTime() + (9 - 24) * 60 * 60 * 1000).toISOString().slice(0, 10);
   return { from: `${to.slice(0, 8)}01`, to };
 }
-/** How many months of the ledger a daily run reads; no older row has changed (ADR 0154). */
+/** How many months of the ledger a daily run reads; no older row has changed (ADR 0155). */
 const RECENT_MONTHS = 2;
 
 export interface ReadWindow {

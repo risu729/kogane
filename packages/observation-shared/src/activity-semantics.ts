@@ -190,6 +190,7 @@ export function classifyActivity(input: {
       "sbi-vc-trade/sbi-vc-cashflows",
       "mobile-suica/mobile-suica-sf-history",
       "prestia/prestia-bank-activity",
+      "prestia/prestia-bank-statement",
     ].includes(key)
   ) {
     result.kind = "cash_movement";

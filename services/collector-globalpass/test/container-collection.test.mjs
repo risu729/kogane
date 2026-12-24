@@ -7,9 +7,12 @@ async function run(options = {}) {
   const records = [],
     logs = [],
     closed = [],
+    selectedValues = [],
     listeners = { response: [], requestfailed: [], framenavigated: [] };
   let attempts = 0,
-    credentialFills = 0;
+    credentialFills = 0,
+    paused;
+  const cdpCommands = [];
   const timeout = () =>
     Object.assign(new Error("private-challenge-text"), { name: "TimeoutError" });
   const failure = (stage) => {
@@ -25,7 +28,22 @@ async function run(options = {}) {
     request: () => ({ resourceType: () => "document", method: () => "GET", url: () => url }),
   });
   const mainFrame = { url: () => "https://private-provider.test/login?session=private-query" };
+  const loginPost = () =>
+    paused({
+      requestId: `post-${cdpCommands.length}`,
+      request: { method: "POST", url: "https://private-provider.test/login/post" },
+    });
   const page = {
+    context: () => ({
+      async newCDPSession() {
+        return {
+          on: (_event, listener) => (paused = listener),
+          async send(method) {
+            cdpCommands.push(method);
+          },
+        };
+      },
+    }),
     on(event, listener) {
       listeners[event]?.push(listener);
     },
@@ -117,15 +135,24 @@ async function run(options = {}) {
     },
     pageSteps: {
       async visibleLoginButton() {
-        return { async click() {} };
+        return {
+          async click() {
+            for (let post = 0; post < (options.loginPosts ?? 1); post++) loginPost();
+          },
+        };
       },
       async openActivity() {
         failure("activity-open");
       },
       async findMonthSelect() {
-        return { index: 0, months: [{ month: "2099-01", value: "synthetic" }] };
+        return {
+          index: 0,
+          months: options.months ?? [{ month: "2099-01", value: "synthetic" }],
+        };
       },
-      async selectMonth() {},
+      async selectMonth(_page, _index, value) {
+        selectedValues.push(value);
+      },
       async walkActivityPages(_page, stream, month) {
         failure("statement-read");
         await writeLine(stream, { type: "artifact", month, page: 1, pageCount: 1, html: "" });
@@ -133,6 +160,7 @@ async function run(options = {}) {
     },
     config: {
       loginUrl: "https://private-provider.test/login",
+      loginPostPrefix: "https://private-provider.test/login/",
       allowedHosts: new Set(["private-provider.test", "turnstile.example.test"]),
       runtimeRevision: "synthetic",
       httpHostClass: (host) => (host === "private-provider.test" ? "globalpass" : "turnstile"),
@@ -144,7 +172,7 @@ async function run(options = {}) {
   try {
     await collect(
       {
-        mode: "daily",
+        mode: options.mode ?? "daily",
         user: "private-user",
         password: "private-password",
         relayToken: "private-token",
@@ -168,13 +196,44 @@ async function run(options = {}) {
       "private-query",
     ])
       expect(traceLines.join("\n")).not.toContain(value);
-    return { records, logs, closed, attempts, credentialFills, traceLines };
+    return {
+      selectedValues,
+      records,
+      logs,
+      closed,
+      attempts,
+      credentialFills,
+      traceLines,
+      cdpCommands,
+    };
   } finally {
     for (const spy of spies) spy.mockRestore();
   }
 }
 
 describe("GLOBAL PASS container orchestration", () => {
+  test("backfill walks every offered month and daily the newest two, newest first", async () => {
+    const months = ["2099-01", "2099-03", "2099-02"].map((month) => ({
+      month,
+      value: `v-${month}`,
+    }));
+    for (const [mode, expected] of [
+      ["backfill", ["2099-03", "2099-02", "2099-01"]],
+      ["daily", ["2099-03", "2099-02"]],
+    ]) {
+      const { records, selectedValues } = await run({ mode, months });
+      expect(records[0]).toMatchObject({
+        type: "metadata",
+        availableMonths: ["2099-03", "2099-02", "2099-01"],
+        selectedMonths: expected,
+      });
+      expect(selectedValues).toEqual(expected.map((month) => `v-${month}`));
+      expect(
+        records.filter((record) => record.type === "artifact").map((record) => record.month),
+      ).toEqual(expected);
+    }
+  });
+
   test("a failed step writes a trace line with its stage and first line, never a credential", async () => {
     const result = await run({ failureStage: "activity-open" });
     const lines = result.traceLines.map((line) => JSON.parse(line));
@@ -196,6 +255,30 @@ describe("GLOBAL PASS container orchestration", () => {
     expect(http.length).toBeGreaterThan(0);
     expect(http.every((line) => line.host === "private-provider.test")).toBe(true);
     expect(lines.some((line) => line.kind === "page" && line.path === "/login")).toBe(true);
+  });
+
+  test("a login answer that repeats the login POST sends it once and fails the run", async () => {
+    const result = await run({ loginPosts: 3 });
+    expect(result.cdpCommands).toEqual([
+      "Network.enable",
+      "Network.setBypassServiceWorker",
+      "Fetch.enable",
+      "Fetch.continueRequest",
+      "Fetch.failRequest",
+      "Fetch.failRequest",
+    ]);
+    expect(result.records).toEqual([
+      {
+        type: "error",
+        operation: "browser-collection",
+        errorType: "Error",
+        errorCode: "globalpass_login_submit_failed",
+        stage: "login-submit",
+        challengeAttempts: 1,
+      },
+    ]);
+    const lines = result.traceLines.map((line) => JSON.parse(line));
+    expect(lines.filter((line) => line.op === "login-repeat")).toHaveLength(1);
   });
 
   test("a failure before any page is one failed line without the relay URL", async () => {

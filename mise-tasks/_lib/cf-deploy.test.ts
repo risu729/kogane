@@ -7,7 +7,17 @@ import { releaseProgress } from "./ci/release-ledger.mjs";
 import { CONTAINER_TARGETS, containerProgress } from "./ci/cf-container-release.mjs";
 
 const order = readDeployOrder();
-const allTargets = order.workers.filter((worker) => worker.deployBackend === "cf");
+// The EPOS Worker goes through the Wrangler step for one release (docs/ci-cd.md, "A Worker last
+// edited in the dashboard"). It stays under every check here. Going back restores the
+// ledger entry and removes this exception and the one in cf-container-release.test.ts.
+const wranglerOnce = ["epos-worker"];
+const allTargets = order.workers
+  .filter((worker) => worker.deployBackend === "cf" || wranglerOnce.includes(worker.name))
+  .map((worker) =>
+    wranglerOnce.includes(worker.name)
+      ? { ...worker, deployBackend: "cf" as const, productionStrategy: "deploy" as const }
+      : worker,
+  );
 // Configuration parity covers every cf Worker except the Container owners, whatever its
 // production strategy (ADR 0040, 2026-11-13 amendment).
 const containerNames = CONTAINER_TARGETS.map((target: { name: string }) => target.name);
@@ -38,6 +48,14 @@ test("every cf-deployed Worker turns Workers Issues on in both configurations", 
     const native = (await import(`${REPO_ROOT}/${target.path}/cloudflare.config.ts`)).default;
     expect(native.worker.observability?.issues).toEqual({ enabled: true });
   }
+});
+
+test("only the Worker last edited in the dashboard is off the cf step", () => {
+  expect(
+    order.workers
+      .filter((worker) => worker.deploy && worker.deployBackend !== "cf")
+      .map((worker) => worker.name),
+  ).toEqual(wranglerOnce);
 });
 
 describe("cf migration preserves the canonical Wrangler deployment contract", () => {

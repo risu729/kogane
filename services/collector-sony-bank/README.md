@@ -103,7 +103,7 @@ The Processor's `ScheduleAlarm` calls `ScheduledCollection.runScheduled`
 (21:00 UTC). A daily run reads the ledger from the first day of the previous JST
 month through yesterday (`readWindow`, `src/worker.ts`), stores it under the
 canonical names and states `date_range`. On the 1st and the 15th in Tokyo and
-when requested ([ADR 0154](../../docs/adr/0154-recent-months-daily.md)) a run
+when requested ([ADR 0155](../../docs/adr/0155-recent-months-daily.md)) a run
 reads everything: it collects from the first day of the JST month that contains
 yesterday through yesterday (`defaultWindow`) and, in the same authenticated
 session, it also requests all retained history for JPY and all ten foreign

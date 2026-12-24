@@ -255,6 +255,35 @@ rechecked before the first upload. Every cf Worker publishes it with
 No preview lane, route/domain addition or bank-secret synchronization
 is introduced.
 
+### A Worker last edited in the dashboard
+
+Saving a secret or a variable in the Cloudflare dashboard uploads a new version
+and marks the Worker as last deployed from the dashboard. The next `cf deploy`
+then compares the live configuration with the committed one, and in CI it stops
+with "Aborting the upload operation because of conflicts" when any existing
+value differs. `RELEASE_SHA` differs in every release, so it always stops there:
+the release fails at that Worker and never reaches the Workers after it, the
+Processor and the App included. A rerun or a later release fails the same way,
+and a rollback leaves a Worker already at its recorded commit alone. Only
+`cf deploy --force` skips the check, and the pinned Action has no input for it.
+
+This happened on 2026-12-24 at 14:36 UTC, after both EPOS secrets were saved in
+the dashboard
+([run 51603940622](https://github.com/risu729/kogane/actions/runs/51603940622)).
+To replace the mark, the `epos-worker` ledger entry is without `deployBackend`
+and `productionStrategy` for one release. It then goes through the retained
+Wrangler step (`wrangler-deploy-action` v1), whose `wrangler deploy` prints the
+same warning and continues in CI; Wrangler keeps the secrets the configuration
+does not name. The build leaves a cf build beside every Worker, and Wrangler
+4.177.0 refuses to deploy next to one, so the job removes the EPOS one first
+([run 51620227703](https://github.com/risu729/kogane/actions/runs/51620227703)
+failed on it). A later PR puts both fields back.
+
+Until the Action can pass `--force`, set a secret with
+`wrangler secret put NAME --name WORKER`. Versions it uploads carry the source
+`wrangler`, not `dash` (read from the versions API on 2026-12-24), and
+`cf deploy` checks only a Worker marked `dash` or `api`.
+
 ### What the release job does, in order
 
 1. **Refuses a target that is not a commit.** The sha must be 40 hex

@@ -2,8 +2,9 @@
 
 A PoC that reads Money Forward ME from a browserless Cloudflare Worker using a
 Money Forward ID passkey. Connected-service lists, account details and detail
-fragments for the latest 12 months available on screen are stored as unmodified
-HTML in private shared DATA (`kogane-raw-evidence`).
+fragments for the latest 12 months available on screen, and each account's daily
+asset history, are stored as unmodified responses in private shared DATA
+(`kogane-raw-evidence`).
 
 ## Runtime profile
 
@@ -40,7 +41,12 @@ HTML in private shared DATA (`kogane-raw-evidence`).
 - `/cf/fetch` using each detail page's `account_id_hash`, `service_id` and CSRF
   token.
 - The latest 12 months, including the current month, sent as
-  `from=YYYY/M/1&account_id_hash=...&service_id=...`.
+  `from=YYYY/M/1&account_id_hash=...&service_id=...`. A securities account's
+  page has no transaction ledger, so none is asked for it.
+- `/update_chart/all` for each account: the script with its daily totals over
+  the whole period Money Forward keeps, which it erases when the link is
+  deleted. If it can't be read, the run logs
+  `moneyforward-asset-history-unavailable` and goes on.
 - A manifest per run (counts, SHA-256, byte sizes, R2 keys and failure stages).
 
 Response HTML contains balances/details, so its body is returned in neither
@@ -210,11 +216,11 @@ Processor also use it. The old dedicated source bucket
 Each run logs `collector-stage-started` and `collector-stage-failed` with the
 same `runId`. Stages distinguish credential parsing, login entry, passkey
 options, local signing, assertion, redirects, account selection, account pages,
-monthly fragments, artifact storage, and manifest storage. Failure records
-retain only allowlisted error categories, HTTP status and fixed protocol
-reasons. Partial R2 failures are logged individually; manifest-write failures
-remain traceable even when no manifest can be saved. Logging is best effort and
-cannot stop collection.
+asset histories, monthly fragments, artifact storage, and manifest storage.
+Failure records retain only allowlisted error categories, HTTP status and fixed
+protocol reasons. Partial R2 failures are logged individually; manifest-write
+failures remain traceable even when no manifest can be saved. Logging is best
+effort and cannot stop collection.
 
 Exception messages/stacks, provider response bodies, redirect URLs, cookie names
 or values, CSRF/challenge values, account identifiers and passkey material are

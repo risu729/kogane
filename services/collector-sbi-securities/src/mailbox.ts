@@ -21,7 +21,7 @@ export interface MailboxUnit {
 export const MAILBOX_INDEX_UNIT = "mailbox-index";
 /** Which listed documents one run downloads, and where it starts. */
 export interface MailboxWalk {
-  /** The oldest month, `YYYY-MM`; null for every listed document (ADR 0154). */
+  /** The oldest month, `YYYY-MM`; null for every listed document (ADR 0155). */
   readonly since: string | null;
   /** Where an earlier walk stopped at its bound. */
   readonly startIdentity: string | null;
