@@ -70,9 +70,10 @@ processorEnv["SCHEDULE_ALARMS"] = {
       async setAlarm() {},
       async deleteAlarm() {},
     };
-    return Object.assign(Object.create(ScheduleAlarm.prototype) as ScheduleAlarm, {
-      ctx: { storage, blockConcurrencyWhile: <T>(action: () => Promise<T>) => action() },
+    return Object.assign(Object.create(ScheduleAlarm.prototype) as object, {
+      ctx: { storage },
       env: processorEnv,
+      turn: Promise.resolve(),
     });
   },
 };

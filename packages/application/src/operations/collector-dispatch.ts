@@ -271,17 +271,29 @@ export async function recordCollectorOutcome(
             finished_at=?4,updated_at=?4 WHERE operation_id=?1 AND state='started'`,
           binds: [operationId, outcome.kind, outcome.reasonCode, now, JSON.stringify(runIds)],
         },
-        failRequest(operationId, outcome.reasonCode, now),
+        failRequest(operationId, outcome.kind, outcome.reasonCode, now),
       ]);
     }
   }
 }
 
-function failRequest(operationId: string, failureCode: string, now: string): PreparedWrite {
+/**
+ * The request fails with its execution, which the statement before this one in
+ * the same batch moved to `state`. When that one matched nothing, because the
+ * execution had moved on since it was read, the request is left alone too.
+ */
+function failRequest(
+  operationId: string,
+  state: "failed" | "uncertain" | "unpublished",
+  failureCode: string,
+  now: string,
+): PreparedWrite {
   return {
     sql: `UPDATE ops_requests SET status='failed',failure_code=?2,updated_at=?3
-      WHERE operation_id=?1 AND status NOT IN ${TERMINAL_REQUEST}`,
-    binds: [operationId, failureCode, now],
+      WHERE operation_id=?1 AND status NOT IN ${TERMINAL_REQUEST}
+        AND EXISTS(SELECT 1 FROM ops_collector_dispatches d
+          WHERE d.operation_id=?1 AND d.state=?4)`,
+    binds: [operationId, failureCode, now, state],
   };
 }
 
@@ -309,7 +321,7 @@ export async function abandonStartedCollectorDispatches(input: {
           finished_at=?2,updated_at=?2 WHERE operation_id=?1 AND state='started'`,
         binds: [row.operation_id, input.now],
       },
-      failRequest(row.operation_id, "dispatch_uncertain", input.now),
+      failRequest(row.operation_id, "uncertain", "dispatch_uncertain", input.now),
     ]);
   return stale.length;
 }
@@ -393,7 +405,7 @@ export async function trackCollectorPublication(input: {
           updated_at=?3 WHERE operation_id=?1 AND state='collected'`,
         binds: [operationId, reasonCode, now],
       },
-      failRequest(operationId, reasonCode, now),
+      failRequest(operationId, "unpublished", reasonCode, now),
     ]);
     return "unpublished";
   }
