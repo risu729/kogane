@@ -15,7 +15,14 @@ import { readFileSync } from "node:fs";
 import { myJcbJPointHistory } from "../src/parsers/myjcb-jpoint-history.ts";
 import { syntheticJPointHistory } from "./myjcb-jpoint-history-fixture.ts";
 import { dPointBalance, dPointHistory } from "../src/parsers/d-point.ts";
+import { smartExPointsBalance, smartExPointsHistory } from "../src/parsers/smart-ex.ts";
 import { dPointDetails, dPointMonth, dPointEmptyMonth } from "./d-point-fixture.ts";
+import {
+  smartExBalance,
+  smartExBalanceWithoutLimited,
+  smartExEmptyMonth,
+  smartExMonth,
+} from "./smart-ex-fixture.ts";
 import {
   eposMonthlyUsage,
   eposPayments,
@@ -630,6 +637,31 @@ export const CONTRACT_PARSERS: ContractParser[] = [
       "window-rows": json(dPointMonth()),
       "explicit-empty": json(dPointEmptyMonth()),
       filtered: json({ ...dPointEmptyMonth(), filter: "失効" }),
+    },
+  ),
+  cases(
+    smartExPointsBalance,
+    meta("smart-ex", "points-balance", {
+      artifactKey: "points-balance.json",
+      fetchUnitKey: "points-balance",
+    }),
+    {
+      "both-parts": json(smartExBalance()),
+      "nothing-limited": json(smartExBalanceWithoutLimited()),
+      "parts-do-not-add-up": json({ ...smartExBalance(), amount: "1,351" }),
+    },
+  ),
+  cases(
+    smartExPointsHistory,
+    meta("smart-ex", "points-history", {
+      artifactKey: "points-history/2096-02.json",
+      fetchUnitKey: "points-history:2096-02",
+      period: "2096-02",
+    }),
+    {
+      "window-rows": json(smartExMonth()),
+      "explicit-empty": json(smartExEmptyMonth()),
+      "other-month": json(smartExEmptyMonth("2096/01")),
     },
   ),
   cases(

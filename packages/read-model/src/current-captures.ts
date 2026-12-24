@@ -56,6 +56,7 @@ export const UNIT_CAPTURE_PARSERS: readonly string[] = [
   "d-point-history",
   "epos-monthly-usage",
   "mufg-card-confirmed-usage",
+  "smart-ex-points-history",
 ];
 
 export const UNIT_CAPTURE_PARSER_LIST = UNIT_CAPTURE_PARSERS.map((name) => `'${name}'`).join(", ");

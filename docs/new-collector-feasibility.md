@@ -184,7 +184,7 @@ sign in from Cloudflare.
 | --- | --- | --- |
 | Smart EX [#460](https://github.com/risu729/kogane/issues/460) | Signed in with ID and password, no code ([record](sources/smart-ex.md#member-check-2026-12-24-utc)) | Collector, after a sign-in test from Cloudflare |
 | JAL Mileage Bank [#497](https://github.com/risu729/kogane/issues/497) | Signed in with a passkey, no code ([record](sources/jal.md#mileage-detail-page-2026-12-24-utc)) | Collector, after a sign-in test from Cloudflare |
-| JP BANK Card [#481](https://github.com/risu729/kogane/issues/481) | Signed in, no challenge seen ([record](sources/jp-bank-card.md#member-check-2026-12-24-utc)) | Collector that may reuse the Vpass statement reads. The sign-in needs its own route and a test from Cloudflare |
+| JP BANK Card [#481](https://github.com/risu729/kogane/issues/481) | Signed in, no challenge seen ([record](sources/jp-bank-card.md#member-check-2026-12-24-utc)) | In one check, Cloudflare's Browser Rendering API got 403 from the one member call tried, before any login ([route check](sources/jp-bank-card.md#route-check-2026-12-24-utc)). Waits for the owner's choice between mail notices and leaving it uncollected |
 | ANA Mileage Club [#495](https://github.com/risu729/kogane/issues/495) | A session was already open ([record](sources/ana.md#mileage-statement-page-2026-12-24-utc)) | Check a fresh sign-in; the statement page asks for the login again from another browser |
 | JRE POINT [#493](https://github.com/risu729/kogane/issues/493) | Signed in through JRE ID. My Page shows the total, limited-time points and the nearest expiry. The history asks for a second password. | Blocked: the site refused both cloud networks |
 | Moppy [#506](https://github.com/risu729/kogane/issues/506) | A session was already open and the page has the shape the reader accepts | A fresh sign-in, which may meet reCAPTCHA or face verification |
@@ -217,6 +217,16 @@ On 2026-12-24 the owner also decided:
   rewards [#469](https://github.com/risu729/kogane/issues/469) and Kuroneko
   Members [#510](https://github.com/risu729/kogane/issues/510) are not needed
   for now. Their issues stay open and nobody works on them.
+- 14:47 UTC: whatever needs a file downloaded by hand is on hold for now
+  ([routes](new-collectors.md#2-routes)).
+
+The hold covers the CSV export of PayPay
+[#455](https://github.com/risu729/kogane/issues/455). An agent also read its
+[terms](https://about.paypay.ne.jp/terms/consumer/rule/guideline/general-rules/)
+on 2026-12-24: part 1, chapter 1, article 6 (1) (サ) forbids using the service
+by a method PayPay has not approved, including emulators, modified devices and
+other improper programs or tools. Automating the app's CSV request is therefore
+not planned either.
 
 Washington Net [#467](https://github.com/risu729/kogane/issues/467) and Ikyu.com
 [#509](https://github.com/risu729/kogane/issues/509) are closed as not planned;

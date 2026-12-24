@@ -49,6 +49,14 @@ const PARSERS: readonly UnitParser[] = [
     key: (month) => `confirmed/card-syntheticfixture/${month}.json`,
     container: true,
   },
+  {
+    source: "smart-ex",
+    parser: "smart-ex-points-history",
+    dataset: "points-history",
+    unit: (month) => `points-history:${month}`,
+    key: (month) => `points-history/${month}.json`,
+    container: false,
+  },
 ];
 
 test("every listed parser is covered here", () => {
