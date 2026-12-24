@@ -1,17 +1,13 @@
 import { afterAll, beforeAll, expect } from "bun:test";
 import { readFileSync } from "node:fs";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import {
-  CORE_MIGRATIONS_URL,
-  migrationFiles,
-  migrationSql,
-} from "../../../packages/storage-d1/src/migrations.ts";
+import { Miniflare } from "miniflare";
 import { applyTestSql } from "./migration-setup.ts";
 import { persistSbiRun } from "../../collector-sbi-securities/src/shared-run.ts";
 import { sbiDocumentFixture } from "../../../packages/parsers/test/sbi-documents-fixture.ts";
 import { registerCollectionRun } from "../src/collection/index.ts";
 import { parseJob } from "../src/worker.ts";
 import { createD1ObservationReader } from "../../../packages/read-model/src/d1.ts";
+import { PAGE_LIMIT } from "../../../packages/read-model/src/scope.ts";
 import { sbiDocuments } from "../../../packages/parsers/src/parsers/sbi-documents.ts";
 import { persistSbiAcquisition } from "../../collector-sbi-securities/src/acquisition.ts";
 import { sbiForeignCashBalances } from "../../../packages/parsers/src/parsers/sbi-foreign-cash-balances.ts";
@@ -22,25 +18,25 @@ import {
   scheduledResult,
 } from "../../../packages/collection/src/schedule-result.ts";
 import { settledTest } from "./support/settle.ts";
+import { coreScripts, startMigratedMiniflare } from "./migrated-miniflare.ts";
 
 let mf: Miniflare;
 let env: Env;
 // Started while the module loads, never in a hook (test/support/settle.ts).
-mf = new Miniflare(
-  convertV4MiniflareOptions({
+mf = await startMigratedMiniflare(
+  {
     modules: true,
     script: "export default {};",
     compatibilityDate: "2026-09-07",
     d1Databases: ["DB"],
     r2Buckets: ["EVIDENCE"],
-  }),
+  },
+  { DB: coreScripts() },
 );
 await mf.ready;
 const test = settledTest();
 beforeAll(async () => {
   const DB = await mf.getD1Database("DB");
-  for (const file of migrationFiles(CORE_MIGRATIONS_URL))
-    await applyTestSql(DB, migrationSql(CORE_MIGRATIONS_URL, file));
   await applyTestSql(
     DB,
     readFileSync(new URL("../../../infra/bootstrap/ingest-clients.sql", import.meta.url), "utf8"),
@@ -79,8 +75,23 @@ test("separate mailbox terminals preserve healthy financial publication and neve
                   currencyCashBalances: [
                     {
                       currencyCode: "USD",
+                      // The observed shape: the current business day and a
+                      // later one, blank in the metrics SBI leaves out.
                       foreignScheduleCashBalances: [
-                        { businessDate: "2020-01-02", keepCash: "10.00" },
+                        {
+                          businessDate: "2020-01-02",
+                          daysLater: 0,
+                          keepCash: "10.00",
+                          transferPossibleAmount: "",
+                          amountPayValue: "",
+                        },
+                        {
+                          businessDate: "2020-01-06",
+                          daysLater: 1,
+                          keepCash: "4.00",
+                          transferPossibleAmount: "",
+                          amountPayValue: "0.00",
+                        },
                       ],
                     },
                   ],
@@ -211,6 +222,18 @@ test("separate mailbox terminals preserve healthy financial publication and neve
       .bind(financial!.id)
       .first<{ n: number }>();
     expect(published?.n).toBe(rejectedCore ? 0 : 1);
+    // The blanks leave the capture current, and the balance read is today's,
+    // not the later day's (ADR 0094, amendment 2026-12-24).
+    if (!rejectedCore)
+      expect(
+        (
+          await createD1ObservationReader(env.DB).listLatestBalances({
+            source: "sbi-securities",
+            offset: 0,
+            limit: PAGE_LIMIT,
+          })
+        ).map((row) => [row.metric, row.amount_text, row.as_of]),
+      ).toEqual([["keep_cash", "10.00", "2020-01-02"]]);
     if (rejectedCore) {
       const document = await env.DB.prepare(
         "SELECT a.id FROM fetch_artifacts a JOIN fetch_runs r ON r.id=a.fetch_run_id WHERE r.source_run_key=? AND a.dataset='delivered-document-pdf'",

@@ -8,7 +8,7 @@
 // A terminal that cannot be read is reported as `blocked` for that run and
 // does not end the page: one broken run must not stop every later run
 // (acceptance G1-13).
-import { nativeSha256Hex, type R2BucketLike, type R2ObjectLike } from "./bucket";
+import { type R2BucketLike, type R2ObjectLike } from "./bucket";
 import { sha256Hex, terminalDigest } from "./digest";
 import { parseTerminalKey, runPrefix, terminalKey } from "./keys";
 import { tryParseTerminalManifest, type TerminalManifest } from "./manifest";
@@ -95,27 +95,7 @@ export type ReadTerminalResult =
       readonly byteSize: number;
     }
   | { readonly outcome: "missing"; readonly key: string }
-  | {
-      readonly outcome: "blocked";
-      readonly key: string;
-      readonly reasonCode: string;
-      readonly stored: RefusedTerminalObject;
-    };
-
-/** What is known about the bytes at a refused terminal's key. */
-export type RefusedTerminalObject =
-  /** The bytes were read and refused: their SHA-256. */
-  | { readonly body: "read"; readonly sha256: string }
-  /** Refused for its size with no byte read: what R2 says about the object. */
-  | {
-      readonly body: "unread";
-      readonly byteSize: number;
-      readonly etag: string;
-      /** The SHA-256 R2 itself checked on upload, or null when it keeps none. */
-      readonly nativeSha256: string | null;
-    }
-  /** R2 failed to return the bytes: nothing is known about them. */
-  | { readonly body: "unreadable" };
+  | { readonly outcome: "blocked"; readonly key: string; readonly reasonCode: string };
 
 /** Read and validate the terminal at an exact key. */
 export async function readTerminalAt(
@@ -126,45 +106,24 @@ export async function readTerminalAt(
   if (!body) return { outcome: "missing", key };
   if (body.size > MAX_TERMINAL_BYTES) {
     await body.body.cancel();
-    return {
-      outcome: "blocked",
-      key,
-      reasonCode: "terminal_too_large",
-      stored: {
-        body: "unread",
-        byteSize: body.size,
-        etag: body.etag,
-        nativeSha256: nativeSha256Hex(body),
-      },
-    };
+    return { outcome: "blocked", key, reasonCode: "terminal_too_large" };
   }
   let bytes: Uint8Array;
   try {
     bytes = new Uint8Array(await body.arrayBuffer());
   } catch {
-    return {
-      outcome: "blocked",
-      key,
-      reasonCode: "terminal_unreadable",
-      stored: { body: "unreadable" },
-    };
+    return { outcome: "blocked", key, reasonCode: "terminal_unreadable" };
   }
   const storedDigest = await sha256Hex(bytes);
-  const refused = (reasonCode: string): ReadTerminalResult => ({
-    outcome: "blocked",
-    key,
-    reasonCode,
-    stored: { body: "read", sha256: storedDigest },
-  });
   const declared = body.customMetadata?.terminalDigest;
   let value: unknown;
   try {
     value = JSON.parse(new TextDecoder().decode(bytes));
   } catch {
-    return refused("terminal_not_json");
+    return { outcome: "blocked", key, reasonCode: "terminal_not_json" };
   }
   const parsed = tryParseTerminalManifest(value);
-  if (!parsed.ok) return refused(parsed.code);
+  if (!parsed.ok) return { outcome: "blocked", key, reasonCode: parsed.code };
   const parts = parseTerminalKey(key);
   if (
     !parts ||
@@ -172,16 +131,16 @@ export async function readTerminalAt(
     parts.runId !== parsed.manifest.runId ||
     terminalKey(parsed.manifest.source, parsed.manifest.runId) !== key
   ) {
-    return refused("terminal_identity_mismatch");
+    return { outcome: "blocked", key, reasonCode: "terminal_identity_mismatch" };
   }
   const digest = await terminalDigest(parsed.manifest);
   // The stored bytes are the canonical encoding, so a mismatch means the
   // object was rewritten with something else under the same run identity.
   if (declared !== undefined && declared !== digest) {
-    return refused("terminal_digest_metadata_mismatch");
+    return { outcome: "blocked", key, reasonCode: "terminal_digest_metadata_mismatch" };
   }
   if (storedDigest !== digest) {
-    return refused("terminal_not_canonical");
+    return { outcome: "blocked", key, reasonCode: "terminal_not_canonical" };
   }
   return {
     outcome: "found",

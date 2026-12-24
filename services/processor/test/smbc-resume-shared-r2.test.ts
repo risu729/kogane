@@ -1,15 +1,10 @@
-import { applyTestReadMigrations, applyTestSql } from "./migration-setup.ts";
+import { applyTestSql } from "./migration-setup.ts";
 // ADR 0044: partial SMBC catalogs are evidence, but do not produce parse jobs.
 // A resumed success must expose their earlier months in its eligible snapshot.
 // Everything below is synthetic; no bank or production service is contacted.
 import { afterAll, beforeAll, expect } from "bun:test";
 import { readFileSync } from "node:fs";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import {
-  CORE_MIGRATIONS_URL,
-  migrationFiles,
-  migrationSql,
-} from "../../../packages/storage-d1/src/migrations.ts";
+import { Miniflare } from "miniflare";
 import { readTerminal, sha256Hex, terminalKey } from "../../../packages/collection/src/index.ts";
 import {
   dataBucket,
@@ -23,33 +18,32 @@ import { registerCollectionRun } from "../src/collection/index.ts";
 import { sweep } from "../src/worker.ts";
 import { CURRENT_SNAPSHOT, snapshotCtes } from "../../../packages/parsers/src/snapshot-query.ts";
 import { settledTest } from "./support/settle.ts";
+import { coreScripts, readScripts, startMigratedMiniflare } from "./migrated-miniflare.ts";
 
 let mf: Miniflare;
 let env: Env;
 
 // Started while the module loads, never in a hook (test/support/settle.ts).
-mf = new Miniflare(
-  convertV4MiniflareOptions({
+mf = await startMigratedMiniflare(
+  {
     modules: true,
     script: "export default {};",
     compatibilityDate: "2026-09-07",
     d1Databases: ["DB", "READ"],
     r2Buckets: ["EVIDENCE"],
-  }),
+  },
+  { DB: coreScripts(), READ: readScripts() },
 );
 await mf.ready;
 const test = settledTest();
 beforeAll(async () => {
   const db = await mf.getD1Database("DB");
   const read = await mf.getD1Database("READ");
-  for (const file of migrationFiles(CORE_MIGRATIONS_URL))
-    await applyTestSql(db, migrationSql(CORE_MIGRATIONS_URL, file));
   const bootstrap = readFileSync(
     new URL("../../../infra/bootstrap/ingest-clients.sql", import.meta.url),
     "utf8",
   );
   await applyTestSql(db, bootstrap);
-  await applyTestReadMigrations(read);
   env = {
     DB: db,
     READ: read,

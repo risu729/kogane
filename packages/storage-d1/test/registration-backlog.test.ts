@@ -2,12 +2,7 @@
 // synthetic run, without treating a retryable refusal as a staged continuation.
 import { beforeAll, expect, test } from "bun:test";
 import type { Database } from "bun:sqlite";
-import {
-  readPendingRegistrations,
-  readRegistrationBacklog,
-  readRunBlockedForObject,
-} from "../src/core/collection-runs.ts";
-import { planOf, preparedStatements } from "./plan-check.ts";
+import { readPendingRegistrations, readRegistrationBacklog } from "../src/core/collection-runs.ts";
 import { fullCoreDatabase, sqliteD1 } from "./sqlite.ts";
 
 const VERSION = "terminal-registration-v2";
@@ -77,24 +72,6 @@ test("backlog distinguishes latest retryable stages from pending and counts stor
       { source: "synthetic", run_id: "run-9001" },
       { source: "synthetic", run_id: "run-9007" },
     ]);
-  } finally {
-    db.close();
-  }
-});
-
-test("a recorded refusal is looked up through its own run and stages", async () => {
-  const { db: recorder, prepared } = preparedStatements();
-  await readRunBlockedForObject(
-    recorder,
-    { source: "synthetic", runId: "run-1", registrationContractVersion: VERSION },
-    ["r2-object-v1:1:etag", "r2-metadata-v1:1:etag"],
-  );
-  const db = fullCoreDatabase();
-  try {
-    // Not through the (stage, state) index, which holds every run's stages.
-    const plan = planOf(db, prepared[0]!).join("\n");
-    expect(plan).toContain("(source=? AND run_id=?");
-    expect(plan).toContain("collection_run_stages_run (collection_run_id=? AND stage=?)");
   } finally {
     db.close();
   }

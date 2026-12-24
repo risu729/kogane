@@ -372,12 +372,6 @@ describe("oversized terminal", () => {
       outcome: "blocked",
       key,
       reasonCode: "terminal_too_large",
-      stored: {
-        body: "unread",
-        byteSize: 8 * 1024 * 1024 + 1,
-        etag: "etag-synthetic",
-        nativeSha256: null,
-      },
     });
     expect({ pulled, cancelled, buffered }).toEqual({ pulled: 0, cancelled: 1, buffered: 0 });
   });

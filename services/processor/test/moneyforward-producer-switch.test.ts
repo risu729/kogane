@@ -1,4 +1,5 @@
-import { applyTestReadMigrations, applyTestSql } from "./migration-setup.ts";
+import { readScripts, startMigratedMiniflare } from "./migrated-miniflare.ts";
+import { applyTestSql } from "./migration-setup.ts";
 // ADR 0027 and ADR 0029: the producer switch from the retired importer to the
 // collector, for one MoneyForward account-month captured by both (INV06).
 //
@@ -29,7 +30,7 @@ import { applyTestReadMigrations, applyTestSql } from "./migration-setup.ts";
 import { afterEach, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { Miniflare } from "miniflare";
 import {
   CORE_MIGRATIONS_URL,
   migrationFiles,
@@ -118,27 +119,30 @@ const LATER_MIGRATIONS = [
 
 /** A store with every CORE migration before `before` applied (all by default). */
 async function store(before = "9999"): Promise<Env> {
-  mf = new Miniflare(
-    convertV4MiniflareOptions({
+  const files = [
+    ...migrationFiles(CORE_MIGRATIONS_URL).filter((name) => name < before),
+    ...LATER_MIGRATIONS.filter((name) => name >= before),
+  ];
+  mf = await startMigratedMiniflare(
+    {
       modules: true,
       script: "export default {};",
       compatibilityDate: "2026-09-07",
       d1Databases: ["DB", "READ"],
       r2Buckets: ["EVIDENCE"],
-    }),
+    },
+    {
+      DB: files.map((name) => migrationSql(CORE_MIGRATIONS_URL, name)),
+      READ: readScripts(),
+    },
   );
   const db = await mf.getD1Database("DB");
   const read = await mf.getD1Database("READ");
-  for (const file of migrationFiles(CORE_MIGRATIONS_URL).filter((name) => name < before))
-    await applyTestSql(db, migrationSql(CORE_MIGRATIONS_URL, file));
-  for (const file of LATER_MIGRATIONS.filter((name) => name >= before))
-    await applyTestSql(db, migrationSql(CORE_MIGRATIONS_URL, file));
   const bootstrap = readFileSync(
     new URL("../../../infra/bootstrap/ingest-clients.sql", import.meta.url),
     "utf8",
   );
   await applyTestSql(db, bootstrap);
-  await applyTestReadMigrations(read);
   return {
     DB: db,
     READ: read,

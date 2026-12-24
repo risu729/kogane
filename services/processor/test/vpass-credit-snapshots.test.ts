@@ -4,13 +4,8 @@ import { identitySweep } from "../src/identity-store.ts";
 import { resolveIdentity } from "../../../packages/identity/src/index.ts";
 import { afterAll, beforeAll, expect, setSystemTime, spyOn } from "bun:test";
 import { readFileSync } from "node:fs";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import {
-  CORE_MIGRATIONS_URL,
-  migrationFiles,
-  migrationSql,
-} from "../../../packages/storage-d1/src/migrations.ts";
-import { applyTestReadMigrations, applyTestSql } from "./migration-setup.ts";
+import { Miniflare } from "miniflare";
+import { applyTestSql } from "./migration-setup.ts";
 import { alarmCollection } from "../../collector-vpass/src/worker.ts";
 import * as mobileAuth from "../../collector-vpass/src/mobile-auth.ts";
 import { authori, envelope, revo } from "../../../packages/parsers/test/fixtures/vpass-credit.ts";
@@ -20,30 +15,29 @@ import { DATED_BALANCES_SQL } from "../../../packages/read-model/src/dated-state
 import { resolveMetric } from "../../../packages/domain/src/metrics.ts";
 import { reportedStateCutoff } from "../../../packages/domain/src/reported-state.ts";
 import { settledTest } from "./support/settle.ts";
+import { coreScripts, readScripts, startMigratedMiniflare } from "./migrated-miniflare.ts";
 let mf: Miniflare;
 let env: Env;
 // Started while the module loads, never in a hook (test/support/settle.ts).
-mf = new Miniflare(
-  convertV4MiniflareOptions({
+mf = await startMigratedMiniflare(
+  {
     modules: true,
     script: "export default {};",
     compatibilityDate: "2026-09-07",
     d1Databases: ["DB", "READ"],
     r2Buckets: ["EVIDENCE"],
-  }),
+  },
+  { DB: coreScripts(), READ: readScripts() },
 );
 await mf.ready;
 const test = settledTest();
 beforeAll(async () => {
   const db = await mf.getD1Database("DB");
-  for (const file of migrationFiles(CORE_MIGRATIONS_URL))
-    await applyTestSql(db, migrationSql(CORE_MIGRATIONS_URL, file));
   await applyTestSql(
     db,
     readFileSync(new URL("../../../infra/bootstrap/ingest-clients.sql", import.meta.url), "utf8"),
   );
   const read = await mf.getD1Database("READ");
-  await applyTestReadMigrations(read);
   env = {
     DB: db,
     READ: read,

@@ -27,7 +27,6 @@ export {
 } from "./descriptors.ts";
 export {
   DIRECT_SEAL_ARTIFACTS,
-  MAX_HASHED_TERMINAL_BYTES,
   registerTerminal,
   RETRYABLE_RETRY_INTERVAL_MS,
   type RegisterTerminalOutcome,

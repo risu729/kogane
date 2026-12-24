@@ -1,4 +1,4 @@
-import { applyTestReadMigrations, applyTestSql } from "./migration-setup.ts";
+import { applyTestSql } from "./migration-setup.ts";
 // ADR 0022 against every real migration: registration gives a shared-R2
 // artifact the dataset its parser reads, and the bump to
 // `terminal-registration-v2` makes a run sealed under v1 without datasets
@@ -9,12 +9,7 @@ import { applyTestReadMigrations, applyTestSql } from "./migration-setup.ts";
 // Synthetic bytes only: the shared parser fixtures and the Mizuho fixture.
 import { afterAll, beforeAll, expect, spyOn } from "bun:test";
 import { readFileSync } from "node:fs";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import {
-  CORE_MIGRATIONS_URL,
-  migrationFiles,
-  migrationSql,
-} from "../../../packages/storage-d1/src/migrations.ts";
+import { Miniflare } from "miniflare";
 import { persistRun } from "../../../packages/collection/src/writer.ts";
 import {
   PREAMBLE_RESERVE,
@@ -58,33 +53,32 @@ import {
 import { currentCardUsageSql } from "../../../packages/read-model/src/card-usage.ts";
 import { PAGE_LIMIT } from "../../../packages/read-model/src/scope.ts";
 import { settledTest } from "./support/settle.ts";
+import { coreScripts, readScripts, startMigratedMiniflare } from "./migrated-miniflare.ts";
 
 let mf: Miniflare;
 let env: Env;
 
 // Started while the module loads, never in a hook (test/support/settle.ts).
-mf = new Miniflare(
-  convertV4MiniflareOptions({
+mf = await startMigratedMiniflare(
+  {
     modules: true,
     script: "export default {};",
     compatibilityDate: "2026-09-07",
     d1Databases: ["DB", "READ"],
     r2Buckets: ["EVIDENCE"],
-  }),
+  },
+  { DB: coreScripts(), READ: readScripts() },
 );
 await mf.ready;
 const test = settledTest();
 beforeAll(async () => {
   const db = await mf.getD1Database("DB");
   const read = await mf.getD1Database("READ");
-  for (const file of migrationFiles(CORE_MIGRATIONS_URL))
-    await applyTestSql(db, migrationSql(CORE_MIGRATIONS_URL, file));
   const bootstrap = readFileSync(
     new URL("../../../infra/bootstrap/ingest-clients.sql", import.meta.url),
     "utf8",
   );
   await applyTestSql(db, bootstrap);
-  await applyTestReadMigrations(read);
   env = {
     DB: db,
     READ: read,

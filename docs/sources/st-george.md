@@ -91,6 +91,11 @@ For `http-denied`, `bank-request-error` and `unexpected-route`, a validated
 `loginPostCount: 0` with a stage before the login click means the failed run
 does not pause the next scheduled login. One or more observed POSTs, a stage
 from the click on, or a missing diagnostic keep the pause.
+A bank page that reloads the login POST cannot send it twice: the container
+aborts every POST navigation to that address after the first
+(`container/single-submit.mjs`, the same file as GLOBAL PASS). An aborted
+repeat still counts in `loginPostCount`, so `2` there means a stopped repeat,
+and the run logs one failed `login-repeat` line.
 Explicit login refusals and challenges always pause; an existing stored pause
 has no diagnostic and keeps its conservative handling
 ([operations](../../services/collector-st-george/README.md)).

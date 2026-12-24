@@ -1,6 +1,5 @@
-// A terminal the reader refuses as `terminal_too_large` is recorded without ever
-// holding its bytes whole, and its bytes are read once per object: not when CORE
-// already recorded the object, when R2 keeps its SHA-256, or over the byte cap.
+// A terminal the reader refuses as `terminal_too_large` is recorded under the
+// digest of its bytes without ever holding those bytes whole.
 //
 // The reader refuses anything over 8 MiB, and an object of that kind can be
 // any size R2 stores: larger than a Worker's memory, if something outside the
@@ -13,14 +12,9 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "bun:test";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket.ts";
-import {
-  hexToBytes,
-  type R2ObjectBodyLike,
-  type R2ObjectLike,
-} from "../../../packages/collection/src/bucket.ts";
+import type { R2ObjectBodyLike, R2ObjectLike } from "../../../packages/collection/src/bucket.ts";
 import { sha256Hex } from "../../../packages/collection/src/digest.ts";
 import { terminalKey } from "../../../packages/collection/src/keys.ts";
-import { MAX_HASHED_TERMINAL_BYTES } from "../../../packages/application/src/collection/index.ts";
 import { collectionScan, registerCollectionRun } from "../src/collection/index.ts";
 import {
   collectionHarness,
@@ -63,25 +57,12 @@ interface Reads {
   queuedHighWater: number;
 }
 
-/** What R2 keeps about the generated object besides its bytes. */
-interface StoredAs {
-  etag: string;
-  /** The SHA-256 the writer declared on the put, when it did. */
-  sha256?: string;
-}
-
 /**
  * A stored object whose body is generated as it is read. `buffered` decides
  * whether `arrayBuffer()` works (an object small enough to buffer) or refuses
  * (one larger than the memory a Worker has).
  */
-function generatedObject(
-  key: string,
-  size: number,
-  buffered: boolean,
-  reads: Reads,
-  stored: StoredAs,
-) {
+function generatedObject(key: string, size: number, buffered: boolean, reads: Reads) {
   const chunks = chunksOf(size);
   let queued = 0;
   const body = new ReadableStream<Uint8Array>(
@@ -105,11 +86,8 @@ function generatedObject(
   const object: R2ObjectBodyLike = {
     key,
     size,
-    etag: stored.etag,
-    checksums:
-      stored.sha256 === undefined
-        ? {}
-        : { sha256: hexToBytes(stored.sha256).buffer as ArrayBuffer },
+    etag: "etag-generated",
+    checksums: {},
     httpMetadata: { contentType: "application/json" },
     body,
     async arrayBuffer() {
@@ -130,7 +108,6 @@ function generatedObject(
 /** The harness's bucket, with one terminal key served by a generated object. */
 class GeneratedTerminalBucket extends FakeR2Bucket {
   readonly gets: Reads[] = [];
-  stored: StoredAs = { etag: "etag-generated" };
 
   constructor(
     readonly key: string,
@@ -142,14 +119,14 @@ class GeneratedTerminalBucket extends FakeR2Bucket {
 
   override async head(key: string): Promise<R2ObjectLike | null> {
     if (key !== this.key) return super.head(key);
-    return generatedObject(key, this.size, this.buffered, this.fresh(), this.stored);
+    return generatedObject(key, this.size, this.buffered, this.fresh());
   }
 
   override async get(key: string): Promise<R2ObjectBodyLike | null> {
     if (key !== this.key) return super.get(key);
     const reads = this.fresh();
     this.gets.push(reads);
-    return generatedObject(key, this.size, this.buffered, reads, this.stored);
+    return generatedObject(key, this.size, this.buffered, reads);
   }
 
   private fresh(): Reads {
@@ -184,17 +161,8 @@ function runRow(harness: CollectionHarness, runId: string): RunRow[] {
   );
 }
 
-/** What each blocked `persisted` stage names as its evidence, oldest first. */
-function blockedStages(harness: CollectionHarness): (string | null)[] {
-  return rows<{ evidence_ref: string | null }>(
-    harness.db,
-    `SELECT evidence_ref FROM collection_run_stages
-      WHERE stage = 'persisted' AND state = 'blocked' ORDER BY id`,
-  ).map((row) => row.evidence_ref);
-}
-
-test("a terminal that cannot be buffered is blocked under its streamed digest, never buffered", async () => {
-  const size = 40 * MIB + 3;
+test("a terminal larger than memory is blocked under its streamed digest, never buffered", async () => {
+  const size = 64 * MIB + 3;
   const { harness, bucket } = await oversizedHarness(size, false);
   await persistSyntheticRun(harness, { run: { runId: "run-later" } });
 
@@ -217,14 +185,9 @@ test("a terminal that cannot be buffered is blocked under its streamed digest, n
   });
   expect(digestGet!.queuedHighWater).toBeLessThanOrEqual(1);
 
-  expect(blockedStages(harness)).toEqual([`r2-object-v1:${size}:etag-generated`]);
-
-  // A later sweep answers from the same row and reads no byte.
-  bucket.gets.length = 0;
-  expect(await collectionScan(harness.env)).toMatchObject({ blocked: 1, alreadyJudged: 1 });
-  expect(bucket.gets).toMatchObject([{ arrayBufferCalls: 0, bytesPulled: 0 }]);
+  // A later sweep answers from the same row: one identity for the same bytes.
+  await collectionScan(harness.env);
   expect(runRow(harness, "run-oversized")).toHaveLength(1);
-  expect(blockedStages(harness)).toHaveLength(1);
 });
 
 test("the streamed digest is the digest the buffered read recorded before", async () => {
@@ -243,93 +206,12 @@ test("the streamed digest is the digest the buffered read recorded before", asyn
   expect(row?.terminal_digest).toBe(buffered);
   // Registration itself never buffered it.
   expect(bucket.gets.slice(1).map((reads) => reads.arrayBufferCalls)).toEqual([0, 0]);
-  bucket.gets.length = 0;
 
   // The same bytes again are the row already recorded, not a second identity.
   expect(
     await registerCollectionRun(harness.env, { source: SOURCE, runId: "run-oversized" }),
   ).toMatchObject({ outcome: "blocked", code: "terminal_too_large", recorded: true });
   expect(runRow(harness, "run-oversized")).toHaveLength(1);
-  expect(bucket.gets).toMatchObject([{ bytesPulled: 0 }]);
-});
-
-const register = (harness: CollectionHarness) =>
-  registerCollectionRun(harness.env, { source: SOURCE, runId: "run-oversized" });
-
-test("the SHA-256 R2 keeps is recorded without reading a byte, whatever the size", async () => {
-  for (const size of [8 * MIB + 1, MAX_HASHED_TERMINAL_BYTES + 1]) {
-    const { harness, bucket } = await oversizedHarness(size, false);
-    // R2 checked it on upload; the generated body is never asked.
-    const sha256 = await sha256Hex(new TextEncoder().encode(`synthetic ${size}`));
-    bucket.stored = { etag: "etag-checked", sha256 };
-    expect(await register(harness)).toMatchObject({ outcome: "blocked", recorded: false });
-    expect(runRow(harness, "run-oversized")).toMatchObject([
-      { terminal_digest: sha256, blocked_code: "terminal_too_large" },
-    ]);
-    expect(blockedStages(harness)).toEqual([`r2-object-v1:${size}:etag-checked`]);
-    expect(bucket.gets).toMatchObject([{ bytesPulled: 0 }]);
-  }
-});
-
-test("a terminal over the cap is recorded under a digest of its size and etag, unread", async () => {
-  const size = MAX_HASHED_TERMINAL_BYTES + 1;
-  const { harness, bucket } = await oversizedHarness(size, false);
-  expect(await register(harness)).toMatchObject({ outcome: "blocked", recorded: false });
-  const reference = `r2-metadata-v1:${size}:etag-generated`;
-  expect(runRow(harness, "run-oversized")).toMatchObject([
-    {
-      terminal_digest: createHash("sha256").update(reference).digest("hex"),
-      blocked_code: "terminal_too_large",
-    },
-  ]);
-  // The stage says that the digest is of metadata and proves no content.
-  expect(blockedStages(harness)).toEqual([reference]);
-  expect(await register(harness)).toMatchObject({ outcome: "blocked", recorded: true });
-  expect(blockedStages(harness)).toHaveLength(1);
-
-  // Another upload under the same key is another object.
-  bucket.stored = { etag: "etag-other" };
-  expect(await register(harness)).toMatchObject({ outcome: "blocked", recorded: false });
-  expect(runRow(harness, "run-oversized")).toHaveLength(2);
-  expect(bucket.gets.every((reads) => reads.bytesPulled === 0)).toBe(true);
-});
-
-test("a terminal at the cap is still hashed", async () => {
-  const { harness, bucket } = await oversizedHarness(MAX_HASHED_TERMINAL_BYTES, false);
-  await register(harness);
-  expect(blockedStages(harness)).toEqual([
-    `r2-object-v1:${MAX_HASHED_TERMINAL_BYTES}:etag-generated`,
-  ]);
-  expect(bucket.gets.at(-1)).toMatchObject({ bytesPulled: MAX_HASHED_TERMINAL_BYTES });
-});
-
-test("the same bytes under another etag are hashed once more and keep their row", async () => {
-  // Also what a row whose stage names no object gets, on its next walk.
-  const { harness, bucket } = await oversizedHarness(8 * MIB + 1, false);
-  await register(harness);
-  bucket.stored = { etag: "etag-reuploaded" };
-  bucket.gets.length = 0;
-  expect(await register(harness)).toMatchObject({ outcome: "blocked", recorded: true });
-  expect(await register(harness)).toMatchObject({ outcome: "blocked", recorded: true });
-  expect(bucket.gets.map((reads) => reads.bytesPulled)).toEqual([0, 8 * MIB + 1, 0]);
-  expect(runRow(harness, "run-oversized")).toHaveLength(1);
-  expect(blockedStages(harness)).toEqual([
-    `r2-object-v1:${8 * MIB + 1}:etag-generated`,
-    `r2-object-v1:${8 * MIB + 1}:etag-reuploaded`,
-  ]);
-});
-
-test("a terminal replaced between the refusal and the hash is not recorded", async () => {
-  const { harness, bucket } = await oversizedHarness(8 * MIB + 1, false);
-  const get = bucket.get.bind(bucket);
-  bucket.get = async (key) => {
-    const object = await get(key);
-    bucket.stored = { etag: "etag-replaced" };
-    return object;
-  };
-  await expect(register(harness)).rejects.toThrow("terminal_changed");
-  expect(runRow(harness, "run-oversized")).toEqual([]);
-  expect(bucket.gets.map((reads) => reads.bytesPulled)).toEqual([0, 0]);
 });
 
 test("a corrupt terminal under the cap keeps the digest of its stored bytes", async () => {
@@ -337,39 +219,10 @@ test("a corrupt terminal under the cap keeps the digest of its stored bytes", as
   const key = terminalKey(SOURCE, "run-corrupt");
   const bytes = new TextEncoder().encode('{"not":"a manifest"');
   await harness.bucket.seed(key, bytes, { contentType: "application/json" });
-  let gets = 0;
-  const get = harness.bucket.get.bind(harness.bucket);
-  harness.bucket.get = (requested) => {
-    gets += 1;
-    return get(requested);
-  };
 
   expect(
     await registerCollectionRun(harness.env, { source: SOURCE, runId: "run-corrupt" }),
   ).toMatchObject({ outcome: "blocked", code: "terminal_not_json" });
   const [row] = runRow(harness, "run-corrupt");
   expect(row?.terminal_digest).toBe(await sha256Hex(bytes));
-  // The digest is of the very bytes the reader refused: no second read.
-  expect(gets).toBe(1);
-});
-
-test("only the same run under the same contract version is answered from its row", async () => {
-  // Two runs whose terminals are the same object to R2: one size, one etag.
-  const { harness, bucket } = await oversizedHarness(8 * MIB + 1, false);
-  await register(harness);
-  const get = bucket.get.bind(bucket);
-  const other = terminalKey(SOURCE, "run-other");
-  bucket.get = (key) => get(key === other ? bucket.key : key);
-  expect(
-    await registerCollectionRun(harness.env, { source: SOURCE, runId: "run-other" }),
-  ).toMatchObject({ outcome: "blocked", recorded: false });
-  expect(runRow(harness, "run-other")).toHaveLength(1);
-
-  // Stand-in for a bump of the contract version, in this synthetic store only.
-  harness.db.exec(`
-    DROP TRIGGER collection_runs_progress_only;
-    UPDATE collection_runs SET registration_contract_version = 'terminal-registration-v0';
-  `);
-  expect(await register(harness)).toMatchObject({ outcome: "blocked", recorded: false });
-  expect(runRow(harness, "run-oversized")).toHaveLength(2);
 });
