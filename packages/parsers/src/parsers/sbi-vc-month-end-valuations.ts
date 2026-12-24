@@ -203,8 +203,8 @@ export const sbiVcMonthEndValuations: Parser = {
     const headline = only(runs, TOTAL) + 1;
     if (runs[headline + 1]?.text !== "円") fail("month-end-layout-unknown");
     const total = yenAmount(runs[headline]);
-    // The two were equal in every report seen. Money in the leverage account,
-    // never seen, could add to the headline; nothing could take from it.
+    // The two were equal in every report seen. What a leverage account adds to
+    // or takes from the headline was never seen: a smaller one is refused.
     if (total < spotTotal) fail("month-end-total-mismatch");
     const diagnostics = new ParseDiagnostics();
     if (total > spotTotal)

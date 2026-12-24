@@ -33,12 +33,14 @@ per run and all stay eligible. A reader must take the latest capture per subject
 and `asOf`, as `packages/read-model/src/portfolio-valuation-history.ts` does for
 SBI Securities. No reader lists them yet.
 
-The parser refuses the whole report when a cell is outside its column, when the
-rows do not add up to the table's own total, or when the dates are not the ones
-of the report's key. It reads the same files as `sbi-vc-document-metadata`,
-which still publishes when this parser refuses. The dataset's existing unit
-policy (CORE 0097) admits both, so no migration is needed, and the repair lane
-reads the reports already stored.
+The parser refuses the whole report when a heading or a cell is outside its
+column, when the rows do not add up to the table's own total, when the headline
+total is below it, or when the dates are not the ones of the report's key. A
+headline above the table is published with the issue
+`sbi_vc_month_end_total_beyond_spot`. It reads the same files as
+`sbi-vc-document-metadata`, which still publishes when this parser refuses. The
+dataset's existing unit policy (CORE 0097) admits both, so no migration is
+needed, and the repair lane reads the reports already stored.
 
 The shared PDF reader (`packages/parsers/src/pdf-text.ts`) now also reads two
 kinds of font that have no `ToUnicode` map. This changes the digest of the
