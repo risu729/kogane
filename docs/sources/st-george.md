@@ -92,10 +92,10 @@ For `http-denied`, `bank-request-error` and `unexpected-route`, a validated
 does not pause the next scheduled login. One or more observed POSTs, a stage
 from the click on, or a missing diagnostic keep the pause.
 A bank page that reloads the login POST cannot send it twice: the container
-aborts every POST navigation to that address after the first
-(`container/single-submit.mjs`, the same file as GLOBAL PASS). An aborted
-repeat still counts in `loginPostCount`, so `2` there means a stopped repeat,
-and the run logs one failed `login-repeat` line.
+aborts every later POST navigation of its page to that address
+(`container/single-submit.mjs`, the same file as GLOBAL PASS) and logs one
+failed `login-repeat` line. The run then fails as `unexpected-route` and
+pauses later logins. `loginPostCount` can read `1` or `2` for such a run.
 Explicit login refusals and challenges always pause; an existing stored pause
 has no diagnostic and keeps its conservative handling
 ([operations](../../services/collector-st-george/README.md)).
