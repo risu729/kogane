@@ -1900,6 +1900,21 @@
         }
       ],
       "sha256": "e30a4fc3238c50343d81b9575fedf023286c6d594c7b5f678710c6aa23e4d7db"
+    },
+    {
+      "file": "0161_balance_history_slots.sql",
+      "statementCount": 7,
+      "insertStatements": [
+        {
+          "table": "balance_history_slots",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "position_parsers",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "c11478408bbbe35797d721b7a2e4414fda1ba8c275c8f0d7c107df0b3f22de90"
     }
   ],
   "tables": [
@@ -4279,6 +4294,72 @@
       "sqlSha256": "9481880573bb4926"
     },
     {
+      "name": "balance_history_slots",
+      "classification": "operational-mutable",
+      "planRow": "balance slot registry",
+      "strict": true,
+      "withoutRowid": true,
+      "columns": [
+        {
+          "name": "parser_name",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "source_id",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 2
+        },
+        {
+          "name": "unit_key",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 3
+        },
+        {
+          "name": "source_account",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 4
+        },
+        {
+          "name": "metric",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 5
+        },
+        {
+          "name": "instrument",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 6
+        }
+      ],
+      "primaryKey": [
+        "parser_name",
+        "source_id",
+        "unit_key",
+        "source_account",
+        "metric",
+        "instrument"
+      ],
+      "foreignKeys": [],
+      "indexes": [],
+      "triggers": [],
+      "noUpdateTriggers": [],
+      "noDeleteTriggers": [],
+      "appendOnly": false,
+      "sqlSha256": "5666a7754bc19c02"
+    },
+    {
       "name": "balance_observations",
       "classification": "core-keep",
       "planRow": "parse runs and observations",
@@ -4408,6 +4489,18 @@
           "columns": [
             "parse_run_id"
           ]
+        },
+        {
+          "name": "idx_balance_observations_newest",
+          "unique": false,
+          "partial": true,
+          "columns": [
+            "source_account",
+            "metric",
+            "instrument",
+            "(expression)",
+            "id"
+          ]
         }
       ],
       "triggers": [
@@ -4417,7 +4510,8 @@
         "balance_observations_bump_revision_update",
         "balance_observations_no_delete",
         "balance_observations_no_replace",
-        "balance_observations_no_update"
+        "balance_observations_no_update",
+        "balance_observations_register_history_slot"
       ],
       "noUpdateTriggers": [
         "balance_observations_no_update"
@@ -15185,7 +15279,8 @@
         "position_decimals_v1",
         "position_observations_no_delete",
         "position_observations_no_replace",
-        "position_observations_no_update"
+        "position_observations_no_update",
+        "position_observations_register_parser"
       ],
       "noUpdateTriggers": [
         "position_observations_no_update"
@@ -15195,6 +15290,32 @@
       ],
       "appendOnly": true,
       "sqlSha256": "f48760140f1fcde0"
+    },
+    {
+      "name": "position_parsers",
+      "classification": "operational-mutable",
+      "planRow": "position parser registry",
+      "strict": true,
+      "withoutRowid": true,
+      "columns": [
+        {
+          "name": "parser_name",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 1
+        }
+      ],
+      "primaryKey": [
+        "parser_name"
+      ],
+      "foreignKeys": [],
+      "indexes": [],
+      "triggers": [],
+      "noUpdateTriggers": [],
+      "noDeleteTriggers": [],
+      "appendOnly": false,
+      "sqlSha256": "f3aca47ad8f638c8"
     },
     {
       "name": "price_observation_claims",
@@ -20588,6 +20709,13 @@
       "sqlSha256": "c97e7a3c8c3d6c0d"
     },
     {
+      "name": "balance_observations_register_history_slot",
+      "table": "balance_observations",
+      "timing": "AFTER",
+      "event": "INSERT",
+      "sqlSha256": "b933ab9e8ce613e1"
+    },
+    {
       "name": "calculation_policies_bump_revision_delete",
       "table": "calculation_policies",
       "timing": "AFTER",
@@ -23332,6 +23460,13 @@
       "sqlSha256": "e9e390d9f1167e75"
     },
     {
+      "name": "position_observations_register_parser",
+      "table": "position_observations",
+      "timing": "AFTER",
+      "event": "INSERT",
+      "sqlSha256": "0d85bade5858b224"
+    },
+    {
       "name": "price_observation_claims_no_delete",
       "table": "price_observation_claims",
       "timing": "BEFORE",
@@ -24762,6 +24897,11 @@
       "sqlSha256": "21756bc88e60570f"
     },
     {
+      "name": "idx_balance_observations_newest",
+      "table": "balance_observations",
+      "sqlSha256": "b217333a5506101d"
+    },
+    {
       "name": "idx_dataset_snapshot_policies_source_dataset",
       "table": "dataset_snapshot_policies",
       "sqlSha256": "984ce79a607bcfaf"
@@ -25263,10 +25403,10 @@
     }
   ],
   "summary": {
-    "tableCount": 161,
+    "tableCount": 163,
     "viewCount": 49,
-    "triggerCount": 650,
-    "explicitIndexCount": 163,
+    "triggerCount": 652,
+    "explicitIndexCount": 164,
     "byClassification": {
       "core-keep": [
         "account_connection_reviews",
@@ -25399,6 +25539,7 @@
         "account_connection_review_state",
         "audit_overflow_counters",
         "balance_coverage_scopes",
+        "balance_history_slots",
         "card_purchase_retirement_check",
         "card_purchase_scan_cursor",
         "card_settlement_auto_cursor",
@@ -25415,6 +25556,7 @@
         "observation_replay_plans",
         "observation_work_items",
         "ops_collector_dispatches",
+        "position_parsers",
         "price_promotion_cursor",
         "processor_lane_ticks",
         "processor_read_budget_hours",
@@ -25444,6 +25586,7 @@
       "approvals",
       "audit_overflow_counters",
       "balance_coverage_scopes",
+      "balance_history_slots",
       "calculation_runs",
       "card_purchase_retirement_check",
       "card_purchase_scan_cursor",
@@ -25479,6 +25622,7 @@
       "origin_template_policies",
       "parse_run_candidates",
       "parse_runs",
+      "position_parsers",
       "price_promotion_cursor",
       "processor_lane_ticks",
       "processor_read_budget_hours",
@@ -25506,11 +25650,13 @@
       "artifact_relations",
       "artifact_transform_steps",
       "balance_coverage_scopes",
+      "balance_history_slots",
       "fetch_run_annotations",
       "ingest_client_producers",
       "ingest_client_routes",
       "origin_template_policies",
       "pending_posted_reviewed_rows",
+      "position_parsers",
       "producer_sources",
       "run_inventory_items",
       "sealed_instrument_uses",
@@ -25601,8 +25747,9 @@
       "0157_mercari_sales_history.sql",
       "0158_merpay_points_balance.sql",
       "0159_jmb_mileage_balance.sql",
-      "0160_vpass_statement_slots.sql"
+      "0160_vpass_statement_slots.sql",
+      "0161_balance_history_slots.sql"
     ],
-    "schemaSha256": "30a71a7d3a395ea56c93bbb1b1485d082193f1e694cb909518aaf4a2dfc72e0a"
+    "schemaSha256": "6604d8435b2ff1dce8457e70d54d2903273893e46056d3a0e2f90fb8d7e05ee5"
   }
 }

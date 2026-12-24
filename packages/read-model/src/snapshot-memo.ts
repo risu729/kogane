@@ -43,7 +43,7 @@ import {
   unitScopedEligibilitySql,
 } from "../../parsers/src/snapshot-query";
 import { sha256Hex } from "../../domain/src/context.ts";
-import { publishedParses } from "./concepts";
+import { activeStateProjection, publishedParses } from "./concepts";
 import { MYJCB_PAST_MONTHS_CONNECTION } from "./current-captures";
 
 /** The V Point page parsers whose run is selected whole (current-captures.ts). */
@@ -423,29 +423,28 @@ export const MEMO_CURRENT_SNAPSHOT = `((
 ))`;
 
 /**
- * `memo_candidate_parses(parse_run_id)`: the published parses whose rows a
- * memo-backed latest-state read can return, so the read starts from them and
- * reaches observations by parse instead of walking every observation. It is a
+ * Where a memo-backed latest-state read starts: `cte` defines the candidates
+ * and `from` reaches `p`, `fa` and `f` from them. The candidates are a
  * superset, never the filter: the read keeps the shipped predicates, so a
  * candidate that is not current is still dropped. A row passes only when its
  * parse is published (`activeStateProjection`) and either a member admits it
- * or no rule governs its parser:
+ * or no rule governs its parser. `memo_member_parses` holds the first kind:
+ * the parses of member artifacts (container, artifact-container and MyJCB
+ * past-months members) and of every artifact of a member V Point run.
  *
- * - the parses of member artifacts (container, artifact-container and MyJCB
- *   past-months members) and of every artifact of a member V Point run;
- * - every published parse of a parser that no snapshot policy names, that is
- *   not in `governed` (the parsers the read admits only through a member,
- *   such as the V Point balance parsers for the balance read), and whose
- *   artifact is not an artifact container of its parser. Those parsers'
- *   published rows are all current, so the read returns or ranks them
- *   anyway; ADR 0129's later slices bound that history.
- *
- * The parser names come from the container registry, which holds every
- * (source, parser) with a published parse.
+ * The second kind, a parser that no snapshot policy names, restates its
+ * history: every published row of it is current. Each table bounds those in
+ * its own way (ADR 0129, amendment of 2026-12-24, part C).
  */
-export function memoCandidateParsesCte(governed: readonly string[]): string {
-  const governedList = governed.map((name) => `'${name.replaceAll("'", "''")}'`).join(", ");
-  return `memo_candidate_parses(parse_run_id) AS MATERIALIZED (
+interface MemoChain {
+  cte: string;
+  from: string;
+}
+
+const sqlList = (names: readonly string[]): string =>
+  names.map((name) => `'${name.replaceAll("'", "''")}'`).join(", ");
+
+const MEMO_MEMBER_PARSES_CTE = `memo_member_parses(parse_run_id) AS MATERIALIZED (
   SELECT pub.parse_run_id FROM memo_members member
   JOIN published_parse_runs pub ON pub.fetch_artifact_id = member.fetch_artifact_id
     AND pub.parser_name = member.parser_name
@@ -455,41 +454,106 @@ export function memoCandidateParsesCte(governed: readonly string[]): string {
   CROSS JOIN fetch_artifacts run_artifact ON run_artifact.fetch_run_id = member.fetch_run_id
   CROSS JOIN published_parse_runs pub ON pub.fetch_artifact_id = run_artifact.id
   WHERE member.selection = 'vpoint-run'
-  UNION
-  SELECT pub.parse_run_id
-  FROM (SELECT DISTINCT parser_name FROM snapshot_selection_containers) registered
-  CROSS JOIN published_parse_runs pub ON pub.parser_name = registered.parser_name
-  WHERE coalesce(pub.parser_name, pub.parse_run_id) IS NOT NULL
-    AND registered.parser_name NOT IN (SELECT parser_name FROM snapshot_policies)${
-      governed.length > 0
-        ? `
-    AND registered.parser_name NOT IN (${governedList})`
-        : ""
-    }
-    AND NOT EXISTS (
-      SELECT 1 FROM artifact_container_policies container_policy
-      JOIN fetch_artifacts container_artifact ON container_artifact.id = pub.fetch_artifact_id
-      LEFT JOIN fetch_units container_unit ON container_unit.id = container_artifact.fetch_unit_id
-      WHERE container_policy.parser_name = pub.parser_name
-        AND container_artifact.source_id = container_policy.source_id
-        AND container_artifact.artifact_key = container_policy.artifact_key
-        AND container_unit.unit_key = container_policy.fetch_unit_key
-        AND (container_artifact.dataset IS NULL OR container_artifact.dataset = container_policy.dataset))
 )`;
+
+/**
+ * The visibility chain of an observation row, in this order: `CROSS JOIN`
+ * keeps it, so a candidate with no rows costs one index probe, not the chain.
+ */
+const memoVisibleChain = (alias: string): string =>
+  `CROSS JOIN parse_runs p ON p.id = ${alias}.parse_run_id
+    CROSS JOIN observation_fetch_artifacts fa ON fa.id = p.fetch_artifact_id
+    CROSS JOIN observation_fetch_runs f ON f.id = fa.fetch_run_id`;
+
+/** The time the balance read ranks a history parser's rows by, before any other key. */
+const BALANCE_TIME = (alias: string): string =>
+  `coalesce(${alias}.as_of, ${alias}.observed_at, '')`;
+
+/**
+ * The balances of `slot`'s account, metric and instrument. The `IS NOT NULL`
+ * always holds; it is what lets the read use CORE 0161's partial index.
+ */
+const BALANCE_SLOT_ROW = (alias: string): string =>
+  `${alias}.source_account = slot.source_account
+      AND ${alias}.metric = slot.metric
+      AND ${alias}.instrument = slot.instrument
+      AND ${BALANCE_TIME(alias)} IS NOT NULL`;
+
+/** The parsers whose rows the balance read ranks by capture before id at one time. */
+const CAPTURE_RANKED_PARSERS = ["sony-bank-history-json", "sony-bank-history-csv"] as const;
+
+/**
+ * Balance candidates: every row of the member parses, and for each slot of an
+ * ungoverned parser (CORE 0161) its newest current row (`balance_slot_heads`).
+ * The read ranks such a parser's rows by that time and then by id, so the head
+ * is the group's latest. Sony's two history parsers share one group and rank a
+ * time's rows by capture before id, so for them every row at the head's time is
+ * offered and the ranking decides.
+ *
+ * `governed` names the parsers the read admits only through a member besides
+ * those of a snapshot policy: their rows need no slot, and the rank of MyJCB's
+ * past months does not start with that time.
+ */
+export function memoBalanceChain(alias: string, governed: readonly string[]): MemoChain {
+  return {
+    cte: `${MEMO_MEMBER_PARSES_CTE}, balance_slot_heads AS MATERIALIZED (
+  SELECT slot.parser_name, slot.source_account, slot.metric, slot.instrument, (
+    SELECT b.id
+    FROM balance_observations b INDEXED BY idx_balance_observations_newest
+    ${memoVisibleChain("b")}
+    WHERE ${BALANCE_SLOT_ROW("b")}
+      AND p.parser_name = slot.parser_name
+      AND fa.source_id = slot.source_id
+      AND coalesce(fa.fetch_unit_key, '') = slot.unit_key
+      AND ${activeStateProjection.predicate}
+      AND ${MEMO_CURRENT_SNAPSHOT}
+    ORDER BY ${BALANCE_TIME("b")} DESC, b.id DESC
+    LIMIT 1
+  ) AS head_id
+  FROM balance_history_slots slot
+  WHERE slot.parser_name NOT IN (SELECT parser_name FROM snapshot_policies)
+    AND slot.parser_name NOT IN (${sqlList(governed)})
+), memo_candidate_balances(id) AS MATERIALIZED (
+  SELECT member_row.id FROM memo_member_parses member
+  CROSS JOIN balance_observations member_row ON member_row.parse_run_id = member.parse_run_id
+  UNION
+  SELECT slot.head_id FROM balance_slot_heads slot WHERE slot.head_id IS NOT NULL
+  UNION
+  SELECT tied_row.id FROM balance_slot_heads slot
+  CROSS JOIN balance_observations head_row ON head_row.id = slot.head_id
+  CROSS JOIN balance_observations tied_row INDEXED BY idx_balance_observations_newest
+    ON ${BALANCE_SLOT_ROW("tied_row")}
+      AND ${BALANCE_TIME("tied_row")} = ${BALANCE_TIME("head_row")}
+  WHERE slot.parser_name IN (${sqlList(CAPTURE_RANKED_PARSERS)})
+)`,
+    from: `memo_candidate_balances candidate
+    CROSS JOIN balance_observations ${alias} ON ${alias}.id = candidate.id
+    ${memoVisibleChain(alias)}`,
+  };
 }
 
 /**
- * The memo's stand-in for `activeStateProjection.observationChain`: the same
- * aliases (`p`, `fa`, `f`), reached from the candidate parses. `CROSS JOIN`
- * keeps that order, so a candidate with no rows in `table` costs one index
- * probe, not the visibility chain.
+ * Position candidates: the member parses, and every published parse of an
+ * ungoverned parser that ever wrote a position (CORE 0161). Every such row is
+ * current, so nothing narrower holds; today both position parsers have a
+ * snapshot policy and the second part is empty.
  */
-export const memoObservationChain = (table: string, alias: string): string =>
-  `memo_candidate_parses candidate
-    CROSS JOIN ${table} ${alias} ON ${alias}.parse_run_id = candidate.parse_run_id
-    CROSS JOIN parse_runs p ON p.id = ${alias}.parse_run_id
-    CROSS JOIN observation_fetch_artifacts fa ON fa.id = p.fetch_artifact_id
-    CROSS JOIN observation_fetch_runs f ON f.id = fa.fetch_run_id`;
+export function memoPositionChain(alias: string): MemoChain {
+  return {
+    cte: `${MEMO_MEMBER_PARSES_CTE}, memo_candidate_parses(parse_run_id) AS MATERIALIZED (
+  SELECT parse_run_id FROM memo_member_parses
+  UNION
+  SELECT pub.parse_run_id
+  FROM position_parsers registered
+  CROSS JOIN published_parse_runs pub ON pub.parser_name = registered.parser_name
+  WHERE coalesce(pub.parser_name, pub.parse_run_id) IS NOT NULL
+    AND registered.parser_name NOT IN (SELECT parser_name FROM snapshot_policies)
+)`,
+    from: `memo_candidate_parses candidate
+    CROSS JOIN position_observations ${alias} ON ${alias}.parse_run_id = candidate.parse_run_id
+    ${memoVisibleChain(alias)}`,
+  };
+}
 
 /** The memo's `myjcbPastMonthsSnapshotCtes()`: `current_myjcb_snapshots(fetch_artifact_id)`. */
 export const MEMO_MYJCB_PAST_MONTHS_CTES = `current_myjcb_snapshots AS (
