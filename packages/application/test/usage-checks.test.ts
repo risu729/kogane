@@ -1,7 +1,7 @@
 // The usage checks (src/collection/usage-checks.ts, ADR 0152): every data type
 // the catalogue does not call collected is watched or says why it is not.
 import { describe, expect, test } from "bun:test";
-import { usageCheckUnitKey } from "../../collection/src/usage-check.ts";
+import { usageCheckReport } from "../../collection/src/usage-check.ts";
 import { PROVIDER_DATA_TYPE_CATALOGUE } from "../src/collection/provider-data-types.ts";
 import { USAGE_CHECKS, usageChecks, WITHOUT_USAGE_CHECK } from "../src/collection/usage-checks.ts";
 
@@ -16,9 +16,8 @@ const unwatched = Object.entries(WITHOUT_USAGE_CHECK).flatMap(([source, types]) 
 );
 
 describe("the usage checks", () => {
-  test("every uncollected data type has a check or a reason for having none, never both", () => {
-    for (const entry of open)
-      expect(watched.includes(entry) !== unwatched.includes(entry), entry).toBe(true);
+  test("every uncollected data type has a check, or a reason for having none", () => {
+    for (const entry of open) expect([...watched, ...unwatched], entry).toContain(entry);
   });
 
   test("nothing that is collected, or not in the catalogue, is still listed", () => {
@@ -29,7 +28,7 @@ describe("the usage checks", () => {
     for (const [source, checks] of Object.entries(USAGE_CHECKS)) {
       const names = checks.map((entry) => entry.check);
       expect(names, source).toEqual([...new Set(names)].sort());
-      for (const name of names) expect(usageCheckUnitKey(name)).toBe(`usage-check:${name}`);
+      for (const name of names) expect(() => usageCheckReport(name, "unused")).not.toThrow();
       for (const entry of checks) expect(entry.issue).toBeGreaterThan(0);
     }
     expect(usageChecks("no-such-source")).toEqual([]);

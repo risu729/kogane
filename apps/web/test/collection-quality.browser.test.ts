@@ -330,7 +330,7 @@ describe.if(runnable)("collection quality browser", () => {
                         check: "fund",
                         type: "position",
                         issue: 1250,
-                        state: "not_checked",
+                        state: "overdue",
                         checkedAt: null,
                       },
                       {
@@ -354,7 +354,7 @@ describe.if(runnable)("collection quality browser", () => {
       await uses.waitFor();
       const items = await uses.getByRole("listitem").allTextContents();
       expect(items).toHaveLength(2);
-      expect(items[0]).toContain("使い始めたか未確認 fund");
+      expect(items[0]).toContain("使い始めたか確認できていない fund");
       expect(items[1]).toContain("使い始めたが未収集 term-deposit");
       expect(items[1]).toContain("最後の確認 2099-01-01T21:00:00.000Z");
       expect(await uses.getByRole("link", { name: "#1243" }).getAttribute("href")).toBe(

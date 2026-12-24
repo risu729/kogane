@@ -671,5 +671,5 @@ for current behavior.
   — proposed until the PR merges. Keep the displayed valid miles distinct
   from qualification scores and wallet holdings.
 - [ADR 0152 – Scheduled runs report when the owner starts to use something Kogane does not collect](0152-usage-checks.md)
-  — a terminal unit per check, a table of the checks, and a `degraded` job when
-  one reads `in_use`.
+  — a terminal report per check, a table of the newest answers, and a `degraded`
+  job when one reads `in_use` or can no longer tell.

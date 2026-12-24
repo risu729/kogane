@@ -197,13 +197,14 @@ fail until a step is done.
   given `onStage: trace.setStage`.
 - It checks, on every scheduled run, whether the owner has started to hold or
   use each thing the source offers and the collector does not store, and adds
-  `usageCheckUnit(check, result)` to its terminal's units
+  `usageCheckReport(check, result)` to its terminal's `reports[]`
   ([usage checks](collection.md#usage-checks-adr-0152),
   [ADR 0152](adr/0152-usage-checks.md)). Read a page the run already opens, or
   one more cheap one; answer `unused` only from an explicit empty state, and
-  `unreadable` when unsure. Do not fail the run for it, and do not put a name,
-  number or amount in the check. Name the check in `USAGE_CHECKS`, or the
-  reason for having none in `WITHOUT_USAGE_CHECK`
+  `unreadable` when unsure. Do not fail the run for it. When each run sees only
+  one card or connection, pass its opaque key as `scope`, never a name, number
+  or amount. In the same PR name the check in `USAGE_CHECKS`; for what it does
+  not watch, give the reason in `WITHOUT_USAGE_CHECK`
   (`packages/application/src/collection/usage-checks.ts`; guard:
   `packages/application/test/usage-checks.test.ts`). Remove a check in the PR
   that starts collecting its data.

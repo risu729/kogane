@@ -531,7 +531,7 @@ const STATUS_STATE_LABELS: Record<CollectionStatusState, string> = {
   disabled: "定期実行を停止中",
   "needs-owner": "本人の操作待ち",
   failing: "失敗が続いています",
-  degraded: `取得は成功、${STATUS_DEGRADED_AFTER_DAYS}日を超えて解析・公開されていないデータか、使い始めたのに集めていないデータあり`,
+  degraded: `取得は成功、${STATUS_DEGRADED_AFTER_DAYS}日を超えて解析・公開されていないデータ、使い始めたのに集めていないデータ、使い始めたか確認できていないデータのいずれかあり`,
   ok: "問題は見つかっていません",
 };
 const RUN_STATUS_LABELS: Record<CollectionStatusRun["status"], string> = {
@@ -649,7 +649,7 @@ const USE_STATE_LABELS: Record<
 > = {
   in_use: "使い始めたが未収集",
   unreadable: "使い始めたか読み取れず",
-  not_checked: "使い始めたか未確認",
+  overdue: "使い始めたか確認できていない",
 };
 /** Data Kogane does not collect that may now be in use (ADR 0152). */
 function UncollectedUse({ line }: Pick<LinkProps, "line">): ReactNode {
@@ -657,7 +657,7 @@ function UncollectedUse({ line }: Pick<LinkProps, "line">): ReactNode {
   return (
     <ul aria-label="集めていないデータの確認">
       {line.uncollectedUse.map((entry) => (
-        <li key={entry.check}>
+        <li key={`${entry.check} ${entry.type} ${entry.issue}`}>
           {USE_STATE_LABELS[entry.state]} <code>{entry.check}</code>
           {entry.checkedAt === null ? "" : ` · 最後の確認 ${entry.checkedAt}`} ·{" "}
           <a href={`https://github.com/risu729/kogane/issues/${entry.issue}`}>#{entry.issue}</a>

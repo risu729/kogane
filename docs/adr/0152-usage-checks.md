@@ -21,34 +21,48 @@ unexpected contract list does notice, but loses the rest of the run.
 
 1. Fail the run when something new appears. It is noticed, but the data that is
    collected today stops too.
-2. A run-level `reports[]` entry in the terminal. The Processor does not store
-   those, and `fetch_run_reports` allows no third kind, so it needs a migration
-   and a new registration contract version.
-3. A unit in the terminal. The Processor already stores each unit and its
-   outcome, and a unit without artifacts affects the admission of none.
+2. One more unit in the terminal. The Processor already stores units, but a unit
+   is part of what decides the run: one whose outcome is not `success` makes the
+   run `partial` in `observation_fetch_runs`, which keeps run-scoped datasets
+   from being parsed, and any extra unit takes a Vpass run its card binding.
+3. A run-level `reports[]` entry in the terminal, kept in a table of its own.
+   Nothing else reads such an entry, so it cannot affect the run. It needs a
+   migration.
 
 ## Decision
 
 Option 3.
 
-- A collector adds one unit of kind `usage-check` per check, made by
-  `usageCheckUnit(check, result)`: `unused` is `complete`, `in_use` is
-  `partial`, `unreadable` is `unknown`. It has no artifact and no
-  `safeErrorCode`, so it is never recorded as `failed`, and it changes neither
-  the run's outcome nor the admission of the run's other data.
+- A collector adds one report of kind `usage-check` per check, made by
+  `usageCheckReport(check, result, scope?)`: `unused` is `success`, `in_use` is
+  `partial`, `unreadable` is `failed`. `scope` keeps apart runs that each see
+  one card or connection. It is opaque and the same on every run.
 - `unused` needs an explicit empty state. A page that failed to load, asked for
   another login or has an unknown shape is `unreadable`.
+- When the Processor registers a terminal it writes the answers to
+  `usage_check_state` (CORE 0162), one row per source, check and scope: the
+  newest answer, and the newest one that was not `unreadable`. The run's own
+  completion orders them, so a late or repeated registration changes nothing.
+  The answers of a failed run without provider bytes count too. The terminals
+  keep every answer.
 - `USAGE_CHECKS` names every check with its catalogue data type and the issue to
-  take up. Each `partial` or `not_collected` catalogue entry has a check or a
-  reason in `WITHOUT_USAGE_CHECK` (`to_build`, `in_use`, `no_page`); a test
-  holds the two tables together. All entries start as `to_build`.
+  take up. Each `partial` or `not_collected` catalogue entry has a check, a
+  reason in `WITHOUT_USAGE_CHECK` (`to_build`, `in_use`, `no_page`), or both
+  when only a part of it is watched. A test holds this. All entries start as
+  `to_build`.
 - The status view ([ADR 0045](0045-collection-quality-read.md)) lists the checks
-  that do not read unused as `uncollectedUse`. `in_use` makes the job
-  `degraded`, below `failing` and `needs-owner`. The daily review reads this
-  view, so a new holding is seen the next morning. `unreadable` and
-  `not_checked` are listed without changing the state.
-- An unused answer older than 35 Tokyo days is `not_checked`, so a check that
-  stops running does not read as "still unused". `in_use` does not age out.
+  that do not read unused as `uncollectedUse`:
+  - `in_use`: a run saw it in use, and none has read that scope as unused since.
+    An unreadable run does not end it, and it does not age out.
+  - `unreadable`: the newest run could not tell, and an earlier one within 35
+    Tokyo days read it as unused.
+  - `overdue`: no run could tell for more than 35 Tokyo days, or none ever did.
+    A check that stopped running, broke or was misnamed ends here.
+- `in_use` and `overdue` make an enabled job `degraded`, below `failing` and
+  `needs-owner`. The daily review reads this view, so a new holding is seen the
+  next morning. A disabled or manual job lists its checks and stays `disabled`.
+- A scope not heard of for more than 35 days longer than the check's newest one
+  is a closed card or connection and is left out.
 - The view reads only checks named in the table. The PR that starts collecting
   the data removes the check and with it the signal.
 
@@ -56,15 +70,15 @@ Option 3.
 
 - A check covers what the collector's own login shows. A new institution, or a
   service with no collector, is not seen by any of them.
-- The newest answer counts: an `unreadable` run after an `in_use` one shows
-  `unreadable`, and the job is no longer `degraded` for it.
-- The read costs one query over the newest 200 runs of each source that has
-  checks.
-- Usage checks are left out of the cell view, whose artifact-less units mean a
-  capture that failed.
+- A check named in the table before its collector reports it makes the job
+  `degraded` until the next run, so both belong in one PR.
+- A check that runs less often than every 35 days cannot keep up.
+- One statement more per registered terminal that has checks, none for others.
 
 ## Verification
 
-Synthetic tests cover the unit in the terminal contract, the four readings and
-their effect on the state, ageing, precedence below `failing`, the absence from
-the cells and the two tables' agreement with the catalogue.
+Synthetic tests cover the report in the terminal contract; registration with
+artifacts for each answer, leaving the run, its units and its reports as without
+the check; two scopes; runs registered out of order and twice; a failed run
+without artifacts; the states, their ageing and their effect on the job; a
+disabled job; and the two tables' agreement with the catalogue.

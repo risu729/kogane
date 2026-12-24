@@ -181,17 +181,3 @@ export function beforeUnitCaptures(sql: string): string {
   }
   return text;
 }
-
-/** The cell SQL's unit join before usage checks were left out of it (ADR 0152). */
-const UNIT_JOIN_BEFORE = "    LEFT JOIN fetch_units unit ON unit.fetch_run_id = latest.id\n";
-const UNIT_JOIN = `    -- A usage check (ADR 0152) captures nothing, so it is no cell; the status
-    -- view reads it (USAGE_CHECKS_SQL).
-    LEFT JOIN fetch_units unit
-      ON unit.fetch_run_id = latest.id AND unit.unit_kind <> 'usage-check'
-`;
-
-/** `sql` with its one usage check exclusion undone; throws when it has none. */
-export function beforeUsageChecks(sql: string): string {
-  if (sql.split(UNIT_JOIN).length !== 2) throw new Error("usage_check_exclusion_count");
-  return sql.replace(UNIT_JOIN, UNIT_JOIN_BEFORE);
-}

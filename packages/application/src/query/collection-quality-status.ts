@@ -10,12 +10,11 @@
 //   publication   the source's cells (STATUS_CELLS_SQL, with `cell` for waiting reasons);
 //   links         an aggregator's own link states, from its newest read
 //                 accounts index (PROVIDER_LINKS_SQL, ADR 0132);
-//   usage         the newest answer of each usage check of the source
+//   usage         the held answers of the source's usage checks
 //                 (USAGE_CHECKS_SQL, ADR 0152).
 //
 // Read-only; nothing is written, no amount or label is read, and a value the
 // read cannot know is null or `"100+"`, never a zero (INV05).
-import { usageCheckUnitKey } from "../../../collection/src/usage-check.ts";
 import { coreSourceId } from "../collection/descriptors.ts";
 import { usageChecks, type UsageCheck } from "../collection/usage-checks.ts";
 import {
@@ -45,7 +44,8 @@ import {
   NOT_PUBLISHING_OMITTED_REASONS,
   PROVIDER_LINK_BOUND,
   STATUS_DEGRADED_AFTER_DAYS,
-  USAGE_CHECK_STALE_DAYS,
+  USAGE_CHECK_OVERDUE_DAYS,
+  usageCheckDegrades,
   type CellReason,
   type CollectionStatus,
   type CollectionStatusNotPublishing,
@@ -275,9 +275,10 @@ async function providerLinks(
 
 /**
  * A source's usage checks that do not read `unused` (ADR 0152), by name. A
- * check no run in the window answered, or whose `unused` is older than
- * USAGE_CHECK_STALE_DAYS, is `not_checked`: silence is not "still unused". An
- * `in_use` answer does not age out; it ends when a run answers otherwise.
+ * scope the check has not heard of for USAGE_CHECK_OVERDUE_DAYS while others
+ * still answer is a card or connection that is gone, and says nothing. Of the
+ * rest one in use is enough, whatever the others or a later unreadable run
+ * say; it ends when a run reads that scope as unused.
  */
 function uncollectedUse(
   checks: readonly UsageCheck[],
@@ -285,17 +286,29 @@ function uncollectedUse(
   asOfDate: string,
 ): CollectionStatusUncollectedUse[] {
   return checks.flatMap(({ check, type, issue }) => {
-    const row = rows.find((entry) => entry.unit_key === usageCheckUnitKey(check));
-    const checkedAt = row?.checked_at ?? null;
-    const unused = row?.outcome === "success";
-    if (unused && ageDays(row.checked_at, asOfDate) <= USAGE_CHECK_STALE_DAYS) return [];
-    const state =
-      row === undefined || unused
-        ? ("not_checked" as const)
-        : row.outcome === "partial"
-          ? ("in_use" as const)
-          : ("unreadable" as const);
-    return [{ check, type, issue, state, checkedAt }];
+    const entry = (state: CollectionStatusUncollectedUse["state"], checkedAt: string | null) => [
+      { check, type, issue, state, checkedAt },
+    ];
+    const scopes = rows.filter((row) => row.check_name === check);
+    const newest = newestOf(scopes.map((row) => row.answered_at));
+    if (newest === undefined) return entry("overdue", null);
+    const current = scopes.filter(
+      (row) =>
+        ageDays(row.answered_at, asOfDate) - ageDays(newest, asOfDate) <= USAGE_CHECK_OVERDUE_DAYS,
+    );
+    const used = current.filter((row) => row.conclusive_answer === "in_use");
+    if (used.length > 0) return entry("in_use", newestOf(used.map((row) => row.conclusive_at))!);
+    const silent = current.filter(
+      (row) =>
+        row.conclusive_at === null ||
+        ageDays(row.conclusive_at, asOfDate) > USAGE_CHECK_OVERDUE_DAYS,
+    );
+    if (silent.length > 0)
+      return entry("overdue", newestOf(silent.map((row) => row.conclusive_at)) ?? null);
+    const unread = current.filter((row) => row.answer === "unreadable");
+    if (unread.length > 0)
+      return entry("unreadable", newestOf(unread.map((row) => row.answered_at))!);
+    return [];
   });
 }
 
@@ -402,7 +415,7 @@ function statusRow(
         : failures > 0
           ? "failing"
           : datasets.some((entry) => entry.ageDays > STATUS_DEGRADED_AFTER_DAYS) ||
-              uses?.some((entry) => entry.state === "in_use")
+              uses?.some(usageCheckDegrades)
             ? "degraded"
             : "ok";
   return {
@@ -458,7 +471,7 @@ export async function queryCollectionQualityStatus(
   for (const source of cellSources.filter((source) => LINK_STATUS_SOURCES.includes(source)))
     links.set(source, await providerLinks(executor, source, asOfDate, jobs));
   const checksOf = input.checksOf ?? usageChecks;
-  const checkedSources = cellSources.filter((source) => checksOf(source).length > 0);
+  const checkedSources = sources.filter((source) => checksOf(source).length > 0);
   const answers =
     checkedSources.length === 0
       ? []
@@ -495,7 +508,7 @@ export async function queryCollectionQualityStatus(
         own.length === 0 ? null : own.flatMap((source) => cells.get(source) ?? []),
         asOfDate,
         job.enabled === 1 ? (own.map((source) => links.get(source)).find(Boolean) ?? null) : null,
-        job.enabled === 1 ? usesOf(own) : null,
+        usesOf(own),
       );
     }),
   };

@@ -49,6 +49,7 @@ import { sha256Hex } from "../../../collection/src/digest.ts";
 import { sha256HexOfStream } from "../../../collection/src/stream-digest.ts";
 import type { TerminalArtifact, TerminalManifest } from "../../../collection/src/manifest.ts";
 import { verifyReferencedObjects } from "../../../collection/src/reader.ts";
+import { usageCheckAnswers } from "../../../collection/src/usage-check.ts";
 import { descriptorContractV1 } from "../../../evidence-contract/src/descriptor.ts";
 import { canonicalJsonV1, type JsonValue } from "../../../evidence-contract/src/json.ts";
 import type { ArtifactRequest } from "../../../evidence-contract/src/descriptor.ts";
@@ -77,6 +78,7 @@ import {
   readRunUnitReportKeys,
   readRunUnits,
 } from "../../../storage-d1/src/core/structure.ts";
+import { recordUsageCheckAnswers } from "../../../storage-d1/src/core/usage-checks.ts";
 import { rememberingRunLookups } from "../ingest/access.ts";
 import { IngestError, type IngestEnv } from "../ingest/contract.ts";
 import { directRegistrationPort, type RunRegistrationPort } from "../ingest/port.ts";
@@ -226,6 +228,9 @@ const RETRYABLE_INGEST_CODES = new Set(["inactive_ingest_client", "inactive_inge
 /** The reader's code for a terminal body R2 failed to return: an R2 failure, not a verdict. */
 const UNREADABLE_TERMINAL = "terminal_unreadable";
 
+/** The refusal of a run that failed and captured no provider bytes (`refusalFor`). */
+const PROVIDER_RUN_FAILED = "provider_run_failed";
+
 /** What one call works with once its bindings are metered. */
 interface Registration {
   input: RegisterTerminalInput;
@@ -351,6 +356,8 @@ async function registerWithin(context: Registration): Promise<RegisterTerminalOu
   const conflict = conflictingDigest(row, siblings);
   if (conflict) return block(context, row, "terminal_digest_conflict", "registered", now());
   const refusal = await refusalFor(context, manifest);
+  if (refusal === null || refusal === PROVIDER_RUN_FAILED)
+    await recordUsageChecks(env.DB, manifest);
   if (refusal) return block(context, row, refusal, "registered", now());
 
   try {
@@ -382,6 +389,20 @@ async function registerWithin(context: Registration): Promise<RegisterTerminalOu
 }
 
 /**
+ * Keep what the run's usage checks said (ADR 0152). Beside the registration,
+ * not part of it: no evidence row, descriptor or outcome depends on it, and a
+ * failed run's answers count too, since a check says by itself when it could
+ * not tell. Safe to repeat, so a run continued over several calls may.
+ */
+async function recordUsageChecks(db: IngestEnv["DB"], manifest: TerminalManifest): Promise<void> {
+  const answers = usageCheckAnswers(manifest);
+  const sourceId = coreSourceId(manifest.source);
+  if (answers.length === 0 || sourceId === null) return;
+  const answeredAt = new Date(manifest.completedAt).toISOString();
+  await recordUsageCheckAnswers(db, sourceId, answeredAt, answers);
+}
+
+/**
  * Why a validated terminal is not registered at all, before any port call.
  * The terminal is still recorded in every case, so the run does not vanish
  * from the scan (G1-13).
@@ -405,7 +426,7 @@ async function refusalFor(
   if (sourceId === null) return "unknown_source";
   if (!(await sourceDeclared(context.env.DB, sourceId))) return "source_undeclared";
   if (manifest.providerOutcome === "failed" && !hasProviderArtifact(manifest)) {
-    return "provider_run_failed";
+    return PROVIDER_RUN_FAILED;
   }
   return null;
 }

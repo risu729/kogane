@@ -45,7 +45,6 @@ import {
   unitParseable,
   visibleEvidence,
 } from "./concepts";
-import { USAGE_CHECK_UNIT_KIND } from "../../collection/src/usage-check";
 import { PAGE_LIMIT } from "./scope";
 import {
   GLOBAL_PASS_ACTIVITY_SNAPSHOT_CTES,
@@ -550,10 +549,7 @@ cq_artifacts AS MATERIALIZED (
   -- with no artifact still counts as captured by that run.
   SELECT latest.tool, unit.unit_key, MAX(latest.id) AS fetch_run_id
     FROM ${visibleEvidence.fetchRuns} latest
-    -- A usage check (ADR 0152) captures nothing, so it is no cell; the status
-    -- view reads it (USAGE_CHECKS_SQL).
-    LEFT JOIN fetch_units unit
-      ON unit.fetch_run_id = latest.id AND unit.unit_kind <> '${USAGE_CHECK_UNIT_KIND}'
+    LEFT JOIN fetch_units unit ON unit.fetch_run_id = latest.id
    WHERE latest.source_id = ?1
    GROUP BY latest.tool, unit.unit_key
 ), cq_latest_runs AS MATERIALIZED (
@@ -826,39 +822,24 @@ export const STATUS_RUNS_SQL = `SELECT f.source_id, f.id,
                           LIMIT 1 OFFSET ${STATUS_RUN_WINDOW - 1}), 0)
  ORDER BY f.source_id, f.id DESC`;
 
-/** Fetch runs the status view reads per source to find each usage check's newest answer. */
-export const USAGE_CHECK_RUN_WINDOW = 200;
-
+/** One usage check of a source, or of one scope of it (`usage_check_state`, ADR 0152). */
 export interface UsageCheckRow {
   source_id: string;
-  unit_key: string;
-  /** The unit's terminal outcome: `success` unused, `partial` in use, else unreadable. */
-  outcome: string | null;
-  checked_at: string;
+  check_name: string;
+  scope: string;
+  answer: "unused" | "in_use" | "unreadable";
+  answered_at: string;
+  /** The newest answer that is not `unreadable`, when there ever was one. */
+  conclusive_answer: "unused" | "in_use" | null;
+  conclusive_at: string | null;
 }
 
-/**
- * The newest answer of each usage check (ADR 0152) the newest
- * USAGE_CHECK_RUN_WINDOW visible fetch runs of each CORE source in `?1` (a
- * JSON array) hold. The runs come through `idx_fetch_runs_source` and their
- * units through `idx_fetch_units_run`, so the cost is per source and window.
- */
-export const USAGE_CHECKS_SQL = `SELECT source_id, unit_key, outcome, checked_at FROM (
-  SELECT f.source_id, u.unit_key, report.normalized_outcome AS outcome,
-         coalesce(f.completed_at, f.started_at) AS checked_at,
-         ROW_NUMBER() OVER (PARTITION BY f.source_id, u.unit_key ORDER BY f.id DESC) AS choice
-    FROM json_each(?1) wanted
-    CROSS JOIN ${visibleEvidence.fetchRuns} f ON f.source_id = wanted.value
-    CROSS JOIN fetch_units u
-      ON u.fetch_run_id = f.id AND u.unit_kind = '${USAGE_CHECK_UNIT_KIND}'
-    LEFT JOIN fetch_unit_reports report
-      ON report.fetch_unit_id = u.id AND report.report_kind = 'terminal'
-   WHERE f.id >= coalesce((SELECT edge.id FROM ${visibleEvidence.fetchRuns} edge
-                            WHERE edge.source_id = wanted.value
-                            ORDER BY edge.id DESC
-                            LIMIT 1 OFFSET ${USAGE_CHECK_RUN_WINDOW - 1}), 0)
-) WHERE choice = 1
- ORDER BY source_id, unit_key`;
+/** The held answers of each CORE source in `?1` (a JSON array), a handful per source. */
+export const USAGE_CHECKS_SQL = `SELECT state.source_id, state.check_name, state.scope, state.answer,
+       state.answered_at, state.conclusive_answer, state.conclusive_at
+  FROM json_each(?1) wanted
+  CROSS JOIN usage_check_state state ON state.source_id = wanted.value
+ ORDER BY state.source_id, state.check_name, state.scope`;
 
 /** The parser whose rows are an aggregator's own view of its links (ADR 0132). */
 export const LINK_STATUS_PARSER = "moneyforward-link-status";

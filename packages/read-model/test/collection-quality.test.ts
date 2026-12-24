@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, test } from "bun:test";
-import { beforePublishedCaptureIndex, beforeUsageChecks } from "./captures-before-index";
+import { beforePublishedCaptureIndex } from "./captures-before-index";
 import {
   explain,
   PUBLISHED_CAPTURE_SEARCH,
@@ -994,10 +994,10 @@ describe("collection quality on the complete CORE schema without statistics", ()
     ).toEqual([]);
   });
 
-  test("only the SBI partition, published capture selection and usage check exclusion differ from the frozen cell page", () => {
-    // ADRs 0109, 0129 and 0152 specify the three differences from pre-0088 SQL.
+  test("only the SBI partition and published capture selection differ from the frozen cell page", () => {
+    // ADRs 0109 and 0129 specify the two differences from pre-0088 SQL.
     const legacyPartition = withoutSbiLegacySnapshotPartition(
-      beforePublishedCaptureIndex(beforeUsageChecks(CELL_QUALITY_SQL), 7),
+      beforePublishedCaptureIndex(CELL_QUALITY_SQL, 7),
     );
     expect(createHash("sha256").update(legacyPartition).digest("hex")).toBe(
       LEGACY_CELL_QUALITY_SQL_SHA256,

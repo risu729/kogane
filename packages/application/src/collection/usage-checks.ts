@@ -2,13 +2,15 @@
 // provider offers and Kogane does not collect, does the owner hold or use it
 // now? `PROVIDER_DATA_TYPE_CATALOGUE` says what is not collected; this table
 // says how a scheduled run would notice that it started to matter. Every
-// `partial` or `not_collected` entry there has a check here or a reason in
-// `WITHOUT_USAGE_CHECK` (`test/usage-checks.test.ts`).
+// `partial` or `not_collected` entry there has a check here, a reason in
+// `WITHOUT_USAGE_CHECK`, or both when the checks watch only a part of it
+// (`test/usage-checks.test.ts`).
 //
-// A collector writes a check's answer with `usageCheckUnit`
+// A collector reports a check's answer with `usageCheckReport`
 // (packages/collection/src/usage-check.ts) under the same `check` name. The
-// status view reads the checks named here only: remove a check in the PR that
-// starts collecting its data.
+// status view reads the checks named here only, and one no run answers makes
+// the job `degraded`: name a check in the PR that reports it, and remove it in
+// the PR that starts collecting its data.
 import type { ProviderDataType } from "../../../observation-shared/src/collection-quality-contract.ts";
 
 export interface UsageCheck {
@@ -24,13 +26,13 @@ export interface UsageCheck {
 export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {};
 
 /**
- * Why an uncollected data type has no check. `to_build`: none is written yet.
+ * Why an uncollected data type, or a part of it, has no check. `to_build`: none is written yet.
  * `in_use`: the owner already uses it, so the open issue is the work.
  * `no_page`: no page or answer a scheduled run could read is known.
  */
 export type NoUsageCheckReason = "to_build" | "in_use" | "no_page";
 
-/** CORE source id → uncollected data types without a check. */
+/** CORE source id → uncollected data types not, or not wholly, watched. */
 export const WITHOUT_USAGE_CHECK: Readonly<
   Record<string, Readonly<Partial<Record<ProviderDataType, NoUsageCheckReason>>>>
 > = {
