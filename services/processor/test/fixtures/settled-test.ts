@@ -1,7 +1,7 @@
 // Run by test/settled-test.test.ts as its own `bun test` process, never discovered
 // by the suite: cases declared through `settledTest()`, one of which times out
-// while its body runs on and one of which rejects after its timeout. The last
-// case prints what the cases after them saw.
+// while its body runs on, one of which rejects after its timeout and one before
+// it. The last case prints what the cases after them saw.
 import { settledTest } from "../support/settle.ts";
 
 const test = settledTest();
@@ -36,6 +36,11 @@ test("rejects late", async () => {
 
 test("runs after the late body settled", () => {
   sawLateBodyDone = lateBodyDone;
+});
+
+test("rejects early", async () => {
+  await sleep(5);
+  throw new Error("synthetic early rejection");
 });
 
 test("done callback", (done) => {

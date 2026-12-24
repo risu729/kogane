@@ -1,7 +1,7 @@
 // What `settledTest()` (test/support/settle.ts) promises the files that share
 // one Miniflare across their cases (docs/ci.md, Miniflare under Bun): a case
 // that times out fails alone and the next case starts only once its body has
-// settled; a rejection after the timeout is still reported; `done` callbacks
+// settled; a rejection after the timeout is still printed; `done` callbacks
 // and `.each` keep working; `test.concurrent` is refused. The fixture runs as
 // its own `bun test` process, as test/bun-timeout-kill.test.ts runs its own.
 import { expect, test } from "bun:test";
@@ -21,7 +21,7 @@ test("a settled case that times out fails alone and the next case waits for its 
   const output = stdout + stderr;
   const settle = /^SETTLE (.*)$/mu.exec(output)?.[1];
   expect({ exitCode, settle: settle === undefined ? null : JSON.parse(settle) }).toEqual({
-    // The two deliberate timeouts are the failing cases.
+    // The two deliberate timeouts and the early rejection are the failing cases.
     exitCode: 1,
     settle: {
       sawSlowBodyDone: true,
@@ -33,7 +33,13 @@ test("a settled case that times out fails alone and the next case waits for its 
   });
   expect(output).toMatch(/\(fail\) times out/u);
   expect(output).toMatch(/\(fail\) rejects late/u);
-  expect(output).toContain("synthetic late rejection");
-  expect(output).toMatch(/\b2 fail\b/u);
+  expect(output).toMatch(/\(fail\) rejects early/u);
+  expect(output).toContain("synthetic early rejection");
+  expect(output).toMatch(
+    /settledTest: a timed-out case rejected late:.*synthetic late rejection/su,
+  );
+  // A rejection before the timeout fails its case and is not printed as late.
+  expect(output.match(/settledTest: a timed-out case rejected late:/gu)).toHaveLength(1);
+  expect(output).toMatch(/\b3 fail\b/u);
   expect(output).toMatch(/\b5 pass\b/u);
 }, 30_000);
