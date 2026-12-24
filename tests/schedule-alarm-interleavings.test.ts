@@ -144,6 +144,8 @@ async function scenario(retry: boolean): Promise<Scenario> {
       (zombie) => zombie.label !== "collector" && !zombie.label.endsWith(" read"),
     );
     works = works.filter((work) => work.kind === "tick");
+    // Only the object sets timers.
+    world.timers = [];
     object = boot();
   };
   function boot(): InstanceType<typeof ScheduleAlarm> {
@@ -247,13 +249,16 @@ async function scenario(retry: boolean): Promise<Scenario> {
     }
     if (audited() + Number(retry) !== current.length)
       broken = "a claim without exactly one audit record";
-    const planning = world.calls.filter(
-      (call) =>
-        !["marker", "collector", "result", "abandonment"].includes(call.label) &&
-        works.some((work) => work.owner === call.owner && !work.returned),
-    );
-    if (planning.some((call) => world.nowMs - call.sentMs >= TURN_LIMIT))
-      broken = "a call into the object waits for D1 without limit";
+    const waiting = works.filter((work) => work.kind !== "tick" && !work.returned);
+    const pending = world.calls.filter((call) => waiting.some((work) => work.owner === call.owner));
+    if (waiting.length > 0 && pending.length === 0)
+      broken = "a call into the object waits for nothing";
+    for (const call of pending)
+      if (
+        !["marker", "collector", "result"].includes(call.label) &&
+        !world.timers.some((timer) => timer.dueMs <= call.sentMs + TURN_LIMIT)
+      )
+        broken = "a call into the object waits for D1 without limit";
     if (!active() && alarm === null) broken = "an enabled job has no alarm";
   };
   const step = (name: string, run: () => Promise<void> | void, fault = false): Step => ({

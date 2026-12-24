@@ -418,10 +418,12 @@ No order searched starts an occurrence or a request twice.
 1. `ScheduleAlarm` keeps its own queue (`inTurn`) for the repair and for the
    alarm's planning. An error, or 30 seconds without an end, reaches the caller
    and resets nothing: the tick repairs again five minutes later, and the alarm
-   tries again after a minute. An answer that comes after the 30 seconds sets no
-   reservation and claims nothing. The queue only keeps a reservation from being
-   set from an old row; at most one start per occurrence comes from the
-   compare-and-set statements, which hold without it.
+   tries again after a minute. A read answered after the 30 seconds sets no
+   reservation and starts no claim. A claim already sent can still land; it is
+   then treated like any start that stopped before its collector call. The queue
+   only keeps a reservation from being set from an old row; at most one start
+   per occurrence comes from the compare-and-set statements, which hold without
+   it.
 2. A request fails only together with its execution, in the same batch.
 
 **How it was checked.** `tests/schedule-alarm-interleavings.test.ts` runs the
@@ -436,15 +438,17 @@ durable marker, a recorded end never changes, a contacted provider is never
 recorded as not contacted, and an enabled job keeps an alarm. The old code fails
 in both.
 
-The suite allows one stop or lost answer per order, and none for a request that
-finds the lease held. Two for the alarm and for a collection request with a free
-lease, and one with a held lease, were searched once and found nothing. Of 17
-guards removed one at a time, 12 made the search fail. The other five stand
-behind another guard; two pairs of them removed together failed too.
+The suite allows one fault per order (a stop, a lost, late or slow D1 answer, or
+a second delivery), and none for a request that finds the lease held. Two for
+the alarm and for a collection request with a free lease, and one with a held
+lease, were searched once and found nothing. Of 19 guards removed one at a time,
+14 made the search fail. The other five stand behind another guard; two pairs of
+them removed together failed too.
 
-**Remaining limits.** Not searched: an operator who saves the job meanwhile,
-maintenance windows, a D1 answer that takes longer than two minutes, a collector
-that answers with a failure, and following a collected request to publication.
-The platform is modelled: an object's reset and a second delivery of its alarm
-follow Cloudflare's documentation. A deployment still resets the objects it
-replaces, and a collection running then ends as `uncertain`.
+**Remaining limits.** Not searched: jobs other than a daily collection, an
+operator who saves the job meanwhile, maintenance windows, a D1 answer that
+takes longer than two minutes, a collector that answers with a failure, and
+following a collected request to publication. The platform is modelled: an
+object's reset and a second delivery of its alarm follow Cloudflare's
+documentation. A deployment still resets the objects it replaces, and a
+collection running then ends as `uncertain`.
