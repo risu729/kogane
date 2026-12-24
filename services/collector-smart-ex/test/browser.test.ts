@@ -200,6 +200,7 @@ test("another month, a missing cell and an unfamiliar balance page are not read"
     "<h1>メンテナンス中</h1>",
     balancePage().replace('id="riyoPsblPnt"', 'id="other"'),
     balancePage().replaceAll("c-point-balance_item", "other"),
+    balancePage().replace("c-label-point-normal", "other"),
     balancePage().replace('<span class="c-text-point_unit">ポイント</span></dd>', "</dd>"),
     balancePage().replace(
       /<div class="c-point-balance_point">.*?<\/div>/u,

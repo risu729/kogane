@@ -156,6 +156,8 @@ export function readBalance(): unknown {
       (element) => !element.closest("li.c-point-balance_detail_item"),
     );
     const subtotal = own.length === 1 ? amount(own[0]) : null;
+    // The title also holds the part's amount.
+    const label = one(item, '.c-point-balance_title > [class*="c-label-point"]');
     const rows = Array.from(details, (detail) => {
       const part = amount(one(detail, ".c-text-point"));
       return (
@@ -167,10 +169,10 @@ export function readBalance(): unknown {
       );
     });
     return (
+      label &&
       subtotal &&
       !rows.includes(null) && {
-        // The title also holds the part's amount.
-        label: text(one(item, '.c-point-balance_title > [class*="c-label-point"]')),
+        label: text(label),
         ...subtotal,
         rows,
       }
