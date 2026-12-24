@@ -310,8 +310,9 @@ row id.
   `div[data-popover-title][data-popover-content]` whose visible text is the
   title. Observed: title `設定エラー`, content
   `アクセス許可が失効したため連携を再設定していただく必要があります。 失敗日時：MM/DD HH:MM`.
-- The `更新` button posts `/faggregation_queue2/{id}` (a refresh request);
-  it stays out of scope, as does `金融機関からのデータ一括更新`.
+- The `更新` button posts `/faggregation_queue2/{id}` (a refresh request,
+  [observed once below](#one-link-refreshed-on-2026-12-24)). The collector does
+  not send it, nor `金融機関からのデータ一括更新`.
 
 The 2026-11-20 and 2026-11-28 captures show one link in `設定エラー` since
 11-01 02:31 JST with its last fetch on 09-22 02:45 JST, and three `正常`.
@@ -319,6 +320,38 @@ The 2026-11-20 and 2026-11-28 captures show one link in `設定エラー` since
 ([ADR 0132](../adr/0132-moneyforward-link-status.md)); other titles and
 sentences are classified without being copied, and an unobserved status cell
 is `unrecognized`.
+
+## One link refreshed on 2026-12-24
+
+With the owner's approval for one press, `更新` was pressed once on one healthy
+bank link in the owner's signed-in Chrome, on 2026-12-24 at about 13:14 UTC
+(22:14 JST). Only the structure was recorded.
+
+- **Request:** the row's first form, `POST /faggregation_queue2/{id}`, where
+  `{id}` equals the row id (`account[id_hash]`). The form is `data-remote` and
+  has one field, `commit` = `更新`; it has no `authenticity_token` field, and
+  the page has a `csrf-token` meta tag. A link in `設定エラー` has no such form,
+  only a disabled button. Edit and delete are separate forms in the same row, so
+  select the form by its action, never by position.
+- **Acceptance:** HTTP 200. The row changed to `更新中` and its three buttons
+  were disabled. No confirmation, second factor or limit message appeared.
+- **Progress:** the page polls `GET /accounts/loading_statuses`, a JSON array of
+  `{ id: number, loading: boolean }`, every 3 seconds for the first 20 polls and
+  then more slowly, and reloads when the array changes or no entry is loading.
+  It had 39 entries for four rows, and the numeric `id` appears nowhere in the
+  index, so this answer cannot be tied to one link.
+- **Completion:** three polls and one reload later, less than 30 seconds after
+  the press, the row read `正常` again and its last fetch in `td.created` had
+  moved from four days earlier to the minute of the press. An advanced last
+  fetch is the only observed proof that this link was fetched; `正常` alone is
+  not, because an idle row shows it too.
+- **Not observed:** the body of the POST answer, a refused or failed refresh, a
+  limit on how often one link may be refreshed, and a link that asks for a
+  second factor. An unclear outcome must not be sent again.
+
+The browser index listed the same four links as the collector's. The owner
+reports that MoneyForward opened from the SMBC app shows more; that view has not
+been examined.
 
 ## Runtime feasibility and recommendation
 
@@ -348,7 +381,8 @@ central runs; replay under new fixed contract namespaces.
 
 - MoneyForward HTML revision/private route change frequency in long-term
   operation
-- Actual source refresh frequency/delays for free accounts
+- Actual source refresh frequency/delays for free accounts, and any limit on
+  refreshing one link by request
 - Safe official export routes for off-screen data older than 12 months
 - Per-linked-source pending/posted semantics and reconciliation with official
   transaction IDs
