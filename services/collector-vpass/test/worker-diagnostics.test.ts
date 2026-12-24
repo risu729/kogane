@@ -54,6 +54,7 @@ test.each(["vpass-shared-collection", "vpass-daily-collection-complete", "all"])
       member({}),
       member({}),
       member({}),
+      member({}),
       member({
         WebMeisaiTopDisplayServiceBean: {
           meisaiList: [],
@@ -87,7 +88,7 @@ test.each(["vpass-shared-collection", "vpass-daily-collection-complete", "all"])
       runIds: ["2026-09-05T00-00-00-000Z-credit-card-001", "2026-09-05T00-00-00-000Z-card-001"],
       failureCode: null,
     });
-    expect(fetcher).toHaveBeenCalledTimes(10);
+    expect(fetcher).toHaveBeenCalledTimes(11);
     expect(thrownLogs).toBeGreaterThan(0);
     expect(responses).toHaveLength(0);
     expect(data.putKeys).toHaveLength(data.entries.size);

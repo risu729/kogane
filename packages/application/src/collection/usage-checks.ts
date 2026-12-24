@@ -86,8 +86,10 @@ export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
   // Any product row of the overall balance but the ordinary deposits: time,
   // installment and structured deposits, funds, FX and loans.
   "sony-bank": [{ check: "other-products", type: "term_deposit", issue: 1243 }],
-  // Per card. Installment debt is stated in steps of 1,000 JPY only.
+  // Per card. Installment debt is stated in steps of 1,000 JPY only; cashback is
+  // the balance carried over to the next bills.
   vpass: [
+    { check: "cashback-balance", type: "balance", issue: 445 },
     { check: "cashing-balance", type: "balance", issue: 1256 },
     { check: "installment-balance", type: "balance", issue: 1256 },
   ],

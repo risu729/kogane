@@ -77,7 +77,7 @@ async function alarmOver(cards: number, withMonths: boolean, creditRefused = fal
     if (creditRefused)
       responses.push(() => Response.json({ header: { resultCode: 9 }, body: { content: {} } }));
     else
-      for (let snapshotRead = 0; snapshotRead < 4; snapshotRead += 1)
+      for (let snapshotRead = 0; snapshotRead < 5; snapshotRead += 1)
         responses.push(() => member({}));
     if (withMonths)
       responses.push(() =>

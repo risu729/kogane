@@ -218,3 +218,28 @@ steps of 1,000 JPY, can't be observed until there is one. Each card's daily
 credit run answers two usage checks ([ADR 0152](../adr/0152-usage-checks.md))
 from the same answer: `installment-balance` and `cashing-balance`, `in_use` when
 a balance is not zero. A debt under 1,000 JPY may read as zero there.
+
+## Cashback balance and yearly benefit progress (2026-12-24)
+
+Observed on the member site, signed in, with read calls only. Both take the
+request envelope above with `content{}` and answer for the selected card.
+
+- **Cashback carried over** (キャッシュバック繰越残高,
+  `/memx/vmvalue/index.html`): a balance that lowers the card's next bills and
+  expires after three months. POST `/memapi/jaxrs/vmvalue/vmvalue_shokai/v1`
+  answers `VmValueShokaiDisplayServiceBean` with `balanceAllKingaku`,
+  `balanceVpKingaku` (exchanged V Points), `balanceOtherKingaku` (campaigns and
+  other points), four slots `limit1` to `limit4` with their balances, all
+  strings. It is zero on all seven cards, so it is not collected; the daily
+  credit run answers the usage check `cashback-balance` from it and stores
+  nothing.
+- **Yearly benefit progress** (特典達成状況, `/memx/myset/index.html`): the
+  spending counted toward a card's yearly benefit. POST
+  `/memapi/jaxrs/myset/v1` answers `MysetInfoDisplayServiceBean`. When
+  `useMeterInfoAreaDisplayFlag` is `1`, `UseMeterAreaDisplayVo` states
+  `usageAmount`, `totalStartDate`, `totalEndDate`, `pointGrantDate`,
+  `inquiryDate` (`YYYYMMDD`), `displayPattern`, `annual` and `annualCode`. Three
+  of the seven cards have it (`displayPattern` `6` on one, `1` on two); on the
+  others the flag is `0` and the fields are empty. It is not collected yet
+  (#445). It is a count of spending, not a balance, and must never be added to
+  one.

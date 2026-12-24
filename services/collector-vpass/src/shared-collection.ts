@@ -564,6 +564,7 @@ function vpassFailedRunPlan(run: VpassFailedRun): PersistRunPlan {
           ? [
               usageCheckReport("installment-balance", "unreadable", run.unitKey),
               usageCheckReport("cashing-balance", "unreadable", run.unitKey),
+              usageCheckReport("cashback-balance", "unreadable", run.unitKey),
             ]
           : []),
       ],
@@ -694,10 +695,42 @@ function creditUsage(authoriRawJson: string, fields: readonly string[]): UsageCh
   return values.every((value) => /^[+-]?0+$/u.test(value as string)) ? "unused" : "in_use";
 }
 
+/** One card's answers of the daily credit read; `cashback` serves its usage check only and is not stored. */
+export interface VpassCreditAnswers {
+  readonly authori: string;
+  readonly revo: string;
+  readonly cashback?: string | undefined;
+}
+
+const CASHBACK_FIELDS = ["balanceAllKingaku", "balanceVpKingaku", "balanceOtherKingaku"] as const;
+
+/**
+ * Whether the card has a cashback balance carried over to its next bills
+ * (キャッシュバック繰越残高, ADR 0152): Kogane does not collect it. `undefined`
+ * is an answer the run did not get.
+ */
+function cashbackUsage(rawJson: string | undefined): UsageCheckResult {
+  if (rawJson === undefined) return "unreadable";
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    return "unreadable";
+  }
+  const bean = objectField(
+    objectField(objectField(parsed, "body"), "content"),
+    "VmValueShokaiDisplayServiceBean",
+  );
+  const values = CASHBACK_FIELDS.map((field) => objectField(bean, field));
+  if (!values.every((value) => typeof value === "string" && /^\d[\d,]{0,20}$/u.test(value)))
+    return "unreadable";
+  return values.every((value) => /^0+$/u.test(value as string)) ? "unused" : "in_use";
+}
+
 /** An independent per-card daily snapshot run, preserving the existing binding contract. */
 export async function vpassCreditRunPlan(
   run: VpassCardRun,
-  credit: { readonly authori: string; readonly revo: string },
+  credit: VpassCreditAnswers,
 ): Promise<PersistRunPlan> {
   const binding = await deriveVpassCardBinding(run);
   if (binding.status === "derived") {
@@ -762,6 +795,7 @@ export async function vpassCreditRunPlan(
           creditUsage(credit.authori, CASHING_FIELDS),
           run.cardLabel,
         ),
+        usageCheckReport("cashback-balance", cashbackUsage(credit.cashback), run.cardLabel),
       ],
       units: base.run.units.map((unit) =>
         unit.unitKey === run.cardLabel
@@ -783,7 +817,7 @@ export async function vpassCreditRunPlan(
 export async function persistCreditRun(
   bucket: R2BucketLike,
   run: VpassCardRun,
-  credit: { readonly authori: string; readonly revo: string },
+  credit: VpassCreditAnswers,
 ): Promise<PersistRunResult> {
   return persistRun(bucket, await vpassCreditRunPlan(run, credit));
 }

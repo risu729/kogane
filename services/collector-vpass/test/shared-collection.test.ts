@@ -532,6 +532,7 @@ describe("G1-09 a card that collected nothing stays a failure", () => {
     if (read.outcome !== "found") throw new Error("unreachable");
     expect(read.manifest.reports.map((report) => [report.reportRef, report.outcome])).toEqual([
       ["terminal", "failed"],
+      ["usage-check.cashback-balance.card-001", "failed"],
       ["usage-check.cashing-balance.card-001", "failed"],
       ["usage-check.installment-balance.card-001", "failed"],
     ]);

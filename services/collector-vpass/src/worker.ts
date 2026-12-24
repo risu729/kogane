@@ -351,6 +351,15 @@ async function captureCard(
         await memberPost(cookies, "/memapi/jaxrs/authori/authori_shokai_cvv2_input/v1", {});
         const authori = await memberPost(cookies, "/memapi/jaxrs/authori/authori_shokai/v1", {});
         const revo = await memberPost(cookies, "/memapi/jaxrs/revo/xt_revo_shokai/v1", {});
+        // Answers a usage check only (ADR 0152), so its failure keeps the snapshot.
+        const cashback = await memberPost(
+          cookies,
+          "/memapi/jaxrs/vmvalue/vmvalue_shokai/v1",
+          {},
+        ).then(
+          (response) => response.rawText,
+          () => undefined,
+        );
         const persisted = await persistCreditRun(
           sharedBucket(env.DATA),
           {
@@ -363,7 +372,7 @@ async function captureCard(
             webMeisaiTopRawJson: top.rawText,
             months: {},
           },
-          { authori: authori.rawText, revo: revo.rawText },
+          { authori: authori.rawText, revo: revo.rawText, cashback },
         );
         if (persisted.outcome !== "persisted" && persisted.outcome !== "already_persisted")
           throw new Error("credit_persist_incomplete");
