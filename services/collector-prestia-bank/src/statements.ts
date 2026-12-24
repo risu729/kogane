@@ -78,10 +78,10 @@ function refuseMessage(doc: Node): void {
   const messages = nodes(doc)
     .filter((n) => ["errorMsgArea", "dispErrorMsgArea"].includes(attr(n, "id") ?? ""))
     .map(text)
-    .filter((message) => message !== "");
+    .filter((notice) => notice !== "");
   if (!messages.length) return;
-  const codes = messages.flatMap((message) =>
-    [...message.matchAll(/[(（]([A-Z_]{1,12}\d{1,6})[)）]/gu)].map((match) => match[1]!),
+  const codes = messages.flatMap((notice) =>
+    [...notice.matchAll(/[(（]([A-Z_]{1,12}\d{1,6})[)）]/gu)].map((match) => match[1]!),
   );
   throw new PrestiaStatementError("statement-provider-message", [...new Set(codes)].slice(0, 4));
 }
