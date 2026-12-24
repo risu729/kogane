@@ -126,6 +126,34 @@ describe("the month window is one per run", () => {
   });
 });
 
+// A securities account's page has no transaction ledger (observed 2026-12-24):
+// it stopped the whole run, so every other account went uncollected too.
+describe("an account without a transaction ledger", () => {
+  test("its page is stored, no month is asked for it, and the next account is read", async () => {
+    const flow = await syntheticProvider({
+      detailBody: (hash) =>
+        hash === "hash-a" ? `<section class="accounts-form">synthetic</section>` : undefined,
+    });
+    const result = await collectMoneyForward({
+      credential: flow.credential,
+      fetcher: flow.fetcher,
+    });
+    expect(result.accountDetailCount).toBe(2);
+    expect(result.monthlyFragmentCount).toBe(12);
+    expect([...flow.monthsByAccount.keys()]).toEqual(["hash-b"]);
+    expect(
+      result.artifacts.filter((a) => a.dataset === "account-detail").map((a) => a.filename),
+    ).toEqual(["account-detail-01.html", "account-detail-02.html"]);
+  });
+
+  test("a page that is not an account's still stops the run", async () => {
+    const flow = await syntheticProvider({ detailBody: () => "<p>synthetic error</p>" });
+    await expect(
+      collectMoneyForward({ credential: flow.credential, fetcher: flow.fetcher }),
+    ).rejects.toMatchObject({ reasonCode: "missing-account-context" });
+  });
+});
+
 // The collector records its login before the assertion is posted (ADR 0140),
 // so the Processor finds the row when Money Forward's notice arrives.
 describe("login record", () => {
@@ -153,7 +181,12 @@ describe("login record", () => {
  * account. No value here is from a provider.
  */
 async function syntheticProvider(
-  hooks: { onSignIn?: () => void; onAccountDetail?: (index: number) => void } = {},
+  hooks: {
+    onSignIn?: () => void;
+    onAccountDetail?: (index: number) => void;
+    /** Replaces the two identity inputs of an account's page. */
+    detailBody?: (hash: string) => string | undefined;
+  } = {},
 ) {
   const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
     "sign",
@@ -191,7 +224,10 @@ async function syntheticProvider(
       const hash = url.pathname.slice("/accounts/show/".length);
       hooks.onAccountDetail?.(accounts.indexOf(hash));
       return new Response(
-        `${csrf}<input name="account[id_hash]" value="${hash}"><input name="service[id]" value="1">`,
+        `${csrf}${
+          hooks.detailBody?.(hash) ??
+          `<input name="account[id_hash]" value="${hash}"><input name="service[id]" value="1">`
+        }`,
       );
     }
     if (route === "moneyforward.com/cf/fetch") {

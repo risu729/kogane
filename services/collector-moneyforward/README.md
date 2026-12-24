@@ -40,7 +40,8 @@ HTML in private shared DATA (`kogane-raw-evidence`).
 - `/cf/fetch` using each detail page's `account_id_hash`, `service_id` and CSRF
   token.
 - The latest 12 months, including the current month, sent as
-  `from=YYYY/M/1&account_id_hash=...&service_id=...`.
+  `from=YYYY/M/1&account_id_hash=...&service_id=...`. A securities account's
+  page has no transaction ledger, so none is asked for it.
 - A manifest per run (counts, SHA-256, byte sizes, R2 keys and failure stages).
 
 Response HTML contains balances/details, so its body is returned in neither

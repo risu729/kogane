@@ -8,7 +8,9 @@
   is accepted (merged 2026-11-06 in #915); the
   [2026-11-21 amendment](#amendment-2026-11-21-a-successful-input-without-its-account-count-fails-closed)
   is accepted (merged 2026-11-22 in
-  [#1540](https://github.com/risu729/kogane/pull/1540))
+  [#1540](https://github.com/risu729/kogane/pull/1540)); the
+  [2026-12-24 amendment](#amendment-2026-12-24-an-account-without-a-transaction-ledger)
+  is proposed
 - Date: 2026-09-27
 - Carried by:
   `services/collector-moneyforward/src/account-identity.ts`,
@@ -374,3 +376,52 @@ carries both counts. Verified in
 `services/collector-moneyforward/test/diagnostics.test.ts` ("a successful input
 without its account count derives no identity"), which fails on the code before
 this amendment (it derived identities).
+
+## Amendment 2026-12-24: an account without a transaction ledger
+
+Status: proposed.
+
+### Context and options
+
+On 2026-12-24 a securities account was put into one of MoneyForward's display
+slots, and the next run failed at that account's detail page with
+`missing-account-context`. The page has the account section
+(`section.accounts-form`) and the CSRF token, but no transaction ledger, and
+with the ledger both identity inputs and `#cf-detail-table` are gone
+([source notes](../sources/moneyforward.md#a-securities-account-has-no-ledger-observed-2026-12-24)).
+A failed run keeps no page, so no other linked account was collected either.
+The options were:
+
+1. Skip the page. Rejected: the run would hold fewer details than its index
+   lists, and the holdings the page shows would not be kept.
+2. Store the page under its positional unit. Rejected: a run never mixes
+   positional units and identities, and a position is not identity (Context
+   above).
+3. Derive the identity from the account id alone, which the run's index gives by
+   ordinal. Chosen: `service[id]` is not on the page, and nothing else on it
+   names the service.
+
+### Decision
+
+A detail page is ledgerless when it has a `section` with the class
+`accounts-form` and has neither `table#cf-detail-table` nor either identity
+input. The collector stores such a page and asks for none of its months. Its
+unit key is `moneyforward-account-v2-` +
+SHA-256(`["moneyforward-account-v2", account id]`), where the account id is the
+`NN`th of the run's index. A two-element array can't equal any account's
+three-element one. Every other page is checked as before: one with any part of
+the ledger, one without the account section and one in a run without its index
+stop the run or keep it on positional units.
+
+### Consequences and verification
+
+- If MoneyForward adds the ledger, and with it `service[id]`, to such an
+  account's page, the account gets another identity. No such change has been
+  observed.
+- The parsers do not read the page: the evidence boundary requires the ledger's
+  markers, so the page is `parser_rejected` and its holdings stay unread. The
+  other accounts of the run parse.
+- Verified with synthetic pages in
+  `services/collector-moneyforward/test/account-identity.test.ts`,
+  `services/collector-moneyforward/test/moneyforward.test.ts` and
+  `services/processor/test/collector-plans.test.ts`.

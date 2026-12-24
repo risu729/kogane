@@ -27,6 +27,12 @@
 // (`packages/domain/src/moneyforward-account-index.ts`, which the
 // `moneyforward-link-status` parser shares, ADR 0132).
 //
+// A securities account's detail page has no transaction ledger, and with it
+// neither input. Its identity is the same digest over the account id alone,
+// which the run's index gives by ordinal (ADR 0027, amendment 2026-12-24):
+//
+//   moneyforward-account-v2- + SHA-256(JSON(["moneyforward-account-v2", account id]))
+//
 // The identifiers never leave this module: the only output is the identity of
 // each ordinal, or one closed code saying why there is none. It fails closed,
 // for the whole run: any failed check returns `unavailable` and the run keeps
@@ -86,6 +92,31 @@ function indexPaths(body: string): string[] {
   return moneyForwardIndexAccountIds(document(body));
 }
 
+/**
+ * Whether a detail page is an account's page without a transaction ledger, as
+ * a securities account's is: the account section is there, and the ledger's
+ * table and both identity inputs are not. A page with any of the three is a
+ * ledger page, and one without the account section is no detail page; neither
+ * is excused from the checks here.
+ */
+export function isLedgerlessDetail(body: string): boolean {
+  let account = false;
+  let ledger = false;
+  const visit = (node: Node): void => {
+    if ("tagName" in node) {
+      const name = attribute(node, "name");
+      if (node.tagName === "section") {
+        account ||= (attribute(node, "class") ?? "").split(/\s+/u).includes("accounts-form");
+      } else if (node.tagName === "table") ledger ||= attribute(node, "id") === "cf-detail-table";
+      else if (node.tagName === "input") ledger ||= name === INPUTS[0] || name === INPUTS[1];
+    }
+    if ("childNodes" in node) for (const child of node.childNodes) visit(child);
+    if ("content" in node) visit(node.content as Node);
+  };
+  visit(document(body));
+  return account && !ledger;
+}
+
 /** `[account[id_hash], service[id]]` of one account-detail page. */
 function tuple(body: string): [string, string] {
   const fields = new Map<string, string[]>();
@@ -138,7 +169,11 @@ export async function moneyForwardAccountIdentities(
       if (artifact.dataset !== "account-detail") continue;
       const ordinalText = DETAIL.exec(artifact.filename)?.[1];
       const ordinal = ordinalText === undefined ? Number.NaN : Number(ordinalText);
-      const values = tuple(artifact.body);
+      const indexed = sortedPaths?.[ordinal - 1];
+      const values =
+        indexed !== undefined && isLedgerlessDetail(artifact.body)
+          ? [indexed]
+          : tuple(artifact.body);
       const digest = await crypto.subtle.digest(
         "SHA-256",
         new TextEncoder().encode(JSON.stringify([MONEYFORWARD_IDENTITY_CONTRACT, ...values])),
@@ -153,7 +188,7 @@ export async function moneyForwardAccountIdentities(
       ) {
         throw new Unavailable("identity_duplicate");
       }
-      if (sortedPaths !== undefined && sortedPaths[ordinal - 1] !== values[0]) {
+      if (sortedPaths !== undefined && indexed !== values[0]) {
         throw new Unavailable("identity_index_mismatch");
       }
       byOrdinal.set(ordinalText, identity);
