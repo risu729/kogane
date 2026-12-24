@@ -129,7 +129,7 @@ were retained.
   株価 アラート) and one row of seven cells per execution, with no other row.
   The page states the window's number of executions as `明細数 N件`. The
   collector's reading rules, run on these raw responses, accepted every window
-  that had executions.
+  that had executions and read the others as empty.
 - Foreign: the observed read navigation reaches
   `member.c.sbisec.co.jp/foreign/account/trade-history`.
   `GET /foreign/api/account/trade-history` returns exactly
