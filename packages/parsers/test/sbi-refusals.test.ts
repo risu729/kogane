@@ -200,6 +200,67 @@ describe("sbi-foreign-cash-balances demotes membership instead of skipping silen
     });
   });
 
+  test("a blank transferPossibleAmount or amountPayValue is a field gap, never zero or a partial capture", () => {
+    // The observed shape (docs/sources/sbi-securities.md, 2026-12-24): every
+    // row leaves transferPossibleAmount blank, the first also amountPayValue.
+    const row = (businessDate: string, amountPayValue: string) => ({
+      businessDate,
+      daysLater: 0,
+      buyPossibleAmount: "20.00",
+      keepCash: "10.00",
+      transferPossibleAmount: "",
+      remainingBuyPossibleAmount: "20.00",
+      amountPayValue,
+    });
+    const result = parse(usd([row("2026-08-20", ""), row("2026-08-21", "0.00")]));
+    expect(result.observations.map((o) => o.kind === "balance" && [o.asOf, o.metric])).toEqual([
+      ["2026-08-20", "buy_possible_amount"],
+      ["2026-08-20", "keep_cash"],
+      ["2026-08-20", "remaining_buy_possible_amount"],
+      ["2026-08-21", "buy_possible_amount"],
+      ["2026-08-21", "keep_cash"],
+      ["2026-08-21", "remaining_buy_possible_amount"],
+      ["2026-08-21", "amount_pay_value"],
+    ]);
+    // The dataset's legacy snapshot policy reads warnings, so none is given.
+    expect(result.warnings).toEqual([]);
+    expect(
+      result.issues!.map((issue) => [
+        issue.code,
+        issue.severity,
+        issue.impact,
+        issue.message,
+        issue.locator.replace(/^.*foreignScheduleCashBalances/u, ""),
+      ]),
+    ).toEqual(
+      ["[0].transferPossibleAmount", "[0].amountPayValue", "[1].transferPossibleAmount"].map(
+        (locator) => ["row_unreadable", "info", "field", "sbi_foreign_cash_metric_blank", locator],
+      ),
+    );
+    expect(result.coverage![0]).toMatchObject({
+      completeness: "complete",
+      membershipComplete: true,
+      failureCause: null,
+    });
+  });
+
+  test("a blank in any other metric, or a spaced one, still breaks membership", () => {
+    for (const [field, value] of [
+      ["keepCash", ""],
+      ["buyPossibleAmount", ""],
+      ["remainingBuyPossibleAmount", ""],
+      ["transferPossibleAmount", " "],
+      ["amountPayValue", "-"],
+    ] as const) {
+      const result = parse(usd([{ businessDate: "2026-08-20", [field]: value }]));
+      expect(result.observations).toEqual([]);
+      expect(result.issues).toEqual([
+        expect.objectContaining({ code: "row_unreadable", impact: "membership" }),
+      ]);
+      expect(result.coverage![0]).toMatchObject({ completeness: "partial" });
+    }
+  });
+
   test("a business date that is not a calendar YYYY-MM-DD date is no as_of and breaks membership", () => {
     // The fixtures' schedule rows state `YYYY-MM-DD`; as_of ranks the latest
     // balance by text, so any other value must never become one (0.2.2).

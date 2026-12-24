@@ -5,7 +5,9 @@
 - Date: 2026-11-10
 - Issue: [#1220](https://github.com/risu729/kogane/issues/1220)
 - Amended: 2026-12-01,
-  [the external id is built from the trade's own fields](#amendment-2026-12-01-the-external-id-is-built-from-the-trades-own-fields)
+  [the external id is built from the trade's own fields](#amendment-2026-12-01-the-external-id-is-built-from-the-trades-own-fields);
+  2026-12-24,
+  [blank cash metrics are field gaps](#amendment-2026-12-24-blank-cash-metrics-are-field-gaps)
 
 ## Context
 
@@ -120,3 +122,53 @@ the fixture trade, keeps it when the name, short name, RIC, listing status,
 order kind or margin code changes, and gives a different id for a different
 trade or settlement date, side, quantity, price, trade currency, amount,
 settlement currency, account or security code.
+
+## Amendment 2026-12-24: blank cash metrics are field gaps
+
+- Status: accepted
+- Date: 2026-12-24
+- Issue: [#446](https://github.com/risu729/kogane/issues/446)
+- Carried by: `packages/parsers/src/parsers/sbi-foreign-cash-balances.ts`
+
+### Context
+
+The decision above kept an empty `transferPossibleAmount` or `amountPayValue`
+as a membership issue until its meaning is observed. SBI sends those blanks in
+every capture seen from 2026-11-10 to 2026-12-23, so no capture ever became a
+complete snapshot. The USD cash balance, stated exactly on the same rows, was
+therefore missing from every current read.
+
+### Options considered
+
+1. **Keep the membership issue.** Rejected: membership asks whether an account,
+   currency or row may be missing. Here all are present, and the rule hides a
+   known balance because of two capacity and settlement cells.
+2. **Read the blank as zero.** Rejected: nothing establishes that (INV05).
+3. **Record the blank as a field-level gap.** Chosen, as
+   `sbi-income-payments` and `sbi-account-assets-history` already do for a null
+   metric.
+
+### Decision
+
+Parser `sbi-foreign-cash-balances` `0.2.3` emits no observation for an empty
+string in exactly those two fields and notes a `row_unreadable` issue of impact
+`field`. An empty string in `keepCash`, `buyPossibleAmount` or
+`remainingBuyPossibleAmount`, and any other text that is not a decimal, stays a
+membership issue.
+
+### Consequences
+
+- USD cash enters the current balances and the dated reads once a 0.2.3 parse
+  is published.
+- The latest-balance list ranks by `as_of`
+  ([read model](../read-model.md#latest-witness-ranking)), so of the schedule
+  rows it shows the last one, the balance after every settlement SBI has
+  scheduled, under that row's own date. This ranking is unchanged here.
+- What the two blanks mean stays unknown, and no completeness of the two
+  metrics is claimed.
+
+### Verification
+
+`packages/parsers/test/sbi-refusals.test.ts` covers the observed shape, the
+fields that stay refused and the absence of warnings;
+`packages/parsers/test/coverage-contract.test.ts` covers the claim.

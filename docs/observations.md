@@ -16,6 +16,28 @@ describes code on disk. Where the PoC is deliberately minimal, or where its
 behaviour diverges from what the schema comments claim, this document says so
 rather than describing an intention as a fact.
 
+## SBI Securities: blank USD cash metrics leave the capture complete (cash balances 0.2.3)
+
+2026-12-24
+([ADR 0094](adr/0094-sbi-foreign-unit-price-precision.md#amendment-2026-12-24-blank-cash-metrics-are-field-gaps)).
+SBI sends an empty string for `transferPossibleAmount` on every schedule row and
+for `amountPayValue` on the first. Up to 0.2.2 each was a `row_unreadable` issue
+of impact `membership`, so no capture was ever complete and the USD cash
+balance was in no current read. In 0.2.3 an empty string in exactly these two
+fields gives no observation and one `row_unreadable` issue of severity `info`,
+impact `field` and message `sbi_foreign_cash_metric_blank`, without a warning,
+because the dataset's snapshot policy (`legacy-warning-compat-v1`) reads warning
+text. An empty string in another metric and any other text that is not a decimal
+read as before.
+
+| Parser                    | Previous | Release |
+| ------------------------- | -------- | ------- |
+| sbi-foreign-cash-balances | 0.2.2    | 0.2.3   |
+
+Only this parser's digest changes. No migration: the policy row pins no parser
+version. Stored 0.2.2 runs stay; the repair lane re-parses stored captures, and
+a capture becomes current once its 0.2.3 parse is published.
+
 ## V Point Pay: notices offered by Fumi (notification-event 1.2.0)
 
 2026-12-23

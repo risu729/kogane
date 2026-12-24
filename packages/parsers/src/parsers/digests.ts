@@ -153,7 +153,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/sbi-domestic-trade-records.ts":
       "b0a450609406f8d17e30b3f82934d59d00997d10e5cde39865218cce9ea22cd9",
     "poc/observation-pipeline/src/parsers/sbi-foreign-cash-balances.ts":
-      "48daa4fbad4313fe321015128e20937d0d88c99f64db9471ed1f958e6f44d2e5",
+      "67b2bc32883326942f1376167403065dbeb03bc1d3ae6e61fd83e7b8e2f322ce",
     "poc/observation-pipeline/src/parsers/sbi-foreign-cash-history.ts":
       "a2d7354da1558396c9afbf40e42a3f6456ac7eab48a801859bcbd74f7f85b6c2",
     "poc/observation-pipeline/src/parsers/sbi-foreign-cash-positions.ts":
@@ -910,8 +910,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sbi-foreign-cash-balances": {
-      version: "0.2.2",
-      codeDigest: "71ff4764893635b07f9ea46c21ed745f69106e643712d52a71b9516e080f8e21",
+      version: "0.2.3",
+      codeDigest: "f59483197990bc428a926f4599e14003a6cd5d08749fae755bc4685860a587e7",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

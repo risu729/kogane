@@ -233,7 +233,9 @@ provider values:
   incomplete. An empty string has not been established to mean zero,
   unavailable or inapplicable; no replacement value or completeness claim is
   inferred. The fields and their closed shape class are the named remaining
-  provider limitation.
+  provider limitation. (Since 2026-12-24 a blank in these two fields no longer
+  makes the capture partial; see
+  [below](#2026-12-24-blank-usd-cash-metrics-do-not-hide-the-cash-balance).)
 
 This was diagnosis of stored evidence, with no collector invocation or SBI
 login. It does not establish deployed parser version, publication of corrected
@@ -1745,3 +1747,23 @@ rows then has not been observed. Every stored trade's id changes once to the
 `sbi-foreign-trade:v2:` form when its capture is re-parsed; no stored id is
 rewritten
 ([release note](../observations.md#sbi-securities-a-foreign-trade-keeps-its-external-id-when-its-security-is-renamed-or-delisted-trade-records-110)).
+
+## 2026-12-24: blank USD cash metrics do not hide the cash balance
+
+Collection quality showed `foreign-cash-balances` without a current capture on
+any day, so the USD cash (`keep_cash`) was in no current read although every
+run stored and parsed it. A read-only check of the parse warnings of the
+2026-12-23 21:00 UTC capture (locators and field names only) found the same
+shape as on 2026-11-10: five schedule rows, `transferPossibleAmount` an empty
+string on all five, `amountPayValue` an empty string on the first row only.
+`keepCash`, `buyPossibleAmount` and `remainingBuyPossibleAmount` were exact
+decimals on every row.
+
+What the two blanks mean is still unobserved, and neither becomes zero. But the
+row itself was read, and the provider states no value in those two cells, so
+the capture lacks nothing. Parser `sbi-foreign-cash-balances` 0.2.3 records each
+as an `info` issue of impact `field` and leaves the capture complete. An empty
+string in any other metric, or any other text that is not a decimal, still
+makes it partial
+([release note](../observations.md#sbi-securities-blank-usd-cash-metrics-leave-the-capture-complete-cash-balances-023),
+[ADR 0094](../adr/0094-sbi-foreign-unit-price-precision.md#amendment-2026-12-24-blank-cash-metrics-are-field-gaps)).

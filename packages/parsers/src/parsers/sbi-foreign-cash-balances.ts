@@ -34,6 +34,18 @@ const METRIC_FIELDS: readonly { field: string; metric: string }[] = [
   { field: "amountPayValue", metric: "amount_pay_value" },
 ];
 
+/**
+ * The metrics the provider states as an empty string on schedule rows it
+ * otherwise fills (docs/sources/sbi-securities.md, 2026-12-24). The row was
+ * read and says it has no value here, so nothing is missing from the
+ * container: the metric is a field-level gap, never zero. In any other metric
+ * an empty string stays an unreadable value.
+ */
+const BLANK_METRIC_FIELDS: ReadonlySet<string> = new Set([
+  "transferPossibleAmount",
+  "amountPayValue",
+]);
+
 /** Copy an object without the child collection the caller walks separately. */
 function withoutChild(value: Record<string, unknown>, child: string): Record<string, unknown> {
   const copy: Record<string, unknown> = {};
@@ -47,7 +59,9 @@ export const sbiForeignCashBalances: Parser = {
   name: "sbi-foreign-cash-balances",
   // 0.2.2: a stated `businessDate` that is not a calendar `YYYY-MM-DD` date
   // gives no as_of and a membership issue; every valid date reads as in 0.2.1.
-  version: "0.2.2",
+  // 0.2.3: an empty `transferPossibleAmount` or `amountPayValue` is a stated
+  // blank that no longer makes the capture partial.
+  version: "0.2.3",
 
   accepts(artifact: ArtifactMeta): boolean {
     return artifact.sourceId === "sbi-securities" && artifact.dataset === "foreign-cash-balances";
@@ -174,6 +188,18 @@ export const sbiForeignCashBalances: Parser = {
           for (const { field, metric } of METRIC_FIELDS) {
             const value = row[field];
             if (value === undefined || value === null) continue;
+            if (value === "" && BLANK_METRIC_FIELDS.has(field)) {
+              // `note`, not `report`: the snapshot policy of this dataset
+              // still reads warning text, and nothing was lost.
+              diagnostics.note({
+                code: "row_unreadable",
+                locator: `${locator}.${field}`,
+                severity: "info",
+                impact: "field",
+                message: "sbi_foreign_cash_metric_blank",
+              });
+              continue;
+            }
             const decimal = decimalText(value);
             if (!decimal) {
               // The balance for this metric is missing from the container.
