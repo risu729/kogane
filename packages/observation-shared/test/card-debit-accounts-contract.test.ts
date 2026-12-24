@@ -32,7 +32,12 @@ const matched = (account: typeof SMBC, proposalId: string) => ({
 function card(overrides: Record<string, unknown> = {}) {
   const named = reading(7, [SMBC]);
   return {
-    card: { sourceId: "myjcb", sourceAccount: "myjcb:synthetic:root", accountId: "acct-1" },
+    card: {
+      sourceId: "myjcb",
+      sourceAccount: "myjcb:synthetic:root",
+      accountId: "acct-1",
+      label: "Synthetic card",
+    },
     latestStatement: {
       ref: { kind: "balance", id: "balance:3", revision: "parse_run:2" },
       period: "2098-01",
@@ -85,7 +90,7 @@ test("a stated answer, a settled answer and an unknown one are each valid", () =
     lastNamed: null,
   };
   const settled = card({
-    card: { sourceId: "vpass", sourceAccount: "vpass:card-001", accountId: null },
+    card: { sourceId: "vpass", sourceAccount: "vpass:card-001", accountId: null, label: null },
     stated: vpassStated,
     settled: [matched(SHINSEI, "p-2")],
     answer: {
@@ -97,7 +102,7 @@ test("a stated answer, a settled answer and an unknown one are each valid", () =
     },
   });
   const unknown = card({
-    card: { sourceId: "vpass", sourceAccount: "vpass:card-002", accountId: null },
+    card: { sourceId: "vpass", sourceAccount: "vpass:card-002", accountId: null, label: null },
     latestStatement: null,
     stated: vpassStated,
     settled: [],
@@ -172,7 +177,10 @@ test("an answer its evidence does not carry, or an unknown code, is refused", ()
         lastNamed: reading(7, [SMBC]),
       },
     }),
-    card({ card: { sourceId: "smbc-bank", sourceAccount: "x", accountId: null } }),
+    card({ card: { sourceId: "smbc-bank", sourceAccount: "x", accountId: null, label: null } }),
+    // A label is absent only as null, and names an account.
+    ...[undefined, "", 1].map((label) => card({ card: { ...card().card, label } })),
+    card({ card: { ...card().card, accountId: null } }),
     // A named status whose newest reading is not the one that names the account.
     card({
       stated: {
@@ -267,7 +275,7 @@ test("a null due or debit date carries its closed reason, and a date never has o
   });
   const settledOn = (latest: Record<string, unknown>, answer: Record<string, unknown>) =>
     card({
-      card: { sourceId: "vpass", sourceAccount: "vpass:card-001", accountId: null },
+      card: { sourceId: "vpass", sourceAccount: "vpass:card-001", accountId: null, label: null },
       stated: {
         status: "absent",
         reason: "source_has_no_debit_account_statement",
@@ -370,7 +378,12 @@ test("an owner-setting answer is valid only from the live setting covering the d
     card({ settings: [setting({ validFrom: "2098-01-01", validTo: "2097-12-31" })] }),
     // A card without a CORE account has no settings.
     card({
-      card: { sourceId: "myjcb", sourceAccount: "myjcb:synthetic:root", accountId: null },
+      card: {
+        sourceId: "myjcb",
+        sourceAccount: "myjcb:synthetic:root",
+        accountId: null,
+        label: null,
+      },
       settings: [setting({ validFrom: "2099-01-01" })],
     }),
   ])

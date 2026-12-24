@@ -52,6 +52,7 @@ import {
   CARD_DEBIT_ACCOUNT_READINGS_SQL,
   CARD_DEBIT_ACCOUNT_SETTING_BANKS_SQL,
   CARD_DEBIT_ACCOUNT_SETTINGS_SQL,
+  reviewCardDebitAccounts,
 } from "../src/query/card-debit-accounts.ts";
 import { SETTLEMENT_SQL } from "../src/query/card-purchases.ts";
 import {
@@ -608,6 +609,14 @@ describe("covers", () => {
     );
     for (const bill of answer.bills)
       expect(bill.card.label).toBe(listed.get(`acct-${bill.card.sourceAccount.slice(6)}`)!);
+    // The per-card answer (no `view`) names the same cards the same way.
+    const perCard = await reviewCardDebitAccounts({ grant: WHOLE, sql: executor(store) });
+    if (!perCard.ok) throw new Error(JSON.stringify(perCard.error));
+    const cards = perCard.review.items.map(({ card }) => [card.sourceAccount, card.label]);
+    expect(cards).toContainEqual(["vpass:card-001", "Synthetic Gold（card-001）"]);
+    for (const { card } of perCard.review.items)
+      if (card.sourceId === "vpass" && card.accountId !== null)
+        expect(card.label).toBe(listed.get(card.accountId)!);
   });
 
   test("the bill with no known debit account has its own line, unknown", async () => {

@@ -230,7 +230,8 @@ purchase view use it.
   most 100 cards and their debit accounts. Past the label read's own bounds, or
   on a malformed connection review, they fail as the other organized reads do.
 - `kogane.card-settlements.debit-accounts` without a `view` still lists the bank
-  accounts a setting can name by their stored label.
+  accounts a setting can name by their stored label (changed by the
+  [next amendment](#amendment-2026-12-24-the-per-card-debit-account-answer-names-its-accounts)).
 
 ### Verification
 
@@ -242,3 +243,44 @@ purchase view use it.
 - `packages/application/test/card-purchase-cards.test.ts`: the per-card view
   shows the current mapping's label where it differs from the stored one; both
   files hold ten long names to 8 KB.
+
+## Amendment 2026-12-24: the per-card debit account answer names its accounts
+
+### Context
+
+`kogane.card-settlements.debit-accounts` without a `view`, and the page's
+`カードの引落口座`, named each card only by its source account
+(`vpass:card-00N`), and the bank accounts a setting can name by their stored
+label. [Issue 1357](https://github.com/risu729/kogane/issues/1357) asks for the
+card product's name there.
+
+### Decision
+
+Each item's `card` gains `label`, and `bankAccounts` use the same rule, both
+from `readAccountLabels`. `label` is null exactly when the card has no resolved
+account. The source account stays beside it, since two cards can carry one
+product name.
+
+### Consequences
+
+- One field is added; the schema version stays
+  ([ADR 0128](0128-one-paging-contract.md), amendment 2026-11-22). The page's
+  wire check requires it, so a page loaded before the deploy keeps working and
+  one loaded after it needs the new server, which is the same release.
+- The answer reads the labels of at most 100 cards and the bank accounts of at
+  most 500 references, with the reads the upcoming view already makes. The
+  upcoming view, which names its own accounts, skips them (`answersOnly`).
+- A malformed connection review now fails this answer too, as it fails the
+  upcoming view and the account list.
+
+### Verification
+
+- `packages/application/test/card-upcoming-bills.test.ts`: over the CORE
+  migrations, the per-card answer names each card as the account list does.
+- `packages/application/test/card-debit-accounts-contract.test.ts`: on random
+  stores every card with an account, and every bank choice, has its account's
+  label, and the answer passes the wire check.
+- `packages/observation-shared/test/card-debit-accounts-contract.test.ts`: a
+  missing or empty label, and one on a card without an account, are refused.
+- `apps/web/test/card-settlement.browser.test.ts`: the page shows the name
+  beside the source account.

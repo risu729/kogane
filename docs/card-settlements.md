@@ -511,8 +511,11 @@ Limits:
 - Only MyJCB states a debit account; Vpass cards are answered only by the
   owner's setting or an accepted settlement, and cards Kogane does not collect
   are not listed.
-- Vpass cards are named by their source account (`vpass:card-00N`), not by
-  the card product: no collected field names it.
+- A card is named by the account list's label
+  ([ADR 0120](adr/0120-readable-account-labels.md)): a Vpass card by the card
+  name of its newest credit capture (`<card name>（card-00N）`), a card without
+  one by its mapping's label. `card.label` is null exactly when the card has no
+  resolved account, and the source account is always shown beside it.
 - A stated answer is the ADR 0032 rule's proposal over the bank accounts
   Kogane knows; an uncollected account at the same bank cannot be named.
 - A stated answer from an older reading (`newer_reading_unresolved`) is the
