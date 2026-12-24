@@ -226,10 +226,8 @@ the code accepts and nobody has observed:
   offset the provider wrote. Cashflow balances span captures, so an
   `eventDatetime` sent in UTC would put `Z` and `+09:00` text in one group,
   and the ranking could then be up to nine hours wrong.
-- SBI foreign cash balances keep `businessDate` verbatim as any string; the
-  fixtures, which mirror the captured shape, carry only `YYYY-MM-DD`. Rows of
-  one capture with differently shaped dates would rank by their text, and a
-  row whose `businessDate` is not a string has an empty key and ranks last.
+- SBI foreign cash balances give one row per currency and metric, the current
+  business day's (parser 0.2.3), so a group holds one witness of the capture.
 
 Where a parser leaves `as_of` empty, `observed_at` (when the source displayed
 a value) stands in for `as_of` (the time the value describes), and the two

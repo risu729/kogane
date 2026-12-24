@@ -703,3 +703,42 @@ Immediate stops:
   pinning/integrity candidates.
 - WESTER passkey federated login to Smart EX and Bitwarden-specific
   compatibility.
+
+## Member check, 2026-12-24 UTC
+
+An agent signed in once in the owner's Chrome at about 14:10 UTC. No booking,
+receipt or setting control was used, and no value was recorded.
+
+**Login.** `https://shinkansen2.jr-central.co.jp/RSV_P/smart_index.htm` takes a
+member ID (`01`, `type=tel`) and a password (`02`) and has a submit button. It
+signed in without a one-time code. The risk-based code described in
+[section 6.1](#61-direct-smart-ex-login) can still appear from another network.
+The form also loaded from a cloud session and from Cloudflare's Browser
+Rendering API.
+
+**Usage history.** The menu item ご利用履歴・領収書の発行 posts to
+`/RSV_P/p74/ClientService`.
+
+- The period is a from and a to date, chosen from month and day lists. The page
+  says it covers up to 15 past months without the current day.
+- It also names a maximum number of items per member. Above it, no total is
+  shown.
+- The dates are those of the booking, change or refund, not of the ride.
+- Each item is a block of small tables: `date` (請求書記載日), `genre` (内容:
+  購入, 取消 or 払戻手数料), `ride` (乗車日) and the amount (金額, `￥` with
+  grouped digits). A cancellation is negative.
+- EX travel packages and purchases at a station are not in this list.
+
+**EX points.** They are on another site. The menu item EX旅先予約 opens
+`ec2.travel.jr-central.co.jp` in a new tab, already signed in.
+
+- `/reserve/mypage/expointbalance` shows the usable total, then EXポイント(基本)
+  and EXポイント(限定) in `ul.c-point-balance > li.c-point-balance_item`, with
+  one expiry date (`YYYY/MM/DD`) and amount per line.
+- `/reserve/mypage/expointrecord` lists one month at a time and offers 12
+  months. Its columns are 反映日, 内容, 種別, ポイント and 獲得・利用理由. A
+  month without rows says `参照可能なポイント情報はございません。`.
+- The reason column holds booking numbers and routes, so treat it as personal.
+
+Not checked: the item limit in practice, a refund split over several items, and
+whether the sign-in works from Cloudflare.
