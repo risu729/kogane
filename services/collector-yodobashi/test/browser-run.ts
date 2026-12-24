@@ -66,6 +66,7 @@ export function browserRun(answer: (method: string, url: string, body: string) =
         "--no-sandbox",
         "--disable-gpu",
         "--disable-background-networking",
+        "--disable-component-update",
         "--no-first-run",
         // Never the real provider, not even through a proxy of the environment.
         "--no-proxy-server",

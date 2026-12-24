@@ -32,7 +32,8 @@ let posts: { url: string; body: string }[] = [];
 const lines: string[] = [];
 
 const run = browserRun((method, url, body) => {
-  if (method === "POST") {
+  // Chromium's own services post too, to other hosts.
+  if (method === "POST" && new URL(url).hostname.endsWith(".yodobashi.com")) {
     posts.push({ url, body });
     signedIn = login.accepted;
     return login;
