@@ -220,6 +220,18 @@ export async function withCollectionLease<T>(
     await logLeaseBusy(db, source);
     throw new Error("collection_busy_or_uncertain");
   }
+  // An answer that took this long may tell of a lease that was freed since:
+  // the claim's own heartbeat is the only one so far. Nothing has contacted a
+  // provider yet, so the call ends as one whose claim failed.
+  if (Date.now() - claimSentMs >= timing.heartbeatLossMs) {
+    try {
+      console.error(JSON.stringify({ event: "collection_lease_claim_late", source }));
+    } catch {
+      /* Logging never skips the release below. */
+    }
+    await releaseOwnLease(db, source, ref);
+    throw new Error("collection_lease_claim_late");
+  }
 
   const controller = new AbortController();
   const timers: ReturnType<typeof setTimeout>[] = [];

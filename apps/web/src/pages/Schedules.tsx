@@ -1403,7 +1403,7 @@ export function SchedulesPage(): ReactNode {
       } catch (error) {
         message =
           error instanceof ApiError && error.code === "lease_active"
-            ? "この実行はまだ動いているため、解除していません。終了するか、応答が5分以上途絶えてから解除してください。"
+            ? "この実行は5分以内に応答があったため、解除していません。終了するか、応答が5分以上なくなってから解除してください。"
             : failure(error);
       }
       try {

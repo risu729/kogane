@@ -379,7 +379,7 @@ describe.if(runnable)("operator schedule administration", () => {
     await page.close();
   }, 30000);
 
-  test("releasing an execution that still runs says so and keeps its lease on the page", async () => {
+  test("releasing an execution with a recent heartbeat says so and keeps its lease on the page", async () => {
     stoppedLease();
     leaseResponse = async () => Response.json({ error: "lease_active" }, { status: 409 });
     const page = await browser.newPage();
@@ -389,7 +389,7 @@ describe.if(runnable)("operator schedule administration", () => {
     await button.click();
     await page
       .getByText(
-        "この実行はまだ動いているため、解除していません。終了するか、応答が5分以上途絶えてから解除してください。",
+        "この実行は5分以内に応答があったため、解除していません。終了するか、応答が5分以上なくなってから解除してください。",
         { exact: true },
       )
       .waitFor();

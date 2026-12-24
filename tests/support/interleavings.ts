@@ -3,7 +3,7 @@
 // It runs the shipped functions themselves, not a model of them. `World` gives
 // them a virtual clock and a D1 whose every call is an event the explorer
 // resolves: the statement runs on a real SQLite database and answers, runs and
-// loses its answer, never runs, or reports a failure and runs later. `explore`
+// loses its answer, or reports a failure and runs later or never. `explore`
 // then tries every order of those events, replaying the prefix each time
 // because a running async function cannot be copied.
 //
@@ -12,14 +12,20 @@
 // hold everything the code under test still remembers.
 import type { Database } from "bun:sqlite";
 
-/** What happens to one D1 call. `late`: the caller sees an error, the write lands afterwards. */
-export type Fate = "ok" | "lost" | "failed" | "late";
+/**
+ * What happens to one D1 call. `lost`: the write lands, the caller sees an
+ * error. `late`: the caller sees an error, the write lands afterwards or, in
+ * the orders that end before it, never. `stalled`: the write lands now and its
+ * answer comes later.
+ */
+export type Fate = "ok" | "lost" | "late" | "stalled";
 
 interface Call {
   id: number;
   owner: string;
   label: string;
   sentMs: number;
+  stalled?: boolean;
   execute: () => unknown;
   resolve: (value: unknown) => void;
   reject: (error: unknown) => void;
@@ -62,13 +68,15 @@ export class World {
   constructor(
     readonly sqlite: Database,
     readonly startMs: number,
+    /** How far the isolates' clock is ahead of D1's. */
+    readonly aheadMs = 0,
   ) {
     this.nowMs = startMs;
   }
 
   /** Replaces the timers, the clock and the console until `uninstall`. */
   install(): void {
-    const now = () => this.nowMs;
+    const now = () => this.nowMs + this.aheadMs;
     const add = (run: () => void, ms: number, everyMs: number | null) => {
       const timer = {
         id: ++this.#ids,
@@ -127,12 +135,17 @@ export class World {
   kill(owner: string): void {
     this.dead.add(owner);
     this.timers = this.timers.filter((timer) => timer.owner !== owner);
-    for (const call of this.calls.filter((entry) => entry.owner === owner))
+    for (const call of this.calls.filter((entry) => entry.owner === owner && !entry.stalled))
       this.zombies.push({ label: call.label, owner, execute: call.execute });
     this.calls = this.calls.filter((call) => call.owner !== owner);
   }
 
   async settle(call: Call, fate: Fate): Promise<void> {
+    if (fate === "stalled") {
+      const value = call.execute();
+      Object.assign(call, { stalled: true, execute: () => value });
+      return;
+    }
     this.calls = this.calls.filter((entry) => entry !== call);
     if (fate === "late") this.zombies.push(call);
     let value: unknown;

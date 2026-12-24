@@ -288,6 +288,11 @@ test("an execution whose heartbeat is fresh cannot be released, whatever was con
     await expect(release("12345678-1234-4234-8234-123456789abc")).rejects.toMatchObject({
       code: "lease_conflict",
     });
+    // The holder's clock ahead of D1's: `started_at` is later than the heartbeat.
+    await env.DB.prepare(
+      "UPDATE collection_execution_leases SET started_at=strftime('%Y-%m-%dT%H:%M:%fZ','now','+1 seconds'),heartbeat_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE source='mizuho-bank'",
+    ).run();
+    await expect(release(ref!)).rejects.toMatchObject({ code: "lease_active", status: 409 });
     await silentFor("-310 seconds");
     expect(await release(ref!)).toEqual({ released: true });
     expect(await held()).toBeNull();

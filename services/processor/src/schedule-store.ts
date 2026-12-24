@@ -211,11 +211,13 @@ const STALE_LEASE = `lease_ref IS NOT NULL AND (
  * How long a heartbeat must have been silent before the operator may release
  * the lease by hand (ADR 0085, amendment of 2026-12-24). A holder that cannot
  * write stops itself after `heartbeatLossMs`, noticed at most one
- * `heartbeatMs` later, and is ended `graceMs` after that: 4.5 minutes in all,
- * so after five its execution has stopped whatever the operator believes.
+ * `heartbeatMs` later, and its call ends `graceMs` after that: 4.5 minutes in
+ * all. Any recent heartbeat counts, not only one newer than `started_at`: that
+ * is the holder's own clock, and one ahead of D1's makes a claim look like an
+ * older build's until its next heartbeat.
  */
 export const LEASE_RELEASE_SILENT_MINUTES = 5;
-const LIVE_LEASE = `(${OWN_HEARTBEAT} AND heartbeat_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-${LEASE_RELEASE_SILENT_MINUTES} minutes'))`;
+const LIVE_LEASE = `(heartbeat_at IS NOT NULL AND heartbeat_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-${LEASE_RELEASE_SILENT_MINUTES} minutes'))`;
 
 /**
  * Frees every lease whose execution went silent (ADR 0085) and records each
@@ -1497,7 +1499,7 @@ export async function releaseCollectionLease(
       // A repeated release is already satisfied while the source is unlocked.
       // Check this in the same statement as the write: a newly acquired lease
       // must never be cleared by a delayed retry of the previous reference.
-      // A heartbeat that is still fresh says the execution runs, whatever was
+      // While the heartbeat is fresh the execution may still run, whatever was
       // confirmed: releasing it would let a second login start beside it.
       `UPDATE collection_execution_leases SET lease_ref=NULL,started_at=NULL,heartbeat_at=NULL WHERE source=? AND (lease_ref IS NULL OR (lease_ref=? AND NOT ${LIVE_LEASE}))`,
     ).bind(source, v.leaseRef),

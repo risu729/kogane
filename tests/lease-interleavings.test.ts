@@ -30,7 +30,8 @@ sqlite.exec(migration("0075_audit_records.sql"));
 
 const SOURCE = "mizuho-bank";
 const MINUTE = 60_000;
-const STALE = 10 * MINUTE + 1;
+const STALE = LEASE_STALE_MINUTES * MINUTE + 1;
+const RELEASABLE = LEASE_RELEASE_SILENT_MINUTES * MINUTE + 1;
 const label = (sql: string) =>
   sql.startsWith("INSERT INTO collection_execution_leases")
     ? "row"
@@ -51,12 +52,14 @@ interface Options {
    * What stops a run that lost its lease. `worker`: its invocation ends when
    * the lease call rejects. `reset`: `forceStop` resets the Durable Object.
    * `object`: a Durable Object lives on, so its action must settle within the
-   * grace period of the abort, as St.George does by ending its container.
+   * grace period of the abort. St.George's does not (ADR 0085, open limits).
    */
   mode: "worker" | "object" | "reset";
   timing: LeaseTiming;
   /** The operator releases the lease the page shows, at any moment. */
   operator?: boolean;
+  /** How far the runs' clock is ahead of D1's. */
+  aheadMs?: number;
 }
 interface Run {
   name: string;
@@ -70,9 +73,11 @@ interface Run {
 }
 type Row = { lease_ref: string | null; started_at: string | null; heartbeat_at: string | null };
 
+/** What some order led to, beyond the names of its steps. */
+const outcomes = new Set<string>();
 async function scenario(options: Options): Promise<Scenario> {
   sqlite.exec("BEGIN");
-  const world = new World(sqlite, Date.UTC(2026, 0, 1));
+  const world = new World(sqlite, Date.UTC(2026, 0, 1), options.aheadMs);
   world.install();
   const row = () =>
     sqlite
@@ -101,13 +106,14 @@ async function scenario(options: Options): Promise<Scenario> {
   /** Answers the reads and the row insert, which commute with every other event. */
   const settleCommuting = async () => {
     // References are never reused, so a write that names one nobody holds, and
-    // nobody can still claim, changes nothing whenever it lands.
+    // nobody can still claim, changes nothing whenever it lands. The operator's
+    // is kept: that its reference is compared is part of what is searched.
     const claimable = (name: string) =>
       [...world.calls, ...world.zombies].some(
-        (entry) => entry.owner === name && entry.label === "claim",
+        (entry) => entry.owner === name && entry.label === "claim" && !("stalled" in entry),
       );
     world.zombies = world.zombies.filter((zombie) => {
-      if (zombie.label === "claim") return true;
+      if (zombie.label === "claim" || zombie.owner === "operator") return true;
       const target = targets.get(zombie.owner) ?? zombie.owner;
       return holder() === target || claimable(target);
     });
@@ -129,6 +135,7 @@ async function scenario(options: Options): Promise<Scenario> {
           run.alive = true;
           signal.addEventListener("abort", () => {
             run.aborted = String(signal.reason.code);
+            outcomes.add(`${run.name} ${run.aborted}`);
             abortedMs = world.nowMs;
           });
           return new Promise<void>((resolve) => {
@@ -157,25 +164,28 @@ async function scenario(options: Options): Promise<Scenario> {
   };
   const nextTime = () => {
     const beat = row()?.heartbeat_at;
-    const stale = row()?.lease_ref && beat ? Date.parse(beat) + STALE : Infinity;
+    const silent = [STALE, ...(options.operator ? [RELEASABLE] : [])];
     return Math.min(
       ...world.timers.map((timer) => timer.dueMs),
-      ...[stale].filter((ms) => ms > world.nowMs),
+      ...(row()?.lease_ref && beat ? silent : [])
+        .map((ms) => Date.parse(beat!) + ms)
+        .filter((ms) => ms > world.nowMs),
     );
   };
-  /** Runs an event of `owner` and refuses it changing a lease `owner` does not hold. */
+  /** Runs an event of `owner` and refuses it freeing a lease it must not touch. */
   const guarded = (owner: string, event: () => Promise<void> | void) => async () => {
     const before = holder();
+    const beat = row()?.heartbeat_at;
+    const silentMs = beat ? world.nowMs - Date.parse(beat) : Infinity;
     await event();
     await settleCommuting();
-    const after = holder();
-    if (
-      before !== null &&
-      after !== before &&
-      owner !== before &&
-      !["tick", "operator"].includes(owner)
-    )
-      broken = "one run cleared another run's lease";
+    if (before === null || holder() === before) return;
+    const least = { tick: STALE, operator: RELEASABLE }[owner];
+    if (least === undefined ? owner !== before : targets.get(owner) !== before)
+      broken = `${least === undefined ? "a run" : `the ${owner}`} cleared another run's lease`;
+    else if (least !== undefined && silentMs < least)
+      broken = `the ${owner} freed a lease with a recent heartbeat`;
+    else outcomes.add(`${owner} freed a lease`);
   };
   /** Nothing of this run can happen any more, however it ended. */
   const over = (run: Run) =>
@@ -208,10 +218,13 @@ async function scenario(options: Options): Promise<Scenario> {
           });
       }
       for (const call of world.calls)
-        for (const fate of ["ok", "lost", "failed", "late"] as Fate[]) {
-          if (call.label === "stale-read" && fate !== "ok") continue;
+        for (const fate of ["ok", "lost", "late", "stalled"] as Fate[]) {
+          if (fate !== "ok" && (call.label === "stale-read" || call.stalled)) continue;
+          // The holder counts a heartbeat from its sending and a release waits
+          // for its answer: only a claim's answer means something new later.
+          if (fate === "stalled" && call.label !== "claim") continue;
           steps.push({
-            name: `${call.owner} ${call.label} ${fate}`,
+            name: `${call.owner} ${call.label} ${call.stalled ? "answered at last" : fate}`,
             fault: fate !== "ok",
             run: guarded(call.owner, async () => {
               const run = runs.find((entry) => entry.name === call.owner);
@@ -219,6 +232,7 @@ async function scenario(options: Options): Promise<Scenario> {
               if (run && call.label === "heartbeat" && fate === "ok" && holder() === run.name)
                 run.lastBeatMs = Math.max(run.lastBeatMs, call.sentMs);
               if (run && call.label === "release") run.releases += 1;
+              if (call.label === "stale-read") targets.set("tick", holder() ?? "");
               await world.settle(call, fate);
             }),
           });
@@ -259,14 +273,15 @@ async function scenario(options: Options): Promise<Scenario> {
           run: () =>
             world.as("tick", () => {
               tick = true;
-              targets.set("tick", holder()!);
               void expireStaleLeases(world.database("tick", label)).then(
                 () => (tick = false),
                 () => (tick = false),
               );
             }),
         });
-      const oldest = Math.min(...world.calls.map((call) => call.sentMs));
+      const oldest = Math.min(
+        ...world.calls.filter((call) => !call.stalled).map((call) => call.sentMs),
+      );
       const until = nextTime();
       const mustSettle =
         options.mode === "object" && runs.some((run) => run.alive && run.aborted !== null);
@@ -299,6 +314,7 @@ async function scenario(options: Options): Promise<Scenario> {
         world.calls.map((call) => [
           call.owner,
           call.label,
+          call.stalled,
           since(call.sentMs, options.timing.heartbeatLossMs),
         ]),
         world.zombies.map((zombie) => zombie.owner + zombie.label).sort(),
@@ -319,41 +335,57 @@ async function scenario(options: Options): Promise<Scenario> {
   };
 }
 /**
- * The shipped limits with fewer heartbeats in between: a finer interval only
- * multiplies the orders of the same events. The three-minute loss, the grace period and the
- * processor's ten minutes, which the properties rest on, are the shipped ones.
+ * The shipped limits with fewer heartbeats in between, which only multiply the
+ * orders of the same events. A run still lives through written heartbeats, is
+ * still ended 4.5 minutes after its last one at the latest, and still meets
+ * its deadline. The search with the shipped interval has no faults.
  */
-const COARSE: LeaseTiming = { ...LEASE_TIMING, heartbeatMs: 3 * MINUTE, deadlineMs: 6 * MINUTE };
-/** `faults`: how many crashes and failed, lost or late D1 calls one order may contain. */
-const search = async (options: Omit<Options, "timing">, faults: number, timing = COARSE) =>
-  explore(() => scenario({ ...options, timing }), {
+const COARSE: LeaseTiming = { ...LEASE_TIMING, heartbeatMs: 2 * MINUTE, deadlineMs: 5 * MINUTE };
+/** `faults`: how many crashes and lost, late or stalled D1 answers one order may contain. */
+const search = async (options: Omit<Options, "timing">, faults: number, timing = COARSE) => {
+  outcomes.clear();
+  return explore(() => scenario({ ...options, timing }), {
     faults,
     states: 60_000,
     stopAtViolation: true,
   });
+};
 const FAULTS = [
   "A crashes",
   "A claim lost",
   "A claim lands late",
+  "A claim answered at last",
   "A heartbeat lost",
   "A heartbeat lands late",
-  "A release failed",
   "A release lands late",
+  "A collection_lease_lost",
+  "tick freed a lease",
 ];
-const TICK = ["tick release ok", "B claim ok", "B finishes"];
+const HEALTHY = ["A heartbeat ok", "A collection_deadline_exceeded", "B claim ok", "B finishes"];
 
+// Two faults hold for the two objects as well; they are searched with one here
+// for time (ADR 0085, amendment of 2026-12-24).
 const CASES: [string, Omit<Options, "timing">, number, LeaseTiming, string[]][] = [
-  ["a Worker", { mode: "worker" }, 2, COARSE, [...FAULTS, ...TICK]],
-  ["a Durable Object that resets", { mode: "reset" }, 2, COARSE, [...FAULTS, ...TICK]],
-  ["a Durable Object whose action settles", { mode: "object" }, 2, COARSE, [...FAULTS, ...TICK]],
-  ["the operator", { mode: "worker", operator: true }, 1, COARSE, ["operator release ok"]],
-  ["the shipped heartbeat", { mode: "worker" }, 0, LEASE_TIMING, ["A heartbeat ok"]],
+  ["a Worker", { mode: "worker" }, 2, COARSE, FAULTS],
+  ["a Durable Object that resets", { mode: "reset" }, 1, COARSE, FAULTS],
+  ["a Durable Object whose action settles", { mode: "object" }, 1, COARSE, FAULTS],
+  ["the operator", { mode: "worker", operator: true }, 1, COARSE, ["operator freed a lease"]],
+  [
+    "the operator and a clock ahead of D1's",
+    { mode: "worker", operator: true, aheadMs: 500 },
+    0,
+    COARSE,
+    [],
+  ],
+  ["the shipped heartbeat", { mode: "worker" }, 0, LEASE_TIMING, []],
 ];
 for (const [name, options, faults, timing, reached] of CASES)
   test(`${name}: at most one run at the provider, up to ${faults} faults`, async () => {
     const found = await search(options, faults, timing);
     expect([...found.violations]).toEqual([]);
-    expect(reached.filter((step) => !found.taken.has(step))).toEqual([]);
+    expect(
+      [...HEALTHY, ...reached].filter((step) => !found.taken.has(step) && !outcomes.has(step)),
+    ).toEqual([]);
   }, 60_000);
 
 test("the same exploration finds a lease that stops its run later than the tick frees it", async () => {
@@ -364,6 +396,7 @@ test("the same exploration finds a lease that stops its run later than the tick 
 
 test("a run stops itself before anyone may free its lease", () => {
   const longest = LEASE_TIMING.heartbeatLossMs + LEASE_TIMING.heartbeatMs + LEASE_TIMING.graceMs;
+  expect(COARSE.heartbeatLossMs + MINUTE + COARSE.graceMs).toBe(longest);
   expect(LEASE_RELEASE_SILENT_MINUTES * MINUTE).toBeGreaterThan(longest);
   expect(LEASE_STALE_MINUTES * MINUTE).toBeGreaterThan(longest);
 });

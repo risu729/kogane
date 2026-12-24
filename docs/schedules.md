@@ -188,8 +188,8 @@ challenges still pause.
 **停止した実行を解除** remains for the operator, for a source that should not
 wait for the tick. Only after confirming the previous execution stopped, use it.
 The release is refused with `409 lease_active` while the lease's heartbeat is
-less than 5 minutes old, because the execution then still runs: a holder that
-cannot write its heartbeat has stopped itself by then
+less than 5 minutes old, because the execution may then still run: a holder that
+cannot write its heartbeat stops itself within 4.5 minutes
 ([ADR 0085, amendment of 2026-12-24](adr/0085-collection-lease-heartbeat.md#amendment-2026-12-24-the-operator-cannot-release-a-lease-whose-heartbeat-is-fresh)).
 The release compares the exact lease reference, clears no newer lease, and
 starts no collection. Repeating the confirmed request succeeds while that
@@ -204,13 +204,14 @@ A live execution does not leave its own lease behind because one D1 statement
 failed (`packages/collection/src/schedule-lease.ts`). A claim whose answer was
 lost clears its own reference and then reports the failure as
 `collection_failed`, so nothing contacts a provider and the next run is not
-refused as busy. A failed release on completion keeps the collection's own
-result. Either clearing statement is tried up to three times, with no wait
-between attempts. When every attempt fails, the lease stays held and the
-collector logs `collection_lease_release_failed` with only the source id and
-the attempt count; later runs are refused as busy until the tick frees it
-(above). Both statements clear only the execution's own reference, never a
-lease another execution acquired.
+refused as busy. So does a claim whose answer took three minutes or longer: its
+lease may have been freed since. A failed release on completion keeps the
+collection's own result. Either clearing statement is tried up to three times,
+with no wait between attempts. When every attempt fails, the lease stays held
+and the collector logs `collection_lease_release_failed` with only the source id
+and the attempt count; later runs are refused as busy until the tick frees it
+(above). Both statements clear only the execution's own reference, never a lease
+another execution acquired.
 
 On 2026-11-07 two leases had been held for weeks, one for `vpass` and one for
 `sbi-vc-trade`, each since an occurrence that had stopped. Every later
@@ -425,8 +426,9 @@ both ages measured against D1's `now` (`holderAgeMs`, `holderSilentMs`;
 `started_at` is written on the claiming isolate's clock, `heartbeat_at` on
 D1's). The read that describes the holder is best-effort; the refusal never
 depends on it. A claim statement that throws logs
-`collection_lease_claim_failed` with the same closed `errorName`. Vpass also
-logs the answer it returns to the Processor as `vpass-scheduled-result`
+`collection_lease_claim_failed` with the same closed `errorName`, and one whose
+answer took three minutes or longer logs `collection_lease_claim_late`. Vpass
+also logs the answer it returns to the Processor as `vpass-scheduled-result`
 (`nominalAt`, `status`, `failureCode`, `runCount`, `durationMs`). Workers Logs
 keep seven days.
 
