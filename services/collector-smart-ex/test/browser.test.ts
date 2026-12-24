@@ -250,12 +250,66 @@ test("an answer that reloads itself does not post the password again", async () 
   expect(lines.join("\n")).toMatch(/"name":"login-repeats-blocked","value":1/u);
 }, 60_000);
 
-test("a dialog of the site is dismissed and counted", async () => {
-  answers[LOGIN_POST] = { html: "<script>alert('synthetic')</script>" + MENU };
+test("a question of the site is counted and never confirmed", async () => {
+  answers[LOGIN_POST] = {
+    html:
+      MENU +
+      `<script>if (confirm("synthetic")) fetch("${RSV}confirmed", {method: "POST"})</script>`,
+  };
   const session = await open();
   await session.signIn();
   await session.close();
+  expect(posts.map(({ url }) => url)).toEqual([LOGIN_POST]);
   expect(lines.join("\n")).toMatch(/"name":"dialogs","value":1/u);
+});
+
+const failedPage = () =>
+  lines
+    .map((line) => JSON.parse(line))
+    .filter((line) => line.outcome === "failed" && line.page)
+    .map((line) => [line.op, line.page]);
+
+test("a refused sign-in leaves the page's refusal in the trace without the secrets", async () => {
+  answers[LOGIN_POST] = {
+    html: FORM + "<title>ログイン</title><p>9000000001 または synthpw1 に誤りがあります</p>",
+  };
+  const session = await open();
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  await session.close();
+  expect(failedPage()).toEqual([
+    [
+      "member-login",
+      {
+        host: "shinkansen2.jr-central.co.jp",
+        path: "/RSV_P/ClientService",
+        title: "ログイン",
+        notice: expect.stringMatching(/^<\S+> または <\S+> に誤りがあります$/u),
+      },
+    ],
+  ]);
+  expect(lines.join("\n")).not.toMatch(/9000000001|synthpw1/u);
+});
+
+test("any other page after the sign-in leaves only a fixed word in the trace", async () => {
+  answers[LOGIN_POST] = {
+    // A password change beside a name is not the sign-in form.
+    html:
+      '<title>架空 会員</title><form name="main"><input type="password" name="02"></form>' +
+      "<p>架空 会員 様 架空駅のパスワードを正しく入力してください</p>",
+  };
+  const session = await open();
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  await session.close();
+  expect(failedPage()).toEqual([
+    [
+      "member-login",
+      {
+        host: "shinkansen2.jr-central.co.jp",
+        path: "/RSV_P/ClientService",
+        notice: "正しく",
+      },
+    ],
+  ]);
 });
 
 test("a secret that would press a key or is no member ID never reaches the browser", async () => {
@@ -277,7 +331,7 @@ test("a secret that would press a key or is no member ID never reaches the brows
   expect(closed).toBe(0);
 });
 
-test("an unfamiliar form, a refused page or an unrecorded attempt posts nothing", async () => {
+test("an unfamiliar form, a refused page or an aborted attempt posts nothing", async () => {
   for (const [reply, reason] of [
     [{ html: FORM.replace('type="password"', 'type="text"') }, "login-form-unsupported"],
     [{ html: FORM.replace("AIDP008", "AIDP007") }, "login-form-unsupported"],

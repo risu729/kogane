@@ -25,16 +25,18 @@ A verification request, a rejected sign-in or any other page ends the run, and
 nothing is retried. If the answer to the sign-in reloads itself, the browser
 would post the password again on its own, so
 [`guardSingleSubmit`](../../packages/collection/src/single-submit.ts) stops
-every repeat. The trace counts the posts, the repeats and the dialogs, which are
-dismissed. Of a failed sign-in it keeps the address and the page's refusal line,
-redacted.
+every repeat. The trace counts the posts, the repeats and the dialogs.
+A dialog is dismissed, except the one that asks before a page is left. When the
+answer to the sign-in is not the menu, the trace keeps its address. It also
+keeps the refusal line, redacted, if the form is shown again, and only the
+matching word on any other page.
 
 The Processor owns the schedule. CORE 0164 seeds a **disabled** daily job at
 08:00 JST (`0 23 * * *` in UTC), outside the nightly closure of the site's usage
 history. Requests use the same `ScheduledCollection` entrypoint and
 `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait is limited to
-20 seconds, 45 for the answer to the sign-in, and no step starts after 240
-seconds. Logs contain counts, closed codes and a redacted trace.
+20 seconds, 45 for the answer to the sign-in, and no sign-in or inquiry starts
+after 240 seconds. Logs contain counts, closed codes and a redacted trace.
 
 ## What gets stored
 
@@ -62,7 +64,7 @@ bookings, and the coupons and bookings of the travel site.
 | Code                                                    | Meaning                                                                             |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `verification-required`                                 | The provider asked for a code or showed a CAPTCHA                                   |
-| `login-form-unsupported`                                | The form is not the observed one, or the attempt was not recorded; nothing was sent |
+| `login-form-unsupported`                                | The form is not the observed one; nothing was sent |
 | `login-unconfirmed`                                     | The button was pressed, and the observed menu did not follow                        |
 | `travel-site-unavailable`                               | The menu did not open the travel site                                               |
 | `session-ended`                                         | The travel site answered a point page with another address                          |

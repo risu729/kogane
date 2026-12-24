@@ -73,7 +73,11 @@ export function loginNotice(): { title?: string; notice?: string } {
     .split("\n")
     .map((line) => line.trim())
     .find((line) => line.length <= 200 && refusal.test(line));
-  if (!document.querySelector('form[name="main"] input[name="02"][type="password"]')) {
+  const form = document.querySelector('form[name="main"]');
+  if (
+    !form?.querySelector('input[name="01"][type="tel"]') ||
+    !form.querySelector('input[name="02"][type="password"]')
+  ) {
     const word = notice && refusal.exec(notice)?.[0];
     return word ? { notice: word } : {};
   }
