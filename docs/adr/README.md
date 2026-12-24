@@ -648,7 +648,8 @@ for current behavior.
   adds bounded EPOS Net collection and independent reward holdings.
 - [ADR 0142 – Keep Recruit Point balances separate by spending scope](0142-recruit-point-balances.md)
   — proposed until the PR merges. Require both displayed totals to
-  reconcile and keep the five sites' earliest expiries separate from lots.
+  reconcile and keep the five sites' earliest expiries separate from lots. A
+  proposed amendment collects this page and Ponta's with one Worker.
 - [ADR 0143 – Keep d POINT member observations separate from reward claims](0143-d-point-observations.md)
   — proposed until the PR merges. Preserve one member's split, activity
   and upcoming loss dates without automatic reward claims.

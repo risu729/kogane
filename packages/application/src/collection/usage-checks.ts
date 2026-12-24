@@ -67,9 +67,17 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     document: "to_build",
     reward_expiry: "to_build",
   },
+  ponta: {
+    reward_activity: "in_use",
+    reward_expiry: "in_use",
+  },
   prestia: {
     term_deposit: "in_use",
     document: "in_use",
+  },
+  "recruit-point": {
+    reward_activity: "in_use",
+    reward_expiry: "in_use",
   },
   "sbi-securities": {
     position: "to_build",

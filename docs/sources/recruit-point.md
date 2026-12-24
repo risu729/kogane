@@ -91,3 +91,30 @@ and account access dominate the unmeasured runtime and cost. The next
 production check must verify normal access and the stored, published and
 displayed count separately. No unattended success follows from this local
 Chrome check.
+
+## 2026-12-24 UTC — the login form and the Worker's route
+
+Checked at 14:10–14:25 UTC without signing in: the public login page was opened
+with Cloudflare Browser Rendering and with a local Chromium, and nothing was
+submitted. The owner had asked that day to move the open issues forward and
+allowed sign-ins to look without asking again (14:05 UTC).
+
+- A signed-out request for `/point/balanceRef/` or `/point/pwbBalanceRef/`
+  answers 302 to `/member/OIDCLogin/index/` on the same host, with its own
+  `client_id` and `prompt=login`. The two pages therefore start separate login
+  requests, and a session of one is not known to serve the other.
+- The page has one form, `member_OIDCLoginActionForm`, which posts to
+  `/member/OIDCLogin/doAuth`: `#mainEmail` (`type=email`), `#passwordText`
+  (`type=password`, name `passwd`) and the button `#sbmbtn` labelled `ログイン`.
+  The hidden `redirect_uri` is `/member/loginDelegate/done/`. There was no
+  CAPTCHA, frame or code field before the submit.
+- The page posts a description of the browser to `/member/rfLogOutput/`,
+  including `navigator.webdriver`. The provider can thus tell an automated
+  browser. The Worker neither hides nor changes that.
+
+Not known: what follows a submit from a fresh hosted browser, any notice page in
+between, and the session lifetime. The
+[Worker](../../services/collector-recruit/README.md) uses route D with one
+submit per run and stops on everything else. It reads the balance page only.
+Usage history asked for another identity check on 2026-12-21, so it stays
+uncollected with the scheduled additions.
