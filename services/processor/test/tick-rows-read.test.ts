@@ -614,7 +614,7 @@ async function quietAccountRead(name: string, days: number): Promise<QuietRead> 
     const parse = store.parse(artifacts[0]!, "mobile-suica-sf-history", { kind: "published" })!;
     newest = Number(balance.run(parse).lastInsertRowid);
   }
-  const db = await migrated(name);
+  const db = await mf.getD1Database(name);
   await copyIntoD1(store.db, db);
   store.db.close();
   await ensureSnapshotMemo(db, 1);
@@ -631,7 +631,12 @@ const mf = await startMigratedMiniflare(
     d1Databases: ["SMALL", "LARGE", "QUIET_SMALL", "QUIET_LARGE"],
     r2Buckets: ["EVIDENCE"],
   },
-  { SMALL: coreScripts(), LARGE: coreScripts() },
+  {
+    SMALL: coreScripts(),
+    LARGE: coreScripts(),
+    QUIET_SMALL: coreScripts(),
+    QUIET_LARGE: coreScripts(),
+  },
 );
 const test = settledTest();
 afterAll(async () => {
