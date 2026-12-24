@@ -75,22 +75,20 @@ outcome of the balance.
 
 ## First production check
 
-1. Add the Worker to the release once
-   [infra's procedure](../../docs/ci-cd.md#required-github-and-cloudflare-settings)
-   has created it and given the deploy token Editor on it: `deploy: true` with
-   the bundle fields in `infra/deploy-order.json`, the deploy steps, the
-   Processor's `after` entry and its `SCHEDULE_YODOBASHI` binding.
-2. An operator applies the
+1. An operator applies the
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql), and the owner
-   sets both secrets. The first deploy declares none, because the pinned CLI
-   refuses a new Worker whose required secrets were never set.
-3. Follow the
+   sets both secrets with
+   `wrangler secret put NAME --name kogane-yodobashi-collector`, not in the
+   dashboard: a secret saved there stops the next release at this Worker. The
+   first deploy declares none, because the pinned CLI refuses a new Worker whose
+   required secrets were never set.
+2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
    and request one collection. Whether a fresh browser can sign in unattended is
    unverified until then. On `verification-required`, `access-refused` or
    `login-unconfirmed`, read the `collector-trace` lines of the run before any
    second attempt.
-4. Check the published balance and its reward holding. Then declare the secrets
+3. Check the published balance and its reward holding. Then declare the secrets
    in `wrangler.jsonc` and `cloudflare.config.ts` and enable the schedule. If
    the history asked for the password again, replace the check with the reason
    `no_page` in `WITHOUT_USAGE_CHECK`, or it reads overdue after 35 days.

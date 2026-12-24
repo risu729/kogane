@@ -1016,6 +1016,8 @@
         "proposedAction": "promote-service",
         "proposedTarget": "services/collector-recruit",
         "requiredVerification": "Verify the first Browser Run collection of each connection, the challenge stop and registered datasets before enabling the schedules",
+        "executionStatus": "INTEGRATED_UNDEPLOYED",
+        "planLiveResourceStatus": "NOT_VERIFIED",
         "liveResourceStatus": "LIVE(buckets=kogane-raw-evidence)"
       },
       "workers": [
@@ -1916,6 +1918,26 @@
             {
               "binding": "SCHEDULE_EPOS",
               "service": "kogane-epos-collector"
+            },
+            {
+              "binding": "SCHEDULE_JAL_MILEAGE_BANK",
+              "service": "kogane-jal-mileage-bank-collector"
+            },
+            {
+              "binding": "SCHEDULE_RECRUIT",
+              "service": "kogane-recruit-collector"
+            },
+            {
+              "binding": "SCHEDULE_WESTER_POINTS",
+              "service": "kogane-wester-collector"
+            },
+            {
+              "binding": "SCHEDULE_YODOBASHI",
+              "service": "kogane-yodobashi-collector"
+            },
+            {
+              "binding": "SCHEDULE_SMART_EX",
+              "service": "kogane-smart-ex-collector"
             }
           ],
           "varNames": [

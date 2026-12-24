@@ -70,15 +70,15 @@ failure.
 
 ## First production check
 
-1. The Worker enters the release only after it exists and the deploy token has
-   Editor on it
-   ([required settings](../../docs/ci-cd.md#required-github-and-cloudflare-settings)).
-   Check that the operator applied the
+1. Check that the operator applied the
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql) and that the
-   owner set both secrets. The first deployment declares no required secret,
-   because the pinned CLI refuses a new Worker whose required secrets were never
-   set. Afterwards declare both names in `secrets.required` in `wrangler.jsonc`
-   and as `bindings.secret()` in `cloudflare.config.ts`.
+   owner set both secrets with
+   `wrangler secret put NAME --name kogane-wester-collector`, not in the
+   dashboard: a secret saved there stops the next release at this Worker. The
+   first deployment declares no required secret, because the pinned CLI refuses
+   a new Worker whose required secrets were never set. Afterwards declare both
+   names in `secrets.required` in `wrangler.jsonc` and as `bindings.secret()` in
+   `cloudflare.config.ts`.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
    and request one `collect` for `wester`. Whether a sign-in from a new browser
