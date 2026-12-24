@@ -34,6 +34,7 @@ import type {
   SharedRunSummary,
   ProviderDocument,
 } from "./types";
+import { sbiVcUsageChecks, type LendingUse } from "./usage-checks";
 
 export type { SharedRunSummary };
 
@@ -86,6 +87,8 @@ export interface SharedRunInput {
   readonly manifestJson: string;
   readonly captures: readonly SharedCapture[];
   readonly identity: SharedRunIdentity;
+  /** What the lending and wrap pages answered (usage-checks.ts). */
+  readonly lendingUse?: LendingUse;
 }
 
 /**
@@ -257,7 +260,13 @@ function runFields(input: SharedRunInput, transformations: TerminalTransformatio
       ...(unit.errorCode === undefined ? {} : { safeErrorCode: unit.errorCode }),
     })),
     ranges: [],
-    reports: [],
+    reports: sbiVcUsageChecks({
+      captures: input.captures,
+      cashFlowsComplete: units.some(
+        (unit) => unit.unitKey === FULL_CASHFLOW_UNIT_KEY && unit.status === "success",
+      ),
+      ...(input.lendingUse === undefined ? {} : { lendingUse: input.lendingUse }),
+    }),
     transformations,
   };
   return fields;

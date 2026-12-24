@@ -155,6 +155,11 @@ cron shape:
   [balance-history boundary](../../docs/sources/sbi-vc-trade.md#21-trader-balance-history-quantities-2026-11-11)
   and
   [daily-report observation](../../docs/sources/sbi-vc-trade.md#22-trader-daily-report-list-and-browser-pdf-navigation-2026-11-11).
+- Every run answers whether the owner started to use coin lending, wrap,
+  staking, leverage or any new type of cash flow (`src/usage-checks.ts`). The
+  lending and wrap pages are read last; what they answer changes nothing else
+  about the run
+  ([what each check reads](../../docs/sources/sbi-vc-trade.md#2026-12-24-reports-lending-and-wrap-in-the-simple-mode)).
 - After each response, the rotated session is encrypted and saved immediately.
   Artifacts with `meta.secureKey` removed remain in memory until the terminal is
   written; no staging R2 objects are written.
