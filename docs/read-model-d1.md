@@ -103,6 +103,13 @@ Here the row identity carries an attempt, allocated when a build starts and
 - content whose builds were all retired starts the next attempt, which is a new
   `snapshot_id` and a new row. The wedge cannot happen.
 
+An unfinished build is continued only under the `buildDigest` that started it,
+which names the releases its rows depend on. When the running code has another
+one, the tick retires the build and answers `projection_build_release_changed`
+(`reward_build_release_changed` for rewards, also when the claims release
+changed), and the next tick starts one. The new releases may make other rows of
+the same input, and then the rows already written would never verify.
+
 `retired` stays terminal: a retired build is never revived, its rows are
 deleted, and no cursor that names it is served again. The alternative — making
 `retired` non-terminal — was rejected because it would make "this snapshot is
