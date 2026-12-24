@@ -14,13 +14,11 @@ import istanbulCoverage from "istanbul-lib-coverage";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const requested = process.argv[2] ?? "checks";
-if (!["checks", "processor-1", "processor-2", "baseline"].includes(requested))
-  throw new Error("Unknown coverage partition");
 const all = JSON.parse(readFileSync(resolve(root, "mise-tasks/_lib/coverage-suites.json"), "utf8"));
-const selected =
-  requested === "checks"
-    ? all.filter((s) => s.workspace !== "services/processor")
-    : all.filter((s) => s.workspace === "services/processor");
+const processor = ["processor-1", "processor-2", "baseline"].includes(requested);
+const selected = all.filter((s) => s.partition === (processor ? "processor" : requested));
+if (selected.length === 0 || requested === "processor")
+  throw new Error("Unknown coverage partition");
 const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" })
   .split("\0")
   .filter(Boolean);

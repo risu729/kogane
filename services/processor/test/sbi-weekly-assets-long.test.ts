@@ -2,12 +2,7 @@
 // All values are generated from the synthetic two-week fixture.
 import { afterAll, beforeAll, expect } from "bun:test";
 import { readFileSync } from "node:fs";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import {
-  CORE_MIGRATIONS_URL,
-  migrationFiles,
-  migrationSql,
-} from "../../../packages/storage-d1/src/migrations.ts";
+import { Miniflare } from "miniflare";
 import { applyTestSql } from "./migration-setup.ts";
 import { persistRun } from "../../../packages/collection/src/writer.ts";
 import { sbiRunPlan } from "../../collector-sbi-securities/src/shared-run.ts";
@@ -23,6 +18,7 @@ import { createD1ObservationReader } from "../../../packages/read-model/src/d1.t
 import type { Artifact } from "../../collector-sbi-securities/src/types.ts";
 import type { ArtifactMeta } from "../../../packages/parsers/src/types.ts";
 import { settledTest } from "./support/settle.ts";
+import { coreScripts, startMigratedMiniflare } from "./migrated-miniflare.ts";
 
 let mf: Miniflare;
 let env: Env;
@@ -56,21 +52,20 @@ const meta: ArtifactMeta = {
 // Migration/bootstrap and bounded publication are fixture setup, separately
 // budgeted like the existing Processor integration harnesses.
 // Started while the module loads, never in a hook (test/support/settle.ts).
-mf = new Miniflare(
-  convertV4MiniflareOptions({
+mf = await startMigratedMiniflare(
+  {
     modules: true,
     script: "export default {};",
     compatibilityDate: "2026-09-07",
     d1Databases: ["DB"],
     r2Buckets: ["EVIDENCE"],
-  }),
+  },
+  { DB: coreScripts() },
 );
 await mf.ready;
 const test = settledTest();
 beforeAll(async () => {
   const db = await mf.getD1Database("DB");
-  for (const file of migrationFiles(CORE_MIGRATIONS_URL))
-    await applyTestSql(db, migrationSql(CORE_MIGRATIONS_URL, file));
   await applyTestSql(
     db,
     readFileSync(new URL("../../../infra/bootstrap/ingest-clients.sql", import.meta.url), "utf8"),

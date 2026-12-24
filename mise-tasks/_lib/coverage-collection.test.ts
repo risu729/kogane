@@ -15,9 +15,12 @@ import istanbulCoverage from "istanbul-lib-coverage";
 import { REPO_ROOT, trackedFiles } from "./repo-root.ts";
 
 test("every native coverage invocation belongs to the expected collection manifest", () => {
-  const expected = JSON.parse(
-    readFileSync(join(REPO_ROOT, "mise-tasks/_lib/coverage-suites.json"), "utf8"),
-  );
+  const expected = (
+    JSON.parse(readFileSync(join(REPO_ROOT, "mise-tasks/_lib/coverage-suites.json"), "utf8")) as {
+      workspace: string;
+      suite: string;
+    }[]
+  ).map(({ workspace, suite }) => ({ workspace, suite }));
   const actual = trackedFiles("mise.toml", "**/mise.toml").flatMap((path) => {
     const source = readFileSync(join(REPO_ROOT, path), "utf8");
     expect(source).not.toMatch(/"(?:bun test|\.\/node_modules\/\.bin\/vitest run)/);
@@ -49,7 +52,7 @@ test("summary refuses failed, missing, stale and truncated native reports", () =
     );
     writeFileSync(
       join(root, "mise-tasks/_lib/coverage-suites.json"),
-      JSON.stringify([{ workspace: "services/processor", suite: "bun" }]),
+      JSON.stringify([{ workspace: "services/processor", suite: "bun", partition: "processor" }]),
     );
     writeFileSync(join(root, "services/processor/src/reached.ts"), "export const reached = 1;\n");
     writeFileSync(join(root, "services/processor/src/unloaded.ts"), "export const unloaded = 1;\n");
@@ -112,6 +115,9 @@ test("summary refuses failed, missing, stale and truncated native reports", () =
     save(metadata);
     writeFileSync(join(directory, "lcov.info"), lcov);
     expect(run().exitCode).toBe(0);
+    // A partition that names no suite never passes as an empty collection.
+    for (const unknown of ["checks", "processor", "undefined"])
+      expect(run(unknown).exitCode).toBe(1);
     const collection = JSON.parse(
       readFileSync(join(root, "coverage/processor-1/collection.json"), "utf8"),
     );
@@ -187,7 +193,7 @@ test("summary refuses failed, missing, stale and truncated native reports", () =
     );
     writeFileSync(
       join(root, "mise-tasks/_lib/coverage-suites.json"),
-      JSON.stringify([{ workspace: worker, suite: "vitest" }]),
+      JSON.stringify([{ workspace: worker, suite: "vitest", partition: "checks" }]),
     );
     writeFileSync(
       join(workerDirectory, "metadata.json"),
