@@ -25,6 +25,21 @@ export interface UsageCheck {
 
 /** CORE source id → its checks, by name. */
 export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
+  // services/collector-sbi-securities/src/usage-checks.ts
+  "sbi-securities": [
+    { check: "bond", type: "position", issue: 1237 },
+    { check: "foreign-mmf", type: "position", issue: 1237 },
+    { check: "fund", type: "position", issue: 1237 },
+    { check: "margin-position", type: "position", issue: 1237 },
+    { check: "other-foreign-cash", type: "settlement_cash", issue: 446 },
+    // Any other category of My資産, such as wrap, iDeCo or a child NISA.
+    { check: "other-holding", type: "position", issue: 1237 },
+    { check: "other-income", type: "income", issue: 1236 },
+    { check: "other-realised-gain", type: "valuation_history", issue: 1236 },
+    { check: "other-yen-cash", type: "settlement_cash", issue: 446 },
+    // FX, CFDs, futures, options and metals: each account is funded by a transfer.
+    { check: "product-account-transfer", type: "settlement_cash", issue: 446 },
+  ],
   // The reader takes only a zero here, so a first point also fails the run.
   wester: [{ check: "limited-points", type: "reward_balance", issue: 498 }],
 };
@@ -71,11 +86,10 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     term_deposit: "in_use",
     document: "in_use",
   },
+  // My資産, which the checks read, has no category for stocks of countries other
+  // than the US, US margin or security tokens (docs/sources/sbi-securities.md).
   "sbi-securities": {
-    position: "to_build",
-    settlement_cash: "to_build",
-    income: "to_build",
-    valuation_history: "to_build",
+    position: "no_page",
   },
   "sbi-shinsei-bank": {
     term_deposit: "to_build",
