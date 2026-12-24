@@ -81,19 +81,16 @@ run with the core run's ID as `acquisitionSessionRef` and `attemptId`
   after its row count matches the stated total) and one
   `realised-gains-YYYY.json` per year. Only the per-year files carry a parser
   dataset (`realised-gains`); the response and CSV stay evidence.
-- Delivered documents: `delivered-documents.json` (the foreign-deposit document
-  list for the five years ending yesterday) and `delivered-document-NNNN.pdf`
-  for each listed contract document. The stated total must equal the row count
-  and be at most ten (one observed page), or the run reports
+- Delivered documents: the foreign-deposit document list from 2001-12-24 through
+  yesterday, ten rows a page (`delivered-documents.json`, then
+  `delivered-documents-0002.json` and so on), and `delivered-document-NNNN.pdf`
+  for each listed contract document. Every page must state the same total, at
+  most 999, and hold exactly the rows it should, or the run reports
   `document_list_incomplete`. Every entry must have the observed type and a
-  unique, nonnegative integral document number. A bad entry anywhere on the
-  page leaves the list as evidence and reports `document_list_invalid` before
-  requesting any PDF. Valid lists retain their original order.
-  Full provider retention is unconfirmed, so a run that stored every listed
-  PDF ends `success` with
-  coverage `partial` and `coverageLimit: document_retention_unconfirmed` in its
-  manifest
-  ([ADR 0100, amendment 2026-12-18](../../docs/adr/0100-sony-realised-gains-documents.md#amendment-2026-12-18-unproved-retention-lowers-coverage-not-the-outcome)).
+  unique, nonnegative integral document number. A bad entry on any page leaves
+  the list as evidence and reports `document_list_invalid`. Both checks come
+  before the first PDF request. Valid lists retain their original order
+  ([ADR 0100, amendment 2026-12-24](../../docs/adr/0100-sony-realised-gains-documents.md#amendment-2026-12-24-the-whole-document-list-page-by-page)).
 
 The Worker has no Cron Trigger (`triggers.crons` is empty in `wrangler.jsonc`).
 The Processor's `ScheduleAlarm` calls `ScheduledCollection.runScheduled`

@@ -13,6 +13,7 @@ const OPERATIONS: Record<string, string> = {
   EADA110AS1fE12: "realised-gains",
   DBBA1800S1fE11: "delivered-documents",
   DBBA1800S1fE12: "delivered-documents",
+  DBBA1800S1fE13: "delivered-documents",
   csrf: "csrf",
   login: "login",
   DBCA5700C1fE99: "csrf",

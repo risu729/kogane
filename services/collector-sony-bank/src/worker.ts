@@ -182,9 +182,6 @@ export async function runSharedCollection(
         transactionCount: 0,
         artifacts: supplement.artifacts,
         failures: supplement.failures,
-        ...(supplement.coverageLimit === undefined
-          ? {}
-          : { coverageLimit: supplement.coverageLimit }),
       } as const;
       try {
         const supplementalOutcome = await persistSharedRun(

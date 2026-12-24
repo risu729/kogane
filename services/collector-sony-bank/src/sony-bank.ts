@@ -7,7 +7,6 @@ import type {
   CollectionFailure,
   CoreStep,
   CoreStepOutcome,
-  CoverageLimit,
   JsonObject,
   RawArtifact,
   SonyBankCredential,
@@ -26,6 +25,15 @@ const HISTORY_PAGER_PATH =
   "/custom-web00/eaba/cust-web/ordinary-deposit-transaction-histories-pager";
 const HISTORY_CSV_PATH = "/custom-web00/eaba/ordinary-deposit-transaction-histories/csv/load";
 const WALLET_SSO_PATH = "/custom-web00/jada/debit-sso/login-usage-dtl-inq";
+/**
+ * The first posting date the document query asks for. The bank accepts it and
+ * answers with every document it holds: the query has no retention window
+ * (docs/sources/sony-bank.md, "Document pages and query range").
+ */
+const DOCUMENT_HISTORY_START = "2001-12-24";
+/** The document page's own page size, and the most results it shows. */
+const DOCUMENT_PAGE_SIZE = 10;
+const MAX_DOCUMENTS = 999;
 const WALLET_GATEWAY_URL = "https://igw.sonybank.jp/vcfb/vcfb02001";
 const WALLET_CARD_ORIGIN = "https://dc.sonybank.jp";
 const PAGE_SIZE = 3;
@@ -73,11 +81,6 @@ export interface Supplement {
   window: { from: string | null; to: string | null };
   artifacts: RawArtifact[];
   failures: CollectionFailure[];
-  /**
-   * Why a supplement that stored everything it asked for still covers less than
-   * all provider history (ADR 0100, amendment 2026-12-18). Never a failure.
-   */
-  coverageLimit?: CoverageLimit;
 }
 
 /**
@@ -316,14 +319,12 @@ export async function collectSonyBank(options: {
       }
       supplements.push({
         kind,
-        window: kind === "documents" ? documentWindow(options.to) : { from: null, to: null },
+        window:
+          kind === "documents"
+            ? { from: DOCUMENT_HISTORY_START, to: options.to }
+            : { from: null, to: null },
         artifacts: supplementaryArtifacts,
         failures,
-        // The five-year query is observed, not a proof of all provider
-        // retention: a complete read still covers only that window.
-        ...(kind === "documents" && failures.length === 0
-          ? { coverageLimit: "document_retention_unconfirmed" as const }
-          : {}),
       });
     }
     tellStage(options.onStage, undefined);
@@ -797,7 +798,6 @@ class SonyBankClient {
   }
 
   async deliveredDocuments(to: string, artifacts: RawArtifact[]): Promise<void> {
-    const { from: start } = documentWindow(to);
     const context: RequestContext = {
       area: "aa",
       revision: await this.revision("aa"),
@@ -805,36 +805,48 @@ class SonyBankClient {
       screenId: "DBBA1800S1f",
       eventId: "DBBA1800S1fE11",
     };
-    const list = await this.requestJson(
-      "/custom-web00/dbba/delive-doc/inquiry/cust",
-      {
-        branchNum: this.credential.branchNum,
-        accountNum: this.credential.accountNum,
-        productTyp: "01",
-        browseTyp: "0",
-        searchStartDt: start,
-        searchEndDt: to,
-        maxCnt: 10,
-        startCnt: 1,
-      },
-      context,
-    );
-    artifacts.push({
-      dataset: "delivered-documents",
-      filename: "delivered-documents.json",
-      mediaType: "application/json",
-      body: list.rawText,
-    });
-    const rows = list.json.deliveryDocInfo;
-    const count = countValue(list.json.extractionAgrCnt);
-    if (
-      !Array.isArray(rows) ||
-      count === null ||
-      rows.length !== countValue(list.json.returnCnt) ||
-      count !== rows.length ||
-      count > 10
-    )
-      throw new SonyBankError("delivered-documents", undefined, 0, "document_list_incomplete");
+    const rows: unknown[] = [];
+    let total: number | undefined;
+    for (let page = 1; total === undefined || rows.length < total; page += 1) {
+      const list = await this.requestJson(
+        "/custom-web00/dbba/delive-doc/inquiry/cust",
+        {
+          branchNum: this.credential.branchNum,
+          accountNum: this.credential.accountNum,
+          productTyp: "01",
+          browseTyp: "0",
+          searchStartDt: DOCUMENT_HISTORY_START,
+          searchEndDt: to,
+          maxCnt: DOCUMENT_PAGE_SIZE,
+          startCnt: rows.length + 1,
+        },
+        page === 1 ? context : { ...context, eventId: "DBBA1800S1fE13" },
+      );
+      artifacts.push({
+        dataset: "delivered-documents",
+        filename:
+          page === 1
+            ? "delivered-documents.json"
+            : `delivered-documents-${String(page).padStart(4, "0")}.json`,
+        mediaType: "application/json",
+        body: list.rawText,
+      });
+      const pageRows = list.json.deliveryDocInfo;
+      const count = countValue(list.json.extractionAgrCnt);
+      total ??= count ?? undefined;
+      // Every page states the same total and holds exactly the rows it should:
+      // a full page, or what is left on the last one.
+      if (
+        !Array.isArray(pageRows) ||
+        total === undefined ||
+        count !== total ||
+        total > MAX_DOCUMENTS ||
+        pageRows.length !== countValue(list.json.returnCnt) ||
+        pageRows.length !== Math.min(DOCUMENT_PAGE_SIZE, total - rows.length)
+      )
+        throw new SonyBankError("delivered-documents", undefined, 0, "document_list_incomplete");
+      rows.push(...(pageRows as unknown[]));
+    }
     // Validate the whole list before the first download. The set retains
     // the provider order used to name the artifacts and their fetch units.
     const documentNumbers = new Set<number>();
@@ -1319,11 +1331,4 @@ function assertHistoryCsvCount(
     });
   if (rows.length - 1 !== expectedCount)
     throw new SonyBankError(operation, undefined, 0, "history_csv_count_mismatch");
-}
-
-function documentWindow(to: string): { from: string; to: string } {
-  const year = Number(to.slice(0, 4)) - 5;
-  // The same calendar day five years ago may not exist on a leap day.
-  const from = `${year}${to.slice(4) === "-02-29" ? "-02-28" : to.slice(4)}`;
-  return { from, to };
 }

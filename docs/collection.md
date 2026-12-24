@@ -2238,11 +2238,11 @@ preserve older collected years and replace repeated annual revisions. Core
 history, realised evidence and foreign-document evidence have separate terminal
 runs with one acquisition-session reference; every persisted run ID is returned.
 
-The observed five-year foreign-document query archives its offered PDFs by
-content hash in private DATA. Full retention and pagination beyond ten documents
-remain unconfirmed, and fund document access is unavailable for the observed
-account. A complete document read is a `success` run with `partial` coverage; no
-unsupported list is treated as empty. See
+The foreign-deposit document query asks from 2001-12-24, which the bank answers
+with every document it holds, reads all pages of ten and archives the offered
+PDFs by content hash in private DATA. A list whose pages do not add up to the
+stated total stops before the first PDF. Fund document access is unavailable for
+the observed account, and that is not treated as an empty list. See
 [Sony source evidence](sources/sony-bank.md) and
 [ADR 0100](adr/0100-sony-realised-gains-documents.md).
 

@@ -285,9 +285,9 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     collected("balance", ["sony-bank-gross-balance"]),
     collected("cash_movement", ["sony-bank-history-json", "sony-bank-history-csv"]),
     collected("card_usage", ["sony-bank-wallet-history"]),
-    partial("valuation_history", ["sony-bank-realised-gains"], 1250),
+    collected("valuation_history", ["sony-bank-realised-gains"]),
     missing("term_deposit", 1243),
-    partial("document", ["sony-bank-document-metadata"], 1250),
+    collected("document", ["sony-bank-document-metadata"]),
   ],
   // St.George: account balances and the first page of each account's history;
   // dated history, term deposits, eStatements and other account kinds are not
