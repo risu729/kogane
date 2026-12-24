@@ -86,7 +86,6 @@ describe("exchangeCandidate", () => {
       use: "1501",
       receive: "1051",
       remainder: "0",
-      bucketRefs: ["a", "b"],
       assumedBucketRefs: [],
       creditExpectedBy: "2030-07-01",
       earliestDisplayedExpiry: { value: "2030-07-31" },
@@ -113,7 +112,6 @@ describe("exchangeCandidate", () => {
     ]);
     expect(answer).toMatchObject({
       use: "2000",
-      bucketRefs: ["part"],
       assumedBucketRefs: [],
       excluded: [{ bucketRef: "total", reasonCode: "bucket_kind_unclassified" }],
       reasonCodes: ["some_buckets_excluded"],
@@ -126,9 +124,55 @@ describe("exchangeCandidate", () => {
       bucket("pending", "pending-award", "9000"),
       bucket("status", "qualification", "9000"),
     ]);
-    expect(answer).toMatchObject({ state: "not-possible", use: null, bucketRefs: [] });
-    expect(answer.reasonCodes).toContain("no_eligible_bucket");
+    expect(answer).toMatchObject({ state: "not-possible", use: null });
+    expect(answer.reasonCodes).toEqual(["no_eligible_bucket"]);
     expect(answer.excluded).toHaveLength(3);
+  });
+
+  test("a holding nobody read is not a refusal below the minimum", () => {
+    const other = {
+      ...bucket("a", "regular", "5000"),
+      quantity: exactQuantity("points:other", decimalLiteral("5000")),
+    };
+    for (const buckets of [[], [other]]) {
+      const answer = run(buckets);
+      expect(answer).toMatchObject({ state: "not-computed", use: null });
+      expect(answer.reasonCodes).toEqual(["holding_not_read"]);
+    }
+  });
+
+  test("a tier no provider claim establishes gives no quantity", () => {
+    const answer = run([bucket("a", "regular", "5000")], { eligibleTiers: ["gold"] });
+    expect(answer).toMatchObject({ state: "not-computed", use: null });
+    expect(answer.reasonCodes).toContain("membership_out_of_scope");
+  });
+
+  test("a later version replaces the older one from the day it starts", () => {
+    const held = holding(bucket("a", "regular", "5000"));
+    const version = (name: string, start: string, numerator: string): ConversionOffer => ({
+      ...OFFER,
+      version: name,
+      ratio: { numerator, denominator: "10" },
+      validTime: { kind: "open-ended", start, zone: ZONE },
+    });
+    const first = version("v1", "2030-01-01", "7");
+    const next = version("v2", "2030-06-10", "5");
+    const later = version("v3", "2030-06-11", "3");
+    const answer = (offers: ConversionOffer[]) =>
+      exchangeCandidates(held, offers, [], TODAY, ZONE).map((row) => [
+        row.version,
+        row.state,
+        row.receive,
+      ]);
+    expect(answer([first, next, later])).toEqual([["v2", "conditional", "2500"]]);
+    expect(answer([later])).toEqual([["v3", "not-possible", null]]);
+    // Two versions from the same day: neither is picked.
+    const tie = exchangeCandidates(held, [first, { ...first, version: "v1b" }], [], TODAY, ZONE);
+    expect(tie.map((row) => [row.state, row.receive])).toEqual([
+      ["not-computed", null],
+      ["not-computed", null],
+    ]);
+    expect(tie[0]!.reasonCodes).toContain("offer_version_not_selected");
   });
 
   test("below the minimum is refused without a quantity", () => {

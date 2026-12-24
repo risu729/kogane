@@ -340,31 +340,42 @@ quotes from the provider's own pages: ten from J-POINT
 offers that start on the day the page was read. `version` is that day. When a
 page changes, add a version; never edit a row.
 
-- `processing_days` is the latest arrival the page allows. A monthly schedule
-  counts from its worst application day.
+- `processing_days` is the late end of the arrival the page states, without the
+  delays it only warns of. A monthly schedule counts from the day after its
+  earliest usual cutoff.
 - `eligible_bucket_kinds_json` is `regular`, and for J-POINT also
   `time-limited`, the kind of its acquisition lots. No restricted bucket is
   accepted.
 - `evidence_refs_json` names the `docs/sources` section, then the page itself.
 
-An offer without a quoted minimum, unit and arrival is not stored: the columns
-have no "unknown", and a guessed minimum would be computed from. The candidate
-named by the review (a JRE POINT-to-Suica top-up) still has search-excerpt
-evidence only [W13]. Offers that start from ANA, JAL or `楽天` (Rakuten) points
-are likewise not created until `docs/sources` records a terms quotation [W09]
-[W10] [W11] [W12] [W14].
+An offer without a quoted minimum and arrival is not stored: the columns have no
+"unknown", and a guessed minimum would be computed from. One unit is read from
+the form instead of a sentence: V Point to PayPay takes any number of points
+from 100, so its unit is 1. The candidate named by the review (a JRE
+POINT-to-Suica top-up) still has search-excerpt evidence only [W13]. Offers that
+start from ANA, JAL or `楽天` (Rakuten) points are likewise not created until
+`docs/sources` records a terms quotation [W09] [W10] [W11] [W12] [W14].
 
 ### What each holding would become
 
 `/api/v2/rewards/holdings` and `kogane.rewards.read` (`collection: "holdings"`)
 answer `exchange` on every holding, and the rewards page shows it as a table.
 `packages/domain/src/reward-exchange.ts` applies each stored offer of the
-holding's programme to today's balance, on today's Asia/Tokyo date.
+holding's programme to the current buckets of the same row, applied on today's
+Asia/Tokyo date. Their `observedAt` says how old the balance is.
 
 - `state` is `conditional` (a quantity is given), `not-possible` (the stored
   terms refuse the quantity or the day) or `not-computed` (an input is missing,
   so `use`, `receive` and `remainder` are `null`, never zero). There is no
   "confirmed" state, because an application's own conditions are not observed.
+- One version of an offer answers. A changed page is a new version that starts
+  later, and the older row stays open-ended, so the latest start among the
+  versions in force replaces the others. Two with the same start are both
+  `not-computed`, with `offer_version_not_selected`. `/offers/simulate` still
+  asks the caller to name a version.
+- A holding with no readable bucket is `not-computed` (`holding_not_read`).
+  `no_eligible_bucket` is used only when the offer's own terms refuse every
+  bucket. A membership no provider claim establishes is `not-computed` too.
 - `conditions` are those: closed codes per eligibility policy, such as
   `destination_member_number_required`. A policy without a list answers
   `conditions_not_recorded`.
@@ -611,7 +622,7 @@ path is 400.
 
 | route                                 | Contents                                                                                                 |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `GET /api/v2/rewards/holdings`        | Holdings per program: buckets, observed expiry, qualification measures, membership and exclusion reasons |
+| `GET /api/v2/rewards/holdings`        | Holdings per program: buckets, observed expiry, qualification measures, membership, exclusion reasons and `exchange` |
 | `GET /api/v2/rewards/expiry`          | Expiry judgment per rule: state, reason codes, both provider display and derivation                      |
 | `GET /api/v2/rewards/offers/simulate` | Pure query: a single simulation for a named offer, or depth-bounded route search for a goal              |
 

@@ -955,9 +955,10 @@ version `2026-12-24` ([rewards](../rewards.md#seeded-exchange-offers)).
   `有効期限が近いVポイントから利用されます`, `年中受付`,
   `交換完了後のキャンセルはできません`.
   [PayPay's help](https://paypay.ne.jp/help/c0521/) gives the same terms and an
-  arrival of `即時`. No page states a unit; the member types the number of
-  points, so the stored unit is 1. The monthly cap is stored as the maximum of
-  one request and as a shared quota. How much of it is used is not observed.
+  arrival of `即時`; both pages warn that it can take longer to show. No page
+  states a unit; the member types the number of points, so the stored unit is 1.
+  The monthly cap is stored as the maximum of one request and as a shared quota.
+  How much of it is used is not observed.
 - `offer:v-point:ana-mileage-club`, from
   [the V Point page](https://t-point.tsite.jp/store/list/ana/):
   `500ポイント→ANA250マイル`,

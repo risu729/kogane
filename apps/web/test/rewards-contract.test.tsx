@@ -512,7 +512,6 @@ test("the exchange table shows each destination apart and says shared reasons on
     use: "12345",
     receive: "8642",
     remainder: "0",
-    bucketRefs: ["bucket:synthetic"],
     assumedBucketRefs: ["bucket:synthetic"],
     excluded: [],
     earliestDisplayedExpiry: {

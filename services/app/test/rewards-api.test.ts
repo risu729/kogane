@@ -399,14 +399,12 @@ describe("reward reads", () => {
       receive: "5000",
       maximumPerRequest: "30000",
       creditExpectedBy: exchange.appliedOn,
-      conditions: ["account_link_required", "once_a_day"],
+      conditions: ["account_link_required", "once_a_day", "cannot_be_cancelled"],
     });
     expect(paypay.reasonCodes).toEqual(
       expect.arrayContaining(["quota_use_unknown", "some_buckets_excluded"]),
     );
     expect(paypay.excluded).toHaveLength(1);
-    for (const candidate of exchange.candidates)
-      expect(candidate.bucketRefs).toEqual(["program:v-point:v-point:common:bucket-0"]);
     expect(byOffer.get("offer:synthetic-a-to-b")).toMatchObject({
       use: "3000",
       receive: "1500",
@@ -459,7 +457,7 @@ describe("reward reads", () => {
       expect(candidate.conditions).not.toContain("conditions_not_recorded");
     }
     const days = Object.fromEntries(seeded.map((offer) => [offer.offerId, offer.processingDays]));
-    expect(days).toMatchObject({ "offer:j-point:d-point": 40, "offer:j-point:ponta": 47 });
+    expect(days).toMatchObject({ "offer:j-point:d-point": 43, "offer:j-point:ponta": 50 });
   });
 
   it("returns a bounded route search that never claims to be optimal", async () => {

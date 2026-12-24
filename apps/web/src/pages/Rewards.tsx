@@ -116,6 +116,8 @@ const REASON_LABELS: Record<string, string> = {
   rounded_down_to_increment: "交換単位に満たない分は残ります",
   bucket_kind_assumed_regular: "種類が未確認の分を、通常のポイントとみなして計算しています",
   some_buckets_excluded: "交換に使えない分と、種類が未確認の分は含めていません",
+  holding_not_read: "保有量を読み取れていないため計算できません",
+  offer_version_not_selected: "交換条件の版が複数あり、どれを使うか決められません",
   no_eligible_bucket: "この交換に使えるポイントを確認できません",
   displayed_expiry_unknown: "期限の表示がない分を含みます",
   offer_not_valid_at_clock: "この交換条件の適用期間外です",
@@ -124,7 +126,6 @@ const REASON_LABELS: Record<string, string> = {
   quota_use_unknown: "期間あたりの上限をすでにどれだけ使ったかは分かりません",
   fee_applies: "手数料がかかります",
   quantity_not_exact: "保有量を読み取れないため計算できません",
-  no_stored_offer: "このポイントの交換条件はまだ登録していません",
   offer_set_too_large: "登録された交換条件が多すぎるため計算していません",
   offer_terms_unreadable: "読み取れない交換条件があり、その分は表示していません",
   holding_cut_by_page:
@@ -155,6 +156,10 @@ const CONDITION_LABELS: Record<ExchangeCondition, string> = {
   account_link_required: "PayPay と V会員の連携（同じ電話番号）が必要",
   once_a_day: "1日1回まで",
   smbc_ana_card_uses_another_route: "三井住友カードが発行する ANA カードは別の手続き",
+  ana_jcb_card_uses_another_route: "ANA JCB カードは専用の交換コース（比率が異なる）",
+  waon_6900_card_only: "番号が 6900 で始まる WAON だけが対象（JMB WAON などは対象外）",
+  docomo_business_members_excluded: "ドコモビジネスメンバーズは対象外",
+  cannot_be_cancelled: "申込後の取り消しはできません",
   conditions_not_recorded: "申込条件は未登録",
 };
 
@@ -337,9 +342,11 @@ function Holding({ holding }: { holding: RewardHoldingRow }): ReactNode {
 function ExchangeRow({
   candidate,
   shared,
+  showExpiry,
 }: {
   candidate: ExchangeCandidate;
   shared: ReadonlySet<string>;
+  showExpiry: boolean;
 }): ReactNode {
   const name = displayLabel(UNIT_LABELS, candidate.toUnitRef);
   const terms = candidate.evidenceRefs.find((ref) => ref.startsWith("https://"));
@@ -385,6 +392,11 @@ function ExchangeRow({
       </td>
       <td>
         <ul className="plain-list">
+          {showExpiry && candidate.earliestDisplayedExpiry !== null ? (
+            <li>
+              最も早い期限: <Time time={candidate.earliestDisplayedExpiry} />
+            </li>
+          ) : null}
           {reasons.map((code) => (
             <li key={code}>{reasonText(code)}</li>
           ))}
@@ -403,6 +415,8 @@ function ExchangeRow({
  */
 function Exchange({ exchange, caption }: { exchange: RewardExchange; caption: string }): ReactNode {
   const { candidates, reasonCode } = exchange;
+  // Most programmes have no stored offer: a heading over nothing says less than none.
+  if (reasonCode === "no_stored_offer") return null;
   // Said once below the table instead of on every row.
   const shared = new Set(
     candidates.length < 2
@@ -411,7 +425,11 @@ function Exchange({ exchange, caption }: { exchange: RewardExchange; caption: st
           candidates.every((candidate) => candidate.reasonCodes.includes(code)),
         ),
   );
-  const expiry = candidates.find((candidate) => candidate.earliestDisplayedExpiry !== null);
+  // One line for the table while every row counts the same earliest expiry.
+  const expiry = candidates[0]?.earliestDisplayedExpiry ?? null;
+  const sameExpiry = candidates.every(
+    (candidate) => JSON.stringify(candidate.earliestDisplayedExpiry) === JSON.stringify(expiry),
+  );
   return (
     <section className="reward-block">
       <h3>{exchange.appliedOn} に全部を1つの交換先へ申し込んだ場合の見込み</h3>
@@ -426,7 +444,7 @@ function Exchange({ exchange, caption }: { exchange: RewardExchange; caption: st
                 <th scope="col">使う量</th>
                 <th scope="col">受け取る量</th>
                 <th scope="col">残る量</th>
-                <th scope="col">届く日の目安（遅い場合）</th>
+                <th scope="col">届く日の目安（遅い方）</th>
                 <th scope="col">確認すること</th>
               </tr>
             </thead>
@@ -436,15 +454,16 @@ function Exchange({ exchange, caption }: { exchange: RewardExchange; caption: st
                   key={`${candidate.offerId}@${candidate.version}`}
                   candidate={candidate}
                   shared={shared}
+                  showExpiry={!sameExpiry}
                 />
               ))}
             </tbody>
           </table>
         </div>
       )}
-      {expiry === undefined ? null : (
+      {expiry === null || !sameExpiry ? null : (
         <p className="reward-block-text">
-          取得元が表示する最も早い期限: <Time time={expiry.earliestDisplayedExpiry} />
+          取得元が表示する最も早い期限: <Time time={expiry} />
         </p>
       )}
       <Codes codes={[...(reasonCode === null ? [] : [reasonCode]), ...shared]} />

@@ -1404,7 +1404,6 @@ const exchangeCandidateShape = object<ExchangeCandidate>({
   use: nullableText,
   receive: nullableText,
   remainder: nullableText,
-  bucketRefs: array(text),
   assumedBucketRefs: array(text),
   excluded: array(
     object<ExchangeCandidate["excluded"][number]>({ bucketRef: text, reasonCode: text }),

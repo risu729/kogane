@@ -42,6 +42,10 @@ export const EXCHANGE_CONDITIONS = [
   "account_link_required",
   "once_a_day",
   "smbc_ana_card_uses_another_route",
+  "ana_jcb_card_uses_another_route",
+  "waon_6900_card_only",
+  "docomo_business_members_excluded",
+  "cannot_be_cancelled",
   /** The offer names an eligibility policy this list does not describe. */
   "conditions_not_recorded",
 ] as const;
@@ -56,10 +60,18 @@ const J_POINT_CONDITIONS: readonly ExchangeCondition[] = [
 const CONDITIONS_BY_POLICY = new Map<string, readonly ExchangeCondition[]>([
   [
     "policy:j-point:ana-mileage-club:eligibility",
-    [...J_POINT_CONDITIONS, "airline_card_points_excluded"],
+    [
+      ...J_POINT_CONDITIONS,
+      "airline_card_points_excluded",
+      "ana_jcb_card_uses_another_route",
+      "cannot_be_cancelled",
+    ],
   ],
   ["policy:j-point:bic-camera:eligibility", J_POINT_CONDITIONS],
-  ["policy:j-point:d-point:eligibility", J_POINT_CONDITIONS],
+  [
+    "policy:j-point:d-point:eligibility",
+    [...J_POINT_CONDITIONS, "docomo_business_members_excluded"],
+  ],
   [
     "policy:j-point:delta-skymiles:eligibility",
     [...J_POINT_CONDITIONS, "airline_card_points_excluded"],
@@ -69,15 +81,28 @@ const CONDITIONS_BY_POLICY = new Map<string, readonly ExchangeCondition[]>([
     [...J_POINT_CONDITIONS, "airline_card_points_excluded"],
   ],
   ["policy:j-point:joshin:eligibility", J_POINT_CONDITIONS],
-  ["policy:j-point:nanaco:eligibility", [...J_POINT_CONDITIONS, "receipt_step_required"]],
+  [
+    "policy:j-point:nanaco:eligibility",
+    [...J_POINT_CONDITIONS, "receipt_step_required", "cannot_be_cancelled"],
+  ],
   ["policy:j-point:ponta:eligibility", ["au_mobile_contract_required", "corporate_card_excluded"]],
   ["policy:j-point:rakuten:eligibility", J_POINT_CONDITIONS],
-  ["policy:j-point:waon-point:eligibility", [...J_POINT_CONDITIONS, "receipt_step_required"]],
+  [
+    "policy:j-point:waon-point:eligibility",
+    [...J_POINT_CONDITIONS, "waon_6900_card_only", "receipt_step_required", "cannot_be_cancelled"],
+  ],
   [
     "policy:v-point:ana-mileage-club:eligibility",
-    ["destination_member_number_required", "smbc_ana_card_uses_another_route"],
+    [
+      "destination_member_number_required",
+      "smbc_ana_card_uses_another_route",
+      "cannot_be_cancelled",
+    ],
   ],
-  ["policy:v-point:paypay-points:eligibility", ["account_link_required", "once_a_day"]],
+  [
+    "policy:v-point:paypay-points:eligibility",
+    ["account_link_required", "once_a_day", "cannot_be_cancelled"],
+  ],
 ]);
 
 export interface ExchangeCandidate {
@@ -96,18 +121,16 @@ export interface ExchangeCandidate {
   use: string | null;
   receive: string | null;
   remainder: string | null;
-  /** The buckets the quantity was taken from. */
-  bucketRefs: string[];
-  /** Those of them whose kind is unconfirmed, counted as if they were ordinary points. */
+  /** Counted buckets of unconfirmed kind, taken as ordinary points. */
   assumedBucketRefs: string[];
+  /** The holding's buckets the quantity leaves out; every other one is counted. */
   excluded: { bucketRef: string; reasonCode: string }[];
   /**
-   * The earliest expiry the provider displays on a counted bucket. The points
-   * leave the holding when the application is accepted, so this is the day to
-   * apply by, not the day the credit must arrive.
+   * The earliest expiry the provider displays on a counted bucket, to compare
+   * with the application day.
    */
   earliestDisplayedExpiry: TemporalValue | null;
-  /** The application day plus the latest arrival the provider states; an estimate. */
+  /** The application day plus the late end of the arrival the provider states; an estimate. */
   creditExpectedBy: string | null;
   /** What limits or qualifies this quantity. */
   reasonCodes: string[];
@@ -116,7 +139,18 @@ export interface ExchangeCandidate {
   evidenceRefs: string[];
 }
 
+/** The exclusions an offer's own terms decide, whatever the bucket holds. */
+const EXCLUDED_BY_TERMS = new Set([
+  "bucket_kind_not_eligible",
+  "restriction_not_eligible",
+  "not_consumable",
+]);
+
+/** A membership the offer asks for and no provider claim establishes. */
+const MEMBERSHIP_UNCONFIRMED = ["membership_out_of_scope", "membership_self_reported"];
+
 const NOT_POSSIBLE = new Set([
+  "no_eligible_bucket",
   "below_minimum",
   "offer_not_valid_at_clock",
   "application_deadline_passed",
@@ -177,16 +211,23 @@ export function exchangeCandidate(
   const { eligibility, assumed } = countedBuckets(holding.buckets, offer, membership);
   const left = new Set(eligibility.excluded.map((row) => row.bucketRef));
   const counted = holding.buckets.filter((bucket) => !left.has(bucket.bucketRef));
+  const refusedByTerms =
+    eligibility.excluded.length > 0 &&
+    eligibility.excluded.every((row) => EXCLUDED_BY_TERMS.has(row.reasonCode));
   const plan = simulateConversion(offer, eligibility.eligible);
   const reasons = new Set<string>([
     ...(assumed.length > 0 ? ["bucket_kind_assumed_regular"] : []),
-    ...(counted.length === 0 ? ["no_eligible_bucket"] : []),
+    ...(counted.length > 0 ? [] : [refusedByTerms ? "no_eligible_bucket" : "holding_not_read"]),
     ...(counted.length > 0 && left.size > 0 ? ["some_buckets_excluded"] : []),
     // An unconfirmed kind is said by the codes above, for the buckets it left out.
     ...eligibility.uncertaintyCodes.filter((code) => code !== "bucket_kind_unclassified"),
     ...plan.reasonCodes.filter(
       // Said by the eligibility check, or true of every candidate.
-      (code) => code !== "offer_not_verified" && code !== "credit_is_not_the_application",
+      // An empty selection sums to zero, which is not a balance below the minimum.
+      (code) =>
+        code !== "offer_not_verified" &&
+        code !== "credit_is_not_the_application" &&
+        (counted.length > 0 || code !== "below_minimum"),
     ),
   ]);
   // The route search's own judgement of a day: a validity or deadline that
@@ -221,7 +262,10 @@ export function exchangeCandidate(
   const codes = [...reasons];
   const state: ExchangeCandidateState = codes.some((code) => NOT_POSSIBLE.has(code))
     ? "not-possible"
-    : plan.feasible && counted.length > 0 && !reasons.has("offer_period_unknown")
+    : plan.feasible &&
+        counted.length > 0 &&
+        !reasons.has("offer_period_unknown") &&
+        !MEMBERSHIP_UNCONFIRMED.some((code) => reasons.has(code))
       ? "conditional"
       : "not-computed";
   const amount = (value: (typeof plan)["use"]): string | null =>
@@ -243,7 +287,6 @@ export function exchangeCandidate(
     use: amount(plan.use),
     receive: amount(plan.receive),
     remainder: amount(plan.remainder),
-    bucketRefs: counted.map((bucket) => bucket.bucketRef),
     assumedBucketRefs: assumed,
     excluded: eligibility.excluded,
     earliestDisplayedExpiry,
@@ -259,7 +302,36 @@ export function exchangeCandidate(
   };
 }
 
-/** Every stored offer that starts from the holding's own unit, each on its own. */
+/** The first day a stored validity names; null when it names none. */
+function startDay(offer: ConversionOffer): string | null {
+  const { validTime } = offer;
+  if (validTime.kind === "open-ended") return validTime.start;
+  if (validTime.kind === "local-date") return validTime.value;
+  if (validTime.kind !== "period") return null;
+  const bounds = periodBounds(validTime);
+  return bounds === null ? null : formatLocalDate(bounds.start);
+}
+
+/**
+ * The stored versions of one offer that can speak for `day`. A changed page is
+ * a new version that starts later, and nothing ends the older row, so among
+ * the versions in force the latest start replaces the others. With none in
+ * force the latest start is kept to say so. Two versions with the same latest
+ * start, or a start that cannot be read, leave no single answer: all are kept
+ * and `exchangeCandidates` computes none of them.
+ */
+function versionsOn(versions: readonly ConversionOffer[], day: string, zone: string) {
+  const inForce = versions.filter(
+    (offer) => coversApplicationDay(offer.validTime, day, zone) !== false,
+  );
+  const pool = inForce.length > 0 ? inForce : versions;
+  const starts = pool.map(startDay);
+  if (starts.some((start) => start === null)) return pool;
+  const latest = starts.reduce((a, b) => (a! > b! ? a : b));
+  return pool.filter((_, index) => starts[index] === latest);
+}
+
+/** Every offer that starts from the holding's own unit, each on its own. */
 export function exchangeCandidates(
   holding: RewardHolding,
   offers: readonly ConversionOffer[],
@@ -270,10 +342,27 @@ export function exchangeCandidates(
   const own = membership.filter(
     (state) => state.programId === holding.programId && state.holdingRef === holding.holdingRef,
   );
-  return offers
-    .filter(
-      (offer) =>
-        offer.sourceProgramRef === holding.programId && offer.fromUnitRef === holding.unitRef,
-    )
-    .map((offer) => exchangeCandidate(holding, offer, own, appliedOn, zone));
+  const byOffer = new Map<string, ConversionOffer[]>();
+  for (const offer of offers) {
+    if (offer.sourceProgramRef !== holding.programId || offer.fromUnitRef !== holding.unitRef)
+      continue;
+    byOffer.set(offer.offerId, [...(byOffer.get(offer.offerId) ?? []), offer]);
+  }
+  return [...byOffer.values()].flatMap((versions) => {
+    const current = versionsOn(versions, appliedOn, zone);
+    return current.map((offer) => {
+      const candidate = exchangeCandidate(holding, offer, own, appliedOn, zone);
+      return current.length === 1
+        ? candidate
+        : {
+            ...candidate,
+            state: "not-computed" as const,
+            use: null,
+            receive: null,
+            remainder: null,
+            creditExpectedBy: null,
+            reasonCodes: [...candidate.reasonCodes, "offer_version_not_selected"],
+          };
+    });
+  });
 }

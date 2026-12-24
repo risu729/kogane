@@ -250,11 +250,12 @@ test("migrations seed only programmes with a documented unit and refuses an unve
       deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
     },
   ]);
-  // No conversion offer is seeded: the one candidate route is search-excerpt
-  // evidence only and could not be simulated.
+  // Only offers whose terms docs/sources quotes are seeded (CORE 0163).
   expect(
-    await env.DB.prepare("SELECT count(*) AS n FROM conversion_offers").first<number>("n"),
-  ).toBe(0);
+    await env.DB.prepare(
+      `SELECT count(*) AS n,sum(verification='verified') AS verified FROM conversion_offers`,
+    ).first(),
+  ).toEqual({ n: 12, verified: 12 });
   // The CHECK forbids an unverified rule that would still compute a deadline.
   await expect(
     env.DB.prepare(
