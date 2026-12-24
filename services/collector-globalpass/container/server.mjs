@@ -20,6 +20,8 @@ import { startConnectRelay } from "./connect-relay.mjs";
 
 const LOGIN_URL = "https://www.debit.vpass.ne.jp/p/login/RW1312010001?cc=01006";
 const GLOBALPASS_HOST = "www.debit.vpass.ne.jp";
+// The login form posts below this address (observed 2026-12-23), once per run.
+const LOGIN_POST_PREFIX = `https://${GLOBALPASS_HOST}/p/login/`;
 const TURNSTILE_HOST = "challenges.cloudflare.com";
 const TURNSTILE_HELPER_HOST = "brunhild.challenges.cloudflare.com";
 const PROBE_EGRESS_HOST = "kogane-globalpass-collector-poc.takuanimal.workers.dev";
@@ -758,6 +760,7 @@ const collect = (payload, response) =>
     },
     config: {
       loginUrl: LOGIN_URL,
+      loginPostPrefix: LOGIN_POST_PREFIX,
       allowedHosts: RELAY_HOSTS,
       runtimeRevision: RUNTIME_REVISION,
       httpHostClass,
