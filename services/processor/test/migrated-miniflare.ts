@@ -104,7 +104,7 @@ async function build(scripts: readonly string[], target: string): Promise<void> 
   }
 }
 
-/** By digest: the builds this file has started or found done. */
+/** By digest: the builds this worker has started or found done. */
 const templates = new Map<string, Promise<void>>();
 
 /** The database file the scripts leave in an empty D1 database. */

@@ -125,9 +125,10 @@ test(
     // A file that shares one workerd or Chromium across its cases declares them
     // with settledTest(). A run with a fresh global per file kills that process
     // at the first timeout (services/processor/test/bun-timeout-kill.test.ts).
+    const parallel = (command: string) => /\bbun test\b.*\s--parallel(?:=|\s|$)/u.test(command);
     const sharing = tasks.filter(
       ({ dir, run }) =>
-        (run ?? []).some((command) => String(command).includes("bun test --parallel")) &&
+        (run ?? []).some((command) => parallel(String(command))) &&
         defaultFiles(String(dir)).some((file) =>
           readFileSync(join(String(dir), file), "utf8").includes("= settledTest()"),
         ),
@@ -138,7 +139,9 @@ test(
       "//services/processor:test",
       ...SHARDS.map((index) => `//services/processor:test-shard-${index}`),
     ]);
-    for (const { run } of sharing) expect(String(run)).toContain(" --no-isolate");
+    for (const { run } of sharing)
+      for (const command of (run ?? []).map(String).filter(parallel))
+        expect(command).toMatch(/\s--no-isolate(?:\s|$)/u);
 
     const plan = native(
       ["mise", "run", "--dry-run", "--jobs", "1", "ci:remainder"],

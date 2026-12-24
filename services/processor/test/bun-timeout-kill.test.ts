@@ -31,8 +31,6 @@ test.each([
     const second = new URL("./fixtures/bun-timeout-kill-second.ts", import.meta.url).pathname;
     const run = Bun.spawn([process.execPath, "test", ...flags, fixture, second], {
       cwd: new URL("./fixtures/", import.meta.url).pathname,
-      // This file runs in such a worker itself.
-      env: { ...process.env, JEST_WORKER_ID: undefined },
       stdout: "pipe",
       stderr: "pipe",
     });
@@ -46,7 +44,8 @@ test.each([
     expect({ exitCode, fate: fate === undefined ? null : JSON.parse(fate) }).toEqual({
       // The deliberate timeout is the one failing case.
       exitCode: 1,
-      fate: { worker, atLoad, inHook: "SIGTERM" },
+      // A worker is a child of the process started above.
+      fate: { parent: worker ? run.pid : process.pid, atLoad, inHook: "SIGTERM" },
     });
     expect(output).toContain(`killed ${count}`);
     expect(output).toMatch(/\(fail\) times out/u);

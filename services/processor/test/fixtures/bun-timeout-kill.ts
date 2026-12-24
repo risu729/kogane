@@ -36,7 +36,7 @@ test("reports", async () => {
   console.log(
     "FATE " +
       JSON.stringify({
-        worker: process.env.JEST_WORKER_ID !== undefined,
+        parent: process.ppid,
         atLoad: await fate(atLoad),
         inHook: await fate(inHook),
       }),

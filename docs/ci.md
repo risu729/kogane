@@ -135,6 +135,9 @@ files share a workerd or a Chromium across cases (the processor, `apps/web` and
 worker runs share its global, as all files did when one process ran the suite.
 With `--isolate`, Bun 1.4.4 also kills at a timeout the processes a file started
 while it loaded, so one slow case failed every later case of its file (below).
+The cost of the shared global: when a case times out before it restores a fake
+clock or a spy, the next file of that worker can still see it. A green run is
+not affected.
 
 `ci:remainder:workspaces` lists the workspaces of the `Repository` job, and the
 Docker dry-run bodies wait for them. A new workspace or executable CI leaf must
