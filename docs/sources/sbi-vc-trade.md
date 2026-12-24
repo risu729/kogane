@@ -1534,7 +1534,7 @@ movements sharing a pair. Earlier check artifacts retain their original
 meaning.
 
 [Issue 1249](https://github.com/risu729/kogane/issues/1249) stays open for
-annual PDFs, daily reports and priced valuation history. The dated quantities
+annual PDFs, daily reports and the P&L CSV's prices. The dated quantities
 are covered by the
 [existing balance check](#2026-12-10-balance-history-is-already-held-no-new-transport).
 
@@ -1839,11 +1839,12 @@ and why:
   HTTP (compare section 20) for data already held.
 - **No Socket.IO client.**
 
-The catalogue's `valuation_history` stays `not_collected` for
-[#1249](https://github.com/risu729/kogane/issues/1249). These are quantities,
-not the provider's valuations. Priced history exists only in the report PDFs
-and in the P&L CSV's rate and yen-amount columns. #1249 keeps those and the
-daily and annual reports.
+The catalogue's `valuation_history` stayed `not_collected` for
+[#1249](https://github.com/risu729/kogane/issues/1249) until the
+[month-end values](#2026-12-24-month-end-values-in-the-monthly-report). These
+are quantities, not the provider's valuations. Priced history exists only in the
+report PDFs and in the P&L CSV's rate and yen-amount columns. #1249 keeps the
+CSV's columns and the daily and annual reports.
 
 ## 2026-12-21: execution direction and archived parser inputs
 
