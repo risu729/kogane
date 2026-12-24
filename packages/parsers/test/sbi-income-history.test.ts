@@ -7,7 +7,7 @@ import {
   readIncomeJson,
   validateIncomeHistory,
 } from "../src/parsers/sbi-income-history-schema.ts";
-import { incomeBundle } from "./fixtures/sbi-income.ts";
+import { incomeBundle, pagedIncomeBundle } from "./fixtures/sbi-income.ts";
 
 const meta = (dataset: string): ArtifactMeta => ({
   id: 1,
@@ -157,11 +157,16 @@ test("unknown products/accounts/currencies, inconsistent controls and unobserved
   const count = incomeBundle("income");
   count.summaryText = count.summaryText.replace('"countTotal":3', '"countTotal":4');
   expect(() => validateIncomeHistory(count, "income")).toThrow("sbi_income_history_count");
-  const continuation = incomeBundle("gains");
-  continuation.summaryText = continuation.summaryText.replaceAll('"total":1', '"total":31');
-  expect(() => validateIncomeHistory(continuation, "gains")).toThrow(
-    "sbi_income_history_pagination_unobserved",
-  );
+  for (const [total, code] of [
+    [31, "count"],
+    [3001, "pagination_unobserved"],
+  ]) {
+    const continuation = incomeBundle("gains");
+    continuation.summaryText = continuation.summaryText.replaceAll('"total":1', `"total":${total}`);
+    expect(() => validateIncomeHistory(continuation, "gains")).toThrow(
+      `sbi_income_history_${code}`,
+    );
+  }
   const all = incomeBundle("gains");
   all.allSummaryText = all.allSummaryText!.replace(
     '"assetsBalanceCategory":"DOMESTIC_STOCK_SPOT"',
@@ -224,4 +229,66 @@ test("a US summary may omit its yen gross and tax totals while the USD totals ar
     '"receivedTotal":null',
   );
   expect(() => validateIncomeHistory(receivedNull, "income")).toThrow("sbi_income_history_schema");
+});
+
+test("a history of several pages gives every row once, located in its own page", () => {
+  const result = sbiIncomePayments.parse(bytes(pagedIncomeBundle()), meta("income-payments"));
+  const nets = result.observations.filter(
+    (row): row is ValuationObservation => row.kind === "valuation" && row.metric === "income_net",
+  );
+  expect(nets).toHaveLength(33);
+  expect(new Set(nets.map((row) => row.subject)).size).toBe(33);
+  expect([nets[29]!, nets[30]!, nets[32]!].map((row) => row.rawLocator)).toEqual([
+    "json:$.rowsText.dividends[29].receivedAmount",
+    "json:$.nextRowsTexts[0].dividends[0].receivedAmount",
+    "json:$.nextRowsTexts[0].dividends[2].receivedAmountLc",
+  ]);
+  expect(result.coverage![0]).toMatchObject({ completeness: "complete" });
+});
+
+test("several pages are refused unless they hold exactly the rows the summary counts", () => {
+  type Rows = { dividends: Record<string, unknown>[] };
+  const changed = (change: (first: Rows, next: Rows) => void) => {
+    const bundle = pagedIncomeBundle();
+    const first = JSON.parse(bundle.rowsText) as Rows;
+    const next = JSON.parse(bundle.nextRowsTexts![0]!) as Rows;
+    change(first, next);
+    return {
+      ...bundle,
+      rowsText: JSON.stringify(first),
+      nextRowsTexts: [JSON.stringify(next)],
+    };
+  };
+  const refused = (bundle: unknown, code: string) =>
+    expect(() => validateIncomeHistory(bundle, "income")).toThrow(`sbi_income_history_${code}`);
+  expect(
+    validateIncomeHistory(
+      changed(() => {}),
+      "income",
+    ).records,
+  ).toHaveLength(33);
+  // A row moved between the pages keeps the total but leaves one page short.
+  refused(
+    changed((first, next) => next.dividends.push(first.dividends.pop()!)),
+    "count",
+  );
+  // A second page that repeats a row in place of another keeps every count;
+  // only the category's stated total tells.
+  for (const [index, field, value] of [
+    [0, "receivedAmount", 15],
+    [2, "receivedAmountLc", 0.28],
+  ] as const)
+    refused(
+      changed((_, next) => {
+        next.dividends[index]![field] = value;
+      }),
+      "count",
+    );
+  const paged = pagedIncomeBundle();
+  const { nextRowsTexts: _pages, ...onePage } = paged;
+  refused({ ...paged, nextRowsTexts: [] }, "schema");
+  refused({ ...paged, nextRowsTexts: [...paged.nextRowsTexts!, '{"dividends":[]}'] }, "count");
+  refused(onePage, "schema");
+  refused({ ...onePage, schemaVersion: "sbi-provider-income-history-v1" }, "count");
+  refused({ ...paged, schemaVersion: "sbi-provider-income-history-v1" }, "schema");
 });

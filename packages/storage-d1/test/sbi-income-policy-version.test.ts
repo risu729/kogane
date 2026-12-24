@@ -8,12 +8,12 @@ import {
 } from "../../parsers/src/parsers/sbi-income-history.ts";
 
 const sql = readFileSync(
-  new URL("../migrations/core/0103_sbi_income_policy_version_0_1_3.sql", import.meta.url),
+  new URL("../migrations/core/0162_sbi_income_policy_version_0_1_4.sql", import.meta.url),
   "utf8",
 );
 let image: Uint8Array;
 beforeAll(() => {
-  const db = coreDatabase("0017", "0103");
+  const db = coreDatabase("0017", "0162");
   image = db.serialize();
   db.close();
 }, 60_000);
@@ -28,8 +28,8 @@ test("the income pins follow the deployed parser version and nothing else moves"
   const db = Database.deserialize(image);
   const before = policies(db);
   expect(before.filter(income).map((row) => row["required_parser_version"])).toEqual([
-    "0.1.2",
-    "0.1.2",
+    "0.1.3",
+    "0.1.3",
   ]);
   db.exec(sql);
   const after = policies(db);
@@ -37,7 +37,7 @@ test("the income pins follow the deployed parser version and nothing else moves"
     sbiIncomePayments.version,
     sbiRealisedGains.version,
   ]);
-  expect(after.filter(income).every((row) => row["updated_at_ms"] === 1795132800000)).toBe(true);
+  expect(after.filter(income).every((row) => row["updated_at_ms"] === 1798070400000)).toBe(true);
   // Every other row and every other field of the moved rows is unchanged.
   expect(after.filter((row) => !income(row))).toEqual(before.filter((row) => !income(row)));
   const strip = (row: Record<string, unknown>) => {
@@ -64,6 +64,6 @@ test("an operator's own pin is left alone", () => {
   );
   expect(
     after.find((row) => row["parser_name"] === "sbi-realised-gains")!["required_parser_version"],
-  ).toBe("0.1.3");
+  ).toBe("0.1.4");
   db.close();
 });

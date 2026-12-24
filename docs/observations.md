@@ -16,6 +16,23 @@ describes code on disk. Where the PoC is deliberately minimal, or where its
 behaviour diverges from what the schema comments claim, this document says so
 rather than describing an intention as a fact.
 
+## SBI Securities: dividends and realised gains over 30 rows (0.1.4)
+
+2026-12-24
+([ADR 0106](adr/0106-sbi-reported-income-and-gains.md#amendment-2026-12-24-a-history-over-30-rows-is-read-page-by-page)).
+A history of more than 30 rows is collected as several pages, in the bundle
+`sbi-provider-income-history-v2` with `nextRowsTexts`. 0.1.4 reads both bundles.
+A row of a later page has the locator `json:$.nextRowsTexts[n]...`. A history of
+one page gives the same observations as 0.1.3.
+
+| Parser              | Previous | Release |
+| ------------------- | -------- | ------- |
+| sbi-income-payments | 0.1.3    | 0.1.4   |
+| sbi-realised-gains  | 0.1.3    | 0.1.4   |
+
+Migration 0162 moves the two snapshot-policy pins to 0.1.4. The stored captures
+are re-parsed by the repair lane.
+
 ## SBI Securities: USD cash is the current day's row and enters current reads (cash balances 0.2.3)
 
 2026-12-24

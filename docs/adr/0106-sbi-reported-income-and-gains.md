@@ -4,6 +4,8 @@
   [#1282](https://github.com/risu729/kogane/pull/1282))
 - Date: 2026-11-10
 - Issue: [#1236](https://github.com/risu729/kogane/issues/1236)
+- Amended: 2026-12-24,
+  [a history over 30 rows is read page by page](#amendment-2026-12-24-a-history-over-30-rows-is-read-page-by-page)
 
 ## Context
 
@@ -127,3 +129,61 @@ fresh initialization, repeated reopening, repair of one missing policy while
 preserving an operator alternative, and the two histories' complete-empty
 replacement. Their coverage fixtures keep this behavior separate from existing
 coverage policies that retain old rows on empty.
+
+## Amendment 2026-12-24: a history over 30 rows is read page by page
+
+- Status: accepted
+- Date: 2026-12-24
+- Issue: [#1236](https://github.com/risu729/kogane/issues/1236)
+
+### Context
+
+The decision above refuses more than 30 rows, because continuation was
+unobserved. The account's payments are close to that limit, and the first
+payment over it would stop the whole income history. The continuation was
+observed on 2026-12-24
+([source notes](../sources/sbi-securities.md#2026-12-24-my-assets-rows-continue-by-row-offset)):
+`offset` is the 1-based number of the first row, and rows of one day have no
+stated order.
+
+### Options considered
+
+1. **Ask for more rows at once** (`limit=100` was answered in full).
+   Rejected: it only moves the limit, and the site's own page never sends it.
+2. **Split the retention into date ranges of at most 30 rows.** Rejected: more
+   requests and more code, and a day with over 30 rows would still fail.
+3. **Walk the row offset until the summary's count is reached.** Chosen.
+
+### Decision
+
+- Read `offset=1`, then `31`, `61` and so on, as many pages as the summary's
+  count asks for and at most 100. The first page is always read, so a short
+  history makes the same requests as before.
+- Every page but the last must hold 30 rows and the last one the rest. The
+  counts per category must match as before.
+- Rows of one day can change places between two requests, so a page could repeat
+  one row and lose another without changing any count. With more than one page,
+  the received amounts of each category (in yen, or in USD for US stock) must
+  therefore add up to the category's own total, and the gains to theirs.
+- One page keeps the bundle `sbi-provider-income-history-v1` and its source
+  keys. More pages give `sbi-provider-income-history-v2`, which adds
+  `nextRowsTexts`; each page is its own source artifact
+  (`...-rows-page-NNNN-source.json`). Parsers 0.1.4 read both, and migration
+  0162 moves the two snapshot-policy pins.
+- Realised gains use the same walk. Only one sale exists, so the meaning of
+  their offset is not observed; a different meaning fails the checks above and
+  keeps the last complete history.
+
+### Consequences
+
+A history over 3,000 rows is refused with
+`sbi_income_history_pagination_unobserved`. A swap between two rows of the same
+category and the same received amount would not be noticed.
+
+### Verification
+
+`packages/parsers/test/sbi-income-history.test.ts` (pages, short and repeated
+pages, totals), `services/collector-sbi-securities/test/income-history.test.ts`
+(requests, sources, inventory) and
+`services/processor/test/sbi-income-history.test.ts` (publication and current
+read of two pages).
