@@ -288,6 +288,13 @@ describe("G1-02/G1-15 the SBI Securities run is written to the shared bucket, te
       endValue: null,
       unitKeys: ["domestic"],
     });
+
+    // A mailbox run that left older documents out asked for no snapshot (ADR 0154).
+    const recent = { ...input, runId: `${input.runId}-recent`, mailboxRange: "recent" as const };
+    await persistSbiRun(env.DATA, recent);
+    const windowed = await readTerminal(env.DATA, "sbi-securities", recent.runId);
+    if (windowed.outcome !== "found") throw new Error("terminal_missing");
+    expect(windowed.manifest.requestedScope.scopeKind).toBe("unspecified");
     expect(read.manifest.ranges).toEqual([]);
     expect(read.manifest.units.map((unit) => unit.unitKey)).toEqual(["domestic"]);
   });

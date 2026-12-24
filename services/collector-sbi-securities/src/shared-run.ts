@@ -27,6 +27,7 @@ import {
   type TerminalTransformation,
   type TerminalUnit,
 } from "../../../packages/collection/src/index";
+import type { ReadRange } from "../../../packages/collection/src/read-range";
 import type { Artifact, CollectionScope } from "./types";
 import { sbiArtifactKey, SbiHistoryError } from "./history-windows";
 import { isAssetHistoryError } from "../../../packages/parsers/src/parsers/sbi-asset-history-schema";
@@ -107,6 +108,8 @@ export interface SbiSharedRun {
   readonly scope: CollectionScope;
   /** The trade-history window the trigger asked for, when it named one. */
   readonly window?: { readonly from: string; readonly to: string };
+  /** How far back the mailbox run downloaded documents (ADR 0154). */
+  readonly mailboxRange?: ReadRange;
   readonly artifacts: readonly Artifact[];
   readonly failures: readonly SharedFailure[];
   readonly mailboxUnits?: readonly MailboxUnit[];
@@ -257,9 +260,15 @@ export async function sbiRunPlan(run: SbiSharedRun): Promise<PersistRunPlan> {
       : { acquisitionSessionRef: run.acquisitionSessionRef }),
     // Positions are a snapshot whatever the trigger said; the window only
     // bounds the trade histories, so it is a requested range and the scope is
-    // a date range only when one was asked for.
+    // a date range only when one was asked for. A mailbox run that leaves older
+    // documents out asked for no full snapshot either.
     requestedScope: {
-      scopeKind: run.window === undefined ? "full_snapshot" : "date_range",
+      scopeKind:
+        run.window !== undefined
+          ? "date_range"
+          : run.mailboxRange === "recent"
+            ? "unspecified"
+            : "full_snapshot",
       startValue: run.window?.from ?? null,
       endValue: run.window?.to ?? null,
       unitKeys: units.map((unit) => unit.unitKey),

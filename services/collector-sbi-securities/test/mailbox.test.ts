@@ -31,6 +31,7 @@ function capture(rows = [mailboxRow()], options: { broken?: string; bytes?: Uint
 async function run(
   input: ReturnType<typeof capture>,
   extra: {
+    since?: string | null;
     startIdentity?: string | null;
     byteBudget?: number;
     deadline?: number;
@@ -48,6 +49,7 @@ async function run(
     onError: (error) => errors.push(error),
     deadline: extra.deadline ?? Date.now() + 100000,
     signal: extra.signal ?? new AbortController().signal,
+    since: extra.since ?? null,
     startIdentity: extra.startIdentity ?? null,
     onProgress: (pointer) => {
       next = pointer;
@@ -75,6 +77,38 @@ test("retains valid sibling PDFs and unsupported row metadata without financial 
     rows,
   });
   expect(source.calls).not.toContain("detail:synthetic-unknown");
+  expect(result.next).toBeNull();
+});
+
+test("a daily run downloads recent documents, lists every one and says nothing of the rest", async () => {
+  const rows = [
+    { ...mailboxRow("synthetic-old"), sBaseDate: "20261130" },
+    { ...mailboxRow("synthetic-edge"), sBaseDate: "20261201" },
+    { ...mailboxRow("synthetic-new"), sBaseDate: "20270104" },
+  ];
+  const source = capture(rows);
+  const result = await run(source, { since: "2026-12" });
+  expect(source.calls.filter((call) => call.startsWith("pdf:")).sort()).toEqual([
+    "pdf:synthetic-edge",
+    "pdf:synthetic-new",
+  ]);
+  expect(result.units.filter((unit) => unit.unitKey.startsWith("mailbox-document-"))).toHaveLength(
+    2,
+  );
+  expect(result.artifacts[0]!.body).toMatchObject({ total: 3, rows });
+  expect(result.next).toBeNull();
+});
+
+test("a daily run finishes the full walk an earlier run could not", async () => {
+  const rows = [
+    { ...mailboxRow("synthetic-old"), sBaseDate: "20260105" },
+    { ...mailboxRow("synthetic-new"), sBaseDate: "20270104" },
+  ];
+  const cut = await run(capture(rows), { byteBudget: pdf.byteLength });
+  expect(cut.next).not.toBeNull();
+  const source = capture(rows);
+  const result = await run(source, { since: "2026-12", startIdentity: cut.next! });
+  expect(source.calls.filter((call) => call.startsWith("pdf:"))).toHaveLength(2);
   expect(result.next).toBeNull();
 });
 

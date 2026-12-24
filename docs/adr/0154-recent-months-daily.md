@@ -4,8 +4,7 @@
   2026-12-24 14:45 UTC.
 - Date: 2026-12-24 UTC
 - Scope: [#1978](https://github.com/risu729/kogane/issues/1978). SBI VC Trade
-  first; Money Forward, SBI Securities and Sony Bank follow with their own
-  amendments here.
+  and SBI Securities; Money Forward and Sony Bank follow here.
 
 ## Context
 
@@ -31,7 +30,9 @@ changed in 35 of 436, the previous in 22 of 452, the one before in 1 of 452.
   reads everything, and so does every requested run
   (`packages/collection/src/read-range.ts`).
 - How many months are recent is each source's own number, taken from what was
-  seen to change: SBI VC Trade documents 2.
+  seen to change: SBI VC Trade documents 2, SBI Securities documents 2. None of
+  the 81 SBI Securities documents stored from 12-02 to 12-24 changed, and the 6
+  new ones came at most 6 days after their base date.
 - Balances, holdings, sign-in checks and the lists that name what the provider
   offers are read whole every day.
 - A run records only what it read. It has no unit for a document or month it

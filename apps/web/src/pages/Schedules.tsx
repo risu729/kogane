@@ -54,6 +54,13 @@ const NAMES: Record<string, string> = {
   "smbc-direct": "SMBCダイレクト",
   "vpoint-pay": "VポイントPay",
 };
+
+/** What a requested run reads whole and the daily run does not (ADR 0042, ADR 0154). */
+const READ_WHOLE_ON_REQUEST: Readonly<Record<string, string>> = {
+  "prestia-bank": "取引明細書の PDF は、銀行にある全期間分を取得します。",
+  "sbi-vc-trade": "月次報告書と損益計算用データは、掲載されている全期間分を取得します。",
+  "sbi-securities": "電子交付書面は、掲載されている全期間分を取得します。",
+};
 // One label per status the occurrence table's CHECK allows (CORE 0085); a
 // label for any other status is a type error.
 const STATUS = {
@@ -285,12 +292,7 @@ function CollectionRequest({
           <p>
             {name(value.id)}
             にログインし、毎日の収集と同じ範囲を取得します。
-            {value.id === "prestia-bank"
-              ? "取引明細書の PDF は、銀行にある全期間分を取得します。"
-              : null}
-            {value.id === "sbi-vc-trade"
-              ? "月次報告書と損益計算用データは、掲載されている全期間分を取得します。"
-              : null}
+            {READ_WHOLE_ON_REQUEST[value.id]}
             期間は指定できません。収集が始まった依頼は取り消せません。送信する前に、次の状態を確認してください。
           </p>
           {unresolved !== null && unresolved.key === pending.key ? (

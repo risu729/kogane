@@ -254,7 +254,7 @@ Rules that hold for every collector below:
   request is started by the Processor's dispatch lane, and it collects the job's
   daily scope (for PRESTIA also every statement PDF,
   [ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement),
-  and for SBI VC Trade every offered report document,
+  and for SBI VC Trade and SBI Securities every offered document,
   [ADR 0154](adr/0154-recent-months-daily.md)),
   not the requested window. See [current status](current-status.md) and
   [schedules](schedules.md).
@@ -1245,14 +1245,18 @@ existing financial terminal's publication eligibility. Registration v11 maps
 `delivered-document-pdf` only, freezing v1–v10 mappings; the metadata parser
 emits evidence-only coverage with independent unit eligibility on partial runs.
 A bounded round-robin hash cursor commits only after durable terminal
-persistence. The 2026-12-02 21:00 UTC scheduled run was the first to archive the
-whole current list (75 documents, 75 `delivered-document-pdf` units current
-under the metadata parser, no failures). The legacy archive for documents on or
-before 2022-04-22 (a separate link beside the mailbox) is out of scope by the
-owner's decision (2026-12-04 15:26 UTC), so the catalogue lists `document` as
-collected. Multi-file, non-PDF, unknown-kind and multi-group details are still
-refused per document (that unit stays partial), and lists over 999 rows are
-refused
+persistence. A scheduled run downloads the documents dated in the current or
+previous month; the 1st and the 15th in Tokyo, a requested run and a run that
+finds an unfinished walk's cursor download all of them
+([ADR 0154](adr/0154-recent-months-daily.md)). The list itself is stored whole
+every time, and a document left out has no unit. The 2026-12-02 21:00 UTC
+scheduled run was the first to archive the whole current list (75 documents, 75
+`delivered-document-pdf` units current under the metadata parser, no failures).
+The legacy archive for documents on or before 2022-04-22 (a separate link beside
+the mailbox) is out of scope by the owner's decision (2026-12-04 15:26 UTC), so
+the catalogue lists `document` as collected. Multi-file, non-PDF, unknown-kind
+and multi-group details are still refused per document (that unit stays
+partial), and lists over 999 rows are refused
 ([ADR 0108](adr/0108-sbi-delivered-documents.md)).
 
 | Artifact key                                 | Role                | Unit                    |

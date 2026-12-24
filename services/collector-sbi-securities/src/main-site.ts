@@ -109,6 +109,8 @@ export async function collectMainSiteArtifacts(options: {
   onMailboxUnit?: (unit: MailboxUnit) => void;
   onMailboxError?: (error: MailboxError) => void;
   onMailboxArtifact?: (artifact: Artifact) => void;
+  /** The oldest month of delivered documents to download; every one when absent. */
+  mailboxSince?: string | null;
   mailboxDeadline?: number;
   mailboxSignal?: AbortSignal;
   deferMailbox?: (collect: (startIdentity: string | null) => Promise<void>) => void;
@@ -155,6 +157,7 @@ export async function collectMainSiteArtifacts(options: {
         retain: options.onMailboxArtifact ?? retain,
         deadline: options.mailboxDeadline ?? Date.now(),
         signal: options.mailboxSignal ?? new AbortController().signal,
+        since: options.mailboxSince ?? null,
         startIdentity,
         onProgress: (nextIdentity) => options.onMailboxProgress?.(nextIdentity),
         onUnit: (unit) => options.onMailboxUnit?.(unit),

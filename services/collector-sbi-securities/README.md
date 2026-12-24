@@ -111,21 +111,24 @@ bytes share one DATA object while distinct document identities keep distinct
 references. Changed bytes retain a new immutable revision.
 
 Responses are bounded before buffering (256 KiB HTML, 2 MiB JSON and 4 MiB per
-PDF). A run retains at most 48 MiB of PDFs and stops mailbox work before the
-shared collection start plus eleven minutes. If it cannot finish, the next
-stable identity is stored in operational `sbi_mailbox_progress` only after
-terminal persistence, with a previous-run comparison. The next run resumes at
-that identity, wraps once and later refetches earlier documents; no identity is
-assumed to have immutable bytes. A persistence failure does not advance the
-pointer. The existing source lease remains the concurrency boundary. Its
-original abort signal gates every mailbox request and loop, cancels body
-streaming and prevents cursor commits after lease loss. The financial terminal
-is stored before mailbox work starts. Mailbox data has a separate
-`<financial-run-id>-mailbox` terminal with the same acquisition reference/start
-time and no financial units or ranges. Its refusal cannot make the financial run
-partial. The cursor references only its durable mailbox run; operations retain
-both known durable run IDs even if a later cursor/lease failure makes the
-operation fail. Supplementary financial refusals use independent units under
+PDF). A daily run downloads the documents of the current and previous month and
+twice a month all of them
+([ADR 0154](../../docs/adr/0154-recent-months-daily.md)). A run retains at most
+48 MiB of PDFs and stops mailbox work before the shared collection start plus
+eleven minutes. If it cannot finish, the next stable identity is stored in
+operational `sbi_mailbox_progress` only after terminal persistence, with a
+previous-run comparison. The next run resumes at that identity, wraps once and
+later refetches earlier documents; no identity is assumed to have immutable
+bytes. A persistence failure does not advance the pointer. The existing source
+lease remains the concurrency boundary. Its original abort signal gates every
+mailbox request and loop, cancels body streaming and prevents cursor commits
+after lease loss. The financial terminal is stored before mailbox work starts.
+Mailbox data has a separate `<financial-run-id>-mailbox` terminal with the same
+acquisition reference/start time and no financial units or ranges. Its refusal
+cannot make the financial run partial. The cursor references only its durable
+mailbox run; operations retain both known durable run IDs even if a later
+cursor/lease failure makes the operation fail. Supplementary financial refusals
+use independent units under
 [ADR 0109](../../docs/adr/0109-sbi-supplemental-unit-eligibility.md): retained
 yen/foreign cash, income/gains and weekly assets each preserve complete core
 publication and healthy siblings. A partial domestic or foreign core still

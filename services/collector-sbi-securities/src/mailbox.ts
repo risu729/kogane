@@ -32,6 +32,12 @@ export async function collectMailbox(options: {
   readonly onError: (error: MailboxError) => void;
   readonly deadline: number;
   readonly signal: AbortSignal;
+  /**
+   * The oldest month, `YYYY-MM`, whose documents this run downloads; null for
+   * every listed document (ADR 0154). A walk an earlier run could not finish
+   * (`startIdentity`) is finished whatever this says.
+   */
+  readonly since: string | null;
   readonly startIdentity: string | null;
   readonly onProgress: (nextIdentity: string | null) => void;
   /** Synthetic tests can exercise continuation without allocating the production ceiling. */
@@ -98,8 +104,13 @@ export async function collectMailbox(options: {
       },
     });
     options.onUnit({ unitKey: MAILBOX_INDEX_UNIT, coverageStatus: "complete" });
+    // A listed document this run leaves out has no unit: the run says nothing of it.
+    const since = options.startIdentity === null ? options.since?.replace("-", "") : undefined;
+    const rows = inventory.rows.filter(
+      (row) => since === undefined || row.sBaseDate.slice(0, 6) >= since,
+    );
     const ordered = await Promise.all(
-      inventory.rows.map(async (row) => ({ row, ...(await mailboxDocumentIdentity(row)) })),
+      rows.map(async (row) => ({ row, ...(await mailboxDocumentIdentity(row)) })),
     );
     ordered.sort((a, b) => a.identity.localeCompare(b.identity));
     const located =
