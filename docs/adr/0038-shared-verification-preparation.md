@@ -126,9 +126,11 @@ cases since the decision above, and a pull request waited 14 to 19 minutes.
 Decision:
 
 - Every heavy Bun suite runs with `bun test --parallel`: one worker process per
-  CPU, one file at a time in each. A `wait_for` chain keeps two heavy suites
-  from running at once in one graph, so a suite never shares its CPUs with
-  another.
+  CPU, one file at a time in each. The hosted processor suite uses three shards
+  of two workers, because each worker also drives a workerd process and more of
+  them left some cases little room inside their deadline. A `wait_for` chain
+  keeps two heavy suites from running at once in one graph, so a suite never
+  shares its CPUs with another.
 - Test stores start from a copy of a migrated database instead of applying every
   migration again ([ci.md](../ci.md#native-monorepo-tasks)). The template is
   built by the real migrations, through D1 for the processor and through
@@ -151,7 +153,7 @@ path, which an import graph (`bun test --changed`) does not see, so a change
 could break a test that was not run. The full run now takes about four
 minutes, close to the CodeQL check, so selection would save little.
 
-Consequences: a pull request uses six runners instead of three, for less total
+Consequences: a pull request uses seven runners instead of three, for less total
 runner time, because each runner's CPUs are now busy. A case that starts a
 runtime takes longer beside three others than alone, so new cases should stay
 well inside their deadline. Measurements are in

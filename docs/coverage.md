@@ -27,7 +27,7 @@ per validation runner, keyed by checkout SHA and attempt (14-day retention).
 identifies every expected suite of its partition rather than accepting whatever
 happens to be present. Standard text is in the test job log. Report directories:
 
-- `<workspace>/coverage/bun/serial/`, or `1-of-2/` / `2-of-2/`: native LCOV.
+- `<workspace>/coverage/bun/serial/`, or `1-of-3/` to `3-of-3/`: native LCOV.
   `serial` means the unsharded suite; with `bun test --parallel` Bun merges the
   workers' counters into this one report.
 - `<workspace>/coverage/workerd/serial/`: Istanbul LCOV, JSON summary and JSON.
@@ -37,7 +37,7 @@ happens to be present. Standard text is in the test job log. Report directories:
 
 The manual **Processor coverage baseline** workflow runs the serial entry at the
 selected ref. Record its actual checkout SHA/run/attempt when citing a baseline.
-Never substitute the two faster native shard artifacts for this baseline.
+Never substitute the faster native shard artifacts for this baseline.
 
 ## Scope and limits
 

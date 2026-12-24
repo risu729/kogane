@@ -37,7 +37,7 @@ test("summary refuses failed, missing, stale and truncated native reports", () =
   try {
     mkdirSync(join(root, "mise-tasks/_lib"), { recursive: true });
     mkdirSync(join(root, "services/processor/src"), { recursive: true });
-    const directory = join(root, "services/processor/coverage/bun/1-of-2");
+    const directory = join(root, "services/processor/coverage/bun/1-of-3");
     mkdirSync(directory, { recursive: true });
     symlinkSync(join(REPO_ROOT, "node_modules"), join(root, "node_modules"), "dir");
     // The summary fixture is independent of the repository's current Bun pin.
@@ -79,7 +79,7 @@ test("summary refuses failed, missing, stale and truncated native reports", () =
       suite: "bun",
       runtime: "bun-host",
       checkoutSha: git("rev-parse", "HEAD"),
-      shard: "1/2",
+      shard: "1/3",
       baseline: false,
       runId: "run-current",
       attempt: "2",

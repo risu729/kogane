@@ -24,7 +24,7 @@ const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "
   .filter(Boolean);
 const trackedSet = new Set(tracked);
 const sha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
-const shard = requested.startsWith("processor-") ? requested.slice(-1) + "/2" : "serial";
+const shard = requested.startsWith("processor-") ? requested.slice(-1) + "/3" : "serial";
 const packageManifest = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
 const expectedBun = packageManifest.packageManager.slice("bun@".length);
 const expectedProvenance = {

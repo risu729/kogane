@@ -59,7 +59,7 @@ test(
       );
     const processor = `${REPO_ROOT}/services/processor`;
     // An empty Bun shard returns success by default. Required coverage validation
-    // rejects that state before the aggregate can accept the two shard results.
+    // rejects that state before the aggregate can accept the shard results.
     expect(nonemptyShards(processor)).toBe(true);
     const config = Bun.TOML.parse(readFileSync(`${processor}/bunfig.toml`, "utf8")) as {
       test?: Record<string, unknown>;
@@ -104,11 +104,11 @@ test(
       ]);
     const combined = new Set([...partitions.values()].flat());
     expect(combined.has("//services/processor:test")).toBe(false);
-    for (const index of [1, 2]) {
+    for (const index of [1, 2, 3]) {
       const name = `//services/processor:test-shard-${index}`;
       const task = byName.get(name);
       expect(task?.run).toEqual([
-        `node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel=3 --shard=${index}/2`,
+        `node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel=2 --shard=${index}/3`,
       ]);
       expect(task?.dir).toBe(`${REPO_ROOT}/services/processor`);
       for (const leaf of leaves(name))

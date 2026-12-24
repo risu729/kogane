@@ -3,7 +3,7 @@
 `hk check --all` is the complete local verification entrypoint. It runs lint
 and formatting checks, repository guards, Knip, every workspace's typechecks,
 tests and builds, and every Worker dry run. GitHub Actions runs the same full
-coverage as a guarded native partition union across six validation runners.
+coverage as a guarded native partition union across seven validation runners.
 The required statuses are `Checks` and `Processor`.
 
 The optional `Audit mise tools` job runs on PRs that change mise TOML
@@ -105,7 +105,7 @@ The heavy suites are `services/app`, `apps/web`,
 worker per CPU, so `wait_for` runs them one after another in that order when a
 graph selects several. A failed suite does not stop the next one.
 
-Hosted CI uses six validation runners:
+Hosted CI uses seven validation runners:
 
 - `Repository` runs every hk lint step and native `ci:remainder`: the repository
   guards, the light workspaces, every typecheck of the packages and the
@@ -113,17 +113,19 @@ Hosted CI uses six validation runners:
 - `Suite (app)`, `Suite (browser)` and `Suite (packages)` run native
   `ci:suite:app`, `ci:suite:browser` and `ci:suite:packages`: the full `test`
   tasks of the heavy workspaces.
-- `Processor (1/2)` and `Processor (2/2)` run native Bun `--shard=1/2` and
-  `--shard=2/2`. Bun discovers all default test files, sorts paths, and
-  distributes them by index modulo two.
+- `Processor (1/3)` to `Processor (3/3)` run native Bun `--shard=1/3` to
+  `--shard=3/3`. Bun discovers all default test files, sorts paths, and
+  distributes them by index modulo three.
 
 There are no changed-path filters, test-name selectors, retries or new test
 exclusions. [ADR 0038](adr/0038-shared-verification-preparation.md) records why
 a pull request does not run only the tests its diff affects.
 
 `bun test --parallel` runs the test files of one suite in one worker process per
-CPU, each with its workspace's preload. It implies `--isolate`: every file gets
-a fresh global and module registry, so a file cannot depend on another file
+CPU, each with its workspace's preload. A hosted processor shard runs two
+workers instead: each also drives a workerd process, and with three or four one
+case came close to its default 5 s deadline. It implies `--isolate`: every file
+gets a fresh global and module registry, so a file cannot depend on another file
 having run before it, and a value memoized in a module is computed again by each
 file. The cases of one file still run one after another. Bun collects one
 coverage report over all workers.
@@ -134,7 +136,7 @@ also be accounted for in the hosted partition; a root guard compares the exact
 executable leaf union with local `checks` and fails on omitted or extra leaves.
 It also fails when two runners would execute the same `test` task, or when a
 suite's `partition` in `mise-tasks/_lib/coverage-suites.json` is not the runner
-that executes it. It treats the two native processor shards as the complete
+that executes it. It treats the three native processor shards as the complete
 processor test leaf and tests Bun's discovery/disjoint union on an executed
 fixture, including every default suffix and ignored paths.
 
@@ -142,12 +144,12 @@ The local command remains `mise exec -- hk check --all --no-fail-fast`. Hosted
 `Repository` replaces hk's repository step with the guarded native remainder and
 adds `--profile ci`, so arbitre looks up actions online, and
 `--github-annotations`, so hk's findings show on the PR and in the job summary;
-the ruleset requires one guard for that job and the suites, and another for both
+the ruleset requires one guard for that job and the suites, and another for the
 shards. Matrix fail-fast is disabled so one failing job does not cancel the
 others.
 Unexpected skipped/cancelled results fail the required gate. The workflow caps
 native mise concurrency at four on the documented four-CPU public Ubuntu runner,
-where a heavy suite also starts four test workers.
+where a heavy suite of the other jobs also starts four test workers.
 
 The processor tests read Miniflare's synchronous Node-side proxy through
 `services/processor/test/miniflare-sync-proxy.ts`, preloaded by
@@ -403,8 +405,7 @@ installation still needs network access.
 | `Suite (browser)`           | The `apps/web`, local observation pipeline and St.George automation suites       |
 | `Suite (packages)`          | The `application`, `read-model` and `storage-d1` package suites                  |
 | `Checks`                    | Fail if `Repository` or a suite fails, times out or unexpectedly skips           |
-| `Processor (1/2)`           | First native processor file shard                                                |
-| `Processor (2/2)`           | Second native processor file shard                                               |
+| `Processor (1/3)` to `(3/3)` | One native processor file shard each |
 | `Processor`                 | Fail if the processor matrix fails, times out or unexpectedly skips              |
 | `Generate Actions Timeline` | Publish the run timeline                                                         |
 

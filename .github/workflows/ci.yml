@@ -141,7 +141,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   processor:
-    name: Processor (${{ matrix.shard }}/2)
+    name: Processor (${{ matrix.shard }}/3)
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
@@ -152,6 +152,7 @@ jobs:
         shard:
           - 1
           - 2
+          - 3
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1

@@ -76,7 +76,7 @@ fixed toolchain:
   lint presets plus native tasks for repository guards, typechecks, tests,
   builds and Worker dry runs. The heavy suites run their files in parallel, one
   suite at a time. Hosted CI runs every lint step and an exact guarded native
-  partition union: the remainder, three groups of heavy suites and two native
+  partition union: the remainder, three groups of heavy suites and three native
   Bun processor shards, each on its own runner. Each runner reuses its own
   preparation; hosted runner isolation adds repeated setup and generated types.
   `hk fix` and the staged pre-commit hook retain only lint/format steps.

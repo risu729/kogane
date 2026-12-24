@@ -29,7 +29,7 @@ describe("the required CI status fails closed", () => {
     );
     expect(checks).toContain("mise run --continue-on-error ci:remainder");
     expect(ci).toContain("fail-fast: false");
-    expect(ci).toContain("shard:\n          - 1\n          - 2\n");
+    expect(ci).toContain("shard:\n          - 1\n          - 2\n          - 3\n");
   });
 
   test("the Processor guard rejects all results except success without running on success", () => {
@@ -70,10 +70,10 @@ describe("the required CI status fails closed", () => {
   });
 });
 
-test("the processor matrix dispatches both distinct native shard tasks", () => {
+test("the processor matrix dispatches every distinct native shard task", () => {
   const processor = job("processor");
   expect(processor).toContain(
-    "    strategy:\n      fail-fast: false\n      matrix:\n        shard:\n          - 1\n          - 2\n    steps:",
+    "    strategy:\n      fail-fast: false\n      matrix:\n        shard:\n          - 1\n          - 2\n          - 3\n    steps:",
   );
   expect(processor.split("    steps:")[0]).not.toMatch(
     /^\s*(?:include|exclude|if|continue-on-error):/mu,
