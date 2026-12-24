@@ -62,3 +62,30 @@ export function civilDateOfInstant(text: string, zone: string): string | null {
   if (Math.abs(daysFromCivil(date) - utcDay) > 1) return null;
   return formatLocalDate(date);
 }
+
+/** One time-of-day formatter per known zone name. */
+const CLOCK_FORMATS = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * The wall-clock time (`HH:MM`, 00:00 to 23:59) of an RFC 3339 instant in a
+ * named IANA zone, from the same zone data as `civilDateOfInstant` and null in
+ * the same cases. Seconds are dropped: 15:29:59 is `15:29`.
+ */
+export function clockOfInstant(text: string, zone: string): string | null {
+  const parsed = parseInstant(text);
+  if (parsed === null || canonicalZone(zone) === null) return null;
+  let format = CLOCK_FORMATS.get(zone);
+  if (format === undefined) {
+    format = new Intl.DateTimeFormat("en-GB", {
+      timeZone: zone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    });
+    if (CLOCK_FORMATS.size < 1024) CLOCK_FORMATS.set(zone, format);
+  }
+  const parts = format.formatToParts(parsed.epochSeconds * 1000);
+  const part = (type: string): string => parts.find((p) => p.type === type)?.value ?? "";
+  const clock = `${part("hour")}:${part("minute")}`;
+  return /^(?:[01]\d|2[0-3]):[0-5]\d$/u.test(clock) ? clock : null;
+}
