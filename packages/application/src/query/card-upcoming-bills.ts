@@ -23,7 +23,9 @@
 //   this read uses only the state's accounts and pins no reported-state
 //   context id. A read past its row bound leaves every balance `missing` with
 //   `reported_state_limit_exceeded`, never cut into a partial answer.
-// - `ACCOUNT_LABELS_SQL`: the labels of the account entities named, by key.
+// - `readAccountLabels` (./account-labels.ts): the labels of the account
+//   entities named, as the account list shows them (ADR 0120), so a Vpass card
+//   is named by its card name.
 // - `EARLIER_STATEMENT_DUE_SQL`, once per card the answer names an account
 //   for: the latest due date on or before the date among the card's current
 //   statements of other months than its newest, a card debit already taken
@@ -52,6 +54,7 @@ import { parseLocalDate } from "../../../domain/src/time.ts";
 import { absentQuantity, type Quantity } from "../../../domain/src/values.ts";
 import type { SqlExecutor } from "../../../read-model/src/reader.ts";
 import type { Grant } from "../grants.ts";
+import { readAccountLabels } from "./account-labels.ts";
 import {
   CARD_DEBIT_ACCOUNTS_CARDS_MAX,
   reviewCardDebitAccounts,
@@ -77,10 +80,6 @@ export interface UpcomingCardBillsReview extends UpcomingCardBills {
 export type UpcomingCardBillsOutcome =
   | { ok: true; review: UpcomingCardBillsReview }
   | { ok: false; error: FinancialError };
-
-/** The labels of the account entities named (`?1` a JSON array of ids), each by its key. */
-export const ACCOUNT_LABELS_SQL = `SELECT a.id,a.label FROM json_each(?1) ids
- CROSS JOIN accounts a ON a.id=ids.value ORDER BY a.id`;
 
 /**
  * One card's latest provider due date on or before the date among its
@@ -274,13 +273,7 @@ export async function reviewUpcomingCardBillsWith(
     const account = named(item)?.account;
     if (account) ids.add(account);
   }
-  const labels = new Map(
-    (
-      await sql.all<{ id: string; label: string }>(ACCOUNT_LABELS_SQL, [
-        JSON.stringify([...ids].sort()),
-      ])
-    ).map((row) => [row.id, row.label]),
-  );
+  const labels = await readAccountLabels(sql, ids);
 
   // Each answered card's latest statement due on or before the date, of
   // another month than its newest statement (which is a bill when it is due

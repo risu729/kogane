@@ -599,10 +599,11 @@ anything else is `400 invalid_query` naming the keys. It is the operator route's
 }
 ```
 
-- A card is a resolved account and its card source; `label` is the stored
-  `accounts.label` (null without a row). At most 100 cards are listed, by
-  source then account; `cardsTruncated` says when more have events, and
-  `totals` still covers them.
+- A card is a resolved account and its card source; `label` is the account's
+  readable label, as `kogane.identity.read` `account-list` shows it
+  ([ADR 0120](adr/0120-readable-account-labels.md); null without a row). At most
+  100 cards are listed, by source then account; `cardsTruncated` says when more
+  have events, and `totals` still covers them.
 - `figures` per card and `totals` are `cardPurchaseSummary` sums (INV03) as
   decimal text, states apart and no combined total, exactly the page's
   figures regrouped. `withoutStatement` counts the events without a statement

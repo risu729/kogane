@@ -31,6 +31,13 @@ import { DatedStore, type Capture } from "../../read-model/test/dated-state-fixt
 import { captureDate } from "../../domain/src/reported-state.ts";
 import { parseLocalDate } from "../../domain/src/time.ts";
 import type { Grant } from "../src/grants.ts";
+import { CONNECTION_REVIEWS_SQL } from "../src/query/account-connections.ts";
+import {
+  ACCOUNT_LABELS_SQL,
+  ACCOUNT_REFERENCES_SQL,
+  CARD_NAMES_SQL,
+} from "../src/query/account-labels.ts";
+import { readIdentityPage } from "../src/query/identity-pages.ts";
 import {
   CARD_DEBIT_ACCOUNT_CANDIDATES_SQL,
   CARD_DEBIT_ACCOUNT_CARDS_SQL,
@@ -40,7 +47,6 @@ import {
 } from "../src/query/card-debit-accounts.ts";
 import { SETTLEMENT_SQL } from "../src/query/card-purchases.ts";
 import {
-  ACCOUNT_LABELS_SQL,
   EARLIER_STATEMENT_DUE_SQL,
   reviewUpcomingCardBills,
   reviewUpcomingCardBillsWith,
@@ -361,7 +367,8 @@ describe("each card's next bill", () => {
       answer: "accepted-settlement",
       account: "acct-bank-a",
       sourceAccount: BANK_A,
-      label: "Synthetic bank acct-bank-a",
+      // The fixture's mapping label: an account is named as the account list names it.
+      label: "Synthetic",
       since: "2026-08-27",
       codes: [],
     });
@@ -417,7 +424,7 @@ describe("each card's next bill", () => {
       answer: "owner-setting",
       account: "acct-bank-b",
       sourceAccount: BANK_B,
-      label: "Synthetic bank acct-bank-b",
+      label: "Synthetic",
       since: "2026-10-01",
       codes: [],
     });
@@ -556,6 +563,44 @@ describe("covers", () => {
       reason: "statement_total_refund_or_zero",
       last: { period: "2026-09", debitDate: "2026-09-26" },
     });
+  });
+
+  test("a Vpass bill names the card as the account list does, from its newest credit capture", async () => {
+    const store = scenario();
+    for (const [index, cardName] of ["Old synthetic card", "Synthetic Gold"].entries()) {
+      const credit = store.capture({
+        source: "vpass",
+        dataset: "credit-authori",
+        parser: "vpass-credit-snapshot",
+        version: "1.1.0",
+        fetchedAt: `2026-09-1${index + 8}T01:00:00Z`,
+        artifactKey: "credit/authori.json",
+      });
+      const id = Number(
+        store.db.run(
+          `INSERT INTO balance_observations(parse_run_id,source_account,metric,amount_minor,amount_text,amount_scale,instrument,as_of,observed_at,raw_locator,extra_json)
+           VALUES(?,'vpass:card-001','reported_card_limit_thousand_yen',1000,'1000',0,'JPY',NULL,NULL,'$.limit',?)`,
+          [credit.parse, JSON.stringify({ _kogane: { nonAdditive: true, cardName } })],
+        ).lastInsertRowid,
+      );
+      credit.balances.push(id);
+      store.identify(credit, "vpass", "acct-card-001", "provider-local");
+    }
+    const answer = await review(store);
+    const named = answer.bills.map((bill) => [bill.card.sourceAccount, bill.card.label]);
+    expect(named).toContainEqual(["vpass:card-001", "Synthetic Gold（card-001）"]);
+    // A card with no name yet keeps its own label.
+    expect(named).toContainEqual(["vpass:card-002", "Synthetic"]);
+    const list = await readIdentityPage(executor(store), "account-list", {
+      source: "vpass",
+      offset: 0,
+      mode: "latest",
+    });
+    const listed = new Map(
+      (list.rows as { account: string; label: string }[]).map((row) => [row.account, row.label]),
+    );
+    for (const bill of answer.bills)
+      expect(bill.card.label).toBe(listed.get(`acct-${bill.card.sourceAccount.slice(6)}`)!);
   });
 
   test("the bill with no known debit account has its own line, unknown", async () => {
@@ -1160,6 +1205,9 @@ describe("cost and authority", () => {
         DATED_STATEMENTS_SQL,
         SETTLEMENT_SQL,
         ACCOUNT_LABELS_SQL,
+        ACCOUNT_REFERENCES_SQL,
+        CONNECTION_REVIEWS_SQL,
+        CARD_NAMES_SQL,
         EARLIER_STATEMENT_DUE_SQL,
       ]),
     );

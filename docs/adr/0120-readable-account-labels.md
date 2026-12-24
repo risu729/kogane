@@ -185,3 +185,44 @@ observations reach.
 - After deploy: `kogane.identity.read` `account-list` shows the four Money
   Forward accounts with their connection labels on every reference, and, after
   the next Vpass credit run, the seven cards by name.
+
+## Amendment 2026-12-24: the card answers name accounts by the same rule
+
+### Context
+
+On 2026-12-24 `kogane.card-settlements.debit-accounts` `view: upcoming` named
+every Vpass card `Vpassカード明細` in production, while `kogane.identity.read`
+`account-list` named the same accounts by card. An agent asked "how much is my
+next card bill?" needed a second call to say which card a bill is for
+([issue 1414](https://github.com/risu729/kogane/issues/1414)). The upcoming view
+and `kogane.purchases.explain` `view: cards` read `accounts.label` directly,
+each with its own copy of the query.
+
+### Decision
+
+`accountLabel` holds the account list's rule in one place: the manual label when
+the account's manual mappings agree, else the entity's label (connection or
+card name), else the label its mappings agree on, else the stored one.
+`readAccountLabels(sql, accountIds)` applies it to accounts named by id. The
+account list, the upcoming view (cards and debit accounts) and the per-card
+purchase view use it.
+
+### Consequences
+
+- The wire shapes and schemas are unchanged; only the text of `label` changes.
+- The two card answers also read the current references of the accounts they
+  name (one pass over the account mappings, as every organized page already
+  does), the connection reviews and, with a Vpass card, its credit captures.
+  They are on-demand reads bounded at 100 cards.
+- `kogane.card-settlements.debit-accounts` without a `view` still lists the bank
+  accounts a setting can name by their stored label.
+
+### Verification
+
+- `services/app/test/account-labels.test.ts`: the order of the rule, and
+  `readAccountLabels` against the account list.
+- `packages/application/test/card-upcoming-bills.test.ts`: a bill carries the
+  card name of its newest credit capture, a card without one keeps its label,
+  and every bill's label equals the account list's.
+- `packages/application/test/card-purchase-cards.test.ts`: the per-card view
+  shows the current mapping's label.

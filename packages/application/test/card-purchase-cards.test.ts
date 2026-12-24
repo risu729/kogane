@@ -10,8 +10,8 @@ import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import type { Database } from "bun:sqlite";
 import { cardFigures } from "../../domain/src/card-purchase-view.ts";
 import type { SqlExecutor } from "../../read-model/src/reader.ts";
+import { ACCOUNT_LABELS_SQL } from "../src/query/account-labels.ts";
 import {
-  ACCOUNT_LABELS_SQL,
   CardPurchaseLimitError,
   queryCardPurchaseCards,
   queryCardPurchases,
@@ -188,7 +188,8 @@ describe("the per-card view", () => {
       {
         accountId: "acct-card",
         sourceId: "vpass",
-        label: "Synthetic card",
+        // The label its current mapping gives it, as the account list shows it (ADR 0120).
+        label: "synthetic",
         events: 3,
         unresolved: 0,
         figures: [

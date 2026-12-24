@@ -144,7 +144,9 @@ last amounts and candidates of 50 events, which the question does not need.
   (gap G2) answers it.
 - The label is the stored account label. Vpass cards all carry `Vpassカード明細`
   until the read-time card name of the Vpass card-name unit (the plan's Unit F)
-  exists; this view does not apply it yet.
+  exists; this view does not apply it yet. Superseded on 2026-12-24: the view
+  names an account by the rule of
+  [ADR 0120](0120-readable-account-labels.md#amendment-2026-12-24-the-card-answers-name-accounts-by-the-same-rule).
 - Reads write nothing (INV07); amounts are added only by `cardPurchaseSummary`
   in `packages/domain` (INV03); a statement total that is not exact keeps its
   status and reason (INV05).

@@ -28,11 +28,15 @@ const REFERENCE_LIMIT = 5501;
  * one pass over the mappings with a lookup in the list, where a join on
  * `json_each` scans the whole list once per mapping.
  */
-const REFERENCES_SQL = `SELECT s.id referenceId,m.account_id targetId,s.source_id source,s.producer_id producer,
- json_extract(s.reference_json,'$[0]') sourceAccount,m.method
+export const ACCOUNT_REFERENCES_SQL = `SELECT s.id referenceId,m.account_id targetId,s.source_id source,s.producer_id producer,
+ json_extract(s.reference_json,'$[0]') sourceAccount,m.method,m.label
  FROM current_account_mappings m JOIN source_accounts s ON s.id=m.source_account_id
  WHERE m.account_id IN (SELECT value FROM json_each(?1))
  ORDER BY s.id LIMIT ${REFERENCE_LIMIT + 1}`;
+
+/** The stored label of each account entity named (`?1` a JSON array of ids), each by its key. */
+export const ACCOUNT_LABELS_SQL = `SELECT a.id,a.label FROM json_each(?1) ids
+ CROSS JOIN accounts a ON a.id=ids.value ORDER BY a.id`;
 
 /**
  * For each Vpass reference, the card name of its newest bound credit capture:
@@ -49,7 +53,7 @@ const REFERENCES_SQL = `SELECT s.id referenceId,m.account_id targetId,s.source_i
  * capture every other read leaves out never names the card. The checks run
  * once per identity run of a reference, not once per observation.
  */
-const CARD_NAMES_SQL = `WITH runs AS MATERIALIZED (
+export const CARD_NAMES_SQL = `WITH runs AS MATERIALIZED (
  SELECT DISTINCT io.source_account_id ref,io.identity_run_id run
  FROM json_each(?1) t CROSS JOIN identity_observations io ON io.source_account_id=t.value AND io.kind='balance'
 ), newest AS MATERIALIZED (
@@ -83,6 +87,8 @@ interface ReferenceRow {
   producer: string;
   sourceAccount: string;
   method: "rule" | "manual";
+  /** The mapping's own label. */
+  label: string;
 }
 
 /**
@@ -126,13 +132,29 @@ export async function entityAccountLabels(
   sql: SqlExecutor,
   accountIds: Iterable<string>,
 ): Promise<Map<string, EntityAccountLabel>> {
-  const ids = [...new Set(accountIds)];
-  const result = new Map<string, EntityAccountLabel>();
-  if (!ids.length) return result;
+  return labelsOf(sql, await currentReferences(sql, [...new Set(accountIds)]));
+}
+
+/** Every current source reference of these accounts, refused past the bounds. */
+async function currentReferences(
+  sql: SqlExecutor,
+  ids: readonly string[],
+): Promise<ReferenceRow[]> {
+  if (!ids.length) return [];
   if (ids.length > ENTITY_LABEL_ACCOUNT_LIMIT) throw new Error("account_label_limit");
-  const references = await sql.all<ReferenceRow>(REFERENCES_SQL, [JSON.stringify(ids)]);
+  const references = await sql.all<ReferenceRow>(ACCOUNT_REFERENCES_SQL, [JSON.stringify(ids)]);
   if (references.length > REFERENCE_LIMIT) throw new Error("account_label_reference_limit");
-  const connections = await readAccountConnections(sql, references);
+  return references;
+}
+
+/** `entityAccountLabels` over references already read. */
+async function labelsOf(
+  sql: SqlExecutor,
+  references: readonly ReferenceRow[],
+): Promise<Map<string, EntityAccountLabel>> {
+  const result = new Map<string, EntityAccountLabel>();
+  if (!references.length) return result;
+  const connections = await readAccountConnections(sql, [...references]);
   // A connection label names an aggregator mirror. An account that also holds
   // a direct source's reference (an owner's manual mapping can put one there)
   // is a leaf account, which the `（個別口座未確定）` label would misname.
@@ -201,4 +223,52 @@ export function displayAccountLabel(
   entity: EntityAccountLabel | undefined,
 ): string {
   return method === "manual" || entity === undefined ? rowLabel : entity.label;
+}
+
+/**
+ * The one label of an account entity where a whole account is named, not one
+ * of its rows: the owner's manual label when its manual mappings agree, else
+ * the entity's label, else the label its mappings agree on, else its stored
+ * one. `mappings` are the account's current mappings.
+ */
+export function accountLabel(
+  mappings: readonly { label: string; method: "rule" | "manual" }[],
+  entity: EntityAccountLabel | undefined,
+  stored: string,
+): { label: string; origin: "manual" | EntityLabelOrigin | "mapping" } {
+  const agreed = (rows: typeof mappings) => single(new Set(rows.map((row) => row.label)));
+  const manual = agreed(mappings.filter((row) => row.method === "manual"));
+  if (manual !== null) return { label: manual, origin: "manual" };
+  if (entity !== undefined) return entity;
+  return { label: agreed(mappings) ?? stored, origin: "mapping" };
+}
+
+/**
+ * The label of each of these accounts as `kogane.identity.read` `account-list`
+ * shows it (`accountLabel`), for an answer that names accounts by id. An id
+ * with no account entity has no entry.
+ */
+export async function readAccountLabels(
+  sql: SqlExecutor,
+  accountIds: Iterable<string>,
+): Promise<Map<string, string>> {
+  const ids = [...new Set(accountIds)].sort();
+  if (!ids.length) return new Map();
+  const references = await currentReferences(sql, ids);
+  const [stored, entities] = await Promise.all([
+    sql.all<{ id: string; label: string }>(ACCOUNT_LABELS_SQL, [JSON.stringify(ids)]),
+    labelsOf(sql, references),
+  ]);
+  const byAccount = new Map<string, ReferenceRow[]>();
+  for (const reference of references) {
+    const group = byAccount.get(reference.targetId);
+    if (group === undefined) byAccount.set(reference.targetId, [reference]);
+    else group.push(reference);
+  }
+  return new Map(
+    stored.map((row) => [
+      row.id,
+      accountLabel(byAccount.get(row.id) ?? [], entities.get(row.id), row.label).label,
+    ]),
+  );
 }

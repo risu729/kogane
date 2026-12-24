@@ -26,7 +26,7 @@ import {
   listAccountConnections,
   readAccountConnections,
 } from "./account-connections.ts";
-import { displayAccountLabel, entityAccountLabels } from "./account-labels.ts";
+import { accountLabel, displayAccountLabel, entityAccountLabels } from "./account-labels.ts";
 import { preferredInstrumentNames } from "./preferred-instrument-names.ts";
 
 const LIMIT = IDENTITY_PAGE_LIMIT;
@@ -330,14 +330,11 @@ export async function readIdentityAccountList(
   ]);
   const rows: IdentityAccountListRow[] = shown.map((account) => {
     const group = byAccount.get(account)!;
-    const manual = one(group.filter((r) => r.method === "manual").map((r) => r.label));
-    const entity = entities.get(account);
-    const [label, labelOrigin]: [string, IdentityAccountListRow["labelOrigin"]] =
-      manual !== undefined
-        ? [manual, "manual"]
-        : entity
-          ? [entity.label, entity.origin]
-          : [one(group.map((r) => r.label)) ?? group[0]!.accountLabel, "mapping"];
+    const { label, origin: labelOrigin } = accountLabel(
+      group,
+      entities.get(account),
+      group[0]!.accountLabel,
+    );
     const statuses = group.flatMap((r) => {
       const connection = connections.get(r.referenceId);
       return connection ? [connection.status] : [];
