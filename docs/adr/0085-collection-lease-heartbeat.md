@@ -270,9 +270,11 @@ in six steps: run A claims, the operator releases, run B claims.
    claim under a heartbeat somebody left behind therefore waits until that
    heartbeat is 5 minutes old; without one it stays releasable at once.
 3. A claim whose answer takes 3 minutes or longer starts nothing: it clears its
-   own reference and fails (`collection_failed`, as a claim whose answer was
-   lost). Its lease could have been freed and claimed by another run before the
-   answer came, by the operator after 5 minutes or by the tick after 10.
+   own reference and fails, as a claim whose answer was lost
+   (`collection_failed`; St George's coordinator says
+   `st_george_container_failed` for both). Its lease could have been freed and
+   claimed by another run before the answer came, by the operator after 5
+   minutes or by the tick after 10.
 
 **How it was checked.** `tests/lease-interleavings.test.ts` runs the shipped
 `withCollectionLease`, `expireStaleLeases` and `releaseCollectionLease` on
@@ -293,15 +295,23 @@ property. The state space is small enough to visit completely.
 
 **What the search does not cover.**
 
-- St George. The search takes a Durable Object's aborted action to settle
-  within its grace period. St George's does not yet: its container runs on
-  until its own time limit, so the open limit above stays, for the operator's
-  release after 5 minutes as for the tick after 10.
+- An action that outlives its stop. The search takes an aborted action to end
+  within its grace period. Two objects without `forceStop` do not ensure that:
+  St George's, whose container runs on until its own time limit, and V Point's
+  collection alarm, whose requests ignore the signal. Neither does the search
+  look into the containers of GLOBAL PASS and SBI Shinsei. The open limits above
+  therefore stay, for the operator's release after 5 minutes as for the tick
+  after 10.
 - More than two runs, or more than two faults in one order: two for a plain
   Worker, one for the two kinds of Durable Object (two were searched once by
   hand) and one with the operator.
 - The shipped heartbeat interval with faults: they are searched with a
-  heartbeat every 2 minutes and a deadline of 5. Timers due at the same moment
-  run in one order.
+  heartbeat every 2 minutes and a deadline of 5. Virtual time stops only at
+  timers and at the two silence limits, so an answer never comes at a moment in
+  between, and timers due at the same moment run in one order. That a run ends
+  4.5 minutes after its last heartbeat rests on the shipped constants, which a
+  test adds up, and not on the search. (A search with answers 10 seconds before
+  each minute, the shipped interval and one fault was run once by hand and found
+  nothing.)
 - A failing row insert or a failing read of the tick: neither changes a lease.
 - SQLite stands in for D1, which also runs its writes one after another.

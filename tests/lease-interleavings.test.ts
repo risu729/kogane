@@ -52,7 +52,7 @@ interface Options {
    * What stops a run that lost its lease. `worker`: its invocation ends when
    * the lease call rejects. `reset`: `forceStop` resets the Durable Object.
    * `object`: a Durable Object lives on, so its action must settle within the
-   * grace period of the abort. St.George's does not (ADR 0085, open limits).
+   * grace period of the abort. Not all do yet (ADR 0085, open limits).
    */
   mode: "worker" | "object" | "reset";
   timing: LeaseTiming;
@@ -336,9 +336,11 @@ async function scenario(options: Options): Promise<Scenario> {
 }
 /**
  * The shipped limits with fewer heartbeats in between, which only multiply the
- * orders of the same events. A run still lives through written heartbeats, is
- * still ended 4.5 minutes after its last one at the latest, and still meets
- * its deadline. The search with the shipped interval has no faults.
+ * orders of the same events. A run still lives through written heartbeats and
+ * still meets its deadline. Time stops only at timers and at the two silence
+ * limits, so a run that stops itself is ended 4.5 minutes after its last
+ * heartbeat here too; in between it could take 5.5, which is why the shipped
+ * interval is what the last test adds up.
  */
 const COARSE: LeaseTiming = { ...LEASE_TIMING, heartbeatMs: 2 * MINUTE, deadlineMs: 5 * MINUTE };
 /** `faults`: how many crashes and lost, late or stalled D1 answers one order may contain. */
@@ -394,9 +396,42 @@ test("the same exploration finds a lease that stops its run later than the tick 
   expect([...found.violations.keys()]).toEqual(["two runs contact the provider at once"]);
 }, 60_000);
 
+test("a slow answer counts from when its heartbeat was sent", async () => {
+  sqlite.exec("BEGIN");
+  const world = new World(sqlite, Date.UTC(2026, 0, 1));
+  world.install();
+  try {
+    const abortedAt: number[] = [];
+    const answer = async (name: string) =>
+      world.settle(
+        world.calls.find((call) => call.label === name)!,
+        "ok",
+      );
+    await world.as("A", () => {
+      withCollectionLease(
+        { SCHEDULE_DB: world.database("A", label) as never },
+        SOURCE,
+        (signal) => {
+          signal.addEventListener("abort", () => abortedAt.push(world.nowMs - world.startMs));
+          return new Promise<void>(() => undefined);
+        },
+      ).catch(() => undefined);
+    });
+    await answer("row");
+    await answer("claim");
+    // Sent after one minute, answered just before the loss limit; then nothing.
+    await world.advanceTo(world.startMs + 3 * MINUTE - 1);
+    await answer("heartbeat");
+    await world.advanceTo(world.startMs + 8 * MINUTE);
+    expect(abortedAt).toEqual([4 * MINUTE]);
+  } finally {
+    World.uninstall();
+    sqlite.exec("ROLLBACK");
+  }
+});
+
 test("a run stops itself before anyone may free its lease", () => {
   const longest = LEASE_TIMING.heartbeatLossMs + LEASE_TIMING.heartbeatMs + LEASE_TIMING.graceMs;
-  expect(COARSE.heartbeatLossMs + MINUTE + COARSE.graceMs).toBe(longest);
   expect(LEASE_RELEASE_SILENT_MINUTES * MINUTE).toBeGreaterThan(longest);
   expect(LEASE_STALE_MINUTES * MINUTE).toBeGreaterThan(longest);
 });
