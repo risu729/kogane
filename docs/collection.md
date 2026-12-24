@@ -372,9 +372,8 @@ the code applies them:
   `user_action_required`), `failing` (any counted receipt), `degraded` (a
   dataset's newest parsed capture is more than 3 Asia/Tokyo days old while newer
   captures are not published, or a usage check reads `in_use` or `overdue`) and
-  `ok`. A
-  maintenance window defers a job's next receipt; it writes no failed receipt,
-  so it is none of these.
+  `ok`. A maintenance window defers a job's next receipt; it writes no failed
+  receipt, so it is none of these.
 - `notPublishing` lists, per dataset some parser reads, the cells whose newest
   capture has no published parse, with their stored reasons (`unit_failed`,
   `run_not_successful`, `not_parse_eligible`, `parse_pending`, ...). A
@@ -442,7 +441,9 @@ Registration keeps the newest answer per source, check and scope in
 CORE source in `USAGE_CHECKS`
 (`packages/application/src/collection/usage-checks.ts`), each with its catalogue
 data type and issue; what no check watches gives its reason in
-`WITHOUT_USAGE_CHECK`.
+`WITHOUT_USAGE_CHECK`. A scope that stops answering while others go on is
+`overdue`, or still `in_use`, until it is 70 days behind; then it counts as
+closed.
 
 ### Artifact datasets at registration (ADR 0022)
 

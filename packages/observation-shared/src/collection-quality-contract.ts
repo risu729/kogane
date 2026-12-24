@@ -533,6 +533,8 @@ const providerLinkUpdate = z
 
 /** Tokyo days a usage check may go without telling before it counts as not working. */
 export const USAGE_CHECK_OVERDUE_DAYS = 35;
+/** Tokyo days a scope may be missing while the check's other scopes answer, before it counts as closed. */
+export const USAGE_CHECK_GONE_DAYS = 70;
 
 /**
  * One usage check of the job's sources that does not read `unused` (ADR 0152):

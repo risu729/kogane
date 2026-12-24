@@ -1142,17 +1142,30 @@ describe("usage checks (ADR 0152)", () => {
     ]);
   });
 
-  test("scopes are kept apart, one in use is enough, and a scope that is gone says nothing", async () => {
+  test("scopes are kept apart, one in use is enough, and a scope that stops is noticed before it is dropped", async () => {
     const store = await storeWith();
     await answered(store, at(11), { "card-loan/card-1": "in_use" });
     await answered(store, at(12), { "card-loan/card-2": "unused" });
     expect((await line(store)).uncollectedUse).toMatchObject([
       { check: "card-loan", state: "in_use", checkedAt: at(11) },
     ]);
-    const gone = await storeWith();
-    await answered(gone, "2098-12-01T21:00:00.000Z", { "card-loan/card-1": "in_use" });
-    await answered(gone, at(12), { "card-loan/card-2": "unused" });
-    expect(await line(gone)).toMatchObject({ state: "ok", uncollectedUse: [] });
+    // card-2 answered at Tokyo 2099-01-13; 2098-11-04 is 70 days before it.
+    const day70 = "2098-11-03T21:00:00.000Z";
+    const day71 = "2098-11-02T21:00:00.000Z";
+    for (const [last, result, expected] of [
+      [day70, "unused", [{ state: "overdue", checkedAt: day70 }]],
+      [day70, "in_use", [{ state: "in_use", checkedAt: day70 }]],
+      [day71, "unused", []],
+      [day71, "in_use", []],
+    ] as const) {
+      const stopped = await storeWith();
+      await answered(stopped, last, { "card-loan/card-1": result });
+      await answered(stopped, at(12), { "card-loan/card-2": "unused" });
+      expect(await line(stopped)).toMatchObject({
+        state: expected.length > 0 ? "degraded" : "ok",
+        uncollectedUse: expected,
+      });
+    }
   });
 
   test("failures outrank it, and a disabled job keeps its list and its state", async () => {

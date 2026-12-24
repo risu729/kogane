@@ -26,8 +26,8 @@ unexpected contract list does notice, but loses the rest of the run.
    run `partial` in `observation_fetch_runs`, which keeps run-scoped datasets
    from being parsed, and any extra unit takes a Vpass run its card binding.
 3. A run-level `reports[]` entry in the terminal, kept in a table of its own.
-   Nothing else reads such an entry, so it cannot affect the run. It needs a
-   migration.
+   Nothing else reads such an entry, so what it says cannot change what becomes
+   of the run. It needs a migration.
 
 ## Decision
 
@@ -61,9 +61,11 @@ Option 3.
 - `in_use` and `overdue` make an enabled job `degraded`, below `failing` and
   `needs-owner`. The daily review reads this view, so a new holding is seen the
   next morning. A disabled or manual job lists its checks and stays `disabled`.
-- A scope not heard of for more than 35 days longer than the check's newest one
-  is a closed card or connection and is left out.
-- The view reads only checks named in the table. The PR that starts collecting
+- A scope that stops answering while others go on is `overdue`, or still
+  `in_use`, until it is 70 days behind the check's newest answer. By then it is
+  a closed card or connection and is left out.
+- The view reads only checks named in the table, and a test compares the table
+  with the names each collector reports. The PR that starts collecting
   the data removes the check and with it the signal.
 
 ## Consequences
@@ -73,12 +75,14 @@ Option 3.
 - A check named in the table before its collector reports it makes the job
   `degraded` until the next run, so both belong in one PR.
 - A check that runs less often than every 35 days cannot keep up.
-- One statement more per registered terminal that has checks, none for others.
+- One statement more per registration call of a terminal that has checks, none
+  for others. If it fails, the registration is retried like after any other
+  database failure.
 
 ## Verification
 
 Synthetic tests cover the report in the terminal contract; registration with
 artifacts for each answer, leaving the run, its units and its reports as without
-the check; two scopes; runs registered out of order and twice; a failed run
-without artifacts; the states, their ageing and their effect on the job; a
-disabled job; and the two tables' agreement with the catalogue.
+the check; an undeclared source; two scopes; runs registered out of order and
+twice; a failed run without artifacts; the states, their ageing and their effect
+on the job; a disabled job; and the two tables' agreement with the catalogue.

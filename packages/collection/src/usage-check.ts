@@ -37,8 +37,9 @@ const REPORT_REF = /^usage-check\.([a-z][a-z0-9-]{0,63})(?:\.([A-Za-z0-9][A-Za-z
  *
  * `scope` is for a source whose runs each see only a part of it, one card or
  * one connection: the answers of two scopes are kept apart, and one in use is
- * enough. It must be the same on every run and opaque, such as the key the run
- * already uses for that card; never an account number or a name.
+ * enough. It must be opaque, never an account number or a name, and name the
+ * same card on every run: a position in the provider's list does only as long
+ * as that order stands.
  */
 export function usageCheckReport(
   check: string,

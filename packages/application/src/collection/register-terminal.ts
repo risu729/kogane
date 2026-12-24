@@ -392,7 +392,9 @@ async function registerWithin(context: Registration): Promise<RegisterTerminalOu
  * Keep what the run's usage checks said (ADR 0152). Beside the registration,
  * not part of it: no evidence row, descriptor or outcome depends on it, and a
  * failed run's answers count too, since a check says by itself when it could
- * not tell. Safe to repeat, so a run continued over several calls may.
+ * not tell. Safe to repeat, so a run continued over several calls may. A
+ * failed write throws like any other CORE failure here: the call is retried
+ * and the answer is not lost.
  */
 async function recordUsageChecks(db: IngestEnv["DB"], manifest: TerminalManifest): Promise<void> {
   const answers = usageCheckAnswers(manifest);

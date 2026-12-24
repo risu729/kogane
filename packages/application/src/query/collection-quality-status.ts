@@ -44,6 +44,7 @@ import {
   NOT_PUBLISHING_OMITTED_REASONS,
   PROVIDER_LINK_BOUND,
   STATUS_DEGRADED_AFTER_DAYS,
+  USAGE_CHECK_GONE_DAYS,
   USAGE_CHECK_OVERDUE_DAYS,
   usageCheckDegrades,
   type CellReason,
@@ -275,9 +276,9 @@ async function providerLinks(
 
 /**
  * A source's usage checks that do not read `unused` (ADR 0152), by name. A
- * scope the check has not heard of for USAGE_CHECK_OVERDUE_DAYS while others
- * still answer is a card or connection that is gone, and says nothing. Of the
- * rest one in use is enough, whatever the others or a later unreadable run
+ * scope that stopped answering while others still do is overdue like any other
+ * check, or still in use, until USAGE_CHECK_GONE_DAYS: by then it is a card or
+ * connection that was closed, and says nothing. Of the rest one in use is enough, whatever the others or a later unreadable run
  * say; it ends when a run reads that scope as unused.
  */
 function uncollectedUse(
@@ -294,7 +295,7 @@ function uncollectedUse(
     if (newest === undefined) return entry("overdue", null);
     const current = scopes.filter(
       (row) =>
-        ageDays(row.answered_at, asOfDate) - ageDays(newest, asOfDate) <= USAGE_CHECK_OVERDUE_DAYS,
+        ageDays(row.answered_at, asOfDate) - ageDays(newest, asOfDate) <= USAGE_CHECK_GONE_DAYS,
     );
     const used = current.filter((row) => row.conclusive_answer === "in_use");
     if (used.length > 0) return entry("in_use", newestOf(used.map((row) => row.conclusive_at))!);

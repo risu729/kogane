@@ -7,7 +7,8 @@
 // (`test/usage-checks.test.ts`).
 //
 // A collector reports a check's answer with `usageCheckReport`
-// (packages/collection/src/usage-check.ts) under the same `check` name. The
+// (packages/collection/src/usage-check.ts) under the same `check` name
+// (`tests/usage-checks.test.ts` holds the two together). The
 // status view reads the checks named here only, and one no run answers makes
 // the job `degraded`: name a check in the PR that reports it, and remove it in
 // the PR that starts collecting its data.

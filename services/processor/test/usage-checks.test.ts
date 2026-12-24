@@ -135,3 +135,11 @@ test("a terminal registered twice holds its answer once", async () => {
   expect((await register(harness)).outcome).toBe("already_registered");
   expect(held(harness)).toHaveLength(1);
 });
+
+test("a source CORE has no active row for is blocked as such, and nothing is held", async () => {
+  const harness = collectionHarness();
+  harness.db.query("UPDATE sources SET active = 0 WHERE id = ?").run(SOURCE);
+  await persistSyntheticRun(harness, { run: checked("in_use") });
+  expect(await register(harness)).toMatchObject({ outcome: "blocked", code: "source_undeclared" });
+  expect(held(harness)).toEqual([]);
+});
