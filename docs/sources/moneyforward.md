@@ -382,28 +382,34 @@ recorded.
 
 A bank's table names each product's kind in `種類`. Kogane publishes only the
 bank's total, so a term deposit or a loan there would change one number and
-nothing else. Each run therefore reports the usage check `bank-product`
-([ADR 0152](../adr/0152-usage-checks.md),
+nothing else. Each successful run therefore reports the usage check
+`bank-product` ([ADR 0152](../adr/0152-usage-checks.md),
 `services/collector-moneyforward/src/usage-check.ts`), read from the detail
-pages it already holds:
+pages it already holds, once per bank under the account's opaque identity:
 
-- `unused`: every row is an ordinary deposit (`普通`, `…普通預金`, `外貨`) or
-  shows `0円`.
-- `in_use`: a row has another kind, with an amount or `-`, or the bank's page
-  has a `portfolio_det_…` section other than the deposits.
-- `unreadable`: a page has another shape, or the run did not finish and what it
-  read shows nothing new.
+- `unused`: every row is an ordinary deposit (`普通`, `…普通預金`, `外貨`) that
+  is not overdrawn, or shows `0円`.
+- `in_use`: a row has another kind, with an amount or `-`, or the page has a
+  `portfolio_det_…` section other than the deposits.
+- `unreadable`: the page has another shape or is cut short.
 
 PRESTIA's `外貨定期預金` is known on PRESTIA's page only. Securities and card
-pages are left to those providers' own collectors. The kinds come from the
-newest stored page of each linked account, counted on 2026-12-24.
+pages get no answer; those providers' own collectors watch them. A failed run
+keeps no page and answers nothing, and so does a run without account identities.
+The kinds come from the newest stored page of each account, counted on
+2026-12-24.
 
-The answer is one for the run, because the run reads every linked account. So a
-bank that is no longer linked is no longer watched. This matters for SMBC, whose
-own collector has no scheduled run: while it is linked here, this check is the
-only daily sight of a new product there. The label MoneyForward gives an SMBC
-term deposit has not been seen, and a deposit it folds into the `外貨` row would
-not show.
+This matters for SMBC, whose own collector has no scheduled run: this check is
+the only daily sight of a new product there. Its limits:
+
+- The collector reads the accounts shown on `/accounts`, which on the free
+  membership are only some of the linked ones. A bank that loses its place stops
+  answering, so the check reads `overdue` from 35 days after its last answer, or
+  stays `in_use`, until 70 days. That is also what a deliberate swap looks like.
+- A link in error keeps showing its last fetched page, so `unused` is then as
+  old as that fetch. `providerLinkErrors` in the status view names such a link.
+- The label MoneyForward gives an SMBC term deposit has not been seen. A deposit
+  folded into the `外貨` row would not show.
 
 ## Runtime feasibility and recommendation
 

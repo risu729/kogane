@@ -5,15 +5,18 @@
 // changes one number and nothing else. For a bank whose own collector has no
 // scheduled run (SMBC) this page is the only daily sight of it.
 //
-// One answer covers every account of the run, because the run reads them all.
-// It says nothing about an account that is no longer linked.
+// One answer per account shown on `/accounts`, under its opaque identity (ADR
+// 0027): the free membership shows only some of the linked accounts, and one
+// that loses its place must not read as "unused" (ADR 0152: a scope that stops
+// answering is overdue, or stays in use, until it is 70 days behind).
 import { parse, type DefaultTreeAdapterMap } from "parse5";
 import {
   usageCheckReport,
   type TerminalReport,
   type UsageCheckResult,
 } from "../../../packages/collection/src/index";
-import type { CollectionManifest, RawArtifact } from "./types";
+import type { MoneyForwardAccountIdentities } from "./account-identity";
+import type { RawArtifact } from "./types";
 
 type Node = DefaultTreeAdapterMap["node"];
 type Element = DefaultTreeAdapterMap["element"];
@@ -27,13 +30,16 @@ const DEPOSIT_SECTION = "portfolio_det_depo";
 const PRODUCT_SECTION = /^portfolio_det_/u;
 
 /** The `種類` of an ordinary deposit, yen or foreign. */
-const ORDINARY = [/普通(?:預金)?$/u, /^外貨$/u];
-/** A securities account is collected from the broker itself. */
+const ORDINARY = [/普通(?:預金)?(?:（総合）)?$/u, /^外貨$/u];
+/** Holdings are the broker's own collector's to notice. */
 const SECURITIES = /^証券口座/u;
 /** PRESTIA's own names mark its page; its term deposits come from PRESTIA. */
 const PRESTIA = /^プレスティア/u;
 const PRESTIA_TERM = "外貨定期預金";
 const ZERO = /^-?0円$/u;
+/** Below zero an ordinary deposit is a loan. */
+const OVERDRAWN = /^-[\d,]*[1-9][\d,]*円$/u;
+const DETAIL = /^account-detail-(\d{2})\.html$/u;
 
 function elements(node: Node): Element[] {
   const own = "tagName" in node ? [node] : [];
@@ -57,9 +63,13 @@ function hasClass(element: Element, name: string): boolean {
   return attribute(element, "class").split(/\s+/u).includes(name);
 }
 
-/** One account's page. Null when it is a card's, which this check does not watch. */
+/**
+ * One account's page. Null when it is a card's or a securities account's: this
+ * check does not watch those. A page that is cut short is `unreadable`, because
+ * the missing part may name a product.
+ */
 function pageAnswer(body: string): UsageCheckResult | null {
-  const all = elements(parse(body));
+  const all = elements(parse(body, { sourceCodeLocationInfo: true }));
   const forms = all.filter(
     (element) => element.tagName === "section" && hasClass(element, "accounts-form"),
   );
@@ -70,6 +80,10 @@ function pageAnswer(body: string): UsageCheckResult | null {
     ),
   );
   if (forms.length !== 1 || tables.length !== 1) return "unreadable";
+  const roots = all.filter((element) => element.tagName === "html" || element.tagName === "body");
+  if ([...roots, forms[0]!, tables[0]!].some((element) => !element.sourceCodeLocation?.endTag)) {
+    return "unreadable";
+  }
   const inTable = elements(tables[0]!);
   const columns = JSON.stringify(inTable.filter((e) => e.tagName === "th").map(cell));
   if (columns === JSON.stringify(CARD_COLUMNS)) return null;
@@ -83,37 +97,43 @@ function pageAnswer(body: string): UsageCheckResult | null {
     return "unreadable";
   }
   const kinds = rows.map((cells) => cells[1]!);
-  if (kinds.every((kind) => SECURITIES.test(kind))) return "unused";
+  if (kinds.every((kind) => SECURITIES.test(kind))) return null;
   const prestia = kinds.some((kind) => PRESTIA.test(kind));
-  const unknown = rows.some(
-    ([, kind, , balance]) =>
-      !ORDINARY.some((ordinary) => ordinary.test(kind!)) &&
-      !(prestia && kind === PRESTIA_TERM) &&
-      !ZERO.test(balance!),
+  const product = rows.some(([, kind, , balance]) =>
+    ORDINARY.some((ordinary) => ordinary.test(kind!))
+      ? OVERDRAWN.test(balance!)
+      : !(prestia && kind === PRESTIA_TERM) && !ZERO.test(balance!),
   );
   const otherSection = all.some((element) => {
     const id = attribute(element, "id");
     return PRODUCT_SECTION.test(id) && id !== DEPOSIT_SECTION;
   });
-  return unknown || otherSection ? "in_use" : "unused";
+  return product || otherSection ? "in_use" : "unused";
+}
+
+/** The page's answer; a page the check itself fails on never costs the run. */
+function safeAnswer(body: string): UsageCheckResult | null {
+  try {
+    return pageAnswer(body);
+  } catch {
+    return "unreadable";
+  }
 }
 
 /**
- * The check's report, or none for a run that kept no account page. A run that
- * did not finish may have missed an account, so it never answers `unused`.
+ * One report per bank the run read. None when the run has no account identity:
+ * a position in the index moves when an account is added, so it is no scope.
  */
 export function bankProductReports(
-  status: CollectionManifest["status"],
   artifacts: readonly RawArtifact[],
+  identities: MoneyForwardAccountIdentities,
 ): TerminalReport[] {
-  const answers = artifacts
-    .filter((artifact) => artifact.dataset === "account-detail")
-    .map((artifact) => pageAnswer(artifact.body));
-  if (answers.length === 0) return [];
-  const result = answers.includes("in_use")
-    ? "in_use"
-    : status !== "success" || answers.includes("unreadable")
-      ? "unreadable"
-      : "unused";
-  return [usageCheckReport("bank-product", result)];
+  if (identities.status !== "derived") return [];
+  return artifacts.flatMap((artifact) => {
+    const ordinal = DETAIL.exec(artifact.filename)?.[1];
+    const identity = ordinal === undefined ? undefined : identities.byOrdinal.get(ordinal);
+    if (artifact.dataset !== "account-detail" || identity === undefined) return [];
+    const result = safeAnswer(artifact.body);
+    return result === null ? [] : [usageCheckReport("bank-product", result, identity)];
+  });
 }

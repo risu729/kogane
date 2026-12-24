@@ -25,8 +25,9 @@ export interface UsageCheck {
 
 /** CORE source id → its checks, by name. */
 export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
-  // The kinds of product each linked bank lists. It is also the only daily
-  // sight of a new product at SMBC, whose own collector is run by hand.
+  // The kinds of product each shown bank lists. It is also the only daily sight
+  // of a new product at SMBC, whose own collector is run by hand: a term deposit
+  // there is #442's.
   "moneyforward-me": [{ check: "bank-product", type: "balance", issue: 452 }],
 };
 
@@ -57,6 +58,7 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     reward_expiry: "to_build",
   },
   "moneyforward-me": {
+    balance: "in_use",
     cash_movement: "in_use",
     position: "in_use",
     reward_balance: "in_use",
@@ -87,8 +89,8 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     valuation_history: "to_build",
     document: "to_build",
   },
-  // No scheduled run signs in (each sign-in needs the owner's phone); Money
-  // Forward's `bank-product` check sees a new product here.
+  // No page of SMBC's own: no scheduled run signs in, because each sign-in needs
+  // the owner's phone. Money Forward's `bank-product` check watches it instead.
   "smbc-bank": {
     balance: "no_page",
     cash_movement: "no_page",

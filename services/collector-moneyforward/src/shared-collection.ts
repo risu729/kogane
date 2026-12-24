@@ -286,7 +286,7 @@ async function moneyForwardRunPlanWithIdentity(
       outcome,
       ...(errorCode === undefined ? {} : { safeErrorCode: errorCode }),
     },
-    ...bankProductReports(input.status, sources),
+    ...bankProductReports(sources, identities),
   ];
 
   const operationId = identifier(input.operationId, "shared_operation_id_invalid");
