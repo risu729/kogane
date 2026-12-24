@@ -139,7 +139,8 @@ its Durable Object namespace, and `kogane-vpoint-collector-poc` was unchanged.
 
 The disabled `vpoint-pay` entry in `config/alarm-jobs.json` stays, unsupported
 and without a Worker: it is the app collection job that the schedule and
-collection-quality readings name.
+collection-quality readings name. Its row in `collection_schedules`
+cannot go either, because the append-only schedule revisions refer to it.
 
 Do not re-run a `Deploy` run from before this retirement, and do not dispatch
 `Deploy` for an older commit. A historical run uses its own workflow and could

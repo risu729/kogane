@@ -70,8 +70,9 @@ on.
 
 One directory stays where it is on purpose:
 
-- **`experiments/`**, for the probes that are still open: each carries an
-  `EXPERIMENT.md` with its owner and expiry. A probe is not deleted because
+- **`experiments/`**, for the probes that are still open and for the D1
+  conformance suite that CI runs. An `EXPERIMENT.md`, where there is one, names
+  the owner and expiry. A probe is not deleted because
   nothing imports it (07 §6, acceptance G0-12), and each carries its disposition
   in the ledger. None of them is a deployed Worker. `poc/` is gone, as its own
   README said its last step would be: the collector runtime inventory is now
