@@ -159,12 +159,14 @@ collection quality drops `latest_run_not_successful` for `sony-bank`.
 
 The Decision refused a list longer than one page, because the next-page request
 was unobserved, and the 2026-12-18 amendment kept the run's coverage `partial`,
-because retention beyond five years was unproved. Both are settled: the bank
-answers a query from 2001 with the same total as the five-year one, and the
-page's own script shows the next-page request.
+because retention beyond five years was unproved. The page's own script shows
+the next-page request. The bank accepts a query from 2001 and answers with the
+same total as the five-year one, and the account has no foreign-deposit entry
+older than that window, so no older contract document exists to be missing.
 
-The collector now asks from 2001-12-24 and reads every page of ten, up to the
-999 results the page itself allows. Every page must state the same total and
+The collector now asks from 2001-12-24 and reads every page of ten. It stops at
+more than 100 documents, because it holds the PDFs in memory until they are
+stored. Every page must state the same total and
 hold exactly the rows it should; anything else is `document_list_incomplete`,
 and a repeated or unsupported entry is `document_list_invalid`. Both stop before
 the first PDF. A complete read is a `success` run with `complete` coverage.

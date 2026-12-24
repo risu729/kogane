@@ -26,14 +26,15 @@ const HISTORY_PAGER_PATH =
 const HISTORY_CSV_PATH = "/custom-web00/eaba/ordinary-deposit-transaction-histories/csv/load";
 const WALLET_SSO_PATH = "/custom-web00/jada/debit-sso/login-usage-dtl-inq";
 /**
- * The first posting date the document query asks for. The bank accepts it and
- * answers with every document it holds: the query has no retention window
+ * The first posting date the document query asks for: observed to be accepted,
+ * and before the account's first foreign-deposit entry
  * (docs/sources/sony-bank.md, "Document pages and query range").
  */
 const DOCUMENT_HISTORY_START = "2001-12-24";
-/** The document page's own page size, and the most results it shows. */
+/** The document page's own page size. */
 const DOCUMENT_PAGE_SIZE = 10;
-const MAX_DOCUMENTS = 999;
+/** A bound on this collector, which holds every PDF in memory until it is stored. */
+const MAX_DOCUMENTS = 100;
 const WALLET_GATEWAY_URL = "https://igw.sonybank.jp/vcfb/vcfb02001";
 const WALLET_CARD_ORIGIN = "https://dc.sonybank.jp";
 const PAGE_SIZE = 3;

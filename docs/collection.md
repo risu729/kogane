@@ -485,7 +485,7 @@ carried over unchanged, so no capture is parsed twice.
 | `collection-summary.json`                                                                 | `collector_summary`          |
 | `realised-gains-response.json`, `realised-gains-YYYY.json` (realised-gains run)           | `provider_response`          |
 | `realised-gains.csv` (realised-gains run)                                                 | `provider_export`            |
-| `delivered-documents.json` (documents run)                                                | `provider_response`          |
+| `delivered-documents.json`, `delivered-documents-NNNN.json` (documents run)               | `provider_response`          |
 | `delivered-document-NNNN.pdf` (documents run)                                             | `provider_export`            |
 | `manifest.json`                                                                           | `collector_manifest`         |
 
@@ -574,11 +574,10 @@ was fixed name their own run ID as `attemptId`, an attempt no other run
 carries, and stay as stored. The realised-gains run has no `request-window`
 (`full_snapshot` with null bounds); its units are
 `realised-evidence` and `realised-year-YYYY` for what it stored. The documents
-run requests the five-year `date_range` ending yesterday, and each stored PDF
+run requests the `date_range` from 2001-12-24 to yesterday, and each stored PDF
 has its own complete `document` unit (`delivered-document-NNNN`) with a unit
-`terminal` report. A complete read is a `success` run with `partial` run
-coverage and complete units, because retention beyond the five years is
-unproved; a stopped read is `partial` (`failed` when it stored nothing)
+`terminal` report. A complete read is a `success` run with `complete` coverage;
+a stopped read is `partial` (`failed` when it stored nothing)
 (`sonyBankRunPlan`, `src/shared-collection.ts`).
 
 In every run with an artifact, `manifest.json` is the collector manifest with
@@ -2238,12 +2237,12 @@ preserve older collected years and replace repeated annual revisions. Core
 history, realised evidence and foreign-document evidence have separate terminal
 runs with one acquisition-session reference; every persisted run ID is returned.
 
-The foreign-deposit document query asks from 2001-12-24, which the bank answers
-with every document it holds, reads all pages of ten and archives the offered
+The foreign-deposit document query asks from 2001-12-24, before the account's
+first foreign-deposit entry, reads all pages of ten and archives the offered
 PDFs by content hash in private DATA. A list whose pages do not add up to the
-stated total stops before the first PDF. Fund document access is unavailable for
-the observed account, and that is not treated as an empty list. See
-[Sony source evidence](sources/sony-bank.md) and
+stated total, or one of more than 100 documents, stops before the first PDF.
+Fund document access is unavailable for the observed account, and that is not
+treated as an empty list. See [Sony source evidence](sources/sony-bank.md) and
 [ADR 0100](adr/0100-sony-realised-gains-documents.md).
 
 ### SBI supplementary publication boundaries

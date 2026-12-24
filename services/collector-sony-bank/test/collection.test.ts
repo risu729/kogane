@@ -1269,6 +1269,24 @@ for (const [name, alter] of [
   });
 }
 
+test.each([
+  [100, 10, 100, []],
+  [101, 1, 0, ["document_list_incomplete"]],
+] as const)(
+  "a list of %d documents is read up to the collector's bound",
+  async (total, pages, pdfs, reasons) => {
+    const { lists, downloads, documents } = await documentSupplement({
+      extraDocuments: Array.from({ length: total - 1 }, (_, index) => ({
+        deliveryDocTyp: "20",
+        deliveryDocNum: index + 2,
+      })),
+    });
+    expect(lists).toHaveLength(pages);
+    expect(downloads).toHaveLength(pdfs);
+    expect(documents.failures.map((item) => item.diagnostics?.reason)).toEqual([...reasons]);
+  },
+);
+
 test("a second page that repeats the first is refused before any PDF", async () => {
   const { downloads, documents } = await documentSupplement({
     extraDocuments: twentyThree.slice(0, 19),
@@ -1289,7 +1307,7 @@ test("a second page that repeats the first is refused before any PDF", async () 
   ]);
 });
 
-for (const options of [{}, { csvShort: true }, { documentTotal: 1000 }, { badPdf: true }]) {
+for (const options of [{}, { csvShort: true }, { documentTotal: 11 }, { badPdf: true }]) {
   test(`supplemental scheduled runs isolate core, preserve all terminal IDs and fail closed ${JSON.stringify(options)}`, async () => {
     const mock = supplementProvider(options);
     const bucket = new FakeR2Bucket();

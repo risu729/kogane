@@ -152,7 +152,6 @@ Every issue carries these rules.
     [#1229](https://github.com/risu729/kogane/issues/1229),
     [#1236](https://github.com/risu729/kogane/issues/1236),
     [#1237](https://github.com/risu729/kogane/issues/1237),
-    [#1250](https://github.com/risu729/kogane/issues/1250) page 2,
     [#1256](https://github.com/risu729/kogane/issues/1256) and item 24.
   - Needing a read-only observation with the owner's sign-in:
     [#1235](https://github.com/risu729/kogane/issues/1235) and

@@ -1366,15 +1366,19 @@ Read in the owner's signed-in Chrome, read routes only, for
 - **Query range.** `電子交付書面閲覧` was asked with the start dates 2021-12-24
   and 2001-12-24 and the same end date. Both answered HTTP 200 without an error
   and with the same `extractionAgrCnt`, `returnCnt` and `deliveryDocInfo`
-  length. The page has no shorter limit on the start date, so a query from 2001
-  is the bank's whole list and no retention window has to be assumed.
+  length. The bank accepts the earlier date; that alone would not show a silent
+  cut-off on its side. The gains detail below does: these documents belong to
+  foreign-deposit contracts, and no foreign-deposit entry is older than the
+  five-year query, so there is no older document to miss. Documents already
+  stored are kept if the bank drops them later.
 - **Next page.** The list still fits one page, so the button was not pressed.
   The page's own public script
   (`/pages/aa/_next/static/chunks/49536-5c8a66533e35cc32.js`) shows the request:
   the same POST `/custom-web00/dbba/delive-doc/inquiry/cust` with the same
   search fields, `maxCnt` 10 and `startCnt` = (page - 1) x 10 + 1, under
   `eventId` `DBBA1800S1fE13` (`E14` for the previous page, `E11` for the first
-  search). It shows an error above 999 results.
+  search). It shows an error above 999 results; the collector stops at 100,
+  because it holds the PDFs in memory until they are stored.
 - **Gains detail.** The `集計明細` search of `/pages/ea/eada110a/` was asked for
   2001 through 2026 (`totalDtlStartYr`, `totalDtlEndYr`) and stated the same
   `totalDtlGrsCnt` as the default two years. No earlier year has a row, so the

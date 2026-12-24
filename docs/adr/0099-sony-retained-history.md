@@ -238,7 +238,8 @@ changes no retry. Collection quality loses `occurrence_failed` for such a run
 and shows `acquisition_partial`, `coverage_partial` and
 `latest_run_not_successful` instead. These source reasons do not set a stopped
 core apart from a complete day by themselves: the documents run of every
-complete day has `partial` coverage (ADR 0100, unproved retention), so a
+complete day has `partial` coverage (ADR 0100, unproved retention, until its
+amendment 2026-12-24), so a
 complete day already shows `coverage_partial`. Before ADR 0100's amendment
 2026-12-18 that run was also `partial`, so a complete day showed
 `acquisition_partial` and, whenever that run was the newest registered one,

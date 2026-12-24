@@ -85,7 +85,7 @@ run with the core run's ID as `acquisitionSessionRef` and `attemptId`
   yesterday, ten rows a page (`delivered-documents.json`, then
   `delivered-documents-0002.json` and so on), and `delivered-document-NNNN.pdf`
   for each listed contract document. Every page must state the same total, at
-  most 999, and hold exactly the rows it should, or the run reports
+  most 100, and hold exactly the rows it should, or the run reports
   `document_list_incomplete`. Every entry must have the observed type and a
   unique, nonnegative integral document number. A bad entry on any page leaves
   the list as evidence and reports `document_list_invalid`. Both checks come
