@@ -843,7 +843,7 @@ independent unit policy and the limits on accounting use.
 ### Recruit ID (`services/collector-recruit`, `kogane-recruit-collector`)
 
 The [Worker](../services/collector-recruit/README.md) reads two balance pages of
-`point.recruit.co.jp` with a fresh Browser Run session each. CORE 0162 seeds two
+`point.recruit.co.jp` with a fresh Browser Run session each. CORE 0164 seeds two
 disabled daily jobs, `recruit-point` at 07:50 and `ponta` at 08:05 JST. Each run
 submits the normal login form once and stops on any other page.
 

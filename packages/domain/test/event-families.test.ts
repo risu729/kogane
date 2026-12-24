@@ -114,7 +114,7 @@ describe("closed codes", () => {
 
 describe("registry entries", () => {
   test("every entry is valid, unique and in source/parser order", () => {
-    expect(TRANSACTION_FAMILY_REGISTRY).toHaveLength(32);
+    expect(TRANSACTION_FAMILY_REGISTRY).toHaveLength(33);
     for (const entry of TRANSACTION_FAMILY_REGISTRY)
       expect(validTransactionFamilyEntry(entry)).toBe(true);
     const keys = TRANSACTION_FAMILY_REGISTRY.map(key);
@@ -138,7 +138,7 @@ describe("registry entries", () => {
         );
         memberships += 1;
       }
-    expect(memberships).toBe(48);
+    expect(memberships).toBe(49);
   });
 
   test("only Vpass/MyJCB card purchases and SMBC and SBI Shinsei card settlement debits have writers", () => {
@@ -200,6 +200,7 @@ describe("registry entries", () => {
       "sbi-securities/sbi-domestic-cash-positions",
       "sbi-securities/sbi-foreign-cash-positions",
       "sbi-vc-trade/sbi-vc-position-summary",
+      "smart-ex/smart-ex-points-history",
       "v-point/v-point-history-page",
     ]);
     for (const entry of TRANSACTION_FAMILY_REGISTRY) {
@@ -411,6 +412,7 @@ const UNCLASSIFIED = [
   "moneyforward-me/moneyforward-monthly-transactions",
   "myjcb/myjcb-debit-ledger",
   "paypay/paypay-csv",
+  "smart-ex/smart-ex-points-history",
   "st-george/st-george-transactions",
   "v-point/v-point-history-page",
 ];

@@ -226,10 +226,8 @@ the code accepts and nobody has observed:
   offset the provider wrote. Cashflow balances span captures, so an
   `eventDatetime` sent in UTC would put `Z` and `+09:00` text in one group,
   and the ranking could then be up to nine hours wrong.
-- SBI foreign cash balances keep `businessDate` verbatim as any string; the
-  fixtures, which mirror the captured shape, carry only `YYYY-MM-DD`. Rows of
-  one capture with differently shaped dates would rank by their text, and a
-  row whose `businessDate` is not a string has an empty key and ranks last.
+- SBI foreign cash balances give one row per currency and metric, the current
+  business day's (parser 0.2.3), so a group holds one witness of the capture.
 
 Where a parser leaves `as_of` empty, `observed_at` (when the source displayed
 a value) stands in for `as_of` (the time the value describes), and the two
@@ -812,35 +810,34 @@ A cell is (dataset, parser, fetch unit, period, MyJCB statement state,
 currentness rule). Its newest capture is its newest fetch run by capture time;
 its current capture is the newest fetch run with a member of the current set,
 decided by `current_global_pass_snapshots`, `current_vpass_snapshots`
-(`VPASS_SNAPSHOT_MEMBER`), `current_myjcb_snapshots` (`MYJCB_LEDGER_MEMBER`),
-or the shipped SMBC request-key, MoneyForward account-month, V Point
-complete-run and MyJCB past-month connection CTEs of `src/current-captures.ts`,
-or `activeStateProjection` with `completeSnapshotCandidates.currentMember`.
-The unit-capture rule has no CTE here. Its unit is part of the cell key, so the
+(`VPASS_SNAPSHOT_MEMBER`), `current_myjcb_snapshots` (`MYJCB_LEDGER_MEMBER`), or
+the shipped SMBC request-key, MoneyForward account-month, V Point complete-run
+and MyJCB past-month connection CTEs of `src/current-captures.ts`, or
+`activeStateProjection` with `completeSnapshotCandidates.currentMember`. The
+unit-capture rule has no CTE here. Its unit is part of the cell key, so the
 cell's own rule names the same capture, with two exceptions. A `d-point-history`
-cell whose newest capture is empty names that capture
-(`published_without_observations`), while Transactions still lists the older
-rows. A parser with a container policy is pinned to a version there, so a newer
-version is current in its cell only after the policy names it.
-CTEs and partition expressions are shared unchanged with Transactions and
-Balances. Request keys and connection prefixes are opaque stored identifiers,
-not new date/account inference; the existing authenticated reader boundary is
-unchanged. A V Point cell needs its own published eligible parse as well as
-complete run membership. A published parse without a stored coverage claim
-carries `coverage_not_recorded`; stored incomplete/unknown claims still carry
+or `smart-ex-points-history` cell whose newest capture is empty names that
+capture (`published_without_observations`), while Transactions still lists the
+older rows. A parser with a container policy is pinned to a version there, so a
+newer version is current in its cell only after the policy names it. CTEs and
+partition expressions are shared unchanged with Transactions and Balances.
+Request keys and connection prefixes are opaque stored identifiers, not new
+date/account inference; the existing authenticated reader boundary is unchanged.
+A V Point cell needs its own published eligible parse as well as complete run
+membership. A published parse without a stored coverage claim carries
+`coverage_not_recorded`; stored incomplete/unknown claims still carry
 `coverage_incomplete`. Neither current membership nor publishing proves full
 provider-history completeness. `UNCOMPOSED_QUERY_RULE_PARSERS` is empty today,
-but pinned against the lists' parser guards to detect a future withheld rule.
-A capture no job or parse names is its own cell,
-shown only while it is newer than every parsed capture of its slot. The read
-counts the rows of the newest capture's published parses; an empty current
-capture stays `current` with `published_without_observations`, which never
-proves an empty provider history. The GLOBAL PASS months where an empty
-capture supersedes an older one with rows are also named by
-`globalPassEmptyMonths` (the Queries table). A
-`container-snapshot` cell is current in the sense of the Balances and
-Positions reads: outside `UNIT_CAPTURE_PARSERS` the Transactions read applies no
-snapshot selection, so the transactions a snapshot parser also emits
+but pinned against the lists' parser guards to detect a future withheld rule. A
+capture no job or parse names is its own cell, shown only while it is newer than
+every parsed capture of its slot. The read counts the rows of the newest
+capture's published parses; an empty current capture stays `current` with
+`published_without_observations`, which never proves an empty provider history.
+The GLOBAL PASS months where an empty capture supersedes an older one with rows
+are also named by `globalPassEmptyMonths` (the Queries table). A
+`container-snapshot` cell is current in the sense of the Balances and Positions
+reads: outside `UNIT_CAPTURE_PARSERS` the Transactions read applies no snapshot
+selection, so the transactions a snapshot parser also emits
 (`sbi-shinsei-top-balances-and-activity`) stay listed from a capture this read
 calls not current.
 

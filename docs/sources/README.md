@@ -10,6 +10,11 @@ and [schedules](../schedules.md) for current implementation and timing. Source
 maintenance provenance is stored in the scheduling DB, not maintained by copying
 hours into every research record.
 
+Two later owner decisions of 2026-12-24 override these records: an agent may
+sign in to look without approval
+([production data](../../AGENTS.md#production-data)), and whatever needs a file
+downloaded by hand is on hold ([routes](../new-collectors.md#2-routes)).
+
 Each file in this directory covers exactly one institution or one confirmed
 shared API family. Research branches and pull requests stay separate so a
 future implementation can continue from the source-specific evidence without

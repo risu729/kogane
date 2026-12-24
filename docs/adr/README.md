@@ -330,9 +330,11 @@ for current behavior.
   builds (`input_identity_pending`)
 - [ADR 0094: Keep observed SBI foreign unit-price precision as an exact decimal](0094-sbi-foreign-unit-price-precision.md)
   — accepted; exact unit prices, unchanged settlement minor-unit checks and
-  transaction identity, closed replay diagnostics, empty cash metrics remain
-  incomplete; amendment 2026-12-01 (accepted, #1603): the external id is built
-  from the trade's own fields, not the security's name, RIC or listing status
+  transaction identity, closed replay diagnostics; amendment 2026-12-01
+  (accepted, #1603): the external id is built from the trade's own fields, not
+  the security's name, RIC or listing status; amendment 2026-12-24 (accepted):
+  the USD cash balance is the current business day's row, and the two metrics
+  SBI leaves blank are field gaps, not a partial capture
 - [ADR 0095: SBI Shinsei selected-period savings history](0095-sbi-shinsei-selected-period-history.md)
   — accepted; whole-retention account units, request-bound empty claims and
   shared transaction identity
@@ -671,3 +673,6 @@ for current behavior.
 - [ADR 0151 – Preserve the JMB valid-mile summary without projecting expiry](0151-jmb-mileage-balance.md)
   — proposed until the PR merges. Keep the displayed valid miles distinct
   from qualification scores and wallet holdings.
+- [ADR 0153 – Read EX points as one membership with dated parts](0153-smart-ex-points.md)
+  — proposed until the PR merges. Reconcile the total, its two parts and
+  their dated rows, and refuse a month with an action not seen before.

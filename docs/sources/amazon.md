@@ -8,6 +8,10 @@
 
 Research date: 2026-08-26
 
+No collector is planned: on 2026-12-24 at 14:26 UTC the owner decided not to
+collect from Amazon, because it blocks automated access
+([#485](https://github.com/risu729/kogane/issues/485)).
+
 ## 1. Scope and boundaries
 
 This source covers only the following read-only information from Amazon.co.jp

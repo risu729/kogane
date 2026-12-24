@@ -887,6 +887,8 @@ const NOT_SHARED_R2 = new Map<string, string | readonly [source: string, dataset
   ["jal-mileage-bank-miles-balance", ["jal", "miles-balance"]],
   ["merpay-points-balance", ["mercari-family", "points-balance"]],
   ["moppy-balance", "moppy"],
+  ["smart-ex-points-balance", "smart-ex"],
+  ["smart-ex-points-history", "smart-ex"],
   ["wester-points-balance", "wester"],
   ["yodobashi-balance", "yodobashi"],
 ]);
