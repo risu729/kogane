@@ -100,12 +100,27 @@ describe("operation connections", () => {
   });
 });
 
-const OPERATOR_DECISION: Readonly<Record<string, string>> = {
+const REQUESTED_RUN: Readonly<Record<string, string>> = {
   "collector-st-george": "this.#run(cron, time, true)",
+  // Not a login decision: a requested run reads every statement (ADR 0042).
+  "collector-prestia-bank": "this.#run(cron, time, true)",
   "collector-sbi-vc-trade": 'this.#run(cron, time, accepted.action === "refresh-session")',
 };
 
 describe("collector entrypoints", () => {
+  test("PRESTIA's alarm reads the recent statements only, and its choice reaches the run", () => {
+    const read = (file: string) =>
+      readFileSync(join(REPO_ROOT, "services/collector-prestia-bank/src", file), "utf8");
+    const entrypoint = read("schedule-entrypoint.ts");
+    expect(entrypoint).toContain("return this.#run(cron, scheduledTime, false)");
+    expect(entrypoint).toContain(
+      "return alarmCollection(this.env, cron, scheduledTime, everyStatement)",
+    );
+    expect(read("worker.ts")).toContain(
+      "return await createHandler().alarmCollection(env, everyStatement)",
+    );
+  });
+
   for (const workspace of workspaces)
     test(`${workspace} serves runOperation for its own workspace`, () => {
       const entrypoint = readFileSync(
@@ -117,8 +132,9 @@ describe("collector entrypoints", () => {
         `return runCollectorOperation(request, "${workspace}", (cron, time`,
       );
       // Two collectors treat an accepted request as the operator's decision
-      // (ADR 0069, 2026-11-08 amendment); the rest run exactly as the alarm.
-      expect(entrypoint).toContain(OPERATOR_DECISION[workspace] ?? "this.runScheduled(cron, time)");
+      // (ADR 0069, 2026-11-08 amendment) and PRESTIA reads every statement;
+      // the rest run exactly as the alarm.
+      expect(entrypoint).toContain(REQUESTED_RUN[workspace] ?? "this.runScheduled(cron, time)");
       const worker = readFileSync(join(REPO_ROOT, "services", workspace, "src/worker.ts"), "utf8");
       // V Point shares its collection runtime between scheduled RPC and durable owner jobs.
       // Follow that explicit bridge so the failure guard still covers the implementation.

@@ -291,9 +291,9 @@ export interface PrestiaBankCollection {
   activitySkippedCount: number;
   /** Statement PDFs downloaded this run, unchanged (#1253). */
   statements: PrestiaStatement[];
-  /** Rows the lists read showed, downloaded or not: the menu's on a daily run, every year's on a monthly walk. */
+  /** Rows the lists read showed, downloaded or not: the menu's on a daily run, every year's on a full walk. */
   statementListedCount: number;
-  /** Whether this run read every listed year (the first JST day of a month). */
+  /** Whether this run read every listed year (the first JST day of a month, or a requested run). */
   statementFullWalk: boolean;
   /** Set when the statement walk stopped early; the PDFs read before stay. */
   statementError?: PrestiaStatementErrorCode;
@@ -318,6 +318,8 @@ export async function collectPrestiaBank(
     userAgent?: string;
     /** Records the sign-on just before it is submitted (ADR 0140); never throws. */
     beforeLogin?: () => Promise<void>;
+    /** Walk every offered year's statements, whatever the day (a requested run). */
+    everyStatement?: boolean;
   },
   fetcher: Fetcher = fetch,
   now: () => number = Date.now,
@@ -535,13 +537,13 @@ export async function collectPrestiaBank(
 
   /**
    * Statement PDFs (#1253): home → statement menu → the PDF of each wanted
-   * menu row; on a monthly walk, home → menu → one year's list → its PDFs, per
+   * menu row; on a full walk, home → menu → one year's list → its PDFs, per
    * year. A list post spends its form token and a PDF post does not
    * (observed), so the PDFs of one list use that list's form and every list
    * starts from a fresh home form.
    */
   async function statementWalk(into: Omit<PrestiaBankCollection, "signoffFailed">) {
-    const plan = statementPlan(prestiaJstDate(now()));
+    const plan = statementPlan(prestiaJstDate(now()), input.everyStatement);
     into.statementFullWalk = plan.full;
     const statementPage = async (path: string, fields: Record<string, string>) => {
       if (statementBudget.aborted) throw new PrestiaStatementError("statement-time-budget");
