@@ -1385,7 +1385,9 @@ queries, fails the account (`activity-cap-reached`). Any message other than
 notice therefore fails closed rather than splitting. An empty paging field is
 read as 1, as the app does. Statements (2026-12-10,
 [ADR 0042 amendment](../adr/0042-prestia-bank-worker.md#amendment-2026-12-10-statement-pdfs)):
-on the first JST day of a month the run searches every offered year up to the
-newest listed one and keeps every statement; on other days it keeps the menu's
+on the first JST day of a month, and on a requested run
+([amendment of 2026-12-24](../adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement)),
+the run searches every offered year up to the
+newest listed one and keeps every statement; other runs keep the menu's
 current and previous issue months only. Each PDF is stored unchanged as
 `statement/<YYYY-MM>.pdf` (unit `statement:<YYYY-MM>`, no parser).
