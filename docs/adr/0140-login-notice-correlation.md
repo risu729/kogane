@@ -339,3 +339,41 @@ a refresh, wait for another collection, or silence a historical notice
 on a later match. The test cases use synthetic notices and the migrated
 schema. No mail body, account number, link key or balance is added to the
 receipt or logs.
+
+## Amendment 2026-12-24 · A recorded press explains the notice
+
+- Status: proposed (accepted when the PR that adds it merges)
+- Decided by: the owner asked for it on 2026-12-24 13:40 UTC. The window below
+  is an agent's design.
+
+The amendment above explains an EPOS notice only when a stored MoneyForward
+index already shows an update in the stated minute. Notices arrive within
+minutes, and the index is registered later, so that evidence is usually missing.
+Kogane now presses MoneyForward's 更新 once a day
+([ADR 0132](0132-moneyforward-link-status.md#every-healthy-link-updated-before-the-collection-2026-12-24-utc)),
+so it can record the cause before the login happens.
+
+1. Just before it presses a link whose institution name starts with `エポス`,
+   the collector writes one `provider_logins` row with source `epos` and channel
+   `moneyforward-refresh`. A failed write does not stop the press.
+2. For an EPOS notice, an unclaimed `epos-net` row in the stated minute is still
+   taken first. Otherwise an unclaimed `moneyforward-refresh` row explains it
+   when it was recorded from four minutes before the start of the stated minute
+   to the end of that minute, and not after receipt. MoneyForward works through
+   the pressed links in its own order, so the login can follow the press by
+   minutes.
+3. One row explains one notice. MoneyForward holds two EPOS links, the card and
+   the prepaid card, and pressing both on 2026-12-24 gave two notices a minute
+   apart. A second login in the same window stays `not_applicable`: a press
+   recorded in the window, claimed or not, rules out the index evidence above,
+   which would show the same login again.
+4. Without a recorded press in the window, the index evidence still applies.
+
+The remaining risk is a sign-in by someone else within those five minutes of the
+daily run when MoneyForward's own login sent no notice, which includes a press
+that MoneyForward refused.
+
+EPOS is the only provider added, because it is the only one whose notice a press
+caused without naming MoneyForward: of 28 links pressed on 2026-12-24, EPOS and
+SBI Securities sent login notices, and SBI Securities names the service, which
+the amendment of 2026-12-21 already handles.
