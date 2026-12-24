@@ -246,12 +246,11 @@ fail until a step is done.
 ### 3.5 What needs the owner
 
 Per action ([production data](../AGENTS.md#production-data)): every provider
-login and every collector run by hand, the route check included; a hosted
+login an agent makes itself, the route check included; a hosted
 Container experiment; reading or changing a secret, so the owner sets the
 Worker's secrets (`wrangler secret put`); creating the Worker and giving the
 deploy token Editor on it, before the PR that adds it to the release. A
-collection requested through `kogane.ops.collection.request`, and the login it
-makes, needs no approval.
+collector run, and the login it makes, needs no approval.
 
 Merging the collector PR needs no owner approval
 ([merging](../AGENTS.md#merging)), although it adds a Worker to
