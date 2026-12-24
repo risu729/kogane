@@ -304,9 +304,9 @@ complete, such as the SMBC Direct QR, still waits for them. Prefer
 `kogane.ops.collection.request` or the operations API: agents may request
 collections without a limit, and the Processor dispatches a request to every
 connection (owner, 2026-11-08 03:19 UTC; per-connection list removed 2026-12-11
-09:23 UTC). Before each
-request, read the source's past history (collection quality, schedule and held
-leases, maintenance windows, earlier requests) as the tool description and
+09:23 UTC). Before each request or run, read the source's past history
+(collection quality, schedule and held leases, maintenance windows, earlier
+requests) as the tool description and
 [ops API: requesting a collection as an agent](docs/ops-api.md#requesting-a-collection-as-an-agent)
 list.
 
