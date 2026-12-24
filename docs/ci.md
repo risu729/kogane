@@ -477,6 +477,25 @@ first job's start to the last one's end, without the timeline job.
 With the elapsed time near that of the CodeQL check, splitting further would
 mostly add setup time.
 
+These times are for a run whose jobs start at once. When many pull requests push
+together, jobs wait for a free runner instead. On 2026-12-24 from 14:36 to 14:56
+UTC, samples of the jobs API every four minutes showed 16 to 25 of this
+repository's jobs running and 29 to 38 created but not started. GitHub limits
+[concurrent jobs by plan](https://docs.github.com/en/actions/reference/limits).
+Then the sum of job seconds decides how many pull requests get through, so a
+split that adds more setup time than it saves makes the queue longer.
+
+The browser suites install Chromium and one Japanese font, and nothing through
+apt. The hosted runner image already has the libraries Chromium needs;
+`playwright install --with-deps` only added fonts and upgraded Pango. In the
+first main run after #2190 the Ubuntu mirror sent those 22 MB at 19 kB/s, so
+`Suite (browser)` took 24 minutes instead of four to five, and main CI and the
+release waited for it. The image has no Japanese font. Without one,
+Japanese text draws as missing-glyph boxes, which can be narrower than the real
+characters, and the overflow assertions then catch less. So
+`//apps/web:browser` downloads Noto Sans JP from a tag, checks its SHA-256 and
+fails when Fontconfig does not choose it for Japanese.
+
 [Standard public Ubuntu runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 provide four CPUs and 16 GB RAM; this repository is public. Mise defaults to
 [eight concurrent tasks](https://mise.jdx.dev/configuration/settings.html#jobs),

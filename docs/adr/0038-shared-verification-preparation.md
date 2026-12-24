@@ -103,7 +103,9 @@ in #729).
 Use mise 2026.10.10 `skip_if` on `//apps/web:browser` to express its existing
 condition before the task body starts: skip when `CI` is not exactly `true`, or
 when `CHROMIUM_PATH` is nonempty. Otherwise run the same locked Playwright
-Chromium install with Linux system dependencies. `skip_if` first shipped in
+Chromium install with Linux system dependencies (since
+[#2215](https://github.com/risu729/kogane/pull/2215) without them, plus one
+pinned Japanese font: [docs/ci.md](../ci.md)). `skip_if` first shipped in
 mise 2026.10.10, which is the repository's `min_version`; hosted CI pins a
 newer release through `jdx/mise-action`. The web task config uses the same
 unversioned schema as the other `mise.toml` files.
@@ -117,7 +119,8 @@ false and true CI with empty and nonempty browser paths.
 
 ## Amendment: parallel files and one runner per heavy suite (2026-12-24)
 
-Status: proposed in [#2190](https://github.com/risu729/kogane/pull/2190).
+Status: accepted (merged 2026-12-24 in
+[#2190](https://github.com/risu729/kogane/pull/2190)).
 
 risu asked on 2026-12-24 for faster pull request CI, by any means, so that pull
 requests get through sooner. The suites had grown from 633 to 1,489 processor
