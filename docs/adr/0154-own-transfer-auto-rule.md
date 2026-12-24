@@ -19,7 +19,7 @@
   on)
 - Carried by: `packages/domain/src/stated-counterpart.ts`,
   `packages/domain/src/own-transfer-proposals.ts`,
-  `packages/storage-d1/migrations/core/0164_own_transfer_auto.sql`,
+  `packages/storage-d1/migrations/core/0168_own_transfer_auto.sql`,
   `services/processor/src/own-transfer-auto.ts`,
   `services/processor/src/own-transfer-commands.ts`,
   [economic events](../economic-events.md#automatic-own-transfers)

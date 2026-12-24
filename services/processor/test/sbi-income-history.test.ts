@@ -16,7 +16,10 @@ import {
   sbiIncomePayments,
   sbiRealisedGains,
 } from "../../../packages/parsers/src/parsers/sbi-income-history.ts";
-import { incomeBundle } from "../../../packages/parsers/test/fixtures/sbi-income.ts";
+import {
+  incomeBundle,
+  pagedIncomeBundle,
+} from "../../../packages/parsers/test/fixtures/sbi-income.ts";
 import type { IncomeHistoryBundle } from "../../../packages/parsers/src/parsers/sbi-income-history-schema.ts";
 import { settledTest } from "./support/settle.ts";
 import { coreScripts, startMigratedMiniflare } from "./migrated-miniflare.ts";
@@ -64,10 +67,10 @@ async function capture(bundle: IncomeHistoryBundle) {
       kind,
       today: bundle.requestedRange.to,
       retain: (a) => artifacts.push(a),
-      fetch: async (role) =>
+      fetch: async (role, _range, page) =>
         new TextEncoder().encode(
           role === "rows"
-            ? bundle.rowsText
+            ? [bundle.rowsText, ...(bundle.nextRowsTexts ?? [])][page - 1]!
             : role === "all-summary"
               ? bundle.allSummaryText!
               : bundle.summaryText,
@@ -218,6 +221,10 @@ test("full retained containers deduplicate, correct and remove rows; partial cap
   expect(
     await env.DB.prepare("SELECT COUNT(*) n FROM valuation_observations").first<number>("n"),
   ).toBeGreaterThan(19);
+
+  // Over 30 rows: both pages become one current history.
+  await capture(pagedIncomeBundle());
+  expect(await reader.listSbiIncomeHistory(incomeQuery)).toHaveLength(33);
 
   const empty = incomeBundle("income");
   empty.rowsText = JSON.stringify({ dividends: [] });

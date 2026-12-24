@@ -23,7 +23,8 @@ export const STORE_FEATURES = {
   reportArtifacts: { tables: ["report_artifacts"], views: [] },
   /**
    * `/api/collection-quality`: the scheduling and collection run tables (CORE
-   * 0065) and an aggregator's link states (CORE 0113, ADR 0132).
+   * 0065), an aggregator's link states (CORE 0113, ADR 0132) and the usage
+   * check answers (CORE 0164, ADR 0152).
    */
   collectionQuality: {
     tables: [
@@ -33,6 +34,7 @@ export const STORE_FEATURES = {
       "collection_runs",
       "collection_run_stages",
       "aggregator_link_status_observations",
+      "usage_check_state",
     ],
     views: [],
   },

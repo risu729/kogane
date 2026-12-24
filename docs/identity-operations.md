@@ -369,12 +369,15 @@ The MoneyForward parsers accept an account page only when its unit key is
 collector (`collector-moneyforward-me`) derives the v2 identity: for each
 account-detail page, with the importer's checks, the unkeyed,
 domain-separated SHA-256 of
-`["moneyforward-account-v2", account[id_hash], service[id]]`. No secret is
-involved. When a check fails the run keeps positional units (`account-NN`),
-its account pages are `parser_rejected`, and the persist diagnostic's
-`identity` field says why (`identity_tuple_absent`, `identity_tuple_invalid`,
-`identity_duplicate`, `identity_index_mismatch`, `identity_incomplete`). Both
-identity versions are `aggregator-mirror` accounts
+`["moneyforward-account-v2", account[id_hash], service[id]]`, or of
+`["moneyforward-account-v2", account id]` for a page without a transaction
+ledger
+([amendment 2026-12-24](adr/0027-moneyforward-collector-account-identity.md#amendment-2026-12-24-an-account-without-a-transaction-ledger)).
+No secret is involved. When a check fails the run keeps positional units
+(`account-NN`), its account pages are `parser_rejected`, and the persist
+diagnostic's `identity` field says why (`identity_tuple_absent`,
+`identity_tuple_invalid`, `identity_duplicate`, `identity_index_mismatch`,
+`identity_incomplete`). Both identity versions are `aggregator-mirror` accounts
 ([identity sources](identity-sources.md)).
 
 **The v1 and v2 identities of one account are two accounts.** The importer's

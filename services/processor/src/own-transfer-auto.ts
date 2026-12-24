@@ -22,7 +22,7 @@
 //
 // What a run reads is in proportion to what changed (AGENTS.md): it keeps the
 // highest `identity_run_seals`, `beneficial_owner` relation and account mapping
-// rowids it has read (`own_transfer_auto_cursor`, migration 0164). With nothing
+// rowids it has read (`own_transfer_auto_cursor`, migration 0168). With nothing
 // new it reads only those marks. New seals make it read the transfer rows of
 // those parse runs; a new ownership relation or account mapping (rare) makes it
 // look at each transaction of the source once, one index seek per provider

@@ -94,9 +94,11 @@ nothing:
 
 Such an answer costs three operations of the invocation's budget (the terminal
 read, the conditional insert and the row read) for a registered or blocked run,
-four for a corrupt terminal already recorded (it reads the bytes twice), and
+two for an oversized terminal already recorded (the lookup finds its row), and
 five for a retryable run within its interval (two stage reads more); it writes
-nothing. A page of 25 such terminals costs at most 125 of the 500, plus the
+nothing. The same oversized bytes stored again under another etag are the one
+exception: they are hashed once more, for six operations, and gain a stage row.
+A page of 25 judged terminals costs at most 125 of the 500, plus the
 scan's own four (the list, the pending read, the state read and the state
 write), so a page of 25 judged terminals finishes in one tick and the cursor
 moves on even when nothing registered. The retry interval is
@@ -168,7 +170,7 @@ the terminal already is, so one capture is never parsed twice (§3.4).
 | Manifest CORE would refuse at the seal (a sanitized capture with no `redacted` step, a derived artifact with no lineage)        | blocked with the derivation's safe code, no seal   | `registered` blocked; the derivation checks CORE's rules before any port call                     |
 | Referenced object missing or resized                                                                                            | blocked with the object's reason code, **no seal** | `registered` blocked (G1-14)                                                                      |
 | Seal refused by CORE's completeness trigger (a unit or the run declares another artifact count than it holds)                   | blocked `run_inventory_incomplete`, **unsealed**   | `registered` blocked naming the fetch run left unsealed (ADR 0024, amendment of 2026-09-26)       |
-| Terminal too large, not JSON, not a valid manifest, of another identity, not canonical, or not the digest its metadata declares | blocked with the reader's reason code              | a run row under the digest of the stored bytes, `persisted` blocked; the scan continues (G1-13)   |
+| Terminal too large, not JSON, not a valid manifest, of another identity, not canonical, or not the digest its metadata declares | blocked with the reader's reason code              | a run row under one digest per stored object (below), `persisted` blocked; the scan continues (G1-13) |
 | Terminal whose bytes R2 failed to return (`terminal_unreadable` from the reader)                                                | not judged: the call throws, like an R2 failure    | nothing; the scan counts it in `failed` and the next attempt reads it again (§2)                  |
 | Processor's ingest client or route absent                                                                                       | **retryable**, not blocked                         | `registered` retryable, one row per change of state or per attempt 24 h after the last (ADR 0024) |
 | Operation budget spent (§3.3)                                                                                                   | pending, **unsealed**                              | `registered` pending naming the fetch run; the next call does only what is missing (G1-10)        |
@@ -206,29 +208,32 @@ the manifest schema allows converges over as many invocations as it needs.
 Every port operation is idempotent on its own key, so a call that re-runs one
 anyway is a no-op rather than a conflict.
 
-A terminal the reader refuses is recorded under the SHA-256 of its stored
-bytes. The reader does not hand those bytes back, so registration reads the
-object a second time and hashes its body as it streams (`sha256HexOfStream`
-in `packages/collection/src/stream-digest.ts`: Cloudflare's
-`crypto.DigestStream` in Workers, `Bun.CryptoHasher` under Bun). The body is
-never buffered. A terminal refused as `terminal_too_large` (over 8 MiB) can be
-any size R2 stores, larger than the Worker's memory, and buffering it would end
-the invocation at `collection_scan` on every tick, skip every later lane and
-leave the cursor where it was. The streamed digest is the value the earlier
-buffered read computed for the same bytes, so a run recorded before keeps its
-identity (`services/processor/test/collection-oversized-terminal.test.ts`, and
-the Workers path against real R2 in
-`packages/collection/worker-test/r2-terminal.test.ts`). The reader itself
-cancels the body of a terminal it refuses for its size, unread.
+A terminal the reader refuses after reading it is recorded under the SHA-256 of
+the bytes it read. One it refuses as `terminal_too_large` (over 8 MiB) is not
+read at all: the reader cancels its body and hands back the object's size, etag
+and the SHA-256 R2 keeps, if any. Such an object can be any size R2 stores, so
+registration reads its bytes last
+([ADR 0024](adr/0024-collection-scan-judged-terminals.md#amendment-2026-12-24-an-oversized-terminal-is-hashed-once-per-object-and-only-up-to-64-mib)):
 
-Streaming bounds the memory, not the time, and this is an open limit. The hash
-reads every byte, so its CPU and wall time grow with the object's size, with no
-byte cap. The digest is computed before the conditional insert, so every walk
-of the `runs/` prefix that reaches the terminal hashes it again, even when its
-block is already recorded. An object large enough to pass the invocation's CPU
-limit (`limits.cpu_ms`, 300 s) or its wall-clock limit would still end the
-invocation at `collection_scan`. Whether to cap that work, and under what
-identity a capped terminal is recorded, is an owner decision not yet made.
+1. A block already recorded for this run and this object (same size and etag)
+   answers, and no byte is read.
+2. The SHA-256 R2 keeps, because the writer declared it on the put, is recorded.
+3. Up to 64 MiB (`MAX_HASHED_TERMINAL_BYTES`), the body is hashed as it streams
+   (`sha256HexOfStream` in `packages/collection/src/stream-digest.ts`:
+   Cloudflare's `crypto.DigestStream` in Workers, `Bun.CryptoHasher` under Bun),
+   one chunk in memory at a time.
+4. Over that, the digest is the SHA-256 of the text
+   `r2-metadata-v1:<size>:<etag>`.
+
+The run's `persisted` `blocked` stage says in `evidence_ref` which it is:
+`r2-object-v1:<size>:<etag>` for a SHA-256 of the content (2 and 3), and the
+hashed text itself for 4. **A row whose stage names `r2-metadata-v1` proves
+nothing about the object's content**, although its `terminal_digest` looks like
+any other. An object replaced between the refusal and the hash is not recorded:
+the call throws `terminal_changed` and the next attempt judges the new object
+(`services/processor/test/collection-oversized-terminal.test.ts`, and the
+Workers path against real R2 in
+`packages/collection/worker-test/r2-terminal.test.ts`).
 
 ### 3.1 Collector ids, CORE source ids and producers
 
@@ -732,7 +737,7 @@ migration 0129;
 `own_transfer_auto` shares the same flag and runs next: rule
 `own-transfer-auto-v1` adopts a transfer between two of the owner's SBI Shinsei
 accounts whose rows name each other, reading only what changed since its cursor
-(`own_transfer_auto_cursor`, migration 0164;
+(`own_transfer_auto_cursor`, migration 0168;
 [economic events](economic-events.md#automatic-own-transfers),
 [ADR 0154](adr/0154-own-transfer-auto-rule.md)).
 
