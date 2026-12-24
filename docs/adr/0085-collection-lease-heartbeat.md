@@ -363,9 +363,11 @@ that and the code:
    request under way. The library sends it to an idle container; a rollout of a
    new image and host maintenance send it too, up to 15 minutes before the kill
    ([Cloudflare: rollouts](https://developers.cloudflare.com/containers/configuration/rollouts/)),
-   so an image rollout does not cut off a collection. (The new Worker code of
-   the same deployment still resets a Durable Object that runs for minutes after
-   it.) SBI Shinsei's server used to exit at once.
+   so an image rollout does not cut off a collection. (It did in production: see
+   the
+   [amendment below](#amendment-2026-12-24-a-rollout-waits-for-a-running-collection).
+   The new Worker code of the same deployment still resets a Durable Object that
+   runs for minutes after it.) SBI Shinsei's server used to exit at once.
 4. St George keeps one container per run. If its object stops, the container
    ends the browser after 180 seconds by itself, before the operator (5 minutes)
    or the tick (10) can free the lease.
@@ -453,3 +455,51 @@ following a collected request to publication. The platform is modelled: an
 object's reset and a second delivery of its alarm follow Cloudflare's
 documentation. A deployment still resets the objects it replaces, and a
 collection running then ends as `uncertain`.
+
+## Amendment 2026-12-24: a rollout waits for a running collection
+
+- Status: proposed
+- Decided by: an agent, after the failed St George run described here
+
+**What was wrong.** Every release replaces the containers of GLOBAL PASS, SBI
+Shinsei and St George, also when their code did not change: it builds the images
+anew, and each deployment on 2026-12-24 started a rollout. On 2026-12-24 a
+rollout ran from 21:34:04 to 21:35:36 UTC. The St George run that started at
+21:35:01 had logged in and was opening an account page when its browser went
+away at 21:35:18. The platform recorded `runtime_reason=rollout` with exit code
+0 for that container; every other run kept there ended with 137, the collector's
+own destroy.
+
+Handling `SIGTERM` in the server (item 3 of the amendment "a container belongs
+to one run") did not prevent it. The server answered the request under way and
+exited as intended, but Chrome and Xvfb had already ended with code 0. The
+documentation says that the signal goes to the main process; what the browser's
+processes receive in a rollout was not measured.
+
+**Decision.** The three applications set `rollout.activeGracePeriod` to 300
+seconds
+([Cloudflare: rollouts](https://developers.cloudflare.com/containers/configuration/rollouts/#rollout-active-grace-period)).
+A rollout then leaves a container alone until it has been connected to its
+Durable Object for that long. Each run starts its own container and destroys it
+at the end, so the time counts from the start of the run. Collections took 25 to
+151 seconds in December 2026, and St George's container stops itself after 180.
+The release's check of a rollout allows 600 seconds in all, which leaves about
+300 for the replacement; the rollout above took 92.
+
+**Options not chosen.** Holding a release while a collection runs needs a lock
+between GitHub Actions and the lease, and a release takes long enough to meet a
+later run anyway. A longer grace period could use up the release's check.
+Containers whose image the Durable Object chooses have no rollouts at all; the
+collectors move to them one by one (#1977), and then this setting goes with the
+old application. Building the same image again when nothing changed would avoid
+most rollouts, but the release's check expects a new version of each
+application.
+
+**Remaining limits.** A run that takes longer than 300 seconds can still be cut
+off, and its limit is higher than that for a full GLOBAL PASS read (about 6
+minutes for 75 pages) and for SBI Shinsei's history and reports (10 minutes). It
+is a failed run and the next one tries again, but after a full GLOBAL PASS read
+that is a daily one of two months. A rollback to a commit before this change
+deploys without the grace period, and no release check reads the live value.
+Host maintenance does not read this setting. The new Worker code of a release
+still resets a Durable Object that runs for minutes after it.
