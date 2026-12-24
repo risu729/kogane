@@ -3,7 +3,7 @@
 // checks they replaced and proves the route's gates answer exactly as before
 // for every change kind (and malformed kinds), every route, and every family
 // list an envelope can carry. ADR 0139 added the `card-debit-account` family
-// and ADR 0152 `economic-event`; the frozen checks name them beside the three.
+// and ADR 0154 `economic-event`; the frozen checks name them beside the three.
 import { describe, expect, test } from "bun:test";
 import { CHANGE_KINDS } from "../../../packages/application/src/index.ts";
 import { delegatedDecisionAllowed, delegatedPlanAllowed } from "../src/change-commands.ts";

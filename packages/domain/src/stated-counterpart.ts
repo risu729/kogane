@@ -1,5 +1,5 @@
 // What a bank row's own text states about the other side of an own transfer
-// (ADR 0152). One adapter exists: SBI Shinsei's ordinary-deposit activity.
+// (ADR 0154). One adapter exists: SBI Shinsei's ordinary-deposit activity.
 //
 // An internet transfer between two of the customer's SBI Shinsei accounts is
 // two rows, one in each account. Observed over every stored row of that shape

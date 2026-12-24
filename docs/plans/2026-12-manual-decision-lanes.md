@@ -165,7 +165,7 @@ such a source exists.
 **Corrected on 2026-12-24.** SBI Shinsei's activity rows do name the other
 account by number, on both sides, for transfers between two accounts of the same
 customer. A rule adopts those
-([ADR 0152](../adr/0152-own-transfer-auto-rule.md)). What follows still holds
+([ADR 0154](../adr/0154-own-transfer-auto-rule.md)). What follows still holds
 for every other bank.
 
 **Why not (as of 2026-12-04).** `proposeOwnTransfers` refuses without a policy
@@ -310,7 +310,7 @@ production evidence where it asks about evidence.
 
 3. **No observation request for a transfer's destination account now.**
    (2026-12-24: not needed for transfers between SBI Shinsei accounts, whose
-   rows already state it; [ADR 0152](../adr/0152-own-transfer-auto-rule.md).)
+   rows already state it; [ADR 0154](../adr/0154-own-transfer-auto-rule.md).)
    The SMBC source note's safety boundary keeps the collector off transfer
    screens ([SMBC](../sources/smbc-bank.md)), and SBI Shinsei's transfer-status
    view is a transfer surface that lists only the latest 30 transfers within 45

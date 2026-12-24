@@ -23,7 +23,7 @@ list:
 | `card-installment.link`, `card-installment.unlink`                                   | 0051  | no: refused until a planner exists                                                                        |
 | `identity.crosswalk.accept`                                                          | 0058  | no: retired (ADR 0030's amendment); the CORE CHECK still admits it, the vocabulary refuses it             |
 | `economic-event.adopt`, `economic-event.correct`, `economic-event.move`              | 0071  | no: [vocabulary only](#economic-event-kinds-migration-0071), refused at every step until a planner exists |
-| `economic-event.withdraw`                                                            | 0071  | yes, for an own transfer ([ADR 0152](adr/0152-own-transfer-auto-rule.md#taking-one-back))                 |
+| `economic-event.withdraw`                                                            | 0071  | yes, for an own transfer ([ADR 0154](adr/0154-own-transfer-auto-rule.md#taking-one-back))                 |
 | `card-debit-account.record`, `card-debit-account.end`, `card-debit-account.withdraw` | 0126  | yes ([per-card debit account settings](#card-debit-account-setting-kinds-migration-0126))                 |
 
 ## Card debit account setting kinds (migration 0126)
@@ -413,7 +413,7 @@ row) and every claim. The ADR's amendment lists what each shape checks.
 **What happens today.** `economic-event.withdraw` takes back an own transfer:
 it appends revision 2 (`unknown`, `conflicting_evidence`) and releases both
 claims (`services/processor/src/own-transfer-commands.ts`,
-[ADR 0152](adr/0152-own-transfer-auto-rule.md#taking-one-back)). The other three
+[ADR 0154](adr/0154-own-transfer-auto-rule.md#taking-one-back)). The other three
 kinds are not executable, for any principal. `ECONOMIC_EVENT_PLANNERS`
 (`packages/application/src/operations/targets.ts`) has no planner for them, so
 `plan` and `simulate` answer `400 unsupported_semantics` with the
@@ -711,7 +711,7 @@ by `card-settlement-auto-v1`
 [ADR 0139](adr/0139-card-debit-account-settings.md#amendment-2026-12-12-rule-card-settlement-auto-v1-accepts-what-a-setting-covers)),
 through the writer `card-settlement.accept` and `card-settlement.withdraw`
 commit with; own transfers are adopted by `own-transfer-auto-v1`
-([ADR 0152](adr/0152-own-transfer-auto-rule.md)); card purchases by the purchase
+([ADR 0154](adr/0154-own-transfer-auto-rule.md)); card purchases by the purchase
 recognition rules ([economic events](economic-events.md)).
 
 ## HTTP contract

@@ -1,5 +1,5 @@
 // Rule `own-transfer-auto-v1` (services/processor/src/own-transfer-auto.ts,
-// ADR 0152) and the reviewed withdrawal, on the complete CORE schema: with
+// ADR 0154) and the reviewed withdrawal, on the complete CORE schema: with
 // nothing new it reads only its marks; it adopts a pair only when both rows
 // name each other and both accounts have one recorded owner; every other pair
 // is left alone and counted by its reason; a row a cash event ever claimed is

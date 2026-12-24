@@ -1465,4 +1465,4 @@ The 15 digits are the same number the collector stores in `source_account`
 
 `statedCounterpart` (`packages/domain/src/stated-counterpart.ts`) reads exactly
 this shape and answers nothing for any other. The rule that uses it is
-[ADR 0152](../adr/0152-own-transfer-auto-rule.md).
+[ADR 0154](../adr/0154-own-transfer-auto-rule.md).

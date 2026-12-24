@@ -2115,7 +2115,7 @@ and the Processor refuses to plan it for an MCP client with
 purchase review kinds and the economic-event kinds other than
 `economic-event.withdraw` are refused `unsupported_semantics` for every caller.
 `economic-event.withdraw` takes back an own transfer the rule adopted
-([ADR 0152](adr/0152-own-transfer-auto-rule.md#taking-one-back)). The
+([ADR 0154](adr/0154-own-transfer-auto-rule.md#taking-one-back)). The
 `card-debit-account` kinds record, end and withdraw the owner's per-card debit
 account settings ([ADR 0139](adr/0139-card-debit-account-settings.md)); an MCP
 client's approval of one counts like the operator's (an agent on merit, under

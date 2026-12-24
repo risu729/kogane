@@ -152,7 +152,7 @@ export type EconomicEventPlanner = (
 
 /**
  * The economic-event planners (ADR 0054, G2 vocabulary; CORE 0071). Only the
- * own-transfer withdrawal is registered (ADR 0152): the other own-transfer
+ * own-transfer withdrawal is registered (ADR 0154): the other own-transfer
  * planners (`own-transfer-plan.ts`, ADR 0057) have no writer, so they stay out
  * of this map. An unregistered kind is refused with
  * `unsupported_semantics` at plan, simulate, approve and commit, for every

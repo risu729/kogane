@@ -1,7 +1,7 @@
 # ADR 0052: Reconstructed state is a pure fold over a provisional adopted-event input, compared with reported snapshots
 
 - Status: accepted (merged 2026-10-08 in #579); amended by
-  [ADR 0152](0152-own-transfer-auto-rule.md#the-reconstructed-state-applies-it)
+  [ADR 0154](0154-own-transfer-auto-rule.md#the-reconstructed-state-applies-it)
   (a whole transfer between two own accounts is applied, not held)
 - Date: 2026-10-08
 - Issue: #550 (state at a date: reconstruct balances and

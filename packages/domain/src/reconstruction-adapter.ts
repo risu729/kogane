@@ -55,7 +55,7 @@ import { validInstantText } from "./time.ts";
 
 /**
  * v2 interprets the settlement v2 posting-time contract, and v3 reads
- * own-transfer events (ADR 0152); manifests must distinguish them.
+ * own-transfer events (ADR 0154); manifests must distinguish them.
  */
 export const RECONSTRUCTION_ADAPTER_RELEASE = "reconstruction-adapter-b-v3";
 /** No producer states family or history coverage yet; pinned so a producer changes the id. */

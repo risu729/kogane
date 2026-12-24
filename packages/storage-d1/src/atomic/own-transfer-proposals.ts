@@ -1,6 +1,6 @@
 // Own-transfer proposals as statements (CORE 0072, ADR 0057). Pure builders:
 // one append-only proposal row, and one retirement row. Rule
-// `own-transfer-auto-v1` (ADR 0152) writes a proposal in the batch that adopts
+// `own-transfer-auto-v1` (ADR 0154) writes a proposal in the batch that adopts
 // it; nothing writes a retirement yet.
 //
 // Each statement is conditional on its own row not existing, so a replay

@@ -409,7 +409,7 @@ an assurance of identical output identities across reader versions.
 - A `transfer` revision with exactly two movements on the basis, a decrease and
   an increase of one exact quantity on two known accounts, applies each side to
   its own account
-  ([ADR 0152](adr/0152-own-transfer-auto-rule.md#the-reconstructed-state-applies-it)).
+  ([ADR 0154](adr/0154-own-transfer-auto-rule.md#the-reconstructed-state-applies-it)).
   Any other revision that moves two own accounts is held; trade and settlement
   bases are never compared with a provider figure.
 

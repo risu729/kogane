@@ -4,7 +4,7 @@
 // out each on its own; this file freezes those spellings and proves the
 // derived gates in this package answer exactly as they did, for every change
 // kind and a set of malformed kinds. ADR 0139 added a fourth family,
-// `card-debit-account`, and ADR 0152 a fifth, `economic-event`, to the list; the
+// `card-debit-account`, and ADR 0154 a fifth, `economic-event`, to the list; the
 // frozen spellings name them beside the three, so every gate still answers
 // exactly as the spelled-out list would.
 import { describe, expect, test } from "bun:test";

@@ -1547,7 +1547,7 @@ test("the card purchase review kinds have a writer slot but are refused at plan 
 
 test("the economic-event kinds but the withdrawal are refused at every command route for every principal, writing nothing", async () => {
   // ADR 0054, G2 (CORE 0071): vocabulary only, except the withdrawal of an own
-  // transfer (ADR 0152, own-transfer-auto.test.ts). Each kind has a writer slot
+  // transfer (ADR 0154, own-transfer-auto.test.ts). Each kind has a writer slot
   // that answers null and no planner, so the processor's command API refuses
   // it at plan, simulate, approve and commit for a human and for an agent.
   const refusedKinds = ECONOMIC_EVENT_COMMAND_KINDS.filter(

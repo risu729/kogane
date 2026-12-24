@@ -137,7 +137,7 @@ const unsupported = (kind: string) => ({
   refs: [kind],
 });
 
-/** The kinds no planner is registered for; a transfer is adopted by rule only (ADR 0152). */
+/** The kinds no planner is registered for; a transfer is adopted by rule only (ADR 0154). */
 const UNPLANNED_KINDS = ECONOMIC_EVENT_COMMAND_KINDS.filter(
   (kind) => kind !== "economic-event.withdraw",
 );

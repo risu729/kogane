@@ -2,7 +2,7 @@
 // needs from `DECISION_FAMILIES` instead of three spelled-out comparisons.
 // This freezes the function it replaced and proves the derived one answers
 // exactly as before for every change kind, malformed kinds, and both tools.
-// ADR 0139 added the `card-debit-account` family and ADR 0152 `economic-event`;
+// ADR 0139 added the `card-debit-account` family and ADR 0154 `economic-event`;
 // the frozen function names them beside the three.
 import { describe, expect, it } from "vitest";
 import { CHANGE_KINDS, DelegatedOperationError } from "../../../packages/application/src/index";

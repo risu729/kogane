@@ -132,7 +132,7 @@ export async function cardReviewMutation(_input: MutationInput): Promise<Mutatio
 
 /**
  * The economic-event kinds (ADR 0054, G2; CORE 0071). Only
- * `economic-event.withdraw` has a writer, for own transfers (ADR 0152). The
+ * `economic-event.withdraw` has a writer, for own transfers (ADR 0154). The
  * other three have no planner in `ECONOMIC_EVENT_PLANNERS`, so no plan of them
  * can be made or approved, and their slot answers null, so a plan row that
  * reached the table any other way commits nothing (`unsupported_semantics`).

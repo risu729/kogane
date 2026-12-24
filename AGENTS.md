@@ -248,7 +248,7 @@ UTC.
   `card-settlement-auto-v1` in
   [ADR 0139](docs/adr/0139-card-debit-account-settings.md#amendment-2026-12-12-rule-card-settlement-auto-v1-accepts-what-a-setting-covers),
   `own-transfer-auto-v1` in
-  [ADR 0152](docs/adr/0152-own-transfer-auto-rule.md))
+  [ADR 0154](docs/adr/0154-own-transfer-auto-rule.md))
   ([change lifecycle](docs/change-lifecycle.md#grants),
   [agent API](docs/agent-api.md#card-purchase-explanation)). Grants, Access, the
   operator list, secrets and deployment (R4) are never operations
@@ -297,9 +297,18 @@ shapes ([ci](docs/ci.md); examples in
 [economic events](docs/economic-events.md#single-payment-per-source) and
 [ADR 0003](docs/adr/0003-relative-period-labels.md)).
 
-Logging in to a provider yourself, a hosted Container experiment, and reading
-or changing a secret each need the owner's approval for that action. Never ask
-the owner for passwords, codes or HAR captures.
+A hosted Container experiment and reading or changing a secret each need the
+owner's approval for that action. Never ask the owner for passwords, codes or
+HAR captures.
+
+Signing in to a provider to look at its pages needs no approval (owner,
+2026-12-24 14:05 UTC: `すべてログインしてみていいよ。聞かないで`, "You may try
+signing in to all of them. Don't ask me."). Only read there: change no setting,
+accept no terms or notice, and make no payment, charge, transfer, exchange or
+booking. Do not work around a CAPTCHA or another protection mechanism. When a
+sign-in needs a one-time code or an approval on the owner's phone, stop and ask
+the owner to complete that step on the official screen, never to pass on the
+code.
 
 Run a new or changed collector as soon as it is deployed, after the checks
 below, and check what it stored; do not wait for its schedule (owner,

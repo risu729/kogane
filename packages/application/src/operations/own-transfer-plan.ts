@@ -5,7 +5,7 @@
 // refuses with a closed code as its second ref.
 //
 // Only the withdrawal is registered in `ECONOMIC_EVENT_PLANNERS`, with its
-// writer (`services/processor/src/own-transfer-commands.ts`, ADR 0152): it
+// writer (`services/processor/src/own-transfer-commands.ts`, ADR 0154): it
 // undoes what rule `own-transfer-auto-v1` adopted. The other three have no
 // writer, so the change lifecycle still refuses their commands.
 //
@@ -643,7 +643,7 @@ const planOwnTransferMove: EconomicEventPlanner = async (store, kind, payload) =
 
 /**
  * The four planners by kind. `ECONOMIC_EVENT_PLANNERS` registers only the one
- * with a writer, the withdrawal (ADR 0152).
+ * with a writer, the withdrawal (ADR 0154).
  */
 export const OWN_TRANSFER_PLANNERS: Readonly<
   Record<EconomicEventCommandKind, EconomicEventPlanner>

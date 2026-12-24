@@ -124,7 +124,7 @@ export const REVISION_EXCLUDED_TABLES = [
   // (migration 0129); its decisions move the revision through their own rows.
   "card_settlement_auto_cursor",
   // Where the transfer rule own-transfer-auto-v1 has read up to (migration
-  // 0162); its decisions move the revision through their own rows.
+  // 0164); its decisions move the revision through their own rows.
   "own_transfer_auto_cursor",
   // Card purchase recognition scan progress (migration 0047); the recognitions
   // themselves move the revision through their decision_revisions rows.

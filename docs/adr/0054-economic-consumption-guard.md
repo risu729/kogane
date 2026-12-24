@@ -302,7 +302,7 @@ recording the alias class on every new settlement accept.
 ### Production gate
 
 _Amended 2026-12-24 by
-[ADR 0152](0152-own-transfer-auto-rule.md#adr-0054s-production-gate): the gate
+[ADR 0154](0154-own-transfer-auto-rule.md#adr-0054s-production-gate): the gate
 is met, and the isolated remote run is replaced by the production commit log._
 
 Own-transfer adoption cannot be enabled before both card writers write

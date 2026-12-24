@@ -732,9 +732,9 @@ migration 0129;
 `own_transfer_auto` shares the same flag and runs next: rule
 `own-transfer-auto-v1` adopts a transfer between two of the owner's SBI Shinsei
 accounts whose rows name each other, reading only what changed since its cursor
-(`own_transfer_auto_cursor`, migration 0162;
-[economic events](economic-events.md#automatic-own-transfers-migration-0162),
-[ADR 0152](adr/0152-own-transfer-auto-rule.md)).
+(`own_transfer_auto_cursor`, migration 0164;
+[economic events](economic-events.md#automatic-own-transfers),
+[ADR 0154](adr/0154-own-transfer-auto-rule.md)).
 
 `purchase_recognition` runs only while `PURCHASE_RECOGNITION_ENABLED` is `"1"`
 or `"true"` (`"true"` in production since 2026-09-24); it turns adopted
@@ -884,7 +884,7 @@ each such lane to `processor_lane_ticks` (`src/lane-ticks.ts`,
 | `card_debit_account_sweep`  | `scanned`, `read`, `refused`, `written`                                                                                                                                                                                             |
 | `card_settlement_sweep`     | `scanned`, `proposed`, `written`, `debitAccountEvidence`, `unmatched` (statements with no candidate, per closed code; [card-settlements.md](card-settlements.md#unmatched-statements))                                              |
 | `card_settlement_auto`      | `assessed`, `wouldAccept`, `accepted`, `withdrawn`, `refused`, `truncated` ([card-settlements.md](card-settlements.md#automatic-acceptance))                                                                                        |
-| `own_transfer_auto`         | `read` (unclaimed transfer rows), `pairs`, `adopted`, `refused`, `skipped` by reason ([economic-events.md](economic-events.md#automatic-own-transfers-migration-0162))                                                              |
+| `own_transfer_auto`         | `read` (unclaimed transfer rows), `pairs`, `adopted`, `refused`, `skipped` by reason ([economic-events.md](economic-events.md#automatic-own-transfers))                                                              |
 | `purchase_recognition`      | the whole log line: `scanned`, `recognized`, `revised`, `reanchored`, `retired`, `skipped` (per closed exclusion code), `conflicts`, `failed`, `deferred`, `proposed`, `merged`, `groupsSkipped`                                    |
 | `reward_claims_sweep`       | `scanned`, `promoted` (claims written), `known`, `skipped`, `quantity_incomplete` ([rewards.md](rewards.md#7-promotion-job); not the cursor or the release name)                                                                    |
 | `price_promotion`           | `scanned`, `promoted`, `basis_unverified`, `unsupported_currency`, `tier_unmatched`, `stage_unstated`, `stage_pending`, `written` (ADR 0020, ADR 0031); its scan position is `price_promotion_cursor`, which the tick does not copy |

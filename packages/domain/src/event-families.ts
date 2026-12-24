@@ -537,7 +537,7 @@ export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
     // Selected-period rows retain the same provider reference, native sides
     // and recorded identity origin as top-page activity (ADR 0095). A transfer
     // between two of the customer's own accounts does name the other one
-    // (`statedCounterpart`, ADR 0152); the bank movements as a family do not.
+    // (`statedCounterpart`, ADR 0154); the bank movements as a family do not.
     sourceId: "sbi-shinsei-bank",
     parserName: "sbi-shinsei-savings-activity",
     observationKinds: ["transaction"],
@@ -603,6 +603,15 @@ export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
     statuses: ABSENT,
     providerLinks: NO_LINK,
     families: [unsupported("crypto-execution", "snapshot_only")],
+  },
+  {
+    sourceId: "smart-ex",
+    parserName: "smart-ex-points-history",
+    observationKinds: ["transaction"],
+    identity: identity("none"),
+    statuses: { kind: "closed", values: ["reported-award", "reported-expiry"] },
+    providerLinks: ["value_date"],
+    families: [unsupported("reward-exchange", "identity_absent", "semantics_unobserved")],
   },
   {
     sourceId: "smbc-bank",

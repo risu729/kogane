@@ -5,7 +5,7 @@
 // correct an adopted revision, withdraw it, or move one consumed row from one
 // event to another in a single commit. CORE 0071 admits the kinds in the
 // command tables' kind CHECK constraints. Only the withdrawal has a registered
-// planner and a writer (ADR 0152: it takes back an own transfer the rule
+// planner and a writer (ADR 0154: it takes back an own transfer the rule
 // adopted); the change lifecycle refuses the other three
 // (`unsupported_semantics`), whose planners (ADR 0057) are written but
 // unregistered. The payload shapes below are the contract the own-transfer

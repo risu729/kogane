@@ -1,4 +1,4 @@
-// The own-transfer writer (ADR 0152, ADR 0057's G3-b): the statements of an
+// The own-transfer writer (ADR 0154, ADR 0057's G3-b): the statements of an
 // adoption by rule `own-transfer-auto-v1`, and of the reviewed withdrawal
 // (`economic-event.withdraw`). Both are writers of the common consumption guard
 // (CORE 0070, ADR 0054):
@@ -153,7 +153,7 @@ export async function ownTransferAdoptionWrites(
         decisionId,
         "event:" + eventId,
         OWN_TRANSFER_AUTO_ACTOR,
-        `${OWN_TRANSFER_AUTO_RULE}: each row names the other's account, their provider references follow each other, and day, currency and amount are equal (ADR 0152)`,
+        `${OWN_TRANSFER_AUTO_RULE}: each row names the other's account, their provider references follow each other, and day, currency and amount are equal (ADR 0154)`,
         JSON.stringify([...evidence.map((ref) => ref.id), ...input.ownershipRefs]),
         now,
         ...input.precondition.binds,

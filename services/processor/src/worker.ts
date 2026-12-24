@@ -1946,7 +1946,7 @@ export interface ScheduledStages {
    */
   settlementAuto?: (env: Env) => Promise<object>;
   /**
-   * Rule `own-transfer-auto-v1` (ADR 0152): records a transfer between two of
+   * Rule `own-transfer-auto-v1` (ADR 0154): records a transfer between two of
    * the owner's SBI Shinsei accounts whose rows name each other as one event.
    * Same flag. Absent stage means it never runs.
    */

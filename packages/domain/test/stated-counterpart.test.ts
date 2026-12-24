@@ -1,5 +1,5 @@
 // What an SBI Shinsei row states about the other side of an own transfer, and
-// the engine's link rule over it (ADR 0152). Every value is synthetic.
+// the engine's link rule over it (ADR 0154). Every value is synthetic.
 import { describe, expect, test } from "bun:test";
 import { INITIAL_IDENTITY_EPOCH } from "../src/economic-contract.ts";
 import {

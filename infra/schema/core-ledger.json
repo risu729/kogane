@@ -1917,7 +1917,26 @@
       "sha256": "c11478408bbbe35797d721b7a2e4414fda1ba8c275c8f0d7c107df0b3f22de90"
     },
     {
-      "file": "0162_own_transfer_auto.sql",
+      "file": "0163_smart_ex_points.sql",
+      "statementCount": 3,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "e56cd46c06541226b17a4e3b36f4c68a8342c61c41da1cefe225f9a68ba40528"
+    },
+    {
+      "file": "0164_own_transfer_auto.sql",
       "statementCount": 4,
       "insertStatements": [
         {
@@ -1925,7 +1944,7 @@
           "kind": "seed-or-backfill"
         }
       ],
-      "sha256": "7195d674263774ab2d1aec089843b765652177cc22429111b2216e5e3212999d"
+      "sha256": "15ff1c01ba9ff6cb43288bd2435df78278b9118286e1ba28b436cb00a1071cb5"
     }
   ],
   "tables": [
@@ -25809,7 +25828,8 @@
       "0159_jmb_mileage_balance.sql",
       "0160_vpass_statement_slots.sql",
       "0161_balance_history_slots.sql",
-      "0162_own_transfer_auto.sql"
+      "0163_smart_ex_points.sql",
+      "0164_own_transfer_auto.sql"
     ],
     "schemaSha256": "416e57e8cda74e388cc10e268a2c3510471f5d721dcc9c1468dc404fdbfe9c16"
   }

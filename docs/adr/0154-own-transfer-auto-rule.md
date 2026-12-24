@@ -1,4 +1,4 @@
-# ADR 0152: A rule adopts a transfer between the owner's own SBI Shinsei accounts when both rows name each other
+# ADR 0154: A rule adopts a transfer between the owner's own SBI Shinsei accounts when both rows name each other
 
 - Status: proposed until the PR merges
 - Date: 2026-12-24
@@ -19,10 +19,10 @@
   on)
 - Carried by: `packages/domain/src/stated-counterpart.ts`,
   `packages/domain/src/own-transfer-proposals.ts`,
-  `packages/storage-d1/migrations/core/0162_own_transfer_auto.sql`,
+  `packages/storage-d1/migrations/core/0164_own_transfer_auto.sql`,
   `services/processor/src/own-transfer-auto.ts`,
   `services/processor/src/own-transfer-commands.ts`,
-  [economic events](../economic-events.md#automatic-own-transfers-migration-0162)
+  [economic events](../economic-events.md#automatic-own-transfers)
 
 ## Context
 

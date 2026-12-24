@@ -10,7 +10,7 @@
 // name the other come from an explicit, versioned policy, and without one the
 // engine refuses (`policy_missing`, `policy_unsupported`). The policy values are
 // owner items (ADR 0057); the one policy the repository holds is
-// `OWN_TRANSFER_AUTO_POLICY` (ADR 0152).
+// `OWN_TRANSFER_AUTO_POLICY` (ADR 0154).
 //
 // Identity follows ADR 0054's eight fail-closed rules through
 // `humanAdoptedRowIdentity`: a row whose id the parser did not record as
@@ -51,14 +51,14 @@ import {
 
 /**
  * The engine release, pinned in every proposal and manifest. A changed rule is
- * a new release. v2 (ADR 0152) adds the policy's `link` rule; no proposal was
+ * a new release. v2 (ADR 0154) adds the policy's `link` rule; no proposal was
  * ever stored under v1.
  */
 export const OWN_TRANSFER_ENGINE_RELEASE = "own-transfer-proposals-v2";
 
 /**
  * The writer release every own-transfer revision is sealed with: the adoptions
- * of rule `own-transfer-auto-v1` and the reviewed withdrawals (ADR 0152). The
+ * of rule `own-transfer-auto-v1` and the reviewed withdrawals (ADR 0154). The
  * planners and the reconstruction adapter recognise an own-transfer event by it.
  */
 export const OWN_TRANSFER_WRITER_RELEASE = "own-transfer-v1:economic-guard-v1";
@@ -110,7 +110,7 @@ export interface OwnTransferPolicy {
   link: OwnTransferLinkRule;
 }
 
-/** The rule that adopts own transfers (ADR 0152) and the policy version it pins. */
+/** The rule that adopts own transfers (ADR 0154) and the policy version it pins. */
 export const OWN_TRANSFER_AUTO_RULE = "own-transfer-auto-v1";
 /** The `rule:` actor of its decisions and the principal of its commits. */
 export const OWN_TRANSFER_AUTO_ACTOR = `rule:${OWN_TRANSFER_AUTO_RULE}`;

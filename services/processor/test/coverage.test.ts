@@ -256,6 +256,7 @@ test("the migration chain names every explicit policy and preserves other run-sc
     "sbi-shinsei-monthly-report-metadata",
     "sbi-vc-document-metadata",
     "sbi-vc-document-metadata",
+    "smart-ex-points-balance",
     "smbc-foreign-ordinary-balance",
     "sony-bank-document-metadata",
     "sony-bank-realised-gains",
@@ -296,7 +297,9 @@ test("a converted parser publishes its claim with the parse run; a legacy parser
             currencyCashBalances: [
               {
                 currencyCode: "USD",
-                foreignScheduleCashBalances: [{ keepCash: "10.00", totalBalance: "1" }],
+                foreignScheduleCashBalances: [
+                  { daysLater: 0, keepCash: "10.00", totalBalance: "1" },
+                ],
               },
             ],
           },

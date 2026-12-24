@@ -1,4 +1,4 @@
--- ADR 0152 (issue #549): rule rule:own-transfer-auto-v1 adopts a transfer
+-- ADR 0154 (issue #549): rule rule:own-transfer-auto-v1 adopts a transfer
 -- between two of the owner's SBI Shinsei accounts whose two rows name each other.
 --
 -- 1. own_transfer_proposals_guard (0072) again, with one more closed code:
@@ -15,7 +15,7 @@ WHEN EXISTS(SELECT 1 FROM json_each(NEW.codes_json) c WHERE c.type<>'text' OR c.
 BEGIN SELECT RAISE(ABORT,'own_transfer_proposal_invalid'); END;
 
 -- 2. Where the rule has read up to: the highest identity_run_seals rowid (a
---    run is normally published before its identity is sealed; ADR 0152 states
+--    run is normally published before its identity is sealed; ADR 0154 states
 --    the exception), and the highest rowids of a beneficial_owner relation and
 --    of an account mapping. A new relation or mapping makes the rule read every
 --    transfer row of the source again; new seals only those parses' rows.

@@ -137,7 +137,7 @@ export const LANE_AUDIT: Readonly<Record<string, LaneAuditSpec>> = {
     proposals: [],
   },
   // Rule `own-transfer-auto-v1`'s adoptions, each a rule decision with its
-  // commit row (ADR 0152); the proposal it stores is part of the same batch.
+  // commit row (ADR 0154); the proposal it stores is part of the same batch.
   own_transfer_auto: {
     decisionActor: OWN_TRANSFER_AUTO_ACTOR,
     commitPrincipal: OWN_TRANSFER_AUTO_ACTOR,

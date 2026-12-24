@@ -336,7 +336,7 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
     classification: "operational-mutable",
     planRow: "bounded card settlement scan progress",
   },
-  // ADR 0152 (0162): where own-transfer-auto-v1 has read up to, one row of
+  // ADR 0154 (0164): where own-transfer-auto-v1 has read up to, one row of
   // rowid marks; its adoptions move the revision on their own.
   own_transfer_auto_cursor: {
     classification: "operational-mutable",
