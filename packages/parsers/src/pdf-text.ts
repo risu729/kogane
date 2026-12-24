@@ -48,6 +48,9 @@ const MAX_TOTAL_BYTES = 64 * 1024 * 1024;
 const MAX_NESTING = 32;
 const MAX_FORM_DEPTH = 8;
 const MAX_RUNS = 200_000;
+/** Width ranges of one font, searched per glyph, and form drawings of one document. */
+const MAX_WIDTH_SPANS = 1_000;
+const MAX_FORMS = 10_000;
 
 class Name {
   constructor(readonly name: string) {}
@@ -173,7 +176,7 @@ class Lexer {
         depth -= 1;
         if (depth === 0) {
           this.at += 1;
-          return String.fromCharCode(...out);
+          return latin1(Uint8Array.from(out));
         }
       }
       if (byte === 13) {
@@ -234,6 +237,8 @@ class Document {
   private readonly objects = new Map<number, Value | Stream>();
   private readonly loading = new Set<number>();
   private inflated = 0;
+  /** Form drawings so far, over every page. */
+  forms = 0;
   readonly trailer: Dict;
 
   constructor(private readonly bytes: Uint8Array) {
@@ -477,7 +482,8 @@ function fontOf(doc: Document, value: Value | undefined): Font {
       second.forEach((width, index) => widths.set(low + index, doc.number(width)));
       i += 2;
     } else {
-      spans.push({ low, high: doc.number(second), width: doc.number(list[i + 2]) });
+      const span = { low, high: doc.number(second), width: doc.number(list[i + 2]) };
+      if (spans.push(span) > MAX_WIDTH_SPANS) fail("pdf-limit-exceeded");
       i += 3;
     }
   }
@@ -642,6 +648,8 @@ function drawnRuns(
         const form = doc.stream(resource("XObject"));
         // An image draws no text; its count is not reported.
         if (doc.name(form.dict.get("Subtype")) !== "Form") break;
+        doc.forms += 1;
+        if (doc.forms > MAX_FORMS) fail("pdf-limit-exceeded");
         const matrix = form.dict.has("Matrix")
           ? doc.array(form.dict.get("Matrix")).map((n) => doc.number(n))
           : [...IDENTITY];

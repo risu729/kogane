@@ -358,6 +358,10 @@ function timeDeposits(lines: readonly Line[]): DepositRow[] {
   return rows;
 }
 
+const CHAPTER_SIZE = 13;
+/** The first heading line of every movement table. */
+const MOVEMENT_TABLES = new Set([SAVINGS_HEADINGS, TIME_HEADINGS[0]!]);
+
 export interface PrestiaStatementRows {
   savings: SavingsTable[];
   deposits: DepositRow[];
@@ -371,10 +375,23 @@ export function readPrestiaStatement(bytes: Uint8Array): PrestiaStatementRows {
   if (notes < 0) fail("statement-chapter-unknown");
   const chapters = lines.slice(0, notes);
   const start = chapters.findIndex((line) => joined(line) === MOVEMENTS);
-  if (start < 0) return result;
   // Chapter headings are the only text set this large.
-  const next = chapters.findIndex((line, index) => index > start && line.size > 13);
-  const chapter = chapters.slice(start + 1, next < 0 ? undefined : next);
+  const next = chapters.findIndex((line, index) => index > start && line.size > CHAPTER_SIZE);
+  const chapterEnd = next < 0 ? chapters.length : next;
+  // A second movement chapter, or a movement table outside the chapter, means
+  // the layout changed: its rows must not be left out unnoticed.
+  // The notes name the chapter in the same large text, but hold no table.
+  if (
+    lines.some(
+      (line, index) =>
+        (start < 0 || index < start || index >= chapterEnd) &&
+        (MOVEMENT_TABLES.has(labels(line)) ||
+          (index < notes && line.size > CHAPTER_SIZE && joined(line).startsWith("お取引明細"))),
+    )
+  )
+    fail("statement-chapter-unknown");
+  if (start < 0) return result;
+  const chapter = chapters.slice(start + 1, chapterEnd);
   if (!chapter.length) fail("statement-section-unknown");
   for (let at = 0; at < chapter.length;) {
     const heading = joined(chapter[at]!);

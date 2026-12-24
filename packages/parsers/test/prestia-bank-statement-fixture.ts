@@ -193,7 +193,7 @@ export function statementPdf(
     ...bodies,
     options.notes ?? [
       ...chapter(676.7, "取引明細書注意事項"),
-      ...at(640, ["お取引明細（異動明細）", { x: 26.9 }]),
+      { x: 26.9, y: 640, size: 14, text: "お取引明細（異動明細）" },
     ],
   ];
   const footer = options.footer ?? ((page: number, of: number) => `Page  ${page}/  ${of}`);

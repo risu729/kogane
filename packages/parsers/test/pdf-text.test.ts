@@ -59,6 +59,9 @@ describe("readPdfTextRuns", () => {
     expect(built({ trailer: "/Prev 9" })).toBe("pdf-feature-unsupported");
     expect(built({ prelude: "50 Tz" })).toBe("pdf-feature-unsupported");
     expect(built({ prelude: "Q" })).toBe("pdf-structure-invalid");
+    // Work is bounded, not only bytes: a long string is read, endless forms are not.
+    expect(built({ prelude: `(${"a".repeat(1_000_000)}) pop` })).toBe("read");
+    expect(built({ prelude: "/R Do\n".repeat(10_001) })).toBe("pdf-limit-exceeded");
   });
 
   test("refuses a damaged file", () => {

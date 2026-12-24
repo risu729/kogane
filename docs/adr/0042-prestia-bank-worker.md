@@ -310,8 +310,8 @@ activity page covers 180 days.
   `extra._kogane.movementKey`: account as the statement prints it, currency,
   date, signed amount and the index among equal rows. The current-transaction
   read keeps one row per key and prefers the activity row, which exists first
-  and holds the exchange rate and the English description. When the row leaves
-  the 180-day window, or was never in it, the statement row is shown. The
+  and holds the exchange rate and the English description. A
+  movement no stored activity page holds is shown from its statement. The
   description is not in the key because the two texts differ.
 - **Time deposits.** A new deposit is an inflow and a maturity an outflow of the
   account `prestia-bank:account:<account>:<CCY>:deposit:<number>`, the name the
@@ -337,10 +337,15 @@ failed activity unit would then hide movements), matching on the description
 would change its description and lose its rate when its statement appears).
 
 Consequences: activity parser 1.1.0 reads the stored activity pages again to
-state the key. Two equal movements on one day have no order both pages share,
-so the pairing of descriptions within such a pair is not certain; the count and
-the sum are. Money Forward stays a separate source, as for the other banks.
-Statement rows are bank movements; no event is written from them.
+state the key. Until a stored page is read again, its rows have no key and stand
+beside the keyed ones, so the pages are replayed right after the release and the
+window is minutes. Two 7-digit accounts with the same last three digits would
+share keys, because the statements do not tell them apart; one statement holding
+both is refused, and the contract has one such account. Two equal movements on
+one day have no order both pages share, so the pairing of descriptions within
+such a pair is not certain; the count and the sum are. Money Forward stays a
+separate source, as for the other banks. Statement rows are bank movements; no
+event is written from them.
 
 Verification: parser tests on synthetic PDFs with the observed positions, a
 read-model test of the preference, and a Processor test from run plan to one

@@ -9,6 +9,7 @@ import {
 } from "../src/parsers/prestia-bank-statement.ts";
 import { PARSERS } from "../src/parsers/registry.ts";
 import type { ArtifactMeta, TransactionObservation } from "../src/types.ts";
+import type { DrawnText } from "./pdf-fixture.ts";
 import {
   at,
   chapter,
@@ -220,6 +221,18 @@ describe("PRESTIA statement PDF", () => {
       page.map((drawn) => ({ ...drawn, text: drawn.text.replace("JPY1,200", "   1,200") })),
     );
     expect(code(statementPdf(bare))).toBe("statement-amount-invalid");
+  });
+
+  test("a movement table outside the one movement chapter refuses the statement", () => {
+    const [first, second] = yenPages(YEN_ROWS, 2) as [DrawnText[], DrawnText[]];
+    for (const heading of ["お取引明細（異動明細）", "お取引明細（異動明細）（続き）"])
+      expect(code(statementPdf([first, [...chapter(730, heading), ...second]]))).toBe(
+        "statement-chapter-unknown",
+      );
+    const renamed = first.map((drawn) =>
+      drawn.size === 14 ? { ...drawn, text: "合成明細" } : drawn,
+    );
+    expect(code(statementPdf([renamed]))).toBe("statement-chapter-unknown");
   });
 
   const DEPOSITS: FixtureDeposit[] = [

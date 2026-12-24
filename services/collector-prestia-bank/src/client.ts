@@ -295,7 +295,10 @@ export interface PrestiaBankCollection {
   statementListedCount: number;
   /** Whether this run read every listed year (the first JST day of a month, or a requested run). */
   statementFullWalk: boolean;
-  /** Set when a statement could not be read; the PDFs that could stay. */
+  /**
+   * Set when a statement could not be read; the PDFs that could stay. The code
+   * that stopped the walk, or else the first refused year list's.
+   */
   statementError?: PrestiaStatementErrorCode;
   /** The codes a list's provider message printed, one entry per refused year list, newest first. */
   statementMessageCodes: string[];
@@ -520,7 +523,7 @@ export async function collectPrestiaBank(
       try {
         await statementWalk(result);
       } catch (error) {
-        result.statementError ??= safePrestiaStatementError(error);
+        result.statementError = safePrestiaStatementError(error);
       }
     }
   } catch (error) {

@@ -18,7 +18,7 @@ export class PrestiaStatementError extends Error {
     this.name = "PrestiaStatementError";
   }
 }
-/** Closed codes of the statement walk; a failure stops the walk, never the run. */
+/** Closed codes of the statement walk; a refused year list skips that year, any other failure stops the walk, never the run. */
 export const PRESTIA_STATEMENT_ERROR_CODES = [
   "statement-http-error",
   "statement-list-unknown",

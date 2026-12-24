@@ -686,6 +686,19 @@ describe("PRESTIA statement PDFs", () => {
         "statement-list-unknown",
         60,
       ],
+      [
+        // The code that stopped the walk wins over an earlier refused year.
+        (path, fields, page) =>
+          !path.endsWith("ACESLSTnext1.prst")
+            ? undefined
+            : fields.get("selectOutputYear") === "2036"
+              ? page.replace(/<tbody>.*<\/tbody>/su, "<tbody></tbody>")
+              : fields.get("selectOutputYear") === "2035"
+                ? new Response("private", { status: 500 })
+                : undefined,
+        "statement-http-error",
+        36,
+      ],
     ];
     for (const [hook, code, kept] of cases) {
       pdfs = 0;
