@@ -24,7 +24,7 @@ export const STORE_FEATURES = {
   /**
    * `/api/collection-quality`: the scheduling and collection run tables (CORE
    * 0065), an aggregator's link states (CORE 0113, ADR 0132) and the usage
-   * check answers (CORE 0162, ADR 0152).
+   * check answers (CORE 0164, ADR 0152).
    */
   collectionQuality: {
     tables: [

@@ -39,7 +39,14 @@ function fixture(spec) {
       commands.push(method);
       if (method === "Page.getFrameTree")
         return { frameTree: { frame: { id: "synthetic-main-frame" } } };
-      assert.ok(["Fetch.enable", "Fetch.disable"].includes(method));
+      assert.ok(
+        [
+          "Fetch.enable",
+          "Fetch.disable",
+          "Network.enable",
+          "Network.setBypassServiceWorker",
+        ].includes(method),
+      );
       return {};
     },
     async detach() {
@@ -73,6 +80,7 @@ function fixture(spec) {
         async fill() {},
         async press() {},
         async click() {
+          assert.equal(commands.at(-1), "Fetch.enable", "the login guard comes before the click");
           clicks++;
           submitted = true;
           current = spec.target;
@@ -119,9 +127,17 @@ function fixture(spec) {
       assert.equal(requestEvents, 1);
       assert.deepEqual(navigations, [LOGIN]);
       assert.equal(listeners.size, 0);
-      assert.equal(sessions, 1);
+      // The read-only navigation, then the login guard, which stays.
+      assert.equal(sessions, 2);
       assert.equal(detached, 1);
-      assert.deepEqual(commands, ["Page.getFrameTree", "Fetch.enable", "Fetch.disable"]);
+      assert.deepEqual(commands, [
+        "Page.getFrameTree",
+        "Fetch.enable",
+        "Fetch.disable",
+        "Network.enable",
+        "Network.setBypassServiceWorker",
+        "Fetch.enable",
+      ]);
       if (spec.minimumStateReads !== undefined) {
         assert.ok(postSubmitStateReads >= spec.minimumStateReads);
         assert.ok(postSubmitStateReads <= spec.maximumStateReads);
