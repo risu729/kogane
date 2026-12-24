@@ -4,6 +4,7 @@ import { createTrace, observePage, readPageContext } from "./collector-trace.mjs
 import { obtainChallengeToken } from "./challenge.mjs";
 import { signOut } from "./logout.mjs";
 import { CollectorFailure, failureCode } from "./failure.mjs";
+import { guardSingleSubmit } from "./single-submit.mjs";
 
 const DAILY_MONTHS = 2;
 // The Turnstile token is waited for at most this long per attempt, and the
@@ -159,6 +160,10 @@ async function collectBrowser(
     );
     challenge.attempts = challengeAttempts;
     await step("login-submit", async () => {
+      // It stays until the browser closes, so a late reload cannot sign in again.
+      const guard = await guardSingleSubmit(page, config.loginPostPrefix, () =>
+        trace.failure("login-repeat", new Error("a repeated login POST was stopped")),
+      );
       await page.locator("#usrId").fill(payload.user);
       await page.locator("#password").fill(payload.password);
       await (await visibleLoginButton(page)).click();
@@ -182,6 +187,7 @@ async function collectBrowser(
           "GLOBAL PASS login returned to the credential form",
         );
       }
+      if (guard.repeats() > 0) throw new Error("GLOBAL PASS login answer repeated the login POST");
     });
 
     await step("activity-open", () => openActivity(page));
