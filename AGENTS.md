@@ -101,8 +101,7 @@ Add the relevant [area labels](docs/ci-cd.md#issue-labels).
 - Container image checks need a Docker daemon
   ([ADR 0043](docs/adr/0043-cf-container-deployment.md)): the container
   collectors' `cf-build` tasks (which run `cf-container-release.mjs validate`)
-  and the Docker-building `dry-run` tasks, including
-  `//experiments/cloudflare-runtime-probe:dry-run`, so also `mise run dry-run`
+  and the Docker-building `dry-run` tasks, so also `mise run dry-run`
   and `hk check --all`. Without a daemon, list those as not run locally and rely
   on hosted CI on the PR's exact head.
 

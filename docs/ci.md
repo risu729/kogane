@@ -68,13 +68,8 @@ repairs an installation. This is dependency preparation, not a second task
 runner. [The dependency ledger](../infra/dependency-resolution.md) records
 resolution.
 
-The runtime-probe container uses the repository root as `image_build_context`,
-copies the root lockfile, install configuration and its workspace manifest, then
-installs only that workspace with Bun's hoisted linker inside the image. The
-image needs dependencies beside its entrypoint rather than the repository's
-isolated layout. `.dockerignore` excludes evidence, credentials and build
-output. The GlobalPass and SBI Shinsei containers retain their independent,
-frozen npm container installs and workspace-local build contexts.
+The collector containers have their own frozen npm installs and workspace-local
+build contexts.
 
 ## Native monorepo tasks
 

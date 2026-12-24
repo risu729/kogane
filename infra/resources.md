@@ -14,7 +14,7 @@ cron expression, Email route or D1 id (acceptance tests G0-06, G0-07, G0-12).
 
 ## Summary
 
-- Wrangler configs: 27
+- Wrangler configs: 22
 - Distinct Workers that exist in the account: 13
 - Live Workers with no config in this repository: —
 - Live R2 buckets no config references: —
@@ -54,7 +54,6 @@ cron expression, Email route or D1 id (acceptance tests G0-06, G0-07, G0-12).
 | kogane-smbc-direct-backfill-poc | SmbcBackfillSession | v1 | sqlite |
 | kogane-st-george-collector | StGeorgeCollectionState | v1 | sqlite |
 | kogane-st-george-collector | StGeorgeCollectorContainer | v1 | sqlite |
-| kogane-vpass-runtime-probe-20260825 | RuntimeProbeContainer | v1 | sqlite |
 | kogane-vpoint-collector-poc | VPointSession | (declared via exports) | sqlite |
 
 ## Cron triggers
@@ -91,77 +90,6 @@ scanned workspaces keeps its row below with `EXECUTED_U04`.
 - Live resources: NO_LIVE_RESOURCE
 
 No wrangler config.
-
-### `experiments/cloudflare-browser-run`
-
-- Disposition (poc_disposition.csv (was poc/cloudflare-browser-run)): `isolate-or-promote` → experiments/cloudflare-browser-run (isolated; promote only on a real consumer)
-- Required verification: classified as isolate: no services/, packages/, wrangler config, task or asset outside the directory references it
-- Execution status: EXECUTED_U04 (plan recorded `NOT_VERIFIED`)
-- Live resources: NO_LIVE_RESOURCE
-
-#### `kogane-vpass-browser-run-20260825` — `experiments/cloudflare-browser-run/wrangler.bootstrap.jsonc`
-
-- Role: not-deployed; exists in the account: no
-- Entry point: src/bootstrap.ts
-- D1: —
-- R2: —
-- KV: —
-- Queues: —
-- Durable Objects: —
-- DO migration tags: —
-- Containers: —
-- Browser binding: —
-- VPC networks: —
-- Service bindings: —
-- Crons: —
-- Assets: —
-- Vars (names only): —
-- Required secrets (names only): —
-
-#### `kogane-vpass-browser-run-20260825` — `experiments/cloudflare-browser-run/wrangler.jsonc`
-
-- Role: not-deployed; exists in the account: no
-- Entry point: src/index.ts
-- D1: —
-- R2: —
-- KV: —
-- Queues: —
-- Durable Objects: —
-- DO migration tags: —
-- Containers: —
-- Browser binding: BROWSER
-- VPC networks: —
-- Service bindings: —
-- Crons: —
-- Assets: —
-- Vars (names only): —
-- Required secrets (names only): PROBE_TOKEN<br>VPASS_ID<br>VPASS_PASSWORD
-
-### `experiments/cloudflare-runtime-probe`
-
-- Disposition (poc_disposition.csv (was poc/cloudflare-runtime-probe)): `isolate` → experiments/cloudflare-runtime-probe
-- Required verification: purpose and stop condition recorded in EXPERIMENT.md
-- Execution status: EXECUTED_U04 (plan recorded `NOT_VERIFIED`)
-- Live resources: NO_LIVE_RESOURCE
-
-#### `kogane-vpass-runtime-probe-20260825` — `experiments/cloudflare-runtime-probe/wrangler.jsonc`
-
-- Role: not-deployed; exists in the account: no
-- Entry point: src/index.ts
-- D1: —
-- R2: —
-- KV: —
-- Queues: —
-- Durable Objects: PROBE_CONTAINER → RuntimeProbeContainer
-- DO migration tags: v1: RuntimeProbeContainer
-- Containers: RuntimeProbeContainer (./Dockerfile, lite, max 1)
-- Browser binding: —
-- VPC networks: TAMIA → 6b0ccf30-68b2-494e-baa8-f4f9f3e46b33
-- Service bindings: —
-- Crons: —
-- Assets: —
-- Vars (names only): —
-- Required secrets (names only): —
 
 ### `experiments/d1-conformance`
 
@@ -215,51 +143,6 @@ No wrangler config.
 - Live resources: NO_LIVE_RESOURCE
 
 No wrangler config.
-
-### `experiments/tamia-tcp-bridge`
-
-- Disposition (poc_disposition.csv (was poc/tamia-tcp-bridge)): `promote-service-if-used` → experiments/tamia-tcp-bridge (not used by any collector; promote to services/tamia-tcp-bridge only when one routes through it)
-- Required verification: checked: GLOBAL PASS binds the tamia Tunnel directly by tunnel_id and relays through its own /tcp, no config, binding, var, secret or task names kogane-tamia-tcp-bridge-20260825, and that Worker is not in the account inventory
-- Execution status: EXECUTED_U04 (plan recorded `NOT_VERIFIED`)
-- Live resources: NO_LIVE_RESOURCE
-
-#### `kogane-tamia-tcp-bridge-20260825` — `experiments/tamia-tcp-bridge/wrangler.bootstrap.jsonc`
-
-- Role: not-deployed; exists in the account: no
-- Entry point: src/bootstrap.ts
-- D1: —
-- R2: —
-- KV: —
-- Queues: —
-- Durable Objects: —
-- DO migration tags: —
-- Containers: —
-- Browser binding: —
-- VPC networks: —
-- Service bindings: —
-- Crons: —
-- Assets: —
-- Vars (names only): —
-- Required secrets (names only): —
-
-#### `kogane-tamia-tcp-bridge-20260825` — `experiments/tamia-tcp-bridge/wrangler.jsonc`
-
-- Role: not-deployed; exists in the account: no
-- Entry point: src/index.ts
-- D1: —
-- R2: —
-- KV: —
-- Queues: —
-- Durable Objects: —
-- DO migration tags: —
-- Containers: —
-- Browser binding: —
-- VPC networks: TAMIA → 6b0ccf30-68b2-494e-baa8-f4f9f3e46b33
-- Service bindings: —
-- Crons: —
-- Assets: —
-- Vars (names only): —
-- Required secrets (names only): BRIDGE_TOKEN
 
 ### `services/app`
 

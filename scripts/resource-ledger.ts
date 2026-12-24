@@ -121,24 +121,6 @@ export const DISPOSITIONS: Readonly<Record<string, Disposition>> = {
     executionStatus: "EXECUTED_U04",
     planLiveResourceStatus: "NOT_VERIFIED",
   },
-  "experiments/cloudflare-browser-run": {
-    source: "poc_disposition.csv (was poc/cloudflare-browser-run)",
-    proposedAction: "isolate-or-promote",
-    proposedTarget:
-      "experiments/cloudflare-browser-run (isolated; promote only on a real consumer)",
-    requiredVerification:
-      "classified as isolate: no services/, packages/, wrangler config, task or asset outside the directory references it",
-    executionStatus: "EXECUTED_U04",
-    planLiveResourceStatus: "NOT_VERIFIED",
-  },
-  "experiments/cloudflare-runtime-probe": {
-    source: "poc_disposition.csv (was poc/cloudflare-runtime-probe)",
-    proposedAction: "isolate",
-    proposedTarget: "experiments/cloudflare-runtime-probe",
-    requiredVerification: "purpose and stop condition recorded in EXPERIMENT.md",
-    executionStatus: "EXECUTED_U04",
-    planLiveResourceStatus: "NOT_VERIFIED",
-  },
   "experiments/d1-conformance": {
     source: "docs/plans/2026-10-d1-conformance.md; ADR 0054 remote gate",
     proposedAction: "isolated-synthetic-preparation",
@@ -183,16 +165,6 @@ export const DISPOSITIONS: Readonly<Record<string, Disposition>> = {
     requiredVerification:
       "Local browser automation and synthetic checks only; authenticated routes require Kuebiko evidence before promotion",
     executionStatus: "LOCAL_POC",
-    planLiveResourceStatus: "NOT_VERIFIED",
-  },
-  "experiments/tamia-tcp-bridge": {
-    source: "poc_disposition.csv (was poc/tamia-tcp-bridge)",
-    proposedAction: "promote-service-if-used",
-    proposedTarget:
-      "experiments/tamia-tcp-bridge (not used by any collector; promote to services/tamia-tcp-bridge only when one routes through it)",
-    requiredVerification:
-      "checked: GLOBAL PASS binds the tamia Tunnel directly by tunnel_id and relays through its own /tcp, no config, binding, var, secret or task names kogane-tamia-tcp-bridge-20260825, and that Worker is not in the account inventory",
-    executionStatus: "EXECUTED_U04",
     planLiveResourceStatus: "NOT_VERIFIED",
   },
   "services/app": {

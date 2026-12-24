@@ -109,135 +109,6 @@
       "workers": []
     },
     {
-      "directory": "experiments/cloudflare-browser-run",
-      "workspace": "experiments",
-      "disposition": {
-        "source": "poc_disposition.csv (was poc/cloudflare-browser-run)",
-        "proposedAction": "isolate-or-promote",
-        "proposedTarget": "experiments/cloudflare-browser-run (isolated; promote only on a real consumer)",
-        "requiredVerification": "classified as isolate: no services/, packages/, wrangler config, task or asset outside the directory references it",
-        "executionStatus": "EXECUTED_U04",
-        "planLiveResourceStatus": "NOT_VERIFIED",
-        "liveResourceStatus": "NO_LIVE_RESOURCE"
-      },
-      "workers": [
-        {
-          "config": "experiments/cloudflare-browser-run/wrangler.bootstrap.jsonc",
-          "name": "kogane-vpass-browser-run-20260825",
-          "main": "src/bootstrap.ts",
-          "role": "not-deployed",
-          "liveWorker": false,
-          "crons": [],
-          "emailHandler": false,
-          "d1": [],
-          "r2": [],
-          "kv": [],
-          "queueProducers": [],
-          "queueConsumers": [],
-          "durableObjects": [],
-          "durableObjectExports": [],
-          "durableObjectMigrations": [],
-          "containers": [],
-          "vpcNetworks": [],
-          "serviceBindings": [],
-          "varNames": [],
-          "requiredSecretNames": [],
-          "unextractedKeys": []
-        },
-        {
-          "config": "experiments/cloudflare-browser-run/wrangler.jsonc",
-          "name": "kogane-vpass-browser-run-20260825",
-          "main": "src/index.ts",
-          "role": "not-deployed",
-          "liveWorker": false,
-          "crons": [],
-          "emailHandler": false,
-          "d1": [],
-          "r2": [],
-          "kv": [],
-          "queueProducers": [],
-          "queueConsumers": [],
-          "durableObjects": [],
-          "durableObjectExports": [],
-          "durableObjectMigrations": [],
-          "containers": [],
-          "browserBinding": "BROWSER",
-          "vpcNetworks": [],
-          "serviceBindings": [],
-          "varNames": [],
-          "requiredSecretNames": [
-            "PROBE_TOKEN",
-            "VPASS_ID",
-            "VPASS_PASSWORD"
-          ],
-          "unextractedKeys": []
-        }
-      ]
-    },
-    {
-      "directory": "experiments/cloudflare-runtime-probe",
-      "workspace": "experiments",
-      "disposition": {
-        "source": "poc_disposition.csv (was poc/cloudflare-runtime-probe)",
-        "proposedAction": "isolate",
-        "proposedTarget": "experiments/cloudflare-runtime-probe",
-        "requiredVerification": "purpose and stop condition recorded in EXPERIMENT.md",
-        "executionStatus": "EXECUTED_U04",
-        "planLiveResourceStatus": "NOT_VERIFIED",
-        "liveResourceStatus": "NO_LIVE_RESOURCE"
-      },
-      "workers": [
-        {
-          "config": "experiments/cloudflare-runtime-probe/wrangler.jsonc",
-          "name": "kogane-vpass-runtime-probe-20260825",
-          "main": "src/index.ts",
-          "role": "not-deployed",
-          "liveWorker": false,
-          "crons": [],
-          "emailHandler": false,
-          "d1": [],
-          "r2": [],
-          "kv": [],
-          "queueProducers": [],
-          "queueConsumers": [],
-          "durableObjects": [
-            {
-              "name": "PROBE_CONTAINER",
-              "className": "RuntimeProbeContainer"
-            }
-          ],
-          "durableObjectExports": [],
-          "durableObjectMigrations": [
-            {
-              "tag": "v1",
-              "newSqliteClasses": [
-                "RuntimeProbeContainer"
-              ],
-              "newClasses": []
-            }
-          ],
-          "containers": [
-            {
-              "className": "RuntimeProbeContainer",
-              "image": "./Dockerfile",
-              "instanceType": "lite",
-              "maxInstances": 1
-            }
-          ],
-          "vpcNetworks": [
-            {
-              "binding": "TAMIA",
-              "tunnelId": "6b0ccf30-68b2-494e-baa8-f4f9f3e46b33"
-            }
-          ],
-          "serviceBindings": [],
-          "varNames": [],
-          "requiredSecretNames": [],
-          "unextractedKeys": []
-        }
-      ]
-    },
-    {
       "directory": "experiments/d1-conformance",
       "workspace": "experiments",
       "disposition": {
@@ -326,74 +197,6 @@
         "liveResourceStatus": "NO_LIVE_RESOURCE"
       },
       "workers": []
-    },
-    {
-      "directory": "experiments/tamia-tcp-bridge",
-      "workspace": "experiments",
-      "disposition": {
-        "source": "poc_disposition.csv (was poc/tamia-tcp-bridge)",
-        "proposedAction": "promote-service-if-used",
-        "proposedTarget": "experiments/tamia-tcp-bridge (not used by any collector; promote to services/tamia-tcp-bridge only when one routes through it)",
-        "requiredVerification": "checked: GLOBAL PASS binds the tamia Tunnel directly by tunnel_id and relays through its own /tcp, no config, binding, var, secret or task names kogane-tamia-tcp-bridge-20260825, and that Worker is not in the account inventory",
-        "executionStatus": "EXECUTED_U04",
-        "planLiveResourceStatus": "NOT_VERIFIED",
-        "liveResourceStatus": "NO_LIVE_RESOURCE"
-      },
-      "workers": [
-        {
-          "config": "experiments/tamia-tcp-bridge/wrangler.bootstrap.jsonc",
-          "name": "kogane-tamia-tcp-bridge-20260825",
-          "main": "src/bootstrap.ts",
-          "role": "not-deployed",
-          "liveWorker": false,
-          "crons": [],
-          "emailHandler": false,
-          "d1": [],
-          "r2": [],
-          "kv": [],
-          "queueProducers": [],
-          "queueConsumers": [],
-          "durableObjects": [],
-          "durableObjectExports": [],
-          "durableObjectMigrations": [],
-          "containers": [],
-          "vpcNetworks": [],
-          "serviceBindings": [],
-          "varNames": [],
-          "requiredSecretNames": [],
-          "unextractedKeys": []
-        },
-        {
-          "config": "experiments/tamia-tcp-bridge/wrangler.jsonc",
-          "name": "kogane-tamia-tcp-bridge-20260825",
-          "main": "src/index.ts",
-          "role": "not-deployed",
-          "liveWorker": false,
-          "crons": [],
-          "emailHandler": false,
-          "d1": [],
-          "r2": [],
-          "kv": [],
-          "queueProducers": [],
-          "queueConsumers": [],
-          "durableObjects": [],
-          "durableObjectExports": [],
-          "durableObjectMigrations": [],
-          "containers": [],
-          "vpcNetworks": [
-            {
-              "binding": "TAMIA",
-              "tunnelId": "6b0ccf30-68b2-494e-baa8-f4f9f3e46b33"
-            }
-          ],
-          "serviceBindings": [],
-          "varNames": [],
-          "requiredSecretNames": [
-            "BRIDGE_TOKEN"
-          ],
-          "unextractedKeys": []
-        }
-      ]
     },
     {
       "directory": "services/app",
@@ -1724,7 +1527,7 @@
     }
   ],
   "summary": {
-    "configCount": 27,
+    "configCount": 22,
     "deployedWorkerCount": 13,
     "crons": [],
     "queues": [
@@ -1780,12 +1583,6 @@
       {
         "worker": "kogane-st-george-collector",
         "className": "StGeorgeCollectorContainer",
-        "tag": "v1",
-        "storage": "sqlite"
-      },
-      {
-        "worker": "kogane-vpass-runtime-probe-20260825",
-        "className": "RuntimeProbeContainer",
         "tag": "v1",
         "storage": "sqlite"
       },

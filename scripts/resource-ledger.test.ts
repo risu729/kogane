@@ -93,7 +93,8 @@ const COLLECTOR_IDENTITIES_BEFORE_THE_PROMOTIONS = [
  * directory follows the UI to `apps/web`. `kogane-read-migrations` is listed
  * because U11 added it on main while this move was in review; it is a config
  * this item neither moves nor touches. `kogane-vpoint-pay-collector-poc` left
- * on 2026-12-23, when the Worker was retired.
+ * on 2026-12-23, when the Worker was retired, and the three
+ * `kogane-*-20260825` probes on 2026-12-24, when their experiments were.
  */
 const WORKER_CONFIGS_BEFORE_THE_PROMOTIONS = [
   "kogane-evidence-browser wrangler.jsonc",
@@ -111,12 +112,7 @@ const WORKER_CONFIGS_BEFORE_THE_PROMOTIONS = [
   "kogane-sbi-vc-session-poc wrangler.jsonc",
   "kogane-smbc-direct-backfill-poc wrangler.jsonc",
   "kogane-sony-bank-collector-poc wrangler.jsonc",
-  "kogane-tamia-tcp-bridge-20260825 wrangler.bootstrap.jsonc",
-  "kogane-tamia-tcp-bridge-20260825 wrangler.jsonc",
-  "kogane-vpass-browser-run-20260825 wrangler.bootstrap.jsonc",
-  "kogane-vpass-browser-run-20260825 wrangler.jsonc",
   "kogane-vpass-collector-poc wrangler.jsonc",
-  "kogane-vpass-runtime-probe-20260825 wrangler.jsonc",
   "kogane-vpoint-collector-poc wrangler.jsonc",
 ];
 

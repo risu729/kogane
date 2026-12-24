@@ -116,9 +116,6 @@ needs, and why, is in the
 Each one carries an `EXPERIMENT.md` with its owner, expiry and stop condition.
 Deployed code never imports them.
 
-- [Cloudflare Container runtime and egress probe](experiments/cloudflare-runtime-probe/EXPERIMENT.md)
-- [Cloudflare Browser Run probe](experiments/cloudflare-browser-run/EXPERIMENT.md)
-- [TAMIA raw TCP bridge](experiments/tamia-tcp-bridge/EXPERIMENT.md)
 - [Mizuho direct collection](experiments/mizuho-direct/EXPERIMENT.md)
 - [Local observation pipeline](experiments/observation-pipeline-local/EXPERIMENT.md)
 
@@ -132,5 +129,8 @@ how to read it back are in [`docs/research/`](docs/research/).
 
 - [SBI証券 Bitwarden CLI passkey overlay](docs/research/sbi-securities.md)
 - [OCI/WSL Vpass browser comparison](docs/research/oci-browser.md)
+- [Cloudflare Browser Run probe](docs/research/cloudflare-browser-run.md)
+- [Cloudflare runtime and egress probe](docs/research/cloudflare-runtime.md)
+- [TAMIA raw TCP bridge](docs/research/tamia-tcp-bridge.md)
 - [Camoufox Windows/macOS fingerprint controls](docs/research/camoufox.md)
 - [Kameleo Windows Chrome container control](docs/research/kameleo.md)

@@ -161,13 +161,10 @@ description = "Check every workspace except the test suites that have a hosted r
 depends = [
   "ci:root",
   "//apps/web:typecheck",
-  "//experiments/cloudflare-browser-run:ci",
-  "//experiments/cloudflare-runtime-probe:ci",
   "//experiments/d1-conformance:ci",
   "//experiments/mizuho-direct:ci",
   "//experiments/observation-pipeline-local:typecheck",
   "//experiments/st-george-automation:typecheck",
-  "//experiments/tamia-tcp-bridge:ci",
   "//services/app:typecheck",
   "//services/app:cf-typecheck",
   "//services/collector-*:ci",

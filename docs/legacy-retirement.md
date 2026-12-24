@@ -137,3 +137,19 @@ Do not re-run a `Deploy` run from before this retirement, and do not dispatch
 `Deploy` for an older commit. A historical run uses its own workflow and could
 upload the Worker again. A new run for an older commit selects only this Worker,
 which no step deploys any more, and fails.
+
+## Retired probe Workers' code — 2026-12-24
+
+The owner asked for the implementation of Workers that are no longer used to be
+removed (2026-12-24 18:06 UTC). Three experiments still carried the code of
+Workers deleted on 2026-08-26: `kogane-vpass-browser-run-20260825`,
+`kogane-vpass-runtime-probe-20260825` and `kogane-tamia-tcp-bridge-20260825`.
+Their results are now in [Browser Run](research/cloudflare-browser-run.md),
+[runtime and egress](research/cloudflare-runtime.md) and
+[TAMIA bridge](research/tamia-tcp-bridge.md).
+
+Every Wrangler configuration was compared with the live Workers at 18:10 UTC.
+The others without a Worker stay because something runs them: the
+`d1-conformance` suite in CI, the App's test configuration, and the Processor's
+diagnostic, operations and READ migration configurations for its scripts and the
+release.
