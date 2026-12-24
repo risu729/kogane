@@ -1698,8 +1698,8 @@ five months that state more results than Kogane holds:
 - One has no readable page at all. Its page 1 is the page the activity parser
   refuses with ten records and nine detail pairs. The stored page is cut off: it
   stops inside the tenth record's detail table, without the second pager and the
-  footer that every complete page has, so the collector had read the document
-  while it was still arriving
+  footer that every complete page has, so the collector had read a document that
+  had not arrived whole
   ([observations](../observations.md#global-pass-the-refused-page-was-read-before-it-had-arrived)).
   This month is offered until the end of December 2026.
 
@@ -1738,9 +1738,11 @@ was a cut page, not a page the site renders that way).
 - A full run is `success`, and is parsed, only when every offered month is
   whole. One month that is not makes the whole run `partial`: on the 1st and
   15th the newest months then wait for the next daily run, and a requested run
-  publishes nothing while that month stays offered. The run's failure names the
-  month's page. If a month is refused for its real shape, change this rule
-  rather than drop the full read.
+  publishes nothing while that month stays offered. A month refused by the
+  sanitizer or the coverage check is named by the run's failure; a page that
+  never finishes arriving is a `browser-collection` failure at the stage
+  `statement-read`, and the months after it are not read. If a month is refused
+  for its real shape, change this rule rather than drop the full read.
 - An older month that a full run reads with fewer rows replaces its stored rows,
   as a recent month already could. `/api/meta` reports only a month that became
   empty

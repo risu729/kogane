@@ -1624,14 +1624,14 @@ Processor maps it to the CORE source `global-pass`), producer
   (ADR 0021 — it named the unit without being counted, which CORE refuses at
   the seal with `run_inventory_incomplete`). `ranges`: one `requested` range
   plus one `declared_coverage` month range per month with a stored page.
-- **The months.** The newest two offered months, and every offered month (at
-  most
-  15) on the scheduled runs of the 1st and 15th (JST) and on a requested run
+- **The months.** The newest two offered months, and every offered month, up to
+  15 of them, on the scheduled runs of the 1st and 15th (JST) and on a requested
+  run
   ([ADR 0026 amendment](adr/0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month)).
 - **The page walk** (`paginationStatus: pages_walked`). After selecting a month,
-  the container waits until the document is parsed to its end, reads the top
-  pager (`div.nablarch_paging`) and, while its Next is an enabled
-  `a.nablarch_nextSubmit`, clicks it, waits for the POST to
+  the container waits until the document is parsed to its end (and again after
+  each Next), reads the top pager (`div.nablarch_paging`) and, while its Next is
+  an enabled `a.nablarch_nextSubmit`, clicks it, waits for the POST to
   `/p/statementInquiry/RW1313010201`, and checks that the new page states the
   next index, the same page count and the same total and shows a statement
   block; a click that produced no POST is retried once, and a failed check

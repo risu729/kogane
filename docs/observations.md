@@ -1125,9 +1125,11 @@ a tenth pair would be. The parser refuses it at the unclassified-table check;
 leaving the two-header table out would not admit it either, because the
 activity table's 20 rows are not twice 9. The
 [2026-09-08 investigation](#remaining-globalpass-shape-investigation-2026-09-08)
-found that table's header list includes `Transaction Detail`. What the table
-means, and whether it belongs to the tenth record, nobody has observed; no
-accept rule is guessed
+found that table's header list includes `Transaction Detail`. (Explained on
+2026-12-24: the page
+[was cut off](#global-pass-the-refused-page-was-read-before-it-had-arrived).)
+What the table means, and whether it belongs to the tenth record, nobody had
+observed then; no accept rule is guessed
 ([ADR 0004](adr/0004-payment-type-shapes-from-evidence.md)).
 
 No parser changed. The replay's GLOBAL PASS `shape` now also prints, as
@@ -1172,7 +1174,8 @@ the middle of the tenth record's compact detail table, inside the text of its
 browser adds when it writes out an unfinished document. A complete page has two
 pagers, six forms, the footer and three scripts after the tables; this one has
 one pager, five forms and neither footer nor scripts. So the collector of
-2026-08-29 read the document while it was still arriving.
+2026-08-29 read a document that had not arrived whole: it was still arriving, or
+the connection had stopped.
 
 The parser is right to refuse it, and there is no two-header table to support.
 Page 2 of that month was never read. Every zero-table page stored at that time
