@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
 import { termDepositUsage } from "../src/term-deposit-usage";
+import type { JsonObject } from "../src/types";
 import { foreignHoldings, NO_CONTRACT, yenHoldings } from "./holdings-fixture";
 
 const ROW = { synthetic: { nested: "1" } };
-const outcomes = (termDeposits: unknown): Record<string, string> =>
+const outcomes = (termDeposits: unknown, yenDeposit?: JsonObject): Record<string, string> =>
   Object.fromEntries(
-    termDepositUsage(termDeposits).map(({ reportRef, outcome }) => [
+    termDepositUsage(termDeposits, yenDeposit).map(({ reportRef, outcome }) => [
       reportRef.replace("usage-check.", ""),
       outcome,
     ]),
@@ -57,4 +58,19 @@ test("a handoff without the lists is unreadable, and each list answers alone", (
     "foreign-term-deposit": "failed",
     "yen-term-deposit": "success",
   });
+});
+
+test("a contract in the core yen response is in use, but its empty lists prove nothing", () => {
+  const lists = { foreign: JSON.stringify(foreignHoldings(NO_CONTRACT)) };
+  const empty = { ...lists, yen: JSON.stringify(yenHoldings(NO_CONTRACT)) };
+  const yen = (termDeposits: object, core: object) =>
+    outcomes(termDeposits, { responseParam: core })["yen-term-deposit"];
+  for (const core of [
+    { ...NO_CONTRACT, tdDetails: [ROW] },
+    { ...NO_CONTRACT, sdDetails: [ROW] },
+  ]) {
+    expect(yen(empty, core)).toBe("partial");
+    expect(yen({ ...lists, yen: "" }, core)).toBe("partial");
+  }
+  expect(yen({ ...lists, yen: "" }, NO_CONTRACT)).toBe("failed");
 });

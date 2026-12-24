@@ -238,8 +238,11 @@ on 2026-09-13 ([legacy-retirement.md](../../docs/legacy-retirement.md)).
 Core-response field-name topology from Kuebiko captures is reflected in
 synthetic fixtures and strict validators. Some known fields are optional because
 only 1 sample exists; unknown fields, unknown nested items and unknown schemas
-are refused. A validator implementation alone does not enable a route: an exact
-request builder and successful execution in an accepted browser context are also
+are refused, except in the lists of deposit contracts, which nobody has seen
+filled
+([usage checks](../../docs/sources/sbi-shinsei-bank.md#daily-usage-checks-2026-12-24)).
+A validator implementation alone does not enable a route: an exact request
+builder and successful execution in an accepted browser context are also
 required.
 
 ## Monthly PDF reports

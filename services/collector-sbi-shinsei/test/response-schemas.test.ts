@@ -50,9 +50,11 @@ describe("SBI Shinsei captured response schemas", () => {
     yenDeposit.responseParam.tdDetails = [{ synthetic: { nested: "1" } }];
     yenDeposit.responseParam.sdDetails = [{ synthetic: "1" }];
     expect(validate()).toBe(yenDeposit);
-    yenDeposit.responseParam.tdDetails = {};
-    expect(validate).toThrow(UnknownResponseShapeError);
-    yenDeposit.responseParam.tdDetails = [];
+    for (const field of ["tdDetails", "sdDetails"]) {
+      yenDeposit.responseParam[field] = {};
+      expect(validate).toThrow(UnknownResponseShapeError);
+      yenDeposit.responseParam[field] = [];
+    }
     yenDeposit.responseParam.loanDetails = [{ synthetic: "1" }];
     expect(validate).toThrow(UnknownResponseShapeError);
   });

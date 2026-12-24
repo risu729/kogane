@@ -1,5 +1,5 @@
 import type { ArtifactMeta, Observation, Parser, ParseResult } from "../types.ts";
-import { containerClaim } from "./coverage.ts";
+import { containerClaim, ParseDiagnostics } from "./coverage.ts";
 import {
   acceptsSbiShinseiDataset,
   assertSuccessfulRun,
@@ -166,23 +166,32 @@ export const sbiShinseiYenDepositAccount: Parser = {
         scalarFields(row, Object.keys(row), locator);
       },
     );
-    for (const [field, maximum] of [
-      ["tdDetails", 100],
-      ["sdDetails", 100],
-      ["debuntureDetails", 0],
-      ["loanDetails", 0],
-    ] as const) {
+    for (const field of ["tdDetails", "sdDetails", "debuntureDetails", "loanDetails"] as const) {
       if (response[field] !== undefined)
-        exactArray(response[field], `${DATASET}.responseParam.${field}`, maximum);
+        exactArray(
+          response[field],
+          `${DATASET}.responseParam.${field}`,
+          field === "tdDetails" || field === "sdDetails" ? Infinity : 0,
+        );
     }
+    // The savings rows are complete without it, so membership holds.
+    const diagnostics = new ParseDiagnostics();
+    for (const field of contractLists)
+      diagnostics.report({
+        code: "row_unreadable",
+        locator: `json:$.responseParam.${field}`,
+        severity: "warning",
+        impact: "none",
+        message: `${DATASET}.responseParam.${field}: deposit contracts are not read`,
+      });
     return {
       observations,
-      warnings: contractLists.map((field) => `${field}: deposit contracts are not read`),
-      issues: [],
+      warnings: diagnostics.warnings,
+      issues: diagnostics.issues,
       coverage: [
         containerClaim({
           artifact,
-          issues: [],
+          issues: diagnostics.issues,
           observedCount: observations.length,
           evidenceRefs: [
             "json:$.responseParam.debitAccountDetails",

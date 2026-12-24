@@ -459,7 +459,9 @@ The authenticated Kuebiko run observed HTTP 200 for the following read families:
 | `AIYD`         | `getYenDepositAccount`                                                                 |
 
 Public JavaScript names additional read-looking procedures. They remain
-allowlist candidates until authenticated validation:
+allowlist candidates until authenticated validation. `getYenProductDetails` was
+validated on 2026-11-09
+([deposit-contract holdings](#deposit-contract-holdings-observation-2026-11-09-2047-utc)):
 
 | Adapter                         | Observed read-looking procedures                                             |
 | ------------------------------- | ---------------------------------------------------------------------------- |
@@ -472,7 +474,8 @@ Only sanitized field topology crossed into fixtures. The top read contains
 `savingsDetails` and `activityDetails`; the yen-deposit read returns separate
 arrays for savings/deposit/product/module families; the exchange-rate read
 contains per-currency buy/sell/mid values. Unknown fields and unknown nested
-item shapes fail before storage.
+item shapes fail before storage, except deposit-contract rows
+([daily usage checks](#daily-usage-checks-2026-12-24)).
 
 The current account screen distinguishes at least product code `601` for yen
 ordinary savings and `603` for SBI Hyper Yokin. Foreign savings, yen time
@@ -1314,26 +1317,29 @@ answer two [usage checks](../collection.md#usage-checks-adr-0152)
 | `yen-term-deposit`     | `getYenProductDetails`             | `responseParam.tdDetails`, `sdDetails`                     |
 | `foreign-term-deposit` | `getForeignCurrencyProductDetails` | `responseParam.accountsNewOverview.tdDetails`, `sdDetails` |
 
-A row in either list is `in_use`, whatever else the response holds; two empty
-lists are `unused`; anything else, such as a failed read or a missing list, is
-`unreadable`. A read that fails, takes over 30 seconds or answers over 256 KiB
-changes only its own check, never the run. Both checks are also `unreadable`
-when a core read failed or the run's ten-minute deadline passed, since the lists
-are then not read. A run that got no core response at all reports no check.
+A row in either list of a successful answer is `in_use`, whatever else it holds;
+two empty lists are `unused`; anything else, such as a failed read or a missing
+list, is `unreadable`. A read that fails, takes over 30 seconds or answers over
+256 KiB leaves its check unreadable and never affects the run. The lists are not
+read, so the checks are `unreadable`, when a core read failed or the run's
+ten-minute deadline passed. A run that got no core response reports no check.
+
+The core `getYenDepositAccount` response has `tdDetails` and `sdDetails` too. A
+row there also makes the yen check `in_use`; empty lists there prove nothing,
+because whether that response lists a contract at all has not been observed.
 
 Known limit: only the first page is read, as the site does when the page opens.
 How the bank pages these lists has not been observed, so a contract listed only
 on a later page would read as `unused`.
 
 No contract has been observed, so `term_deposit` stays `not_collected` and issue
-1242 stays open. What a yen contract does to the core `getYenDepositAccount`
-response, which has `tdDetails` and `sdDetails` too, is also unobserved. Until
-2026-12-24 a row there failed the response schema, left the run partial and kept
-all of its balances unpublished. Now the response is stored as sent, and
-`sbi-shinsei-yen-deposit-account` 0.1.3 reads the savings rows as before and
-warns that the contract is not read. The savings balances therefore stay
-current, while the money in the contract is in no balance until issue 1242 is
-done. Any other unknown field still fails the schema.
+1242 stays open. Until 2026-12-24 a contract row in the core response failed its
+schema, left the run partial and kept all of its balances unpublished. Now the
+response is stored as sent, and `sbi-shinsei-yen-deposit-account` 0.1.3 reads
+the savings rows as before and records that the contract is not read, so the
+savings balances stay current. Where else the bank would show the contract's
+money, for example in `debitAccountDetails`, is unobserved. Any other unknown
+field still fails the schema.
 
 ## Online monthly PDF report observation (2026-11-09)
 

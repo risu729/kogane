@@ -434,25 +434,40 @@ describe("SBI Shinsei yen deposit", () => {
     ).toThrow(/cardinality/u);
   });
 
-  test("a deposit contract leaves the balances as they are and is not read", () => {
-    const parse = (root: Record<string, unknown>) =>
-      sbiShinseiYenDepositAccount.parse(encode(root), artifact("yen-deposit-account"));
-    const root = value("yen-deposit-account");
-    const response = root["responseParam"] as Record<string, unknown>;
-    response["tdDetails"] = [];
-    response["sdDetails"] = [];
-    const without = parse(root);
-    response["tdDetails"] = [{ principal: "SYNTHETIC-CONTRACT" }];
-    const held = parse(root);
-    expect(JSON.stringify(held)).not.toContain("SYNTHETIC-CONTRACT");
-    expect(held.warnings).toEqual(["tdDetails: deposit contracts are not read"]);
-    expect(held.coverage).toEqual(without.coverage!);
-    const figures = (result: typeof held) =>
-      result.observations.map(({ extra: _extra, ...observation }) => observation);
-    expect(figures(held)).toEqual(figures(without));
-    response["tdDetails"] = {};
-    expect(() => parse(root)).toThrow();
-  });
+  test.each(["tdDetails", "sdDetails"])(
+    "a contract in %s leaves the balances as they are and is not read",
+    (field) => {
+      const parse = (root: Record<string, unknown>) =>
+        sbiShinseiYenDepositAccount.parse(encode(root), artifact("yen-deposit-account"));
+      const root = value("yen-deposit-account");
+      const response = root["responseParam"] as Record<string, unknown>;
+      response["tdDetails"] = [];
+      response["sdDetails"] = [];
+      const without = parse(root);
+      expect(without.issues).toEqual([]);
+      response[field] = [{ principal: "SYNTHETIC-CONTRACT" }];
+      const held = parse(root);
+      expect(JSON.stringify(held)).not.toContain("SYNTHETIC-CONTRACT");
+      const message = `yen-deposit-account.responseParam.${field}: deposit contracts are not read`;
+      expect(held.warnings).toEqual([message]);
+      expect(held.issues).toEqual([
+        {
+          code: "row_unreadable",
+          locator: `json:$.responseParam.${field}`,
+          severity: "warning",
+          impact: "none",
+          message,
+        },
+      ]);
+      // Still a complete snapshot, or the one before the contract would stay current.
+      expect(held.coverage).toEqual(without.coverage!);
+      const figures = (result: typeof held) =>
+        result.observations.map(({ extra: _extra, ...observation }) => observation);
+      expect(figures(held)).toEqual(figures(without));
+      response[field] = {};
+      expect(() => parse(root)).toThrow();
+    },
+  );
 
   test("validates the exact merged Layer A product-detail tree", () => {
     const valid = value("yen-deposit-account");

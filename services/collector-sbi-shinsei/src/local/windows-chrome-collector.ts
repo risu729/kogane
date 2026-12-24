@@ -278,7 +278,10 @@ export function parseCollectionHandoff(
         : []),
     ],
     failures,
-    usageChecks: termDepositUsage(root.termDeposits),
+    usageChecks: termDepositUsage(
+      root.termDeposits,
+      validated.find(({ plan }) => plan.key === "yenDeposit")?.response.data,
+    ),
   };
 }
 
