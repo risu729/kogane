@@ -16,6 +16,36 @@ describes code on disk. Where the PoC is deliberately minimal, or where its
 behaviour diverges from what the schema comments claim, this document says so
 rather than describing an intention as a fact.
 
+## SBI Securities: USD cash is the current day's row and enters current reads (cash balances 0.2.3)
+
+2026-12-24
+([ADR 0094](adr/0094-sbi-foreign-unit-price-precision.md#amendment-2026-12-24-the-usd-cash-balance-is-the-current-days-row)).
+In the captures checked on 2026-11-10 and 2026-12-23, SBI sent an empty string
+for `transferPossibleAmount` on every schedule row and for `amountPayValue` on
+the first. Up to 0.2.2 each was a `row_unreadable` issue of impact
+`membership`, so no capture was complete and the USD cash balance was in no
+current read. In 0.2.3:
+
+- An empty string in exactly these two fields gives no observation and one
+  `row_unreadable` issue of severity `info`, impact `field` and message
+  `sbi_foreign_cash_metric_blank`, without a warning, because the dataset's
+  snapshot policy (`legacy-warning-compat-v1`) reads warning text. An empty
+  string in another metric and any other text that is not a decimal read as
+  before.
+- Only the row of SBI's current business day (`daysLater` 0) gives
+  observations. The later days' rows are carried in `extra.laterDays`.
+- A `daysLater` that is not a count of days, a schedule with rows but not
+  exactly one current day, and a current day whose `keepCash` is null or absent
+  are membership issues.
+
+| Parser                    | Previous | Release |
+| ------------------------- | -------- | ------- |
+| sbi-foreign-cash-balances | 0.2.2    | 0.2.3   |
+
+Only this parser's digest changes. No migration: the policy row pins no parser
+version. Stored 0.2.2 runs stay; the repair lane re-parses stored captures, and
+a capture becomes current once its 0.2.3 parse is published.
+
 ## V Point Pay: notices offered by Fumi (notification-event 1.2.0)
 
 2026-12-23
@@ -2590,6 +2620,7 @@ const context = {
   account: withoutChild(account, "currencyCashBalances"),
   currencyEntry: withoutChild(currencyEntry, "foreignScheduleCashBalances"),
   row: { ...row },
+  ...(laterDays.length > 0 ? { laterDays } : {}),
 };
 ```
 
@@ -2600,6 +2631,10 @@ the payload duplicated once per metric. With it, an unmodelled sibling
 field is still preserved: the parser also lists the row keys it does not
 map to a metric and warns about them by name, so `totalBalance` appearing
 in a future payload shows up as a warning rather than as silence.
+
+`laterDays` is the deliberate exception (0.2.3): the few rows of later business
+days yield no observation of their own, so each observation of the current day
+carries them, and what they hold is not reported.
 
 ### SBI VC Trade source-separated parsing
 
@@ -3610,15 +3645,18 @@ valuations apart.
 **`sbi-foreign-cash-balances`** consumes the `foreign-cash-balances` dataset,
 the `data` object of `GetForeignCashBalance`. It walks accounts -> currency
 entries -> schedule rows and emits one balance observation per provider metric
-per row — `buy_possible_amount`, `keep_cash`, `transfer_possible_amount`,
-`remaining_buy_possible_amount`, `amount_pay_value` — with `instrument` from
-`currencyCode`, `as_of` from `businessDate` when it is a calendar `YYYY-MM-DD`
-date (any other stated value is a membership issue and no `as_of`, 0.2.2), and
-the three-part `{ account, currencyEntry, row }` context in `extra`. It does not
-decide which of the five is "the" balance. All five coexist, which is what
-`docs/design.md` means by balances being measurements rather than columns. It is
-also the parser whose container handling is described above: malformed
-containers are warned about and skipped, not turned into placeholder rows.
+of the current business day's row (`daysLater` 0; the later days' rows are
+carried in `extra.laterDays`, 0.2.3) — `buy_possible_amount`, `keep_cash`,
+`transfer_possible_amount`, `remaining_buy_possible_amount`, `amount_pay_value`
+— with `instrument` from `currencyCode`, `as_of` from `businessDate` when it is
+a calendar `YYYY-MM-DD` date (any other stated value is a membership issue and
+no `as_of`, 0.2.2). An empty `transfer_possible_amount` or `amount_pay_value` is
+a field gap (0.2.3). Each observation carries the
+`{ account, currencyEntry, row }` context in `extra`. It does not decide which
+of the five is "the" balance. All five coexist, which is what `docs/design.md`
+means by balances being measurements rather than columns. It is also the parser
+whose container handling is described above: malformed containers are warned
+about and skipped, not turned into placeholder rows.
 
 **`paypay-csv`** consumes the official consumer CSV documented in
 `docs/sources/paypay.md`, ingested through the `ingest-file` path. Each

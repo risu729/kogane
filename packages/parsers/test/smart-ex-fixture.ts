@@ -45,6 +45,7 @@ export function smartExMonth() {
   };
   return {
     month: "2096/02",
+    pagerItems: 1,
     emptyMessage: null as string | null,
     rows: [
       ride,
@@ -63,5 +64,5 @@ export function smartExMonth() {
 }
 
 export function smartExEmptyMonth(month = "2096/02") {
-  return { month, rows: [], emptyMessage: "参照可能なポイント情報はございません。" };
+  return { month, rows: [], pagerItems: 0, emptyMessage: "参照可能なポイント情報はございません。" };
 }

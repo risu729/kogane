@@ -297,7 +297,9 @@ test("a converted parser publishes its claim with the parse run; a legacy parser
             currencyCashBalances: [
               {
                 currencyCode: "USD",
-                foreignScheduleCashBalances: [{ keepCash: "10.00", totalBalance: "1" }],
+                foreignScheduleCashBalances: [
+                  { daysLater: 0, keepCash: "10.00", totalBalance: "1" },
+                ],
               },
             ],
           },

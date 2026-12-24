@@ -43,9 +43,14 @@ unit of a partial run, and binds the dataset, unit, file and month first.
 - `smart-ex-points-history` reads `points-history/YYYY-MM.json` from
   `points-history:YYYY-MM`. 反映日 is the day of the row and must lie in the
   month. 獲得 must be positive and 失効 negative. Any other action refuses the
-  month until its meaning is seen. The collector still stores the original, so
-  a later parser version can read it. For a ride, the day, the reservation
-  number and the journey are kept apart. Any other reason is kept whole.
+  month until its meaning is seen. A collector must therefore store the
+  month even when it holds such a row, so that a later parser version can read
+  it. For a ride, the day, the reservation number and the journey are kept
+  apart, and a ride written in another form refuses the month. Any other reason
+  is kept whole.
+- The projection counts the items of the pager. More than one page has not been
+  seen and is refused, because a month cut at its first page would hide rows
+  that an earlier capture showed.
 - An empty month needs the page's own empty message. Its claim, like that of a
   month with rows, is a window of unknown completeness.
 
@@ -64,6 +69,6 @@ decision adds no producer, schedule or unattended sign-in.
 ## Verification
 
 Synthetic tests cover the sums, a part of zero, the signs, repeated rows, the
-reason forms, the empty month and the refusals. A sealed run through the
-Processor publishes the balance and two independent months, skips a failed one,
-binds one member and lists a month captured twice once.
+reason forms, the pager, the empty month and the refusals. A sealed run through
+the Processor publishes the balance and two independent months, skips a failed
+one, binds one member and lists a month captured twice once.

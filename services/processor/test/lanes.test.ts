@@ -46,7 +46,7 @@ const job = (id: number) =>
     .bind(id)
     .first<{ lane: string; status: string; replay_plan_id: number | null }>();
 
-test("harness applies every Layer B migration in order through 0161", () => {
+test("harness applies every Layer B migration in order through 0163", () => {
   const names = layerBMigrations();
   expect(names[0]).toBe("0017_observation_pipeline.sql");
   expect(names.at(-1)).toBe("0163_smart_ex_points.sql");

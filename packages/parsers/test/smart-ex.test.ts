@@ -222,6 +222,7 @@ test("a history row keeps its sign, kind of point, journey and every repeat", ()
     direction: "unknown",
     dateLabel: "反映日",
     statusLabel: "失効の記録",
+    reason: expect.stringContaining("異なる場合があります"),
   });
   expect(
     resolveMetric({
@@ -251,29 +252,35 @@ test("a history row keeps its sign, kind of point, journey and every repeat", ()
   }
 });
 
-test("a reason in another form is kept whole, and an impossible journey day is refused", () => {
+test("a reason without a ride day is kept whole, and a ride in another form is refused", () => {
   const month = smartExMonth();
   const read = (reason: string) =>
     readSmartExPointsHistory({ ...month, rows: [{ ...month.rows[0]!, reason }] }, "2096-02")[0]!;
-  for (const reason of [
-    "乗車日：2096/02/10\n合成甲駅→合成乙駅",
-    "乗車日：2096/02/10 ／お預り番号：0001",
-    "乗車日：2096/02/10 ／お預り番号：0001\n合成甲駅→合成乙駅\n合成乙駅→合成丙駅",
-  ])
+  for (const reason of ["限定ポイントの失効", "合成キャンペーン\n二行目"])
     expect(read(reason)).toMatchObject({
       description: reason,
       rideDate: null,
       reservationNumber: null,
     });
-  expect(() => read("乗車日：2096/02/30 ／お預り番号：0001\n合成甲駅→合成乙駅")).toThrow(REFUSED);
+  for (const reason of [
+    "乗車日：2096/02/10\n合成甲駅→合成乙駅",
+    "乗車日:2096/02/10 ／お預り番号:0001\n合成甲駅→合成乙駅",
+    "乗車日：2096/02/10 ／お預り番号：0001",
+    "乗車日：2096/02/10 ／お預り番号：0001\n合成甲駅→合成乙駅\n合成乙駅→合成丙駅",
+    "乗車日：2096/02/30 ／お預り番号：0001\n合成甲駅→合成乙駅",
+  ])
+    expect(() => read(reason)).toThrow(REFUSED);
 });
 
-test("a month refuses another month's rows, an unknown action and an unexplained empty list", () => {
+test("a month refuses another month's rows, a second page, an unknown action and an unexplained empty list", () => {
   const month = smartExMonth(),
     empty = smartExEmptyMonth();
   const bad = [
     { ...month, month: "2096/01" },
     { ...month, emptyMessage: empty.emptyMessage },
+    { ...month, pagerItems: 2 },
+    { ...month, pagerItems: 0 },
+    { ...empty, pagerItems: 1 },
     { ...empty, emptyMessage: null },
     { ...empty, emptyMessage: "エラーが発生しました。" },
     ...[

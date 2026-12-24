@@ -83,7 +83,11 @@ const ACTIONS = {
 function reason(value: unknown) {
   requireShape(typeof value === "string" && value.trim() !== "" && value.length <= 1024);
   const ride = /^乗車日：(\d{4}\/\d{2}\/\d{2}) ?／お預り番号：(\d+)\n([^\n]+)$/u.exec(value);
-  if (!ride) return { description: value, rideDate: null, reservationNumber: null };
+  if (!ride) {
+    // A ride written in another form would hide its day and number in the text.
+    requireShape(!value.includes("乗車日"));
+    return { description: value, rideDate: null, reservationNumber: null };
+  }
   return { description: ride[3]!, rideDate: date(ride[1]), reservationNumber: ride[2]! };
 }
 
@@ -115,11 +119,14 @@ function activity(value: unknown, month: string) {
 export function readSmartExPointsHistory(value: unknown, month: string) {
   requireShape(
     isRecord(value) &&
-      hasExactKeys(value, ["month", "rows", "emptyMessage"]) &&
+      hasExactKeys(value, ["month", "rows", "pagerItems", "emptyMessage"]) &&
       /^\d{4}-\d{2}$/u.test(month) &&
       parseLocalDate(month + "-01") !== null &&
       value.month === month.replace("-", "/") &&
       Array.isArray(value.rows) &&
+      // One page is all of a month. A second page has not been seen, and a month
+      // cut at its first page would replace a fuller capture in Transactions.
+      value.pagerItems === (value.rows.length === 0 ? 0 : 1) &&
       value.emptyMessage ===
         (value.rows.length === 0 ? "参照可能なポイント情報はございません。" : null),
   );
