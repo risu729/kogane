@@ -168,16 +168,15 @@ customer. A rule adopts those
 ([ADR 0152](../adr/0152-own-transfer-auto-rule.md)). What follows still holds
 for every other bank.
 
-**Why not.** `proposeOwnTransfers` refuses without a policy and nothing
-supplies one; the planners exist but `ECONOMIC_EVENT_PLANNERS` is empty, so no
-command can adopt one, for a person or a rule
+**Why not (as of 2026-12-04).** `proposeOwnTransfers` refuses without a policy
+and nothing supplied one; the planners exist but none was registered, so no
+command could adopt one, for a person or a rule
 ([ADR 0057](../adr/0057-own-transfer-proposals.md)). The matching itself is
 the problem a rule cannot fix: every bank parser's rows are
 `counterpart_not_stated`, so no provider field says that a debit at one bank is
 the credit at another, and a pair would rest on equal opposite amounts on
 nearby days, which is the heuristic INV07 forbids adopting. ADR 0054's
-production gate (remote D1 conformance, the unlogged-revision check) is also
-unmet.
+production gate was also unmet then.
 
 **What evidence would allow it.** A provider-stated counterpart on at least
 one side: a transfer row that names the destination account by number (bank,

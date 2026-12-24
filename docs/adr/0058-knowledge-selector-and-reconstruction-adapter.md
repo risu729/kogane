@@ -1,6 +1,8 @@
 # ADR 0058: A knowledge selector reads adopted events at a commit-log cut, and a B adapter feeds the reconstruction fold
 
-- Status: accepted (merged 2026-10-09 in #592)
+- Status: accepted (merged 2026-10-09 in #592); amended by
+  [ADR 0152](0152-own-transfer-auto-rule.md#the-reconstructed-state-applies-it)
+  (adapter `reconstruction-adapter-b-v3` reads own transfers)
 - Date: 2026-10-09
 - Issue: #550 (state at a date: reconstruct balances and
   holdings from adopted events), the selector and B adapter slice

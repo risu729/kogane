@@ -1925,7 +1925,7 @@
           "kind": "seed-or-backfill"
         }
       ],
-      "sha256": "b66d58c436af2facedf52b2dd481682c04513d72f244c3b45fa16b1001349448"
+      "sha256": "7195d674263774ab2d1aec089843b765652177cc22429111b2216e5e3212999d"
     }
   ],
   "tables": [
@@ -14182,8 +14182,8 @@
     },
     {
       "name": "own_transfer_auto_cursor",
-      "classification": "unclassified-keep",
-      "planRow": "MISSING from scripts/core-schema-ledger.ts classification",
+      "classification": "operational-mutable",
+      "planRow": "bounded own-transfer scan progress",
       "strict": true,
       "withoutRowid": false,
       "columns": [
@@ -14207,6 +14207,13 @@
           "notNull": true,
           "default": null,
           "pk": 0
+        },
+        {
+          "name": "mappings",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
         }
       ],
       "primaryKey": [
@@ -14218,7 +14225,7 @@
       "noUpdateTriggers": [],
       "noDeleteTriggers": [],
       "appendOnly": false,
-      "sqlSha256": "0fda86e633ab8ce4"
+      "sqlSha256": "53c69e5191cb1b10"
     },
     {
       "name": "own_transfer_proposal_retirements",
@@ -25607,6 +25614,7 @@
         "observation_replay_plans",
         "observation_work_items",
         "ops_collector_dispatches",
+        "own_transfer_auto_cursor",
         "position_parsers",
         "price_promotion_cursor",
         "processor_lane_ticks",
@@ -25627,7 +25635,6 @@
         "fetch_run_annotations",
         "observation_artifact_metadata",
         "observation_scan_state",
-        "own_transfer_auto_cursor",
         "parse_issues"
       ]
     },
@@ -25804,6 +25811,6 @@
       "0161_balance_history_slots.sql",
       "0162_own_transfer_auto.sql"
     ],
-    "schemaSha256": "f7d6a70a7ae7e15500c671069c71bf369c63059399b0a7d6bf22ce60ff47f01e"
+    "schemaSha256": "416e57e8cda74e388cc10e268a2c3510471f5d721dcc9c1468dc404fdbfe9c16"
   }
 }

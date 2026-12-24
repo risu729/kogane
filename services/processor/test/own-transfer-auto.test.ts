@@ -25,6 +25,7 @@ import { planOf, tableScans } from "../../../packages/storage-d1/test/plan-check
 import { changeMutationPlanners } from "../src/change-commands.ts";
 import { identifyParse, type IdentityResolver } from "../src/identity-store.ts";
 import {
+  OWN_TRANSFER_AUTO_AGREEMENT_SQL,
   OWN_TRANSFER_AUTO_ALL_SQL,
   OWN_TRANSFER_AUTO_CURSOR_SQL,
   OWN_TRANSFER_AUTO_GUARD_SQL,
@@ -86,11 +87,12 @@ interface Row {
 const reference = (value: number) => String(value).padStart(10, "0");
 let parse = 1000;
 
-/** One published and identified capture of an account's rows. */
+/** One identified capture of an account's rows, published unless `published` is false. */
 async function capture(
   account: string,
   rows: readonly Row[],
   producer = OWN_TRANSFER_AUTO_PRODUCER,
+  published = true,
 ) {
   const id = ++parse;
   await seedArtifact(
@@ -134,7 +136,7 @@ async function capture(
         ),
     ),
   ]);
-  await publishParse(db, id);
+  if (published) await publishParse(db, id);
   await identifyParse(
     db,
     {
@@ -211,6 +213,16 @@ async function own(account: string, party = "party:owner") {
   });
   if (!result.ok) throw new Error(JSON.stringify(result));
   return row!.account_id;
+}
+
+/** The live revision of the event that holds the debit `ref`. */
+async function headOf(ref: number) {
+  return (await db
+    .prepare(
+      "SELECT event_id,revision,state,decision_revision_id FROM economic_event_revisions r WHERE superseded_by IS NULL AND EXISTS(SELECT 1 FROM economic_claims c WHERE c.event_id=r.event_id AND json_extract(c.consumption_key,'$[4]')=?)",
+    )
+    .bind(reference(ref))
+    .first<{ event_id: string; revision: number; state: string; decision_revision_id: string }>())!;
 }
 
 const lane = (database: D1Database = db) => ownTransferAutoLane(database, now);
@@ -353,10 +365,10 @@ test("a pair that is not certain is left alone, by its reason", async () => {
     credit(34, C),
     credit(36, A, "999"),
     credit(38, A, "1000", { date: "2098-02-11" }),
-    credit(40, A),
+    credit(40, A, "1001"),
     credit(44, A, "1000", { currency: "USD" }),
   ]);
-  await capture(B, [credit(40, A, "1001")]);
+  await capture(B, [credit(40, A)]);
   await capture(B, [credit(42, A)], "collector-r2-importer");
   const result = await lane();
   expect(result.adopted).toBe(0);
@@ -375,12 +387,10 @@ test("a pair that is not certain is left alone, by its reason", async () => {
   expect(await events()).toBe(1);
 }, 60000);
 
-test("an adoption whose inputs moved after the read writes nothing, and the next run adopts it", async () => {
-  await capture(A, [debit(61, B)]);
-  await capture(B, [credit(62, A)]);
+/** `db`, running `before` once, ahead of the first batch: between the run's reads and its write. */
+function racing(before: () => Promise<unknown>): D1Database {
   let moved = false;
-  // An ownership is recorded between the run's reads and its first batch.
-  const racing = new Proxy(db, {
+  return new Proxy(db, {
     get(target, property) {
       if (property !== "batch") {
         const value: unknown = Reflect.get(target, property);
@@ -389,20 +399,92 @@ test("an adoption whose inputs moved after the read writes nothing, and the next
       return async (statements: D1PreparedStatement[]) => {
         if (!moved) {
           moved = true;
-          await own(C);
+          await before();
         }
         return target.batch(statements);
       };
     },
   });
-  const before = await count("SELECT count(*) AS n FROM own_transfer_proposals");
-  expect(await lane(racing)).toMatchObject({ adopted: 0, refused: 1 });
-  expect(await count("SELECT count(*) AS n FROM own_transfer_proposals")).toBe(before);
+}
+/** One new certain pair, captured on both sides. */
+async function pair(ref: number) {
+  const debited = await capture(A, [debit(ref, B)]);
+  const credited = await capture(B, [credit(ref + 1, A)]);
+  return { debited, credited };
+}
+const proposals = () => count("SELECT count(*) AS n FROM own_transfer_proposals");
+
+test("an ownership recorded after the read: nothing is written, and the next run adopts it", async () => {
+  await pair(61);
+  const before = await proposals();
+  expect(await lane(racing(() => own(C)))).toMatchObject({ adopted: 0, refused: 1 });
+  expect(await proposals()).toBe(before);
   expect(await events()).toBe(1);
   // The ownership moved its mark, so the next run reads every row again; it
   // also makes 25/26 certain.
   expect(await lane()).toMatchObject({ adopted: 2, refused: 0 });
   expect(await events()).toBe(3);
+}, 60000);
+
+test("an account mapped after the read: nothing is written, and the next run adopts it", async () => {
+  await pair(63);
+  const elsewhere = () => capture("000000000000009", [{ ...debit(71, B), code: "RAH" }]);
+  expect(await lane(racing(elsewhere))).toMatchObject({ adopted: 0, refused: 1 });
+  expect(await events()).toBe(3);
+  expect(await lane()).toMatchObject({ adopted: 1, refused: 0 });
+  expect(await events()).toBe(4);
+}, 60000);
+
+test("a row unpublished after the read, or never published, is not adopted", async () => {
+  const { credited } = await pair(65);
+  // A newer parse of the same artifact takes the publication over.
+  const replace = async () => {
+    await db
+      .prepare(
+        "INSERT INTO parse_runs(id,fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json) VALUES(?,?,'sbi-shinsei-savings-activity','0.2.0','2098-02-13','ok','[]')",
+      )
+      .bind(credited + 5000, credited)
+      .run();
+    await publishParse(db, credited + 5000);
+  };
+  expect(await lane(racing(replace))).toMatchObject({ adopted: 0, refused: 1 });
+  expect(await events()).toBe(4);
+
+  await capture(A, [debit(67, B)]);
+  await capture(B, [credit(68, A)], undefined, false);
+  expect(await lane()).toMatchObject({ adopted: 0, skipped: { counterpart_missing: 1 } });
+  expect(await events()).toBe(4);
+}, 60000);
+
+test("a pair another run adopted after the read, even if withdrawn since, is not adopted twice", async () => {
+  await pair(69);
+  const other = async () => {
+    expect(await ownTransferAutoLane(db, "2098-06-01T00:00:01.000Z")).toMatchObject({ adopted: 1 });
+    const { event_id, decision_revision_id } = await headOf(69);
+    const result = await command("economic-event.withdraw", {
+      family: "bank-movement",
+      eventId: event_id,
+      revision: 1,
+      decisionRevisionId: decision_revision_id,
+      reason: "synthetic",
+    });
+    expect(result).toMatchObject({ ok: true });
+  };
+  expect(await lane(racing(other))).toMatchObject({ adopted: 0, refused: 1 });
+  expect(await events()).toBe(5);
+  expect((await headOf(69)).state).toBe("unknown");
+}, 60000);
+
+test("a pair whose batch fails does not keep the next one from being adopted, and the tick fails", async () => {
+  await pair(81);
+  await pair(83);
+  const cursor = await cursorRow();
+  const failing = racing(() => Promise.reject(new Error("synthetic failure")));
+  await expect(ownTransferAutoLane(failing, now)).rejects.toThrow("synthetic failure");
+  expect(await events()).toBe(6);
+  expect(await cursorRow()).toEqual(cursor);
+  expect(await lane()).toMatchObject({ adopted: 1 });
+  expect(await events()).toBe(7);
 }, 60000);
 
 test("at most ten pairs a run; the rest at the next", async () => {
@@ -424,12 +506,7 @@ test("at most ten pairs a run; the rest at the next", async () => {
 }, 60000);
 
 test("a reviewed withdrawal takes the transfer back, and the rule never adopts it again", async () => {
-  const head = (await db
-    .prepare(
-      "SELECT event_id,revision,decision_revision_id FROM economic_event_revisions r WHERE superseded_by IS NULL AND EXISTS(SELECT 1 FROM economic_claims c WHERE c.event_id=r.event_id AND json_extract(c.consumption_key,'$[4]')=?)",
-    )
-    .bind(reference(11))
-    .first<{ event_id: string; revision: number; decision_revision_id: string }>())!;
+  const head = await headOf(11);
   const payload = {
     family: "bank-movement",
     eventId: head.event_id,
@@ -511,6 +588,39 @@ test("the read of every row grows with the transactions, not with their captures
   expect(await read()).toBe(before);
 }, 60000);
 
+test("a pair the rule never adopts costs the same however often it was captured", async () => {
+  // 43/44: yen to US dollar. Only the step that finds each row's newest capture
+  // is measured: this harness's raw tables have no indexes, so the ownership
+  // read after it grows here with every run and not on D1, where
+  // the plan check below holds it to one seek per row.
+  const newest = `${OWN_TRANSFER_AUTO_ROWS_SQL.slice(0, OWN_TRANSFER_AUTO_ROWS_SQL.indexOf(",\nowned_runs"))}
+SELECT * FROM observed`;
+  const read = async () =>
+    (
+      await db
+        .prepare(newest)
+        .bind(
+          JSON.stringify([
+            [`sbi-shinsei:${A}`, reference(43)],
+            [`sbi-shinsei:${B}`, reference(44)],
+          ]),
+          "sbi-shinsei-savings-activity",
+          OWN_TRANSFER_AUTO_PRODUCER,
+        )
+        .all()
+    ).meta.rows_read;
+  const again = async () => {
+    await capture(A, [debit(43, B)]);
+    await capture(B, [credit(44, A, "1000", { currency: "USD" })]);
+  };
+  // From captures of the same shape: the first ones held other rows too.
+  await again();
+  const before = await read();
+  for (let index = 0; index < 5; index++) await again();
+  expect(await lane()).toMatchObject({ adopted: 0, skipped: { currency_differs: 1 } });
+  expect(await read()).toBe(before);
+}, 60000);
+
 test("every read seeks an index", () => {
   const core = fullCoreDatabase();
   try {
@@ -520,6 +630,7 @@ test("every read seeks an index", () => {
       OWN_TRANSFER_AUTO_TOUCHED_SQL,
       OWN_TRANSFER_AUTO_ALL_SQL,
       OWN_TRANSFER_AUTO_ROWS_SQL,
+      OWN_TRANSFER_AUTO_AGREEMENT_SQL,
     ])
       expect(tableScans(core, sql, planOf(core, sql))).toEqual([]);
     // The newest identity epoch is the first row of its ordinal index.

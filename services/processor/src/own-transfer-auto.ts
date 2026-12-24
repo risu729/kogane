@@ -21,12 +21,13 @@
 // person withdrew is not adopted again.
 //
 // What a run reads is in proportion to what changed (AGENTS.md): it keeps the
-// highest `identity_run_seals` and `beneficial_owner` relation rowids it has
-// read (`own_transfer_auto_cursor`, migration 0162). With nothing new it reads
-// only those marks. New seals make it read the transfer rows of those parse
-// runs; a new ownership relation (rare) makes it look at each transaction of
-// the source once, one index seek per provider reference, never per capture.
-// Every row already claimed is left out before its captures are read.
+// highest `identity_run_seals`, `beneficial_owner` relation and account mapping
+// rowids it has read (`own_transfer_auto_cursor`, migration 0162). With nothing
+// new it reads only those marks. New seals make it read the transfer rows of
+// those parse runs; a new ownership relation or account mapping (rare) makes it
+// look at each transaction of the source once, one index seek per provider
+// reference, never per capture. A stated pair is then judged on each row's
+// newest capture; only a pair about to be adopted has all its captures read.
 import { d1CommandStore } from "../../../packages/application/src/index.ts";
 import type { CommandStore } from "../../../packages/application/src/command/contract.ts";
 import {
@@ -86,15 +87,17 @@ type OwnTransferAutoSkip = (typeof OWN_TRANSFER_AUTO_SKIPS)[number];
 
 export const OWN_TRANSFER_AUTO_MARKS_SQL = `SELECT
  (SELECT coalesce(max(rowid),0) FROM identity_run_seals) AS seals,
- (SELECT coalesce(max(rowid),0) FROM entity_relations WHERE kind='beneficial_owner') AS owners`;
+ (SELECT coalesce(max(rowid),0) FROM entity_relations WHERE kind='beneficial_owner') AS owners,
+ (SELECT coalesce(max(rowid),0) FROM account_mappings) AS mappings`;
 export const OWN_TRANSFER_AUTO_CURSOR_SQL =
-  "SELECT seals,owners FROM own_transfer_auto_cursor WHERE singleton=1";
-const ADVANCE_SQL = "UPDATE own_transfer_auto_cursor SET seals=?,owners=? WHERE singleton=1";
-const MAPPINGS_MARK_SQL = "SELECT coalesce(max(rowid),0) AS mappings FROM account_mappings";
+  "SELECT seals,owners,mappings FROM own_transfer_auto_cursor WHERE singleton=1";
+const ADVANCE_SQL =
+  "UPDATE own_transfer_auto_cursor SET seals=?,owners=?,mappings=? WHERE singleton=1";
 
 interface Marks {
   seals: number;
   owners: number;
+  mappings: number;
 }
 
 /** The 5-tuple of a row, as CORE 0070's claim trigger derives it. */
@@ -147,38 +150,50 @@ export const OWN_TRANSFER_AUTO_ALL_SQL = `WITH RECURSIVE picked(id) AS (
 )
 ${UNCLAIMED_TRANSFERS}`;
 
-/**
- * The rows named by `?1` (a JSON array of `[source account, reference]`), each
- * at its newest published capture by parser `?2` and producer `?3`, with how
- * many versions and keys its captures carry, whether a cash-movement event
- * ever claimed it, and its account and owner.
- */
-export const OWN_TRANSFER_AUTO_ROWS_SQL = `WITH asked AS MATERIALIZED (
- SELECT DISTINCT json_extract(value,'$[0]') AS source_account,json_extract(value,'$[1]') AS external_id FROM json_each(?1)
-), captures AS MATERIALIZED (
- SELECT t.id,t.source_account,t.external_id,a.source_id,p.parser_name,${ROW_KEY} AS consumption_key,
-  json_array(t.amount_text,t.currency,t.as_of,t.description,json_extract(t.extra_json,'$.tradeTypeCode')) AS facts
- FROM asked
- CROSS JOIN transaction_observations t INDEXED BY transaction_observations_provider_row
-  ON t.source_account=asked.source_account AND t.external_id=asked.external_id
+/** The published captures of one asked row by parser `?2` and producer `?3`. */
+const CAPTURES = `transaction_observations t INDEXED BY transaction_observations_provider_row
  CROSS JOIN parse_runs p ON p.id=t.parse_run_id AND p.parser_name=?2 AND p.status='ok'
  CROSS JOIN published_parse_runs pub ON pub.parse_run_id=p.id
  CROSS JOIN fetch_artifacts a ON a.id=p.fetch_artifact_id
  CROSS JOIN fetch_runs fr ON fr.id=a.fetch_run_id AND fr.producer_id=?3
  CROSS JOIN acquisition_sessions ses ON ses.id=fr.acquisition_session_id
-), newest AS MATERIALIZED (
- SELECT max(id) AS observation_id,count(DISTINCT facts) AS versions,count(DISTINCT consumption_key) AS keys
- FROM captures GROUP BY source_account,external_id
-), observed(observation_id) AS MATERIALIZED (SELECT observation_id FROM newest),
+WHERE t.source_account=asked.source_account AND t.external_id=asked.external_id`;
+const ASKED = `asked AS MATERIALIZED (
+ SELECT DISTINCT json_extract(value,'$[0]') AS source_account,json_extract(value,'$[1]') AS external_id FROM json_each(?1)
+)`;
+
+/**
+ * The rows named by `?1` (a JSON array of `[source account, reference]`), each
+ * at its newest published capture, with whether a cash-movement event ever
+ * claimed it, and its account and owner. It reads back from the newest
+ * capture and stops at the first published one, so a pair the rule never
+ * adopts costs the same however often it was captured.
+ */
+export const OWN_TRANSFER_AUTO_ROWS_SQL = `WITH ${ASKED}, observed(observation_id) AS MATERIALIZED (
+ SELECT (SELECT t.id FROM ${CAPTURES} ORDER BY t.id DESC LIMIT 1) FROM asked
+),
 ${cardSettlementOwnershipCtes("transaction")}
 SELECT t.id,t.parse_run_id,t.source_account,t.external_id,t.description,t.amount_text,t.currency,t.as_of,t.extra_json,
- c.source_id,c.parser_name,c.consumption_key,newest.versions,newest.keys,o.account_id,o.owner_ref,o.evidence_refs_json,
- EXISTS(SELECT 1 FROM economic_claims x WHERE x.book='cash-movement' AND x.consumption_key=c.consumption_key) AS claimed
-FROM newest
- CROSS JOIN captures c ON c.id=newest.observation_id
- CROSS JOIN transaction_observations t ON t.id=newest.observation_id
- LEFT JOIN ownership o ON o.kind='transaction' AND o.observation_id=newest.observation_id
+ a.source_id,p.parser_name,${ROW_KEY} AS consumption_key,o.account_id,o.owner_ref,o.evidence_refs_json,
+ EXISTS(SELECT 1 FROM economic_claims x WHERE x.book='cash-movement' AND x.consumption_key=${ROW_KEY}) AS claimed
+FROM observed
+ CROSS JOIN transaction_observations t ON t.id=observed.observation_id
+ CROSS JOIN parse_runs p ON p.id=t.parse_run_id
+ CROSS JOIN fetch_artifacts a ON a.id=p.fetch_artifact_id
+ CROSS JOIN fetch_runs fr ON fr.id=a.fetch_run_id
+ CROSS JOIN acquisition_sessions ses ON ses.id=fr.acquisition_session_id
+ LEFT JOIN ownership o ON o.kind='transaction' AND o.observation_id=t.id
 ORDER BY t.source_account,t.external_id`;
+
+/**
+ * Whether every published capture of each row named by `?1` says the same,
+ * under one key. Read only for a pair everything else admits, so once per
+ * adoption.
+ */
+export const OWN_TRANSFER_AUTO_AGREEMENT_SQL = `WITH ${ASKED}
+SELECT coalesce(min((SELECT count(DISTINCT json_array(t.amount_text,t.currency,t.as_of,t.description,
+  json_extract(t.extra_json,'$.tradeTypeCode'),${ROW_KEY}))=1 FROM ${CAPTURES})),0) AS agree
+FROM asked`;
 
 /** True only while everything the run read about a pair still holds; see the binds beside it. */
 export const OWN_TRANSFER_AUTO_GUARD_SQL = `(SELECT e.identity_epoch FROM economic_identity_epochs e ORDER BY e.ordinal DESC LIMIT 1)=?
@@ -201,8 +216,6 @@ interface TransferRow {
   source_id: string;
   parser_name: string;
   consumption_key: string;
-  versions: number;
-  keys: number;
   account_id: string | null;
   owner_ref: string | null;
   evidence_refs_json: string | null;
@@ -238,20 +251,23 @@ export async function ownTransferAutoLane(
   const marks = await store.first<Marks>(OWN_TRANSFER_AUTO_MARKS_SQL);
   const cursor = await store.first<Marks>(OWN_TRANSFER_AUTO_CURSOR_SQL);
   if (marks === null || cursor === null) return result;
-  if (marks.seals === cursor.seals && marks.owners === cursor.owners) return result;
-  const all = cursor.seals === 0 || marks.owners !== cursor.owners;
+  const accountsMoved = marks.owners !== cursor.owners || marks.mappings !== cursor.mappings;
+  if (marks.seals === cursor.seals && !accountsMoved) return result;
+  const all = cursor.seals === 0 || accountsMoved;
   const next: Marks = {
     seals: all
       ? marks.seals
       : Math.min(marks.seals, cursor.seals + OWN_TRANSFER_AUTO_SEALS_PER_RUN),
     owners: marks.owners,
+    mappings: marks.mappings,
   };
   const pairs = await statedPairs(store, all ? null : [cursor.seals, next.seals], result);
-  const complete = await adoptPairs(store, pairs, marks.owners, now, result);
+  const complete = await adoptPairs(store, pairs, marks, now, result);
   // With more to adopt the cursor stays: the next run reads the same rows, the
-  // adopted ones now claimed. A pair skipped or refused is read again when one
-  // of its rows is captured again or an ownership is recorded.
-  if (complete) await store.batch([{ sql: ADVANCE_SQL, binds: [next.seals, next.owners] }]);
+  // adopted ones now claimed. A pair skipped is read again when one of its rows
+  // is captured again, or an ownership or an account mapping is recorded.
+  if (complete)
+    await store.batch([{ sql: ADVANCE_SQL, binds: [next.seals, next.owners, next.mappings] }]);
   return result;
 }
 
@@ -295,19 +311,24 @@ async function statedPairs(
   return [...pairs.values()];
 }
 
-/** Adopts what the policy admits; false when the run's cap was reached with pairs left. */
+/**
+ * Adopts what the policy admits. False when the next run must read these pairs
+ * again: the cap was reached with pairs left, or the identity epoch moved under
+ * a refused one (a moved ownership or mapping moves its own mark).
+ */
 async function adoptPairs(
   store: CommandStore,
   pairs: readonly StatedPair[],
-  owners: number,
+  marks: Marks,
   now: string,
   result: OwnTransferAutoResult,
 ): Promise<boolean> {
   if (pairs.length === 0) return true;
   const epoch = await store.first<{ identity_epoch: string }>(CURRENT_IDENTITY_EPOCH_SQL, []);
-  const mapped = await store.first<{ mappings: number }>(MAPPINGS_MARK_SQL);
-  if (epoch === null || mapped === null) throw new Error("own_transfer_auto_epoch_unavailable");
-  const pins = { identityEpoch: epoch.identity_epoch, owners, mappings: mapped.mappings };
+  if (epoch === null) throw new Error("own_transfer_auto_epoch_unavailable");
+  const pins = { ...marks, identityEpoch: epoch.identity_epoch };
+  // One pair's unexpected failure must not keep the others from being adopted.
+  const failures: unknown[] = [];
   for (let start = 0; start < pairs.length; start += PAIRS_PER_READ) {
     const slice = pairs.slice(start, start + PAIRS_PER_READ);
     const rows = new Map(
@@ -321,18 +342,28 @@ async function adoptPairs(
     );
     for (const pair of slice) {
       if (result.adopted === OWN_TRANSFER_AUTO_PER_RUN) return false;
-      const outcome = await adoptPair(
-        store,
-        rows.get(refOf(pair.debit)),
-        rows.get(refOf(pair.credit)),
-        pins,
-        now,
-      );
+      let outcome: Awaited<ReturnType<typeof adoptPair>>;
+      try {
+        outcome = await adoptPair(
+          store,
+          rows.get(refOf(pair.debit)),
+          rows.get(refOf(pair.credit)),
+          pins,
+          now,
+        );
+      } catch (error) {
+        failures.push(error);
+        continue;
+      }
       if (outcome === "adopted" || outcome === "refused") result[outcome] += 1;
       else result.skipped[outcome] = (result.skipped[outcome] ?? 0) + 1;
     }
   }
-  return true;
+  // The tick fails and the cursor stays, so the failed pair is tried again.
+  if (failures.length > 0) throw failures[0];
+  if (result.refused === 0) return true;
+  const after = await store.first<{ identity_epoch: string }>(CURRENT_IDENTITY_EPOCH_SQL, []);
+  return after?.identity_epoch === pins.identityEpoch;
 }
 
 function closedSkip(code: string | undefined): OwnTransferAutoSkip {
@@ -368,12 +399,11 @@ async function adoptPair(
   store: CommandStore,
   debit: TransferRow | undefined,
   credit: TransferRow | undefined,
-  pins: { identityEpoch: string; owners: number; mappings: number },
+  pins: Marks & { identityEpoch: string },
   now: string,
 ): Promise<"adopted" | "refused" | OwnTransferAutoSkip> {
   if (debit === undefined || credit === undefined) return "counterpart_missing";
   const sides = [debit, credit];
-  if (sides.some((row) => row.versions !== 1 || row.keys !== 1)) return "duplicate_unresolved";
   if (sides.some((row) => row.claimed === 1)) return "economic_claim_held";
   const rows = sides.map(engineRow).filter((row) => row !== null);
   if (rows.length !== 2) return "other";
@@ -404,6 +434,12 @@ async function adoptPair(
   const proposal = run.proposals[0];
   if (proposal === undefined || proposal.status !== "proposed")
     return closedSkip(run.rowRefusals[0]?.code ?? run.pairRefusals[0]?.code);
+  const captures = await store.first<{ agree: number }>(OWN_TRANSFER_AUTO_AGREEMENT_SQL, [
+    JSON.stringify(sides.map((row) => [row.source_account, row.external_id])),
+    STATED_COUNTERPART_PARSER,
+    OWN_TRANSFER_AUTO_PRODUCER,
+  ]);
+  if (captures?.agree !== 1) return "duplicate_unresolved";
   const magnitude = decimalFromString(credit.amount_text ?? "");
   if (!magnitude.ok || credit.currency === null || credit.as_of === null) return "other";
   // The provider's own posting day (ADR 0018), the same on both rows.

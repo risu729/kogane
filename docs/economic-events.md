@@ -524,8 +524,8 @@ on both accounts, and one date, currency and amount
   `same_account`, `currency_differs`, `date_outside_window`,
   `amount_outside_policy`, `other`.
 - **What a run reads**: `own_transfer_auto_cursor` (one row) holds the last
-  identity seal and ownership relation read. With nothing new it reads only
-  the marks; at most ten adoptions a run.
+  identity seal, ownership relation and account mapping read. With nothing new
+  it reads only the marks; at most ten adoptions a run.
 - **Taking one back**: plan, approve and commit `economic-event.withdraw` with
   the event id, revision 1, its decision id and a reason
   (`kogane.command.*`). The rule never adopts that pair again.

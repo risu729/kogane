@@ -3315,16 +3315,16 @@ is a regression of ADR 0081 that needs the owner's agreement.
 3. **Change kinds.** Guard 1 sees the change lifecycle as five `command.*`
    operations, whatever kind a page plans. So the test also takes every
    `CHANGE_KINDS` value whose planner exists (all but the card purchase review
-   and economic-event kinds today). It fails when the published
-   `kogane.command.plan` schema does not accept one of them, or when
-   `kogane.command.approve` and `kogane.command.commit` do not decide its
-   family ([change lifecycle decisions](#change-lifecycle-decisions)). It
-   calls the gates a decision passes rather than reading a list beside them:
-   the App's `decisionCapabilityFor` against the MCP client's resolved
-   authority, the Processor route's `delegatedPlanAllowed` and
-   `delegatedDecisionAllowed` on the envelope `executionFor` builds, and the
-   writer's `delegatedCommandFamilyAllowed` on a confirmed approve and commit
-   call.
+   kinds and the economic-event kinds other than `economic-event.withdraw`
+   today). It fails when the published `kogane.command.plan` schema does not
+   accept one of them, or when `kogane.command.approve` and
+   `kogane.command.commit` do not decide its family
+   ([change lifecycle decisions](#change-lifecycle-decisions)). It calls the
+   gates a decision passes rather than reading a list beside them: the App's
+   `decisionCapabilityFor` against the MCP client's resolved authority, the
+   Processor route's `delegatedPlanAllowed` and `delegatedDecisionAllowed` on
+   the envelope `executionFor` builds, and the writer's
+   `delegatedCommandFamilyAllowed` on a confirmed approve and commit call.
    Registering a card purchase review planner without an MCP decision path
    therefore fails here.
 

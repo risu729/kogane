@@ -108,7 +108,10 @@ export interface OwnTransferAdoption {
   now: string;
 }
 
-/** The batch of one adoption. Its first statement is the decision, which carries the precondition. */
+/**
+ * The batch of one adoption. Its first statement is the decision, which carries
+ * the precondition; a batch sent twice writes nothing the second time.
+ */
 export async function ownTransferAdoptionWrites(
   input: OwnTransferAdoption,
 ): Promise<PreparedWrite[]> {
@@ -159,13 +162,15 @@ export async function ownTransferAdoptionWrites(
     ownTransferProposalWrite({ proposal, manifest: input.manifest, now, entry }),
     guarded(
       `INSERT INTO economic_event_revisions(event_id,revision,kind,state,unknown_reason,effective_time_json,basis,evidence_support_json,decision_revision_id,created_at)
- SELECT ?,1,'transfer','credited',NULL,?,'cash-movement',?,?,? WHERE 1`,
-      [eventId, JSON.stringify(input.posting), JSON.stringify(evidence), decisionId, now],
+ SELECT ?,1,'transfer','credited',NULL,?,'cash-movement',?,?,?
+ WHERE NOT EXISTS(SELECT 1 FROM economic_event_revisions WHERE event_id=? AND revision=1)`,
+      [eventId, JSON.stringify(input.posting), JSON.stringify(evidence), decisionId, now, eventId],
     ),
     ...legs.map((leg, index) =>
       guarded(
         `INSERT INTO economic_legs(event_id,revision,leg_index,subject_ref,unit_ref,value_status,coefficient,scale,role,basis)
- SELECT ?,1,?,?,?,'exact',?,?,?,'cash-movement' WHERE 1`,
+ SELECT ?,1,?,?,?,'exact',?,?,?,'cash-movement'
+ WHERE NOT EXISTS(SELECT 1 FROM economic_legs WHERE event_id=? AND revision=1 AND leg_index=?)`,
         [
           eventId,
           index,
@@ -174,6 +179,8 @@ export async function ownTransferAdoptionWrites(
           amount.value.coefficient,
           amount.value.scale,
           leg.role,
+          eventId,
+          index,
         ],
       ),
     ),

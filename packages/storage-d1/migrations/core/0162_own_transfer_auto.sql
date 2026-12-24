@@ -15,14 +15,16 @@ WHEN EXISTS(SELECT 1 FROM json_each(NEW.codes_json) c WHERE c.type<>'text' OR c.
 BEGIN SELECT RAISE(ABORT,'own_transfer_proposal_invalid'); END;
 
 -- 2. Where the rule has read up to: the highest identity_run_seals rowid (a
---    parse run's rows are published and identified by then) and the highest
---    rowid of a beneficial_owner relation. A new relation makes the rule read
---    every transfer row of the source again; new seals only those parses' rows.
+--    run is normally published before its identity is sealed; ADR 0152 states
+--    the exception), and the highest rowids of a beneficial_owner relation and
+--    of an account mapping. A new relation or mapping makes the rule read every
+--    transfer row of the source again; new seals only those parses' rows.
 --    Operational state outside the source-revision ledger, like
 --    card_settlement_auto_cursor (0129).
 CREATE TABLE own_transfer_auto_cursor (
  singleton INTEGER PRIMARY KEY CHECK(singleton=1),
  seals INTEGER NOT NULL CHECK(seals>=0),
- owners INTEGER NOT NULL CHECK(owners>=0)
+ owners INTEGER NOT NULL CHECK(owners>=0),
+ mappings INTEGER NOT NULL CHECK(mappings>=0)
 ) STRICT;
-INSERT INTO own_transfer_auto_cursor VALUES(1,0,0);
+INSERT INTO own_transfer_auto_cursor VALUES(1,0,0,0);

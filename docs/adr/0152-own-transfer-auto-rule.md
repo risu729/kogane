@@ -62,7 +62,8 @@ event when **all** of these hold:
    (`statedCounterpart`: the fixed text followed by exactly 15 digits), and the
    credit's 10-digit reference is the debit's plus one;
 3. both accounts have a current accepted `beneficial_owner` relation to the
-   same owner;
+   same party (the rule compares the two parties; it does not require
+   `party:owner`);
 4. one posting date, one currency, equal amounts;
 5. no cash-movement event ever claimed either row.
 
@@ -85,16 +86,23 @@ One guarded batch per pair, through ADR 0054's claims, seal and commit log: a
 `transfer`, state `credited`), two movement legs (one per account), two claims,
 the posting date and the seal. The batch writes nothing when, at that moment,
 the identity epoch, an ownership relation, an account mapping, a publication or
-a claim differs from what the run read; the pair waits for the next run.
+a claim differs from what the run read. The next run reads the pair again when
+the epoch, an ownership or a mapping moved; when a publication or a claim did,
+that row's next capture brings it back. A batch that fails for any other reason
+fails the tick after the other pairs were tried, and the cursor stays.
 
 ### What a run reads
 
-The cursor `own_transfer_auto_cursor` holds the highest `identity_run_seals`
-rowid and the highest `beneficial_owner` relation rowid read. With nothing new
-a run reads only those marks. New seals make it read the transfer rows of those
-parses. A new ownership relation makes it walk the bank's transactions once,
-one index seek per provider reference, so its cost grows with transactions and
-not with their captures. A run adopts at most ten pairs.
+The cursor `own_transfer_auto_cursor` holds the highest rowids read of
+`identity_run_seals`, of `beneficial_owner` relations and of account mappings.
+With nothing new a run reads only those marks. New seals make it read the
+transfer rows of those parses. A new ownership relation or account mapping makes
+it walk the bank's transactions once, one index seek per provider reference, so
+its cost grows with transactions and not with their captures. Each stated pair
+is then judged on the newest published capture of its two rows, so a pair the
+rule never adopts (the yen to US dollar ones) costs the same however often it is
+captured. Only a pair about to be adopted has all its captures compared. A run
+adopts at most ten pairs.
 
 ### Taking one back
 
@@ -104,7 +112,8 @@ revision 2 (`unknown`, `conflicting_evidence`) and releases both claims. A
 claim row is never deleted, and the rule skips a row any cash-movement event
 ever claimed, so it does not adopt a withdrawn transfer again. The other three
 kinds (`adopt`, `correct`, `move`) stay unregistered: the rule covers what can
-be adopted today.
+be adopted today. So a withdrawal is final for now: neither the rule nor a
+command can adopt that pair again.
 
 The rule itself never withdraws. When an ownership relation is rejected or a
 row's published facts change after adoption, the event stays until someone
@@ -146,6 +155,9 @@ a refused batch writes nothing.
 - An account without an accepted owner keeps its transfers out; the lane counts
   them as `ownership_unresolved`.
 - An account mapping that changes after adoption does not move the event.
+- A parse whose identity is sealed before it is published (a release candidate
+  activated later) is not noticed at its publication. Its rows are read at their
+  next capture, or at the next ownership or mapping.
 - A pair whose counterpart row is not stored yet is counted
   `counterpart_missing` and read again when either row is captured again.
 - The proposal stays listed with its event; no screen lists own transfers yet.
@@ -158,5 +170,6 @@ a refused batch writes nothing.
 `packages/domain/test/reconstruction.test.ts` and
 `packages/domain/test/reconstruction-adapter.test.ts` (each side applied,
 everything else held), `services/processor/test/own-transfer-auto.test.ts`
-(adoption, every skip reason, a race, the cap, withdrawal and no re-adoption,
-and the read cost). Synthetic values only.
+(adoption, the skip reasons, a race on ownership, mapping, publication and
+another run, a failing batch, the cap, withdrawal and no re-adoption, and the
+read cost). Synthetic values only.
