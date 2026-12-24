@@ -7,7 +7,13 @@ run = "./node_modules/.bin/tsc --noEmit"
 
 [tasks."test"]
 # One heavy suite at a time: each already uses every CPU (docs/ci.md).
-wait_for = ["//packages/read-model:test"]
+wait_for = [
+  "//services/app:test",
+  "//apps/web:test",
+  "//experiments/observation-pipeline-local:test",
+  "//packages/application:test",
+  "//packages/read-model:test",
+]
 description = "Run the packages/storage-d1 tests: codecs, atomic commands and the migration parity."
 run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel"
 

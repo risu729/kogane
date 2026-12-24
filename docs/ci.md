@@ -282,8 +282,9 @@ The `bun:sqlite` suites do the same with
 `packages/storage-d1/node_modules/.cache/migrated-sqlite/`. `fullCoreDatabase()`
 and `coreDatabase()` in `packages/storage-d1/test/sqlite.ts`, and
 `migratedDatabase()` in `packages/read-model/test/schema-template.ts`, return a
-copy. They read their image while the module loads, so the one build on a new
-machine never runs inside a case's deadline.
+copy. The two whole schemas are read while the module loads, so their one build
+on a new machine never runs inside a case's deadline; `coreDatabase()` with
+another range builds on its first call.
 
 Both caches are safe to delete. Hosted runners start without them.
 

@@ -10,8 +10,8 @@
 //
 // An image is named by the digest of the scripts' text, the foreign key setting
 // they ran under and the Bun version (its SQLite), so an edited migration never
-// meets an old image. No migration writes the current time or a random value,
-// so an image does not age.
+// meets an old image. No migration writes the current time or a random value
+// into an empty store, so an image does not age.
 import { Database } from "bun:sqlite";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";

@@ -147,12 +147,17 @@ export async function startMigratedMiniflare(
   databases: Readonly<Record<string, readonly string[]>>,
 ): Promise<Miniflare> {
   const directory = mkdtempSync(join(tmpdir(), "kogane-migrated-"));
-  mkdirSync(join(directory, D1_DIRECTORY), { recursive: true });
-  for (const [id, scripts] of Object.entries(databases)) {
-    const source = await template(scripts);
-    for (const part of PARTS)
-      if (existsSync(source + part))
-        copyFileSync(source + part, join(directory, D1_DIRECTORY, databaseFile(id) + part));
+  try {
+    mkdirSync(join(directory, D1_DIRECTORY), { recursive: true });
+    for (const [id, scripts] of Object.entries(databases)) {
+      const source = await template(scripts);
+      for (const part of PARTS)
+        if (existsSync(source + part))
+          copyFileSync(source + part, join(directory, D1_DIRECTORY, databaseFile(id) + part));
+    }
+    return new MigratedMiniflare(options, directory);
+  } catch (error) {
+    rmSync(directory, { recursive: true, force: true });
+    throw error;
   }
-  return new MigratedMiniflare(options, directory);
 }

@@ -14,18 +14,25 @@ run = "./node_modules/.bin/tsc --noEmit"
 description = "Run every processor test, one file per CPU at a time."
 depends = ["//services/processor:types"]
 # One heavy suite at a time: each already uses every CPU (docs/ci.md).
-wait_for = ["//packages/storage-d1:test"]
+wait_for = [
+  "//services/app:test",
+  "//apps/web:test",
+  "//experiments/observation-pipeline-local:test",
+  "//packages/application:test",
+  "//packages/read-model:test",
+  "//packages/storage-d1:test",
+]
 run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel"
 
 [tasks."test-shard-1"]
 description = "Run the first native processor file shard on its own hosted runner."
 depends = ["//services/processor:types"]
-run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel --shard=1/2"
+run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel=3 --shard=1/2"
 
 [tasks."test-shard-2"]
 description = "Run the second native processor file shard on its own hosted runner."
 depends = ["//services/processor:types"]
-run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel --shard=2/2"
+run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel=3 --shard=2/2"
 
 [tasks."dry-run"]
 description = "Validate the services/processor deployment without uploading it."

@@ -32,7 +32,10 @@ depends = ["//apps/web:browser"]
 description = "Run the local pipeline tests, including the browser tests over the built client."
 depends = ["//apps/web:build", "//apps/web:build-production", "//experiments/observation-pipeline-local:browser"]
 # One heavy suite at a time: each already uses every CPU (docs/ci.md).
-wait_for = ["//apps/web:test"]
+wait_for = [
+  "//services/app:test",
+  "//apps/web:test",
+]
 run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel"
 
 [tasks."ci"]
