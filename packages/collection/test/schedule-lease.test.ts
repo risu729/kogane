@@ -29,6 +29,8 @@ function leaseStore() {
     failClaimBeforeCommit: false,
     /** What a claim that fails before its commit throws, when not the default error. */
     claimError: null as unknown,
+    /** How long the answer of a claim that was written takes. */
+    claimAnswerMs: 0,
     failReleases: 0,
   };
   const db: ScheduleLeaseDatabase = {
@@ -55,6 +57,8 @@ function leaseStore() {
                 state.ref = String(values[0]);
                 state.startedAt = String(values[1]);
                 if (state.failClaimAfterCommit) throw new Error("synthetic lost answer");
+                if (state.claimAnswerMs > 0)
+                  await new Promise((resolve) => setTimeout(resolve, state.claimAnswerMs));
                 return { meta: { changes: 1 } };
               }
               state.releaseCalls += 1;
@@ -342,6 +346,27 @@ test("a retried release never clears a lease another execution acquired", async 
 /** Short clocks: heartbeat 10 ms, self-stop after 35 ms without one, deadline 60 ms, grace 30 ms. */
 const FAST: LeaseTiming = { heartbeatMs: 10, heartbeatLossMs: 35, deadlineMs: 60, graceMs: 30 };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test("a claim answered after the heartbeat loss limit contacts nobody and frees its lease", async () => {
+  const { db, state } = leaseStore();
+  state.claimAnswerMs = FAST.heartbeatLossMs + 10;
+  const errors = spyOn(console, "error").mockImplementation(() => undefined);
+  let contacted = false;
+  try {
+    await expect(
+      withCollectionLease({ SCHEDULE_DB: db }, "vpass", async () => void (contacted = true), {
+        timing: FAST,
+      }),
+    ).rejects.toThrow("collection_lease_claim_late");
+    expect(errors.mock.calls.map((call) => JSON.parse(String(call[0])))).toEqual([
+      { event: "collection_lease_claim_late", source: "vpass" },
+    ]);
+  } finally {
+    errors.mockRestore();
+  }
+  expect(contacted).toBe(false);
+  expect(state.ref).toBeNull();
+});
 
 test("a holder writes its heartbeat on D1's clock while its action runs, and stops when it settles", async () => {
   const { db, state } = leaseStore();

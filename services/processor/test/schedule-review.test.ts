@@ -259,6 +259,47 @@ test("an old duplicate racing acquisition cannot clear the new execution's lease
   ).toEqual({ released: true });
 });
 
+test("an execution whose heartbeat is fresh cannot be released, whatever was confirmed", async () => {
+  const release = (leaseRef: string) =>
+    releaseCollectionLease(
+      env,
+      "mizuho-bank",
+      { leaseRef, confirmedStopped: true },
+      testCall("schedules.lease.release"),
+    );
+  const held = () =>
+    env.DB.prepare(
+      "SELECT lease_ref FROM collection_execution_leases WHERE source='mizuho-bank'",
+    ).first<string | null>("lease_ref");
+  const silentFor = (time: string) =>
+    env.DB.prepare(
+      `UPDATE collection_execution_leases SET started_at=strftime('%Y-%m-%dT%H:%M:%fZ','now','-20 minutes'),heartbeat_at=strftime('%Y-%m-%dT%H:%M:%fZ','now',?) WHERE source='mizuho-bank'`,
+    )
+      .bind(time)
+      .run();
+  await withCollectionLease({ SCHEDULE_DB: env.DB }, "mizuho-bank", async (signal) => {
+    const ref = await held();
+    await expect(release(ref!)).rejects.toMatchObject({ code: "lease_active", status: 409 });
+    expect(await held()).toBe(ref);
+    // A holder that lost D1 stops itself within 4.5 minutes (ADR 0085).
+    await silentFor("-290 seconds");
+    await expect(release(ref!)).rejects.toMatchObject({ code: "lease_active", status: 409 });
+    // Another reference is a conflict, not an answer about the running one.
+    await expect(release("12345678-1234-4234-8234-123456789abc")).rejects.toMatchObject({
+      code: "lease_conflict",
+    });
+    // The holder's clock ahead of D1's: `started_at` is later than the heartbeat.
+    await env.DB.prepare(
+      "UPDATE collection_execution_leases SET started_at=strftime('%Y-%m-%dT%H:%M:%fZ','now','+1 seconds'),heartbeat_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE source='mizuho-bank'",
+    ).run();
+    await expect(release(ref!)).rejects.toMatchObject({ code: "lease_active", status: 409 });
+    await silentFor("-310 seconds");
+    expect(await release(ref!)).toEqual({ released: true });
+    expect(await held()).toBeNull();
+    expect(signal.aborted).toBe(false);
+  });
+});
+
 test("a missing source lease row is still a conflict", async () => {
   await env.DB.prepare("DELETE FROM collection_execution_leases WHERE source='sony-bank'").run();
   await expect(

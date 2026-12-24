@@ -208,6 +208,18 @@ const STALE_LEASE = `lease_ref IS NOT NULL AND (
   OR (NOT (${OWN_HEARTBEAT}) AND started_at < strftime('%Y-%m-%dT%H:%M:%fZ','now','-${LEGACY_LEASE_STALE_MINUTES} minutes')))`;
 
 /**
+ * How long a heartbeat must have been silent before the operator may release
+ * the lease by hand (ADR 0085, amendment of 2026-12-24). A holder that cannot
+ * write stops itself after `heartbeatLossMs`, noticed at most one
+ * `heartbeatMs` later, and its call ends `graceMs` after that: 4.5 minutes in
+ * all. Any recent heartbeat counts, not only one newer than `started_at`: that
+ * is the holder's own clock, and one ahead of D1's makes a claim look like an
+ * older build's until its next heartbeat.
+ */
+export const LEASE_RELEASE_SILENT_MINUTES = 5;
+const LIVE_LEASE = `(heartbeat_at IS NOT NULL AND heartbeat_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-${LEASE_RELEASE_SILENT_MINUTES} minutes'))`;
+
+/**
  * Frees every lease whose execution went silent (ADR 0085) and records each
  * release. Times are compared on D1's clock, the clock the holders write. The
  * release names the exact reference it read and re-checks staleness in the
@@ -1487,11 +1499,21 @@ export async function releaseCollectionLease(
       // A repeated release is already satisfied while the source is unlocked.
       // Check this in the same statement as the write: a newly acquired lease
       // must never be cleared by a delayed retry of the previous reference.
-      "UPDATE collection_execution_leases SET lease_ref=NULL,started_at=NULL,heartbeat_at=NULL WHERE source=? AND (lease_ref=? OR lease_ref IS NULL)",
+      // While the heartbeat is fresh the execution may still run, whatever was
+      // confirmed: releasing it would let a second login start beside it.
+      `UPDATE collection_execution_leases SET lease_ref=NULL,started_at=NULL,heartbeat_at=NULL WHERE source=? AND (lease_ref IS NULL OR (lease_ref=? AND NOT ${LIVE_LEASE}))`,
     ).bind(source, v.leaseRef),
     statement(env.DB, record),
   ]);
-  if (released?.meta.changes !== 1) throw new ScheduleError("lease_conflict", 409);
+  if (released?.meta.changes !== 1) {
+    // Only names the refusal; the statement above already decided it.
+    const live = await env.DB.prepare(
+      `SELECT 1 AS live FROM collection_execution_leases WHERE source=? AND lease_ref=? AND ${LIVE_LEASE}`,
+    )
+      .bind(source, v.leaseRef)
+      .first();
+    throw new ScheduleError(live ? "lease_active" : "lease_conflict", 409);
+  }
   audit.settle(recorded?.meta.changes);
   return { released: true };
 }

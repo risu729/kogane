@@ -171,7 +171,8 @@ three minutes, its provider work is aborted. If it has not stopped 30 s later,
 the call fails anyway; the SBI VC session object also resets itself. Its
 heartbeat continues until its work really ends, so a lease is not freed under a
 live execution that can still write it. (One that ignores its stop and cannot
-write for 10 minutes while the Processor can is the open limit in the ADR.) Such
+write for 10 minutes, or 5 before the operator's release, while the Processor
+can is the open limit in the ADR.) Such
 a run is recorded `uncertain` (`collection_deadline_exceeded` or
 `collection_lease_lost`), since the provider may have been contacted, and is
 never replayed. St George instead records a failed run with the stop as its
@@ -187,12 +188,16 @@ challenges still pause.
 
 **停止した実行を解除** remains for the operator, for a source that should not
 wait for the tick. Only after confirming the previous execution stopped, use it.
+The release is refused with `409 lease_active` while the lease's heartbeat is
+less than 5 minutes old, because the execution may then still run: a holder that
+cannot write its heartbeat stops itself within 4.5 minutes (the ADR names the
+collectors that do not ensure it yet)
+([ADR 0085, amendment of 2026-12-24](adr/0085-collection-lease-heartbeat.md#amendment-2026-12-24-the-operator-cannot-release-a-lease-whose-heartbeat-is-fresh)).
 The release compares the exact lease reference, clears no newer lease, and
 starts no collection. Repeating the confirmed request succeeds while that
 source's lease is already empty; if another execution acquired a different
 reference, the retry conflicts and leaves it intact. A source with no lease row
-still conflicts. A live execution whose lease was released this way aborts
-within a minute. The button blocks repeated confirmation and submission for the
+still conflicts. The button blocks repeated confirmation and submission for the
 same source until the release and its state readback finish. The page refreshes
 after success or failure, and keeps the result visible after the released lease
 disappears. Normal executions release their own leases on completion.
@@ -201,13 +206,14 @@ A live execution does not leave its own lease behind because one D1 statement
 failed (`packages/collection/src/schedule-lease.ts`). A claim whose answer was
 lost clears its own reference and then reports the failure as
 `collection_failed`, so nothing contacts a provider and the next run is not
-refused as busy. A failed release on completion keeps the collection's own
-result. Either clearing statement is tried up to three times, with no wait
-between attempts. When every attempt fails, the lease stays held and the
-collector logs `collection_lease_release_failed` with only the source id and
-the attempt count; later runs are refused as busy until the tick frees it
-(above). Both statements clear only the execution's own reference, never a
-lease another execution acquired.
+refused as busy. So does a claim whose answer took three minutes or longer: its
+lease may have been freed since. A failed release on completion keeps the
+collection's own result. Either clearing statement is tried up to three times,
+with no wait between attempts. When every attempt fails, the lease stays held
+and the collector logs `collection_lease_release_failed` with only the source id
+and the attempt count; later runs are refused as busy until the tick frees it
+(above). Both statements clear only the execution's own reference, never a lease
+another execution acquired.
 
 On 2026-11-07 two leases had been held for weeks, one for `vpass` and one for
 `sbi-vc-trade`, each since an occurrence that had stopped. Every later
@@ -422,8 +428,9 @@ both ages measured against D1's `now` (`holderAgeMs`, `holderSilentMs`;
 `started_at` is written on the claiming isolate's clock, `heartbeat_at` on
 D1's). The read that describes the holder is best-effort; the refusal never
 depends on it. A claim statement that throws logs
-`collection_lease_claim_failed` with the same closed `errorName`. Vpass also
-logs the answer it returns to the Processor as `vpass-scheduled-result`
+`collection_lease_claim_failed` with the same closed `errorName`, and one whose
+answer took three minutes or longer logs `collection_lease_claim_late`. Vpass
+also logs the answer it returns to the Processor as `vpass-scheduled-result`
 (`nominalAt`, `status`, `failureCode`, `runCount`, `durationMs`). Workers Logs
 keep seven days.
 
@@ -573,7 +580,8 @@ login or render with JavaScript cannot be read this way.
 - `POST /api/ops/v1/schedules/:id`: version-checked job edits.
 - `POST /api/ops/v1/schedules/maintenance`: versioned maintenance edits.
 - `POST /api/ops/v1/schedules/leases/:sourceId`: release the exact stopped
-  execution lease after confirmation, without starting collection.
+  execution lease after confirmation, without starting collection;
+  `409 lease_active` while its heartbeat is fresh.
 - `POST /api/ops/v1/schedules/proposals/:id`: accept or reject one undecided
   re-survey proposal (`{"decision":"accept"}` or `"reject"`).
 

@@ -1401,7 +1401,10 @@ export function SchedulesPage(): ReactNode {
           confirmedStopped: true,
         });
       } catch (error) {
-        message = failure(error);
+        message =
+          error instanceof ApiError && error.code === "lease_active"
+            ? "この実行は5分以内に応答があったため、解除していません。終了するか、応答が5分以上なくなってから解除してください。"
+            : failure(error);
       }
       try {
         // A failed response may still follow a completed write. Read back on

@@ -379,6 +379,26 @@ describe.if(runnable)("operator schedule administration", () => {
     await page.close();
   }, 30000);
 
+  test("releasing an execution with a recent heartbeat says so and keeps its lease on the page", async () => {
+    stoppedLease();
+    leaseResponse = async () => Response.json({ error: "lease_active" }, { status: 409 });
+    const page = await browser.newPage();
+    page.on("dialog", (dialog) => dialog.accept());
+    await page.goto(`${origin}/schedules`);
+    const button = page.getByRole("button", { name: "停止した実行を解除", exact: true });
+    await button.click();
+    await page
+      .getByText(
+        "この実行は5分以内に応答があったため、解除していません。終了するか、応答が5分以上なくなってから解除してください。",
+        { exact: true },
+      )
+      .waitFor();
+    expect(snapshotReads).toBeGreaterThan(1);
+    expect(await button.isEnabled()).toBe(true);
+    expect(writes).toHaveLength(1);
+    await page.close();
+  }, 30000);
+
   test("a failed response still reads back a completed release and retains its result", async () => {
     stoppedLease();
     leaseResponse = async () => {

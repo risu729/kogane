@@ -139,7 +139,9 @@ stopped, because the server has no way to know that it stopped.
    operations API's lease check is unchanged: a silent lease blocks for at most
    one tick after it turns stale.
 
-7. **The operator's release stays** as it is (R3, UI only); it now also clears
+7. **The operator's release stays** as it is (R3, UI only; since the
+   [amendment of 2026-12-24](#amendment-2026-12-24-the-operator-cannot-release-a-lease-whose-heartbeat-is-fresh)
+   it is refused while the heartbeat is fresh); it now also clears
    `heartbeat_at`, and a live holder whose lease was released aborts within one
    heartbeat. Over MCP it stays refused as R3 (`operation_not_delegable`, ADR
    0084): the lease frees itself, so nothing is added to the MCP path.
@@ -237,3 +239,79 @@ Verification: `services/processor/test/schedule-bootstrap-identity.test.ts`
 `alarm.lease.expire` record) and
 `services/processor/test/schedule-alarm-audit.test.ts` (the `processor-tick`
 alarm frees it and records `alarm:processor-tick`).
+
+## Amendment 2026-12-24: the operator cannot release a lease whose heartbeat is fresh
+
+- Status: proposed
+- Decided by: an agent, on the owner's request of 2026-12-24 to verify the
+  cases of [#1977](https://github.com/risu729/kogane/issues/1977) and fix what
+  is found
+
+**What was wrong.** Item 7 let the operator release any lease after confirming
+that its execution stopped, and relied on that person being right. If the
+execution still ran, the release freed the source at once, while the execution
+only noticed at its next heartbeat, up to a minute later. A run that started in
+between logged in to the provider next to it. The search below finds that order
+in six steps: run A claims, the operator releases, run B claims.
+
+**Decision.**
+
+1. The release's own `UPDATE` now also requires that the lease's heartbeat is
+   at least 5 minutes old (`LEASE_RELEASE_SILENT_MINUTES`), on D1's clock. A
+   holder that cannot write its heartbeat stops itself after 3 minutes, notices
+   that at most 1 minute later, and its call ends 30 seconds after that.
+   Otherwise the answer is `409 lease_active` and nothing changes. A recent
+   heartbeat says that the execution may still run, not that it does: one that
+   crashed a minute ago is refused too. The operator's release thus only
+   shortens the wait for the tick from 10–15 minutes to 5.
+2. Any recent heartbeat counts, also one older than `started_at`. That time is
+   the holder's own clock; with it 0.5 seconds ahead of D1's, a live claim looks
+   like an older build's (item 4) until its next heartbeat. An older build's
+   claim under a heartbeat somebody left behind therefore waits until that
+   heartbeat is 5 minutes old; without one it stays releasable at once.
+3. A claim whose answer takes 3 minutes or longer starts nothing: it clears its
+   own reference and fails, as a claim whose answer was lost
+   (`collection_failed`; St George's coordinator says
+   `st_george_container_failed` for both). Its lease could have been freed and
+   claimed by another run before the answer came, by the operator after 5
+   minutes or by the tick after 10.
+
+**How it was checked.** `tests/lease-interleavings.test.ts` runs the shipped
+`withCollectionLease`, `expireStaleLeases` and `releaseCollectionLease` on
+SQLite with the real migrations under a virtual clock, and tries every order of
+their D1 answers, timers, crashes, the tick and the operator's release for two
+runs of one source. A write can answer, lose its answer, fail and land later or
+never, and a claim's answer can come much later. In every order, at most one run
+contacts the provider, and neither a run, the tick nor the operator clears a
+lease it did not set out to free. The previous release statement, the
+`started_at` comparison of point 2, the missing check of point 3 and a holder
+that stops later than the tick frees its lease are each reported by the same
+search.
+
+This was chosen over a TLA+ or Lean model because a model is a second
+description that has to be kept equal to the TypeScript and the SQL by hand,
+while the search runs the code that ships and fails when that code breaks a
+property. The state space is small enough to visit completely.
+
+**What the search does not cover.**
+
+- An action that outlives its stop. The search takes an aborted action to end
+  within its grace period. Two objects without `forceStop` do not ensure that:
+  St George's, whose container runs on until its own time limit, and V Point's
+  collection alarm, whose requests ignore the signal. Neither does the search
+  look into the containers of GLOBAL PASS and SBI Shinsei. The open limits above
+  therefore stay, for the operator's release after 5 minutes as for the tick
+  after 10.
+- More than two runs, or more than two faults in one order: two for a plain
+  Worker, one for the two kinds of Durable Object (two were searched once by
+  hand) and one with the operator.
+- The shipped heartbeat interval with faults: they are searched with a
+  heartbeat every 2 minutes and a deadline of 5. Virtual time stops only at
+  timers and at the two silence limits, so an answer never comes at a moment in
+  between, and timers due at the same moment run in one order. That a run ends
+  4.5 minutes after its last heartbeat rests on the shipped constants, which a
+  test adds up, and not on the search. (A search with answers 10 seconds before
+  each minute, the shipped interval and one fault was run once by hand and found
+  nothing.)
+- A failing row insert or a failing read of the tick: neither changes a lease.
+- SQLite stands in for D1, which also runs its writes one after another.
