@@ -445,6 +445,14 @@ const SAMPLES: readonly Sample[] = [
     dataset: "pnl-data-zip",
     unitKey: "pnl-data-20260930",
   },
+  {
+    source: "sbi-vc-trade",
+    artifactKey: `annual-report-20251231-${"c".repeat(64)}.pdf`,
+    role: "provider_document",
+    mediaType: "application/pdf",
+    dataset: null,
+    unitKey: "annual-report-20251231",
+  },
   ...[
     "cash-balances",
     "account-margin",

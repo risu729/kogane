@@ -423,10 +423,11 @@ publishes the venue and stated commission. Leverage filters have been observed
 on trader Socket.IO. Their HTTP behavior and populated rows remain unverified
 under [#1228](https://github.com/risu729/kogane/issues/1228).
 [#1249](https://github.com/risu729/kogane/issues/1249)
-adds monthly PDF/P&L ZIP evidence and explicit empty annual-index capture, with
-no second financial publication. Annual downloads, daily reports and valuation
-history remain gaps. This records implementation/observation scope, not deployed
-acceptance; see
+adds monthly PDF/P&L ZIP evidence and the annual index with its files, with no
+second financial publication. No annual report has been offered yet, and the
+month-end values in the monthly PDFs are not read yet; daily reports are
+[not collected](sources/sbi-vc-trade.md#2026-12-24-reports-lending-and-wrap-in-the-simple-mode).
+This records implementation/observation scope, not deployed acceptance; see
 [the dated source evidence](sources/sbi-vc-trade.md#18-simple-mode-documents-and-spot-execution-correspondence-2026-11-10).
 
 New collectors

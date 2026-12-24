@@ -1,5 +1,12 @@
-import type { CollectorArtifact, StoredArtifact } from "./types";
+import type { CollectorArtifact, ProviderDocument, StoredArtifact } from "./types";
 import { sha256Hex } from "../../../packages/collection/src/digest";
+
+/** The dataset of each document kind's native file. */
+export const DOCUMENT_DATASETS = {
+  "monthly-report": "monthly-report-pdf",
+  "annual-report": "annual-report-pdf",
+  "pnl-data": "pnl-data-zip",
+} as const satisfies Record<ProviderDocument["kind"], string>;
 
 export function runPrefix(startedAt: string, runId: string): string {
   const date = startedAt.slice(0, 10).replaceAll("-", "/");
@@ -28,10 +35,9 @@ export async function describeArtifact(options: {
     throw new Error("invalid_document_artifact");
   if (
     document !== undefined &&
-    (document.kind === "monthly-report"
-      ? document.mediaType !== "application/pdf" ||
-        options.artifact.dataset !== "monthly-report-pdf"
-      : document.mediaType !== "application/zip" || options.artifact.dataset !== "pnl-data-zip")
+    (document.mediaType !==
+      (document.kind === "pnl-data" ? "application/zip" : "application/pdf") ||
+      options.artifact.dataset !== DOCUMENT_DATASETS[document.kind])
   )
     throw new Error("invalid_document_artifact");
   if (document === undefined && typeof options.artifact.body !== "string")
