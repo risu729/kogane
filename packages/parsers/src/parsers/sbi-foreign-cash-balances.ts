@@ -8,9 +8,12 @@
 //                transferPossibleAmount remainingBuyPossibleAmount
 //                amountPayValue } ] } ] } ] } }`.
 //
-// Balances are measurements, not columns (docs/design.md): each schedule row
-// yields one balance observation per provider metric, keyed by
-// (source_account, metric, instrument, as_of), append-only.
+// Balances are measurements, not columns (docs/design.md): the row of SBI's
+// current business day (`daysLater` 0) yields one balance observation per
+// provider metric, keyed by (source_account, metric, instrument, as_of),
+// append-only. The rows of later business days state what SBI expects on days
+// that have not come, not what is held, so they yield no observation (0.2.3):
+// each observation carries them unread in `extra.laterDays`.
 //
 // Structures this parser does not recognize are never skipped quietly — each
 // one produces a warning naming its locator, because a silently dropped
@@ -34,6 +37,24 @@ const METRIC_FIELDS: readonly { field: string; metric: string }[] = [
   { field: "amountPayValue", metric: "amount_pay_value" },
 ];
 
+/**
+ * The metrics the provider states as an empty string on schedule rows it
+ * otherwise fills (docs/sources/sbi-securities.md, 2026-12-24). The row was
+ * read and says it has no value here, so nothing is missing from the
+ * container: the metric is a field-level gap, never zero. In any other metric
+ * an empty string stays an unreadable value.
+ */
+const BLANK_METRIC_FIELDS: ReadonlySet<string> = new Set([
+  "transferPossibleAmount",
+  "amountPayValue",
+]);
+
+/** Whether a schedule row is for a business day after SBI's current one. */
+function isLaterDay(row: Record<string, unknown>): boolean {
+  const daysLater = row["daysLater"];
+  return typeof daysLater === "number" && Number.isSafeInteger(daysLater) && daysLater > 0;
+}
+
 /** Copy an object without the child collection the caller walks separately. */
 function withoutChild(value: Record<string, unknown>, child: string): Record<string, unknown> {
   const copy: Record<string, unknown> = {};
@@ -47,7 +68,10 @@ export const sbiForeignCashBalances: Parser = {
   name: "sbi-foreign-cash-balances",
   // 0.2.2: a stated `businessDate` that is not a calendar `YYYY-MM-DD` date
   // gives no as_of and a membership issue; every valid date reads as in 0.2.1.
-  version: "0.2.2",
+  // 0.2.3: an empty `transferPossibleAmount` or `amountPayValue` is a stated
+  // blank that no longer makes the capture partial, and only the current
+  // business day's row gives observations, one `keep_cash` per currency.
+  version: "0.2.3",
 
   accepts(artifact: ArtifactMeta): boolean {
     return artifact.sourceId === "sbi-securities" && artifact.dataset === "foreign-cash-balances";
@@ -120,6 +144,9 @@ export const sbiForeignCashBalances: Parser = {
           );
           return;
         }
+        const laterDays = schedule.filter((row: unknown) => isObject(row) && isLaterDay(row));
+        let currentDays = 0;
+        let daysUnread = false;
         schedule.forEach((row: unknown, rowIndex: number) => {
           const locator = `${currencyLocator}.foreignScheduleCashBalances[${rowIndex}]`;
           if (!isObject(row)) {
@@ -128,11 +155,22 @@ export const sbiForeignCashBalances: Parser = {
               locator,
               `${locator}: expected an object, got ${typeof row}; skipped`,
             );
+            daysUnread = true;
             return;
           }
-          // The schedule date is the only thing that tells a row's balances
-          // apart from its other days' (T+0, T+2, ...), and as_of ranks the
-          // latest balance by text. Only the observed calendar `YYYY-MM-DD`
+          if (isLaterDay(row)) return;
+          if (row["daysLater"] !== 0) {
+            daysUnread = true;
+            skipped(
+              "row_unreadable",
+              `${locator}.daysLater`,
+              `${locator}.daysLater: not a count of days, so the row may be any day's; skipped`,
+            );
+            return;
+          }
+          currentDays += 1;
+          // as_of ranks the latest balance by text. On a day off SBI's current
+          // business day is the next one, so the date may be ahead. Only the observed calendar `YYYY-MM-DD`
           // is one; any other stated value is read as no date and breaks the
           // container, never stored as if it were a date (0.2.2). A row that
           // states no `businessDate` at all is read as before.
@@ -155,6 +193,7 @@ export const sbiForeignCashBalances: Parser = {
             account: withoutChild(account, "currencyCashBalances"),
             currencyEntry: withoutChild(currencyEntry, "foreignScheduleCashBalances"),
             row: { ...row },
+            ...(laterDays.length > 0 ? { laterDays } : {}),
           };
           const unmodelled = Object.keys(row).filter(
             (key) =>
@@ -173,7 +212,29 @@ export const sbiForeignCashBalances: Parser = {
           }
           for (const { field, metric } of METRIC_FIELDS) {
             const value = row[field];
-            if (value === undefined || value === null) continue;
+            if (value === undefined || value === null) {
+              // The balance itself: a complete capture without it would
+              // replace the last known cash with nothing.
+              if (field === "keepCash")
+                skipped(
+                  "row_unreadable",
+                  `${locator}.${field}`,
+                  `${locator}.${field}: the current day states no cash balance`,
+                );
+              continue;
+            }
+            if (value === "" && BLANK_METRIC_FIELDS.has(field)) {
+              // `note`, not `report`: the snapshot policy of this dataset
+              // still reads warning text, and nothing was lost.
+              diagnostics.note({
+                code: "row_unreadable",
+                locator: `${locator}.${field}`,
+                severity: "info",
+                impact: "field",
+                message: "sbi_foreign_cash_metric_blank",
+              });
+              continue;
+            }
             const decimal = decimalText(value);
             if (!decimal) {
               // The balance for this metric is missing from the container.
@@ -208,6 +269,15 @@ export const sbiForeignCashBalances: Parser = {
             });
           }
         });
+        // Without exactly one row for the current day there is no balance of
+        // today, or there are two. An empty schedule is read as before.
+        if (schedule.length > 0 && !daysUnread && currentDays !== 1) {
+          skipped(
+            "container_unreadable",
+            `${currencyLocator}.foreignScheduleCashBalances`,
+            `${currencyLocator}.foreignScheduleCashBalances: ${currentDays} rows for the current day, expected 1`,
+          );
+        }
       });
     });
     return {

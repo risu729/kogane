@@ -5,7 +5,9 @@
 - Date: 2026-11-10
 - Issue: [#1220](https://github.com/risu729/kogane/issues/1220)
 - Amended: 2026-12-01,
-  [the external id is built from the trade's own fields](#amendment-2026-12-01-the-external-id-is-built-from-the-trades-own-fields)
+  [the external id is built from the trade's own fields](#amendment-2026-12-01-the-external-id-is-built-from-the-trades-own-fields);
+  2026-12-24,
+  [the USD cash balance is the current day's row](#amendment-2026-12-24-the-usd-cash-balance-is-the-current-days-row)
 
 ## Context
 
@@ -120,3 +122,82 @@ the fixture trade, keeps it when the name, short name, RIC, listing status,
 order kind or margin code changes, and gives a different id for a different
 trade or settlement date, side, quantity, price, trade currency, amount,
 settlement currency, account or security code.
+
+## Amendment 2026-12-24: the USD cash balance is the current day's row
+
+- Status: accepted
+- Date: 2026-12-24
+- Issue: [#446](https://github.com/risu729/kogane/issues/446)
+- Carried by: `packages/parsers/src/parsers/sbi-foreign-cash-balances.ts`
+
+### Context
+
+The decision above kept an empty `transferPossibleAmount` or `amountPayValue`
+as a membership issue until its meaning is observed. SBI sent those blanks in
+the captures checked on 2026-11-10 and 2026-12-23, and no capture is current in
+production. The USD cash balance, stated exactly on the same rows, is therefore
+missing from every current read.
+
+Each capture also holds five rows, one per SBI business day: `daysLater` 0 is
+the current one (on a day off, the next one), 1 to 4 are later days. All five
+gave the same metrics, told apart only by `as_of`. Once a capture is current,
+the latest-balance list, which ranks by `as_of`, would show the last future day
+as the balance, the dated reads would list five additive balances, and the
+reconstruction would refuse the account as ambiguous.
+
+### Options considered
+
+For the blanks:
+
+1. **Keep the membership issue.** Rejected: membership asks whether an account,
+   currency or row may be missing. Here all are present, and the rule hides a
+   known balance because of two capacity and settlement cells.
+2. **Read the blank as zero.** Rejected: nothing establishes that (INV05).
+3. **Record the blank as a field-level gap.** Chosen, as
+   `sbi-income-payments` and `sbi-account-assets-history` already do for a null
+   metric.
+
+For the later days:
+
+1. **Rank the current day first in each read.** Rejected: three reads and every
+   later one would need to know this parser's rows.
+2. **Publish them as separate `scheduled_` metrics.** Rejected: no reader uses
+   them, and an account would list about twenty more undated figures.
+3. **Publish the current day only and keep the later rows in the evidence.**
+   Chosen.
+
+### Decision
+
+Parser `sbi-foreign-cash-balances` `0.2.3`:
+
+- emits observations for the row with `daysLater` 0 only, and carries the later
+  rows as given in `extra.laterDays`;
+- reports a membership issue for a row whose `daysLater` is not a count of
+  days, for a schedule with rows but not exactly one current day, and for a
+  current day whose `keepCash` is null or absent, because a complete capture
+  without it would replace the last known cash with nothing;
+- emits no observation for an empty string in exactly
+  `transferPossibleAmount` and `amountPayValue`, and notes a `row_unreadable`
+  issue of impact `field`. An empty string in another metric, and any other
+  text that is not a decimal, stays a membership issue.
+
+### Consequences
+
+- One `keep_cash` per currency enters the current balances and the dated reads
+  once a 0.2.3 parse is published.
+- On a day off the balance carries the next business day as its `as_of`,
+  because that is the date SBI gives the row.
+- An unreadable value or an unknown field in a later row is not reported; it
+  stays in `extra.laterDays` and in the raw capture.
+- What the two blanks mean stays unknown, and no completeness of the two
+  metrics is claimed.
+- `buy_possible_amount` and `remaining_buy_possible_amount` share the metric
+  `broker.buying-power`, so a capture in which they differ shows them as a
+  conflict. That is unchanged here and tracked in #446.
+
+### Verification
+
+`packages/parsers/test/sbi-refusals.test.ts` covers the observed shape, the
+refused schedules, the fields that stay refused and the absence of warnings.
+`services/processor/test/sbi-documents-publication.test.ts` publishes a capture
+of that shape and reads the current day's balance back.

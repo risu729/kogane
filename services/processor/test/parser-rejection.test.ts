@@ -300,7 +300,9 @@ describe("SBI Securities closed replay categories", () => {
                 currencyCashBalances: [
                   {
                     currencyCode: "USD",
-                    foreignScheduleCashBalances: [{ [field]: "SENTINEL amount" }],
+                    foreignScheduleCashBalances: [
+                      { daysLater: 0, keepCash: "1.00", [field]: "SENTINEL amount" },
+                    ],
                   },
                 ],
               },
@@ -336,6 +338,12 @@ describe("SBI Securities closed replay categories", () => {
     });
     // A stated schedule date that is not a calendar date (parser 0.2.2) is
     // named by its field, never by the value the issue message leaves out.
+    // So is a row whose day cannot be told (0.2.3).
+    expect(classifySbiCashIssue({ code: "row_unreadable", locator: `${row}.daysLater` })).toEqual({
+      reason: "row_unreadable",
+      label: `${root}[].currencyCashBalances[].foreignScheduleCashBalances[]`,
+      field: "daysLater",
+    });
     const dated = sbiForeignCashBalances.parse(
       encode({
         listForeignScheduleCashBalances: {
@@ -344,7 +352,9 @@ describe("SBI Securities closed replay categories", () => {
               currencyCashBalances: [
                 {
                   currencyCode: "USD",
-                  foreignScheduleCashBalances: [{ businessDate: "SENTINEL", keepCash: "1.00" }],
+                  foreignScheduleCashBalances: [
+                    { businessDate: "SENTINEL", daysLater: 0, keepCash: "1.00" },
+                  ],
                 },
               ],
             },
