@@ -223,9 +223,7 @@
       "healthIdentity": "releaseSha",
       "bundleTask": "//services/collector-epos:bundle",
       "bundleDir": "dist/epos-worker",
-      "after": [],
-      "deployBackend": "cf",
-      "productionStrategy": "deploy"
+      "after": []
     },
     {
       "name": "jal-mileage-bank-worker",
