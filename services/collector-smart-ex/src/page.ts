@@ -169,7 +169,8 @@ export function readBalance(): unknown {
     return (
       subtotal &&
       !rows.includes(null) && {
-        label: text(one(item, ".c-point-balance_title")).replace(/ /gu, ""),
+        // The title also holds the part's amount.
+        label: text(one(item, '.c-point-balance_title > [class*="c-label-point"]')),
         ...subtotal,
         rows,
       }
@@ -198,7 +199,8 @@ export function readHistory(month: string): unknown {
     return found.length === 1 ? found[0]! : null;
   };
   const select = one(document, 'select[name="select4"]');
-  const label = one(document, "#pntHstLbl");
+  // The month list stands beside the sentence, in the same block.
+  const label = one(document, "#pntHstLbl > span");
   if (
     !(select instanceof HTMLSelectElement) ||
     !label ||

@@ -773,8 +773,8 @@ then open directly on `ec2.travel.jr-central.co.jp`.
 - `#crntRiyoPsblPntLbl` labels the total 現在の利用可能EXポイント, and
   `#riyoPsblPnt` holds its digits and the unit ポイント.
 - `ul.c-point-balance > li.c-point-balance_item` lists two parts in a fixed
-  order, EXポイント(基本) and EXポイント(限定), each with its own amount. They
-  add up to the total.
+  order, EXポイント(基本) and EXポイント(限定), each with its own amount in the
+  same title block. They add up to the total.
 - Each part has `li.c-point-balance_detail_item` rows: 有効期限, a day
   (`YYYY/MM/DD`) and the amount valid through it. The rows of a part add up to
   its amount. A part of zero is still shown and has no row.
@@ -791,7 +791,8 @@ then open directly on `ec2.travel.jr-central.co.jp`.
   `乗車日：YYYY/MM/DD ／お預り番号：` and a number. The second is the journey,
   seat, number of passengers and product. Other reasons are one line without a
   ride day.
-- An empty month shows `参照可能なポイント情報はございません。` and no row. A
+- An empty month shows `参照可能なポイント情報はございません。` and no row. The
+  sentence is the `span` beside the month list in `#pntHstLbl`. A
   month with rows warns that points can take time to appear.
 - `ul.c-pager` has one `li.c-pager_item` below the rows, and an empty month has
   none. No month had a second page, so its form is unknown.

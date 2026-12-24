@@ -40,13 +40,13 @@ export function balancePage(value = smartExBalance()): string {
   <div id="riyoPsblPntGrp"><ul class="c-point-balance">${value.categories
     .map(
       (part, index) => `
-    <li class="c-point-balance_item"><div class="c-point-balance_title"><span class="${index ? "c-label-point-limit" : "c-label-point-normal"}">${part.label}</span></div>
-      ${points("fz-pc-26", part.amount, part.unit)}
+    <li class="c-point-balance_item"><div class="c-point-balance_title"><span class="${index ? "c-label-point-limit" : "c-label-point-normal"}">${part.label}</span>
+      ${points("fz-pc-26", part.amount, part.unit)}</div>
       <ul class="c-point-balance_detail">${part.rows
         .map(
           (row) => `
-        <li class="c-point-balance_detail_item"><div class="c-point-balance_expire_title">${row.label}</div>
-          <div class="c-point-balance_expire_date">${row.through}</div>
+        <li class="c-point-balance_detail_item"><div class="c-point-balance_expire"><span class="c-point-balance_expire_title">${row.label}</span>
+          <span class="c-point-balance_expire_date">${row.through}</span></div>
           <div class="c-point-balance_point">${points("", row.amount, row.unit)}</div></li>`,
         )
         .join("")}</ul></li>`,
@@ -61,13 +61,13 @@ export function historyPage(
   const label = value.emptyMessage ?? "ポイントの反映にはお時間がかかる場合がございます。";
   const months = ["2096/03", "2096/02", "2096/01", "2095/12"];
   return `<header><p>カクウ カイイン様のマイページ</p></header>
-  <select name="select4">${months
+  <div id="pntHstLbl" class="c-datatable_header"><span>${label}</span>
+  <select class="c-select-sm" name="select4">${months
     .map(
       (month) =>
         `<option value="${month.replace("/", "")}"${month === value.month ? " selected" : ""}>${month}</option>`,
     )
-    .join("")}</select>
-  <div id="pntHstLbl"><span>${label}</span></div>${
+    .join("")}</select></div>${
     value.rows.length === 0
       ? ""
       : `<ul class="c-point-history"><li class="c-point-history_item c-point-history_item--header"><div>反映日</div><div>内容</div></li>${value.rows
