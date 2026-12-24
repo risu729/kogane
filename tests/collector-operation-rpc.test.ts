@@ -29,6 +29,7 @@ import * as myjcb from "../services/collector-myjcb/src/shared-collection.ts";
 import * as prestiaBank from "../services/collector-prestia-bank/src/storage.ts";
 import * as epos from "../services/collector-epos/src/storage.ts";
 import * as recruit from "../services/collector-recruit/src/inquiry.ts";
+import * as yodobashi from "../services/collector-yodobashi/src/storage.ts";
 import * as sbiSecurities from "../services/collector-sbi-securities/src/shared-run.ts";
 import * as sbiShinsei from "../services/collector-sbi-shinsei/src/shared-collection.ts";
 import * as sbiVcTrade from "../services/collector-sbi-vc-trade/src/shared-collection.ts";
@@ -49,6 +50,7 @@ const TERMINAL_SOURCES: Readonly<Record<string, string | readonly string[]>> = {
   "collector-epos": epos.EPOS_SOURCE,
   // One Worker, one connection for each of its two member pages (ADR 0142).
   "collector-recruit": [recruit.RECRUIT_POINT_SOURCE, recruit.PONTA_SOURCE],
+  "collector-yodobashi": yodobashi.YODOBASHI_SOURCE,
   "collector-sbi-securities": sbiSecurities.SBI_SECURITIES_SOURCE,
   "collector-sbi-shinsei": sbiShinsei.SHARED_SOURCE,
   "collector-sbi-vc-trade": sbiVcTrade.SHARED_SOURCE,
