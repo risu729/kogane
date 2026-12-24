@@ -67,6 +67,20 @@ describe("Mizuho typed HTML readers", () => {
       );
     },
   );
+  test("reads the ordinary accounts beside a card of another kind and counts it", () => {
+    const other = '<button class="btn-account"><span id="txtAccType_001">定期預金</span></button>';
+    const page = parseAccountPage(mizuhoAccountHtml(mizuhoAccountCard() + other));
+    expect(page.accounts.map((account) => account.sourceIndex)).toEqual(["000"]);
+    expect(page.otherAccountCount).toBe(1);
+    const parsed = run(mizuhoAccountList, mizuhoAccountHtml(mizuhoAccountCard() + other), meta());
+    expect(parsed.observations).toHaveLength(2);
+    expect(parsed.warnings).toEqual(["mizuho_other_account_kind_not_read"]);
+    // A card that states no kind is still refused.
+    for (const card of [other.replace("定期預金", ""), other.replace("txtAccType_001", "x")])
+      expect(() => parseAccountPage(mizuhoAccountHtml(mizuhoAccountCard() + card))).toThrow(
+        MizuhoParseError,
+      );
+  });
   test("rejects unsupported kind, missing identity, duplicate rows and auth/error/empty pages", () => {
     rejects(
       () => parseAccountPage(mizuhoAccountHtml().replace("普通預金", "定期預金")),

@@ -1388,3 +1388,27 @@ Read in the owner's signed-in Chrome, read routes only, for
   account).
 
 `優遇プログラム Club S` is a service rank, not money, and is not collected.
+
+## Which products the overall balance shows (2026-12-24)
+
+Read from the public script of the signed-in top page (`/pages/da/daya010a/`),
+which draws the `gross-balance/acq` answer. No sign-in was needed.
+
+- A row whose display flag (`assetItmDispFlg`, `loanItmDispFlg`) is `"0"` is
+  not drawn at all.
+- A drawn row whose acquisition flag is `"0"` shows the message that the
+  balance could not be obtained (`EDA30164`) in place of an amount. The flag is
+  about reading the balance, not about holding the product.
+- The row's detail link gives its family: 001 and 002 yen deposits, 003 and 004
+  foreign deposits, 005 to 007 the time-deposit area, 008 funds, 009 and 010
+  other investments, 011 no link, 012 to 015 loans.
+
+In the stored answer of 2026-12-23 only 001 and 003 are drawn, which are the
+yen and foreign ordinary deposits the page listed on 2026-12-09. Every other row
+is hidden with balance zero, 008 and 010 with acquisition flag `"0"`.
+
+The scheduled run therefore answers the usage check `other-products`
+([ADR 0152](../adr/0152-usage-checks.md)) from this answer, with no further
+request: `in_use` when any other row is drawn, `unused` when all are hidden with
+balance zero, otherwise `unreadable`. `sony-bank-gross-balance` still publishes
+an unacquired row without an amount.

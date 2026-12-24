@@ -83,7 +83,7 @@ const sourceAccount = (branch: string, account: string): string =>
 
 export const mizuhoAccountList: Parser = {
   name: "mizuho-account-list",
-  version: "1.0.3",
+  version: "1.1.0",
   accepts(artifact: ArtifactMeta): boolean {
     return (
       artifact.sourceId === SOURCE &&
@@ -96,7 +96,7 @@ export const mizuhoAccountList: Parser = {
   parse(bytes: Uint8Array, artifact: ArtifactMeta): ParseResult {
     if (!this.accepts(artifact)) throw new MizuhoParseError("invalid-artifact-metadata");
     requireRun(artifact);
-    const { accounts } = parseAccountPage(html(bytes));
+    const { accounts, otherAccountCount } = parseAccountPage(html(bytes));
     const observations: BalanceObservation[] = accounts.flatMap((account) =>
       (["account_balance", "available_balance"] as const).map((metric): BalanceObservation => ({
         kind: "balance",
@@ -122,7 +122,9 @@ export const mizuhoAccountList: Parser = {
     );
     return {
       observations,
-      warnings: [],
+      // The ordinary accounts are whole without them; the collector's usage
+      // check is what makes an account of another kind noticed (ADR 0152).
+      warnings: otherAccountCount === 0 ? [] : ["mizuho_other_account_kind_not_read"],
       issues: [],
       coverage: [
         containerClaim({
@@ -138,7 +140,7 @@ export const mizuhoAccountList: Parser = {
 
 export const mizuhoOrdinaryHistory: Parser = {
   name: "mizuho-ordinary-history",
-  version: "1.2.0",
+  version: "1.2.1",
   accepts(artifact: ArtifactMeta): boolean {
     const unit = historyUnit(artifact.fetchUnitKey);
     return (

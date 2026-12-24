@@ -66,4 +66,34 @@ test("snapshot run keeps the existing card-NNN plus durable-binding unit shape",
       .filter((row) => row.outputArtifactKey.startsWith("credit/"))
       .map((row) => row.transformerId),
   ).toEqual(["vpass-credit-json-sanitizer", "vpass-credit-json-sanitizer"]);
+  // Installment and cashing debt are noticed per card (ADR 0152).
+  const usage = async (fields: Record<string, unknown>) => {
+    const source = authori();
+    Object.assign(source.body.content.AuthoriShokaiDisplayServiceBean.authoriShokaiVo, fields);
+    const { reports } = (
+      await vpassCreditRunPlan(run, {
+        authori: JSON.stringify(source),
+        revo: JSON.stringify(revo()),
+      })
+    ).run;
+    return Object.fromEntries(
+      reports
+        .filter((report) => report.reportKind === "usage-check")
+        .map((report) => [report.reportRef, report.outcome]),
+    );
+  };
+  const installment = "usage-check.installment-balance.card-001";
+  const cashing = "usage-check.cashing-balance.card-001";
+  expect(await usage({ divisionBalance: "0" })).toEqual({
+    [installment]: "success",
+    [cashing]: "success",
+  });
+  expect(await usage({ divisionBalance: "12", cashingOnceBalance: "3" })).toEqual({
+    [installment]: "partial",
+    [cashing]: "partial",
+  });
+  expect(await usage({ divisionBalance: "", cashingBalance: null })).toEqual({
+    [installment]: "failed",
+    [cashing]: "failed",
+  });
 });

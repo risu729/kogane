@@ -129,6 +129,7 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
           ...(errorCode ? { failureCode: errorCode } : {}),
           failed: collection === undefined,
           partial: collection?.partial ?? false,
+          ...(collection === undefined ? {} : { otherAccountCount: collection.otherAccountCount }),
         });
         const complete =
           persisted.outcome === "persisted" || persisted.outcome === "already_persisted";

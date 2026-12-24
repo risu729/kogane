@@ -1026,3 +1026,57 @@ describe("ADR 0005 amendment (c): schedule pages beside the months", () => {
     await expect(plan([], 1)).rejects.toThrow("manifest_schedule_count_invalid");
   });
 });
+
+describe("a scheduled bonus payment is noticed per card (ADR 0152)", () => {
+  const row =
+    '<div class="content"><div class="item-cell"><div class="cell">2026/01/05</div><div class="cell">架空商店</div><div class="cell">2回払い</div><div class="cell">1,000円</div></div></div>';
+  const page = (rows: string, h1 = "ボーナス2回払いご利用代金明細(未確定分)") =>
+    redactedStatementHtml(
+      `<html><body><h1>${h1}</h1><div class="detail-list-01"><div class="head">ご利用日 ご利用先など 支払区分 ご利用金額</div>${rows}</div></body></html>`,
+    );
+  const empty =
+    '<div class="content"><div class="item-cell"><div class="cell w-100per">ご利用明細はございません。</div></div></div>';
+  const usage = async (
+    body: string | null,
+    code: "scheduled_payments_page" | "schedule_page_fetch" = "scheduled_payments_page",
+  ) => {
+    const base = connection("account-one");
+    const card = {
+      summary: {
+        ...base.summary,
+        schedulePages: [{ position: 7, code }],
+        schedulePageCount: code === "schedule_page_fetch" ? 0 : 1,
+      },
+      artifacts: [
+        ...base.artifacts,
+        ...(body === null
+          ? []
+          : [
+              {
+                dataset: "credit-schedule",
+                filename: "credit-schedule-07.html",
+                body,
+                mediaType: "text/html; charset=utf-8",
+                statementState: "unknown" as const,
+                period: "detailMonth-7",
+              },
+            ]),
+      ],
+    };
+    const plan = await myJcbRunPlan(input({ connections: [card, connection("account-two")] }));
+    return plan.run.reports
+      .filter((report) => report.reportKind === "usage-check")
+      .map((report) => [report.reportRef, report.outcome]);
+  };
+  const ref = "usage-check.bonus-payment.account-one";
+
+  test("an empty page reads unused and a row reads in use; a card without the page says nothing", async () => {
+    expect(await usage(page(empty))).toEqual([[ref, "success"]]);
+    expect(await usage(page(row))).toEqual([[ref, "partial"]]);
+  });
+
+  test("a page that was not fetched, or of another heading, is unreadable", async () => {
+    expect(await usage(null, "schedule_page_fetch")).toEqual([[ref, "failed"]]);
+    expect(await usage(page(empty, "架空のご利用明細"))).toEqual([[ref, "failed"]]);
+  });
+});

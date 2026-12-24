@@ -647,6 +647,16 @@ export function schedulePageKind(html: string): MyJcbSchedulePageKind {
 }
 
 /**
+ * The rows of a ボーナス払い page (amendment j), an empty ledger's notice not
+ * counted, or undefined for a page that is not one or shows no ledger.
+ */
+export function bonusPaymentRowCount(html: string): number | undefined {
+  if (schedulePageKind(html) !== "bonus") return undefined;
+  const page = readMyJcbStatementPage(parse(html));
+  return page.ledgerCount === 0 ? undefined : page.rowCount;
+}
+
+/**
  * Every payment month (`YYYY-MM`) a page's `h2` headings state: normally none
  * or one. A closed statement page names its payment in an `h2`, undated
  * (「YYYY年M月お支払い分のカードご利用明細」) or dated

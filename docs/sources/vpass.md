@@ -208,3 +208,13 @@ false login flags, unsuccessful result codes and malformed financial content
 remain rejected. This compatibility correction adds no new financial meaning,
 precision or provider-data catalogue coverage. Production publication after
 release remains a separate verification step.
+
+## Installment and cashing debt (2026-12-24)
+
+No card has an installment or cashing debt: in the captures of 2026-12-23 all
+seven cards state zero for `divisionBalance` and for the four cashing balances,
+whose rows are hidden. The exact amount of an installment debt, stated here in
+steps of 1,000 JPY, can't be observed until there is one. Each card's daily
+credit run answers two usage checks ([ADR 0152](../adr/0152-usage-checks.md))
+from the same answer: `installment-balance` and `cashing-balance`, `in_use` when
+a balance is not zero.

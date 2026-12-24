@@ -941,6 +941,8 @@ describe("a core failure keeps the steps that finished (ADR 0099 amendment 2026-
         outcome: "partial",
         safeErrorCode: "core_wallet_failed",
       }),
+      // The stored overall balance still answers; the fixture's has no product rows.
+      expect.objectContaining({ reportRef: "usage-check.other-products", outcome: "failed" }),
     ]);
     // No WALLET month, so no `wallet-months` coverage range and no summary.
     expect(terminal.ranges.map((range: { rangeKey: string }) => range.rangeKey)).toEqual([

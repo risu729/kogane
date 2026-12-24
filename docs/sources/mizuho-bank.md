@@ -940,3 +940,16 @@ suspension, or need for non-owner information.
 - [Point Mall guide](https://www.mizuhobank.co.jp/mmc/mizuhopointmall/ebook/)
 - [Personal bank API scope](https://www.mizuhobank.co.jp/company/activity/api/policy/index.html)
 - [Contracted electronic payment service providers](https://www.mizuhobank.co.jp/company/activity/api/index.html)
+
+## An account of another kind (2026-12-24)
+
+The account list is the page every product's balance entry leads to
+([above](#registered-deposit-products-checked-on-2026-11-09-utc)), so a time,
+foreign-currency or Global Account deposit would show there as a further card.
+Until now such a card failed the whole run with `unsupported-account-kind`. The
+collector and `mizuho-account-list` 1.1.0 now read the ordinary accounts and
+count the cards that state another kind (`txtAccType_NNN` other than
+`普通預金`). The count is the usage check `other-accounts`
+([ADR 0152](../adr/0152-usage-checks.md)). Such a card has not been observed: a
+card that states no kind, and a list without an ordinary account, are still
+refused.

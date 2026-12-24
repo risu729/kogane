@@ -118,6 +118,7 @@ export async function runSharedCollection(env: Env, read: ReadWindow): Promise<S
       transactionCount,
       artifacts,
       failures,
+      core: true,
       acquisitionSessionRef: runId,
       ...(progress.stopped === undefined ? {} : { coreSteps: progress.stopped }),
     } as const;
@@ -166,6 +167,7 @@ export async function runSharedCollection(env: Env, read: ReadWindow): Promise<S
         transactionCount: 0,
         artifacts: supplement.artifacts,
         failures: supplement.failures,
+        core: false,
       } as const;
       try {
         const supplementalOutcome = await persistSharedRun(

@@ -134,15 +134,32 @@ function uniqueIndexes(rows: readonly { sourceIndex: string }[]): void {
   if (new Set(rows.map((row) => row.sourceIndex)).size !== rows.length) fail("duplicate-row-index");
 }
 
+/** What the card of another product states as its kind; null for an ordinary deposit's. */
+function otherAccountKind(card: Node): string | null {
+  const kind = value(card, `txtAccType_${indexFrom(card, "txtAccType_")}`);
+  return kind === "" || kind === "普通預金" ? null : kind;
+}
+
 /**
  * Ordinary JPY account records. Amounts are canonical integer yen strings.
  * Returned branch/account identifiers and monetary values are private data.
+ *
+ * `otherAccountCount` counts the cards that state another kind (a time or a
+ * foreign-currency deposit). None has been observed, so nothing else on them
+ * is read; they don't keep the ordinary accounts from being read. A page with
+ * no ordinary account, or a card that states no kind, is still refused.
  */
-export function parseAccountPage(html: string): { source: "mizuho"; accounts: MizuhoAccount[] } {
+export function parseAccountPage(html: string): {
+  source: "mizuho";
+  accounts: MizuhoAccount[];
+  otherAccountCount: number;
+} {
   const page = form(html, "BALINQ_03010B");
   const cards = find(page, (n) => classes(n).includes("btn-account"));
   if (!cards.length) fail("unrecognized-empty-state");
-  const accounts = cards.map((card): MizuhoAccount => {
+  const ordinary = cards.filter((card) => otherAccountKind(card) === null);
+  if (!ordinary.length) fail("unsupported-account-kind");
+  const accounts = ordinary.map((card): MizuhoAccount => {
     const sourceIndex = indexFrom(card, "txtAccType_");
     if (
       value(card, `txtAccType_${sourceIndex}`) !== "普通預金" ||
@@ -164,7 +181,7 @@ export function parseAccountPage(html: string): { source: "mizuho"; accounts: Mi
   uniqueIndexes(accounts);
   const identities = accounts.map((a) => `${a.branchCode}-${a.accountNumber}`);
   if (new Set(identities).size !== accounts.length) fail("duplicate-account");
-  return { source: "mizuho", accounts };
+  return { source: "mizuho", accounts, otherAccountCount: cards.length - ordinary.length };
 }
 
 function date(input: string): string {

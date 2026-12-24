@@ -44,6 +44,8 @@ import {
   type TerminalTransformation,
   type TerminalUnit,
   sha256Hex,
+  usageCheckReport,
+  type UsageCheckResult,
 } from "../../../packages/collection/src/index";
 import {
   deriveVpassCardBinding,
@@ -649,6 +651,37 @@ export function sharedRunDiagnostic(
   };
 }
 
+/** Cashing debt fields of `authoriShokaiVo`; the page hides their rows for a card without cashing. */
+const CASHING_FIELDS = [
+  "cashingBalance",
+  "cashingOnceBalance",
+  "cashingRevoBalance",
+  "overseasCashingBalance",
+] as const;
+
+/**
+ * Whether the available-credit page shows a debt whose exact amount Kogane
+ * does not collect (ADR 0152): installments, which it states only in steps of
+ * 1,000 JPY, and cashing, whose rows are not published. A hidden row's zero is
+ * no balance (ADR 0105), but a card with no such debt has nothing to collect.
+ */
+function creditUsage(authoriRawJson: string, fields: readonly string[]): UsageCheckResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(authoriRawJson);
+  } catch {
+    return "unreadable";
+  }
+  const bean = objectField(
+    objectField(objectField(parsed, "body"), "content"),
+    "AuthoriShokaiDisplayServiceBean",
+  );
+  const values = fields.map((field) => objectField(objectField(bean, "authoriShokaiVo"), field));
+  if (!values.every((value) => typeof value === "string" && /^[+-]?\d{1,16}$/u.test(value)))
+    return "unreadable";
+  return values.every((value) => /^[+-]?0+$/u.test(value as string)) ? "unused" : "in_use";
+}
+
 /** An independent per-card daily snapshot run, preserving the existing binding contract. */
 export async function vpassCreditRunPlan(
   run: VpassCardRun,
@@ -705,6 +738,19 @@ export async function vpassCreditRunPlan(
       runId: `${run.sessionRunId}-credit-${run.cardLabel}`,
       acquisitionSessionRef: run.sessionRunId,
       coverageStatus: "complete",
+      reports: [
+        ...base.run.reports,
+        usageCheckReport(
+          "installment-balance",
+          creditUsage(credit.authori, ["divisionBalance"]),
+          run.cardLabel,
+        ),
+        usageCheckReport(
+          "cashing-balance",
+          creditUsage(credit.authori, CASHING_FIELDS),
+          run.cardLabel,
+        ),
+      ],
       units: base.run.units.map((unit) =>
         unit.unitKey === run.cardLabel
           ? { ...unit, artifactCount: 5, coverageStatus: "complete" as const }
