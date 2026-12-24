@@ -160,7 +160,7 @@ collection, then the schedule is enabled.
 
 ## Amendment 2026-12-10: statement PDFs
 
-- Status: proposed
+- Status: accepted (in production since the merge)
 - Date: 2026-12-10
 - Carried by: `statementWalk` in
   `services/collector-prestia-bank/src/client.ts`, `readStatementRows` and
@@ -196,10 +196,9 @@ recording the stored months.
   keeping a stored-months list would be new state.
 - **Stored shape.** Each PDF is artifact `statement/<YYYY-MM>.pdf`, role
   `provider_export`, `application/pdf`, kept byte for byte with no step, in its
-  own unit `statement:<YYYY-MM>` (kind `document`). No parser reads it, so it
-  registers with no dataset and publishes nothing. Two downloads of one
-  statement had identical bytes, so a month read again stores the same content
-  object.
+  own unit `statement:<YYYY-MM>` (kind `document`). No parser read it at first;
+  since the last 2026-12-24 amendment one does. Two downloads of one statement
+  had identical bytes, so a month read again stores the same content object.
 - **Fail closed.** The list must be exactly one `table.mc_table-normal__1` whose
   rows each hold `YYYY/MM` (of the searched year) and one 閲覧する link whose
   `doTransaction` index equals the row position, with distinct months and one to
@@ -228,17 +227,18 @@ year (seven are offered against six years kept) or years before the account
 opened can still be empty: the monthly walk then ends there and its run is
 `partial`, which the account-connection review skips. Whether opening a
 statement marks it as viewed on the bank side was not checked. The catalogue
-type `document` stays `not_collected` because no parser reads the PDFs.
+type `document` stays `not_collected`: the last amendment reads the PDFs as
+movements, not as documents.
 
 Verification: collector tests on a synthetic provider (daily and monthly
 walks, per-list forms, wrong type, size caps, list messages, HTTP errors, a
 stopped activity walk), Worker tests of the stored units, and a Processor test
-from run plan through registration (statements with no dataset, balance still
-published).
+from run plan through registration.
 
 ## Amendment 2026-12-24: a requested run reads every statement
 
-- Status: proposed
+- Status: accepted (merged 2026-12-24 in
+  [PR 2195](https://github.com/risu729/kogane/pull/2195))
 - Date: 2026-12-24
 - Carried by: `ScheduledCollection.runOperation` in
   `services/collector-prestia-bank/src/schedule-entrypoint.ts` and
@@ -261,7 +261,7 @@ and a separate flag or action on the request (rejected: requests are rare, and
 an operator who asks for one wants what the source has; the request record
 would need a new field through the App, CORE and every collector).
 
-Consequences: the full walk has not run in production yet. Requests to the
+Consequences: requests to the
 bank run one after another, newest year first, and nothing is resumed: a run
 that reaches the 240 s limit keeps the newest statements, and a second request
 starts from the newest again. If that happens, raise the limit (the lease
@@ -274,3 +274,76 @@ so the run's log line (`statementCount`, `statementListedCount`,
 Verification: collector tests of a requested walk on an ordinary day, a Worker
 test that only the caller's request asks for it, and the operation RPC test of
 the entrypoint.
+
+Result (requested run of 2026-12-24 14:45 UTC): 22 statements listed and kept,
+well inside the time limit. The first holds the
+rows that opened the accounts, so this is the whole history. The next older
+year's list was refused (`statement-list-unknown`), so the run was `partial`.
+
+## Amendment 2026-12-24: reading the statement PDFs
+
+- Status: proposed
+- Date: 2026-12-24
+- Carried by: `packages/parsers/src/pdf-text.ts`,
+  `packages/parsers/src/parsers/prestia-bank-statement.ts`,
+  `prestiaMovementKeys` in
+  `packages/parsers/src/parsers/prestia-bank-activity.ts`, `TRANSACTIONS_SQL` in
+  `packages/read-model/src/sql.ts`, migration 0162, `terminal-registration-v13`
+- Related:
+  [Statement PDF contents](../sources/prestia.md#statement-pdf-contents-2026-12-24)
+
+The owner asked on 2026-12-24 at 13:33 UTC to also process the transactions
+inside the statement PDFs. They reach back to the account's opening; the
+activity page covers 180 days.
+
+- **Text.** `readPdfTextRuns` returns each drawn text with its page position. It
+  reads only the PDF features the statements use and refuses any other with a
+  closed code. It knows nothing of PRESTIA, so another provider's PDF can use
+  it.
+- **Rows.** Savings and foreign time-deposit movements of chapter
+  お取引明細（異動明細）. A cell must share the edge of one column heading,
+  every savings balance must follow from the one before it, a time-deposit date
+  must equal its deposit or maturity date, and every page must be present.
+  Anything else fails that PDF with a closed code, and publishes none of its
+  rows.
+- **One movement, two sources.** Both parsers state
+  `extra._kogane.movementKey`: account as the statement prints it, currency,
+  date, signed amount and the index among equal rows. The current-transaction
+  read keeps one row per key and prefers the activity row, which exists first
+  and holds the exchange rate and the English description. When the row leaves
+  the 180-day window, or was never in it, the statement row is shown. The
+  description is not in the key because the two texts differ.
+- **Time deposits.** A new deposit is an inflow and a maturity an outflow of the
+  account `prestia-bank:account:<account>:<CCY>:deposit:<number>`, the name the
+  balance parser uses. The other side is the savings row. They have no movement
+  key: no other page states them.
+- **Masked account.** The statements print a 7-digit yen account as `XXXX` and
+  three digits. Its rows keep that form, `prestia-bank:account:XXXX<nnn>:JPY`.
+  The full number is not guessed; the two names are joined as one account by an
+  account mapping.
+- **Registration.** v13 gives the PDFs the dataset `prestia-bank-statement-pdf`
+  and registers stored runs again, so PDFs kept earlier are read without a new
+  login. Unit scope (migration 0162) lets the PDFs of a `partial` run publish.
+- **Older years.** A year whose list is refused no longer ends the walk. The run
+  records the code and reads the next year, and logs the message codes the page
+  prints, never its text. An empty year keeps the run `partial` until its code
+  has been seen and can be accepted.
+
+Options considered: a PDF library (rejected: megabytes in the Processor bundle
+for one font and one layout), OCR (rejected: the text is exact in the file),
+dropping statement rows newer than the activity window's start (rejected: a
+failed activity unit would then hide movements), matching on the description
+(rejected: it differs), and preferring the statement row (rejected: a movement
+would change its description and lose its rate when its statement appears).
+
+Consequences: activity parser 1.1.0 reads the stored activity pages again to
+state the key. Two equal movements on one day have no order both pages share,
+so the pairing of descriptions within such a pair is not certain; the count and
+the sum are. Money Forward stays a separate source, as for the other banks.
+Statement rows are bank movements; no event is written from them.
+
+Verification: parser tests on synthetic PDFs with the observed positions, a
+read-model test of the preference, and a Processor test from run plan to one
+shown row. Read locally without recording any value, the 22 stored PDFs parse,
+their balances run on without a gap, and the 94 rows of the activity page match
+theirs one to one.

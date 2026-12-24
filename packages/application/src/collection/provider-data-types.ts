@@ -127,7 +127,7 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   prestia: [
     collected("balance", ["prestia-bank-balances"]),
     collected("cash_movement", ["prestia-bank-activity", "prestia-bank-statement"]),
-    partial("term_deposit", ["prestia-bank-balances"], 454),
+    partial("term_deposit", ["prestia-bank-balances", "prestia-bank-statement"], 454),
     missing("document", 454),
   ],
   // SBI証券: domestic and US positions and trades, retained yen and observed

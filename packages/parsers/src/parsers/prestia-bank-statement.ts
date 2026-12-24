@@ -97,99 +97,142 @@ function isoDate(text: string): string {
   return iso;
 }
 
-interface SavingsRow {
+interface StatementRow {
   date: string;
   description: string;
   direction: "outflow" | "inflow";
-  /** Unsigned, as printed without grouping. */
-  amount: { text: string; scale: number };
-  balance: string;
+  /** Unsigned, as printed without grouping or currency. */
+  amount: Amount;
   page: number;
   y: number;
 }
+interface SavingsRow extends StatementRow {
+  balance: string;
+}
 interface SavingsTable {
+  /** As printed: a 7-digit account shows only its last three digits (`XXXX123`). */
   accountNumber: string;
   currency: string;
   rows: SavingsRow[];
 }
+/** One time-deposit movement; the savings row beside it is its other side. */
+interface DepositRow extends StatementRow {
+  accountNumber: string;
+  currency: string;
+  /** Five digits, as the balance page prints it. */
+  depositNumber: string;
+  depositDate: string;
+  maturityDate: string;
+  /** Paid out after tax; stated on a maturity row only. */
+  netReceived?: string;
+}
 
-const SAVINGS = "■外貨流動性預金";
-/** Known sections whose rows are not published (docs/sources/prestia.md). */
-const NOT_PUBLISHED = new Set(["■外貨定期性預金"]);
-const SAVINGS_HEADINGS = ["日付", "お支払金額", "お預り金額", "摘要", "差引残高"];
-
-function printedAmount(text: string): { text: string; scale: number } {
-  return (
-    (/^[\d,]+(?:\.\d+)?$/u.test(text) && decimalText(text)) || fail("statement-amount-invalid")
-  );
+/** An amount as printed without grouping, exact. */
+interface Amount {
+  text: string;
+  scale: number;
 }
 /** Fraction digits the balance check keeps; no currency prints more. */
 const CHECK_SCALE = 6;
 /** An exact unsigned decimal as an integer of `CHECK_SCALE` fraction digits. */
-function scaled(amount: { text: string; scale: number }): bigint {
+function scaled(amount: Amount): bigint {
   if (amount.scale > CHECK_SCALE) fail("statement-amount-invalid");
   const [whole, fraction = ""] = amount.text.split(".") as [string, string?];
   return BigInt(whole + fraction.padEnd(CHECK_SCALE, "0"));
 }
+/** An unsigned amount after exactly the prefix its table prints. */
+function printedAmount(text: string, prefix: string): Amount {
+  const digits = text.startsWith(prefix) ? text.slice(prefix.length) : "";
+  return (
+    (/^[\d,]+(?:\.\d+)?$/u.test(digits) && decimalText(digits)) || fail("statement-amount-invalid")
+  );
+}
+const labels = (line: Line | undefined): string =>
+  (line?.cells ?? []).map((cell) => cell.text).join("|");
 
-function savingsTables(lines: readonly Line[]): SavingsTable[] {
+/**
+ * A line's cells by column. A cell belongs to the column whose heading edge it
+ * shares (left for text, right for amounts); any other cell fails the line.
+ */
+function columns<Name extends string>(
+  line: Line,
+  edges: Readonly<Record<Name, { x: number } | { right: number }>>,
+): Partial<Record<Name, string>> {
+  const found: Partial<Record<Name, string>> = {};
+  for (const cell of line.cells) {
+    const names = (Object.keys(edges) as Name[]).filter((name) => {
+      const edge = edges[name];
+      return "x" in edge ? near(cell.x, edge.x) : near(cell.right, edge.right);
+    });
+    if (names.length !== 1 || found[names[0]!] !== undefined) return fail("statement-row-unknown");
+    found[names[0]!] = cell.text;
+  }
+  return found;
+}
+
+const YEN_SAVINGS = "■円普通預金";
+const FOREIGN_SAVINGS = "■外貨流動性預金";
+const FOREIGN_TIME = "■外貨定期性預金";
+const SAVINGS_HEADINGS = "日付|お支払金額|お預り金額|摘要|差引残高";
+/** The row that opens an account, with no money in it. */
+const OPENING = "お預り（おはじめ）";
+
+/**
+ * The account a table names. Only the foreign savings table states a currency;
+ * a savings account of the provider's 7-digit form is masked to three digits.
+ */
+function accountLine(line: Line, foreign: boolean): { accountNumber: string; currency: string } {
+  const match = (
+    foreign ? /^口座番号\|(\d{8})\|通貨\|([A-Z]{3})$/u : /^口座番号\|(\d{8}|XXXX\d{3})$/u
+  ).exec(labels(line));
+  if (!match) return fail("statement-account-unknown");
+  return { accountNumber: match[1]!, currency: match[2] ?? "JPY" };
+}
+
+function savingsTables(lines: readonly Line[], foreign: boolean): SavingsTable[] {
   const tables: SavingsTable[] = [];
   let at = 0;
   while (at < lines.length) {
-    // 口座番号 | <number> | 通貨 | <ISO code>
-    const account = lines[at]!.cells.map((cell) => cell.text);
-    if (
-      account.length !== 4 ||
-      account[0] !== "口座番号" ||
-      !/^\d{8}$/u.test(account[1]!) ||
-      account[2] !== "通貨" ||
-      !/^[A-Z]{3}$/u.test(account[3]!)
-    )
-      return fail("statement-account-unknown");
-    const head = lines[at + 1]?.cells ?? [];
-    if (head.map((cell) => cell.text).join("|") !== SAVINGS_HEADINGS.join("|"))
-      return fail("statement-table-unknown");
-    const [date, withdrawal, deposit, description, balance] = head as [
+    const account = accountLine(lines[at]!, foreign);
+    const head = lines[at + 1];
+    if (labels(head) !== SAVINGS_HEADINGS) return fail("statement-table-unknown");
+    const [date, withdrawal, deposit, description, balance] = head!.cells as [
       Cell,
       Cell,
       Cell,
       Cell,
       Cell,
     ];
+    const edges = {
+      date: { x: date.x },
+      withdrawal: { right: withdrawal.right },
+      deposit: { right: deposit.right },
+      description: { x: description.x },
+      balance: { right: balance.right },
+    };
+    const prefix = foreign ? "" : account.currency;
     const rows: SavingsRow[] = [];
     let previous: bigint | null = null;
+    let current: SavingsRow | null = null;
     let closed = false;
+    // A table that reaches the page's end goes on at the top of the next page,
+    // without its headings.
     for (at += 2; at < lines.length && lines[at]!.cells[0]!.text !== "口座番号"; at += 1) {
       const line = lines[at]!;
-      // Each cell belongs to the column whose edge it shares; any other fails.
-      const take = (match: (cell: Cell) => boolean): string | undefined => {
-        const found = line.cells.filter(match);
-        if (found.length > 1) fail("statement-row-unknown");
-        return found[0]?.text;
-      };
-      const cells = {
-        date: take((cell) => near(cell.x, date.x)),
-        withdrawal: take((cell) => near(cell.right, withdrawal.right)),
-        deposit: take((cell) => near(cell.right, deposit.right)),
-        description: take((cell) => near(cell.x, description.x)),
-        balance: take((cell) => near(cell.right, balance.right)),
-      };
-      if (Object.values(cells).filter((cell) => cell !== undefined).length !== line.cells.length)
-        fail("statement-row-unknown");
+      const cells = columns(line, edges);
       if (closed) fail("statement-row-unknown");
       if (cells.date === undefined) {
         // A further line of the row's description.
-        const row = rows.at(-1);
-        if (!row || cells.description === undefined || line.cells.length !== 1)
+        if (!current || cells.description === undefined || line.cells.length !== 1)
           return fail("statement-row-unknown");
-        row.description += ` ${cells.description}`;
+        current.description += ` ${cells.description}`;
         continue;
       }
-      const stated = printedAmount(cells.balance ?? "");
+      const rowDate = isoDate(cells.date);
+      const stated = printedAmount(cells.balance ?? "", prefix);
       const after = scaled(stated);
-      if (line.cells.length === 2) {
+      if (foreign && line.cells.length === 2) {
         // The closing line: a date and the balance the last row left.
-        isoDate(cells.date);
         if (previous !== after) fail("statement-balance-mismatch");
         closed = true;
         continue;
@@ -199,50 +242,154 @@ function savingsTables(lines: readonly Line[]): SavingsTable[] {
         (cells.withdrawal === undefined) === (cells.deposit === undefined)
       )
         return fail("statement-row-unknown");
-      const amount = printedAmount((cells.withdrawal ?? cells.deposit)!);
+      const amount = printedAmount((cells.withdrawal ?? cells.deposit)!, prefix);
       const moved = scaled(amount) * (cells.withdrawal === undefined ? 1n : -1n);
-      if (moved === 0n) fail("statement-amount-invalid");
+      if (moved === 0n) {
+        // Only the row that opens an account moves nothing; it is no movement.
+        if (cells.description !== OPENING || after !== 0n || previous !== null)
+          fail("statement-amount-invalid");
+        previous = after;
+        current = null;
+        continue;
+      }
       if (previous !== null && previous + moved !== after) fail("statement-balance-mismatch");
       previous = after;
-      rows.push({
-        date: isoDate(cells.date),
+      current = {
+        date: rowDate,
         description: cells.description,
         direction: cells.withdrawal === undefined ? "inflow" : "outflow",
         amount,
         balance: stated.text,
         page: line.page,
         y: line.y,
-      });
+      };
+      rows.push(current);
     }
-    if (!rows.length || !closed) fail("statement-table-unknown");
-    tables.push({ accountNumber: account[1]!, currency: account[3]!, rows });
+    if (previous === null || closed !== foreign) fail("statement-table-unknown");
+    tables.push({ ...account, rows });
   }
   return tables;
 }
 
-/** The savings tables of one statement. */
-export function readPrestiaStatement(bytes: Uint8Array): SavingsTable[] {
+const TIME_HEADINGS = [
+  "口座種類|日付|お支払金額|お預り金額|摘要",
+  "預入番号|（預入日）|（税引後受取額）|（満期日）",
+];
+const NEW_DEPOSIT = "新規お預入";
+const MATURITY = "満期お支払";
+
+/** Two lines per movement: what moved, then the deposit it belongs to. */
+function timeDeposits(lines: readonly Line[]): DepositRow[] {
+  const rows: DepositRow[] = [];
+  let at = 0;
+  while (at < lines.length) {
+    const { accountNumber } = accountLine(lines[at]!, false);
+    const [upper, lower] = [lines[at + 1], lines[at + 2]];
+    if (labels(upper) !== TIME_HEADINGS[0] || labels(lower) !== TIME_HEADINGS[1])
+      return fail("statement-table-unknown");
+    const [kind, , withdrawal, deposit, description] = upper!.cells as [
+      Cell,
+      Cell,
+      Cell,
+      Cell,
+      Cell,
+    ];
+    const first = rows.length;
+    for (at += 3; at < lines.length && lines[at]!.cells[0]!.text !== "口座番号"; at += 2) {
+      const [line, detail] = [lines[at]!, lines[at + 1]];
+      if (!detail) return fail("statement-row-unknown");
+      // Dates are set off their heading, so they are the cell that fits no edge.
+      const split = (whole: Line): { date: string; rest: Line } => {
+        const [head, middle, ...rest] = whole.cells;
+        if (!head || !middle) return fail("statement-row-unknown");
+        return { date: middle.text, rest: { ...whole, cells: [head, ...rest] } };
+      };
+      const edges = {
+        kind: { x: kind.x },
+        withdrawal: { right: withdrawal.right },
+        deposit: { right: deposit.right },
+        description: { x: description.x },
+      };
+      const moved = split(line);
+      const cells = columns(moved.rest, edges);
+      const named = split(detail);
+      const details = columns(named.rest, edges);
+      const matured = cells.description === MATURITY;
+      const money = /^([A-Z]{3})(.+)$/u.exec((matured ? cells.withdrawal : cells.deposit) ?? "");
+      const date = isoDate(moved.date);
+      const number = /^\d{1,5}$/u.exec(details.kind ?? "")?.[0];
+      const bracketed = (text: string | undefined): string =>
+        /^\((.+)\)$/u.exec(text ?? "")?.[1] ?? fail("statement-row-unknown");
+      if (
+        cells.kind !== "外貨定期預金" ||
+        !(matured || cells.description === NEW_DEPOSIT) ||
+        (matured ? cells.deposit : cells.withdrawal) !== undefined ||
+        !money ||
+        !number ||
+        details.description === undefined ||
+        matured !== (details.withdrawal !== undefined)
+      )
+        return fail("statement-row-unknown");
+      const depositDate = isoDate(bracketed(named.date));
+      const maturityDate = isoDate(bracketed(details.deposit));
+      if ((matured ? maturityDate : depositDate) !== date) fail("statement-row-unknown");
+      const currency = money[1]!;
+      const amount = printedAmount(money[2]!, "");
+      if (scaled(amount) === 0n) fail("statement-amount-invalid");
+      rows.push({
+        accountNumber,
+        currency,
+        depositNumber: number.padStart(5, "0"),
+        depositDate,
+        maturityDate,
+        ...(matured
+          ? { netReceived: printedAmount(bracketed(details.withdrawal), currency).text }
+          : {}),
+        date,
+        description: `${cells.description} ${details.description}`,
+        direction: matured ? "outflow" : "inflow",
+        amount,
+        page: line.page,
+        y: line.y,
+      });
+    }
+    if (rows.length === first) fail("statement-table-unknown");
+  }
+  return rows;
+}
+
+export interface PrestiaStatementRows {
+  savings: SavingsTable[];
+  deposits: DepositRow[];
+}
+
+/** Every movement of one statement, table by table. */
+export function readPrestiaStatement(bytes: Uint8Array): PrestiaStatementRows {
   const lines = bodyLines(readPdfTextRuns(bytes));
+  const result: PrestiaStatementRows = { savings: [], deposits: [] };
   const notes = lines.findIndex((line) => joined(line) === NOTES);
   if (notes < 0) fail("statement-chapter-unknown");
   const chapters = lines.slice(0, notes);
   const start = chapters.findIndex((line) => joined(line) === MOVEMENTS);
-  if (start < 0) return [];
+  if (start < 0) return result;
   // Chapter headings are the only text set this large.
   const next = chapters.findIndex((line, index) => index > start && line.size > 13);
   const chapter = chapters.slice(start + 1, next < 0 ? undefined : next);
-  const tables: SavingsTable[] = [];
+  if (!chapter.length) fail("statement-section-unknown");
   for (let at = 0; at < chapter.length;) {
     const heading = joined(chapter[at]!);
     const end = chapter.findIndex((line, index) => index > at && joined(line).startsWith("■"));
     const section = chapter.slice(at + 1, end < 0 ? undefined : end);
-    if (heading === SAVINGS) tables.push(...savingsTables(section));
-    else if (!NOT_PUBLISHED.has(heading)) fail("statement-section-unknown");
+    if (!section.length) fail("statement-section-unknown");
+    if (heading === YEN_SAVINGS) result.savings.push(...savingsTables(section, false));
+    else if (heading === FOREIGN_SAVINGS) result.savings.push(...savingsTables(section, true));
+    else if (heading === FOREIGN_TIME) result.deposits.push(...timeDeposits(section));
+    else fail("statement-section-unknown");
     at = end < 0 ? chapter.length : end;
   }
-  const accounts = tables.map((table) => `${table.accountNumber}:${table.currency}`);
+  const accounts = result.savings.map((table) => `${table.accountNumber}:${table.currency}`);
   if (new Set(accounts).size !== accounts.length) fail("statement-account-unknown");
-  return tables;
+  return result;
 }
 
 export const prestiaBankStatement: Parser = {
@@ -266,51 +413,83 @@ export const prestiaBankStatement: Parser = {
     )
       fail("unsuccessful-fetch-unit");
     if (!bytes.length || bytes.length > MAX_PDF_BYTES) fail("statement-size-invalid");
+    const { savings, deposits } = readPrestiaStatement(bytes);
     const observations: TransactionObservation[] = [];
     const movementKey = prestiaMovementKeys();
     const occurrences = new Map<string, number>();
-    for (const { accountNumber, currency, rows } of readPrestiaStatement(bytes)) {
-      const sourceAccount = `prestia-bank:account:${accountNumber}:${currency}`;
-      for (const row of rows) {
-        const amountText = (row.direction === "outflow" ? "-" : "") + row.amount.text;
-        const amountMinor = decimalToMinorUnits(amountText, currency);
-        const fingerprint = stableFingerprint({
-          account: sourceAccount,
-          date: row.date,
-          description: row.description,
-          amountText,
-          currency,
-        });
-        const occurrence = occurrences.get(fingerprint) ?? 0;
-        occurrences.set(fingerprint, occurrence + 1);
-        observations.push({
-          kind: "transaction",
-          sourceAccount,
-          externalId: `prestia-bank-statement:${fingerprint}:${occurrence}`,
-          status: "posted",
-          amountText,
-          amountScale: row.amount.scale,
-          ...(amountMinor === undefined ? {} : { amountMinor }),
-          currency,
-          description: row.description,
-          asOf: `${row.date}T00:00:00+09:00`,
-          observedAt: artifact.fetchedAt,
-          rawLocator: `pdf:page=${row.page};y=${row.y.toFixed(1)}`,
-          extra: {
-            accountNumber,
-            balanceAfter: row.balance,
-            _kogane: {
-              direction: row.direction,
-              amountSignSource: "debit-credit-column",
-              identityOrigin: "provider-fields-and-occurrence",
-              duplicateOccurrenceScope: "capture",
-              sourceView: "statement-pdf",
-              movementKey: movementKey({ accountNumber, currency, date: row.date, amountText }),
-            },
+    const publish = (
+      row: StatementRow,
+      sourceAccount: string,
+      currency: string,
+      stated: Record<string, unknown>,
+      identity: Record<string, unknown> = {},
+    ) => {
+      const amountText = (row.direction === "outflow" ? "-" : "") + row.amount.text;
+      const amountMinor = decimalToMinorUnits(amountText, currency);
+      const fingerprint = stableFingerprint({
+        account: sourceAccount,
+        date: row.date,
+        description: row.description,
+        amountText,
+        currency,
+      });
+      const occurrence = occurrences.get(fingerprint) ?? 0;
+      occurrences.set(fingerprint, occurrence + 1);
+      observations.push({
+        kind: "transaction",
+        sourceAccount,
+        externalId: `prestia-bank-statement:${fingerprint}:${occurrence}`,
+        status: "posted",
+        amountText,
+        amountScale: row.amount.scale,
+        ...(amountMinor === undefined ? {} : { amountMinor }),
+        currency,
+        description: row.description,
+        asOf: `${row.date}T00:00:00+09:00`,
+        observedAt: artifact.fetchedAt,
+        rawLocator: `pdf:page=${row.page};y=${row.y.toFixed(1)}`,
+        extra: {
+          ...stated,
+          _kogane: {
+            direction: row.direction,
+            amountSignSource: "debit-credit-column",
+            identityOrigin: "provider-fields-and-occurrence",
+            duplicateOccurrenceScope: "capture",
+            sourceView: "statement-pdf",
+            ...identity,
           },
-        });
-      }
-    }
+        },
+      });
+    };
+    for (const { accountNumber, currency, rows } of savings)
+      for (const row of rows)
+        publish(
+          row,
+          `prestia-bank:account:${accountNumber}:${currency}`,
+          currency,
+          { accountNumber, balanceAfter: row.balance },
+          {
+            movementKey: movementKey({
+              accountNumber,
+              currency,
+              date: row.date,
+              amountText: (row.direction === "outflow" ? "-" : "") + row.amount.text,
+            }),
+          },
+        );
+    for (const row of deposits)
+      publish(
+        row,
+        `prestia-bank:account:${row.accountNumber}:${row.currency}:deposit:${row.depositNumber}`,
+        row.currency,
+        {
+          accountNumber: row.accountNumber,
+          depositNumber: row.depositNumber,
+          depositDate: row.depositDate,
+          maturityDate: row.maturityDate,
+          ...(row.netReceived === undefined ? {} : { netReceived: row.netReceived }),
+        },
+      );
     return {
       observations,
       warnings: [],

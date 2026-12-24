@@ -679,7 +679,8 @@ const TRANSACTIONS_SQL = `WITH ${TRANSACTION_CTES}
                            'sbi-shinsei-savings-activity',
                            'epos-payment-history',
                            'v-point-pay-notification-event',
-                           'mercari-sales-history'
+                           'mercari-sales-history',
+                           'prestia-bank-statement'
                          ) AND t.external_id IS NOT NULL
                       THEN json_array(fa.source_id, t.source_account,
                         CASE WHEN p.parser_name IN (

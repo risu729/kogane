@@ -16,6 +16,9 @@ import {
   savingsTable,
   section,
   statementPdf,
+  timeDepositTable,
+  yenTable,
+  type FixtureDeposit,
   type FixtureRow,
 } from "./prestia-bank-statement-fixture.ts";
 
@@ -153,6 +156,130 @@ describe("PRESTIA statement PDF", () => {
     expect(code(statementPdf([[...body.slice(0, 2), ...open.texts]]))).toBe(
       "statement-table-unknown",
     );
+  });
+
+  const YEN_ROWS: FixtureRow[] = [
+    ["2040/ 1/ 9", "", "0", ["お預り（おはじめ）"], "0"],
+    ["2040/ 1/15", "", "50,000", ["合成振込", "SYNTHETIC SENDER"], "50,000"],
+    ["2040/ 1/31", "1,200", "", ["合成送金", "REF NO.1"], "48,800"],
+  ];
+  const yenPages = (rows: readonly FixtureRow[], breakAfter?: number) => {
+    const masked = yenTable(650.3, "XXXX357", rows, breakAfter);
+    const start = [
+      ...chapter(694.5, "お取引明細（異動明細）"),
+      ...section(674.3, "■円普通預金"),
+      ...masked.texts,
+    ];
+    return masked.rest.length ? [start, masked.rest] : [start];
+  };
+
+  test("reads yen tables: the masked account, the opening row, a table over two pages", () => {
+    for (const breakAfter of [undefined, 2]) {
+      const rows = transactions(statementPdf(yenPages(YEN_ROWS, breakAfter)));
+      expect(
+        rows.map((row) => [row.sourceAccount, row.amountText, row.currency, row.description]),
+      ).toEqual([
+        ["prestia-bank:account:XXXX357:JPY", "50000", "JPY", "合成振込 SYNTHETIC SENDER"],
+        ["prestia-bank:account:XXXX357:JPY", "-1200", "JPY", "合成送金 REF NO.1"],
+      ]);
+      expect(rows.at(-1)!.rawLocator).toStartWith(breakAfter ? "pdf:page=3;" : "pdf:page=2;");
+    }
+    // The activity page prints the same account in full and states the same key.
+    const activity = prestiaBankActivity.parse(
+      new TextEncoder().encode(
+        renderPrestiaBankActivity({
+          accountNumber: "2468357",
+          currency: "JPY",
+          queries: [
+            {
+              from: "2039/07/28",
+              to: "2040/01/31",
+              totalRow: 1,
+              totalPage: 1,
+              rows: [["2040/01/15", "合成振込 / FEE", "", "50,000 JPY"]],
+            },
+          ],
+        }),
+      ),
+      meta({
+        dataset: "prestia-bank-activity-html",
+        artifactKey: "activity/2468357-JPY.html",
+        fetchUnitKey: "deposit-activity:2468357:JPY",
+        mime: "text/html",
+      }),
+    ).observations as TransactionObservation[];
+    const key = (row: TransactionObservation) =>
+      (row.extra as { _kogane: { movementKey?: string } })._kogane.movementKey;
+    expect(key(activity[0]!)).toBe(key(transactions(statementPdf(yenPages(YEN_ROWS)))[0]!));
+  });
+
+  test("a zero amount that opens no account, or a missing currency, refuses the statement", () => {
+    const later = [...YEN_ROWS.slice(1), ["2040/ 1/31", "", "0", ["合成"], "48,800"] as FixtureRow];
+    expect(code(statementPdf(yenPages(later)))).toBe("statement-amount-invalid");
+    const bare = yenPages(YEN_ROWS).map((page) =>
+      page.map((drawn) => ({ ...drawn, text: drawn.text.replace("JPY1,200", "   1,200") })),
+    );
+    expect(code(statementPdf(bare))).toBe("statement-amount-invalid");
+  });
+
+  const DEPOSITS: FixtureDeposit[] = [
+    {
+      number: "2",
+      date: "2040/ 1/30",
+      amount: "EUR1,000.00",
+      kind: "満期お支払",
+      depositDate: "2039/10/30",
+      maturityDate: "2040/ 1/30",
+      net: "EUR1,004.00",
+      other: "TO EUR SAVINGS",
+    },
+    {
+      number: "3",
+      date: "2040/ 1/30",
+      amount: "EUR1,004.00",
+      kind: "新規お預入",
+      depositDate: "2040/ 1/30",
+      maturityDate: "2040/ 4/30",
+      other: "FROM EUR SAVINGS",
+    },
+  ];
+  const depositPdf = (rows: readonly FixtureDeposit[]) =>
+    statementPdf([
+      [
+        ...chapter(694.5, "お取引明細（異動明細）"),
+        ...section(674.3, "■外貨定期性預金"),
+        ...timeDepositTable(650.3, "24682468", rows),
+      ],
+    ]);
+
+  test("reads time deposits as movements of the deposit the balance page names", () => {
+    const rows = transactions(depositPdf(DEPOSITS));
+    expect(rows.map((row) => [row.sourceAccount, row.amountText, row.description])).toEqual([
+      ["prestia-bank:account:24682468:EUR:deposit:00002", "-1000.00", "満期お支払 TO EUR SAVINGS"],
+      ["prestia-bank:account:24682468:EUR:deposit:00003", "1004.00", "新規お預入 FROM EUR SAVINGS"],
+    ]);
+    expect(rows[0]!.extra).toMatchObject({
+      depositNumber: "00002",
+      depositDate: "2039-10-30",
+      maturityDate: "2040-01-30",
+      netReceived: "1004.00",
+    });
+    // No other page states these movements, so there is nothing to match.
+    expect((rows[0]!.extra as { _kogane: object })._kogane).not.toHaveProperty("movementKey");
+  });
+
+  test("a time-deposit row that contradicts itself refuses the statement", () => {
+    const [matured, opened] = DEPOSITS as [FixtureDeposit, FixtureDeposit];
+    const { net: _, ...withoutNet } = matured;
+    for (const row of [
+      withoutNet,
+      { ...opened, net: "EUR1.00" },
+      { ...opened, depositDate: "2040/ 1/29" },
+      { ...matured, maturityDate: "2040/ 1/29" },
+      { ...opened, kind: "合成" as FixtureDeposit["kind"] },
+      { ...opened, amount: "1,004.00" },
+    ])
+      expect(code(depositPdf([row]))).toBe("statement-row-unknown");
   });
 
   test("an unknown section, heading, page frame or file is refused with a closed code", () => {

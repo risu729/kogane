@@ -74,6 +74,112 @@ export function savingsTable(
   return { texts, next: y - 24 };
 }
 
+/**
+ * One yen savings table: amounts carry `JPY`, no closing line. Rows after
+ * `breakAfter` go to `rest`, at the top of the next page without headings.
+ */
+export function yenTable(
+  top: number,
+  number: string,
+  rows: readonly FixtureRow[],
+  breakAfter = rows.length,
+): { texts: DrawnText[]; rest: DrawnText[]; next: number } {
+  const texts = [
+    ...at(top, ["口座番号", { x: 32.4 }], [` ${number}`, { x: 104.4 }]),
+    ...at(
+      top - 12,
+      ["日付", { x: 32.4 }],
+      ["お支払金額", { right: 158.4 }],
+      ["お預り金額", { right: 239.4 }],
+      ["摘要", { x: 248.4 }],
+      ["差引残高", { right: 563.4 }],
+    ),
+  ];
+  const rest: DrawnText[] = [];
+  let y = top - 24;
+  const yen = (text: string): string => (text === "" ? " " : `JPY${text}`.padStart(17));
+  rows.forEach(([date, withdrawal, deposit, description, balance], index) => {
+    if (index === breakAfter) y = 698.3;
+    const page = index < breakAfter ? texts : rest;
+    page.push(
+      ...at(
+        y,
+        [date, { x: 32.4 }],
+        [yen(withdrawal), { right: 158.4 }],
+        [yen(deposit), { right: 239.4 }],
+        [description[0] ?? "", { x: 248.4 }],
+        [yen(balance), { right: 563.4 }],
+      ),
+    );
+    y -= 12;
+    for (const line of description.slice(1)) {
+      page.push(...at(y, [line, { x: 248.4 }]));
+      y -= 12;
+    }
+  });
+  return { texts, rest, next: y - 24 };
+}
+
+/** One time-deposit movement; `net` (after tax) is printed for a maturity only. */
+export interface FixtureDeposit {
+  number: string;
+  date: string;
+  amount: string;
+  kind: "新規お預入" | "満期お支払";
+  depositDate: string;
+  maturityDate: string;
+  net?: string;
+  other: string;
+}
+export function timeDepositTable(
+  top: number,
+  account: string,
+  rows: readonly FixtureDeposit[],
+): DrawnText[] {
+  const texts = [
+    ...at(top, ["口座番号", { x: 32.4 }], [account, { x: 77.4 }]),
+    ...at(
+      top - 12,
+      ["口座種類", { x: 32.4 }],
+      ["日付", { x: 131.4 }],
+      ["お支払金額", { right: 302.4 }],
+      ["お預り金額", { right: 410.4 }],
+      ["摘要", { x: 419.4 }],
+    ),
+    ...at(
+      top - 24,
+      ["預入番号", { x: 32.4 }],
+      ["（預入日）", { x: 131.4 }],
+      ["（税引後受取額）", { right: 302.4 }],
+      ["（満期日）", { right: 410.4 }],
+    ),
+  ];
+  let y = top - 36;
+  for (const row of rows) {
+    const matured = row.kind === "満期お支払";
+    texts.push(
+      ...at(
+        y,
+        ["外貨定期預金", { x: 32.4 }],
+        [row.date, { x: 135.9 }],
+        [matured ? row.amount.padStart(23) : " ", { right: 302.4 }],
+        [matured ? " " : row.amount.padStart(23), { right: 410.4 }],
+        [row.kind, { x: 419.4 }],
+      ),
+      ...at(
+        y - 12,
+        [row.number.padStart(5), { x: 32.4 }],
+        [`(${row.depositDate})`, { x: 131.4 }],
+        [row.net === undefined ? " " : `(${row.net})`.padStart(25), { right: 302.4 }],
+        [`(${row.maturityDate})`, { right: 410.4 }],
+        [row.other, { x: 419.4 }],
+      ),
+    );
+    y -= 24;
+  }
+  return texts;
+}
+
 export const chapter = (y: number, text: string): DrawnText[] => [{ x: 32.4, y, size: 14, text }];
 export const section = (y: number, text: string): DrawnText[] => at(y, [text, { x: 32.4 }]);
 

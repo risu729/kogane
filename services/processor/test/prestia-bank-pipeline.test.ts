@@ -634,7 +634,7 @@ test("PRESTIA statements: each PDF is its own unit, and a movement the activity 
     account: "prestia-bank:account:13571357:CHF",
     offset: 0,
   });
-  expect(current.map((row) => [row.as_of.slice(0, 10), row.amount_text, row.parser])).toEqual([
+  expect(current.map((row) => [row.as_of?.slice(0, 10), row.amount_text, row.parser])).toEqual([
     ["2026-10-01", "2.50", "prestia-bank-activity@1.1.0"],
     ["2026-09-10", "-0.75", "prestia-bank-activity@1.1.0"],
     ["2026-09-10", "-0.75", "prestia-bank-activity@1.1.0"],
