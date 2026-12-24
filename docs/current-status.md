@@ -27,10 +27,10 @@ coverage are separate claims. Historical acceptance records are linked from the
 ## Source and execution blockers
 
 - The [Recruit ID Worker](../services/collector-recruit/README.md) reads the
-  Recruit and Ponta balance pages as two connections. It is not deployed: the
-  empty Worker exists, and one PR will add the waiting collectors to the
-  release. Both schedules are disabled. Whether a fresh Browser Run session can
-  sign in without a check is unverified, and so are ingestion and READ.
+  Recruit and Ponta balance pages as two connections. It is part of the release,
+  with both schedules disabled and no secrets until the first production check.
+  Whether a fresh Browser Run session can sign in without a check is unverified,
+  and so are ingestion and READ.
   [Recruit](https://github.com/risu729/kogane/issues/461) and
   [Ponta](https://github.com/risu729/kogane/issues/501) history, scheduled
   additions and the quantity behind each expiry stay uncollected.
@@ -43,29 +43,31 @@ coverage are separate claims. Historical acceptance records are linked from the
   includes prepaid movements and older statements.
 - The
   [JAL Mileage Bank Worker](../services/collector-jal-mileage-bank/README.md) is
-  not deployed: the empty Worker exists, and one PR will add the waiting
-  collectors to the release. Its schedule is disabled. A synthetic run covers
+  part of the release, with a disabled schedule and no secret until its first
+  production check. A synthetic run covers
   registration and publication of the balance. Whether JAL accepts the passkey
   from Browser Run is unknown.
   [The outstanding scope](https://github.com/risu729/kogane/issues/497) includes
   the mileage activity and dated miles.
 - The [WESTER Points Worker](../services/collector-wester-points/README.md) is
-  not deployed: it is outside the release until the Worker exists and the deploy
-  token has Editor on it. Its schedule is disabled. A synthetic run covers
+  part of the release, with a disabled schedule and no secrets until its first
+  production check. A synthetic run covers
   registration and publication of the balance. Whether a sign-in from Browser
   Run works without a verification step is unknown.
   [The outstanding scope](https://github.com/risu729/kogane/issues/498) includes
   the 13 months of point history and a positive limited balance.
-- The [Yodobashi Worker](../services/collector-yodobashi/README.md) is not
-  deployed: it stays outside the release until the Worker exists and the deploy
-  token has Editor on it. Its schedule is disabled. Synthetic cases cover one
-  dated point balance and its reward holding. A fresh unattended sign-in,
-  production ingestion and READ are unverified, and point history rows have
+- The [Yodobashi Worker](../services/collector-yodobashi/README.md) is part of
+  the release, with a disabled schedule and no secrets until its first
+  production check. Synthetic cases cover one dated point balance and its reward
+  holding. A fresh unattended sign-in, production ingestion and READ are
+  unverified, and point history rows have
   [no reader](https://github.com/risu729/kogane/issues/508).
 - The [Smart EX Worker](../services/collector-smart-ex/README.md) reads the EX
-  point balance, its through-days and the monthly history. It is not deployed,
-  and a sign-in from Browser Run is unproven. Card charges, refunds and receipts
-  are not collected ([issue 460](https://github.com/risu729/kogane/issues/460)).
+  point balance, its through-days and the monthly history. It is part of the
+  release, with a disabled schedule and no secrets until its first production
+  check, and a sign-in from Browser Run is unproven. Card charges, refunds and
+  receipts are not collected
+  ([issue 460](https://github.com/risu729/kogane/issues/460)).
 - The [PRESTIA bank Worker](../services/collector-prestia-bank/) registers
   sanitized account-summary snapshots separately from GLOBAL PASS.
   Native-currency available amounts and term principal are balances; bank yen

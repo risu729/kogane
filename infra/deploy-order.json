@@ -231,11 +231,15 @@
       "config": "wrangler.jsonc",
       "worker": "kogane-jal-mileage-bank-collector",
       "role": "producer",
-      "deploy": false,
+      "deploy": true,
       "healthPath": "/health",
       "healthAuth": "none",
       "healthIdentity": "releaseSha",
-      "after": []
+      "bundleTask": "//services/collector-jal-mileage-bank:bundle",
+      "bundleDir": "dist/jal-mileage-bank-worker",
+      "after": [],
+      "deployBackend": "cf",
+      "productionStrategy": "deploy"
     },
     {
       "name": "recruit-worker",
@@ -243,11 +247,15 @@
       "config": "wrangler.jsonc",
       "worker": "kogane-recruit-collector",
       "role": "producer",
-      "deploy": false,
+      "deploy": true,
       "healthPath": "/health",
       "healthAuth": "none",
       "healthIdentity": "releaseSha",
-      "after": []
+      "bundleTask": "//services/collector-recruit:bundle",
+      "bundleDir": "dist/recruit-worker",
+      "after": [],
+      "deployBackend": "cf",
+      "productionStrategy": "deploy"
     },
     {
       "name": "wester-points-worker",
@@ -255,11 +263,15 @@
       "config": "wrangler.jsonc",
       "worker": "kogane-wester-collector",
       "role": "producer",
-      "deploy": false,
+      "deploy": true,
       "healthPath": "/health",
       "healthAuth": "none",
       "healthIdentity": "releaseSha",
-      "after": []
+      "bundleTask": "//services/collector-wester-points:bundle",
+      "bundleDir": "dist/wester-points-worker",
+      "after": [],
+      "deployBackend": "cf",
+      "productionStrategy": "deploy"
     },
     {
       "name": "yodobashi-worker",
@@ -267,11 +279,15 @@
       "config": "wrangler.jsonc",
       "worker": "kogane-yodobashi-collector",
       "role": "producer",
-      "deploy": false,
+      "deploy": true,
       "healthPath": "/health",
       "healthAuth": "none",
       "healthIdentity": "releaseSha",
-      "after": []
+      "bundleTask": "//services/collector-yodobashi:bundle",
+      "bundleDir": "dist/yodobashi-worker",
+      "after": [],
+      "deployBackend": "cf",
+      "productionStrategy": "deploy"
     },
     {
       "name": "smart-ex-worker",
@@ -279,11 +295,15 @@
       "config": "wrangler.jsonc",
       "worker": "kogane-smart-ex-collector",
       "role": "producer",
-      "deploy": false,
+      "deploy": true,
       "healthPath": "/health",
       "healthAuth": "none",
       "healthIdentity": "releaseSha",
-      "after": []
+      "bundleTask": "//services/collector-smart-ex:bundle",
+      "bundleDir": "dist/smart-ex-worker",
+      "after": [],
+      "deployBackend": "cf",
+      "productionStrategy": "deploy"
     },
     {
       "name": "vpass-json",
@@ -343,6 +363,11 @@
         "st-george-worker",
         "prestia-bank-worker",
         "epos-worker",
+        "jal-mileage-bank-worker",
+        "recruit-worker",
+        "wester-points-worker",
+        "yodobashi-worker",
+        "smart-ex-worker",
         "vpass-json",
         "vpoint-worker"
       ],

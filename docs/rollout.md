@@ -342,8 +342,8 @@ evidence reads.
 
 Dispatch the current main commit through Deploy and check the per-Worker release
 record, migration list and postchecks, including alarm reservations and deployed
-Cron readback. The deploy ledger currently contains seventeen deployed Workers
-(fifteen collectors, Processor and App). The credentials and service token are
+Cron readback. The deploy ledger currently contains twenty-two deployed Workers
+(twenty collectors, Processor and App). The credentials and service token are
 configured in production; do not recreate them as part of routine deployment.
 
 ## 7. Verification boundary

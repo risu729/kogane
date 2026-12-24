@@ -97,6 +97,26 @@ export default defineConfig({
         worker: "kogane-epos-collector",
         exportName: "ScheduledCollection",
       }),
+      SCHEDULE_JAL_MILEAGE_BANK: bindings.worker({
+        worker: "kogane-jal-mileage-bank-collector",
+        exportName: "ScheduledCollection",
+      }),
+      SCHEDULE_RECRUIT: bindings.worker({
+        worker: "kogane-recruit-collector",
+        exportName: "ScheduledCollection",
+      }),
+      SCHEDULE_WESTER_POINTS: bindings.worker({
+        worker: "kogane-wester-collector",
+        exportName: "ScheduledCollection",
+      }),
+      SCHEDULE_YODOBASHI: bindings.worker({
+        worker: "kogane-yodobashi-collector",
+        exportName: "ScheduledCollection",
+      }),
+      SCHEDULE_SMART_EX: bindings.worker({
+        worker: "kogane-smart-ex-collector",
+        exportName: "ScheduledCollection",
+      }),
       SCHEDULE_ALARMS: bindings.durableObject({
         worker: "kogane-observation-pipeline",
         exportName: "ScheduleAlarm",

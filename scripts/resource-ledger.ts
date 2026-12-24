@@ -306,6 +306,8 @@ export const DISPOSITIONS: Readonly<Record<string, Disposition>> = {
     proposedTarget: "services/collector-recruit",
     requiredVerification:
       "Verify the first Browser Run collection of each connection, the challenge stop and registered datasets before enabling the schedules",
+    executionStatus: "INTEGRATED_UNDEPLOYED",
+    planLiveResourceStatus: "NOT_VERIFIED",
   },
   "services/collector-wester-points": {
     source: "WESTER Points inquiry, ADR 0145",
