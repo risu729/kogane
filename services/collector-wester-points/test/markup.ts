@@ -25,7 +25,7 @@ export function inquiryPage(sections = westerFixture().sections, extra = "", kig
         <select id="ymref" name="ymref"><option value="209603">2096/03</option></select>
         <input class="btn_submit01" type="button" value="検索"></td><td>
         <span>※</span>1ページにつき最大100件まで表示できます。</td></tr></tbody></table>
-      <div id="submitBtn"><p><a href="#"><img alt="戻る"></a></p></div></div></main>`;
+      <div id="submitBtn"><p><a href="#"><img alt="戻る"></a></p></div><p><a href="#">↑表の一番上へ</a></p></div></main>`;
 }
 
 export const ERROR_PAGE = `<main id="contents"><h2>エラー</h2><div class="content">

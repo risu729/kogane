@@ -181,6 +181,17 @@ test("an unfamiliar form, a refused page or an unrecorded attempt posts nothing"
     expect(await code(session.signIn())).toBe("verification-required");
     await session.close();
   }
+  // The iframe without a title appears while the attempt is recorded.
+  const LATE =
+    FORM +
+    `<script>document.getElementById("textPassword").addEventListener("input", (event) => {
+    if (event.target.value.length === 9 && !document.querySelector("iframe")) setTimeout(() => document.body.insertAdjacentHTML(
+      "beforeend", '<iframe src="https://challenges.cloudflare.com/x" width="300" height="80"></iframe>'), 300);
+  });</script>`;
+  answers = { ...answers, [LOGIN]: { html: LATE } };
+  const late = await open(() => new Promise((resolve) => setTimeout(resolve, 600)));
+  expect(await code(late.signIn())).toBe("verification-required");
+  await late.close();
   answers = { ...answers, [ENTRY]: { html: hop(AUTHORIZE) }, [LOGIN]: { html: FORM } };
   const session = await open(async () => {
     throw new Error("synthetic");
@@ -209,11 +220,19 @@ describe("what this collector does not read yet has a reason of its own", () => 
   test.each([
     [inquiryPage([total, basic, positive]), "limited-points"],
     [inquiryPage([total, basic, dated]), "limited-points"],
+    [page.replace(/(id="kigenDiv"[\s\S]*?<\/td>)/u, "$1<td>30 ポイント</td>"), "limited-points"],
     [inquiryPage(sections, "", amount), "limited-points"],
     [inquiryPage([total, basic, positive], "", amount), "limited-points"],
     [inquiryPage(sections, "", "<p>2096/03/31 30 ポイント</p>"), "unknown-section"],
     [inquiryPage(sections, charge), "unknown-section"],
-    [inquiryPage(sections, "<p>チャージ専用 5 P</p>"), "unknown-section"],
+    [inquiryPage(sections, "<p>チャージ 専用 5 P</p>"), "unknown-section"],
+    [inquiryPage(sections, "<p>2097/01/31 まで有効 30P</p>"), "unknown-section"],
+    [before("（当月", "30ポイント"), "unknown-section"],
+    [before("架空 会員", "30"), "unknown-section"],
+    [
+      before('<table class="typeB', page.match(/<table class="typeB[\s\S]*?<\/table>/u)![0]),
+      "unknown-section",
+    ],
     [inquiryPage(sections, "<p>失効予定ポイント 5</p>"), "unknown-section"],
     [inquiryPage(sections, "<h3>架空の別区分</h3>"), "unknown-section"],
     [inquiryPage(sections, "<h4>架空の別区分</h4>"), "unknown-section"],

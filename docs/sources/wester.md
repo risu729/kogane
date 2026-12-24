@@ -468,9 +468,10 @@ was used.
   [section 13](#balances-and-through-days), with two dated basic rows and a zero
   limited subtotal. The number and `ポイント` are separated by one space there.
   Opened without a session, it answers a page headed `エラー`.
-- A second look at 14:33 UTC listed all of `main#contents`: five headings (the
-  page's, the history's and the three balance ones), the three balance tables,
-  the month search table, and no `ポイント` outside those headings and tables.
+- A second look at 14:33 UTC listed all of `main#contents`, hidden parts
+  included: five headings (the page's, the history's and the three balance
+  ones), the three balance tables, the month search table with its note, the
+  search instruction and `↑表の一番上へ`. The collector accepts only these.
 - JR West sends a `WESTERログイン通知` email. One arrived at the time of the
   2026-12-21 sign-in and none for the two of this check, so it may depend on the
   browser being new. The collector records its sign-in under the channel

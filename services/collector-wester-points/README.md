@@ -46,12 +46,12 @@ scheduled run reports the change instead of storing a partial balance:
 
 | Code                                                    | Meaning                                                                                                                                                    |
 | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `limited-points`                                        | `期間・用途限定ポイント` is no longer one explicit zero: another amount, another row or another table                                                                                  |
-| `unknown-section`                                       | The main content has a heading, a table or a mention of `ポイント` outside the known headings and tables, or `チャージ専用` anywhere                                                                                     |
+| `limited-points`                                        | `期間・用途限定ポイント` is no longer the one observed zero row                                                                                            |
+| `unknown-section`                                       | The main content has a heading, a table or a text other than the known ones, for example `チャージ専用`, `30P` or a new notice                             |
 | `inquiry-unsupported`                                   | The known sections changed: for example one or three dated basic rows, a zero, or a grouped amount such as `1,200ポイント`, none of which was observed yet |
 | `verification-required`                                 | The provider asked for a code or showed a CAPTCHA                                                                                                          |
 | `login-form-unsupported`                                | The form did not open or is not the observed one; nothing was sent                                                                                         |
-| `login-unconfirmed`                                     | The sign-in may have been sent and the browser is still on the sign-in host                                                                                          |
+| `login-unconfirmed`                                     | The sign-in may have been sent and the browser is still on the sign-in host                                                                                |
 | `navigation-failed`                                     | The sign-in host was left, but the points page did not open                                                                                                |
 | `not-configured`, `browser-unavailable`, `run-deadline` | No secrets, no Browser Run session, or out of time                                                                                                         |
 

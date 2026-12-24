@@ -10,7 +10,9 @@ export function loginForm(
   // A challenge can load after the form did, so every phase looks again.
   if (
     Array.from(
-      document.querySelectorAll('iframe[title*="captcha" i], input[autocomplete="one-time-code"]'),
+      document.querySelectorAll(
+        'iframe[title*="captcha" i], iframe[src*="captcha" i], iframe[src*="challenges.cloudflare.com"], input[autocomplete="one-time-code"]',
+      ),
     ).some((element) => element.getClientRects().length)
   )
     return "challenge";
@@ -69,7 +71,9 @@ export function arrival(): "login" | "challenge" | "inquiry" | "error" | false {
   if (document.readyState === "loading") return false;
   if (
     Array.from(
-      document.querySelectorAll('iframe[title*="captcha" i], input[autocomplete="one-time-code"]'),
+      document.querySelectorAll(
+        'iframe[title*="captcha" i], iframe[src*="captcha" i], iframe[src*="challenges.cloudflare.com"], input[autocomplete="one-time-code"]',
+      ),
     ).some((element) => element.getClientRects().length) ||
     (location.origin === "https://auth.westjr.co.jp" &&
       document.querySelector("#loginForm #label-westerid") === null &&
@@ -92,7 +96,7 @@ export function arrival(): "login" | "challenge" | "inquiry" | "error" | false {
 }
 
 /** The three balance tables, or why the page is not the observed one. Every
- * heading, table and mention of points in the main content has to be known:
+ * heading, table and text in the main content has to be known:
  * what is only skipped here would be missing from a run that succeeds. The
  * total's heading starts with the member's name, which never leaves the page. */
 export function readInquiry(): unknown {
@@ -100,6 +104,9 @@ export function readInquiry(): unknown {
   const LIMITED = "期間・用途限定ポイント";
   const HISTORY = "WESTERポイント履歴";
   const KNOWN = ["WESTERポイント照会", HISTORY, TOTAL, "基本ポイント", LIMITED];
+  // All text outside the headings and the balance tables, without spaces.
+  const TEXT =
+    /^履歴を確認したい年月を選択して【検索】ボタンをクリックしてください。年\/月※\d+ページにつき最大\d+件まで表示できます。↑表の一番上へ$/u;
   const mains = document.querySelectorAll("main#contents");
   const main = mains[0];
   if (
@@ -111,8 +118,8 @@ export function readInquiry(): unknown {
   const titles = Array.from(main.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6"));
   const headings = titles.map((title) => {
     const text = title.innerText.replace(/\s+/gu, " ").trim();
-    if (text.endsWith(TOTAL)) return TOTAL;
-    return text.startsWith(HISTORY + "（") ? HISTORY : text;
+    if (text.endsWith(TOTAL) && !/\p{N}|ポイント/u.test(text.slice(0, -TOTAL.length))) return TOTAL;
+    return /^WESTERポイント履歴（当月を含め過去\d+ヶ月）$/u.test(text) ? HISTORY : text;
   });
   // The month search has a table of its own, without an amount.
   const tables = Array.from(main.querySelectorAll("table")).filter(
@@ -135,7 +142,7 @@ export function readInquiry(): unknown {
     if (
       !titles.some((title) => title.contains(parent)) &&
       !(row && tables.includes(row.closest("table")!)) &&
-      !parent.closest("script, style")
+      !parent.closest("script, style, select#ymref")
     )
       rest += texts.currentNode.nodeValue!.replace(/\s+/gu, "");
   }
@@ -143,8 +150,7 @@ export function readInquiry(): unknown {
   if (
     headings.some((heading) => !KNOWN.includes(heading)) ||
     owners.some((owner) => !owner || !KNOWN.slice(2).includes(owner)) ||
-    main.textContent!.includes("チャージ専用") ||
-    rest.includes("ポイント")
+    !TEXT.test(rest)
   )
     return "unknown-section";
   if (headings.join() !== KNOWN.join()) return "inquiry-unsupported";
@@ -163,7 +169,7 @@ export function readInquiry(): unknown {
     return { heading, rows, observed: own.length === 1 && own[0]!.getClientRects().length > 0 };
   });
   const limited = sections[2]!.rows;
-  if (limited.length > 1 || (limited[0]?.[1] && limited[0][1] !== "0ポイント"))
+  if (limited.length > 0 && limited.join("|") !== "現在のポイント合計,0ポイント")
     return "limited-points";
   if (sections.some((section) => !section.observed)) return "inquiry-unsupported";
   return {
