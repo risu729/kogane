@@ -142,6 +142,7 @@ function balance(
     ref: "balance:test:start",
     accountId: A,
     metricId: "bank.ledger-balance",
+    providerMetric: "ledger_balance",
     measurementKind: "stock",
     signMeaning: "asset-positive",
     quantity: q("JPY", "10000"),
@@ -431,6 +432,58 @@ describe("the fold of one cell", () => {
       }),
     );
     expect(reason(absent.reconstructed)).toBe("start_value_not_exact");
+  });
+
+  test("balances that restate one figure are one start and one end", () => {
+    const twice = (fields: Partial<ReconstructionReportedBalance>) => [
+      balance({ ref: "balance:test:b", providerMetric: "savings_list", ...fields }),
+      balance({ ref: "balance:test:a", providerMetric: "top_list", ...fields }),
+    ];
+    const state = cell(
+      run({
+        set: eventSet([debit("event:test:1", "300", "2026-03-05")]),
+        start: side(START_DATE, twice({})),
+        end: side(END_DATE, twice({ quantity: q("JPY", "9700"), capturedAt: END_CAPTURE })),
+      }),
+    );
+    expect(state.start!.ref).toBe("balance:test:a");
+    expect(text(state.reconstructed)).toBe("9700");
+    expect(state.explanation.status).toBe("reconciled");
+  });
+
+  test("lists that disagree at the end leave nothing to compare with", () => {
+    const state = cell(
+      run({
+        set: eventSet([]),
+        end: side(END_DATE, [
+          endBalance("10000"),
+          endBalance("9999", { ref: "balance:test:two", providerMetric: "top_list" }),
+        ]),
+      }),
+    );
+    expect(state.explanation.reported).toBeNull();
+    expect(state.explanation.reasonCode).toBe("snapshot_basis_unknown");
+  });
+
+  test.each<[string, Partial<ReconstructionReportedBalance>]>([
+    ["another amount", { quantity: q("JPY", "10001") }],
+    ["no exact amount", { quantity: absentQuantity("JPY", "missing", "test") }],
+    ["another metric", { metricId: "bank.other" }],
+    ["another sign meaning", { signMeaning: "liability-positive" }],
+    ["another capture", { capturedAt: "2026-02-28T03:00:00.000Z" }],
+    ["the same list", { providerMetric: "ledger_balance" }],
+  ])("a second balance with %s does not restate the first", (_name, fields) => {
+    const state = cell(
+      run({
+        set: eventSet([]),
+        start: side(START_DATE, [
+          balance(),
+          balance({ ref: "balance:test:two", providerMetric: "top_list", ...fields }),
+        ]),
+      }),
+    );
+    expect(state.start).toBeNull();
+    expect(reason(state.reconstructed)).toBe("start_ambiguous_metrics");
   });
 
   test("a stale start capture counts the events between its day and the start date", () => {
@@ -1321,7 +1374,7 @@ describe("refusals, determinism and the manifest", () => {
     expect(await sha256Hex(canonicalReconstructionManifest(first.manifest))).toBe(contextId);
     expect(first.manifest).toMatchObject({
       schemaVersion: "reconstructed-state-v1",
-      engineRelease: "reconstruction-engine-v2",
+      engineRelease: "reconstruction-engine-v3",
       inputContract: "provisional-adopted-events-v1",
       policies: ["reconstruction-fold-v2"],
       accountIds: [A, B],
@@ -1794,6 +1847,14 @@ describe("refusals and comparisons the first round left untested", () => {
     const same = cell(run({ set: eventSet([]), end: side(END_DATE, [balance()]) }));
     expect(same.explanation.status).toBe("not_comparable");
     expect(same.explanation.reasonCode).toBe("same_capture_as_start");
+    // Another list of the same run is still that run.
+    const other = balance({
+      ref: "balance:test:list",
+      snapshotRef: "artifact:test:list",
+      providerMetric: "top_list",
+    });
+    const list = cell(run({ set: eventSet([]), end: side(END_DATE, [other]) }));
+    expect(list.explanation.reasonCode).toBe("same_capture_as_start");
   });
 
   test("two positions of one instrument at the start are ambiguous", () => {
