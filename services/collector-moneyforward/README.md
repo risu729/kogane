@@ -2,9 +2,10 @@
 
 A PoC that reads Money Forward ME from a browserless Cloudflare Worker using a
 Money Forward ID passkey. Connected-service lists, account details and detail
-fragments for the latest 12 months available on screen are stored as unmodified
-HTML in private shared DATA (`kogane-raw-evidence`). A daily run reads the
-latest 3 months; the 1st and 15th in Tokyo and every requested run read all 12
+fragments for the latest 12 months available on screen, and each account's daily
+asset history, are stored as unmodified responses in private shared DATA
+(`kogane-raw-evidence`). A daily run reads the latest 3 months; the 1st and 15th
+in Tokyo and every requested run read all 12
 ([ADR 0155](../../docs/adr/0155-recent-months-daily.md)).
 
 ## Runtime profile

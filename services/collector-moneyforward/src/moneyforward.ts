@@ -1,5 +1,10 @@
 import type { ReadRange } from "../../../packages/collection/src/read-range";
-import { MoneyForwardHttpError, MoneyForwardProtocolError, type Stage } from "./diagnostics";
+import {
+  logEvent,
+  MoneyForwardHttpError,
+  MoneyForwardProtocolError,
+  type Stage,
+} from "./diagnostics";
 import { isLedgerlessDetail } from "./account-identity";
 import { CookieJar } from "./cookies";
 import { refreshLinks, type LinkRefreshResult } from "./link-refresh";
@@ -54,6 +59,8 @@ export async function collectMoneyForward(options: {
   startedAt?: Date;
   /** Which months to ask for; every one the window holds unless `recent`. */
   range?: ReadRange;
+  /** Shortened in tests. */
+  assetHistoryTimeoutMs?: number;
   /** Records the login just before the passkey assertion is submitted (ADR 0140); never throws. */
   beforeLogin?: () => Promise<void>;
   /** Presses MoneyForward's 更新 before the pages are read; absent, nothing is pressed. */

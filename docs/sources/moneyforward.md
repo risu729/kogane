@@ -58,6 +58,8 @@ Only four collector read surfaces are allowed.
 3. Monthly statement HTML fragments for the latest 12 months including current
    month, per account; a daily run reads the latest 3 of them
    ([ADR 0155](../adr/0155-recent-months-daily.md))
+4. The [asset history script](#daily-asset-history-observed-2026-12-24) of each
+   account, since 2026-12-24
 
 The months are JST calendar months, computed once per run from the run's
 start instant (the terminal's `startedAt`), so every account is asked for the
@@ -72,11 +74,11 @@ times, status, artifact order, dataset, media type, byte size, SHA-256, failure
 stage. Saving it last prevents incomplete runs being treated as successes based
 only on prefixes.
 
-Complete order: accounts index, then each account's detail and its monthly
-fragments. On R2 write failure, saved artifacts must be a subsequence of that
-order and failures the exact complement of missing items. Distinguish provider
-read failures from R2 write failures, cross-checking status, failure
-stages/codes, and saved artifact counts.
+Complete order: accounts index, then each account's detail, its asset history
+(if read) and its monthly fragments. On R2 write failure, saved artifacts must
+be a subsequence of that order and failures the exact complement of missing
+items. Distinguish provider read failures from R2 write failures, cross-checking
+status, failure stages/codes, and saved artifact counts.
 
 Pin accepted saved-manifest failure contracts to collector generation sites.
 
