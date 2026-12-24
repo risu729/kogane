@@ -2,6 +2,7 @@ import { delegatedMaintenanceRoute } from "./delegated-maintenance";
 import { delegatedScheduleRoute } from "./delegated-schedules";
 import { delegatedSurveyRoute } from "./delegated-survey";
 import { retireReplacedJobsSql } from "./job-retirement-sql.ts";
+import { READY_JOBS_SQL, RUNNABLE_JOB_SQL } from "./parse-jobs-sql.ts";
 import { REPLAY_STEP_PROGRESS_SQL, WORK_ITEM_PROGRESS_SQL } from "./lane-progress-sql.ts";
 import { PARSERS } from "../../../packages/parsers/src/parsers/registry.ts";
 import type { PersistedObservation as ScheduledOrContract } from "../../../packages/parsers/src/scheduled-payment.ts";
@@ -1247,18 +1248,6 @@ async function maintenance(env: Env): Promise<void> {
   await registerDeployedReleases(env.DB);
 }
 
-/**
- * Whether a job of lane ?1 can still run: attempts left (?2), a deployed
- * parser (?4, a JSON list of name/version) and, for replay work, a running
- * plan. Shared by the ready query, which adds the clock (?3), and the pending
- * count, so the two cannot drift. Paused or cancelled plans stop unclaimed
- * replay jobs only; a claimed lease finishes through the same fenced publish
- * path as every other job.
- */
-const RUNNABLE_JOB_SQL = `j.lane=?1 AND j.attempts<?2
-      AND EXISTS(SELECT 1 FROM json_each(?4) r WHERE json_extract(r.value,'$.name')=j.parser_name AND json_extract(r.value,'$.version')=j.parser_version)
-      AND (j.replay_plan_id IS NULL OR EXISTS(SELECT 1 FROM observation_replay_plans p WHERE p.id=j.replay_plan_id AND p.status='running'))`;
-
 async function runLane(env: Env, lane: Lane, budget: number): Promise<LaneSummary> {
   const summary: LaneSummary = {
     created: 0,
@@ -1292,11 +1281,7 @@ async function runLane(env: Env, lane: Lane, budget: number): Promise<LaneSummar
     cursor = creation.cursor;
   }
   const deployed = JSON.stringify(PARSERS.map(({ name, version }) => ({ name, version })));
-  const ready = await env.DB.prepare(
-    `SELECT * FROM observation_parse_jobs j WHERE ${RUNNABLE_JOB_SQL}
-      AND ((status='pending' AND available_at_ms<=?3) OR (status='running' AND lease_until_ms<=?3))
-      ORDER BY priority DESC,available_at_ms,fetch_artifact_id LIMIT ?5`,
-  )
+  const ready = await env.DB.prepare(READY_JOBS_SQL)
     .bind(lane, MAX_ATTEMPTS, Date.now(), deployed, budget)
     .all<Job>();
   for (const job of ready.results) {

@@ -620,8 +620,13 @@ test("reward candidate plan on real CORE views preserves indexed probes without 
     ];
     expect(named("SCAN h").parent).toBe(historyWindow.id);
     // The unit-scope policy probes search by (source_id, dataset) since
-    // migration 0108's index; only the balance walk scans.
-    expect(scans(fresh).filter((step) => !derivedScans.includes(step))).toEqual(["SCAN b"]);
+    // migration 0108's index, and the candidate walk starts from the rule
+    // parsers' publications (ADR 0129, amendment 2026-12-24): nothing scans.
+    expect(scans(fresh).filter((step) => !derivedScans.includes(step))).toEqual([]);
+    expect(
+      named("SEARCH pub USING COVERING INDEX idx_published_parse_runs_parser (parser_name=?)")
+        .parent,
+    ).toBe(0);
     expect(
       fresh.filter((step) =>
         step.startsWith(
@@ -1096,7 +1101,7 @@ for (const randomSeed of [null, 1, 2, 3, 4])
     }
   });
 
-test("the history account filter keeps the shipped plan on real CORE views without statistics", () => {
+test("the read keeps the shipped plan but for its start, on real CORE views without statistics", () => {
   const store = new QualityStore();
   const legacyStore = fullSchema();
   try {
@@ -1112,19 +1117,28 @@ test("the history account filter keeps the shipped plan on real CORE views witho
     )();
     for (const db of [store.db, legacyStore]) {
       expect(db.query("SELECT name FROM sqlite_master WHERE name='sqlite_stat1'").get()).toBeNull();
-      // Node ids are bytecode addresses, which the added terms shift; the
-      // tree is compared by each node's position and its parent's.
+      // Node ids are bytecode addresses, which the added terms shift; each
+      // step is compared with the steps above it.
       const plan = (sql: string, args: readonly (string | number)[]) => {
         const nodes = db
           .query<{ id: number; parent: number; detail: string }, SQLQueryBindings[]>(
             "EXPLAIN QUERY PLAN " + sql,
           )
           .all(...args);
-        const position = new Map(nodes.map((node, at) => [node.id, at]));
-        return nodes.map(({ parent, detail }) => ({
-          parent: parent === 0 ? -1 : position.get(parent),
-          detail,
-        }));
+        const byId = new Map(nodes.map((node) => [node.id, node]));
+        const path = (node: (typeof nodes)[number]): string => {
+          const above = byId.get(node.parent);
+          return above === undefined ? node.detail : `${path(above)} > ${node.detail}`;
+        };
+        return nodes.map(path);
+      };
+      const without = (steps: string[], removed: string[]) => {
+        const rest = [...removed];
+        return steps.filter((step) => {
+          const at = rest.indexOf(step);
+          if (at !== -1) rest.splice(at, 1);
+          return at === -1;
+        });
       };
       const q = rewardCandidateQuery(REWARD_PROMOTION_RELEASE, 500);
       const old = plan(FROZEN_JPOINT_ACCOUNT_CANDIDATE_QUERY.sql, [
@@ -1132,10 +1146,21 @@ test("the history account filter keeps the shipped plan on real CORE views witho
         500,
         ...FROZEN_JPOINT_ACCOUNT_CANDIDATE_QUERY.scopeBindings,
       ]);
-      // The added terms are filters on the row already read; every scan,
-      // search, index and materialization stays as shipped.
+      // The account terms are filters on the row already read. Only the start
+      // moved (ADR 0129, amendment 2026-12-24): from every balance row to the
+      // rule parsers' publications, whose rows are then sorted by id. Every
+      // other search, index and materialization stays as shipped.
+      const fresh = plan(q.sql, q.bindings);
       expect(old.length).toBeGreaterThan(10);
-      expect(plan(q.sql, q.bindings)).toEqual(old);
+      expect(without(old, fresh)).toEqual([
+        "SCAN b",
+        "SEARCH pub USING COVERING INDEX published_parse_runs_run (parse_run_id=?)",
+      ]);
+      expect(without(fresh, old)).toEqual([
+        "SEARCH pub USING COVERING INDEX idx_published_parse_runs_parser (parser_name=?)",
+        "SEARCH b USING INDEX idx_bal_obs_parse_run (parse_run_id=?)",
+        "USE TEMP B-TREE FOR ORDER BY",
+      ]);
     }
   } finally {
     store.db.close();

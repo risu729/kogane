@@ -39,16 +39,22 @@ that store does not reach, such as the Vpass binding insert of the identity
 sweep's empty-parse batch, is measured by
 `services/processor/test/tick-rows-read.test.ts` instead
 ([read model: rows read by the latest-state reads](read-model.md#rows-read-by-the-latest-state-reads)).
-Two of the whole reads are open limits recorded only here, not changed: the
-identity sweep's candidate page (`identitySweepCandidatesSql`, `identity_page`)
-orders every successful parse run by publication before its `LIMIT`, and the
-reward claim sweep's candidate page (`rewardCandidateQuery`) walks
-`balance_observations` by id from the first row and skips the ones outside its
-scope or already claimed, so when fewer than a page are left it reads every
-balance observation. Both run on every tick; their text is pinned by
-`packages/storage-d1/test/identity-sweep-query.test.ts` and
-`services/processor/test/reward-claims-query-differential.test.ts`, and neither
-cost is measured.
+Two reads that still grow with history are open limits. The identity sweep's
+candidate page (`identitySweepCandidatesSql`, `identity_page`) orders every
+successful parse run by publication before its `LIMIT`; its text is pinned by
+`packages/storage-d1/test/identity-sweep-query.test.ts` and its cost is not
+measured. The reward claim sweep's candidate page (`rewardCandidateQuery`)
+visits every published balance row of the parsers the promotion rules name,
+claimed or not, and sorts what is left by id before its `LIMIT`. It does not
+visit the rows of other parsers
+([ADR 0129, amendment 2026-12-24](adr/0129-d1-rows-read-latest-state.md#amendment-2026-12-24-reads-that-start-from-the-rows-that-can-match)).
+
+The ready query of a lane (`READY_JOBS_SQL`) searches
+`observation_jobs_lane_ready` by lane and by the two statuses that can run, so
+finished jobs are never read.
+`services/processor/test/scheduled-read-starts.test.ts` compares it, the reward
+candidate page, the replaced-job retirement and the price lane's bound with the
+texts they replaced and measures their D1 rows read.
 
 Existing rows in `observation_parse_jobs` became `lane='incremental'` through
 the column default; jobs created by the repair scan are `repair`, jobs created
