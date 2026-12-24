@@ -291,6 +291,13 @@ export const DISPOSITIONS: Readonly<Record<string, Disposition>> = {
     executionStatus: "INTEGRATED_UNDEPLOYED",
     planLiveResourceStatus: "NOT_VERIFIED",
   },
+  "services/collector-recruit": {
+    source: "Recruit ID point pages, ADR 0142 and ADR 0146",
+    proposedAction: "promote-service",
+    proposedTarget: "services/collector-recruit",
+    requiredVerification:
+      "Verify the first Browser Run collection of each connection, the challenge stop and registered datasets before enabling the schedules",
+  },
   "services/collector-wester-points": {
     source: "WESTER Points inquiry, ADR 0145",
     proposedAction: "promote-service",

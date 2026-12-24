@@ -1989,6 +1989,21 @@
         }
       ],
       "sha256": "f7d8b9366d3ca1234416d12fa0794f471b0cdab46ccde8857ff48cc6eceddfdf"
+    },
+    {
+      "file": "0170_recruit_schedules.sql",
+      "statementCount": 2,
+      "insertStatements": [
+        {
+          "table": "collection_schedules",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "collection_schedule_revisions",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "a025c9045f31d074c6d2bb780feac7784de490fd6ee2acfee36f1b60b86d22d8"
     }
   ],
   "tables": [
@@ -25962,7 +25977,8 @@
       "0163_smart_ex_points.sql",
       "0166_prestia_bank_statement.sql",
       "0168_own_transfer_auto.sql",
-      "0169_wester_points_schedule.sql"
+      "0169_wester_points_schedule.sql",
+      "0170_recruit_schedules.sql"
     ],
     "schemaSha256": "c6d4d19a571fa69a83abcf3f584d579be0919550f97d6945c2ae6f473a536888"
   }

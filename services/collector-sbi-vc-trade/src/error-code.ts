@@ -66,7 +66,6 @@ const FIXED_CODES = [
   "report_year_range_invalid",
   "report_list_invalid",
   "report_list_pagination_invalid",
-  "annual_report_download_unobserved",
   "report_list_total_changed",
   "report_list_duplicate_identity",
   "report_list_page_limit",

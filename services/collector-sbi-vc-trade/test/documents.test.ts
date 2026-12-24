@@ -62,7 +62,8 @@ async function run(
   options: {
     badIndex?: boolean;
     transportError?: unknown;
-    annualOffered?: boolean;
+    /** The basis dates the annual index offers. */
+    annual?: string[];
     wrongMime?: boolean;
     zip?: Uint8Array;
     captures?: SharedCapture[];
@@ -98,7 +99,11 @@ async function run(
         basisYmdDate: "20260930",
         ...(monthly ? { readStatus: "0", readStatusString: "未閲覧" } : {}),
       };
-      const list = (annual ? options.annualOffered : current) ? [row] : [];
+      const list = annual
+        ? (options.annual ?? []).map((basisYmdDate) => ({ ...row, basisYmdDate }))
+        : current
+          ? [row]
+          : [];
       const body =
         request.event === "tradeReportList"
           ? monthly || annual
@@ -111,16 +116,16 @@ async function run(
             : { list }
           : {
               type: "Buffer",
-              data: [...(request.event === "monthlyTradeReport" ? PDF_BYTES : zip)],
+              data: [...(request.event === "plCalcData" ? zip : PDF_BYTES)],
             };
       const mime =
         request.event === "tradeReportList"
           ? "application/json"
-          : request.event === "monthlyTradeReport"
-            ? options.wrongMime
+          : request.event === "plCalcData"
+            ? "application/zip"
+            : options.wrongMime
               ? "text/html"
-              : "application/pdf"
-            : "application/zip";
+              : "application/pdf";
       return new Response(
         JSON.stringify({ meta: { status: "OK", secureKey: "synthetic-next" }, body }),
         { headers: { "content-type": mime } },
@@ -241,22 +246,51 @@ describe("SBI VC observed document reads", () => {
     }
   });
 
-  test("an offered annual report stays raw and partial without guessing its download", async () => {
-    const output = await run({ annualOffered: true });
+  test("an offered annual report is stored under its year, apart from the monthly files", async () => {
+    const output = await run({ annual: ["20251231"] });
+    expect(output.failures).toEqual([]);
     expect(output.units.find((unit) => unit.unitKey === "report-annual-index")).toMatchObject({
-      status: "partial",
+      status: "success",
       observedCount: 1,
       expectedCount: 1,
-      errorCode: "annual_report_download_unobserved",
+      absenceMeaning: "not-applicable",
     });
+    expect(output.units.find((unit) => unit.unitKey === "annual-report-20251231")?.status).toBe(
+      "success",
+    );
     expect(
-      output.artifacts.some((artifact) => artifact.dataset === "report-annual-list-page-0001"),
-    ).toBe(true);
-    expect(
-      output.requests
-        .filter((request) => request.event !== "tradeReportList")
-        .map((request) => request.event),
-    ).toEqual(["monthlyTradeReport", "plCalcData"]);
+      output.requests.filter((request) => request.event === "yearlyPlReport").map((r) => r.data),
+    ).toEqual([{ secureKey: "synthetic-next", basisYear: "2025" }]);
+    // The one download never seen answered comes after every proven one.
+    expect(output.requests.at(-1)!.event).toBe("yearlyPlReport");
+    const artifact = output.artifacts.find((entry) => entry.dataset === "annual-report-pdf")!;
+    expect(artifact.body).toEqual(PDF_BYTES);
+    const { record } = await describeArtifact({ prefix: "synthetic", artifact });
+    expect(record.artifactKey).toBe(`annual-report-20251231-${record.sha256}.pdf`);
+  });
+
+  test("an unknown annual row is not downloaded, and a refused download leaves its siblings", async () => {
+    for (const annual of [["20991231"], ["20170101"], ["20251331"], ["20251231", "20250630"]]) {
+      const output = await run({ annual });
+      const index = output.units.find((unit) => unit.unitKey === "report-annual-index");
+      expect(index?.status).toBe("partial");
+      expect(output.artifacts.some((a) => a.dataset === "report-annual-list-page-0001")).toBe(true);
+      expect(output.requests.some((request) => request.event === "yearlyPlReport")).toBe(false);
+      expect(output.units.find((u) => u.unitKey === "monthly-report-20260930")?.status).toBe(
+        "success",
+      );
+    }
+    const refused = await run({ annual: ["20251231"], wrongMime: true });
+    expect(refused.units.find((unit) => unit.unitKey === "report-annual-index")?.status).toBe(
+      "success",
+    );
+    expect(refused.units.find((unit) => unit.unitKey === "annual-report-20251231")).toMatchObject({
+      status: "partial",
+      errorCode: "collector_non_json_response",
+    });
+    expect(refused.units.find((unit) => unit.unitKey === "pnl-data-20260930")?.status).toBe(
+      "success",
+    );
   });
 
   test("CSV comparison refuses a bare execution id and incomplete API coverage without losing the export", async () => {

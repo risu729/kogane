@@ -90,12 +90,15 @@ artifact, with its own immutable period/hash key and MIME reference. A JSON
 wrapper is never published as a native document. Provider PDF retrieval marks a
 report read, an intrinsic side effect authorized by the requested collection.
 
-Indices, individual downloads and derived CSV comparisons have separate units.
-A failed comparison cannot discard a valid file; a new report failure cannot
+Indices, individual downloads and derived CSV comparisons have separate units. A
+failed comparison cannot discard a valid file; a new report failure cannot
 invalidate the completed classic account. The collector walks 2018 through its
 capture's Tokyo calendar year as an operational window (observed UI years were
 2018..2026, not a retention guarantee). Annual empty-index evidence is retained;
 unknown annual downloads and unobserved daily/valuation events are refused.
+(Since 2026-12-24 a listed annual report is downloaded in its own unit, without
+a parser:
+[observation](../sources/sbi-vc-trade.md#2026-12-24-reports-lending-and-wrap-in-the-simple-mode).)
 
 Raw evidence readers already expose reachable files without a parse policy.
 Publishing metadata coverage from a partial parent additionally requires two
