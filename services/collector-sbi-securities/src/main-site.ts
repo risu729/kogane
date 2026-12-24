@@ -201,8 +201,8 @@ export async function collectMainSiteArtifacts(options: {
           kind,
           today: jstDate(new Date()),
           retain,
-          fetch: async (role, range) => {
-            const url = incomeHistoryUrl(auth.assetsUrl, kind, role, range);
+          fetch: async (role, range, page) => {
+            const url = incomeHistoryUrl(auth.assetsUrl, kind, role, range, page);
             const response = await transportOf(auth).fetch(url, {
               headers: {
                 accept: "application/json, text/plain, */*",
