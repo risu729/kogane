@@ -21,7 +21,14 @@ step, records the `wester-web` sign-in attempt and presses the button once. A
 verification request, a rejected sign-in or any other page ends the run. Nothing
 is retried, and no control on the points page is pressed.
 
-The Processor owns the schedule. CORE 0162 seeds a **disabled** daily job at
+From the sign-in form on, the run intercepts the tab's requests. One request to
+`/web/v1/login/do_login` passes, the navigation of the button. A page that
+repeats it by itself, for example with `location.reload()` or a 307 redirect, is
+stopped and the sign-in ends with `login-unconfirmed`. A second tab, or a script
+that sends the password in another form, would not be seen. Neither was
+observed.
+
+The Processor owns the schedule. CORE 0164 seeds a **disabled** daily job at
 07:50 JST (`50 22 * * *` in UTC). Requests use the same `ScheduledCollection`
 entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait
 is limited to 20 seconds, and after 120 seconds neither the sign-in nor the
@@ -45,16 +52,16 @@ mean that the page shows something this collector does not know, such as a kind
 of point that was never used before, so a scheduled run reports the change
 instead of storing a partial balance:
 
-| Code                                                    | Meaning                                                                                                                                                    |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `limited-points`                                        | The table of `期間・用途限定ポイント` shows something other than the one zero row                                                                          |
-| `unknown-section`                                       | The main content has a heading, a table or a text other than the known ones, for example `チャージ専用`, `30P` or a new notice                             |
-| `inquiry-unsupported`                                   | The known sections changed: for example one or three dated basic rows, a zero, or a grouped amount such as `1,200ポイント`, none of which was observed yet |
-| `verification-required`                                 | The provider asked for a code or showed a CAPTCHA                                                                                                          |
-| `login-form-unsupported`                                | The form did not open or is not the observed one; nothing was sent                                                                                         |
-| `login-unconfirmed`                                     | The sign-in may have been sent and the browser is still on the sign-in host                                                                                |
-| `navigation-failed`                                     | The sign-in host was left, but the points page did not open                                                                                                |
-| `not-configured`, `browser-unavailable`, `run-deadline` | No secrets, no Browser Run session, or out of time                                                                                                         |
+| Code                                                    | Meaning                                                                                                                                                                                            |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `limited-points`                                        | `期間・用途限定ポイント` shows an amount above zero                                                                                                                                                |
+| `unknown-section`                                       | The main content has a heading, a table or a text other than the known ones, for example `チャージ専用`, `30P` or a new notice                                                                     |
+| `inquiry-unsupported`                                   | The known sections changed: for example a limited section that is not the one zero row, one or three dated basic rows, or a grouped amount such as `1,200ポイント`; none of these was observed yet |
+| `verification-required`                                 | The provider asked for a code or showed a CAPTCHA                                                                                                                                                  |
+| `login-form-unsupported`                                | The form did not open or is not the observed one; nothing was sent                                                                                                                                 |
+| `login-unconfirmed`                                     | The sign-in may have been sent and the browser is still on the sign-in host                                                                                                                        |
+| `navigation-failed`                                     | The sign-in host was left, but the points page did not open                                                                                                                                        |
+| `not-configured`, `browser-unavailable`, `run-deadline` | No secrets, no Browser Run session, or out of time                                                                                                                                                 |
 
 ## First production check
 

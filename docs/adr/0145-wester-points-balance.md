@@ -81,20 +81,22 @@ scheduled run once that changes.
   one sign-in to the inquiry.
 
 **Decision.** The third option, in `kogane-wester-collector`, with one
-submission and no retry. Collector id `wester-points` registers under CORE
-source `wester`, because the
+submission and no retry. Request interception stops the browser from repeating
+it, as it otherwise does when the answer to the sign-in reloads itself.
+Collector id `wester-points` registers under CORE source `wester`, because the
 [wallet](https://github.com/risu729/kogane/issues/499) shares that source and
-gets its own collector. CORE 0162 seeds the daily job disabled. Only the
+gets its own collector. CORE 0164 seeds the daily job disabled. Only the
 projection above is stored, after the page and the Worker have both checked it.
 
-A limited section that is not the one observed zero fails the run with
-`limited-points`. Every heading, table and text in the main content has to be a
-known one; anything else fails it with `unknown-section`. A new notice or a
-reworded sentence therefore also fails the run, which is preferred to a balance
-that silently lacks a part. Only text is checked: an amount outside the main
-content, or one shown only as an image, a form value or generated content, would
-go unnoticed. The two codes stand apart from `inquiry-unsupported`, which means
-that the known sections changed. The page is not stored in any of these cases,
+An amount above zero in the limited section fails the run with `limited-points`.
+Every heading, table and text in the main content has to be a known one;
+anything else fails it with `unknown-section`. A new notice or a reworded
+sentence therefore also fails the run, which is preferred to a balance that
+silently lacks a part. Only text is checked: an amount outside the main content,
+or one shown only as an image, a form value or generated content, would go
+unnoticed. The two codes stand apart from `inquiry-unsupported`, which means
+that the known sections changed, a limited section without an amount and without
+the observed zero included. The page is not stored in any of these cases,
 because the text of an unknown section may hold personal details.
 
 **Consequences.** The first campaign point stops the balance from updating until

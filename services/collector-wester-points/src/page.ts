@@ -39,6 +39,7 @@ export function loginForm(
     password.form !== id.form ||
     id.form.id !== "loginForm" ||
     id.form.method.toLowerCase() !== "post" ||
+    id.form.enctype !== "application/x-www-form-urlencoded" ||
     id.form.target ||
     // The page sets the action when the button is pressed. It never leaves
     // this origin.
@@ -169,9 +170,17 @@ export function readInquiry(): unknown {
     return { heading, rows, observed: own.length === 1 && own[0]!.getClientRects().length > 0 };
   });
   const limited = sections[2]!.rows;
-  if (limited.length > 0 && limited.join("|") !== "現在のポイント合計,0ポイント")
+  // An amount above zero is use of the service. Another shape without one says
+  // nothing about use.
+  if (
+    limited.flat().some((cell) => /(?:^|[^\d,.])[\d,]*[1-9][\d,]* ?(?:ポイント|P|pt)/iu.test(cell))
+  )
     return "limited-points";
-  if (sections.some((section) => !section.observed)) return "inquiry-unsupported";
+  if (
+    limited.join("|") !== "現在のポイント合計,0ポイント" ||
+    sections.some((section) => !section.observed)
+  )
+    return "inquiry-unsupported";
   return {
     heading: KNOWN[0],
     sections: sections.map(({ heading, rows }) => ({ heading, rows })),

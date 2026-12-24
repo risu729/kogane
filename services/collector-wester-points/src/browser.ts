@@ -8,6 +8,7 @@ import { arrival, loginForm, readInquiry } from "./page";
 const ENTRY =
   "https://clubj.jr-odekake.net/shared/pc/login1.do?JRSSID=0401&RTURL=member_support_top.do&NTURL=https://icoca.jr-odekake.net/pc/pointref.do";
 const LOGIN = "https://auth.westjr.co.jp/web/v1/login";
+const LOGIN_POST = LOGIN + "/do_login";
 const INQUIRY = "https://icoca.jr-odekake.net/pc/pointref.do";
 const HOSTS = new Set(["clubj.jr-odekake.net", "auth.westjr.co.jp", "icoca.jr-odekake.net"]);
 const NAV = { waitUntil: "domcontentloaded" as const, timeout: 20_000 };
@@ -46,7 +47,37 @@ async function openForm(page: Page) {
     throw new WesterFailure("login-form-unsupported");
 }
 
-async function submitLogin(page: Page, credentials: Credentials) {
+/** A page that answers the sign-in can make Chromium send it again, with
+ * `location.reload()` or a 307 redirect. Let the password leave once, to the
+ * one address the button posts to. `refused` rejects when it would leave
+ * otherwise, because the page then stays where it is. */
+async function sendPasswordOnce(page: Page): Promise<{ refused: Promise<never> }> {
+  let sent = false;
+  let reject: (error: WesterFailure) => void = () => {};
+  const refused = new Promise<never>((_, no) => (reject = no));
+  // It can reject while nothing waits for it.
+  refused.catch(() => {});
+  // A service worker's own requests would not be seen below.
+  await page.setBypassServiceWorker(true);
+  await page.setRequestInterception(true);
+  page.on("request", (request) => {
+    // Known by its address too, whatever the body looks like. A navigation
+    // whose body is not reported could hold it.
+    const body = request.postData() ?? (request.isNavigationRequest() ? "password=" : "");
+    const holds =
+      request.method() !== "GET" &&
+      (request.url() === LOGIN_POST || /(?:^|&)password=/u.test(body));
+    const allowed =
+      !holds || (!sent && request.isNavigationRequest() && request.url() === LOGIN_POST);
+    if (holds) sent = true;
+    if (!allowed) reject(new WesterFailure("login-unconfirmed"));
+    // Closing the browser can overtake the answer.
+    (allowed ? request.continue() : request.abort("aborted")).catch(() => {});
+  });
+  return { refused };
+}
+
+async function submitLogin(page: Page, credentials: Credentials, refused: Promise<never>) {
   const check = async (phase: Parameters<typeof loginForm>[0]) => {
     const state = await page.evaluate(loginForm, phase);
     if (state !== "ready")
@@ -60,7 +91,7 @@ async function submitLogin(page: Page, credentials: Credentials) {
   await page.type("#textPassword", credentials.password);
   await check("filled");
   await credentials.beforeLogin();
-  await Promise.all([page.waitForNavigation(NAV), check("submit")]);
+  await Promise.race([Promise.all([page.waitForNavigation(NAV), check("submit")]), refused]);
 }
 
 /** A page still on the sign-in host means the login itself was not accepted. */
@@ -106,10 +137,15 @@ export async function openSession(
     return {
       async signIn() {
         await step(trace, "login-page", "login-form-unsupported", () => openForm(page));
-        await step(trace, "member-login", "login-unconfirmed", () =>
-          submitLogin(page, credentials),
+        const { refused } = await step(trace, "login-guard", "login-form-unsupported", () =>
+          sendPasswordOnce(page),
         );
-        await step(trace, "login-return", "login-unconfirmed", () => reachInquiry(page));
+        await step(trace, "member-login", "login-unconfirmed", () =>
+          submitLogin(page, credentials, refused),
+        );
+        await step(trace, "login-return", "login-unconfirmed", () =>
+          Promise.race([reachInquiry(page), refused]),
+        );
       },
       read: () =>
         step(trace, "read-inquiry", "inquiry-unsupported", async () => {

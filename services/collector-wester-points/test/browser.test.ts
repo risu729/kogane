@@ -24,6 +24,8 @@ afterAll(() => chrome.close());
 
 interface Reply {
   path?: string;
+  /** Repeats a POST at `path`, as 307 does. */
+  keep?: boolean;
   html?: string;
   status?: number;
 }
@@ -46,27 +48,54 @@ await mock.module("@cloudflare/puppeteer", () => ({
           tab = page;
           // Fetch pauses each redirect hop again. A Playwright route does not.
           const cdp = await context.newCDPSession(page);
-          cdp.on("Fetch.requestPaused", ({ requestId, request }) => {
-            const url = request.url.split("?")[0]!;
-            if (request.method !== "GET")
-              posts.push({ url, body: new URLSearchParams(request.postData ?? "") });
-            const { path, html = "", status = 200 } = answers[url] ?? { status: 404 };
-            const reply = cdp.send("Fetch.fulfillRequest", {
-              requestId,
-              responseCode: path === undefined ? status : 302,
-              responseHeaders: [
-                path === undefined
-                  ? { name: "content-type", value: "text/html; charset=utf-8" }
-                  : { name: "location", value: path },
-              ],
-              body: Buffer.from("<!doctype html><meta charset=utf-8>" + html).toString("base64"),
-            });
+          let intercept: ((request: object) => void) | undefined;
+          cdp.on("Fetch.requestPaused", ({ requestId, request, resourceType }) => {
             // Closing the session can overtake the reply to a favicon request.
-            reply.catch(() => {});
+            const refuse = () =>
+              cdp.send("Fetch.failRequest", { requestId, errorReason: "Aborted" }).catch(() => {});
+            const respond = async () => {
+              const url = request.url.split("?")[0]!;
+              if (request.method !== "GET")
+                posts.push({ url, body: new URLSearchParams(request.postData ?? "") });
+              const { path, keep, html = "", status = 200 } = answers[url] ?? { status: 404 };
+              await cdp
+                .send("Fetch.fulfillRequest", {
+                  requestId,
+                  responseCode: path === undefined ? status : keep ? 307 : 302,
+                  responseHeaders: [
+                    path === undefined
+                      ? { name: "content-type", value: "text/html; charset=utf-8" }
+                      : { name: "location", value: path },
+                  ],
+                  body: Buffer.from("<!doctype html><meta charset=utf-8>" + html).toString(
+                    "base64",
+                  ),
+                })
+                .catch(() => {});
+            };
+            if (!intercept) return void respond();
+            // Puppeteer's request, as far as the guard uses it.
+            intercept({
+              url: () => request.url,
+              method: () => request.method,
+              postData: () => request.postData,
+              isNavigationRequest: () => resourceType === "Document",
+              continue: respond,
+              abort: refuse,
+            });
           });
           await cdp.send("Fetch.enable");
           const waitForFunction = page.waitForFunction.bind(page);
+          const on = page.on.bind(page) as (event: string, task: unknown) => unknown;
+          let intercepting = false;
           return Object.assign(page, {
+            setBypassServiceWorker: async () => {},
+            setRequestInterception: async (value: boolean) => void (intercepting = value),
+            on: (event: string, task: (request: object) => void) => {
+              if (event !== "request") return on(event, task);
+              if (!intercepting) throw new Error("request handler without interception");
+              intercept = task;
+            },
             setViewport: (size: { width: number; height: number }) => page.setViewportSize(size),
             // Playwright takes the page function's argument before its options.
             waitForFunction: (task: () => unknown, options: object) =>
@@ -154,6 +183,36 @@ describe("a sign-in that does not reach the inquiry stops after one submit with 
   });
 });
 
+describe("the password leaves once, to the sign-in address", () => {
+  const reload = "<script>location.reload();</script>";
+  const again = `<form id="f" method="post" action="/web/v1/login/do_login"><input name="password" value="x"></form>
+    <script>document.getElementById("f").submit();</script>`;
+  test.each([
+    ["a reload", { [LOGIN_POST]: { html: reload } }, [LOGIN_POST]],
+    ["a second form", { [LOGIN_POST]: { html: again } }, [LOGIN_POST]],
+    [
+      "a reload after a changed body",
+      {
+        [LOGIN]: { html: FORM.replace("f.submit()", 'f.enctype = "text/plain"; f.submit()') },
+        [LOGIN_POST]: { html: reload },
+      },
+      [LOGIN_POST],
+    ],
+    ["a repeating redirect", { [LOGIN_POST]: { path: ACCEPT, keep: true } }, [LOGIN_POST]],
+    [
+      "another address",
+      { [LOGIN]: { html: FORM.replace('"/web/v1/login/do_login"', '"https://other.invalid/"') } },
+      [],
+    ],
+  ] as [string, Record<string, Reply>, string[]][])("%s", async (_, change, sent) => {
+    answers = { ...answers, ...change };
+    const session = await open();
+    expect(await code(session.signIn())).toBe("login-unconfirmed");
+    expect(posts.map((post) => post.url)).toEqual(sent);
+    await session.close();
+  });
+});
+
 describe("an unfamiliar form, a refused page, a challenge or an unrecorded attempt posts nothing", () => {
   const captcha = '<iframe title="reCAPTCHA" width="300" height="80"></iframe>';
   const typed = `<script>document.getElementById("textPassword").addEventListener("input", () => {
@@ -170,6 +229,10 @@ describe("an unfamiliar form, a refused page, a challenge or an unrecorded attem
     ],
     [
       { [LOGIN]: { html: FORM.replace('action="/"', 'action="https://other.invalid/"') } },
+      "login-form-unsupported",
+    ],
+    [
+      { [LOGIN]: { html: FORM.replace('method="post"', 'method="post" enctype="text/plain"') } },
       "login-form-unsupported",
     ],
     [{ [ENTRY]: { html: "", status: 403 } }, "login-form-unsupported"],
@@ -254,6 +317,30 @@ describe("what this collector does not read yet has a reason of its own", () => 
     [before("<h2>", amount), "unknown-section"],
     [page.replace("<h3>基本ポイント</h3>", ""), "inquiry-unsupported"],
     [before("<h3>基本ポイント</h3>", amount), "inquiry-unsupported"],
+    [
+      inquiryPage([total, basic, { ...limited, rows: [["ポイント合計", "0ポイント"]] }]),
+      "inquiry-unsupported",
+    ],
+    [
+      inquiryPage([total, basic, { ...limited, rows: [["現在のポイント合計", "0P"]] }]),
+      "inquiry-unsupported",
+    ],
+    [
+      inquiryPage([total, basic, { ...limited, rows: [["対象のポイントはありません", ""]] }]),
+      "inquiry-unsupported",
+    ],
+    [
+      inquiryPage([
+        total,
+        basic,
+        { ...limited, rows: [["2096/03/31 までの有効ポイント", "0ポイント"]] },
+      ]),
+      "inquiry-unsupported",
+    ],
+    [
+      inquiryPage([total, basic, { ...limited, rows: [["現在のポイント合計", "1,000ポイント"]] }]),
+      "limited-points",
+    ],
     [page.replace(/<div id="kigenDiv"[\s\S]*?<\/div>/u, ""), "inquiry-unsupported"],
     [
       page.replace(/<h3>期間[\s\S]*?<\/h3>/u, "$&<table class='typeP'></table>"),
