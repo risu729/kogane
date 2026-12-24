@@ -528,10 +528,12 @@ alarm job of `config/alarm-jobs.json`, mirrored as `OPERATION_CONNECTIONS` in
 `{version, operationId, connectionId, source, action, requestedAtMs}` and
 nothing else. The collector checks it against the same table (another
 collector's connection, another source or an action the connection lacks is
-refused before anything runs) and then runs the connection's job exactly as
+refused before anything runs) and then runs the connection's job as
 its alarm would, through `runScheduled` and the same execution lease. It
-collects the job's daily scope: **the requested window is stored and not
-applied** (`execution.scope: "collector_default"`).
+collects the job's daily scope, and for PRESTIA every statement PDF as well
+([ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement)):
+**the requested window is stored and not applied**
+(`execution.scope: "collector_default"`).
 
 **States.** `execution.state` is closed:
 
