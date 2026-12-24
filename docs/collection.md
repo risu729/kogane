@@ -840,6 +840,19 @@ and UTF-8 JSON media type are checked at registration. No browser state is
 stored. See [ADR 0141](adr/0141-epos-inquiry-observations.md) for the
 independent unit policy and the limits on accounting use.
 
+### Yodobashi Gold Point (`services/collector-yodobashi`, `kogane-yodobashi-collector`)
+
+The [Worker](../services/collector-yodobashi/README.md) signs in once with a
+fresh Browser Run session and reads the
+[account page](sources/yodobashi.md#one-online-balance). CORE 0162 seeds a
+disabled daily job at 08:05 JST. A challenge, a refused page or an unconfirmed
+sign-in stops the run, and the form is never submitted a second time.
+
+Source `yodobashi` and producer `collector-yodobashi` publish one unit and
+artifact, `balance` and `balance.json`. The run-level report `point-history`
+says whether the history page still shows no activity. Its rows are not
+collected ([ADR 0144](adr/0144-yodobashi-gold-point.md)).
+
 ### Vpass (`services/collector-vpass`, `kogane-vpass-collector-poc`)
 
 Daily reported credit snapshots (ADR 0105) are independent

@@ -16,6 +16,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { coreSourceId } from "../packages/application/src/collection/descriptors.ts";
 import { OPERATION_CONNECTIONS } from "../packages/collection/src/operation-rpc.ts";
+import { readDeployOrder } from "../mise-tasks/_lib/deploy-order.ts";
 import { REPO_ROOT } from "../scripts/config-bootstrap.ts";
 import { parseJsonc } from "../scripts/jsonc.ts";
 import { collectorBindingName } from "../services/processor/src/collector-binding.ts";
@@ -27,6 +28,7 @@ import * as moneyforward from "../services/collector-moneyforward/src/shared-col
 import * as myjcb from "../services/collector-myjcb/src/shared-collection.ts";
 import * as prestiaBank from "../services/collector-prestia-bank/src/storage.ts";
 import * as epos from "../services/collector-epos/src/storage.ts";
+import * as yodobashi from "../services/collector-yodobashi/src/storage.ts";
 import * as sbiSecurities from "../services/collector-sbi-securities/src/shared-run.ts";
 import * as sbiShinsei from "../services/collector-sbi-shinsei/src/shared-collection.ts";
 import * as sbiVcTrade from "../services/collector-sbi-vc-trade/src/shared-collection.ts";
@@ -44,6 +46,7 @@ const TERMINAL_SOURCES: Readonly<Record<string, string>> = {
   "collector-myjcb": myjcb.SOURCE,
   "collector-prestia-bank": prestiaBank.PRESTIA_BANK_SOURCE,
   "collector-epos": epos.EPOS_SOURCE,
+  "collector-yodobashi": yodobashi.YODOBASHI_SOURCE,
   "collector-sbi-securities": sbiSecurities.SBI_SECURITIES_SOURCE,
   "collector-sbi-shinsei": sbiShinsei.SHARED_SOURCE,
   "collector-sbi-vc-trade": sbiVcTrade.SHARED_SOURCE,
@@ -86,7 +89,16 @@ describe("operation connections", () => {
       readFileSync(join(REPO_ROOT, "services/processor/wrangler.jsonc"), "utf8"),
       "wrangler.jsonc",
     ) as { services: { binding: string; entrypoint: string }[] };
-    for (const workspace of workspaces)
+    // Not bound until its Worker is in the release (docs/ci-cd.md); a dispatch
+    // reads the missing binding as no collector (`collectorBinding`).
+    const undeployed = readDeployOrder()
+      .workers.filter((worker) => worker.role === "producer" && !worker.deploy)
+      .map((worker) => worker.path.replace("services/", ""));
+    expect(undeployed).toEqual(["collector-yodobashi"]);
+    const bound = config.services.map((service) => service.binding);
+    for (const workspace of undeployed)
+      expect(bound).not.toContain(collectorBindingName(workspace));
+    for (const workspace of workspaces.filter((name) => !undeployed.includes(name)))
       expect(config.services).toContainEqual(
         expect.objectContaining({
           binding: collectorBindingName(workspace),

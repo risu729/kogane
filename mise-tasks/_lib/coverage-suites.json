@@ -180,6 +180,14 @@
     "suite": "vitest"
   },
   {
+    "workspace": "services/collector-yodobashi",
+    "suite": "bun"
+  },
+  {
+    "workspace": "services/collector-yodobashi",
+    "suite": "vitest"
+  },
+  {
     "workspace": "services/processor",
     "suite": "bun"
   }

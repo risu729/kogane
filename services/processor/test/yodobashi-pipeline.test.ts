@@ -1,12 +1,21 @@
-// The parser boundary starts at the sealed run. No collector, dispatch,
-// credential, ingest client or provider connection is registered by this test.
+// The first case starts at a sealed run and checks the reader alone. The
+// second registers what the collector writes through the shared-R2 grants.
 import { afterAll, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { persistRun } from "../../../packages/collection/src/writer.ts";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket.ts";
 import { resolveIdentity } from "../../../packages/identity/src/index.ts";
 import { yodobashiFixture } from "../../../packages/parsers/test/yodobashi-fixture.ts";
 import { createD1ObservationReader, PAGE_LIMIT } from "../../../packages/read-model/src/index.ts";
-import { coreDatabase, sqliteD1 } from "../../../packages/storage-d1/test/sqlite.ts";
+import {
+  coreDatabase,
+  fullCoreDatabase,
+  sqliteD1,
+} from "../../../packages/storage-d1/test/sqlite.ts";
 import { createSqliteReadDatabase } from "../../../packages/storage-d1/test/sqlite-read-database.ts";
+import { type Balance, capture, type History } from "../../collector-yodobashi/src/collection.ts";
+import { yodobashiRunPlan } from "../../collector-yodobashi/src/storage.ts";
+import { registerCollectionRun } from "../src/collection/index.ts";
 import { identitySweep } from "../src/identity-store.ts";
 import { promoteRewardClaims } from "../src/reward-claims-job.ts";
 import { sweep } from "../src/worker.ts";
@@ -74,5 +83,73 @@ test("only a complete dated inquiry publishes one member balance", async () => {
   ).toEqual([{ fetch_artifact_id: 820, parser_name: "yodobashi-balance" }]);
   expect(await latest()).toEqual(first);
   expect(await reader.listTransactions({ source, offset: 0 })).toHaveLength(0);
-  expect(await promoteRewardClaims(env.DB)).toMatchObject({ promoted: 0 });
+});
+
+test("a collected balance becomes one reward holding with its displayed expiry", async () => {
+  const collected = fullCoreDatabase();
+  const readDatabase = createSqliteReadDatabase();
+  try {
+    collected.exec(
+      readFileSync(new URL("../../../infra/bootstrap/ingest-clients.sql", import.meta.url), "utf8"),
+    );
+    const bucket = new FakeR2Bucket();
+    const shared = {
+      DB: sqliteD1(collected),
+      READ: readDatabase.d1,
+      EVIDENCE: bucket,
+      DATA: bucket,
+      SHARED_R2_INGEST_ENABLED: "true",
+      COLLECTION_INGEST_CLIENT: "processor-shared-r2",
+    } as unknown as Env;
+    const publish = async (runId: string, balance: Balance, history: History) => {
+      const plan = await yodobashiRunPlan({
+        runId,
+        version: "yodobashi-collector-v1",
+        startedAt: "2023-12-31T15:00:00.000Z",
+        completedAt: "2023-12-31T15:00:12.000Z",
+        balance,
+        history,
+        closeFailed: false,
+      });
+      expect((await persistRun(shared.EVIDENCE, plan)).outcome).not.toBe("conflict");
+      return registerCollectionRun(shared, { source: "yodobashi", runId });
+    };
+    // Activity nothing collects is reported beside the balance, not instead of it.
+    expect(
+      await publish("yodobashi-first", { body: capture(yodobashiFixture()) }, "activity"),
+    ).toMatchObject({ outcome: "registered", artifacts: 1 });
+    expect(await sweep(shared)).toMatchObject({ parsed: 1, error: 0 });
+    expect(await promoteRewardClaims(shared.DB)).toMatchObject({ promoted: 1, skipped: 0 });
+    // A refused sign-in is not registered at all and replaces nothing.
+    expect(
+      await publish("yodobashi-second", { error: "verification-required" }, "not-attempted"),
+    ).toMatchObject({ outcome: "blocked", code: "provider_run_failed" });
+    expect(await sweep(shared)).toMatchObject({ parsed: 0, error: 0 });
+    expect(await promoteRewardClaims(shared.DB)).toMatchObject({ promoted: 0 });
+    expect(
+      collected
+        .query(
+          `SELECT program_id,holding_ref,unit_ref,bucket_kind,quantity_coefficient,observed_expiry_json
+           FROM reward_bucket_claims_v2`,
+        )
+        .all(),
+    ).toEqual([
+      {
+        program_id: "program:yodobashi",
+        holding_ref: "program:yodobashi:member",
+        unit_ref: "points:yodobashi",
+        bucket_kind: "unclassified",
+        quantity_coefficient: "1200",
+        observed_expiry_json: JSON.stringify({
+          kind: "local-date",
+          value: "2096-04-30",
+          zone: "Asia/Tokyo",
+          basis: "provider",
+        }),
+      },
+    ]);
+  } finally {
+    collected.close();
+    readDatabase.sqlite.close();
+  }
 });

@@ -1,0 +1,92 @@
+# Yodobashi Gold Point
+
+[Scope](https://github.com/risu729/kogane/issues/508) ·
+[Member observations](../../docs/sources/yodobashi.md) ·
+[ADR 0144](../../docs/adr/0144-yodobashi-gold-point.md)
+
+## Runtime profile
+
+The `kogane-yodobashi-collector` Worker opens a fresh desktop browser with the
+`BROWSER` binding for the whole collection. There is no Container, Durable
+Object, saved login or credential in R2. The owner supplies
+`YODOBASHI_MEMBER_ID` and `YODOBASHI_PASSWORD` as Worker secrets. Without them
+a run ends as `not-configured` before a browser starts.
+
+1. Open the account page. The provider redirects a signed-out visitor to its
+   sign-in page and is expected to return there afterwards.
+2. Check the address, the form, its POST address, the two inputs, the selected
+   member choice and the button before each input is filled and again before the
+   click. Record the `yodobashi-com` attempt, then click once.
+3. Open the account page unless the sign-in already ended there, and read the
+   one dated total.
+4. Open the point history and note only whether it still says that there is no
+   history.
+
+An earlier sign-in reached the provider's retry limit, so a run submits the
+form **at most once**, also when the history asks for the password again. It
+stops at a refused page (403 or 429), a CAPTCHA or code request, another form
+or an unconfirmed sign-in. It answers none of them and never retries.
+
+The Processor owns the schedule. CORE 0162 seeds a **disabled** daily job at
+08:05 JST (`5 23 * * *` in UTC). Requests use the same `ScheduledCollection`
+entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is public. A navigation
+has 30 seconds. No sign-in or history visit starts 120 seconds after the start
+of the run.
+
+## What gets stored
+
+One UTF-8 JSON projection, `balance.json` in unit `balance`, with role
+`sanitized_provider_capture` and a redaction record. It holds the five strings
+of
+[the account inquiry](../../docs/sources/yodobashi.md#account-inquiry-projection).
+HTML, form values and member identity are never stored. The terminal is written
+last under `runs/yodobashi/` in `DATA`, by producer `collector-yodobashi`.
+
+A second total, another unit, extra text in the widget, a zero balance or a
+missing date fails the run as `balance-unsupported`. A new kind of point
+therefore shows up as a failed collection, never as a wrong total.
+
+## Activity that is not collected
+
+No populated history row has been observed, so there is no reader for one
+([ADR 0144](../../docs/adr/0144-yodobashi-gold-point.md)). Each successful run
+reports the state of the history page as the run-level report `point-history`
+and as `history` in the `yodobashi-scheduled-collection` log line. It does not
+change the outcome of the balance.
+
+| State | Meaning |
+| --- | --- |
+| `empty` | The page says that there is no history in its three-month window |
+| `activity` | The page no longer says so: points were added or used |
+| `sign-in-required` | The page asked for the password again, so the state is unknown |
+| `unknown` | Another page or an error |
+| `not-attempted` | The run failed first or reached its deadline |
+
+## First production check
+
+1. Add the Worker to the release once
+   [infra's procedure](../../docs/ci-cd.md#required-github-and-cloudflare-settings)
+   has created it and given the deploy token Editor on it: `deploy: true` with
+   the bundle fields in `infra/deploy-order.json`, the deploy steps, the
+   Processor's `after` entry and its `SCHEDULE_YODOBASHI` binding.
+2. An operator applies the
+   [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql), and the owner
+   sets both secrets. The first deploy declares none, because the pinned CLI
+   refuses a new Worker whose required secrets were never set.
+3. Follow the
+   [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
+   and request one collection. Whether a fresh browser can sign in unattended is
+   unverified until then. On `verification-required`, `access-refused` or
+   `login-unconfirmed`, read the `collector-trace` lines of the run before any
+   second attempt.
+4. Check the published balance and its reward holding. Then declare the secrets
+   in `wrangler.jsonc` and `cloudflare.config.ts` and enable the schedule.
+
+## Local verification
+
+Run `mise run //services/collector-yodobashi:ci` and
+`mise run //services/collector-yodobashi:dry-run`. The browser tests drive the
+real module in the repository's Playwright Chromium (or `CHROMIUM_PATH`). Every
+request is answered locally with synthetic pages.
+`services/processor/test/yodobashi-pipeline.test.ts` covers registration,
+parsing, publication and the reward claim.

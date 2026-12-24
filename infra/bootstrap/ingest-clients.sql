@@ -130,6 +130,13 @@ INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
 SELECT 'processor-shared-r2', 'collector-vpass'
 WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-vpass');
+INSERT INTO producers (id, kind, display_name)
+SELECT 'collector-yodobashi', 'collector', 'Shared-R2 collector collector-yodobashi'
+WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-yodobashi');
+INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
+SELECT 'processor-shared-r2', 'collector-yodobashi'
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-yodobashi');
 INSERT INTO producer_sources (producer_id, source_id)
 SELECT 'collector-epos', 'epos'
 WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-epos' AND source_id = 'epos');
@@ -283,3 +290,12 @@ WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-vpass' AND source_id = 'vpass');
 UPDATE ingest_client_routes SET active = 1
 WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-vpass' AND source_id = 'vpass' AND active <> 1;
+INSERT INTO producer_sources (producer_id, source_id)
+SELECT 'collector-yodobashi', 'yodobashi'
+WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-yodobashi' AND source_id = 'yodobashi');
+INSERT INTO ingest_client_routes (ingest_client_id, producer_id, source_id, active)
+SELECT 'processor-shared-r2', 'collector-yodobashi', 'yodobashi', 1
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-yodobashi' AND source_id = 'yodobashi');
+UPDATE ingest_client_routes SET active = 1
+WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-yodobashi' AND source_id = 'yodobashi' AND active <> 1;

@@ -173,7 +173,8 @@ no separate award, transaction time or account identity.
 `YODOBASHI_GOLD_POINT`, preserving the displayed through-day in
 `_kogane.displayedExpiry` and the civil date in `_kogane.validThrough`.
 Neither the fetch time nor the displayed day establishes a renewal.
-The balance stays outside net assets and activity.
+The balance stays outside net assets and activity. It becomes one
+[reward holding](rewards.md) with the displayed day as its observed expiry.
 
 ## d POINT CLUB member observations
 

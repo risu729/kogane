@@ -8,6 +8,7 @@
       "active": true,
       "routes": [
         { "source": "epos", "producer": "collector-epos", "active": true },
+        { "source": "yodobashi", "producer": "collector-yodobashi", "active": true },
         { "source": "prestia", "producer": "collector-prestia-bank", "active": true },
         { "source": "global-pass", "producer": "collector-prestia-globalpass", "active": true },
         { "source": "mizuho-bank", "producer": "collector-mizuho-bank", "active": true },

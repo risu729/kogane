@@ -34,7 +34,6 @@ const NOT_A_DATA_TYPE: Readonly<Record<string, string>> = {
   "moppy-balance": "Moppy has no registered collector yet (#506)",
   "ponta-balance": "Ponta has no registered collector yet (#501)",
   "wester-points-balance": "WESTER Points has no registered collector yet (#498)",
-  "yodobashi-balance": "Yodobashi Gold Point has no registered collector yet (#508)",
   "paypay-csv": "a manual CSV import; PayPay has no collector (#455)",
 };
 

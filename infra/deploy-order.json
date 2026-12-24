@@ -228,6 +228,18 @@
       "productionStrategy": "deploy"
     },
     {
+      "name": "yodobashi-worker",
+      "path": "services/collector-yodobashi",
+      "config": "wrangler.jsonc",
+      "worker": "kogane-yodobashi-collector",
+      "role": "producer",
+      "deploy": false,
+      "healthPath": "/health",
+      "healthAuth": "none",
+      "healthIdentity": "releaseSha",
+      "after": []
+    },
+    {
       "name": "vpass-json",
       "path": "services/collector-vpass",
       "config": "wrangler.jsonc",

@@ -62,6 +62,11 @@
       "config": "wrangler.jsonc"
     },
     {
+      "name": "yodobashi-worker",
+      "path": "services/collector-yodobashi",
+      "config": "wrangler.jsonc"
+    },
+    {
       "name": "processor",
       "path": "services/processor",
       "config": "wrangler.jsonc"

@@ -71,6 +71,14 @@ const SAMPLES: readonly Sample[] = [
     unitKey: dataset,
   })),
   {
+    source: "yodobashi",
+    artifactKey: "balance.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "balance",
+    unitKey: "balance",
+  },
+  {
     source: "myjcb",
     artifactKey: "conn-a/jpoint-history.json",
     role: "collector_derived",
@@ -797,6 +805,7 @@ const UNREACHABLE: Readonly<Record<string, string>> = {
  * packages/parsers/src/parsers/*.ts). Mizuho requires none.
  */
 const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
+  yodobashi: ["balance"],
   epos: ["monthly-usage", "payments", "payment-history", "points", "prepaid-balance"],
   "global-pass": ["globalpass-activity"],
   "mobile-suica": ["sf-history"],
@@ -878,7 +887,6 @@ const NOT_SHARED_R2 = new Map<string, string | readonly [source: string, dataset
   ["moppy-balance", "moppy"],
   ["ponta-balance", "ponta"],
   ["wester-points-balance", "wester"],
-  ["yodobashi-balance", "yodobashi"],
 ]);
 
 function meta(sample: Sample, dataset: string | null, mime = sample.mediaType): ArtifactMeta {

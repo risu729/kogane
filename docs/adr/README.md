@@ -648,7 +648,8 @@ for current behavior.
   and upcoming loss dates without automatic reward claims.
 - [ADR 0144 – Preserve the dated Yodobashi Gold Point balance](0144-yodobashi-gold-point.md)
   — proposed until the PR merges. Keep the online member total with the
-  date shown on the same page and leave renewal unverified.
+  date shown on the same page and leave renewal unverified. A proposed amendment
+  adds the collector, one submit per run, and the reward holding.
 - [ADR 0145 – Keep the WESTER Points split with its displayed total](0145-wester-points-balance.md)
   — proposed until the PR merges. Reconcile the two through-day rows
   with the basic subtotal and both subtotals with the member total.

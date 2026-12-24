@@ -88,9 +88,9 @@ CI uses the same `hk check` entry point, and what to do when adding a workspace.
 
 Each source implementation lives under `services/collector-<source>`. Twelve
 have daily automatic jobs; SMBC Direct and V Point Pay automatic login remain
-unsupported, and the PRESTIA bank and EPOS jobs are seeded disabled. Their
-presence below does not claim unattended collection. The runtime each of them
-needs, and why, is in the
+unsupported, and the PRESTIA bank, EPOS and Yodobashi jobs are seeded disabled.
+Their presence below does not claim unattended collection. The runtime each of
+them needs, and why, is in the
 [collector runtime inventory](docs/collector-runtime-profiles.md).
 
 - [SMCC Vpass](services/collector-vpass/README.md)
@@ -103,6 +103,7 @@ needs, and why, is in the
 - [St.George](services/collector-st-george/README.md)
 - [三井住友銀行 SMBCダイレクト](services/collector-smbc-direct/README.md)
 - [EPOS Net](services/collector-epos/README.md) (card, points and Visa prepaid)
+- [Yodobashi Gold Point](services/collector-yodobashi/README.md)
 - [PRESTIA GLOBAL PASS](services/collector-globalpass/README.md)
 - [PRESTIA bank](services/collector-prestia-bank/README.md) (see
   [ADR 0042](docs/adr/0042-prestia-bank-worker.md))

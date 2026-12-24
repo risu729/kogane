@@ -32,6 +32,7 @@ import * as moneyforward from "../services/collector-moneyforward/src/shared-col
 import * as myjcb from "../services/collector-myjcb/src/shared-collection.ts";
 import * as prestiaBank from "../services/collector-prestia-bank/src/storage.ts";
 import * as epos from "../services/collector-epos/src/storage.ts";
+import * as yodobashi from "../services/collector-yodobashi/src/storage.ts";
 import * as sbiSecurities from "../services/collector-sbi-securities/src/shared-run.ts";
 import * as sbiShinsei from "../services/collector-sbi-shinsei/src/shared-collection.ts";
 import * as sbiShinseiHistory from "../services/collector-sbi-shinsei/src/local/history-evidence.ts";
@@ -105,6 +106,15 @@ const COLLECTORS: Readonly<Record<string, readonly TerminalIdentity[]>> = {
       source: prestiaBank.PRESTIA_BANK_SOURCE,
       producerName: "PRESTIA_BANK_PRODUCER",
       producer: prestiaBank.PRESTIA_BANK_PRODUCER,
+    },
+  ],
+  "collector-yodobashi": [
+    {
+      file: "src/storage.ts",
+      sourceName: "YODOBASHI_SOURCE",
+      source: yodobashi.YODOBASHI_SOURCE,
+      producerName: "YODOBASHI_PRODUCER",
+      producer: yodobashi.YODOBASHI_PRODUCER,
     },
   ],
   "collector-epos": [
