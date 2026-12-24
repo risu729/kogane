@@ -223,7 +223,9 @@
       "healthIdentity": "releaseSha",
       "bundleTask": "//services/collector-epos:bundle",
       "bundleDir": "dist/epos-worker",
-      "after": []
+      "after": [],
+      "deployBackend": "cf",
+      "productionStrategy": "deploy"
     },
     {
       "name": "vpass-json",

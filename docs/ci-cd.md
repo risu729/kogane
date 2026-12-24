@@ -270,11 +270,13 @@ and a rollback leaves a Worker already at its recorded commit alone. Only
 This happened on 2026-12-24 at 14:36 UTC, after both EPOS secrets were saved in
 the dashboard
 ([run 51603940622](https://github.com/risu729/kogane/actions/runs/51603940622)).
-To replace the mark, the `epos-worker` ledger entry is without `deployBackend`
-and `productionStrategy` for one release. It then goes through the retained
-Wrangler step (`wrangler-deploy-action` v1), whose `wrangler deploy` prints the
-same warning and continues in CI; Wrangler keeps the secrets the configuration
-does not name. The next PR puts both fields back.
+To replace the mark, a PR took `deployBackend` and `productionStrategy` out of
+the Worker's entry in `infra/deploy-order.json` for one release
+([#2206](https://github.com/risu729/kogane/pull/2206)), and the next one put
+them back. The Worker then goes through the retained Wrangler step
+(`wrangler-deploy-action` v1), whose `wrangler deploy` prints the same warning
+and continues in CI; Wrangler keeps the secrets the configuration does not
+name.
 
 Until the Action can pass `--force`, set a secret with
 `wrangler secret put NAME --name WORKER`. Versions it uploads carry the source
