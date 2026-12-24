@@ -334,7 +334,7 @@ wallet into a zero amount.
 the mileage home above. No run stored it. Since the
 [amendment of 2026-12-24](../adr/0151-jmb-mileage-balance.md#amendment-2026-12-24-utc--detail-page-and-collection)
 the reader takes the [detail page](#mileage-detail-page-2026-12-24-utc) instead:
-one UTF-8 `application/json` document up to 16 KiB from a successful run, with a
+one UTF-8 `application/json` document up to 64 KiB from a successful run, with a
 null artifact URL, dataset and unit `miles-balance` and artifact key
 `miles-balance.json`. The following values are synthetic.
 
@@ -355,9 +355,11 @@ null artifact URL, dataset and unit `miles-balance` and artifact key
 
 `expiry.lines` holds the text of each row of `table.termmile`, and
 `expiry.buckets` the hidden month-end amounts. Any other page, label, unit or
-grouping and any extra field invalidates the projection. A zero balance was not
-observed, so `0マイル` is refused too. An expiry block that differs from the
-observed one is kept and marked `unread`.
+grouping of the balance and any extra field invalidates the projection. A zero
+balance was not observed, so `0マイル` is refused too. An expiry block that
+differs from the observed one, or is missing, is marked `unread` and does not
+invalidate the balance. Its text is cut to 60 rows of 200 characters and 60
+pairs of 20.
 
 ## Mileage detail page, 2026-12-24 UTC
 
@@ -412,12 +414,42 @@ A second visit read the page's structure with every value masked.
 
 ### Sign-in and access from Cloudflare, 2026-12-24 UTC
 
-Signed out, the detail page redirects to `jallogin.jal.co.jp`. Its password form
-has a separate panel for the passkey, which opens a form with one field for the
-JMB number (7 or 9 digits). The sign-in script can ask for a one-time password
-by email or SMS after a risk check. Both hosts load in Cloudflare's Browser
-Rendering, while `www.jal.co.jp` answers `Access Denied` there, so nothing is
-read from that host.
+Seen in Cloudflare's Browser Rendering, without signing in:
+
+- Signed out, the detail page redirects to `/contents/login` on
+  `jallogin.jal.co.jp`, with the heading `会員ログイン`. Beside the password
+  form a second panel (`.formPanel__inner`) is titled `パスキーでログインする`.
+- Its `ログイン` button only opens another form in the same page, headed
+  `パスキーで会員ログイン`, with one field for the JMB number (7 or 9 digits).
+- `www.jal.co.jp` answers `Access Denied` there, so nothing is read from that
+  host.
+
+Read from the public script of the sign-in page, not observed in a run:
+
+- The passkey form posts the JMB number to `/account/login`, gets a challenge
+  and posts the passkey's answer to the same address. Each answer has a result
+  code such as `CO-SC0002`. The collector therefore stops a third request. If
+  JAL sends one for its risk check, every run ends as `login-unconfirmed` with
+  `repeat-stopped` in its log.
+- Errors are written into `#JS_error` or lead to `/contents/error` and
+  `/contents/deny_error`.
+- A risk check can ask for a one-time password by email or SMS under the heading
+  `ワンタイムパスワード入力`. The other headings that the collector takes for a
+  verification request, such as `本人確認`, are guesses.
+
+Still open until the first runs: whether the passkey works from Cloudflare,
+whether its counter of 0 is accepted repeatedly, and whether the way back to the
+detail page posts more than once to one address.
+
+No regular maintenance window was found. JAL's
+[maintenance page](https://www.jal.co.jp/ch/ja/system-maintenance/index.html)
+(regional page, read on 2026-12-24) listed one past stop of the member login, on
+2026-12-01 from 17:00 to 19:00 UTC, and says that such times can change.
+
+**Owner's decision.** On 2026-12-24 the owner asked at 14:01 UTC to move the
+open sources forward, allowed signing in to all of them at 14:05 UTC and decided
+at 14:25 UTC to create an empty Worker for this collector
+([record](../new-collector-feasibility.md)).
 
 JAL's [website policy](https://www.jal.co.jp/nl/ja/footer/websitepolicy.html)
 (regional page, read on 2026-12-24) names no rule on automated reading. It

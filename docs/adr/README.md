@@ -673,3 +673,6 @@ for current behavior.
   — accepted. Keep the displayed valid miles distinct from qualification scores
   and wallet holdings. A proposed amendment reads the detail page and adds the
   collector.
+- [ADR 0153 – Read EX points as one membership with dated parts](0153-smart-ex-points.md)
+  — proposed until the PR merges. Reconcile the total, its two parts and
+  their dated rows, and refuse a month with an action not seen before.

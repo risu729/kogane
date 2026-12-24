@@ -9,7 +9,7 @@ test("the member number and the credential come from one secret", () => {
     credentialId: Buffer.from("00112233445566778899aabbccddeeff", "hex").toString("base64"),
     userHandle: btoa("synthetic-member"),
     rpId: "jallogin.jal.co.jp",
-    signCount: 0,
+    signCount: -1,
   });
   expect(
     readPasskey(passkeySecret({ rpId: "jal.co.jp", credentialId: "b64.AQID" }))?.credential
@@ -26,7 +26,8 @@ test("anything this collector cannot use is refused", () => {
     passkeySecret({ username: "member@example.invalid" }),
     passkeySecret({ userHandle: "" }),
     passkeySecret({ credentialId: "" }),
-    passkeySecret({ counter: -1 }),
+    passkeySecret({ counter: 1 }),
+    passkeySecret({ counter: "0" }),
     passkeySecret({ privateKeyPkcs8Base64Url: "AQID" }),
   ])
     expect(readPasskey(secret)).toBeNull();

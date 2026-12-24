@@ -19,7 +19,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "packages/domain/src/guards.ts":
       "5b40a5fb92a270668fbc3e9053e84af0d990c16d5873934e125b1e9822aa4fc9",
     "packages/domain/src/jmb.ts":
-      "5f7309469023e2ffffda79d8c1e57eccfb689cebee2939bbf913d36097b3ef6b",
+      "7258f9b4c65bd5bdc22d472f3290cb994778beb0c87d8408c64133357827dd9d",
     "packages/domain/src/mercari.ts":
       "c26d69aa7cf2ca7023920a9e12e42e1d9f9d23e81364f319a347ace280fa91ac",
     "packages/domain/src/merpay.ts":
@@ -54,6 +54,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "3b1ae56533fb54ddd35f1d8f9f11ab66203896ea331e8fe371532b34e240a04f",
     "packages/domain/src/reward-expiry-observations.ts":
       "975495c7701f055d355bfa0ea2d625149d9ff328174296d71c76541cb6210024",
+    "packages/domain/src/smart-ex.ts":
+      "a06926c44bcf2c2d6c4286d7543084a2f7cdf5bf55403214528287394ac97747",
     "packages/domain/src/smbc-account-context.ts":
       "01c28f112fe3a0f9f3668deb114047b0cc9d17fdbb891dae6c106877aaa7450f",
     "packages/domain/src/smbc-foreign-account-context.ts":
@@ -83,7 +85,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/global-pass-activity.ts":
       "bc7a9474cc01cdd5e11790a69a5a83b8d2a7b559f02a74be166770ece91e2631",
     "poc/observation-pipeline/src/parsers/jmb.ts":
-      "4e403a1398fff5c4f71138c17d84b2b51b62bc93b34b16fd2eba7e600e077214",
+      "323ec6df2b482b63b949d9a56a5dd9b7ff850541b4dfe5d7fee3fb2a764eb252",
     "poc/observation-pipeline/src/parsers/mercari.ts":
       "4052a989affa7b442ad2dcf4d76d7ccc79ff59c54c020dd6c36a942be49c3cf6",
     "poc/observation-pipeline/src/parsers/merpay.ts":
@@ -196,6 +198,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "e0668c2bfd1a7429dae634ffb1f0530ef42656bcafd3364e10c274a866002fff",
     "poc/observation-pipeline/src/parsers/sbi-yen-detail-history.ts":
       "2797b36e7faa49be78d187df5bbc52209d24d3cf2583ba0609f39dd409c86992",
+    "poc/observation-pipeline/src/parsers/smart-ex.ts":
+      "8c1da8735e3db4d75dfe84845895edb559bd00946f47f3d4913ab6b8366e1a35",
     "poc/observation-pipeline/src/parsers/smbc-direct.ts":
       "93a3e72b94400fe1e2fd2afb56b42a9f88bcc1c449b0ab47197377962bb7b511",
     "poc/observation-pipeline/src/parsers/smbc-foreign-ordinary.ts":
@@ -374,7 +378,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     },
     "jal-mileage-bank-miles-balance": {
       version: "2.0.0",
-      codeDigest: "becb7215450ea8e48912845d63cb75067133fc5a0c07767ffc3d78021e94c84f",
+      codeDigest: "3746064dbd034aba88385ea0056f130ea289b747672d13151d521495d1606404",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -1186,6 +1190,40 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/parsers/sbi-cash-history.ts",
         "poc/observation-pipeline/src/parsers/sbi-strict.ts",
         "poc/observation-pipeline/src/parsers/sbi-yen-detail-history.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "smart-ex-points-balance": {
+      version: "1.0.0",
+      codeDigest: "3f0e233291c1a36054bb307806c9e4f54070a32e7623f980422de364520ef6fd",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/smart-ex.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/smart-ex.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "smart-ex-points-history": {
+      version: "1.0.0",
+      codeDigest: "3f0e233291c1a36054bb307806c9e4f54070a32e7623f980422de364520ef6fd",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/smart-ex.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/smart-ex.ts",
         "poc/observation-pipeline/src/parsers/util.ts",
         "poc/observation-pipeline/src/types.ts",
       ],

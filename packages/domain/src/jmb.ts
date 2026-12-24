@@ -12,24 +12,25 @@ function requireShape(condition: unknown): asserts condition {
  * katakana. */
 const NO_EXPIRY = "積算されたﾏｲﾙの有効期限はございません。";
 
+/** The most the reader's limits below can add up to, in UTF-8. */
+export const JMB_MILEAGE_MAX_BYTES = 64 * 1024;
+
 const isTextList = (value: unknown, limit: number): value is string[] =>
   Array.isArray(value) &&
   value.length <= limit &&
   value.every((entry) => typeof entry === "string" && entry.length <= 200);
 
-function localDate(text: string, separator: RegExp): string {
-  const parts = separator.exec(text)?.slice(1);
-  requireShape(parts);
-  const date = parts.join("-");
-  requireShape(!date.startsWith("0000") && parseLocalDate(date) !== null);
-  return date;
+function localDate(text: string, pattern: RegExp): string | null {
+  const date = pattern.exec(text)?.slice(1).join("-");
+  return date && !date.startsWith("0000") && parseLocalDate(date) !== null ? date : null;
 }
 
 /**
  * The balance needs its label, day and amount. The expiry part is kept as the
- * page shows it: only the one observed state, the sentence with every bucket
- * at zero, is read as `none-displayed`. No dated mile was ever seen, so any
- * other content is `unread` and never becomes an expiry.
+ * page shows it: only the one observed state, the sentence with every dated
+ * bucket at zero, is read as `none-displayed`. No dated mile was ever seen, so
+ * any other text, or none, is `unread`: it never becomes an expiry and never
+ * costs the balance.
  */
 export function readJmbMileageBalance(value: unknown) {
   requireShape(
@@ -43,6 +44,7 @@ export function readJmbMileageBalance(value: unknown) {
     isTextList(balance, 3) && balance.length === 3 && balance[0] === "現在の有効マイル残高",
   );
   const asOf = localDate(balance[1]!, /^（(\d{4})年(\d{2})月(\d{2})日現在）$/u);
+  requireShape(asOf);
   const displayed = balance[2]!;
   const text = /^([1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+)マイル$/u.exec(displayed)?.[1];
   requireShape(text);
@@ -52,21 +54,22 @@ export function readJmbMileageBalance(value: unknown) {
   requireShape(
     isRecord(expiry) &&
       hasExactKeys(expiry, ["lines", "buckets"]) &&
-      isTextList(expiry.lines, 100) &&
+      isTextList(expiry.lines, 60) &&
       Array.isArray(expiry.buckets) &&
-      expiry.buckets.length <= 100,
+      expiry.buckets.length <= 60 &&
+      expiry.buckets.every(
+        (bucket) =>
+          isTextList(bucket, 2) && bucket.length === 2 && bucket.every((text) => text.length <= 20),
+      ),
   );
-  let zeros = 0;
-  for (const bucket of expiry.buckets as unknown[]) {
-    requireShape(isTextList(bucket, 2) && bucket.length === 2);
-    localDate(bucket[0]!, /^(\d{4})\/(\d{2})\/(\d{2})$/u);
-    if (bucket[1] === "0") zeros += 1;
-  }
+  const buckets = expiry.buckets as string[][];
   const none =
     expiry.lines.length === 1 &&
     expiry.lines[0] === NO_EXPIRY &&
-    expiry.buckets.length > 0 &&
-    zeros === expiry.buckets.length;
+    buckets.length > 0 &&
+    buckets.every(
+      ([day, amount]) => amount === "0" && localDate(day!, /^(\d{4})\/(\d{2})\/(\d{2})$/u) !== null,
+    );
   return {
     amount,
     displayed,

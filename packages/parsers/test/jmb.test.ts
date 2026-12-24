@@ -106,6 +106,9 @@ test("only the observed sentence over zero buckets says that no mile expires", (
     { lines: [...lines, "架空の案内"], buckets },
     { lines, buckets: [] },
     { lines: [], buckets: [] },
+    { lines, buckets: [...buckets, ["", "0"]] },
+    { lines, buckets: [...buckets, ["2096/02/30", "0"]] },
+    { lines, buckets: [...buckets, ["2096/6/30", "0"]] },
   ]) {
     const { observations } = parse({ ...jmbFixture(), expiry });
     expect(observations).toHaveLength(1);
@@ -140,7 +143,9 @@ test("another page, label or amount is never valid mileage", () => {
     { ...view, expiry: { ...view.expiry, lines: [1] } },
     { ...view, expiry: { ...view.expiry, lines: ["x".repeat(201)] } },
     { ...view, expiry: { ...view.expiry, buckets: [["2096/03/31"]] } },
-    { ...view, expiry: { ...view.expiry, buckets: [["2096/02/30", "0"]] } },
+    { ...view, expiry: { ...view.expiry, buckets: [["2096/03/31", "0".repeat(21)]] } },
+    { ...view, expiry: { ...view.expiry, buckets: Array(61).fill(["2096/03/31", "0"]) } },
+    { ...view, expiry: { ...view.expiry, lines: Array(61).fill("x") } },
     ...[
       "",
       "12",
@@ -181,7 +186,7 @@ test("only a successful signed-in balance inquiry can replace the previous snaps
     expect(() => parse(jmbFixture(), change)).toThrow("jmb_mileage_unit_ineligible");
   for (const bytes of [new Uint8Array([0xff]), new Uint8Array([123])])
     expect(() => jmbMileageBalance.parse(bytes, artifact)).toThrow("jmb_mileage_json_invalid");
-  expect(() => jmbMileageBalance.parse(new Uint8Array(16 * 1024 + 1), artifact)).toThrow(
+  expect(() => jmbMileageBalance.parse(new Uint8Array(64 * 1024 + 1), artifact)).toThrow(
     "jmb_mileage_unit_ineligible",
   );
 });

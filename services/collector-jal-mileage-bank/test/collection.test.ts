@@ -90,6 +90,15 @@ describe("one JAL Mileage Bank inquiry", () => {
     expect(JSON.parse(result.body)).toEqual(sample);
   });
 
+  test("the largest block the page can hand over still fits the parser", async () => {
+    const sample = jmbFixture();
+    sample.expiry.lines = Array.from({ length: 60 }, () => "九".repeat(200));
+    sample.expiry.buckets = Array.from({ length: 60 }, () => ["九".repeat(20), "九".repeat(20)]);
+    expect((await run({ read: async () => sample })).result).toMatchObject({
+      expiryDisplay: "unread",
+    });
+  });
+
   test("a rejected sign-in is not retried, and no exception text is kept", async () => {
     const calls: string[] = [];
     const data = await run({
@@ -126,6 +135,23 @@ describe("one JAL Mileage Bank inquiry", () => {
     expect(calls).toEqual(["login", "close"]);
     calls.length = 0;
     let time = clock();
+    const slow = await collect(
+      startedAt,
+      async (proceed) => ({
+        ...session,
+        ...over,
+        signIn: async () => {
+          time += 150_000;
+          proceed();
+          calls.push("submit");
+        },
+      }),
+      () => time,
+    );
+    expect(slow.result).toEqual({ error: "run-deadline" });
+    expect(calls).toEqual(["close"]);
+    calls.length = 0;
+    time = clock();
     const late = await run({ ...over, signIn: async () => void (time += 150_000) }, () => time);
     expect(late.result).toEqual({ error: "run-deadline" });
     expect(calls).toEqual(["close"]);

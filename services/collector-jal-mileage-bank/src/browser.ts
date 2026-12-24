@@ -98,7 +98,8 @@ export async function openSession(
   const repeated = new Promise<never>((_, reject) => {
     onRepeat = () => {
       onAnswer("repeat-stopped");
-      reject(new JmbFailure("login-unconfirmed"));
+      // The step it interrupts gives the reason.
+      reject(new Error("repeat-stopped"));
     };
   });
   repeated.catch(() => {});
@@ -132,7 +133,9 @@ export async function openSession(
     });
     return {
       async signIn() {
-        await step(trace, "login-page", "login-form-unsupported", () => openForm(page));
+        await step(trace, "login-page", "login-form-unsupported", () =>
+          Promise.race([openForm(page), repeated]),
+        );
         await step(trace, "member-login", "login-unconfirmed", () =>
           submitPasskey(page, passkey, beforeLogin),
         );

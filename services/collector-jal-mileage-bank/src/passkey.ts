@@ -35,15 +35,12 @@ export function readPasskey(secret: string): Passkey | null {
     const id = credentialId(text("credentialId"));
     const privateKey = Buffer.from(text("privateKeyPkcs8Base64Url"), "base64url");
     const key = createPrivateKey({ key: privateKey, format: "der", type: "pkcs8" });
-    const signCount = value["counter"];
     if (
       !/^(?:\d{7}|\d{9})$/u.test(memberNumber) ||
       !RP_IDS.includes(rpId) ||
       id.byteLength === 0 ||
       key.asymmetricKeyDetails?.namedCurve !== "prime256v1" ||
-      typeof signCount !== "number" ||
-      !Number.isSafeInteger(signCount) ||
-      signCount < 0
+      value["counter"] !== 0
     )
       return null;
     return {
@@ -54,7 +51,9 @@ export function readPasskey(secret: string): Passkey | null {
         rpId,
         privateKey: privateKey.toString("base64"),
         userHandle: Buffer.from(text("userHandle"), "base64url").toString("base64"),
-        signCount,
+        // A synced passkey always answers with counter 0. Chromium adds one
+        // before each answer, and a site may take a used counter for a clone.
+        signCount: -1,
         backupEligibility: true,
         backupState: true,
       },

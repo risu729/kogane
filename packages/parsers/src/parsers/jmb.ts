@@ -1,4 +1,4 @@
-import { readJmbMileageBalance } from "../../../domain/src/jmb.ts";
+import { JMB_MILEAGE_MAX_BYTES, readJmbMileageBalance } from "../../../domain/src/jmb.ts";
 import type { ArtifactMeta, Parser } from "../types.ts";
 import { containerClaim } from "./coverage.ts";
 import { decodeUtf8 } from "./util.ts";
@@ -14,7 +14,7 @@ export const jmbMileageBalance: Parser = {
   parse(bytes, a) {
     if (
       !accepts(a) ||
-      bytes.length > 16 * 1024 ||
+      bytes.length > JMB_MILEAGE_MAX_BYTES ||
       a.url !== null ||
       a.fetchUnitKey !== "miles-balance" ||
       a.artifactKey !== "miles-balance.json" ||

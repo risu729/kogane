@@ -845,7 +845,7 @@ independent unit policy and the limits on accounting use.
 The [Worker](../services/collector-jal-mileage-bank/README.md) signs in once
 with the owner's passkey in a fresh Browser Run session and reads the
 [mileage detail page](sources/jal.md#mileage-detail-page-2026-12-24-utc). CORE
-0162 seeds a disabled daily job at 08:10 JST. A one-time password request stops
+0164 seeds a disabled daily job at 08:10 JST. A one-time password request stops
 the run.
 
 Terminal source `jal-mileage-bank` registers under CORE source `jal`. Producer

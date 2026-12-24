@@ -24,12 +24,12 @@ requests to JAL's login API. A third one, or a repeated form post such as a page
 that reloads itself causes, is stopped before it leaves the browser, and the log
 then has `repeat-stopped` among its `loginAnswers`.
 
-The Processor owns the schedule. CORE 0162 seeds a **disabled** daily job at
+The Processor owns the schedule. CORE 0164 seeds a **disabled** daily job at
 08:10 JST (`10 23 * * *` in UTC). Requests use the same `ScheduledCollection`
 entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait
-is limited to 30 seconds, and after 150 seconds neither the sign-in nor the
-reading starts. Logs contain closed codes, the provider's sign-in result codes
-and a redacted trace; the member number never leaves the page.
+is limited to 30 seconds, and after 150 seconds neither the passkey is sent nor
+the reading starts. Logs contain closed codes, the provider's sign-in result
+codes and a redacted trace; the member number never leaves the page.
 
 ## What gets stored
 
@@ -43,8 +43,8 @@ source `jal`. The mileage activity is not collected yet.
 
 The log line `jal-mileage-bank-scheduled-collection` and the observation carry
 `expiryDisplay`. `none-displayed` means that the page still says that no mile
-expires. `unread` means that it shows something else: the balance is stored, and
-the stored block is what a reader for dated miles needs.
+expires. `unread` means that it shows something else or no such block: the
+balance is stored, and the stored text is what a reader for dated miles needs.
 
 ## What a failed run says
 
@@ -56,7 +56,7 @@ The run, its unit and its report carry the same `safeErrorCode`:
 | `login-form-unsupported`                                | The passkey form did not open or is not the observed one; nothing was sent       |
 | `login-rejected`                                        | The sign-in page showed an error after the passkey was sent                      |
 | `login-unconfirmed`                                     | The passkey may have been sent and the detail page did not open                  |
-| `detail-unsupported`                                    | The balance or the expiry block is not there once, or not in the observed layout |
+| `detail-unsupported`                                    | The balance is not there once or not in the observed form                        |
 | `not-configured`, `browser-unavailable`, `run-deadline` | No valid secret, no Browser Run session, or out of time                          |
 | `run-failed`                                            | An unexpected error in the Worker                                                |
 
@@ -84,8 +84,10 @@ The owner runs it. Do not set the secret in the dashboard.
    and request one `collect` for `jal`. Whether JAL accepts the passkey from
    Browser Run is unknown until then. If the provider asks for more
    verification, stop and keep the schedule disabled.
-3. Check registration, publication and the balance in READ, then enable the
-   schedule. Report only counts, stages and closed codes.
+3. Check registration, publication and the balance in READ. Request a second
+   run, and check that the owner can still sign in with the same passkey: only
+   repeated use shows whether JAL objects to a passkey whose counter stays 0.
+4. Then enable the schedule. Report only counts, stages and closed codes.
 
 ## Local verification
 

@@ -48,7 +48,8 @@ export const LOGIN_PAGE = `<title>JAL | 会員ログイン</title><div id="conte
         credential = await navigator.credentials.get({ publicKey: { rpId: "jallogin.jal.co.jp", userVerification: "required",
           challenge: bytes(first.challenge), allowCredentials: [] } });
       } catch { return fail("パスキー認証が中断されました。"); }
-      const second = await send({ Fs2AuthenticationResponse: credential.id, user: new TextDecoder().decode(credential.response.userHandle) });
+      const second = await send({ Fs2AuthenticationResponse: credential.id, user: new TextDecoder().decode(credential.response.userHandle),
+        counter: new DataView(credential.response.authenticatorData).getUint32(33) });
       if (second.html) contents.innerHTML = second.html;
       else if (second.next) location.href = second.next;
       else fail("認証に失敗しました。");

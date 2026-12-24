@@ -25,6 +25,8 @@ if (matches.length !== 1)
 const [{ username, credential }] = matches;
 if (!/^(?:\d{7}|\d{9})$/u.test(username.replace(/[\s-]/gu, "")))
   throw new Error("the item's username is not a 7 or 9 digit JMB member number");
+if ((Number.parseInt(credential.counter ?? "0", 10) || 0) !== 0)
+  throw new Error("the passkey counts its uses, so a copy cannot be used");
 if (!credential.userHandle) throw new Error("the passkey has no user handle");
 const privateKeyPkcs8Base64Url = credential.keyValue.replace(/=+$/u, "");
 const key = createPrivateKey({
@@ -44,7 +46,7 @@ if (process.argv.includes("--put")) {
       rpId: credential.rpId,
       credentialId: credential.credentialId,
       userHandle: credential.userHandle,
-      counter: Number.parseInt(credential.counter ?? "0", 10) || 0,
+      counter: 0,
       privateKeyPkcs8Base64Url,
     }),
     stdio: ["pipe", "inherit", "inherit"],

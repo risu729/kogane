@@ -1,4 +1,4 @@
-import { readJmbMileageBalance } from "../../../packages/domain/src/jmb";
+import { JMB_MILEAGE_MAX_BYTES, readJmbMileageBalance } from "../../../packages/domain/src/jmb";
 
 /** The codes a run can fail with (README.md). */
 export type Failure =
@@ -40,15 +40,16 @@ export function capture(value: unknown): { body: string; expiryDisplay: ExpiryDi
     balance: string[];
     expiry: { lines: string[]; buckets: string[][] };
   };
-  return {
-    body: JSON.stringify({
-      page,
-      title,
-      balance,
-      expiry: { lines: expiry.lines, buckets: expiry.buckets },
-    }),
-    expiryDisplay,
-  };
+  const body = JSON.stringify({
+    page,
+    title,
+    balance,
+    expiry: { lines: expiry.lines, buckets: expiry.buckets },
+  });
+  // The parser refuses more.
+  if (new TextEncoder().encode(body).length > JMB_MILEAGE_MAX_BYTES)
+    throw new JmbFailure("detail-unsupported");
+  return { body, expiryDisplay };
 }
 
 export interface MemberSession {
@@ -65,7 +66,8 @@ export interface Collection {
 /** One sign-in and one page. Nothing is retried. */
 export async function collect(
   startedAt: string,
-  launch: () => Promise<MemberSession>,
+  /** `proceed` throws once the lease or the time is lost; call it right before the submit too. */
+  launch: (proceed: () => void) => Promise<MemberSession>,
   now: () => number = Date.now,
   signal?: AbortSignal,
 ): Promise<Collection> {
@@ -79,7 +81,7 @@ export async function collect(
   let closeFailed = false;
   try {
     proceed();
-    session = await launch();
+    session = await launch(proceed);
     proceed();
     await session.signIn();
     proceed();

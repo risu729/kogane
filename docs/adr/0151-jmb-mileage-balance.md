@@ -83,23 +83,25 @@ by expiry. No run ever stored the older projection.
 **Decision.** The third option, in `kogane-jal-mileage-bank-collector`, with one
 submission, no retry and no password. Collector id `jal-mileage-bank` registers
 under CORE source `jal`, because JAL Pay belongs to the same source and would
-get its own collector. CORE 0162 seeds the daily job disabled and pins version
+get its own collector. CORE 0164 seeds the daily job disabled and pins version
 `2.0.0` of the reader, which takes the detail page in place of the mileage home.
 The balance now has the displayed day as its as-of day.
 
 The page's expiry block is stored with the balance. Only the one observed
 display, the sentence that no mile expires over all-zero amounts by month, is
-read as `expiryDisplay: "none-displayed"`. Anything else is `unread` and does
-not fail the run: the balance does not depend on it, and the stored block is the
-evidence a reader for dated miles needs. The lifetime figures, the member number
-and the activity are not stored.
+read as `expiryDisplay: "none-displayed"`. Anything else, also a missing
+block, is `unread` and does not fail the run: the balance does not depend on it,
+and the stored text is the evidence a reader for dated miles needs. The lifetime
+figures, the member number and the activity are not stored.
 
 **Consequences.** No expiry claim is made. When dated miles appear, the balance
 keeps updating and `unread` appears in the log and the observation. A usage
 check that reports it belongs to the change that enables the schedule. A zero
 balance is still refused, because its display was never seen. If JAL refuses the
 passkey from Cloudflare or asks for another verification, the job stays
-disabled.
+disabled. The passkey answers with counter 0 on every run, as the owner's
+password manager does, so that a run never makes the owner's own copy look like
+a clone.
 
 **Verification.** Offline Chromium tests drive the real browser module through
 the two hosts, a real WebAuthn exchange, a rejected sign-in, a one-time password

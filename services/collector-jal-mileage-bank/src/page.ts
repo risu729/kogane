@@ -86,29 +86,25 @@ export function passkeyForm(phase: "empty" | "filled" | "submit"): boolean {
   return true;
 }
 
-/** The balance and the expiry block, or null when either is not there once.
- * The member number, the activity and the lifetime figures stay in the page. */
+/** The balance, or null when it is not there once, with the text of whatever
+ * expiry block there is. That text is cut to the reader's limits, so an
+ * unfamiliar block never costs the balance. The member number, the activity
+ * and the lifetime figures stay in the page. */
 export function readDetail(): unknown {
   const text = (element: Element | null | undefined) =>
     (element?.textContent ?? "").replace(/\s+/gu, " ").trim();
   const balances = Array.from(document.querySelectorAll("dl.balancemile")).filter(
     (list) => text(list.querySelector("dt em")) === "現在の有効マイル残高",
   );
-  const terms = document.querySelectorAll("table.termmile");
-  const forms = document.querySelectorAll<HTMLFormElement>('form[name="mlgDetails"]');
   const [balance] = balances;
-  const [term] = terms;
-  const [form] = forms;
-  if (balances.length !== 1 || terms.length !== 1 || forms.length !== 1) return null;
-  if (!balance || !term || !form || !balance.getClientRects().length) return null;
+  if (balances.length !== 1 || !balance?.getClientRects().length) return null;
   const label = text(balance.querySelector("dt em"));
   const values = (name: string) =>
-    Array.from(form.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)).map((input) =>
-      input.value.trim(),
-    );
-  const quantities = values("expMlg");
+    Array.from(
+      document.querySelectorAll<HTMLInputElement>(`form[name="mlgDetails"] input[name="${name}"]`),
+    ).map((input) => input.value.trim().slice(0, 20));
+  const amounts = values("expMlg");
   const days = values("expMlgDate");
-  if (quantities.length !== days.length) return null;
   return {
     page: location.origin + location.pathname,
     title: document.title.trim(),
@@ -118,8 +114,12 @@ export function readDetail(): unknown {
       text(balance.querySelector("dd")).replace(/\s+/gu, ""),
     ],
     expiry: {
-      lines: Array.from(term.querySelectorAll("tbody tr")).map(text),
-      buckets: days.map((day, index) => [day, quantities[index]]),
+      lines: Array.from(document.querySelectorAll("table.termmile tbody tr"))
+        .slice(0, 60)
+        .map((row) => text(row).slice(0, 200)),
+      buckets: Array.from({ length: Math.min(60, Math.max(days.length, amounts.length)) }).map(
+        (_, index) => [days[index] ?? "", amounts[index] ?? ""],
+      ),
     },
   };
 }

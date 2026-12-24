@@ -29,7 +29,7 @@ async function execute(env: Env, overrides: Partial<Dependencies>): Promise<Sche
     const answers: string[] = [];
     const data = await collect(
       startedAt,
-      () => {
+      (proceed) => {
         // The Worker is deployed before the owner sets the secret.
         const passkey = readPasskey(env.JMB_PASSKEY_JSON ?? "");
         if (!passkey) throw new JmbFailure("not-configured");
@@ -37,9 +37,9 @@ async function execute(env: Env, overrides: Partial<Dependencies>): Promise<Sche
           env.BROWSER,
           passkey,
           async () => {
-            signal.throwIfAborted();
+            proceed();
             await recordProviderLogin(env.SCHEDULE_DB, "jal", "jmb-web");
-            signal.throwIfAborted();
+            proceed();
           },
           trace,
           (code) => void answers.push(code),

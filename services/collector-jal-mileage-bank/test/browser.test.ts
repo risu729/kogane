@@ -5,7 +5,7 @@ import { afterAll, beforeEach, expect, mock, test } from "bun:test";
 import { chromium } from "playwright";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { jmbFixture } from "../../../packages/parsers/test/jmb-fixture";
-import type { JmbFailure } from "../src/collection";
+import { capture, type JmbFailure } from "../src/collection";
 import { readPasskey } from "../src/passkey";
 import { detailPage, LOGIN_PAGE, OTP_SCREEN } from "./markup";
 import { passkeySecret } from "./passkey-fixture";
@@ -100,6 +100,7 @@ const { openSession } = await import("../src/browser");
 
 beforeEach(() => {
   posts = [];
+  relayed = 0;
   closed = 0;
   tabFails = false;
   lines.length = 0;
@@ -147,6 +148,7 @@ test("one passkey sign-in reads the balance and nothing beside it", async () => 
   expect(posts).toHaveLength(2);
   expect(posts[0]!.get("ID")).toBe("900000001");
   expect(posts[1]!.get("user")).toBe("synthetic-member");
+  expect(posts[1]!.get("counter")).toBe("0");
   // The page leaves as soon as it has the last answer, often before the body is read.
   expect(answered[0]).toBe("CO-SC0002");
   expect(closed).toBe(1);
@@ -213,6 +215,22 @@ test("a page that repeats the sign-in is stopped before the repeat leaves", asyn
   }
 });
 
+test("a repeat on the way to the form ends the run before the sign-in", async () => {
+  const RELAY = "https://www121.jal.co.jp/relay";
+  answers = {
+    ...answers,
+    [DETAIL]: {
+      html: `<form method="post" action="${RELAY}"></form><script>document.forms[0].submit()</script>`,
+    },
+    [RELAY]: { html: "<h1>x</h1><script>location.reload()</script>" },
+  };
+  let recorded = 0;
+  const session = await open(async () => void recorded++);
+  expect(await code(session.signIn())).toBe("login-form-unsupported");
+  await session.close();
+  expect([recorded, posts.length, relayed]).toEqual([0, 0, 1]);
+});
+
 test("an unfamiliar form, a refused page or an unrecorded attempt sends nothing", async () => {
   for (const [html, status, reason] of [
     [LOGIN_PAGE, 403, "login-form-unsupported"],
@@ -243,19 +261,29 @@ test("an unfamiliar form, a refused page or an unrecorded attempt sends nothing"
   expect(posts).toEqual([]);
 });
 
-test("a changed detail page gives no value", async () => {
+test("only the balance block decides whether there is a value", async () => {
   const page = detailPage();
-  for (const html of [
-    page.replace("現在の有効マイル残高", "残高"),
-    page.replace("termmile", "other"),
-    page.replace('name="mlgDetails"', 'name="other"'),
-    page.replace('name="expMlg"', 'name="other"'),
-    page + page,
-  ]) {
+  const { balance } = jmbFixture();
+  const row = "<tr><td>2096年04月</td><td>" + "9".repeat(300) + "</td></tr>";
+  for (const [html, display] of [
+    [page.replace("現在の有効マイル残高", "残高"), null],
+    [page + page, null],
+    [page, "none-displayed"],
+    [page.replace("termmile", "other"), "unread"],
+    [page.replace('name="mlgDetails"', 'name="other"'), "unread"],
+    [page.replace('name="expMlg"', 'name="other"'), "unread"],
+    [page.replaceAll("2096/04/30", ""), "unread"],
+    [page.replace(/(termmile[\s\S]*?<tbody>)/u, `$1${row.repeat(200)}`), "unread"],
+  ] as [string, string | null][]) {
     answers = { ...answers, [RETURN]: { html } };
     const session = await open();
     await session.signIn();
-    expect(await session.read()).toBeNull();
+    const value = await session.read();
+    if (display === null) expect(value).toBeNull();
+    else {
+      expect(value).toMatchObject({ balance });
+      expect(capture(value).expiryDisplay).toBe(display as "unread");
+    }
     await session.close();
   }
 });
