@@ -1940,6 +1940,12 @@
       "statementCount": 1,
       "insertStatements": [],
       "sha256": "21053a373c78949b6c2158cab54eba7290058d8593ec8101e099a4520f9e6949"
+    },
+    {
+      "file": "0165_myjcb_history_and_document_policies.sql",
+      "statementCount": 2,
+      "insertStatements": [],
+      "sha256": "b21ad02042c9dc53a2dcc4dd99fb3ff2e88aea25a30fa33514c5da20866d8aee"
     }
   ],
   "tables": [
