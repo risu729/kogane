@@ -16,6 +16,9 @@
 // - Amounts are added with `sumQuantities` and compared with
 //   `compareQuantities`: exact decimals only, one unit only (INV03). A total
 //   or a balance that is not exact makes `covers` `unknown`, never a guess.
+// - Where only the bank's balance keeps a line `unknown`, the line may carry
+//   the total an aggregator shows for the whole bank (`institutionTotal`,
+//   2026-12-24 amendment). It stands beside `covers` and never decides it.
 // - Nothing here writes, adopts or proposes anything (INV07): `covers`
 //   compares the bills Kogane knows with what the bank last reported.
 import { refundOrZeroTotal } from "./card-settlement-unmatched.ts";
@@ -95,6 +98,14 @@ export const COVERS = ["yes", "no", "unknown"] as const;
 type Covers = (typeof COVERS)[number];
 /** Always on a debit-account line: other debits from the account are not known. */
 export const UPCOMING_BILL_NOTES = ["other_debits_not_modelled"] as const;
+/** The one unit an institution's total is reported in (ADR 0103). */
+export const INSTITUTION_TOTAL_UNIT = "JPY";
+/** The reasons that are about the balance alone: the bills themselves are known. */
+export const BALANCE_REASONS: readonly CoversUnknownReason[] = [
+  "balance_not_exact",
+  "balance_before_previous_debit",
+];
+
 /** The answer bases of ADR 0114 and ADR 0139, and `unknown`. */
 export const UPCOMING_DEBIT_ANSWERS = [
   "owner-setting",
@@ -151,6 +162,21 @@ export interface UpcomingAccountBalance {
   capturedAt: string | null;
 }
 
+/**
+ * What an aggregator last reported for the whole institution that holds a
+ * debit account: every product it lists there added up, other accounts
+ * included, so never this account's balance (ADR 0103).
+ */
+export interface UpcomingInstitutionTotal {
+  /** The CORE source that reported it. */
+  source: string;
+  total: Quantity;
+  /** When the aggregator itself last fetched the institution (ADR 0132). */
+  providerFetchedAt: string;
+  /** True when a product listed there had no amount, so the total leaves it out. */
+  productMissing: boolean;
+}
+
 export interface UpcomingAccountInput {
   /**
    * The account's reported balance in each unit a statement of a card
@@ -167,6 +193,8 @@ export interface UpcomingAccountInput {
    * (docs/card-settlements.md, Upcoming bills).
    */
   previousDebit: string | null;
+  /** Read only for an account with a line `wantsInstitutionTotal` names. */
+  institutionTotal?: UpcomingInstitutionTotal;
 }
 
 interface UpcomingBill {
@@ -175,6 +203,22 @@ interface UpcomingBill {
   debitDate: string;
   amount: CompactQuantity;
   debitAccount: Omit<UpcomingDebitAccount, "key">;
+}
+
+/**
+ * The institution's total on a debit-account line. `atLeastBills: false` means
+ * the account could not cover the bills at that fetch (no account holds more
+ * than the total of its institution); `true` means only that it may, since the
+ * money can be in another account; `null` when a product had no amount, so the
+ * total bounds nothing.
+ */
+export interface LineInstitutionTotal {
+  source: string;
+  value: string;
+  unit: typeof INSTITUTION_TOTAL_UNIT;
+  status: "exact";
+  providerFetchedAt: string;
+  atLeastBills: boolean | null;
 }
 
 export interface UpcomingDebitAccountLine {
@@ -190,6 +234,8 @@ export interface UpcomingDebitAccountLine {
   balance: (CompactQuantity & { capturedAt: string | null }) | null;
   covers: Covers;
   reasons: CoversUnknownReason[];
+  /** Absent unless `wantsInstitutionTotal` and one usable total was read. */
+  institutionTotal?: LineInstitutionTotal;
   notes: (typeof UPCOMING_BILL_NOTES)[number][];
 }
 
@@ -207,6 +253,61 @@ export interface UpcomingCardBills {
 }
 
 const compareText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * Whether a line is one an institution's total stands beside: only the
+ * balance keeps it `unknown`, and its bills are exact yen. With any other
+ * reason the bills are not known, so nothing is there to compare.
+ */
+export function wantsInstitutionTotal(
+  line: Pick<UpcomingDebitAccountLine, "reasons" | "cardBills">,
+): boolean {
+  return (
+    line.reasons.length > 0 &&
+    line.reasons.every((reason) => BALANCE_REASONS.includes(reason)) &&
+    line.cardBills.status === "exact" &&
+    line.cardBills.unit === INSTITUTION_TOTAL_UNIT
+  );
+}
+
+/**
+ * The total as a line shows it, or null when it cannot stand beside the bills.
+ * It passes the balance's own time test: fetched after the previous card debit
+ * and not on a counted bill's due date, and not after the date asked. The
+ * total is an upper bound only while no product is negative, so a negative one
+ * is not shown.
+ */
+function lineInstitutionTotal(
+  input: UpcomingInstitutionTotal,
+  bills: Quantity,
+  placed: { date: string; previousDebit: string | null; dueDates: readonly string[] },
+): LineInstitutionTotal | null {
+  const { total } = input;
+  if (
+    total.value.status !== "exact" ||
+    total.unitRef !== INSTITUTION_TOTAL_UNIT ||
+    BigInt(total.value.value.coefficient) < 0n
+  )
+    return null;
+  const fetched = captureDate(input.providerFetchedAt);
+  if (
+    fetched === null ||
+    fetched > placed.date ||
+    (placed.previousDebit !== null && fetched <= placed.previousDebit) ||
+    placed.dueDates.includes(fetched)
+  )
+    return null;
+  const compared = compareQuantities(total, bills);
+  if (!compared.ok) return null;
+  return {
+    source: input.source,
+    value: decimalToString(total.value.value),
+    unit: INSTITUTION_TOTAL_UNIT,
+    status: "exact",
+    providerFetchedAt: input.providerFetchedAt,
+    atLeastBills: input.productMissing ? null : compared.order >= 0,
+  };
+}
 
 /** Whether a card's newest statement is a bill on `date`, or why not. */
 function billOrReason(
@@ -360,7 +461,7 @@ export function upcomingCardBills(input: {
           else reasons.add("balance_not_exact");
         }
       }
-      return {
+      const line: UpcomingDebitAccountLine = {
         account: named.account,
         sourceAccount: named.sourceAccount,
         label: named.label,
@@ -372,6 +473,16 @@ export function upcomingCardBills(input: {
         reasons: COVERS_UNKNOWN_REASONS.filter((reason) => reasons.has(reason)),
         notes: [...UPCOMING_BILL_NOTES],
       };
+      const reportedTotal = key === null ? undefined : input.accounts.get(key)?.institutionTotal;
+      if (reportedTotal !== undefined && sum.ok && wantsInstitutionTotal(line)) {
+        const institutionTotal = lineInstitutionTotal(reportedTotal, sum.quantity, {
+          date,
+          previousDebit: input.accounts.get(key!)!.previousDebit,
+          dueDates: counted.map((bill) => bill.debitDate),
+        });
+        if (institutionTotal !== null) line.institutionTotal = institutionTotal;
+      }
+      return line;
     });
   notListed.sort((a, b) => compareText(a.source, b.source) || compareText(a.card, b.card));
   return { bills, byDebitAccount, notListed };

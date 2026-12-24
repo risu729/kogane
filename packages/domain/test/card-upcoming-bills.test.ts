@@ -5,9 +5,11 @@ import {
   compactQuantity,
   COVERS_UNKNOWN_REASONS,
   upcomingCardBills,
+  wantsInstitutionTotal,
   type UpcomingAccountInput,
   type UpcomingCardInput,
   type UpcomingDebitAccount,
+  type UpcomingInstitutionTotal,
 } from "../src/card-upcoming-bills.ts";
 import { absentQuantity, exactQuantity, integerDecimal, type Quantity } from "../src/values.ts";
 
@@ -617,5 +619,166 @@ describe("covers", () => {
     expect(COVERS_UNKNOWN_REASONS.filter((reason) => line.reasons.includes(reason))).toEqual(
       line.reasons,
     );
+  });
+});
+
+// 2026-12-24 amendment: the aggregator's total for the whole bank, beside a
+// line only its balance keeps unknown.
+describe("the institution's total", () => {
+  const STALE = "2098-02-26T10:00:00.000Z";
+  const total = (
+    value: Quantity,
+    providerFetchedAt = "2098-03-18T07:44:00.000Z",
+    productMissing = false,
+  ): UpcomingInstitutionTotal => ({
+    source: "moneyforward-me",
+    total: value,
+    providerFetchedAt,
+    productMissing,
+  });
+  const line = (
+    institutionTotal: UpcomingInstitutionTotal | undefined,
+    over: Partial<UpcomingAccountInput> = {},
+    cards = [card("one", bill("2098-03-26", yen(600)), "a")],
+  ) =>
+    upcomingCardBills({
+      date: DATE,
+      cards,
+      accounts: new Map([
+        [
+          "entity:a",
+          {
+            ...balance(yen(900), STALE),
+            ...(institutionTotal === undefined ? {} : { institutionTotal }),
+            ...over,
+          },
+        ],
+      ]),
+    }).byDebitAccount[0]!;
+
+  test("stands beside covers and never decides it", () => {
+    const without = line(undefined);
+    expect(without).toMatchObject({
+      covers: "unknown",
+      reasons: ["balance_before_previous_debit"],
+    });
+    expect(wantsInstitutionTotal(without)).toBe(true);
+    expect(without).not.toHaveProperty("institutionTotal");
+    for (const [value, atLeastBills] of [
+      [600, true],
+      [599, false],
+      [0, false],
+    ] as const) {
+      const { institutionTotal, ...rest } = line(total(yen(value)));
+      expect(institutionTotal).toEqual({
+        source: "moneyforward-me",
+        value: String(value),
+        unit: "JPY",
+        status: "exact",
+        providerFetchedAt: "2098-03-18T07:44:00.000Z",
+        atLeastBills,
+      });
+      expect(rest).toEqual(without);
+    }
+  });
+
+  test("a product with no amount leaves the total bounding nothing", () => {
+    for (const value of [1, 9_999])
+      expect(line(total(yen(value), undefined, true)).institutionTotal).toMatchObject({
+        value: String(value),
+        atLeastBills: null,
+      });
+  });
+
+  test("is not shown when the balance answers, or when the bills are not known", () => {
+    const shown = (item: ReturnType<typeof line>) => [item.covers, item.institutionTotal];
+    // The bank's own balance is new enough: it answers alone.
+    expect(shown(line(total(yen(1)), balance(yen(900))))).toEqual(["yes", undefined]);
+    // No reported balance at all is a balance reason: the total stands.
+    expect(
+      line(total(yen(700)), balance(absentQuantity("JPY", "missing", "balance_not_reported"), null))
+        .institutionTotal,
+    ).toMatchObject({ atLeastBills: true });
+    // An unread bill, or a card that may be debited too: nothing to compare with.
+    const open = [
+      card("one", bill("2098-03-26", yen(600)), "a"),
+      card("undated", bill(null, yen(1)), null),
+    ];
+    expect(line(total(yen(700)), {}, open).institutionTotal).toBeUndefined();
+    const unread = [
+      card("one", bill("2098-03-26", absentQuantity("JPY", "unparsed", "stored:unparsed")), "a"),
+    ];
+    expect(line(total(yen(700)), {}, unread).institutionTotal).toBeUndefined();
+    // Bills in another unit are not compared with yen.
+    const dollars = exactQuantity("USD", integerDecimal(5), "decimal-v1");
+    expect(
+      line(total(yen(700)), balance(dollars, STALE), [
+        card("one", bill("2098-03-26", dollars), "a"),
+      ]).institutionTotal,
+    ).toBeUndefined();
+  });
+
+  test("passes the balance's own time test, in Tokyo dates", () => {
+    const at = (providerFetchedAt: string, cards?: UpcomingCardInput[]) =>
+      line(total(yen(700), providerFetchedAt), {}, cards).institutionTotal !== undefined;
+    // The previous card debit is 02-26: that day in Tokyo is refused, the next is not.
+    expect(at("2098-02-26T14:59:00.000Z")).toBe(false);
+    expect(at("2098-02-26T15:00:00.000Z")).toBe(true);
+    // Not after the date asked (03-20).
+    expect(at("2098-03-20T14:59:00.000Z")).toBe(true);
+    expect(at("2098-03-20T15:00:00.000Z")).toBe(false);
+    // A bill due on the date: a fetch that day may already show its debit.
+    const today = [card("one", bill(DATE, yen(600)), "a")];
+    expect(at("2098-03-19T14:59:00.000Z", today)).toBe(true);
+    expect(at("2098-03-19T15:00:00.000Z", today)).toBe(false);
+    expect(at("not a time")).toBe(false);
+    // A later line counts the bill due today too, so that day is refused on it
+    // as well: the total may already show the first debit (INV06).
+    const both = [...today, card("two", bill("2098-03-26", yen(100)), "a")];
+    const shown = (providerFetchedAt: string) =>
+      upcomingCardBills({
+        date: DATE,
+        cards: both,
+        accounts: new Map([
+          [
+            "entity:a",
+            {
+              ...balance(yen(900), STALE),
+              institutionTotal: total(yen(700), providerFetchedAt),
+            },
+          ],
+        ]),
+      }).byDebitAccount.map((item) => [item.debitDate, item.institutionTotal !== undefined]);
+    expect(shown("2098-03-19T15:00:00.000Z")).toEqual([
+      [DATE, false],
+      ["2098-03-26", false],
+    ]);
+    expect(shown("2098-03-19T14:59:00.000Z")).toEqual([
+      [DATE, true],
+      ["2098-03-26", true],
+    ]);
+  });
+
+  test("a total that is not exact yen of zero or more is not shown", () => {
+    for (const value of [
+      absentQuantity("JPY", "unparsed", "stored:unparsed"),
+      exactQuantity("USD", integerDecimal(700), "decimal-v1"),
+      yen(-1),
+    ])
+      expect(line(total(value)).institutionTotal).toBeUndefined();
+  });
+
+  test("each line of an account is compared with its own bills", () => {
+    const lines = upcomingCardBills({
+      date: DATE,
+      cards: [
+        card("one", bill("2098-03-26", yen(600)), "a"),
+        card("two", bill("2098-03-27", yen(500)), "a"),
+      ],
+      accounts: new Map([
+        ["entity:a", { ...balance(yen(900), STALE), institutionTotal: total(yen(1000)) }],
+      ]),
+    }).byDebitAccount;
+    expect(lines.map((item) => item.institutionTotal?.atLeastBills)).toEqual([true, false]);
   });
 });

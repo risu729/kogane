@@ -14,6 +14,7 @@
 // is invented.
 import type { SQLQueryBindings } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { validApiResponse } from "../../observation-shared/src/api-validation.ts";
 import { CARD_DEBIT_ACCOUNTS_PATH } from "../../observation-shared/src/card-debit-accounts-contract.ts";
 import { validUpcomingCardBills } from "../../observation-shared/src/card-upcoming-bills-contract.ts";
@@ -25,11 +26,18 @@ import {
   DATED_STATEMENTS_BEFORE_WINDOW_SQL,
   DATED_STATEMENTS_SQL,
 } from "../../read-model/src/dated-state.ts";
+import {
+  INSTITUTION_TOTAL_METRIC,
+  INSTITUTION_TOTAL_PARSER,
+  INSTITUTION_TOTALS_SQL,
+  PRODUCT_MISSING_LOCATOR,
+} from "../../read-model/src/institution-totals.ts";
 import type { SqlExecutor } from "../../read-model/src/reader.ts";
 import { fullCoreSchema } from "../../read-model/test/card-usage-scale-fixture.ts";
 import { DatedStore, type Capture } from "../../read-model/test/dated-state-fixture.ts";
 import { captureDate } from "../../domain/src/reported-state.ts";
 import { parseLocalDate } from "../../domain/src/time.ts";
+import { moneyForwardDetailBalances } from "../../parsers/src/parsers/moneyforward-detail-balances.ts";
 import type { Grant } from "../src/grants.ts";
 import { CONNECTION_REVIEWS_SQL } from "../src/query/account-connections.ts";
 import {
@@ -1184,6 +1192,474 @@ describe("the reported state it reads", () => {
       });
     // Now the answer is the one this store gives without the scheduled page.
     expect(JSON.stringify(await review(store))).toBe(JSON.stringify(await review(scenario())));
+  });
+});
+
+const V2 = (digit: string) => `moneyforward-account-v2-${digit.repeat(64)}`;
+interface Link {
+  unit: string;
+  /** The link's own state and last fetch. */
+  state?: "ok" | "error" | "unrecognized";
+  fetchedAt?: string | null;
+  /** The page's total, or null when its parse is not published. */
+  total: number | null;
+  productMissing?: boolean;
+}
+/** One MoneyForward run: its accounts index and a detail page per link, in order. */
+function moneyForward(store: DatedStore, at: string, links: readonly Link[]): number[] {
+  const index = store.capture({
+    source: "moneyforward-me",
+    dataset: "accounts-index",
+    parser: "moneyforward-link-status",
+    fetchedAt: at,
+    artifactKey: "accounts.html",
+  });
+  return links.map((link, position) => {
+    const ordinal = position + 1;
+    store.db.run(
+      `INSERT INTO aggregator_link_status_observations(parse_run_id,ordinal,link_state,reason,
+         provider_last_fetched_at,provider_failed_at,observed_at,raw_locator) VALUES(?,?,?,?,?,NULL,?,?)`,
+      [
+        index.parse,
+        ordinal,
+        link.state ?? "ok",
+        link.state === "error" ? "error_other" : null,
+        link.fetchedAt === undefined ? "2026-09-18T07:44:00.000Z" : link.fetchedAt,
+        at,
+        `html:accounts-index:row-${ordinal}`,
+      ],
+    );
+    const detail = store.capture({
+      source: "moneyforward-me",
+      dataset: "account-detail",
+      parser: link.total === null ? "synthetic-boundary" : INSTITUTION_TOTAL_PARSER,
+      fetchedAt: at,
+      artifactKey: `account-detail-${String(ordinal).padStart(2, "0")}.html`,
+      unitKey: link.unit,
+      inRun: index.run,
+      balances:
+        link.total === null
+          ? []
+          : [
+              {
+                account: `moneyforward-me:${link.unit}`,
+                metric: INSTITUTION_TOTAL_METRIC,
+                instrument: "JPY",
+                minor: link.total,
+              },
+              // Another measure a detail page can state: never the total.
+              {
+                account: `moneyforward-me:${link.unit}`,
+                metric: "reported_point_value_jpy",
+                instrument: "JPY",
+                minor: 7,
+              },
+            ],
+    });
+    // The parser states the first on every page.
+    for (const locator of [
+      "html:account-detail:securities_holdings_unobserved",
+      ...(link.productMissing ? [PRODUCT_MISSING_LOCATOR] : []),
+    ])
+      store.db.run(
+        "INSERT INTO parse_issues(parse_run_id,code,locator,severity,impact,message) VALUES(?,'row_unreadable',?,'warning','field','synthetic')",
+        [detail.parse, locator],
+      );
+    return detail.artifact;
+  });
+}
+/** A connection review (ADR 0133) of `unit` pinning `accounts` of the bank, or an unresolved one. */
+function connection(
+  store: DatedStore,
+  unit: string,
+  detail: number,
+  accounts: readonly string[] | null,
+  options: {
+    producer?: string;
+    outcome?: "success" | "failure";
+    /** The bank the review names, and the dataset its evidence is from. */
+    bank?: { source: string; dataset: string; parser: string };
+  } = {},
+): void {
+  const producer = options.producer ?? "collector-r2-importer";
+  store.db.run("INSERT OR IGNORE INTO producers(id) VALUES(?)", [producer]);
+  if (accounts === null) {
+    store.db.run(
+      `INSERT INTO account_connection_reviews_v2(producer_id,connection_key,revision,label,status,
+         related_source_id,reason,reason_code,verifier_version,detail_artifact_id,direct_reference_ids_json,created_at)
+       VALUES(?,?,1,'Synthetic','unresolved','smbc-bank','Synthetic','no-direct-number','mf-connection-proof-v2',?,'[]','2026-09-01')`,
+      [producer, unit, detail],
+    );
+    return;
+  }
+  const bank = options.bank ?? SMBC;
+  store.db.run("INSERT OR IGNORE INTO sources(id,provider) VALUES(?,'synthetic')", [bank.source]);
+  const direct = store.capture({
+    ...bank,
+    fetchedAt: "2026-08-01T01:00:00Z",
+    unitKey: "synthetic-review-evidence",
+  });
+  const pins = accounts.map((account) => {
+    const id = `sa-pin-${bank.source}-${account}`;
+    if (store.db.query("SELECT 1 FROM source_accounts WHERE id=?").get(id) === null)
+      store.db.run("INSERT INTO source_accounts VALUES(?,?,'collector-r2-importer',?)", [
+        id,
+        bank.source,
+        JSON.stringify([account]),
+      ]);
+    return id;
+  });
+  store.db.run(
+    `INSERT INTO account_connection_reviews_v2(producer_id,connection_key,revision,label,status,
+       related_source_id,direct_producer_id,reason,reason_code,verifier_version,detail_artifact_id,
+       direct_artifact_id,direct_reference_ids_json,created_at)
+     VALUES(?,?,1,'Synthetic','confirmed',?,'collector-r2-importer','Synthetic','number-match',
+       'mf-connection-proof-v2',?,?,?,'2026-09-01')`,
+    [producer, unit, bank.source, detail, direct.artifact, JSON.stringify(pins)],
+  );
+  if (options.outcome === "failure")
+    store.db.run("UPDATE fetch_run_reports SET normalized_outcome='failure' WHERE fetch_run_id=?", [
+      direct.run,
+    ]);
+}
+/** Bank B's own balance is from before its last card debit (08-26); bank A's is new. */
+const staleBankB = () =>
+  scenario((store) => {
+    balances(store, "2026-08-25T01:00:00Z", [[BANK_B, 90_000, "acct-bank-b"]]);
+    balances(store, "2026-09-19T01:00:00Z", [[BANK_A, 50_000, "acct-bank-a"]]);
+  });
+/** Bank B's line, after checking the answer against the page's wire contract. */
+async function bankB(store: DatedStore) {
+  const answer = await review(store);
+  expect(validUpcomingCardBills(JSON.parse(JSON.stringify(answer)))).toBe(true);
+  // Only bank B's line ever carries a total here.
+  for (const line of answer.byDebitAccount)
+    if (line.account !== "acct-bank-b") expect(line).not.toHaveProperty("institutionTotal");
+  return answer.byDebitAccount.find((line) => line.account === "acct-bank-b")!;
+}
+const AT = "2026-09-18T21:00:00Z";
+
+describe("the bank's total from MoneyForward (2026-12-24 amendment)", () => {
+  test("stands beside a line only the bank's old balance keeps unknown; covers does not change", async () => {
+    const store = staleBankB();
+    const before = await bankB(store);
+    expect(before).toMatchObject({
+      covers: "unknown",
+      reasons: ["balance_before_previous_debit"],
+    });
+    const [detail] = moneyForward(store, AT, [{ unit: V2("a"), total: 200_000 }]);
+    // Bank B is one of the accounts the connection holds.
+    connection(store, V2("a"), detail!, ["smbc-bank:synthetic-other", BANK_B]);
+    expect(await bankB(store)).toEqual({
+      ...before,
+      institutionTotal: {
+        source: "moneyforward-me",
+        value: "200000",
+        unit: "JPY",
+        status: "exact",
+        providerFetchedAt: "2026-09-18T07:44:00.000Z",
+        atLeastBills: true,
+      },
+    });
+  });
+
+  test("a total below the bills, and one that leaves a product out", async () => {
+    for (const [link, atLeastBills] of [
+      [{ unit: V2("a"), total: 19_999 }, false],
+      [{ unit: V2("a"), total: 19_999, productMissing: true }, null],
+    ] as const) {
+      const store = staleBankB();
+      const [detail] = moneyForward(store, AT, [link]);
+      connection(store, V2("a"), detail!, [BANK_B]);
+      expect((await bankB(store)).institutionTotal).toMatchObject({ value: "19999", atLeastBills });
+    }
+  });
+
+  test("a review that pins another reference of the same account entity holds the account", async () => {
+    const alias = "smbc-bank:synthetic-b-second";
+    const store = staleBankB();
+    balances(store, "2026-08-24T01:00:00Z", [[alias, 90_000, "acct-bank-b"]]);
+    const [detail] = moneyForward(store, AT, [{ unit: V2("a"), total: 200_000 }]);
+    connection(store, V2("a"), detail!, [alias]);
+    expect((await bankB(store)).institutionTotal).toMatchObject({ value: "200000" });
+  });
+
+  test("the page is the newest run's, by the link's ordinal and unit", async () => {
+    const store = staleBankB();
+    const [detail] = moneyForward(store, "2026-09-17T21:00:00Z", [
+      { unit: V2("a"), total: 111_111 },
+    ]);
+    connection(store, V2("a"), detail!, [BANK_B]);
+    moneyForward(store, AT, [
+      { unit: V2("b"), total: 222_222 },
+      { unit: V2("a"), total: 333_333, fetchedAt: "2026-09-18T08:00:00.000Z" },
+    ]);
+    expect((await bankB(store)).institutionTotal).toMatchObject({
+      value: "333333",
+      providerFetchedAt: "2026-09-18T08:00:00.000Z",
+    });
+    // The newest index no longer names the connection: the older total is not used.
+    moneyForward(store, "2026-09-19T21:00:00Z", [{ unit: V2("b"), total: 222_222 }]);
+    expect(await bankB(store)).not.toHaveProperty("institutionTotal");
+  });
+
+  test("nothing is shown unless one confirmed, working connection holds the account", async () => {
+    const link = { unit: V2("a"), total: 200_000 };
+    const cases: [string, (store: DatedStore) => void][] = [
+      ["no review", (store) => void moneyForward(store, AT, [link])],
+      [
+        "an unresolved review",
+        (store) => connection(store, V2("a"), moneyForward(store, AT, [link])[0]!, null),
+      ],
+      [
+        "a review that pins other accounts of the bank",
+        (store) =>
+          connection(store, V2("a"), moneyForward(store, AT, [link])[0]!, [
+            "smbc-bank:synthetic-other",
+          ]),
+      ],
+      [
+        "a review of another bank that pins a reference of the same text",
+        (store) =>
+          connection(store, V2("a"), moneyForward(store, AT, [link])[0]!, [BANK_B], {
+            bank: {
+              source: "prestia",
+              dataset: "prestia-bank-balance-html",
+              parser: "synthetic-prestia",
+            },
+          }),
+      ],
+      [
+        "a second chain that does not confirm it",
+        (store) => {
+          const [detail] = moneyForward(store, AT, [link]);
+          connection(store, V2("a"), detail!, [BANK_B]);
+          connection(store, V2("a"), detail!, null, { producer: "synthetic-second" });
+        },
+      ],
+      [
+        "a review whose evidence is no longer eligible",
+        (store) =>
+          connection(store, V2("a"), moneyForward(store, AT, [link])[0]!, [BANK_B], {
+            outcome: "failure",
+          }),
+      ],
+      [
+        "two connections that hold it",
+        (store) => {
+          const details = moneyForward(store, AT, [link, { unit: V2("b"), total: 300_000 }]);
+          connection(store, V2("a"), details[0]!, [BANK_B]);
+          connection(store, V2("b"), details[1]!, [BANK_B]);
+        },
+      ],
+      ...(
+        [
+          ["a link in error", { ...link, state: "error" }],
+          ["a link whose state is not recognized", { ...link, state: "unrecognized" }],
+          ["a link with no fetch time", { ...link, fetchedAt: null }],
+          [
+            "a link last fetched on the previous debit's date",
+            { ...link, fetchedAt: "2026-08-26T07:00:00.000Z" },
+          ],
+          ["a page with no published total", { ...link, total: null }],
+          ["a positional unit", { ...link, unit: "account-01" }],
+        ] satisfies [string, Link][]
+      ).map(([name, changed]): [string, (store: DatedStore) => void] => [
+        name,
+        (store) =>
+          connection(store, changed.unit, moneyForward(store, AT, [changed])[0]!, [BANK_B]),
+      ]),
+    ];
+    for (const [name, arrange] of cases) {
+      const store = staleBankB();
+      arrange(store);
+      const line = await bankB(store);
+      expect({ name, reasons: line.reasons, total: line.institutionTotal }).toEqual({
+        name,
+        reasons: ["balance_before_previous_debit"],
+        total: undefined,
+      });
+      store.db.close();
+    }
+  });
+
+  test("ten cards on four lines, each with a total, stay under 8 KB", async () => {
+    // Two banks and two debit dates, as in the ten-card test above, with both
+    // banks' own balances too old.
+    const store = new DatedStore();
+    for (let n = 1; n <= 10; n++) {
+      const name = `card-${String(n).padStart(3, "0")}`;
+      const card = `vpass:${name}`;
+      // A full-width card name of 20 characters with its ordinal (ADR 0120).
+      entity(store, `acct-${name}`, `${"合成".repeat(10)}（${name}）`, "provider-local");
+      for (const [period, paymentDate] of [
+        ["2026-08", "2026-08-27"],
+        ["2026-09", n % 3 === 0 ? "2026-10-05" : "2026-09-27"],
+      ] as const) {
+        const captured = statement(store, { card, period, paymentDate, minor: 123_456 + n });
+        store.identify(captured, "vpass", `acct-${name}`, "provider-local");
+        if (period === "2026-08")
+          accept(store, captured, {
+            card,
+            period,
+            bank: n % 2 === 0 ? BANK_A : BANK_B,
+            debitDate: "2026-08-27",
+          });
+      }
+    }
+    balances(store, "2026-08-25T01:00:00Z", [
+      [BANK_A, 1_000_000, "acct-bank-a"],
+      [BANK_B, 1_000_000, "acct-bank-b"],
+    ]);
+    const details = moneyForward(store, AT, [
+      { unit: V2("a"), total: 1_234_567 },
+      { unit: V2("b"), total: 1_234_567 },
+    ]);
+    connection(store, V2("a"), details[0]!, [BANK_A]);
+    connection(store, V2("b"), details[1]!, [BANK_B]);
+    const answer = await review(store);
+    expect(answer.bills).toHaveLength(10);
+    expect(answer.byDebitAccount.map((line) => line.institutionTotal?.atLeastBills)).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+    const bytes = new TextEncoder().encode(JSON.stringify({ apiVersion: 2, ...answer })).length;
+    expect(bytes).toBeLessThan(8 * 1024);
+  });
+
+  test("it is read once, and only when a line needs it", async () => {
+    const seen: string[] = [];
+    await review(scenario(), seen);
+    expect(seen).not.toContain(INSTITUTION_TOTALS_SQL);
+    seen.length = 0;
+    const store = staleBankB();
+    const before = (store.db.query("SELECT total_changes() AS n").get() as { n: number }).n;
+    await review(store, seen);
+    expect(seen.filter((sql) => sql === INSTITUTION_TOTALS_SQL)).toHaveLength(1);
+    expect((store.db.query("SELECT total_changes() AS n").get() as { n: number }).n).toBe(before);
+  });
+
+  test("the metric and the missing-product locator are the detail parser's own", () => {
+    const html = readFileSync(
+      new URL(
+        "../../../tests/fixtures/observation-pipeline/moneyforward/bank-detail-balances.html",
+        import.meta.url,
+      ),
+    );
+    const parsed = moneyForwardDetailBalances.parse(html, {
+      id: 1,
+      sourceId: "moneyforward-me",
+      dataset: "account-detail",
+      artifactKey: "account-detail-01.html",
+      fetchUnitKey: V2("a"),
+      runStatus: "success",
+      runFailureCount: 0,
+      statementState: null,
+      period: null,
+      url: null,
+      mime: "text/html",
+      fetchedAt: "2099-02-01T00:00:00Z",
+      sha256: "a".repeat(64),
+    });
+    expect(moneyForwardDetailBalances.name).toBe(INSTITUTION_TOTAL_PARSER);
+    expect(parsed.observations).toMatchObject([
+      { kind: "balance", metric: INSTITUTION_TOTAL_METRIC, instrument: "JPY" },
+    ]);
+    // This page lists a product with no amount.
+    expect(parsed.issues?.map((issue) => issue.locator)).toContain(PRODUCT_MISSING_LOCATOR);
+  });
+
+  test("without table statistics, no table but the bounded ones is scanned", () => {
+    const db = fullCoreSchema();
+    try {
+      const plan = (
+        db.query(`EXPLAIN QUERY PLAN ${INSTITUTION_TOTALS_SQL}`).all("moneyforward-me") as {
+          detail: string;
+        }[]
+      ).map((row) => row.detail);
+      expect(plan).toContain(
+        "SEARCH a USING INDEX idx_fetch_artifacts_source_dataset_time (source_id=? AND artifact_role=? AND dataset=?)",
+      );
+      // The bounded sets (one index, its links, a review's pins), and the review
+      // tables, which hold one row per change of a connection's review: the
+      // view keeps their union, as in every read of it.
+      expect(new Set(plan.filter((line) => /^SCAN /u.test(line)))).toEqual(
+        new Set([
+          "SCAN newest",
+          "SCAN l",
+          "SCAN r",
+          "SCAN pin VIRTUAL TABLE INDEX 1:",
+          "SCAN account_connection_reviews",
+          "SCAN account_connection_reviews_v2",
+        ]),
+      );
+      expect(new Set(plan.filter((line) => /AUTOMATIC/u.test(line)))).toEqual(
+        new Set(["SEARCH c USING AUTOMATIC COVERING INDEX (connection_key=?)"]),
+      );
+      // The detail page is reached by its run and key, never by a key index
+      // SQLite builds over every artifact of the store.
+      expect(plan).toContain(
+        "SEARCH a USING INDEX sqlite_autoindex_fetch_artifacts_1 (fetch_run_id=? AND artifact_key=?)",
+      );
+    } finally {
+      db.close();
+    }
+  }, 60_000);
+});
+
+describe("an owner setting's bank account", () => {
+  test("a bank no settlement or other card names is still resolved", async () => {
+    // Bank C is named only by card-003's setting, and no settlement was
+    // accepted against it: its balance is still read by its entity.
+    const BANK_C = "smbc-bank:synthetic-c";
+    const store = scenario((inner) => {
+      balances(inner, "2026-09-19T01:00:00Z", [
+        [BANK_A, 50_000, "acct-bank-a"],
+        [BANK_B, 10_000, "acct-bank-b"],
+        [BANK_C, 6_000, "acct-bank-c"],
+      ]);
+    });
+    const base = executor(store);
+    const outcome = await reviewUpcomingCardBills({
+      grant: WHOLE,
+      sql: {
+        ...base,
+        all: async <T>(sql: string, args: readonly unknown[]) => {
+          if (sql === CARD_DEBIT_ACCOUNT_SETTINGS_SQL)
+            return [
+              {
+                setting_id: "cdas_" + "c".repeat(64),
+                revision: 1,
+                action: "record",
+                card_account_id: "acct-card-003",
+                bank_account_id: "acct-bank-c",
+                valid_from: "2026-10-01",
+                valid_to: null,
+                decision_revision_id: "dr-synthetic",
+                recorded_at: "2026-09-01T00:00:00.000Z",
+                changed_at: "2026-09-01T00:00:00.000Z",
+              },
+            ] as T[];
+          if (sql === CARD_DEBIT_ACCOUNT_SETTING_BANKS_SQL)
+            return [
+              { account_id: "acct-bank-c", source_id: "smbc-bank", reference: BANK_C },
+            ] as T[];
+          return base.all<T>(sql, args);
+        },
+      },
+      date: DATE,
+    });
+    if (!outcome.ok) throw new Error(JSON.stringify(outcome.error));
+    expect(
+      outcome.review.byDebitAccount.find((line) => line.account === "acct-bank-c"),
+    ).toMatchObject({
+      debitDate: "2026-10-05",
+      balance: { value: "6000", status: "exact" },
+      covers: "yes",
+      reasons: [],
+    });
   });
 });
 

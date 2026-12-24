@@ -7,7 +7,14 @@ import type { Miniflare } from "miniflare";
 import { sanitizePrestiaBankPage } from "../../../packages/parsers/src/parsers/prestia-bank-html.ts";
 import { prestiaBankHtml } from "../../../packages/parsers/test/prestia-bank-fixture.ts";
 import { listAccountConnections } from "../../../packages/application/src/query/account-connections.ts";
+import { LINK_STATUS_PARSER } from "../../../packages/read-model/src/collection-quality.ts";
 import { d1Executor } from "../../../packages/read-model/src/d1.ts";
+import {
+  INSTITUTION_TOTAL_METRIC,
+  INSTITUTION_TOTAL_PARSER,
+  INSTITUTION_TOTALS_SQL,
+  PRODUCT_MISSING_LOCATOR,
+} from "../../../packages/read-model/src/institution-totals.ts";
 import {
   ACCOUNT_CONNECTION_REVIEW_SQL,
   accountConnectionReviewLane,
@@ -59,7 +66,8 @@ async function seedRun(run: {
     key: string;
     /** Default success; a failed unit with a partial run is a sibling failure. */
     outcome?: "success" | "failed";
-    artifacts: { dataset: string; text: string }[];
+    /** `key` is the artifact's own; without one it is named after its dataset and id. */
+    artifacts: { dataset: string; text: string; key?: string }[];
   }[];
 }): Promise<{ runId: number; artifactIds: number[] }> {
   const runId = nextId++;
@@ -109,7 +117,7 @@ async function seedRun(run: {
           runId,
           run.source,
           artifact.dataset,
-          `${artifact.dataset}-${String(id)}`,
+          artifact.key ?? `${artifact.dataset}-${String(id)}`,
           unitId,
           now,
           now,
@@ -342,6 +350,74 @@ describe("account connection review lane", () => {
       written: 0,
     });
     expect((await v2Rows()).length).toBe(3);
+  });
+
+  // The lane's review joins the bank's total to the account it pinned (ADR
+  // 0114, 2026-12-24 amendment), on D1's own SQLite.
+  test("the pinned account reaches its bank's total through the newest accounts index", async () => {
+    const { artifactIds } = await seedRun({
+      source: "moneyforward-me",
+      producer: MF,
+      units: [
+        {
+          key: "accounts-index",
+          artifacts: [{ dataset: "accounts-index", text: "<html></html>", key: "accounts.html" }],
+        },
+        ...[CARD_KEY, SMBC_KEY].map((key, index) => ({
+          key,
+          artifacts: [
+            {
+              dataset: "account-detail",
+              text: `<html>${String(index)}</html>`,
+              key: `account-detail-0${String(index + 1)}.html`,
+            },
+          ],
+        })),
+      ],
+    });
+    const published = async (artifact: number, parser: string) => {
+      const id = nextId++;
+      await env.DB.batch([
+        env.DB.prepare(
+          "INSERT INTO parse_runs(id,fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json) VALUES(?,?,?,'synthetic','2099-01-01','ok','[]')",
+        ).bind(id, artifact, parser),
+        env.DB.prepare(
+          "INSERT INTO published_parse_runs(fetch_artifact_id,parser_name,parse_run_id,parser_version,published_at,publication_kind) VALUES(?,?,?,'synthetic','2099-01-01','normal')",
+        ).bind(artifact, parser, id),
+      ]);
+      return id;
+    };
+    const index = await published(artifactIds[0]!, LINK_STATUS_PARSER);
+    const detail = await published(artifactIds[2]!, INSTITUTION_TOTAL_PARSER);
+    await env.DB.batch([
+      ...[1, 2].map((ordinal) =>
+        env.DB.prepare(
+          `INSERT INTO aggregator_link_status_observations(parse_run_id,ordinal,link_state,reason,provider_last_fetched_at,provider_failed_at,observed_at,raw_locator)
+ VALUES(?,?,'ok',NULL,?,NULL,'2099-01-01','synthetic')`,
+        ).bind(index, ordinal, `2099-01-01T0${String(ordinal)}:00:00.000Z`),
+      ),
+      env.DB.prepare(
+        `INSERT INTO balance_observations(parse_run_id,source_account,metric,amount_minor,amount_text,amount_scale,instrument,as_of,observed_at,raw_locator,extra_json)
+ VALUES(?,?,?,1300,'1300',0,'JPY',NULL,NULL,'synthetic','{}')`,
+      ).bind(detail, `moneyforward-me:${SMBC_KEY}`, INSTITUTION_TOTAL_METRIC),
+      env.DB.prepare(
+        "INSERT INTO parse_issues(parse_run_id,code,locator,severity,impact,message) VALUES(?,'row_unreadable',?,'warning','field','synthetic')",
+      ).bind(detail, PRODUCT_MISSING_LOCATOR),
+    ]);
+    // The card connection is unresolved, so only the bank's is listed.
+    expect(await d1Executor(env.DB).all(INSTITUTION_TOTALS_SQL, ["moneyforward-me"])).toEqual([
+      {
+        link_state: "ok",
+        provider_last_fetched_at: "2099-01-01T02:00:00.000Z",
+        related_source_id: "smbc-bank",
+        accounts_json: '["smbc-bank:ordinary-yen"]',
+        instrument: "JPY",
+        value_status: "exact",
+        coefficient: "1300",
+        scale: 0,
+        product_missing: 1,
+      },
+    ]);
   });
 
   test("a number that differs unconfirms; unreadable evidence never does", async () => {

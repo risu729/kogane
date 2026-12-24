@@ -115,7 +115,7 @@ function identityStatus(recorded: number, status: string | null): IdentityStatus
 }
 
 /** A stored decimal-v1 value, or the reason there is none; never a zero. */
-function storedQuantity(
+export function storedQuantity(
   unitRef: string,
   status: string | null,
   coefficient: string | null,
