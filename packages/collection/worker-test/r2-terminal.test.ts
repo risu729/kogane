@@ -181,11 +181,13 @@ describe("streamed digest of a refused terminal in the Workers runtime", () => {
     const size = 8 * 1024 * 1024 + 5;
     const bytes = Uint8Array.from({ length: size }, (_, at) => (at * 13 + 7) & 0xff);
     const key = terminalKey(SOURCE, "oversized-terminal");
-    expect(await env.DATA.put(key, bytes)).not.toBeNull();
+    const put = await env.DATA.put(key, bytes);
     expect(await readTerminal(env.DATA, SOURCE, "oversized-terminal")).toEqual({
       outcome: "blocked",
       key,
       reasonCode: "terminal_too_large",
+      // R2 keeps no SHA-256 the writer did not declare.
+      stored: { body: "unread", byteSize: size, etag: put!.etag, nativeSha256: null },
     });
 
     const streamed = await env.DATA.get(key);
@@ -193,6 +195,12 @@ describe("streamed digest of a refused terminal in the Workers runtime", () => {
     const digest = await sha256HexOfStream(streamed!.body);
     expect(digest).toBe(await sha256Hex(new Uint8Array(await buffered!.arrayBuffer())));
     expect(digest).toBe(await sha256Hex(bytes));
+
+    // Declared on the put, R2 checks it, keeps it and returns it with the object.
+    await env.DATA.put(key, bytes, { sha256: digest });
+    expect(await readTerminal(env.DATA, SOURCE, "oversized-terminal")).toMatchObject({
+      stored: { body: "unread", nativeSha256: digest },
+    });
   });
 
   it("hashes an empty R2 body and offset views cut at any boundary like sha256Hex", async () => {
