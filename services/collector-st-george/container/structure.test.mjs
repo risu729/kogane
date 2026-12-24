@@ -1,39 +1,10 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { observeStructure, structureLines } from "./structure.mjs";
+import { createStructureReader, structureLines } from "./structure.mjs";
 
 const origin = "https://ibanking.stgeorge.com.au";
-const runId = "11111111-1111-4111-8111-111111111111";
-// Every value a person or the bank put on the page; none may reach a line.
-const PRIVATE = [
-  "12345678",
-  "123-456",
-  "SYNTHETIC-TOKEN",
-  "Synthetic",
-  "Holiday",
-  "987.65",
-  "4321",
-];
-const details = `
-  <dl><dt class="bsb-number">BSB</dt><dd>123-456</dd>
-    <dt class="account-number">Account number</dt><dd>12345678</dd>
-    <dt class="maturity-date">Maturity date for Holiday</dt><dd>01/02/2027</dd></dl>
-  <form id="dateRange" method="post" action="/ibank/accountDetails.action?index=0&token=SYNTHETIC-TOKEN">
-    <input type="hidden" name="struts.token" value="SYNTHETIC-TOKEN">
-    <input type="text" id="acctDetDateFrom" name="dateFrom" value="01/02/2026">
-    <select name="pageSize"><option value="25">25</option><option value="500">500</option>
-      <option value="12345678">Synthetic account</option><option value="Holiday fund">x</option></select>
-    <input type="radio" name="range" value="All">
-  </form>
-  <div id="tabs"><a href="#transaction-all">All transactions 987.65</a>
-    <a href="javascript:openStatement('viewStatements.action?index=0&id=12345678')">eStatements for Synthetic</a>
-    <a href="/ibank/account/12345678/view.action" style="display:none">Holiday</a>
-    <a href="https://www.example.test/Synthetic">Synthetic</a>
-    <button id="row4321" onclick="return showMore('Holiday')">More</button></div>
-  <div id="transaction-all"><table id="txnHistoryTable"><thead><tr><th>Date</th><th>Holiday</th></tr></thead>
-    <tbody><tr><td>Synthetic</td><td>987.65</td></tr></tbody></table></div>`;
-
+const run = { runId: "11111111-1111-4111-8111-111111111111", invocation: "abc123" };
 let browser;
 before(async () => {
   browser = await chromium.launch({
@@ -46,132 +17,252 @@ after(async () => {
   await browser?.close();
 });
 
-test("a page's forms, links, tables and labels are named without any value or text", async () => {
+/** The parts of one synthetic page's lines, and the lines' whole text. */
+async function describe(html, where = { page: "account-details", ordinal: 0 }) {
   const context = await browser.newContext();
   try {
     let requests = 0;
     await context.route("**/*", (route) => {
       requests++;
-      return route.fulfill({ contentType: "text/html", body: details });
+      return route.fulfill({ contentType: "text/html", body: html });
     });
     const page = await context.newPage();
     await page.goto(origin + "/ibank/accountDetails.action?index=0");
+    const markup = await page.content();
     const lines = [];
-    await observeStructure(page, { runId, page: "account-details", ordinal: 0 }, (line) =>
-      lines.push(line),
-    );
+    await createStructureReader(run, (line) => lines.push(line))(page, where);
     assert.equal(requests, 1);
-    for (const value of PRIVATE) assert.ok(!lines.join("\n").includes(value), value);
-    const parts = Object.fromEntries(
-      lines.map((line) => JSON.parse(line)).map((line) => [line.part, line]),
-    );
-    assert.ok(
-      Object.values(parts).every(
-        (line) =>
-          line.event === "collector-trace" &&
-          line.source === "st-george" &&
-          line.kind === "structure" &&
-          line.runId === runId &&
-          line.page === "account-details" &&
-          line.ordinal === 0,
-      ),
-    );
-    assert.deepEqual(parts.forms.items, [
-      {
-        id: "dateRange",
-        method: "post",
-        path: "/ibank/accountDetails.action",
-        query: ["index", "token"],
-        controls: [
-          { name: "struts.token", type: "hidden", shown: false },
-          { id: "acctDetDateFrom", name: "dateFrom", type: "text", shown: true },
-          {
-            name: "pageSize",
-            type: "select-one",
-            shown: true,
-            options: ["25", "500", "other", "other"],
-          },
-          { name: "range", type: "radio", shown: true, options: ["All"] },
-        ],
-      },
-    ]);
-    assert.deepEqual(parts.links.items, [
-      { in: "tabs", shown: true, fragment: "transaction-all", words: ["transaction"] },
-      {
-        in: "tabs",
-        shown: true,
-        call: "openStatement",
-        path: "/ibank/viewStatements.action",
-        query: ["index", "id"],
-        words: ["estatement"],
-      },
-      { in: "tabs", shown: false, path: "other" },
-      { in: "tabs", shown: true },
-      { id: "other", in: "tabs", shown: true, call: "showMore", words: ["more"] },
-    ]);
-    assert.deepEqual(parts.tables.items, [
-      {
-        id: "txnHistoryTable",
-        in: "transaction-all",
-        shown: true,
-        rows: 1,
-        headers: ["date", "other"],
-      },
-    ]);
-    assert.deepEqual(
-      parts.fields.items.map(({ classes, words }) => [classes, words]),
-      [
-        [["bsb-number"], ["bsb"]],
-        [["account-number"], ["account"]],
-        [["maturity-date"], ["date", "maturity"]],
-      ],
-    );
+    assert.equal(await page.content(), markup);
+    const parts = {};
+    for (const line of lines.map((text) => JSON.parse(text))) {
+      const { event, source, runId, invocation, kind, page: name } = line;
+      assert.deepEqual(
+        { event, source, runId, invocation, kind, page: name },
+        {
+          event: "collector-trace",
+          source: "st-george",
+          kind: "structure",
+          ...run,
+          page: where.page,
+        },
+      );
+      (parts[line.part] ??= []).push(...line.items);
+    }
+    return { parts, text: lines.join("\n") };
   } finally {
     await context.close();
   }
-});
+}
 
-test("a failing or unanswered read writes nothing and never throws", async () => {
-  const lines = [];
-  const emit = (line) => lines.push(line);
-  await observeStructure(
-    { evaluate: () => Promise.reject(new Error("SYNTHETIC")) },
-    { runId, page: "portfolio" },
-    emit,
-  );
-  await observeStructure(
-    { evaluate: () => new Promise(() => {}) },
-    { runId, page: "portfolio" },
-    emit,
-  );
-  await observeStructure(
-    { evaluate: async () => ({ tables: [{ rows: 1 }] }) },
-    { runId, page: "portfolio" },
-    () => {
-      throw new Error("SYNTHETIC");
+test("a date-range form is named with its route, controls and page sizes", async () => {
+  const { parts } = await describe(`
+    <form id="dateRange" method="post" action="/ibank/accountDetails.action;jsessionid=AB12?index=0">
+      <input type="hidden" name="method" value="private">
+      <label for="acctDetDateFrom">Date from</label>
+      <input type="text" id="acctDetDateFrom" name="dateFrom" maxlength="10" placeholder="dd/mm/yyyy">
+      <select name="pageSize"><option value="25">25</option><option value="500">500</option></select>
+      <input type="radio" name="range" value="All">
+      <input type="submit" id="searchButton" value="Search" onclick="return submitSearch(this)">
+    </form>
+    <div id="filters"><input id="loose" type="text"></div>`);
+  assert.deepEqual(parts.forms, [
+    {
+      id: "dateRange",
+      method: "post",
+      routes: [{ path: "/ibank/accountDetails.action", query: ["index"] }],
+      controls: [
+        { name: "method", type: "hidden", shown: false },
+        {
+          id: "acctDetDateFrom",
+          name: "dateFrom",
+          type: "text",
+          shown: true,
+          maxLength: 10,
+          hint: "dd/mm/yyyy",
+          words: ["date", "from"],
+        },
+        { name: "pageSize", type: "select", shown: true, options: ["25", "500"] },
+        { name: "range", type: "radio", shown: true, options: ["all"] },
+      ],
     },
-  );
-  assert.deepEqual(lines, []);
+  ]);
+  assert.deepEqual(parts.controls, [{ in: "filters", id: "loose", type: "text", shown: true }]);
+  assert.deepEqual(parts.links, [
+    {
+      id: "searchButton",
+      in: "dateRange",
+      shown: true,
+      calls: ["submitSearch"],
+      words: ["search"],
+    },
+  ]);
 });
 
-test("many items are split over lines, repeats are written once and a bad run id is unknown", () => {
-  const link = (index) => ({
-    call: "open" + "abcdefghijklmnopqrstuvwxyz"[index % 26],
-    shown: true,
-  });
-  const raw = {
-    links: Array.from({ length: 60 }, (_, index) => link(index)),
-    tables: null,
-  };
-  const lines = structureLines(raw, { runId: "not a run id", page: "portfolio" }).map((line) =>
-    JSON.parse(line),
-  );
+test("an eStatement link keeps its route however the page writes it", async () => {
+  const { parts } = await describe(`<div id="menu">
+    <a href="/ibank/viewStatements.action;jsessionid=AB12?index=0">eStatements</a>
+    <a href="javascript:openIt('statementList.action?index=0&amp;id=1')">x</a>
+    <a href="javascript:void(0)" onclick="document.forms[0].action='estatementList.action'">x</a>
+    <a href="https://webapps.stgeorge.com.au/estatements/list">x</a>
+    <a href="https://www.example.test/estatements">x</a>
+    <span data-url="/ibank/statementFile.action">x</span>
+    <a href="#statements" role="tab">Statements</a></div>`);
   assert.deepEqual(
-    lines.map(({ part, total, from, items }) => [part, total, from, items.length]),
+    parts.links.map(({ calls, routes, fragment }) => [calls, routes, fragment]),
     [
-      ["links", 26, 0, 20],
-      ["links", 26, 20, 6],
+      [undefined, [{ path: "/ibank/viewStatements.action", query: ["index"] }], undefined],
+      [["openIt"], [{ path: "/ibank/statementList.action", query: ["index", "id"] }], undefined],
+      [["void"], [{ path: "/ibank/estatementList.action" }], undefined],
+      [undefined, [{ host: "webapps.stgeorge.com.au", path: "/estatements/list" }], undefined],
+      [undefined, [{ host: "other" }], undefined],
+      [undefined, [{ path: "/ibank/statementFile.action" }], undefined],
+      [undefined, undefined, "statements"],
     ],
   );
-  assert.ok(lines.every((line) => line.runId === "unknown" && !("ordinal" in line)));
+  assert.deepEqual(parts.links[0].words, ["estatement"]);
+});
+
+test("each account card keeps its own labels, so another product stands out", async () => {
+  const { parts } = await describe(
+    `<ul id="acctSummaryList">
+      <li class="account"><dl><dt class="account-balance">Current balance</dt><dd>$1.00</dd></dl></li>
+      <li class="account"><dl><dt class="account-balance">Current balance</dt><dd>$1.00</dd></dl></li>
+      <li class="account term"><dl><dt class="maturity-date">Maturity date</dt><dd>x</dd></dl></li>
+    </ul>`,
+    { page: "portfolio" },
+  );
+  const transaction = {
+    shown: true,
+    classes: ["account"],
+    labels: [{ classes: ["account-balance"], words: ["balance", "current"] }],
+  };
+  assert.deepEqual(parts.cards, [
+    { place: 0, ...transaction },
+    { place: 1, ...transaction },
+    {
+      place: 2,
+      shown: true,
+      classes: ["account", "term"],
+      labels: [{ classes: ["maturity-date"], words: ["date", "maturity"] }],
+    },
+  ]);
+});
+
+test("a history of 500 rows does not hide a later link, and row ids repeat as one", async () => {
+  const row = (index) => `<tr><td><a id="txn_${index}" href="/ibank/row.action">x</a></td></tr>`;
+  const rows = Array.from({ length: 500 }, (_, index) => row(index)).join("");
+  const { parts } = await describe(
+    `<table id="txnHistoryTable"><tbody>${rows}</tbody></table>
+     <table id="other"><tbody>${rows}</tbody></table>
+     <a href="/ibank/eStatements.action">x</a>`,
+  );
+  assert.deepEqual(parts.links, [
+    { id: "txn_#", in: "other", shown: true, routes: [{ path: "/ibank/row.action" }] },
+    { shown: true, routes: [{ path: "/ibank/eStatements.action" }] },
+  ]);
+  assert.deepEqual(
+    parts.tables.map(({ id, rows: count }) => [id, count]),
+    [
+      ["txnHistoryTable", 500],
+      ["other", 500],
+    ],
+  );
+});
+
+test("no value, visible text, account number or token reaches a line", async () => {
+  const tokens = ["Qx7LkpTzRwvBnM2sYhUd", "aZ3kQ9vLmX7p", "0f3a9c7e5b1d2f4a6c8e0b2d4f6a8c0e"];
+  const values = [
+    ...tokens,
+    ...tokens.map((token) => "x-" + token),
+    "Holiday",
+    "J.Smith",
+    "John_Smith",
+    "12345678",
+    "123-456",
+    "\uff11\uff12\uff13\uff14\uff15\uff16\uff17\uff18",
+    "$9.99",
+    "987.65",
+    "Dec-24",
+    "14/12/2026",
+    "A".repeat(39) + "12345678",
+  ];
+  const html = values
+    .map(
+      (value, index) => `<form><select name="pick"><option value="${value}">x</option>
+        <option>${value}</option></select><input type="radio" name="r" value="${value}">
+        <input type="hidden" name="h" value="${value}"><input name="t" value="${value}"
+        placeholder="${value}"><label>${value}<input name="l"></label></form>
+        <a href="/ibank/x.action?index=${encodeURIComponent(value)}" title="${value}">${value}</a>
+        <a href="https://${index}.example.test/${encodeURIComponent(value)}">${value}</a>
+        <a onclick="mail('${value}@example.test')">${value}</a><button>${value}</button>
+        <input type="button" value="${value}">
+        <table><thead><tr><th>${value}</th></tr></thead><tbody><tr><td>${value}</td></tr></tbody></table>
+        <div id="accountDetailWrap"><dl><dt>${value}</dt><dd>${value}</dd></dl></div>`,
+    )
+    .join("");
+  const { parts, text } = await describe(html);
+  assert.ok(parts.forms.length > 0 && parts.links.length > 0);
+  // "Dec-24" must not leave "Dec"; a path or value is `other` or a pattern.
+  for (const value of [...values, "Smith", "Dec", "987", "2026"])
+    assert.ok(!text.includes(value), value);
+  // The same numbers and tokens in names, where a page's own ids would be.
+  const named = await describe(
+    [...tokens, "acct-12345678", "row1234", "x\uff11\uff12\uff13\uff14"]
+      .map(
+        (name) => `<a id="${name}" href="#${name}" onclick="${name}()">x</a>
+          <a href="/ibank/${name}/x.action?${name}=1">x</a><table id="${name}"></table>
+          <form id="${name}"><input id="${name}" name="${name}"></form>`,
+      )
+      .join(""),
+  );
+  for (const value of [...tokens, "12345678", "1234", "\uff11"])
+    assert.ok(!named.text.includes(value), value);
+});
+
+test("a failing, unanswered or refused read writes nothing more and never throws", async () => {
+  const lines = [];
+  let reads = 0;
+  const answered = { evaluate: async () => (reads++, { tables: [{ rows: 1 }] }) };
+  for (const broken of [
+    { evaluate: () => Promise.reject(new Error("synthetic")) },
+    { evaluate: () => new Promise(() => {}) },
+  ]) {
+    const read = createStructureReader(run, (line) => lines.push(line));
+    await read(broken, { page: "portfolio" });
+    await read(answered, { page: "account-details", ordinal: 0 });
+  }
+  assert.deepEqual([lines.length, reads], [0, 0]);
+  const refused = createStructureReader(run, () => {
+    throw new Error("synthetic");
+  });
+  await refused(answered, { page: "portfolio" });
+  await refused(answered, { page: "portfolio" });
+  assert.equal(reads, 1);
+});
+
+test("lines are bounded in size and number, and a bad run id is unknown", () => {
+  const name = (index) =>
+    "open" +
+    "abcdefghij"[index % 10] +
+    "klmnopqrst"[Math.floor(index / 10) % 10] +
+    "uvwxyz"[Math.floor(index / 100) % 6];
+  const link = (index) => ({ calls: [name(index)], in: "container".repeat(8), shown: true });
+  const raw = {
+    links: Array.from({ length: 600 }, (_, index) => link(index)),
+    forms: [
+      { controls: Array.from({ length: 200 }, () => ({ name: "field".repeat(15) })) },
+      { id: "short" },
+    ],
+    tables: null,
+  };
+  const lines = structureLines(raw, { runId: "not a run id", page: "portfolio" });
+  assert.ok(lines.length > 3 && lines.length <= 40);
+  assert.ok(lines.every((line) => line.length < 9_000));
+  const parsed = lines.map((line) => JSON.parse(line));
+  assert.ok(parsed.every((line) => line.runId === "unknown" && !("ordinal" in line)));
+  assert.deepEqual(parsed[0].items, [{ tooLong: true }, { id: "short", method: "get" }]);
+  assert.equal(
+    parsed.filter(({ part }) => part === "links").flatMap(({ items }) => items).length,
+    600,
+  );
 });

@@ -179,19 +179,25 @@ navigations and each wait, under the run id the Worker sends in the request
 body. The login ID, security number, password and relay token are registered
 before the first line.
 
-Each successful run also writes `collector-trace` lines with `kind: "structure"`
-(`container/structure.mjs`, 2026-12-24) for the portfolio and each account page
-it already read: the forms with their method, route, control names and option
-values, the links with their route or handler name, the tables with their row
-count, and the field labels. They exist to find the date-range, eStatement and
-term deposit routes that are not implemented yet
-([#1246](https://github.com/risu729/kogane/issues/1246),
+A run also writes `collector-trace` lines with `kind: "structure"`
+(`container/structure.mjs`, 2026-12-24) for the portfolio and each account page,
+as soon as the page is open and before it is extracted: the forms with their
+method, route and controls, the controls outside a form, the links and buttons
+with their route and handler name, the tables with their row count, each account
+card with its field labels, and the account page's field labels. They exist to
+find the date-range, eStatement and term deposit routes that are not implemented
+yet ([#1246](https://github.com/risu729/kogane/issues/1246),
 [#1254](https://github.com/risu729/kogane/issues/1254),
-[#1244](https://github.com/risu729/kogane/issues/1244)). Reading them makes no
-request and submits nothing. A line holds only names from the page's markup and
-words from a fixed list: no input value and no visible text, and a name with
-three digits in a row or more than three digits becomes `other`. A failed or
-slow read (2 seconds) writes no line and never changes the run's result.
+[#1244](https://github.com/risu729/kogane/issues/1244)).
+
+Reading them makes no request and submits nothing. A line holds the ids, names,
+classes, handler names and routes the page's markup gives, with digits written
+as `#`; a name that could hold an account number (over three digits) or a token
+is `other`, and so is another company's address. Visible text and option or
+radio values are not written: a line says only which words of a fixed list they
+contain, a page size, or the pattern of a value made of digits and separators
+(`#/#/#`). Other control values are not read. The first read that fails or takes
+over a second ends these lines for the run, and the collection goes on.
 
 The `st-george` job is seeded enabled in `config/alarm-jobs.json`.
 

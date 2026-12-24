@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 import { startConnectRelay } from "./connect-relay.mjs";
 import { observeChildProcess } from "./child-lifecycle.mjs";
 import { createTrace, observePage, readPageContext } from "./collector-trace.mjs";
-import { observeStructure } from "./structure.mjs";
+import { createStructureReader } from "./structure.mjs";
 
 const ORIGIN = "https://ibanking.stgeorge.com.au";
 const LOGIN = ORIGIN + "/ibank/loginPage.action";
@@ -518,6 +518,8 @@ export async function collectFromPage(
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
     });
+    // Before the extraction: a card it refuses is the one worth describing.
+    await onStructure(page, { page: "portfolio" });
     stage("portfolio-extract");
     const portfolio = await wait("portfolio-extract", () =>
       page.evaluate(extractors.extractPortfolio),
@@ -528,7 +530,6 @@ export async function collectFromPage(
     stage("portfolio-validate");
     if (!Array.isArray(portfolio) || portfolio.length === 0) fail("snapshot-shape");
     if (portfolio.length > MAX_ACCOUNTS) fail("account-limit");
-    await onStructure(page, { page: "portfolio" });
     const accounts = [];
     const seen = new Set();
     for (const account of portfolio) {
@@ -550,6 +551,7 @@ export async function collectFromPage(
       stage("account-state");
       const state = await check();
       if (state.login) fail("session-expired");
+      await onStructure(page, { page: "account-details", ordinal: accounts.length });
       stage("account-extract");
       const projected = await wait("account-extract", () =>
         page.evaluate(extractors.extractAccountDetails),
@@ -559,7 +561,6 @@ export async function collectFromPage(
       if (projectedState.login) fail("session-expired");
       if (projectedState.route !== "transactions") fail("unexpected-route");
       if (!projected || projected.accountKey !== account.accountKey) fail("snapshot-shape");
-      await onStructure(page, { page: "account-details", ordinal: accounts.length });
       accounts.push({
         accountKey: account.accountKey,
         label: account.label,
@@ -748,7 +749,7 @@ export async function runBrowserCollection(input) {
       diagnostic.refusal,
       diagnostic.notices,
       trace,
-      (read, context) => observeStructure(read, { runId: options.runId, ...context }),
+      createStructureReader({ runId: options.runId, invocation: trace.invocation }),
     );
     if (expired) fail("deadline-exceeded");
     return result;
