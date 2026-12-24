@@ -28,6 +28,7 @@ jobs:
       matrix:
         language:
           - javascript-typescript
+          - python
           - actions
     steps:
       - uses: actions/checkout@v7.0.1
