@@ -57,5 +57,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const server = createServer();
   server.requestTimeout = 200_000;
   server.headersTimeout = 10_000;
-  server.listen(8080, "0.0.0.0");
+  server.listen(Number(process.env.PORT ?? 8080), "0.0.0.0");
+  // Node is PID 1 here, and the kernel ignores a SIGTERM that PID 1 does not
+  // handle: without this, a container whose run died never stops when idle and
+  // holds the one instance the next run needs.
+  // A rollout or host maintenance sends it too, with minutes before the kill, so
+  // a collection under way still finishes and answers.
+  process.once("SIGTERM", () => server.close(() => process.exit(0)));
 }

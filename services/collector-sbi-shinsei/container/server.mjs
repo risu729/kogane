@@ -29,12 +29,10 @@ const xvfb = spawn("Xvfb", XVFB_ARGS, {
   stdio: "ignore",
 });
 const xvfbLifecycle = observeChildProcess(xvfb, "xvfb");
-for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.once(signal, () => {
-    xvfbLifecycle.stopping();
-    xvfb.kill("SIGTERM");
-    process.exit(0);
-  });
+function exit() {
+  xvfbLifecycle.stopping();
+  xvfb.kill("SIGTERM");
+  process.exit(0);
 }
 
 async function readJson(request) {
@@ -834,7 +832,7 @@ async function collect({ credential, relayToken, relayUrl, storedReportPeriods }
   }
 }
 
-http
+const server = http
   .createServer(async (request, response) => {
     if (request.method === "GET" && request.url === "/health") {
       response.writeHead(200, { "content-type": "application/json" });
@@ -895,4 +893,9 @@ http
       collecting = false;
     }
   })
-  .listen(8080, "0.0.0.0");
+  .listen(Number(process.env.PORT ?? 8080), "0.0.0.0");
+process.once("SIGINT", exit);
+// The library stops an idle container with SIGTERM. A rollout or host
+// maintenance sends it too, with minutes before the kill, so a collection under
+// way still finishes and answers.
+process.once("SIGTERM", () => server.close(exit));

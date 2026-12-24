@@ -277,8 +277,9 @@ for current behavior.
   page, and ADR 0047's grant table
 - [ADR 0085: A collection execution lease proves its holder alive; the Processor frees a lease whose holder went silent](0085-collection-lease-heartbeat.md)
   — accepted; heartbeat (CORE 0082), 13-minute self-stop, `alarm.lease.expire`
-  on every `processor-tick`; amendment 2026-12-24 (proposed): the operator's
-  release is refused while the heartbeat is fresh
+  on every `processor-tick`; amendments 2026-12-24: (accepted, #2178) the
+  operator's release is refused while the heartbeat is fresh; (proposed) a
+  container belongs to one run
 - [ADR 0086: Operations requests are read and listed whole-store, newest first, through the indexes of migration 0040, on the route and over MCP](0086-operator-operations-list.md)
   — accepted; `GET /api/ops/v1/operations` and `kogane.ops.operation.list` over
   `listOperations`, the single-operation read whole-store too (owner, 2026-11-08

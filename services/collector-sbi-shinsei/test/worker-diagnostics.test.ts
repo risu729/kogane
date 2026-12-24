@@ -1,6 +1,15 @@
 import { emptyReportHandoff, inventoryDatabase } from "./monthly-report-fixtures";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
+import {
+  CONTAINER_RUN_HEADER,
+  type ContainerRun,
+} from "../../../packages/collection/src/container-run";
+import {
+  FakeContainer,
+  fakeContainerState,
+  leaseLostBy,
+} from "../../../packages/collection/test/fake-container";
 import { savingsRetention } from "../src/savings-activity";
 
 let handoff = "";
@@ -10,24 +19,43 @@ let relayUrl = "";
 let fetchFails = false;
 let destroyCalls = 0;
 let responseStatus = 200;
+let containerCalls: unknown[] = [];
+let dropRequest: (error: Error) => void = () => undefined;
+let lease: ReturnType<typeof leaseLostBy> | undefined;
 mock.module("@cloudflare/containers", () => ({
-  Container: class {},
-  getContainer: () => ({
-    startAndWaitForPorts: async () => {},
+  Container: FakeContainer,
+  getContainer: (_: unknown, name: string) => ({
+    beginRun: async (run: ContainerRun) => {
+      containerCalls.push([name, "begin", run]);
+    },
     fetch: async (request: Request) => {
       fetchCalls++;
+      containerCalls.push([name, "fetch", request.headers.get(CONTAINER_RUN_HEADER)]);
+      if (lease) {
+        const answer = new Promise<Response>((_resolve, reject) => {
+          dropRequest = reject;
+        });
+        lease.beat();
+        return answer;
+      }
       relayUrl = ((await request.json()) as { relayUrl: string }).relayUrl;
       if (fetchFails) throw new Error("Bearer synthetic-secret");
       return new Response(handoff, { status: responseStatus });
     },
-    destroy: async () => {
+    endRun: async (runId: string) => {
       destroyCalls++;
+      containerCalls.push([name, "end", runId]);
+      dropRequest(new Error("synthetic connection loss"));
       if (destroyFails) throw new Error("Bearer synthetic-secret");
+      return { destroyed: true };
     },
   }),
 }));
-const { runCollection } = await import("../src/worker");
+const { runCollection, SbiShinseiCollectorContainer } = await import("../src/worker");
 afterEach(() => {
+  containerCalls = [];
+  lease?.spy.mockRestore();
+  lease = undefined;
   destroyFails = false;
   fetchCalls = 0;
   fetchFails = false;
@@ -50,16 +78,18 @@ async function trigger(loggingFails = false, inventoryFails = false) {
   try {
     handoff = emptyReportHandoff(handoff);
     const response = await runCollection({
-      SCHEDULE_DB: inventoryFails
-        ? {
-            prepare: () => ({
-              ...inventoryDatabase.prepare(),
-              all: async () => {
-                throw new Error("private-database-message");
-              },
-            }),
-          }
-        : inventoryDatabase,
+      SCHEDULE_DB: lease
+        ? lease.database
+        : inventoryFails
+          ? {
+              prepare: () => ({
+                ...inventoryDatabase.prepare(),
+                all: async () => {
+                  throw new Error("private-database-message");
+                },
+              }),
+            }
+          : inventoryDatabase,
       SBI_SHINSEI_CREDENTIAL_JSON: JSON.stringify({
         branchNumber: "012",
         accountNumber: "0345678",
@@ -324,5 +354,52 @@ describe("Shinsei logging remains best effort", () => {
     expect(result.status).toBe("success");
     expect(destroyCalls).toBe(1);
     expect(stored).toHaveLength(6);
+  });
+});
+
+describe("the container belongs to the run that holds the lease", () => {
+  test("every run uses one container under its own id", async () => {
+    responseStatus = 503;
+    const before = Date.now();
+    const { result } = await trigger();
+    const { startedAt } = (containerCalls[0] as [string, string, ContainerRun])[2];
+    expect(Date.parse(startedAt)).toBeGreaterThanOrEqual(before);
+    const name = "sbi-shinsei-collection";
+    expect(containerCalls).toEqual([
+      [name, "begin", { runId: result.runId, startedAt }],
+      [name, "fetch", result.runId],
+      [name, "end", result.runId],
+    ]);
+  });
+
+  test("a run that loses its lease ends its container while the request still waits", async () => {
+    lease = leaseLostBy();
+    await expect(trigger()).rejects.toThrow("collection_lease_lost");
+    expect(fetchCalls).toBe(1);
+    expect(destroyCalls).toBeGreaterThan(0);
+  });
+
+  test("the object refuses a run that another one replaced and keeps its container", async () => {
+    const spies = (["log", "warn"] as const).map((level) =>
+      spyOn(console, level).mockImplementation(() => undefined),
+    );
+    try {
+      const state = fakeContainerState();
+      const object = new SbiShinseiCollectorContainer(state as never, {} as never);
+      const request = (runId: string) =>
+        object.fetch(
+          new Request("http://container/collect", { headers: { [CONTAINER_RUN_HEADER]: runId } }),
+        );
+      await object.beginRun({ runId: "a", startedAt: "2026-01-01T00:00:01.000Z" });
+      expect((await request("a")).status).toBe(200);
+      await object.beginRun({ runId: "b", startedAt: "2026-01-01T00:00:02.000Z" });
+      expect((await request("a")).status).toBe(409);
+      expect(await object.endRun("a")).toEqual({ destroyed: false });
+      expect((await request("b")).status).toBe(200);
+      expect(await object.endRun("b")).toEqual({ destroyed: true });
+      expect(state.container.running).toBe(false);
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
   });
 });

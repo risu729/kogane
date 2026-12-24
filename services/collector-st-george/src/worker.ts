@@ -1,3 +1,4 @@
+import { endOnAbort } from "../../../packages/collection/src/container-run";
 import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
 import {
   scheduledFailure,
@@ -41,7 +42,7 @@ export class StGeorgeCollectionState extends DurableObject<Env> {
     super(ctx, env);
     this.coordinator = new CollectionCoordinator(
       ctx.storage as unknown as StateStorage,
-      (runId) => withCollectionLease(env, "st-george", () => collect(env, runId)),
+      (runId) => withCollectionLease(env, "st-george", (signal) => collect(env, runId, signal)),
       (run) => persistSharedRun(env.DATA as unknown as R2BucketLike, run),
       async (salt) => {
         try {
@@ -134,14 +135,17 @@ function collectionConfiguration(env: Env) {
   return { credential, egress, relay };
 }
 
-async function collect(env: Env, runId: string): Promise<CollectionOutput> {
+async function collect(env: Env, runId: string, signal: AbortSignal): Promise<CollectionOutput> {
   const diagnostic = createDiagnostics("st-george", runId);
   const { credential, egress, relay } = await diagnostic.step("configuration", () =>
     collectionConfiguration(env),
   );
   const container = getContainer(env.COLLECTOR_CONTAINER, `run-${crypto.randomUUID()}`);
+  endOnAbort(signal, () => container.destroy());
   try {
+    signal.throwIfAborted();
     await diagnostic.step("container-start", () => container.startAndWaitForPorts());
+    signal.throwIfAborted();
     const response = await diagnostic.step("container-request", () =>
       container.fetch(
         new Request("http://container/collect", {

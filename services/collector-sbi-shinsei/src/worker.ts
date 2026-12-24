@@ -1,4 +1,10 @@
 import { storedReportPeriods } from "./monthly-reports";
+import {
+  CONTAINER_RUN_HEADER,
+  ContainerRunOwner,
+  endOnAbort,
+  type ContainerRun,
+} from "../../../packages/collection/src/container-run";
 import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
 import {
   scheduledFailure,
@@ -36,12 +42,35 @@ const RELAY_HOSTS = new Set([
   "diproxy.cafisbrain.com",
   "platform-websdk.transmitsecurity.io",
 ]);
+/** One container for the source, so a run finds and ends what an interrupted one left. */
+const CONTAINER_ID = "sbi-shinsei-collection";
 export class SbiShinseiCollectorContainer extends Container<Env> {
   override defaultPort = 8080;
   override requiredPorts = [8080];
   override sleepAfter = "30s";
   override enableInternet = true;
   override envVars = { TZ: "Asia/Tokyo" };
+  readonly #owner = new ContainerRunOwner(this.ctx.storage, {
+    running: () => this.ctx.container?.running === true,
+    destroy: () => this.destroy(),
+    start: () => this.startAndWaitForPorts(),
+    reset: () => this.ctx.abort("container_destroy_stuck"),
+  });
+  /** Starts a fresh container for `run`, ending one an interrupted run left. */
+  async beginRun(run: ContainerRun): Promise<void> {
+    const { replaced } = await this.#owner.begin(run);
+    if (replaced)
+      emitDiagnostic("warn", { event: "sbi-shinsei-container-replaced", runId: run.runId });
+  }
+  /** Destroys the container unless another run has taken it over. */
+  async endRun(runId: string): Promise<{ destroyed: boolean }> {
+    return this.#owner.end(runId);
+  }
+  override async fetch(request: Request): Promise<Response> {
+    if (!(await this.#owner.owns(request.headers.get(CONTAINER_RUN_HEADER))))
+      return Response.json({ error: "container run superseded" }, { status: 409 });
+    return super.fetch(request);
+  }
   override onStart(): void {
     emitDiagnostic("log", { event: "sbi-shinsei-container-start" });
   }
@@ -92,7 +121,7 @@ export async function runCollection(
     operationId?: string;
   } = {},
 ): Promise<CollectionResult> {
-  return withCollectionLease(env, "sbi-shinsei", async () => {
+  return withCollectionLease(env, "sbi-shinsei", async (signal) => {
     const startedAt = new Date().toISOString();
     const runId = crypto.randomUUID();
     const attemptId = `attempt-${crypto.randomUUID()}`;
@@ -108,7 +137,8 @@ export async function runCollection(
     // terminal; they never include the container handoff.
     const collected: RawArtifact[] = [];
     const failures: CollectionFailure[] = [];
-    const container = getContainer(env.COLLECTOR_CONTAINER, `run-${runId}`);
+    const container = getContainer(env.COLLECTOR_CONTAINER, CONTAINER_ID);
+    endOnAbort(signal, () => container.endRun(runId));
     let stage = "credential-validation";
     try {
       stage = "report-inventory";
@@ -122,7 +152,9 @@ export async function runCollection(
             storedReportPeriods: knownReports,
             collectHandoff: async (credentialJson) => {
               stage = "container-start";
-              await diagnostic.step(stage, () => container.startAndWaitForPorts());
+              signal.throwIfAborted();
+              await diagnostic.step(stage, () => container.beginRun({ runId, startedAt }));
+              signal.throwIfAborted();
               stage = "container-request";
               const relayUrl = new URL(env.RELAY_PUBLIC_URL);
               relayUrl.searchParams.set("runId", runId);
@@ -130,7 +162,10 @@ export async function runCollection(
                 const response = await container.fetch(
                   new Request("http://container/collect", {
                     method: "POST",
-                    headers: { "content-type": "application/json; charset=utf-8" },
+                    headers: {
+                      "content-type": "application/json; charset=utf-8",
+                      [CONTAINER_RUN_HEADER]: runId,
+                    },
                     body: JSON.stringify({
                       credentialJson,
                       storedReportPeriods: knownReports,
@@ -206,11 +241,12 @@ export async function runCollection(
         collectionFailed: failures.length > 0,
       });
       try {
-        await diagnostic.step("teardown", () => container.destroy());
+        const { destroyed } = await diagnostic.step("teardown", () => container.endRun(runId));
         emitDiagnostic("log", {
           event: "sbi-shinsei-container-destroyed",
           runId,
           phase: "teardown",
+          destroyed,
         });
       } catch (error) {
         emitDiagnostic("warn", {

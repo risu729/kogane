@@ -1,3 +1,4 @@
+import { FakeContainer } from "../../../packages/collection/test/fake-container";
 import { emptyReportHandoff, inventoryDatabase } from "./monthly-report-fixtures";
 // U09 (G1-01, G1-02, G1-08, G1-09, G1-15, G3-07, G3-08, G3-11): the shared
 // DATA-bucket write path of the SBI Shinsei collector.
@@ -265,11 +266,11 @@ describe("G1-01/G1-02 persisting a run", () => {
 // The end-to-end path: the Worker decides, the container is mocked away.
 let handoff = "";
 mock.module("@cloudflare/containers", () => ({
-  Container: class {},
+  Container: FakeContainer,
   getContainer: () => ({
-    startAndWaitForPorts: async () => {},
+    beginRun: async () => {},
     fetch: async () => new Response(handoff, { status: 200 }),
-    destroy: async () => {},
+    endRun: async () => ({ destroyed: true }),
   }),
 }));
 const { runCollection } = await import("../src/worker");

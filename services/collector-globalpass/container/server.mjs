@@ -804,7 +804,7 @@ process.on("unhandledRejection", (error) => {
   process.exit(1);
 });
 
-http
+const server = http
   .createServer(async (request, response) => {
     if (request.method === "GET" && request.url === "/health") {
       response.writeHead(200, { "content-type": "application/json" });
@@ -860,4 +860,9 @@ http
       collecting = false;
     }
   })
-  .listen(8080, "0.0.0.0");
+  .listen(Number(process.env.PORT ?? 8080), "0.0.0.0");
+// Node is PID 1 here, and the kernel ignores a SIGTERM that PID 1 does not
+// handle: without this, a container whose run died never stops when idle.
+// A rollout or host maintenance sends it too, with minutes before the kill, so
+// a collection under way still finishes and answers.
+process.once("SIGTERM", () => server.close(() => process.exit(0)));

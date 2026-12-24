@@ -170,9 +170,9 @@ claim, or when its heartbeat finds the lease gone or has failed to write for
 three minutes, its provider work is aborted. If it has not stopped 30 s later,
 the call fails anyway; the SBI VC session object also resets itself. Its
 heartbeat continues until its work really ends, so a lease is not freed under a
-live execution that can still write it. (One that ignores its stop and cannot
-write for 10 minutes, or 5 before the operator's release, while the Processor
-can is the open limit in the ADR.) Such
+live execution that can still write it. A collector whose browser runs in a
+container ends that container with the run, and the next run ends one that a
+crash left behind before it starts its own. Such
 a run is recorded `uncertain` (`collection_deadline_exceeded` or
 `collection_lease_lost`), since the provider may have been contacted, and is
 never replayed. St George instead records a failed run with the stop as its
@@ -190,8 +190,7 @@ challenges still pause.
 wait for the tick. Only after confirming the previous execution stopped, use it.
 The release is refused with `409 lease_active` while the lease's heartbeat is
 less than 5 minutes old, because the execution may then still run: a holder that
-cannot write its heartbeat stops itself within 4.5 minutes (the ADR names the
-collectors that do not ensure it yet)
+cannot write its heartbeat stops itself within 4.5 minutes
 ([ADR 0085, amendment of 2026-12-24](adr/0085-collection-lease-heartbeat.md#amendment-2026-12-24-the-operator-cannot-release-a-lease-whose-heartbeat-is-fresh)).
 The release compares the exact lease reference, clears no newer lease, and
 starts no collection. Repeating the confirmed request succeeds while that

@@ -2,17 +2,26 @@ import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
 import type { CollectionManifest } from "../src/model";
 import { parseTerminalManifest } from "../../../packages/collection/src/index";
+import {
+  CONTAINER_RUN_HEADER,
+  type ContainerRun,
+} from "../../../packages/collection/src/container-run";
+import {
+  FakeContainer,
+  fakeContainerState,
+  leaseLostBy,
+} from "../../../packages/collection/test/fake-container";
 
 let container: {
-  startAndWaitForPorts(): Promise<void>;
+  beginRun(run?: ContainerRun): Promise<void>;
   fetch(request: Request): Promise<Response>;
-  destroy(): Promise<void>;
+  endRun(runId?: string): Promise<{ destroyed: boolean }>;
 };
 mock.module("@cloudflare/containers", () => ({
-  Container: class {},
+  Container: FakeContainer,
   getContainer: () => container,
 }));
-const { relayOutcome, runCollection } = await import("../src/worker");
+const { GlobalPassCollectorContainer, relayOutcome, runCollection } = await import("../src/worker");
 const spies: ReturnType<typeof spyOn>[] = [];
 afterEach(() => {
   for (const spy of spies.splice(0)) spy.mockRestore();
@@ -76,7 +85,7 @@ async function run(
   let manifest: CollectionManifest | undefined;
   const data = new FakeR2Bucket();
   container = {
-    async startAndWaitForPorts() {
+    async beginRun() {
       if (Object.hasOwn(options, "startError")) throw options.startError;
     },
     async fetch(request) {
@@ -85,9 +94,10 @@ async function run(
         status: options.httpStatus ?? 200,
       });
     },
-    async destroy() {
+    async endRun() {
       destroyed++;
       if (options.teardownError) throw new Error("private-teardown");
+      return { destroyed: true };
     },
   };
   const env = {
@@ -909,3 +919,87 @@ describe("GLOBAL PASS refusal shape is counts and closed codes only", () => {
     for (const value of strings) expect(value).toMatch(/^[a-z0-9_]{1,32}$/u);
   });
 });
+
+describe("the container belongs to the run that holds the lease", () => {
+  test("a run starts, requests and ends the container under its own id", async () => {
+    const calls: unknown[] = [];
+    container = {
+      beginRun: async (run) => void calls.push(["begin", run]),
+      fetch: async (request) => {
+        calls.push(["fetch", request.headers.get(CONTAINER_RUN_HEADER)]);
+        return new Response("", { status: 503 });
+      },
+      endRun: async (runId) => {
+        calls.push(["end", runId]);
+        return { destroyed: true };
+      },
+    };
+    const before = Date.now();
+    const { runId } = await collect({});
+    const { startedAt } = (calls[0] as [string, ContainerRun])[1];
+    expect(Date.parse(startedAt)).toBeGreaterThanOrEqual(before);
+    expect(calls).toEqual([
+      ["begin", { runId, startedAt }],
+      ["fetch", runId],
+      ["end", runId],
+    ]);
+  });
+
+  test("a run that loses its lease ends its container while the request still waits", async () => {
+    const lease = leaseLostBy();
+    spies.push(lease.spy);
+    let drop: (error: Error) => void = () => undefined;
+    let ended = 0;
+    container = {
+      beginRun: async () => undefined,
+      fetch: () => {
+        const answer = new Promise<Response>((_, reject) => (drop = reject));
+        lease.beat();
+        return answer;
+      },
+      endRun: async () => {
+        ended += 1;
+        drop(new Error("synthetic connection loss"));
+        return { destroyed: ended === 1 };
+      },
+    };
+    await expect(collect({ SCHEDULE_DB: lease.database })).rejects.toThrow("collection_lease_lost");
+    expect(ended).toBeGreaterThan(0);
+  });
+
+  test("the object refuses a run that another one replaced and keeps its container", async () => {
+    for (const level of ["log", "warn"] as const)
+      spies.push(spyOn(console, level).mockImplementation(() => undefined));
+    const state = fakeContainerState();
+    const object = new GlobalPassCollectorContainer(state as never, {} as never);
+    const request = (runId: string) =>
+      object.fetch(
+        new Request("http://container/collect", { headers: { [CONTAINER_RUN_HEADER]: runId } }),
+      );
+    await object.beginRun({ runId: "a", startedAt: "2026-01-01T00:00:01.000Z" });
+    expect((await request("a")).status).toBe(200);
+    await object.beginRun({ runId: "b", startedAt: "2026-01-01T00:00:02.000Z" });
+    expect((await request("a")).status).toBe(409);
+    expect(await object.endRun("a")).toEqual({ destroyed: false });
+    expect((await request("b")).status).toBe(200);
+    expect(await object.endRun("b")).toEqual({ destroyed: true });
+    expect(state.container.running).toBe(false);
+  });
+});
+
+async function collect(extra: object) {
+  for (const level of ["log", "warn", "error"] as const)
+    spies.push(spyOn(console, level).mockImplementation(() => undefined));
+  return runCollection(
+    {
+      GLOBALPASS_ID: "private-user",
+      GLOBALPASS_PASSWORD: "private-password",
+      RELAY_TOKEN: "private-relay-token",
+      RELAY_PUBLIC_URL: "wss://relay.test/tcp?network=tamia",
+      COLLECTOR_CONTAINER: {},
+      DATA: new FakeR2Bucket(),
+      ...extra,
+    } as unknown as Env,
+    "daily",
+  );
+}
