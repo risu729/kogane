@@ -183,7 +183,9 @@ describe("sbi-foreign-cash-balances demotes membership instead of skipping silen
 
   test("an inexact metric value is refused; the rest of the row still emits", () => {
     const result = parse(
-      usd([{ businessDate: "2026-08-20", buyPossibleAmount: 1.5, keepCash: "10.00" }]),
+      usd([
+        { businessDate: "2026-08-20", daysLater: 0, buyPossibleAmount: 1.5, keepCash: "10.00" },
+      ]),
     );
     expect(result.observations.map((o) => o.kind === "balance" && o.metric)).toEqual(["keep_cash"]);
     expect(result.issues).toEqual([
@@ -198,6 +200,131 @@ describe("sbi-foreign-cash-balances demotes membership instead of skipping silen
       failureCause: "row_unreadable",
       absenceMeaning: "not-applicable",
     });
+  });
+
+  // The observed shape (docs/sources/sbi-securities.md, 2026-12-24): one row
+  // for the current business day and four later ones; every row leaves
+  // transferPossibleAmount blank, the current one also amountPayValue.
+  const row = (businessDate: string, daysLater: unknown, keepCash = "100.00") => ({
+    businessDate,
+    daysLater,
+    buyPossibleAmount: "90.00",
+    keepCash,
+    transferPossibleAmount: "",
+    remainingBuyPossibleAmount: "80.00",
+    amountPayValue: daysLater === 0 ? "" : "0.00",
+  });
+
+  test("only the current business day is a balance; blanks in two metrics are field gaps, never zero", () => {
+    const later = [
+      row("2026-08-21", 1),
+      row("2026-08-24", 2, "40.00"),
+      row("2026-08-25", 3, "40.00"),
+      row("2026-08-26", 4, "40.00"),
+    ];
+    const result = parse(usd([row("2026-08-20", 0), ...later]));
+    expect(
+      result.observations.map((o) => o.kind === "balance" && [o.asOf, o.metric, o.amountText]),
+    ).toEqual([
+      ["2026-08-20", "buy_possible_amount", "90.00"],
+      ["2026-08-20", "keep_cash", "100.00"],
+      ["2026-08-20", "remaining_buy_possible_amount", "80.00"],
+    ]);
+    for (const observation of result.observations)
+      expect(observation.extra["laterDays"]).toEqual(later);
+    // The dataset's legacy snapshot policy reads warnings, so none is given.
+    expect(result.warnings).toEqual([]);
+    expect(
+      result.issues!.map((issue) => [
+        issue.code,
+        issue.severity,
+        issue.impact,
+        issue.message,
+        issue.locator.replace(/^.*foreignScheduleCashBalances/u, ""),
+      ]),
+    ).toEqual(
+      ["[0].transferPossibleAmount", "[0].amountPayValue"].map((locator) => [
+        "row_unreadable",
+        "info",
+        "field",
+        "sbi_foreign_cash_metric_blank",
+        locator,
+      ]),
+    );
+    expect(result.coverage![0]).toMatchObject({
+      completeness: "complete",
+      membershipComplete: true,
+      failureCause: null,
+    });
+  });
+
+  test("a current day without its cash balance is a membership error; a later day's is not", () => {
+    for (const keepCash of [undefined, null]) {
+      const current = { ...row("2026-08-20", 0), keepCash };
+      const result = parse(usd([current, row("2026-08-21", 1)]));
+      expect(result.observations.map((o) => o.kind === "balance" && o.metric)).toEqual([
+        "buy_possible_amount",
+        "remaining_buy_possible_amount",
+      ]);
+      expect(result.issues!.filter((issue) => issue.impact === "membership")).toEqual([
+        expect.objectContaining({
+          code: "row_unreadable",
+          locator: expect.stringMatching(/\[0\]\.keepCash$/u) as unknown as string,
+        }),
+      ]);
+      expect(result.coverage![0]).toMatchObject({ completeness: "partial" });
+      const later = { ...row("2026-08-21", 1), keepCash };
+      expect(parse(usd([row("2026-08-20", 0), later])).coverage![0]).toMatchObject({
+        completeness: "complete",
+      });
+    }
+  });
+
+  test("a schedule without exactly one current day is a membership error", () => {
+    const partial = { completeness: "partial", membershipComplete: false };
+    for (const daysLater of [undefined, null, "0", -1, 0.5]) {
+      const result = parse(usd([row("2026-08-20", daysLater)]));
+      expect(result.observations).toEqual([]);
+      expect(result.issues).toEqual([
+        expect.objectContaining({
+          code: "row_unreadable",
+          impact: "membership",
+          locator: expect.stringMatching(/\[0\]\.daysLater$/u) as unknown as string,
+        }),
+      ]);
+      expect(result.coverage![0]).toMatchObject(partial);
+    }
+    for (const rows of [[row("2026-08-21", 1)], [row("2026-08-20", 0), row("2026-08-21", 0)]]) {
+      const result = parse(usd(rows));
+      expect(result.issues!.filter((issue) => issue.impact === "membership")).toEqual([
+        expect.objectContaining({
+          code: "container_unreadable",
+          locator: expect.stringMatching(/\.foreignScheduleCashBalances$/u) as unknown as string,
+        }),
+      ]);
+      expect(result.coverage![0]).toMatchObject(partial);
+    }
+  });
+
+  test("a blank in any other metric, or a spaced one, still breaks membership", () => {
+    for (const [field, value] of [
+      ["keepCash", ""],
+      ["buyPossibleAmount", ""],
+      ["remainingBuyPossibleAmount", ""],
+      ["transferPossibleAmount", " "],
+      ["amountPayValue", "-"],
+    ] as const) {
+      const result = parse(
+        usd([{ businessDate: "2026-08-20", daysLater: 0, keepCash: "1.00", [field]: value }]),
+      );
+      expect(result.observations.map((o) => o.kind === "balance" && o.metric)).toEqual(
+        field === "keepCash" ? [] : ["keep_cash"],
+      );
+      expect(result.issues).toEqual([
+        expect.objectContaining({ code: "row_unreadable", impact: "membership" }),
+      ]);
+      expect(result.coverage![0]).toMatchObject({ completeness: "partial" });
+    }
   });
 
   test("a business date that is not a calendar YYYY-MM-DD date is no as_of and breaks membership", () => {
@@ -251,7 +378,11 @@ describe("sbi-foreign-cash-balances demotes membership instead of skipping silen
   });
 
   test("precision beyond the currency scale is kept as text, never rounded", () => {
-    const result = parse(usd([{ businessDate: "2026-08-20", buyPossibleAmount: "1.005" }]));
+    const result = parse(
+      usd([
+        { businessDate: "2026-08-20", daysLater: 0, buyPossibleAmount: "1.005", keepCash: "1.00" },
+      ]),
+    );
     const balance = result.observations[0];
     if (balance?.kind !== "balance") throw new Error("expected balance");
     expect(balance.amountMinor).toBeUndefined();
@@ -260,7 +391,7 @@ describe("sbi-foreign-cash-balances demotes membership instead of skipping silen
       expect.objectContaining({ code: "exact_decimal_without_minor_units", impact: "none" }),
     ]);
     // An unknown currency has no minor-unit table entry: text only.
-    const unknown = parse(usd([{ buyPossibleAmount: "1" }], "XZZ")).observations[0];
+    const unknown = parse(usd([{ daysLater: 0, keepCash: "1" }], "XZZ")).observations[0];
     if (unknown?.kind !== "balance") throw new Error("expected balance");
     expect(unknown.amountMinor).toBeUndefined();
     expect(unknown.asOf).toBeUndefined();

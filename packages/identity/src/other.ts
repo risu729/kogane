@@ -30,6 +30,7 @@ const LABELS: ReadonlyMap<string, string> = new Map([
   ["moppy", "モッピー"],
   ["ponta", "PontaWeb"],
   ["wester", "WESTERポイント"],
+  ["smart-ex", "スマートEX"],
   ["yodobashi", "ヨドバシ・ドット・コム"],
   ["v-point", "Vポイント"],
   ["v-point-pay", "VポイントPay"],
@@ -161,6 +162,16 @@ export function otherIdentity(input: IdentityInput): IdentityPlan {
       ) {
         account("reward-account", "provider-member-d-point");
         plan.account.key = ["d-point:member"];
+      }
+      break;
+    case "smart-ex":
+      if (
+        (input.instrument ?? input.currency) === "EX_POINT" &&
+        /^smart-ex:member:points(?::(?:total|basic|limited))?$/u.test(a)
+      ) {
+        account("reward-account", "provider-member-ex-point");
+        plan.account.key = ["smart-ex:member:points"];
+        plan.account.label = "EXポイント";
       }
       break;
     case "mufg-card":

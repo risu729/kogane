@@ -703,3 +703,92 @@ Immediate stops:
   pinning/integrity candidates.
 - WESTER passkey federated login to Smart EX and Bitwarden-specific
   compatibility.
+
+## Member check, 2026-12-24 UTC
+
+An agent signed in once in the owner's Chrome at about 14:10 UTC. No booking,
+receipt or setting control was used, and no value was recorded.
+
+**Login.** `https://shinkansen2.jr-central.co.jp/RSV_P/smart_index.htm` takes a
+member ID (`01`, `type=tel`) and a password (`02`) and has a submit button. It
+signed in without a one-time code. The risk-based code described in
+[section 6.1](#61-direct-smart-ex-login) can still appear from another network.
+The form also loaded from a cloud session and from Cloudflare's Browser
+Rendering API.
+
+**Usage history.** The menu item ご利用履歴・領収書の発行 posts to
+`/RSV_P/p74/ClientService`.
+
+- The period is a from and a to date, chosen from month and day lists. The page
+  says it covers up to 15 past months without the current day.
+- It also names a maximum number of items per member. Above it, no total is
+  shown.
+- The dates are those of the booking, change or refund, not of the ride.
+- Each item is a block of small tables: `date` (請求書記載日), `genre` (内容:
+  購入, 取消 or 払戻手数料), `ride` (乗車日) and the amount (金額, `￥` with
+  grouped digits). A cancellation is negative.
+- EX travel packages and purchases at a station are not in this list.
+
+**EX points.** They are on another site. The menu item EX旅先予約 opens
+`ec2.travel.jr-central.co.jp` in a new tab, already signed in.
+
+- `/reserve/mypage/expointbalance` shows the usable total, then EXポイント(基本)
+  and EXポイント(限定) in `ul.c-point-balance > li.c-point-balance_item`, with
+  one expiry date (`YYYY/MM/DD`) and amount per line.
+- `/reserve/mypage/expointrecord` lists one month at a time and offers 12
+  months. Its columns are 反映日, 内容, 種別, ポイント and 獲得・利用理由. A
+  month without rows says `参照可能なポイント情報はございません。`.
+- The reason column holds booking numbers and routes, so treat it as personal.
+
+Not checked: the item limit in practice, a refund split over several items, and
+whether the sign-in works from Cloudflare.
+
+## EX point pages, 2026-12-24 UTC
+
+After the [first member check](#member-check-2026-12-24-utc), a second session
+from 14:42 to 14:48 UTC (23:42 to 23:48 JST) read the structure of the two EX
+point pages and all 12 months of the history. No value was recorded. The sign-in
+asked for no one-time code.
+
+**Opening hours.** The menu closes ご利用履歴・領収書の発行 between 23:30 and
+05:30 JST: the item has no link then. The EX point pages stayed readable. A run
+that needs both must fall between 05:30 and 23:30 JST.
+
+**Reaching the points.** The menu item EX旅先予約 (`a[name=b-20]`) opens a new
+tab that ends signed in on `ec.travel.jr-central.co.jp`. The two pages below
+then open directly on `ec2.travel.jr-central.co.jp`.
+
+**Balance**, `/reserve/mypage/expointbalance`:
+
+- `#crntRiyoPsblPntLbl` labels the total 現在の利用可能EXポイント, and
+  `#riyoPsblPnt` holds its digits and the unit ポイント.
+- `ul.c-point-balance > li.c-point-balance_item` lists two parts in a fixed
+  order, EXポイント(基本) and EXポイント(限定), each with its own amount. They
+  add up to the total.
+- Each part has `li.c-point-balance_detail_item` rows: 有効期限, a day
+  (`YYYY/MM/DD`) and the amount valid through it. The rows of a part add up to
+  its amount. A part of zero is still shown and has no row.
+
+**History**, `/reserve/mypage/expointrecord`:
+
+- A `select` offers 12 months, the current one first. Another month is a `GET`
+  of the same page with `pntHstDsplyYrMm=YYYYMM`.
+- A row is `li.c-point-history_body_item` with 反映日 (`YYYY/MM/DD`, a day of
+  the selected month), 内容 (獲得 or 失効 in the months read), 種別 (the same
+  two labels as on the balance page), an amount written with `+` on 獲得 and `-`
+  on 失効, and 獲得/利用理由.
+- For a ride, the reason has two lines. The first is
+  `乗車日：YYYY/MM/DD ／お預り番号：` and a number. The second is the journey,
+  seat, number of passengers and product. Other reasons are one line without a
+  ride day.
+- An empty month shows `参照可能なポイント情報はございません。` and no row. A
+  month with rows warns that points can take time to appear.
+- `ul.c-pager` has one `li.c-pager_item` below the rows, and an empty month has
+  none. No month had a second page, so its form is unknown.
+
+Never seen: a row that uses points (利用) and a month with more than one page of
+rows. The page head shows the member's name and number, which
+no projection may contain. The mypage also has a LINE link button and the
+booking pages, which a collector must not press.
+
+[ADR 0153](../adr/0153-smart-ex-points.md) defines how the two pages are read.

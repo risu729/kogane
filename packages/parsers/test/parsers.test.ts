@@ -379,7 +379,7 @@ describe("sbi-foreign-cash-balances", () => {
   test("golden parse of the fixture", () => {
     const result = sbiForeignCashBalances.parse(bytes, meta);
     expect(result.warnings).toEqual([]);
-    expect(result.observations).toHaveLength(10); // 2 schedule rows x 5 metrics
+    expect(result.observations).toHaveLength(5); // the current day's row x 5 metrics
     const first = result.observations[0]!;
     if (first.kind !== "balance") throw new Error("expected balance");
     expect(first.metric).toBe("buy_possible_amount");
