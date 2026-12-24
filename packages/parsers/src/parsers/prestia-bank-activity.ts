@@ -420,9 +420,37 @@ function signedAmount(row: ActivityRow, currency: string) {
   };
 }
 
+/** An account as a statement prints it: a seven-digit number keeps only its last three digits. */
+export const prestiaPrintedAccount = (accountNumber: string): string =>
+  accountNumber.length === 7 ? `XXXX${accountNumber.slice(4)}` : accountNumber;
+
+/**
+ * Names one movement the same way whether the activity page or the monthly
+ * statement shows it, so that current transactions list it once (docs/read-model.md).
+ * Their descriptions differ, so the name is the printed account, currency,
+ * date and signed amount, plus an index among the capture's rows that share
+ * them. Both captures hold whole days, so equal rows pair one to one. Make one
+ * per capture and call it once per row.
+ */
+export function prestiaMovementKeys(): (row: {
+  accountNumber: string;
+  currency: string;
+  date: string;
+  amountText: string;
+}) => string {
+  const seen = new Map<string, number>();
+  return ({ accountNumber, currency, date, amountText }) => {
+    const amount = amountText.replace(/(\.\d*?)0+$/u, "$1").replace(/\.$/u, "");
+    const movement = `${prestiaPrintedAccount(accountNumber)}:${currency}:${date}:${amount}`;
+    const index = seen.get(movement) ?? 0;
+    seen.set(movement, index + 1);
+    return `${movement}:${index}`;
+  };
+}
+
 export const prestiaBankActivity: Parser = {
   name: "prestia-bank-activity",
-  version: "1.0.0",
+  version: "1.1.0",
   accepts(artifact: ArtifactMeta): boolean {
     const unit = UNIT.exec(artifact.fetchUnitKey ?? "");
     return (
@@ -453,6 +481,7 @@ export const prestiaBankActivity: Parser = {
       fail("artifact-unit-mismatch");
     const sourceAccount = `prestia-bank:account:${capture.accountNumber}:${capture.currency}`;
     const occurrences = new Map<string, number>();
+    const movementKey = prestiaMovementKeys();
     const observations: TransactionObservation[] = [];
     validateCapture(capture).forEach((rows, queryIndex) => {
       const query = capture.queries[queryIndex]!;
@@ -492,6 +521,13 @@ export const prestiaBankActivity: Parser = {
               amountSignSource: "debit-credit-column",
               identityOrigin: "provider-fields-and-occurrence",
               duplicateOccurrenceScope: "capture",
+              sourceView: "recent",
+              movementKey: movementKey({
+                accountNumber: capture.accountNumber,
+                currency: capture.currency,
+                date: row.date,
+                amountText: amount.amountText,
+              }),
             },
           },
         });

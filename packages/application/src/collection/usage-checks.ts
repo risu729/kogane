@@ -65,8 +65,8 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     reward_expiry: "to_build",
   },
   prestia: {
-    term_deposit: "to_build",
-    document: "to_build",
+    term_deposit: "in_use",
+    document: "in_use",
   },
   "sbi-securities": {
     position: "to_build",
