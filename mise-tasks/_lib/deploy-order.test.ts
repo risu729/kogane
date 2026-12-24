@@ -138,7 +138,7 @@ describe("the deployment ledger describes every Worker CI validates", () => {
     const checked = order.workers.filter(
       (worker) => worker.role === "producer" && worker.deploy && worker.healthPath !== "",
     );
-    expect(checked).toHaveLength(14);
+    expect(checked).toHaveLength(19);
     expect(checked.every((worker) => worker.healthAuth === "none")).toBe(true);
   });
 
@@ -221,6 +221,11 @@ describe("consumers deploy before producers (G5-14)", () => {
       "st-george-worker",
       "prestia-bank-worker",
       "epos-worker",
+      "jal-mileage-bank-worker",
+      "recruit-worker",
+      "wester-points-worker",
+      "yodobashi-worker",
+      "smart-ex-worker",
       "vpass-json",
       "vpoint-worker",
       "processor",
@@ -243,15 +248,7 @@ describe("consumers deploy before producers (G5-14)", () => {
     // audit and test-harness configurations.
     const producers = order.workers.filter((worker) => worker.role === "producer");
     expect(producers.length).toBe(20);
-    // A new Worker waits here until the release token may edit it
-    // (docs/ci-cd.md): its deploy would fail and stop every release.
-    expect(producers.filter((worker) => !worker.deploy).map((worker) => worker.name)).toEqual([
-      "jal-mileage-bank-worker",
-      "recruit-worker",
-      "wester-points-worker",
-      "yodobashi-worker",
-      "smart-ex-worker",
-    ]);
+    expect(producers.every((worker) => worker.deploy)).toBe(true);
     expect(producers.every((worker) => worker.path.startsWith("services/collector-"))).toBe(true);
     expect(order.workers.filter((worker) => worker.role === "probe").length).toBeGreaterThan(0);
     expect(order.workers.some((worker) => worker.role === "probe" && worker.deploy)).toBe(false);
@@ -454,6 +451,11 @@ describe("the deploy workflow follows the ledger", () => {
       "Verify the St.George Container application and image",
       "Deploy the PRESTIA bank collector",
       "Deploy the EPOS collector",
+      "Deploy the JAL Mileage Bank collector",
+      "Deploy the Recruit and Ponta collector",
+      "Deploy the WESTER Points collector",
+      "Deploy the Yodobashi collector",
+      "Deploy the Smart EX collector",
       "Deploy the Vpass collector",
       "Deploy the V Point collector",
       "Deploy the Processor",
