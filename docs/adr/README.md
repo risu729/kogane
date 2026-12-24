@@ -673,3 +673,6 @@ for current behavior.
 - [ADR 0151 – Preserve the JMB valid-mile summary without projecting expiry](0151-jmb-mileage-balance.md)
   — proposed until the PR merges. Keep the displayed valid miles distinct
   from qualification scores and wallet holdings.
+- [ADR 0153 – Read EX points as one membership with dated parts](0153-smart-ex-points.md)
+  — proposed until the PR merges. Reconcile the total, its two parts and
+  their dated rows, and refuse a month with an action not seen before.

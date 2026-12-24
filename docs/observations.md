@@ -31,7 +31,7 @@ also add up to the category totals.
 | sbi-income-payments | 0.1.3    | 0.1.4   |
 | sbi-realised-gains  | 0.1.3    | 0.1.4   |
 
-Migration 0162 moves the two snapshot-policy pins to 0.1.4. The stored captures
+Migration 0164 moves the two snapshot-policy pins to 0.1.4. The stored captures
 are re-parsed by the repair lane.
 
 ## SBI Securities: USD cash is the current day's row and enters current reads (cash balances 0.2.3)
@@ -211,6 +211,18 @@ All resolve to one member and stay outside net assets. The basic amount
 includes the quantities valid through each displayed day. Keep their
 original labels and civil dates in `_kogane.validThroughRows`. They carry
 no separate award, transaction time or account identity.
+
+## EX point balance and history
+
+[ADR 0153](adr/0153-smart-ex-points.md) defines the two
+[EX point pages](sources/smart-ex.md#ex-point-pages-2026-12-24-utc).
+`smart-ex-points-balance` emits `displayed_ex_point_total`,
+`displayed_ex_point_basic` and `displayed_ex_point_limited` in `EX_POINT`.
+The parts are inside the total, and the quantities valid through each day
+stay in `_kogane.validThroughRows` of their part. `smart-ex-points-history`
+reads one month of earned and expired points by reflection day, with the
+ride day and reservation number kept apart in `_kogane`. Neither enters net
+assets.
 
 ## Yodobashi Gold Point member balance
 
