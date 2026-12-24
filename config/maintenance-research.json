@@ -88,7 +88,7 @@
       "scope": "collection",
       "referenceUrl": "https://www.debit.vpass.ne.jp/p/login/RW1312010001?cc=01006",
       "verifiedAt": "2026-10-04T14:40:00.000Z",
-      "note": "GLOBAL PASS会員サイト。第3土曜日の翌日。"
+      "note": "GLOBAL PASS member site. The day after the third Saturday."
     },
     {
       "id": "vpass-weekly",
@@ -103,7 +103,7 @@
       "scope": "collection",
       "referenceUrl": "https://www.smbc-card.com/mem/index.jsp",
       "verifiedAt": "2026-10-04T14:40:00.000Z",
-      "note": "一部サービス停止。明細取得への影響を避けるため収集全体を延期。"
+      "note": "Partial outage. All collection is deferred so that statement reads are not affected."
     },
     {
       "id": "sony-login",
@@ -120,7 +120,7 @@
       "scope": "collection",
       "referenceUrl": "https://sonybank.jp/guide/hours.html",
       "verifiedAt": "2026-10-04T14:40:00.000Z",
-      "note": "ログイン停止。第2月曜日。"
+      "note": "Login outage. The second Monday."
     },
     {
       "id": "sony-wallet",
@@ -137,7 +137,7 @@
       "scope": "collection",
       "referenceUrl": "https://sonybank.jp/guide/hours.html",
       "verifiedAt": "2026-10-04T14:40:00.000Z",
-      "note": "デビット明細。第3土曜日の翌日。"
+      "note": "Debit statements. The day after the third Saturday."
     },
     {
       "id": "mizuho-weekly",
@@ -152,7 +152,7 @@
       "scope": "collection",
       "referenceUrl": "https://www.mizuhobank.co.jp/direct/time.html",
       "verifiedAt": "2026-10-04T14:40:00.000Z",
-      "note": "みずほダイレクトの停止時間。"
+      "note": "Mizuho Direct outage hours."
     },
     {
       "id": "suica-night",
@@ -167,7 +167,7 @@
       "scope": "collection",
       "referenceUrl": "https://www.jreast.co.jp/mobilesuica/use/sf/chk_account.html",
       "verifiedAt": "2026-10-04T14:40:00.000Z",
-      "note": "PC会員サイトの利用可能時間外。"
+      "note": "Outside the opening hours of the PC member site."
     },
     {
       "id": "sbi-weekly",
@@ -182,7 +182,7 @@
       "scope": "collection",
       "referenceUrl": "https://search.sbisec.co.jp/v2/popwin/info/home/pop6040_maintenance.html",
       "verifiedAt": "2026-10-04T14:40:00.000Z",
-      "note": "全チャネルで一時的エラーの可能性がある案内時間。"
+      "note": "Announced hours when any channel may show temporary errors."
     },
     {
       "id": "sbi-20261010",
@@ -196,7 +196,7 @@
       "scope": "collection",
       "referenceUrl": "https://search.sbisec.co.jp/v2/popwin/info/home/pop6040_maintenance.html",
       "verifiedAt": "2026-10-04T14:40:00.000Z",
-      "note": "ログイン後の全サービス停止。"
+      "note": "Outage of every service after login."
     },
     {
       "id": "myjcb-payment-20261015",
@@ -210,7 +210,7 @@
       "scope": "collection",
       "referenceUrl": "https://www.jcb.co.jp/jcb_mente/mente_service.html",
       "verifiedAt": "2026-10-04T14:40:00.000Z",
-      "note": "お支払い状況照会。"
+      "note": "Payment status inquiry."
     },
     {
       "id": "myjcb-points-20261006",
@@ -224,7 +224,7 @@
       "scope": "collection",
       "referenceUrl": "https://www.jcb.co.jp/jcb_mente/mente_service.html",
       "verifiedAt": "2026-10-04T14:40:00.000Z",
-      "note": "ポイント照会・履歴。"
+      "note": "Point inquiry and history."
     },
     {
       "id": "myjcb-points-20261020",
@@ -238,7 +238,7 @@
       "scope": "collection",
       "referenceUrl": "https://www.jcb.co.jp/jcb_mente/mente_service.html",
       "verifiedAt": "2026-10-04T14:40:00.000Z",
-      "note": "ポイント照会・履歴。"
+      "note": "Point inquiry and history."
     },
     {
       "id": "sbi-vc-weekly",
@@ -253,7 +253,7 @@
       "scope": "session",
       "referenceUrl": "https://www.sbivc.co.jp/assets/docs/manual_tt.pdf",
       "verifiedAt": "2026-10-04T14:40:00.000Z",
-      "note": "取引システムの定例停止。セッション維持と収集を保守的に延期。"
+      "note": "Regular outage of the trading system. Session keepalive and collection are deferred conservatively."
     },
     {
       "id": "smbc-weekly",
@@ -268,7 +268,7 @@
       "scope": "feature-only",
       "referenceUrl": "https://www.smbc.co.jp/kojin/direct/jikan/",
       "verifiedAt": "2026-10-04T14:40:00.000Z",
-      "note": "一部の照会は可能。自動収集は未対応のため有効化しない。"
+      "note": "Some inquiries work. Not enabled, because automatic collection is not supported."
     },
     {
       "id": "sbi-account-daily",
@@ -283,7 +283,7 @@
       "scope": "collection",
       "referenceUrl": "https://search.sbisec.co.jp/v2/popwin/info/home/pop6040_maintenance.html",
       "verifiedAt": "2026-10-04T14:40:00.000Z",
-      "note": "PC口座管理の全サービス。毎日19:00〜19:30。"
+      "note": "Every PC account-management service. Daily 19:00 to 19:30."
     }
   ]
 }

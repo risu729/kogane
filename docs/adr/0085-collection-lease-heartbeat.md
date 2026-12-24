@@ -391,7 +391,8 @@ than the time between two runs.
 
 ## Amendment 2026-12-24: a reservation repair cannot stop a running collection
 
-- Status: proposed
+- Status: accepted (merged 2026-12-24 in
+  [#2181](https://github.com/risu729/kogane/pull/2181))
 - Decided by: an agent, on the same request as the two amendments above
 
 **What was wrong.** The lease decides which run may contact the provider. What

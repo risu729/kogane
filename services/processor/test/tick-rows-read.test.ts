@@ -23,12 +23,13 @@
 //   identity wait        captureFixedInput (unorganized candidates' publication times)
 //
 // What it asserts is a ceiling on today's growth: the ratio of rows read at 2N
-// to rows read at N stays at or under what the current plans do (linear in
-// the history, constant for the valuations, the Vpass insert and the identity wait), so a change that makes one of
-// these reads grow faster with history fails here. A change that makes a read
-// cheaper passes; it restates the cost in docs/read-model.md and lowers the
-// ceiling to its new measurement in the same PR. The issue's acceptance, a
-// cost that does not grow with history, is a `test.todo` per statement. The
+// to rows read at N stays at or under what the current plans do (linear in the
+// history for the memo walk and the card reads, constant for the others), so a
+// change that makes one of these reads grow faster with history fails here. A
+// change that makes a read cheaper passes; it restates the cost in
+// docs/read-model.md and lowers the ceiling to its new measurement in the same
+// PR. The issue's acceptance, a cost that does not grow with history, is a test
+// for the constant ones and a `test.todo` for the others. The
 // last cases record facts of the shipped statements that the documents quote:
 // the report job's gated reuse of an unchanged report, the Vpass insert's plan, and
 // the snapshot selections' share of a latest-balances read. Every value is
@@ -59,7 +60,10 @@ import {
   CURRENT_REWARD_BUCKETS_SQL,
   REWARD_READ_RELEASE,
 } from "../../../packages/read-model/src/rewards.ts";
-import { LATEST_BALANCE_CANDIDATES_SQL } from "../../../packages/read-model/src/sql.ts";
+import {
+  LATEST_BALANCE_CANDIDATES_SQL,
+  latestBalanceCandidatesSql,
+} from "../../../packages/read-model/src/sql.ts";
 import {
   identitySweep,
   VPASS_BINDING_INSERT_SQL,
@@ -77,6 +81,7 @@ import { cardPurchaseSweep } from "../src/card-purchase-job.ts";
 import { promoteRewardClaims } from "../src/reward-claims-job.ts";
 import { captureRewardInput } from "../src/reward-read-projection.ts";
 import { runReportJob } from "../src/report-job.ts";
+import { ensureSnapshotMemo } from "../src/snapshot-memo-step.ts";
 import { copyIntoD1 } from "./support/d1-copy.ts";
 import { settledTest } from "./support/settle.ts";
 import { VPASS_BINDING_INSERT_LEGACY_SQL } from "./vpass-binding-insert-legacy-sql.ts";
@@ -125,22 +130,23 @@ type Named = keyof typeof NAMED;
 
 /**
  * The most each statement's rows read per call may grow from N to 2N capture
- * days (docs/read-model.md, Rows read by the latest-state reads). The reads
- * that still walk history double (1.78 to 1.89: the card sweeps, and the
- * history parsers' parses the memo-backed reads still visit), the valuations
+ * days (docs/read-model.md, Rows read by the latest-state reads). The
+ * card sweeps still visit the MyJCB ledger captures (1.46 and 1.50; their Vpass
+ * pages start from CORE 0160's card-months). The balances and positions, which
+ * start from CORE 0161's slots and the parsers that write positions, the valuations
  * of the current positions, the current reward buckets (found by slot and by
  * the selected V Point run) and the Vpass binding insert, which starts from its
  * candidates (ADR 0129, decision 4; it walked every Vpass artifact once per
  * binding artifact and nearly quadrupled, 3.74), do not grow.
  */
 const GROWTH_CEILING: Record<Named, number> = {
-  latestBalances: 2.2,
-  positions: 2.2,
+  latestBalances: 1.1,
+  positions: 1.1,
   positionValuations: 1.1,
   rewardBuckets: 1.1,
   snapshotMemo: 1.8,
-  staleKeys: 2.0,
-  cardUsage: 2.0,
+  staleKeys: 1.7,
+  cardUsage: 1.7,
   vpassBindingInsert: 1.1,
   identityWait: 1.1,
 };
@@ -153,15 +159,15 @@ const GROWTH_CEILING: Record<Named, number> = {
  * `rewardBuckets` leaves out the one row it reads per registered programme.
  */
 const ROWS_CEILING_LARGE: Partial<Record<Named, number>> = {
-  latestBalances: 14_000,
-  positions: 6_400,
+  latestBalances: 950,
+  positions: 425,
   positionValuations: 90,
   rewardBuckets: 59,
   snapshotMemo: 1_750,
-  // The indexed card rankings still visit their own published history.
-  // Returning to the whole store costs 32,606 and 27,702 respectively.
-  staleKeys: 26_500,
-  cardUsage: 25_500,
+  // The Vpass ranking starts from each card-month's newest capture; reading
+  // every published statement page again costs 24,089 and 23,137.
+  staleKeys: 10_600,
+  cardUsage: 9_500,
 };
 
 interface Tally {
@@ -595,13 +601,49 @@ async function measure(db: D1Database, evidence: R2Bucket): Promise<Measured> {
   };
 }
 
+interface QuietRead {
+  newest: number;
+  ids: unknown[];
+  rowsRead: number;
+}
+
+/**
+ * The memo-backed latest balances of one account without a new transaction.
+ * The scaled stores' history parsers add a newer balance every day; such an
+ * account instead repeats its newest date in every capture, and all of those
+ * rows are current (CORE 0161, ADR 0129 amendment 2026-12-24).
+ */
+async function quietAccountRead(name: string, days: number): Promise<QuietRead> {
+  const store = new QualityStore();
+  const balance = store.db.query(
+    "INSERT INTO balance_observations(parse_run_id,source_account,metric,amount_minor,amount_scale,instrument,as_of,raw_locator,extra_json) VALUES(?,'mobile-suica:synthetic','balance',1,0,'JPY','2098-12-01','$.balance','{}')",
+  );
+  let newest = 0;
+  for (let day = 0; day < days; day += 1) {
+    const { artifacts } = store.run({
+      source: "mobile-suica",
+      at: new Date(Date.UTC(2099, 0, 1 + day)).toISOString(),
+      units: { "unit-1": { outcome: "success" } },
+      artifacts: [{ key: "history.html", dataset: "sf-history", unit: "unit-1" }],
+    });
+    const parse = store.parse(artifacts[0]!, "mobile-suica-sf-history", { kind: "published" })!;
+    newest = Number(balance.run(parse).lastInsertRowid);
+  }
+  const db = await migrated(name);
+  await copyIntoD1(store.db, db);
+  store.db.close();
+  await ensureSnapshotMemo(db, 1);
+  const { results, meta } = await db.prepare(latestBalanceCandidatesSql("memo")).all();
+  return { newest, ids: results.map((row) => row["id"]), rowsRead: meta.rows_read };
+}
+
 // Started while the module loads, never in a hook (test/support/settle.ts).
 const mf = new Miniflare(
   convertV4MiniflareOptions({
     modules: true,
     script: "export default {fetch(){return new Response('local')}}",
     compatibilityDate: "2026-09-07",
-    d1Databases: ["SMALL", "LARGE"],
+    d1Databases: ["SMALL", "LARGE", "QUIET_SMALL", "QUIET_LARGE"],
     r2Buckets: ["EVIDENCE"],
   }),
 );
@@ -612,6 +654,7 @@ afterAll(async () => {
 
 let small: Measured;
 let large: Measured;
+let quiet: readonly QuietRead[];
 
 beforeAll(async () => {
   // The plan check's migrated image is built once, here, not inside its case.
@@ -631,6 +674,10 @@ beforeAll(async () => {
     results.push(await measure(db, evidence));
   }
   [small, large] = results as [Measured, Measured];
+  quiet = [
+    await quietAccountRead("QUIET_SMALL", DAYS),
+    await quietAccountRead("QUIET_LARGE", 2 * DAYS),
+  ];
 }, 600_000);
 
 test("the stores hold the same current balances, positions, reward buckets and stale keys over twice the history", () => {
@@ -751,6 +798,8 @@ test("rows read per call grow with the history no faster than today", () => {
 // current state adds at most a small constant. A statement that reaches it
 // is a test; the others stay a `test.todo` until their slice.
 const CONSTANT_IN_HISTORY: readonly Named[] = [
+  "latestBalances",
+  "positions",
   "positionValuations",
   "rewardBuckets",
   "vpassBindingInsert",
@@ -764,6 +813,15 @@ for (const name of Object.keys(NAMED) as Named[])
       expect(Math.abs(perCall(large) - perCall(small))).toBeLessThanOrEqual(10);
     });
   else test.todo(`${name}: rows read per call at 2N within a small constant of N (issue #1491)`);
+
+test("the balances of an account without new transactions cost the same after twice the captures", () => {
+  console.info("latest balances of a quiet account", quiet);
+  for (const read of quiet) {
+    expect(read.ids).toEqual([read.newest]);
+    expect(read.rowsRead).toBeGreaterThan(0);
+  }
+  expect(quiet[1]!.rowsRead).toBeLessThanOrEqual(quiet[0]!.rowsRead + 5);
+});
 
 test("the report job's second run over unchanged inputs reads only its gate", () => {
   console.info("report job: build vs reuse of the stored report", {

@@ -818,8 +818,8 @@ ticks.
 
 ## Amendment 2026-12-24: reads that start from the rows that can match
 
-- Status: accepted by the owner on 2026-12-24 at 08:34 UTC. Part A is built.
-  Parts B and C are decided and not built yet; each lands in a PR of its own.
+- Status: accepted by the owner on 2026-12-24 at 08:34 UTC. Parts A, B and C are
+  built, each in a PR of its own.
 
 ### Context
 
@@ -867,11 +867,16 @@ statement month) slots that have a published statement page, kept by a trigger.
 For each slot the read walks the captures from the newest and stops at the first
 complete one, keeps every capture tied with it, and hands those to the unchanged
 ranking. Current card usage, the stale-key pass, Transactions and collection
-quality share this selection.
+quality share this selection. CORE 0160 adds the table, its triggers and a
+partial index of the statement pages by month, newest first. How the read uses
+them: [Vpass statement slots](../read-model.md#vpass-statement-slots).
 
 **C. Latest balances and positions.** The same for the balance slots of the
 parsers that restate history, with a newest-first index, and a table of the
-parsers that ever wrote a position.
+parsers that ever wrote a position. CORE 0161 adds both tables, their triggers
+and the index. Only the Processor's memo-backed reads use them; the app and MCP
+keep the inline texts. How the reads use them:
+[Balance history slots](../read-model.md#balance-history-slots).
 
 Options not taken:
 
@@ -902,7 +907,28 @@ settlement facts and the J-POINT cohort. They are measured again after C.
 - An estimate, not a measurement: with A, B and C a tick in the collection hours
   reads about 1.1M to 1.5M rows. A day in which most ticks read everything twice
   could still pass 300M.
-- Part A is undone by reverting the texts.
+- Part A is undone by reverting the texts, and so are parts B and C: their
+  tables, triggers and indexes may stay, because nothing else names them.
+- After B the card reads still visit every published MyJCB ledger capture, so
+  they keep growing with those.
+- A card-month that never gets a complete capture is walked to its end on every
+  read, and each page walked costs the pages of its card in its run. In
+  production on 2026-12-24 UTC that was 16 of 155 card-months with at most 12
+  pages each.
+- A balance slot's walk passes every newer row of its account, metric and
+  instrument that is another parser's, source's or unit's, or not current. If
+  one of two parsers of the same account stopped, its slot would walk
+  everything the other one wrote since. A renamed fetch unit does the same,
+  because the slot under the old key stays, and several such slots can cost more
+  than the read did before C. In production on 2026-12-24 UTC no slot had such a
+  row ahead of its newest current one. A slot with no current balance is walked
+  to its end.
+- Sony's two history parsers rank the balances of one time by capture, so the
+  read takes every balance at the newest time of their slots. While a Sony
+  account has no new transaction, that is one more row for each capture. Every
+  other history parser's slot offers one row, however many captures repeat it.
+- Every insert of a balance or position observation probes its registry once,
+  and a balance maintains one more index.
 
 ### Verification
 
@@ -914,6 +940,30 @@ variants must each be told apart. It checks the plans without statistics and
 measures D1 rows read over 30 and 60 days of history that cannot match: every
 read stays constant. The reward read is also compared with two older frozen
 texts in `reward-claims-query-differential.test.ts`.
+
+`packages/read-model/test/vpass-statement-slots.test.ts` compares part B's
+selection, Transactions and collection quality with the frozen text on 24 random
+stores: runs hidden after they were registered, captures written out of time
+order, pages without a provider time or a unit, two sources with the same units
+and months, both key shapes, late and moved publications, and the unit scope.
+Ten starts that each lack one predicate must all be told apart. The backfill
+must register exactly what the triggers do. `card-usage-differential.test.ts`
+and `card-usage-scale.test.ts` make the same comparison for current card usage
+and the stale keys. D1 rows read over 60 days fall from 23,137 to 8,626 for a
+page of current usage and from 24,089 to 9,578 for the stale keys.
+
+`packages/read-model/test/balance-history-slots.test.ts` compares part C's
+latest balances, positions and position cut with the inline texts, which use no
+part of it, on 24 random stores: balances without a date or a time, equal times,
+two parsers of one account, one parser of two sources, captures with and without
+a unit, an artifact container, late and repeated publications, hidden and failed
+runs, a history parser that is given a policy, and no policy at all. Eleven
+starts that each lack one predicate must all be told apart, and the backfills
+must register exactly what the triggers do. D1 rows read over 60 days fall from
+12,711 to 861 for the latest balances and from 5,808 to 385 for the positions,
+the same as over 30 days, and the first report run falls from 11,780 to 946. An
+account whose captures all repeat its newest date reads 318 rows after 30 and
+after 60 captures.
 
 In production on 2026-12-24 UTC, before the change, the new valuation bound read
 2 rows, the new ready query 3, and the retirement's selection (without its

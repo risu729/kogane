@@ -167,6 +167,14 @@ export const REVISION_EXCLUDED_TABLES = [
   // ADR 0133's review lane gate (migration 0114): the MoneyForward run it last
   // evaluated. The reviews it writes are not on the ledger either.
   "account_connection_review_state",
+  // CORE 0160 lists the Vpass card-months that ever had a published statement
+  // page, from the already tracked publications. It only says where a read
+  // starts; the read decides currentness from tables the ledger covers.
+  "vpass_statement_slots",
+  // CORE 0161 lists the balance slots and the position parsers that ever had an
+  // observation, for the same purpose and under the same rule.
+  "balance_history_slots",
+  "position_parsers",
 ] as const;
 
 export type LedgerTable =

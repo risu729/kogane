@@ -221,7 +221,8 @@ both lists, and compares the whole output.
 ## Amendment 2026-11-07: a read-only caller on the review page
 
 Phase 2 plan unit 2e (owner approval of the whole plan, 2026-11-07 03:58 UTC,
-"すべて推奨される手順でいいです") makes the planner's answer visible, and only
+"すべて推奨される手順でいいです", "the recommended steps are fine for all
+of them") makes the planner's answer visible, and only
 visible. `reviewUnmatchedCardStatements`
 (`packages/application/src/query/card-statements-unmatched.ts`) is the one
 caller; the `カード照合` page
