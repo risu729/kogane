@@ -472,15 +472,17 @@ The core steps run in order: `login`, `gross-balance`, `monthly-history`,
 `retained-history`, `wallet` (`CORE_STEPS`, `src/sony-bank.ts`). Each step is
 all-or-nothing across the eleven currencies. When one throws, the run keeps the
 artifacts of the steps that finished, under the names a complete run gives them
-(the month window stays `monthly-*`; a canonical history name appears only once
-the retained step finished), and keeps nothing of the step that threw. It is
-then `partial` (`failed` with no artifact when nothing finished that stores one,
-which is a stop at `login` or `gross-balance`). A stopped run writes no
-`collection-summary.json` and, WALLET being last, no WALLET page or
-`wallet-months` range. Its `manifest.json` adds `coreSteps` (`completed`,
-`failed`, `notAttempted`), names the stopped step as the failure's `operation`,
-and has a null `transactionCount` unless the retained step finished. The
-terminal's code is the allowlisted history reason above when there is one, else
+(beside a full history the month window stays `monthly-*`, and a canonical
+history name appears only once the retained step finished; a daily run has no
+retained step and its one window has the canonical names), and keeps nothing of
+the step that threw. It is then `partial` (`failed` with no artifact when
+nothing finished that stores one, which is a stop at `login` or
+`gross-balance`). A stopped run writes no `collection-summary.json` and, WALLET
+being last, no WALLET page or `wallet-months` range. Its `manifest.json` adds
+`coreSteps` (`completed`, `failed`, `notAttempted`), names the stopped step as
+the failure's `operation`, and has a null `transactionCount` unless the step
+that writes the canonical history finished. The terminal's code is the
+allowlisted history reason above when there is one, else
 `core_monthly_history_failed`, `core_retained_history_failed` or
 `core_wallet_failed`; the account unit's `coverageStatus` is `partial` and it
 carries that code (so its registered unit report is `failed`). `sonyBankRunPlan`

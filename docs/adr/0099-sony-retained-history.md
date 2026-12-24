@@ -287,8 +287,10 @@ balance, CSV and statement are admitted.
 "Every later successful daily run recovers earlier missed dates" above now holds
 for the 1st and the 15th in Tokyo and for requested runs. A daily run requests
 one closed window, from the first day of the previous JST month through
-yesterday, and stores it under the canonical names, as before this ADR. It has
-no `monthly-*` files, because its window already covers them.
+yesterday, and stores it under the canonical names. It has no `monthly-*` files,
+because its window already covers them. Closed windows longer than a month have
+been read before: the files stored on 2026-09-03 hold rows 108 and 254 days
+apart.
 
 The two shapes give the same rows. In the CSVs stored from 2026-09-03 to
 2026-12-08, all 35 rows of the closed-window files are in the newest full CSV

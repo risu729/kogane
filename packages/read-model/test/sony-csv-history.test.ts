@@ -360,6 +360,67 @@ test("retained CSV publication recovers month-end and deduplicates legacy monthl
         .map((row) => row.external_id)
         .sort(),
     ).toEqual(rows.map((row) => row.external_id).sort());
+    // A later daily run holds one closed window (ADR 0154): the older row stays
+    // current and the window's rows keep their identities.
+    publish("yen-history.csv", recent + recent, "2099-04-05T00:00:00Z", "2099-04-01");
+    expect(
+      current(store)
+        .map((row) => row.external_id)
+        .sort(),
+    ).toEqual(rows.map((row) => row.external_id).sort());
+  } finally {
+    store.db.close();
+  }
+});
+
+test("a window read after the full history keeps the last row of a day as its balance", () => {
+  const store = new QualityStore();
+  const header = "取引日,摘要,参考情報,通貨,預入額,引出額,差引残高\n";
+  const first = "2099/04/01,synthetic-first,,JPY,50,,150\n";
+  const last = "2099/04/01,synthetic-last,,JPY,,30,120\n";
+  try {
+    // The full history is newest-first, a closed window oldest-first.
+    for (const [at, body, range] of [
+      ["2099-04-02T00:00:00Z", last + first, { retainedHistoryEnd: "2099-04-01" }],
+      [
+        "2099-04-03T00:00:00Z",
+        first + last,
+        { runWindow: { from: "2099-03-01", to: "2099-04-02" } },
+      ],
+    ] as const) {
+      const run = store.run({
+        source: "sony-bank",
+        at,
+        artifacts: [{ dataset: "yen-history-csv", key: "yen-history.csv" }],
+      });
+      const meta: ArtifactMeta = {
+        id: run.artifacts[0]!,
+        sourceId: "sony-bank",
+        runStatus: "success",
+        runFailureCount: 0,
+        dataset: "yen-history-csv",
+        mime: "text/csv",
+        url: null,
+        fetchedAt: at,
+        sha256: "0".repeat(64),
+        ...range,
+      };
+      const { observations } = sonyBankHistoryCsv.parse(
+        new TextEncoder().encode(header + body),
+        meta,
+      );
+      parsed(store, meta.id, sonyBankHistoryCsv.name, observations);
+      const query = latestBalancesSql(
+        { source: "sony-bank", metric: "available_after_transaction" },
+        0,
+        PAGE_LIMIT,
+      );
+      const balances = store.db.query(query.sql).all(...(query.args as SQLQueryBindings[])) as {
+        amount_text: string;
+      }[];
+      expect(balances.map((row) => row.amount_text)).toEqual(["120"]);
+    }
+    expect(current(store)).toHaveLength(2);
   } finally {
     store.db.close();
   }

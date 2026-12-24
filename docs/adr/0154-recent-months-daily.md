@@ -44,8 +44,10 @@ changed in 35 of 436, the previous in 22 of 452, the one before in 1 of 452.
 
 - A later correction of an old month is noticed about half a month late, or a
   month if that day's full read fails.
-- Between two full reads the collection-quality page shows the cells of old
-  documents as `stale`. They stay published.
+- Between two full reads the collection-quality page shows what the daily runs
+  do not hold as `stale`: old documents, and for Sony Bank the later history
+  pages and the CSV of a currency with no row in the window. They stay
+  published, and balances and job status do not change.
 - What a run reads follows from its date alone. The one exception is SBI
   Securities' cursor (ADR 0108): a walk that stopped at its bound is finished by
   the next run. If that cursor is lost, or a single old document fails, the rest

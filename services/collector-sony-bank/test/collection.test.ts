@@ -4,7 +4,7 @@ import { scheduledResult } from "../../../packages/collection/src/schedule-resul
 import { describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { collectSonyBank } from "../src/sony-bank";
 import { failure, SonyBankDiagnostics } from "../src/diagnostics";
-import { alarmCollection, runSharedCollection } from "../src/worker";
+import { alarmCollection, runSharedCollection, type ReadWindow } from "../src/worker";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
 import { artifactDataset } from "../../../packages/application/src/collection/descriptors";
 
@@ -808,7 +808,11 @@ describe("a core failure keeps the steps that finished (ADR 0099 amendment 2026-
       }),
       DATA: data,
     }) as unknown as Env;
-  async function run(failingPath: string | null, walletOptions?: (page: number) => string) {
+  async function run(
+    failingPath: string | null,
+    walletOptions?: (page: number) => string,
+    read: ReadWindow = { range: "all", from: "2099-04-01", to: "2099-04-02" },
+  ) {
     const mock = provider(2, 200, false, {
       currencyTotals: { JPY: 2, USD: 1 },
       ...(walletOptions && { walletOptions }),
@@ -824,9 +828,7 @@ describe("a core failure keeps the steps that finished (ADR 0099 amendment 2026-
         ? Response.json({ errors: [{ code: privateValue }] }, { status: 500 })
         : mock.fetcher(input, init)) as typeof fetch;
     try {
-      const { value, records } = await capture(() =>
-        runSharedCollection(env(data), { range: "all", from: "2099-04-01", to: "2099-04-02" }),
-      );
+      const { value, records } = await capture(() => runSharedCollection(env(data), read));
       expect(JSON.stringify(records)).not.toContain(privateValue);
       return { value, records, data, mock };
     } finally {
@@ -881,6 +883,32 @@ describe("a core failure keeps the steps that finished (ADR 0099 amendment 2026-
     expect(keys).toContain("yen-history-page-0001.json");
     expect(keys.some((key) => key.startsWith("wallet-history-"))).toBe(false);
     expect(mock.requests.filter((path) => path.startsWith("/statement"))).toHaveLength(1);
+  });
+
+  test("a daily run stopped at WALLET keeps its one window under the canonical names", async () => {
+    const { value, data } = await run("debit-sso/login-usage-dtl-inq", undefined, {
+      range: "recent",
+      from: "2099-03-01",
+      to: "2099-04-02",
+    });
+    expect(value.status).toBe("partial");
+    expect(value.transactionCount).toBe(2);
+    const terminal = coreTerminal(data, value.terminalKey);
+    expect(terminal.safeErrorCode).toBe("core_wallet_failed");
+    expect(terminal.requestedScope).toMatchObject({
+      scopeKind: "date_range",
+      startValue: "2099-03-01",
+    });
+    expect(storedManifest(data, terminal).coreSteps).toEqual({
+      completed: ["login", "gross-balance", "monthly-history"],
+      failed: "wallet",
+      notAttempted: [],
+    });
+    const keys: string[] = terminal.artifacts.map(
+      (entry: { artifactKey: string }) => entry.artifactKey,
+    );
+    expect(keys).toContain("yen-history.csv");
+    expect(keys.some((key) => key.startsWith("monthly-"))).toBe(false);
   });
 
   test("a WALLET failure keeps the balance and both validated history ranges as a partial run", async () => {

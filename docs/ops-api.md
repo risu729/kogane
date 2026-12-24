@@ -531,7 +531,7 @@ collector's connection, another source or an action the connection lacks is
 refused before anything runs) and then runs the connection's job as
 its alarm would, through `runScheduled` and the same execution lease. It
 collects the job's daily scope, and as well every statement PDF for PRESTIA
-([ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement))
+([ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement)),
 every offered document for SBI VC Trade and SBI Securities, and Sony Bank's
 whole ledger
 ([ADR 0154](adr/0154-recent-months-daily.md)):
