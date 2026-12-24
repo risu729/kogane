@@ -23,6 +23,7 @@ import {
   applicationSnapshot,
   isBasicApplicationConfiguration,
   verifyApplicationIdentity,
+  verifyApplicationBaseline,
   verifyApplicationRollout,
   waitForApplicationRollout,
   waitForApplicationPostcheck,
@@ -1490,7 +1491,7 @@ describe("managed application beside the default one", () => {
       ),
     ).toThrow("namespace_binding_set");
   });
-  test("a managed application may appear once, but never move or disappear", () => {
+  test("a managed class may appear, but never move or disappear during a release", () => {
     const base = applicationSnapshot(moving, app(), bindings(), account);
     const absent = { ...base, managed: null };
     const uploaded = { ...base, managed: { ...present, application: false } };
@@ -1500,15 +1501,24 @@ describe("managed application beside the default one", () => {
       [absent, live],
       [uploaded, live],
       [live, { ...base, managed: { ...present, image: "next" } }],
+      // Read as absent for a moment: awaited by the publication reads.
+      [live, uploaded],
     ])
       verifyApplicationIdentity(before, after);
     for (const [before, after] of [
       [live, absent],
       [live, base],
-      [live, uploaded],
       [live, { ...base, managed: { ...present, namespaceId: "8".repeat(32) } }],
     ])
       expect(() => verifyApplicationIdentity(before, after)).toThrow("namespace_changed");
+    // Nothing may change between the baseline and the publication.
+    const versions = [{ version: 3, percentage: 100, configuration: { image: base.image } }];
+    verifyApplicationBaseline(live, live, versions);
+    for (const [before, after] of [
+      [live, uploaded],
+      [uploaded, live],
+    ])
+      expect(() => verifyApplicationBaseline(before, after, versions)).toThrow("baseline_changed");
   });
   test("the live read follows the active version and accepts a missing application only as 404", async () => {
     const version = "dddddddd-dddd-4ddd-addd-dddddddddddd";
@@ -1621,10 +1631,14 @@ describe("managed application beside the default one", () => {
       config: { digest: imageId },
     });
     const urls: string[] = [];
-    const verify = (image: string, localTag = `${repository}:${"e".repeat(12)}`) =>
+    const verify = (
+      image: string,
+      localTag = `${repository}:${"e".repeat(12)}`,
+      local = { imageId, imageIdKind: "config" },
+    ) =>
       verifyManagedRegistryImage({
         target: moving,
-        image: { managed: { localTag, imageId, imageIdKind: "config" } },
+        image: { managed: { localTag, ...local } },
         snapshot: { managed: { ...present, image } },
         registryNamespace: "synthetic",
         username: "synthetic-user",
@@ -1643,7 +1657,12 @@ describe("managed application beside the default one", () => {
     await expect(
       verify(published, `cloudflare-build/${"0".repeat(12)}/${managedName}-collector:tag`),
     ).rejects.toThrow("registry_image_invalid");
-    await expect(verify(managedImage)).rejects.toThrow("cf_container_");
+    await expect(verify(managedImage)).rejects.toThrow("registry_digest_mismatch");
+    // The daemon may identify its image by manifest; another image never passes.
+    await verify(published, undefined, { imageId: hash(manifest), imageIdKind: "manifest" });
+    await expect(
+      verify(published, undefined, { imageId: hash("another build"), imageIdKind: "config" }),
+    ).rejects.toThrow("registry_image_mismatch");
     await expect(
       verifyManagedRegistryImage({ target: moving, image: {}, snapshot: { managed: present } }),
     ).rejects.toThrow("managed_version");

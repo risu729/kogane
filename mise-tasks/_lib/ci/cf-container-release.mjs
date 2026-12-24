@@ -422,13 +422,10 @@ export function applicationSnapshot(target, app, bindings, accountId) {
 export function verifyApplicationIdentity(before, after) {
   for (const key of ["name", "appId", "appName", "namespaces"])
     if (!same(before[key], after[key])) fail("namespace_changed");
-  // A managed class and its application may appear, but never disappear or
-  // move to another namespace.
-  if (
-    before.managed &&
-    (before.managed.namespaceId !== after.managed?.namespaceId ||
-      (before.managed.application && !after.managed.application))
-  )
+  // A managed class may appear, but never disappear or move to another
+  // namespace. Its application can read as absent for a moment (ADR 0060,
+  // amendment of 2026-12-12), so the publication reads await it instead.
+  if (before.managed && before.managed.namespaceId !== after.managed?.namespaceId)
     fail("namespace_changed");
 }
 
@@ -477,7 +474,8 @@ export function verifyApplicationBaseline(before, current, versions) {
   if (
     current.workerVersion !== before.workerVersion ||
     current.version !== before.version ||
-    current.image !== before.image
+    current.image !== before.image ||
+    current.managed?.application !== before.managed?.application
   )
     fail("baseline_changed");
   verifyApplicationVersions(versions);

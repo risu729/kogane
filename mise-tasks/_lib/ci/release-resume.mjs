@@ -382,6 +382,9 @@ export function captureObservation(baseline, publishedVersion, snapshot, version
           percentage: Number.isFinite(entry?.percentage) ? entry.percentage : null,
         }))
       : null,
+    ...(snapshot?.managed === undefined
+      ? {}
+      : { managedApplication: snapshot.managed?.application === true }),
   };
 }
 // Set by `capture` only; reported beside its closed failure code.

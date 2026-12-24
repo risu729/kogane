@@ -257,8 +257,9 @@ application name. No target has one until its **prepare** release.
 - The new application has no pinned ID. Cloudflare addresses it by its Durable
   Object namespace ID, which the guard reads from the active Worker version's
   bindings. It must have the expected name, account, policy and namespace.
-- The class may appear in one release. From then on its namespace may not change
-  and neither the class nor the application may disappear.
+- Within one release the class may appear, but it may not disappear or change
+  its namespace. Like the other baselines, this one is read at the start of each
+  release and does not persist between releases.
 - The Worker upload precedes the creation of the application. A release that
   stopped between them leaves a class without an application; the next release
   accepts that state as its baseline and creates the application. After a
@@ -275,8 +276,12 @@ application name. No target has one until its **prepare** release.
   still be rolled back with a `targets` subset.
 
 Checks for the old application, its rollout and its rollback adapter are
-unchanged. Synthetic tests cover these cases; the first creation in production
-is verified by the GLOBAL PASS **prepare** release.
+unchanged. Synthetic tests cover these cases. The shapes come from the pinned
+Wrangler's source, which writes the image references but reads only their names
+back, so the GLOBAL PASS **prepare** release is what proves the reference that
+the version read returns and the first creation in production. If the shape
+differs, that release fails after publication with
+`cf_container_managed_version` and the guard needs a fix before the next one.
 
 Sources:
 [migration guide](https://developers.cloudflare.com/containers/guides/migrate-to-durable-object-scheduling-policy/),
