@@ -107,9 +107,8 @@ An unfinished build is continued only under the `buildDigest` that started it,
 which names the releases its rows depend on. When the running code has another
 one, the tick retires the build and answers `projection_build_release_changed`
 (`reward_build_release_changed` for rewards, also when the claims release
-changed), and the next tick starts one. The
-new releases may make other rows of the same input, and then the rows already
-written would never verify.
+changed), and the next tick starts one. The new releases may make other rows of
+the same input, and then the rows already written would never verify.
 
 `retired` stays terminal: a retired build is never revived, its rows are
 deleted, and no cursor that names it is served again. The alternative — making
