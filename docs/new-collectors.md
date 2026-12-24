@@ -15,6 +15,10 @@ providers whose login or usage notices already arrive in Fumi. See the
 [dated feasibility checks](new-collector-feasibility.md) and the
 [roadmap](roadmap.md#new-sources).
 
+Where the 2026-11-09 handoff comments on those issues differ from this page, for
+example that an agent logs in only with the owner present, or that a hand
+download waits for an upload route, this page is right.
+
 ## 1. Order of work
 
 Every new-source issue goes through these steps in order. Each step ends in a
@@ -22,10 +26,10 @@ pull request or an issue comment, so the next session can start from the
 repository and the issue alone.
 
 1. **Route check (no code).** Sign in through the official site or app, which
-   needs no approval
-   ([production data](../AGENTS.md#production-data)), and answer the questions
-   the issue asks before any code. Write the
-   answers as a new dated section of `docs/sources/<source>.md` (create the
+   needs no approval within the limits in
+   [production data](../AGENTS.md#production-data), and answer the questions the
+   issue asks before any code. Write the answers as a new dated section of
+   `docs/sources/<source>.md` (create the
    file in the [research record outline](sources/README.md#record-outline) when
    it does not exist) and land it in a docs-only PR. Record counts, field
    names, page sizes, retention, export formats and authentication steps only:
@@ -76,9 +80,9 @@ Kogane runs three kinds of route today:
 | A file the owner downloads by hand (CSV, PDF) or a local run | **Not supported.** No route writes a file from the owner's PC to the shared `DATA` bucket; `kogane.ops.import.request` only registers a run whose terminal is already there | —                                                                      |
 
 A source whose only workable route is the last row stops at step 2. The owner
-put every source that needs a file downloaded by hand on hold (2026-12-24 14:47
-UTC), so build no upload route, shared or inside a single source's PR, until
-the owner reopens it.
+put whatever needs a file downloaded by hand on hold for now (2026-12-24 14:47
+UTC), so build no upload route, shared or inside a single source's PR, until the
+owner reopens it. A local run still has no way to write to the shared bucket.
 Classify every new collector in
 [collector runtime profiles](collector-runtime-profiles.md#required-information-for-a-new-collector)
 and give its README the `Runtime profile` section that page asks for.

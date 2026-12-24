@@ -217,12 +217,16 @@ On 2026-12-24 the owner also decided:
   rewards [#469](https://github.com/risu729/kogane/issues/469) and Kuroneko
   Members [#510](https://github.com/risu729/kogane/issues/510) are not needed
   for now. Their issues stay open and nobody works on them.
-- 14:47 UTC: a source that needs a file downloaded by hand is on hold
-  ([routes](new-collectors.md#2-routes)). For PayPay
-  [#455](https://github.com/risu729/kogane/issues/455), the
-  [terms](https://about.paypay.ne.jp/terms/consumer/rule/guideline/general-rules/)
-  (part 1, chapter 1, article 6) also forbid use by a method PayPay has not
-  approved and name emulators, so the app's CSV request is not automated.
+- 14:47 UTC: whatever needs a file downloaded by hand is on hold for now
+  ([routes](new-collectors.md#2-routes)).
+
+The hold covers the CSV export of PayPay
+[#455](https://github.com/risu729/kogane/issues/455). An agent also read its
+[terms](https://about.paypay.ne.jp/terms/consumer/rule/guideline/general-rules/)
+on 2026-12-24: part 1, chapter 1, article 6 (1) (サ) forbids using the service
+by a method PayPay has not approved, including emulators, modified devices and
+other improper programs or tools. Automating the app's CSV request is therefore
+not planned either.
 
 Washington Net [#467](https://github.com/risu729/kogane/issues/467) and Ikyu.com
 [#509](https://github.com/risu729/kogane/issues/509) are closed as not planned;

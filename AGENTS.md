@@ -300,10 +300,13 @@ owner's approval for that action. Never ask the owner for passwords, codes or
 HAR captures.
 
 Signing in to a provider to look at its pages needs no approval (owner,
-2026-12-24 14:05 UTC: 「すべてログインしてみていいよ。聞かないで」). Only read
-there: change no setting, accept no terms or notice, and book, pay or transfer
-nothing. Do not work around a CAPTCHA or another protection mechanism. When a
-sign-in needs a code or an approval on the owner's phone, stop and ask.
+2026-12-24 14:05 UTC: `すべてログインしてみていいよ。聞かないで`, "You may try
+signing in to all of them. Don't ask me."). Only read there: change no setting,
+accept no terms or notice, and make no payment, charge, transfer, exchange or
+booking. Do not work around a CAPTCHA or another protection mechanism. When a
+sign-in needs a one-time code or an approval on the owner's phone, stop and ask
+the owner to complete that step on the official screen, never to pass on the
+code.
 
 Run a new or changed collector as soon as it is deployed, after the checks
 below, and check what it stored; do not wait for its schedule (owner,
