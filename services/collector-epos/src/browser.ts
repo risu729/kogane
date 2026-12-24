@@ -2,6 +2,7 @@ import { readInquiry } from "./page-reader";
 import { loginForm, loginNotice, memberState, usageForm } from "./page-controls";
 import puppeteer, { type BrowserWorker, type Page } from "@cloudflare/puppeteer";
 import { observePage } from "../../../packages/collector-diagnostics/src/page";
+import { guardSingleSubmit } from "../../../packages/collection/src/single-submit";
 import type { createTrace, PageContext } from "../../../packages/collector-diagnostics/src/trace";
 import { EposFailure, type Failure, type MemberSession } from "./collection";
 import { INQUIRIES, type Target } from "./inquiry";
@@ -78,6 +79,11 @@ async function loginContext(page: Page): Promise<PageContext | undefined> {
 }
 
 async function submitLogin(page: Page, credentials: Credentials, trace: Trace) {
+  // An answer that never comes writes no line of its own, so count the POSTs.
+  await guardSingleSubmit(page, LOGIN_POST, {
+    onSubmit: (sent) => trace.count("login-posts", sent),
+    onRepeat: (blocked) => trace.count("login-repeats-blocked", blocked),
+  });
   const response = await page.goto(LOGIN, NAV);
   if (!response?.ok() || page.url() !== LOGIN) throw new EposFailure("login-form-unsupported");
   const check = async (phase: Parameters<typeof loginForm>[0]) => {
@@ -144,7 +150,6 @@ export async function openSession(
     const page = await step(trace, "member-tab", "browser-unavailable", () => browser.newPage());
     await page.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
     page.setDefaultTimeout(NAV.timeout);
-    let loginPosts = 0;
     let dialogs = 0;
     const paths = new Set([
       HOME,
@@ -154,11 +159,6 @@ export async function openSession(
       ...Object.values(INQUIRIES).map((path) => BASE + path),
     ]);
     observePage(page, trace, { hosts: new Set([new URL(ORIGIN).hostname]) });
-    // An answer that never comes writes no line of its own.
-    page.on("request", (request) => {
-      if (request.method() === "POST" && request.url() === LOGIN_POST)
-        trace.count("login-posts", ++loginPosts);
-    });
     // An open dialog stops every script in the page.
     page.on("dialog", (dialog) => {
       trace.count("dialogs", ++dialogs);

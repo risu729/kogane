@@ -80,6 +80,11 @@ Kogane runs three kinds of route today:
 | Container Chrome for the whole collection                    | Supported; needs a Docker daemon for local checks ([ADR 0043](adr/0043-cf-container-deployment.md))                                                                         | `collector-globalpass`, `collector-sbi-shinsei`, `collector-st-george` |
 | A file the owner downloads by hand (CSV, PDF) or a local run | **Not supported.** No route writes a file from the owner's PC to the shared `DATA` bucket; `kogane.ops.import.request` only registers a run whose terminal is already there | —                                                                      |
 
+A login form in Browser Run needs `guardSingleSubmit`
+(`packages/collection/src/single-submit.ts`) before the credentials are typed.
+Without it, an answer that calls `location.reload()` makes Chromium send the
+login again, many times in one run, and the provider can lock the account.
+
 A source whose only workable route is the last row stops at step 2. The owner
 put whatever needs a file downloaded by hand on hold for now (2026-12-24 14:47
 UTC), so build no upload route, shared or inside a single source's PR, until the

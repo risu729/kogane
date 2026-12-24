@@ -16,22 +16,25 @@ had Pateat. This Worker has no dependency on that extension.
 
 The Worker validates the EPOS Net origin, login page, named form, controls
 and POST destination before filling each field and again before one submit.
+An answer that reloads itself would make the browser send the login again, so
+every later POST to that address is stopped before it leaves
+([guard](../../packages/collection/src/single-submit.ts)).
 It records the `epos-net` attempt just before submission. A visible challenge,
 expired session, different navigation or missing member proof ends the walk.
 There is no challenge handling, reauthentication or retry. The browser is
 closed on both success and failure. Failure to close has a separate report.
 
-The Processor owns the schedule. CORE 0134 seeds a **disabled** daily job
-at 07:45 JST (`45 22 * * *` in UTC). Manual requests use the same
-`ScheduledCollection` entrypoint and `SCHEDULE_DB` lease. Only `GET /health`
-is public. Each navigation has a 20-second timeout, except the login
-submission, which has 45 seconds. No new inquiry starts after 150 seconds
-from the start of the run. The Worker inherits account limits. Logs contain
-counts, codes and a redacted trace of named operations. The trace has a line
-for each document, XHR and fetch response from `www.eposcard.co.jp`, the
-number of login submissions and dismissed dialogs, and, when a login fails,
-the page it stopped on. Its title and first refusal line are added only when
-the page is not a member page.
+The Processor owns the schedule. CORE 0134 seeds a **disabled** daily job at
+07:45 JST (`45 22 * * *` in UTC). Manual requests use the same
+`ScheduledCollection` entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is
+public. Each navigation has a 20-second timeout, except the login submission,
+which has 45 seconds. No new inquiry starts after 150 seconds from the start of
+the run. The Worker inherits account limits. Logs contain counts, codes and a
+redacted trace of named operations. The trace has a line for each document, XHR
+and fetch response from `www.eposcard.co.jp`, the number of login submissions,
+stopped repeats and dismissed dialogs, and, when a login fails, the page it
+stopped on. Its title and first refusal line are added only when the page is not
+a member page.
 
 ## What gets stored
 

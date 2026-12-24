@@ -33,6 +33,7 @@ const lines: string[] = [];
 let afterLogin = { path: HOME, html: MEMBER };
 let expired = false;
 let monthExpired = false;
+let interceptable = true;
 
 /** The provider preselects the current month on every fresh inquiry. */
 function usagePage(month: string): string {
@@ -84,7 +85,27 @@ await mock.module("@cloudflare/puppeteer", () => ({
           const page = await context.newPage();
           // Fetch pauses each redirect hop again. A Playwright route does not.
           const cdp = await context.newCDPSession(page);
-          cdp.on("Fetch.requestPaused", ({ requestId, request }) => {
+          let decide: ((request: object) => void) | undefined;
+          let intercepting = false;
+          cdp.on("Fetch.requestPaused", async ({ requestId, request }) => {
+            // Puppeteer asks its "request" listener before a request leaves.
+            const sends =
+              !intercepting ||
+              (await new Promise<boolean>((resolve) =>
+                decide!({
+                  url: () => request.url,
+                  method: () => request.method,
+                  redirectChain: () => [],
+                  continue: async () => resolve(true),
+                  abort: async () => resolve(false),
+                }),
+              ));
+            if (!sends) {
+              await cdp
+                .send("Fetch.failRequest", { requestId, errorReason: "Aborted" })
+                .catch(() => {});
+              return;
+            }
             if (request.method !== "GET") posts.push(request.url);
             const { path, html } = answer(request.method, request.url, request.postData ?? "");
             const moved = path !== undefined && path !== request.url;
@@ -104,7 +125,14 @@ await mock.module("@cloudflare/puppeteer", () => ({
             reply.catch(() => {});
           });
           await cdp.send("Fetch.enable");
+          const on = page.on.bind(page) as (event: string, listener: unknown) => unknown;
           return Object.assign(page, {
+            on: (event: string, listener: (request: object) => void) =>
+              event === "request" ? (decide = listener) : on(event, listener),
+            setRequestInterception: async (value: boolean) => {
+              if (!interceptable) throw new Error("synthetic");
+              intercepting = value;
+            },
             setViewport: (size: { width: number; height: number }) => page.setViewportSize(size),
             // Puppeteer answers an unknown value at once with an empty list.
             select: (selector: string, value: string) =>
@@ -127,6 +155,7 @@ beforeEach(() => {
   lines.length = 0;
   expired = false;
   monthExpired = false;
+  interceptable = true;
   afterLogin = { path: HOME, html: MEMBER };
 });
 
@@ -179,6 +208,38 @@ test("an unconfirmed login stops after one submit with its own reason", async ()
     expect(posts).toEqual([LOGIN_POST]);
     await session.close();
   }
+});
+
+test("an answer that reloads itself does not send the login again", async () => {
+  afterLogin = {
+    path: LOGIN_POST,
+    html: "<script>addEventListener('load', () => location.reload())</script><p>checking</p>",
+  };
+  const session = await open();
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  const counts = () =>
+    lines
+      .map((line) => JSON.parse(line))
+      .filter((r) => r.kind === "count")
+      .map((r) => [r.name, r.value]);
+  // The page can ask for its reload after the sign-in has already ended.
+  while (counts().length < 2) await Bun.sleep(5);
+  await session.close();
+  expect(posts).toEqual([LOGIN_POST]);
+  expect(counts()).toEqual([
+    ["login-posts", 1],
+    ["login-repeats-blocked", 1],
+  ]);
+});
+
+test("nothing is submitted when the repeat can't be stopped", async () => {
+  interceptable = false;
+  let recorded = 0;
+  const session = await open(async () => void recorded++);
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  await session.close();
+  expect(posts).toEqual([]);
+  expect(recorded).toBe(0);
 });
 
 test("a refused login leaves the answer, the page and the notice in the trace", async () => {
