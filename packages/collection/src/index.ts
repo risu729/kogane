@@ -13,3 +13,4 @@ export * from "./verify";
 export * from "./writer";
 export * from "./reader";
 export * from "./stages";
+export * from "./usage-check";

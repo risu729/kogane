@@ -416,7 +416,7 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
     readFileSync(
       join(
         EXPERIMENT_ROOT,
-        "../../packages/storage-d1/migrations/core/0164_mufg_card_policy_1_0_1.sql",
+        "../../packages/storage-d1/migrations/core/0165_mufg_card_policy_1_0_1.sql",
       ),
       "utf8",
     ),
