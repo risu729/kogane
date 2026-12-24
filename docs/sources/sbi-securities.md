@@ -127,8 +127,9 @@ were retained.
   eight 90-day windows: one heading row (約定日, 銘柄 コード 市場, 取引
   預り/課税, 約定数量 約定単価, 手数料/諸経費等 税額, 受渡日 受渡金額/決済損益,
   株価 アラート) and one row of seven cells per execution, with no other row.
-  The page states the window's number of executions as `明細数 N件`, which
-  equalled the rows in the two windows where it was compared.
+  The page states the window's number of executions as `明細数 N件`. The
+  collector's reading rules, run on these raw responses, accepted every window
+  that had executions.
 - Foreign: the observed read navigation reaches
   `member.c.sbisec.co.jp/foreign/account/trade-history`.
   `GET /foreign/api/account/trade-history` returns exactly
