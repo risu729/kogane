@@ -78,7 +78,7 @@ export function historyPage(
         <div class="c-point-history_type"><span class="c-label-point-get">${row.action}</span></div>
         <div class="c-point-history_category"><span>${row.category.replace("(", '<br class="sp">(')}</span></div>
         <div class="c-point-history_point"><span>${row.amount}</span></div>
-        <div class="c-point-history_desc"><span>${row.reason.replace("\n", "<br>\n")}</span></div></li>`,
+        <div class="c-point-history_desc"><span>${row.reason.replaceAll("\n", "<br>\n")}</span></div></li>`,
           )
           .join("")}</ul>
     <ul class="c-pager">${'<li class="c-pager_item"><span>1</span></li>'.repeat(value.pagerItems)}</ul>`
