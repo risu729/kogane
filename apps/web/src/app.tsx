@@ -36,6 +36,7 @@ import { PurchasePage, PurchasesPage } from "./pages/Purchases.tsx";
 import { ReportedStatePage } from "./pages/ReportedState.tsx";
 import { ReconstructedStatePage } from "./pages/ReconstructedState.tsx";
 import { ReportPage, ReportsPage } from "./pages/Reports.tsx";
+import { AssetValuePage } from "./pages/AssetValue.tsx";
 
 // Every destination in one list. A `feature` entry is shown only while the
 // API advertises that capability; the others are always present.
@@ -44,6 +45,12 @@ const NAV: { to: string; label: string; icon: string; feature?: keyof ClientFeat
   { to: "/transactions", label: "取引", icon: NAV_ICONS.transactions },
   { to: "/balances", label: "残高", icon: NAV_ICONS.balances },
   { to: "/positions", label: "保有資産", icon: NAV_ICONS.positions },
+  {
+    to: "/asset-value",
+    label: "資産評価額",
+    icon: NAV_ICONS.assetValue,
+    feature: "reportedStateOnDate",
+  },
   {
     to: "/state",
     label: "基準日の保有状況",
@@ -123,6 +130,8 @@ function View({ route }: { route: Route }): ReactNode {
       return <BalancesPage view="summaries" />;
     case "positions":
       return <PositionsPage />;
+    case "assetValue":
+      return <AssetValuePage />;
     case "reportedState":
       return <ReportedStatePage />;
     case "reconstructedState":

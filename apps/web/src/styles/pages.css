@@ -717,6 +717,11 @@
 
 /* Holdings change between two dates: each side's capture date and the
  * holding's provider key sit on their own line under the figure. */
+.asset-value-total {
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .holdings-change-table {
   min-width: 52rem;
 }

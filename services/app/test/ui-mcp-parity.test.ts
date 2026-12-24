@@ -139,6 +139,7 @@ const READ_ROUTE_TOOLS: Readonly<Record<string, readonly string[]>> = {
   "/api/v2/rewards/holdings": ["kogane.rewards.read"],
   "/api/v2/rewards/expiry": ["kogane.rewards.read"],
   "/api/v2/reported-holdings-change": ["kogane.reported-holdings-change.read"],
+  "/api/v2/asset-value": ["kogane.asset-value.read"],
   "/api/v2/reports": ["kogane.reports.read"],
   "/api/v2/reports/:id": ["kogane.reports.read"],
   "/api/v2/reports/:id/explanation": ["kogane.reports.read"],
