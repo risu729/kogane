@@ -157,27 +157,37 @@ test("one passkey sign-in reads the balance and nothing beside it", async () => 
   expect(log).not.toMatch(/900000001|one-time-value|架空|1,?200/u);
 });
 
-test("a sign-in that does not reach the page stops with its reason and is not repeated", async () => {
-  for (const [first, then, reason, count] of [
-    [{ json: { resultCode: "CO-AT5000" } }, null, "login-rejected", 1],
-    [null, { resultCode: "CO-AT5004" }, "login-rejected", 2],
-    [null, { resultCode: "CO-SC0002", html: OTP_SCREEN }, "verification-required", 2],
-    [null, { resultCode: "CS-AT1031", next: "/contents/deny_error" }, "login-unconfirmed", 2],
-  ] as [Reply | null, unknown, string, number][]) {
-    posts = [];
+for (const [name, first, then, reason, count] of [
+  ["a rejected passkey", { json: { resultCode: "CO-AT5000" } }, null, "login-rejected", 1],
+  ["a rejected second step", null, { resultCode: "CO-AT5004" }, "login-rejected", 2],
+  [
+    "a one-time password screen",
+    null,
+    { resultCode: "CO-SC0002", html: OTP_SCREEN },
+    "verification-required",
+    2,
+  ],
+  [
+    "a refusal page",
+    null,
+    { resultCode: "CS-AT1031", next: "/contents/deny_error" },
+    "login-unconfirmed",
+    2,
+  ],
+] as [string, Reply | null, unknown, string, number][]) {
+  test(`${name} stops the sign-in with its reason and is not repeated`, async () => {
     answers = {
       ...answers,
       "https://jallogin.jal.co.jp/contents/deny_error": { html: "<h1>x</h1>" },
     };
     if (first) answers[LOGIN_API] = first;
-    else delete answers[LOGIN_API];
     second = then;
     const session = await open();
     expect(await code(session.signIn())).toBe(reason);
     expect(posts).toHaveLength(count);
     await session.close();
-  }
-});
+  });
+}
 
 test("a page that repeats the sign-in is stopped before the repeat leaves", async () => {
   const loop = LOGIN_PAGE.replace("const second = await send(", "for (;;) await send(").replace(
@@ -251,28 +261,43 @@ test("a repeat on the way to the form ends the run before the sign-in", async ()
   expect([posts.length, relayed]).toEqual([0, 1]);
 });
 
-test("an unfamiliar form, a refused page or an unrecorded attempt sends nothing", async () => {
-  for (const [html, status, reason] of [
-    [LOGIN_PAGE, 403, "login-form-unsupported"],
-    [LOGIN_PAGE.replace("パスキーでログインする", "別の方法"), 200, "login-form-unsupported"],
-    [LOGIN_PAGE.replace('id="open"', 'id="open" disabled'), 200, "login-form-unsupported"],
-    [
-      LOGIN_PAGE.replace('name="id" maxlength', 'name="other" maxlength'),
-      200,
-      "login-form-unsupported",
-    ],
-    [
-      '<iframe title="reCAPTCHA" width="300" height="80"></iframe>' + LOGIN_PAGE,
-      200,
-      "verification-required",
-    ],
-  ] as [string, number, string][]) {
+for (const [name, html, status, reason] of [
+  ["a refused page", LOGIN_PAGE, 403, "login-form-unsupported"],
+  [
+    "a form without the passkey button",
+    LOGIN_PAGE.replace("パスキーでログインする", "別の方法"),
+    200,
+    "login-form-unsupported",
+  ],
+  [
+    "a disabled button",
+    LOGIN_PAGE.replace('id="open"', 'id="open" disabled'),
+    200,
+    "login-form-unsupported",
+  ],
+  [
+    "another member field",
+    LOGIN_PAGE.replace('name="id" maxlength', 'name="other" maxlength'),
+    200,
+    "login-form-unsupported",
+  ],
+  [
+    "a check before the form",
+    '<iframe title="reCAPTCHA" width="300" height="80"></iframe>' + LOGIN_PAGE,
+    200,
+    "verification-required",
+  ],
+] as [string, string, number, string][]) {
+  test(`${name} sends nothing`, async () => {
     answers = { ...answers, [LOGIN]: { html, status } };
     const session = await open();
     expect(await code(session.signIn())).toBe(reason);
     await session.close();
-  }
-  answers = { ...answers, [LOGIN]: { html: LOGIN_PAGE } };
+    expect(posts).toEqual([]);
+  });
+}
+
+test("an attempt that cannot be recorded sends nothing", async () => {
   const session = await open(async () => {
     throw new Error("synthetic");
   });
@@ -281,32 +306,35 @@ test("an unfamiliar form, a refused page or an unrecorded attempt sends nothing"
   expect(posts).toEqual([]);
 });
 
-test("only the balance block decides whether there is a value", async () => {
-  const page = detailPage();
-  const { balance } = jmbFixture();
-  const row = "<tr><td>2096年04月</td><td>" + "9".repeat(300) + "</td></tr>";
-  for (const [html, display] of [
-    [page.replace("現在の有効マイル残高", "残高"), null],
-    [page + page, null],
-    [page, "none-displayed"],
-    [page.replace("termmile", "other"), "unread"],
-    [page.replace('name="mlgDetails"', 'name="other"'), "unread"],
-    [page.replace('name="expMlg"', 'name="other"'), "unread"],
-    [page.replaceAll("2096/04/30", ""), "unread"],
-    [page.replace(/(termmile[\s\S]*?<tbody>)/u, `$1${row.repeat(200)}`), "unread"],
-  ] as [string, string | null][]) {
+const PAGE = detailPage();
+const ROW = "<tr><td>2096年04月</td><td>" + "9".repeat(300) + "</td></tr>";
+for (const [name, html, display] of [
+  ["without the balance heading", PAGE.replace("現在の有効マイル残高", "残高"), null],
+  ["with two balance blocks", PAGE + PAGE, null],
+  ["as it is", PAGE, "none-displayed"],
+  ["without the expiry table", PAGE.replace("termmile", "other"), "unread"],
+  ["without the details form", PAGE.replace('name="mlgDetails"', 'name="other"'), "unread"],
+  ["without the expiry field", PAGE.replace('name="expMlg"', 'name="other"'), "unread"],
+  ["without the expiry dates", PAGE.replaceAll("2096/04/30", ""), "unread"],
+  [
+    "with an oversized expiry table",
+    PAGE.replace(/(termmile[\s\S]*?<tbody>)/u, `$1${ROW.repeat(200)}`),
+    "unread",
+  ],
+] as [string, string, string | null][]) {
+  test(`only the balance block decides whether there is a value: a page ${name}`, async () => {
     answers = { ...answers, [RETURN]: { html } };
     const session = await open();
     await session.signIn();
     const value = await session.read();
     if (display === null) expect(value).toBeNull();
     else {
-      expect(value).toMatchObject({ balance });
+      expect(value).toMatchObject({ balance: jmbFixture().balance });
       expect(capture(value).expiryDisplay).toBe(display as "unread");
     }
     await session.close();
-  }
-});
+  });
+}
 
 test("a browser without a tab is closed again", async () => {
   tabFails = true;
