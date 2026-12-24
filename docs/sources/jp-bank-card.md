@@ -537,7 +537,7 @@ Cloudflare are in the next section.
 
 ## Route check, 2026-12-24 UTC
 
-### Member calls from Cloudflare: refused before any login
+### A member call from Cloudflare: refused before any login
 
 Checked at about 14:52 UTC through Cloudflare's Browser Rendering API, without
 credentials and without changing how the browser presents itself:
@@ -550,8 +550,9 @@ credentials and without changing how the browser presents itself:
 - The same call answers 200 in the owner's Chrome. That session was signed in,
   so the network, the browser and the session all differ.
 
-No login was attempted, and the login call was not tested. In this one check the
-browser could not use the member calls, so Browser Run is not pursued for now.
+No login was attempted, and the login call was not tested. The only member
+call tried was `dropdownlist_init/v1`; the statement and points calls were not.
+On this one check, Browser Run is not pursued for now.
 The Browser Run binding itself, Container Chrome and plain requests from a
 deployed Worker were not tested. Plain requests from a cloud session were
 refused.
