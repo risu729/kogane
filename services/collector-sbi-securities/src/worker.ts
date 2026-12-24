@@ -96,9 +96,7 @@ async function runCollection(
   return withCollectionLease(env, "sbi-securities", async (leaseSignal) => {
     const started = new Date();
     const startedAt = started.toISOString();
-    const range = readRange(started, requested);
-    const mailboxSince =
-      range === "all" ? null : oldestRecentMonth(started, RECENT_DOCUMENT_MONTHS);
+    let mailboxRange = readRange(started, requested);
     const runId = crypto.randomUUID();
     // Every provider request writes a `collector-trace` line (ADR 0135).
     // A normal run writes about 400 lines, two more per mailbox document, so
@@ -168,7 +166,6 @@ async function runCollection(
                   onArtifact: (artifact) => artifacts.push(artifact),
                   onMailboxUnit: (unit) => mailboxUnits.push(unit),
                   onMailboxArtifact: (artifact) => mailboxArtifacts.push(artifact),
-                  mailboxSince,
                   mailboxDeadline: Date.parse(startedAt) + 11 * 60 * 1000,
                   mailboxSignal: leaseSignal,
                   deferMailbox: (collect) => {
@@ -176,7 +173,17 @@ async function runCollection(
                       try {
                         if (leaseSignal.aborted) throw new MailboxError("sbi_mailbox_lease_lost");
                         mailboxProgress = await readMailboxProgress(env.SCHEDULE_DB);
-                        await collect(mailboxProgress.nextIdentity);
+                        const startIdentity = mailboxProgress.nextIdentity;
+                        // A walk that stopped at its bound is finished first,
+                        // whatever the day.
+                        if (startIdentity !== null) mailboxRange = "all";
+                        await collect({
+                          since:
+                            mailboxRange === "all"
+                              ? null
+                              : oldestRecentMonth(started, RECENT_DOCUMENT_MONTHS),
+                          startIdentity,
+                        });
                       } catch (cause) {
                         const error =
                           cause instanceof MailboxError
@@ -314,7 +321,7 @@ async function runCollection(
                       artifacts: mailboxArtifacts,
                       failures: mailboxSafeFailures,
                       mailboxUnits,
-                      mailboxRange: range,
+                      mailboxRange,
                     };
                   },
                 }),
@@ -349,7 +356,7 @@ async function runCollection(
           JSON.stringify({
             event: "sbi-collection-persisted",
             runId,
-            range,
+            mailboxRange,
             scope,
             status: acquisition.status,
             runCount: acquisition.runIds.length,

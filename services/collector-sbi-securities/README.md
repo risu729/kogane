@@ -111,8 +111,9 @@ bytes share one DATA object while distinct document identities keep distinct
 references. Changed bytes retain a new immutable revision.
 
 Responses are bounded before buffering (256 KiB HTML, 2 MiB JSON and 4 MiB per
-PDF). A daily run downloads the documents of the current and previous month and
-twice a month all of them
+PDF). A daily run downloads the documents of the current and previous month. The
+1st and the 15th in Tokyo, a requested run and a run that finds an unfinished
+walk download all of them
 ([ADR 0154](../../docs/adr/0154-recent-months-daily.md)). A run retains at most
 48 MiB of PDFs and stops mailbox work before the shared collection start plus
 eleven minutes. If it cannot finish, the next stable identity is stored in

@@ -49,8 +49,7 @@ async function run(
     onError: (error) => errors.push(error),
     deadline: extra.deadline ?? Date.now() + 100000,
     signal: extra.signal ?? new AbortController().signal,
-    since: extra.since ?? null,
-    startIdentity: extra.startIdentity ?? null,
+    walk: { since: extra.since ?? null, startIdentity: extra.startIdentity ?? null },
     onProgress: (pointer) => {
       next = pointer;
     },
@@ -96,19 +95,6 @@ test("a daily run downloads recent documents, lists every one and says nothing o
     2,
   );
   expect(result.artifacts[0]!.body).toMatchObject({ total: 3, rows });
-  expect(result.next).toBeNull();
-});
-
-test("a daily run finishes the full walk an earlier run could not", async () => {
-  const rows = [
-    { ...mailboxRow("synthetic-old"), sBaseDate: "20260105" },
-    { ...mailboxRow("synthetic-new"), sBaseDate: "20270104" },
-  ];
-  const cut = await run(capture(rows), { byteBudget: pdf.byteLength });
-  expect(cut.next).not.toBeNull();
-  const source = capture(rows);
-  const result = await run(source, { since: "2026-12", startIdentity: cut.next! });
-  expect(source.calls.filter((call) => call.startsWith("pdf:"))).toHaveLength(2);
   expect(result.next).toBeNull();
 });
 

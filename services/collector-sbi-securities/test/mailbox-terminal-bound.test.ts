@@ -34,8 +34,7 @@ async function acquire(count: number) {
     onError: (error) => failures.push({ scope: "mailbox", code: error.code }),
     deadline: Date.now() + 600_000,
     signal: new AbortController().signal,
-    since: null,
-    startIdentity: null,
+    walk: { since: null, startIdentity: null },
     onProgress: (next) => progress.push(next),
   });
   const core: SbiSharedRun = {

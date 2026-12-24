@@ -44,7 +44,10 @@ changed in 35 of 436, the previous in 22 of 452, the one before in 1 of 452.
   month if that day's full read fails.
 - Between two full reads the collection-quality page shows the cells of old
   documents as `stale`. They stay published.
-- A run needs no memory of earlier runs, so a lost state cannot hide a month.
+- What a run reads follows from its date alone. The one exception is SBI
+  Securities' cursor (ADR 0108): a walk that stopped at its bound is finished by
+  the next run. If that cursor is lost, or a single old document fails, the rest
+  waits for the next full read.
 - After a change of what is linked or configured, request a run.
 
 ## Verification
