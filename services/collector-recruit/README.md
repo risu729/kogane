@@ -32,9 +32,9 @@ stops the run before launch.
 2. The Worker checks the origin, the form's name and POST destination, where the
    provider returns afterwards, and the one enabled button before it fills each
    field and again before one submit. It records the `recruit-id` sign-in just
-   before the submit. One login POST may leave the browser, and only then: a
-   page that reloads itself after the submit would otherwise make Chromium send
-   the password again without end. A stopped repeat ends the run.
+   before the submit. The shared `guardSingleSubmit` lets one login POST leave
+   the browser: a page that reloads itself after the submit would otherwise make
+   Chromium send the password again without end. A stopped repeat ends the run.
 3. It waits up to four seconds for the provider to forward itself to the page.
    It clicks nothing else. A CAPTCHA, a code request, a notice to accept or any
    other page ends the run. Nothing is retried.

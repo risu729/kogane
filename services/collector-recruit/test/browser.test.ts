@@ -183,6 +183,16 @@ test("a page that reloads itself after the submit cannot send the password again
   expect(await code(session.signIn())).toBe("login-unconfirmed");
   await session.close();
   expect(posts).toEqual([LOGIN_POST]);
+  expect(lines.join("\n")).toContain("login-repeats-blocked");
+}, 60_000);
+
+test("a login page that asks before it is left still submits once", async () => {
+  pages[LOGIN] =
+    FORM + "<script>addEventListener('beforeunload', (e) => e.preventDefault())</script>";
+  const session = await open("ponta");
+  await session.signIn();
+  await session.close();
+  expect(posts).toEqual([LOGIN_POST]);
 }, 60_000);
 
 test("a changed login form or a check before it is not submitted", async () => {

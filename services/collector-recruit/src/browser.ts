@@ -1,4 +1,5 @@
 import puppeteer, { type BrowserWorker, type Page } from "@cloudflare/puppeteer";
+import { guardSingleSubmit } from "../../../packages/collection/src/single-submit";
 import { observePage } from "../../../packages/collector-diagnostics/src/page";
 import {
   readPageContext,
@@ -75,38 +76,24 @@ async function landed(page: Page, inquiry: string) {
   }
 }
 
-/** Lets one login POST leave the browser, and only after `arm`. Chromium repeats
- * a POST by itself, with the password, when the page that answers it reloads,
- * and a repeated wrong password can lock the member out. */
-async function guardLogin(page: Page) {
-  let armed = false;
+/** One login POST per run. A repeat the page starts by itself is stopped and
+ * ends the sign-in without waiting for a navigation that cannot come. */
+async function guardLogin(page: Page, trace: Trace) {
   let refuse = () => {};
-  const refused = new Promise<never>((_, reject) => {
+  const repeated = new Promise<never>((_, reject) => {
     refuse = () => reject(new RecruitFailure("login-unconfirmed"));
   });
   // Nobody may be waiting for it.
-  refused.catch(() => {});
-  page.on("request", (request) => {
-    const login =
-      request.method() === "POST" &&
-      request.isNavigationRequest() &&
-      (request.url() === LOGIN_POST || /passwd/u.test(request.postData() ?? ""));
-    const allowed = !login || armed;
-    if (login) armed = false;
-    if (!allowed) refuse();
-    // The page can be gone before the answer.
-    (allowed ? request.continue() : request.abort("blockedbyclient")).catch(() => {});
-  });
-  await page.setRequestInterception(true);
-  return {
-    arm() {
-      armed = true;
+  repeated.catch(() => {});
+  await guardSingleSubmit(page, LOGIN_POST, {
+    onSubmit: (sent) => trace.count("login-posts", sent),
+    onRepeat: (blocked) => {
+      trace.count("login-repeats-blocked", blocked);
+      refuse();
     },
-    /** Rejects when a login POST was stopped. */
-    refused,
-  };
+  });
+  return { repeated };
 }
-type LoginGuard = Awaited<ReturnType<typeof guardLogin>>;
 
 /** Everything before the submit. A failure here has used no sign-in. */
 async function fillLogin(page: Page, inquiry: string, credentials: Credentials) {
@@ -131,13 +118,12 @@ async function checkLogin(page: Page, phase: Parameters<typeof loginForm>[0]) {
     );
 }
 
-async function submitLogin(page: Page, inquiry: string, guard: LoginGuard) {
-  guard.arm();
+async function submitLogin(page: Page, inquiry: string, repeated: Promise<never>) {
   const submitted = Promise.all([
     page.waitForNavigation({ ...NAV, waitUntil: "domcontentloaded" }),
     checkLogin(page, "submit"),
   ]).then(() => landed(page, inquiry));
-  const state = await Promise.race([submitted, guard.refused]);
+  const state = await Promise.race([submitted, repeated]);
   // A rejected password, a second check, a notice to accept or any other page
   // ends the run here.
   if (state !== "member")
@@ -196,7 +182,13 @@ export async function openSession(
     await page.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
     page.setDefaultTimeout(NAV.timeout);
     observePage(page, trace, { hosts: new Set([new URL(ORIGIN).hostname]) });
-    const guard = await guardLogin(page);
+    // An open dialog stops every script in the page.
+    page.on("dialog", (dialog) => {
+      // Dismissing this one would cancel the navigation it asks about.
+      const answer = dialog.type() === "beforeunload" ? dialog.accept() : dialog.dismiss();
+      answer.catch(() => {});
+    });
+    const { repeated } = await guardLogin(page, trace);
     const where = () => readPageContext(page);
     return {
       signIn: async () => {
@@ -212,7 +204,7 @@ export async function openSession(
           trace,
           "member-login",
           "login-unconfirmed",
-          () => submitLogin(page, inquiry, guard),
+          () => submitLogin(page, inquiry, repeated),
           where,
         );
       },
