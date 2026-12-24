@@ -257,7 +257,7 @@ test("migrations seed only programmes with a documented unit and refuses an unve
       deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
     },
   ]);
-  // Only offers whose terms docs/sources quotes are seeded (CORE 0165).
+  // Only offers whose terms docs/sources quotes are seeded (CORE 0176).
   expect(
     await env.DB.prepare(
       `SELECT count(*) AS n,sum(verification='verified') AS verified FROM conversion_offers`,

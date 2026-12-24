@@ -945,7 +945,7 @@ any required later scheduled-success observation.
 
 ## Exchange offers
 
-Public pages read signed out on 2026-12-24 UTC. CORE 0165 stores two offers,
+Public pages read signed out on 2026-12-24 UTC. CORE 0176 stores two offers,
 version `2026-12-24` ([rewards](../rewards.md#seeded-exchange-offers)).
 
 - `offer:v-point:paypay-points`, from

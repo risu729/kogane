@@ -158,11 +158,11 @@ function snapshot(db: Database) {
   );
 }
 
-describe("nothing is registered: production behaviour is unchanged", () => {
-  test("the lifecycle refuses an in-force proposal's adoption exactly as before G3-a", async () => {
+describe("only the withdrawal is registered: a person never adopts a proposal by command", () => {
+  test("the lifecycle refuses an in-force proposal's adoption", async () => {
     const w = world();
     const [proposal] = await propose(w, [101, 102]);
-    expect(Object.keys(ECONOMIC_EVENT_PLANNERS)).toEqual([]);
+    expect(Object.keys(ECONOMIC_EVENT_PLANNERS)).toEqual(["economic-event.withdraw"]);
     // The planner would resolve it ...
     expect((await plan(w, "economic-event.adopt", adoptPayload(proposal!.proposalId))).ok).toBe(
       true,

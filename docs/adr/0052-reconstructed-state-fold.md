@@ -1,6 +1,8 @@
 # ADR 0052: Reconstructed state is a pure fold over a provisional adopted-event input, compared with reported snapshots
 
-- Status: accepted (merged 2026-10-08 in #579)
+- Status: accepted (merged 2026-10-08 in #579); amended by
+  [ADR 0154](0154-own-transfer-auto-rule.md#the-reconstructed-state-applies-it)
+  (a whole transfer between two own accounts is applied, not held)
 - Date: 2026-10-08
 - Issue: #550 (state at a date: reconstruct balances and
   holdings from adopted events), first PR (engine only)
@@ -378,3 +380,42 @@ figures and their runtime limits remain in
 [reconstructed state](../reconstructed-state.md#limits).
 Timings are observations, not test thresholds. No provider, remote D1,
 deployed Worker or production financial state is validated by this change.
+
+## Amendment: balances that restate one figure are one start (2026-12-24)
+
+- Status: accepted with the PR that ships it
+
+### Context
+
+Step 5 takes one stock balance as a cell's start. One SBI Shinsei collection
+run reads each deposit from two or three lists (`account_balance`,
+`yen_deposit_savings_balance` and, for the payment account,
+`yen_deposit_account_balance`), and the metric registry maps all of them to
+`deposit.balance`. Every SBI Shinsei cell therefore had no start
+(`start_ambiguous_metrics`), although its adopted transfers were applied. A
+read-only production count of the 14 runs since 2026-12-04 found every
+account's lists equal in every run.
+
+### Options considered
+
+1. Name one list per source in a table: a list the provider changes or drops
+   silently moves the start, and a disagreement between lists is hidden.
+2. Take the sum: counts one deposit twice (INV06).
+3. Take one figure only when the rows prove to restate it, and keep the gap
+   otherwise.
+
+### Decision
+
+Option 3. Several stock balances of one account and unit are one start when
+their metric, sign meaning, capture instant and exact amount are all equal and
+each comes from another provider list (snapshot and provider metric). The first
+by reference stands for them. Any difference, an amount that is not exact, or
+two rows of one list keeps `start_ambiguous_metrics`: a list names each thing
+once, so two equal rows of it are two things. The reported end follows the same
+rule, so both ends are judged alike, and an end captured at the start's instant
+is `same_capture_as_start` whichever list stands for it. The engine release
+becomes `reconstruction-engine-v3`; the fold policy and the DTO do not change.
+
+Known limit: two separate deposits that one account reference covers, shown on
+different lists with the same metric and the same amount, would read as one.
+Different accounts do not meet this: each has its own cell.

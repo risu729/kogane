@@ -5,6 +5,7 @@ import {
   artifactFilename,
   GLOBALPASS_SCHEMA_VERSION,
   assertCanonicalMonths,
+  collectionModeFor,
   CONTAINER_PROBE_VARIANTS,
   parseContainerProbeVariant,
   parseMode,
@@ -39,6 +40,17 @@ describe("GLOBAL PASS collection model", () => {
     expect(selectedMonthsForMode("daily", available)).toEqual(["2026-09", "2026-08"]);
     expect(selectedMonthsForMode("backfill", available)).toEqual(available);
     expect(artifactFilename("2026-09")).toBe("activity-2026-09.html");
+  });
+
+  test("reads every month on the 1st and 15th (JST) and on a requested run", () => {
+    // The scheduled time is 18:17 UTC, 03:17 of the next JST day.
+    const at = (day: string) => Date.parse(`${day}T18:17:00Z`);
+    for (const day of ["2099-01-14", "2099-01-31", "2098-12-31"])
+      expect([day, collectionModeFor(at(day), false)]).toEqual([day, "backfill"]);
+    for (const day of ["2099-01-01", "2099-01-13", "2099-01-15", "2099-01-30"]) {
+      expect([day, collectionModeFor(at(day), false)]).toEqual([day, "daily"]);
+      expect(collectionModeFor(at(day), true)).toBe("backfill");
+    }
   });
 
   test("rejects duplicate, unordered, discontinuous and oversized selectors", () => {

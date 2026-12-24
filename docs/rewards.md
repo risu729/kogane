@@ -285,7 +285,10 @@ No promotion of these observations is enabled.
 [The membership terms](sources/yodobashi.md#expiry-terms) refer to the
 last addition. The member view supplies a date without establishing that
 event or any future renewal. Keep `rule:yodobashi:validity` unsupported
-with `needs-rule-verification`. No claim promotion is enabled.
+with `needs-rule-verification`. The exact member slot
+`yodobashi:member:points` in `YODOBASHI_GOLD_POINT` becomes one
+`unclassified` holding. Its displayed through-day is the observed expiry of the
+whole total. No deadline is computed from it.
 
 [CORE 0146](adr/0143-d-point-observations.md) registers `program:d-point`
 in `points:d-point`. [The d POINT guide](sources/d-point.md)
@@ -340,7 +343,7 @@ not an instant (a limit). Every seeded reference reads as before.
 
 ### Seeded exchange offers
 
-CORE 0165 stores 12 offers whose rate, minimum, unit and arrival `docs/sources`
+CORE 0176 stores 12 offers whose rate, minimum, unit and arrival `docs/sources`
 quotes from the provider's own pages: ten from J-POINT
 ([MyJCB](sources/myjcb.md#j-point-exchange-offers)) and two from V Point
 ([V Point](sources/v-point.md#exchange-offers)). All are `verified` standing

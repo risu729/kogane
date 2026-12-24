@@ -12,7 +12,8 @@
 // The browser itself must launch while the module loads (a top-level `await`),
 // not in `beforeAll`: at a timeout Bun SIGTERMs every process a hook or a case
 // spawned and leaves the ones spawned at load, so a browser launched in a hook
-// dies with the timed-out case and every later case fails to open a page.
+// dies with the timed-out case and every later case fails to open a page. A run
+// that isolates its files kills both, so a parallel run needs `--no-isolate`.
 // Launch it only when the suite will run, so a skipped suite starts nothing;
 // the local server and seeding may stay in `beforeAll`.
 //

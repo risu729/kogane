@@ -58,6 +58,7 @@ import { ID } from "../../../evidence-contract/src/validate.ts";
  * - `terminal-registration-v10` (ADR 0107): observed J-POINT acquisition history.
  * - `terminal-registration-v11`: SBI delivered-document PDF metadata.
  * - `terminal-registration-v12` (ADR 0107 amendment): MyJCB original exports.
+ * - `terminal-registration-v13` (ADR 0042 amendment): PRESTIA statement PDFs.
  *
  * A terminal already registered under an earlier version whose descriptors
  * the current version does not change is not registered again: the new
@@ -65,7 +66,7 @@ import { ID } from "../../../evidence-contract/src/validate.ts";
  * `register-terminal.ts`, ADR 0022). Registering it again would parse the same
  * capture twice, and a Mizuho capture's transactions would be listed twice.
  */
-export const REGISTRATION_CONTRACT_VERSION = "terminal-registration-v12";
+export const REGISTRATION_CONTRACT_VERSION = "terminal-registration-v13";
 
 /** Every version this code can derive, oldest first; each derivation is kept reproducible. */
 export const REGISTRATION_CONTRACT_VERSIONS = [
@@ -80,6 +81,7 @@ export const REGISTRATION_CONTRACT_VERSIONS = [
   "terminal-registration-v9",
   "terminal-registration-v10",
   "terminal-registration-v11",
+  "terminal-registration-v12",
   REGISTRATION_CONTRACT_VERSION,
 ] as const;
 export type RegistrationContractVersion = (typeof REGISTRATION_CONTRACT_VERSIONS)[number];
@@ -105,15 +107,20 @@ const EXTERNAL_ID_NAMESPACE = "shared-r2";
 export const COLLECTOR_SOURCE_IDS: Readonly<Record<string, string>> = {
   "kogane-synthetic": "kogane-synthetic",
   "mizuho-bank": "mizuho-bank",
+  "jal-mileage-bank": "jal",
   "mobile-suica": "mobile-suica",
   "moneyforward-me": "moneyforward-me",
   myjcb: "myjcb",
   "prestia-globalpass": "global-pass",
   epos: "epos",
+  "recruit-point": "recruit-point",
+  ponta: "ponta",
+  yodobashi: "yodobashi",
   "prestia-bank": "prestia",
   "sbi-securities": "sbi-securities",
   "sbi-shinsei": "sbi-shinsei-bank",
   "sbi-vc-trade": "sbi-vc-trade",
+  "smart-ex": "smart-ex",
   "smbc-direct": "smbc-bank",
   "sony-bank": "sony-bank",
   "st-george": "st-george",
@@ -121,6 +128,7 @@ export const COLLECTOR_SOURCE_IDS: Readonly<Record<string, string>> = {
   "v-point-pay": "v-point-pay",
   "v-point-pay-email": "v-point-pay",
   vpass: "vpass",
+  "wester-points": "wester",
 };
 
 /** The CORE source id a terminal's source registers under, or null when unknown. */
@@ -230,6 +238,20 @@ export const ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDataset
       "sanitized_provider_capture",
     ),
   ],
+  "jal-mileage-bank": jsonByName(["miles-balance"], "sanitized_provider_capture"),
+  "recruit-point": jsonByName(["balances"], "sanitized_provider_capture"),
+  ponta: jsonByName(["balance"], "sanitized_provider_capture"),
+  "wester-points": jsonByName(["points-balance"], "sanitized_provider_capture"),
+  yodobashi: jsonByName(["balance"], "sanitized_provider_capture"),
+  "smart-ex": [
+    ...jsonByName(["points-balance"], "sanitized_provider_capture"),
+    {
+      key: /^points-history\/\d{4}-(?:0[1-9]|1[0-2])\.json$/u,
+      role: "sanitized_provider_capture",
+      mediaTypes: JSON_TYPE,
+      dataset: "points-history",
+    },
+  ],
   "prestia-bank": [
     {
       key: "balance.html",
@@ -242,6 +264,12 @@ export const ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDataset
       role: "sanitized_provider_capture",
       mediaTypes: HTML_TYPE,
       dataset: "prestia-bank-activity-html",
+    },
+    {
+      key: /^statement\/\d{4}-(?:0[1-9]|1[0-2])\.pdf$/u,
+      role: "provider_export",
+      mediaTypes: ["application/pdf"],
+      dataset: "prestia-bank-statement-pdf",
     },
   ],
   "mobile-suica": [
@@ -573,9 +601,17 @@ export function artifactDataset(
   return datasetByRules(table[collectorSource]!, artifact);
 }
 
+/** v12 predates the PRESTIA statement PDFs, which it kept without a dataset. */
+const V12_ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDatasetRule[]>> = {
+  ...ARTIFACT_DATASETS,
+  "prestia-bank": ARTIFACT_DATASETS["prestia-bank"]!.filter(
+    (rule) => rule.dataset !== "prestia-bank-statement-pdf",
+  ),
+};
+
 /** v11 predates original MyJCB exports. */
 const V11_ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDatasetRule[]>> = {
-  ...ARTIFACT_DATASETS,
+  ...V12_ARTIFACT_DATASETS,
   myjcb: ARTIFACT_DATASETS["myjcb"]!.filter(
     (rule) => !["credit-csv", "credit-pdf", "credit-ofx"].includes(String(rule.dataset)),
   ),
@@ -661,7 +697,8 @@ const DATASETS_BY_VERSION: Readonly<
   "terminal-registration-v9": V9_ARTIFACT_DATASETS,
   "terminal-registration-v10": V10_ARTIFACT_DATASETS,
   "terminal-registration-v11": V11_ARTIFACT_DATASETS,
-  "terminal-registration-v12": ARTIFACT_DATASETS,
+  "terminal-registration-v12": V12_ARTIFACT_DATASETS,
+  "terminal-registration-v13": ARTIFACT_DATASETS,
 };
 
 /** The dataset the first matching rule names, or null. */
@@ -1049,6 +1086,7 @@ export function artifactRequest(
       contractVersion === "terminal-registration-v7" ||
       contractVersion === "terminal-registration-v8" ||
       contractVersion === "terminal-registration-v9" ||
+      contractVersion === "terminal-registration-v13" ||
       contractVersion === "terminal-registration-v12" ||
       contractVersion === "terminal-registration-v11" ||
       contractVersion === "terminal-registration-v10") &&
@@ -1058,6 +1096,7 @@ export function artifactRequest(
     (contractVersion === "terminal-registration-v7" ||
       contractVersion === "terminal-registration-v8" ||
       contractVersion === "terminal-registration-v9" ||
+      contractVersion === "terminal-registration-v13" ||
       contractVersion === "terminal-registration-v12" ||
       contractVersion === "terminal-registration-v11" ||
       contractVersion === "terminal-registration-v10") &&
@@ -1065,6 +1104,7 @@ export function artifactRequest(
     (dataset === "yen-detail-history" || dataset === "foreign-cash-history");
   const sbiIncome =
     (contractVersion === "terminal-registration-v9" ||
+      contractVersion === "terminal-registration-v13" ||
       contractVersion === "terminal-registration-v12" ||
       contractVersion === "terminal-registration-v11" ||
       contractVersion === "terminal-registration-v10") &&

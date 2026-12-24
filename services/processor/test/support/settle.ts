@@ -10,7 +10,8 @@
 //
 // The runtime itself must start while the module loads (a top-level `await`),
 // not in `beforeAll`: at a timeout Bun SIGTERMs every process a hook or a case
-// spawned and leaves the ones spawned at load
+// spawned and leaves the ones spawned at load, but only in a run that does not
+// isolate its files, so a parallel run needs `--no-isolate`
 // (test/bun-timeout-kill.test.ts). Seeding may stay in `beforeAll`. Bun loads
 // one file, runs its cases and its `afterAll`, and only then loads the next,
 // so a file's runtime is disposed before the next file starts its own.

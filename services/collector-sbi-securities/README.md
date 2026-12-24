@@ -238,17 +238,22 @@ but no new live-mobile verification has been performed; a scheduled run still
 has to establish the current contract. The fresh web observations describe a
 different surface and do not set this mobile bound.
 
-A failed window preserves the other windows but makes its scope incomplete
-with a closed code. If foreign retention discovery fails, the foreign scope
-keeps the old 90-day request as partial evidence and names
+A failed window preserves the other windows as evidence but makes its scope
+incomplete with a closed code. Nothing of an incomplete `domestic` unit is
+published, its cash balances included, until a run reads every window. If
+foreign retention discovery fails, the foreign scope keeps the old 90-day
+request as partial evidence and names
 `sbi_foreign_history_retention_unavailable`. Missing foreign pagination flags,
-the 20-page bound and a domestic result reaching the unwalked 200-row cap
-also fail closed. A domestic empty window needs both its search form and the
-observed fixed empty-result message. All six returned domestic date controls
-must retain the requested range; a server clamp or cleared value is partial,
-not proof of that earlier window. Publication, complete retention counts
-and the 13-minute holder limit still require a scheduled production run to
-verify ([ADR 0096](../../docs/adr/0096-sbi-scheduled-execution-history.md)).
+the 20-page bound and a domestic result reaching the unwalked 200-row cap also
+fail closed. So does a domestic result table with an unknown heading, a row that
+is not seven cells starting with a date, or another number of rows than the page
+states (`sbi_domestic_history_rows_unreadable`). A domestic empty window needs
+both its search form and the observed fixed empty-result message. All six
+returned domestic date controls must retain the requested range; a server clamp
+or cleared value is partial, not proof of that earlier window. Publication,
+complete retention counts and the 13-minute holder limit still require a
+scheduled production run to verify
+([ADR 0096](../../docs/adr/0096-sbi-scheduled-execution-history.md)).
 
 `yen-detail-history.json` and `foreign-cash-history.json` use
 `sbi-retained-cash-history-v1`. Every main-site run selects the observed
@@ -384,12 +389,14 @@ or coverage claim is rewritten. See
 
 Normal domestic main-site collection also reads the observed My Assets income
 and domestic realised-gain routes from `2021/08/01` through the current JST
-date. These five GETs use the observed first-page `offset=1&limit=30`, existing
-cookies and referer; no collection window, cursor or login is added. Summary
-counts, category counts and row counts must agree. More than 30 rows, unknown
-products/accounts/currencies or a missing source makes its
-`income-history-income` or `income-history-gains` unit and the run partial.
-Unobserved continuation requests are never guessed.
+date. These GETs use the observed `offset=1&limit=30`, existing cookies and
+referer; no collection window or login is added. When the summary counts more
+than 30 rows, the next pages are read by row offset (`31`, `61`, ..., at most
+100 pages). Summary counts, category counts and the rows of every page must
+agree, and from 30 rows on each category's amounts must add up to its stated
+total. A mismatch, unknown products/accounts/currencies or a missing
+source makes its `income-history-income` or `income-history-gains` unit and the
+run partial.
 
 Exact summary/row bytes stay in unmapped private `provider_response` artifacts.
 Only closed financial schemas reach that storage; duplicate-key secrets,
@@ -416,6 +423,6 @@ keep the preceding current snapshot. The internal production
 `ObservationReader.listSbiIncomeHistory` reads that membership before filtering
 and paging. It adds no UI, HTTP route or MCP operation.
 
-The catalogue stays partial. Other products, foreign gains, continuation beyond
-30 and scheduled production coverage/publication remain unproved
+The catalogue stays partial. Other products, foreign gains and the continuation
+of realised gains beyond 30 remain unproved
 ([ADR 0106](../../docs/adr/0106-sbi-reported-income-and-gains.md)).

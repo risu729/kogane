@@ -86,6 +86,18 @@ export const PROMOTION_RULES: readonly PromotionRule[] = [
     restrictionRefs: [],
   },
   {
+    sourceId: "yodobashi",
+    parserName: "yodobashi-balance",
+    metric: "displayed_yodobashi_gold_points",
+    sourceAccountEquals: "yodobashi:member:points",
+    programId: "program:yodobashi",
+    holdingRef: "program:yodobashi:member",
+    unitRef: "points:yodobashi",
+    // The page shows one total without a split into regular and limited points.
+    bucketKind: "unclassified",
+    restrictionRefs: [],
+  },
+  {
     sourceId: "myjcb",
     parserName: "myjcb-jpoint-history",
     metric: "jpoint_acquisition_remaining",
@@ -235,6 +247,8 @@ const candidateScope = PROMOTION_RULES.map((rule) => {
   if (rule.sourceAccountEquals)
     clauses.push(`b.source_account=${parameter(rule.sourceAccountEquals)}`);
   if (rule.sourceId === "recruit-point") clauses.push(`b.instrument=${parameter("RECRUIT_POINT")}`);
+  if (rule.sourceId === "yodobashi")
+    clauses.push(`b.instrument=${parameter("YODOBASHI_GOLD_POINT")}`);
   if (rule.unitRef === "JPY") clauses.push(`b.instrument=${parameter("JPY")}`);
   if (rule.programId === "program:epos") clauses.push(`b.instrument=${parameter("EPOS_POINT")}`);
   if (rule.programId === "program:j-point") {
@@ -338,6 +352,7 @@ const CONSTRAINT_FAILURE = /constraint failed|SQLITE_CONSTRAINT/u;
 function matches(rule: PromotionRule, row: CandidateRow): boolean {
   if (rule.sourceId !== row.source_id || rule.metric !== row.metric) return false;
   if (rule.sourceId === "recruit-point" && row.instrument !== "RECRUIT_POINT") return false;
+  if (rule.sourceId === "yodobashi" && row.instrument !== "YODOBASHI_GOLD_POINT") return false;
   if (rule.parserName !== row.parser_name) return false;
   if (rule.programId === "program:epos" && row.instrument !== "EPOS_POINT") return false;
   if (rule.sourceAccountPrefix && !row.source_account.startsWith(rule.sourceAccountPrefix))
@@ -409,6 +424,9 @@ function bucketExpiry(rule: PromotionRule, row: CandidateRow): TemporalValue | n
   }
   if (rule.sourceId === "v-point")
     return observedExpiry(koganeField(row.extra_json, "expiration"), "Asia/Tokyo");
+  // The through-day is shown for the whole total, not for one lot of it.
+  if (rule.sourceId === "yodobashi")
+    return observedExpiry(koganeField(row.extra_json, "displayedExpiry"), "Asia/Tokyo");
   // A restricted site's earliest expiry cannot date its entire quantity.
   if (
     rule.sourceId === "recruit-point" &&

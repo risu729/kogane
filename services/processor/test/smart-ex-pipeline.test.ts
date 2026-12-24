@@ -1,7 +1,9 @@
-// The parser boundary starts at the sealed run. No collector, dispatch,
-// credential, ingest client or provider connection is registered by this test.
+// The first test starts at a sealed run. The second registers a run written by
+// the collector under the real ingest bootstrap. No provider is contacted.
 import { afterAll, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket.ts";
+import { persistRun } from "../../../packages/collection/src/writer.ts";
 import { resolveIdentity } from "../../../packages/identity/src/index.ts";
 import {
   smartExBalance,
@@ -10,8 +12,16 @@ import {
 } from "../../../packages/parsers/test/smart-ex-fixture.ts";
 import { createD1ObservationReader, PAGE_LIMIT } from "../../../packages/read-model/src/index.ts";
 import { createSqliteReadDatabase } from "../../../packages/storage-d1/test/sqlite-read-database.ts";
-import { coreDatabase, sqliteD1 } from "../../../packages/storage-d1/test/sqlite.ts";
+import {
+  coreDatabase,
+  fullCoreDatabase,
+  sqliteD1,
+} from "../../../packages/storage-d1/test/sqlite.ts";
+import { capture } from "../../collector-smart-ex/src/collection.ts";
+import { smartExRunPlan } from "../../collector-smart-ex/src/storage.ts";
+import { requestedTargets } from "../../collector-smart-ex/src/targets.ts";
 import { runBalanceProjection } from "../src/balance-projection-job.ts";
+import { registerCollectionRun } from "../src/collection/index.ts";
 import { identitySweep } from "../src/identity-store.ts";
 import { promoteRewardClaims } from "../src/reward-claims-job.ts";
 import { sweep } from "../src/worker.ts";
@@ -129,3 +139,64 @@ test("one member's EX points and monthly history publish from the units that suc
   ]);
   expect(new Set(projected.map((row) => row.subject_scope_key)).size).toBe(1);
 });
+
+test("a collector run registers and publishes, and a month with an unread row stays stored", async () => {
+  const db = fullCoreDatabase();
+  const read = createSqliteReadDatabase();
+  try {
+    db.exec(
+      readFileSync(new URL("../../../infra/bootstrap/ingest-clients.sql", import.meta.url), "utf8"),
+    );
+    const bucket = new FakeR2Bucket();
+    const env = {
+      DB: sqliteD1(db),
+      READ: read.d1,
+      EVIDENCE: bucket,
+      DATA: bucket,
+      SHARED_R2_INGEST_ENABLED: "true",
+      COLLECTION_INGEST_CLIENT: "processor-shared-r2",
+    } as unknown as Env;
+    const startedAt = "2024-01-31T15:00:00.000Z";
+    const used = smartExMonth();
+    const row = { ...used.rows[0]!, reflectedDate: "2024/01/10", action: "利用", amount: "-10" };
+    const [balance, february, january, december] = requestedTargets(startedAt, false);
+    const plan = await smartExRunPlan({
+      runId: "smart-ex-first",
+      version: "smart-ex-collector-v1",
+      startedAt,
+      completedAt: "2024-01-31T15:00:20.000Z",
+      closeFailed: false,
+      results: [
+        { target: balance!, body: capture(balance!, smartExBalance()) },
+        { target: february!, body: capture(february!, smartExEmptyMonth("2024/02")) },
+        {
+          target: january!,
+          body: capture(january!, { ...used, month: "2024/01", rows: [row] }),
+        },
+        { target: december!, error: "session-ended" },
+      ],
+    });
+    expect((await persistRun(env.EVIDENCE, plan)).outcome).not.toBe("conflict");
+    expect(
+      await registerCollectionRun(env, { source: "smart-ex", runId: "smart-ex-first" }),
+    ).toMatchObject({ outcome: "registered", artifacts: 3 });
+    expect(await sweep(env)).toMatchObject({ parsed: 2, error: 1 });
+    expect(
+      db
+        .query(`SELECT p.parser_name,r.source_id FROM published_parse_runs p
+           JOIN fetch_artifacts a ON a.id=p.fetch_artifact_id
+           JOIN fetch_runs r ON r.id=a.fetch_run_id ORDER BY p.parser_name`)
+        .all(),
+    ).toEqual([
+      { parser_name: "smart-ex-points-balance", source_id: "smart-ex" },
+      { parser_name: "smart-ex-points-history", source_id: "smart-ex" },
+    ]);
+    const reader = createD1ObservationReader(env.DB);
+    expect(
+      await reader.listLatestBalances({ source: "smart-ex", offset: 0, limit: PAGE_LIMIT }),
+    ).toHaveLength(3);
+  } finally {
+    db.close();
+    read.sqlite.close();
+  }
+}, 60_000);

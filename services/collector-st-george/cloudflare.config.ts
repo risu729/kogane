@@ -7,6 +7,9 @@ const collectorContainer = defineContainer({
   instanceType: "basic",
   schedulingPolicy: "default",
   constraints: { regions: ["APAC"] },
+  // Every release replaces the container. Leave one alone for its first 300
+  // seconds, while a usual collection runs (ADR 0085, amendment 2026-12-24).
+  rollout: { activeGracePeriod: 300 },
 });
 
 export default defineConfig({

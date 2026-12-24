@@ -144,7 +144,12 @@ const debitAccounts = {
   },
   items: [
     {
-      card: { sourceId: "myjcb", sourceAccount: "myjcb:synthetic:root", accountId: null },
+      card: {
+        sourceId: "myjcb",
+        sourceAccount: "myjcb:synthetic:root",
+        accountId: null,
+        label: null,
+      },
       latestStatement: {
         ref: { kind: "balance", id: "balance:31", revision: "parse_run:9" },
         period: "2098-02",
@@ -169,7 +174,12 @@ const debitAccounts = {
       },
     },
     {
-      card: { sourceId: "vpass", sourceAccount: "vpass:card-001", accountId: null },
+      card: {
+        sourceId: "vpass",
+        sourceAccount: "vpass:card-001",
+        accountId: "acct-card-001",
+        label: "架空ゴールド（card-001）",
+      },
       latestStatement: null,
       stated: noReader,
       settled: [
@@ -190,7 +200,7 @@ const debitAccounts = {
       },
     },
     {
-      card: { sourceId: "vpass", sourceAccount: "vpass:card-002", accountId: null },
+      card: { sourceId: "vpass", sourceAccount: "vpass:card-002", accountId: null, label: null },
       latestStatement: null,
       stated: noReader,
       settled: [],
@@ -701,6 +711,9 @@ describe.if(runnable)("card settlement review", () => {
     // The newest statement is a zero total, and the last known account still shows.
     expect(stated).toContain("最新の請求 2098-02");
     const settled = await cards.nth(1).innerText();
+    // A card is named as the account list names it; one without an account is not.
+    expect(settled).toContain("Vpass · 架空ゴールド（card-001） · vpass:card-001");
+    expect(await cards.nth(2).innerText()).toContain("Vpass · vpass:card-002");
     expect(settled).toContain("採用済みの照合から");
     expect(settled).toContain("カード会社が示す口座ではありません");
     expect(settled).toContain("このカード会社の画面には引落口座の表示がありません");
@@ -891,7 +904,7 @@ describe.if(runnable)("card settlement review", () => {
       items: [
         {
           ...first,
-          card: { ...first.card, accountId: "acct-jcb" },
+          card: { ...first.card, accountId: "acct-jcb", label: "架空カード" },
           settings: [
             setting({
               settingId: "cdas_" + "0".repeat(64),
@@ -1000,7 +1013,7 @@ describe.if(runnable)("card settlement review", () => {
     const first = debitAccounts.items[0]!;
     debitAccountsPage = {
       ...debitAccounts,
-      items: [{ ...first, card: { ...first.card, accountId: "acct-jcb" } }],
+      items: [{ ...first, card: { ...first.card, accountId: "acct-jcb", label: "架空カード" } }],
     };
     const page = await open();
     const section = page.getByRole("region", { name: "カードの引落口座" });
@@ -1061,7 +1074,7 @@ describe.if(runnable)("card settlement review", () => {
       items: [
         {
           ...first,
-          card: { ...first.card, accountId: "acct-jcb" },
+          card: { ...first.card, accountId: "acct-jcb", label: "架空カード" },
           settings: [liveSetting],
           answer: {
             basis: "owner-setting",
@@ -1125,7 +1138,7 @@ describe.if(runnable)("card settlement review", () => {
     const first = debitAccounts.items[0]!;
     debitAccountsPage = {
       ...debitAccounts,
-      items: [{ ...first, card: { ...first.card, accountId: "acct-jcb" } }],
+      items: [{ ...first, card: { ...first.card, accountId: "acct-jcb", label: "架空カード" } }],
       ...overrides,
     };
     const page = await open();
@@ -1172,7 +1185,7 @@ describe.if(runnable)("card settlement review", () => {
     };
     const item = (sourceAccount: string) => ({
       ...first,
-      card: { ...first.card, sourceAccount, accountId: "acct-jcb" },
+      card: { ...first.card, sourceAccount, accountId: "acct-jcb", label: "架空カード" },
       settings: [live],
       answer: {
         basis: "owner-setting",

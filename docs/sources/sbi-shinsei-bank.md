@@ -1438,3 +1438,40 @@ their periods as `newest-not-current`, aged from the importer's capture.
 Daily runs have ended `success` again since the balance-summary fix of
 2026-11-09 ([#1257](https://github.com/risu729/kogane/pull/1257)); run 1911
 (2026-11-18 21:00 UTC) is current for every dataset.
+
+## Transfers between own accounts (observed 2026-12-24)
+
+Read from the stored `sbi-shinsei-savings-activity` rows in production, as
+counts and shapes only. A transfer between two accounts of the same customer is
+two rows, one per account:
+
+| Field            | Debit                                                                  | Credit                                                           |
+| ---------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `tradeTypeCode`  | `RAF`                                                                  | `RCM`                                                            |
+| `description`    | `ＮＥＴ 資金振替-` and the 15-digit number of the **credited** account | the same text and the 15-digit number of the **debited** account |
+| `txnReferenceNo` | 10 digits                                                              | the debit's reference plus one                                   |
+
+The text has an ASCII space and an ASCII hyphen; the letters are full width.
+The 15 digits are the same number the collector stores in `source_account`
+(`sbi-shinsei:<15 digits>`).
+
+- 54 transactions carry one of the two codes. 52 carry the text; the other 2 are
+  US dollar debits with no counterpart text.
+- The 52 form 26 pairs that name each other with consecutive references. No row
+  fits two pairs. 23 are yen to yen on one date with equal amounts; 3 are yen to
+  US dollar.
+- No capture of one transaction disagrees with another on its amount, currency,
+  date, text or code.
+
+`statedCounterpart` (`packages/domain/src/stated-counterpart.ts`) reads exactly
+this shape and answers nothing for any other. The rule that uses it is
+[ADR 0154](../adr/0154-own-transfer-auto-rule.md).
+
+A transfer to or from **another bank** prints the holder on the other side, in
+halfwidth kana, and no account number:
+
+| `tradeTypeCode` | Side   | Text before the holder | Transactions |
+| --------------- | ------ | ---------------------- | ------------ |
+| `REB`           | credit | `振込・振替:`          | 18           |
+| `RCE`           | credit | `ことら` and one space | 4            |
+| `RAH`           | debit  | `ことら` and one space | 3            |

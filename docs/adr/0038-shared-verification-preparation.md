@@ -103,7 +103,9 @@ in #729).
 Use mise 2026.10.10 `skip_if` on `//apps/web:browser` to express its existing
 condition before the task body starts: skip when `CI` is not exactly `true`, or
 when `CHROMIUM_PATH` is nonempty. Otherwise run the same locked Playwright
-Chromium install with Linux system dependencies. `skip_if` first shipped in
+Chromium install with Linux system dependencies (since
+[#2215](https://github.com/risu729/kogane/pull/2215) without them, plus one
+pinned Japanese font: [docs/ci.md](../ci.md)). `skip_if` first shipped in
 mise 2026.10.10, which is the repository's `min_version`; hosted CI pins a
 newer release through `jdx/mise-action`. The web task config uses the same
 unversioned schema as the other `mise.toml` files.
@@ -117,7 +119,8 @@ false and true CI with empty and nonempty browser paths.
 
 ## Amendment: parallel files and one runner per heavy suite (2026-12-24)
 
-Status: proposed in [#2190](https://github.com/risu729/kogane/pull/2190).
+Status: accepted (merged 2026-12-24 in
+[#2190](https://github.com/risu729/kogane/pull/2190)).
 
 risu asked on 2026-12-24 for faster pull request CI, by any means, so that pull
 requests get through sooner. The suites had grown from 633 to 1,489 processor
@@ -130,7 +133,10 @@ Decision:
   of two workers, because each worker also drives a workerd process and more of
   them left some cases little room inside their deadline. A `wait_for` chain
   keeps two heavy suites from running at once in one graph, so a suite never
-  shares its CPUs with another.
+  shares its CPUs with another. The suites whose files share a workerd or a
+  Chromium add `--no-isolate` (since 2026-12-24, after a hosted case that timed
+  out also failed the five cases after it): with a fresh global per file, Bun
+  kills those shared processes at the first timeout.
 - Test stores start from a copy of a migrated database instead of applying every
   migration again ([ci.md](../ci.md#native-monorepo-tasks)). The template is
   built by the real migrations, through D1 for the processor and through

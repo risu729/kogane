@@ -2153,7 +2153,7 @@ collector run against the provider or a post-deployment live capture.
 Public pages read signed out on 2026-12-24 UTC, starting from
 [the exchange index](https://www.jcb.co.jp/point/transfer/index.html). Each
 page states its rate (`交換レート`), unit (`ポイント移行単位`) and arrival
-(`移行期間`). CORE 0165 stores the ten below as
+(`移行期間`). CORE 0176 stores the ten below as
 `offer:j-point:<destination>` version `2026-12-24`
 ([rewards](../rewards.md#seeded-exchange-offers)).
 
@@ -2650,7 +2650,7 @@ does not prove an attachment header, valid encoding or the exact CSV header.
   with the same run's total and between both representations can do that.
 - `myjcb-credit-document-skipped` names the kind and reason for an unsupported
   offer or failed read or validation. Check attachment/media refusal separately
-  from CSV decoding, control characters, line endings, missing or repeated
+  from CSV decoding, control characters, missing or repeated
   exact headers and missing preamble. Only after the shared validator
   rejects a CSV does the collector inspect the rejected bytes in memory.
   It uses the same validator to check candidate header lines individually.
@@ -2659,3 +2659,34 @@ does not prove an attachment header, valid encoding or the exact CSV header.
 Check the next scheduled run before extending any accepted shape. Retention
 of two pages does not establish a valid balance history. A rejected export
 stays unavailable and its bytes are discarded.
+
+### What the first named refusals showed (2026-12-24)
+
+Read from the Worker log of the scheduled run of 2026-12-23 21:00 UTC and from
+the sanitized pages it stored: their markup with every digit masked, and the
+yes-or-no result of adding up the rows, never a quantity.
+
+- **Point history**, `header_unsupported` at stage `original`. The page is the
+  one observed on 2026-11-09 (three `.tab-panel` tables, 27 rows each) with
+  these differences from what that observation recorded:
+  - header labels contain `br.sp-block`, a SPAN and line breaks, such as
+    `獲得月 <br> <span> （支払月） </span>`;
+  - a quantity of 1,000 or more has a comma;
+  - some detail cells hold `ul.link-list` after `dl.detail`, with a link
+    labelled `優遇ポイント・ボーナスポイントの内訳はこちら`;
+  - the toggle cell `td.js-toggle-item` is empty;
+  - one row has status `集計中`, with a positive quantity and an expiry month.
+    The reported total equals the sum of the remaining quantities only with that
+    row included.
+- **Credit CSV**, `csv_line_ending`, for three of the offered files. The refused
+  bytes are not kept, so which break it was is unknown. A line break inside a
+  quoted field would fit.
+- **Other debit statements**, `menu_shape_unsupported` with no `select` at all,
+  for one of the three debit cards. The menu answers HTTP 200 with the site's
+  error page: `h1.heading01-01` `エラーが発生しました` and the lead text
+  `申し訳ございませんがお客様のカードではこのサービスを利用できません。`. The
+  site does not offer the service for that card. The collector records
+  `debitOtherCode: not_offered` with a complete unit, logs
+  `myjcb-debit-other-not-offered`, keeps the page, and asks
+  again on every run, so the statements are read once the card gains them. Every
+  other error page stays a refusal.
