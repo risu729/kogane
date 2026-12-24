@@ -3,7 +3,7 @@ import type { ArtifactMeta, Parser, TransactionObservation } from "../types.ts";
 import { containerClaim } from "./coverage.ts";
 import { prestiaMovementKeys } from "./prestia-bank-activity.ts";
 import { stableFingerprint } from "./sbi-strict.ts";
-import { decimalText, decimalToMinorUnits, minorUnitExponent, unitScopeAdmitted } from "./util.ts";
+import { decimalText, decimalToMinorUnits, unitScopeAdmitted } from "./util.ts";
 
 /**
  * The movements in a PRESTIA statement PDF (取引明細書), as observed in the
@@ -123,10 +123,13 @@ function printedAmount(text: string): { text: string; scale: number } {
     (/^[\d,]+(?:\.\d+)?$/u.test(text) && decimalText(text)) || fail("statement-amount-invalid")
   );
 }
-/** An exact unsigned decimal as an integer of `scale` fraction digits. */
-function scaled(text: string, scale: number): bigint {
-  const [whole, fraction = ""] = text.split(".") as [string, string?];
-  return BigInt(whole + fraction.padEnd(scale, "0"));
+/** Fraction digits the balance check keeps; no currency prints more. */
+const CHECK_SCALE = 6;
+/** An exact unsigned decimal as an integer of `CHECK_SCALE` fraction digits. */
+function scaled(amount: { text: string; scale: number }): bigint {
+  if (amount.scale > CHECK_SCALE) fail("statement-amount-invalid");
+  const [whole, fraction = ""] = amount.text.split(".") as [string, string?];
+  return BigInt(whole + fraction.padEnd(CHECK_SCALE, "0"));
 }
 
 function savingsTables(lines: readonly Line[]): SavingsTable[] {
@@ -183,9 +186,7 @@ function savingsTables(lines: readonly Line[]): SavingsTable[] {
         continue;
       }
       const stated = printedAmount(cells.balance ?? "");
-      const scale = minorUnitExponent(account[3]!) ?? fail("statement-account-unknown");
-      if (stated.scale > scale) fail("statement-amount-invalid");
-      const after = scaled(stated.text, scale);
+      const after = scaled(stated);
       if (line.cells.length === 2) {
         // The closing line: a date and the balance the last row left.
         isoDate(cells.date);
@@ -199,8 +200,7 @@ function savingsTables(lines: readonly Line[]): SavingsTable[] {
       )
         return fail("statement-row-unknown");
       const amount = printedAmount((cells.withdrawal ?? cells.deposit)!);
-      if (amount.scale > scale) fail("statement-amount-invalid");
-      const moved = scaled(amount.text, scale) * (cells.withdrawal === undefined ? 1n : -1n);
+      const moved = scaled(amount) * (cells.withdrawal === undefined ? 1n : -1n);
       if (moved === 0n) fail("statement-amount-invalid");
       if (previous !== null && previous + moved !== after) fail("statement-balance-mismatch");
       previous = after;

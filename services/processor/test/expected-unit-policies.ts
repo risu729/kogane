@@ -207,6 +207,13 @@ export const EXPECTED_UNIT_POLICIES: readonly Policy[] = [
     snapshot_selection: 0,
     updated_at_ms: 1796860800000,
   }),
+  // 0162: each PRESTIA statement PDF is its own unit.
+  policy("prestia", "prestia-bank-statement-pdf", "prestia-bank-statement", {
+    policy_id: "coverage-v1",
+    replaces_previous_on_complete_empty: 0,
+    snapshot_selection: 0,
+    updated_at_ms: 1798070400000,
+  }),
 ].sort((left, right) =>
   left.parser_name < right.parser_name
     ? -1

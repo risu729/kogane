@@ -1915,6 +1915,17 @@
         }
       ],
       "sha256": "c11478408bbbe35797d721b7a2e4414fda1ba8c275c8f0d7c107df0b3f22de90"
+    },
+    {
+      "file": "0162_prestia_bank_statement.sql",
+      "statementCount": 1,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "5ab134bdf5457d735383ee240b2a0bfcb911f962061d858f6046ae4b9e9fcb78"
     }
   ],
   "tables": [
@@ -25748,7 +25759,8 @@
       "0158_merpay_points_balance.sql",
       "0159_jmb_mileage_balance.sql",
       "0160_vpass_statement_slots.sql",
-      "0161_balance_history_slots.sql"
+      "0161_balance_history_slots.sql",
+      "0162_prestia_bank_statement.sql"
     ],
     "schemaSha256": "6604d8435b2ff1dce8457e70d54d2903273893e46056d3a0e2f90fb8d7e05ee5"
   }

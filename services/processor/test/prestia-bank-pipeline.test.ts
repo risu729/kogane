@@ -12,6 +12,7 @@ import {
 import { persistRun } from "../../../packages/collection/src/writer.ts";
 import { sanitizePrestiaBankPage } from "../../../packages/parsers/src/parsers/prestia-bank-html.ts";
 import { prestiaBankHtml } from "../../../packages/parsers/test/prestia-bank-fixture.ts";
+import { savingsStatement } from "../../../packages/parsers/test/prestia-bank-statement-fixture.ts";
 import { renderPrestiaBankActivity } from "../../../packages/parsers/src/parsers/prestia-bank-activity.ts";
 import { resolveMetric } from "../../../packages/domain/src/metrics.ts";
 import { createD1ObservationReader, PAGE_LIMIT } from "../../../packages/read-model/src/index.ts";
@@ -415,7 +416,7 @@ test("PRESTIA activity: a failed account leaves the balance and the other accoun
     ).all()
   ).results;
   expect(published).toEqual([
-    { parser_name: "prestia-bank-activity", parser_version: "1.0.0" },
+    { parser_name: "prestia-bank-activity", parser_version: "1.1.0" },
     { parser_name: "prestia-bank-balances", parser_version: "1.0.2" },
   ]);
   const transactions = (
@@ -521,10 +522,9 @@ test("PRESTIA activity: a failed account leaves the balance and the other accoun
   ]);
 });
 
-test("PRESTIA statements: PDFs register as unparsed originals and a stopped walk keeps the balance and activity published", async () => {
+test("PRESTIA statements: each PDF is its own unit, and a movement the activity also lists stays one row", async () => {
   const runId = "prestia-bank-synthetic-statements-1";
-  const pdf = (marker: string) =>
-    new TextEncoder().encode(`%PDF-1.4\n% synthetic statement ${marker}\n%%EOF\n`);
+  const account = { number: "13571357", currency: "CHF" };
   const plan = await prestiaBankRunPlan({
     runId,
     startedAt: "2026-10-05T06:00:00.000Z",
@@ -534,27 +534,52 @@ test("PRESTIA statements: PDFs register as unparsed originals and a stopped walk
     signoffFailed: false,
     activity: [
       {
-        accountNumber: "24682468",
-        currency: "EUR",
+        accountNumber: account.number,
+        currency: account.currency,
         body: renderPrestiaBankActivity({
-          accountNumber: "24682468",
-          currency: "EUR",
+          accountNumber: account.number,
+          currency: account.currency,
           queries: [
             {
               from: "2026/04/09",
               to: "2026/10/05",
-              totalRow: 1,
+              totalRow: 3,
               totalPage: 1,
-              rows: [["2026/10/01", "合成入金 / SYNTHETIC", "", "2.50 EUR", "-"]],
+              rows: [
+                ["2026/10/01", "合成入金 / SYNTHETIC", "", "2.50 CHF", "-"],
+                ["2026/09/10", "合成手数料 / FEE", "0.75 CHF", "", "-"],
+                ["2026/09/10", "合成手数料 / FEE", "0.75 CHF", "", "-"],
+              ],
             },
           ],
         }),
-        rowCount: 1,
+        rowCount: 3,
       },
     ],
     statements: [
-      { issueMonth: "2026-09", bytes: pdf("a") },
-      { issueMonth: "2026-08", bytes: pdf("b") },
+      {
+        issueMonth: "2026-09",
+        bytes: savingsStatement(
+          account,
+          [
+            ["2026/09/10", "0.75", "", ["合成手数料"], "9.25"],
+            ["2026/09/10", "0.75", "", ["合成手数料"], "8.50"],
+          ],
+          ["2026/09/30", "8.50"],
+        ),
+      },
+      {
+        issueMonth: "2026-03",
+        bytes: savingsStatement(
+          account,
+          [["2026/03/10", "", "10.00", ["合成入金", "SYNTHETIC"], "10.00"]],
+          ["2026/03/31", "10.00"],
+        ),
+      },
+      {
+        issueMonth: "2026-02",
+        bytes: new TextEncoder().encode("%PDF-1.4\n% no text\n%%EOF\n"),
+      },
     ],
     statementError: "statement-type-unknown",
   });
@@ -565,18 +590,23 @@ test("PRESTIA statements: PDFs register as unparsed originals and a stopped walk
   expect((await persistRun(env.EVIDENCE, plan)).outcome).toBe("persisted");
   expect(await registerCollectionRun(env, { source: "prestia-bank", runId })).toMatchObject({
     outcome: "registered",
-    artifacts: 4,
+    artifacts: 5,
   });
   const artifacts = (
     await env.DB.prepare(
       "SELECT a.dataset,a.artifact_key,a.artifact_role,a.declared_media_type AS media_type FROM fetch_artifacts a WHERE a.fetch_run_id=(SELECT max(id) FROM fetch_runs WHERE source_id='prestia') ORDER BY a.artifact_key",
     ).all()
   ).results;
-  // No parser reads a statement: its dataset stays NULL (ADR 0042 amendment).
+  const statement = (month: string) => ({
+    dataset: "prestia-bank-statement-pdf",
+    artifact_key: `statement/${month}.pdf`,
+    artifact_role: "provider_export",
+    media_type: "application/pdf",
+  });
   expect(artifacts).toEqual([
     {
       dataset: "prestia-bank-activity-html",
-      artifact_key: "activity/24682468-EUR.html",
+      artifact_key: "activity/13571357-CHF.html",
       artifact_role: "sanitized_provider_capture",
       media_type: "text/html",
     },
@@ -586,27 +616,34 @@ test("PRESTIA statements: PDFs register as unparsed originals and a stopped walk
       artifact_role: "sanitized_provider_capture",
       media_type: "text/html",
     },
-    {
-      dataset: null,
-      artifact_key: "statement/2026-08.pdf",
-      artifact_role: "provider_export",
-      media_type: "application/pdf",
-    },
-    {
-      dataset: null,
-      artifact_key: "statement/2026-09.pdf",
-      artifact_role: "provider_export",
-      media_type: "application/pdf",
-    },
+    statement("2026-02"),
+    statement("2026-03"),
+    statement("2026-09"),
   ]);
-  expect(await sweep(env)).toMatchObject({ parsed: 2, error: 0 });
+  // The unreadable statement fails alone.
+  expect(await sweep(env)).toMatchObject({ parsed: 4, error: 1 });
   const published = (
     await env.DB.prepare(
-      "SELECT p.parser_name FROM published_parse_runs p JOIN parse_runs pr ON pr.id=p.parse_run_id JOIN fetch_artifacts a ON a.id=pr.fetch_artifact_id WHERE a.fetch_run_id=(SELECT max(id) FROM fetch_runs WHERE source_id='prestia') ORDER BY p.parser_name",
+      "SELECT p.parser_name,a.artifact_key FROM published_parse_runs p JOIN parse_runs pr ON pr.id=p.parse_run_id JOIN fetch_artifacts a ON a.id=pr.fetch_artifact_id WHERE a.fetch_run_id=(SELECT max(id) FROM fetch_runs WHERE source_id='prestia') ORDER BY a.artifact_key",
     ).all()
   ).results;
   expect(published).toEqual([
-    { parser_name: "prestia-bank-activity" },
-    { parser_name: "prestia-bank-balances" },
+    { parser_name: "prestia-bank-activity", artifact_key: "activity/13571357-CHF.html" },
+    { parser_name: "prestia-bank-balances", artifact_key: "balance.html" },
+    { parser_name: "prestia-bank-statement", artifact_key: "statement/2026-03.pdf" },
+    { parser_name: "prestia-bank-statement", artifact_key: "statement/2026-09.pdf" },
+  ]);
+  // Six rows are stored; the September fees show once each, as the activity
+  // states them, and the March row only the statement has is added.
+  const current = await createD1ObservationReader(env.DB).listTransactions({
+    source: "prestia",
+    account: "prestia-bank:account:13571357:CHF",
+    offset: 0,
+  });
+  expect(current.map((row) => [row.as_of.slice(0, 10), row.amount_text, row.parser])).toEqual([
+    ["2026-10-01", "2.50", "prestia-bank-activity@1.1.0"],
+    ["2026-09-10", "-0.75", "prestia-bank-activity@1.1.0"],
+    ["2026-09-10", "-0.75", "prestia-bank-activity@1.1.0"],
+    ["2026-03-10", "10.00", "prestia-bank-statement@1.0.0"],
   ]);
 });

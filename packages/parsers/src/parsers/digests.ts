@@ -131,7 +131,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/prestia-bank-html.ts":
       "ad7466be0bd1bbd0151855443e32ce53b70fa9a82bf96bfd53ee3e51a5daa6f0",
     "poc/observation-pipeline/src/parsers/prestia-bank-statement.ts":
-      "33ea15af352b9c2a758f706e2a6add36c5745eb8c27269f7300e96ee5a1bec34",
+      "c7ab6e1a9873a46abf09bc04db4f37cf0a17069eb11c683d9aa41e3aa3d12ac1",
     "poc/observation-pipeline/src/parsers/recruit-point.ts":
       "dc91eafac222daa50b0383ce5a15a2c06ac0fa9ceb78957b5f708d4e4a40c0bf",
     "poc/observation-pipeline/src/parsers/sbi-account-assets-current.ts":
@@ -227,7 +227,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/yodobashi.ts":
       "39c535f8d8b1d92e4d5878ebbca9c7c2c54d2a98cb43d81993f428143ce60bf2",
     "poc/observation-pipeline/src/pdf-text.ts":
-      "a66d20ef3c45e900da24ca5412e8f78f6d27c858ea628bf7182427fbc050995d",
+      "e65af76c9c6bc6f01e9eb6f0859d7f0228a90ba4a75d3c98617c1104c9d6ee17",
     "poc/observation-pipeline/src/sbi-shinsei-period-contract.ts":
       "4700253c653f928185ec45e38deb598d03b446e4dfad48427ab688c00174cf28",
     "poc/observation-pipeline/src/scheduled-payment.ts":
@@ -828,7 +828,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     },
     "prestia-bank-statement": {
       version: "1.0.0",
-      codeDigest: "2b28a7c55e284678b41e1bec1cf7a3728899a5b073872ca8da65d81d04d98ced",
+      codeDigest: "dbc788cf9ecc1ff4723738117f02a1cbc9f001d9a1949bdea6dcc6b3c46f35f7",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
