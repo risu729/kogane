@@ -104,7 +104,8 @@ const REQUESTED_RUN: Readonly<Record<string, string>> = {
   "collector-st-george": "this.#run(cron, time, true)",
   // Not a login decision: a requested run reads every statement (ADR 0042).
   "collector-prestia-bank": "this.#run(cron, time, true)",
-  "collector-sbi-vc-trade": 'this.#run(cron, time, accepted.action === "refresh-session")',
+  "collector-sbi-vc-trade":
+    'requested: true,\n        forceReauth: accepted.action === "refresh-session",',
 };
 
 describe("collector entrypoints", () => {
@@ -132,8 +133,9 @@ describe("collector entrypoints", () => {
         `return runCollectorOperation(request, "${workspace}", (cron, time`,
       );
       // Two collectors treat an accepted request as the operator's decision
-      // (ADR 0069, 2026-11-08 amendment) and PRESTIA reads every statement;
-      // the rest run exactly as the alarm.
+      // (ADR 0069, 2026-11-08 amendment); PRESTIA reads every statement and
+      // SBI VC every report document (ADR 0154). The rest run exactly as the
+      // alarm.
       expect(entrypoint).toContain(REQUESTED_RUN[workspace] ?? "this.runScheduled(cron, time)");
       const worker = readFileSync(join(REPO_ROOT, "services", workspace, "src/worker.ts"), "utf8");
       // V Point shares its collection runtime between scheduled RPC and durable owner jobs.

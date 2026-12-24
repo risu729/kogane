@@ -41,8 +41,19 @@ changed in 35 of 436, the previous in 22 of 452, the one before in 1 of 452.
 
 - A later correction of an old month is noticed about half a month late, or a
   month if that day's full read fails.
+- Between two full reads the collection-quality page shows the cells of old
+  documents as `stale`. They stay published.
 - A run needs no memory of earlier runs, so a lost state cannot hide a month.
 - After a change of what is linked or configured, request a run.
+
+## Verification
+
+- Tests cover the Tokyo dates that read everything, a windowed and a full
+  document read, the January run whose previous month is in the older year's
+  index, and that only a requested run asks for everything.
+- After the deploy: request one run and compare its document units with the
+  run before it. Then read the next scheduled run: `range: "recent"`, no
+  failure, and the older documents still published.
 
 ## Alternatives
 
