@@ -19,12 +19,16 @@ BEGIN SELECT RAISE(ABORT,'own_transfer_proposal_invalid'); END;
 --    the exception), and the highest rowids of a beneficial_owner relation and
 --    of an account mapping. A new relation or mapping makes the rule read every
 --    transfer row of the source again; new seals only those parses' rows.
+--    reads names what the Worker that wrote the marks looks for: a release that
+--    looks for more finds another value here and reads every row once, whichever
+--    Worker ran between the migration and its own upload.
 --    Operational state outside the source-revision ledger, like
 --    card_settlement_auto_cursor (0129).
 CREATE TABLE own_transfer_auto_cursor (
  singleton INTEGER PRIMARY KEY CHECK(singleton=1),
  seals INTEGER NOT NULL CHECK(seals>=0),
  owners INTEGER NOT NULL CHECK(owners>=0),
- mappings INTEGER NOT NULL CHECK(mappings>=0)
+ mappings INTEGER NOT NULL CHECK(mappings>=0),
+ reads TEXT NOT NULL
 ) STRICT;
-INSERT INTO own_transfer_auto_cursor VALUES(1,0,0,0);
+INSERT INTO own_transfer_auto_cursor VALUES(1,0,0,0,'');

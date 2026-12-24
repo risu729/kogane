@@ -60,6 +60,12 @@ const ACCOUNTS_BEFORE = "sbi-shinsei;";
 export const OWN_TRANSFER_AUTO_PER_RUN = 10;
 /** Identity seals one run reads at most; a longer backlog is read over several runs. */
 export const OWN_TRANSFER_AUTO_SEALS_PER_RUN = 5000;
+/**
+ * What this release looks for, stored with the cursor. Change it with every
+ * change that admits rows an earlier release left alone: the first run then
+ * reads every row again.
+ */
+export const OWN_TRANSFER_AUTO_READS = "own-transfer-stated-v1";
 /** Pairs whose rows one statement reads. */
 const PAIRS_PER_READ = 50;
 /** The ownership read's version, pinned in every proposal's manifest. */
@@ -90,9 +96,9 @@ export const OWN_TRANSFER_AUTO_MARKS_SQL = `SELECT
  (SELECT coalesce(max(rowid),0) FROM entity_relations WHERE kind='beneficial_owner') AS owners,
  (SELECT coalesce(max(rowid),0) FROM account_mappings) AS mappings`;
 export const OWN_TRANSFER_AUTO_CURSOR_SQL =
-  "SELECT seals,owners,mappings FROM own_transfer_auto_cursor WHERE singleton=1";
+  "SELECT seals,owners,mappings,reads FROM own_transfer_auto_cursor WHERE singleton=1";
 const ADVANCE_SQL =
-  "UPDATE own_transfer_auto_cursor SET seals=?,owners=?,mappings=? WHERE singleton=1";
+  "UPDATE own_transfer_auto_cursor SET seals=?,owners=?,mappings=?,reads=? WHERE singleton=1";
 
 interface Marks {
   seals: number;
@@ -249,11 +255,13 @@ export async function ownTransferAutoLane(
   const result: OwnTransferAutoResult = { read: 0, pairs: 0, adopted: 0, refused: 0, skipped: {} };
   const store = d1CommandStore(db);
   const marks = await store.first<Marks>(OWN_TRANSFER_AUTO_MARKS_SQL);
-  const cursor = await store.first<Marks>(OWN_TRANSFER_AUTO_CURSOR_SQL);
+  const cursor = await store.first<Marks & { reads: string }>(OWN_TRANSFER_AUTO_CURSOR_SQL);
   if (marks === null || cursor === null) return result;
-  const accountsMoved = marks.owners !== cursor.owners || marks.mappings !== cursor.mappings;
-  if (marks.seals === cursor.seals && !accountsMoved) return result;
-  const all = cursor.seals === 0 || accountsMoved;
+  const all =
+    cursor.reads !== OWN_TRANSFER_AUTO_READS ||
+    marks.owners !== cursor.owners ||
+    marks.mappings !== cursor.mappings;
+  if (marks.seals === cursor.seals && !all) return result;
   const next: Marks = {
     seals: all
       ? marks.seals
@@ -267,7 +275,12 @@ export async function ownTransferAutoLane(
   // adopted ones now claimed. A pair skipped is read again when one of its rows
   // is captured again, or an ownership or an account mapping is recorded.
   if (complete)
-    await store.batch([{ sql: ADVANCE_SQL, binds: [next.seals, next.owners, next.mappings] }]);
+    await store.batch([
+      {
+        sql: ADVANCE_SQL,
+        binds: [next.seals, next.owners, next.mappings, OWN_TRANSFER_AUTO_READS],
+      },
+    ]);
   return result;
 }
 
@@ -329,7 +342,8 @@ async function adoptPairs(
   const pins = { ...marks, identityEpoch: epoch.identity_epoch };
   // One pair's unexpected failure must not keep the others from being adopted.
   const failures: unknown[] = [];
-  for (let start = 0; start < pairs.length; start += PAIRS_PER_READ) {
+  let capped = false;
+  reading: for (let start = 0; start < pairs.length; start += PAIRS_PER_READ) {
     const slice = pairs.slice(start, start + PAIRS_PER_READ);
     const rows = new Map(
       (
@@ -341,7 +355,10 @@ async function adoptPairs(
       ).map((row) => [refOf([row.source_account, row.external_id]), row]),
     );
     for (const pair of slice) {
-      if (result.adopted === OWN_TRANSFER_AUTO_PER_RUN) return false;
+      if (result.adopted === OWN_TRANSFER_AUTO_PER_RUN) {
+        capped = true;
+        break reading;
+      }
       let outcome: Awaited<ReturnType<typeof adoptPair>>;
       try {
         outcome = await adoptPair(
@@ -361,6 +378,7 @@ async function adoptPairs(
   }
   // The tick fails and the cursor stays, so the failed pair is tried again.
   if (failures.length > 0) throw failures[0];
+  if (capped) return false;
   if (result.refused === 0) return true;
   const after = await store.first<{ identity_epoch: string }>(CURRENT_IDENTITY_EPOCH_SQL, []);
   return after?.identity_epoch === pins.identityEpoch;

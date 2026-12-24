@@ -10,7 +10,7 @@ confirmed, not the whole schema, and sets the rule this ledger exists to keep: *
 classified is kept** (`unclassified-keep`) and is out of scope for any cleanup — acceptance
 test G0-01.
 
-Schema digest: `416e57e8cda74e388cc10e268a2c3510471f5d721dcc9c1468dc404fdbfe9c16`
+Schema digest: `ca7a4a869078464311416d7c7774e19ab633dddb37e229ffc10965547eb04bb6`
 
 ## Summary
 
@@ -147,7 +147,7 @@ account_connection_review_state, active_releases, allocations, approvals, audit_
 | `ops_request_stages` | core-keep | change plans, approvals and receipts | yes | no | no | — | ops_request_stages_no_delete | 7 | 1 | 1 | 2 |
 | `ops_requests` | core-keep | change plans, approvals and receipts | yes | no | no | — | ops_requests_no_delete | 15 | 1 | 3 | 4 |
 | `origin_template_policies` | core-keep | sources, producers and routes | yes | yes | no | — | — | 8 | 1 | 0 | 0 |
-| `own_transfer_auto_cursor` | operational-mutable | bounded own-transfer scan progress | yes | no | no | — | — | 4 | 0 | 0 | 0 |
+| `own_transfer_auto_cursor` | operational-mutable | bounded own-transfer scan progress | yes | no | no | — | — | 5 | 0 | 0 | 0 |
 | `own_transfer_proposal_retirements` | core-keep | economic events | yes | no | yes | own_transfer_proposal_retirements_no_update | own_transfer_proposal_retirements_no_delete | 3 | 1 | 0 | 4 |
 | `own_transfer_proposals` | core-keep | economic events | yes | no | yes | own_transfer_proposals_no_update | own_transfer_proposals_no_delete | 19 | 1 | 2 | 5 |
 | `parse_coverage_claims` | core-keep | parse runs and observations | yes | no | yes | parse_coverage_claims_no_update | parse_coverage_claims_no_delete | 17 | 1 | 1 | 10 |

@@ -98,7 +98,10 @@ The cursor `own_transfer_auto_cursor` holds the highest rowids read of
 With nothing new a run reads only those marks. New seals make it read the
 transfer rows of those parses. A new ownership relation or account mapping makes
 it walk the bank's transactions once, one index seek per provider reference, so
-its cost grows with transactions and not with their captures. Each stated pair
+its cost grows with transactions and not with their captures. The cursor also
+names what the release that wrote it looks for (`OWN_TRANSFER_AUTO_READS`), so a
+release that admits more rows walks them once, even when an older Worker ran
+after its migration or after a rollback. Each stated pair
 is then judged on the newest published capture of its two rows, so a pair the
 rule never adopts (the yen to US dollar ones) costs the same however often it is
 captured. Only a pair about to be adopted has all its captures compared. A run

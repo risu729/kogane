@@ -32,6 +32,7 @@ import {
   OWN_TRANSFER_AUTO_MARKS_SQL,
   OWN_TRANSFER_AUTO_PER_RUN,
   OWN_TRANSFER_AUTO_PRODUCER,
+  OWN_TRANSFER_AUTO_READS,
   OWN_TRANSFER_AUTO_ROWS_SQL,
   OWN_TRANSFER_AUTO_TOUCHED_SQL,
   ownTransferAutoLane,
@@ -230,7 +231,11 @@ const zero: OwnTransferAutoResult = { read: 0, pairs: 0, adopted: 0, refused: 0,
 const count = async (sql: string) => (await db.prepare(sql).first<{ n: number }>())!.n;
 const events = () => count("SELECT count(DISTINCT event_id) AS n FROM economic_event_revisions");
 const cursorRow = () => db.prepare(OWN_TRANSFER_AUTO_CURSOR_SQL).first();
-const marksRow = () => db.prepare(OWN_TRANSFER_AUTO_MARKS_SQL).first();
+/** The cursor once this release has read everything stored. */
+const readAll = async () => ({
+  ...(await db.prepare(OWN_TRANSFER_AUTO_MARKS_SQL).first()),
+  reads: OWN_TRANSFER_AUTO_READS,
+});
 
 let accountA = "";
 let accountB = "";
@@ -251,9 +256,13 @@ test("without a recorded owner it adopts nothing, and with nothing new it reads 
     pairs: 1,
     skipped: { ownership_unresolved: 1 },
   });
-  expect(await cursorRow()).toEqual(await marksRow());
+  expect(await cursorRow()).toEqual(await readAll());
   expect(await lane()).toEqual(zero);
   expect(await events()).toBe(0);
+  // Another release wrote the cursor last: every row is read once more.
+  await db.prepare("UPDATE own_transfer_auto_cursor SET reads='another release'").run();
+  expect(await lane()).toMatchObject({ read: 2, pairs: 1, adopted: 0 });
+  expect(await cursorRow()).toEqual(await readAll());
 }, 60000);
 
 test("one owner on both sides: the pair becomes one sealed and logged transfer by rule decision", async () => {
@@ -331,7 +340,7 @@ test("a row it adopted is not read again when it is captured again", async () =>
   await capture(A, [debit(11, B)]);
   await capture(B, [credit(12, A)]);
   expect(await lane()).toEqual(zero);
-  expect(await cursorRow()).toEqual(await marksRow());
+  expect(await cursorRow()).toEqual(await readAll());
   expect(await events()).toBe(1);
 }, 60000);
 
@@ -501,8 +510,27 @@ test("at most ten pairs a run; the rest at the next", async () => {
   expect(await lane()).toMatchObject({ pairs: 12, adopted: OWN_TRANSFER_AUTO_PER_RUN });
   expect(await cursorRow()).toEqual(cursor);
   expect(await lane()).toMatchObject({ pairs: 2, adopted: 2 });
-  expect(await cursorRow()).toEqual(await marksRow());
+  expect(await cursorRow()).toEqual(await readAll());
   expect(await lane()).toEqual(zero);
+}, 60000);
+
+test("a run that fails a pair and then reaches the cap still fails its tick", async () => {
+  const refs = Array.from({ length: OWN_TRANSFER_AUTO_PER_RUN + 2 }, (_, index) => 141 + index * 2);
+  await capture(
+    A,
+    refs.map((ref) => debit(ref, B)),
+  );
+  await capture(
+    B,
+    refs.map((ref) => credit(ref + 1, A)),
+  );
+  const cursor = await cursorRow();
+  const before = await events();
+  const failing = racing(() => Promise.reject(new Error("synthetic failure")));
+  await expect(ownTransferAutoLane(failing, now)).rejects.toThrow("synthetic failure");
+  expect(await events()).toBe(before + OWN_TRANSFER_AUTO_PER_RUN);
+  expect(await cursorRow()).toEqual(cursor);
+  expect(await lane()).toMatchObject({ adopted: 2 });
 }, 60000);
 
 test("a reviewed withdrawal takes the transfer back, and the rule never adopts it again", async () => {
@@ -569,7 +597,7 @@ test("a reviewed withdrawal takes the transfer back, and the rule never adopts i
   const live = await count(
     "SELECT count(*) AS n FROM economic_event_revisions WHERE superseded_by IS NULL AND state='credited'",
   );
-  await db.prepare("UPDATE own_transfer_auto_cursor SET seals=0").run();
+  await db.prepare("UPDATE own_transfer_auto_cursor SET reads=''").run();
   expect((await lane()).adopted).toBe(0);
   expect(
     await count(
