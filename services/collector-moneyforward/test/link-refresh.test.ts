@@ -8,6 +8,14 @@ const NOW = Date.parse("2040-01-10T21:15:00.000Z");
 const jst = (ms: number) =>
   new Date(ms + 9 * 3_600_000).toISOString().replace(/\.\d{3}Z$/u, "+09:00");
 const HOUR = 3_600_000;
+const SITE = "https://account.moneyforward.com/yushan";
+/** The site's own sign-in, as its page's script runs it. */
+const SIGN_IN = [
+  "open https://moneyforward.com/vault?return_url=vpass://",
+  "/mfid/login?return_url=vpass%3A%2F%2F Bearer t.1",
+  "open https://id.moneyforward.com/oauth/authorize?x=1",
+  "/mfid/callback?code=c%2B1&state=s1",
+];
 
 interface Row {
   id: string;
@@ -47,7 +55,12 @@ function stream(text: string): Response {
 function provider(
   rows: Row[],
   options: {
+    /** Where opening the list's page ends, and where the ID sign-in ends. */
     landing?: string;
+    returned?: string;
+    /** What the site's API answers to the token and to the code. */
+    login?: () => Response;
+    callback?: () => Response;
     press?: (id: string) => Response;
     /** Minutes until a pressed link's update ends; Infinity never ends. */
     ends?: (id: string) => number;
@@ -65,11 +78,23 @@ function provider(
     open: async (url) => {
       steps.push(`open ${url}`);
       return {
-        url: new URL(options.landing ?? "https://account.moneyforward.com/yushan/accounts"),
+        url: new URL(
+          url.hostname === "id.moneyforward.com"
+            ? (options.returned ?? `${SITE}/mfid/callback?code=c%2B1&state=s1`)
+            : (options.landing ?? `${SITE}/auth/me?token=t.1&return_url=vpass%3A%2F%2F`),
+        ),
         response: new Response("<html></html>"),
       };
     },
     send: async (url, init) => {
+      if (url.pathname.startsWith("/mfid/")) {
+        const bearer = new Headers(init.headers).get("authorization");
+        steps.push(`${url.pathname}${url.search}${bearer ? ` ${bearer}` : ""}`);
+        return url.pathname === "/mfid/login"
+          ? (options.login?.() ??
+              Response.json({ redirect_url: "https://id.moneyforward.com/oauth/authorize?x=1" }))
+          : (options.callback?.() ?? Response.json({ redirect_url: "vpass://" }));
+      }
       if (init.method !== "POST") {
         expect(url.toString()).toBe("https://api.account.moneyforward.com/accounts");
         return stream(
@@ -123,13 +148,7 @@ describe("refreshLinks", () => {
       refused: 0,
       finished: 2,
     });
-    expect(steps).toEqual([
-      "open https://moneyforward.com/vault?return_url=vpass://",
-      "record 合成a",
-      "press a",
-      "record 合成b",
-      "press b",
-    ]);
+    expect(steps).toEqual([...SIGN_IN, "record 合成a", "press a", "record 合成b", "press b"]);
     expect(elapsed()).toBeLessThan(2 * 60_000);
     expect(secrets).toEqual(["a", "b", "c"]);
   });
@@ -148,7 +167,7 @@ describe("refreshLinks", () => {
       refused: 0,
       finished: 0,
     });
-    expect(steps).toHaveLength(1);
+    expect(steps).toEqual(SIGN_IN);
   });
 
   test("a refused press is not repeated and does not stop the others", async () => {
@@ -197,13 +216,36 @@ describe("refreshLinks", () => {
     expect(elapsed()).toBeLessThanOrEqual(5 * 60_000 + 10_000);
   });
 
-  test("another landing page, such as a sign-in, presses nothing", async () => {
-    const { ports, steps } = provider([row("a", 30)], {
-      landing: "https://id.moneyforward.com/sign_in",
+  for (const [name, options, reasonCode, steps] of [
+    [
+      "a sign-in page",
+      { landing: "https://id.moneyforward.com/sign_in" },
+      "unexpected-redirect",
+      1,
+    ],
+    ["no token", { landing: `${SITE}/auth/me?return_url=vpass%3A%2F%2F` }, "invalid-response", 1],
+    ["a refused token", { login: () => new Response("{}", { status: 401 }) }, undefined, 2],
+    ["no address for the token", { login: () => Response.json({}) }, "invalid-response", 2],
+    [
+      "an ID page that asks",
+      { returned: "https://id.moneyforward.com/x" },
+      "unexpected-redirect",
+      3,
+    ],
+    [
+      "another account's sign-in",
+      { callback: () => Response.json({ email: "synthetic@example.invalid" }) },
+      "session-not-authenticated",
+      4,
+    ],
+  ] as const)
+    test(`${name} on the way in presses nothing`, async () => {
+      const site = provider([row("a", 30)], options);
+      const error = await refreshLinks(site.ports).catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(Error);
+      expect((error as { reasonCode?: string }).reasonCode).toBe(reasonCode as string);
+      expect(site.steps).toEqual(SIGN_IN.slice(0, steps));
     });
-    await expect(refreshLinks(ports)).rejects.toMatchObject({ reasonCode: "unexpected-redirect" });
-    expect(steps).toHaveLength(1);
-  });
 
   test("a stream that ends without the list, or is refused, fails", async () => {
     for (const answer of [
@@ -211,7 +253,9 @@ describe("refreshLinks", () => {
       () => new Response("denied", { status: 403 }),
     ]) {
       const { ports } = provider([]);
-      await expect(refreshLinks({ ...ports, send: async () => answer() })).rejects.toThrow();
+      const send: LinkRefreshPorts["send"] = async (url, init) =>
+        url.pathname === "/accounts" ? answer() : ports.send(url, init);
+      await expect(refreshLinks({ ...ports, send })).rejects.toThrow();
     }
   });
 });

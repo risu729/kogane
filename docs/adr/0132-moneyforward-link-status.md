@@ -164,7 +164,8 @@ adopted from the comparison.
 
 ### Every healthy link updated before the collection (2026-12-24 UTC)
 
-- Status: proposed (accepted when the PR that adds it merges)
+- Status: accepted (merged 2026-12-24 in
+  [#2198](https://github.com/risu729/kogane/pull/2198))
 
 MoneyForward logs in to each linked institution by itself, at a time that
 varies, and the institution then sends the owner a login notice. The owner
@@ -177,6 +178,9 @@ The daily `moneyforward-me` run now presses 更新 through the list of every lin
 ([shape](../sources/moneyforward.md#every-link-listed-and-refreshed-on-2026-12-24)),
 which the `/accounts` page does not show in full:
 
+- **Sign-in:** the page of that list belongs to another MoneyForward site. The
+  collector signs in there with the ME session it has, by
+  [the steps the page's own script takes](../sources/moneyforward.md#the-account-site-signs-in-with-a-script-observed-2026-12-24).
 - **When:** after the sign-in is proven and before any stored page is read. The
   index is read again afterwards, so the saved pages are the updated ones.
 - **Which links:** those MoneyForward reports as normal, not suspended, with a

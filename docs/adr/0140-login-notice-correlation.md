@@ -342,7 +342,8 @@ receipt or logs.
 
 ## Amendment 2026-12-24 · A recorded press explains the notice
 
-- Status: proposed (accepted when the PR that adds it merges)
+- Status: accepted (merged 2026-12-24 in
+  [#2198](https://github.com/risu729/kogane/pull/2198))
 - Decided by: the owner asked for it on 2026-12-24 13:40 UTC. The window below
   is an agent's design.
 

@@ -359,7 +359,8 @@ async function runLinkRefresh(
     fetcher(input, { ...init, signal: AbortSignal.timeout(REFRESH_REQUEST_TIMEOUT_MS) });
   try {
     const result = await refreshLinks({
-      open: (url) => followGetRedirects(url, cookies, bounded),
+      open: async (url) =>
+        selectActiveAccount(await followGetRedirects(url, cookies, bounded), cookies, bounded),
       send: (url, init) => {
         const headers = new Headers({ ...BROWSER_HEADERS, origin: ACCOUNT_ORIGIN });
         new Headers(init.headers).forEach((value, name) => headers.set(name, value));
