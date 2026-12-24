@@ -519,6 +519,29 @@ test("a stopped occurrence is retried only until the pattern's next occurrence a
     await retryableOccurrence(db, "mizuho-bank", Date.parse("2026-06-02T21:25:00.000Z")),
   ).toBeNull();
   expect(await retryableOccurrence(db, "mizuho-bank")).toBeNull();
+  // A weekday-evening extra run ends the stop's period that evening instead:
+  // June 2 is a Tuesday, 18:00 is 09:00Z.
+  const row = await db
+    .prepare("SELECT pattern_json FROM collection_schedules WHERE id='mizuho-bank'")
+    .first<{ pattern_json: string }>();
+  const setPattern = (json: string) =>
+    db
+      .prepare("UPDATE collection_schedules SET pattern_json=? WHERE id='mizuho-bank'")
+      .bind(json)
+      .run();
+  await setPattern(
+    JSON.stringify({
+      ...JSON.parse(row!.pattern_json),
+      extraRuns: [{ time: "18:00", weekdays: [1, 2, 3, 4, 5] }],
+    }),
+  );
+  expect(
+    await retryableOccurrence(db, "mizuho-bank", Date.parse("2026-06-02T08:59:59.999Z")),
+  ).toEqual({ id: "synthetic-deferred", nominal_at: "2026-06-01T21:25:00.000Z" });
+  expect(
+    await retryableOccurrence(db, "mizuho-bank", Date.parse("2026-06-02T09:00:00.000Z")),
+  ).toBeNull();
+  await setPattern(row!.pattern_json);
   // Re-enabled now, the alarm claims its due nominal occurrence and replays
   // neither old stop.
   let calls = 0;

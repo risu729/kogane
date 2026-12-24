@@ -441,8 +441,12 @@ extra runs.
 
 No migration and no stored schedule changes with this amendment: SBI
 Securities' evening run is a settings revision after the deploy. A Processor
-from before this amendment refuses a pattern with `extraRuns`, so a rollback
-past it needs the extra run removed first.
+from before this amendment cannot compute the next occurrence of a pattern with
+`extraRuns`: after a rollback past it, that job claims none of its runs, the
+morning one included, and its alarm retries every minute, and the page of that
+release cannot save the job, because it keeps the field. Remove the extra runs
+before such a rollback, or after it with `kogane.schedules.job.update` and a
+pattern without them.
 
 The model tests cover the order of a morning and a weekday-evening run over a
 weekend and every refused shape; `delegated-settings.test.ts` the agent

@@ -389,6 +389,10 @@ rollback of a commit older than this rule (before
 not succeeded and fails closed with "none of the newest 100 production
 deployments succeeded". Roll back only to a commit that contains it.
 
+A Processor from before 2026-12-24 also stops every run of a schedule job that
+has extra runs; remove them first
+([ADR 0039 amendment](adr/0039-alarm-schedule-management.md#amendment-a-daily-job-may-have-further-runs-2026-12-24)).
+
 Concurrency alone would not be enough. GitHub states that ordering is not
 guaranteed, a manual dispatch or re-run of an older commit can start after a
 newer release, and a pending main CI run can be replaced, so a run for an older

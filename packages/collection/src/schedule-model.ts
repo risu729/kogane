@@ -8,8 +8,8 @@ export interface DailyRun {
 }
 export type SchedulePattern =
   /**
-   * `extraRuns` are further runs of the same job on its days, each at its own
-   * time and weekdays; absent when the job has one time (ADR 0039, amendment
+   * `extraRuns` are further runs of the same job, each at its own time and
+   * weekdays; absent when the job has one time (ADR 0039, amendment
    * of 2026-12-24).
    */
   ({ kind: "daily"; extraRuns?: DailyRun[] } & DailyRun) | { kind: "interval"; minutes: number };

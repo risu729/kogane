@@ -24,7 +24,14 @@ const delegatedSchedulePatternSchema = z.discriminatedUnion("kind", [
     .strictObject({
       kind: z.literal("daily"),
       ...dailyRunShape,
-      extraRuns: z.array(z.strictObject(dailyRunShape)).min(1).max(MAX_EXTRA_RUNS).optional(),
+      extraRuns: z
+        .array(z.strictObject(dailyRunShape))
+        .min(1)
+        .max(MAX_EXTRA_RUNS)
+        .optional()
+        .describe(
+          "Further runs of the job; no two runs, the first included, may share a time. Omit to keep one run.",
+        ),
     })
     .refine((pattern) => distinctRunTimes([pattern, ...(pattern.extraRuns ?? [])])),
   z.strictObject({ kind: z.literal("interval"), minutes: z.int().min(5).max(1440) }),

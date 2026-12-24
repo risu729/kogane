@@ -535,6 +535,17 @@ function ScheduleCard({
       ? { "aria-invalid": true as const, "aria-describedby": problemId }
       : {};
   const runs = pattern.kind === "daily" ? dailyRuns(pattern) : [];
+  // Adding or removing a run takes its own button away, so focus moves to a
+  // run's time: the new one, or the one before the removed one.
+  const timeInputs = useRef<(HTMLInputElement | null)[]>([]);
+  const [focus, setFocus] = useState<{ run: number } | null>(null);
+  useEffect(() => {
+    if (focus !== null) timeInputs.current[focus.run]?.focus();
+  }, [focus]);
+  const setRuns = (next: DailyRun[], run: number) => {
+    setPattern(patternOf(next));
+    setFocus({ run });
+  };
   const setRun = (index: number, run: DailyRun) =>
     setPattern(patternOf(runs.map((current, i) => (i === index ? run : current))));
   async function save(event: FormEvent) {
@@ -626,6 +637,9 @@ function ScheduleCard({
                       実行時刻{ordinal}
                       <input
                         {...described("time", index)}
+                        ref={(input) => {
+                          timeInputs.current[index] = input;
+                        }}
                         aria-label={`${name(value.id)}の実行時刻${ordinal}`}
                         type="time"
                         required
@@ -665,7 +679,12 @@ function ScheduleCard({
                       <button
                         type="button"
                         className="button"
-                        onClick={() => setPattern(patternOf(runs.filter((_, i) => i !== index)))}
+                        onClick={() =>
+                          setRuns(
+                            runs.filter((_, i) => i !== index),
+                            index - 1,
+                          )
+                        }
                       >
                         {index + 1}つ目の実行時刻を削除
                       </button>
@@ -677,7 +696,7 @@ function ScheduleCard({
                 <button
                   type="button"
                   className="button"
-                  onClick={() => setPattern(patternOf([...runs, { time: "", weekdays: [] }]))}
+                  onClick={() => setRuns([...runs, { time: "", weekdays: [] }], runs.length)}
                 >
                   実行時刻を追加
                 </button>
@@ -707,6 +726,7 @@ function ScheduleCard({
           </label>
           {patternProblem ? (
             <p className="field-problem" id={problemId}>
+              {patternProblem.run === 0 ? "" : `${patternProblem.run + 1}つ目の実行時刻: `}
               {patternProblem.text}
             </p>
           ) : null}

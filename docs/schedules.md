@@ -63,9 +63,9 @@ job); and a verification time that is missing or more than five minutes after
 the browser's now (the browser's clock may trail the Processor's). The Processor
 checks all of it again. An `invalid_reference` it answers anyway (the registered
 reference changed after the page read it) is said on the URL field. A job edit
-likewise says beside the field that a daily job needs a time and at least one
-weekday, and an interval job a whole number of minutes from 5 to 1440, and its
-save stays unavailable until then.
+likewise says beside the field that each run of a daily job needs a time no
+other run of it has and at least one weekday, and an interval job a whole number
+of minutes from 5 to 1440, and its save stays unavailable until then.
 
 Sources marked `not-found` have no known window; that is not a claim that
 maintenance never happens. A rule changes only through an operator's edit or an

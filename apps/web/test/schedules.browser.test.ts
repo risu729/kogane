@@ -666,11 +666,18 @@ describe.if(runnable)("operator schedule administration", () => {
       await card.getByRole("button", { name: "実行時刻を追加", exact: true }).click();
       const second = card.getByLabel("ソニー銀行の実行時刻（2つ目）", { exact: true });
       expect(await save.isDisabled()).toBe(true);
+      const focused = () =>
+        page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? null);
+      expect(await focused()).toBe("ソニー銀行の実行時刻（2つ目）");
       await second.fill("06:00");
-      await card.getByText("同じ実行時刻が2つあります。", { exact: false }).waitFor();
+      await card
+        .getByText("2つ目の実行時刻: 同じ実行時刻が2つあります。", { exact: false })
+        .waitFor();
       expect(await second.getAttribute("aria-invalid")).toBe("true");
       await second.fill("18:00");
-      await card.getByText("実行する曜日を1つ以上選んでください。", { exact: true }).waitFor();
+      await card
+        .getByText("2つ目の実行時刻: 実行する曜日を1つ以上選んでください。", { exact: true })
+        .waitFor();
       const days = card.getByRole("group", { name: "実行する曜日（2つ目）", exact: true });
       for (const day of ["月", "金"]) await days.getByLabel(day, { exact: true }).check();
       await save.click();
@@ -687,6 +694,7 @@ describe.if(runnable)("operator schedule administration", () => {
       // The stored second time is read back, and removing it leaves the one time.
       await card.getByRole("button", { name: "2つ目の実行時刻を削除", exact: true }).click();
       expect(await second.count()).toBe(0);
+      expect(await focused()).toBe("ソニー銀行の実行時刻");
       await save.click();
       await card.getByRole("status").getByText("保存しました。", { exact: true }).waitFor();
       expect(writes).toHaveLength(2);
