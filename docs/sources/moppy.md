@@ -75,6 +75,11 @@ at E, cost 2. A fresh login could change the inactivity clock. Before
 scheduling any access, establish whether a recurring read changes that
 clock. Stop if sign-in or additional verification is required.
 
+On 2026-12-24 at 14:06 UTC the owner decided that a sign-in that extends the
+expiry is fine, so the clock no longer blocks scheduled access. Sign-in
+challenges still do
+([route check](../new-collector-feasibility.md#member-sign-ins-2026-12-24-utc)).
+
 ### My Page summary projection
 
 [ADR 0147](../adr/0147-moppy-balance.md) accepts a single UTF-8
