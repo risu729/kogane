@@ -82,7 +82,7 @@ scanned workspaces keeps its row below with `EXECUTED_U04`.
 | `experiments/cloudflare-browser-run` | `isolate-or-promote` | docs/research/cloudflare-browser-run.md (code removed) | `0f1e5b1fe337` | 2026-12-24: Worker kogane-vpass-browser-run-20260825 absent from the live Workers; it, its secrets and its sessions were deleted on 2026-08-26 |
 | `experiments/cloudflare-runtime-probe` | `isolate` | docs/research/cloudflare-runtime.md (code removed) | `0f1e5b1fe337` | 2026-12-24: Worker kogane-vpass-runtime-probe-20260825 absent from the live Workers; it and its Durable Object namespace were deleted on 2026-08-26, and its container application was never created |
 | `experiments/tamia-tcp-bridge` | `promote-service-if-used` | docs/research/tamia-tcp-bridge.md (code removed) | `0f1e5b1fe337` | 2026-12-24: Worker kogane-tamia-tcp-bridge-20260825 absent from the live Workers; it and its secret were deleted on 2026-08-26, and the shared tamia Tunnel is not the probe's and stays |
-| `services/collector-vpoint-pay` | `retire-legacy-service` | docs/legacy-retirement.md (code removed; notices are recorded by services/collector-vpoint) | `9d3ef4fd6f75` | 2026-12-24: Worker kogane-vpoint-pay-collector-poc still deployed but idle, with no route, schedule, queue or email rule; its deletion through risu729/infra is approved and pending |
+| `services/collector-vpoint-pay` | `retire-legacy-service` | docs/legacy-retirement.md (code removed; notices are recorded by services/collector-vpoint) | `9d3ef4fd6f75` | 2026-12-24: Worker kogane-vpoint-pay-collector-poc and its empty Durable Object namespace deleted through risu729/infra PR 748, absence verified at 18:36 UTC; objects in the shared DATA bucket stay |
 
 ## Directories
 

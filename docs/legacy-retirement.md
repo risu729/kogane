@@ -129,6 +129,14 @@ to be stopped or changed (2026-12-23 10:32 UTC). Checks on 2026-12-23:
   is deleted. The `v-point-pay` collector id and its ingest route stay
   registered, so any run it wrote remains readable.
 
+The owner approved the deletion on 2026-12-24 at 11:18 UTC. The Email Routing
+rule `kogane-vpoint-pay` was
+[removed first](https://github.com/risu729/infra/actions/runs/51592187725), so
+its address now goes to fumi. At 18:36 UTC the
+[deletion job of infra](https://github.com/risu729/infra/actions/runs/51644962318)
+deleted the Worker. A live reading right after it found neither the Worker nor
+its Durable Object namespace, and `kogane-vpoint-collector-poc` was unchanged.
+
 The disabled `vpoint-pay` entry in `config/alarm-jobs.json` stays, unsupported
 and without a Worker: it is the app collection job that the schedule and
 collection-quality readings name.

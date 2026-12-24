@@ -118,7 +118,7 @@
       "proposedAction": "retire-legacy-service",
       "result": "docs/legacy-retirement.md (code removed; notices are recorded by services/collector-vpoint)",
       "lastCommit": "9d3ef4fd6f75e17bca349eed6b2fc213f440e389",
-      "liveResourceCheck": "2026-12-24: Worker kogane-vpoint-pay-collector-poc still deployed but idle, with no route, schedule, queue or email rule; its deletion through risu729/infra is approved and pending"
+      "liveResourceCheck": "2026-12-24: Worker kogane-vpoint-pay-collector-poc and its empty Durable Object namespace deleted through risu729/infra PR 748, absence verified at 18:36 UTC; objects in the shared DATA bucket stay"
     }
   ],
   "directories": [
