@@ -284,7 +284,7 @@ export interface CardPurchaseCardStatement {
 export interface CardPurchaseCard {
   accountId: string;
   sourceId: CardPurchaseSourceId;
-  /** The account's stored label (`accounts.label`), or null when the store has no row for it. */
+  /** The account's label as the account list shows it (ADR 0120), or null when the store has no row for it. */
   label: string | null;
   /** Live purchase and refund events of this card in the filter. */
   events: number;

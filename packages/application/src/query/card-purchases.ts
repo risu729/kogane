@@ -91,6 +91,7 @@ import {
 } from "../../../read-model/src/card-usage.ts";
 import type { SqlExecutor } from "../../../read-model/src/reader.ts";
 import { cardUsageFactOf } from "../card-usage-fact.ts";
+import { readAccountLabels } from "./account-labels.ts";
 import { loadPendingPostedCandidates } from "./card-purchase-candidates.ts";
 import { decodeCursorJson, encodeCursorJson } from "./cursor.ts";
 
@@ -270,10 +271,6 @@ export const USAGE_MONTH_SELECTION_SQL = SELECTION_SQL.replace(
 );
 if (!SELECTION_SQL.includes(EVENT_ID_PREDICATE) || USAGE_MONTH_SELECTION_SQL === SELECTION_SQL)
   throw new Error("card_purchase_selection_sql_changed");
-
-/** The stored label of each listed account, by primary key. */
-export const ACCOUNT_LABELS_SQL = `SELECT a.id,a.label FROM json_each(?1) w
- JOIN accounts a ON a.id=w.value`;
 
 /**
  * The stored facts (validated before anything is shown), the evidence and the
@@ -959,13 +956,11 @@ export async function queryCardPurchaseCards(
 
   // Only the listed cards' statements, settlements and labels are read.
   const { statements, settlements } = await statementChain(sql, listedEvents);
-  const accountIds = [...new Set(listed.map((card) => card[0]!.accountId))];
-  const labels = new Map<string, string>();
-  if (accountIds.length > 0)
-    for (const row of await sql.all<{ id: string; label: string }>(ACCOUNT_LABELS_SQL, [
-      JSON.stringify(accountIds),
-    ]))
-      labels.set(row.id, row.label);
+  // An account is named as the account list names it (ADR 0120).
+  const labels = await readAccountLabels(
+    sql,
+    listed.map((card) => card[0]!.accountId),
+  );
   const { unrecognizedCurrentRows, unrecognizedReasons } = await currentUsage(sql, []);
 
   const cards = listed.map((cardEvents): CardPurchaseCard => {

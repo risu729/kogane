@@ -6,8 +6,10 @@ import { env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { d1Executor } from "../../../packages/read-model/src/d1.ts";
 import {
+  accountLabel,
   displayAccountLabel,
   entityAccountLabels,
+  readAccountLabels,
 } from "../../../packages/application/src/query/account-labels.ts";
 import { observationOrganizations } from "../../../packages/application/src/query/observation-organization.ts";
 import { organizedFilterOptions } from "../../../packages/application/src/query/organized-filter-options.ts";
@@ -193,6 +195,44 @@ describe("aggregator connection labels", () => {
     expect(displayAccountLabel("owner", "manual", entity)).toBe("owner");
     expect(displayAccountLabel("rule", "rule", entity)).toBe("entity");
     expect(displayAccountLabel("rule", "rule", undefined)).toBe("rule");
+  });
+});
+
+describe("one label per account named by id", () => {
+  const row = (label: string, method: "rule" | "manual" = "rule") => ({ label, method });
+  const entity = { label: "entity", origin: "card-name" as const };
+
+  it("takes the owner's agreed manual label, the entity's, the mappings', then the stored one", () => {
+    expect(accountLabel([row("rule"), row("owner", "manual")], entity, "stored")).toEqual({
+      label: "owner",
+      origin: "manual",
+    });
+    expect(
+      accountLabel([row("owner", "manual"), row("other", "manual")], entity, "stored"),
+    ).toEqual(entity);
+    expect(accountLabel([row("rule"), row("rule")], undefined, "stored")).toEqual({
+      label: "rule",
+      origin: "mapping",
+    });
+    expect(accountLabel([row("rule"), row("other")], undefined, "stored")).toEqual({
+      label: "stored",
+      origin: "mapping",
+    });
+  });
+
+  it("reads the label the account list shows, and nothing for an unknown id", async () => {
+    const list = await readIdentityPage(sql(), "account-list", {
+      source: "moneyforward-me",
+      offset: 0,
+      mode: "latest",
+    });
+    const shown = (list.rows as { account: string; label: string }[]).find(
+      (item) => item.account === direct.account,
+    )!;
+    expect(
+      await readAccountLabels(sql(), [direct.account, direct.account, "account-none"]),
+    ).toEqual(new Map([[direct.account, shown.label]]));
+    expect(await readAccountLabels(sql(), [])).toEqual(new Map());
   });
 });
 

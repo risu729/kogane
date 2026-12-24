@@ -22,8 +22,8 @@ import {
   cardFigures,
   type CardPurchaseLine,
 } from "../../domain/src/card-purchase-view.ts";
+import { ACCOUNT_LABELS_SQL } from "../src/query/account-labels.ts";
 import {
-  ACCOUNT_LABELS_SQL,
   CARD_PURCHASE_PAGE_SIZE,
   type CardPurchaseLinesQuery,
   CURRENT_SQL,

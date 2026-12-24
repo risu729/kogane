@@ -7,7 +7,8 @@
 import type { AccountConnection } from "../../../observation-shared/src/account-connection-contract.ts";
 import type { SqlExecutor } from "../../../read-model/src/reader.ts";
 export type { AccountConnection };
-const REVIEWS_SQL =
+/** Every current connection review, bounded; the account labels read it (ADR 0120). */
+export const CONNECTION_REVIEWS_SQL =
   "SELECT * FROM current_account_connection_reviews ORDER BY producer_id,connection_key LIMIT 65";
 interface ReviewRow {
   producer_id: string;
@@ -64,7 +65,7 @@ function presentation(row: ReviewRow): AccountConnection {
 }
 /** Every current review; more than the inventory bound is refused, not cut. */
 async function reviews(sql: SqlExecutor): Promise<ReviewRow[]> {
-  const rows = await sql.all<ReviewRow>(REVIEWS_SQL, []);
+  const rows = await sql.all<ReviewRow>(CONNECTION_REVIEWS_SQL, []);
   if (rows.length > 64) throw new Error("connection_inventory_limit");
   return rows;
 }

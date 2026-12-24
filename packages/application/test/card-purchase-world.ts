@@ -419,14 +419,15 @@ export class PurchaseWorld {
       );
     this.mappings.set(sourceAccountId, revision);
     const mapping = `${sourceAccountId}-r${revision}`;
+    // As the identity rules do, the mapping carries the label of its account.
     this.run(
       `INSERT INTO account_mappings(id,source_account_id,revision,account_id,method,reason,policy_version,created_at,label,status)
-       VALUES(?,?,?,?,'rule','synthetic',1,?,'synthetic','identified')`,
+       SELECT ?,?,?,id,'rule','synthetic',1,?,label,'identified' FROM accounts WHERE id=?`,
       mapping,
       sourceAccountId,
       revision,
-      accountId,
       NOW,
+      accountId,
     );
     const run = `ir-${parse}`;
     this.run(
