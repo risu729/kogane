@@ -25,6 +25,8 @@ interface Call {
   owner: string;
   label: string;
   sentMs: number;
+  /** What a D1 call binds, statement by statement. */
+  binds: unknown;
   stalled?: boolean;
   execute: () => unknown;
   resolve: (value: unknown) => void;
@@ -59,7 +61,7 @@ export class World {
   calls: Call[] = [];
   timers: Timer[] = [];
   /** Writes whose caller already saw an error and which have not landed yet. */
-  zombies: { label: string; owner: string; execute: () => unknown }[] = [];
+  zombies: { label: string; owner: string; binds: unknown; execute: () => unknown }[] = [];
   /** Isolates that stopped: their timers and answers are gone. */
   readonly dead = new Set<string>();
   #owner = "main";
@@ -136,7 +138,7 @@ export class World {
     this.dead.add(owner);
     this.timers = this.timers.filter((timer) => timer.owner !== owner);
     for (const call of this.calls.filter((entry) => entry.owner === owner && !entry.stalled))
-      this.zombies.push({ label: call.label, owner, execute: call.execute });
+      this.zombies.push(call);
     this.calls = this.calls.filter((call) => call.owner !== owner);
   }
 
@@ -177,7 +179,12 @@ export class World {
   }
 
   /** Something `owner` waits for. It happens when the explorer settles it. */
-  event(owner: string, label: string, execute: () => unknown): Promise<unknown> {
+  event(
+    owner: string,
+    label: string,
+    execute: () => unknown,
+    binds: unknown = null,
+  ): Promise<unknown> {
     return new Promise((resolve, reject) => {
       if (this.dead.has(owner)) return;
       this.calls.push({
@@ -185,6 +192,7 @@ export class World {
         owner,
         label,
         sentMs: this.nowMs,
+        binds,
         execute,
         resolve,
         reject,
@@ -194,31 +202,41 @@ export class World {
 
   /** A D1 binding for `owner`. SQLite's `now` is the virtual clock. */
   database(owner: string, label: (sql: string) => string): D1Database {
-    const send = (name: string, execute: () => unknown) => this.event(owner, name, execute);
+    const send = (name: string, binds: unknown, execute: () => unknown) =>
+      this.event(owner, name, execute, binds);
     const one = (sql: string, values: unknown[]) => {
+      // A statement that names the time is compiled for it; the rest are reused.
+      const timed = sql.includes("'now'");
       const now = new REAL.Date(this.nowMs).toISOString().replace("T", " ").replace("Z", "");
-      const statement = this.sqlite.prepare(sql.replaceAll("'now'", `'${now}'`));
+      const statement = timed
+        ? this.sqlite.prepare(sql.replaceAll("'now'", `'${now}'`))
+        : this.sqlite.query(sql);
       try {
         if (/^\s*SELECT/iu.test(sql))
           return { results: statement.all(...(values as never[])), meta: { changes: 0 } };
         return { results: [], meta: { changes: statement.run(...(values as never[])).changes } };
       } finally {
-        statement.finalize();
+        if (timed) statement.finalize();
       }
     };
     const prepare = (sql: string, values: unknown[] = []): Record<string, unknown> => ({
       sql,
       values,
       bind: (...next: unknown[]) => prepare(sql, next),
-      run: () => send(label(sql), () => one(sql, values)),
-      all: () => send(label(sql), () => one(sql, values)),
-      first: () => send(label(sql), () => one(sql, values).results[0] ?? null),
+      run: () => send(label(sql), values, () => one(sql, values)),
+      all: () => send(label(sql), values, () => one(sql, values)),
+      first: () => send(label(sql), values, () => one(sql, values).results[0] ?? null),
     });
     return {
       prepare,
       batch: (statements: { sql: string; values: unknown[] }[]) =>
-        send(label(statements[0]!.sql), () =>
-          this.sqlite.transaction(() => statements.map((entry) => one(entry.sql, entry.values)))(),
+        send(
+          label(statements.map((entry) => entry.sql).join(";\n")),
+          statements.map((entry) => entry.values),
+          () =>
+            this.sqlite.transaction(() =>
+              statements.map((entry) => one(entry.sql, entry.values)),
+            )(),
         ),
     } as unknown as D1Database;
   }

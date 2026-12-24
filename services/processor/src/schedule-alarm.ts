@@ -38,14 +38,47 @@ function logAlarm(record: Record<string, unknown>): void {
 }
 /** Where an alarm was when it threw, so a lost bookkeeping step is named. */
 type AlarmPhase = "load" | "plan" | "claim" | "dispatch" | "record";
+/** The longest `inTurn` waits for the one before it: D1 answers or fails well within it. */
+const TURN_WAIT_MS = 30_000;
 export class ScheduleAlarm extends DurableObject<Env> {
+  #turn: Promise<unknown> = Promise.resolve();
+  /**
+   * Runs `reconcile` and the alarm's planning one at a time, so neither sets
+   * the reservation from a job row the other has since moved. Not
+   * `blockConcurrencyWhile`: when its callback throws or takes 30 seconds the
+   * platform resets the object, and a D1 failure while the processor tick
+   * repairs a job's reservation then stopped the collection this object was
+   * awaiting (ADR 0085, amendment of 2026-12-24). A turn whose predecessor
+   * hangs starts after `TURN_WAIT_MS`: the claims are compare-and-set, and the
+   * tick repairs a reservation set from an old row.
+   */
+  private async inTurn<T>(action: () => Promise<T>): Promise<T> {
+    const before = this.#turn;
+    let finish!: () => void;
+    this.#turn = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        before,
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, TURN_WAIT_MS);
+        }),
+      ]);
+      clearTimeout(timer);
+      return await action();
+    } finally {
+      finish();
+    }
+  }
   async alarmTime(): Promise<string | null> {
     const value = await this.ctx.storage.getAlarm();
     return value === null ? null : new Date(value).toISOString();
   }
   async reconcile(id: string): Promise<string | null> {
     jobFor(id);
-    return this.ctx.blockConcurrencyWhile(async () => {
+    return this.inTurn(async () => {
       await this.ctx.storage.put("job", id);
       const row = await readSchedule(this.env.DB, id);
       if (!row.enabled || !row.next_nominal_at) {
@@ -81,7 +114,7 @@ export class ScheduleAlarm extends DurableObject<Env> {
     try {
       await this.performAlarm(trace);
     } catch (error) {
-      // Logged first: a reset object can refuse the re-arm below as well.
+      // Logged first: an object being reset can refuse the re-arm below.
       // The log never stands between the failure and the re-arm.
       try {
         console.error(
@@ -115,7 +148,7 @@ export class ScheduleAlarm extends DurableObject<Env> {
       return;
     }
     trace.jobId = id;
-    const pending = await this.ctx.blockConcurrencyWhile(async () => {
+    const pending = await this.inTurn(async () => {
       const row = await readSchedule(this.env.DB, id);
       trace.phase = "plan";
       if (!row.enabled || !row.next_nominal_at) {

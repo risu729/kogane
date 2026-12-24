@@ -29,7 +29,9 @@ the job back and says how the stored settings compare with the change
 ([below](#after-an-answer-that-does-not-say-what-is-stored)). A successful
 database save with pending reservation is not an armed alarm. The five-minute
 processor job repairs pending reservations; deployment bootstrap can also
-reconcile them.
+reconcile them. A repair that fails, for example because D1 does not answer, is
+tried again by the next one and does not disturb a collection the job is running
+([ADR 0085 amendment](adr/0085-collection-lease-heartbeat.md#amendment-2026-12-24-a-reservation-repair-cannot-stop-a-running-collection)).
 
 Maintenance settings retain revisions. **停止時間を追加** supports a dated
 window or weekly/monthly pattern, including a day offset after an nth weekday.

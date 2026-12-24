@@ -1004,7 +1004,10 @@ test("native Node refuses oversized incoming chunks without touching or material
       catch(error){if(error.message!=='release_resume_artifact_chunk')throw error;}
       if(readdirSync(directory).length || process.resourceUsage().maxRSS>256*1024)throw Error('resource boundary');
     } finally {rmSync(directory,{recursive:true,force:true});}`;
-  const result = spawnSync("node", ["--input-type=module", "-e", code], {
+  // Linux starts a program's peak RSS at that of the process that executed it:
+  // here a small shell, not this test process, whose other tests would count.
+  const args = ["-c", 'node "$@"; exit $?', "sh", "--input-type=module", "-e", code];
+  const result = spawnSync("sh", args, {
     encoding: "utf8",
     env: nodeEnv,
   });

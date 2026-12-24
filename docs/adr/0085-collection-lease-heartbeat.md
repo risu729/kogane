@@ -321,7 +321,8 @@ property. The state space is small enough to visit completely.
 
 ## Amendment 2026-12-24: a container belongs to one run
 
-- Status: proposed
+- Status: accepted (merged 2026-12-24 in
+  [#2179](https://github.com/risu729/kogane/pull/2179))
 - Decided by: an agent, on the same request as the amendment above
 
 **What was wrong.** The lease keeps two Workers apart, but three collectors
@@ -387,3 +388,57 @@ ends it before logging in. V Point's request for an e-mail code itself does not
 take the signal. Two isolates' clocks decide which of two starts is later; runs
 of one source are separated by the lease, so they would have to differ by more
 than the time between two runs.
+
+## Amendment 2026-12-24: a reservation repair cannot stop a running collection
+
+- Status: proposed
+- Decided by: an agent, on the same request as the two amendments above
+
+**What was wrong.** The lease decides which run may contact the provider. What
+starts the runs is the job's alarm and, for a request made by hand, the
+processor tick. Searching those two the same way found:
+
+1. Every five minutes the tick asks each job's `ScheduleAlarm` object to repair
+   its reservation (`reconcile`), also while that object awaits a collection.
+   The repair ran in `blockConcurrencyWhile`, and when its callback throws or
+   takes 30 seconds the platform resets the object
+   ([Cloudflare: Durable Object state](https://developers.cloudflare.com/durable-objects/api/state/#blockconcurrencywhile)).
+   So one failed D1 read in the repair ended the running alarm. In a local
+   workerd the collector's call ended with it. The occurrence then became
+   `uncertain` after an hour and that day's collection was not tried again.
+2. When the tick closed a manual request as `uncertain` at the moment its result
+   was recorded, the execution kept the result and the request was marked
+   `failed`. A start is closed after an hour and a tick ends long before that,
+   so this is not known to have happened.
+
+No order starts an occurrence or a request twice.
+
+**Decision.**
+
+1. `ScheduleAlarm` keeps its own queue (`inTurn`) for the repair and for the
+   alarm's planning. An error reaches the caller and resets nothing: the tick
+   repairs again five minutes later, and the alarm tries again after a minute. A
+   turn waits at most 30 seconds for the one before it. The queue only keeps a
+   reservation from being set from an old row; at most one start per occurrence
+   comes from the compare-and-set statements, which hold without it.
+2. A request fails only together with its execution, in the same batch.
+
+**How it was checked.** `tests/schedule-alarm-interleavings.test.ts` runs the
+shipped `ScheduleAlarm` over two daily occurrences, with the tick's repair and
+abandonment and with an alarm delivered twice.
+`tests/operation-dispatch-interleavings.test.ts` runs the shipped
+`dispatchOperations` with two overlapping ticks and one request. Both use the
+real migrations and try every order in which D1 calls answer, are lost or land
+late, a process stops and a collector answers. In every order an occurrence or
+request calls its collector at most once and only after its durable marker, a
+recorded end never changes, a contacted provider is never recorded as not
+contacted, and an enabled job keeps an alarm. The old code fails in both. The
+suite searches one stop or lost answer per order; two were searched once for the
+alarm and for a request with a free lease, and found nothing. Removing
+one of 14 guards at a time made the search fail for nine. The other five stand
+behind another guard; two pairs of them removed together failed too.
+
+**Remaining limits.** The platform is modelled, not run: an object's reset and a
+second delivery of its alarm follow Cloudflare's documentation. A deployment
+still resets the objects it replaces, and a collection running then ends as
+`uncertain`.
