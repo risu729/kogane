@@ -145,7 +145,7 @@ describe("collector entrypoints", () => {
         `return runCollectorOperation(request, "${workspace}", (cron, time`,
       );
       // Two collectors treat an accepted request as the operator's decision
-      // (ADR 0069, 2026-11-08 amendment) PRESTIA reads every statement
+      // (ADR 0069, 2026-11-08 amendment), PRESTIA reads every statement
       // and GLOBAL PASS every month; the rest run exactly as the alarm.
       expect(entrypoint).toContain(REQUESTED_RUN[workspace] ?? "this.runScheduled(cron, time)");
       const worker = readFileSync(join(REPO_ROOT, "services", workspace, "src/worker.ts"), "utf8");

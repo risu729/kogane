@@ -1161,6 +1161,26 @@ was not checked), so its row comparison (`recordsAlsoPresent`,
 `services/processor/test/global-pass-rejection.test.ts`,
 `services/processor/test/parser-rejection.test.ts` (the lookup).
 
+## GLOBAL PASS: the refused page was read before it had arrived
+
+2026-12-24, from the stored sanitized pages, structure and counts only. The page
+described
+[above](#global-pass-a-refused-page-has-ten-records-and-nine-detail-pairs-replay-diagnostics-no-parser-release)
+is not a second statement shape. It states 17 results on two pages and stops in
+the middle of the tenth record's compact detail table, inside the text of its
+`Transaction Detail` cell. After that point it has only the closing tags a
+browser adds when it writes out an unfinished document. A complete page has two
+pagers, six forms, the footer and three scripts after the tables; this one has
+one pager, five forms and neither footer nor scripts. So the collector of
+2026-08-29 read the document while it was still arriving.
+
+The parser is right to refuse it, and there is no two-header table to support.
+Page 2 of that month was never read. Every zero-table page stored at that time
+has the footer and the same length, so those are complete pages of empty months,
+not cut ones. The container now waits for the end of the document before it
+reads a page
+([ADR 0026 amendment](adr/0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month)).
+
 ## GLOBAL PASS empty months are read as no rows (activity parser 1.2.0)
 
 2026-10-04. The owner observed live (round 8, English display) that a month
