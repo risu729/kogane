@@ -120,6 +120,7 @@ export const COLLECTOR_SOURCE_IDS: Readonly<Record<string, string>> = {
   "sbi-securities": "sbi-securities",
   "sbi-shinsei": "sbi-shinsei-bank",
   "sbi-vc-trade": "sbi-vc-trade",
+  "smart-ex": "smart-ex",
   "smbc-direct": "smbc-bank",
   "sony-bank": "sony-bank",
   "st-george": "st-george",
@@ -242,6 +243,15 @@ export const ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDataset
   ponta: jsonByName(["balance"], "sanitized_provider_capture"),
   "wester-points": jsonByName(["points-balance"], "sanitized_provider_capture"),
   yodobashi: jsonByName(["balance"], "sanitized_provider_capture"),
+  "smart-ex": [
+    ...jsonByName(["points-balance"], "sanitized_provider_capture"),
+    {
+      key: /^points-history\/\d{4}-(?:0[1-9]|1[0-2])\.json$/u,
+      role: "sanitized_provider_capture",
+      mediaTypes: JSON_TYPE,
+      dataset: "points-history",
+    },
+  ],
   "prestia-bank": [
     {
       key: "balance.html",

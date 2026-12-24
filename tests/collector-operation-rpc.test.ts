@@ -33,6 +33,7 @@ import * as yodobashi from "../services/collector-yodobashi/src/storage.ts";
 import * as sbiSecurities from "../services/collector-sbi-securities/src/shared-run.ts";
 import * as sbiShinsei from "../services/collector-sbi-shinsei/src/shared-collection.ts";
 import * as sbiVcTrade from "../services/collector-sbi-vc-trade/src/shared-collection.ts";
+import * as smartEx from "../services/collector-smart-ex/src/storage.ts";
 import * as sonyBank from "../services/collector-sony-bank/src/shared-collection.ts";
 import * as stGeorge from "../services/collector-st-george/src/shared-collection.ts";
 import * as vpass from "../services/collector-vpass/src/shared-collection.ts";
@@ -55,6 +56,7 @@ const TERMINAL_SOURCES: Readonly<Record<string, string | readonly string[]>> = {
   "collector-sbi-securities": sbiSecurities.SBI_SECURITIES_SOURCE,
   "collector-sbi-shinsei": sbiShinsei.SHARED_SOURCE,
   "collector-sbi-vc-trade": sbiVcTrade.SHARED_SOURCE,
+  "collector-smart-ex": smartEx.SMART_EX_SOURCE,
   "collector-sony-bank": sonyBank.SOURCE,
   "collector-st-george": stGeorge.ST_GEORGE_SOURCE,
   "collector-vpass": vpass.SOURCE,
@@ -150,6 +152,8 @@ const REQUESTED_RUN: Readonly<Record<string, string>> = {
   "collector-prestia-bank": "this.#run(cron, time, true)",
   // A requested run reads every offered month (ADR 0026).
   "collector-globalpass": "this.#run(cron, time, true)",
+  // Not a login decision: a requested run reads every month of the history.
+  "collector-smart-ex": "this.#run(cron, time, true)",
   "collector-sbi-vc-trade": 'this.#run(cron, time, accepted.action === "refresh-session")',
 };
 

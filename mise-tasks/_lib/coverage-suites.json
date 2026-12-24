@@ -205,6 +205,16 @@
     "partition": "checks"
   },
   {
+    "workspace": "services/collector-smart-ex",
+    "suite": "bun",
+    "partition": "checks"
+  },
+  {
+    "workspace": "services/collector-smart-ex",
+    "suite": "vitest",
+    "partition": "checks"
+  },
+  {
     "workspace": "services/collector-smbc-direct",
     "suite": "bun",
     "partition": "checks"
