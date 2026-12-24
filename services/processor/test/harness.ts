@@ -88,7 +88,7 @@ export async function startPipeline(
 ): Promise<{ mf: Miniflare; env: Env }> {
   const bundle = await Bun.build({
     entrypoints: [new URL("../src/worker.ts", import.meta.url).pathname],
-    target: "browser",
+    target: "node",
     format: "esm",
   });
   if (!bundle.success) throw new Error("Worker test bundle failed");
@@ -97,6 +97,7 @@ export async function startPipeline(
       modules: true,
       script: await bundle.outputs[0]!.text(),
       compatibilityDate: "2026-09-07",
+      compatibilityFlags: ["nodejs_compat"],
       // READ is the second physical database of plan 04 §1. Every test binds
       // it with the read migrations applied, so the flag decides whether the
       // projection writes there, never whether the binding exists.

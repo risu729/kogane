@@ -641,11 +641,11 @@ describe("PRESTIA statement PDFs", () => {
           path.endsWith("ACESLSTnext1.prst") && fields.get("selectOutputYear") === "2035"
             ? page.replace(
                 '<div id="errorMsgArea"></div>',
-                '<div id="errorMsgArea">合成メッセージ</div>',
+                '<div id="errorMsgArea">合成メッセージ (SYNTH01)</div>',
               )
             : undefined,
-        "statement-list-unknown",
-        48,
+        "statement-provider-message",
+        60,
       ],
       [
         (path) =>
@@ -678,12 +678,25 @@ describe("PRESTIA statement PDFs", () => {
         0,
       ],
       [
-        // A year with no statement: an empty list was never observed.
+        // An empty list without a message was never observed; the older years are still read.
         (path, fields, page) =>
           path.endsWith("ACESLSTnext1.prst") && fields.get("selectOutputYear") === "2036"
             ? page.replace(/<tbody>.*<\/tbody>/su, "<tbody></tbody>")
             : undefined,
         "statement-list-unknown",
+        60,
+      ],
+      [
+        // The code that stopped the walk wins over an earlier refused year.
+        (path, fields, page) =>
+          !path.endsWith("ACESLSTnext1.prst")
+            ? undefined
+            : fields.get("selectOutputYear") === "2036"
+              ? page.replace(/<tbody>.*<\/tbody>/su, "<tbody></tbody>")
+              : fields.get("selectOutputYear") === "2035"
+                ? new Response("private", { status: 500 })
+                : undefined,
+        "statement-http-error",
         36,
       ],
     ];

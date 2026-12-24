@@ -7,7 +7,8 @@ stores one `activity/<account>-<CCY>.html` artifact per account (unit
 `deposit-activity:<account>:<CCY>`). It then keeps the bank's statement PDFs
 unchanged as `statement/<YYYY-MM>.pdf` (unit `statement:<YYYY-MM>`): every
 statement on the first JST day of a month and on a requested run, otherwise the
-current and previous issue months. The decision and its limits are in
+current and previous issue months. The parser `prestia-bank-statement` reads
+their movements. The decision and its limits are in
 [ADR 0042](../../docs/adr/0042-prestia-bank-worker.md) and its 2026-12-10 and
 2026-12-24 amendments; the source notes are in
 [PRESTIA](../../docs/sources/prestia.md).
@@ -48,7 +49,9 @@ current and previous issue months. The decision and its limits are in
   per failed account, no account number), `statementCount`,
   `statementListedCount` (menu rows on a daily run, every year's rows on a
   full walk), `statementFullWalk`, `statementError` (one of
-  `PRESTIA_STATEMENT_ERROR_CODES` in `src/statements.ts`, when the walk stopped)
+  `PRESTIA_STATEMENT_ERROR_CODES` in `src/statements.ts`, when a list or a PDF
+  could not be read), `statementMessageCodes` (one entry per year whose list was
+  refused: the codes in brackets in the bank's message, or `none`)
   and `signoffFailed` after a successful read, and the closed `error` code when
   the run failed (one of `PRESTIA_ERROR_CODES` in `src/client.ts`, or
   `persistence-failed`, which replaces the read's code when the save threw). No
