@@ -33,6 +33,8 @@ const lines: string[] = [];
 let afterLogin = { path: HOME, html: MEMBER };
 let expired = false;
 let monthExpired = false;
+let interceptable = true;
+let loginPage = FORM;
 
 /** The provider preselects the current month on every fresh inquiry. */
 function usagePage(month: string): string {
@@ -65,7 +67,7 @@ function answer(method: string, url: string, body: string): { path?: string; htm
       ),
     };
   }
-  if (url === LOGIN) return { html: FORM };
+  if (url === LOGIN) return { html: loginPage };
   if (url === afterLogin.path) return { html: afterLogin.html };
   if (expired) return { html: EXPIRED };
   if (url === base + INQUIRIES["monthly-usage"]) return { html: usagePage("2024-01") };
@@ -84,7 +86,27 @@ await mock.module("@cloudflare/puppeteer", () => ({
           const page = await context.newPage();
           // Fetch pauses each redirect hop again. A Playwright route does not.
           const cdp = await context.newCDPSession(page);
-          cdp.on("Fetch.requestPaused", ({ requestId, request }) => {
+          let decide: ((request: object) => void) | undefined;
+          let intercepting = false;
+          cdp.on("Fetch.requestPaused", async ({ requestId, request }) => {
+            // Puppeteer asks its "request" listener before a request leaves.
+            const sends =
+              !intercepting ||
+              (await new Promise<boolean>((resolve) =>
+                decide!({
+                  url: () => request.url,
+                  method: () => request.method,
+                  redirectChain: () => [],
+                  continue: async () => resolve(true),
+                  abort: async () => resolve(false),
+                }),
+              ));
+            if (!sends) {
+              await cdp
+                .send("Fetch.failRequest", { requestId, errorReason: "Aborted" })
+                .catch(() => {});
+              return;
+            }
             if (request.method !== "GET") posts.push(request.url);
             const { path, html } = answer(request.method, request.url, request.postData ?? "");
             const moved = path !== undefined && path !== request.url;
@@ -104,7 +126,15 @@ await mock.module("@cloudflare/puppeteer", () => ({
             reply.catch(() => {});
           });
           await cdp.send("Fetch.enable");
+          const on = page.on.bind(page) as (event: string, listener: unknown) => unknown;
           return Object.assign(page, {
+            on: (event: string, listener: (request: object) => void) =>
+              event === "request" ? (decide = listener) : on(event, listener),
+            setBypassServiceWorker: async () => {},
+            setRequestInterception: async (value: boolean) => {
+              if (!interceptable) throw new Error("synthetic");
+              intercepting = value;
+            },
             setViewport: (size: { width: number; height: number }) => page.setViewportSize(size),
             // Puppeteer answers an unknown value at once with an empty list.
             select: (selector: string, value: string) =>
@@ -124,20 +154,19 @@ const { openSession } = await import("../src/browser");
 beforeEach(() => {
   posts = [];
   closed = 0;
+  lines.length = 0;
   expired = false;
   monthExpired = false;
+  interceptable = true;
+  loginPage = FORM;
   afterLogin = { path: HOME, html: MEMBER };
 });
 
-async function open(beforeLogin = async () => {}) {
+async function open(beforeLogin = async () => {}, password = "synthetic") {
   const trace = createTrace("epos", "synthetic", {
     sink: { log: (line) => void lines.push(line), warn: (line) => void lines.push(line) },
   });
-  return openSession(
-    {} as BrowserRun,
-    { userId: "test-identity", password: "synthetic", beforeLogin },
-    trace,
-  );
+  return openSession({} as BrowserRun, { userId: "test-identity", password, beforeLogin }, trace);
 }
 
 const code = (task: Promise<unknown>) =>
@@ -178,6 +207,125 @@ test("an unconfirmed login stops after one submit with its own reason", async ()
     expect(posts).toEqual([LOGIN_POST]);
     await session.close();
   }
+});
+
+test("an answer that reloads itself does not send the login again", async () => {
+  afterLogin = {
+    path: LOGIN_POST,
+    html: "<script>addEventListener('load', () => location.reload())</script><p>checking</p>",
+  };
+  const session = await open();
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  const counts = () =>
+    lines
+      .map((line) => JSON.parse(line))
+      .filter((r) => r.kind === "count")
+      .map((r) => [r.name, r.value]);
+  // The page can ask for its reload after the sign-in has already ended.
+  while (counts().length < 2) await Bun.sleep(5);
+  await session.close();
+  expect(posts).toEqual([LOGIN_POST]);
+  expect(counts()).toEqual([
+    ["login-posts", 1],
+    ["login-repeats-blocked", 1],
+  ]);
+});
+
+test("nothing is submitted when the repeat can't be stopped", async () => {
+  interceptable = false;
+  let recorded = 0;
+  const session = await open(async () => void recorded++);
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  await session.close();
+  expect(posts).toEqual([]);
+  expect(recorded).toBe(0);
+});
+
+test("a refused login leaves the answer, the page and the notice in the trace", async () => {
+  afterLogin = {
+    path: base + "login/other.do",
+    html:
+      FORM +
+      "<title>ログイン</title><p>ログインできませんか？</p>" +
+      "<p>test-identity または synthetic に誤りがあります</p>",
+  };
+  const session = await open();
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  await session.close();
+  const records = lines.map((line) => JSON.parse(line));
+  expect(records).toContainEqual(
+    expect.objectContaining({ kind: "count", name: "login-posts", value: 1 }),
+  );
+  expect(records).toContainEqual(
+    expect.objectContaining({
+      kind: "http",
+      method: "POST",
+      path: "/memberservice/pc/login/login_dispatch.do",
+      status: 302,
+    }),
+  );
+  expect(records.find((r) => r.op === "login-submit" && r.outcome === "failed")).toMatchObject({
+    message: "login-unconfirmed",
+    page: {
+      path: "/memberservice/pc/login/other.do",
+      title: "ログイン",
+      notice: "<secret> または <secret> に誤りがあります",
+    },
+  });
+  expect(lines.join("\n")).not.toMatch(/test-identity|または synthetic/u);
+});
+
+test("an unexpected member page leaves only its path and a fixed word in the trace", async () => {
+  afterLogin = {
+    path: base + "login/other.do",
+    // The logout is an image here, so no text says that this is a member page.
+    html: "<title>SYNTHETIC NAME</title><p>SYNTHETIC STORE のご利用が制限されています</p>",
+  };
+  const session = await open();
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  await session.close();
+  const failed = lines
+    .map((line) => JSON.parse(line))
+    .filter((r) => r.outcome === "failed" && r.page);
+  expect(failed.map((r) => [r.op, r.page])).toEqual(
+    ["login-submit", "member-login"].map((op) => [
+      op,
+      {
+        host: "www.eposcard.co.jp",
+        path: "/memberservice/pc/login/other.do",
+        notice: "制限され",
+      },
+    ]),
+  );
+});
+
+test("a dialog on the login page is dismissed and counted", async () => {
+  afterLogin = {
+    path: base + "login/other.do",
+    html: "<script>alert('synthetic')</script>" + FORM,
+  };
+  const session = await open();
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  await session.close();
+  expect(lines.map((line) => JSON.parse(line))).toContainEqual(
+    expect.objectContaining({ kind: "count", name: "dialogs", value: 1 }),
+  );
+});
+
+test("a login page that asks before it is left still sends the login", async () => {
+  loginPage = FORM + "<script>addEventListener('beforeunload', (e) => e.preventDefault())</script>";
+  const session = await open();
+  await session.signIn();
+  await session.close();
+  expect(posts).toEqual([LOGIN_POST]);
+  expect(lines.map((line) => JSON.parse(line))).toContainEqual(
+    expect.objectContaining({ kind: "count", name: "dialogs", value: 1 }),
+  );
+});
+
+test("a secret with a line break is refused before a browser starts", async () => {
+  expect(await code(open(undefined, "synthetic\n"))).toBe("not-configured");
+  expect(lines).toEqual([]);
 });
 
 test("no login is posted when its attempt cannot be recorded", async () => {
