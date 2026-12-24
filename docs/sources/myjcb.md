@@ -2153,7 +2153,7 @@ collector run against the provider or a post-deployment live capture.
 Public pages read signed out on 2026-12-24 UTC, starting from
 [the exchange index](https://www.jcb.co.jp/point/transfer/index.html). Each
 page states its rate (`交換レート`), unit (`ポイント移行単位`) and arrival
-(`移行期間`). CORE 0163 stores the ten below as
+(`移行期間`). CORE 0165 stores the ten below as
 `offer:j-point:<destination>` version `2026-12-24`
 ([rewards](../rewards.md#seeded-exchange-offers)).
 

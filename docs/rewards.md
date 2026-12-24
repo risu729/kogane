@@ -259,6 +259,13 @@ evidence of login or qualifying approved credits. The member summary gives
 neither. Keep `rule:moppy:validity` unsupported with `needs-rule-verification`
 and keep pending points outside holdings. No claim promotion is enabled.
 
+[CORE 0163](adr/0153-smart-ex-points.md) registers `program:ex-point` in
+`points:ex-point`. The
+[balance page](sources/smart-ex.md#ex-point-pages-2026-12-24-utc) dates the
+remaining points, but the terms behind those days were not checked. Keep
+`rule:ex-point:validity` unsupported with `needs-rule-verification`. No
+claim promotion is enabled.
+
 [CORE 0154](adr/0146-ponta-balance.md) registers `program:ponta` in
 `points:ponta`. [Membership and linkage](sources/ponta.md#expiry-and-history)
 can change which activity renews a balance. The displayed day alone
@@ -333,7 +340,7 @@ not an instant (a limit). Every seeded reference reads as before.
 
 ### Seeded exchange offers
 
-CORE 0163 stores 12 offers whose rate, minimum, unit and arrival `docs/sources`
+CORE 0165 stores 12 offers whose rate, minimum, unit and arrival `docs/sources`
 quotes from the provider's own pages: ten from J-POINT
 ([MyJCB](sources/myjcb.md#j-point-exchange-offers)) and two from V Point
 ([V Point](sources/v-point.md#exchange-offers)). All are `verified` standing

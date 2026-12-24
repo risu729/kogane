@@ -5,14 +5,11 @@
 // shown side by side with their difference, and that correcting a wrong merge
 // appends a revision instead of rewriting one.
 import { Database } from "bun:sqlite";
-import { fromTemplate } from "./schema-template";
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { migratedImage, stubCoreScripts } from "../../storage-d1/test/migrated-sqlite.ts";
 import { createEventsReader, type EventsReader } from "../src/index";
 import type { SqlExecutor } from "../src/reader";
 
-const MIGRATIONS = join(import.meta.dir, "../../../packages/storage-d1/migrations/core");
 const LAYER_A = `CREATE TABLE sources(id TEXT PRIMARY KEY,provider TEXT,display_name TEXT NOT NULL DEFAULT 'Synthetic');
 CREATE TABLE ingest_clients(id TEXT PRIMARY KEY,active INTEGER);
 CREATE TABLE producers(id TEXT PRIMARY KEY);
@@ -35,6 +32,8 @@ INSERT INTO fetch_runs(id,source_id,acquisition_session_id,producer_id,first_rec
 INSERT INTO fetch_run_reports VALUES(1,'terminal','success',0,0);
 INSERT INTO fetch_run_seals(fetch_run_id) VALUES(1);
 INSERT INTO fetch_artifacts(id,fetch_run_id,source_id,dataset,artifact_key,sha256) VALUES(1,1,'synthetic-card','synthetic','a.json','ab');`;
+// The Layer A stub and the CORE migrations from 0017.
+const stubImage = migratedImage([LAYER_A, ...stubCoreScripts()], false);
 
 const DATE = `'{"kind":"local-date","value":"2026-03-01","zone":null,"basis":"provider"}'`;
 
@@ -45,27 +44,8 @@ VALUES('${id}','relation','${subjectRef}',1,'accept','rule','rule:test',NULL,'sy
 }
 
 function seededDatabase(): Database {
-  const db = fromTemplate("events-stub", stubSchema);
+  const db = Database.deserialize(stubImage);
   seed(db);
-  return db;
-}
-
-/** The Layer A stub and the CORE migrations from 0017, built once per process. */
-function stubSchema(): Database {
-  const db = new Database(":memory:");
-  db.exec(LAYER_A);
-  for (const name of readdirSync(MIGRATIONS)
-    // 0043 only removes historical bootstrap rows from the full Layer A
-    // schema; this deliberately minimal stub has neither those rows nor
-    // the registry and append-only guards that the cleanup touches.
-    .filter(
-      (entry) =>
-        entry.endsWith(".sql") &&
-        entry >= "0017" &&
-        entry !== "0043_remove_synthetic_bootstrap.sql",
-    )
-    .sort())
-    db.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
   return db;
 }
 

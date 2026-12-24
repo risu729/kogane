@@ -11,21 +11,35 @@ depends = ["//services/processor:types"]
 run = "./node_modules/.bin/tsc --noEmit"
 
 [tasks."test"]
-description = "Run every processor test sequentially in one process."
+description = "Run every processor test, one file per CPU at a time."
 depends = ["//services/processor:types"]
-# Local full verification retains the complete serial suite. Hosted native
-# shards each run serially on a separate runner, with the same preload.
-run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test"
+# One heavy suite at a time: each already uses every CPU (docs/ci.md).
+wait_for = [
+  "//services/app:test",
+  "//apps/web:test",
+  "//experiments/observation-pipeline-local:test",
+  "//packages/application:test",
+  "//packages/read-model:test",
+  "//packages/storage-d1:test",
+]
+run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel"
 
+# Two workers on the four hosted CPUs: each also drives a workerd process, and
+# a case beside more of them ran close to its unchanged deadline (docs/ci.md).
 [tasks."test-shard-1"]
-description = "Run the first native processor file shard serially on its own hosted runner."
+description = "Run the first native processor file shard on its own hosted runner."
 depends = ["//services/processor:types"]
-run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --shard=1/2"
+run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel=2 --shard=1/3"
 
 [tasks."test-shard-2"]
-description = "Run the second native processor file shard serially on its own hosted runner."
+description = "Run the second native processor file shard on its own hosted runner."
 depends = ["//services/processor:types"]
-run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --shard=2/2"
+run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel=2 --shard=2/3"
+
+[tasks."test-shard-3"]
+description = "Run the third native processor file shard on its own hosted runner."
+depends = ["//services/processor:types"]
+run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel=2 --shard=3/3"
 
 [tasks."dry-run"]
 description = "Validate the services/processor deployment without uploading it."

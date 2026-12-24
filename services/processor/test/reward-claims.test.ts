@@ -107,6 +107,7 @@ test("migrations seed only programmes with a documented unit and refuses an unve
     { program_id: "program:d-point", unit_ref: "points:d-point", holding_kind: "reward-points" },
     { program_id: "program:epos", unit_ref: "points:epos", holding_kind: "reward-points" },
     { program_id: "program:epos-prepaid", unit_ref: "JPY", holding_kind: "prepaid-balance" },
+    { program_id: "program:ex-point", unit_ref: "points:ex-point", holding_kind: "reward-points" },
     { program_id: "program:j-point", unit_ref: "points:j-point", holding_kind: "reward-points" },
     {
       program_id: "program:jal-mileage-bank",
@@ -173,6 +174,12 @@ test("migrations seed only programmes with a documented unit and refuses an unve
     },
     {
       rule_id: "rule:epos:validity",
+      family: "unsupported",
+      verification: "needs-rule-verification",
+      deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
+    },
+    {
+      rule_id: "rule:ex-point:validity",
       family: "unsupported",
       verification: "needs-rule-verification",
       deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
@@ -250,7 +257,7 @@ test("migrations seed only programmes with a documented unit and refuses an unve
       deadline_calendar_ref: "Asia/Tokyo:end-of-day:assumed",
     },
   ]);
-  // Only offers whose terms docs/sources quotes are seeded (CORE 0163).
+  // Only offers whose terms docs/sources quotes are seeded (CORE 0165).
   expect(
     await env.DB.prepare(
       `SELECT count(*) AS n,sum(verification='verified') AS verified FROM conversion_offers`,

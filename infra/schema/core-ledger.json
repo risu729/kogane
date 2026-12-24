@@ -1917,7 +1917,26 @@
       "sha256": "c11478408bbbe35797d721b7a2e4414fda1ba8c275c8f0d7c107df0b3f22de90"
     },
     {
-      "file": "0163_point_exchange_offers.sql",
+      "file": "0163_smart_ex_points.sql",
+      "statementCount": 3,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "e56cd46c06541226b17a4e3b36f4c68a8342c61c41da1cefe225f9a68ba40528"
+    },
+    {
+      "file": "0165_point_exchange_offers.sql",
       "statementCount": 1,
       "insertStatements": [
         {
@@ -25760,7 +25779,8 @@
       "0159_jmb_mileage_balance.sql",
       "0160_vpass_statement_slots.sql",
       "0161_balance_history_slots.sql",
-      "0163_point_exchange_offers.sql"
+      "0163_smart_ex_points.sql",
+      "0165_point_exchange_offers.sql"
     ],
     "schemaSha256": "6604d8435b2ff1dce8457e70d54d2903273893e46056d3a0e2f90fb8d7e05ee5"
   }

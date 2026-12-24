@@ -15,9 +15,12 @@ import istanbulCoverage from "istanbul-lib-coverage";
 import { REPO_ROOT, trackedFiles } from "./repo-root.ts";
 
 test("every native coverage invocation belongs to the expected collection manifest", () => {
-  const expected = JSON.parse(
-    readFileSync(join(REPO_ROOT, "mise-tasks/_lib/coverage-suites.json"), "utf8"),
-  );
+  const expected = (
+    JSON.parse(readFileSync(join(REPO_ROOT, "mise-tasks/_lib/coverage-suites.json"), "utf8")) as {
+      workspace: string;
+      suite: string;
+    }[]
+  ).map(({ workspace, suite }) => ({ workspace, suite }));
   const actual = trackedFiles("mise.toml", "**/mise.toml").flatMap((path) => {
     const source = readFileSync(join(REPO_ROOT, path), "utf8");
     expect(source).not.toMatch(/"(?:bun test|\.\/node_modules\/\.bin\/vitest run)/);
@@ -34,7 +37,7 @@ test("summary refuses failed, missing, stale and truncated native reports", () =
   try {
     mkdirSync(join(root, "mise-tasks/_lib"), { recursive: true });
     mkdirSync(join(root, "services/processor/src"), { recursive: true });
-    const directory = join(root, "services/processor/coverage/bun/1-of-2");
+    const directory = join(root, "services/processor/coverage/bun/1-of-3");
     mkdirSync(directory, { recursive: true });
     symlinkSync(join(REPO_ROOT, "node_modules"), join(root, "node_modules"), "dir");
     // The summary fixture is independent of the repository's current Bun pin.
@@ -49,7 +52,7 @@ test("summary refuses failed, missing, stale and truncated native reports", () =
     );
     writeFileSync(
       join(root, "mise-tasks/_lib/coverage-suites.json"),
-      JSON.stringify([{ workspace: "services/processor", suite: "bun" }]),
+      JSON.stringify([{ workspace: "services/processor", suite: "bun", partition: "processor" }]),
     );
     writeFileSync(join(root, "services/processor/src/reached.ts"), "export const reached = 1;\n");
     writeFileSync(join(root, "services/processor/src/unloaded.ts"), "export const unloaded = 1;\n");
@@ -76,7 +79,7 @@ test("summary refuses failed, missing, stale and truncated native reports", () =
       suite: "bun",
       runtime: "bun-host",
       checkoutSha: git("rev-parse", "HEAD"),
-      shard: "1/2",
+      shard: "1/3",
       baseline: false,
       runId: "run-current",
       attempt: "2",
@@ -112,6 +115,24 @@ test("summary refuses failed, missing, stale and truncated native reports", () =
     save(metadata);
     writeFileSync(join(directory, "lcov.info"), lcov);
     expect(run().exitCode).toBe(0);
+    // A partition that names no suite never passes as an empty collection.
+    for (const unknown of ["checks", "processor", "processor-0", "processor-4", "undefined"])
+      expect(run(unknown).exitCode).toBe(1);
+    // Every shard the workflow runs has a report the summary accepts.
+    const workflow = Bun.YAML.parse(
+      readFileSync(join(REPO_ROOT, ".github/workflows/ci.yml"), "utf8"),
+    ) as { jobs: { processor: { strategy: { matrix: { shard: number[] } } } } };
+    const shards = workflow.jobs.processor.strategy.matrix.shard;
+    for (const shard of shards) {
+      const own = join(root, `services/processor/coverage/bun/${shard}-of-${shards.length}`);
+      mkdirSync(own, { recursive: true });
+      writeFileSync(
+        join(own, "metadata.json"),
+        JSON.stringify({ ...metadata, shard: `${shard}/${shards.length}` }),
+      );
+      writeFileSync(join(own, "lcov.info"), lcov);
+      expect([shard, run(`processor-${shard}`).exitCode]).toEqual([shard, 0]);
+    }
     const collection = JSON.parse(
       readFileSync(join(root, "coverage/processor-1/collection.json"), "utf8"),
     );
@@ -187,7 +208,7 @@ test("summary refuses failed, missing, stale and truncated native reports", () =
     );
     writeFileSync(
       join(root, "mise-tasks/_lib/coverage-suites.json"),
-      JSON.stringify([{ workspace: worker, suite: "vitest" }]),
+      JSON.stringify([{ workspace: worker, suite: "vitest", partition: "checks" }]),
     );
     writeFileSync(
       join(workerDirectory, "metadata.json"),

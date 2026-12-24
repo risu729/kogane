@@ -499,3 +499,108 @@ status codes; return to **manual E / cost 1**.
 - [Supported site environments](https://wwws.jp-bank.japanpost.jp/credit1/kankyo.html)
 - [JP Bank Card Points](https://wwws.jp-bank.japanpost.jp/credit2/service/point/point.html)
 - [One Time Pass app migration guidance](https://wwws.jp-bank.japanpost.jp/credit2/update/otp.html)
+
+## Member check, 2026-12-24 UTC
+
+An agent opened the member site in the owner's Chrome at about 14:20 UTC and was
+signed in without a visible challenge. No payment, point or setting control was
+used, and no value was recorded.
+
+The site is `www.jp-bank-card.jp`. Its My Page path and two calls,
+`web_meisai_top/v1` and `dropdownlist_init/v1`, are the same as those the
+[Vpass collector](../../services/collector-vpass/README.md) uses on
+`www.smbc-card.com`, which supports the hypothesis in
+[section 8](#8-public-third-party-clients-and-concrete-transportauth). The login
+differs from both the web and the Android sign-in of that collector, and the
+collector does not read the points page. The response fields are in the
+[route check](#route-check-2026-12-24-utc).
+
+| Page | Shows | Calls seen |
+| --- | --- | --- |
+| `/memx/mypage/index.html` | Next payment, statement registration, points | Not read |
+| `/memx/web_meisai/top/index.html` | Statement rows: ご利用日, ご利用店名, ご利用金額, 割引金額, 支払区分, 今回回数, お支払金額 and 備考. A month list and a CSV button (CSV形式で保存する) | `/memapi/jaxrs/web_meisai/web_meisai_top/v1`, `/memapi/jaxrs/multicard/dropdownlist_init/v1` |
+| `/memx/wpc/shokai/index.html` | Point total and its parts | `/memapi/jaxrs/wpc/xt_wpc_shokai/v1`, `/memapi/jaxrs/multicard/dropdownlist_init/v1` |
+
+- The login form is in the side column of the bank's
+  [login guide](https://wwws.jp-bank.japanpost.jp/credit1/service/cardweb02.html).
+  It posts `userid` and `password` to
+  `https://www.jp-bank-card.jp/memapi/jaxrs/xt_login/idpw/v1`.
+- The statement month list had 18 entries, counting its label and a combined
+  entry for future months. How that fits the documented 15 months was not
+  checked.
+- From a cloud session, headless Chromium and impit both got a 403 from this
+  host. Cloudflare's Browser Rendering API got the home page. The Vpass
+  collector's plain requests may therefore not work here.
+
+Not checked: the CSV and a refund. The response fields and the route from
+Cloudflare are in the next section.
+
+## Route check, 2026-12-24 UTC
+
+### A member call from Cloudflare: refused before any login
+
+Checked at about 14:52 UTC through Cloudflare's Browser Rendering API, without
+credentials and without changing how the browser presents itself:
+
+- `/memx/mypage/index.html` answered 200. A same-origin call to
+  `dropdownlist_init/v1` answered 403 (Akamai "Access Denied"), at once and
+  again 12 seconds after the page had loaded.
+- After the page's Akamai script had sent its report, the host also refused
+  its own static scripts and templates with 403. The page stayed empty.
+- The same call answers 200 in the owner's Chrome. That session was signed in,
+  so the network, the browser and the session all differ.
+
+No login was attempted, and the login call was not tested. The only member
+call tried was `dropdownlist_init/v1`; the statement and points calls were not.
+On this one check, Browser Run is not pursued for now.
+The Browser Run binding itself, Container Chrome and plain requests from a
+deployed Worker were not tested. Plain requests from a cloud session were
+refused.
+
+Vpass, which appears to share this platform, also refused automated web logins
+with an Akamai 403, but at the password step and from other environments
+([Vpass baseline](../authenticated-collectors.md#vpass-baseline)). The Android
+API that the Vpass collector uses instead has no known counterpart here. Hiding
+the automation would bypass a protection mechanism and is not done.
+
+### Response fields
+
+Read in the owner's Chrome; shapes and counts only.
+
+- `web_meisai_top/v1` lists 16 months. 6 had a finalized bill
+  (`WebMeisaiTopDisplayServiceBean`, 8 purchase rows in all) and 10 were the
+  customized shape with `total` 0.
+- The rows are the Vpass row kinds `45`, `4K/005` (11 columns), `4K/007` (14)
+  and `4C`, and `allCnt` equals the rows without `45` and `4C`. Two key sets
+  differ from what `vpass-statement-page` accepts: the header has no
+  `siteCatalystSessionBean`; the finalized bean has `cardInfoList` and no
+  `prMsg11`. It also has `financialHpUrl`, which the parser accepts only
+  together with `bridgePagePrm` and `bridgeUrl`; whether those two were there
+  was not recorded.
+- `dropdownlist_init/v1` returns one card and no `multiCardInfoList`.
+- `xt_wpc_shokai/v1` (`WpcShokaiAnsDisplayServiceBean`), by the page template:
+  `upCnt` 獲得・調整ポイント累計残高, `bpPpCnt`
+  プレミアム・ボーナスポイント残高, `totalCnt` their sum as ご利用可能ポイント,
+  and `nextLostPoint` expiring at the end of `pointLimitYear`/`pointLimitMon`.
+  `month` and `day` date the balance.
+
+### Mail notices
+
+Both kinds come from `statement-y2@pc1.jp-bank-card.jp`.
+
+| Subject | Fields |
+| --- | --- |
+| お支払い金額のお知らせ | Payment day (month and day, no year), card name, bill total, usable points, bonus points within them |
+| ご利用のお知らせ【ゆうちょ銀行】 | Card name, date and time, merchant, kind (買物), amount in yen, foreign amount when there is one |
+
+- All 6 finalized bills have a bill notice.
+- Only 4 usage notices were found for the 8 purchase rows. The cause is unknown.
+- Neither notice shows when points expire. No refund notice was seen.
+
+### Route
+
+No collector is built on the member site for now. The owner was asked on
+2026-12-24 whether to collect this card from its mail notices or to leave it
+uncollected; the answer is recorded here when it is given. The manual CSV
+recommended above is not offered: the owner put sources that need a file
+downloaded by hand on hold (2026-12-24 14:47 UTC).
