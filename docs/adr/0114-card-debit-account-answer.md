@@ -956,3 +956,119 @@ The rule version, the reasons and their order and the wire contract stay.
   dollar bill debited from one bank that reports both, the yen line due
   first, compares the yen balance and reads `yes` (fails before the change,
   which read the dollar balance and `balance_not_exact`).
+
+## Amendment 2026-12-24: beside a balance too old to compare, the line shows the bank's total from MoneyForward
+
+- Status: accepted
+- Date: 2026-12-24
+- Tracking: [issue 1414](https://github.com/risu729/kogane/issues/1414)
+- Owner approval: given on 2026-12-24 (08:33 UTC): show the total beside the
+  line and keep `covers` as it is (option 1 below).
+- Related: [ADR 0103](0103-moneyforward-detail-measures.md) (what the total
+  is), [ADR 0132](0132-moneyforward-link-status.md) (when MoneyForward fetched
+  it), [ADR 0133](0133-processor-account-connection-reviews.md) (which accounts
+  a connection holds)
+
+### Context
+
+`covers` needs a balance captured after the previous card debit. A bank whose
+only collector is started by hand (SMBC Direct, which needs an approval on the
+owner's phone) usually has none, so the line reads `unknown` with
+`balance_before_previous_debit` month after month. The rule is right to refuse
+that balance (INV05), but "will the account cover it?" stays unanswered.
+
+MoneyForward is collected daily and shows a newer figure for the same bank:
+`reported_account_value_jpy`, the page's own `資産総額`. It is the total of
+every product MoneyForward lists at the bank, not one account's balance. ADR
+0103 publishes no product row, because none has a stable identity, and the
+reported state leaves MoneyForward out. The accounts index says when
+MoneyForward itself last fetched the bank.
+
+### Options considered
+
+1. Show the total beside the line, with its fetch time and whether it is at
+   least the bills, and leave `covers` alone (chosen).
+2. Let the total decide `covers`. Rejected: the money can be in another account
+   of the bank, so `yes` would be wrong exactly when it matters.
+3. Publish MoneyForward's product rows and match the account by name. Rejected:
+   nobody has observed a stable row identity (ADR 0103), and a name match is a
+   guess (INV07).
+4. Change nothing and wait for a manual run. Rejected as the only answer; it
+   stays the only way to a `yes`.
+
+### Decision
+
+A `byDebitAccount` line may carry `institutionTotal`:
+
+```json
+{
+  "source": "moneyforward-me",
+  "value": "200000",
+  "unit": "JPY",
+  "status": "exact",
+  "providerFetchedAt": "2030-01-20T07:44:00.000Z",
+  "atLeastBills": true
+}
+```
+
+1. **When.** Only on a line whose reasons are all about the balance
+   (`balance_not_exact`, `balance_before_previous_debit`) and whose bills are
+   an exact yen sum. With any other reason the bills themselves are not known.
+2. **What it says.** `covers` and `reasons` never change. `atLeastBills: false`
+   means the account could not cover the bills at that fetch: the parser refuses
+   a negative amount, so no account holds more than the total. `true` means only
+   that it may, since the money can be in another account. `null` means a
+   product on the page had no amount, so the total bounds nothing.
+3. **Which connection.** Every current review chain of the connection is
+   eligible, confirmed and names the same bank, and one of them pins the debit
+   account by number (`direct_reference_ids_json`). Exactly one connection may
+   qualify. Its link must be `ok` with a fetch time.
+4. **Which figure.** The newest published accounts index, the page of the same
+   run that the link's ordinal names, and that page's published parse. An older
+   run is never used.
+5. **When it was fetched.** The balance's own time test: a Tokyo date after the
+   previous card debit, not a counted bill's due date, and not after the date
+   asked.
+
+Where any part does not hold, the field is absent. The reported state, adopted
+balances, cash totals and settlements do not read it.
+
+### Consequences
+
+- The published answer of `kogane.card-settlements.debit-accounts` with
+  `view: "upcoming"`, and the page's `次回の引落`, gain one optional field from
+  a source the view did not read before. It needs no wider grant: the view
+  already requires `records.read` over the whole store.
+- One more read (`INSTITUTION_TOTALS_SQL`), issued only when a line needs it. No
+  migration, collection or permission is added.
+- The accounts index is captured just before the detail pages of its run, so
+  the total can be slightly newer than its stated time.
+- The fetch time is printed without a year; a fetch more than a year old reads
+  one year late (ADR 0132).
+- The total can include accounts Kogane does not know.
+- `atLeastBills: false` assumes the account is still on MoneyForward's page. A
+  review stands until newer evidence contradicts it, so an account MoneyForward
+  stopped listing is outside the total until the next review says so.
+- A line grows by about 160 bytes. Ten cards on two banks and two debit dates,
+  each line with a total, stay under 8 KB (6.9 KB). Ten cards debited from ten
+  different accounts, the largest ten-card answer, are over 8 KB with or without
+  it (10.3 and 8.7 KB).
+- An owner setting naming a bank account that no settlement and no other card
+  names made the whole view fail, because its account was never looked up by the
+  line's key. The view now resolves it; its balance is compared as any other.
+
+### Verification
+
+- `packages/domain/test/card-upcoming-bills.test.ts`: when the total stands,
+  what it says, that nothing else on the line changes, and the time test at its
+  Tokyo boundaries.
+- `packages/application/test/card-upcoming-bills.test.ts`: over the CORE
+  migrations, the newest index and its own page; each case that shows nothing
+  (no review, an unresolved, disagreeing, ineligible or second connection, a
+  link in error, no fetch time, no published total, a positional unit); one read
+  and only when needed; the query plan; the parser's own metric and locator; the
+  owner-setting case above, which failed before.
+- `services/processor/test/account-connection-review.test.ts`: the read on D1's
+  SQLite, after the review lane pinned the account.
+- `packages/observation-shared/test/card-upcoming-bills-contract.test.ts` and
+  `apps/web/test/card-settlement.browser.test.ts`: the wire check and the page.

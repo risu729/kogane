@@ -1016,7 +1016,14 @@ Output `kogane-card-upcoming-bills-v1` for `date` (today, Asia/Tokyo):
   captured on the due date of a bill the line counts: it may already show that
   debit), `cards_with_unknown_account` and `cards_with_unknown_due_date`;
   `notes` is always `["other_debits_not_modelled"]`: only known card bills are
-  compared with the provider's balance, so `yes` is not a forecast.
+  compared with the provider's balance, so `yes` is not a forecast. When only
+  the balance keeps the line `unknown`, `institutionTotal` may stand beside it:
+  the total MoneyForward shows for the whole bank, other accounts included
+  (`{source, value, unit, status, providerFetchedAt, atLeastBills}`).
+  `atLeastBills` `false` means the account could not cover the bills at that
+  fetch, `true` only that it may, `null` that they were not compared; `covers`
+  never depends on it. Absent when no confirmed connection gives one
+  ([ADR 0114's 2026-12-24 amendment](adr/0114-card-debit-account-answer.md#amendment-2026-12-24-beside-a-balance-too-old-to-compare-the-line-shows-the-banks-total-from-moneyforward)).
 - `notListed`: every other card, with `no_statement`,
   `payment_date_not_published`, `no_statement_due`, `statement_settled` or
   `statement_total_refund_or_zero` (an exact total of zero or below, never
@@ -1024,7 +1031,8 @@ Output `kogane-card-upcoming-bills-v1` for `date` (today, Asia/Tokyo):
   due date.
 - `cardsMax` and `cardsTruncated` as above.
 
-Ten cards are about 5.7 KB. Each served agent call records one audit read
+Ten cards on two debit accounts and two dates are about 6.1 KB, and 6.9 KB with
+a total on each of the four lines. Each served agent call records one audit read
 whose row count is the bills plus the cards not listed.
 
 ### What waits for a decision
