@@ -891,6 +891,21 @@ limit, card-control, registration, or settings screen except to leave it.
   certificate validation and no common integrity/pinning references, but this
   still needs runtime confirmation.
 
+## Regular maintenance of PRESTIA Online (2026-12-24)
+
+The bank's [regular maintenance page](https://www.smbctb.co.jp/maintenance.html)
+lists twelve dated windows for 2027, each from Sunday 21:00 to Monday 07:00 JST:
+17 January, 21 February, 7 March, 18 April, 9 May, 13 June, 11 July, 15 August,
+19 September, 17 October, 14 November and 12 December. PRESTIA Online, PRESTIA
+Mobile and the app stop. The bank says that other maintenance can happen too.
+
+The dates are not one weekday of the month, so each is a dated window, not a
+monthly rule. The 06:30 JST collection falls inside each of them on the Monday.
+The page is the source's registered maintenance reference (migration `0164`);
+the windows themselves become rules only through a maintenance edit
+([schedules](../schedules.md#agent-maintenance-tools)). It answered HTTP 403 to
+a plain client from a cloud host, and the re-survey has no target for it.
+
 ## Primary references
 
 - [PRESTIA Online/Mobile](https://www.smbctb.co.jp/service/online/)

@@ -562,7 +562,13 @@ usage by month and keep bills, usage and the reward balance distinct.
 Incomplete months, unrecognized shapes and additional authentication must be
 visible as limits. A working login does not establish prepaid holdings or
 history. No charge, payment, exchange, sign-up, card switch or settings
-change was tested. No maintenance window was established.
+change was tested. No regular maintenance window was found (2026-12-24): Epos
+announces dated maintenance in its
+[news list](https://www.eposcard.co.jp/articles/archive), often for the app or
+one feature only, though one stopped all of EPOS Net
+([2024-07-18, 02:00 to 09:00](https://www.eposcard.co.jp/articles/news/240628.html)).
+The [EPOS Net introduction](https://www.eposcard.co.jp/eposnet/index.html)
+claims 24-hour service.
 
 [EPOS documents that linked services can also cause notices](https://faq.eposcard.co.jp/faq/show/844).
 The observed login mail states the login minute without naming the caller.
@@ -619,6 +625,6 @@ empty. Other settings on the payment inquiry must not be captured.
 The [Worker](../../services/collector-epos/README.md) takes the current
 JST month plus two prior months and the four other supported views.
 Production setup, runtime and cost remain to be measured. No official
-fixed maintenance window was established. The disabled 07:45 JST job is
+fixed maintenance window was found. The disabled 07:45 JST job is
 a proposed slot, not provider availability. The source is not a verified
 replacement for MoneyForward.

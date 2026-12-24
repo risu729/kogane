@@ -120,6 +120,9 @@ notices. SBI Shinsei's transfer/ATM-only notices do not block balance/history
 reads. Money Forward ME is not assigned Money Forward Cloud's maintenance hours.
 SBI VC's trading-system window conservatively defers session maintenance and
 collection. SMBC Direct and VPoint Pay remain unsupported for automatic login.
+Migration `0164` registered the pages of the two sources scheduled later:
+PRESTIA bank, whose official page lists dated regular windows, and EPOS, for
+which no regular window was found (`not-found`).
 
 Receipts link to their exact saved **取得記録** once ingestion has registered
 it. Missing links mean a record is not yet available; the page never substitutes
