@@ -2043,7 +2043,8 @@ keep-alive and the daily collection — both unchanged. Terminal source id
   Tokyo year; annual zero is explicit complete-empty index evidence. Each listed
   annual report is stored in its own unit under the key
   `annual-report-YYYYMMDD-<sha256>.pdf`, registered without a dataset or parser.
-  Daily reports and valuation history remain uncollected.
+  Daily reports remain uncollected. The month-end values in the monthly PDFs are
+  the only valuation history read; the P&L CSV's prices are not.
   `report-month-list-YYYY-page-NNNN`, `report-pnl-list-YYYY`,
   `report-annual-list-page-0001` and the P&L comparison JSON stay raw evidence.
   The document datasets are `monthly-report-pdf` and `pnl-data-zip`, with
