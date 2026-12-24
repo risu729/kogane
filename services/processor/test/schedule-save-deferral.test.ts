@@ -106,6 +106,44 @@ test("saving the same pattern at 07:30 on Monday inside a 00:00–08:00 window k
   }
 });
 
+test("a job with an extra run reserves whichever of its runs comes next", async () => {
+  const sqlite = deferred();
+  try {
+    const pattern = { ...MONDAY, extraRuns: [{ time: "18:00", weekdays: [1, 2, 3, 4, 5] }] };
+    setSystemTime(new Date(SAVED_AT));
+    // Monday 07:30 in Tokyo: that evening's run comes before the next 07:00.
+    expect(await save(sqlite, { enabled: true, timezone: "Asia/Tokyo", pattern })).toEqual({
+      enabled: 1,
+      next_nominal_at: "2026-12-07T09:00:00.000Z",
+      next_run_at: "2026-12-07T09:00:00.000Z",
+    });
+    expect(
+      JSON.parse(
+        (
+          sqlite.query("SELECT pattern_json FROM collection_schedules WHERE id='vpass'").get() as {
+            pattern_json: string;
+          }
+        ).pattern_json,
+      ),
+    ).toEqual(pattern);
+    // Friday after 18:00: the next run is Monday's morning, deferred by its window.
+    setSystemTime(new Date("2026-12-11T09:30:00.000Z"));
+    expect(
+      await save(sqlite, {
+        enabled: true,
+        timezone: "Asia/Tokyo",
+        pattern: { ...pattern, extraRuns: [{ time: "18:00", weekdays: [1, 2, 3, 4] }] },
+      }),
+    ).toEqual({
+      enabled: 1,
+      next_nominal_at: "2026-12-13T22:00:00.000Z",
+      next_run_at: "2026-12-13T23:00:00.000Z",
+    });
+  } finally {
+    sqlite.close();
+  }
+});
+
 test("a save that changes the pattern or zone, or disables the job, does not keep the occurrence", async () => {
   const sqlite = deferred();
   try {

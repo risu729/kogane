@@ -655,6 +655,48 @@ describe.if(runnable)("operator schedule administration", () => {
       await page.close();
     }
   }, 30000);
+  test("a second daily time is added, checked, saved and removed", async () => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(`${origin}/schedules`);
+      const card = page
+        .locator(".schedule-card")
+        .filter({ has: page.getByRole("heading", { name: "ソニー銀行", exact: true }) });
+      const save = card.getByRole("button", { name: "設定を保存", exact: true });
+      await card.getByRole("button", { name: "実行時刻を追加", exact: true }).click();
+      const second = card.getByLabel("ソニー銀行の実行時刻（2つ目）", { exact: true });
+      expect(await save.isDisabled()).toBe(true);
+      await second.fill("06:00");
+      await card.getByText("同じ実行時刻が2つあります。", { exact: false }).waitFor();
+      expect(await second.getAttribute("aria-invalid")).toBe("true");
+      await second.fill("18:00");
+      await card.getByText("実行する曜日を1つ以上選んでください。", { exact: true }).waitFor();
+      const days = card.getByRole("group", { name: "実行する曜日（2つ目）", exact: true });
+      for (const day of ["月", "金"]) await days.getByLabel(day, { exact: true }).check();
+      await save.click();
+      await card.getByRole("status").getByText("保存しました。", { exact: true }).waitFor();
+      expect(writes[0]).toMatchObject({
+        body: {
+          pattern: {
+            kind: "daily",
+            time: "06:00",
+            extraRuns: [{ time: "18:00", weekdays: [1, 5] }],
+          },
+        },
+      });
+      // The stored second time is read back, and removing it leaves the one time.
+      await card.getByRole("button", { name: "2つ目の実行時刻を削除", exact: true }).click();
+      expect(await second.count()).toBe(0);
+      await save.click();
+      await card.getByRole("status").getByText("保存しました。", { exact: true }).waitFor();
+      expect(writes).toHaveLength(2);
+      expect(
+        (writes[1]!.body as { pattern: Record<string, unknown> }).pattern["extraRuns"],
+      ).toBeUndefined();
+    } finally {
+      await page.close();
+    }
+  }, 30000);
   test("a save's result message is not shown over a later change read back from elsewhere", async () => {
     const page = await browser.newPage();
     try {

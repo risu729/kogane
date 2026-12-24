@@ -99,6 +99,13 @@ the source's execution lease in D1 (`SCHEDULE_DB`). Runs are stored in the
 shared `DATA` bucket, not a private one
 ([below](#addendum-switch-to-shared-data-r2-u09)).
 
+Domestic holdings state no current price (`--`) in the weekday 06:00 JST run and
+state one after the Tokyo close; US prices are present at 06:00 and were absent
+in the one weekday-evening capture before the US market opened. The job can
+therefore hold a second, weekday-evening run beside the morning one
+([ADR 0039 amendment](../adr/0039-alarm-schedule-management.md#amendment-a-daily-job-may-have-further-runs-2026-12-24));
+its times are settings, shown on `/schedules`.
+
 For the initial backfill, 2024-08-28–2026-05-29 was split into eight
 non-overlapping intervals of at most 90 days. All runs succeeded, domestic 8/8
 and foreign 8/8, with failure 0, and were saved to private R2. The recent

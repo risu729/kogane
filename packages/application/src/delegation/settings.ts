@@ -5,17 +5,28 @@ import type { AuditRow } from "../audit/record.ts";
 import { AUDIT_ID } from "../audit/vocabulary.ts";
 import { DelegatedOperationError } from "./execution.ts";
 import { canonicalDigest } from "../../../domain/src/context.ts";
-import { TIME, ZONES } from "../../../collection/src/schedule-model.ts";
+import {
+  distinctRunTimes,
+  MAX_EXTRA_RUNS,
+  TIME,
+  ZONES,
+} from "../../../collection/src/schedule-model.ts";
+const dailyRunShape = {
+  time: z.string().regex(TIME),
+  weekdays: z
+    .array(z.int().min(0).max(6))
+    .min(1)
+    .max(7)
+    .refine((days) => new Set(days).size === days.length),
+};
 const delegatedSchedulePatternSchema = z.discriminatedUnion("kind", [
-  z.strictObject({
-    kind: z.literal("daily"),
-    time: z.string().regex(TIME),
-    weekdays: z
-      .array(z.int().min(0).max(6))
-      .min(1)
-      .max(7)
-      .refine((days) => new Set(days).size === days.length),
-  }),
+  z
+    .strictObject({
+      kind: z.literal("daily"),
+      ...dailyRunShape,
+      extraRuns: z.array(z.strictObject(dailyRunShape)).min(1).max(MAX_EXTRA_RUNS).optional(),
+    })
+    .refine((pattern) => distinctRunTimes([pattern, ...(pattern.extraRuns ?? [])])),
   z.strictObject({ kind: z.literal("interval"), minutes: z.int().min(5).max(1440) }),
 ]);
 export const delegatedJobPayloadSchema = z.strictObject({
