@@ -512,7 +512,8 @@ The site is `www.jp-bank-card.jp`. Its My Page path and two calls,
 `www.smbc-card.com`, which supports the hypothesis in
 [section 8](#8-public-third-party-clients-and-concrete-transportauth). The login
 differs from both the web and the Android sign-in of that collector, and the
-collector does not read the points page. The response fields were not compared.
+collector does not read the points page. The response fields are in the
+[route check](#route-check-2026-12-24-utc).
 
 | Page | Shows | Calls seen |
 | --- | --- | --- |
@@ -536,7 +537,7 @@ Cloudflare are in the next section.
 
 ## Route check, 2026-12-24 UTC
 
-### Sign-in from Cloudflare: refused before any login
+### Member calls from Cloudflare: refused before any login
 
 Checked at about 14:52 UTC through Cloudflare's Browser Rendering API, without
 credentials and without changing how the browser presents itself:
@@ -546,13 +547,18 @@ credentials and without changing how the browser presents itself:
   again 12 seconds after the page had loaded.
 - After the page's Akamai script had sent its report, the host also refused
   its own static scripts and templates with 403. The page stayed empty.
-- The same call answers 200 in the owner's Chrome, signed in.
+- The same call answers 200 in the owner's Chrome. That session was signed in,
+  so the network, the browser and the session all differ.
 
-No login was attempted. A browser there cannot use the member calls, so
-Browser Run is not a route. Plain requests were refused from a cloud session;
-from a deployed Worker they are untested. The Vpass web login on the same
-platform was refused in the same way
-([authenticated collectors](../authenticated-collectors.md)), and the Android
+No login was attempted, and the login call was not tested. In this one check the
+browser could not use the member calls, so Browser Run is not pursued for now.
+The Browser Run binding itself, Container Chrome and plain requests from a
+deployed Worker were not tested. Plain requests from a cloud session were
+refused.
+
+Vpass, which appears to share this platform, also refused automated web logins
+with an Akamai 403, but at the password step and from other environments
+([Vpass baseline](../authenticated-collectors.md#vpass-baseline)). The Android
 API that the Vpass collector uses instead has no known counterpart here. Hiding
 the automation would bypass a protection mechanism and is not done.
 
@@ -566,8 +572,10 @@ Read in the owner's Chrome; shapes and counts only.
 - The rows are the Vpass row kinds `45`, `4K/005` (11 columns), `4K/007` (14)
   and `4C`, and `allCnt` equals the rows without `45` and `4C`. Two key sets
   differ from what `vpass-statement-page` accepts: the header has no
-  `siteCatalystSessionBean`; the finalized bean has `cardInfoList` and
-  `financialHpUrl`, and no `prMsg11`.
+  `siteCatalystSessionBean`; the finalized bean has `cardInfoList` and no
+  `prMsg11`. It also has `financialHpUrl`, which the parser accepts only
+  together with `bridgePagePrm` and `bridgeUrl`; whether those two were there
+  was not recorded.
 - `dropdownlist_init/v1` returns one card and no `multiCardInfoList`.
 - `xt_wpc_shokai/v1` (`WpcShokaiAnsDisplayServiceBean`), by the page template:
   `upCnt` 獲得・調整ポイント累計残高, `bpPpCnt`
@@ -584,7 +592,7 @@ Both kinds come from `statement-y2@pc1.jp-bank-card.jp`.
 | お支払い金額のお知らせ | Payment day (month and day, no year), card name, bill total, usable points, bonus points within them |
 | ご利用のお知らせ【ゆうちょ銀行】 | Card name, date and time, merchant, kind (買物), amount in yen, foreign amount when there is one |
 
-- All 6 finalized bills have a bill notice, sent on the 12th of the month.
+- All 6 finalized bills have a bill notice.
 - Only 4 usage notices were found for the 8 purchase rows. The cause is unknown.
 - Neither notice shows when points expire. No refund notice was seen.
 
@@ -592,4 +600,6 @@ Both kinds come from `statement-y2@pc1.jp-bank-card.jp`.
 
 No collector is built on the member site for now. The owner was asked on
 2026-12-24 whether to collect this card from its mail notices or to leave it
-uncollected; the answer is recorded here when it is given.
+uncollected; the answer is recorded here when it is given. The manual CSV
+recommended above is not offered: the owner put sources that need a file
+downloaded by hand on hold (2026-12-24 14:47 UTC).
