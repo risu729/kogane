@@ -411,7 +411,7 @@ export function readPrestiaStatement(bytes: Uint8Array): PrestiaStatementRows {
 
 export const prestiaBankStatement: Parser = {
   name: "prestia-bank-statement",
-  // 1.0.1: the shared PDF reader reads two more fonts; a statement in either is refused.
+  // 1.0.1: the shared PDF reader reads two more fonts; text in either is refused.
   version: "1.0.1",
   accepts(artifact: ArtifactMeta): boolean {
     const unit = UNIT.exec(artifact.fetchUnitKey ?? "");

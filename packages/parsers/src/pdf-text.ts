@@ -246,8 +246,9 @@ class Document {
   private readonly objects = new Map<number, Value | Stream>();
   private readonly loading = new Set<number>();
   private inflated = 0;
-  /** Form drawings so far, over every page. */
+  /** Form drawings and text runs so far, over every page. */
   forms = 0;
+  runs = 0;
   readonly trailer: Dict;
 
   constructor(private readonly bytes: Uint8Array) {
@@ -617,8 +618,10 @@ function drawnRuns(
     cursor = advance === null ? null : multiply([1, 0, 0, 1, advance, 0], cursor);
     const right = cursor === null ? null : multiply(cursor, state.matrix)[4];
     const size = state.size * Math.hypot(start[2], start[3]);
-    if (text !== "" && runs.push({ x: start[4], y: start[5], right, size, text }) > MAX_RUNS)
-      fail("pdf-limit-exceeded");
+    if (text === "") return;
+    doc.runs += 1;
+    if (doc.runs > MAX_RUNS) fail("pdf-limit-exceeded");
+    runs.push({ x: start[4], y: start[5], right, size, text });
   };
   for (let token = lexer.next(); token !== undefined; token = lexer.next()) {
     if (!(token instanceof Operator)) {

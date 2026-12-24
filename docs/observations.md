@@ -25,7 +25,13 @@ stored monthly report PDF. It publishes one `valuation` per currency with a
 balance, subject `portfolio:month-end:<currency>`, and one for the report's
 total, subject `portfolio:month-end:ALL`. All are yen, `asOf` the last day of
 the month. The balance and the rate stay in `extra`: they are not published as
-balances, because an old month must not compete with the daily balance.
+balances, because an old month must not compete with the daily balance, and
+they are as printed, not checked against the yen value.
+
+Every run downloads every report again, so each month's values are stored once
+per run and all stay eligible. A reader must take the latest capture per subject
+and `asOf`, as `packages/read-model/src/portfolio-valuation-history.ts` does for
+SBI Securities. No reader lists them yet.
 
 The parser refuses the whole report when a cell is outside its column, when the
 rows do not add up to the table's own total, or when the dates are not the ones

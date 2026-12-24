@@ -89,11 +89,16 @@ describe("SBI VC month-end valuations", () => {
   });
 
   test("keeps the report's headline when it is more than the table", () => {
-    const { observations } = read(monthlyReportPdf({ headline: "2,001,363" }));
+    const { observations, issues, coverage } = read(monthlyReportPdf({ headline: "2,001,363" }));
     expect(observations.at(-1)).toMatchObject({
       amountMinor: 2_001_363,
       extra: { _kogane: { spotTotal: "1001363" } },
     });
+    expect(issues).toMatchObject([
+      { message: "sbi_vc_month_end_total_beyond_spot", impact: "none", severity: "warning" },
+    ]);
+    expect(coverage).toMatchObject([{ completeness: "complete" }]);
+    expect(codeOf(monthlyReportPdf({ headline: "1,001,362" }))).toBe("month-end-total-mismatch");
   });
 
   test("refuses rows that do not add up, or that another table would have", () => {
@@ -108,8 +113,13 @@ describe("SBI VC month-end valuations", () => {
       [2, { rate: "10" }],
       [1, { currency: "合成" }],
       [3, { currency: "AAA" }],
+      [3, { currency: "ALL" }],
     ] as const)
       expect(row(index, change)).toBe("month-end-row-unknown");
+  });
+
+  test("reads a code of one letter or in mixed case", () => {
+    for (const currency of ["S", "stETH"]) expect(row(2, { currency })).toBe("read");
   });
 
   test("refuses a layout it does not know", () => {
@@ -121,6 +131,21 @@ describe("SBI VC month-end valuations", () => {
       drawn((page) => page.map((run) => (run.text === text ? { ...run, x } : run)));
     expect(moved("2,000,001", 250)).toBe("month-end-row-unknown");
     expect(moved("AAA", 60)).toBe("month-end-row-unknown");
+    // The columns of balance and rate change places.
+    expect(
+      drawn((page) =>
+        page.map((run) =>
+          run.text === "残高"
+            ? { ...run, x: 371 }
+            : run.text === "評価レート"
+              ? { ...run, x: 237.5 }
+              : run,
+        ),
+      ),
+    ).toBe("month-end-layout-unknown");
+    expect(
+      drawn((page) => page.map((run) => (run.text === "1,001,363" ? { ...run, y: 100 } : run))),
+    ).toBe("month-end-layout-unknown");
     // A second table of the same name, or a missing cell.
     expect(drawn((page) => page.flatMap((run) => (run.text === "合計" ? [run, run] : [run])))).toBe(
       "month-end-layout-unknown",

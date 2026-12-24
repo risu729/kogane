@@ -1,6 +1,6 @@
 import { readPdfTextRuns, type PdfTextRun } from "../pdf-text.ts";
 import type { ArtifactMeta, Parser, ValuationObservation } from "../types.ts";
-import { containerClaim } from "./coverage.ts";
+import { containerClaim, ParseDiagnostics } from "./coverage.ts";
 import { SBI_VC_SOURCE_ACCOUNT, SBI_VC_SOURCE_ID } from "./sbi-vc-common.ts";
 import { decimalText, unitScopeAdmitted } from "./util.ts";
 
@@ -29,8 +29,12 @@ const KEY = /^monthly-report-(\d{4})(\d{2})(\d{2})-([a-f0-9]{64})\.pdf$/u;
 const MAX_PDF_BYTES = 4 * 1024 * 1024;
 
 const TABLE = "■口座残高（現物）";
-/** The headings as drawn, which is not their order from left to right. */
-const HEADINGS = ["評価レート", "残高", "日本円換算額（円）"] as const;
+/** The headings as drawn, which is not their order from left to right, and where. */
+const HEADINGS = [
+  ["評価レート", 371],
+  ["残高", 237.5],
+  ["日本円換算額（円）", 476.5],
+] as const;
 const TABLE_TOTAL = "合計";
 const TOTAL = "総資産円換算額";
 
@@ -54,6 +58,11 @@ const COLUMNS = {
   rate: [320, 460],
   yen: [460, 575],
 } as const;
+/** The name of the report's total among the subjects; no currency may have it. */
+const ALL = "ALL";
+/** Texts of one line; the two right-hand cells are drawn one point higher. */
+const onLine = (run: Run, first: Run): boolean =>
+  run.page === first.page && Math.abs(run.y - first.y) <= 2;
 const inColumn = (run: Run, column: keyof typeof COLUMNS): boolean =>
   run.x >= COLUMNS[column][0] && run.x < COLUMNS[column][1];
 
@@ -73,13 +82,13 @@ function rowOf(cells: readonly Run[]): Row {
   const [currency, balance, rate, yen] = cells;
   if (!currency || !balance || !rate || !yen) return fail("month-end-row-unknown");
   if (
-    !/^[A-Z0-9]{2,20}$/u.test(currency.text) ||
+    !/^[A-Za-z0-9]{1,20}$/u.test(currency.text) ||
+    currency.text === ALL ||
     !inColumn(currency, "currency") ||
     !inColumn(balance, "balance") ||
     !inColumn(rate, "rate") ||
     !inColumn(yen, "yen") ||
-    // The two right-hand cells are drawn one point higher.
-    cells.some((cell) => cell.page !== currency.page || Math.abs(cell.y - currency.y) > 2)
+    cells.some((cell) => !onLine(cell, currency))
   )
     fail("month-end-row-unknown");
   const row: Row = {
@@ -111,8 +120,10 @@ function tableOf(runs: readonly Run[], pages: number): Row[] {
   let at = only(runs, TABLE) + 1;
   const rows: Row[] = [];
   const headings = (): void => {
-    if (HEADINGS.some((heading, index) => runs[at + index]?.text !== heading))
-      fail("month-end-layout-unknown");
+    HEADINGS.forEach(([text, x], index) => {
+      const run = runs[at + index];
+      if (run?.text !== text || Math.abs(run.x - x) > 1) fail("month-end-layout-unknown");
+    });
     at += HEADINGS.length;
   };
   let page = runs[at - 1]!.page;
@@ -135,7 +146,8 @@ function tableOf(runs: readonly Run[], pages: number): Row[] {
     at += 4;
   }
   const total = runs[at + 1];
-  if (!total || !inColumn(total, "yen")) return fail("month-end-layout-unknown");
+  if (!total || !inColumn(total, "yen") || !onLine(total, runs[at]!))
+    return fail("month-end-layout-unknown");
   if (rows.length === 0 || new Set(rows.map((row) => row.currency)).size !== rows.length)
     fail("month-end-row-unknown");
   if (rows.reduce((sum, row) => sum + row.yen, 0n) !== yenAmount(total))
@@ -187,11 +199,22 @@ export const sbiVcMonthEndValuations: Parser = {
     )
       fail("month-end-date-unknown");
     const rows = tableOf(runs, pages.length);
-    // The report's headline. It equalled the table's total in every report seen;
-    // money in the leverage account, never seen, could add to it.
+    const spotTotal = rows.reduce((sum, row) => sum + row.yen, 0n);
     const headline = only(runs, TOTAL) + 1;
     if (runs[headline + 1]?.text !== "円") fail("month-end-layout-unknown");
     const total = yenAmount(runs[headline]);
+    // The two were equal in every report seen. Money in the leverage account,
+    // never seen, could add to the headline; nothing could take from it.
+    if (total < spotTotal) fail("month-end-total-mismatch");
+    const diagnostics = new ParseDiagnostics();
+    if (total > spotTotal)
+      diagnostics.note({
+        code: "unknown_fields_preserved",
+        locator: `pdf:page=${runs[headline]!.page}`,
+        severity: "warning",
+        impact: "none",
+        message: "sbi_vc_month_end_total_beyond_spot",
+      });
     const valuation = (
       name: string,
       yen: bigint,
@@ -219,15 +242,16 @@ export const sbiVcMonthEndValuations: Parser = {
       ...held.map((row) =>
         valuation(row.currency, row.yen, row.at, {
           currency: row.currency,
+          // As printed; only the yen value is checked against the total.
           balance: row.balance,
           rate: row.rate,
           _kogane: { role: "included-currency" },
         }),
       ),
-      valuation("ALL", total, runs[headline]!, {
+      valuation(ALL, total, runs[headline]!, {
         _kogane: {
           role: "aggregate",
-          spotTotal: String(rows.reduce((sum, row) => sum + row.yen, 0n)),
+          spotTotal: String(spotTotal),
           zeroBalances: rows.filter((row) => isZero(row.balance)).map((row) => row.currency),
         },
       }),
@@ -235,11 +259,11 @@ export const sbiVcMonthEndValuations: Parser = {
     return {
       observations,
       warnings: [],
-      issues: [],
+      issues: diagnostics.issues,
       coverage: [
         containerClaim({
           artifact,
-          issues: [],
+          issues: diagnostics.issues,
           observedCount: observations.length,
           evidenceRefs: ["pdf:table=spot-balances"],
         }),
