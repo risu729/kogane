@@ -815,3 +815,110 @@ In production on 2026-12-23 UTC, after the deploy, the scheduled form of the
 read went from 36,572 rows to 9,403 with the same six buckets. That is a
 comparison of the two queries with the newest stored V Point run, not of two
 ticks.
+
+## Amendment 2026-12-24: reads that start from the rows that can match
+
+- Status: accepted by the owner on 2026-12-24 at 08:34 UTC. Part A is built.
+  Parts B and C are decided and not built yet; each lands in a PR of its own.
+
+### Context
+
+Production on 2026-12-08 to 2026-12-23 UTC read 329M to 644M rows a day on CORE.
+That is inside the volume the plan includes, but the 24-hour sum stays near the
+guard's 300M, so the derived lanes often run once an hour instead of once a
+tick. A tick in the collection hours reads about 4.2M metered rows: the
+purchase lane 2.15M, balances 0.79M, reward claims 0.32M, the identity sweep
+0.31M, everything else about 0.6M. The gates of slice 3 do not help there,
+because parses of unrelated sources arrive all day and move the one CORE
+revision.
+
+Most of those rows are visited only to be rejected:
+
+| Read | Rows read in production | What it needs |
+| --- | --- | --- |
+| Price lane's valuation bound | 225,041 | the rows of pending parse runs |
+| Ready query of a parse lane | 35,997 | the lane's pending and running jobs |
+| Replaced-job retirement | 61,902 | one copy of the parser list, not one per failed job |
+| Reward candidate page | about 312,000 | the balances of the rule parsers |
+| Current card usage | about 485,000 | 139 current Vpass card-months out of 5,856 captured ones |
+| Latest balances (memo-backed) | about 720,000 | 19 slots of the parsers that restate history, out of 23,899 rows |
+| Current positions (memo-backed) | about 190,000 | the parses of the two parsers that write positions, out of about 32,000 |
+
+### Decision
+
+One rule for all of them: the statement starts from the rows that can match, and
+the shipped predicate still decides. The new start may only offer too many
+rows, never too few.
+
+**A. Four statement texts, no migration.**
+
+- `upperBoundSql` starts from `parse_runs_pending` and probes each pending run's
+  rows.
+- `READY_JOBS_SQL` names the two statuses its `OR` already requires, so the
+  existing index `observation_jobs_lane_ready` answers it.
+- `retireReplacedJobsSql` materializes the parser registry. SQLite otherwise
+  parsed the bound JSON list again for every failed job.
+- `rewardCandidateQuery` starts from the published parses of the parsers its
+  rules name. A publication names its parse's own parser (CORE 0026), so the
+  list drops only rows no rule can match.
+
+**B. The Vpass statement pages.** A small table lists the (source, card unit,
+statement month) slots that have a published statement page, kept by a trigger.
+For each slot the read walks the captures from the newest and stops at the first
+complete one, keeps every capture tied with it, and hands those to the unchanged
+ranking. Current card usage, the stale-key pass, Transactions and collection
+quality share this selection.
+
+**C. Latest balances and positions.** The same for the balance slots of the
+parsers that restate history, with a newest-first index, and a table of the
+parsers that ever wrote a position.
+
+Options not taken:
+
+- Raise the guard. The lanes would keep their cadence at an estimated 18 to 21
+  billion rows a month, close to the 25 billion the plan includes, and growing.
+- One revision per source, so that an unrelated parse does not reopen the card
+  gates. A dependency missed once leaves a stale answer. Cheap reads come first.
+- Store the current rows and maintain them. Every hidden run, re-parse and
+  policy change would have to repair them.
+
+Outside this amendment: the identity sweep's candidate page (a later Vpass
+binding can require an old parse again, so a cursor would miss it), the card
+settlement facts and the J-POINT cohort. They are measured again after C.
+
+### Consequences
+
+- The reward candidate page still grows with the rule parsers' own history, so
+  it stays an open limit. It no longer scans a table, so
+  `tick-query-plan.test.ts` has no entry for it; the limit is a `test.todo` in
+  `scheduled-read-starts.test.ts` and is recorded in
+  [observation lanes](../observation-lanes.md#lanes).
+- That page sorts all remaining candidates before its `LIMIT`. A new promotion
+  release, which makes every published balance of the rule parsers a candidate
+  again, pays for that sort on each page until it has caught up.
+- The price bound is read with `first()`, which the guard does not count. Its
+  rows leave the bill, not the guard's sum.
+- An estimate, not a measurement: with A, B and C a tick in the collection hours
+  reads about 1.1M to 1.5M rows. A day in which most ticks read everything twice
+  could still pass 300M.
+- Part A is undone by reverting the texts.
+
+### Verification
+
+`services/processor/test/scheduled-read-starts.test.ts` compares each text of
+part A with the frozen text it replaced on 24 random stores: moved
+publications, pending and failed parses, hidden runs, claims of two releases,
+and jobs of every lane, status, clock, attempt count and plan state. Five
+deliberately wrong variants must each be told apart. It checks the plans without
+statistics and measures D1 rows read over 30 and 60 days of history that cannot
+match: all four stay constant. The reward read is also compared with two older
+frozen texts in `reward-claims-query-differential.test.ts`.
+
+In production on 2026-12-24 UTC, before the change, the new valuation bound read
+2 rows, the new ready query 3, and the retirement's selection (without its
+update) 5,030, each with the answer of the shipped text. A count over the reward
+page's new start read 10,209.
+
+The amendment is done when, over 7 days after C, the guard's 24-hour sum stays
+below 300M and `d1_read_budget_exceeded` is never logged. Otherwise the next
+most expensive lane gets its own proposal.
