@@ -20,8 +20,8 @@ import { seedRewardCapture } from "./reward-capture-fixture";
 
 const REWARDS = "kogane.rewards.read";
 // The tool's page selector, named once.
-const HOLDINGS = { collection: "holdings" } as const;
-const EXPIRY = { collection: "expiry" } as const;
+const HOLDINGS = { view: "holdings" } as const;
+const EXPIRY = { view: "expiry" } as const;
 const page = pageReadHarness("paging-conformance-rewards");
 
 // Two holdings more than a page; the four around the page edge have three
@@ -72,11 +72,11 @@ async function overMcp(args: Record<string, unknown>) {
 
 /** The route's answer for the tool's arguments, as the UI reads it. */
 async function onRoute(args: Record<string, unknown>) {
-  const { collection, ...rest } = args;
+  const { view, ...rest } = args;
   const query = new URLSearchParams(
     Object.entries(rest).map(([key, value]) => [key, String(value)]),
   );
-  const path = `/api/v2/rewards/${String(collection)}`;
+  const path = `/api/v2/rewards/${String(view)}`;
   const answer = await page.route(`${path}?${query}`);
   expect({ args, status: answer.status }).toEqual({ args, status: 200 });
   expect(validApiResponse(path, answer.body), JSON.stringify(args)).toBe(true);

@@ -198,6 +198,7 @@ of S1 into its own slice after events-filters avoids the conflict entirely.
 3. Whether the selector arguments (`collection`, `kind`, `page`, `view`) and the
    two meanings of `view` are renamed after S3. **Selectors become `view`, the
    measure view becomes `measure`; `kind` stays as a record-type filter.**
+   Implemented 2026-12-24 (#1642).
 4. The page unit of `rewards.read` holdings (bucket rows or holdings) before
    S1b. **Holdings.**
 5. Whether `financial-error-v1` grows the paging codes in place or moves to a v2

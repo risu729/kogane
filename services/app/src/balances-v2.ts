@@ -570,16 +570,16 @@ async function knownAssetSubtotals(
 
 /**
  * The inputs a balance cursor is bound to, by the names `kogane.balances.read`
- * takes them (`collection` is the route's path on HTTP): a continuation must
- * repeat each one as it was, absent included.
+ * takes them (on HTTP, `view` is the route's path and `measure` its `view`
+ * parameter): a continuation must repeat each one as it was, absent included.
  */
 const BALANCE_CURSOR_INPUTS = [
-  "collection",
+  "view",
   "source",
   "account",
   "instrument",
   "metric",
-  "view",
+  "measure",
   "identityRead",
 ] as const;
 

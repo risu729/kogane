@@ -233,7 +233,7 @@ describe("the reward expiry window and summary", () => {
   it("answers which points expire soon in one call under 8 KB, the same on every path", async () => {
     at(NOON);
     const query = "/api/v2/rewards/expiry?detail=summary&before=2026-12-15";
-    const args = { collection: "expiry", detail: "summary", before: "2026-12-15" };
+    const args = { view: "expiry", detail: "summary", before: "2026-12-15" };
     const served = await page.expectSameAnswer(query, REWARDS, args);
     expect(served.status).toBe(200);
     const summary = served.body as Summary;
@@ -301,7 +301,7 @@ describe("the reward expiry window and summary", () => {
     const served = await page.expectSameAnswer(
       "/api/v2/rewards/expiry?detail=summary&before=2027-01-01",
       REWARDS,
-      { collection: "expiry", detail: "summary", before: "2027-01-01" },
+      { view: "expiry", detail: "summary", before: "2027-01-01" },
     );
     const summary = served.body as Summary;
     const vPoint = summary.programs.find((program) => program.programId === V_POINT)!;
@@ -372,7 +372,7 @@ describe("the reward expiry window and summary", () => {
     const cursor = encodeURIComponent(first.page.nextCursor!);
 
     const second = await page.expectSameAnswer(`${base}&limit=25&cursor=${cursor}`, REWARDS, {
-      collection: "expiry",
+      view: "expiry",
       from: "2027-01-01",
       before: "2027-02-01",
       limit: 25,
@@ -404,7 +404,7 @@ describe("the reward expiry window and summary", () => {
       // included (ADR 0123).
       expect(refused.body, query).toMatchObject({
         error: "cursor_mismatch",
-        mustMatch: ["collection", "program", "from", "before"],
+        mustMatch: ["view", "program", "from", "before"],
       });
     }
     const plain = (await page.route("/api/v2/rewards/expiry?limit=25")).body as WindowedPage;
@@ -413,7 +413,7 @@ describe("the reward expiry window and summary", () => {
       `${base}&limit=25&cursor=${encodeURIComponent(plain.page.nextCursor!)}`,
       REWARDS,
       {
-        collection: "expiry",
+        view: "expiry",
         from: "2027-01-01",
         before: "2027-02-01",
         limit: 25,
@@ -423,7 +423,7 @@ describe("the reward expiry window and summary", () => {
     expect(crossed.status).toBe(400);
     expect(crossed.body).toMatchObject({
       error: "cursor_mismatch",
-      mustMatch: ["collection", "program", "from", "before"],
+      mustMatch: ["view", "program", "from", "before"],
     });
   });
 
@@ -464,38 +464,38 @@ describe("the reward expiry window and summary", () => {
     for (const [query, args, code] of [
       [
         "/api/v2/rewards/expiry?before=2026-02-30",
-        { collection: "expiry", before: "2026-02-30" },
+        { view: "expiry", before: "2026-02-30" },
         "invalid_date",
       ],
       [
         "/api/v2/rewards/expiry?from=2026-12-1",
-        { collection: "expiry", from: "2026-12-1" },
+        { view: "expiry", from: "2026-12-1" },
         "invalid_date",
       ],
       [
         "/api/v2/rewards/expiry?from=2026-12-15&before=2026-12-15",
-        { collection: "expiry", from: "2026-12-15", before: "2026-12-15" },
+        { view: "expiry", from: "2026-12-15", before: "2026-12-15" },
         "invalid_date_range",
       ],
       // `from` defaults to today (2026-11-30).
       [
         "/api/v2/rewards/expiry?detail=summary&before=2026-11-30",
-        { collection: "expiry", detail: "summary", before: "2026-11-30" },
+        { view: "expiry", detail: "summary", before: "2026-11-30" },
         "invalid_date_range",
       ],
       [
         "/api/v2/rewards/expiry?detail=summary&limit=25",
-        { collection: "expiry", detail: "summary", limit: 25 },
+        { view: "expiry", detail: "summary", limit: 25 },
         "invalid_query",
       ],
       [
         "/api/v2/rewards/expiry?detail=summary&cursor=c",
-        { collection: "expiry", detail: "summary", cursor: "c" },
+        { view: "expiry", detail: "summary", cursor: "c" },
         "invalid_query",
       ],
       [
         "/api/v2/rewards/holdings?before=2026-12-15",
-        { collection: "holdings", before: "2026-12-15" },
+        { view: "holdings", before: "2026-12-15" },
         "invalid_query",
       ],
     ] as const) {
@@ -507,9 +507,9 @@ describe("the reward expiry window and summary", () => {
     expect((await page.route("/api/v2/rewards/expiry?detail=compact")).body).toMatchObject({
       error: "invalid_query",
     });
-    expect(
-      (await page.http(REWARDS, { collection: "expiry", detail: "compact" })).body,
-    ).toMatchObject({ error: "invalid_request" });
+    expect((await page.http(REWARDS, { view: "expiry", detail: "compact" })).body).toMatchObject({
+      error: "invalid_request",
+    });
   });
 
   it("refuses a grant narrower than the whole store, never serving a filtered summary", async () => {
@@ -520,7 +520,7 @@ describe("the reward expiry window and summary", () => {
     ]) {
       const answer = await page.direct(
         REWARDS,
-        { collection: "expiry", detail: "summary", before: "2026-12-15" },
+        { view: "expiry", detail: "summary", before: "2026-12-15" },
         { ...RECORDS_GRANT, scopes },
       );
       expect(answer.status).toBe(403);
@@ -562,7 +562,7 @@ it("lists only overlapping J-POINT months without adding them to an estimate on 
         detail,
       REWARDS,
       {
-        collection: "expiry",
+        view: "expiry",
         detail,
         program: "program:j-point",
         from: "2026-12-25",

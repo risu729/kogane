@@ -276,7 +276,7 @@ and other MCP clients' included (owner, 2026-11-08 04:21 UTC;
 | ---------------- | ------------------------------------------------------- | --------------------------------------------------- | -------------- |
 | `coverage`       | What the granted perimeter covers, and where nothing is | `source`                                            | `summary.read` |
 | `holdings`       | Adopted holdings per unit                               | `source`, `account`                                 | `summary.read` |
-| `reported-state` | What the provider reported                              | `source`, `account`, `instrument`, `metric`, `view` | `records.read` |
+| `reported-state` | What the provider reported                              | `source`, `account`, `instrument`, `metric`, `measure` | `records.read` |
 | `activity`       | Adopted events in a period                              | `source`, `account`, `from`, `to`, `q`              | `records.read` |
 
 `activity`'s `from` and `to` are calendar days (`YYYY-MM-DD`; `2026-02-30` is
@@ -1142,10 +1142,10 @@ position, valuation), `newestRunAt`, `newestSealedRunId` (`r_<id>`),
 sources with nothing new and no count cut. `events` counts revisions per kind,
 first (`new`) or later (`revised`), or is `unavailable` with `not_served`
 where the projection is absent. `handlers` name the read that lists each
-count's items: `kogane.evidence.read` for runs (`page: runs`, `source`) and
-captures (`page: artifacts`, `runId`), `kogane.observations.get` for the newest
+count's items: `kogane.evidence.read` for runs (`view: runs`, `source`) and
+captures (`view: artifacts`, `runId`), `kogane.observations.get` for the newest
 parse's artifact, `kogane.observations.list` for observations,
-`kogane.events.read` for events (`collection: activity`, with the answer's
+`kogane.events.read` for events (`view: activity`, with the answer's
 `since` in `sinceArgument`, `since`) and `kogane.collection-quality.read` for
 why a source is unchanged. `kogane.evidence.read` shows only the configured
 source's runs, so for any other source the runs and captures handlers answer
@@ -1312,9 +1312,15 @@ function, so they cannot disagree on a row, a page bound or a refusal code.
 | `kogane.schedules.read`                | `GET /api/ops/v1/schedules` without its `survey` part, while `SCHEDULES_ENABLED` is on                                                                                           | `schedules.read` with `"*"` schedule sources, and `evidence.read` on `"*"` sources and accounts |
 
 Input is a closed object. Its keys are the route's query parameters with their
-bounds, plus the field that picks the route (`collection`, `page` or `kind`, or
-the `kind` and `id` of a detail route) and the route's other path segments
-(`reportId`, `source`, `runId`, `artifactId`). The tool sets only the parameters
+bounds, plus the field that picks the route (`view`; `kind` where it names a
+record type, with the `id` of a detail route) and the route's other path
+segments (`reportId`, `source`, `runId`, `artifactId`). One key has another name
+than its parameter: a tool's `measure` (`balances` or `summaries`) is the
+route's `view`, because on every tool `view` picks what the tool answers
+([ADR 0128, amendment of 2026-11-22](adr/0128-one-paging-contract.md#amendment-owner-decisions-2026-11-22)).
+The names of before it (`collection`, `page`, `view` for the measure) are
+`400 invalid_request`; its refs name a missing or wrong `view`, and an unknown
+key only as `(body)`. The tool sets only the parameters
 the caller gives, so the reader applies the route's own defaults and refusals.
 Output is
 `{ "schemaVersion": "kogane-page-read-v1", "data": <the route's body> }`. The
@@ -1336,7 +1342,7 @@ Five reads answer one short line per row by default
 ([ADR 0123](adr/0123-summary-detail-for-large-reads.md)), on the route and the
 tool alike: `kogane.balances.read`, `kogane.schedules.read`,
 `kogane.collection-quality.read` (its summary, `view: "cells"` and
-`view: "accounts"`), `kogane.store.read` with `page: "overview"` and
+`view: "accounts"`), `kogane.store.read` with `view: "overview"` and
 `kogane.observations.list` with `kind: "balances"` take `detail`, `summary` (the
 default) or `full`, as does the route (`?detail=`). `full` is the answer these
 reads gave before their summaries merged (2026-11-20, #1458 and #1471; the
@@ -1368,11 +1374,12 @@ still fits 8 KB; the offered sizes are 10, 25, 50, 100, 200 and 500. The page,
 cursor, coverage and subtotals are the full page's. A cursor is bound to neither
 `detail` nor `limit` ([ADR 0119](adr/0119-cursor-page-size.md)); a cursor read
 with other filters is `400 cursor_mismatch` with `mustMatch`, the argument names
-that must repeat (`collection`, `source`, `account`, `instrument`, `metric`,
-`view`, `identityRead` on `kogane.balances.read`; `collection`, `program`,
-`from` and `before` on `kogane.rewards.read`'s expiry; `collection`, `basis`,
-`since`, `before`, `account` and `source` on `kogane.events.read`'s filtered
-activity), on the route and the tool alike. `test/mcp-answer-size.test.ts`
+that must repeat (`view`, `source`, `account`, `instrument`, `metric`,
+`measure`, `identityRead` on `kogane.balances.read`; `view`, `program`, `from`
+and `before` on `kogane.rewards.read`'s expiry; `view`, `basis`, `since`,
+`before`, `account` and `source` on `kogane.events.read`'s filtered activity),
+on the route and the tool alike (a route answers the tool's names: its path is
+`view`). `test/mcp-answer-size.test.ts`
 measures every read tool's default answer on a store at the scale of
 [issue 1414](https://github.com/risu729/kogane/issues/1414) and keeps the
 summaries under the 8 KB a client shows, with the overview and the maintenance
@@ -1380,7 +1387,7 @@ read (below) also at their realistic worst (the overview under 7 KB there), the
 overview at its bound, and the overview past today's names, where its byte
 budget trims it.
 
-**Cash per account.** `kogane.balances.read` `{collection: "cash"}` and
+**Cash per account.** `kogane.balances.read` `{view: "cash"}` and
 `GET /api/v2/balances/cash` answer "how much cash do I have, per account and per
 bank" in one call ([ADR 0123](adr/0123-summary-detail-for-large-reads.md),
 amendment of 2026-11-20). Both call `cashPerAccountPage`
@@ -1454,7 +1461,8 @@ page is
   label and references' observations and zero units, never an account key or
   label.
 - **Filters.** `source`, `account`, `instrument` (the unit), `identityRead`,
-  `limit`, `cursor`; `metric`, `view` and `detail` are `400 invalid_query`.
+  `limit`, `cursor`; `metric`, `measure` (the route's `view`) and `detail` are
+  `400 invalid_query`.
   A scope of more than 5,000 latest rows is `413 result_limit_exceeded`,
   never a partial answer.
 
@@ -1468,7 +1476,7 @@ synthetic store of 30 cash accounts in four units over five sources, each
 page under 8 KB.
 
 The overview summary (`GET /api/overview`, `kogane.store.read`
-`{page: "overview"}`; ADR 0123, amendments of 2026-11-19 and 2026-11-20) is
+`{view: "overview"}`; ADR 0123, amendments of 2026-11-19 and 2026-11-20) is
 `{ detail: "summary", counts, sources, sourcesOmitted, fetchRuns, parseRuns,
 unitUpdates?, unitUpdatesOmitted?, coverage, budget }`, shaped by
 `overviewSummary` (`packages/application/src/query/overview-detail.ts`): the
@@ -1613,7 +1621,7 @@ read tool's read (an operations or decision tool, the dispatcher).
 Until 2026-11-18 every read tool outside the page reads answered a store
 failure inside its read with `500 internal_error`.
 
-`kogane.rewards.read` with `collection: "expiry"` also takes `from`, `before`
+`kogane.rewards.read` with `view: "expiry"` also takes `from`, `before`
 and `detail`
 ([ADR 0049, amendment of 2026-11-19](adr/0049-reward-expiry-basis.md#amendment-a-deadline-window-and-a-summary-on-the-expiry-read);
 [rewards: deadline window and summary](rewards.md#deadline-window-and-summary)).
@@ -1781,7 +1789,7 @@ connection ids, a branch and account number; ADR 0045), so it needs
 `evidence.read`, the capability of the evidence routes, not `records.read`.
 
 `kogane.events.read` is plan D19 (`docs/plans/2026-10-ai-operation-path.md`):
-`collection` is `activity` or `obligations`, `basis` (`cash-movement`, the
+`view` is `activity` or `obligations`, `basis` (`cash-movement`, the
 default, or `purchase-recognition`) and `offset` are the routes' parameters,
 answered by the routes' own `readEventsRoute` (`src/events-api.ts`). No
 screen reads these routes ([ADR 0072](adr/0072-report-artifact-pages.md)),
@@ -1822,10 +1830,10 @@ each call walks the revisions live when it runs, after its cursor, so a
 revision recorded between calls is listed only if it sorts after the cursor,
 and one that replaces a revision already listed may be listed again.
 
-`kogane.evidence.read` takes `{ page, source?, runId?, artifactId?, cursor? }`.
-`page` picks the route: `meta`; `runs`, which needs `source`; `artifacts`, which
+`kogane.evidence.read` takes `{ view, source?, runId?, artifactId?, cursor? }`.
+`view` picks the route: `meta`; `runs`, which needs `source`; `artifacts`, which
 needs `runId`; `artifact`, which needs `runId` and `artifactId`. A segment the
-page needs and is not given, or one it does not take, is `400 invalid_request`
+view needs and is not given, or one it does not take, is `400 invalid_request`
 with that key as the ref. The ids are the route's own (`r_<n>`, `a_<n>`,
 `c_<n>`), so no argument can name another path, `/raw` included; `cursor` goes
 to the route as its query, which refuses it on `meta` and on a detail as the

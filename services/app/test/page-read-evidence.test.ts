@@ -57,16 +57,16 @@ describe("kogane.evidence.read", () => {
     };
     expect(firstPage.nextCursor).toMatch(/^c_/);
     for (const [query, args] of [
-      [`${PREFIX}/meta`, { page: "meta" }],
-      [`${PREFIX}/sources/sony-bank/runs`, { page: "runs", source: "sony-bank" }],
-      [`${PREFIX}/runs/r_${run.id}/artifacts`, { page: "artifacts", runId: `r_${run.id}` }],
+      [`${PREFIX}/meta`, { view: "meta" }],
+      [`${PREFIX}/sources/sony-bank/runs`, { view: "runs", source: "sony-bank" }],
+      [`${PREFIX}/runs/r_${run.id}/artifacts`, { view: "artifacts", runId: `r_${run.id}` }],
       [
         `${PREFIX}/runs/r_${run.id}/artifacts?cursor=${firstPage.nextCursor}`,
-        { page: "artifacts", runId: `r_${run.id}`, cursor: firstPage.nextCursor },
+        { view: "artifacts", runId: `r_${run.id}`, cursor: firstPage.nextCursor },
       ],
       [
         `${PREFIX}/runs/r_${run.id}/artifacts/${artifact}`,
-        { page: "artifact", runId: `r_${run.id}`, artifactId: artifact },
+        { view: "artifact", runId: `r_${run.id}`, artifactId: artifact },
       ],
     ] as const) {
       const served = await page.expectSameAnswer(query, TOOL, args);
@@ -79,28 +79,28 @@ describe("kogane.evidence.read", () => {
   it("refuses what the route refuses, with the route's code", async () => {
     for (const [query, args, status] of [
       // Another source's run and its artifact are not in the browser.
-      [`${PREFIX}/sources/other-test/runs`, { page: "runs", source: "other-test" }, 404],
+      [`${PREFIX}/sources/other-test/runs`, { view: "runs", source: "other-test" }, 404],
       [
         `${PREFIX}/runs/r_${hidden.id}/artifacts`,
-        { page: "artifacts", runId: `r_${hidden.id}` },
+        { view: "artifacts", runId: `r_${hidden.id}` },
         404,
       ],
       [
         `${PREFIX}/runs/r_${run.id}/artifacts/a_999999999`,
-        { page: "artifact", runId: `r_${run.id}`, artifactId: "a_999999999" },
+        { view: "artifact", runId: `r_${run.id}`, artifactId: "a_999999999" },
         404,
       ],
       // The route's own query rules: meta and a detail take no query; an
       // unsafe cursor is not an identifier.
-      [`${PREFIX}/meta?cursor=c_1`, { page: "meta", cursor: "c_1" }, 400],
+      [`${PREFIX}/meta?cursor=c_1`, { view: "meta", cursor: "c_1" }, 400],
       [
         `${PREFIX}/runs/r_${run.id}/artifacts/${artifact}?cursor=c_1`,
-        { page: "artifact", runId: `r_${run.id}`, artifactId: artifact, cursor: "c_1" },
+        { view: "artifact", runId: `r_${run.id}`, artifactId: artifact, cursor: "c_1" },
         400,
       ],
       [
         `${PREFIX}/sources/sony-bank/runs?cursor=c_9007199254740992`,
-        { page: "runs", source: "sony-bank", cursor: "c_9007199254740992" },
+        { view: "runs", source: "sony-bank", cursor: "c_9007199254740992" },
         400,
       ],
     ] as [string, Record<string, unknown>, number][]) {
@@ -111,12 +111,12 @@ describe("kogane.evidence.read", () => {
 
   it("answers 503 source_not_configured on every page while no source is configured", async () => {
     for (const [query, args] of [
-      [`${PREFIX}/meta`, { page: "meta" }],
-      [`${PREFIX}/sources/sony-bank/runs`, { page: "runs", source: "sony-bank" }],
-      [`${PREFIX}/runs/r_${run.id}/artifacts`, { page: "artifacts", runId: `r_${run.id}` }],
+      [`${PREFIX}/meta`, { view: "meta" }],
+      [`${PREFIX}/sources/sony-bank/runs`, { view: "runs", source: "sony-bank" }],
+      [`${PREFIX}/runs/r_${run.id}/artifacts`, { view: "artifacts", runId: `r_${run.id}` }],
       [
         `${PREFIX}/runs/r_${run.id}/artifacts/${artifact}`,
-        { page: "artifact", runId: `r_${run.id}`, artifactId: artifact },
+        { view: "artifact", runId: `r_${run.id}`, artifactId: artifact },
       ],
     ] as const) {
       const refused = await unconfigured.expectSameAnswer(query, TOOL, args, EVIDENCE_GRANT);
@@ -129,16 +129,16 @@ describe("kogane.evidence.read", () => {
     for (const [args, refs] of [
       [{}, undefined],
       [{ page: "raw" }, undefined],
-      [{ page: "meta", path: "/raw" }, undefined],
-      [{ page: "artifact", runId: `r_${run.id}`, artifactId: `${artifact}/raw` }, undefined],
-      [{ page: "runs", source: "../meta" }, undefined],
-      [{ page: "artifacts", runId: "1" }, undefined],
-      [{ page: "runs", source: "sony-bank", cursor: "c_0" }, undefined],
-      [{ page: "runs" }, ["source"]],
-      [{ page: "artifacts" }, ["runId"]],
-      [{ page: "artifact", runId: `r_${run.id}` }, ["artifactId"]],
-      [{ page: "meta", source: "sony-bank" }, ["source"]],
-      [{ page: "runs", source: "sony-bank", runId: `r_${run.id}` }, ["runId"]],
+      [{ view: "meta", path: "/raw" }, undefined],
+      [{ view: "artifact", runId: `r_${run.id}`, artifactId: `${artifact}/raw` }, undefined],
+      [{ view: "runs", source: "../meta" }, undefined],
+      [{ view: "artifacts", runId: "1" }, undefined],
+      [{ view: "runs", source: "sony-bank", cursor: "c_0" }, undefined],
+      [{ view: "runs" }, ["source"]],
+      [{ view: "artifacts" }, ["runId"]],
+      [{ view: "artifact", runId: `r_${run.id}` }, ["artifactId"]],
+      [{ view: "meta", source: "sony-bank" }, ["source"]],
+      [{ view: "runs", source: "sony-bank", runId: `r_${run.id}` }, ["runId"]],
     ] as [Record<string, unknown>, string[] | undefined][]) {
       const overHttp = await page.http(TOOL, args);
       expect(overHttp.status, JSON.stringify(args)).toBe(400);
@@ -158,7 +158,7 @@ describe("kogane.evidence.read", () => {
     ] as const) {
       // No deployment configures such a grant (ADR 0084), so it is given to
       // the shared service both transports call.
-      const answer = await page.direct(TOOL, { page: "meta" }, grant);
+      const answer = await page.direct(TOOL, { view: "meta" }, grant);
       expect(answer.status).toBe(403);
       expect(answer.body).toMatchObject(expected);
     }
@@ -168,7 +168,7 @@ describe("kogane.evidence.read", () => {
     const last = (await env.DB.prepare(
       "SELECT coalesce(max(rowid),0) AS n FROM audit_records",
     ).first<number>("n"))!;
-    const args = { page: "artifacts", runId: `r_${run.id}` };
+    const args = { view: "artifacts", runId: `r_${run.id}` };
     expect((await page.http(TOOL, args)).status).toBe(200);
     expect((await page.mcp(TOOL, args)).isError).toBe(false);
     const rows = (

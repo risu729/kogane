@@ -452,8 +452,9 @@ names each slice and what it waits for.
 
 ## Amendment: owner decisions (2026-11-22)
 
-- Status: accepted (owner decisions of 2026-11-22). Not implemented yet: #1642
-  carries them out.
+- Status: accepted (owner decisions of 2026-11-22), implemented by
+  [#1642](https://github.com/risu729/kogane/issues/1642), decision 1 last
+  (2026-12-24).
 - Date: 2026-11-22
 
 The owner approved the published changes of S1, S6, S7 and the `bytes` stop, and
@@ -490,6 +491,27 @@ period: the old name is refused, never kept beside the new one.
   on every tool.
 - A client that sends `collection`, `page` or the old `view` meaning gets an
   `invalid_request` naming the argument, and re-reads the tool list.
+
+### Decision 1 as implemented
+
+- **Tools.** `view` and `measure` are renamed as decided. The shared query spec
+  carries the same measure, so `filters.view` of `kogane.financial.query` and
+  `kogane.context.open` is `filters.measure` too, and so is the body of
+  `POST /api/v2/query`, which reads that spec. No screen sent it.
+- **Routes.** Every path segment and query parameter is as it was: a tool's
+  `measure` is the route's `view` parameter. `mustMatch` names the tool's
+  arguments on both, so a route's `cursor_mismatch` says `view` for its path and
+  `measure` for its `view`.
+- **Refusals.** A page read answers an old name with `400 invalid_request`. Its
+  refs name `view` when that is missing or holds a measure, and an unknown key
+  only as `(body)`, because this refusal never repeats the caller's own text.
+  The query answers `filters.view` as it answers any unknown filter,
+  `unsupported_semantics` with `filter:view`.
+- **Earlier text.** ADRs and plans written before this keep the names of their
+  time; [the agent API](../agent-api.md#ui-read-pages) has the current ones.
+- **Verification.** `services/app/test/ui-mcp-parity.test.ts` reads every
+  published input schema and refuses `collection`, `page` and a `view` that
+  takes a measure value.
 
 ### Decision 4 as implemented
 
