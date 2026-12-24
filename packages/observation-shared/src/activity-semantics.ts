@@ -74,6 +74,14 @@ export function classifyActivity(input: {
     if (input.status === "reported-use") result.statusLabel = "利用の記録";
     result.reason =
       "反映日と利用日は異なる場合があります。獲得時のポイント数から現在の残高は判断できません。";
+  } else if (key === "smart-ex/smart-ex-points-history") {
+    result.label = "EXポイント 履歴";
+    result.amountLabel = "ポイント数";
+    result.dateLabel = "反映日";
+    if (input.status === "reported-award") result.statusLabel = "獲得の記録";
+    if (input.status === "reported-expiry") result.statusLabel = "失効の記録";
+    result.reason =
+      "反映日と乗車日は異なる場合があります。獲得時のポイント数から現在の残高は判断できません。";
   } else if (key === "mufg-card/mufg-card-confirmed-usage") {
     result.kind = "card_activity";
     result.label = "三菱UFJニコス 確定明細";

@@ -44,6 +44,14 @@ const D_POINT_UNIT_POLICIES = ["balance", "history"].map((dataset) => ({
   snapshot_selection: dataset === "balance" ? 1 : 0,
 }));
 
+const SMART_EX_UNIT_POLICIES = ["points-balance", "points-history"].map((dataset) => ({
+  source_id: "smart-ex",
+  parser_name: "smart-ex-" + dataset,
+  dataset,
+  unit_scope: "unit",
+  snapshot_selection: dataset === "points-balance" ? 1 : 0,
+}));
+
 /** The rolling EPOS payment history carries eligibility only. */
 const EPOS_UNIT_POLICIES = [
   "monthly-usage",
@@ -153,7 +161,7 @@ const prestiaUnitPolicies = [
     unit_scope: "unit",
     snapshot_selection: 1,
   },
-  // Migration 0162: each statement PDF is its own unit.
+  // Migration 0164: each statement PDF is its own unit.
   {
     source_id: "prestia",
     parser_name: "prestia-bank-statement",
@@ -567,6 +575,7 @@ describe("named concepts in the final SQL", () => {
           snapshot_selection: 0,
         },
         ...D_POINT_UNIT_POLICIES,
+        ...SMART_EX_UNIT_POLICIES,
         ...EPOS_UNIT_POLICIES,
         {
           source_id: "mercari-family",
@@ -606,7 +615,7 @@ describe("named concepts in the final SQL", () => {
     expect(
       db
         .query(
-          "SELECT count(*) AS n FROM dataset_snapshot_policies WHERE policy_id <> 'legacy-warning-compat-v1' AND parser_name NOT IN ('st-george-balances', 'yodobashi-balance', 'wester-points-balance', 'ponta-balance', 'moppy-balance', 'merpay-points-balance', 'jal-mileage-bank-miles-balance', 'recruit-point-balances', 'sbi-shinsei-exchange-rate', 'prestia-bank-balances', 'prestia-bank-activity', 'prestia-bank-statement', 'sbi-shinsei-monthly-report-metadata', 'moneyforward-detail-balances', 'sbi-income-payments', 'sbi-realised-gains', 'vpass-credit-snapshot', 'myjcb-jpoint-history', 'd-point-balance', 'd-point-history', 'mercari-sales-history', 'mufg-card-billing-overview', 'mufg-card-confirmed-usage', 'epos-monthly-usage', 'epos-payment-history', 'epos-payments', 'epos-points', 'epos-prepaid-balance', 'sbi-vc-document-metadata', 'sbi-delivered-document-metadata', 'myjcb-statement-document-metadata', 'smbc-direct-transactions', 'smbc-foreign-ordinary-balance', 'smbc-foreign-ordinary-history', 'sbi-shinsei-savings-activity', 'sbi-account-assets-history', 'sbi-domestic-trade-records', 'sbi-foreign-cash-history', 'sbi-foreign-trade-records', 'sbi-yen-detail-history', 'sony-bank-realised-gains', 'sony-bank-document-metadata')",
+          "SELECT count(*) AS n FROM dataset_snapshot_policies WHERE policy_id <> 'legacy-warning-compat-v1' AND parser_name NOT IN ('st-george-balances', 'yodobashi-balance', 'wester-points-balance', 'ponta-balance', 'moppy-balance', 'merpay-points-balance', 'jal-mileage-bank-miles-balance', 'recruit-point-balances', 'sbi-shinsei-exchange-rate', 'prestia-bank-balances', 'prestia-bank-activity', 'prestia-bank-statement', 'sbi-shinsei-monthly-report-metadata', 'moneyforward-detail-balances', 'sbi-income-payments', 'sbi-realised-gains', 'vpass-credit-snapshot', 'myjcb-jpoint-history', 'd-point-balance', 'd-point-history', 'smart-ex-points-balance', 'smart-ex-points-history', 'mercari-sales-history', 'mufg-card-billing-overview', 'mufg-card-confirmed-usage', 'epos-monthly-usage', 'epos-payment-history', 'epos-payments', 'epos-points', 'epos-prepaid-balance', 'sbi-vc-document-metadata', 'sbi-delivered-document-metadata', 'myjcb-statement-document-metadata', 'smbc-direct-transactions', 'smbc-foreign-ordinary-balance', 'smbc-foreign-ordinary-history', 'sbi-shinsei-savings-activity', 'sbi-account-assets-history', 'sbi-domestic-trade-records', 'sbi-foreign-cash-history', 'sbi-foreign-trade-records', 'sbi-yen-detail-history', 'sony-bank-realised-gains', 'sony-bank-document-metadata')",
         )
         .get(),
     ).toEqual({ n: 0 });
@@ -750,6 +759,7 @@ describe("named concepts in the final SQL", () => {
       { parser_name: "sbi-vc-account-margin", dataset: "account-margin", unit_scope: "unit" },
       { parser_name: "sbi-vc-cash-balances", dataset: "cash-balances", unit_scope: "unit" },
       { parser_name: "sbi-vc-position-summary", dataset: "position-summary", unit_scope: "unit" },
+      { parser_name: "smart-ex-points-balance", dataset: "points-balance", unit_scope: "unit" },
       { parser_name: "smbc-direct-balance", dataset: "balance-normalized", unit_scope: "unit" },
       {
         parser_name: "smbc-foreign-ordinary-balance",
@@ -844,6 +854,7 @@ describe("named concepts in the final SQL", () => {
           snapshot_selection: 0,
         },
         ...D_POINT_UNIT_POLICIES,
+        ...SMART_EX_UNIT_POLICIES,
         ...EPOS_UNIT_POLICIES,
         {
           source_id: "mercari-family",

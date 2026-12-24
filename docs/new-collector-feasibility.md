@@ -122,3 +122,112 @@ provider offers. An end-to-end import still needs verification.
 | [#508](https://github.com/risu729/kogane/issues/508#issuecomment-7915748344) | Yodobashi Gold Point | Web account | The initial form showed no visible CAPTCHA. Unlinked store points are absent. Confirm history coverage after login. |
 | [#509](https://github.com/risu729/kogane/issues/509#issuecomment-7915751443) | Ikyu.com | My Ikyu points history | A new environment can trigger SMS. Check expiry per grant and keep other loyalty programmes separate. |
 | [#510](https://github.com/risu729/kogane/issues/510#issuecomment-7915440182) | Kuroneko Members | Web member card menu | The service is still offered. The menu depends on card issuance and shows the latest 20 entries. Check for gaps. |
+
+## Entry pages from cloud networks, 2026-12-24 UTC
+
+Between 14:00 and 14:27 UTC an agent opened entry pages without signing in: with
+headless Chromium in a cloud session, and through Cloudflare's Browser Rendering
+API. No form was submitted. A form that loads proves neither a fresh sign-in nor
+a later challenge-free visit, and one refusal does not prove a permanent block.
+The Browser Run binding a collector uses was not tested itself.
+
+| Source | Cloud session | Browser Rendering API |
+| --- | --- | --- |
+| My Digital Connect [#458](https://github.com/risu729/kogane/issues/458) | Member news page loaded; the login form was not opened | Brand selection page loaded; the login form was not opened |
+| WESTER Points [#498](https://github.com/risu729/kogane/issues/498) | ID and password form | ID and password form |
+| Recruit [#461](https://github.com/risu729/kogane/issues/461) | Email and password form | Email and password form |
+| Ponta [#501](https://github.com/risu729/kogane/issues/501) | Same form as Recruit | Not opened |
+| Yodobashi [#508](https://github.com/risu729/kogane/issues/508) | Timed out | Member and password form |
+| Smart EX [#460](https://github.com/risu729/kogane/issues/460) | Member and password form | Member and password form |
+| JAL Mileage Bank [#497](https://github.com/risu729/kogane/issues/497) | 403, later 502 | Member login form, reached from the mileage detail page |
+| JP BANK Card [#481](https://github.com/risu729/kogane/issues/481) | 403 from `www.jp-bank-card.jp`, also with impit | Card site home loaded; the login form was not opened |
+| ANA Mileage Club [#495](https://github.com/risu729/kogane/issues/495) | Public pages only | Member login form, reached from the statement page |
+| JAL Pay [#496](https://github.com/risu729/kogane/issues/496) | JMB number form | JMB number form |
+| SBI Sumishin [#456](https://github.com/risu729/kogane/issues/456) | 403 on an old login address | Login form |
+| Japan Post Bank [#475](https://github.com/risu729/kogane/issues/475) | Not opened | First login page loaded |
+| MUFG Bank [#457](https://github.com/risu729/kogane/issues/457) | Not opened | Login form |
+| JRE POINT [#493](https://github.com/risu729/kogane/issues/493) | 403 | 403 |
+| Point Income [#507](https://github.com/risu729/kogane/issues/507) | Not opened | Sent to a notice that the site is for Japan only |
+| Moppy [#506](https://github.com/risu729/kogane/issues/506) | Not opened at the member address | Login form with reCAPTCHA code |
+| Mercari and Merpay [#459](https://github.com/risu729/kogane/issues/459), [#486](https://github.com/risu729/kogane/issues/486) | Login page with reCAPTCHA code | Login page with reCAPTCHA code |
+| au PAY [#489](https://github.com/risu729/kogane/issues/489) | Login form with CAPTCHA code | Login form with CAPTCHA code |
+| d POINT [#463](https://github.com/risu729/kogane/issues/463) | 405 and a human check | HTTP 422 from the API, no page |
+| Q-move [#466](https://github.com/risu729/kogane/issues/466) | 403 | 403 |
+| APA Hotel [#462](https://github.com/risu729/kogane/issues/462) | 403 on the home page | Not opened |
+
+The cloud session also tried Yu-yu Point
+([#468](https://github.com/risu729/kogane/issues/468)) without reaching a login
+form.
+
+After EPOS, work started on 2026-12-24 on My Digital Connect, WESTER, Recruit
+with Ponta, and Yodobashi, under the owner's 2026-12-21 14:27 UTC request for
+read-only web implementation. Each has a merged reader and a member check.
+WESTER, Recruit and Yodobashi showed their login form from Cloudflare without a
+refusal or CAPTCHA code. My Digital Connect showed only its brand selection
+page, and Ponta uses the form of Recruit. The owner also gave My Digital Connect
+[high priority](https://github.com/risu729/kogane/issues/458#issuecomment-7947343894).
+Recruit and Ponta share one host and login form, so an agent proposed one
+collector for both, with a separate run for each source. Earlier sign-ins at
+these sources met challenges, uncertain submits or a retry limit, so a fresh
+unattended sign-in is unverified for all of them, and no schedule is enabled
+until one works.
+
+## Member sign-ins, 2026-12-24 UTC
+
+Between 14:08 and 14:30 UTC an agent opened member pages in the owner's own
+Chrome, where the owner's password manager signs in. The owner allowed signing
+in to all of these sites to look (14:05 UTC). No setting was changed and no
+notice was acknowledged. A sign-in there does not prove that a collector can
+sign in from Cloudflare.
+
+| Source | Result in the owner's Chrome | Next step |
+| --- | --- | --- |
+| Smart EX [#460](https://github.com/risu729/kogane/issues/460) | Signed in with ID and password, no code ([record](sources/smart-ex.md#member-check-2026-12-24-utc)) | Collector, after a sign-in test from Cloudflare |
+| JAL Mileage Bank [#497](https://github.com/risu729/kogane/issues/497) | Signed in with a passkey, no code ([record](sources/jal.md#mileage-detail-page-2026-12-24-utc)) | Collector, after a sign-in test from Cloudflare |
+| JP BANK Card [#481](https://github.com/risu729/kogane/issues/481) | Signed in, no challenge seen ([record](sources/jp-bank-card.md#member-check-2026-12-24-utc)) | Collector that may reuse the Vpass statement reads. The sign-in needs its own route and a test from Cloudflare |
+| ANA Mileage Club [#495](https://github.com/risu729/kogane/issues/495) | A session was already open ([record](sources/ana.md#mileage-statement-page-2026-12-24-utc)) | Check a fresh sign-in; the statement page asks for the login again from another browser |
+| JRE POINT [#493](https://github.com/risu729/kogane/issues/493) | Signed in through JRE ID. My Page shows the total, limited-time points and the nearest expiry. The history asks for a second password. | Blocked: the site refused both cloud networks |
+| Moppy [#506](https://github.com/risu729/kogane/issues/506) | A session was already open and the page has the shape the reader accepts | A fresh sign-in, which may meet reCAPTCHA or face verification |
+| Point Income [#507](https://github.com/risu729/kogane/issues/507) | Signed in. The home page shows held points, points to be awarded and points awaiting approval, and links to a point passbook. | Blocked: Cloudflare gets the Japan-only notice |
+| SBI Sumishin [#456](https://github.com/risu729/kogane/issues/456) | Signed in, then a notice asks for a tick before the next page. It was left alone. | The owner's decision on the notice |
+| Japan Post Bank [#475](https://github.com/risu729/kogane/issues/475) | Risk check: choose the registered address, then type an emailed code | A route that reads the code, as for V Point |
+| MUFG Bank [#457](https://github.com/risu729/kogane/issues/457) | After ID and password, a QR code has to be approved in the bank's app | Blocked: needs the owner's phone at the sign-in |
+| Q-move [#466](https://github.com/risu729/kogane/issues/466) | A reCAPTCHA checkbox at the login | Blocked by the CAPTCHA |
+| JAL Pay [#496](https://github.com/risu729/kogane/issues/496) | The JMB number was not filled, so no member page was seen | A sign-in |
+
+On 2026-12-24 the owner also decided:
+
+- 14:06 UTC: a sign-in that extends the expiry of Moppy or Point Income points
+  is fine, so that is no reason to hold them.
+- 14:25 and 14:27 UTC: create an empty Worker for each of seven collectors (My
+  Digital Connect, WESTER, Recruit with Ponta, Yodobashi, JP BANK Card, JAL
+  Mileage Bank and Smart EX) through
+  [the infra procedure](ci-cd.md#required-github-and-cloudflare-settings), and
+  let the deploy token edit them.
+- 14:26 UTC: nothing is collected from Amazon
+  [#485](https://github.com/risu729/kogane/issues/485), because it blocks
+  automated access. Rakuten
+  [#482](https://github.com/risu729/kogane/issues/482),
+  [#483](https://github.com/risu729/kogane/issues/483),
+  [#484](https://github.com/risu729/kogane/issues/484) and Opal
+  [#500](https://github.com/risu729/kogane/issues/500), which restrict it in
+  their terms or guidance, wait for a closer look.
+- 14:27 UTC: LINE Points [#470](https://github.com/risu729/kogane/issues/470),
+  KrisFlyer [#504](https://github.com/risu729/kogane/issues/504), AirAsia
+  rewards [#469](https://github.com/risu729/kogane/issues/469) and Kuroneko
+  Members [#510](https://github.com/risu729/kogane/issues/510) are not needed
+  for now. Their issues stay open and nobody works on them.
+- 14:47 UTC: whatever needs a file downloaded by hand is on hold for now
+  ([routes](new-collectors.md#2-routes)).
+
+The hold covers the CSV export of PayPay
+[#455](https://github.com/risu729/kogane/issues/455). An agent also read its
+[terms](https://about.paypay.ne.jp/terms/consumer/rule/guideline/general-rules/)
+on 2026-12-24: part 1, chapter 1, article 6 (1) (サ) forbids using the service
+by a method PayPay has not approved, including emulators, modified devices and
+other improper programs or tools. Automating the app's CSV request is therefore
+not planned either.
+
+Washington Net [#467](https://github.com/risu729/kogane/issues/467) and Ikyu.com
+[#509](https://github.com/risu729/kogane/issues/509) are closed as not planned;
+the issues say why.

@@ -288,7 +288,7 @@ year's list was refused (`statement-list-unknown`), so the run was `partial`.
   `packages/parsers/src/parsers/prestia-bank-statement.ts`,
   `prestiaMovementKeys` in
   `packages/parsers/src/parsers/prestia-bank-activity.ts`, `TRANSACTIONS_SQL` in
-  `packages/read-model/src/sql.ts`, migration 0162, `terminal-registration-v13`
+  `packages/read-model/src/sql.ts`, migration 0164, `terminal-registration-v13`
 - Related:
   [Statement PDF contents](../sources/prestia.md#statement-pdf-contents-2026-12-24)
 
@@ -323,7 +323,7 @@ activity page covers 180 days.
   account mapping.
 - **Registration.** v13 gives the PDFs the dataset `prestia-bank-statement-pdf`
   and registers stored runs again, so PDFs kept earlier are read without a new
-  login. Unit scope (migration 0162) lets the PDFs of a `partial` run publish.
+  login. Unit scope (migration 0164) lets the PDFs of a `partial` run publish.
 - **Older years.** A year whose list is refused no longer ends the walk. The run
   records the code and reads the next year, and logs the message codes the page
   prints, never its text. An empty year keeps the run `partial` until its code

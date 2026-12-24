@@ -622,6 +622,15 @@ export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
     families: [unsupported("crypto-execution", "snapshot_only")],
   },
   {
+    sourceId: "smart-ex",
+    parserName: "smart-ex-points-history",
+    observationKinds: ["transaction"],
+    identity: identity("none"),
+    statuses: { kind: "closed", values: ["reported-award", "reported-expiry"] },
+    providerLinks: ["value_date"],
+    families: [unsupported("reward-exchange", "identity_absent", "semantics_unobserved")],
+  },
+  {
     sourceId: "smbc-bank",
     parserName: "smbc-direct-transactions",
     observationKinds: ["transaction"],

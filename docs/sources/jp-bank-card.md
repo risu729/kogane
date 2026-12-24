@@ -499,3 +499,37 @@ status codes; return to **manual E / cost 1**.
 - [Supported site environments](https://wwws.jp-bank.japanpost.jp/credit1/kankyo.html)
 - [JP Bank Card Points](https://wwws.jp-bank.japanpost.jp/credit2/service/point/point.html)
 - [One Time Pass app migration guidance](https://wwws.jp-bank.japanpost.jp/credit2/update/otp.html)
+
+## Member check, 2026-12-24 UTC
+
+An agent opened the member site in the owner's Chrome at about 14:20 UTC and was
+signed in without a visible challenge. No payment, point or setting control was
+used, and no value was recorded.
+
+The site is `www.jp-bank-card.jp`. Its My Page path and two calls,
+`web_meisai_top/v1` and `dropdownlist_init/v1`, are the same as those the
+[Vpass collector](../../services/collector-vpass/README.md) uses on
+`www.smbc-card.com`, which supports the hypothesis in
+[section 8](#8-public-third-party-clients-and-concrete-transportauth). The login
+differs from both the web and the Android sign-in of that collector, and the
+collector does not read the points page. The response fields were not compared.
+
+| Page | Shows | Calls seen |
+| --- | --- | --- |
+| `/memx/mypage/index.html` | Next payment, statement registration, points | Not read |
+| `/memx/web_meisai/top/index.html` | Statement rows: ご利用日, ご利用店名, ご利用金額, 割引金額, 支払区分, 今回回数, お支払金額 and 備考. A month list and a CSV button (CSV形式で保存する) | `/memapi/jaxrs/web_meisai/web_meisai_top/v1`, `/memapi/jaxrs/multicard/dropdownlist_init/v1` |
+| `/memx/wpc/shokai/index.html` | Point total and its parts | `/memapi/jaxrs/wpc/xt_wpc_shokai/v1`, `/memapi/jaxrs/multicard/dropdownlist_init/v1` |
+
+- The login form is in the side column of the bank's
+  [login guide](https://wwws.jp-bank.japanpost.jp/credit1/service/cardweb02.html).
+  It posts `userid` and `password` to
+  `https://www.jp-bank-card.jp/memapi/jaxrs/xt_login/idpw/v1`.
+- The statement month list had 18 entries, counting its label and a combined
+  entry for future months. How that fits the documented 15 months was not
+  checked.
+- From a cloud session, headless Chromium and impit both got a 403 from this
+  host. Cloudflare's Browser Rendering API got the home page. The Vpass
+  collector's plain requests may therefore not work here.
+
+Not checked: the responses' fields, the CSV, a refund, and whether the sign-in
+works from Cloudflare.

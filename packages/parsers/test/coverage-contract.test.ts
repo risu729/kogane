@@ -31,6 +31,7 @@ for (const file of [
   "expected.json",
   "d-point-expected.json",
   "epos-expected.json",
+  "smart-ex-expected.json",
   "mufg-card-expected.json",
   "sony-realised-gains-expected.json",
   "recruit-point-expected.json",
@@ -200,6 +201,26 @@ const CLAIMS: Record<string, Record<string, Expectation>> = {
     },
   },
   "d-point-history": {
+    "window-rows": {
+      mode: "window",
+      completeness: "unknown",
+      observed: 4,
+      absence: "not-applicable",
+      codes: [],
+    },
+    "explicit-empty": {
+      mode: "window",
+      completeness: "unknown",
+      observed: 0,
+      absence: "unknown",
+      codes: [],
+    },
+  },
+  "smart-ex-points-balance": {
+    "both-parts": { ...complete(3), expected: 3 },
+    "nothing-limited": { ...complete(3), expected: 3 },
+  },
+  "smart-ex-points-history": {
     "window-rows": {
       mode: "window",
       completeness: "unknown",
