@@ -93,6 +93,8 @@ const INSTITUTION_TOTAL_KEYS = [
  * An institution's total stands only beside a line its balance alone keeps
  * unknown, is an exact yen amount of zero or more fetched by the date asked and
  * not on the line's debit date, and says `atLeastBills` as its own figures do (null: not compared).
+ * The due dates of the earlier bills a line counts are not on it, so a fetch on
+ * one of those is the server's to refuse.
  */
 function validInstitutionTotal(value: unknown, line: Record<string, any>, asked: string): boolean {
   if (

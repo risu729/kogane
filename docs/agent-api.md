@@ -1031,9 +1031,9 @@ Output `kogane-card-upcoming-bills-v1` for `date` (today, Asia/Tokyo):
   due date.
 - `cardsMax` and `cardsTruncated` as above.
 
-Ten cards are about 5.7 KB, and 6.9 KB with a total on each of four lines. Each
-served agent call records one audit read whose row count is the bills plus the
-cards not listed.
+Ten cards on two debit accounts and two dates are about 6.1 KB, and 6.9 KB with
+a total on each of the four lines. Each served agent call records one audit read
+whose row count is the bills plus the cards not listed.
 
 ### What waits for a decision
 

@@ -1046,9 +1046,13 @@ balances, cash totals and settlements do not read it.
 - The fetch time is printed without a year; a fetch more than a year old reads
   one year late (ADR 0132).
 - The total can include accounts Kogane does not know.
+- `atLeastBills: false` assumes the account is still on MoneyForward's page. A
+  review stands until newer evidence contradicts it, so an account MoneyForward
+  stopped listing is outside the total until the next review says so.
 - A line grows by about 160 bytes. Ten cards on two banks and two debit dates,
   each line with a total, stay under 8 KB (6.9 KB). Ten cards debited from ten
-  different accounts are over 8 KB with or without it.
+  different accounts, the largest ten-card answer, are over 8 KB with or without
+  it (10.3 and 8.7 KB).
 - An owner setting naming a bank account that no settlement and no other card
   names made the whole view fail, because its account was never looked up by the
   line's key. The view now resolves it; its balance is compared as any other.

@@ -37,8 +37,8 @@ export interface InstitutionTotalRow {
  * current reviews are all eligible, confirmed and name one bank, with the total
  * of the same run's detail page. The page is the one the link's ordinal names
  * (`PROVIDER_LINK_CTES`), never an older run's. The links are at most 64 (their
- * table's bound); two rows for one link (two pages of its unit in one run)
- * are left to the caller, which uses neither.
+ * table's bound), and a run holds one page per key. Two links of one unit are
+ * both listed; the caller uses neither.
  */
 export const INSTITUTION_TOTALS_SQL = `WITH ${PROVIDER_LINK_CTES}
 SELECT r.link_state, r.provider_last_fetched_at,

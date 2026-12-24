@@ -678,7 +678,9 @@ Limits:
   can include accounts Kogane does not know. The accounts index is captured just
   before the pages of its run, so the total can be slightly newer than
   `providerFetchedAt`, and a fetch more than a year old reads one year late
-  ([ADR 0132](adr/0132-moneyforward-link-status.md)). A bank with no confirmed
+  ([ADR 0132](adr/0132-moneyforward-link-status.md)). `atLeastBills: false`
+  assumes the account is still on MoneyForward's page: the review that pinned it
+  stands until newer evidence contradicts it. A bank with no confirmed
   connection (only SBI Shinsei Bank, SMBC and PRESTIA can have one) never has
   it.
 - A card's earlier statements are taken as debited from the account its
@@ -1610,9 +1612,10 @@ that card's statement totals, found through
 it returns one row. When the balance alone keeps a line `unknown`, one more read
 follows, `INSTITUTION_TOTALS_SQL`
 (`packages/read-model/src/institution-totals.ts`): the newest accounts index
-through `idx_fetch_artifacts_source_dataset_time`, its links (at most 64), each
-link's page by run and key, and the connection reviews, whose two small tables
-it reads whole for the links and again for the pinned accounts.
+through `idx_fetch_artifacts_source_dataset_time` (one row per stored accounts
+index, sorted), its links (at most 64), each link's page by run and key, and the
+connection reviews, whose two small tables it reads whole for the links and
+again for the pinned accounts.
 `packages/application/test/card-upcoming-bills.test.ts` checks that the view
 issues only those reads, never `DATED_STATEMENTS_BEFORE_WINDOW_SQL` or
 `DATED_SCHEDULED_PAYMENTS_SQL`; that its answer is byte-identical to the one

@@ -732,6 +732,31 @@ describe("the institution's total", () => {
     expect(at("2098-03-19T14:59:00.000Z", today)).toBe(true);
     expect(at("2098-03-19T15:00:00.000Z", today)).toBe(false);
     expect(at("not a time")).toBe(false);
+    // A later line counts the bill due today too, so that day is refused on it
+    // as well: the total may already show the first debit (INV06).
+    const both = [...today, card("two", bill("2098-03-26", yen(100)), "a")];
+    const shown = (providerFetchedAt: string) =>
+      upcomingCardBills({
+        date: DATE,
+        cards: both,
+        accounts: new Map([
+          [
+            "entity:a",
+            {
+              ...balance(yen(900), STALE),
+              institutionTotal: total(yen(700), providerFetchedAt),
+            },
+          ],
+        ]),
+      }).byDebitAccount.map((item) => [item.debitDate, item.institutionTotal !== undefined]);
+    expect(shown("2098-03-19T15:00:00.000Z")).toEqual([
+      [DATE, false],
+      ["2098-03-26", false],
+    ]);
+    expect(shown("2098-03-19T14:59:00.000Z")).toEqual([
+      [DATE, true],
+      ["2098-03-26", true],
+    ]);
   });
 
   test("a total that is not exact yen of zero or more is not shown", () => {

@@ -1247,12 +1247,23 @@ function moneyForward(store: DatedStore, at: string, links: readonly Link[]): nu
                 instrument: "JPY",
                 minor: link.total,
               },
+              // Another measure a detail page can state: never the total.
+              {
+                account: `moneyforward-me:${link.unit}`,
+                metric: "reported_point_value_jpy",
+                instrument: "JPY",
+                minor: 7,
+              },
             ],
     });
-    if (link.productMissing)
+    // The parser states the first on every page.
+    for (const locator of [
+      "html:account-detail:securities_holdings_unobserved",
+      ...(link.productMissing ? [PRODUCT_MISSING_LOCATOR] : []),
+    ])
       store.db.run(
         "INSERT INTO parse_issues(parse_run_id,code,locator,severity,impact,message) VALUES(?,'row_unreadable',?,'warning','field','synthetic')",
-        [detail.parse, PRODUCT_MISSING_LOCATOR],
+        [detail.parse, locator],
       );
     return detail.artifact;
   });
@@ -1263,7 +1274,12 @@ function connection(
   unit: string,
   detail: number,
   accounts: readonly string[] | null,
-  options: { producer?: string; outcome?: "success" | "failure" } = {},
+  options: {
+    producer?: string;
+    outcome?: "success" | "failure";
+    /** The bank the review names, and the dataset its evidence is from. */
+    bank?: { source: string; dataset: string; parser: string };
+  } = {},
 ): void {
   const producer = options.producer ?? "collector-r2-importer";
   store.db.run("INSERT OR IGNORE INTO producers(id) VALUES(?)", [producer]);
@@ -1276,16 +1292,19 @@ function connection(
     );
     return;
   }
+  const bank = options.bank ?? SMBC;
+  store.db.run("INSERT OR IGNORE INTO sources(id,provider) VALUES(?,'synthetic')", [bank.source]);
   const direct = store.capture({
-    ...SMBC,
+    ...bank,
     fetchedAt: "2026-08-01T01:00:00Z",
     unitKey: "synthetic-review-evidence",
   });
   const pins = accounts.map((account) => {
-    const id = `sa-pin-${account}`;
+    const id = `sa-pin-${bank.source}-${account}`;
     if (store.db.query("SELECT 1 FROM source_accounts WHERE id=?").get(id) === null)
-      store.db.run("INSERT INTO source_accounts VALUES(?,'smbc-bank','collector-r2-importer',?)", [
+      store.db.run("INSERT INTO source_accounts VALUES(?,?,'collector-r2-importer',?)", [
         id,
+        bank.source,
         JSON.stringify([account]),
       ]);
     return id;
@@ -1294,9 +1313,9 @@ function connection(
     `INSERT INTO account_connection_reviews_v2(producer_id,connection_key,revision,label,status,
        related_source_id,direct_producer_id,reason,reason_code,verifier_version,detail_artifact_id,
        direct_artifact_id,direct_reference_ids_json,created_at)
-     VALUES(?,?,1,'Synthetic','confirmed','smbc-bank','collector-r2-importer','Synthetic','number-match',
+     VALUES(?,?,1,'Synthetic','confirmed',?,'collector-r2-importer','Synthetic','number-match',
        'mf-connection-proof-v2',?,?,?,'2026-09-01')`,
-    [producer, unit, detail, direct.artifact, JSON.stringify(pins)],
+    [producer, unit, bank.source, detail, direct.artifact, JSON.stringify(pins)],
   );
   if (options.outcome === "failure")
     store.db.run("UPDATE fetch_run_reports SET normalized_outcome='failure' WHERE fetch_run_id=?", [
@@ -1356,6 +1375,15 @@ describe("the bank's total from MoneyForward (2026-12-24 amendment)", () => {
     }
   });
 
+  test("a review that pins another reference of the same account entity holds the account", async () => {
+    const alias = "smbc-bank:synthetic-b-second";
+    const store = staleBankB();
+    balances(store, "2026-08-24T01:00:00Z", [[alias, 90_000, "acct-bank-b"]]);
+    const [detail] = moneyForward(store, AT, [{ unit: V2("a"), total: 200_000 }]);
+    connection(store, V2("a"), detail!, [alias]);
+    expect((await bankB(store)).institutionTotal).toMatchObject({ value: "200000" });
+  });
+
   test("the page is the newest run's, by the link's ordinal and unit", async () => {
     const store = staleBankB();
     const [detail] = moneyForward(store, "2026-09-17T21:00:00Z", [
@@ -1389,6 +1417,17 @@ describe("the bank's total from MoneyForward (2026-12-24 amendment)", () => {
           connection(store, V2("a"), moneyForward(store, AT, [link])[0]!, [
             "smbc-bank:synthetic-other",
           ]),
+      ],
+      [
+        "a review of another bank that pins a reference of the same text",
+        (store) =>
+          connection(store, V2("a"), moneyForward(store, AT, [link])[0]!, [BANK_B], {
+            bank: {
+              source: "prestia",
+              dataset: "prestia-bank-balance-html",
+              parser: "synthetic-prestia",
+            },
+          }),
       ],
       [
         "a second chain that does not confirm it",
