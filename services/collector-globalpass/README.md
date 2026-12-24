@@ -123,11 +123,16 @@ a DATA terminal can be written.
 
 After the last month's last page, the Container sends exactly one
 `{type: "logout", failed}` line (`failed` is a boolean and the line has no other
-field) from `container/logout.mjs`. The Worker accepts it only after metadata,
-with every selected month attempted, the last month's walk finished and no
-container error; any later line other than a container `error` is
-`container_contract_invalid`. A failed sign-off never lowers the run's status or
-coverage: the manifest keeps `logoutFailed: true` and the terminal gets the
+field) from `container/logout.mjs`. It clicks the one visible link in the page's
+`#logoutArea` header, and the sign-off counts as done when a `/p/login/` page
+has opened without an HTTP error and without that header, all within 15 seconds.
+(Until 2026-12-24 it looked for the text `ログアウト`; the page the Container
+gets is English and says "Sign Off", so no run signed off,
+[#2230](https://github.com/risu729/kogane/issues/2230).) The Worker accepts it
+only after metadata, with every selected month attempted, the last month's walk
+finished and no container error; any later line other than a container `error`
+is `container_contract_invalid`. A failed sign-off never lowers the run's status
+or coverage: the manifest keeps `logoutFailed: true` and the terminal gets the
 auxiliary run report `reportRef: logout`, `outcome: failed`,
 `safeErrorCode: logout_failed`
 ([collection: logout audit](../../docs/collection.md#logout-audit-2026-11-08)).
