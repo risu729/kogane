@@ -9,7 +9,9 @@ async function run(options = {}) {
     closed = [],
     listeners = { response: [], requestfailed: [], framenavigated: [] };
   let attempts = 0,
-    credentialFills = 0;
+    credentialFills = 0,
+    paused;
+  const cdpCommands = [];
   const timeout = () =>
     Object.assign(new Error("private-challenge-text"), { name: "TimeoutError" });
   const failure = (stage) => {
@@ -25,7 +27,22 @@ async function run(options = {}) {
     request: () => ({ resourceType: () => "document", method: () => "GET", url: () => url }),
   });
   const mainFrame = { url: () => "https://private-provider.test/login?session=private-query" };
+  const loginPost = () =>
+    paused({
+      requestId: `post-${cdpCommands.length}`,
+      request: { method: "POST", url: "https://private-provider.test/login/post" },
+    });
   const page = {
+    context: () => ({
+      async newCDPSession() {
+        return {
+          on: (_event, listener) => (paused = listener),
+          async send(method) {
+            cdpCommands.push(method);
+          },
+        };
+      },
+    }),
     on(event, listener) {
       listeners[event]?.push(listener);
     },
@@ -117,7 +134,11 @@ async function run(options = {}) {
     },
     pageSteps: {
       async visibleLoginButton() {
-        return { async click() {} };
+        return {
+          async click() {
+            for (let post = 0; post < (options.loginPosts ?? 1); post++) loginPost();
+          },
+        };
       },
       async openActivity() {
         failure("activity-open");
@@ -133,6 +154,7 @@ async function run(options = {}) {
     },
     config: {
       loginUrl: "https://private-provider.test/login",
+      loginPostPrefix: "https://private-provider.test/login/",
       allowedHosts: new Set(["private-provider.test", "turnstile.example.test"]),
       runtimeRevision: "synthetic",
       httpHostClass: (host) => (host === "private-provider.test" ? "globalpass" : "turnstile"),
@@ -168,7 +190,15 @@ async function run(options = {}) {
       "private-query",
     ])
       expect(traceLines.join("\n")).not.toContain(value);
-    return { records, logs, closed, attempts, credentialFills, traceLines };
+    return {
+      records,
+      logs,
+      closed,
+      attempts,
+      credentialFills,
+      traceLines,
+      cdpCommands,
+    };
   } finally {
     for (const spy of spies) spy.mockRestore();
   }
@@ -196,6 +226,30 @@ describe("GLOBAL PASS container orchestration", () => {
     expect(http.length).toBeGreaterThan(0);
     expect(http.every((line) => line.host === "private-provider.test")).toBe(true);
     expect(lines.some((line) => line.kind === "page" && line.path === "/login")).toBe(true);
+  });
+
+  test("a login answer that repeats the login POST sends it once and fails the run", async () => {
+    const result = await run({ loginPosts: 3 });
+    expect(result.cdpCommands).toEqual([
+      "Network.enable",
+      "Network.setBypassServiceWorker",
+      "Fetch.enable",
+      "Fetch.continueRequest",
+      "Fetch.failRequest",
+      "Fetch.failRequest",
+    ]);
+    expect(result.records).toEqual([
+      {
+        type: "error",
+        operation: "browser-collection",
+        errorType: "Error",
+        errorCode: "globalpass_login_submit_failed",
+        stage: "login-submit",
+        challengeAttempts: 1,
+      },
+    ]);
+    const lines = result.traceLines.map((line) => JSON.parse(line));
+    expect(lines.filter((line) => line.op === "login-repeat")).toHaveLength(1);
   });
 
   test("a failure before any page is one failed line without the relay URL", async () => {
