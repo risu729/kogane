@@ -112,6 +112,23 @@ export function classifyBalance(input: BalanceSemanticInput): BalanceSemantic {
       "基本ポイントと期間・用途限定ポイントは表示された合計に含まれます。チャージ専用ポイントは未確認です。",
       { assetClass: "reward", timeBasis: "reported_snapshot" },
     );
+  if (
+    matches("smart-ex", "smart-ex-points-balance", [
+      "displayed_ex_point_total",
+      "displayed_ex_point_basic",
+      "displayed_ex_point_limited",
+    ])
+  )
+    return result(
+      "asset",
+      input.metric === "displayed_ex_point_total"
+        ? "EXポイント 合計"
+        : input.metric === "displayed_ex_point_basic"
+          ? "EXポイント 基本（内数）"
+          : "EXポイント 限定（内数）",
+      "基本と限定は、表示された合計に含まれます。",
+      { assetClass: "reward", timeBasis: "reported_snapshot" },
+    );
   if (matches("ponta", "ponta-balance", ["displayed_ponta_points"]))
     return result(
       "asset",

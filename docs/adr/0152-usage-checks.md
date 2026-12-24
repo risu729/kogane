@@ -40,7 +40,7 @@ Option 3.
 - `unused` needs an explicit empty state. A page that failed to load, asked for
   another login or has an unknown shape is `unreadable`.
 - When the Processor registers a terminal it writes the answers to
-  `usage_check_state` (CORE 0162), one row per source, check and scope: the
+  `usage_check_state` (CORE 0164), one row per source, check and scope: the
   newest answer, and the newest one that was not `unreadable`. The run's own
   completion orders them, so a late or repeated registration changes nothing.
   The answers of a failed run without provider bytes count too. The terminals

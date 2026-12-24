@@ -15,16 +15,21 @@ providers whose login or usage notices already arrive in Fumi. See the
 [dated feasibility checks](new-collector-feasibility.md) and the
 [roadmap](roadmap.md#new-sources).
 
+Where the 2026-11-09 handoff comments on those issues differ from this page, for
+example that an agent logs in only with the owner present, or that a hand
+download waits for an upload route, this page is right.
+
 ## 1. Order of work
 
 Every new-source issue goes through these steps in order. Each step ends in a
 pull request or an issue comment, so the next session can start from the
 repository and the issue alone.
 
-1. **Route check (no code).** With the owner present and approving the login
-   ([section 3.5](#35-what-needs-the-owner)), log in through the official site
-   or app and answer the questions the issue asks before any code. Write the
-   answers as a new dated section of `docs/sources/<source>.md` (create the
+1. **Route check (no code).** Sign in through the official site or app, which
+   needs no approval within the limits in
+   [production data](../AGENTS.md#production-data), and answer the questions the
+   issue asks before any code. Write the answers as a new dated section of
+   `docs/sources/<source>.md` (create the
    file in the [research record outline](sources/README.md#record-outline) when
    it does not exist) and land it in a docs-only PR. Record counts, field
    names, page sizes, retention, export formats and authentication steps only:
@@ -74,8 +79,10 @@ Kogane runs three kinds of route today:
 | Container Chrome for the whole collection                    | Supported; needs a Docker daemon for local checks ([ADR 0043](adr/0043-cf-container-deployment.md))                                                                         | `collector-globalpass`, `collector-sbi-shinsei`, `collector-st-george` |
 | A file the owner downloads by hand (CSV, PDF) or a local run | **Not supported.** No route writes a file from the owner's PC to the shared `DATA` bucket; `kogane.ops.import.request` only registers a run whose terminal is already there | —                                                                      |
 
-A source whose only workable route is the last row stops at step 2 until a
-shared upload route exists; do not build one inside a single source's PR.
+A source whose only workable route is the last row stops at step 2. The owner
+put whatever needs a file downloaded by hand on hold for now (2026-12-24 14:47
+UTC), so build no upload route, shared or inside a single source's PR, until the
+owner reopens it. A local run still has no way to write to the shared bucket.
 Classify every new collector in
 [collector runtime profiles](collector-runtime-profiles.md#required-information-for-a-new-collector)
 and give its README the `Runtime profile` section that page asks for.
@@ -258,12 +265,12 @@ fail until a step is done.
 
 ### 3.5 What needs the owner
 
-Per action ([production data](../AGENTS.md#production-data)): every provider
-login an agent makes itself, the route check included; a hosted
+Per action ([production data](../AGENTS.md#production-data)): a hosted
 Container experiment; reading or changing a secret, so the owner sets the
 Worker's secrets (`wrangler secret put`); creating the Worker and giving the
 deploy token Editor on it, before the PR that adds it to the release. A
-collector run, and the login it makes, needs no approval.
+collector run, and the login it makes, needs no approval, and neither does a
+sign-in that only looks at the pages.
 
 Merging the collector PR needs no owner approval
 ([merging](../AGENTS.md#merging)), although it adds a Worker to

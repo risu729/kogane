@@ -1,0 +1,249 @@
+{
+  "smart-ex-points-balance": {
+    "both-parts": {
+      "observations": [
+        {
+          "kind": "balance",
+          "sourceAccount": "smart-ex:member:points:total",
+          "metric": "displayed_ex_point_total",
+          "amountText": "1350",
+          "amountScale": 0,
+          "instrument": "EX_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.amount",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "displayed-total"
+            }
+          }
+        },
+        {
+          "kind": "balance",
+          "sourceAccount": "smart-ex:member:points:basic",
+          "metric": "displayed_ex_point_basic",
+          "amountText": "1230",
+          "amountScale": 0,
+          "instrument": "EX_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.categories[0].amount",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "included-basic",
+              "includedIn": "json:$.amount",
+              "validThroughRows": [
+                {
+                  "validThrough": "2097-03-31",
+                  "quantity": "1200",
+                  "rawLocator": "json:$.categories[0].rows[0]"
+                },
+                {
+                  "validThrough": "2098-03-31",
+                  "quantity": "30",
+                  "rawLocator": "json:$.categories[0].rows[1]"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "kind": "balance",
+          "sourceAccount": "smart-ex:member:points:limited",
+          "metric": "displayed_ex_point_limited",
+          "amountText": "120",
+          "amountScale": 0,
+          "instrument": "EX_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.categories[1].amount",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "included-limited",
+              "includedIn": "json:$.amount",
+              "validThroughRows": [
+                {
+                  "validThrough": "2096-04-30",
+                  "quantity": "120",
+                  "rawLocator": "json:$.categories[1].rows[0]"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "nothing-limited": {
+      "observations": [
+        {
+          "kind": "balance",
+          "sourceAccount": "smart-ex:member:points:total",
+          "metric": "displayed_ex_point_total",
+          "amountText": "1230",
+          "amountScale": 0,
+          "instrument": "EX_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.amount",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "displayed-total"
+            }
+          }
+        },
+        {
+          "kind": "balance",
+          "sourceAccount": "smart-ex:member:points:basic",
+          "metric": "displayed_ex_point_basic",
+          "amountText": "1230",
+          "amountScale": 0,
+          "instrument": "EX_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.categories[0].amount",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "included-basic",
+              "includedIn": "json:$.amount",
+              "validThroughRows": [
+                {
+                  "validThrough": "2097-03-31",
+                  "quantity": "1200",
+                  "rawLocator": "json:$.categories[0].rows[0]"
+                },
+                {
+                  "validThrough": "2098-03-31",
+                  "quantity": "30",
+                  "rawLocator": "json:$.categories[0].rows[1]"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "kind": "balance",
+          "sourceAccount": "smart-ex:member:points:limited",
+          "metric": "displayed_ex_point_limited",
+          "amountText": "0",
+          "amountScale": 0,
+          "instrument": "EX_POINT",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.categories[1].amount",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "included-limited",
+              "includedIn": "json:$.amount",
+              "validThroughRows": []
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "parts-do-not-add-up": {
+      "error": true
+    }
+  },
+  "smart-ex-points-history": {
+    "window-rows": {
+      "observations": [
+        {
+          "kind": "transaction",
+          "sourceAccount": "smart-ex:member:points",
+          "status": "reported-award",
+          "currency": "EX_POINT",
+          "amountText": "120",
+          "amountScale": 0,
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "asOf": "2096-02-11",
+          "description": "合成甲駅→合成乙駅／普通車指定席／1名／スマートEX",
+          "rawLocator": "json:$.rows[0]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "signed-points",
+              "dateBasis": "reflected-date",
+              "reflectedDate": "2096-02-11",
+              "rideDate": "2096-02-10",
+              "reservationNumber": "0001",
+              "category": "basic",
+              "providerStableId": "unavailable"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "smart-ex:member:points",
+          "status": "reported-award",
+          "currency": "EX_POINT",
+          "amountText": "120",
+          "amountScale": 0,
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "asOf": "2096-02-11",
+          "description": "合成甲駅→合成乙駅／普通車指定席／1名／スマートEX",
+          "rawLocator": "json:$.rows[1]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "signed-points",
+              "dateBasis": "reflected-date",
+              "reflectedDate": "2096-02-11",
+              "rideDate": "2096-02-10",
+              "reservationNumber": "0001",
+              "category": "basic",
+              "providerStableId": "unavailable"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "smart-ex:member:points",
+          "status": "reported-award",
+          "currency": "EX_POINT",
+          "amountText": "1000",
+          "amountScale": 0,
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "asOf": "2096-02-11",
+          "description": "合成キャンペーン",
+          "rawLocator": "json:$.rows[2]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "signed-points",
+              "dateBasis": "reflected-date",
+              "reflectedDate": "2096-02-11",
+              "rideDate": null,
+              "reservationNumber": null,
+              "category": "limited",
+              "providerStableId": "unavailable"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "smart-ex:member:points",
+          "status": "reported-expiry",
+          "currency": "EX_POINT",
+          "amountText": "-880",
+          "amountScale": 0,
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "asOf": "2096-02-29",
+          "description": "限定ポイントの失効",
+          "rawLocator": "json:$.rows[3]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "signed-points",
+              "dateBasis": "reflected-date",
+              "reflectedDate": "2096-02-29",
+              "rideDate": null,
+              "reservationNumber": null,
+              "category": "limited",
+              "providerStableId": "unavailable"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "explicit-empty": {
+      "observations": [],
+      "warnings": []
+    },
+    "other-month": {
+      "error": true
+    }
+  }
+}
