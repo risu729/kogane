@@ -465,14 +465,14 @@ causes stood out: the runners had four CPUs but each suite ran one file at a
 time, and every processor file spent about three seconds applying the same
 migrations. [#2190](https://github.com/risu729/kogane/pull/2190) runs the files
 in parallel, copies migrated stores and gives the heavy suites their own
-runners. The first row is the range of the 12 latest successful runs before it;
-elapsed is from the first job's start to the last one's end, without the
-timeline job.
+runners. The first row is the range of the 12 latest successful runs before it,
+the second that of three successful runs of the change; elapsed is from the
+first job's start to the last one's end, without the timeline job.
 
-| Run                                                                 | Elapsed seconds | Longest job            | Sum job seconds |
-| ------------------------------------------------------------------- | --------------: | ---------------------- | --------------: |
-| Before (12 runs)                                                    |       820-1,121 | `Checks` or a shard    |     2,199-2,616 |
-| [#2190](https://github.com/risu729/kogane/actions/runs/51588699259) |             244 | `Suite (browser)`, 244 |           1,371 |
+| Runs                                                                                                                                                                                                                            | Elapsed seconds | Sum job seconds |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------: | --------------: |
+| Before (12 runs)                                                                                                                                                                                                                |       820-1,121 |     2,199-2,616 |
+| #2190: [four workers per shard](https://github.com/risu729/kogane/actions/runs/51588699259), [three](https://github.com/risu729/kogane/actions/runs/51593541358), [three shards of two](https://github.com/risu729/kogane/actions/runs/51595602212) |         244-318 |     1,371-1,884 |
 
 With the elapsed time near that of the CodeQL check, splitting further would
 mostly add setup time.

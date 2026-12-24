@@ -150,8 +150,8 @@ heavy suite overlaps with light tasks at most.
 Running only the tests a diff affects was considered and rejected again. Tests
 read migrations, fixtures, documents, workflows and Worker configurations by
 path, which an import graph (`bun test --changed`) does not see, so a change
-could break a test that was not run. The full run now takes about four
-minutes, close to the CodeQL check, so selection would save little.
+could break a test that was not run. The full run now takes four to
+five minutes, close to the CodeQL check, so selection would save little.
 
 Consequences: a pull request uses seven runners instead of three, for less total
 runner time, because each runner's CPUs are now busy. A case that starts a
