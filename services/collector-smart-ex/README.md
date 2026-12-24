@@ -23,15 +23,18 @@ never pressed.
 
 A verification request, a rejected sign-in or any other page ends the run, and
 nothing is retried. If the answer to the sign-in reloads itself, the browser
-would post the password again on its own, so no page post of that tab follows
-the first one, whatever its address.
+would post the password again on its own, so
+[`guardSingleSubmit`](../../packages/collection/src/single-submit.ts) stops
+every repeat. The trace counts the posts, the repeats and the dialogs, which are
+dismissed. Of a failed sign-in it keeps the address and the page's refusal line,
+redacted.
 
 The Processor owns the schedule. CORE 0164 seeds a **disabled** daily job at
 08:00 JST (`0 23 * * *` in UTC), outside the nightly closure of the site's usage
 history. Requests use the same `ScheduledCollection` entrypoint and
 `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait is limited to
-20 seconds, and no step starts after 240 seconds. Logs contain counts, closed
-codes and a redacted trace.
+20 seconds, 45 for the answer to the sign-in, and no step starts after 240
+seconds. Logs contain counts, closed codes and a redacted trace.
 
 ## What gets stored
 

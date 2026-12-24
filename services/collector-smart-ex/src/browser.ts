@@ -1,7 +1,9 @@
-import puppeteer, { type BrowserWorker, type HTTPRequest, type Page } from "@cloudflare/puppeteer";
-import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
+import puppeteer, { type BrowserWorker, type Page } from "@cloudflare/puppeteer";
+import { guardSingleSubmit } from "../../../packages/collection/src/single-submit";
+import { observePage } from "../../../packages/collector-diagnostics/src/page";
+import type { createTrace, PageContext } from "../../../packages/collector-diagnostics/src/trace";
 import { SmartExFailure, type Failure, type MemberSession } from "./collection";
-import { arrival, loginForm, readBalance, readHistory, travelSite } from "./page";
+import { arrival, loginForm, loginNotice, readBalance, readHistory, travelSite } from "./page";
 import type { Target } from "./targets";
 
 const LOGIN = "https://shinkansen2.jr-central.co.jp/RSV_P/smart_index.htm";
@@ -13,6 +15,8 @@ const HOSTS = new Set([
   "ec2.travel.jr-central.co.jp",
 ]);
 const NAV = { waitUntil: "domcontentloaded" as const, timeout: 20_000 };
+/** A sign-in can be slower than a page of the member. It is sent only once. */
+const LOGIN_NAV = { ...NAV, timeout: 45_000 };
 type Trace = ReturnType<typeof createTrace>;
 
 export interface Credentials {
@@ -23,36 +27,37 @@ export interface Credentials {
 
 /** Page and browser exceptions can carry provider text. Replace them with a
  * closed code before they reach the trace. */
-function step<T>(trace: Trace, name: string, code: Failure, task: () => Promise<T>) {
-  return trace.op(name, async () => {
-    try {
-      return await task();
-    } catch (error) {
-      throw error instanceof SmartExFailure ? error : new SmartExFailure(code);
-    }
-  });
+function step<T>(
+  trace: Trace,
+  name: string,
+  code: Failure,
+  task: () => Promise<T>,
+  page?: () => Promise<PageContext | undefined>,
+) {
+  return trace.op(
+    name,
+    async () => {
+      try {
+        return await task();
+      } catch (error) {
+        throw error instanceof SmartExFailure ? error : new SmartExFailure(code);
+      }
+    },
+    page ? { page } : {},
+  );
 }
 
-/** Lets one sign-in through. When the answer to a form post reloads itself, the
- * browser posts the form again on its own, password included, without end. The
- * address does not tell such a post, because the site can answer from another
- * one. So no page post of this tab follows the first, except a hop of the first
- * itself (307 or 308) that stays on the site. */
-async function submitOnce(page: Page) {
-  let submitted = false;
-  page.on("request", (request: HTTPRequest) => {
-    const url = new URL(request.url());
-    const post = request.method() === "POST" && request.isNavigationRequest();
-    const allowed =
-      !post ||
-      (request.redirectChain().length > 0
-        ? url.origin === new URL(LOGIN_POST).origin
-        : !submitted && url.origin + url.pathname === LOGIN_POST);
-    submitted ||= post;
-    // The page can be gone before the answer. There is nothing left to do then.
-    (allowed ? request.continue() : request.abort()).catch(() => {});
-  });
-  await page.setRequestInterception(true);
+/** Where a failed sign-in stopped, and what `loginNotice` may say of it. */
+async function loginContext(page: Page): Promise<PageContext | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const text = await Promise.race([
+    page.evaluate(loginNotice).catch(() => null),
+    new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), 2_000);
+    }),
+  ]);
+  clearTimeout(timer);
+  return { url: page.url(), ...text };
 }
 
 async function checkForm(page: Page, phase: Parameters<typeof loginForm>[0]) {
@@ -64,19 +69,24 @@ async function checkForm(page: Page, phase: Parameters<typeof loginForm>[0]) {
 }
 
 /** Everything before the button. A failure here means that nothing was sent. */
-async function fillLogin(page: Page, credentials: Credentials) {
+async function fillLogin(page: Page, credentials: Credentials, trace: Trace) {
+  await guardSingleSubmit(page, LOGIN_POST, {
+    onSubmit: (sent) => trace.count("login-posts", sent),
+    onRepeat: (blocked) => trace.count("login-repeats-blocked", blocked),
+  });
+  const response = await page.goto(LOGIN, NAV);
+  if (!response?.ok() || page.url() !== LOGIN) throw new SmartExFailure("login-form-unsupported");
   const check = (phase: Parameters<typeof loginForm>[0]) => checkForm(page, phase);
   await check("empty");
   await page.type('input[name="01"]', credentials.memberId);
   await check("identified");
   await page.type('input[name="02"]', credentials.password);
   await check("filled");
-  await submitOnce(page);
   await credentials.beforeLogin();
 }
 
 async function submitLogin(page: Page) {
-  await Promise.all([page.waitForNavigation(NAV), checkForm(page, "submit")]);
+  await Promise.all([page.waitForNavigation(LOGIN_NAV), checkForm(page, "submit")]);
   const handle = await page.waitForFunction(arrival, { timeout: NAV.timeout, polling: 250 });
   const state = await handle.jsonValue();
   if (state !== "menu")
@@ -125,16 +135,15 @@ export async function openSession(
     puppeteer.launch(binding as unknown as BrowserWorker),
   );
   const close = () => step(trace, "browser-close", "browser-unavailable", () => browser.close());
+  let dialogs = 0;
   const prepare = async (tab: Page) => {
-    tab.on("response", (response) => {
-      const url = new URL(response.url());
-      // The query of a hop to the travel site can hold one-time values.
-      if (response.request().isNavigationRequest() && HOSTS.has(url.hostname))
-        trace.response({
-          url: url.origin + url.pathname,
-          method: response.request().method(),
-          status: response.status(),
-        });
+    observePage(tab, trace, { hosts: HOSTS });
+    // An open dialog stops every script in the page.
+    tab.on("dialog", (dialog) => {
+      trace.count("dialogs", ++dialogs);
+      // Dismissing this one would cancel the navigation it asks about.
+      const answer = dialog.type() === "beforeunload" ? dialog.accept() : dialog.dismiss();
+      answer.catch(() => {});
     });
     tab.setDefaultTimeout(NAV.timeout);
     await tab.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
@@ -145,15 +154,16 @@ export async function openSession(
     let travel: Page | undefined;
     return {
       async signIn() {
-        await step(trace, "login-page", "login-form-unsupported", async () => {
-          const response = await page.goto(LOGIN, NAV);
-          if (!response?.ok() || page.url() !== LOGIN)
-            throw new SmartExFailure("login-form-unsupported");
-        });
         await step(trace, "login-form", "login-form-unsupported", () =>
-          fillLogin(page, credentials),
+          fillLogin(page, credentials, trace),
         );
-        await step(trace, "member-login", "login-unconfirmed", () => submitLogin(page));
+        await step(
+          trace,
+          "member-login",
+          "login-unconfirmed",
+          () => submitLogin(page),
+          () => loginContext(page),
+        );
       },
       async read(target) {
         const tab = (travel ??= await step(trace, "travel-site", "travel-site-unavailable", () =>

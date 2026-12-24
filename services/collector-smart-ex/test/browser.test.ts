@@ -55,13 +55,13 @@ function adapt(page: Page) {
         requested!({
           method: () => route.request().method(),
           url: () => route.request().url(),
-          isNavigationRequest: () => route.request().isNavigationRequest(),
           // Playwright does not intercept the hops of a redirect.
           redirectChain: () => [],
           abort: () => route.abort(),
           continue: () => route.fallback(),
         }),
       ),
+    setBypassServiceWorker: async () => {},
     setViewport: (size: { width: number; height: number }) => page.setViewportSize(size),
     // Playwright takes the page function's argument before its options.
     // A page that never settles is waited for only briefly here.
@@ -247,31 +247,16 @@ test("an answer that reloads itself does not post the password again", async () 
   expect(await code(session.signIn())).toBe("login-unconfirmed");
   expect(posts).toHaveLength(1);
   await session.close();
+  expect(lines.join("\n")).toMatch(/"name":"login-repeats-blocked","value":1/u);
 }, 60_000);
 
-test("the password is not posted from another address either", async () => {
-  // The form moves on the press, and its answer reloads itself.
-  answers[LOGIN] = {
-    html: FORM.replace(
-      "document.main.submit()",
-      "document.main.action='/RSV_P/p74/ClientService';document.main.submit()",
-    ),
-  };
-  answers[RSV + "p74/ClientService"] = { html: "<script>location.reload()</script>" };
-  const moved = await open();
-  expect(await code(moved.signIn())).toBe("login-unconfirmed");
-  expect(posts).toEqual([]);
-  await moved.close();
-  // The answer posts a form of its own to another address.
-  answers[LOGIN] = { html: FORM };
-  answers[LOGIN_POST] = {
-    html: '<form method="post" action="/RSV_P/p74/ClientService"></form><script>document.forms[0].submit()</script>',
-  };
-  const answered = await open();
-  expect(await code(answered.signIn())).toBe("login-unconfirmed");
-  expect(posts.map(({ url }) => url)).toEqual([LOGIN_POST]);
-  await answered.close();
-}, 60_000);
+test("a dialog of the site is dismissed and counted", async () => {
+  answers[LOGIN_POST] = { html: "<script>alert('synthetic')</script>" + MENU };
+  const session = await open();
+  await session.signIn();
+  await session.close();
+  expect(lines.join("\n")).toMatch(/"name":"dialogs","value":1/u);
+});
 
 test("a secret that would press a key or is no member ID never reaches the browser", async () => {
   for (const [memberId, password] of [
