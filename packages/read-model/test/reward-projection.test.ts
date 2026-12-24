@@ -176,6 +176,7 @@ describe("the stored buckets against the seeded rules", () => {
       ["rule:d-point:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:epos:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:epos-prepaid:validity", "v1", "unsupported", "needs-rule-verification"],
+      ["rule:ex-point:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:jal-mileage-bank:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:merpay-points:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:mobile-suica-sf:validity", "v1", "unsupported", "needs-rule-verification"],

@@ -703,3 +703,47 @@ Immediate stops:
   pinning/integrity candidates.
 - WESTER passkey federated login to Smart EX and Bitwarden-specific
   compatibility.
+
+## EX point pages, 2026-12-24 UTC
+
+A second member session from 14:42 to 14:48 UTC (23:42 to 23:48 JST) read
+the structure of the two EX point pages and all 12 months of the history. No
+value was recorded. The sign-in asked for no one-time code.
+
+**Opening hours.** The menu closes ご利用履歴・領収書の発行 between 23:30 and
+05:30 JST: the item has no link then. The EX point pages stayed readable. A run
+that needs both must fall between 05:30 and 23:30 JST.
+
+**Reaching the points.** The menu item EX旅先予約 (`a[name=b-20]`) opens a new
+tab that ends signed in on `ec.travel.jr-central.co.jp`. The two pages below
+then open directly on `ec2.travel.jr-central.co.jp`.
+
+**Balance**, `/reserve/mypage/expointbalance`:
+
+- `#crntRiyoPsblPntLbl` labels the total 現在の利用可能EXポイント, and
+  `#riyoPsblPnt` holds its digits and the unit ポイント.
+- `ul.c-point-balance > li.c-point-balance_item` lists two parts in a fixed
+  order, EXポイント(基本) and EXポイント(限定), each with its own amount. They
+  add up to the total.
+- Each part has `li.c-point-balance_detail_item` rows: 有効期限, a day
+  (`YYYY/MM/DD`) and the amount valid through it. The rows of a part add up to
+  its amount. A part of zero is still shown and has no row.
+
+**History**, `/reserve/mypage/expointrecord`:
+
+- A `select` offers 12 months, the current one first. Another month is a `GET`
+  of the same page with `pntHstDsplyYrMm=YYYYMM`.
+- A row is `li.c-point-history_body_item` with 反映日, 内容 (獲得 or 失効 in the
+  months read), 種別 (the kind of point), a signed amount and 獲得/利用理由.
+- For a ride, the reason has two lines: 乗車日 with お預り番号, then the
+  journey, seat, number of passengers and product. Other reasons are one line.
+- An empty month shows `参照可能なポイント情報はございません。` and no row. A
+  month with rows warns that points can take time to appear.
+- A pager exists. No month had a second page, so its form is unknown.
+
+Never seen: a row that uses points (利用) and a month with more
+than one page of rows. The page head shows the member's name and number, which
+no projection may contain. The mypage also has a LINE link button and the
+booking pages, which a collector must not press.
+
+[ADR 0153](../adr/0153-smart-ex-points.md) defines how the two pages are read.

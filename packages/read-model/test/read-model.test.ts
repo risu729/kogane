@@ -44,6 +44,14 @@ const D_POINT_UNIT_POLICIES = ["balance", "history"].map((dataset) => ({
   snapshot_selection: dataset === "balance" ? 1 : 0,
 }));
 
+const SMART_EX_UNIT_POLICIES = ["points-balance", "points-history"].map((dataset) => ({
+  source_id: "smart-ex",
+  parser_name: "smart-ex-" + dataset,
+  dataset,
+  unit_scope: "unit",
+  snapshot_selection: dataset === "points-balance" ? 1 : 0,
+}));
+
 /** The rolling EPOS payment history carries eligibility only. */
 const EPOS_UNIT_POLICIES = [
   "monthly-usage",
@@ -559,6 +567,7 @@ describe("named concepts in the final SQL", () => {
           snapshot_selection: 0,
         },
         ...D_POINT_UNIT_POLICIES,
+        ...SMART_EX_UNIT_POLICIES,
         ...EPOS_UNIT_POLICIES,
         {
           source_id: "mercari-family",
@@ -742,6 +751,7 @@ describe("named concepts in the final SQL", () => {
       { parser_name: "sbi-vc-account-margin", dataset: "account-margin", unit_scope: "unit" },
       { parser_name: "sbi-vc-cash-balances", dataset: "cash-balances", unit_scope: "unit" },
       { parser_name: "sbi-vc-position-summary", dataset: "position-summary", unit_scope: "unit" },
+      { parser_name: "smart-ex-points-balance", dataset: "points-balance", unit_scope: "unit" },
       { parser_name: "smbc-direct-balance", dataset: "balance-normalized", unit_scope: "unit" },
       {
         parser_name: "smbc-foreign-ordinary-balance",
@@ -836,6 +846,7 @@ describe("named concepts in the final SQL", () => {
           snapshot_selection: 0,
         },
         ...D_POINT_UNIT_POLICIES,
+        ...SMART_EX_UNIT_POLICIES,
         ...EPOS_UNIT_POLICIES,
         {
           source_id: "mercari-family",
