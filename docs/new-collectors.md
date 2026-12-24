@@ -208,6 +208,19 @@ fail until a step is done.
   `trace.fetch`, each logical step and wait in `trace.op`, every credential
   and code it holds registered with `trace.secret`, and `createDiagnostics`
   given `onStage: trace.setStage`.
+- It checks, on every scheduled run, whether the owner has started to hold or
+  use each thing the source offers and the collector does not store, and adds
+  `usageCheckReport(check, result)` to its terminal's `reports[]`
+  ([usage checks](collection.md#usage-checks-adr-0152),
+  [ADR 0152](adr/0152-usage-checks.md)). Read a page the run already opens, or
+  one more cheap one; answer `unused` only from an explicit empty state, and
+  `unreadable` when unsure. Do not fail the run for it. When each run sees only
+  one card or connection, pass its opaque key as `scope`, never a name, number
+  or amount. In the same PR name the check in `USAGE_CHECKS`; for what it does
+  not watch, give the reason in `WITHOUT_USAGE_CHECK`
+  (`packages/application/src/collection/usage-checks.ts`; guard:
+  `packages/application/test/usage-checks.test.ts`). Remove a check in the PR
+  that starts collecting its data.
 - It serves `runOperation` for its own workspace (guard:
   `tests/collector-operation-rpc.test.ts`; add the collector's import and
   terminal source there). Add its connection to
@@ -220,7 +233,7 @@ fail until a step is done.
 - The schedule: an entry in `config/alarm-jobs.json` (`enabled: false`) and a
   disabled `collection_schedules` row in a migration. Guard:
   `scripts/alarm-config.test.ts`, which pins the job counts and applies
-  migrations `0065`, `0066`, `0134` and `0164`, so extend it to apply the new
+  migrations `0065`, `0066`, `0134` and `0169`, so extend it to apply the new
   migration.
 - Maintenance windows: `config/maintenance-research.json` is the 2026-10-04
   snapshot that migration `0065` seeded, and neither it nor

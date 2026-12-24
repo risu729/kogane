@@ -54,6 +54,8 @@ coverage are separate claims. Historical acceptance records are linked from the
   route was applied ([#1270](https://github.com/risu729/kogane/issues/1270);
   [ops API](ops-api.md#enabling-collector-execution-adr-0048)). The separate
   schedule activation remains pending; its daily 06:30 JST alarm is disabled.
+  Savings activity (180 days) and the statement PDFs (every month since the
+  accounts opened) are parsed as movements, one shown row per movement.
   See [ADR 0042](adr/0042-prestia-bank-worker.md), the
   [plan](plans/2026-10-prestia-bank-worker.md) and the
   [dated source update](sources/prestia.md#prestia-bank-worker-integration-2026-10-05).

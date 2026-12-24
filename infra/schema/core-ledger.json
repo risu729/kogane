@@ -1936,7 +1936,36 @@
       "sha256": "e56cd46c06541226b17a4e3b36f4c68a8342c61c41da1cefe225f9a68ba40528"
     },
     {
-      "file": "0164_recruit_schedules.sql",
+      "file": "0164_usage_check_state.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "21053a373c78949b6c2158cab54eba7290058d8593ec8101e099a4520f9e6949"
+    },
+    {
+      "file": "0165_myjcb_history_and_document_policies.sql",
+      "statementCount": 2,
+      "insertStatements": [],
+      "sha256": "b21ad02042c9dc53a2dcc4dd99fb3ff2e88aea25a30fa33514c5da20866d8aee"
+    },
+    {
+      "file": "0166_prestia_bank_statement.sql",
+      "statementCount": 1,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "5ab134bdf5457d735383ee240b2a0bfcb911f962061d858f6046ae4b9e9fcb78"
+    },
+    {
+      "file": "0167_sbi_income_policy_version_0_1_4.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "6eb4b9dd3ede4931b9572838839201162e6e72913dd6faa2b28b65dd4d2c526a"
+    },
+    {
+      "file": "0169_recruit_schedules.sql",
       "statementCount": 2,
       "insertStatements": [
         {
@@ -1948,7 +1977,7 @@
           "kind": "seed-or-backfill"
         }
       ],
-      "sha256": "60d8a5dbfd4e6ca19eb12aced3dbda59222e9569385987b43aed590438cb9767"
+      "sha256": "a300458e8c679da255486a430ec50051de481bd0e1c2de40f24f75d6bc6fd681"
     }
   ],
   "tables": [
@@ -19160,6 +19189,83 @@
       "sqlSha256": "c2ae9de3a7d197f3"
     },
     {
+      "name": "usage_check_state",
+      "classification": "operational-mutable",
+      "planRow": "usage check answers",
+      "strict": true,
+      "withoutRowid": true,
+      "columns": [
+        {
+          "name": "source_id",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "check_name",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 2
+        },
+        {
+          "name": "scope",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 3
+        },
+        {
+          "name": "answer",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "answered_at",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "conclusive_answer",
+          "type": "TEXT",
+          "notNull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "conclusive_at",
+          "type": "TEXT",
+          "notNull": false,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "primaryKey": [
+        "source_id",
+        "check_name",
+        "scope"
+      ],
+      "foreignKeys": [
+        {
+          "column": "source_id",
+          "references": "sources(id)",
+          "onDelete": "NO ACTION",
+          "onUpdate": "NO ACTION"
+        }
+      ],
+      "indexes": [],
+      "triggers": [],
+      "noUpdateTriggers": [],
+      "noDeleteTriggers": [],
+      "appendOnly": false,
+      "sqlSha256": "361aa3b660c52d6a"
+    },
+    {
       "name": "valuation_observations",
       "classification": "core-keep",
       "planRow": "parse runs and observations",
@@ -25437,7 +25543,7 @@
     }
   ],
   "summary": {
-    "tableCount": 163,
+    "tableCount": 164,
     "viewCount": 49,
     "triggerCount": 652,
     "explicitIndexCount": 164,
@@ -25603,6 +25709,7 @@
         "snapshot_selection_containers",
         "snapshot_selection_keys",
         "snapshot_selection_members",
+        "usage_check_state",
         "vpass_statement_slots"
       ],
       "unclassified-keep": [
@@ -25677,6 +25784,7 @@
       "snapshot_selection_members",
       "source_external_ids",
       "sources",
+      "usage_check_state",
       "vpass_statement_slots"
     ],
     "nonStrictTables": [],
@@ -25697,6 +25805,7 @@
       "snapshot_selection_containers",
       "snapshot_selection_members",
       "source_external_ids",
+      "usage_check_state",
       "vpass_statement_slots"
     ],
     "migrationsWithInserts": [
@@ -25784,8 +25893,9 @@
       "0160_vpass_statement_slots.sql",
       "0161_balance_history_slots.sql",
       "0163_smart_ex_points.sql",
-      "0164_recruit_schedules.sql"
+      "0166_prestia_bank_statement.sql",
+      "0169_recruit_schedules.sql"
     ],
-    "schemaSha256": "6604d8435b2ff1dce8457e70d54d2903273893e46056d3a0e2f90fb8d7e05ee5"
+    "schemaSha256": "3969ac99c4c686cfac19f8cb2cca689278d45c2b74cf7ad078119ab2a347ac47"
   }
 }

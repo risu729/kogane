@@ -9,15 +9,20 @@ import { parse, type DefaultTreeAdapterMap } from "parse5";
 type Node = DefaultTreeAdapterMap["node"];
 
 export class PrestiaStatementError extends Error {
-  constructor(readonly code: PrestiaStatementErrorCode) {
+  constructor(
+    readonly code: PrestiaStatementErrorCode,
+    /** The codes a provider message printed, such as `ACKSDSP13`; never its text. */
+    readonly messageCodes: readonly string[] = [],
+  ) {
     super(code);
     this.name = "PrestiaStatementError";
   }
 }
-/** Closed codes of the statement walk; a failure stops the walk, never the run. */
+/** Closed codes of the statement walk; a refused year list skips that year, any other failure stops the walk, never the run. */
 export const PRESTIA_STATEMENT_ERROR_CODES = [
   "statement-http-error",
   "statement-list-unknown",
+  "statement-provider-message",
   "statement-type-unknown",
   "statement-too-large",
   "statement-not-attempted",
@@ -68,16 +73,23 @@ function text(node: Node): string {
 const fail = (): never => {
   throw new PrestiaStatementError("statement-list-unknown");
 };
-function hasMessage(doc: Node): boolean {
-  return nodes(doc).some(
-    (n) => ["errorMsgArea", "dispErrorMsgArea"].includes(attr(n, "id") ?? "") && text(n) !== "",
+/** A provider message fails the page; only the codes it prints in brackets are kept. */
+function refuseMessage(doc: Node): void {
+  const messages = nodes(doc)
+    .filter((n) => ["errorMsgArea", "dispErrorMsgArea"].includes(attr(n, "id") ?? ""))
+    .map(text)
+    .filter((notice) => notice !== "");
+  if (!messages.length) return;
+  const codes = messages.flatMap((notice) =>
+    [...notice.matchAll(/[(（]([A-Z_]{1,12}\d{1,6})[)）]/gu)].map((match) => match[1]!),
   );
+  throw new PrestiaStatementError("statement-provider-message", [...new Set(codes)].slice(0, 4));
 }
 
 /** The years the list offers (`select[name=selectOutputYear]`), newest first. */
 export function readStatementYears(html: string): number[] {
   const doc = parse(html) as unknown as Node;
-  if (hasMessage(doc)) fail();
+  refuseMessage(doc);
   const selects = nodes(doc).filter(
     (n) => tag(n) === "select" && attr(n, "name") === "selectOutputYear",
   );
@@ -108,7 +120,7 @@ export function readStatementRows(
   year?: number,
 ): { issueMonth: string; index: number }[] {
   const doc = parse(html) as unknown as Node;
-  if (hasMessage(doc)) fail();
+  refuseMessage(doc);
   const tables = nodes(doc).filter(
     (n) =>
       tag(n) === "table" && (attr(n, "class") ?? "").split(/\s+/u).includes("mc_table-normal__1"),
