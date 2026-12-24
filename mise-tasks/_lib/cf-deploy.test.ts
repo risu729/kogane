@@ -8,8 +8,8 @@ import { CONTAINER_TARGETS, containerProgress } from "./ci/cf-container-release.
 
 const order = readDeployOrder();
 // The EPOS Worker goes through the Wrangler step for one release (docs/ci-cd.md, "A Worker last
-// edited in the dashboard"). It stays under every check here, so that going back changes only
-// the ledger entry.
+// edited in the dashboard"). It stays under every check here. Going back restores the
+// ledger entry and removes this exception and the one in cf-container-release.test.ts.
 const wranglerOnce = ["epos-worker"];
 const allTargets = order.workers
   .filter((worker) => worker.deployBackend === "cf" || wranglerOnce.includes(worker.name))
