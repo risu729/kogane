@@ -559,8 +559,8 @@ their reward claims per day), copied into Miniflare D1:
 
 | Statement                            | Caller               |        30 days |         60 days | Growth | Rows returned |
 | ------------------------------------ | -------------------- | -------------: | --------------: | -----: | ------------- |
-| `latestBalanceCandidatesSql("memo")` | `captureFixedInput`  | 6,711 (37,703) | 12,711 (74,953) |   1.89 | 20 / 20       |
-| `listPositions` on the memo          | `runReportJob`       | 3,108 (20,041) |  5,808 (39,791) |   1.87 | 3 / 3         |
+| `latestBalanceCandidatesSql("memo")` | `captureFixedInput`  |   861 (37,703) |    861 (74,953) |   1.00 | 20 / 20       |
+| `listPositions` on the memo          | `runReportJob`       |   385 (20,041) |    385 (39,791) |   1.00 | 3 / 3         |
 | `positionValuationsSql("memo")`      | `runReportJob`       |    79 (12,371) |     79 (24,401) |   1.00 | 3 / 3         |
 | `currentRewardBucketsSql("memo")`    | `captureRewardInput` |     60 (8,571) |     60 (17,101) |   1.00 | 2 / 2         |
 | the memo walk (`insertMembers`)      | `ensureSnapshotMemo` |            968 |           1,448 |   1.50 | (insert)      |
@@ -572,28 +572,30 @@ their reward claims per day), copied into Miniflare D1:
 Rows read are per call; in brackets, the shipped inline read the lane made
 before ADR 0129's second slice, and for the two card reads the text before
 migration 0160. The memo-backed reads start from the memo's
-members. On these stores doubling the history costs no extra rows for valuations
-of the current positions or for the current reward buckets. Before the
+members. On these stores doubling the history costs no extra rows for the
+latest balances, the positions, their valuations or the current reward buckets.
+Before the
 [slot lookup](adr/0129-d1-rows-read-latest-state.md#amendment-2026-12-23-reward-claims-by-slot)
 the memo-backed bucket read cost 290 and 530 rows. The walk that stores the memo
-runs once per snapshot-input revision. What still grows in the balance and
-position reads is the history parsers' parses (MyJCB statement totals and
-ledgers, Vpass statement pages, SMBC transactions: every published row of a
-parser that no snapshot rule governs is current), which the memo-backed reads
-still visit one index probe each, and in the balance read rank; ADR 0129's
-fourth slice bounds them. The card reads grow with the MyJCB ledger captures and
+runs once per snapshot-input revision. Until migration 0161 the balance and
+position reads also visited every published parse of the history parsers (MyJCB
+statement totals and ledgers, Vpass statement pages, SMBC transactions: every
+published row of a parser that no snapshot rule governs is current) and cost
+6,711 / 12,711 and 3,108 / 5,808 rows; they now start from the
+[balance slots](#balance-history-slots) and from the parsers that write
+positions. The card reads grow with the MyJCB ledger captures and
 with the statement months; the Vpass binding
 insert reads a constant per candidate (the table's call reaches no Vpass run; in
 brackets, the joins' order before decision 4). The report job's second run over
 unchanged inputs reads 3 rows at either size (its skip gate,
 [calculation and reports](calculation-and-reports.md)); before ADR 0129's first
 slice it read as much as its first, about 52,500 and 104,000 rows, only to find
-the report it stored, and its first run now reads 6,380 and 11,780. The
+the report it stored, and its first run now reads 946 rows at either size. The
 current-snapshot selections (container snapshots, MyJCB past months and V Point
-runs) took 13,420 rows at 30 days and 26,550 of 55,101 at 60 days. The 60-day
-memo-backed read took 12,711 rows. This comparison runs the previous capture
-chain on the same stores as well. At 60 days the old selections cost 43,927 rows
-and the whole old inline read cost 73,377.
+runs) took 13,432 rows at 30 days and 26,562 of 55,113 at 60 days. The 60-day
+memo-backed read takes 861 rows. This comparison runs the previous capture
+chain on the same stores as well. At 60 days the old selections cost 43,939 rows
+and the whole old inline read cost 73,389.
 
 The balance coverage measurement adds two V Point coverage claims per capture
 day after the other measurements, preserving the original reward fixture. A new
@@ -601,20 +603,20 @@ capture reads two claims at both history sizes. The test bounds this statement
 at 250 rows and five more rows at twice the history. See
 [ADR 0129](adr/0129-d1-rows-read-latest-state.md#coverage-for-balance-candidates-2026-12-21).
 
-The test fails when a statement's growth exceeds its ceiling (2.2 for the
-memo-backed reads, 1.1 for the valuations, 1.8 for the walk, 1.7 for the card
-reads, 1.1 for the Vpass binding insert) or when a memo-backed or card read at
-60 days reads more than its measurement plus about a tenth, so a read that falls
-back to the inline selection, or starts to grow faster with history, fails it; a
-read made cheaper passes, and its PR restates the numbers above and lowers the
-ceiling. That these reads do not grow with history, issue #1491's acceptance, is
-a test for the valuations and the Vpass binding insert and a `test.todo` for the
-others. `tick-query-plan.test.ts` checks the `SCAN` steps of every statement a
-tick prepares: a whole read of a growing table is either bounded (with the
-reason) or an exception that names the issue removing it and an expiry date
-after which the test fails (ADR 0129, decision 8). Nested searches, automatic
-indexes and per-row probes pass it; its one-capture store does not reach the
-Vpass binding insert, whose plan `tick-rows-read.test.ts` checks instead.
+The test fails when a statement's growth exceeds its ceiling (1.1 for the
+memo-backed reads and the Vpass binding insert, 1.8 for the walk, 1.7 for the
+card reads) or when a memo-backed or card read at 60 days reads more than its
+measurement plus about a tenth, so a read that falls back to the inline
+selection, or starts to grow faster with history, fails it; a read made cheaper
+passes, and its PR restates the numbers above and lowers the ceiling. That these
+reads do not grow with history, issue #1491's acceptance, is a test for the
+memo-backed reads and the Vpass binding insert and a `test.todo` for the others.
+`tick-query-plan.test.ts` checks the `SCAN` steps of every statement a tick
+prepares: a whole read of a growing table is either bounded (with the reason) or
+an exception that names the issue removing it and an expiry date after which the
+test fails (ADR 0129, decision 8). Nested searches, automatic indexes and
+per-row probes pass it; its one-capture store does not reach the Vpass binding
+insert, whose plan `tick-rows-read.test.ts` checks instead.
 
 ### Snapshot memo
 
@@ -659,15 +661,51 @@ Vpass binding insert, whose plan `tick-rows-read.test.ts` checks instead.
   member, instead of reading an empty set; `withSnapshotSelection` then stores
   the memo again and repeats the read, and after two attempts reads the
   shipped selection inline. The balance and position reads start from
-  `memo_candidate_parses`: the published parses of member artifacts and of the
-  current V Point runs, and every published parse of a parser no snapshot rule
-  governs. It is a superset; the shipped predicates still decide each row.
-  `test/snapshot-memo.test.ts` checks every memo-backed read against its inline
-  text on the random stores and the scaled card store.
+  `memo_member_parses`, the published parses of member artifacts and of the
+  current V Point runs, and from the
+  [history parsers' own starts](#balance-history-slots). Both are supersets; the
+  shipped predicates still decide each row. `test/snapshot-memo.test.ts` checks
+  every memo-backed read against its inline text on the random stores and the
+  scaled card store.
 - **What it does not change.** The app and MCP never read or write the memo.
   The report job's skip gate stays keyed on the CORE revision: its inputs
   include exact decimals (`observation_decimal_values`) and restrictions,
   which move the CORE revision and not the snapshot-input one.
+
+### Balance history slots
+
+`memoBalanceChain` and `memoPositionChain` in
+`packages/read-model/src/snapshot-memo.ts`, migration 0161,
+[ADR 0129, amendment 2026-12-24](adr/0129-d1-rows-read-latest-state.md#amendment-2026-12-24-reads-that-start-from-the-rows-that-can-match).
+Only the memo-backed reads use them.
+
+- `balance_history_slots` holds each (parser, source, fetch unit, account,
+  metric, instrument) that ever had a balance observation, published or not. A
+  trigger on `balance_observations` fills it and the migration backfilled it. A
+  row says where to look, never what is current, and is never removed. A
+  migration that rewrites `fetch_units.unit_key`, as 0063 did, must run that
+  backfill again.
+- `balance_slot_heads` walks the balances of a slot's account, metric and
+  instrument newest first (`idx_balance_observations_newest`) to the first
+  current one of that parser, source and unit. Slots of a parser with a snapshot
+  policy are left out, as are those of the parsers the read admits only through
+  the memo.
+- `memo_candidate_balances` offers that row and every balance of the member
+  parses. The ranking orders a history parser's rows by the same time and then
+  by id, so the walk's row is the latest one. Sony's JSON and CSV parsers share
+  one group and rank a time's rows by capture before id, so for their slots
+  every balance at that time is offered.
+- `position_parsers` holds each parser that ever wrote a position, filled the
+  same way. The position read visits the published parses of those among them
+  that no snapshot policy governs. Every row of such a parser is current, so the
+  read would grow with its history; no parser is in that state today.
+
+`balance-history-slots.test.ts` compares the latest balances, the positions and
+the position cut with their inline texts on random stores
+(`KOGANE_RANDOM_SEEDS`, 24 by default), and requires the stores to tell apart a
+start that lacks any one of its predicates. `tick-rows-read.test.ts` also checks
+an account without new transactions, whose captures all repeat its newest date:
+318 rows after 30 and after 60 captures.
 
 ## Parity proof
 

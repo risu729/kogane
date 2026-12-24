@@ -57,8 +57,8 @@ import {
   MEMO_MYJCB_PAST_MONTHS_CTES,
   MEMO_SNAPSHOT_CTES,
   MEMO_VPOINT_RUNS_CTES,
-  memoCandidateParsesCte,
-  memoObservationChain,
+  memoBalanceChain,
+  memoPositionChain,
 } from "./snapshot-memo";
 
 const ACTIVE = activeStateProjection.predicate;
@@ -85,11 +85,11 @@ interface SnapshotSelectionText {
   vpointRuns: string;
   /**
    * The observation chain (`p`, `fa`, `f`) and any CTE it needs (with its
-   * leading comma). The memo's starts from the candidate parses; `governed`
-   * names the parsers the read admits only through a member.
+   * leading comma). The memo's starts from the rows that can be current;
+   * `governed` names the parsers the read admits only through a member.
    */
   chain(
-    table: ObservationTable,
+    table: "balance_observations" | "position_observations",
     alias: string,
     governed: readonly string[],
   ): { cte: string; from: string };
@@ -111,10 +111,13 @@ export const SNAPSHOT_SELECTION_TEXT: Readonly<Record<SnapshotSource, SnapshotSe
     currentMember: MEMO_CURRENT_SNAPSHOT,
     myjcbPastMonths: MEMO_MYJCB_PAST_MONTHS_CTES,
     vpointRuns: MEMO_VPOINT_RUNS_CTES,
-    chain: (table, alias, governed) => ({
-      cte: `, ${memoCandidateParsesCte(governed)}`,
-      from: memoObservationChain(table, alias),
-    }),
+    chain: (table, alias, governed) => {
+      const { cte, from } =
+        table === "balance_observations"
+          ? memoBalanceChain(alias, governed)
+          : memoPositionChain(alias);
+      return { cte: `, ${cte}`, from };
+    },
   },
 };
 

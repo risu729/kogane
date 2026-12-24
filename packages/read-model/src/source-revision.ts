@@ -171,6 +171,10 @@ export const REVISION_EXCLUDED_TABLES = [
   // page, from the already tracked publications. It only says where a read
   // starts; the read decides currentness from tables the ledger covers.
   "vpass_statement_slots",
+  // CORE 0161 lists the balance slots and the position parsers that ever had an
+  // observation, for the same purpose and under the same rule.
+  "balance_history_slots",
+  "position_parsers",
 ] as const;
 
 export type LedgerTable =

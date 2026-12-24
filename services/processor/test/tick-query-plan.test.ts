@@ -51,14 +51,17 @@ const PRODUCTION_FLAGS = {
  * 0108) are the current revision's, one per deployed build, and its container
  * registry gains a row only when a new container (source, parser, dataset,
  * unit) first publishes, never per capture. The Vpass card-months (migration
- * 0160) gain one per card a month.
+ * 0160) gain one per card a month, and the balance slots and position parsers
+ * (migration 0161) one when a new account, measure or parser appears.
  */
 const SMALL = new Set([
   "active_releases",
+  "balance_history_slots",
   "conversion_offers",
   "dataset_snapshot_policies",
   "economic_identity_epochs",
   "expiry_rules",
+  "position_parsers",
   "price_promotion_cursor",
   "reward_programs",
   "snapshot_selection_containers",
