@@ -228,6 +228,18 @@
       "productionStrategy": "deploy"
     },
     {
+      "name": "recruit-worker",
+      "path": "services/collector-recruit",
+      "config": "wrangler.jsonc",
+      "worker": "kogane-recruit-collector",
+      "role": "producer",
+      "deploy": false,
+      "healthPath": "/health",
+      "healthAuth": "none",
+      "healthIdentity": "releaseSha",
+      "after": []
+    },
+    {
       "name": "vpass-json",
       "path": "services/collector-vpass",
       "config": "wrangler.jsonc",

@@ -110,6 +110,8 @@ export const COLLECTOR_SOURCE_IDS: Readonly<Record<string, string>> = {
   myjcb: "myjcb",
   "prestia-globalpass": "global-pass",
   epos: "epos",
+  "recruit-point": "recruit-point",
+  ponta: "ponta",
   "prestia-bank": "prestia",
   "sbi-securities": "sbi-securities",
   "sbi-shinsei": "sbi-shinsei-bank",
@@ -230,6 +232,8 @@ export const ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDataset
       "sanitized_provider_capture",
     ),
   ],
+  "recruit-point": jsonByName(["balances"], "sanitized_provider_capture"),
+  ponta: jsonByName(["balance"], "sanitized_provider_capture"),
   "prestia-bank": [
     {
       key: "balance.html",

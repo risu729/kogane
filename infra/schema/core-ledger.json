@@ -1915,6 +1915,21 @@
         }
       ],
       "sha256": "c11478408bbbe35797d721b7a2e4414fda1ba8c275c8f0d7c107df0b3f22de90"
+    },
+    {
+      "file": "0162_recruit_schedules.sql",
+      "statementCount": 2,
+      "insertStatements": [
+        {
+          "table": "collection_schedules",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "collection_schedule_revisions",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "8ef58cc5b609af6c858b2470a68cdecb8463bde63c500f0ceaae6727dc88998b"
     }
   ],
   "tables": [
@@ -25748,7 +25763,8 @@
       "0158_merpay_points_balance.sql",
       "0159_jmb_mileage_balance.sql",
       "0160_vpass_statement_slots.sql",
-      "0161_balance_history_slots.sql"
+      "0161_balance_history_slots.sql",
+      "0162_recruit_schedules.sql"
     ],
     "schemaSha256": "6604d8435b2ff1dce8457e70d54d2903273893e46056d3a0e2f90fb8d7e05ee5"
   }

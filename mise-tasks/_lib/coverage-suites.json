@@ -155,6 +155,16 @@
     "partition": "checks"
   },
   {
+    "workspace": "services/collector-recruit",
+    "suite": "bun",
+    "partition": "checks"
+  },
+  {
+    "workspace": "services/collector-recruit",
+    "suite": "vitest",
+    "partition": "checks"
+  },
+  {
     "workspace": "services/collector-sbi-securities",
     "suite": "bun",
     "partition": "checks"

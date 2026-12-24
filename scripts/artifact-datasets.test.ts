@@ -70,6 +70,16 @@ const SAMPLES: readonly Sample[] = [
     dataset,
     unitKey: dataset,
   })),
+  ...[["recruit-point", "balances"] as const, ["ponta", "balance"] as const].map(
+    ([source, dataset]) => ({
+      source,
+      artifactKey: dataset + ".json",
+      role: "sanitized_provider_capture" as const,
+      mediaType: json,
+      dataset,
+      unitKey: dataset,
+    }),
+  ),
   {
     source: "myjcb",
     artifactKey: "conn-a/jpoint-history.json",
@@ -798,6 +808,8 @@ const UNREACHABLE: Readonly<Record<string, string>> = {
  */
 const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
   epos: ["monthly-usage", "payments", "payment-history", "points", "prepaid-balance"],
+  "recruit-point": ["balances"],
+  ponta: ["balance"],
   "global-pass": ["globalpass-activity"],
   "mobile-suica": ["sf-history"],
   "moneyforward-me": ["accounts-index", "account-detail", "monthly-transactions"],
@@ -872,11 +884,9 @@ const NOT_SHARED_R2 = new Map<string, string | readonly [source: string, dataset
   ["paypay-csv", "paypay"],
   ["mufg-card-billing-overview", "mufg-card"],
   ["mufg-card-confirmed-usage", "mufg-card"],
-  ["recruit-point-balances", "recruit-point"],
   ["jal-mileage-bank-miles-balance", ["jal", "miles-balance"]],
   ["merpay-points-balance", ["mercari-family", "points-balance"]],
   ["moppy-balance", "moppy"],
-  ["ponta-balance", "ponta"],
   ["wester-points-balance", "wester"],
   ["yodobashi-balance", "yodobashi"],
 ]);

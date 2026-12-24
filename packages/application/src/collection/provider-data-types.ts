@@ -57,6 +57,22 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     partial("reward_activity", ["epos-points"], 480),
     missing("reward_expiry", 480),
   ],
+  // The Recruit ID balance page: the common points and the five site-limited
+  // balances. The page dates the common points and each site's earliest expiry
+  // but not how many points expire then; scheduled additions and the history are
+  // on other pages (docs/sources/recruit-point.md).
+  "recruit-point": [
+    collected("reward_balance", ["recruit-point-balances"]),
+    missing("reward_activity", 461),
+    partial("reward_expiry", ["recruit-point-balances"], 461),
+  ],
+  // The PontaWeb passbook: one balance and the day it is valid through. The
+  // history does not mark which rows are Ponta's (docs/sources/ponta.md).
+  ponta: [
+    collected("reward_balance", ["ponta-balance"]),
+    missing("reward_activity", 501),
+    partial("reward_expiry", ["ponta-balance"], 501),
+  ],
   // PRESTIA GLOBAL PASS (Visa debit): 15 months of shopping and ATM activity
   // (docs/sources/prestia.md "GLOBAL PASS activity").
   "global-pass": [collected("card_usage", ["global-pass-activity"])],

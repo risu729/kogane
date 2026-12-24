@@ -16,6 +16,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { coreSourceId } from "../packages/application/src/collection/descriptors.ts";
 import { OPERATION_CONNECTIONS } from "../packages/collection/src/operation-rpc.ts";
+import { readDeployOrder } from "../mise-tasks/_lib/deploy-order.ts";
 import { REPO_ROOT } from "../scripts/config-bootstrap.ts";
 import { parseJsonc } from "../scripts/jsonc.ts";
 import { collectorBindingName } from "../services/processor/src/collector-binding.ts";
@@ -27,6 +28,7 @@ import * as moneyforward from "../services/collector-moneyforward/src/shared-col
 import * as myjcb from "../services/collector-myjcb/src/shared-collection.ts";
 import * as prestiaBank from "../services/collector-prestia-bank/src/storage.ts";
 import * as epos from "../services/collector-epos/src/storage.ts";
+import * as recruit from "../services/collector-recruit/src/inquiry.ts";
 import * as sbiSecurities from "../services/collector-sbi-securities/src/shared-run.ts";
 import * as sbiShinsei from "../services/collector-sbi-shinsei/src/shared-collection.ts";
 import * as sbiVcTrade from "../services/collector-sbi-vc-trade/src/shared-collection.ts";
@@ -35,8 +37,8 @@ import * as stGeorge from "../services/collector-st-george/src/shared-collection
 import * as vpass from "../services/collector-vpass/src/shared-collection.ts";
 import * as vpoint from "../services/collector-vpoint/src/shared-run.ts";
 
-/** The terminal source each scheduled collector writes, from its own module. */
-const TERMINAL_SOURCES: Readonly<Record<string, string>> = {
+/** The terminal sources each scheduled collector writes, from its own module. */
+const TERMINAL_SOURCES: Readonly<Record<string, string | readonly string[]>> = {
   "collector-globalpass": globalpass.SHARED_SOURCE,
   "collector-mizuho": mizuho.MIZUHO_SOURCE,
   "collector-mobile-suica": mobileSuica.MOBILE_SUICA_SOURCE,
@@ -44,6 +46,8 @@ const TERMINAL_SOURCES: Readonly<Record<string, string>> = {
   "collector-myjcb": myjcb.SOURCE,
   "collector-prestia-bank": prestiaBank.PRESTIA_BANK_SOURCE,
   "collector-epos": epos.EPOS_SOURCE,
+  // One Worker, one connection for each of its two member pages (ADR 0142).
+  "collector-recruit": [recruit.RECRUIT_POINT_SOURCE, recruit.PONTA_SOURCE],
   "collector-sbi-securities": sbiSecurities.SBI_SECURITIES_SOURCE,
   "collector-sbi-shinsei": sbiShinsei.SHARED_SOURCE,
   "collector-sbi-vc-trade": sbiVcTrade.SHARED_SOURCE,
@@ -58,11 +62,17 @@ const workspaces = [...new Set(OPERATION_CONNECTIONS.map((entry) => entry.worksp
 describe("operation connections", () => {
   test("every connection's terminal source is the one its collector writes", () => {
     expect(workspaces).toEqual(Object.keys(TERMINAL_SOURCES).sort());
-    for (const connection of OPERATION_CONNECTIONS)
-      expect([connection.connectionId, connection.terminalSource]).toEqual([
-        connection.connectionId,
-        TERMINAL_SOURCES[connection.workspace]!,
-      ]);
+    for (const workspace of workspaces)
+      expect([
+        workspace,
+        [
+          ...new Set(
+            OPERATION_CONNECTIONS.filter((entry) => entry.workspace === workspace).map(
+              (entry) => entry.terminalSource,
+            ),
+          ),
+        ],
+      ]).toEqual([workspace, [TERMINAL_SOURCES[workspace]!].flat()]);
   });
 
   test("each CORE source has at most one connection per action, and every connection is reachable", () => {
@@ -86,7 +96,16 @@ describe("operation connections", () => {
       readFileSync(join(REPO_ROOT, "services/processor/wrangler.jsonc"), "utf8"),
       "wrangler.jsonc",
     ) as { services: { binding: string; entrypoint: string }[] };
-    for (const workspace of workspaces)
+    // Not bound until its Worker is in the release (docs/ci-cd.md); a dispatch
+    // reads the missing binding as no collector (`collectorBinding`).
+    const undeployed = readDeployOrder()
+      .workers.filter((worker) => worker.role === "producer" && !worker.deploy)
+      .map((worker) => worker.path.replace("services/", ""));
+    expect(undeployed).toEqual(["collector-recruit"]);
+    const bound = config.services.map((service) => service.binding);
+    for (const workspace of undeployed)
+      expect(bound).not.toContain(collectorBindingName(workspace));
+    for (const workspace of workspaces.filter((name) => !undeployed.includes(name)))
       expect(config.services).toContainEqual(
         expect.objectContaining({
           binding: collectorBindingName(workspace),

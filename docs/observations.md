@@ -47,14 +47,9 @@ Both totals must reconcile. Its six observations exclude the linked
 program, overlapping usable totals and the additional shopping section.
 The site dates identify the earliest expiries, with quantity unknown.
 
-The
-[experimental member reader](../experiments/observation-pipeline-local/src/recruit-point-inquiry.ts)
-requires an already visible approved desktop member page at the
-[documented route](sources/recruit-point.md). It returns a checked projection or
-`null`. It cannot open pages, authenticate, access browser credentials, submit
-requests, persist observations or upload files. The browser test executes in an
-offline Chromium context with an entirely synthetic page. No hosted collector,
-shared R2 route, production snapshot or history coverage is implied.
+The [Recruit ID collector](../services/collector-recruit/README.md) makes this
+projection and Ponta's from the member pages. Its page reader returns only the
+known cells, and its tests run in an offline Chromium with synthetic pages.
 [Issue 461](https://github.com/risu729/kogane/issues/461) tracks the remaining
 evidence.
 
