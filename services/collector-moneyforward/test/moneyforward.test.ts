@@ -11,6 +11,8 @@ import type { MoneyForwardCredential } from "../src/types";
 import { parseCredentialId } from "../src/webauthn";
 import { runSharedCollection } from "../src/worker";
 
+const accountHosts = new Set(["account.moneyforward.com", "api.account.moneyforward.com"]);
+
 describe("extractAccountDetailPaths", () => {
   test("deduplicates and sorts opaque account detail paths", () => {
     const html = `
@@ -187,7 +189,7 @@ describe("link refresh", () => {
             },
           });
         }
-        if (url.hostname.endsWith("account.moneyforward.com")) {
+        if (accountHosts.has(url.hostname)) {
           expect(init?.signal).toBeInstanceOf(AbortSignal);
           const response = answer(route, pressed);
           if (init?.method === "POST") {
@@ -280,7 +282,7 @@ describe("link refresh", () => {
           presses.push(url.pathname);
           return new Response(null, { status: 403 });
         }
-        return url.hostname.endsWith("account.moneyforward.com")
+        return accountHosts.has(url.hostname)
           ? new Response(list("2020-01-01T00:00:00+09:00"))
           : flow.fetcher(input, init);
       }) as typeof fetch);
