@@ -25,12 +25,14 @@ const HELD = WEEKS.filter((week) => week !== GAP);
 const METRICS = ["valuation", "acquisition_cost", "profit_loss"] as const;
 
 /**
- * Monthly reports of 2099: January (stored twice, the older copy with a
- * currency the newer one lacks), February and April. March has none.
+ * Monthly reports of 2099: January (stored three times: an older copy with a
+ * currency the second lacks, and a newest one whose parse failed), February and
+ * April. March has none.
  */
 const REPORTS = [
   { asOf: "2099-01-31", yen: { ALL: 900, AAA: 100, OLD: 800 } },
   { asOf: "2099-01-31", yen: { ALL: 300, AAA: 100, JPY: 200 } },
+  { asOf: "2099-01-31", refused: true, yen: {} },
   { asOf: "2099-02-28", yen: { ALL: 210, JPY: 210 } },
   { asOf: "2099-04-30", yen: { ALL: 370, AAA: 150, JPY: 220 } },
 ];
@@ -45,10 +47,11 @@ async function seedMonthEnds(): Promise<void> {
     const artifact = run.artifacts[index]!.id;
     const parse = await env.DB.prepare(
       `INSERT INTO parse_runs(fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json)
-       VALUES(?,'sbi-vc-month-end-valuations','1.0.0','2099-06-01T00:00:00Z','ok','[]') RETURNING id`,
+       VALUES(?,'sbi-vc-month-end-valuations','1.0.0','2099-06-01T00:00:00Z',?,'[]') RETURNING id`,
     )
-      .bind(artifact)
+      .bind(artifact, "refused" in report ? "error" : "ok")
       .first<{ id: number }>();
+    if ("refused" in report) continue;
     await publishParse(parse!.id);
     await env.DB.batch(
       Object.entries(report.yen).map(([currency, yen]) =>
@@ -62,7 +65,11 @@ async function seedMonthEnds(): Promise<void> {
           String(yen),
           report.asOf,
           `pdf:${currency}`,
-          JSON.stringify(currency === "ALL" ? {} : { currency, balance: "1.5", rate: "7" }),
+          JSON.stringify(
+            currency === "ALL"
+              ? {}
+              : { currency, balance: "1.5", rate: currency === "JPY" ? null : "7" },
+          ),
         ),
       ),
     );
@@ -240,9 +247,10 @@ describe(TOOL, () => {
     expect(items[1]).toMatchObject({
       amount: { value: "210", unit: "JPY", status: "exact", scale: 0 },
       balance: "1.5",
-      rate: "7",
+      rate: null,
       parser: { name: "sbi-vc-month-end-valuations", version: "1.0.0" },
     });
+    expect(items[3]).toMatchObject({ currency: "AAA", balance: "1.5", rate: "7" });
     // A currency only the older copy of January names is not held then.
     const old = await page.expectSameAnswer(
       `${PATH}?source=sbi-vc-trade&detail=full&currency=OLD`,

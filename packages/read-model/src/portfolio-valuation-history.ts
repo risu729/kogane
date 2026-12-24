@@ -1,4 +1,7 @@
-// Latest witnessed revision of each weekly portfolio point (ADR 0098).
+// Portfolio valuations a provider states itself (ADR 0098): the weekly points
+// here, SBI VCトレード's month-end values at the end of the file.
+//
+// Weekly: the latest witnessed revision of each point.
 // A shorter response does not erase older weeks. Within a revised point,
 // absent/null metrics do not resurrect from an older capture. Parser versions
 // are builds of the same logical parser, never separate financial identities.
@@ -111,9 +114,10 @@ export function portfolioValuationHistorySql(query: PortfolioValuationHistoryQue
 const MONTH_END_SUBJECT = "portfolio:month-end:";
 
 /**
- * SBI VCトレード's month-end values, from the latest stored copy of each monthly
- * report. A report states the whole month, so its rows are taken together: a
- * currency only an older copy names is left out.
+ * SBI VCトレード's month-end values, from the latest copy of each monthly report
+ * that has a published parse. A report states the whole month, so its rows are
+ * taken together: a currency only an older copy names is left out. The parser
+ * publishes one `ALL` per report, so ranking those alone ranks the reports.
  */
 export function portfolioMonthEndHistorySql(query: PortfolioMonthEndHistoryQuery): PageSql {
   if (
@@ -126,12 +130,10 @@ export function portfolioMonthEndHistorySql(query: PortfolioMonthEndHistoryQuery
   )
     throw new Error("portfolio_valuation_history_query_invalid");
   return {
-    sql: `WITH report_revisions AS (
-      SELECT v.id, v.parse_run_id, fa.id AS fetch_artifact_id, fa.source_id,
-        v.source_account, v.subject, v.metric, v.currency, v.as_of,
-        CAST(v.amount_minor AS TEXT) AS amount_minor, v.amount_text,
-        p.parser_name, p.parser_version, fa.fetched_at, v.raw_locator, v.extra_json,
-        DENSE_RANK() OVER (
+    sql: `WITH reports AS (
+      SELECT v.parse_run_id, fa.id AS fetch_artifact_id, fa.source_id,
+        p.parser_name, p.parser_version, fa.fetched_at,
+        ROW_NUMBER() OVER (
           PARTITION BY v.source_account, v.as_of
           ORDER BY julianday(fa.fetched_at) DESC, fa.id DESC, p.id DESC
         ) AS report_rank
@@ -139,13 +141,15 @@ export function portfolioMonthEndHistorySql(query: PortfolioMonthEndHistoryQuery
       WHERE ${activeStateProjection.predicate}
         AND fa.source_id = 'sbi-vc-trade' AND fa.dataset = 'monthly-report-pdf'
         AND p.parser_name = 'sbi-vc-month-end-valuations'
+        AND v.subject = '${MONTH_END_SUBJECT}ALL'
         AND (?2 IS NULL OR v.as_of >= ?2) AND (?3 IS NULL OR v.as_of <= ?3)
-    ) SELECT id, parse_run_id, fetch_artifact_id, source_id, source_account, subject,
-        metric, currency, as_of, amount_minor, amount_text, parser_name, parser_version,
-        fetched_at, raw_locator, extra_json
-      FROM report_revisions
-      WHERE report_rank = 1 AND (?1 IS NULL OR subject = ?1)
-      ORDER BY as_of DESC, source_account, subject = '${MONTH_END_SUBJECT}ALL' DESC, subject, id DESC
+    ) SELECT o.id, o.parse_run_id, r.fetch_artifact_id, r.source_id, o.source_account, o.subject,
+        o.metric, o.currency, o.as_of, CAST(o.amount_minor AS TEXT) AS amount_minor, o.amount_text,
+        r.parser_name, r.parser_version, r.fetched_at, o.raw_locator, o.extra_json
+      FROM reports r JOIN valuation_observations o ON o.parse_run_id = r.parse_run_id
+      WHERE r.report_rank = 1 AND (?1 IS NULL OR o.subject = ?1)
+      ORDER BY o.as_of DESC, o.source_account, o.subject = '${MONTH_END_SUBJECT}ALL' DESC,
+        o.subject, o.id DESC
       LIMIT ${PAGE_LIMIT} OFFSET ?4`,
     args: [
       query.currency === undefined ? null : `${MONTH_END_SUBJECT}${query.currency}`,

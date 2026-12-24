@@ -1693,11 +1693,13 @@ summary past 10,000 rows is `413 result_limit_exceeded` with
 reports (`ObservationReader.listPortfolioMonthEndHistory`): for the last day of
 each month, one `valuation` per currency held then and the report's own total
 as `ALL`, which already contains the others. `currency` narrows to one of them.
-A month is read from its latest stored report as a whole. The summary has one
+A month is read as a whole from its latest report with a published parse, so an
+older copy stays while a newer one is refused. The summary has one
 line per currency, `ALL` first, with `missingMonths` in place of
 `missingWeeks`: a month missing from `ALL` has no parsed report, one missing
-from a currency alone means none was held. A point of a currency adds
-`currency`, `balance` and `rate` as the report prints them.
+from a currency alone means none was held. Every point adds
+`currency`; beside a currency also its `balance` and `rate` from the report,
+without digit grouping, and with `rate` null for yen.
 
 `kogane.investment-income.read` takes `{ view, from?, to?, detail?, offset? }`,
 the parameters of `GET /api/v2/investment-income` (ADR 0106, amendment of

@@ -1,8 +1,8 @@
 // `GET /api/v2/portfolio-valuations`: the portfolio valuation points two
 // providers state themselves (ADR 0098 and its amendments). `source` picks
-// one: the weekly points of SBI証券's My資産 asset history (the default), or the
-// month-end values of SBI VCトレード's monthly reports. Each point is its latest
-// witnessed revision, as the `ObservationReader` selects them. Read-only,
+// one: the weekly points of SBI証券's My資産 asset history (the default), each at
+// its latest witnessed revision, or the month-end values of SBI VCトレード's
+// monthly reports, each month whole from its latest parsed report, as the `ObservationReader` selects them. Read-only,
 // GET-only, under the reader authority every signed-in subject already has
 // over the other GET routes; `kogane.portfolio-valuations.read` answers the
 // same reader (ADR 0081).
@@ -164,14 +164,15 @@ function point(row: PortfolioValuationHistoryRow) {
 
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
-/** A month-end point: the same fields, with the currency and what the report prints beside it. */
+/** A month-end point: the same fields, with the currency and the balance and rate beside it. */
 function monthEndPoint(row: PortfolioValuationHistoryRow) {
   const extra = JSON.parse(row.extra_json) as Record<string, unknown>;
   const currency = monthEndCurrency(row);
   return {
     ...point(row),
     currency,
-    // As printed: the balance held, and the yen per unit (`-` for yen itself).
+    // Read from the same line, without digit grouping: the balance held and the
+    // yen per unit, null for yen itself.
     ...(currency === "ALL" ? {} : { balance: text(extra["balance"]), rate: text(extra["rate"]) }),
   };
 }
