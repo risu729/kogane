@@ -235,7 +235,8 @@ function runFields(input: SharedRunInput, transformations: TerminalTransformatio
       ? {}
       : { acquisitionSessionRef: input.identity.acquisitionSessionRef }),
     requestedScope: {
-      scopeKind: "full_snapshot",
+      // A run that skipped older documents did not ask for a whole snapshot.
+      scopeKind: input.manifest.range === "recent" ? "unspecified" : "full_snapshot",
       startValue: null,
       endValue: null,
       unitKeys: units.map((unit) => unit.unitKey),

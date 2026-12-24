@@ -681,3 +681,6 @@ for current behavior.
 - [ADR 0153 – Read EX points as one membership with dated parts](0153-smart-ex-points.md)
   — proposed until the PR merges. Reconcile the total, its two parts and
   their dated rows, and refuse a month with an action not seen before.
+- [ADR 0154 – Read recent months daily and everything twice a month](0154-recent-months-daily.md)
+  — proposed until the PR merges. Scheduled runs read recent months, and
+  everything on the 1st, the 15th and on request.

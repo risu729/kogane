@@ -1782,7 +1782,8 @@ keep-alive and the daily collection — both unchanged. Terminal source id
 | `manifest.json`                    | `collector_manifest` | the collector manifest; each entry names a stored object                     |
 | `<kind>-<basis8>-<sha256>.pdf/zip` | `provider_document`  | validated native PDF / P&L ZIP bytes extracted from the JSON Buffer response |
 
-- `requestedScope`: `full_snapshot`; `account` holds the classic datasets,
+- `requestedScope`: `full_snapshot`, or `unspecified` for a run that skipped
+  older documents. `account` holds the classic datasets,
   and `full-cashflows` holds the additional all-type lists after the classic
   reads finish. Both are kind `collection`; each counts only its own datasets.
   `manifest.json` names no unit (ADR 0021 — it named the unit
@@ -1837,6 +1838,13 @@ keep-alive and the daily collection — both unchanged. Terminal source id
 - `transformations`: one `redacted` step per JSON dataset
   (`sbi-vc-trade-worker`); the unredacted envelope carried the session key and
   is not retained. Each PDF/ZIP document states an `extracted` step instead.
+- **Which documents a run downloads**
+  ([ADR 0154](adr/0154-recent-months-daily.md)): a scheduled run takes the
+  report PDFs and P&L ZIPs of the current and the previous basis month. On the
+  1st and the 15th in Tokyo, and when it is requested, it takes every offered
+  one. The indices are read whole every time, and a skipped document has no
+  unit. `range` (`recent` or `all`) is in the manifest and the
+  `sbi_vc_collection` log line.
 - Report evidence adds independent year-index, annual-index, per-document and
   CSV-check units. Monthly and P&L indices cover 2018 through the capture's
   Tokyo year; annual zero is explicit complete-empty index evidence. Unknown
