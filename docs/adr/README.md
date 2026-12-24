@@ -683,6 +683,6 @@ for current behavior.
   — proposed until the PR merges. Reconcile the total, its two parts and
   their dated rows, and refuse a month with an action not seen before.
 - [ADR 0154 – A rule adopts a transfer between the owner's own SBI Shinsei accounts when both rows name each other](0154-own-transfer-auto-rule.md)
-  — proposed until the PR merges. The bank's text names the other account on
+  — accepted. The bank's text names the other account on
   both sides; the withdrawal is a reviewed command, and the reconstructed state
   applies each side to its own account.
