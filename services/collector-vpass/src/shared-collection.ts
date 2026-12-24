@@ -29,9 +29,13 @@ import {
   sanitizedCreditEnvelopeBytes,
   VPASS_CREDIT_SANITIZER_ID,
   VPASS_CREDIT_SANITIZER_VERSION,
+  projectedBenefitEnvelopeBytes,
+  VPASS_BENEFIT_PROJECTION_ID,
+  VPASS_BENEFIT_PROJECTION_VERSION,
   encodeCanonical,
   VPASS_SANITIZER_ID,
   VPASS_SANITIZER_VERSION,
+  VpassSanitizeError,
   type JsonValue,
 } from "./sanitize";
 import {
@@ -696,11 +700,14 @@ function creditUsage(authoriRawJson: string, fields: readonly string[]): UsageCh
   return values.every((value) => /^[+-]?0+$/u.test(value as string)) ? "unused" : "in_use";
 }
 
-/** One card's answers of the daily credit read; `cashback` serves its usage check only and is not stored. */
+/** One card's answers of the daily credit read. */
 export interface VpassCreditAnswers {
   readonly authori: string;
   readonly revo: string;
+  /** The cashback balance answer: it serves its usage check only and is not stored. */
   readonly cashback?: string | undefined;
+  /** The card settings answer with the yearly benefit meter; absent when it was not read. */
+  readonly benefit?: string | undefined;
 }
 
 const CASHBACK_FIELDS = ["balanceAllKingaku", "balanceVpKingaku", "balanceOtherKingaku"] as const;
@@ -736,11 +743,44 @@ async function cashbackUsage(
   return values.every((value) => /^0+$/u.test(value as string)) ? "unused" : "in_use";
 }
 
+const BENEFIT_ARTIFACT_KEY = "credit/benefit.json";
+
+/** Why a credit run has no benefit capture. */
+export type VpassBenefitFailure = "not_read" | "card_mismatch" | "answer_invalid";
+
+/**
+ * The benefit capture of the same card, or why there is none: an answer that
+ * names another card or has no meter object must not cost the card its credit
+ * snapshot, so the caller reports the missing capture instead.
+ */
+async function benefitArtifact(
+  run: VpassCardRun,
+  binding: VpassCardBinding,
+  rawJson: string | undefined,
+): Promise<PersistArtifact | VpassBenefitFailure> {
+  if (rawJson === undefined) return "not_read";
+  if (binding.status === "derived") {
+    const answered = await deriveVpassCardBinding({ ...run, webMeisaiTopRawJson: rawJson });
+    if (answered.status !== "derived" || answered.token !== binding.token) return "card_mismatch";
+  }
+  try {
+    return await artifactOf(
+      BENEFIT_ARTIFACT_KEY,
+      projectedBenefitEnvelopeBytes(rawJson),
+      "sanitized_provider_capture",
+      run.cardLabel,
+    );
+  } catch (error) {
+    if (error instanceof VpassSanitizeError) return "answer_invalid";
+    throw error;
+  }
+}
+
 /** An independent per-card daily snapshot run, preserving the existing binding contract. */
 export async function vpassCreditRunPlan(
   run: VpassCardRun,
   credit: VpassCreditAnswers,
-): Promise<PersistRunPlan> {
+): Promise<{ readonly plan: PersistRunPlan; readonly benefitFailure: VpassBenefitFailure | null }> {
   const binding = await deriveVpassCardBinding(run);
   if (binding.status === "derived") {
     for (const rawJson of [credit.authori, credit.revo]) {
@@ -767,8 +807,10 @@ export async function vpassCreditRunPlan(
       run.cardLabel,
     ),
   ]);
+  const captured = await benefitArtifact(run, binding, credit.benefit);
+  const benefit = typeof captured === "string" ? null : captured;
   const artifacts = base.artifacts.filter((artifact) => artifact.artifactKey !== "manifest.json");
-  artifacts.push(...snapshots);
+  artifacts.push(...snapshots, ...(benefit === null ? [] : [benefit]));
   artifacts.push(
     await artifactOf(
       "manifest.json",
@@ -784,7 +826,7 @@ export async function vpassCreditRunPlan(
       "collector_manifest",
     ),
   );
-  return {
+  const plan: PersistRunPlan = {
     artifacts,
     run: {
       ...base.run,
@@ -812,7 +854,11 @@ export async function vpassCreditRunPlan(
       ],
       units: base.run.units.map((unit) =>
         unit.unitKey === run.cardLabel
-          ? { ...unit, artifactCount: 5, coverageStatus: "complete" as const }
+          ? {
+              ...unit,
+              artifactCount: benefit === null ? 5 : 6,
+              coverageStatus: "complete" as const,
+            }
           : unit,
       ),
       transformations: [
@@ -822,15 +868,29 @@ export async function vpassCreditRunPlan(
           transformerId: VPASS_CREDIT_SANITIZER_ID,
           transformerVersion: VPASS_CREDIT_SANITIZER_VERSION,
         })),
+        ...(benefit === null
+          ? []
+          : [
+              {
+                ...redaction(benefit.artifactKey),
+                transformerId: VPASS_BENEFIT_PROJECTION_ID,
+                transformerVersion: VPASS_BENEFIT_PROJECTION_VERSION,
+              },
+            ]),
       ],
     },
   };
+  return { plan, benefitFailure: typeof captured === "string" ? captured : null };
 }
 
 export async function persistCreditRun(
   bucket: R2BucketLike,
   run: VpassCardRun,
   credit: VpassCreditAnswers,
-): Promise<PersistRunResult> {
-  return persistRun(bucket, await vpassCreditRunPlan(run, credit));
+): Promise<{
+  readonly result: PersistRunResult;
+  readonly benefitFailure: VpassBenefitFailure | null;
+}> {
+  const { plan, benefitFailure } = await vpassCreditRunPlan(run, credit);
+  return { result: await persistRun(bucket, plan), benefitFailure };
 }

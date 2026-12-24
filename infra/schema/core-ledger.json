@@ -2248,6 +2248,17 @@
         }
       ],
       "sha256": "3efe745db2f2b60dc4d49dea6a7eb388ea139b1ea8ac4d4b2337edf94fd32d1b"
+    },
+    {
+      "file": "0190_vpass_benefit_progress.sql",
+      "statementCount": 1,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "74033ede66fa3dea1ee43acd8905b946a079aa6e7ccde75b60b3789ac1933def"
     }
   ],
   "tables": [
@@ -26473,7 +26484,8 @@
       "0185_securities_trades.sql",
       "0186_sumishin_sbi_bank_schedule.sql",
       "0188_publish_candidate_parses.sql",
-      "0189_maintenance_references.sql"
+      "0189_maintenance_references.sql",
+      "0190_vpass_benefit_progress.sql"
     ],
     "schemaSha256": "f8a7af57aa807d11a3a3784d9c603f365fc1731327af189106d79a9ccc1ab914"
   }

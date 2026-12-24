@@ -219,27 +219,50 @@ credit run answers two usage checks ([ADR 0152](../adr/0152-usage-checks.md))
 from the same answer: `installment-balance` and `cashing-balance`, `in_use` when
 a balance is not zero. A debt under 1,000 JPY may read as zero there.
 
-## Cashback balance and yearly benefit progress (2026-12-24)
+## Cashback balance (2026-12-24)
 
-Observed on the member site, signed in, with read calls only. Both take the
-request envelope above with `content{}` and answer for the selected card.
+Observed on the member site, signed in, with read calls only. The call takes the
+request envelope above with `content{}` and answers for the selected card.
 
-- **Cashback carried over** (キャッシュバック繰越残高,
-  `/memx/vmvalue/index.html`): a balance that lowers the card's next bills and
-  expires after three months. POST `/memapi/jaxrs/vmvalue/vmvalue_shokai/v1`
-  answers `VmValueShokaiDisplayServiceBean` with `balanceAllKingaku`,
-  `balanceVpKingaku` (exchanged V Points), `balanceOtherKingaku` (campaigns and
-  other points), four slots `limit1` to `limit4` with their balances, all
-  strings. It is zero on all seven cards, so it is not collected; the daily
-  credit run answers the usage check `cashback-balance` from it and stores
-  nothing.
-- **Yearly benefit progress** (特典達成状況, `/memx/myset/index.html`): the
-  spending counted toward a card's yearly benefit. POST
-  `/memapi/jaxrs/myset/v1` answers `MysetInfoDisplayServiceBean`. When
-  `useMeterInfoAreaDisplayFlag` is `1`, `UseMeterAreaDisplayVo` states
-  `usageAmount`, `totalStartDate`, `totalEndDate`, `pointGrantDate`,
-  `inquiryDate` (`YYYYMMDD`), `displayPattern`, `annual` and `annualCode`. Three
-  of the seven cards have it (`displayPattern` `6` on one, `1` on two); on the
-  others the flag is `0` and the fields are empty. It is not collected yet
-  (#445). It is a count of spending, not a balance, and must never be added to
-  one.
+The cashback carried over (キャッシュバック繰越残高,
+`/memx/vmvalue/index.html`): a balance that lowers the card's next bills and
+expires after three months. POST `/memapi/jaxrs/vmvalue/vmvalue_shokai/v1`
+answers `VmValueShokaiDisplayServiceBean` with `balanceAllKingaku`,
+`balanceVpKingaku` (exchanged V Points), `balanceOtherKingaku` (campaigns and
+other points), four slots `limit1` to `limit4` with their balances, all
+strings. It is zero on all seven cards, so it is not collected; the daily
+credit run answers the usage check `cashback-balance` from it and stores
+nothing.
+
+## Yearly benefit progress (2026-12-24)
+
+Observed on the member site, signed in, with read calls only; no value is
+recorded here. The card settings page (`/memx/myset/index.html`) shows
+特典達成状況: 現在の累計金額, the spending counted toward the selected card's
+yearly benefit.
+
+POST `/memapi/jaxrs/myset/v1` with `content{}` answers for the selected card,
+with the header of the other member calls and an empty `transitTo`.
+`MysetInfoDisplayServiceBean.useMeterInfoAreaDisplayFlag` is `1` on three of the
+seven cards, with `useMeterInfoAreaDataStatus` `00` and 18 string fields in
+`UseMeterAreaDisplayVo`. On the other four the flag is `0`, the status is empty
+and the object has no field.
+
+| Field                            | Meaning                                                           |
+| -------------------------------- | ----------------------------------------------------------------- |
+| `usageAmount`                    | The amount so far in yen, digits only                             |
+| `totalStartDate`, `totalEndDate` | The period counted (利用対象期間), `YYYYMMDD`                     |
+| `pointGrantDate`                 | When the points are due if the goal is met                        |
+| `displayPattern`                 | The card programme |
+| `annualCode`, `annual`           | Whether the yearly fee is waived for good       |
+| `createDate`                     | `YYYYMMDDhhmmss`; the page prints two days earlier as its 更新 date |
+
+The page has a block for the patterns `1` to `8` and `A` to `D`, and each prints
+`usageAmount` as the amount so far. The goal is not in the answer: the page
+reads it from the public
+`/common/dynamic/memx/js/view/MysetData_<pattern>.json`.
+
+The same object holds a contract number, the join and contract dates and the
+yearly fee, and the rest of the answer the card's notice and limit settings. The
+collector stores only the fields in the table, the two flags, `inquiryDate` and
+the header's result, login and transition fields.

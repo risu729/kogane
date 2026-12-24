@@ -41,8 +41,8 @@ export function BalancesPage({
         <h1>{summaries ? "期間実績・請求" : "残高"}</h1>
         <p className="lede">
           {summaries
-            ? "期間中の獲得実績と請求額です。保有残高・個々の利用明細・支払い済み額とは区別します。"
-            : "ある時点の保有残高と参考額です。獲得実績・請求額は含めず、純資産として合算しません。"}
+            ? "期間中の実績と請求額です。保有残高・個々の利用明細・支払い済み額とは区別します。"
+            : "ある時点の保有残高と参考額です。期間中の実績・請求額は含めず、純資産として合算しません。"}
         </p>
         <Link to={summaries ? "/balances" : "/summaries"}>
           {summaries ? "保有残高を見る" : "期間実績・請求を見る"}
@@ -348,12 +348,12 @@ function BalanceTable({
                       <dt>
                         {balanceMeaning(row).kind === "statement"
                           ? "請求月"
-                          : balanceMeaning(row).kind === "period_total"
+                          : balanceMeaning(row).timeBasis === "previous_calendar_month"
                             ? "対象期間"
                             : "基準日"}
                       </dt>
                       <dd>
-                        {balanceMeaning(row).kind === "period_total" ? (
+                        {balanceMeaning(row).timeBasis === "previous_calendar_month" ? (
                           "先月分（対象年月は未特定）"
                         ) : (
                           <Nullable value={row.as_of} />

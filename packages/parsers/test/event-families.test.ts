@@ -1,5 +1,6 @@
+import { vpassBenefitProgress } from "../src/parsers/vpass-benefit.ts";
 import { vpassCreditSnapshot } from "../src/parsers/vpass-credit.ts";
-import { authori as vpassAuthori } from "./fixtures/vpass-credit.ts";
+import { authori as vpassAuthori, benefitCapture } from "./fixtures/vpass-credit.ts";
 import { sbiShinseiMonthlyReport } from "../src/parsers/sbi-shinsei-monthly-report.ts";
 import { sonyBankDocumentMetadata } from "../src/parsers/sony-document-metadata.ts";
 // The transaction-family registry (packages/domain/src/event-families.ts,
@@ -96,6 +97,7 @@ const NOT_IN_REGISTRY = [
   "sbi-income-payments",
   "sbi-realised-gains",
   "vpass-credit-snapshot",
+  "vpass-benefit-progress",
   "mizuho-account-list",
   "moneyforward-canonical-evidence-boundary",
   "moneyforward-detail-balances",
@@ -591,6 +593,15 @@ const OUTSIDE_CASES: Case[] = [
       fetchUnitKey: "card-001",
     }),
     encode(JSON.stringify(vpassAuthori())),
+  ),
+  one(
+    vpassBenefitProgress,
+    "benefit-progress",
+    meta("vpass", "benefit-progress", {
+      artifactKey: "credit/benefit.json",
+      fetchUnitKey: "card-001",
+    }),
+    encode(JSON.stringify(benefitCapture())),
   ),
   one(
     myJcbDebitOtherStatement,

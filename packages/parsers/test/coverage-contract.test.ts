@@ -51,6 +51,7 @@ for (const file of [
   "myjcb-jpoint-history-expected.json",
   "sbi-income-expected.json",
   "vpass-credit-expected.json",
+  "vpass-benefit-expected.json",
   "moneyforward-detail-expected.json",
 ]) {
   const frozen = JSON.parse(
@@ -273,6 +274,10 @@ const CLAIMS: Record<string, Record<string, Expectation>> = {
     "authori-visible": complete(12),
     "authori-hidden": complete(0),
     "revo-exact": complete(2),
+  },
+  "vpass-benefit-progress": {
+    "amount-so-far": { ...complete(1), expected: 1 },
+    "no-benefit": { ...complete(0), expected: 0 },
   },
   "moneyforward-detail-balances": {
     "complete-rows": { ...complete(1, ["row_unreadable", "row_unreadable"]), expected: 1 },

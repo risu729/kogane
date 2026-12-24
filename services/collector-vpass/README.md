@@ -40,16 +40,19 @@ empty transition. Revo stays empty-only; unsuccessful sessions and unknown
 transitions still fail closed. Migration 0102 advances only the complete
 shipped default snapshot policy and preserves operator alternatives.
 
-Authori integer values represent thousands of JPY, checked against the
-display in 万円; they are explicitly reported at 1,000 JPY precision.
-Separate revolving `revoZan`/`hensaiAmount` are signed reported yen.
-Shared overall/card/component/available figures are non-additive and outside
-assets or canonical liabilities. Hidden rows are unavailable, never zero.
-The new credit sanitizer retains observed Authori financial fields while
-removing session/authentication/card-reference material; statement sanitizer
-v1 bytes are unchanged. Exact installment precision remains unsupported and
-the catalogue stays partial. No V Point data is collected again.
-See [ADR 0105](../../docs/adr/0105-vpass-reported-credit-snapshots.md) and the
+Authori integer values represent thousands of JPY, checked against the display
+in 万円; they are explicitly reported at 1,000 JPY precision. Separate revolving
+`revoZan`/`hensaiAmount` are signed reported yen. Shared
+overall/card/component/available figures are non-additive and outside assets or
+canonical liabilities. Hidden rows are unavailable, never zero. The new credit
+sanitizer retains observed Authori financial fields while removing
+session/authentication/card-reference material; statement sanitizer v1 bytes are
+unchanged. Exact installment precision remains unsupported and the catalogue
+stays partial. No V Point data is collected again. The same run stores
+`credit/benefit.json`, the spending counted toward the card's yearly benefit
+(特典達成状況), reduced to named fields. If it can't be read, the credit and
+statement runs are stored and the card counts as failed. See
+[ADR 0105](../../docs/adr/0105-vpass-reported-credit-snapshots.md) and the
 [dated observation](../../docs/sources/vpass.md).
 
 ## What it does

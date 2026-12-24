@@ -157,13 +157,17 @@ test("fresh and repeated local bootstrap seeds both retained-history policies af
   const store = database();
   const expected = policyRows(store).filter((row) => REPLACING_EMPTY_COVERAGE.has(row.parser_name));
   expect(expected).toHaveLength(REPLACING_EMPTY_COVERAGE.size);
+  const sources: Record<string, string> = {
+    "sony-bank-realised-gains": "sony-bank",
+    "vpass-benefit-progress": "vpass",
+  };
   for (const row of expected)
     expect(row).toMatchObject({
-      source_id: row.parser_name === "sony-bank-realised-gains" ? "sony-bank" : "sbi-securities",
+      source_id: sources[row.parser_name] ?? "sbi-securities",
       policy_id: "coverage-v1",
       required_parser_version: REPLACING_EMPTY_COVERAGE.get(row.parser_name),
       replaces_previous_on_complete_empty: 1,
-      unit_scope: "run",
+      unit_scope: row.parser_name === "vpass-benefit-progress" ? "unit" : "run",
       snapshot_selection: 1,
     });
   const reopened = openTestStore(join(store.blobDir, ".."));
@@ -208,11 +212,12 @@ test("reopening repairs one missing retained-history row while preserving an ope
 for (const [parser, version] of REPLACING_EMPTY_COVERAGE) {
   test(`${parser} requires complete coverage and replaces previous history on verified complete empty`, () => {
     const store = database();
+    const policy = policyRows(store).find((row) => row.parser_name === parser)!;
     const base = {
       parser,
       parserVersion: version,
-      source: parser === "sony-bank-realised-gains" ? "sony-bank" : "sbi-securities",
-      dataset: parser === "sbi-income-payments" ? "income-payments" : "realised-gains",
+      source: policy.source_id,
+      dataset: policy.dataset,
     };
     snapshot(store, { ...base, observations: facts(parser, "CLAIMLESS") });
     expect(currentValuations(store)).toEqual([]);
@@ -396,7 +401,7 @@ describe("dataset_snapshot_policies seed", () => {
       readFileSync(
         join(
           import.meta.dir,
-          "../../../packages/storage-d1/migrations/core/0184_sumishin_sbi_bank.sql",
+          "../../../packages/storage-d1/migrations/core/0190_vpass_benefit_progress.sql",
         ),
         "utf8",
       ) +
@@ -440,6 +445,7 @@ describe("dataset_snapshot_policies seed", () => {
       expect(row.unit_scope).toBe(
         [
           "vpass-credit-snapshot",
+          "vpass-benefit-progress",
           "myjcb-jpoint-history",
           "d-point-balance",
           "jal-mileage-bank-miles-balance",

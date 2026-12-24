@@ -106,6 +106,7 @@ test("the migration chain names every explicit policy and preserves other run-sc
           row.parser_name !== "sbi-realised-gains" &&
           row.parser_name !== "myjcb-jpoint-history" &&
           row.parser_name !== "vpass-credit-snapshot" &&
+          row.parser_name !== "vpass-benefit-progress" &&
           row.parser_name !== "sbi-shinsei-savings-activity",
       )
       .every((row) => row.policy_id === "legacy-warning-compat-v1"),

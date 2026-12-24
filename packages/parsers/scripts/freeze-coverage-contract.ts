@@ -46,6 +46,7 @@ function fileOf(parser: string, name: string): string {
   if (parser.startsWith("sumishin-sbi-bank-")) return "sumishin-sbi-bank-expected.json";
   if (parser.startsWith("epos-")) return "epos-expected.json";
   if (parser === "vpass-credit-snapshot") return "vpass-credit-expected.json";
+  if (parser === "vpass-benefit-progress") return "vpass-benefit-expected.json";
   if (parser === "moneyforward-detail-balances") return "moneyforward-detail-expected.json";
   if (OBSERVED_SHAPES.has(`${parser}/${name}`)) return "sbi-shinsei-observed-shapes-expected.json";
   if (parser === "recruit-point-balances") return "recruit-point-expected.json";

@@ -96,6 +96,15 @@ const TRADE_DATE_LEAD_DAYS: ReadonlyMap<string, number> = new Map([
 /** The most accounts one scope names (ADR 0116). */
 export const RECONSTRUCTION_ACCOUNTS_MAX = 20;
 
+/**
+ * Vpass reports that establish no cash-basis opening stock: credit capacity
+ * and overlapping outstanding amounts, and the spending of a benefit period.
+ */
+const VPASS_REPORTS: ReadonlySet<string> = new Set([
+  "vpass-credit-snapshot",
+  "vpass-benefit-progress",
+]);
+
 const RECONSTRUCTED_STATE_INPUT_ERRORS = [
   "invalid_query",
   "range_too_long",
@@ -349,7 +358,7 @@ function reportedSide(
     const account = entry.accountId;
     const captured = new Map(
       entry.snapshots
-        .filter((snapshot) => snapshot.parserName !== "vpass-credit-snapshot")
+        .filter((snapshot) => !VPASS_REPORTS.has(snapshot.parserName))
         .map((snapshot) => [snapshot.ref, snapshot]),
     );
     notFolded += (basis === "cash" ? entry.positions : entry.balances).length;
@@ -524,14 +533,13 @@ export async function queryReconstructedState(
       JSON.stringify(accounts),
     ]),
   ]);
-  // Credit capacity and overlapping outstanding reports establish no cash-basis opening stock.
   const perimeter = new Set(
     [startState, endState].flatMap((state) => [
       ...state.snapshots
-        .filter((snapshot) => snapshot.parserName !== "vpass-credit-snapshot")
+        .filter((snapshot) => !VPASS_REPORTS.has(snapshot.parserName))
         .map((snapshot) => snapshot.sourceId),
       ...state.coverage.containersWithoutSnapshot
-        .filter((container) => container.parserName !== "vpass-credit-snapshot")
+        .filter((container) => !VPASS_REPORTS.has(container.parserName))
         .map((container) => container.sourceId),
     ]),
   );

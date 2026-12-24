@@ -8,7 +8,12 @@ import { Miniflare } from "miniflare";
 import { applyTestSql } from "./migration-setup.ts";
 import { alarmCollection } from "../../collector-vpass/src/worker.ts";
 import * as mobileAuth from "../../collector-vpass/src/mobile-auth.ts";
-import { authori, envelope, revo } from "../../../packages/parsers/test/fixtures/vpass-credit.ts";
+import {
+  authori,
+  envelope,
+  mysetAnswer,
+  revo,
+} from "../../../packages/parsers/test/fixtures/vpass-credit.ts";
 import { registerCollectionRun } from "../src/collection/index.ts";
 import { sweep } from "../src/worker.ts";
 import { DATED_BALANCES_SQL } from "../../../packages/read-model/src/dated-state.ts";
@@ -113,6 +118,13 @@ async function collect(day: number) {
             header: envelope({}, selected).header,
           });
         if (path.includes("/vmvalue/vmvalue_shokai/")) return Response.json(envelope({}, selected));
+        // Card 2 has the yearly benefit on the first day only.
+        if (path.endsWith("/myset/v1"))
+          return Response.json(
+            selected === 1
+              ? mysetAnswer(String(5000 + day), 1)
+              : mysetAnswer(day === 1 ? "7000" : null, 2),
+          );
         throw new Error("unexpected_synthetic_route");
       },
       { preconnect: () => {} },
@@ -151,7 +163,7 @@ test("daily collector → R2 → registration → publication → real reader se
           ? { outcome: "registered" }
           : { outcome: "blocked", code: "provider_run_failed" },
       );
-    expect(await sweep(env)).toMatchObject({ parsed: 4, error: 0 });
+    expect(await sweep(env)).toMatchObject({ parsed: 6, error: 0 });
     await identitySweep(env.DB, resolveIdentity, 40);
   }
   expect(
@@ -192,6 +204,19 @@ test("daily collector → R2 → registration → publication → real reader se
         row.metric === "reported_revolving_outstanding_yen",
     )?.coefficient,
   ).toBe("100004");
+  // The newest day's benefit answer, so card 2's earlier progress is gone.
+  const benefit = results.filter((row) => row.parser_name === "vpass-benefit-progress");
+  expect(benefit).toMatchObject([
+    {
+      source_account: "vpass:card-001",
+      metric: "reported_benefit_spending_yen",
+      coefficient: "5002",
+      identity_recorded: 1,
+    },
+  ]);
+  expect(benefit[0]!.account_id).toBe(
+    credit.find((row) => row.source_account === "vpass:card-001")!.account_id,
+  );
   for (const row of credit)
     expect(
       resolveMetric({
@@ -223,16 +248,12 @@ test("daily collector → R2 → registration → publication → real reader se
   };
   const reported = await queryDatedState(sql, { date: "2026-11-11", source: "vpass" });
   expect(reported.accounts).toHaveLength(2);
-  expect(reported.accounts.flatMap((account) => account.balances)).toHaveLength(28);
+  const balances = reported.accounts.flatMap((account) => account.balances);
+  expect(balances).toHaveLength(29);
+  expect(balances.every((balance) => balance.metric.aggregationRule === "non-additive")).toBe(true);
   expect(
-    reported.accounts
-      .flatMap((account) => account.balances)
-      .every(
-        (balance) =>
-          balance.metric.aggregationRule === "non-additive" &&
-          balance.metric.overlapGroup === "vpass:shared-card-credit",
-      ),
-  ).toBe(true);
+    balances.filter((balance) => balance.metric.overlapGroup === "vpass:shared-card-credit"),
+  ).toHaveLength(28);
   expect(reported).not.toHaveProperty("total");
   // The existing stable identity binding sees each snapshot artifact; no new card identity derivation.
   expect(
