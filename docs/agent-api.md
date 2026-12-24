@@ -1195,7 +1195,9 @@ string into the tool's body (`reportedStateBodyFromQuery`), so the same request
 gets the same answer on the route, the agent HTTP path and MCP
 ([ADR 0081](adr/0081-ui-parity-through-mcp.md) point 2). The body is the route's
 answer, field for field, `apiVersion: 2` included (`validReportedState` in
-`packages/observation-shared/src/reported-state-contract.ts`).
+`packages/observation-shared/src/reported-state-contract.ts`). Its `knownNet`
+([known net](reported-state.md#known-net)) is not a net worth: `notCounted`
+names what it leaves out.
 
 Its `contextId` is the digest of a manifest that records the statements the
 payable window leaves out. The reported context ids that
