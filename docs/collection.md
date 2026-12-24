@@ -370,13 +370,19 @@ the code applies them:
   counted code is `human_required…`, `manual_agreement_required`, or an
   unrecovered V Point session code; or a dataset's cells say
   `user_action_required`), `failing` (any counted receipt), `degraded` (a
-  dataset's newest parsed capture is more than 3 Asia/Tokyo days old while
-  newer captures are not published) and `ok`. A maintenance window defers a
-  job's next receipt; it writes no failed receipt, so it is none of these.
+  dataset's newest parsed capture is more than 3 Asia/Tokyo days old while newer
+  captures are not published, or a usage check reads `in_use`) and `ok`. A
+  maintenance window defers a job's next receipt; it writes no failed receipt,
+  so it is none of these.
 - `notPublishing` lists, per dataset some parser reads, the cells whose newest
   capture has no published parse, with their stored reasons (`unit_failed`,
   `run_not_successful`, `not_parse_eligible`, `parse_pending`, ...). A
   published parse with no observation (#450) is published and not listed.
+- `uncollectedUse`, on an enabled job whose source has
+  [usage checks](#usage-checks-adr-0152), lists those that do not read unused:
+  `in_use`, `unreadable`, or `not_checked` (no answer in the source's newest
+  200 runs, or an unused one more than 35 Asia/Tokyo days old), with `checkedAt`
+  and the issue to take up. Only `in_use` changes the state.
 - `providerLinksCapturedAt`, `providerLinkErrors` and `providerLinkUpdates` on
   an enabled job that collects `moneyforward-me`, read the newest accounts index
   with a published `moneyforward-link-status` parse
@@ -407,6 +413,28 @@ the code applies them:
 
 Limits: a recovery is seen only within the source's newest 100 runs; a
 keepalive is reported on its own line; a disabled job's datasets are not read.
+
+### Usage checks (ADR 0152)
+
+A provider offers data Kogane does not collect because the owner holds or uses
+none of it, or because no page with content was ever seen. Each scheduled run
+checks whether that is still so and writes one terminal unit per check with
+`usageCheckUnit(check, result)` from `packages/collection/src/usage-check.ts`:
+
+| `result`     | Meaning                                                        | Unit coverage |
+| ------------ | -------------------------------------------------------------- | ------------- |
+| `unused`     | The page was read and shows nothing held or used               | `complete`    |
+| `in_use`     | It shows something Kogane does not collect                     | `partial`     |
+| `unreadable` | It could not be read, or its shape is neither of the above two | `unknown`     |
+
+For example, `usageCheckUnit("term-deposit", "in_use")` is
+`{ unitKey: "usage-check:term-deposit", unitKind: "usage-check", artifactCount:
+0, coverageStatus: "partial" }`. The unit never carries an error code, and the
+run's outcome does not depend on it: the other data of the run is stored and
+published as usual. The checks are listed by CORE source in `USAGE_CHECKS`
+(`packages/application/src/collection/usage-checks.ts`), each with its catalogue
+data type and issue; an uncollected type without one gives its reason in
+`WITHOUT_USAGE_CHECK`. A check is no cell of the cell view.
 
 ### Artifact datasets at registration (ADR 0022)
 
@@ -1107,11 +1135,11 @@ which reads terminals (03 §4).
 A run has `normalized-event.json` and one source artifact, which depends on the
 path the notice took.
 
-| Artifact key            | Role                | Bytes                                                              |
-| ----------------------- | ------------------- | ------------------------------------------------------------------ |
+| Artifact key            | Role                | Bytes                                                                     |
+| ----------------------- | ------------------- | ------------------------------------------------------------------------- |
 | `fumi-offer-input.json` | `collector_derived` | Fumi offer: the exact offered input, source identity and manifest version |
-| `notification.eml`      | `user_capture`      | Email route: the notification message exactly as it arrived        |
-| `normalized-event.json` | `collector_derived` | the parsed event with its source provenance                        |
+| `notification.eml`      | `user_capture`      | Email route: the notification message exactly as it arrived               |
+| `normalized-event.json` | `collector_derived` | the parsed event with its source provenance                               |
 
 **Fumi offer**
 ([ADR 0115](adr/0115-v-point-pay-email-sender-and-recipient-checks.md),

@@ -379,6 +379,7 @@ describe("UI read routes have an MCP read (ADR 0081, point 4)", () => {
       "providerLinkErrors",
       "providerLinksCapturedAt",
       "providerLinkUpdates",
+      "uncollectedUse",
       "directJob",
       "lastFetchedAt",
       "independent of standing",

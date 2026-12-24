@@ -1018,3 +1018,96 @@ describe("the answer stays small", () => {
     ]);
   });
 });
+
+describe("usage checks (ADR 0152)", () => {
+  const checksOf = (source: string) =>
+    source === "myjcb"
+      ? [
+          { check: "card-loan", type: "balance" as const, issue: 444 },
+          { check: "gift-card", type: "reward_balance" as const, issue: 1251 },
+        ]
+      : [];
+  const answer = async (store: QualityStore) => {
+    const result = await queryCollectionQualityStatus(executor(store), { asOf: AS_OF, checksOf });
+    expect(validCollectionStatus(result)).toBe(true);
+    return result.sources.find((entry) => entry.job === "myjcb")!;
+  };
+  const checked = (
+    store: QualityStore,
+    time: string,
+    units: Record<string, "success" | "partial" | "unknown">,
+  ) =>
+    store.run({
+      source: "myjcb",
+      at: time,
+      artifacts: [],
+      units: Object.fromEntries(
+        Object.entries(units).map(([check, outcome]) => [
+          `usage-check:${check}`,
+          { kind: "usage-check", outcome },
+        ]),
+      ),
+    });
+
+  test("a source without checks carries no list, and a check no run answered is not checked", async () => {
+    const store = new QualityStore();
+    const result = await queryCollectionQualityStatus(executor(store), { asOf: AS_OF, checksOf });
+    expect(
+      result.sources.filter((entry) => entry.uncollectedUse).map((entry) => entry.job),
+    ).toEqual(["myjcb"]);
+    expect(await answer(store)).toMatchObject({
+      state: "ok",
+      uncollectedUse: [
+        { check: "card-loan", type: "balance", issue: 444, state: "not_checked", checkedAt: null },
+        { check: "gift-card", state: "not_checked", checkedAt: null },
+      ],
+    });
+  });
+
+  test("an unused answer lists nothing; one in use degrades the job until a run reads unused", async () => {
+    const store = new QualityStore();
+    checked(store, at(10), { "card-loan": "success", "gift-card": "success" });
+    expect(await answer(store)).toMatchObject({ state: "ok", uncollectedUse: [] });
+    checked(store, at(11), { "card-loan": "partial" });
+    const found = await answer(store);
+    expect(found.state).toBe("degraded");
+    expect(found.uncollectedUse).toEqual([
+      { check: "card-loan", type: "balance", issue: 444, state: "in_use", checkedAt: at(11) },
+    ]);
+    checked(store, at(12), { "card-loan": "success" });
+    expect(await answer(store)).toMatchObject({ state: "ok", uncollectedUse: [] });
+  });
+
+  test("an unreadable answer is listed and leaves the state", async () => {
+    const store = new QualityStore();
+    checked(store, at(11), { "card-loan": "unknown", "gift-card": "success" });
+    expect(await answer(store)).toMatchObject({
+      state: "ok",
+      uncollectedUse: [{ check: "card-loan", state: "unreadable", checkedAt: at(11) }],
+    });
+  });
+
+  test("an old unused answer is not checked; an old one in use stays in use", async () => {
+    const store = new QualityStore();
+    checked(store, "2098-12-01T21:00:00.000Z", { "card-loan": "success", "gift-card": "partial" });
+    expect(await answer(store)).toMatchObject({
+      state: "degraded",
+      uncollectedUse: [
+        { check: "card-loan", state: "not_checked", checkedAt: "2098-12-01T21:00:00.000Z" },
+        { check: "gift-card", state: "in_use" },
+      ],
+    });
+  });
+
+  test("failures outrank it, and a check is no cell", async () => {
+    const store = new QualityStore();
+    checked(store, at(11), { "card-loan": "partial", "gift-card": "success" });
+    store.occurrence("myjcb", {
+      nominalAt: at(12),
+      status: "failed",
+      failureCode: "collection_failed",
+    });
+    expect((await answer(store)).state).toBe("failing");
+    await expect(executor(store).all(STATUS_CELLS_SQL, ["myjcb"])).resolves.toEqual([]);
+  });
+});

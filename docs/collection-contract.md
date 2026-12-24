@@ -70,21 +70,23 @@ and transformations:
 | `transformations[]`                     | `transformationId`, `stepKind`, `transformerId`, `transformerVersion`, `inputArtifactKeys`, `outputArtifactKey`. |
 
 `parseTerminalManifest` validates it by hand, exactly as
-`packages/evidence-contract` validates the ingest descriptor: no schema
-library, no new dependency, stable error codes. **Unknown keys are rejected**
+`packages/evidence-contract` validates the ingest descriptor: no schema library,
+no new dependency, stable error codes. **Unknown keys are rejected**
 (`unknown_field`) at every level, not preserved: a field the contract does not
-name cannot ride along into a digest. It also enforces the cross-references —
-an artifact's `storageRef.key` must be `objectKey(sha256)`, a report's
+name cannot ride along into a digest. It also enforces the cross-references — an
+artifact's `storageRef.key` must be `objectKey(sha256)`, a report's
 `storageRef.key` must be `reports/<its own reportRef>/<safe path>`
 (`report_storage_ref_mismatch`), and every `unitKey` and `outputArtifactKey`
-must resolve inside the manifest. Instants must be `Z`-suffixed ISO strings
-that survive a `Date` round trip, so `2026-02-30` is refused rather than
-rolled into March. Identifiers are charset-restricted (`source` is the same
-charset as the ingest contract's source ids; `role`, `unitKind`, `producer`,
-`reportKind` and every `safeErrorCode` are `[a-z0-9_-]` machine codes), so
-there is no free-text field in which provider text, an amount or a credential
-could be recorded. `units[].artifactCount` is the collector's declaration and
-is not cross-checked against `artifacts[]`.
+must resolve inside the manifest. Instants must be `Z`-suffixed ISO strings that
+survive a `Date` round trip, so `2026-02-30` is refused rather than rolled into
+March. Identifiers are charset-restricted (`source` is the same charset as the
+ingest contract's source ids; `role`, `unitKind`, `producer`, `reportKind` and
+every `safeErrorCode` are `[a-z0-9_-]` machine codes), so there is no free-text
+field in which provider text, an amount or a credential could be recorded.
+`units[].artifactCount` is the collector's declaration and is not cross-checked
+against `artifacts[]`. A unit of kind `usage-check` captures nothing: it says
+whether data the collector does not store is in use
+([usage checks](collection.md#usage-checks-adr-0152)).
 
 This is **not** a replacement for the ingest descriptor contract. The Processor
 derives descriptors from a terminal; the descriptor schema, its normalization

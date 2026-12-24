@@ -15,6 +15,7 @@ import {
 } from "../../../packages/application/src/query/collection-quality.ts";
 import { queryCollectionQualityStatus } from "../../../packages/application/src/query/collection-quality-status.ts";
 import { CENTRAL_STORE_CAPABILITIES } from "../../../packages/observation-shared/src/api-schema.ts";
+import type { CollectionStatus } from "../../../packages/observation-shared/src/collection-quality-contract.ts";
 import { settledTest } from "./settle.ts";
 /** Every age is counted to this instant: two Tokyo days after the synthetic capture. */
 const AS_OF = "2099-01-03T00:00:00.000Z";
@@ -306,6 +307,59 @@ describe.if(runnable)("collection quality browser", () => {
             (request.path.includes("collect") && !request.path.includes("collection-quality")),
         ),
       ).toBe(false);
+    } finally {
+      await page.close();
+    }
+  }, 30000);
+  test("the status table says which uncollected data is now in use, and links its issue", async () => {
+    const page = await browser.newPage();
+    try {
+      await page.route("**/api/collection-quality?view=status", async (route) => {
+        const answer = (await (await route.fetch()).json()) as CollectionStatus;
+        const line = answer.sources.find((entry) => entry.job === "sony-bank")!;
+        await route.fulfill({
+          json: {
+            ...answer,
+            sources: answer.sources.map((entry) =>
+              entry === line
+                ? {
+                    ...entry,
+                    state: "degraded",
+                    uncollectedUse: [
+                      {
+                        check: "fund",
+                        type: "position",
+                        issue: 1250,
+                        state: "not_checked",
+                        checkedAt: null,
+                      },
+                      {
+                        check: "term-deposit",
+                        type: "term_deposit",
+                        issue: 1243,
+                        state: "in_use",
+                        checkedAt: "2099-01-01T21:00:00.000Z",
+                      },
+                    ],
+                  }
+                : entry,
+            ),
+          },
+        });
+      });
+      await page.goto(`${origin}/collection-quality`);
+      const uses = page
+        .getByRole("region", { name: "収集の状況" })
+        .getByRole("list", { name: "集めていないデータの確認" });
+      await uses.waitFor();
+      const items = await uses.getByRole("listitem").allTextContents();
+      expect(items).toHaveLength(2);
+      expect(items[0]).toContain("使い始めたか未確認 fund");
+      expect(items[1]).toContain("使い始めたが未収集 term-deposit");
+      expect(items[1]).toContain("最後の確認 2099-01-01T21:00:00.000Z");
+      expect(await uses.getByRole("link", { name: "#1243" }).getAttribute("href")).toBe(
+        "https://github.com/risu729/kogane/issues/1243",
+      );
     } finally {
       await page.close();
     }

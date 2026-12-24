@@ -23,6 +23,8 @@ export interface ArtifactSpec {
 }
 
 interface UnitSpec {
+  /** `account` unless stated. */
+  kind?: string;
   outcome: "success" | "partial" | "failed" | "human_required" | "unknown";
   code?: string;
 }
@@ -129,8 +131,8 @@ export class QualityStore {
       units.set(key, unitId);
       this.exec(
         `INSERT INTO fetch_units(id,fetch_run_id,unit_kind,unit_key,recorded_by_client_id,recorded_at_ms)
-         VALUES(?,?,'account',?,?,?)`,
-        [unitId, run, key, CLIENT, at],
+         VALUES(?,?,?,?,?,?)`,
+        [unitId, run, unit.kind ?? "account", key, CLIENT, at],
       );
       this.exec(
         `INSERT INTO fetch_unit_reports(fetch_unit_id,report_key,report_kind,recorded_by_client_id,normalized_outcome,safe_failure_code,recorded_at_ms)
