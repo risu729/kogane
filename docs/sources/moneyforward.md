@@ -392,6 +392,14 @@ recorded, in the owner's signed-in Chrome.
   with a temporary error. No limit, confirmation or second factor appeared.
 - **Not observed:** a refused press and a limit on presses per day.
 
+Each run stores the event's JSON unchanged (dataset `link-list`):
+`link-list-before.json` is the list before the presses, and
+`link-list-after.json` the last one read while waiting for them, only when a
+link was pressed and the list was read again. The first shows what MoneyForward
+updated by itself since the run before, the second when it plans to next. A
+refresh that fails before the list stores none. No parser reads them, so they
+have no Processor dataset.
+
 ### The account site signs in with a script (read 2026-12-24)
 
 The first run in production, at 22:04 UTC, was accepted by `/vault` and then

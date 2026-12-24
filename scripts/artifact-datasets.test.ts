@@ -279,6 +279,13 @@ const SAMPLES: readonly Sample[] = [
   },
   {
     source: "moneyforward-me",
+    artifactKey: "link-list-before.json",
+    role: "provider_response",
+    mediaType: "application/json",
+    dataset: null,
+  },
+  {
+    source: "moneyforward-me",
     artifactKey: "manifest.json",
     role: "collector_manifest",
     mediaType: json,
