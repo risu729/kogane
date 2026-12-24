@@ -94,8 +94,10 @@ export class DatedStore {
     claim?: "complete" | "partial";
     artifactKey?: string;
     unitKey?: string;
+    /** An earlier capture's fetch run, when this artifact belongs to it too. */
+    inRun?: number;
   }): Capture {
-    const run = this.run(input.source, input.outcome ?? "success");
+    const run = input.inRun ?? this.run(input.source, input.outcome ?? "success");
     let unit: number | null = null;
     if (input.unitKey !== undefined) {
       unit = this.id();

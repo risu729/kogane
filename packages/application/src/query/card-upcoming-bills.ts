@@ -30,6 +30,10 @@
 //   for: the latest due date on or before the date among the card's current
 //   statements of other months than its newest, a card debit already taken
 //   (or taken that day) that the newest statement alone does not show.
+// - `INSTITUTION_TOTALS_SQL` (packages/read-model/src/institution-totals.ts),
+//   once and only when the bank's balance alone keeps a line `unknown`: the
+//   total MoneyForward shows for the whole bank, put beside the line
+//   (2026-12-24 amendment). `covers` never reads it.
 //
 // It reads, and nothing else: no lane, table, writer or command uses it.
 import { CARD_DEBIT_ACCOUNT_ANSWER_RULE } from "../../../domain/src/card-debit-account-answer.ts";
@@ -37,11 +41,13 @@ import {
   CARD_UPCOMING_BILLS_RULE,
   CARD_UPCOMING_BILLS_SCHEMA,
   upcomingCardBills,
+  wantsInstitutionTotal,
   type UpcomingAccountBalance,
   type UpcomingAccountInput,
   type UpcomingCardBills,
   type UpcomingCardInput,
   type UpcomingDebitAccount,
+  type UpcomingInstitutionTotal,
 } from "../../../domain/src/card-upcoming-bills.ts";
 import {
   captureDate,
@@ -52,6 +58,10 @@ import {
 import type { FinancialError } from "../../../domain/src/result.ts";
 import { parseLocalDate } from "../../../domain/src/time.ts";
 import { absentQuantity, type Quantity } from "../../../domain/src/values.ts";
+import {
+  INSTITUTION_TOTALS_SQL,
+  type InstitutionTotalRow,
+} from "../../../read-model/src/institution-totals.ts";
 import type { SqlExecutor } from "../../../read-model/src/reader.ts";
 import type { Grant } from "../grants.ts";
 import { readAccountLabels } from "./account-labels.ts";
@@ -60,10 +70,12 @@ import {
   reviewCardDebitAccounts,
   type CardDebitAccountCard,
 } from "./card-debit-accounts.ts";
-import { DatedStateLimitError, queryDatedState } from "./dated-state.ts";
+import { DatedStateLimitError, queryDatedState, storedQuantity } from "./dated-state.ts";
 
 /** The metric a debit account's balance is read from: a deposit's point-in-time balance. */
 const UPCOMING_BALANCE_METRIC = "deposit.balance";
+/** The one aggregator whose totals are read (ADR 0103). */
+const INSTITUTION_TOTAL_SOURCE = "moneyforward-me";
 
 export interface UpcomingCardBillsReview extends UpcomingCardBills {
   schemaVersion: typeof CARD_UPCOMING_BILLS_SCHEMA;
@@ -109,6 +121,8 @@ const sourceKey = (sourceId: string, sourceAccount: string) =>
 interface ResolvedAccount {
   key: string;
   account: string | null;
+  /** The bank source `sourceAccount` belongs to. */
+  sourceId: string;
   sourceAccount: string;
   references: ReportedAccount[];
 }
@@ -132,6 +146,7 @@ function resolveAccount(
     return {
       key: "entity:" + account,
       account,
+      sourceId,
       sourceAccount,
       references: state!.accounts.filter((entry) => entry.accountId === account),
     };
@@ -139,6 +154,7 @@ function resolveAccount(
   return {
     key: sourceKey(sourceId, sourceAccount),
     account: null,
+    sourceId,
     sourceAccount,
     references: entries,
   };
@@ -174,6 +190,42 @@ function reportedBalance(
   return values.size === 1
     ? latest[0]!
     : { balance: absentQuantity(unit, "conflict", "balances_disagree"), capturedAt: newest };
+}
+
+/**
+ * The total of the one MoneyForward connection confirmed to hold this account,
+ * or null: no connection pins one of its source accounts, more than one row
+ * does, or the connection is in error, has no fetch time or no published total.
+ */
+function institutionTotal(
+  resolved: ResolvedAccount,
+  rows: readonly InstitutionTotalRow[],
+): UpcomingInstitutionTotal | null {
+  const own = new Set(
+    [resolved, ...resolved.references].map((entry) =>
+      sourceKey(entry.sourceId, entry.sourceAccount),
+    ),
+  );
+  const holding = rows.filter((row) =>
+    (JSON.parse(row.accounts_json) as unknown[]).some(
+      (account) =>
+        typeof account === "string" && own.has(sourceKey(row.related_source_id, account)),
+    ),
+  );
+  const row = holding.length === 1 ? holding[0]! : null;
+  if (
+    row === null ||
+    row.link_state !== "ok" ||
+    row.provider_last_fetched_at === null ||
+    row.instrument === null
+  )
+    return null;
+  return {
+    source: INSTITUTION_TOTAL_SOURCE,
+    total: storedQuantity(row.instrument, row.value_status, row.coefficient, row.scale),
+    providerFetchedAt: row.provider_last_fetched_at,
+    productMissing: row.product_missing === 1,
+  };
 }
 
 const localDate = (value: string | null | undefined): string | null =>
@@ -229,14 +281,17 @@ export async function reviewUpcomingCardBillsWith(
     stateReason = "reported_state_limit_exceeded";
   }
 
-  // Every bank account an answer or an accepted settlement names, resolved once.
+  // Every bank account an answer or an accepted settlement names, resolved
+  // once, and the first account seen of each line key.
   const resolved = new Map<string, ResolvedAccount>();
+  const byKey = new Map<string, ResolvedAccount>();
   const resolve = (sourceId: string, sourceAccount: string): ResolvedAccount => {
     const id = sourceKey(sourceId, sourceAccount);
     let found = resolved.get(id);
     if (found === undefined) {
       found = resolveAccount(state, sourceId, sourceAccount);
       resolved.set(id, found);
+      if (!byKey.has(found.key)) byKey.set(found.key, found);
     }
     return found;
   };
@@ -250,19 +305,23 @@ export async function reviewUpcomingCardBillsWith(
       const references = (state?.accounts ?? []).filter(
         (entry) => entry.accountId === answer.bankAccountId,
       );
-      if (references.length > 0)
-        return {
-          key: "entity:" + answer.bankAccountId,
-          account: answer.bankAccountId,
-          sourceAccount: references.some(
+      if (references.length > 0) {
+        const shown =
+          references.find(
             (entry) =>
               entry.sourceId === answer.account.bankSourceId &&
               entry.sourceAccount === answer.account.bankSourceAccount,
-          )
-            ? answer.account.bankSourceAccount
-            : references[0]!.sourceAccount,
+          ) ?? references[0]!;
+        const account: ResolvedAccount = {
+          key: "entity:" + answer.bankAccountId,
+          account: answer.bankAccountId,
+          sourceId: shown.sourceId,
+          sourceAccount: shown.sourceAccount,
           references,
         };
+        if (!byKey.has(account.key)) byKey.set(account.key, account);
+        return account;
+      }
     }
     return resolve(answer.account.bankSourceId, answer.account.bankSourceAccount);
   };
@@ -387,8 +446,7 @@ export async function reviewUpcomingCardBillsWith(
     }
     const unit = card.statement.amount.unitRef;
     if (units.has(unit)) continue;
-    const account = [...resolved.values()].find((item) => item.key === key)!;
-    units.set(unit, reportedBalance(account, unit, stateReason));
+    units.set(unit, reportedBalance(byKey.get(key)!, unit, stateReason));
   }
   const accounts = new Map<string, UpcomingAccountInput>(
     [...byUnit].map(([key, balances]) => [
@@ -396,6 +454,17 @@ export async function reviewUpcomingCardBillsWith(
       { balances, previousDebit: previous.get(key) ?? null },
     ]),
   );
+  let answer = upcomingCardBills({ date, cards, accounts });
+  if (answer.byDebitAccount.some(wantsInstitutionTotal)) {
+    const rows = await sql.all<InstitutionTotalRow>(INSTITUTION_TOTALS_SQL, [
+      INSTITUTION_TOTAL_SOURCE,
+    ]);
+    for (const [key, account] of accounts) {
+      const total = institutionTotal(byKey.get(key)!, rows);
+      if (total !== null) account.institutionTotal = total;
+    }
+    answer = upcomingCardBills({ date, cards, accounts });
+  }
 
   return {
     ok: true,
@@ -406,7 +475,7 @@ export async function reviewUpcomingCardBillsWith(
       zone: REPORTED_STATE_ZONE,
       rules: [CARD_UPCOMING_BILLS_RULE, CARD_DEBIT_ACCOUNT_ANSWER_RULE],
       cardsMax: CARD_DEBIT_ACCOUNTS_CARDS_MAX,
-      ...upcomingCardBills({ date, cards, accounts }),
+      ...answer,
       cardsTruncated,
     },
   };
