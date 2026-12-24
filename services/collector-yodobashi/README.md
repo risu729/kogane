@@ -28,7 +28,9 @@ An earlier sign-in reached the provider's retry limit, so a run submits the form
 **at most once**, also when the history asks for the password again. A page that
 reloads itself would make the browser post the form again, so
 [the shared guard](../../packages/collection/src/single-submit.ts) stops every
-later POST before it leaves; the trace counts them as `login-repeats-blocked`.
+later POST to that address before it leaves; the trace counts them as
+`login-repeats-blocked`. Only a 307 or 308 answer that names another address is
+followed there once with the same form.
 It stops at a refused page (403 or 429), a CAPTCHA or code request, another form
 or an unconfirmed sign-in. It answers none of them and never retries.
 
@@ -48,9 +50,11 @@ HTML, form values and member identity are never stored. The terminal is written
 last under `runs/yodobashi/` in `DATA`, by producer `collector-yodobashi`.
 
 A second total, another unit, extra text in the table of the total, another
-amount of points anywhere in the widget, a zero balance or a missing date fails
+amount next to `ポイント` or `pt` in the widget, a zero
+balance or a missing date fails
 the run as `balance-unsupported`. A new kind of point in the widget therefore
-shows up as a failed collection. One shown elsewhere on the page is not noticed.
+shows up as a failed collection. One written
+differently or shown elsewhere on the page is not noticed.
 
 ## Activity that is not collected
 

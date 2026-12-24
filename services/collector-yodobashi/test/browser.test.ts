@@ -130,6 +130,12 @@ test.each<[string, Answer, string, boolean?]>([
     "login-unconfirmed",
     true,
   ],
+  [
+    "a refusal that reloads",
+    { status: 403, html: `<script>${RELOAD}</script>` },
+    "access-refused",
+    true,
+  ],
   ["a repeated post", { status: 307, redirect: LOGIN_POST }, "login-unconfirmed", true],
 ])(
   "a sign-in answered by %s stops after its one submit",
@@ -233,6 +239,10 @@ test.each<[string, () => string]>([
     "an amount beside the table",
     () => changed(accountPage(), "</table>", `</table><p>${LIMITED} 500</p>`),
   ],
+  [
+    "an amount without an element of its own",
+    () => changed(accountPage(), "</table>", `</table>${LIMITED} ５００`),
+  ],
   ["an amount in another box", () => accountPage(GOLD_POINT, EXPIRATION, "<div>500ポイント</div>")],
   [
     "an amount inside the total",
@@ -255,7 +265,7 @@ test("a link beside the total and a late widget are still one total", async () =
   const widget = changed(
     accountPage(),
     "</table>",
-    `</table><a>ゴールドポイント利用履歴を見る</a>`,
+    `</table><a><svg><path/></svg>ゴールドポイント利用履歴を見る</a>`,
   );
   account = {
     html: `<div id="late"></div><script>setTimeout(() => {

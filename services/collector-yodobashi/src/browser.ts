@@ -125,11 +125,10 @@ export async function openSession(
     const page = await step(trace, "member-tab", "browser-unavailable", () => browser.newPage());
     await page.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
     page.setDefaultTimeout(NAV.timeout);
-    // A service worker's requests would pass the guard by.
-    await page.setBypassServiceWorker(true);
     let stopWaiting = () => {};
+    let answered: Failure = "login-unconfirmed";
     const repeated = new Promise<never>((_resolve, reject) => {
-      stopWaiting = () => reject(new YodobashiFailure("login-unconfirmed"));
+      stopWaiting = () => reject(new YodobashiFailure(answered));
     });
     repeated.catch(() => {});
     await guardSingleSubmit(page, LOGIN_POST, {
@@ -141,6 +140,7 @@ export async function openSession(
       },
     });
     page.on("response", (response) => {
+      if (response.url() === LOGIN_POST && refused(response)) answered = "access-refused";
       if (TRACED.has(response.url()))
         trace.response({
           url: response.url(),

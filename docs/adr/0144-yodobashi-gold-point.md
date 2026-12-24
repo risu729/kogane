@@ -81,8 +81,8 @@ when something not collected so far starts to be used.
 Use Browser Run with at most one submit per run and stop at any refusal,
 challenge or second password request. The limit is enforced on the browser's
 requests, because an answer that reloads itself makes Chromium post the form
-again. Seed the schedule disabled in CORE 0162.
-Store only the validated projection above.
+again. A 307 or 308 answer to another address is followed once. Seed the
+schedule disabled in CORE 0162. Store only the validated projection above.
 
 Open the history page after the balance and report whether it still says that
 there is no history. The report is not a terminal report, so the parser still
@@ -96,7 +96,8 @@ release is unchanged, because no earlier Yodobashi row exists.
 ### Consequences
 
 A new kind of point in the widget, a zero balance or a changed layout fails the
-run instead of giving a wrong total. One shown elsewhere is not noticed. A
+run instead of giving a wrong total. One written differently or shown
+elsewhere is not noticed. A
 history page that always asks for the password again leaves activity unknown. A
 change of the balance itself is still collected.
 

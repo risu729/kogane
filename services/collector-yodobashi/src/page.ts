@@ -87,11 +87,12 @@ export function readAccountWidget(): unknown {
   const header = labels[0];
   const row = header?.parentElement;
   const cell = row?.children[1];
-  const widget = header?.closest(".pointInfoWidget");
+  const widget = header?.closest<HTMLElement>(".pointInfoWidget");
   const table = header?.closest("table");
   if (
     labels.length !== 1 ||
     !(header instanceof HTMLElement) ||
+    !widget ||
     !table?.matches(".pointInfoWidget .gpDetailBox > .gpUnit > table") ||
     document.querySelectorAll(".pointInfoWidget .gpDetailBox .gpUnit").length !== 1 ||
     row?.children.length !== 2 ||
@@ -118,14 +119,11 @@ export function readAccountWidget(): unknown {
     table.innerText.replace(/\s+/gu, "") !==
       [label, amount, unit, through, until].join("").replace(/\s+/gu, "") ||
     // Another amount of points in the widget is a holding of another kind.
-    Array.from(widget!.querySelectorAll<HTMLElement>("*")).some(
-      (element) =>
-        !element.contains(table) &&
-        !table.contains(element) &&
-        element.getClientRects().length &&
-        /(?:ポイント|pt)[^\p{L}\d]*\d|\d(?:ゴールド)?(?:ポイント|pt)/iu.test(
-          element.innerText.replace(/\s+/gu, ""),
-        ),
+    /(?:ポイント|pt)[^\p{L}\d\n]*\d|\d(?:ゴールド)?(?:ポイント|pt)/iu.test(
+      widget.innerText
+        .replace(table.innerText, "\n")
+        .normalize("NFKC")
+        .replace(/[^\S\n]+/gu, ""),
     )
   )
     return null;
