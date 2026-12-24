@@ -152,6 +152,14 @@ describe("SBI VC observed document reads", () => {
       output.requests.filter((request) => request.event === "tradeReportList");
     expect(lists(recent)).toEqual(lists(all));
     expect(downloaded(all)).toHaveLength(6);
+
+    // In January the previous month is in the older year's list.
+    const january = await run({
+      basisDates: ["20261130", "20261231"],
+      now: new Date("2027-01-09T21:05:00Z"),
+      range: "recent",
+    });
+    expect(downloaded(january)).toEqual(["monthlyTradeReport 20261231", "plCalcData 20261231"]);
   });
 
   test("walks all observed years and preserves the complete eight-digit download identity", async () => {

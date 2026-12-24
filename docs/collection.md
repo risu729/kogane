@@ -253,7 +253,9 @@ Rules that hold for every collector below:
   `operationId` into the terminal on that path. Acceptance is not execution: a
   request is started by the Processor's dispatch lane, and it collects the job's
   daily scope (for PRESTIA also every statement PDF,
-  [ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement)),
+  [ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement),
+  and for SBI VC Trade every offered report document,
+  [ADR 0154](adr/0154-recent-months-daily.md)),
   not the requested window. See [current status](current-status.md) and
   [schedules](schedules.md).
 
@@ -1739,9 +1741,11 @@ keep-alive and the daily collection — both unchanged. Terminal source id
   without being counted, so every run failed its seal with
   `run_inventory_incomplete` and was retried each tick until the ADR 0024
   amendment of 2026-09-26 made that refusal a block). No ranges.
-- A successful run declares `coverageStatus: complete`: the collector walks
-  every historical execution and cash-flow page to exhaustion and verifies the
-  provider's own pagination totals before finishing.
+- A successful run declares `coverageStatus: complete`, meaning everything it
+  set out to read: the collector walks every historical execution and cash-flow
+  page to exhaustion and verifies the provider's own pagination totals before
+  finishing. It says nothing about a document the run skipped, which has no
+  unit.
 - The classic execution filter covers retail and exchange spot trades.
   [Executions 0.3.0](observations.md#sbi-vc-trade-spot-venue-and-commission-executions-030)
   checks the spot flags and publishes the venue and stated commission
