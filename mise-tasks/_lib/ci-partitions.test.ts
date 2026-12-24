@@ -21,8 +21,11 @@ function defaultFiles(directory: string, prefix = ""): string[] {
     .sort();
 }
 
+/** The processor shards the workflow runs. */
+const SHARDS = [1, 2, 3];
+
 function nonemptyShards(directory: string): boolean {
-  return defaultFiles(directory).length >= 2;
+  return defaultFiles(directory).length >= SHARDS.length;
 }
 
 // The hard bound on each native process. Ten seconds suits the task listing
@@ -59,7 +62,7 @@ test(
       );
     const processor = `${REPO_ROOT}/services/processor`;
     // An empty Bun shard returns success by default. Required coverage validation
-    // rejects that state before the aggregate can accept the two shard results.
+    // rejects that state before the aggregate can accept the shard results.
     expect(nonemptyShards(processor)).toBe(true);
     const config = Bun.TOML.parse(readFileSync(`${processor}/bunfig.toml`, "utf8")) as {
       test?: Record<string, unknown>;
@@ -67,15 +70,48 @@ test(
     for (const key of ["root", "pathIgnorePatterns", "onlyFailures"])
       expect(config.test?.[key]).toBeUndefined();
     const full = leaves("//:checks").sort();
-    const remainder = leaves("//:ci:remainder");
-    expect(remainder).not.toContain("//services/processor:test");
-    expect(remainder).toContain("//packages/storage-d1:test");
-    const combined = new Set(remainder);
-    for (const index of [1, 2]) {
+    const suites = Bun.YAML.parse(
+      readFileSync(`${REPO_ROOT}/.github/workflows/ci.yml`, "utf8"),
+    ) as { jobs: { suites: { strategy: { matrix: { suite: string[] } } } } };
+    // By the partition names of coverage-suites.json: the leaves each hosted
+    // runner executes besides the processor shards.
+    const partitions = new Map([
+      ["checks", leaves("//:ci:remainder")],
+      ...suites.jobs.suites.strategy.matrix.suite.map(
+        (suite) => [suite, leaves(`//:ci:suite:${suite}`)] as const,
+      ),
+    ]);
+    // Preparation repeats on every runner that needs it; a test suite runs on
+    // one, the one whose job validates its coverage report.
+    const testRuns = [...partitions].flatMap(([partition, names]) =>
+      names
+        .filter((name) => name.endsWith(":test"))
+        .map((name) => ({
+          workspace: name === "//:root:test" ? "." : name.slice(2, -":test".length),
+          partition,
+        })),
+    );
+    expect(new Set(testRuns.map(({ workspace }) => workspace)).size).toBe(testRuns.length);
+    const collected = (
+      JSON.parse(readFileSync(`${REPO_ROOT}/mise-tasks/_lib/coverage-suites.json`, "utf8")) as {
+        workspace: string;
+        partition: string;
+      }[]
+    ).filter(({ partition }) => partition !== "processor");
+    for (const { workspace, partition } of collected)
+      expect(testRuns.filter((run) => run.workspace === workspace)).toEqual([
+        {
+          workspace,
+          partition,
+        },
+      ]);
+    const combined = new Set([...partitions.values()].flat());
+    expect(combined.has("//services/processor:test")).toBe(false);
+    for (const index of SHARDS) {
       const name = `//services/processor:test-shard-${index}`;
       const task = byName.get(name);
       expect(task?.run).toEqual([
-        `node ../../mise-tasks/_lib/coverage-run.mjs bun test --shard=${index}/2`,
+        `node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel=2 --shard=${index}/${SHARDS.length}`,
       ]);
       expect(task?.dir).toBe(`${REPO_ROOT}/services/processor`);
       for (const leaf of leaves(name))
@@ -83,7 +119,7 @@ test(
     }
     expect([...combined].sort()).toEqual(full);
     expect(byName.get("//services/processor:test")?.run).toEqual([
-      "node ../../mise-tasks/_lib/coverage-run.mjs bun test",
+      "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel",
     ]);
 
     const plan = native(
@@ -92,11 +128,12 @@ test(
       PLAN_PROCESS_TIMEOUT,
     );
     const commands = plan.split("\n").filter((line) => line.includes("] $ "));
-    const storage = commands.findIndex((line) => line.includes("[//packages/storage-d1:test]"));
-    expect(storage).toBeGreaterThan(0);
-    // Storage is the last workspace command; only the four Docker bodies follow.
-    expect(commands.slice(storage + 1)).toHaveLength(4);
-    for (const line of commands.slice(storage + 1))
+    // The four Docker bodies follow every workspace command.
+    const lastTest = commands.findLastIndex((line) => line.includes(":test]"));
+    expect(lastTest).toBeGreaterThan(0);
+    const docker = commands.slice(-4);
+    expect(commands.length - 4).toBeGreaterThan(lastTest);
+    for (const line of docker)
       expect(line).toContain("$ ./node_modules/.bin/wrangler deploy --dry-run");
     expect(plan).not.toContain("[//services/processor:test]");
     // The listing and the plan, each within its own process bound.
@@ -108,9 +145,10 @@ test("native Bun shards discover every default test suffix with a disjoint compl
   const directory = mkdtempSync(join(tmpdir(), "kogane-bun-shards-"));
   try {
     expect(nonemptyShards(directory)).toBe(false);
-    writeFileSync(join(directory, "solo.test.ts"), "");
+    const few = SHARDS.slice(1).map((index) => join(directory, `few-${index}.test.ts`));
+    for (const file of few) writeFileSync(file, "");
     expect(nonemptyShards(directory)).toBe(false);
-    rmSync(join(directory, "solo.test.ts"));
+    for (const file of few) rmSync(file);
     writeFileSync(join(directory, "bunfig.toml"), '[test]\npreload = ["./preload.ts"]\n');
     writeFileSync(
       join(directory, "preload.ts"),
@@ -145,19 +183,18 @@ test("${file}", async () => {
         'throw new Error("excluded file ran");\n',
       );
     }
+    // The suites run with `--parallel`; each file still runs exactly once.
     const discovered = (args: string[]) =>
-      [...native(["bun", "test", ...args], directory).matchAll(/FILE=([^\s]+)/gu)]
+      [...native(["bun", "test", "--parallel", ...args], directory).matchAll(/FILE=([^\s]+)/gu)]
         .map((match) => match[1])
         .sort();
     expect(defaultFiles(directory)).toEqual(files.sort());
     expect(discovered([])).toEqual(defaultFiles(directory));
-    const first = discovered(["--shard=1/2"]);
-    const second = discovered(["--shard=2/2"]);
-    expect(first.length).toBeGreaterThan(0);
-    expect(second.length).toBeGreaterThan(0);
-    expect(first.filter((file) => second.includes(file))).toEqual([]);
-    expect([...first, ...second].sort()).toEqual(files);
-    const empty = Bun.spawnSync(["bun", "test", "--shard=33/33"], {
+    const shards = SHARDS.map((index) => discovered([`--shard=${index}/${SHARDS.length}`]));
+    for (const shard of shards) expect(shard.length).toBeGreaterThan(0);
+    // Every file once: none missing, none in two shards.
+    expect(shards.flat().sort()).toEqual(files);
+    const empty = Bun.spawnSync(["bun", "test", "--parallel", "--shard=33/33"], {
       cwd: directory,
       timeout: 10_000,
       killSignal: "SIGKILL",

@@ -32,9 +32,7 @@
 // after each capture the settlement reviews the processor sweep would propose
 // are written; at the end most are decided.
 import { Database, type SQLQueryBindings } from "bun:sqlite";
-import { fromTemplate } from "./schema-template";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { fullCoreDatabase } from "../../storage-d1/test/sqlite.ts";
 import {
   cardPurchaseEventId,
   cardPurchaseRevision,
@@ -88,7 +86,6 @@ import {
   vpassHeader,
 } from "./card-statement-history";
 
-const MIGRATIONS = join(import.meta.dir, "../../../packages/storage-d1/migrations/core");
 const PRODUCER = "collector-r2-importer";
 const CLIENT = "scale-client";
 const VPASS_NAMESPACE = "vpass-worker-card-v1";
@@ -319,26 +316,8 @@ interface Built {
   observations: { kind: Stored; id: number; observation: Observation }[];
 }
 
-/**
- * The complete CORE schema, every migration in order, foreign keys on, never
- * analyzed: a copy of one build per process (schema-template.ts).
- */
-export function fullCoreSchema(): Database {
-  const db = fromTemplate("core-foreign-keys", migrateCore);
-  // A connection setting, not part of the copied bytes.
-  db.exec("PRAGMA foreign_keys=ON");
-  return db;
-}
-
-function migrateCore(): Database {
-  const db = new Database(":memory:");
-  db.exec("PRAGMA foreign_keys=ON");
-  for (const name of readdirSync(MIGRATIONS)
-    .filter((entry) => entry.endsWith(".sql"))
-    .sort())
-    db.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
-  return db;
-}
+/** The complete CORE schema, every migration in order, foreign keys on, never analyzed. */
+export const fullCoreSchema = (): Database => fullCoreDatabase();
 
 /** What a build wrote, for the measurement report. */
 interface ScaleCounts {

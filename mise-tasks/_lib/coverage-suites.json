@@ -1,183 +1,228 @@
 [
   {
     "workspace": "apps/web",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "browser"
   },
   {
     "workspace": "experiments/d1-conformance",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "experiments/mizuho-direct",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "experiments/observation-pipeline-local",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "browser"
   },
   {
     "workspace": "experiments/st-george-automation",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "browser"
   },
   {
     "workspace": ".",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "packages/application",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "packages"
   },
   {
     "workspace": "packages/collection",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "packages/collection",
-    "suite": "vitest"
+    "suite": "vitest",
+    "partition": "checks"
   },
   {
     "workspace": "packages/collector-diagnostics",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "packages/domain",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "packages/evidence-contract",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "packages/identity",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "packages/observation-shared",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "packages/parsers",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "packages/read-model",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "packages"
   },
   {
     "workspace": "packages/sbi-vc-trade-client",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "packages/storage-d1",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "packages"
   },
   {
     "workspace": "services/app",
-    "suite": "vitest"
+    "suite": "vitest",
+    "partition": "app"
   },
   {
     "workspace": "services/collector-epos",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-epos",
-    "suite": "vitest"
+    "suite": "vitest",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-globalpass",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-globalpass",
-    "suite": "vitest"
+    "suite": "vitest",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-mizuho",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-mizuho",
-    "suite": "vitest"
+    "suite": "vitest",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-mobile-suica",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-mobile-suica",
-    "suite": "vitest"
+    "suite": "vitest",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-moneyforward",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-myjcb",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-prestia-bank",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-prestia-bank",
-    "suite": "vitest"
+    "suite": "vitest",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-sbi-securities",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-sbi-securities",
-    "suite": "vitest"
+    "suite": "vitest",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-sbi-shinsei",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-sbi-shinsei",
-    "suite": "vitest"
+    "suite": "vitest",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-sbi-vc-trade",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-sbi-vc-trade",
-    "suite": "vitest"
+    "suite": "vitest",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-smbc-direct",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-smbc-direct",
-    "suite": "vitest"
+    "suite": "vitest",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-sony-bank",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-st-george",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-st-george",
-    "suite": "vitest"
+    "suite": "vitest",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-vpass",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-vpoint",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-vpoint",
-    "suite": "vitest"
+    "suite": "vitest",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-wester-points",
@@ -189,6 +234,7 @@
   },
   {
     "workspace": "services/processor",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "processor"
   }
 ]

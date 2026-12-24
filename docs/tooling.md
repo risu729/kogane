@@ -74,13 +74,12 @@ fixed toolchain:
   until then that workspace is type-checked by TypeScript 6.0.3.
 - **hk** is the complete local verification entrypoint: `hk check --all` runs
   lint presets plus native tasks for repository guards, typechecks, tests,
-  builds and Worker dry runs. Local processor tests remain serial and complete.
-  Hosted CI runs every lint step and an exact guarded native partition union:
-  the complete remainder plus two native Bun processor shards on separate
-  runners. Storage tests finish after other remainder checks and before Docker
-  builds. Each runner reuses its own preparation; hosted runner isolation adds
-  repeated setup and processor types. `hk fix` and the staged pre-commit hook
-  retain only lint/format steps.
+  builds and Worker dry runs. The heavy suites run their files in parallel, one
+  suite at a time. Hosted CI runs every lint step and an exact guarded native
+  partition union: the remainder, three groups of heavy suites and three native
+  Bun processor shards, each on its own runner. Each runner reuses its own
+  preparation; hosted runner isolation adds repeated setup and generated types.
+  `hk fix` and the staged pre-commit hook retain only lint/format steps.
 - **Vitest** with `@cloudflare/vitest-plugin` runs the Workers-runtime tests;
   **Wrangler** generates Worker types and validates deployments with
   `--dry-run` through workspace mise tasks in both local checks and CI.

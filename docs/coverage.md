@@ -12,6 +12,8 @@ with:
 KOGANE_TEST_COVERAGE=true mise run //packages/collection:test
 KOGANE_TEST_COVERAGE=true mise run --continue-on-error ci:remainder
 mise run coverage:summary                         # expects the complete remainder
+KOGANE_TEST_COVERAGE=true mise run --continue-on-error ci:suite:packages
+mise exec --no-deps -- node mise-tasks/_lib/coverage-summary.mjs packages
 KOGANE_TEST_COVERAGE=true mise run //services/processor:test-shard-1
 mise exec --no-deps -- node mise-tasks/_lib/coverage-summary.mjs processor-1
 mise run coverage:processor-baseline              # existing full serial suite
@@ -20,10 +22,14 @@ mise exec --no-deps -- node mise-tasks/_lib/coverage-summary.mjs baseline
 
 Normal CI enables collection on the same native tasks and uploads one artifact
 per validation runner, keyed by checkout SHA and attempt (14-day retention).
-The summary identifies every expected suite rather than accepting whatever
+`mise-tasks/_lib/coverage-suites.json` names each suite's partition: `checks`
+(the `Repository` job), `app`, `browser`, `packages` or `processor`. The summary
+identifies every expected suite of its partition rather than accepting whatever
 happens to be present. Standard text is in the test job log. Report directories:
 
-- `<workspace>/coverage/bun/serial/`, or `1-of-2/` / `2-of-2/`: native LCOV.
+- `<workspace>/coverage/bun/serial/`, or `1-of-3/` to `3-of-3/`: native LCOV.
+  `serial` means the unsharded suite; with `bun test --parallel` Bun merges the
+  workers' counters into this one report.
 - `<workspace>/coverage/workerd/serial/`: Istanbul LCOV, JSON summary and JSON.
 - `services/processor/coverage/bun/baseline/`: full serial native LCOV.
 - Root `coverage/<partition>/collection.json` and `summary.md`: invocation
@@ -31,7 +37,7 @@ happens to be present. Standard text is in the test job log. Report directories:
 
 The manual **Processor coverage baseline** workflow runs the serial entry at the
 selected ref. Record its actual checkout SHA/run/attempt when citing a baseline.
-Never substitute the two faster native shard artifacts for this baseline.
+Never substitute the faster native shard artifacts for this baseline.
 
 ## Scope and limits
 

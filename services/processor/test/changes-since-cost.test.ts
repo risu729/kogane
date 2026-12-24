@@ -7,7 +7,6 @@
 // terms in a compound SELECT) bun:sqlite does not have, and reads D1's own
 // plans without table statistics. Every value is synthetic.
 import { afterAll, expect } from "bun:test";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import type { Grant } from "../../../packages/application/src/index.ts";
 import {
   CHANGES_SINCE_EVENTS_SQL,
@@ -24,13 +23,8 @@ import {
 } from "../../../packages/domain/src/changes-since.ts";
 import type { SqlExecutor } from "../../../packages/read-model/src/reader.ts";
 import { validChangesSince } from "../../../packages/observation-shared/src/changes-since-contract.ts";
-import {
-  CORE_MIGRATIONS_URL,
-  migrationFiles,
-  migrationSql,
-  splitSqlStatements,
-} from "../../../packages/storage-d1/src/migrations.ts";
 import { settledTest } from "./support/settle.ts";
+import { coreScripts, startMigratedMiniflare } from "./migrated-miniflare.ts";
 
 const NOW = "2099-03-02T00:00:00.000Z";
 const SINCE_MS = Date.parse("2099-03-01T00:00:00.000Z");
@@ -44,13 +38,14 @@ const GRANT: Grant = {
 };
 
 // Started while the module loads, never in a hook (test/support/settle.ts).
-const mf = new Miniflare(
-  convertV4MiniflareOptions({
+const mf = await startMigratedMiniflare(
+  {
     modules: true,
     script: "export default {fetch(){return new Response('local')}}",
     compatibilityDate: "2026-09-07",
     d1Databases: ["SMALL", "LARGE", "PLANS"],
-  }),
+  },
+  { SMALL: coreScripts(), LARGE: coreScripts(), PLANS: coreScripts() },
 );
 const test = settledTest();
 afterAll(async () => {
@@ -105,10 +100,6 @@ function history(size: number, oldArtifact: number): string[] {
 
 async function store(binding: string, size: number) {
   const db = await mf.getD1Database(binding);
-  for (const file of migrationFiles(CORE_MIGRATIONS_URL)) {
-    const statements = splitSqlStatements(migrationSql(CORE_MIGRATIONS_URL, file));
-    await db.batch(statements.map((sql) => db.prepare(sql)));
-  }
   const { before, after, oldArtifact } = world();
   const replay = async (statements: { sql: string; values: unknown[] }[]) => {
     for (let offset = 0; offset < statements.length; offset += 80)
@@ -191,10 +182,6 @@ test("each query reads the same rows over a history three times larger, and answ
 
 test("D1 plans every query by key or one index range, with no table statistics", async () => {
   const db = await mf.getD1Database("PLANS");
-  for (const file of migrationFiles(CORE_MIGRATIONS_URL)) {
-    const statements = splitSqlStatements(migrationSql(CORE_MIGRATIONS_URL, file));
-    await db.batch(statements.map((sql) => db.prepare(sql)));
-  }
   expect(
     await db
       .prepare("SELECT count(*) AS n FROM sqlite_master WHERE name LIKE 'sqlite_stat%'")
