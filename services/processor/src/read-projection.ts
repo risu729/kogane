@@ -202,9 +202,10 @@ export async function runReadProjection(
     const unfinished = await oldestBuildingSnapshot(read);
     if (!unfinished) return null;
     if (unfinished.build_digest !== buildDigest) {
-      // Another release of the code started it. This one makes other rows of
-      // the same input, so the rows already written would never verify and the
-      // build would stay the oldest unfinished one for good.
+      // It was started under other releases (the build digest names them). The
+      // current ones may make other rows of the same input: then the rows
+      // already written never verify and the build stays the oldest unfinished
+      // one for good.
       await abandonSnapshot(read, unfinished.snapshot_id);
       return halted("retryable", "projection_build_release_changed", unfinished.snapshot_id);
     }
