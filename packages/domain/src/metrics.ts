@@ -15,7 +15,7 @@ import {
   type Rounding,
 } from "./values.ts";
 
-export const METRIC_REGISTRY_RELEASE = "metric-registry-v2";
+export const METRIC_REGISTRY_RELEASE = "metric-registry-v3";
 
 export const MEASUREMENT_KINDS = [
   "stock",
@@ -1136,16 +1136,17 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
     sourceAuthority: "provider-reported",
     legacyBalance: LEGACY_DEPOSIT,
   }),
-  entry(
+  // SBI states these beside each other and they can differ, so each is a metric
+  // of its own (#446). What sets the second apart from the first is unverified.
+  ...(
     [
-      balance("sbi-securities", "sbi-foreign-cash-balances", [
-        "buy_possible_amount",
-        "transfer_possible_amount",
-        "remaining_buy_possible_amount",
-      ]),
-    ],
-    {
-      metricId: "broker.buying-power",
+      ["buy_possible_amount", "broker.buying-power"],
+      ["remaining_buy_possible_amount", "broker.remaining-buying-power"],
+      ["transfer_possible_amount", "broker.transferable-amount"],
+    ] as const
+  ).map(([metric, metricId]) =>
+    entry([balance("sbi-securities", "sbi-foreign-cash-balances", [metric])], {
+      metricId,
       measurementKind: "capacity",
       subjectKind: "account",
       unitDimension: "currency",
@@ -1155,7 +1156,7 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
       overlapGroup: "sbi-securities:foreign-cash-vs-capacity",
       sourceAuthority: "provider-reported",
       legacyBalance: LEGACY_CAPACITY,
-    },
+    }),
   ),
   entry([balance("sbi-vc-trade", "sbi-vc-account-margin", ["withdrawal_limit"])], {
     metricId: "exchange.withdrawal-limit",

@@ -193,7 +193,8 @@ Parser `sbi-foreign-cash-balances` `0.2.3`:
   metrics is claimed.
 - `buy_possible_amount` and `remaining_buy_possible_amount` share the metric
   `broker.buying-power`, so a capture in which they differ shows them as a
-  conflict. That is unchanged here and tracked in #446.
+  conflict. That is unchanged here and tracked in #446 (settled in the next
+  amendment).
 
 ### Verification
 
@@ -201,3 +202,34 @@ Parser `sbi-foreign-cash-balances` `0.2.3`:
 refused schedules, the fields that stay refused and the absence of warnings.
 `services/processor/test/sbi-documents-publication.test.ts` publishes a capture
 of that shape and reads the current day's balance back.
+
+## Amendment 2026-12-24: each capacity of the USD cash schedule is its own metric
+
+`sbi-foreign-cash-balances` publishes `buy_possible_amount`,
+`remaining_buy_possible_amount` and `transfer_possible_amount`. The registry
+gave all three the metric `broker.buying-power`. The balance projection compares
+the values of one metric, account and unit, so a capture in which SBI's first
+two figures differ was stored as a conflict and neither figure was adopted
+([#446](https://github.com/risu729/kogane/issues/446)).
+
+| Provider metric                | Metric                          |
+| ------------------------------ | ------------------------------- |
+| `buy_possible_amount`          | `broker.buying-power` (as before) |
+| `remaining_buy_possible_amount` | `broker.remaining-buying-power` |
+| `transfer_possible_amount`     | `broker.transferable-amount`    |
+
+All three stay capacities: non-additive, in the overlap group
+`sbi-securities:foreign-cash-vs-capacity`, and never part of a total. What
+separates the first two is not stated by SBI's page and stays unverified; the
+names repeat the provider's fields and claim nothing more.
+`transfer_possible_amount` has been blank in every capture checked, so it gives
+no row yet. It is separated now because it would conflict the same way.
+
+The metric is part of a stored projection row, so `METRIC_REGISTRY_RELEASE`, and
+`MEASURE_POLICY_RELEASE` with it, become `metric-registry-v3`. The next
+projection then builds a new snapshot from the same observations. No parser,
+migration or observation changes.
+
+Verification: `packages/read-model/test/balance-projection.test.ts` projects
+three different figures of one capture; each is adopted under its own metric.
+With the old registry entry the same test gives a conflict.
