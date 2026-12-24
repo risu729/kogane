@@ -235,3 +235,42 @@ walks, per-list forms, wrong type, size caps, list messages, HTTP errors, a
 stopped activity walk), Worker tests of the stored units, and a Processor test
 from run plan through registration (statements with no dataset, balance still
 published).
+
+## Amendment 2026-12-24: a requested run reads every statement
+
+- Status: proposed
+- Date: 2026-12-24
+- Carried by: `ScheduledCollection.runOperation` in
+  `services/collector-prestia-bank/src/schedule-entrypoint.ts` and
+  `statementPlan` in `services/collector-prestia-bank/src/statements.ts`
+
+The owner asked on 2026-12-24 at 13:33 UTC for the full statement walk to run
+at once instead of on the next first day of a month. The day of the month was
+the only thing that started it.
+
+- An accepted collection request (`runOperation`, ADR 0048) now walks every
+  offered year, whatever the day. The scheduled run is unchanged: the current
+  and previous issue months daily, every year on the first day of a JST month.
+- A requested run therefore makes about 90 more requests than before. The
+  limits of the monthly walk apply to it unchanged (240 s for statements, 300 s
+  for the run, 8 MiB per statement, 64 MiB per run, and the execution lease).
+
+Options considered: a walk when older statements are missing (rejected: the
+collector would read earlier runs, the state the previous amendment avoids),
+and a separate flag or action on the request (rejected: requests are rare, and
+an operator who asks for one wants what the source has; the request record
+would need a new field through the App, CORE and every collector).
+
+Consequences: the full walk has not run in production yet. Requests to the
+bank run one after another, newest year first, and nothing is resumed: a run
+that reaches the 240 s limit keeps the newest statements, and a second request
+starts from the newest again. If that happens, raise the limit (the lease
+allows 13 minutes). A requested run can now end `partial` for the reasons the
+monthly walk can, such as an empty oldest year, and the account-connection
+review skips such a run. The operation reads `completed` for a `partial` run,
+so the run's log line (`statementCount`, `statementListedCount`,
+`statementError`) says whether the walk finished.
+
+Verification: collector tests of a requested walk on an ordinary day, a Worker
+test that only the caller's request asks for it, and the operation RPC test of
+the entrypoint.

@@ -468,17 +468,18 @@ page and one from an MCP client are the same kind of stored operation.
   and offers no button, because nothing dispatches such a request while the
   lane is off.
 - **Confirmation.** **収集を依頼** opens a confirmation, not a request. It shows
-  the job's last run, whether an execution holds the source's lease (the
-  request then waits), the next scheduled run and the maintenance status, and
-  says that the collector runs its daily scope and that a started collection
-  cannot be taken back. **依頼を送信** sends the request; **やめる** sends
-  nothing. After a send whose answer did not say whether the request was
-  stored, **やめる** keeps that key and window: the section says the request
-  may already be stored and is not withdrawn by backing out, and the next
-  **収集を依頼** opens a confirmation that says it re-sends that request.
-  The key is held in the page's state only: leaving the Schedules page or
-  reloading it forgets it, and the next confirmation is a new request (the
-  notice says so). This is an open limit.
+  the job's last run, whether an execution holds the source's lease (the request
+  then waits), the next scheduled run and the maintenance status, and says that
+  the collector runs its daily scope (for PRESTIA also every statement PDF,
+  [ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement))
+  and that a started collection cannot be taken back. **依頼を送信** sends the
+  request; **やめる** sends nothing. After a send whose answer did not say
+  whether the request was stored, **やめる** keeps that key and window: the
+  section says the request may already be stored and is not withdrawn by backing
+  out, and the next **収集を依頼** opens a confirmation that says it re-sends
+  that request. The key is held in the page's state only: leaving the Schedules
+  page or reloading it forgets it, and the next confirmation is a new request
+  (the notice says so). This is an open limit.
 - **The request.** `{source, requestedScope: {from, to}, idempotencyKey}`:
   the window is the date in Japan of the confirmation's first send (stored,
   not applied: the collector runs its daily scope), and the key is
