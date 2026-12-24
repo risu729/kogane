@@ -124,8 +124,9 @@ a pull request does not run only the tests its diff affects.
 `bun test --parallel` runs the test files of one suite in one worker process per
 CPU, each with its workspace's preload. It implies `--isolate`: every file gets
 a fresh global and module registry, so a file cannot depend on another file
-having run before it. The cases of one file still run one after another. Bun
-collects one coverage report over all workers.
+having run before it, and a value memoized in a module is computed again by each
+file. The cases of one file still run one after another. Bun collects one
+coverage report over all workers.
 
 `ci:remainder:workspaces` lists the workspaces of the `Repository` job, and the
 Docker dry-run bodies wait for them. A new workspace or executable CI leaf must
@@ -275,6 +276,16 @@ migrations insert, never a test's rows, and each store has its own copy.
 schema, rows, enforced constraints, and that writing to one store leaves the
 next one empty. A database that is not named in the second argument starts
 empty.
+
+The `bun:sqlite` suites do the same with
+`packages/storage-d1/test/migrated-sqlite.ts`, whose images live in
+`packages/storage-d1/node_modules/.cache/migrated-sqlite/`. `fullCoreDatabase()`
+and `coreDatabase()` in `packages/storage-d1/test/sqlite.ts`, and
+`migratedDatabase()` in `packages/read-model/test/schema-template.ts`, return a
+copy. They read their image while the module loads, so the one build on a new
+machine never runs inside a case's deadline.
+
+Both caches are safe to delete. Hosted runners start without them.
 
 The Vpass credit-snapshot pipeline fixture fixes the clock separately for each
 collection and restores it afterward. Its captured timestamps must precede the
@@ -447,10 +458,22 @@ variation.
 The first partitioned design (2026-10-04) ran the complete remainder on one
 runner and two serial processor shards on two others.
 
-By 2026-12-24 the suites had grown to 1,489 processor cases in 178 files, and a
-pull request waited 14 to 18 minutes. Two causes stood out: the runners had four
-CPUs but each suite ran one file at a time, and every processor file spent about
-three seconds applying the same migrations. @@NUMBERS@@
+By 2026-12-24 the suites had grown to 1,488 processor cases in 178 files. Two
+causes stood out: the runners had four CPUs but each suite ran one file at a
+time, and every processor file spent about three seconds applying the same
+migrations. [#2190](https://github.com/risu729/kogane/pull/2190) runs the files
+in parallel, copies migrated stores and gives the heavy suites their own
+runners. The first row is the range of the 12 latest successful runs before it;
+elapsed is from the first job's start to the last one's end, without the
+timeline job.
+
+| Run                                                                 | Elapsed seconds | Longest job            | Sum job seconds |
+| ------------------------------------------------------------------- | --------------: | ---------------------- | --------------: |
+| Before (12 runs)                                                    |       820-1,121 | `Checks` or a shard    |     2,199-2,616 |
+| [#2190](https://github.com/risu729/kogane/actions/runs/51588699259) |             244 | `Suite (browser)`, 244 |           1,371 |
+
+With the elapsed time near that of the CodeQL check, splitting further would
+mostly add setup time.
 
 [Standard public Ubuntu runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 provide four CPUs and 16 GB RAM; this repository is public. Mise defaults to

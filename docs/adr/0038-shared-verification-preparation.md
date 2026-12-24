@@ -121,7 +121,7 @@ Status: proposed in [#2190](https://github.com/risu729/kogane/pull/2190).
 
 risu asked on 2026-12-24 for faster pull request CI, by any means, so that pull
 requests get through sooner. The suites had grown from 633 to 1,488 processor
-cases since the decision above, and a pull request waited 14 to 18 minutes.
+cases since the decision above, and a pull request waited 14 to 19 minutes.
 
 Decision:
 
@@ -129,10 +129,12 @@ Decision:
   CPU, one file at a time in each. A `wait_for` chain keeps two heavy suites
   from running at once in one graph, so a suite never shares its CPUs with
   another.
-- Processor stores start from a copy of a migrated database instead of applying
-  every migration again ([ci.md](../ci.md#native-monorepo-tasks)). The template
-  is built by the real migrations through D1, and a test compares a copy with a
-  store migrated in place.
+- Test stores start from a copy of a migrated database instead of applying every
+  migration again ([ci.md](../ci.md#native-monorepo-tasks)). The template is
+  built by the real migrations, through D1 for the processor and through
+  `bun:sqlite` elsewhere, and tests compare a copy with a store migrated in
+  place. The templates are files that the workers of one machine share, named by
+  the digest of what built them; no hosted run hands one to the next.
 - The remainder is split over four runners: `Repository`, and `Suite (app)`,
   `Suite (browser)` and `Suite (packages)`. `Checks` becomes a guard over them,
   like `Processor` over its shards, so the ruleset keeps its two names.
@@ -146,8 +148,8 @@ heavy suite overlaps with light tasks at most.
 Running only the tests a diff affects was considered and rejected again. Tests
 read migrations, fixtures, documents, workflows and Worker configurations by
 path, which an import graph (`bun test --changed`) does not see, so a change
-could break a test that was not run. With the full run at about the length of
-the CodeQL check, selection would save little.
+could break a test that was not run. The full run now takes about four
+minutes, close to the CodeQL check, so selection would save little.
 
 Consequences: a pull request uses six runners instead of three, for less total
 runner time, because each runner's CPUs are now busy. A case that starts a
