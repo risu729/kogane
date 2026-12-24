@@ -589,6 +589,7 @@ was contacted and no production bucket was read or written.
 | `accounts.html`                 | `provider_response`  |
 | `account-detail-NN.html`        | `provider_response`  |
 | `account-NN-month-YYYY-MM.html` | `provider_response`  |
+| `account-NN-asset-history.js`   | `provider_response`  |
 | `manifest.json`                 | `collector_manifest` |
 
 Sanitizer: none is applied to the pages — the retired legacy path stored
@@ -603,7 +604,9 @@ artifact key, not stated by the collector. The collector's manifest is its own
 record and does not carry them.)
 
 Terminal fields: `producer: collector-moneyforward-me`; one unit per account
-(`unitKind: account`) holding its detail page and its monthly fragments — the
+(`unitKind: account`) holding its detail page, its monthly fragments and its
+[asset history](sources/moneyforward.md#daily-asset-history-observed-2026-12-24)
+(evidence only: no parser, and a run without it is still complete) — the
 run-wide `accounts.html` index belongs to no unit; `declared_coverage` month
 ranges cover only consecutive monthly fragments actually captured for each
 account. One contiguous interval retains `months-<unit>`; gaps split it into

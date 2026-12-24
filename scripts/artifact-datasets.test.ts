@@ -197,6 +197,14 @@ const SAMPLES: readonly Sample[] = [
   },
   {
     source: "moneyforward-me",
+    artifactKey: "account-01-asset-history.js",
+    role: "provider_response",
+    mediaType: "text/javascript",
+    dataset: null,
+    unitKey: "account-01",
+  },
+  {
+    source: "moneyforward-me",
     artifactKey: "manifest.json",
     role: "collector_manifest",
     mediaType: json,
