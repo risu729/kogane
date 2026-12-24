@@ -5,14 +5,13 @@
 // synthetic payload, so each `extra_json` path the query reads is the one
 // those parsers really emit. No provider data, account or card appears here.
 import { Database } from "bun:sqlite";
-import { fromTemplate } from "./schema-template";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { myJcbCreditLedger } from "../../../packages/parsers/src/parsers/myjcb";
 import { vpassStatementPage } from "../../../packages/parsers/src/parsers/vpass";
+import { migratedImage, stubCoreScripts } from "../../storage-d1/test/migrated-sqlite.ts";
 import type { ArtifactMeta, Observation, Parser } from "../../../packages/parsers/src/types";
 
-const MIGRATIONS = join(import.meta.dir, "../../../packages/storage-d1/migrations/core");
 const VPASS_TEMPLATES = join(
   import.meta.dir,
   "../../../tests/fixtures/observation-pipeline/vpass-parser-boundaries",
@@ -82,27 +81,11 @@ interface AccountSpec {
   status?: "identified" | "provider-local" | "aggregate" | "unresolved";
 }
 
-/** The Layer A stub and the CORE migrations from 0017: a copy of one build per process. */
-export function migrated(): Database {
-  return fromTemplate("card-usage-stub", migrate);
-}
+const stubImage = migratedImage([LAYER_A, ...stubCoreScripts()], false);
 
-function migrate(): Database {
-  const db = new Database(":memory:");
-  db.exec(LAYER_A);
-  for (const name of readdirSync(MIGRATIONS)
-    // 0043 only removes historical bootstrap rows from the full Layer A
-    // schema; this deliberately minimal stub has neither those rows nor the
-    // registry and append-only guards that the cleanup touches.
-    .filter(
-      (entry) =>
-        entry.endsWith(".sql") &&
-        entry >= "0017" &&
-        entry !== "0043_remove_synthetic_bootstrap.sql",
-    )
-    .sort())
-    db.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
-  return db;
+/** A copy of the Layer A stub with the CORE migrations from 0017. */
+export function migrated(): Database {
+  return Database.deserialize(stubImage);
 }
 
 function template(name: "web" | "customized"): Record<string, unknown> {
