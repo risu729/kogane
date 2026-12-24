@@ -38,37 +38,45 @@ function logAlarm(record: Record<string, unknown>): void {
 }
 /** Where an alarm was when it threw, so a lost bookkeeping step is named. */
 type AlarmPhase = "load" | "plan" | "claim" | "dispatch" | "record";
-/** The longest `inTurn` waits for the one before it: D1 answers or fails well within it. */
-const TURN_WAIT_MS = 30_000;
+/** The longest one turn takes: D1 answers or fails well within it. */
+const TURN_LIMIT_MS = 30_000;
 export class ScheduleAlarm extends DurableObject<Env> {
-  #turn: Promise<unknown> = Promise.resolve();
+  private turn: Promise<unknown> = Promise.resolve();
   /**
    * Runs `reconcile` and the alarm's planning one at a time, so neither sets
    * the reservation from a job row the other has since moved. Not
    * `blockConcurrencyWhile`: when its callback throws or takes 30 seconds the
    * platform resets the object, and a D1 failure while the processor tick
    * repairs a job's reservation then stopped the collection this object was
-   * awaiting (ADR 0085, amendment of 2026-12-24). A turn whose predecessor
-   * hangs starts after `TURN_WAIT_MS`: the claims are compare-and-set, and the
-   * tick repairs a reservation set from an old row.
+   * awaiting (ADR 0085, third amendment of 2026-12-24). A turn that takes as
+   * long fails here too, but only its caller hears of it. The action calls
+   * `current` after its reads: it throws once the turn is over, so a late
+   * answer sets no reservation and claims nothing.
    */
-  private async inTurn<T>(action: () => Promise<T>): Promise<T> {
-    const before = this.#turn;
+  private async inTurn<T>(action: (current: () => void) => Promise<T>): Promise<T> {
+    const before = this.turn;
     let finish!: () => void;
-    this.#turn = new Promise<void>((resolve) => {
+    this.turn = new Promise<void>((resolve) => {
       finish = resolve;
     });
+    await before;
+    let over = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        over = true;
+        reject(new Error("schedule_turn_timeout"));
+      }, TURN_LIMIT_MS);
+    });
     try {
-      await Promise.race([
-        before,
-        new Promise<void>((resolve) => {
-          timer = setTimeout(resolve, TURN_WAIT_MS);
+      return await Promise.race([
+        action(() => {
+          if (over) throw new Error("schedule_turn_timeout");
         }),
+        limit,
       ]);
-      clearTimeout(timer);
-      return await action();
     } finally {
+      clearTimeout(timer);
       finish();
     }
   }
@@ -78,10 +86,11 @@ export class ScheduleAlarm extends DurableObject<Env> {
   }
   async reconcile(id: string): Promise<string | null> {
     jobFor(id);
-    return this.inTurn(async () => {
+    return this.inTurn(async (current) => {
       await this.ctx.storage.put("job", id);
       const row = await readSchedule(this.env.DB, id);
       if (!row.enabled || !row.next_nominal_at) {
+        current();
         await this.ctx.storage.deleteAlarm();
         return null;
       }
@@ -95,6 +104,7 @@ export class ScheduleAlarm extends DurableObject<Env> {
         retry ? Date.now() : Math.max(due, Date.now()),
         await maintenanceForSchedule(this.env.DB, row),
       );
+      current();
       await this.ctx.storage.setAlarm(actual);
       if (!retry)
         await this.env.DB.prepare(
@@ -148,10 +158,11 @@ export class ScheduleAlarm extends DurableObject<Env> {
       return;
     }
     trace.jobId = id;
-    const pending = await this.inTurn(async () => {
+    const pending = await this.inTurn(async (current) => {
       const row = await readSchedule(this.env.DB, id);
       trace.phase = "plan";
       if (!row.enabled || !row.next_nominal_at) {
+        current();
         await this.ctx.storage.deleteAlarm();
         logAlarm({ event: "schedule_alarm", jobId: id, outcome: "disabled" });
         return null;
@@ -163,6 +174,7 @@ export class ScheduleAlarm extends DurableObject<Env> {
         rules,
       );
       const retry = row.kind === "collection" ? await retryableOccurrence(this.env.DB, id) : null;
+      current();
       if (retry) {
         const retryDue = afterMaintenance(now, rules);
         // Retain the next normal alarm even if this retry stops at any await.

@@ -2,7 +2,7 @@
 // operation (ADR 0048, ADR 0085), run on the shipped `dispatchOperations` and
 // the real migrations. The explorer decides when each D1 call answers and
 // whether it is lost, fails or lands after its caller gave up, when a tick
-// stops, and when the collector answers and what.
+// stops, and when the collector answers or is lost.
 import { expect, test } from "bun:test";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { OperationConnection } from "../packages/collection/src/operation-rpc";
@@ -288,7 +288,7 @@ const FAULTS = [
 ];
 // One order may contain up to this many stops and lost or late D1 answers.
 // Two hold for a free lease and one for a held one as well; they are searched
-// with fewer here for time (ADR 0085, second amendment of 2026-12-24).
+// with fewer here for time (ADR 0085, third amendment of 2026-12-24).
 const CASES: [OperationConnection["action"], boolean, number, string[]][] = [
   ["collect", false, 1, [...FAULTS, "collected"]],
   ["refresh-session", false, 1, [...FAULTS, "refreshed"]],

@@ -62,9 +62,10 @@ processorEnv["SCHEDULE_ALARMS"] = {
       },
     };
     // The real methods, without the platform constructor this runtime refuses.
-    return Object.assign(Object.create(ScheduleAlarm.prototype) as ScheduleAlarm, {
-      ctx: { storage, blockConcurrencyWhile: <T>(action: () => Promise<T>) => action() },
+    return Object.assign(Object.create(ScheduleAlarm.prototype) as object, {
+      ctx: { storage },
       env: processorEnv,
+      turn: Promise.resolve(),
     });
   },
 };

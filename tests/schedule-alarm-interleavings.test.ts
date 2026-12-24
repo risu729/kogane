@@ -36,6 +36,8 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 /** The longest a D1 call is taken to go unanswered. */
 const ANSWER_LIMIT = 2 * MINUTE;
+/** How long the object itself waits for its reads and claims (`TURN_LIMIT_MS`). */
+const TURN_LIMIT = 30_000;
 /** 06:25 in Tokyo, the job's daily time. */
 const NOMINAL = Date.UTC(2026, 0, 1, 21, 25);
 sqlite.exec("DROP TRIGGER maintenance_no_delete");
@@ -77,15 +79,30 @@ interface Work {
   kind: "alarm" | "repair" | "tick";
   /** Every answer it got and when: with its code, all that it remembers. */
   learned: unknown[];
+  /** It runs in a second object beside the first one. */
+  second: boolean;
+  /** It ended, but a D1 call it gave up on can still answer. */
+  returned: boolean;
 }
 /** Which call the running code belongs to, across its awaits. */
 const running = new AsyncLocalStorage<Work>();
 /** What some order led to, beyond the names of its steps. */
 const outcomes = new Set<string>();
 
-async function scenario(): Promise<Scenario> {
+/** `retry`: the first occurrence was already abandoned before its collector was called. */
+async function scenario(retry: boolean): Promise<Scenario> {
   sqlite.exec("BEGIN");
-  const world = new World(sqlite, NOMINAL);
+  const startMs = retry ? NOMINAL + 2 * HOUR : NOMINAL;
+  const world = new World(sqlite, startMs);
+  if (retry) {
+    const [first, next] = [NOMINAL, NOMINAL + DAY].map((ms) => new Date(ms).toISOString());
+    sqlite.exec(`INSERT INTO collection_schedule_occurrences
+      (id,schedule_id,nominal_at,started_at,status,failure_code,dispatch_protocol,attempt_ref)
+      VALUES('scheduled:${JOB}:${NOMINAL}','${JOB}','${first}','${first}','not_dispatched',
+        'not_dispatched',1,'first-attempt')`);
+    sqlite.exec(`UPDATE collection_schedules SET next_nominal_at='${next}',next_run_at='${next}'
+      WHERE id='${JOB}'`);
+  }
   world.install();
   let rows: Occurrence[] | null = null;
   const occurrences = () =>
@@ -103,7 +120,7 @@ async function scenario(): Promise<Scenario> {
       .get(JOB)!;
   const audited = () =>
     sqlite.query<{ n: number }, []>("SELECT count(*) AS n FROM audit_records").get()!.n;
-  let alarm: number | null = NOMINAL;
+  let alarm: number | null = startMs;
   let works: Work[] = [];
   let count = 0;
   /** Two objects ran at once: they share no queue, so only the next repair counts. */
@@ -114,12 +131,14 @@ async function scenario(): Promise<Scenario> {
   const ended = new Map<string, string>();
   let object = boot();
 
+  const active = (kind?: Work["kind"]) =>
+    works.some((work) => !work.returned && (kind === undefined || work.kind === kind));
   const collecting = () => world.calls.some((call) => call.label === "collector");
   /** The object stops: its calls never hear anything again. */
   const stop = () => {
     // The platform delivers the alarm again when its handler died, unless the
     // handler had already set the next one.
-    if (works.some((work) => work.kind === "alarm")) alarm ??= world.nowMs;
+    if (active("alarm")) alarm ??= world.nowMs;
     for (const work of works) if (work.kind !== "tick") world.kill(work.owner);
     world.zombies = world.zombies.filter(
       (zombie) => zombie.label !== "collector" && !zombie.label.endsWith(" read"),
@@ -176,19 +195,25 @@ async function scenario(): Promise<Scenario> {
     );
   }
 
-  const start = (kind: Work["kind"], action: () => Promise<unknown>) => {
-    const work: Work = { owner: `${kind} ${++count}`, kind, learned: [world.nowMs] };
+  const start = (kind: Work["kind"], action: () => Promise<unknown>, second = false) => {
+    const work: Work = {
+      owner: `${kind} ${++count}`,
+      kind,
+      learned: [world.nowMs],
+      second,
+      returned: false,
+    };
     works.push(work);
     const done = (failed: boolean) => {
       if (!works.includes(work)) return;
-      works = works.filter((entry) => entry !== work);
+      work.returned = true;
       if (kind === "alarm" && failed) alarm ??= world.nowMs;
-      if (kind === "repair" && !failed && works.length === 0 && !doubled) {
+      if (kind === "repair" && !failed && !active() && !doubled) {
         // A minute later when the alarm itself retries a failed write.
         const due = Math.max(Date.parse(job().next_nominal_at), world.nowMs + MINUTE);
         if (alarm === null || alarm > due) broken = "a repaired job would run late";
       }
-      if (works.length === 0) doubled = false;
+      if (!active()) doubled = false;
     };
     return world.as(work.owner, () =>
       running.run(work, () => {
@@ -220,8 +245,16 @@ async function scenario(): Promise<Scenario> {
       if (["completed", "uncertain", "failed"].includes(row.status)) ended.set(row.id, row.status);
       outcomes.add(`${row.status}${row.retry_claimed_at ? " after its retry" : ""}`);
     }
-    if (audited() !== current.length) broken = "a claim without exactly one audit record";
-    if (works.length === 0 && alarm === null) broken = "an enabled job has no alarm";
+    if (audited() + Number(retry) !== current.length)
+      broken = "a claim without exactly one audit record";
+    const planning = world.calls.filter(
+      (call) =>
+        !["marker", "collector", "result", "abandonment"].includes(call.label) &&
+        works.some((work) => work.owner === call.owner && !work.returned),
+    );
+    if (planning.some((call) => world.nowMs - call.sentMs >= TURN_LIMIT))
+      broken = "a call into the object waits for D1 without limit";
+    if (!active() && alarm === null) broken = "an enabled job has no alarm";
   };
   const step = (name: string, run: () => Promise<void> | void, fault = false): Step => ({
     name,
@@ -230,6 +263,9 @@ async function scenario(): Promise<Scenario> {
       await run();
       await settleRules();
       rows = null;
+      works = works.filter(
+        (work) => !work.returned || world.calls.some((call) => call.owner === work.owner),
+      );
       check();
     },
   });
@@ -237,7 +273,7 @@ async function scenario(): Promise<Scenario> {
   const remembered = (work: Work) => {
     const call = world.calls.find((entry) => entry.owner === work.owner);
     if (call?.label === "marker") return (call.binds as unknown[]).slice(1);
-    if (call?.label === "result") return (call.binds as unknown[]).slice(4);
+    if (call?.label === "result") return call.binds;
     if (call?.label === "run time" || call?.label === "abandonment") return call.binds;
     return work.learned;
   };
@@ -248,7 +284,6 @@ async function scenario(): Promise<Scenario> {
   return {
     steps() {
       const steps: Step[] = [];
-      const active = (kind: Work["kind"]) => works.some((work) => work.kind === kind);
       if (alarm !== null && alarm <= world.nowMs && !active("alarm"))
         steps.push(
           step("alarm fires", () => {
@@ -258,13 +293,13 @@ async function scenario(): Promise<Scenario> {
         );
       // The platform delivers an alarm at least once: here to a second object
       // while the first one, which it lost sight of, still runs.
-      if (works.filter((work) => work.kind === "alarm").length === 1)
+      if (active("alarm") && !doubled)
         steps.push(
           step(
             "alarm fires twice",
             () => {
               doubled = true;
-              return start("alarm", () => boot().alarm());
+              return start("alarm", () => boot().alarm(), true);
             },
             true,
           ),
@@ -290,7 +325,7 @@ async function scenario(): Promise<Scenario> {
             ),
           ),
         );
-      if (works.some((work) => work.kind !== "tick")) steps.push(step("object stops", stop, true));
+      if (active("alarm") || active("repair")) steps.push(step("object stops", stop, true));
       for (const call of world.calls)
         for (const fate of ["ok", "lost", "late"] as Fate[]) {
           // Only a write can land after its caller gave up. An answer that only
@@ -358,10 +393,13 @@ async function scenario(): Promise<Scenario> {
         occurrences().map((row) => ({ ...row, dispatched_at: row.dispatched_at !== null })),
         job(),
         alarm,
-        doubled && works.length > 0,
+        doubled,
+        [...contacted],
         works
           .map((work) => [
             work.kind,
+            work.second,
+            work.returned,
             remembered(work),
             world.calls
               .filter((call) => call.owner === work.owner)
@@ -387,12 +425,12 @@ async function scenario(): Promise<Scenario> {
   };
 }
 
-// Two faults hold as well; one is searched here for time (ADR 0085, second
+// Two faults hold as well; one is searched here for time (ADR 0085, third
 // amendment of 2026-12-24).
-test("an occurrence calls its collector at most once, up to one fault", async () => {
-  const found = await explore(scenario, { faults: 1, states: 60_000, stopAtViolation: true });
-  expect([...found.violations]).toEqual([]);
-  expect(
+const CASES: [string, boolean, string[]][] = [
+  [
+    "an occurrence",
+    false,
     [
       "object stops",
       "alarm fires twice",
@@ -408,6 +446,30 @@ test("an occurrence calls its collector at most once, up to one fault", async ()
       "not_dispatched",
       "uncertain",
       "completed after its retry",
-    ].filter((step) => !found.taken.has(step) && !outcomes.has(step)),
-  ).toEqual([]);
-}, 60_000);
+    ],
+  ],
+  [
+    "a retried occurrence",
+    true,
+    [
+      "object stops",
+      "alarm fires twice",
+      "alarm retry claim lost",
+      "alarm retry claim lands late",
+      "completed after its retry",
+      "not_dispatched after its retry",
+      "uncertain after its retry",
+    ],
+  ],
+];
+for (const [name, retry, reached] of CASES)
+  test(`${name} calls its collector at most once, up to one fault`, async () => {
+    outcomes.clear();
+    const found = await explore(() => scenario(retry), {
+      faults: 1,
+      states: 60_000,
+      stopAtViolation: true,
+    });
+    expect([...found.violations]).toEqual([]);
+    expect(reached.filter((step) => !found.taken.has(step) && !outcomes.has(step))).toEqual([]);
+  }, 60_000);

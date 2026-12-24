@@ -411,34 +411,40 @@ processor tick. Searching those two the same way found:
    `failed`. A start is closed after an hour and a tick ends long before that,
    so this is not known to have happened.
 
-No order starts an occurrence or a request twice.
+No order searched starts an occurrence or a request twice.
 
 **Decision.**
 
 1. `ScheduleAlarm` keeps its own queue (`inTurn`) for the repair and for the
-   alarm's planning. An error reaches the caller and resets nothing: the tick
-   repairs again five minutes later, and the alarm tries again after a minute. A
-   turn waits at most 30 seconds for the one before it. The queue only keeps a
-   reservation from being set from an old row; at most one start per occurrence
-   comes from the compare-and-set statements, which hold without it.
+   alarm's planning. An error, or 30 seconds without an end, reaches the caller
+   and resets nothing: the tick repairs again five minutes later, and the alarm
+   tries again after a minute. An answer that comes after the 30 seconds sets no
+   reservation and claims nothing. The queue only keeps a reservation from being
+   set from an old row; at most one start per occurrence comes from the
+   compare-and-set statements, which hold without it.
 2. A request fails only together with its execution, in the same batch.
 
 **How it was checked.** `tests/schedule-alarm-interleavings.test.ts` runs the
-shipped `ScheduleAlarm` over two daily occurrences, with the tick's repair and
-abandonment and with an alarm delivered twice.
-`tests/operation-dispatch-interleavings.test.ts` runs the shipped
-`dispatchOperations` with two overlapping ticks and one request. Both use the
-real migrations and try every order in which D1 calls answer, are lost or land
-late, a process stops and a collector answers. In every order an occurrence or
-request calls its collector at most once and only after its durable marker, a
-recorded end never changes, a contacted provider is never recorded as not
-contacted, and an enabled job keeps an alarm. The old code fails in both. The
-suite searches one stop or lost answer per order; two were searched once for the
-alarm and for a request with a free lease, and found nothing. Removing
-one of 14 guards at a time made the search fail for nine. The other five stand
+shipped `ScheduleAlarm` over two daily occurrences, and from an occurrence that
+is due for its one retry, with the tick's repair and abandonment and with an
+alarm delivered twice. `tests/operation-dispatch-interleavings.test.ts` runs the
+shipped `dispatchOperations` with two overlapping ticks and one request. Both
+use the real migrations and try every order in which D1 calls answer, are lost
+or land late, a process stops and a collector answers or is lost. In all of them
+an occurrence or request calls its collector at most once and only after its
+durable marker, a recorded end never changes, a contacted provider is never
+recorded as not contacted, and an enabled job keeps an alarm. The old code fails
+in both.
+
+The suite allows one stop or lost answer per order, and none for a request that
+finds the lease held. Two for the alarm and for a collection request with a free
+lease, and one with a held lease, were searched once and found nothing. Of 17
+guards removed one at a time, 12 made the search fail. The other five stand
 behind another guard; two pairs of them removed together failed too.
 
-**Remaining limits.** The platform is modelled, not run: an object's reset and a
-second delivery of its alarm follow Cloudflare's documentation. A deployment
-still resets the objects it replaces, and a collection running then ends as
-`uncertain`.
+**Remaining limits.** Not searched: an operator who saves the job meanwhile,
+maintenance windows, a D1 answer that takes longer than two minutes, a collector
+that answers with a failure, and following a collected request to publication.
+The platform is modelled: an object's reset and a second delivery of its alarm
+follow Cloudflare's documentation. A deployment still resets the objects it
+replaces, and a collection running then ends as `uncertain`.
