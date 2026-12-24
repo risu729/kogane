@@ -1,8 +1,11 @@
 // Materialize the filtered candidate keys before replacement joins: otherwise
 // SQLite may drive from every historical replacement and repeat candidate work.
+// Materialize the registry too: it is the bound JSON list of deployed parsers,
+// and the join below would otherwise parse the whole list again for every
+// candidate (ADR 0129, amendment 2026-12-24).
 // A per-artifact call keeps a direct key predicate rather than an optional OR.
 export function retireReplacedJobsSql(artifactScoped: boolean): string {
-  return `WITH registry AS (
+  return `WITH registry AS MATERIALIZED (
       SELECT json_extract(value,'$.name') AS name, json_extract(value,'$.version') AS version,
         json_extract(value,'$.parts[0]') AS major, json_extract(value,'$.parts[1]') AS minor,
         json_extract(value,'$.parts[2]') AS patch FROM json_each(?1)
