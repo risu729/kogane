@@ -298,7 +298,7 @@ shows:
   内容, クラス, 運賃種別, 加算マイル, ボーナス, 減算マイル, 合計 and プレミアム
   ポイント. A select offers 30, 50, 100 or all rows.
 
-Only the header row was present, so the shape of an activity row is unknown, and
-so is a balance above zero. From Cloudflare's Browser Rendering API the same
-address showed the member login form without CAPTCHA code. A fresh sign-in was
-not tried.
+Not verified: the layout of an activity row and of the balance amounts. A reader
+must refuse a layout it has not seen. From Cloudflare's Browser Rendering API
+the same address showed the member login form without CAPTCHA code. A fresh
+sign-in was not tried.

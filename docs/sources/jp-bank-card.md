@@ -506,10 +506,13 @@ An agent opened the member site in the owner's Chrome at about 14:20 UTC and was
 signed in without a visible challenge. No payment, point or setting control was
 used, and no value was recorded.
 
-The site is `www.jp-bank-card.jp`. Its pages and calls have the same paths as
-the [Vpass collector](../../services/collector-vpass/README.md) uses on
+The site is `www.jp-bank-card.jp`. Its My Page path and two calls,
+`web_meisai_top/v1` and `dropdownlist_init/v1`, are the same as those the
+[Vpass collector](../../services/collector-vpass/README.md) uses on
 `www.smbc-card.com`, which supports the hypothesis in
-[section 8](#8-public-third-party-clients-and-concrete-transportauth).
+[section 8](#8-public-third-party-clients-and-concrete-transportauth). The login
+differs from both the web and the Android sign-in of that collector, and the
+collector does not read the points page. The response fields were not compared.
 
 | Page | Shows | Calls seen |
 | --- | --- | --- |
@@ -522,7 +525,8 @@ the [Vpass collector](../../services/collector-vpass/README.md) uses on
   It posts `userid` and `password` to
   `https://www.jp-bank-card.jp/memapi/jaxrs/xt_login/idpw/v1`.
 - The statement month list had 18 entries, counting its label and a combined
-  entry for future months.
+  entry for future months. How that fits the documented 15 months was not
+  checked.
 - From a cloud session, headless Chromium and impit both got a 403 from this
   host. Cloudflare's Browser Rendering API got the home page. The Vpass
   collector's plain requests may therefore not work here.

@@ -361,26 +361,28 @@ transfer or setting control was used, and no value was recorded.
 
 **Login.** The balance link on the mileage home leads to `jallogin.jal.co.jp`,
 which offers a passkey first and a password as the alternative. The passkey
-signed in without a one-time code. This answers what the
-[mileage home check](#mileage-home) left open. The login form also loaded from
-Cloudflare's Browser Rendering API.
+signed in without a one-time code. This settles only that the sign-in behind the
+balance link works in that browser. Session lifetime, plain HTTP reads and
+unattended access stay open. The login form also loaded from Cloudflare's
+Browser Rendering API.
 
 **Page.** `https://www121.jal.co.jp/JmbWeb/JR/CnfMlg_ja.do` (マイル詳細) shows,
 in this order:
 
 - the valid balance with its date;
-- `table.termmile`, the miles by expiry. An account whose miles do not expire
-  gets the text `積算されたﾏｲﾙの有効期限はございません。` instead of rows;
+- `table.termmile`, the miles by expiry. The page can say
+  `積算されたﾏｲﾙの有効期限はございません。` instead of rows, and when it does so
+  was not established;
 - lifetime figures, which are not a balance;
 - `table.mileTable`, the activity. Its columns are 日付 (`YY/MM/DD`), 内容,
-  マイル, ボーナスマイル, 合計マイル, 有効マイル, FLY ON ポイント and 回数.
-  The first row is the opening balance (`～YYYY年MM月DD日まで`). Card rows can
-  be negative, and flight rows carry extra cells.
+  マイル, ボーナスマイル, 合計マイル, 有効マイル, FLY ON ポイント and 回数. The
+  first row is the opening balance (`～YYYY年MM月DD日まで`). Amounts can be
+  negative, and the number of cells differs between row types.
 
 The select `strAcuSrchTrm` has five choices: the current period, three earlier
 ones and all of them together. More detail on expiry and lifetime figures is
 behind script links that were not opened.
 
 The [reader](#jmb-balance-projection) accepts the mileage home only. This page
-needs its own artifact and reader. Not checked: a cancelled award, a balance
-with expiring miles, and whether the passkey works from Cloudflare.
+needs its own artifact and reader. Not checked: a cancelled award, the layout of
+a filled expiry row, and whether the passkey works from Cloudflare.

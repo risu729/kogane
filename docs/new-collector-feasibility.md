@@ -161,19 +161,20 @@ form.
 
 After EPOS, work started on 2026-12-24 on My Digital Connect, WESTER, Recruit
 with Ponta, and Yodobashi, under the owner's 2026-12-21 14:27 UTC request for
-read-only web implementation. Each has a merged reader, a member check, and
-entry pages that loaded from Cloudflare without a refusal or CAPTCHA code. The
-owner also gave My Digital Connect
+read-only web implementation. Each has a merged reader and a member check.
+WESTER, Recruit and Yodobashi showed their login form from Cloudflare without a
+refusal or CAPTCHA code. My Digital Connect showed only its brand selection
+page, and Ponta uses the form of Recruit. The owner also gave My Digital Connect
 [high priority](https://github.com/risu729/kogane/issues/458#issuecomment-7947343894).
 Recruit and Ponta share one host and login form, so an agent proposed one
 collector for both, with a separate run for each source. Earlier sign-ins at
 these sources met challenges, uncertain submits or a retry limit, so a fresh
-unattended sign-in is unverified for all of them and their schedules stay
-disabled until one works.
+unattended sign-in is unverified for all of them, and no schedule is enabled
+until one works.
 
 ## Member sign-ins, 2026-12-24 UTC
 
-Between 14:08 and 14:37 UTC an agent opened member pages in the owner's own
+Between 14:08 and 14:30 UTC an agent opened member pages in the owner's own
 Chrome, where the owner's password manager signs in. The owner allowed signing
 in to all of these sites to look (14:05 UTC). No setting was changed and no
 notice was acknowledged. A sign-in there does not prove that a collector can
@@ -183,7 +184,7 @@ sign in from Cloudflare.
 | --- | --- | --- |
 | Smart EX [#460](https://github.com/risu729/kogane/issues/460) | Signed in with ID and password, no code ([record](sources/smart-ex.md#member-check-2026-12-24-utc)) | Collector, after a sign-in test from Cloudflare |
 | JAL Mileage Bank [#497](https://github.com/risu729/kogane/issues/497) | Signed in with a passkey, no code ([record](sources/jal.md#mileage-detail-page-2026-12-24-utc)) | Collector, after a sign-in test from Cloudflare |
-| JP BANK Card [#481](https://github.com/risu729/kogane/issues/481) | Signed in, no challenge seen ([record](sources/jp-bank-card.md#member-check-2026-12-24-utc)) | Collector on the Vpass model, after a sign-in test from Cloudflare |
+| JP BANK Card [#481](https://github.com/risu729/kogane/issues/481) | Signed in, no challenge seen ([record](sources/jp-bank-card.md#member-check-2026-12-24-utc)) | Collector that may reuse the Vpass statement reads. The sign-in needs its own route and a test from Cloudflare |
 | ANA Mileage Club [#495](https://github.com/risu729/kogane/issues/495) | A session was already open ([record](sources/ana.md#mileage-statement-page-2026-12-24-utc)) | Check a fresh sign-in; the statement page asks for the login again from another browser |
 | JRE POINT [#493](https://github.com/risu729/kogane/issues/493) | Signed in through JRE ID. My Page shows the total, limited-time points and the nearest expiry. The history asks for a second password. | Blocked: the site refused both cloud networks |
 | Moppy [#506](https://github.com/risu729/kogane/issues/506) | A session was already open and the page has the shape the reader accepts | A fresh sign-in, which may meet reCAPTCHA or face verification |
@@ -198,6 +199,11 @@ On 2026-12-24 the owner also decided:
 
 - 14:06 UTC: a sign-in that extends the expiry of Moppy or Point Income points
   is fine, so that is no reason to hold them.
+- 14:25 and 14:27 UTC: create an empty Worker for each of seven collectors (My
+  Digital Connect, WESTER, Recruit with Ponta, Yodobashi, JP BANK Card, JAL
+  Mileage Bank and Smart EX) through
+  [the infra procedure](ci-cd.md#required-github-and-cloudflare-settings), and
+  let the deploy token edit them.
 - 14:26 UTC: nothing is collected from Amazon
   [#485](https://github.com/risu729/kogane/issues/485), because it blocks
   automated access. Rakuten
@@ -213,5 +219,5 @@ On 2026-12-24 the owner also decided:
   looked at. Their issues stay open and nobody works on them for now.
 
 Washington Net [#467](https://github.com/risu729/kogane/issues/467) and Ikyu.com
-[#509](https://github.com/risu729/kogane/issues/509) are closed because the
-owner cancelled both memberships.
+[#509](https://github.com/risu729/kogane/issues/509) are closed as not planned;
+the issues say why.
