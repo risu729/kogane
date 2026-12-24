@@ -1,5 +1,5 @@
 // A terminal the reader refuses as `terminal_too_large` is recorded without ever
-// holding its bytes whole, and its bytes are read at most once: not when CORE
+// holding its bytes whole, and its bytes are read once per object: not when CORE
 // already recorded the object, when R2 keeps its SHA-256, or over the byte cap.
 //
 // The reader refuses anything over 8 MiB, and an object of that kind can be
@@ -193,8 +193,8 @@ function blockedStages(harness: CollectionHarness): (string | null)[] {
   ).map((row) => row.evidence_ref);
 }
 
-test("a terminal larger than memory is blocked under its streamed digest, never buffered", async () => {
-  const size = 64 * MIB + 3;
+test("a terminal that cannot be buffered is blocked under its streamed digest, never buffered", async () => {
+  const size = 40 * MIB + 3;
   const { harness, bucket } = await oversizedHarness(size, false);
   await persistSyntheticRun(harness, { run: { runId: "run-later" } });
 
@@ -351,4 +351,25 @@ test("a corrupt terminal under the cap keeps the digest of its stored bytes", as
   expect(row?.terminal_digest).toBe(await sha256Hex(bytes));
   // The digest is of the very bytes the reader refused: no second read.
   expect(gets).toBe(1);
+});
+
+test("only the same run under the same contract version is answered from its row", async () => {
+  // Two runs whose terminals are the same object to R2: one size, one etag.
+  const { harness, bucket } = await oversizedHarness(8 * MIB + 1, false);
+  await register(harness);
+  const get = bucket.get.bind(bucket);
+  const other = terminalKey(SOURCE, "run-other");
+  bucket.get = (key) => get(key === other ? bucket.key : key);
+  expect(
+    await registerCollectionRun(harness.env, { source: SOURCE, runId: "run-other" }),
+  ).toMatchObject({ outcome: "blocked", recorded: false });
+  expect(runRow(harness, "run-other")).toHaveLength(1);
+
+  // Stand-in for a bump of the contract version, in this synthetic store only.
+  harness.db.exec(`
+    DROP TRIGGER collection_runs_progress_only;
+    UPDATE collection_runs SET registration_contract_version = 'terminal-registration-v0';
+  `);
+  expect(await register(harness)).toMatchObject({ outcome: "blocked", recorded: false });
+  expect(runRow(harness, "run-oversized")).toHaveLength(2);
 });

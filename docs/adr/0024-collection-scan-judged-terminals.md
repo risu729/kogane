@@ -13,7 +13,7 @@
   [amendment of 2026-11-19](#amendment-2026-11-19-a-continuation-answered-from-its-row-spends-no-continuation)
   is accepted (merged 2026-11-20 in
   [#1443](https://github.com/risu729/kogane/pull/1443)); the
-  [amendment of 2026-12-24](#amendment-2026-12-24-an-oversized-terminal-is-hashed-at-most-once-and-only-up-to-256-mib)
+  [amendment of 2026-12-24](#amendment-2026-12-24-an-oversized-terminal-is-hashed-once-per-object-and-only-up-to-64-mib)
   is proposed
 - Date: 2026-09-26
 - Amends: [ADR 0010](0010-terminal-registration-budget.md) (how the scan's
@@ -698,7 +698,7 @@ never continued.
 
 The existing collection scan suites pass unchanged.
 
-## Amendment 2026-12-24: an oversized terminal is hashed at most once, and only up to 256 MiB
+## Amendment 2026-12-24: an oversized terminal is hashed once per object, and only up to 64 MiB
 
 - Status: proposed
 - Decided in: [#1629](https://github.com/risu729/kogane/issues/1629) (the order
@@ -723,9 +723,9 @@ For a terminal refused as `terminal_too_large`, in this order:
    that row answers. It costs the terminal read and one statement.
 2. **R2 has the digest.** When R2 returns `checksums.sha256`, that is recorded.
    R2 checked it against the bytes on upload.
-3. **Up to 256 MiB** (`MAX_HASHED_TERMINAL_BYTES`) the body is hashed as it
+3. **Up to 64 MiB** (`MAX_HASHED_TERMINAL_BYTES`) the body is hashed as it
    streams.
-4. **Over 256 MiB** the digest is the SHA-256 of the text
+4. **Over 64 MiB** the digest is the SHA-256 of the text
    `r2-metadata-v1:<size>:<etag>`.
 
 The `persisted` `blocked` stage's `evidence_ref` states what the digest is:
@@ -734,13 +734,18 @@ The `persisted` `blocked` stage's `evidence_ref` states what the digest is:
 
 **A metadata digest never proves content.** It identifies one stored object, so
 that a walk finds its row again. Two objects with the same bytes can have two
-metadata digests, and nothing may compare one with a content SHA-256. The stage
-tells them apart, not the 64 hexadecimal digits in `terminal_digest`.
+metadata digests. The stage tells the two kinds apart, not the 64 hexadecimal
+digits in `terminal_digest`. The check for two manifests under one run id does
+compare them, and rightly finds them different: an object over the cap is never
+the same bytes as a valid terminal.
 
-**The cap.** A tick gives at most five first verdicts, so it hashes at most 1.25
-GiB. Hashing took about 0.8 seconds of CPU per GiB locally; at a hundred times
-that, a tick would still be within the 300 seconds. The rate in production is
-not measured.
+**The cap.** A tick attempts at most 50 terminals: 25 pending runs and one page
+of 25. The five registrations of a tick do not bound the hashing, because an
+object that finds its row again and a body that fails midway spend none. So a
+tick hashes at most 3.2 GiB. Hashing took about 0.8 seconds of CPU per GiB
+locally; at a hundred times that, a tick would take 250 of its 300 seconds. The
+rate in production is not measured. A valid terminal is at most 8 MiB, so
+nothing is lost by a low cap.
 
 A terminal under 8 MiB that is refused for what it says is now recorded under
 the SHA-256 the reader computed, without reading the object a second time.
@@ -765,6 +770,8 @@ the SHA-256 the reader computed, without reading the object a second time.
   it they are a new row.
 - An object replaced between the refusal and the hash is not recorded: the call
   throws and the next attempt judges the object that is there.
+- Two deliveries of one object at the same moment can both hash it, and leave
+  one row with two equal stages.
 - No migration. A later change of the cap does not judge an object again,
   because step 1 accepts either form.
 

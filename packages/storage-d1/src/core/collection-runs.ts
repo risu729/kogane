@@ -94,7 +94,9 @@ export function readCollectionRunsFor(
  * The blocked row one of these `persisted` evidence references names, or null.
  * The references state which stored object a refusal judged (ADR 0024,
  * amendment of 2026-12-24), so a refusal of the same object is answered
- * without its digest, and so without its bytes.
+ * without its digest, and so without its bytes. The `+` keeps SQLite on the
+ * run's own stages: without table statistics it would otherwise walk every
+ * blocked `persisted` stage there is.
  */
 export function readRunBlockedForObject(
   db: D1Like,
@@ -108,7 +110,7 @@ export function readRunBlockedForObject(
         AND blocked_code IS NOT NULL
         AND EXISTS (SELECT 1 FROM collection_run_stages s
                      WHERE s.collection_run_id = collection_runs.id AND s.stage = 'persisted'
-                       AND s.state = 'blocked' AND s.evidence_ref IN (?4, ?5))
+                       AND +s.state = 'blocked' AND s.evidence_ref IN (?4, ?5))
       ORDER BY id LIMIT 1`,
     [run.source, run.runId, run.registrationContractVersion, ...evidenceRefs],
   );

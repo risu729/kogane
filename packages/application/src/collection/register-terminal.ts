@@ -821,10 +821,10 @@ async function descriptorDigest(request: ArtifactRequest, runId: number): Promis
 
 /**
  * The most bytes of a refused terminal that are read to hash it (ADR 0024,
- * amendment of 2026-12-24). A tick makes at most five first verdicts, so it
- * hashes at most 1.25 GiB.
+ * amendment of 2026-12-24). A tick attempts at most 50 terminals, 25 pending
+ * and 25 listed, so it hashes at most 3.2 GiB.
  */
-export const MAX_HASHED_TERMINAL_BYTES = 256 * 1024 * 1024;
+export const MAX_HASHED_TERMINAL_BYTES = 64 * 1024 * 1024;
 
 /**
  * What a refused terminal's `persisted` stage says its row's digest is. Both

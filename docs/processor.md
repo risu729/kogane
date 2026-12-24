@@ -94,7 +94,7 @@ nothing:
 
 Such an answer costs three operations of the invocation's budget (the terminal
 read, the conditional insert and the row read) for a registered or blocked run,
-four for a corrupt terminal already recorded (it reads the bytes twice), and
+two for an oversized terminal already recorded (the lookup finds its row), and
 five for a retryable run within its interval (two stage reads more); it writes
 nothing. A page of 25 such terminals costs at most 125 of the 500, plus the
 scan's own four (the list, the pending read, the state read and the state
@@ -211,12 +211,12 @@ the bytes it read. One it refuses as `terminal_too_large` (over 8 MiB) is not
 read at all: the reader cancels its body and hands back the object's size, etag
 and the SHA-256 R2 keeps, if any. Such an object can be any size R2 stores, so
 registration reads its bytes last
-([ADR 0024](adr/0024-collection-scan-judged-terminals.md#amendment-2026-12-24-an-oversized-terminal-is-hashed-at-most-once-and-only-up-to-256-mib)):
+([ADR 0024](adr/0024-collection-scan-judged-terminals.md#amendment-2026-12-24-an-oversized-terminal-is-hashed-once-per-object-and-only-up-to-64-mib)):
 
 1. A block already recorded for this run and this object (same size and etag)
    answers, and no byte is read.
 2. The SHA-256 R2 keeps, because the writer declared it on the put, is recorded.
-3. Up to 256 MiB (`MAX_HASHED_TERMINAL_BYTES`), the body is hashed as it streams
+3. Up to 64 MiB (`MAX_HASHED_TERMINAL_BYTES`), the body is hashed as it streams
    (`sha256HexOfStream` in `packages/collection/src/stream-digest.ts`:
    Cloudflare's `crypto.DigestStream` in Workers, `Bun.CryptoHasher` under Bun),
    one chunk in memory at a time.

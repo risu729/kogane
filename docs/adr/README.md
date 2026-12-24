@@ -78,8 +78,9 @@ for current behavior.
 - [ADR 0022: Give registered shared-R2 artifacts their parser dataset](0022-registration-artifact-datasets.md)
 - [ADR 0023: Do not trust a card binding for collector-vpass runs until the collector writes one](0023-vpass-collector-card-binding.md)
 - [ADR 0024: The collection scan does not spend registrations on terminals already judged](0024-collection-scan-judged-terminals.md)
-  — amendment 2026-12-24 (proposed): an oversized terminal is hashed at most
-  once, and over 256 MiB it is recorded under a digest of its size and etag
+  — amendment 2026-12-24 (proposed): an oversized terminal is hashed once
+  per stored object, and over 64 MiB it is recorded under a digest of its size
+  and etag
 - [ADR 0025: The MyJCB metadata extractor reads both manifest shapes](0025-myjcb-shared-manifest-metadata.md)
 - [ADR 0026: A collector's unit coverage is a claim about what the run set out to collect](0026-collector-unit-coverage.md)
 - [ADR 0027: The MoneyForward collector derives the account identity the parser requires](0027-moneyforward-collector-account-identity.md)
