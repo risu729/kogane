@@ -75,16 +75,25 @@ export class ManagedContainer {
     private readonly options: ManagedContainerOptions,
   ) {
     this.#owner = new ContainerRunOwner(ctx.storage, {
-      running: () => this.#container.running,
+      running: () => this.#running,
       destroy: () => this.#container.destroy(),
       start: (run) => this.#start(run),
       reset: () => ctx.abort("container_destroy_stuck"),
     });
   }
 
+  get #running(): boolean {
+    return this.ctx.container?.running === true;
+  }
+
   get #container(): NonNullable<ManagedContext["container"]> {
     if (this.ctx.container === undefined) throw new Error("container_unavailable");
     return this.ctx.container;
+  }
+
+  /** A run that is no collection, and that any collection may stop. */
+  async subordinateRun(): Promise<ContainerRun> {
+    return { runId: crypto.randomUUID(), startedAt: await this.#owner.latestStart() };
   }
 
   /** Starts a fresh container for `run`, ending one that another run left. */
@@ -119,7 +128,7 @@ export class ManagedContainer {
    * container works: its alarm is the one that stops it.
    */
   async requestCheck(workerVersion: string): Promise<boolean> {
-    if (this.#container.running) return false;
+    if (this.#running) return false;
     await this.ctx.storage.put(ALARM_KEY, workerVersion);
     await this.ctx.storage.setAlarm(Date.now() + 1000);
     return true;
@@ -133,10 +142,18 @@ export class ManagedContainer {
       await this.ctx.storage.delete(ALARM_KEY);
       return check(requested);
     }
-    if (!this.#container.running) return;
-    const startedAt = new Date().toISOString();
-    await this.#owner.standAside({ runId: crypto.randomUUID(), startedAt });
-    this.options.log("error", { phase: "hard-limit" });
+    if (!this.#running) return;
+    const run = await this.subordinateRun();
+    try {
+      await this.#owner.standAside(run);
+    } catch (error) {
+      // A collection began meanwhile: it has stopped the container, and set
+      // the alarm of its own.
+      if ((await this.#owner.latestStart()) !== run.startedAt) return;
+      throw error;
+    }
+    // Past its limit, or left by a check that was interrupted.
+    this.options.log("error", { phase: "stopped-by-alarm" });
   }
 
   async #start(run: ContainerRun): Promise<void> {
@@ -148,6 +165,8 @@ export class ManagedContainer {
     // Before the start, so nothing can leave a container without its limit.
     await this.ctx.storage.setAlarm(began + this.options.hardLimitMs);
     await container.interceptOutboundHttp(this.options.relayHost, this.options.relay(run) as never);
+    // Another run may have taken over during the two calls above.
+    if (!(await this.#owner.owns(run.runId))) throw new Error("container_run_superseded");
     container.start({
       image,
       instance: "basic",
@@ -155,13 +174,19 @@ export class ManagedContainer {
       env: this.options.env,
     });
     let exited = false;
-    const stopped = (outcome: "stopped" | "failed") => {
+    const stopped = (outcome: "stopped" | "failed", error?: unknown) => {
       exited = true;
-      this.options.log("log", { phase: "exited", runId: run.runId, outcome });
+      const exitCode = (error as { exitCode?: unknown } | undefined)?.exitCode;
+      this.options.log("log", {
+        phase: "exited",
+        runId: run.runId,
+        outcome,
+        ...(Number.isSafeInteger(exitCode) ? { exitCode } : {}),
+      });
     };
     void container.monitor().then(
       () => stopped("stopped"),
-      () => stopped("failed"),
+      (error: unknown) => stopped("failed", error),
     );
     await container.setInactivityTimeout(INACTIVITY_MS);
     const health = await this.#ready(began, () => exited);

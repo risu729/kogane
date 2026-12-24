@@ -1,6 +1,6 @@
 // The Durable Object-managed container that will take over the collection
-// (ADR 0043, amendment of 2026-12-24). Until then it only proves, after each
-// collection, that a container started this way reaches the relay. Its relay
+// (ADR 0043, amendment of 2026-12-24). Until then it only proves, after a
+// collection ran, that a container started this way reaches the relay. Its relay
 // leads to this Worker alone, so it cannot contact the provider.
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import {
@@ -8,6 +8,7 @@ import {
   type ManagedContext,
 } from "../../../packages/collection/src/managed-container";
 import type { ContainerRun } from "../../../packages/collection/src/container-run";
+import type { ScheduledResult } from "../../../packages/collection/src/schedule-result";
 import { safeErrorDetails } from "../../../packages/collector-diagnostics/src/index";
 import { logEvent, withRunId } from "./log-context";
 import { managedContainer, openRelay, PROBE_EGRESS_HOST } from "./worker";
@@ -62,7 +63,7 @@ export class GlobalPassCollector extends DurableObject<Env> {
 
   /** Starts the container, lets its browser open this Worker's `/health`, stops it. */
   async #check(workerVersion: string): Promise<void> {
-    const run = { runId: crypto.randomUUID(), startedAt: new Date().toISOString() };
+    const run = await this.#container.subordinateRun();
     const record: Record<string, unknown> = {
       event: "globalpass-managed-check",
       runId: run.runId,
@@ -109,10 +110,24 @@ export class GlobalPassCollector extends DurableObject<Env> {
   }
 }
 
-/** Asks for the check without waiting for it. It never changes a collection's result. */
+/**
+ * Asks for the check after a collection that ran. Not after a refused lease or
+ * a deferral: another run may be collecting then.
+ */
+export function checkRelayAfter(
+  result: ScheduledResult,
+  env: Env,
+  ctx: Pick<ExecutionContext, "waitUntil">,
+): void {
+  if (result.runIds.length > 0) ctx.waitUntil(requestRelayCheck(env));
+}
+
+/** It never changes a collection's result. */
 export async function requestRelayCheck(env: Env): Promise<void> {
   try {
-    await managedContainer(env).requestCheck(env.CF_VERSION_METADATA.id);
+    const requested = await managedContainer(env).requestCheck(env.CF_VERSION_METADATA.id);
+    if (!requested)
+      logEvent("warn", JSON.stringify({ event: "globalpass-managed-check", outcome: "skipped" }));
   } catch (error) {
     logEvent(
       "error",

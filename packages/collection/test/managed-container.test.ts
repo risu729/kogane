@@ -26,7 +26,12 @@ afterEach(() => {
 });
 
 function platform(
-  options: { answers?: () => Response; exits?: boolean; images?: Record<string, string> } = {},
+  options: {
+    answers?: () => Response;
+    exits?: boolean;
+    images?: Record<string, string>;
+    absent?: boolean;
+  } = {},
 ) {
   const events: string[] = [];
   const logs: Record<string, unknown>[] = [];
@@ -34,6 +39,7 @@ function platform(
   const requests: { url: string; init?: RequestInit | undefined }[] = [];
   const state = { running: false, alarm: null as number | null, started: undefined as unknown };
   let exit: (error?: Error) => void = () => undefined;
+  let relayed: () => Promise<unknown> = async () => undefined;
   const ctx: ManagedContext = {
     container: {
       get running() {
@@ -66,7 +72,11 @@ function platform(
         },
       }),
       setInactivityTimeout: async (ms) => void events.push(`inactivity ${ms}`),
-      interceptOutboundHttp: async (host, binding) => void events.push(`relay ${host} ${binding}`),
+      interceptOutboundHttp: async (host, binding) => {
+        events.push(`relay ${host} ${binding}`);
+        void relayed();
+        for (let turn = 0; turn < 20; turn++) await Promise.resolve();
+      },
     },
     storage: {
       get: async <T>(key: string) => stored.get(key) as T | undefined,
@@ -79,6 +89,7 @@ function platform(
     },
     abort: () => undefined,
   };
+  if (options.absent) delete ctx.container;
   const create = () =>
     new ManagedContainer(ctx, {
       port: 8080,
@@ -89,7 +100,16 @@ function platform(
       version: "version-1",
       log: (level, record) => void logs.push({ level, ...record }),
     });
-  return { create, container: create(), events, logs, requests, state };
+  return {
+    create,
+    container: create(),
+    events,
+    logs,
+    requests,
+    state,
+    exit: (error?: Error) => exit(error),
+    onRelay: (action: () => Promise<unknown>) => void (relayed = action),
+  };
 }
 const run = (runId: string, second = 0) => ({
   runId,
@@ -169,6 +189,58 @@ test("a requested check runs once from the alarm, not beside a working container
   expect(state.alarm).toBe(limit);
 });
 
+test("a collection stops the check and is never outranked by it", async () => {
+  const { container, events, state } = platform();
+  await container.standAside(run("collected", 5));
+  const check = await container.subordinateRun();
+  expect(check.startedAt).toBe(run("collected", 5).startedAt);
+  await container.beginRun(check);
+  // The collection took its time before the check began, and asks after it.
+  await container.standAside(run("next", 6));
+  expect(state.running).toBe(false);
+  expect(events.at(-1)).toBe("destroy");
+  await expect(container.beginRun(check)).rejects.toThrow("container_run_superseded");
+});
+
+test("a run that is superseded while it prepares starts nothing", async () => {
+  const setup = platform();
+  setup.onRelay(() => setup.container.standAside(run("b", 1)));
+  await expect(setup.container.beginRun(run("a"))).rejects.toThrow("container_run_superseded");
+  expect(setup.events).not.toContain("start");
+  expect(setup.state.running).toBe(false);
+});
+
+test("an alarm that meets a new collection leaves its container alone", async () => {
+  const { container, state } = platform();
+  await container.beginRun(run("a"));
+  const asked = spyOn(container, "subordinateRun").mockResolvedValue(run("old", -1));
+  await container.alarm(async () => undefined);
+  asked.mockRestore();
+  expect(state.running).toBe(true);
+});
+
+test("an object without a container has nothing to stop", async () => {
+  const setup = platform({ absent: true });
+  await setup.container.standAside(run("a"));
+  await setup.container.alarm(async () => undefined);
+  await expect(setup.container.beginRun(run("b", 1))).rejects.toThrow("container_unavailable");
+});
+
+test("an exit is logged with its code only", async () => {
+  const setup = platform();
+  await setup.container.beginRun(run("a"));
+  setup.exit(Object.assign(new Error("private text"), { exitCode: 137 }));
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(setup.logs.at(-1)).toEqual({
+    level: "log",
+    phase: "exited",
+    runId: "a",
+    outcome: "failed",
+    exitCode: 137,
+  });
+});
+
 test("the stored alarm stops a container its restarted object forgot", async () => {
   const { create, container, events, logs, state } = platform();
   await container.beginRun(run("a"));
@@ -179,7 +251,7 @@ test("the stored alarm stops a container its restarted object forgot", async () 
   });
   expect(state.running).toBe(false);
   expect(events.at(-1)).toBe("destroy");
-  expect(logs.at(-1)).toEqual({ level: "error", phase: "hard-limit" });
+  expect(logs.at(-1)).toEqual({ level: "error", phase: "stopped-by-alarm" });
   expect((await restarted.fetch("a", "/collect", {})).status).toBe(409);
   // Nothing runs any more: a late alarm does nothing.
   const count = events.length;

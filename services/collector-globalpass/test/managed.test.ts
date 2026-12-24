@@ -14,7 +14,8 @@ class Base {
   ) {}
 }
 mock.module("cloudflare:workers", () => ({ DurableObject: Base, WorkerEntrypoint: Base }));
-const { GlobalPassCollector, GlobalPassRelay, requestRelayCheck } = await import("../src/managed");
+const { checkRelayAfter, GlobalPassCollector, GlobalPassRelay, requestRelayCheck } =
+  await import("../src/managed");
 
 const spies: ReturnType<typeof spyOn>[] = [];
 afterEach(() => {
@@ -35,13 +36,15 @@ function collector(answer: (path: string) => Response) {
   const stored = new Map<string, unknown>();
   const requests: { path: string; body: unknown }[] = [];
   let running = false;
-  const state = { destroyFails: false, relayProps: [] as unknown[] };
+  const state = { destroyFails: false, noImage: false, relayProps: [] as unknown[] };
   const ctx = {
     container: {
       get running() {
         return running;
       },
-      images: { collector: `registry.invalid/x@sha256:${"a".repeat(64)}` },
+      get images(): Record<string, string> {
+        return state.noImage ? {} : { collector: `registry.invalid/x@sha256:${"a".repeat(64)}` };
+      },
       start: () => void (running = true),
       monitor: () => new Promise<void>(() => undefined),
       destroy: async () => {
@@ -126,6 +129,52 @@ test.each([
   const [entry] = await checked(setup);
   expect(entry).toMatchObject({ level: "error", outcome: "failed", stage: "relay" });
   expect(setup.running()).toBe(false);
+});
+
+test("a container that does not start is reported with its stage and code", async () => {
+  const setup = collector(healthy);
+  setup.state.noImage = true;
+  const [entry] = await checked(setup);
+  expect(entry).toMatchObject({
+    level: "error",
+    outcome: "failed",
+    stage: "start",
+    code: "container_image_missing",
+  });
+  expect(setup.running()).toBe(false);
+});
+
+test("only a collection that ran asks for a check, outside its own answer", async () => {
+  const asked: string[] = [];
+  const env = {
+    COLLECTOR: {
+      getByName: () => ({
+        requestCheck: async (version: string) => {
+          asked.push(version);
+          return true;
+        },
+      }),
+    },
+    CF_VERSION_METADATA: { id: "worker-version" },
+  } as never;
+  const waiting: Promise<unknown>[] = [];
+  const ctx = { waitUntil: (task: Promise<unknown>) => void waiting.push(task) };
+  checkRelayAfter({ status: "failed", runIds: [], failureCode: "collection_busy" }, env, ctx);
+  expect(waiting).toHaveLength(0);
+  checkRelayAfter({ status: "failed", runIds: ["r"], failureCode: "collection_failed" }, env, ctx);
+  checkRelayAfter({ status: "completed", runIds: ["r"], failureCode: null }, env, ctx);
+  expect(waiting).toHaveLength(2);
+  await Promise.all(waiting);
+  expect(asked).toEqual(["worker-version", "worker-version"]);
+});
+
+test("a check that a working container refuses is logged as skipped", async () => {
+  const logs = capture();
+  await requestRelayCheck({
+    COLLECTOR: { getByName: () => ({ requestCheck: async () => false }) },
+    CF_VERSION_METADATA: { id: "v" },
+  } as never);
+  expect(logs).toEqual([{ level: "warn", event: "globalpass-managed-check", outcome: "skipped" }]);
 });
 
 test("a container that cannot be stopped is reported", async () => {

@@ -158,6 +158,7 @@ test("the scheduled day or a request decides which months the container walks", 
       RELAY_TOKEN: "private-relay-token",
       RELAY_PUBLIC_URL: "wss://relay.test/tcp?network=tamia",
       COLLECTOR_CONTAINER: {},
+      COLLECTOR: { getByName: () => ({ standAside: async () => undefined }) },
       DATA: data,
     } as unknown as Env;
     const result = await alarmCollection(env, "17 18 * * *", scheduledTime, requested);

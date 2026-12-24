@@ -184,6 +184,12 @@ const SAFE_CODES = new Set([
   "globalpass_html_redaction_failed",
   "globalpass_html_shape_unreviewed",
   "globalpass_html_utf8_invalid",
+  // A collector's container (`packages/collection/src/{container-run,managed-container}.ts`).
+  "container_exited",
+  "container_image_missing",
+  "container_not_ready",
+  "container_run_superseded",
+  "container_unavailable",
   // GLOBAL PASS: which container step failed (`container/failure.mjs`).
   ...GLOBALPASS_STEP_CATEGORIES.keys(),
 ]);

@@ -169,9 +169,7 @@ describe("collector entrypoints", () => {
       "utf8",
     );
     expect(entrypoint).toContain("return this.#run(cron, scheduledTime, false)");
-    expect(entrypoint).toContain(
-      "return alarmCollection(this.env, cron, scheduledTime, requested)",
-    );
+    expect(entrypoint).toContain("await alarmCollection(this.env, cron, scheduledTime, requested)");
   });
 
   for (const workspace of workspaces)

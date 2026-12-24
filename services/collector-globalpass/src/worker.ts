@@ -306,7 +306,21 @@ async function collectWithContainer(
     await diagnostics.step("container-start", async () => {
       // Never a browser in both containers: this fails the run before a login
       // if the other one cannot be stopped (ADR 0085).
-      await managedContainer(env).standAside({ runId, startedAt });
+      try {
+        await managedContainer(env).standAside({ runId, startedAt });
+      } catch (error) {
+        logEvent(
+          "error",
+          JSON.stringify({
+            event: "globalpass-managed-container",
+            phase: "stand-aside-failed",
+            runId,
+            ...safeErrorDetails(error),
+          }),
+        );
+        throw error;
+      }
+      signal.throwIfAborted();
       await container.beginRun({ runId, startedAt });
     });
     signal.throwIfAborted();

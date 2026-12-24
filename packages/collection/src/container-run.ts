@@ -55,6 +55,16 @@ export class ContainerRunOwner {
     return owner !== undefined && !owner.ended && owner.runId === runId;
   }
 
+  /**
+   * The start of the latest run known here. Work that is no collection takes
+   * this time for its own, so that it never outranks one: a collection that
+   * took its time before the work began can still stop it.
+   */
+  async latestStart(): Promise<string> {
+    const owner = await this.storage.get<Owner>(OWNER_KEY);
+    return owner?.startedAt ?? new Date(0).toISOString();
+  }
+
   /** Takes the container over for `run` and starts it fresh. */
   async begin(run: ContainerRun): Promise<{ replaced: boolean }> {
     const owner = await this.storage.get<Owner>(OWNER_KEY);

@@ -251,7 +251,7 @@ needs its own owner approval.
 ### GLOBAL PASS: prepare
 
 `GlobalPassCollector` (application `kogane-globalpass-collector`) runs the same
-image as the collecting container. After each collection its alarm starts it,
+image as the collecting container. After a collection ran, its alarm starts it,
 lets the collection's browser open this Worker's own `/health` through the
 internal relay and the tunnel, and stops it. The relay entrypoint is given that
 one host, so the check cannot reach the provider. The switch needs checks that

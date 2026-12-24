@@ -883,9 +883,9 @@ const server = http
           response.end('{"error":"invalid relay check request"}');
           return;
         }
-        const result = await checkRelay(payload);
-        response.writeHead(200, { "content-type": "application/json" });
-        response.end(JSON.stringify(result));
+        const result = await checkRelay(payload).catch(() => undefined);
+        response.writeHead(result ? 200 : 500, { "content-type": "application/json" });
+        response.end(JSON.stringify(result ?? { error: "relay check failed" }));
         return;
       }
       if (isProbe) {
