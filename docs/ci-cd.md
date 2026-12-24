@@ -927,6 +927,21 @@ contracts remain in the release and workflow tests.
 | G5-17      | Tests: only the credential preflight, the migration steps and the deploy steps reference the Cloudflare token, `secrets-json` is never used, and no collector secret name appears in an Actions file.                                                                                   |
 | G5-18      | Completed: legacy Workers and notification paths were retired after archival and empty-backlog verification; see legacy-retirement.md.                                                                                                                                                  |
 
+## Issue labels
+
+Recorded 2026-12-20 at 17:36 UTC. Use the
+[issue rules](../AGENTS.md#issue-labels) to classify the work. Pick areas by the
+affected part of Kogane.
+
+- Use `area: collectors` for fetching and parsing provider data.
+- Use `area: ledger` for accounts, events, reconciliation and balances.
+- Use `area: valuation` for prices, cost basis, gains and portfolio values.
+- Use `area: mcp` for client access and the tools clients call.
+- Use `area: web` for the browser interface.
+- Use `area: infra` for deployed resources and runtime configuration,
+  `area: ci` for build and release workflows and `area: dependencies` for
+  dependency updates.
+
 ## Renovate
 
 `.github/renovate.json5` pins a stable release of the shared
