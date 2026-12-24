@@ -135,5 +135,7 @@ describe("the V Point history as the expiry rule reads it", () => {
     expect(last("2026-08-10")).toBe("2027-08-09");
     expect(last("2026-03-01")).toBe("2027-02-28");
     expect(last("2026-01-01")).toBe("2026-12-31");
+    expect(last("2028-02-28")).toBe("2029-02-27");
+    expect(last("2028-02-29")).toBe("2029-02-28");
   });
 });

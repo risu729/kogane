@@ -1232,10 +1232,13 @@ later in 19, where the provider counted an activity its history does not list.
    of the terms.
 3. The history's completeness is always `unknown`, so the computed side answers
    `history_completeness_unknown` with the newest listed movement as its anchor.
-   Unlisted activity can only move the expiry later, so leaving out an unnamed
-   row cannot make a shown date too late: none is shown.
+   No date is shown from the list, because unlisted activity would make it too
+   early and the effect of a cancellation has not been seen.
 4. A qualifying-activity policy states its last usable day. For V Point it is
    `day-before-anniversary` (`reward-expiry-v5`); before, a computed date would
-   have been one day late.
+   have been one day late. An anniversary clamped from 29 February stays.
+5. Promotion takes the newest capture first, and its rows in stored order.
+   A new release re-promotes the whole store over many ticks; before, a slot
+   could show an older amount as current until its newest row was reached.
 
 The amendment replaces decision 2 of 2026-10-09 for `point_type` 0.

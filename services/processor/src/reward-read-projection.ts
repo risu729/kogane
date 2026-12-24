@@ -370,7 +370,7 @@ async function rewardInputRefs(
         canonicalJson({
           buckets: content.buckets,
           providerSections: content.providerSections ?? [],
-          vPointActivity: content.vPointActivity ?? [],
+          vPointActivity: content.vPointActivity,
         }),
       ),
     },

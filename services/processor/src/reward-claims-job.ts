@@ -304,6 +304,11 @@ const candidateScope = PROMOTION_RULES.map((rule) => {
 // predicate is always true and matches the partial index of migration 0108,
 // which keeps that index out of the plans of other statements. The read still
 // grows with the rule parsers' own history (ADR 0129, amendment 2026-12-24).
+//
+// The newest capture comes first. While a new release re-promotes the whole
+// store over many ticks, a slot is then either not claimed yet or shows its
+// newest amount, not an older one as current. Rows of one capture stay in id
+// order, because the reader breaks their tie by the later claim.
 const CANDIDATE_SQL = `WITH ${JPOINT_PUBLISHED_COHORT_CTES}
  SELECT b.id,b.parse_run_id,a.source_id,p.parser_name,b.source_account,b.metric,
  b.instrument,b.observed_at,b.as_of,b.extra_json,
@@ -326,7 +331,7 @@ const CANDIDATE_SQL = `WITH ${JPOINT_PUBLISHED_COHORT_CTES}
    WHERE claimed.source_fact_kind='balance' AND claimed.source_fact_id=b.id
      AND claimed.promotion_release=?1
  )
- ORDER BY b.id LIMIT ?2`;
+ ORDER BY coalesce(b.observed_at,b.as_of) DESC,b.id LIMIT ?2`;
 
 /** The exact bounded candidate read shared by promotion and pending-input checks. */
 export function rewardCandidateQuery(

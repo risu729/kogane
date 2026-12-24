@@ -1000,3 +1000,37 @@ test("a claim the schema refuses at the write fails the tick under a closed code
   expect(await claimCount(REWARD_PROMOTION_RELEASE, observation)).toBe(0);
   expect(await promoteRewardClaims(env.DB)).toMatchObject({ scanned: 1, promoted: 1 });
 });
+
+test("a partly promoted release has claimed the newest amount of a slot, never an older one alone", async () => {
+  for (const [artifact, day, amount] of [
+    [985, "2026-09-03", 30],
+    [986, "2026-09-01", 10],
+    [987, "2026-09-02", 20],
+  ] as const) {
+    const parse = await seedParse(artifact, "v-point", "v-point-balance-info", "balance-info");
+    await env.DB.prepare(
+      `INSERT INTO balance_observations
+       (parse_run_id,source_account,metric,amount_minor,amount_text,amount_scale,instrument,as_of,
+        observed_at,raw_locator,extra_json)
+       VALUES(?,'v-point:common:bucket-7','available_point_bucket',?,?,0,'V_POINT',?,?,'$',
+        '{"_kogane":{"expiration":"","pointType":0}}')`,
+    )
+      .bind(parse, amount, String(amount), day, `${day}T00:00:00.000Z`)
+      .run();
+    await publishParse(env.DB, parse);
+  }
+  const claimed = async () =>
+    (
+      await env.DB.prepare(
+        `SELECT quantity_coefficient FROM reward_bucket_claims_v2
+         WHERE bucket_ref='program:v-point:v-point:common:bucket-7'
+           AND promotion_release='reward-promotion-order-test' ORDER BY id`,
+      ).all<{ quantity_coefficient: string }>()
+    ).results.map((row) => row.quantity_coefficient);
+  const seen: string[] = [];
+  for (let sweep = 0; sweep < 40 && (await claimed()).length < 3; sweep += 1) {
+    await promoteRewardClaims(env.DB, { release: "reward-promotion-order-test", limit: 1 });
+    seen.push((await claimed()).join(","));
+  }
+  expect([...new Set(seen)].filter((state) => state !== "")).toEqual(["30", "30,20", "30,20,10"]);
+});

@@ -1421,7 +1421,8 @@ export function estimateExpiry(
         const policy = rule.qualifyingActivity;
         const anniversary = addMonths(anchor, policy.extensionMonths, policy.endOfMonthPolicy);
         const deadline =
-          policy.lastDay === "anniversary"
+          // A clamped anniversary (29 February) is already the last day of the year.
+          policy.lastDay === "anniversary" || anniversary.day !== anchor.day
             ? anniversary
             : civilFromDays(daysFromCivil(anniversary) - 1);
         if (!versionInForce(rule, anchor) || !versionInForce(rule, deadline))

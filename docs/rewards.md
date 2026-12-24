@@ -148,7 +148,7 @@ validates exact keys.
   `provider_expiry_unparsed`). It includes the claim's `observedAt` and
   source-fact references. With no display it is `null`.
 - `computed` — A derivation under 1 rule version, carrying
-  `EXPIRY_DERIVATION_RELEASE` (`reward-expiry-v4`).
+  `EXPIRY_DERIVATION_RELEASE` (`reward-expiry-v5`).
   - `status`: `date` (a civil date on the rule's deadline calendar), `no-expiry`
     (only for verified, unbounded `family='none'`; for a tier-dependent rule,
     only with a required-tier claim covering the evaluation day), or
@@ -412,17 +412,15 @@ Asia/Tokyo date. Their `observedAt` says how old the balance is.
 
 The V Point history parser also retains numeric `point_div` (earning, use,
 expiry, correction, cancellation, etc.) and `point_type` as
-`unmapped-provider-enum`. Some public-UI labels are recorded, but which values
-are a regular-point movement under the terms, and which date starts the period,
-remain unconfirmed. Observed detail rows therefore cannot be classified as
-expiry-extending qualifying activity. For current real data, common buckets
-under `rule:v-point:regular-inactivity` remain in the list with unclassified
-kind, with computed expiry `unavailable` / `bucket_kind_unclassified`. Even
-synthetic verified regular buckets have unknown history input, so no date is
-derived. Store-limited buckets under `rule:v-point:fixed-expiry-lot` have
-`fixed_deadline_not_derivable`; their deadlines depend only on the provider
-display. V Point Pay and Mobile Suica SF have `rule_not_verified`. This is the
-intended consequence of not inventing expiry from the last transaction date.
+`unmapped-provider-enum`. The READ capture names earning and use from them
+(`vPointActivityKind`); every other row is no movement of the terms. The common
+bucket under `rule:v-point:regular-inactivity` is `regular`, and its computed
+expiry is `unavailable` / `history_completeness_unknown` with the newest listed
+movement as its anchor, so no date is derived. Store-limited buckets under
+`rule:v-point:fixed-expiry-lot` have `fixed_deadline_not_derivable`; their
+deadlines depend only on the provider display. V Point Pay and Mobile Suica SF
+have `rule_not_verified`. This is the intended consequence of not inventing
+expiry from the last transaction date.
 
 <a id="4-simulationの限界"></a>
 
@@ -554,10 +552,9 @@ off, the lane itself is skipped, leaving existing `observation_sweep` /
     original balance observation, with no quantity or deadline inferred for
     any expiring lot. The seeded rule is unsupported pending verification.
   - V Point `available_point_bucket`: prefix `v-point:store-limited:` is
-    `restricted`; common buckets are `unclassified`. Regular points also display
-    expiry, so kind is not inferred from its presence. Public-UI labels for some
-    enums are recorded but are not an established kind mapping for this
-    promotion.
+    `restricted`; the common bucket is `regular` when its `point_type` is 0 and
+    `unclassified` otherwise. Kind is not inferred from a displayed expiry,
+    which regular points have too.
   - V Point `displayed_point_balance` (points earned last month):
     `qualification`, because it is not a holding.
   - V Point Pay `prepaid_balance_after_event` and Mobile Suica
@@ -1178,7 +1175,9 @@ computed expiry is unavailable for the same reason. READ uses
 `reward_expiry_estimates_v2`. Old tables/claims stay as history;
 snapshots/continuations from an older release are not returned as newly
 established values. A new promotion release re-promotes the stored rows and
-rebuilds READ, with expiry returning 503 meanwhile. Incomplete promotion does
+rebuilds READ, with expiry returning 503 meanwhile. Promotion takes the newest
+capture first, so until it ends a holding can be missing from the holdings
+answer but never shows an older amount as current. Incomplete promotion does
 not seal input and returns `reward_promotion_incomplete`.
 See the ADR0049 amendment (accepted when #632 merged).
 

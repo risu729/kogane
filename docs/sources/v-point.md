@@ -962,17 +962,18 @@ above.
   listed movements give. No run lists a row on the day it implies, and the
   balance did not move. What the activity was is not known.
 - **History rows.** 150 different rows: earning and use with `point_type` 0 (124
-  and 22), a cancellation (`point_div` 5, 2), and one earning and one expiry
-  with `point_type` 1. Both dates are always present. The posting date follows
-  the use date by up to 9 days on 17 earnings. In every run the newest use date
-  and the newest posting date were the same day, so the runs do not show which
-  one the provider counts from.
+  and 22 rows), cancellations (`point_div` 5, two rows), and one earning and one
+  expiry with `point_type` 1. Both dates are always present. The posting date
+  follows the use date by up to 9 days on 17 earnings. In every run the newest
+  use date and the newest posting date were the same day, so the runs do not
+  show which one the provider counts from.
 
 Kogane therefore reads the bucket as regular and names the newest listed
 movement as its basis, but computes no date from it: the reason stays
-`history_completeness_unknown`. The displayed expiry is the one to rely on; the
-date the list gives can only be too early. The labels of `point_div` and
-`point_type` in the history are the ones the page's public bundle uses.
+`history_completeness_unknown`. The displayed expiry is the one to rely on: in
+these runs the date the list gives was never later, and what a cancellation of
+an earlier movement does to the expiry was not seen. The labels of `point_div`
+and `point_type` in the history are the ones the page's public bundle uses.
 Still open: which date column counts, what the unlisted activity is, and how a
 change of the terms treats an earlier anchor.
 
