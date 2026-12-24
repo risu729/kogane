@@ -36,7 +36,7 @@ export function describePage() {
   // `open('x.action?index=0')` names its function and the quoted route.
   const script = (raw) => ({
     call: /^(?:javascript:)?\s*(?:return\s+)?([A-Za-z_$][\w$.]*)\s*\(/iu.exec(raw)?.[1] ?? "",
-    routes: [...raw.matchAll(/['"]([\w/-]+\.(?:action|html|do)\b[^'"\s)]*)/gu)]
+    routes: [...raw.matchAll(/['"]((?:[\w/-]+\.(?:action|html|jsp|do)\b|\/ibank\/)[^'"\s)]*)/gu)]
       .slice(0, 3)
       .flatMap((match) => target(match[1])),
   });
@@ -54,12 +54,13 @@ export function describePage() {
     words: [...(node.labels ?? [])].slice(0, 3).map(text).join(" "),
     options:
       node.tagName === "SELECT"
-        ? all(node, "option", 100).map((option) => attribute(option, "value") || text(option))
+        ? all(node, "option", 100).map((option) => [attribute(option, "value"), text(option)])
         : node.getAttribute("type") === "radio"
-          ? [attribute(node, "value")]
+          ? [[attribute(node, "value"), ""]]
           : [],
   });
   const label = (node) => ({ classes: attribute(node, "class"), words: text(node) });
+  const cards = all(document, "#acctSummaryList > li", 20);
   // One link per transaction row would crowd out the page's own links.
   const inHistory = (node) => node.closest("table[id='txnHistoryTable'] tbody") !== null;
   const controls = "input:not([type=submit]):not([type=button]):not([type=image]),select,textarea";
@@ -69,6 +70,7 @@ export function describePage() {
       method: attribute(form, "method").toLowerCase(),
       routes: target(attribute(form, "action") || location.href),
       controls: [...HTMLFormElement.prototype.querySelectorAll.call(form, controls)]
+        .sort((a, b) => Number(visible(b)) - Number(visible(a)))
         .slice(0, 60)
         .map(control),
     })),
@@ -78,7 +80,7 @@ export function describePage() {
       .map((node) => ({ in: container(node), ...control(node) })),
     links: all(
       document,
-      "a,button,input[type=submit],input[type=button],input[type=image],[role=tab],[data-href],[data-url]",
+      "a,button,input[type=submit],input[type=button],input[type=image],[role=tab],[data-href],[data-url],[onclick]",
       5000,
     )
       .filter((node) => !inHistory(node))
@@ -90,6 +92,7 @@ export function describePage() {
         return {
           id: attribute(node, "id"),
           in: container(node),
+          card: cards.findIndex((card) => card.contains(node)),
           shown: visible(node),
           fragment: href.startsWith("#") ? href.slice(1) : "",
           calls: scripts.map(({ call }) => call),
@@ -110,7 +113,7 @@ export function describePage() {
       rows: table.querySelectorAll("tbody > tr").length,
       headers: all(table, "thead th", 20).map(text),
     })),
-    cards: all(document, "#acctSummaryList > li", 20).map((card) => ({
+    cards: cards.map((card) => ({
       classes: attribute(card, "class"),
       shown: visible(card),
       labels: all(card, "dt", 30).map(label),
@@ -121,7 +124,7 @@ export function describePage() {
 
 const WORDS = new Set(
   (
-    "account all available balance bsb category close credit csv current custom date day debit " +
+    "account all amount available balance bsb category close credit csv current custom date day debit " +
     "deposit description detail document download estatement export filter fixed from history " +
     "interest last listing loan maturity month more next number open page pdf pending previous " +
     "principal proof range rate report search select show start statement term to transaction " +
@@ -149,7 +152,7 @@ function nameOf(value) {
   if ((value.match(/\d/gu)?.length ?? 0) > 3) return "other";
   for (const part of value.split(/[/.:[\]]/u)) {
     const runs = part.match(/[A-Z]?[a-z]+|[A-Z]+|\d+/gu) ?? [];
-    if (part.length >= 8 && part.length / Math.max(1, runs.length) < 3) return "other";
+    if (part.length >= 11 && part.length / Math.max(1, runs.length) < 3) return "other";
   }
   return value.replace(/\d+/gu, "#");
 }
@@ -160,6 +163,9 @@ function optionOf(value) {
   if (/^[\d/.-]{1,24}$/u.test(trimmed)) return trimmed.replace(/\d+/gu, "#");
   return wordsOf(trimmed).join(" ") || "other";
 }
+/** An option by its value and, when its text has a fixed word, those words. */
+const choiceOf = ([value, text]) =>
+  unique([optionOf(value || text), wordsOf(text).join(" ")].filter(Boolean)).join(" | ");
 /** A date input's hint, such as `dd/mm/yyyy`. */
 const hintOf = (value) => (/^[dmy]{1,4}(?:[/.-][dmy]{1,4}){2}$/iu.test(value) ? value : undefined);
 const unique = (values) => [...new Set(values)];
@@ -197,7 +203,7 @@ const controlOf = (control) =>
         : undefined,
     hint: hintOf(String(control.placeholder ?? "")),
     words: wordsOf(control.words),
-    options: unique((control.options ?? []).map(optionOf)),
+    options: unique((control.options ?? []).map(choiceOf)),
   });
 /** Drops empty fields, so a line shows only what the page has. */
 function compact(item) {
@@ -221,6 +227,7 @@ const PARTS = {
     compact({
       id: nameOf(link.id),
       in: nameOf(link.in),
+      card: Number.isSafeInteger(link.card) && link.card >= 0 ? link.card : undefined,
       shown: link.shown === true,
       fragment: nameOf(link.fragment),
       calls: unique((link.calls ?? []).map(nameOf).filter(Boolean)),
@@ -248,7 +255,7 @@ const PARTS = {
 
 /**
  * `collector-trace` lines (ADR 0135): one part of the page each, split by size.
- * `total` counts what the page has and `unique` what is left without repeats;
+ * `total` counts what was read from the page and `unique` what is left without repeats;
  * `ordinal` is the account's place in the portfolio.
  */
 export function structureLines(raw, { runId, invocation, page, ordinal }) {
@@ -258,7 +265,15 @@ export function structureLines(raw, { runId, invocation, page, ordinal }) {
     const items = unique(values.map((value, place) => JSON.stringify(describe(value, place))));
     const chunks = [];
     for (const item of items) {
-      const fitting = item.length > MAX_LINE_LENGTH ? '{"tooLong":true}' : item;
+      const fitting =
+        item.length > MAX_LINE_LENGTH
+          ? JSON.stringify({
+              ...JSON.parse(item),
+              controls: undefined,
+              options: undefined,
+              tooLong: true,
+            })
+          : item;
       const last = chunks.at(-1);
       if (last && last.join().length + fitting.length <= MAX_LINE_LENGTH) last.push(fitting);
       else chunks.push([fitting]);
@@ -285,7 +300,7 @@ export function structureLines(raw, { runId, invocation, page, ordinal }) {
 
 /**
  * A run's reader. A read that fails or takes over a second writes nothing, and
- * no later page of the run is read, so a run loses at most that second.
+ * no later page of the run is read, so a slow page costs the run once.
  */
 export function createStructureReader(run, emit = (line) => console.log(line)) {
   let stopped = false;

@@ -61,6 +61,8 @@ test("a date-range form is named with its route, controls and page sizes", async
       <label for="acctDetDateFrom">Date from</label>
       <input type="text" id="acctDetDateFrom" name="dateFrom" maxlength="10" placeholder="dd/mm/yyyy">
       <select name="pageSize"><option value="25">25</option><option value="500">500</option></select>
+      <select name="toDateDD"><option value="C">Custom range</option><option value="30">Last 30 days</option>
+        <option value="Holiday">Holiday</option></select>
       <input type="radio" name="range" value="All">
       <input type="submit" id="searchButton" value="Search" onclick="return submitSearch(this)">
     </form>
@@ -71,7 +73,6 @@ test("a date-range form is named with its route, controls and page sizes", async
       method: "post",
       routes: [{ path: "/ibank/accountDetails.action", query: ["index"] }],
       controls: [
-        { name: "method", type: "hidden", shown: false },
         {
           id: "acctDetDateFrom",
           name: "dateFrom",
@@ -82,7 +83,14 @@ test("a date-range form is named with its route, controls and page sizes", async
           words: ["date", "from"],
         },
         { name: "pageSize", type: "select", shown: true, options: ["25", "500"] },
+        {
+          name: "toDateDD",
+          type: "select",
+          shown: true,
+          options: ["other | custom range", "# | day last", "other"],
+        },
         { name: "range", type: "radio", shown: true, options: ["all"] },
+        { name: "method", type: "hidden", shown: false },
       ],
     },
   ]);
@@ -106,6 +114,7 @@ test("an eStatement link keeps its route however the page writes it", async () =
     <a href="https://webapps.stgeorge.com.au/estatements/list">x</a>
     <a href="https://www.example.test/estatements">x</a>
     <span data-url="/ibank/statementFile.action">x</span>
+    <div onclick="goTo('/ibank/eStatementList?index=0')">x</div>
     <a href="#statements" role="tab">Statements</a></div>`);
   assert.deepEqual(
     parts.links.map(({ calls, routes, fragment }) => [calls, routes, fragment]),
@@ -116,6 +125,7 @@ test("an eStatement link keeps its route however the page writes it", async () =
       [undefined, [{ host: "webapps.stgeorge.com.au", path: "/estatements/list" }], undefined],
       [undefined, [{ host: "other" }], undefined],
       [undefined, [{ path: "/ibank/statementFile.action" }], undefined],
+      [["goTo"], [{ path: "/ibank/eStatementList", query: ["index"] }], undefined],
       [undefined, undefined, "statements"],
     ],
   );
@@ -127,7 +137,7 @@ test("each account card keeps its own labels, so another product stands out", as
     `<ul id="acctSummaryList">
       <li class="account"><dl><dt class="account-balance">Current balance</dt><dd>$1.00</dd></dl></li>
       <li class="account"><dl><dt class="account-balance">Current balance</dt><dd>$1.00</dd></dl></li>
-      <li class="account term"><dl><dt class="maturity-date">Maturity date</dt><dd>x</dd></dl></li>
+      <li class="account term"><a href="/ibank/term.action">x</a><dl><dt class="maturity-date">Maturity date</dt><dd>x</dd></dl></li>
     </ul>`,
     { page: "portfolio" },
   );
@@ -145,6 +155,9 @@ test("each account card keeps its own labels, so another product stands out", as
       classes: ["account", "term"],
       labels: [{ classes: ["maturity-date"], words: ["date", "maturity"] }],
     },
+  ]);
+  assert.deepEqual(parts.links, [
+    { in: "acctSummaryList", card: 2, shown: true, routes: [{ path: "/ibank/term.action" }] },
   ]);
 });
 
@@ -250,7 +263,7 @@ test("lines are bounded in size and number, and a bad run id is unknown", () => 
   const raw = {
     links: Array.from({ length: 600 }, (_, index) => link(index)),
     forms: [
-      { controls: Array.from({ length: 200 }, () => ({ name: "field".repeat(15) })) },
+      { id: "large", controls: Array.from({ length: 200 }, () => ({ name: "field".repeat(15) })) },
       { id: "short" },
     ],
     tables: null,
@@ -260,7 +273,10 @@ test("lines are bounded in size and number, and a bad run id is unknown", () => 
   assert.ok(lines.every((line) => line.length < 9_000));
   const parsed = lines.map((line) => JSON.parse(line));
   assert.ok(parsed.every((line) => line.runId === "unknown" && !("ordinal" in line)));
-  assert.deepEqual(parsed[0].items, [{ tooLong: true }, { id: "short", method: "get" }]);
+  assert.deepEqual(parsed[0].items, [
+    { id: "large", method: "get", tooLong: true },
+    { id: "short", method: "get" },
+  ]);
   assert.equal(
     parsed.filter(({ part }) => part === "links").flatMap(({ items }) => items).length,
     600,

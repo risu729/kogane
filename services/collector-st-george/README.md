@@ -192,7 +192,7 @@ yet ([#1246](https://github.com/risu729/kogane/issues/1246),
 
 Reading them makes no request and submits nothing. A line holds the ids, names,
 classes, handler names and routes the page's markup gives, with digits written
-as `#`; a name that could hold an account number (over three digits) or a token
+as `#`; a name that has over three digits or looks like a token
 is `other`, and so is another company's address. Visible text and option or
 radio values are not written: a line says only which words of a fixed list they
 contain, a page size, or the pattern of a value made of digits and separators
