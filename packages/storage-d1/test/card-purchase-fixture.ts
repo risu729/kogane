@@ -10,6 +10,7 @@ import {
   migrationSql,
   splitSqlStatements,
 } from "../src/migrations.ts";
+import { migratedImage } from "./migrated-sqlite.ts";
 
 export const MIGRATION_0047 = "0047_card_purchase_recognition.sql";
 const VPASS_NAMESPACE = "vpass-worker-card-v1";
@@ -32,12 +33,12 @@ export function applyMigration(
 
 /** CORE from 0001 with foreign keys enforced, optionally stopping before 0047. */
 export function cardCoreDatabase(options: { before0047?: boolean } = {}): Database {
-  const db = new Database(":memory:");
-  db.exec("PRAGMA foreign_keys=ON");
-  for (const file of migrationFiles(CORE_MIGRATIONS_URL).filter(
+  const files = migrationFiles(CORE_MIGRATIONS_URL).filter(
     (name) => !options.before0047 || name < MIGRATION_0047,
-  ))
-    db.exec(migrationSql(CORE_MIGRATIONS_URL, file));
+  );
+  const scripts = files.map((file) => migrationSql(CORE_MIGRATIONS_URL, file));
+  const db = Database.deserialize(migratedImage(scripts, true));
+  db.exec("PRAGMA foreign_keys=ON");
   return db;
 }
 

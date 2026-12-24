@@ -1,12 +1,7 @@
 // Synthetic collector -> shared storage -> real registration/publication -> reader.
 import { afterAll, beforeAll, expect } from "bun:test";
 import { readFileSync } from "node:fs";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import {
-  CORE_MIGRATIONS_URL,
-  migrationFiles,
-  migrationSql,
-} from "../../../packages/storage-d1/src/migrations.ts";
+import { Miniflare } from "miniflare";
 import { applyTestSql } from "./migration-setup.ts";
 import { persistRun } from "../../../packages/collection/src/writer.ts";
 import { collectCashHistory } from "../../collector-sbi-securities/src/cash-history.ts";
@@ -19,25 +14,25 @@ import { sbiForeignCashHistory } from "../../../packages/parsers/src/parsers/sbi
 import { sbiYenDetailHistory } from "../../../packages/parsers/src/parsers/sbi-yen-detail-history.ts";
 import type { CashHistoryKind } from "../../../packages/parsers/src/parsers/sbi-cash-history-schema.ts";
 import { settledTest } from "./support/settle.ts";
+import { coreScripts, startMigratedMiniflare } from "./migrated-miniflare.ts";
 
 let mf: Miniflare;
 let env: Env;
 // Started while the module loads, never in a hook (test/support/settle.ts).
-mf = new Miniflare(
-  convertV4MiniflareOptions({
+mf = await startMigratedMiniflare(
+  {
     modules: true,
     script: "export default {};",
     compatibilityDate: "2026-09-07",
     d1Databases: ["DB"],
     r2Buckets: ["EVIDENCE"],
-  }),
+  },
+  { DB: coreScripts() },
 );
 await mf.ready;
 const test = settledTest();
 beforeAll(async () => {
   const db = await mf.getD1Database("DB");
-  for (const file of migrationFiles(CORE_MIGRATIONS_URL))
-    await applyTestSql(db, migrationSql(CORE_MIGRATIONS_URL, file));
   await applyTestSql(
     db,
     readFileSync(new URL("../../../infra/bootstrap/ingest-clients.sql", import.meta.url), "utf8"),

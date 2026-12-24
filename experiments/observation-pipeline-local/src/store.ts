@@ -378,7 +378,7 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
     "0104_vpass_credit_card_name_policy.sql",
     "0111_moneyforward_detail_balances_policy_1_0_2.sql",
     "0131_moneyforward_detail_balances_policy_1_0_3.sql",
-    "0162_myjcb_history_and_document_policies.sql",
+    "0164_myjcb_history_and_document_policies.sql",
   ])
     db.exec(
       readFileSync(
@@ -400,6 +400,7 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
     "0157_mercari_sales_history.sql",
     "0158_merpay_points_balance.sql",
     "0159_jmb_mileage_balance.sql",
+    "0163_smart_ex_points.sql",
   ]) {
     const policy = readFileSync(
       join(EXPERIMENT_ROOT, "../../packages/storage-d1/migrations/core", migration),

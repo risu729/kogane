@@ -108,11 +108,12 @@ Add the relevant [area labels](docs/ci-cd.md#issue-labels).
 
 ## CI
 
-- The ruleset requires `Checks` and `Processor`. The latter skips when both
-  shards succeed. Check both shard results and investigate unexpected skips
-  ([ci](docs/ci.md#jobs-and-the-required-merge-guard)). The ruleset also blocks
-  a merge on every new CodeQL alert the PR introduces, of any severity or level,
-  from [codeql.yml](.github/workflows/codeql.yml).
+- The ruleset requires `Checks` and `Processor`. Both are guards that skip when
+  the jobs they need succeed. Check the results of `Repository`, the three
+  `Suite` jobs and the three `Processor` shards, and investigate unexpected
+  skips ([ci](docs/ci.md#jobs-and-the-required-merge-guard)). The ruleset also
+  blocks a merge on every new CodeQL alert the PR introduces, of any severity or
+  level, from [codeql.yml](.github/workflows/codeql.yml).
 - CI has no path filters, retries or test selection. Do not add any.
 - Never skip, disable, quarantine, retry or loosen a test or a deadline to make
   CI pass. Fix the cause, or open a separate PR for the flaky test that explains
@@ -294,9 +295,18 @@ shapes ([ci](docs/ci.md); examples in
 [economic events](docs/economic-events.md#single-payment-per-source) and
 [ADR 0003](docs/adr/0003-relative-period-labels.md)).
 
-Logging in to a provider yourself, a hosted Container experiment, and reading
-or changing a secret each need the owner's approval for that action. Never ask
-the owner for passwords, codes or HAR captures.
+A hosted Container experiment and reading or changing a secret each need the
+owner's approval for that action. Never ask the owner for passwords, codes or
+HAR captures.
+
+Signing in to a provider to look at its pages needs no approval (owner,
+2026-12-24 14:05 UTC: `すべてログインしてみていいよ。聞かないで`, "You may try
+signing in to all of them. Don't ask me."). Only read there: change no setting,
+accept no terms or notice, and make no payment, charge, transfer, exchange or
+booking. Do not work around a CAPTCHA or another protection mechanism. When a
+sign-in needs a one-time code or an approval on the owner's phone, stop and ask
+the owner to complete that step on the official screen, never to pass on the
+code.
 
 Run a new or changed collector as soon as it is deployed, after the checks
 below, and check what it stored; do not wait for its schedule (owner,

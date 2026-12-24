@@ -41,6 +41,7 @@ export const SNAPSHOT_DATASETS = [
   ["merpay-points-balance", "points-balance"],
   ["moppy-balance", "balance"],
   ["ponta-balance", "balance"],
+  ["smart-ex-points-balance", "points-balance"],
   ["wester-points-balance", "points-balance"],
   ["yodobashi-balance", "balance"],
   ["st-george-balances", "account-snapshot"],

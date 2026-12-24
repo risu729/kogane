@@ -389,6 +389,13 @@ describe("dataset_snapshot_policies seed", () => {
       readFileSync(
         join(
           import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0163_smart_ex_points.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
           "../../../packages/storage-d1/migrations/core/0133_epos_snapshot_policies.sql",
         ),
         "utf8",
@@ -428,6 +435,7 @@ describe("dataset_snapshot_policies seed", () => {
           "vpass-credit-snapshot",
           "myjcb-jpoint-history",
           "d-point-balance",
+          "smart-ex-points-balance",
           "epos-monthly-usage",
           "epos-payments",
           "mufg-card-billing-overview",
@@ -532,7 +540,9 @@ describe("shadow comparison of legacy-warning-compat-v1 and coverage-v1", () => 
                 currencyCashBalances: [
                   {
                     currencyCode: "USD",
-                    foreignScheduleCashBalances: [{ keepCash: "1.001", totalBalance: "2" }],
+                    foreignScheduleCashBalances: [
+                      { daysLater: 0, keepCash: "1.001", totalBalance: "2" },
+                    ],
                   },
                 ],
               },

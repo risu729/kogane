@@ -153,19 +153,27 @@ depends = [
   "//services/...:ci",
 ]
 
-# Hosted CI partitions the full graph; the leaf-union guard rejects omissions.
-# Keep new workspaces here as well as in the automatically discovered local graph.
+# Hosted CI partitions the full graph over several runners; the leaf-union guard
+# (mise-tasks/_lib/ci-partitions.test.ts) rejects omissions. Keep new workspaces
+# here as well as in the automatically discovered local graph.
 [tasks."ci:remainder:workspaces"]
-description = "Check every workspace except the isolated processor and storage test suites."
+description = "Check every workspace except the test suites that have a hosted runner of their own."
 depends = [
   "ci:root",
-  "//apps/...:ci",
-  "//experiments/...:ci",
-  "//services/app:ci",
+  "//apps/web:typecheck",
+  "//experiments/cloudflare-browser-run:ci",
+  "//experiments/cloudflare-runtime-probe:ci",
+  "//experiments/d1-conformance:ci",
+  "//experiments/mizuho-direct:ci",
+  "//experiments/observation-pipeline-local:typecheck",
+  "//experiments/st-george-automation:typecheck",
+  "//experiments/tamia-tcp-bridge:ci",
+  "//services/app:typecheck",
+  "//services/app:cf-typecheck",
   "//services/collector-*:ci",
   "//services/processor:typecheck",
   "//services/processor:cf-typecheck",
-  "//packages/application:ci",
+  "//packages/application:typecheck",
   "//packages/collection:ci",
   "//packages/collector-diagnostics:ci",
   "//packages/domain:ci",
@@ -173,14 +181,34 @@ depends = [
   "//packages/identity:ci",
   "//packages/observation-shared:ci",
   "//packages/parsers:ci",
-  "//packages/read-model:ci",
+  "//packages/read-model:typecheck",
   "//packages/sbi-vc-trade-client:ci",
   "//packages/storage-d1:typecheck",
 ]
 
 [tasks."ci:remainder"]
-description = "Run the hosted remainder, then isolated storage tests and Docker validations."
-depends = ["ci:remainder:workspaces", "//packages/storage-d1:test", "dry-run"]
+description = "Run the hosted remainder, then its Docker validations."
+depends = ["ci:remainder:workspaces", "dry-run"]
+
+[tasks."ci:suite:app"]
+description = "Run the hosted runner of the services/app tests."
+depends = ["//services/app:test"]
+
+[tasks."ci:suite:browser"]
+description = "Run the hosted runner of every suite that drives Chromium."
+depends = [
+  "//apps/web:test",
+  "//experiments/observation-pipeline-local:test",
+  "//experiments/st-george-automation:test",
+]
+
+[tasks."ci:suite:packages"]
+description = "Run the hosted runner of the heavy bun:sqlite suites."
+depends = [
+  "//packages/application:test",
+  "//packages/read-model:test",
+  "//packages/storage-d1:test",
+]
 
 [tasks.checks]
 description = "Run every repository, workspace and deployment check; called by hk."

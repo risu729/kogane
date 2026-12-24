@@ -56,6 +56,7 @@ export const EXPLICIT_COVERAGE: ReadonlyMap<string, string> = new Map([
   ["merpay-points-balance", "1.0.0"],
   ["moppy-balance", "1.0.0"],
   ["ponta-balance", "1.0.0"],
+  ["smart-ex-points-balance", "1.0.0"],
   ["wester-points-balance", "1.0.0"],
   ["yodobashi-balance", "1.0.0"],
   ["st-george-balances", "1.0.1"],
