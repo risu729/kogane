@@ -308,6 +308,7 @@ test("the other-statement empty page is admitted with the site header's logo hea
 
 test("a card without the other-statement service is a complete unit with only its menu", async () => {
   const warn = spyOn(console, "warn").mockImplementation(() => {});
+  const info = spyOn(console, "info").mockImplementation(() => {});
   try {
     // The shape of the 2026-12-23 page.
     const page =
@@ -332,6 +333,7 @@ test("a card without the other-statement service is a complete unit with only it
     expect(result.calls).toEqual(["debit-other-menu"]);
     expect(result.artifacts.map((a) => a.dataset)).toEqual(["debit-other-menu"]);
     expect(warn).not.toHaveBeenCalled();
+    expect(info.mock.calls).toEqual([['{"event":"myjcb-debit-other-not-offered"}']]);
     // Any other error page is still a refusal.
     for (const changed of [
       page.replace("お客様のカードでは", "ただいま"),
@@ -341,6 +343,7 @@ test("a card without the other-statement service is a complete unit with only it
     ])
       expect((await read(changed)).code).toBe("partial");
   } finally {
+    info.mockRestore();
     warn.mockRestore();
   }
 });

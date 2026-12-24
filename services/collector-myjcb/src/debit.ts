@@ -310,7 +310,10 @@ export async function collectDebitOther(client: Pick<MyJcbReadClient, "get">): P
       mediaType: "text/html; charset=utf-8",
     });
     menuPage = parse(html);
-    if (saysOtherStatementsAreNotOffered(menuPage)) return { artifacts, code: "not_offered" };
+    if (saysOtherStatementsAreNotOffered(menuPage)) {
+      console.info(JSON.stringify({ event: "myjcb-debit-other-not-offered" }));
+      return { artifacts, code: "not_offered" };
+    }
     const sequences = readMyJcbDebitMenu(menuPage, "other");
     for (const sequence of sequences) {
       try {

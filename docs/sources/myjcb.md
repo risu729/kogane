@@ -2598,7 +2598,7 @@ does not prove an attachment header, valid encoding or the exact CSV header.
   with the same run's total and between both representations can do that.
 - `myjcb-credit-document-skipped` names the kind and reason for an unsupported
   offer or failed read or validation. Check attachment/media refusal separately
-  from CSV decoding, control characters, line endings, missing or repeated
+  from CSV decoding, control characters, missing or repeated
   exact headers and missing preamble. Only after the shared validator
   rejects a CSV does the collector inspect the rejected bytes in memory.
   It uses the same validator to check candidate header lines individually.
@@ -2610,8 +2610,9 @@ stays unavailable and its bytes are discarded.
 
 ### What the first named refusals showed (2026-12-24)
 
-Read from the Worker log of the scheduled run of 2026-12-23 21:00 UTC and, as
-markup with every digit masked, from the sanitized pages it stored.
+Read from the Worker log of the scheduled run of 2026-12-23 21:00 UTC and from
+the sanitized pages it stored: their markup with every digit masked, and the
+yes-or-no result of adding up the rows, never a quantity.
 
 - **Point history**, `header_unsupported` at stage `original`. The page is the
   one observed on 2026-11-09 (three `.tab-panel` tables, 27 rows each) with
@@ -2633,6 +2634,7 @@ markup with every digit masked, from the sanitized pages it stored.
   error page: `h1.heading01-01` `エラーが発生しました` and the lead text
   `申し訳ございませんがお客様のカードではこのサービスを利用できません。`. The
   site does not offer the service for that card. The collector records
-  `debitOtherCode: not_offered` with a complete unit, keeps the page, and asks
+  `debitOtherCode: not_offered` with a complete unit, logs
+  `myjcb-debit-other-not-offered`, keeps the page, and asks
   again on every run, so the statements are read once the card gains them. Every
   other error page stays a refusal.

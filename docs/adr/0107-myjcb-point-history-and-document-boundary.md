@@ -279,7 +279,8 @@ The refusal reasons added on 2026-12-21 named three causes in the runs of
   text, and `-` on a row that still has points, is refused as before.
 - **Credit CSV** (`csv_line_ending`): a file is kept as it came and no row is
   read from it, so a line break other than CRLF no longer refuses it. Encoding,
-  one exact header and a preamble are still required.
+  one exact header and a preamble are still required. Debit
+  files keep the CRLF rule of ADR 0101: none has been refused for it.
 
 `myjcb-jpoint-history` and `myjcb-statement-document-metadata` become 1.0.2, and
 migration 0162 moves their two exact pins.
