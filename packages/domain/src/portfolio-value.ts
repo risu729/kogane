@@ -21,7 +21,9 @@
 // never the whole of what the owner holds. Which balances count is a closed
 // table with one direct reading per account, so no amount is added twice
 // (INV06): a reading that restates another is reported as not used, and two
-// rows of one account and unit are both left unvalued.
+// rows of one account and unit are both left unvalued. SBI Securities' summary
+// line `SBI_HYBRID_DEPOSIT` is such a restatement: it is the SBI Hyper deposit
+// at SBI Shinsei Bank, which that bank states itself.
 import { canonicalDigest } from "./context.ts";
 import {
   convertToBase,
@@ -175,13 +177,6 @@ export const BALANCE_VALUE_RULES: readonly BalanceValueRule[] = deepFrozen<Balan
     sourceId: "sbi-securities",
     metric: "portfolio:summaryDetails:DOMESTIC_DEPOSIT",
     kind: "cash",
-    basis: "stated-balance",
-    units: ["JPY"],
-  },
-  {
-    sourceId: "sbi-securities",
-    metric: "portfolio:summaryDetails:SBI_HYBRID_DEPOSIT",
-    kind: "deposit",
     basis: "stated-balance",
     units: ["JPY"],
   },
@@ -360,7 +355,9 @@ export interface PortfolioValueInput {
   containersWithoutSnapshot: readonly PortfolioContainer[];
   /** Captures too old to use from which no item came: what they listed then says nothing now. */
   staleWithoutItems: readonly (PortfolioContainer & { ref: string; ageDays: number })[];
-  /** Balances of the reported state no rule reads, counted per source and metric. */
+  /** Balances a rule reads that a usable capture did not state: absent there, not zero. */
+  balancesNotStated: readonly (PortfolioContainer & { ref: string; metric: string })[];
+  /** Balances of the captures no rule reads, counted per source and metric. */
   balancesNotUsed: readonly { sourceId: string; metric: string; count: number }[];
 }
 
@@ -382,6 +379,7 @@ export interface PortfolioValue {
     excluded: PortfolioValueExclusion[];
     containersWithoutSnapshot: PortfolioContainer[];
     staleWithoutItems: (PortfolioContainer & { ref: string; ageDays: number })[];
+    balancesNotStated: (PortfolioContainer & { ref: string; metric: string })[];
     balancesNotUsed: { sourceId: string; metric: string; count: number }[];
   };
   policies: { price: string; fx: string };
@@ -606,6 +604,9 @@ export async function valuePortfolioOnDate(input: PortfolioValueInput): Promise<
     ),
     staleWithoutItems: [...input.staleWithoutItems].sort(
       (a, b) => byText(containerText(a), containerText(b)) || byText(a.ref, b.ref),
+    ),
+    balancesNotStated: [...input.balancesNotStated].sort(
+      (a, b) => byText(containerText(a), containerText(b)) || byText(a.metric, b.metric),
     ),
     balancesNotUsed: [...input.balancesNotUsed].sort(
       (a, b) => byText(a.sourceId, b.sourceId) || byText(a.metric, b.metric),

@@ -5,12 +5,14 @@ import { describe, expect, test } from "bun:test";
 import {
   ASSET_FX_POLICY,
   ASSET_PRICE_POLICY,
+  BALANCE_VALUE_RULES,
   balanceCurrencies,
   balanceValueRule,
   providerYen,
   valuePortfolioOnDate,
   type BalanceOnDate,
 } from "../src/portfolio-value.ts";
+import { resolveMetric } from "../src/metrics.ts";
 import { valueHoldingsOnDate } from "../src/valuation-on-date.ts";
 import { q, quantityText } from "./helpers.ts";
 
@@ -68,8 +70,87 @@ const value = async (balances: BalanceOnDate[]) =>
     fxPolicy: ASSET_FX_POLICY,
     containersWithoutSnapshot: [],
     staleWithoutItems: [],
+    balancesNotStated: [],
     balancesNotUsed: [],
   });
+
+// Written out rather than read back: each number is the owner's decision
+// (ADR 0056, amendment "Asset value on a date"), so changing one must fail here.
+describe("the approved policies", () => {
+  test("prices: the rules, the days and the hours a capture counts in", () => {
+    expect(ASSET_PRICE_POLICY.admittedRules).toEqual([
+      "sbi-domestic-current-price-v1",
+      "sbi-foreign-stock-price-last-v1",
+    ]);
+    expect(ASSET_PRICE_POLICY.freshness).toEqual({ unit: "calendar-days", maxAgeDays: 3 });
+    expect(ASSET_PRICE_POLICY.zone).toBe("Asia/Tokyo");
+    expect(
+      ASSET_PRICE_POLICY.captureWindows!.map((window) =>
+        [window.ruleId, window.weekdays.join(""), window.from, window.to].join(" "),
+      ),
+    ).toEqual([
+      "sbi-domestic-current-price-v1 12345 00:00 09:00",
+      "sbi-domestic-current-price-v1 12345 15:30 24:00",
+      "sbi-domestic-current-price-v1 67 00:00 24:00",
+      "sbi-foreign-stock-price-last-v1 1234567 06:00 12:00",
+    ]);
+  });
+
+  test("rates: SBI Shinsei's board into yen, 4 days, no inverse", () => {
+    expect(ASSET_FX_POLICY.pivot).toBe("JPY");
+    expect(ASSET_FX_POLICY.inverse).toBeNull();
+    expect(ASSET_FX_POLICY.selection.admittedRules).toEqual(["fx-sbi-shinsei-board-v1"]);
+    expect(ASSET_FX_POLICY.selection.freshness).toEqual({ unit: "calendar-days", maxAgeDays: 4 });
+  });
+
+  test("balances: one reading per account, and no metric the registry lost", () => {
+    const rules = BALANCE_VALUE_RULES.map((rule) =>
+      [rule.sourceId, rule.metric, rule.kind, rule.basis, rule.units?.join() ?? "*"].join(" "),
+    );
+    expect(rules).toEqual([
+      "mizuho-bank account_balance deposit stated-balance *",
+      "prestia available_balance deposit stated-balance *",
+      "prestia term_deposit_principal deposit stated-balance *",
+      "sbi-securities keep_cash cash stated-balance *",
+      "sbi-securities portfolio:summaryDetails:DOMESTIC_DEPOSIT cash stated-balance JPY",
+      "sbi-shinsei-bank account_balance deposit stated-balance *",
+      "sbi-vc-trade cash_balance cash stated-balance JPY",
+      "sbi-vc-trade cash_balance crypto provider-yen BTC",
+      "smbc-bank account_balance deposit stated-balance *",
+      "sony-bank available_after_transaction deposit stated-balance *",
+      "st-george account_balance deposit stated-balance *",
+    ]);
+    // The registry names each parser's metric, so a renamed one fails here. It
+    // has no entry for St.George's or for a valuation subject.
+    for (const [sourceId, parserName, metric] of [
+      ["mizuho-bank", "mizuho-account-list", "account_balance"],
+      ["prestia", "prestia-bank-balances", "available_balance"],
+      ["prestia", "prestia-bank-balances", "term_deposit_principal"],
+      ["sbi-securities", "sbi-foreign-cash-balances", "keep_cash"],
+      ["sbi-shinsei-bank", "sbi-shinsei-top-balances-and-activity", "account_balance"],
+      ["sbi-vc-trade", "sbi-vc-cash-balances", "cash_balance"],
+      ["smbc-bank", "smbc-direct-balance", "account_balance"],
+      ["sony-bank", "sony-bank-history-csv", "available_after_transaction"],
+    ] as const) {
+      const { metricId } = resolveMetric({
+        family: "balance",
+        sourceId,
+        parserName,
+        metric,
+        sourceAccount: null,
+        amountBasis: null,
+      });
+      expect([sourceId, metric, metricId]).not.toEqual([sourceId, metric, "unknown"]);
+      expect(rules.some((rule) => rule.startsWith(`${sourceId} ${metric} `))).toBe(true);
+    }
+  });
+
+  test("SBI Securities' hybrid line is the bank's own Hyper deposit, so no rule reads it", () => {
+    expect(
+      balanceValueRule("sbi-securities", "portfolio:summaryDetails:SBI_HYBRID_DEPOSIT", "JPY"),
+    ).toBeNull();
+  });
+});
 
 describe("providerYen", () => {
   test("reads plain and comma-grouped yen exactly, and nothing else", () => {
@@ -128,6 +209,7 @@ describe("valuePortfolioOnDate", () => {
         fxPolicy: ASSET_FX_POLICY,
         containersWithoutSnapshot: [],
         staleWithoutItems: [],
+        balancesNotStated: [],
         balancesNotUsed: [],
       }),
     ).rejects.toThrow("base_unit_mismatch");

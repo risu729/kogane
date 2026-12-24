@@ -6,7 +6,7 @@
 //      capture, all sources, without the statement count;
 //   2. the balances that state leaves out on purpose
 //      (packages/read-model/src/portfolio-value.ts): Sony Bank's last balance
-//      per currency and SBI Securities' yen deposit lines, and the yen amount
+//      per currency and SBI Securities' yen cash line, and the yen amount
 //      the exchange states beside a BTC balance;
 //   3. `valueStateOnDate`: the positions at the prices of the date, with the
 //      rates the balances need selected in the same read;
@@ -23,8 +23,8 @@ import {
   PORTFOLIO_VALUE_UNIT,
   valuePortfolioOnDate,
   type BalanceOnDate,
-  type PortfolioContainer,
   type PortfolioValue,
+  type PortfolioValueInput,
   type SecurityOnDate,
 } from "../../../domain/src/portfolio-value.ts";
 import type { SelectionBound } from "../../../domain/src/market-data.ts";
@@ -108,25 +108,35 @@ function snapshotOf(snapshots: readonly ReportedSnapshot[], ref: string): Report
   return snapshot;
 }
 
-/** The rows of one of this module's own balance reads, with the captures that stated nothing. */
+type NotStated = PortfolioValueInput["balancesNotStated"][number];
+type Stale = PortfolioValueInput["staleWithoutItems"][number];
+
+/** The rows of one of this module's own balance reads: items, and what a capture did not state. */
 function extraBalances(
   rows: readonly PortfolioBalanceRow[],
   date: string,
   source: { sourceId: string; parserName: string; ref: "balance" | "valuation" },
-): { balances: BalanceOnDate[]; stale: (PortfolioContainer & { ref: string; ageDays: number })[] } {
+  countNotUsed: (sourceId: string, metric: string) => void,
+): { balances: BalanceOnDate[]; notStated: NotStated[]; stale: Stale[] } {
   const balances: BalanceOnDate[] = [];
-  const stale: (PortfolioContainer & { ref: string; ageDays: number })[] = [];
+  const notStated: NotStated[] = [];
+  const stale: Stale[] = [];
   for (const row of rows) {
+    if (!balanceMetricIsValued(source.sourceId, row.metric)) {
+      if (row.id !== null) countNotUsed(source.sourceId, row.metric);
+      continue;
+    }
     const { ageDays, freshness } = snapshotFreshness(row.fetched_at, date);
+    const snapshotRef = `artifact:${row.artifact_id}`;
     if (row.id === null) {
-      if (freshness === "stale")
-        stale.push({
-          sourceId: source.sourceId,
-          parserName: source.parserName,
-          dataset: row.dataset,
-          ref: `artifact:${row.artifact_id}`,
-          ageDays,
-        });
+      const container = {
+        sourceId: source.sourceId,
+        parserName: source.parserName,
+        dataset: row.dataset,
+        ref: snapshotRef,
+      };
+      if (freshness === "stale") stale.push({ ...container, ageDays });
+      else notStated.push({ ...container, metric: row.metric });
       continue;
     }
     balances.push({
@@ -134,15 +144,15 @@ function extraBalances(
       sourceId: source.sourceId,
       sourceAccount: row.source_account!,
       accountId: null,
-      metric: row.metric!,
-      snapshotRef: `artifact:${row.artifact_id}`,
+      metric: row.metric,
+      snapshotRef,
       capturedAt: row.fetched_at,
       ageDays,
       quantity: storedQuantity(row.instrument!, row.value_status, row.coefficient, row.scale),
       providerYenText: null,
     });
   }
-  return { balances, stale };
+  return { balances, notStated, stale };
 }
 
 export async function queryPortfolioValue(
@@ -177,6 +187,12 @@ export async function queryPortfolioValue(
   const securities: Omit<SecurityOnDate, "quantity">[] = [];
   const listed: BalanceOnDate[] = [];
   const notUsed = new Map<string, { sourceId: string; metric: string; count: number }>();
+  const countNotUsed = (sourceId: string, metric: string): void => {
+    const key = JSON.stringify([sourceId, metric]);
+    const entry = notUsed.get(key) ?? { sourceId, metric, count: 0 };
+    entry.count += 1;
+    notUsed.set(key, entry);
+  };
   for (const account of state.accounts) {
     for (const position of account.positions) {
       const snapshot = snapshotOf(account.snapshots, position.snapshotRef);
@@ -194,14 +210,7 @@ export async function queryPortfolioValue(
     }
     for (const balance of account.balances) {
       if (!balanceMetricIsValued(account.sourceId, balance.providerMetric)) {
-        const key = JSON.stringify([account.sourceId, balance.providerMetric]);
-        const entry = notUsed.get(key) ?? {
-          sourceId: account.sourceId,
-          metric: balance.providerMetric,
-          count: 0,
-        };
-        entry.count += 1;
-        notUsed.set(key, entry);
+        countNotUsed(account.sourceId, balance.providerMetric);
         continue;
       }
       const snapshot = snapshotOf(account.snapshots, balance.snapshotRef);
@@ -220,16 +229,18 @@ export async function queryPortfolioValue(
     }
   }
 
-  const sony = extraBalances(sonyRows, request.date, {
-    sourceId: "sony-bank",
-    parserName: SONY_HISTORY_PARSER,
-    ref: "balance",
-  });
-  const yen = extraBalances(yenRows, request.date, {
-    sourceId: "sbi-securities",
-    parserName: SBI_ASSETS_PARSER,
-    ref: "valuation",
-  });
+  const sony = extraBalances(
+    sonyRows,
+    request.date,
+    { sourceId: "sony-bank", parserName: SONY_HISTORY_PARSER, ref: "balance" },
+    countNotUsed,
+  );
+  const yen = extraBalances(
+    yenRows,
+    request.date,
+    { sourceId: "sbi-securities", parserName: SBI_ASSETS_PARSER, ref: "valuation" },
+    countNotUsed,
+  );
   const balances = [...listed, ...sony.balances, ...yen.balances];
   if (securities.length + balances.length > PORTFOLIO_ITEM_BOUND)
     throw new PortfolioValueError("result_limit_exceeded");
@@ -315,6 +326,7 @@ export async function queryPortfolioValue(
       ...sony.stale,
       ...yen.stale,
     ],
+    balancesNotStated: [...sony.notStated, ...yen.notStated],
     balancesNotUsed: [...notUsed.values()],
   });
 }

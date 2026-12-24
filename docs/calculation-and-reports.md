@@ -370,7 +370,10 @@ balance of exactly zero is counted in `zeroBalances` and not listed.
 `total` adds the valued items of all sources and its status is always
 `partial`; it is null, not zero, when nothing is valued. `coverage` names what
 is never in it (`excluded`), the containers without a capture on D, the captures
-too old to use that listed nothing, and the balances no rule reads. More than
+too old to use that listed nothing, the balances a usable capture did not state,
+and the balances no rule reads. Between a trade and its settlement a purchase is
+in the total as shares and as cash, and a sale as neither (the ADR has the
+reason). More than
 500 items is refused, never cut.
 
 ## 3. Rounding and P&L attribution are versioned inputs

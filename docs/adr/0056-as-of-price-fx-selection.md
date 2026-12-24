@@ -672,30 +672,41 @@ left out: Sony Bank, St.George and SMBC's foreign ordinary deposit.
 
 - **One direct reading per account** (`BALANCE_VALUE_RULES`). The table names,
   per source, the balance that counts. A second view of the same account
-  (SBI Shinsei's yen page, an available balance beside a ledger balance) is
-  reported as not used. PRESTIA states only an available amount for its
+  (an available balance beside a ledger balance, SBI Shinsei's own yen page) is
+  not used. PRESTIA states only an available amount for its
   accounts, so that is the balance there. Two rows of one account and unit are
   both left unvalued (`balance_repeated`).
 
 - **Two readings the dated state leaves out.** Sony Bank's ordinary deposits
   come from the last row of the newest official CSV of each currency, because
-  the CSV is the whole history and states the balance after each transaction.
-  SBI Securities' yen cash and hybrid deposit come from its asset summary; its
-  other lines restate positions and are not read.
+  the CSV states the balance after each transaction, up to the day before its
+  capture. SBI Securities' own yen cash comes from the `DOMESTIC_DEPOSIT` line
+  of its asset summary. A capture that does not state such a balance is named in
+  `balancesNotStated`; an older capture's figure is not carried over.
 
 - **The total is stated and always called partial.** It adds the valued items
   across sources, whatever is not valued. Money Forward balances (they restate
   accounts read directly), debts (#551), points, prepaid balances and products
   without a reading here are never in it, and every answer says so. An item
   without a value carries one closed reason and is never zero. This settles, for
-  this answer only, the open item on a cross-source total: every source in the
-  table is the institution that holds the asset, so no holding is listed twice.
+  this answer only, the open item on a cross-source total: each balance is read
+  from the institution that holds it.
+
+- **SBI Securities' `SBI_HYBRID_DEPOSIT` line is not read.** It is the SBI Hyper
+  deposit at SBI Shinsei Bank, which that bank states itself
+  ([the check](../sources/sbi-securities.md#2026-12-24-the-hybrid-deposit-line-is-the-sbi-shinsei-hyper-deposit));
+  adding both would count it twice.
 
 - **Unchanged.** `queryValuationOnDate`, its total and its refusals, the report
   job and existing fixed reports.
 
 ### Consequences
 
+- Between a trade and its settlement the cash and the shares can overlap. SBI
+  Shinsei debits the Hyper deposit on the settlement date, while SBI Securities
+  lists a bought share at once: until settlement a purchase is in the total as
+  shares and as cash, and a sale as neither. Nothing corrects this yet; it needs
+  the trade events of Phase 4.
 - The knowledge mode is `current`: a price corrected later changes the answer
   for a past date, and its context id.
 - A date before a source's first capture has no value for it; the container is
@@ -709,8 +720,9 @@ left out: Sony Bank, St.George and SMBC's foreign ordinary deposit.
 - `packages/domain/test/market-data.test.ts`: the window's edges in the
   policy's zone, an earlier capture used instead, a date without a time of day,
   malformed windows.
-- `packages/domain/test/portfolio-value.test.ts`: the yen text, the period of a
-  balance, a selection that was not handed in.
+- `packages/domain/test/portfolio-value.test.ts`: the approved numbers and the
+  balance table written out, the yen text, the period of a balance.
 - `packages/application/test/portfolio-value-query.test.ts`: each kind of item
-  over the migrated schema, one balance per account, each reason, the total
-  beside unvalued items, missing captures and the context id.
+  over the migrated schema, one balance per account, every reason a store can
+  produce, the total beside unvalued items, missing captures, balances a capture
+  does not state and the context id.

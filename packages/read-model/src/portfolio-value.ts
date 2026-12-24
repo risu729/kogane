@@ -15,7 +15,11 @@ export const SONY_HISTORY_DATASETS: readonly string[] = [
   ),
 ];
 
-/** The SBI Securities asset summary and the yen deposit lines read from it. */
+/**
+ * The SBI Securities asset summary and the yen deposit lines read from it. The
+ * second is the SBI Hyper deposit at SBI Shinsei Bank under SBI Securities'
+ * own code (docs/sources/sbi-securities.md): it is read to say it is not used.
+ */
 export const SBI_ASSETS_PARSER = "sbi-account-assets-current";
 export const SBI_ASSETS_DATASET = "account-assets-current";
 export const SBI_YEN_DEPOSIT_SUBJECTS = [
@@ -23,14 +27,14 @@ export const SBI_YEN_DEPOSIT_SUBJECTS = [
   "portfolio:summaryDetails:SBI_HYBRID_DEPOSIT",
 ] as const;
 
-/** One balance outside the dated state's list, or its capture alone when it stated none. */
+/** One balance outside the dated state's list, or a null `id` where a capture did not state it. */
 export interface PortfolioBalanceRow {
   dataset: string;
   artifact_id: number;
   fetched_at: string;
   id: number | null;
   source_account: string | null;
-  metric: string | null;
+  metric: string;
   instrument: string | null;
   value_status: string | null;
   coefficient: string | null;
@@ -56,14 +60,14 @@ export const SONY_LAST_BALANCES_SQL = `WITH portfolio_captures AS MATERIALIZED (
   row_number() OVER(PARTITION BY dataset ORDER BY max(fetched_at) DESC,fetch_run_id DESC) AS position
  FROM portfolio_captures GROUP BY dataset,fetch_run_id
 ), portfolio_ranked AS (
- SELECT c.dataset,c.artifact_id,c.fetched_at,b.id,b.source_account,b.metric,b.instrument,
+ SELECT c.dataset,c.artifact_id,c.fetched_at,b.id,b.source_account,b.instrument,
   row_number() OVER(PARTITION BY c.dataset,b.source_account,b.instrument ORDER BY b.as_of DESC,b.id DESC) AS position
  FROM portfolio_runs r
  CROSS JOIN portfolio_captures c ON c.dataset=r.dataset AND c.fetch_run_id=r.fetch_run_id
  LEFT JOIN balance_observations b ON b.parse_run_id=c.parse_run_id AND b.metric='available_after_transaction'
  WHERE r.position=1
 )
-SELECT r.dataset,r.artifact_id,r.fetched_at,r.id,r.source_account,r.metric,r.instrument,
+SELECT r.dataset,r.artifact_id,r.fetched_at,r.id,r.source_account,'available_after_transaction' AS metric,r.instrument,
  d.status AS value_status,d.coefficient,d.scale
 FROM portfolio_ranked r
 LEFT JOIN observation_decimal_values d ON d.kind='balance' AND d.observation_id=r.id AND d.policy_version='decimal-v1'
@@ -79,9 +83,9 @@ const SBI_ASSETS_RELATIONS = {
 /**
  * The yen deposit lines of the SBI Securities asset summary current at the
  * cutoff (`?1`), chosen by the same snapshot rules as every container. The
- * dated state leaves the summary out because its other lines restate the
- * positions; these two are stated nowhere else. A summary without either line
- * is one row with a null `id`.
+ * dated state leaves the summary out because its lines restate what other
+ * reads state directly; the broker's own yen cash is stated nowhere else. One
+ * row per line, with a null `id` where the summary does not state it.
  */
 export const SBI_YEN_DEPOSITS_SQL = `WITH ${snapshotCtes(SBI_ASSETS_RELATIONS, { prefix: "portfolio_", cutoffParam: "?1" })}, portfolio_assets AS MATERIALIZED (
  SELECT s.dataset,s.artifact_id,s.fetched_at,pub.parse_run_id
@@ -92,13 +96,13 @@ export const SBI_YEN_DEPOSITS_SQL = `WITH ${snapshotCtes(SBI_ASSETS_RELATIONS, {
  WHERE s.source_id='sbi-securities' AND s.parser_name='${SBI_ASSETS_PARSER}'
   AND (s.required_version IS NULL OR pub.parser_version=s.required_version)
 )
-SELECT p.dataset,p.artifact_id,p.fetched_at,v.id,v.source_account,v.subject AS metric,v.currency AS instrument,
+SELECT p.dataset,p.artifact_id,p.fetched_at,v.id,v.source_account,w.subject AS metric,v.currency AS instrument,
  d.status AS value_status,d.coefficient,d.scale
 FROM portfolio_assets p
-LEFT JOIN valuation_observations v ON v.parse_run_id=p.parse_run_id AND v.metric='valuation'
- AND v.subject IN (${SBI_YEN_DEPOSIT_SUBJECTS.map((subject) => `'${subject}'`).join(",")})
+CROSS JOIN (${SBI_YEN_DEPOSIT_SUBJECTS.map((subject) => `SELECT '${subject}' AS subject`).join(" UNION ALL ")}) w
+LEFT JOIN valuation_observations v ON v.parse_run_id=p.parse_run_id AND v.metric='valuation' AND v.subject=w.subject
 LEFT JOIN observation_decimal_values d ON d.kind='valuation' AND d.observation_id=v.id AND d.policy_version='decimal-v1'
-ORDER BY p.artifact_id,v.subject,v.id`;
+ORDER BY p.artifact_id,w.subject,v.id`;
 
 /** The yen amount an exchange stated beside a balance, as it sent it. */
 export interface ProviderYenRow {

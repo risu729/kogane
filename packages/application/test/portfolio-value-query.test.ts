@@ -159,6 +159,28 @@ function sony(
   );
 }
 
+const CASH = (minor: number) => ({ "summaryDetails:DOMESTIC_DEPOSIT": minor });
+const HYPER = { "summaryDetails:SBI_HYBRID_DEPOSIT": 200_000 };
+
+/** SBI Securities' asset summary with these valuation lines, each in yen. */
+function assets(store: DatedStore, fetchedAt: string, lines: Record<string, number>): Capture {
+  const capture = container(
+    store,
+    "sbi-securities",
+    "account-assets-current",
+    "sbi-account-assets-current",
+    [],
+    fetchedAt,
+  );
+  for (const [subject, minor] of Object.entries(lines))
+    store.db.run(
+      `INSERT INTO valuation_observations(parse_run_id,source_account,subject,metric,amount_minor,amount_text,amount_scale,currency,raw_locator,extra_json)
+       VALUES(?,'sbi-securities:account-assets',?,'valuation',?,?,0,'JPY',?,'{}')`,
+      [capture.parse, `portfolio:${subject}`, minor, String(minor), `$.${subject}`],
+    );
+  return capture;
+}
+
 /** One holding or balance of every supported kind, all captured for the date. */
 function world(): DatedStore {
   const store = new DatedStore();
@@ -429,27 +451,14 @@ describe("queryPortfolioValue", () => {
     ]);
   });
 
-  test("SBI Securities' yen lines are added; the other lines of the summary are not", async () => {
+  test("SBI Securities' own yen cash is added; its line for the SBI Shinsei deposit is not", async () => {
     const store = world();
-    const assets = store.capture({
-      source: "sbi-securities",
-      dataset: "account-assets-current",
-      parser: "sbi-account-assets-current",
-      version: "1.0.2",
-      fetchedAt: MORNING,
-      claim: "complete",
+    assets(store, MORNING, {
+      summary: 999_999,
+      ...CASH(1_000),
+      ...HYPER,
+      "summaryDetails:FOREIGN_DEPOSIT": 30_000,
     });
-    for (const [index, [subject, minor]] of Object.entries([
-      ["portfolio:summary", 999_999],
-      ["portfolio:summaryDetails:DOMESTIC_DEPOSIT", 1_000],
-      ["portfolio:summaryDetails:SBI_HYBRID_DEPOSIT", 20_000],
-      ["portfolio:summaryDetails:FOREIGN_DEPOSIT", 30_000],
-    ] as const))
-      store.db.run(
-        `INSERT INTO valuation_observations(parse_run_id,source_account,subject,metric,amount_minor,amount_text,amount_scale,currency,raw_locator,extra_json)
-         VALUES(?,'sbi-securities:account-assets',?,'valuation',?,?,0,'JPY',?,'{}')`,
-        [assets.parse, subject, minor, String(minor), `$.lines[${index}]`],
-      );
     const answer = await queryPortfolioValue(executor(store), REQUEST);
     expect(
       answer.items
@@ -457,13 +466,95 @@ describe("queryPortfolioValue", () => {
         .map(line),
     ).toEqual([
       ["sbi-securities", "cash", "portfolio:summaryDetails:DOMESTIC_DEPOSIT", "JPY", "1000"],
-      ["sbi-securities", "deposit", "portfolio:summaryDetails:SBI_HYBRID_DEPOSIT", "JPY", "20000"],
     ]);
+    expect(text(answer.total.value)).toBe("818623.375");
+    expect(answer.coverage.balancesNotUsed).toContainEqual({
+      sourceId: "sbi-securities",
+      metric: "portfolio:summaryDetails:SBI_HYBRID_DEPOSIT",
+      count: 1,
+    });
+    expect(answer.coverage.balancesNotStated).toEqual([]);
+    expect(answer.coverage.containersWithoutSnapshot.map((entry) => entry.dataset)).not.toContain(
+      "account-assets-current",
+    );
+  });
+
+  test("a balance the newest capture does not state is named, not carried over or dropped", async () => {
+    const store = world();
+    assets(store, "2026-09-08T21:00:00Z", CASH(1_000));
+    const capture = assets(store, MORNING, HYPER);
+    // The history without a transaction.
+    sony(store, "foreign-history-aud-csv", "AUD", []);
+    const answer = await queryPortfolioValue(executor(store), REQUEST);
+    expect(answer.items.map((item) => item.code)).not.toContain(
+      "portfolio:summaryDetails:DOMESTIC_DEPOSIT",
+    );
+    expect(answer.coverage.balancesNotStated.map((entry) => [entry.dataset, entry.metric])).toEqual(
+      [
+        ["account-assets-current", "portfolio:summaryDetails:DOMESTIC_DEPOSIT"],
+        ["foreign-history-aud-csv", "available_after_transaction"],
+      ],
+    );
+    expect(answer.coverage.balancesNotStated[0]!.ref).toBe(`artifact:${capture.artifact}`);
+    // Four days on, the same capture says nothing about the date.
+    const later = await queryPortfolioValue(executor(store), {
+      date: "2026-09-14",
+      today: "2026-09-14",
+    });
+    expect(later.coverage.balancesNotStated).toEqual([]);
+    expect(later.coverage.staleWithoutItems.map((entry) => entry.dataset)).toEqual([
+      "account-assets-current",
+      "foreign-history-aud-csv",
+    ]);
+  });
+
+  test("a security without a usable price or a known instrument says which", async () => {
+    const store = world();
+    const holdings = store.capture({
+      source: "sbi-securities",
+      dataset: "domestic-cash-positions",
+      parser: "sbi-domestic-cash-positions",
+      fetchedAt: "2026-09-10T10:00:00Z",
+      positions: [
+        { account: "sbi-a", code: "1001", quantity: "10" },
+        { account: "sbi-a", code: "1002", quantity: "10" },
+        { account: "sbi-b", code: "1002", quantity: "10" },
+        { account: "sbi-a", code: "1003", quantity: "10" },
+        { account: "sbi-a", code: "1004", quantity: "10" },
+      ],
+    });
+    store.identify(holdings, "sbi-securities", "acct-sbi", "identified", [
+      "inst-1001",
+      "inst-1002",
+      "inst-1002",
+      "inst-1003",
+    ]);
+    // 1001 keeps its evening price; the two rows of 1002 state two; 1003 has none.
+    for (const [index, amount] of [
+      [1, "10"],
+      [2, "11"],
+    ] as const)
+      price(store, {
+        rule: "sbi-domestic-current-price-v1",
+        base: "instrument:sbi-securities:-:1002",
+        quote: "JPY",
+        amount,
+        at: "2026-09-10T10:00:00Z",
+        from: holdings,
+        index,
+      });
+    const answer = await queryPortfolioValue(executor(store), REQUEST);
     expect(
-      answer.coverage.containersWithoutSnapshot.some(
-        (entry) => entry.parserName === "sbi-account-assets-current",
-      ),
-    ).toBe(false);
+      answer.items
+        .filter((item) => item.code.startsWith("100"))
+        .map((item) => [item.sourceAccount, item.code, line(item)[4]]),
+    ).toEqual([
+      ["sbi-a", "1001", "15000"],
+      ["sbi-a", "1002", "price_unavailable:disagree"],
+      ["sbi-a", "1003", "price_unavailable:missing"],
+      ["sbi-a", "1004", expect.stringMatching(/^instrument_unresolved:/u)],
+      ["sbi-b", "1002", "price_unavailable:disagree"],
+    ]);
   });
 
   test("the captures of the date decide: later ones are not read, missing ones are named", async () => {
